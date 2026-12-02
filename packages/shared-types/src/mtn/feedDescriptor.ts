@@ -86,6 +86,25 @@ export type FeedDescriptorSource =
   | 'lane'
   | 'feedgen';
 
+/**
+ * The feeds that put posts in front of a reader who did not choose them. The
+ * server screens exactly these, and the app offers "show less like this" on them.
+ */
+export const RECOMMENDATION_FEED_SOURCES = [
+  'for_you',
+  'explore',
+  'videos',
+  'media',
+  'trending',
+  'friends_popular',
+] as const satisfies readonly FeedDescriptorSource[];
+
+export type RecommendationFeedSource = (typeof RECOMMENDATION_FEED_SOURCES)[number];
+
+export function isRecommendationFeedSource(value: string): value is RecommendationFeedSource {
+  return (RECOMMENDATION_FEED_SOURCES as readonly string[]).includes(value);
+}
+
 export interface ParsedFeedDescriptor {
   source: FeedDescriptorSource;
   params: string[];

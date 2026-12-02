@@ -71,7 +71,7 @@ import { config } from '../../../config';
 import { federatedProfileSync } from '../../../connectors/federatedProfileSync';
 
 const MINUTE = 60_000;
-const VIEWER = { signedIn: true };
+const VIEWER = { signedIn: true, crawler: false };
 
 function kilogramActor(overrides: Record<string, unknown> = {}) {
   return {

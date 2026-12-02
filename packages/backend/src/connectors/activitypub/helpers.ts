@@ -275,7 +275,8 @@ function getSignedFetch(): SignedFetch {
 
 /**
  * Sign a GET request using the instance actor key pair (managed by Oxy) and
- * perform it under the SSRF-safe contract.
+ * perform it under the SSRF-safe contract. `once` sends exactly one request: for
+ * a caller that budgets its requests.
  *
  * The signing + per-hop re-signing redirect policy lives in `@oxy.so/federation`
  * (`createSignedFetch`); Mention supplies the private-key custody (`signViaOxy`,
@@ -292,12 +293,15 @@ function getSignedFetch(): SignedFetch {
 export function signedFetch(
   url: string,
   accept: string,
-  init: SignedFetchInit = {},
+  init: SignedFetchInit & { once?: boolean } = {},
 ): Promise<Response> {
-  return withActivityPubDeadline(
-    (signal) => getSignedFetch()(url, accept, { ...init, signal }),
-    init.signal,
-  );
+  const { once, ...request } = init;
+  return withActivityPubDeadline(async (signal) => {
+    // The engine repeats an instance-signed request unsigned on a 5xx, and never
+    // one whose key was named.
+    const keyId = once ? await getInstanceKeyId() : request.keyId;
+    return getSignedFetch()(url, accept, { ...request, ...(keyId ? { keyId } : {}), signal });
+  }, init.signal);
 }
 
 /**

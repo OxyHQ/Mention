@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useState, useCallback } from 'react';
@@ -5,14 +6,15 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { ScreenScrollView } from '@oxy.so/bloom/screen';
 import { insightsService } from '@/services/insightsService';
 import { useTranslation } from 'react-i18next';
-import { useAuth, OxyAuthPrompt } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { usePostsStore } from '@/stores/postsStore';
 import type { HydratedPost } from '@mention/shared-types';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { InsightsDashboard } from './InsightsDashboard';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface InsightsViewProps {
   /**
@@ -117,7 +119,8 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
       {isPrivateApiPending || isLoading ? (
         <InsightsSkeleton />
       ) : !canUsePrivateApi ? (
-        <OxyAuthPrompt
+        <SignInEmptyState
+          illustration="analytics"
           label={t('insights.signInRequired', { defaultValue: 'Sign in to see your insights' })}
           description={t('insights.signInRequiredDesc', {
             defaultValue:
@@ -141,18 +144,20 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
         // known and lives in the shared publish-as authority rather than
         // here; what this branch owes such a reader is a plain statement
         // that the numbers could not be loaded.
-        <EmptyState
-          error={{
-            title: t('insights.unavailable.title', { defaultValue: 'Insights unavailable' }),
-            message: t('insights.unavailable.message', {
-              defaultValue:
-                'These insights could not be loaded. You may not have access to this account, or the service may be temporarily unavailable.',
-            }),
-            onRetry: async () => {
-              await refetch();
+        toElement(
+          EmptyState({
+            error: {
+              title: t('insights.unavailable.title', { defaultValue: 'Insights unavailable' }),
+              message: t('insights.unavailable.message', {
+                defaultValue:
+                  'These insights could not be loaded. You may not have access to this account, or the service may be temporarily unavailable.',
+              }),
+              onRetry: async () => {
+                await refetch();
+              },
             },
-          }}
-        />
+          }),
+        )
       ) : stats && engagementRatios ? (
         <InsightsDashboard
           stats={stats}
@@ -164,7 +169,14 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
           activeTab={activeTab}
           isFetching={isFetching}
         />
-      ) : null}
+      ) : (
+        toElement(
+          EmptyState({
+            illustration: 'analytics',
+            title: t('insights.weeklyRecap.noDataAvailable'),
+          }),
+        )
+      )}
     </ScreenScrollView>
   );
 };

@@ -187,6 +187,28 @@ export const postWriteRateLimiter = rateLimit({
 });
 
 /**
+ * The ceiling on `/media` as a whole, ahead of the optional authentication that
+ * router runs. It is not the budget of any media route: each has its own
+ * (`routes/media.ts`: the proxy, signed playlist components, posters, GIFs),
+ * and this one is above their sum so none of them is ever cut short by it. One
+ * feed page asks for far more media than any write budget allows.
+ */
+const mediaStore = new RedisStore({
+  prefix: 'rate-limit:media:',
+  windowMs: 60 * 1000,
+});
+export const mediaRateLimiter = rateLimit({
+  store: mediaStore,
+  windowMs: 60 * 1000,
+  max: 3_000,
+  // Ahead of authentication, so there is only the address to key by.
+  keyGenerator: (req: Request) => hashedIpKey(req),
+  message: 'Too many media requests. Please slow down.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+/**
  * Rate limiter for the statistics/insights router.
  *
  * EVERY handler there reaches the database, so the whole router is the
@@ -493,6 +515,16 @@ export const linkPreviewRateLimiter = rateLimit({
   ...complianceOptions(60, 'Too many link preview requests. Please slow down.'),
 });
 
+/**
+ * `GET /posts/:id/likes/origin` and `.../reposts/origin`. A page nobody has asked
+ * for yet costs another network a request, from budgets everybody shares, so one
+ * person cannot spend them.
+ */
+export const originPeopleRateLimiter = rateLimit({
+  store: new RedisStore({ prefix: 'rate-limit:origin-people:', windowMs: 60 * 1000 }),
+  ...complianceOptions(30, 'Too many list requests. Please slow down.'),
+});
+
 /** Public profile/post HTML resolution, which performs DB and Oxy privacy reads. */
 export const webShellRateLimiter = rateLimit({
   store: new RedisStore({ prefix: 'rate-limit:web-shell:', windowMs: 60 * 1000 }),
@@ -570,6 +602,27 @@ export const postViewRateLimiter = rateLimit({
     return hashedIpKey(req);
   },
   message: 'Too many post views in a short time. Please slow down.',
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+/**
+ * "Show less like this" and its undo. A tap by hand, so 30 a minute is far above
+ * a person; what it bounds is the rows one account can add.
+ */
+const lessLikeThisStore = new RedisStore({
+  prefix: 'rate-limit:less-like-this:',
+  windowMs: 60 * 1000,
+});
+export const lessLikeThisRateLimiter = rateLimit({
+  store: lessLikeThisStore,
+  windowMs: 60 * 1000,
+  max: 30,
+  keyGenerator: (req: Request) => {
+    const authReq = req as AuthRequest;
+    return authReq.user?.id ? `user:${authReq.user.id}` : hashedIpKey(req);
+  },
+  message: 'Too many requests. Please slow down.',
   standardHeaders: true,
   legacyHeaders: false,
 });

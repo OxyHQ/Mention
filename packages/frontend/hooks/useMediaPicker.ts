@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
 import type { FileMetadata } from '@oxy.so/core';
 import type { RouteName } from '@oxy.so/services';
@@ -9,7 +10,6 @@ interface UseMediaPickerProps {
   showBottomSheet?: (
     screenOrConfig: RouteName | { screen: RouteName; props?: Record<string, unknown> },
   ) => void;
-  t: (key: string) => string;
 }
 
 /**
@@ -21,7 +21,8 @@ interface UseMediaPickerProps {
  * language chooses to show instead — and they must not both live behind one
  * hard-wired setter.
  */
-export const useMediaPicker = ({ showBottomSheet, t }: UseMediaPickerProps) => {
+export const useMediaPicker = ({ showBottomSheet }: UseMediaPickerProps) => {
+  const { t } = useTranslation();
   const openMediaPicker = useCallback(
     (
       onAdd: (media: ComposerMediaItem[]) => void,

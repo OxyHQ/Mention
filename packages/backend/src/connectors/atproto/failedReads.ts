@@ -1,13 +1,15 @@
 /**
- * The followed Bluesky accounts whose last read failed.
+ * The followed Bluesky accounts owed another read on the short cadence: the last
+ * one failed, or answered a catch-up the stream asked for.
  *
  * A read stamps `last_outbox_sync_at` whether or not it worked, so with the poll
  * backoff enforced a failed one would wait the long interval as if it had
- * delivered. The failed accounts are kept in a Redis sorted set instead: the
- * periodic sync reads them again on the 15-minute cadence, with the wide page a
- * read after a wait asks for, until one works. The set holds only accounts that
- * are failing, an entry older than the long interval is dropped, and the set
- * itself expires that long after the last failure.
+ * delivered. Those accounts are kept in a Redis sorted set instead: the periodic
+ * sync reads them again on the 15-minute cadence, with the wide page a read
+ * after a wait asks for, until one works. A catch-up read is put there too,
+ * because the AppView may not have had the post that asked for it yet. The set
+ * holds only accounts owed such a read, an entry older than the long interval is
+ * dropped, and the set itself expires that long after the last one.
  *
  * A set that cannot be read is unknown health: nobody is backed off.
  */
@@ -19,7 +21,7 @@ import { withRedisFallback } from '../../utils/redisHelpers';
 
 const FAILED_KEY = 'federation:atproto:failed-reads';
 
-/** The accounts whose last read failed, or `undefined` when that cannot be told. */
+/** The accounts owed another read, or `undefined` when that cannot be told. */
 export async function failedAtprotoReads(
   now: number = Date.now(),
 ): Promise<Set<string> | undefined> {
@@ -41,10 +43,10 @@ export async function failedAtprotoReads(
   }
 }
 
-/** Remember how a read of a followed account went. Never throws. */
+/** Remember whether a followed account is owed another read. Never throws. */
 export async function recordAtprotoReadOutcome(
   uri: string,
-  failed: boolean,
+  readAgain: boolean,
   now: number = Date.now(),
 ): Promise<void> {
   const { healthyPollIntervalMs } = MtnConfig.federation.followedPollBackoff.atproto;
@@ -53,7 +55,7 @@ export async function recordAtprotoReadOutcome(
     await withRedisFallback(
       client,
       async () => {
-        if (!failed) {
+        if (!readAgain) {
           await client.zRem(FAILED_KEY, uri);
           return;
         }

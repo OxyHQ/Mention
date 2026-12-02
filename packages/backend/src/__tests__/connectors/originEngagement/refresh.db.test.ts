@@ -143,6 +143,11 @@ describe('the view refresh', () => {
     expect(state.claim).not.toHaveBeenCalled();
   });
 
+  it('asks the AppView once, so a request is what a budget counted', async () => {
+    await view([await bluesky()]);
+    expect(state.bluesky.mock.calls[0][1]).toEqual({ attempts: 1 });
+  });
+
   it('reads Bluesky posts 25 to a request', async () => {
     const posts = Array.from({ length: 30 }, (_, index) => ({
       id: `unheld-${index}`,
@@ -232,7 +237,7 @@ describe('the view refresh', () => {
     state.activitypub.mockResolvedValue(failure);
     await view([post]);
     expect(state.backOff).toHaveBeenCalledWith('a.example', seconds);
-    expect(state.release).toHaveBeenCalledWith([post.id], CLAIMED_AT);
+    expect(state.release).toHaveBeenCalledWith([post.id], CLAIMED_AT, 'view');
   });
 
   it('gives the claim back, and blames nobody, when there is no answer', async () => {
@@ -240,7 +245,7 @@ describe('the view refresh', () => {
     state.activitypub.mockResolvedValue({ kind: 'unreachable' });
     await view([post]);
     expect(state.backOff).not.toHaveBeenCalled();
-    expect(state.release).toHaveBeenCalledWith([post.id], CLAIMED_AT);
+    expect(state.release).toHaveBeenCalledWith([post.id], CLAIMED_AT, 'view');
   });
 
   it.each([

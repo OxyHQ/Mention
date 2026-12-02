@@ -1,29 +1,27 @@
-import { useEffect } from 'react';
-import { Text, View, useWindowDimensions } from 'react-native';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { Suspense, useEffect } from 'react';
+import { View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { Button } from '@oxy.so/bloom/button';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { useDeckSettings } from '@/components/deck/deckSettings';
 import { WatchVideoSkeleton } from '@/components/loading/ContentSkeleton';
-import { VideoRecommendations } from '@/components/videos/VideoSuggestions';
+import { VideoRecommendations, WatchVideoDetails } from '@/components/videos/lazyVideoContext';
 import { WatchPlayerSurface } from '@/components/videos/WatchPlayerSurface';
-import { WatchVideoDetails, usePublishWatchDetails } from '@/components/videos/WatchVideoDetails';
+import { usePublishWatchDetails } from '@/components/videos/videoContextRailState';
 import { watchVideo } from '@/components/videos/watchVideo';
-import {
-  concealVideo,
-  revealVideo,
-  useRevealedVideos,
-  videoContentWarning,
-} from '@/components/videos/videoWarning';
+import { concealVideo, revealVideo, useRevealedVideos } from '@/components/videos/videoWarning';
+import { SensitiveMediaCover } from '@/components/common/SensitiveMediaCover';
+import { isPostWarned, postContentWarning } from '@/utils/postWarning';
 import { usePostReadAccess } from '@/hooks/usePostReadAccess';
 import { useIsFocused, useLocalSearchParams, useRouter } from '@/lib/navigation/router';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { usePostsStore } from '@/stores/postsStore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function WatchRoute() {
   const { id, mediaIndex } = useLocalSearchParams<{ id: string; mediaIndex?: string }>();
@@ -52,9 +50,8 @@ export default function WatchRoute() {
   const revealed = useRevealedVideos((state) => state.ids.has(id ?? ''));
   // Consent lasts as long as this page, for this viewer.
   useEffect(() => () => concealVideo(id ?? ''), [id, user?.id]);
-  const warning = videoContentWarning(post);
   const pending = Boolean(id) && !access.failed && (!access.allowed || postRead.isPending);
-  const concealed = Boolean(post && (post.metadata.isSensitive || warning) && !revealed);
+  const concealed = isPostWarned(post) && !revealed;
 
   return (
     <Screen
@@ -77,31 +74,34 @@ export default function WatchRoute() {
               concealed={concealed}
               canContinue={
                 !access.supervised &&
-                !post.metadata.isSensitive &&
-                !post.metadata.spoilerText &&
+                !isPostWarned(post) &&
                 !post.metadata.recipients?.length &&
                 !('visibility' in post.metadata && post.metadata.visibility !== 'public')
               }
             >
               {concealed ? (
-                <View className="h-full w-full items-center justify-center gap-3 px-6">
-                  {warning ? (
-                    <Text className="text-center text-sm font-semibold text-white">{warning}</Text>
-                  ) : null}
-                  <Button onPress={() => revealVideo(post.id)}>
-                    {t('post.sensitiveContentTap')}
-                  </Button>
+                <View className="h-full w-full">
+                  <SensitiveMediaCover
+                    warning={postContentWarning(post)}
+                    onReveal={() => revealVideo(post.id)}
+                  />
                 </View>
               ) : null}
             </WatchPlayerSurface>
           </View>
-          {hasSidebar ? null : <WatchVideoDetails key={post.id} post={post} />}
-          <VideoRecommendations current={post} columns={width >= 600 ? 3 : 2} />
+          <Suspense fallback={null}>
+            {hasSidebar ? null : <WatchVideoDetails key={post.id} post={post} />}
+            <VideoRecommendations
+              postId={post.id}
+              columns={width >= 600 ? 3 : 2}
+              active={focused}
+            />
+          </Suspense>
         </View>
       ) : pending ? (
         <WatchVideoSkeleton showDetails={!hasSidebar} />
       ) : (
-        <Text className="p-5 text-muted-foreground">{t('videos.unavailable')}</Text>
+        toElement(EmptyState({ illustration: 'notFound', title: t('videos.unavailable') }))
       )}
     </Screen>
   );

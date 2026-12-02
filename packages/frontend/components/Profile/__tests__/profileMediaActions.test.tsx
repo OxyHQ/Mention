@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { ProfileMedia } from '../ProfileMedia';
-import { PinnedMediaSection } from '../EditProfile/PinnedMediaSection';
+import { PinnedMediaSection } from '../EditProfile/PinnedMediaSection.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 const mockOpen = jest.fn();
 let mockMedia: unknown = null;
@@ -12,8 +13,14 @@ jest.mock('@/stores/appearanceStore', () => ({
     select({ mySettings: { profileMedia: mockMedia } }),
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { primary: '#000' } }) }));
-jest.mock('@oxy.so/bloom/icons/RiAddLine', () => ({ RiAddLine: () => null }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { primary: '#000' } }),
+}));
+jest.mock('@oxy.so/bloom/icons/RiAddLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiAddLine'),
+  RiAddLine: () => null,
+}));
 jest.mock('../ProfileSong', () => ({
   ProfileSong: ({ onEdit }: { onEdit: () => void }) => {
     const React = jest.requireActual<typeof import('react')>('react');
@@ -65,12 +72,15 @@ it.each([song, podcast])('opens the existing $type from the profile', (media) =>
 it('opens an empty picker to add pinned media in profile settings', () => {
   const rendered: { current: TestRenderer.ReactTestRenderer | null } = { current: null };
   act(() => {
-    rendered.current = TestRenderer.create(<PinnedMediaSection />);
+    rendered.current = TestRenderer.create(toElement(PinnedMediaSection()));
   });
   const renderer = rendered.current;
   if (!renderer) throw new Error('Pinned media section did not render');
   act(() => renderer.root.findByProps({ accessibilityLabel: 'profile.media.add' }).props.onPress());
-  expect(mockOpen).toHaveBeenCalledWith(null);
+  // The picker opens with no current media. The `.bloom` section hands the migrated picker
+  // Bloom's one absent value, `none` (`undefined`), where the TS passed `null`.
+  expect(mockOpen).toHaveBeenCalledTimes(1);
+  expect(mockOpen.mock.calls[0][0] ?? null).toBeNull();
   act(() => renderer.unmount());
 });
 
@@ -78,7 +88,7 @@ it('opens the existing selection from profile settings', () => {
   mockMedia = podcast;
   const rendered: { current: TestRenderer.ReactTestRenderer | null } = { current: null };
   act(() => {
-    rendered.current = TestRenderer.create(<PinnedMediaSection />);
+    rendered.current = TestRenderer.create(toElement(PinnedMediaSection()));
   });
   const renderer = rendered.current;
   if (!renderer) throw new Error('Pinned media section did not render');

@@ -78,6 +78,14 @@ export async function getShellCached<T>(
 }
 
 /**
+ * Whether an entry for `cacheKey` is held, fresh or stale, without computing
+ * anything. False when Redis cannot say (fail-open, as a miss).
+ */
+export async function hasShellCached(cacheKey: string): Promise<boolean> {
+  return cache.has(OG_CACHE_PREFIX + cacheKey);
+}
+
+/**
  * The cache key of a post's OG card, shared by the page that fills it and the
  * edge purge that evicts it. Bump the version when the card's shape changes.
  */

@@ -62,6 +62,7 @@ import {
 import { parseEmbedPlayerFromUrl, canEmbed, type EmbedPlayerParams } from '@/utils/embedPlayer';
 import { documentByline, postLinkCards } from '@/utils/postLinkCards';
 import { useExternalEmbedsStore } from '@/stores/externalEmbedsStore';
+import { useReaderStateStore } from '@/stores/readerStateStore';
 import type { NestedPostRenderer } from './Attachments/PostAttachmentNested';
 import type { OpenPostPanel } from '@/components/Post/postEngagementContext';
 
@@ -133,7 +134,8 @@ interface Props {
   /**
    * Per-post sensitivity flag. When true, every image/video/gif cell renders
    * behind its own blurred "Tap to reveal" cover that the viewer uncovers
-   * independently. Non-media attachments (polls, links, articles…) are unaffected.
+   * independently, and a link renders as a card without its picture or an inline
+   * player. Other attachments (polls, articles…) are unaffected.
    */
   sensitive?: boolean;
   style?: ViewStyle;
@@ -713,18 +715,23 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
     // `imageIndexByMediaId` maps a tapped media id to that position. The gallery
     // renders `fullSrc` (a large variant) so opening fullscreen UPGRADES the image
     // while retaining the already visible thumbnail until the large image loads.
+    const imageItems = useMemo(
+      () =>
+        mediaItems.filter(
+          (item): item is Extract<typeof item, { type: 'image' }> => item.type === 'image',
+        ),
+      [mediaItems],
+    );
     const galleryImages = useMemo<GalleryImage[]>(
       () =>
-        mediaItems
-          .filter((item): item is Extract<typeof item, { type: 'image' }> => item.type === 'image')
-          .map((item) => ({
-            uri: item.fullSrc,
-            shareUrl: galleryPostPermalink(postId) ?? null,
-            previewUri: item.src,
-            alt: item.alt,
-            aspectRatio: readMediaAspectRatio(item),
-          })),
-      [mediaItems, postId],
+        imageItems.map((item) => ({
+          uri: item.fullSrc,
+          shareUrl: galleryPostPermalink(postId) ?? null,
+          previewUri: item.src,
+          alt: item.alt,
+          aspectRatio: readMediaAspectRatio(item),
+        })),
+      [imageItems, postId],
     );
 
     const imageIndexByMediaId = useMemo<Map<string, number>>(() => {
@@ -741,10 +748,13 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
 
     const galleryRef = useRef<ZoomableMediaGalleryHandle>(null);
 
-    // Registry of thumbnail host nodes keyed by the images-only subset index — the
-    // SAME index space the gallery opens/pages/indicator/close use. Populated via
-    // callback refs from each image thumbnail (set on mount, cleared on unmount).
-    const thumbHostsRef = useRef<Map<number, ViewInstance>>(new Map());
+    // Registry of thumbnail host nodes keyed by the images-only subset index.
+    // Populated via callback refs from each image thumbnail (set on mount, cleared
+    // on unmount). `opened` maps the gallery's own indexes back to that space when
+    // it was opened on only some of the images.
+    const thumbHostsRef = useRef<{ nodes: Map<number, ViewInstance>; opened?: number[] }>({
+      nodes: new Map(),
+    });
 
     // Stable per-index callback refs: the same index always returns the same
     // function identity so the host ref is not detached/reattached every render.
@@ -756,9 +766,9 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
       if (existing) return existing;
       const callback: RegisterThumbHost = (node: ViewInstance | null) => {
         if (node) {
-          thumbHostsRef.current.set(index, node);
+          thumbHostsRef.current.nodes.set(index, node);
         } else {
-          thumbHostsRef.current.delete(index);
+          thumbHostsRef.current.nodes.delete(index);
         }
       };
       cache.set(index, callback);
@@ -770,7 +780,8 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
     // the gallery can fall back to a center fade-out.
     const measureThumb = useCallback<MeasureThumb>((index) => {
       return new Promise<MeasuredRect | null>((resolve) => {
-        const node = thumbHostsRef.current.get(index);
+        const { nodes, opened } = thumbHostsRef.current;
+        const node = nodes.get(opened?.[index] ?? index);
         if (!node) {
           resolve(null);
           return;
@@ -791,9 +802,27 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
       (mediaId: string, rect?: MeasuredRect) => {
         if (galleryImages.length === 0) return;
         const index = imageIndexByMediaId.get(mediaId) ?? 0;
-        galleryRef.current?.open(galleryImages, index, rect);
+        if (!sensitive) {
+          thumbHostsRef.current.opened = undefined;
+          galleryRef.current?.open(galleryImages, index, rect);
+          return;
+        }
+        // Swiping must not reveal what a tap did not: the viewer opens on the
+        // images the reader uncovered. Read at the press, not subscribed to.
+        const revealed = postId
+          ? useReaderStateStore.getState().posts.get(postId)?.revealedMedia
+          : undefined;
+        const opened = imageItems.flatMap((item, i) =>
+          i === index || revealed?.[item.mediaId] ? [i] : [],
+        );
+        thumbHostsRef.current.opened = opened;
+        galleryRef.current?.open(
+          opened.map((i) => galleryImages[i]),
+          opened.indexOf(index),
+          rect,
+        );
       },
-      [galleryImages, imageIndexByMediaId],
+      [galleryImages, imageIndexByMediaId, imageItems, sensitive, postId],
     );
 
     // Stable per-media press handler keyed by mediaId so PostAttachmentMedia's
@@ -1013,7 +1042,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         // media. Every other link stays a static preview card.
         // Beside other items the player would break the one-height rule, so it
         // is a player only when it is the row's only item.
-        if (idx === primaryEmbedIndex && isSingleItem) {
+        if (idx === primaryEmbedIndex && isSingleItem && !sensitive) {
           return (
             <PostAttachmentExternalEmbed
               key={`embed-${postId ?? ''}-${item.url}`}
@@ -1032,7 +1061,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
             url={item.url}
             title={item.title}
             description={item.description}
-            image={item.image}
+            image={sensitive ? undefined : item.image}
             siteName={item.siteName}
             author={item.author}
             coverFill={!isSingleItem}

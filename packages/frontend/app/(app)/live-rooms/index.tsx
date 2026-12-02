@@ -11,8 +11,8 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { Text as BloomText } from '@oxy.so/bloom/typography';
 
-import { EmptyState } from '@/components/common/EmptyState';
-import { RoomsListSkeleton } from '@/components/rooms/RoomsListSkeleton';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { RoomsListSkeleton } from '@/components/rooms/RoomsListSkeleton.bloom';
 import RoomCard from '@/components/RoomCard';
 import { SEO } from '@/components/SEO';
 
@@ -25,7 +25,8 @@ import { presentSheet } from '@/utils/sheet';
 import { useTranslation } from 'react-i18next';
 import { LIVE_INDICATOR_COLOR, LIVE_INDICATOR_FOREGROUND_COLOR } from '@/styles/colors';
 import { CreateRoomSheet } from '@/components/rooms/CreateRoomSheet';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles(() => ({
   sectionTitle: { fontSize: 20, lineHeight: 28, fontWeight: '700' },
@@ -115,30 +116,34 @@ const LiveRoomsScreen = () => {
   const showError = loadFailed && !hasRooms;
 
   const body = showSkeleton ? (
-    <RoomsListSkeleton />
+    toElement(RoomsListSkeleton())
   ) : showError ? (
-    <EmptyState
-      sticker="offline"
-      error={{
-        title: t('agora.loadRoomsFailedTitle', { defaultValue: "Couldn't load rooms" }),
-        message: t('agora.loadRoomsFailedMessage', {
-          defaultValue: 'Check your connection and try again.',
-        }),
-        onRetry: loadRooms,
-      }}
-      containerStyle={{ paddingVertical: 48, paddingHorizontal: 20 }}
-    />
+    toElement(
+      EmptyState({
+        illustration: 'offline',
+        error: {
+          title: t('agora.loadRoomsFailedTitle', { defaultValue: "Couldn't load rooms" }),
+          message: t('agora.loadRoomsFailedMessage', {
+            defaultValue: 'Check your connection and try again.',
+          }),
+          onRetry: loadRooms,
+        },
+        containerStyle: { paddingVertical: 48, paddingHorizontal: 20 },
+      }),
+    )
   ) : !hasRooms ? (
-    <EmptyState
-      title="No rooms available"
-      subtitle="Create a room to start a live audio conversation or schedule one for later"
-      sticker="liveRooms"
-      action={{
-        label: t('agora.createRoom'),
-        onPress: openCreateSheet,
-      }}
-      containerStyle={{ paddingVertical: 48, paddingHorizontal: 20 }}
-    />
+    toElement(
+      EmptyState({
+        title: 'No rooms available',
+        subtitle: 'Create a room to start a live audio conversation or schedule one for later',
+        illustration: 'rooms',
+        action: {
+          label: t('agora.createRoom'),
+          onPress: openCreateSheet,
+        },
+        containerStyle: { paddingVertical: 48, paddingHorizontal: 20 },
+      }),
+    )
   ) : (
     <>
       {liveRooms.length > 0 && (
@@ -211,27 +216,30 @@ const LiveRoomsScreen = () => {
           />
         }
       >
-        <SignInRequired
-          label={t('agora.signInRequired', { defaultValue: 'Sign in to join live rooms' })}
-          description={t('agora.signInRequiredDesc', {
-            defaultValue:
-              'Live audio conversations, and the rooms you host, appear here once you sign in.',
-          })}
-        >
-          <ScreenScrollView
-            refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={theme.colors.primary}
-              />
-            }
-            contentView
-            contentContainerStyle={{ paddingBottom: 24 }}
-          >
-            {body}
-          </ScreenScrollView>
-        </SignInRequired>
+        {toElement(
+          SignInRequired({
+            children: Embed(
+              <ScreenScrollView
+                refreshControl={
+                  <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={onRefresh}
+                    tintColor={theme.colors.primary}
+                  />
+                }
+                contentView
+                contentContainerStyle={{ paddingBottom: 24 }}
+              >
+                {body}
+              </ScreenScrollView>,
+            ),
+            label: t('agora.signInRequired', { defaultValue: 'Sign in to join live rooms' }),
+            description: t('agora.signInRequiredDesc', {
+              defaultValue:
+                'Live audio conversations, and the rooms you host, appear here once you sign in.',
+            }),
+          }),
+        )}
       </Screen>
     </>
   );

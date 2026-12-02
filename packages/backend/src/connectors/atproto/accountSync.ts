@@ -31,6 +31,7 @@ import {
   claimOutboxBackfill,
   findAtprotoFollowedSyncCandidates,
   findAtprotoHistoryBackfillCandidates,
+  isAtprotoCatchUpStamp,
   resumeFollowedAtprotoHistories,
   stampAtprotoRead,
   updateOutboxBackfill,
@@ -100,20 +101,30 @@ export type AccountReadOptions = FetchPostsOptions & {
   anonymousViewer?: boolean;
 };
 
+/** What a read of an account brought back. */
+export type AccountReadResult = FetchPostsResult & {
+  /**
+   * Nothing was read: the account could not be resolved to a profile with an Oxy
+   * user. Not an empty page, so it is no completed read.
+   */
+  unread?: true;
+};
+
 /**
  * Read one author-feed page of an account: refresh its profile (so its Oxy user
  * is known and no post is orphaned), then import the page. Throws `XrpcError`
- * when the AppView cannot be read.
+ * when the AppView cannot be read, and answers `unread` when the account cannot
+ * be resolved.
  */
 export async function importAccountPosts(
   externalId: string,
   opts: AccountReadOptions = {},
-): Promise<FetchPostsResult> {
+): Promise<AccountReadResult> {
   const actor = await fetchAndUpsertAtprotoProfile(externalId);
-  if (!actor) return { posts: [] };
+  if (!actor) return { posts: [], unread: true };
   if (!actor.oxyUserId) {
     logger.warn('[atproto] fetchPosts skipped backfill without a resolved Oxy user');
-    return { posts: [] };
+    return { posts: [], unread: true };
   }
   const { posts, cursor } = await importAuthorFeed(actor, {
     limit: opts.limit,
@@ -130,8 +141,10 @@ export async function importAccountPosts(
  * enforced an account is read every `healthyPollIntervalMs` instead. Any doubt
  * about the stream keeps the 15-minute cadence. A read that comes after a longer
  * wait asks for a wider page, whatever the stream's health by then. A failed read
- * does not wait: it is retried on the short cadence, with the wide page
- * (`./failedReads`). In `shadow` the cadence is unchanged and the log says how many
+ * (the AppView, or the account's resolution) does not wait: it is retried on the
+ * short cadence, with the wide page (`./failedReads`). So is a catch-up the
+ * stream asked for, once, since the AppView may not have had its post yet. In
+ * `shadow` the cadence is unchanged and the log says how many
  * reads would have been skipped, and how many reads found a post the stream should
  * have delivered. A `shadow` read comes before a young post could be judged and
  * stores it, so there every post the read got first counts: `missed` is an upper
@@ -159,6 +172,7 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
   await mapWithConcurrency(candidates, FOLLOWED_SYNC_CONCURRENCY, async (candidate) => {
     const lastRead = candidate.lastOutboxSyncAt;
     const retrying = Boolean(failedBefore?.has(candidate.uri));
+    const catchingUp = isAtprotoCatchUpStamp(lastRead);
     const waited =
       mode === 'enforce' &&
       lastRead !== null &&
@@ -168,10 +182,11 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
     if (coveredSince && coveredSince >= pushCoveredDue) wouldWait++;
     let failed = false;
     try {
-      const { posts } = await importAccountPosts(candidate.uri, {
+      const { posts, unread } = await importAccountPosts(candidate.uri, {
         limit: waited ? pageSize : FOLLOWED_SYNC_PAGE_SIZE,
         origin: 'followed_outbox',
       });
+      failed = unread === true;
       // A post created since that read, old enough that the stream should have
       // stored it, and new to this one: push did not deliver it.
       const missedByPush = (createdAt: Date | undefined): boolean =>
@@ -184,8 +199,9 @@ export async function syncFollowedAtprotoAccounts(now: Date = new Date()): Promi
       failed = true;
       logger.debug('[atproto] followed account sync failed', { error: errorMessage(err) });
     }
-    if (mode === 'enforce' && (failed || retrying)) {
-      await recordAtprotoReadOutcome(candidate.uri, failed, now.getTime());
+    const readAgain = failed || catchingUp;
+    if (mode === 'enforce' && (readAgain || retrying)) {
+      await recordAtprotoReadOutcome(candidate.uri, readAgain, now.getTime());
     }
     // A failed read is still a finished attempt (the profile-view rule): the
     // account goes to the back of the queue instead of being retried every tick.

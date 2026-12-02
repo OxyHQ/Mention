@@ -8,8 +8,9 @@ import { getItemKey } from '@/utils/feedUtils';
 import { renderFeedRow, feedRowKey, type FeedRow } from './feedRows';
 import { recordBootMilestone } from '@/lib/webTelemetry';
 import { type FeedProps, FeedErrorBoundary, areFeedPropsEqual, useFeedCore } from './useFeedCore';
-import { NewPostsPill } from './NewPostsPill';
+import { NewPostsPill } from './NewPostsPill.bloom';
 import { useHeaderDockInset } from '@oxy.so/bloom/layout';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Estimated row height (px) before a row is measured. Post rows vary widely
 // (text-only vs. media vs. threads), so this is only the first-paint guess; the
@@ -221,11 +222,13 @@ function VirtualizedWebFeed(props: FeedProps) {
             zIndex: 1,
           }}
         >
-          <NewPostsPill
-            count={newPosts.count}
-            overflow={newPosts.overflow}
-            onPress={showNewPosts}
-          />
+          {toElement(
+            NewPostsPill({
+              count: newPosts.count,
+              overflow: newPosts.overflow,
+              onPress: showNewPosts,
+            }),
+          )}
         </div>
       ) : null}
       <VirtualList

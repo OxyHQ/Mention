@@ -1,6 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { getDb, isDbAvailable } from '../database';
-import { appendFeedItems, getAllFeedItems, setFeedItems } from '../feedQueries';
+import { appendFeedItems, getAllFeedItems, getFeedMeta, setFeedItems } from '../feedQueries';
 import { runMigrations } from '../migrations';
 import { upsertPosts } from '../postQueries';
 import { memClearAll } from '../memoryStore';
@@ -178,6 +178,23 @@ describe('SQLite feed batch writes', () => {
     setFeedItems('home', [post('')], metadata);
     expect(getAllFeedItems('home')).toEqual([]);
     expect(testDb.prepared).toEqual([]);
+  });
+
+  it.each([
+    ['SQLite', true],
+    ['the memory tables', false],
+  ])('moves a feed’s cursor on for an empty page, in %s', (_label, available) => {
+    memClearAll();
+    (isDbAvailable as jest.Mock).mockReturnValue(available);
+    setFeedItems('home', [post('a')], { ...metadata, nextCursor: 'first' });
+
+    expect(appendFeedItems('home', [], { hasMore: true, nextCursor: 'second' })).toEqual([]);
+    expect(getFeedMeta('home')).toMatchObject({ hasMore: true, nextCursor: 'second' });
+
+    appendFeedItems('home', [], { hasMore: false });
+    expect(getFeedMeta('home')).toMatchObject({ hasMore: false });
+    expect(getAllFeedItems('home').map((item) => item.id)).toEqual(['a']);
+    memClearAll();
   });
 
   it('keeps the memory path independent of SQLite statements', () => {

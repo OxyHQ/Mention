@@ -41,8 +41,10 @@ import {
 import { isOversizedApNote } from './apPostContent';
 import { isBridgeFlattenedRetweet } from './flattenedRetweet';
 import { qualityPostOfNote, screenProbationNotes } from './importAdmission';
+import type { StoredHistories } from '../../services/quality/consume/importHistory';
 import { config } from '../../config';
 import { resolveAnnouncedActivity } from './apRelay';
+import { extractMentionIds } from '@mention/shared-types/mentions';
 import { normalizeMentionIds } from '../../utils/textProcessing';
 import { createFederatedRepost } from '../shared/federatedRepost';
 import {
@@ -50,11 +52,12 @@ import {
   countImportAdmission,
   findUnrequestedAuthors,
   isImportAdmissionEnforced,
+  loadImportHistories,
   type ImportOrigin,
   PROBATION_POST_LIMIT,
   type UnrequestedImport,
 } from '../shared/admissionPolicy';
-import { holdsHostedMedia } from '../shared/originMedia';
+import { holdsHostedMedia, releaseOriginMedia } from '../shared/originMedia';
 import { enrichIngestedPosts } from '../../services/posts/postEnrichment';
 import { applyDetectedPrimaryTag } from '../../services/posts/postVariants';
 import { assertSafePublicUrl } from '@oxy.so/core/server';
@@ -247,6 +250,8 @@ interface BuiltOutboxNote {
   post: NotePost;
   activityId: string;
   record: PostRecordInput;
+  /** Set when nobody asked for this note: what it needs is not asked for either. */
+  unrequested?: UnrequestedImport;
 }
 
 /** A note no mention was resolved for (`applyMentionPlaceholders` is then a no-op). */
@@ -398,6 +403,8 @@ interface DependencyAdmission {
     authorUri: string;
     origin: ImportOrigin;
     unrequested: ReadonlySet<string>;
+    /** Read once for the whole walk (`loadImportHistories`). */
+    storedHistories: StoredHistories;
     alreadyRead: number;
     onDropped: () => void;
   };
@@ -591,6 +598,8 @@ export class OutboxSyncService {
         ? { road: 'activitypub_outbox', origin }
         : undefined;
       const listed: OriginCapture[] = [];
+      // One read for the walk, not one per status.
+      const storedHistories = await loadImportHistories(origin, nobodyAsked);
       for await (const statusUri of mastodonPublicStatusUris(actor, {
         onTotals: (objectUri, counts) => listed.push({ objectUri, counts }),
       })) {
@@ -599,6 +608,7 @@ export class OutboxSyncService {
           authorUri: actor.uri,
           origin,
           unrequested: nobodyAsked,
+          storedHistories,
           alreadyRead: read++,
           onDropped: () => {
             dropped = true;
@@ -774,11 +784,16 @@ export class OutboxSyncService {
   private admitNotes(
     actor: OutboxSyncActor,
     notes: Extract<OutboxCandidate, { kind: 'note' }>[],
-    sync: { origin: ImportOrigin; filterContent: boolean; unrequested: ReadonlySet<string> },
+    sync: {
+      origin: ImportOrigin;
+      filterContent: boolean;
+      unrequested: ReadonlySet<string>;
+      storedHistories: StoredHistories;
+    },
     stored: ReadonlyMap<string, unknown>,
   ): Extract<OutboxCandidate, { kind: 'note' }>[] {
     if (sync.filterContent) {
-      const screened = this.screenDiscoveryNotes(actor, notes, stored);
+      const screened = this.screenDiscoveryNotes(actor, notes, stored, sync.storedHistories);
       const kept = new Set(screened);
       for (const note of notes) {
         if (stored.has(note.activityId)) continue;
@@ -802,6 +817,7 @@ export class OutboxSyncService {
         unrequested: sync.unrequested.has(actor.uri)
           ? new Set(notes.map((note) => note.authorUri))
           : sync.unrequested,
+        storedHistories: sync.storedHistories,
       },
     ).map(({ candidate }) => candidate);
   }
@@ -817,6 +833,7 @@ export class OutboxSyncService {
     actor: OutboxSyncActor,
     notes: Extract<OutboxCandidate, { kind: 'note' }>[],
     stored: ReadonlyMap<string, unknown>,
+    storedHistories: StoredHistories,
   ): Extract<OutboxCandidate, { kind: 'note' }>[] {
     const mode = config.federation.discoveryAdmission;
     if (mode === 'off' || notes.length === 0) return notes;
@@ -827,6 +844,7 @@ export class OutboxSyncService {
       actor,
       judgeMode,
       (note) => !stored.has(note.activityId),
+      storedHistories,
     );
     for (const { reason, textScreen } of judgements) {
       metrics.incrementCounter('federation_import_quality_total', 1, {
@@ -1221,6 +1239,10 @@ export class OutboxSyncService {
     // One query for the whole page. The stored records also carry what the
     // mention self-heal compares against, so it needs no read of its own.
     const existing = await this.findExistingCandidates(candidates, importReason);
+    // A signed-in person opened this profile: what is held of it is asked for now.
+    if (origin === 'requested_profile') {
+      await releaseOriginMedia([...existing.values()].map((post) => post.id));
+    }
     // Whether anybody asked for this account's posts, asked once for the page.
     const nobodyAsked = await findUnrequestedAuthors(origin, [actor.uri]);
     const unrequested: UnrequestedImport | undefined = nobodyAsked.has(actor.uri)
@@ -1230,15 +1252,23 @@ export class OutboxSyncService {
     // under the retweeter's byline, are no candidates at all: both are decided
     // before the page's text is read or its mentions resolved. They still count
     // as inspected (`candidates`), so the backfill cursor moves on.
+    const offeredNotes = candidates.filter(
+      (c): c is Extract<OutboxCandidate, { kind: 'note' }> =>
+        c.kind === 'note' &&
+        !isOversizedApNote(c.note) &&
+        !isBridgeFlattenedRetweet(c.note, c.authorUri),
+    );
+    // The notes already held on these authors, when the page is one to judge.
+    const storedHistories = await loadImportHistories(
+      origin,
+      sync.filterContent || nobodyAsked.has(actor.uri)
+        ? offeredNotes.map((note) => note.authorUri)
+        : [],
+    );
     const noteCandidates = this.admitNotes(
       actor,
-      candidates.filter(
-        (c): c is Extract<OutboxCandidate, { kind: 'note' }> =>
-          c.kind === 'note' &&
-          !isOversizedApNote(c.note) &&
-          !isBridgeFlattenedRetweet(c.note, c.authorUri),
-      ),
-      { origin, filterContent: sync.filterContent, unrequested: nobodyAsked },
+      offeredNotes,
+      { origin, filterContent: sync.filterContent, unrequested: nobodyAsked, storedHistories },
       existing,
     );
     // What a note already held says about its totals; a new one's are taken
@@ -1292,10 +1322,22 @@ export class OutboxSyncService {
       actorResolutionCount: authors.size,
     });
 
-    const build = { authors, mentionsByNote, importReason, unrequested };
+    // The page's owner may be a stranger while a note on it is by somebody
+    // followed here (a community relays its members): what that note needs, its
+    // reply ancestors and the post it quotes, is asked for.
+    const strangers = unrequested
+      ? await findUnrequestedAuthors(
+          origin,
+          [...newNotes, ...copyNotes].map((c) => c.authorUri),
+        )
+      : undefined;
+    const unrequestedOf = (authorUri: string): UnrequestedImport | undefined =>
+      strangers?.has(authorUri) ? unrequested : undefined;
+
+    const build = { authors, mentionsByNote, importReason, unrequestedOf };
     const { built, pendingAuthorCount } = await this.buildOutboxNotes(newNotes, build);
     const importedPublishedAt = await this.insertOutboxNotes(built, importReason);
-    await this.linkOutboxReplies(built, unrequested);
+    await this.linkOutboxReplies(built);
     const healedMentionCount = await this.healExistingMentions(healCandidates, mentionsByNote);
     const copies = await this.buildOutboxNotes(copyNotes, {
       ...build,
@@ -1469,13 +1511,13 @@ export class OutboxSyncService {
       authors,
       mentionsByNote,
       importReason,
-      unrequested,
+      unrequestedOf,
       hostsMedia,
     }: {
       authors: Map<string, NoteAuthor | 'pending'>;
       mentionsByNote: Map<Record<string, unknown>, ResolvedInboundMentions>;
       importReason: FederationImportReason;
-      unrequested?: UnrequestedImport;
+      unrequestedOf: (authorUri: string) => UnrequestedImport | undefined;
       /** These notes' media is copied even when nobody asked for them. */
       hostsMedia?: boolean;
     },
@@ -1495,6 +1537,7 @@ export class OutboxSyncService {
         logger.info('[FedSync] skipped outbox note whose author could not be fetched');
         continue;
       }
+      const unrequested = unrequestedOf(authorUri);
       const post = await buildPostFromNote({
         note,
         activity,
@@ -1514,7 +1557,8 @@ export class OutboxSyncService {
         continue;
       }
       // A pre-assigned id, so the post-insert passes address each row directly.
-      built.push({ post, activityId, record: await notePostRecord(post, uuidv7()) });
+      const record = await notePostRecord(post, uuidv7());
+      built.push({ post, activityId, record, unrequested });
     }
     return { built, pendingAuthorCount };
   }
@@ -1596,11 +1640,8 @@ export class OutboxSyncService {
    * {@link resolveThreadLink} walks up to the ROOT, so every reply in a chain
    * shares one `threadId` whatever the insert order.
    */
-  private async linkOutboxReplies(
-    built: BuiltOutboxNote[],
-    unrequested?: UnrequestedImport,
-  ): Promise<void> {
-    for (const { post, activityId } of built) {
+  private async linkOutboxReplies(built: BuiltOutboxNote[]): Promise<void> {
+    for (const { post, activityId, unrequested } of built) {
       if (!post.inReplyToUri) continue;
       try {
         const link = await this.resolveThreadLink(post.inReplyToUri, 0, true, unrequested);
@@ -1697,6 +1738,14 @@ export class OutboxSyncService {
         hasSourceMentionLink(variant.text),
     );
     if (!addsIdentity && !repairsSourceLink) return false;
+    // A heal only adds. A mention the stored body renders and this read did not
+    // resolve (it timed out, or nobody asked for the post and the account is not
+    // held under this spelling) is never traded back for a link.
+    const rendered = new Set(variants.flatMap((variant) => extractMentionIds(variant.text)));
+    const losesMention = (stored.content.variants ?? []).some((variant) =>
+      extractMentionIds(variant.text ?? '').some((id) => !rendered.has(id)),
+    );
+    if (losesMention) return false;
     // Re-derived from the note, the primary carries the origin's declared tag
     // again; keep the language the post was classified under.
     const reconciled = applyDetectedPrimaryTag(
@@ -2153,6 +2202,7 @@ export class OutboxSyncService {
           origin: own.origin,
           unrequested: own.unrequested,
           alreadyRead: own.alreadyRead,
+          storedHistories: own.storedHistories,
         },
       ).length === 0
     ) {

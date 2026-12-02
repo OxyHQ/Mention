@@ -10,7 +10,7 @@ import { useOpenInAllo } from '../useOpenInAllo';
  */
 
 const mockShowActionMenu = jest.fn();
-jest.mock('@/components/common/ActionMenu', () => ({
+jest.mock('@/components/common/ActionMenu.bloom', () => ({
   showActionMenu: (...args: unknown[]) => mockShowActionMenu(...args),
 }));
 const mockOpenExternalLink = jest.fn().mockResolvedValue(undefined);

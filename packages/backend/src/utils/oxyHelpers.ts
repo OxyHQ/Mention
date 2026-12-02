@@ -11,7 +11,7 @@ import { extractBearerToken } from '@oxy.so/mcp';
 import { OxyPrivacyUnavailableError, type OxyClient } from './privacyHelpers';
 import { config } from '../config';
 import { logger } from './logger';
-import { getRuntimeOxyClient } from '../runtime/oxyClient';
+import { getRuntimeOxyClient, getWebShellProfileOxyClient } from '../runtime/oxyClient';
 
 const OXY_MCP_CONNECTION_VIEWER_GRAPH_PATH = '/auth/mcp/oauth/connections/viewer-graph';
 
@@ -114,6 +114,15 @@ export function createForegroundOxyProfileClient(
 /** Own service operations share the process workload identity, never a customer key. */
 export function getServiceOxyClient(): OxyServer {
   return getRuntimeOxyClient();
+}
+
+/**
+ * The same identity on the public profile page's own request queue, so a crawl
+ * of profile pages cannot fill the queue every other Oxy call waits in
+ * (`runtime/oxyClient.ts`).
+ */
+export function getWebShellProfileClient(): OxyServer {
+  return getWebShellProfileOxyClient();
 }
 
 function unwrapDataEnvelope(value: unknown): unknown {

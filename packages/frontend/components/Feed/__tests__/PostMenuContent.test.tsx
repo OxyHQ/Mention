@@ -57,6 +57,12 @@ jest.mock('@/stores/laneInvalidation', () => ({ noteLaneListsChanged: jest.fn() 
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 jest.mock('@/hooks/useCommunitiesPreview', () => ({ useCommunitiesPreview: () => true }));
+let mockOffersLess = false;
+const mockUseLessLikeThis = jest.fn((wanted: boolean) => wanted && mockOffersLess);
+jest.mock('@/hooks/useLessLikeThisAvailable', () => ({
+  useLessLikeThisAvailable: (wanted: boolean) => mockUseLessLikeThis(wanted),
+}));
+jest.mock('@/services/lessLikeThisService', () => ({ lessLikeThisService: {} }));
 let mockOperates = false;
 const mockUseOperatesAccount = jest.fn((_params: unknown) => mockOperates);
 jest.mock('@/components/Profile/hooks/useOperatesAccount', () => ({
@@ -90,13 +96,14 @@ function post(id: string, viewerState: Partial<HydratedPost['viewerState']> = {}
   } as HydratedPost;
 }
 
-function rows(viewPost: HydratedPost) {
+function rows(viewPost: HydratedPost, source?: string) {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(
       <PostMenuContent
         post={viewPost}
         isPostDetail={false}
+        source={source}
         onOpenArticle={jest.fn()}
         onInsights={jest.fn()}
       />,
@@ -107,7 +114,8 @@ function rows(viewPost: HydratedPost) {
     .map((node) => ({ label: String(node.props.children), onPress: node.props.onPress }));
 }
 
-const labels = (viewPost: HydratedPost) => rows(viewPost).map((row) => row.label);
+const labels = (viewPost: HydratedPost, source?: string) =>
+  rows(viewPost, source).map((row) => row.label);
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -117,6 +125,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockPosts.clear();
   mockOperates = false;
+  mockOffersLess = false;
   mockNoteSheets.canWrite = false;
   mockAuth = { user: { id: 'viewer-1' }, isAuthenticated: true, canUsePrivateApi: true };
 });
@@ -159,6 +168,21 @@ describe('PostMenuContent', () => {
 
     mockOperates = false;
     expect(labels(inCommunity)).not.toContain('Remove from !{{community}}');
+  });
+
+  it('offers "show less like this" on recommendation feeds alone, when it is available', () => {
+    mockOffersLess = true;
+    expect(labels(post('r'), 'for_you')).toContain('postActions.lessLikeThis');
+    for (const source of [undefined, 'following', 'author|someone|posts']) {
+      expect(labels(post('r'), source)).not.toContain('postActions.lessLikeThis');
+      expect(mockUseLessLikeThis).toHaveBeenLastCalledWith(false);
+    }
+    // The viewer's own post asks nothing.
+    labels(post('mine', { isOwner: true }), 'for_you');
+    expect(mockUseLessLikeThis).toHaveBeenLastCalledWith(false);
+
+    mockOffersLess = false;
+    expect(labels(post('r'), 'for_you')).not.toContain('postActions.lessLikeThis');
   });
 
   it('offers "Add community note" to a non-owner only when a writer is configured', () => {

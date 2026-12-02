@@ -2,7 +2,8 @@ import type React from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { PostUser } from '@mention/shared-types';
-import EngagementList from '../EngagementList';
+import { EngagementList } from '../EngagementList.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * Regression harness for the "likes/boosts list shows every engager as
@@ -59,7 +60,10 @@ jest.mock('@oxy.so/core', () => ({
 }));
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: mockPush }),
+}));
 
 const mockGetPostLikes = jest.fn();
 const mockGetPostReposts = jest.fn();
@@ -75,11 +79,27 @@ jest.mock('@oxy.so/core/logger', () => ({
   logger: { warn: jest.fn(), error: jest.fn(), info: jest.fn(), debug: jest.fn() },
 }));
 
+// A listed person nobody has resolved is drawn by `OriginPersonRow`
+// (`EngagementListOrigin.test.tsx`); its follow control needs the SDK.
+jest.mock('@/components/search/ExternalActorFollowButton', () => ({
+  ExternalActorFollowButton: () => null,
+}));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: () => null,
+}));
+
 // Header/close/loading/empty-state are chrome — render nothing.
 jest.mock('@oxy.so/bloom/screen', () => ({
+  ...jest.requireActual('@oxy.so/bloom/screen'),
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/list', () => ({
+  ...jest.requireActual('@oxy.so/bloom/list'),
   VirtualList: ({
     data,
     renderItem,
@@ -90,12 +110,24 @@ jest.mock('@oxy.so/bloom/list', () => ({
     ListEmptyComponent: React.ReactNode;
   }) => (data.length ? data.map((item) => renderItem({ item })) : ListEmptyComponent),
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
-jest.mock('@oxy.so/bloom/icons', () => ({ RiCloseLine: () => null }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiCloseLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 const mockEmptyState = jest.fn();
-jest.mock('@/components/common/EmptyState', () => ({
+jest.mock('@/components/common/EmptyState.bloom', () => ({
   EmptyState: (props: unknown) => {
     mockEmptyState(props);
     return null;
@@ -185,7 +217,7 @@ describe('EngagementList — canonical PostUser rendering', () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     await act(async () => {
       renderer = TestRenderer.create(
-        <EngagementList postId="post-1" type="reposts" onClose={jest.fn()} />,
+        toElement(EngagementList({ postId: 'post-1', type: 'reposts', onClose: jest.fn() })),
       );
     });
     await flush();
@@ -224,7 +256,7 @@ describe('EngagementList — canonical PostUser rendering', () => {
     let renderer!: TestRenderer.ReactTestRenderer;
     await act(async () => {
       renderer = TestRenderer.create(
-        <EngagementList postId="post-1" type="likes" onClose={jest.fn()} />,
+        toElement(EngagementList({ postId: 'post-1', type: 'likes', onClose: jest.fn() })),
       );
     });
     await flush();
@@ -240,7 +272,7 @@ it('retains the error and retry state instead of showing an empty list after a f
   let renderer: TestRenderer.ReactTestRenderer | undefined;
   await act(async () => {
     renderer = TestRenderer.create(
-      <EngagementList postId="failed-post" type="likes" onClose={jest.fn()} />,
+      toElement(EngagementList({ postId: 'failed-post', type: 'likes', onClose: jest.fn() })),
     );
   });
   await flush();
@@ -258,12 +290,7 @@ it('navigates through the originating panel after closing the supporting list', 
   let renderer: TestRenderer.ReactTestRenderer | undefined;
   await act(async () => {
     renderer = TestRenderer.create(
-      <EngagementList
-        postId="navigation-post"
-        type="likes"
-        onClose={onClose}
-        onNavigate={onNavigate}
-      />,
+      toElement(EngagementList({ postId: 'navigation-post', type: 'likes', onClose, onNavigate })),
     );
   });
   await flush();

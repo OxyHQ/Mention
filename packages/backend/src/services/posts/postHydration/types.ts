@@ -37,7 +37,7 @@ export interface RawPost {
    * Stage-A classification subdoc. Only the canonical multi-language array is
    * read during hydration (surfaced to the DTO as `metadata.languages`).
    */
-  postClassification?: { languages?: string[]; sensitive?: boolean };
+  postClassification?: { languages?: string[]; sensitive?: boolean; hashtagsNorm?: string[] };
   stats?: {
     likesCount?: number;
     downvotesCount?: number;

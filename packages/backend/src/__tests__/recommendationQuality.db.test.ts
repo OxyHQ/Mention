@@ -68,12 +68,19 @@ import type {
 import {
   forgetAuthorImageHistory,
   loadAuthorImageHistories,
-} from '../mtn/feed/recommendation/authorImageHistory';
+} from '../services/quality/store/accountHistory';
 import { matchesViewerInterests } from '../mtn/feed/engine/filters';
 import { gatherAffinityLane } from '../mtn/feed/feeds/forYouCandidateSources';
 import { userPreferenceService } from '../services/feed/UserPreferenceService';
 import { loadUserBehavior } from '../db/userProfile/userBehaviorRepository';
 import { userBehaviors } from '../db/schema/userProfile';
+import { config } from '../config';
+import { accountQuality, postQuality } from '../db/schema/quality';
+import { accountNoteWriter } from '../services/quality/store/accountNoteStore';
+import {
+  postVerdictWriter,
+  resetPostVerdictStore,
+} from '../services/quality/store/postVerdictStore';
 import { metrics } from '../utils/metrics';
 import { clearPostScope, postScope, seedPost, seedPosts } from './helpers/postFixtures';
 
@@ -611,6 +618,73 @@ describe('a scored discovery page', () => {
     }
     expect([...served].sort()).toEqual([...good].sort());
     for (const id of junk) expect(served).not.toContain(id);
+  });
+});
+
+describe('what the screen records', () => {
+  const store = config.quality as unknown as { store: 'off' | 'shadow' };
+
+  afterEach(async () => {
+    store.store = 'off';
+    await getDb()
+      .delete(accountQuality)
+      .where(inArray(accountQuality.oxyUserId, [FARM, ARTIST]));
+  });
+
+  /** A page of strangers, and what the store held once its writers ran. */
+  async function screened(mode: 'off' | 'shadow') {
+    store.store = mode;
+    accountNoteWriter.reset();
+    postVerdictWriter.reset();
+    const farm = await farmPosts();
+    const [drawing] = await artistPosts();
+    const [stuffed, good] = await seed([
+      text('look #one #two #three', author('stuffer')),
+      text(prose(), author('good')),
+    ]);
+    pool = [farm[0], drawing, stuffed, good];
+    forgetAuthorImageHistory([FARM, ARTIST]);
+    resetPostVerdictStore(pool);
+
+    const served = ids(await page(popularFeed, anonymous, 4));
+    await accountNoteWriter.flush();
+    await postVerdictWriter.flush();
+
+    const verdictRows = await getDb()
+      .select({ postId: postQuality.postId, reason: postQuality.reason })
+      .from(postQuality)
+      .where(inArray(postQuality.postId, pool));
+    const noteRows = await getDb()
+      .select({ oxyUserId: accountQuality.oxyUserId, junk: accountQuality.junk })
+      .from(accountQuality)
+      .where(inArray(accountQuality.oxyUserId, [FARM, ARTIST]));
+    return { served, expected: [drawing, good], farm: farm[0], stuffed, verdictRows, noteRows };
+  }
+
+  it('serves the same page and writes nothing with the store off', async () => {
+    const { served, expected, verdictRows, noteRows } = await screened('off');
+    expect(served).toEqual(expected);
+    expect(verdictRows).toEqual([]);
+    expect(noteRows).toEqual([]);
+  });
+
+  it('serves the same page in shadow, and keeps the rejected posts and the notes', async () => {
+    const { served, expected, farm, stuffed, verdictRows, noteRows } = await screened('shadow');
+    expect(served).toEqual(expected);
+    expect(verdictRows).toHaveLength(2);
+    expect(verdictRows).toEqual(
+      expect.arrayContaining([
+        { postId: farm, reason: 'image_farm' },
+        { postId: stuffed, reason: 'hashtag_stuffing' },
+      ]),
+    );
+    // The artist's seven originals reach the sample too; nothing weighs against them.
+    expect(noteRows).toEqual(
+      expect.arrayContaining([
+        { oxyUserId: FARM, junk: 6 },
+        { oxyUserId: ARTIST, junk: 0 },
+      ]),
+    );
   });
 });
 

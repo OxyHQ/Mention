@@ -115,8 +115,12 @@ interface StoredAnonFeed {
 }
 
 class AnonFeedCache {
-  /** v3: entries are {@link StoredAnonFeed} (entry + build time), kept past their freshness. */
-  private readonly KEY_PREFIX = 'anonfeed:v3:';
+  /**
+   * v4: pages are gated on the effective sensitivity of every post they render,
+   * so a page built before that gate is never served. Entries are
+   * {@link StoredAnonFeed} (entry + build time), kept past their freshness.
+   */
+  private readonly KEY_PREFIX = 'anonfeed:v4:';
 
   /**
    * Build a collision-free cache key. Distinct filters/sort/cursor/limit/languages

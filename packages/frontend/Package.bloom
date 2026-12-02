@@ -5,7 +5,7 @@ let package = Package(
   name: "Mention",
   platforms: [.iOS(17), .android(26), .web],
   dependencies: [
-    .package("Bloom", from: "23.11.1"),
+    .package("Bloom", from: "23.13.0"),
   ],
   targets: [
     .app("Mention", path: "."),

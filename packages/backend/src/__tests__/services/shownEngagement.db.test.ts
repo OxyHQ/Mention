@@ -55,7 +55,8 @@ vi.mock('../../services/moderation/crowdSourceClient', () => ({
 import { eq } from 'drizzle-orm';
 import { likePost, unlikePost } from '../../controllers/posts/likes';
 import { config } from '../../config';
-import { loadPostRecord } from '../../db/posts/postRepository';
+import * as originRepository from '../../db/posts/originEngagementRepository';
+import { loadPostRecord, readPostCounters } from '../../db/posts/postRepository';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { likes, postOriginEngagement } from '../../db/schema/engagement';
 import { posts } from '../../db/schema/posts';
@@ -269,6 +270,34 @@ describe('what a reader is shown', () => {
       .from(posts)
       .where(eq(posts.id, postId));
     expect(row).toEqual({ likes: 3, replies: 1 });
+  });
+});
+
+describe('what a broadcast reads', () => {
+  it('reads no origin row for a post written here, and one for an imported one', async () => {
+    const reads = vi.spyOn(originRepository, 'readOriginRows');
+    const native = await seedPost(scope, { oxyUserId: AUTHOR });
+    await vote(likePost, native.id, 1);
+    await vi.waitFor(() => expect(state.emitted.length).toBeGreaterThan(0));
+    expect(reads).not.toHaveBeenCalled();
+    for (const [boosts, imported] of [
+      [1, (await readPostCounters(native.id))?.imported],
+      [0, false],
+    ] as const) {
+      await broadcastPostEngagement({
+        event: POST_ENGAGEMENT_EVENTS.REPOSTED,
+        postId: native.id,
+        counts: { boosts },
+        imported,
+      });
+    }
+    expect(reads).not.toHaveBeenCalled();
+
+    const mirrored = await imported({ likes: 1 }, { likes: 9 });
+    expect((await readPostCounters(mirrored))?.imported).toBe(true);
+    await act(likePost, mirrored, 1);
+    expect(reads).toHaveBeenCalled();
+    reads.mockRestore();
   });
 });
 

@@ -25,7 +25,7 @@ import UserName from '../UserName';
 import { LinkifiedText } from '../common/LinkifiedText';
 import { ProfileHoverCard } from '../ProfileHoverCard';
 import { AccountBadge } from '@/components/AccountBadge';
-import CollabAcceptSheet from '@/components/Compose/CollabAcceptSheet';
+import { CollabAcceptSheet } from '@/components/Compose/CollabAcceptSheet.bloom';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { getDescriptor } from './notificationDescriptors';
@@ -35,10 +35,11 @@ import { useKnownIdentitySet, type IdentityUpdate } from '@/stores/identityUpdat
 import type { GroupedNotification } from '@/utils/groupNotifications';
 import type { NotificationIntent } from '@/types/notificationIntent';
 import { normalizeApiError } from '@/utils/apiError';
+import { isPostWarned } from '@/utils/postWarning';
 import { POST_ITEM_SPACING } from '@/styles/shared';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { presentCancelableSheet } from '@/utils/sheet';
-import { showCancelableActionMenu } from '@/components/common/ActionMenu';
+import { showCancelableActionMenu } from '@/components/common/ActionMenu.bloom';
 import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
 import type { OwnNotificationSurface } from '@/hooks/useOwnedNotificationSurfaces';
 import { feedService } from '@/services/feedService';
@@ -48,6 +49,8 @@ import { cn } from '@/lib/utils';
 import { createLogger } from '@oxy.so/core/logger';
 import { useStorePost } from '@/hooks/useStorePost';
 import { useImageTransition } from '@/hooks/useImageTransition';
+import { trustScoreOf } from '@/utils/trustScore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('NotificationItem');
 
@@ -93,7 +96,7 @@ interface ResolvedActor {
   /** Normalized handle (no leading `@`) for profile routing + the muted line. */
   handle?: string;
   avatar?: string | null;
-  verified: boolean;
+  trustScore?: number;
   isFederated: boolean;
   /** Oxy account kind, so a channel actor carries the channel marker. */
   kind?: PostUser['kind'];
@@ -116,7 +119,7 @@ type CachedIdentity = Partial<
     | 'username'
     | 'name'
     | 'avatar'
-    | 'verified'
+    | 'trustScore'
     | 'isFederated'
     | 'instance'
     | 'federation'
@@ -147,14 +150,14 @@ function normalizedHandle(
  * fields win — restoring the proven fallback the old row had via the prewarmed
  * user cache — with the raw actor as the floor.
  */
-function isOptional(value: unknown, type: 'boolean' | 'string' | 'object'): boolean {
+function isOptional(value: unknown, type: 'boolean' | 'string' | 'object' | 'number'): boolean {
   return value === undefined || value === null || typeof value === type;
 }
 
 /** Whether a held record's loosely typed fields are what this row reads them as. */
 function isCachedIdentity(record: HeldUser): record is HeldUser & CachedIdentity {
   return (
-    isOptional(record.verified, 'boolean') &&
+    isOptional(record.trustScore, 'number') &&
     isOptional(record.isFederated, 'boolean') &&
     isOptional(record.instance, 'string') &&
     isOptional(record.federation, 'object') &&
@@ -201,7 +204,7 @@ function mergeActor(
     username,
     handle: normalizedHandle(username, cached),
     avatar: cached?.avatar ?? actor?.avatar ?? undefined,
-    verified: cached?.verified === true,
+    trustScore: trustScoreOf(cached),
     isFederated: cached?.isFederated === true,
     kind: cached?.kind ?? actor?.kind,
     character: cached && Object.hasOwn(cached, 'character') ? cached.character : actor?.character,
@@ -525,8 +528,9 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
   // the notification (the backend embeds a hydrated post for `type:'post'`) —
   // it complements the text preview rather than replacing it. No extra fetch.
   const thumbnailUrl = useMemo(() => {
-    const source = isCollabInvite ? collabPost?.content : item.leadNotification.post?.content;
-    return postThumbnailUrl(source);
+    const source = isCollabInvite ? collabPost : item.leadNotification.post;
+    // A warned post gets no chip: the row has no way to cover it.
+    return isPostWarned(source) ? undefined : postThumbnailUrl(source?.content);
   }, [item.leadNotification.post, isCollabInvite, collabPost]);
 
   const handlePress = useCallback(() => {
@@ -703,20 +707,22 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
       presentCancelableSheet(
         (surface) => (
           <OwnedSurfaceContent signal={signal}>
-            <CollabAcceptSheet
-              inviter={inviter}
-              onAccept={async () => {
-                if (signal.aborted) return;
-                if (!isCurrentIntent(intent)) return surface.dismiss();
-                if ((await runAccept(intent)) || !isCurrentIntent(intent)) surface.dismiss();
-              }}
-              onDecline={async () => {
-                if (signal.aborted) return;
-                if (!isCurrentIntent(intent)) return surface.dismiss();
-                if ((await runDecline(intent)) || !isCurrentIntent(intent)) surface.dismiss();
-              }}
-              onClose={() => surface.dismiss()}
-            />
+            {toElement(
+              CollabAcceptSheet({
+                inviter,
+                onAccept: async () => {
+                  if (signal.aborted) return;
+                  if (!isCurrentIntent(intent)) return surface.dismiss();
+                  if ((await runAccept(intent)) || !isCurrentIntent(intent)) surface.dismiss();
+                },
+                onDecline: async () => {
+                  if (signal.aborted) return;
+                  if (!isCurrentIntent(intent)) return surface.dismiss();
+                  if ((await runDecline(intent)) || !isCurrentIntent(intent)) surface.dismiss();
+                },
+                onClose: () => surface.dismiss(),
+              }),
+            )}
           </OwnedSurfaceContent>
         ),
         { signal, onClosed },
@@ -747,7 +753,7 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
           <View className="flex-row items-end flex-shrink min-w-0">
             <UserName
               name={bylineName}
-              verified={isSingleActor && resolvedPrimary.verified}
+              trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
               style={{ container: { flexShrink: 0 } }}
             />
             {showHandleLine ? (

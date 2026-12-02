@@ -23,7 +23,7 @@
  */
 
 import { and, asc, count, desc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
-import { getDb, type DatabaseOrTransaction } from '../postgres';
+import { getDb, type DatabaseOrTransaction, type Transaction } from '../postgres';
 import { chronoKeyset, decodeChronoCursor, encodeChronoCursor } from '../../utils/chronoCursor';
 import {
   type MODERATION_ENFORCEMENT_ACTIONS,
@@ -293,6 +293,22 @@ export async function findReportsForCase(
     })
     .from(reports)
     .where(eq(reports.crowdSourceCaseId, caseId));
+}
+
+/**
+ * The decision revisions held by a case's reports, with those rows locked until
+ * the transaction ends: whoever writes from a decision after
+ * {@link applyDecisionToReport} learns here whether a newer one has landed.
+ * Read off `reports_case_id_idx`, locked in id order.
+ */
+export async function lockCaseRevisions(caseId: string, tx: Transaction): Promise<number[]> {
+  const rows = await tx
+    .select({ revision: reports.decisionRevision })
+    .from(reports)
+    .where(eq(reports.crowdSourceCaseId, caseId))
+    .orderBy(asc(reports.id))
+    .for('update');
+  return rows.flatMap((row) => (row.revision === null ? [] : [row.revision]));
 }
 
 /**

@@ -25,6 +25,7 @@ import {
 } from '../shared/upstreamPostKey';
 import { absorbTransportCopy, transportCopyFacts } from '../shared/transportCopies';
 import { findRecordedTransportCopies } from '../../db/posts/postTransportCopyRepository';
+import { releaseOriginMedia } from '../shared/originMedia';
 import { toStoredContent } from '../../services/posts/postVariants';
 import {
   linkPreviewKey,
@@ -54,12 +55,14 @@ import {
 import { clampFutureDate } from '../../utils/ingestTimestamp';
 import { typeIsRepost } from '../../utils/repostType';
 import { computeDeterministicScores } from '../../services/moderation/contentClassification/spamQuality';
+import { normalizePostHashtags } from '../../utils/textProcessing';
 import type { QualityPost } from '../../services/quality/judge';
 import {
   admitImports,
   countImportAdmission,
   findUnrequestedAuthors,
   isImportAdmissionEnforced,
+  loadImportHistories,
   type ImportOrigin,
   resolveMentionAccount,
   type UnrequestedImport,
@@ -1083,11 +1086,16 @@ async function resolvePdsEndpoints(dids: readonly string[]): Promise<Map<string,
   return map;
 }
 
-/** A post view as the quality judge reads it: the post it would be stored as. */
+/**
+ * A post view as the quality judge reads it. Closing hashtag lines are off the
+ * body, as every write leaves them (`normalizePostHashtags`, the rule
+ * `toStoredContent` applies), while the spam score still counts every tag. A
+ * mention stays the handle the author typed: no account is resolved yet.
+ */
 function qualityPostOfView(view: AtprotoPostView, did: string): QualityPost {
   const post = mapPostViewToNormalizedPost(view, did);
   if (!post) throw new Error('unreadable post view');
-  const body = post.text ?? '';
+  const { content: body, hashtags } = normalizePostHashtags(post.text, post.hashtags);
   // Without the author's PDS a video maps to its poster; it is still a video.
   const video = embedsVideo(view);
   const media = post.media ?? [];
@@ -1096,8 +1104,7 @@ function qualityPostOfView(view: AtprotoPostView, did: string): QualityPost {
     structured: false,
     hasImage: !video && media.some((item) => item.type === 'image'),
     hasVideo: video || media.some((item) => item.type !== 'image'),
-    spamScore: computeDeterministicScores(body, post.hashtags?.length ?? 0, { isFederated: true })
-      .spam,
+    spamScore: computeDeterministicScores(body, hashtags.length, { isFederated: true }).spam,
     // Any embed counts, including one this server cannot show.
     hasOtherContent: view.embed !== undefined || view.record?.embed !== undefined,
   };
@@ -1109,6 +1116,33 @@ function referencedUris(view: AtprotoPostView): string[] {
   return [parent?.uri, root?.uri, quotedPostUri(view)].filter(
     (uri): uri is string => typeof uri === 'string',
   );
+}
+
+/**
+ * The refused posts of a batch that something it imports needs, each after the
+ * ones it needs itself. A refused post that is kept this way keeps its own
+ * parent and quote, as it did when it was one of the batch's own: `needed` grows
+ * by what each of them references.
+ */
+function neededRefusedPosts<T extends { uri: string; view: AtprotoPostView }>(
+  refused: readonly T[],
+  needed: Set<string>,
+): T[] {
+  const byUri = new Map(refused.map((candidate) => [candidate.uri, candidate]));
+  const kept: T[] = [];
+  const visited = new Set<string>();
+  const keep = (uri: string): void => {
+    const candidate = byUri.get(uri);
+    if (!candidate || visited.has(uri)) return;
+    visited.add(uri);
+    for (const referenced of referencedUris(candidate.view)) {
+      needed.add(referenced);
+      keep(referenced);
+    }
+    kept.push(candidate);
+  };
+  for (const uri of [...needed]) keep(uri);
+  return kept;
 }
 
 /**
@@ -1184,6 +1218,10 @@ async function importPostViewBatch(
     offered.set(uri, { uri, did, view: view as AtprotoPostView });
   }
   const seen = await findPostsByFederatedObjects([...offered.keys()]);
+  // A signed-in person asked for these: what is held of them is asked for now.
+  if (!options.asContext && options.origin === 'requested_profile') {
+    await releaseOriginMedia([...seen.values()].map((post) => post.id));
+  }
 
   let candidates = [...offered.values()];
   // Whether nobody asked for one of the batch's posts: what its mentions answer to.
@@ -1208,6 +1246,7 @@ async function importPostViewBatch(
     const nobodyAsked: UnrequestedImport | undefined =
       unrequested.size > 0 ? { road: 'atproto', origin } : undefined;
     unrequestedOf = ({ did }) => (unrequested.has(did) ? nobodyAsked : undefined);
+    const storedHistories = await loadImportHistories(origin, unrequested);
     candidates = admitImports(
       candidates.map((candidate) => ({
         ...candidate,
@@ -1216,31 +1255,42 @@ async function importPostViewBatch(
         isReply: candidate.view.record?.reply !== undefined,
         read: () => qualityPostOfView(candidate.view, candidate.did),
       })),
-      { road: 'atproto', origin, unrequested, alreadyRead: options.alreadyRead },
+      {
+        road: 'atproto',
+        origin,
+        unrequested,
+        alreadyRead: options.alreadyRead,
+        storedHistories,
+      },
     ).slice();
 
     const reposted = reader?.reposted ?? new Set<string>();
     const needed = new Set([...reposted, ...candidates.flatMap((c) => referencedUris(c.view))]);
     const admitted = new Set(candidates.map((candidate) => candidate.uri));
     const refused = [...offered.values()].filter((candidate) => !admitted.has(candidate.uri));
+    const kept = neededRefusedPosts(refused, needed);
     // Context only a refused post needed is not imported for it.
     const orphaned = new Set(
       refused
         .flatMap((candidate) => referencedUris(candidate.view))
         .filter((uri) => !needed.has(uri)),
     );
+    const keptUris = new Set(kept.map((candidate) => candidate.uri));
     const context = [
-      ...(options.context ?? []),
-      ...candidates.map((candidate) => quotedPostView(candidate.view.embed)),
+      // A kept post is taken from the list below, which orders it after what it needs.
+      ...(options.context ?? []).filter((view) => !keptUris.has(view?.uri ?? '')),
+      ...[...candidates, ...kept].map((candidate) => quotedPostView(candidate.view.embed)),
       // A refused post another one needs is that post's context, which passes.
-      ...refused.map((candidate) => candidate.view),
+      ...kept.map((candidate) => candidate.view),
     ].filter((view) => {
       const uri = view?.uri;
       if (typeof uri !== 'string' || admitted.has(uri)) return false;
       return offered.has(uri) ? needed.has(uri) : !orphaned.has(uri);
     });
     if (context.length > 0) {
-      const quoted = new Set(candidates.map((candidate) => quotedPostUri(candidate.view)));
+      const quoted = new Set(
+        [...candidates, ...kept].map((candidate) => quotedPostUri(candidate.view)),
+      );
       // What somebody asked for needs, for its mentions, is asked for too.
       const asked = new Set([
         ...(reader && !unrequested.has(reader.did) ? reposted : []),
@@ -1248,6 +1298,11 @@ async function importPostViewBatch(
           .filter((candidate) => !unrequested.has(candidate.did))
           .flatMap((candidate) => referencedUris(candidate.view)),
       ]);
+      // Referrers first, so what an asked-for kept post needs is asked for too.
+      for (const candidate of [...kept].reverse()) {
+        if (!asked.has(candidate.uri)) continue;
+        for (const uri of referencedUris(candidate.view)) asked.add(uri);
+      }
       await importPostViewBatch(context, {
         origin,
         authors: options.authors,

@@ -91,6 +91,20 @@ export interface IsolatedDatabaseFile {
 
 export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
   {
+    path: 'src/__tests__/services/topicObservationReporter.test.ts',
+    jobEntryPoint: 'TopicObservationReporter',
+    reason:
+      'Reads the LATEST trend batch of the whole table, and replaces the table to seed it, so ' +
+      'a shared database would exchange batches between this file and the trending suites.',
+  },
+  {
+    path: 'src/__tests__/scripts/reportFollowDivergence.test.ts',
+    jobEntryPoint: 'reportFollowDivergence',
+    reason:
+      'Counts every outbound follow row in the database against Oxy, so another ' +
+      "file's follows would be part of the counts this file asserts.",
+  },
+  {
     path: 'src/__tests__/scripts/pruneFederatedRetention.test.ts',
     jobEntryPoint: 'pruneFederatedRetention',
     reason:
@@ -532,6 +546,13 @@ export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
     reason:
       'Counts distinct authors and posts across the whole `posts` table; its exact author and ' +
       "post counts include any row another file's fixture inserted.",
+  },
+  {
+    path: 'src/__tests__/qualityStore.db.test.ts',
+    jobEntryPoint: 'AccountQualityReviewJob',
+    reason:
+      'Reads again, rewrites and removes whichever account notes are oldest and due in the ' +
+      "whole table, and counts the rows left, so another file's notes would move both.",
   },
 ];
 

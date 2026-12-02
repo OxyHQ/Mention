@@ -1,6 +1,7 @@
 import { registrableApex } from '@oxy.so/core/server';
 import { isSameFederationHost } from '@oxy.so/federation';
 import { config } from '../../config';
+import { canonicalHost } from '../../utils/federation/canonicalHost';
 
 /**
  * WHICH HOSTS PUBLISH OUR OWN USERS.
@@ -91,11 +92,12 @@ export const OWN_DOMAINS: readonly string[] = [
 /**
  * Whether a host is one of {@link OWN_DOMAINS}, compared the way the federation
  * engine's domain policy compares hosts ({@link isSameFederationHost}: case and
- * one leading `www.` ignored). The one spelling of "is this host ours" — an acct
+ * one leading `www.` ignored), after {@link canonicalHost}. The one spelling of "is this host ours" — an acct
  * domain, a mention's domain and an actor URI's host all ask it.
  */
 export function isOwnDomain(host: string): boolean {
-  return OWN_DOMAINS.some((own) => isSameFederationHost(own, host));
+  const reached = canonicalHost(host);
+  return OWN_DOMAINS.some((own) => isSameFederationHost(own, reached));
 }
 
 /** Whether an actor URI is on one of our own hosts — one of our users. */

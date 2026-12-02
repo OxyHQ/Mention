@@ -20,12 +20,14 @@ import { type FeedFilters, feedReceivesOwnNewPost, shallowFiltersEqual } from '@
 import { resolveFeedDescriptor, useFeedImpressionTracker } from '@/utils/feedTelemetry';
 import { classifyFeedFailure, logFeedFailure } from '@/utils/feedRetry';
 import { FeedHeader } from './FeedHeader';
-import { FeedFooter } from './FeedFooter';
-import { FeedEmptyState } from './FeedEmptyState';
+import { FeedFooter } from './FeedFooter.bloom';
+import { FeedEmptyState } from './FeedEmptyState.bloom';
+import { useAdvancePastEmptyPages } from '@/hooks/useAdvancePastEmptyPages';
 import { useHoldForLeading } from './holdForLeading';
 import { type FeedRow, buildFeedRows } from './feedRows';
 import { boundFeedRows, canAutoLoadFeed, showsCaughtUp } from './feedPaging';
 import { useAgeProtections } from '@/hooks/useAgeProtections';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * EVERYTHING A FEED IS, except how it scrolls.
@@ -183,6 +185,15 @@ export function useFeedCore(props: FeedProps) {
     [allFeedRows, previewLimit],
   );
 
+  useAdvancePastEmptyPages({
+    feedKey: feedState.feedScrollKey,
+    empty: allFeedRows.length === 0,
+    hasMore: previewLimit === undefined && feedState.hasMore,
+    isLoading: feedState.isLoading,
+    failed: Boolean(feedState.error),
+    loadMore: feedLoadMore,
+  });
+
   const holdForLeading = useHoldForLeading(
     merged.leadingPending,
     feedRows.length > 0 || !feedState.isLoading,
@@ -190,8 +201,8 @@ export function useFeedCore(props: FeedProps) {
 
   // Infinite scroll for everyone, anonymous included. An anonymous reader is
   // never prompted to sign in by scrolling: `signIn()` opens the SDK sheet, and
-  // opening it from here hijacked public browse one fling in (#1272). The
-  // footer's tap is the only sign-in affordance. A bounded preview never pages.
+  // opening it from here hijacked public browse one fling in (#1272).
+  // A bounded preview never pages.
   //
   // The one exception is a minor's account (oxy ADR 0068): its feed loads on
   // request. This handler is the list's end-reached trigger, so it does nothing
@@ -287,12 +298,7 @@ export function useFeedCore(props: FeedProps) {
     !feedState.isLoading &&
     !feedState.error &&
     showsCaughtUp(feedDescriptor);
-  const showFooter =
-    isLoadingMore ||
-    loadMoreFailed ||
-    offersLoadMore ||
-    caughtUp ||
-    (!isAuthenticated && presentedRows.length > 0);
+  const showFooter = isLoadingMore || loadMoreFailed || offersLoadMore || caughtUp;
 
   const { listHeaderComponent, showComposeButton, onComposePress, hideHeader } = merged;
   const header = useMemo(
@@ -309,18 +315,19 @@ export function useFeedCore(props: FeedProps) {
 
   const isThread = type === 'replies' && Boolean(filters?.parentPostId || filters?.postId);
   const emptyState = useMemo(
-    () => (
-      <FeedEmptyState
-        isLoading={feedState.isLoading || holdForLeading}
-        error={feedState.error}
-        errorKind={feedState.errorKind}
-        hasItems={Boolean(merged.listLeadingComponent) && !holdForLeading}
-        type={type}
-        onRetry={handleRetry}
-        pending={feedState.pending}
-        isThread={isThread}
-      />
-    ),
+    () =>
+      toElement(
+        FeedEmptyState({
+          isLoading: feedState.isLoading || holdForLeading,
+          error: feedState.error,
+          errorKind: feedState.errorKind,
+          hasItems: Boolean(merged.listLeadingComponent) && !holdForLeading,
+          type,
+          onRetry: handleRetry,
+          pending: feedState.pending,
+          isThread,
+        }),
+      ),
     [
       feedState.isLoading,
       holdForLeading,
@@ -338,17 +345,19 @@ export function useFeedCore(props: FeedProps) {
   const hasPresentedRows = presentedRows.length > 0;
   const footer = useMemo(
     () =>
-      showFooter ? (
-        <FeedFooter
-          hasMore={footerHasMore}
-          isLoadingMore={isLoadingMore}
-          hasItems={hasPresentedRows}
-          loadFailed={loadMoreFailed}
-          onRetryLoadMore={feedLoadMore}
-          loadOnRequest={offersLoadMore}
-          caughtUp={caughtUp}
-        />
-      ) : null,
+      showFooter
+        ? toElement(
+            FeedFooter({
+              hasMore: footerHasMore,
+              isLoadingMore,
+              hasItems: hasPresentedRows,
+              loadFailed: loadMoreFailed,
+              onRetryLoadMore: feedLoadMore,
+              loadOnRequest: offersLoadMore,
+              caughtUp,
+            }),
+          )
+        : null,
     [
       showFooter,
       footerHasMore,

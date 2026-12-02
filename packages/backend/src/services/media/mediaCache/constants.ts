@@ -76,22 +76,62 @@ export const MEDIA_CACHE_WORKER_CONCURRENCY = 3;
 export const MEDIA_CACHE_WORKER_INTERVAL_MS = 60 * MS_PER_SECOND;
 
 /**
- * Max cached+idle entries evicted from S3 per eviction-job run.
+ * Max cached+idle entries one eviction-job run selects and evicts
+ * (`FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE`, default 500).
  *
- * With the interval below this is 1,200 an hour. It was 50 an hour, while the
- * worker cached about 250 an hour (oxy-api logs, 2026-11-28: 252 cache uploads
- * against 51 cache deletes in the same hour), so the 30-day idle TTL could
- * never catch up and the cache only grew. A run stays under oxy-api's
- * 240-a-minute cache-delete limit, and a spent budget stops the sweep cleanly
- * (`evictionJob.ts`). The query walks `federated_media_cache_state_accessed_idx`.
+ * History: 50 an hour while the worker cached about 250 an hour (oxy-api logs,
+ * 2026-11-28: 252 cache uploads against 51 cache deletes in the same hour), so
+ * the 30-day idle TTL could never catch up and the cache only grew; then 200
+ * every 10 minutes (#2059). The default is now 500 every 10 minutes, up to
+ * 3,000 an hour, which is what drains the backlog — and since Oxy's retention
+ * no longer expires cache files by age (it removes only the ones Mention does
+ * not hold, `routes/oxyFileEvents.routes.ts`), this job is the one thing that
+ * shrinks the cache.
+ *
+ * The run is PACED, not bursted ({@link MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE}),
+ * stops on the write-budget cooldown, and stops at
+ * {@link MEDIA_CACHE_EVICTION_RUN_BUDGET_MS}. Its database work is bounded: one
+ * select through `federated_media_cache_state_accessed_idx`, then per entry one
+ * short transaction (its files' advisory locks, one update, one indexed holders
+ * lookup per holder kind), {@link MEDIA_CACHE_EVICTION_CONCURRENCY} at a time.
  */
-export const MEDIA_CACHE_EVICTION_BATCH_SIZE = 200;
+export const MEDIA_CACHE_EVICTION_BATCH_SIZE = config.federation.mediaCacheEviction.batchSize;
 
-/** Concurrent Oxy deletes within one eviction run. */
+/** Concurrent Oxy deletes within one eviction run (the pace below still bounds the rate). */
 export const MEDIA_CACHE_EVICTION_CONCURRENCY = 3;
 
-/** How often the eviction job sweeps for idle cached entries. */
-export const MEDIA_CACHE_EVICTION_INTERVAL_MS = 10 * SECONDS_PER_MINUTE * MS_PER_SECOND;
+/**
+ * How often the eviction job sweeps for idle cached entries
+ * (`FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS`, default 10 minutes).
+ */
+export const MEDIA_CACHE_EVICTION_INTERVAL_MS = config.federation.mediaCacheEviction.intervalMs;
+
+/**
+ * The eviction job's delete pace (`FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE`,
+ * default 120). Oxy allows 240 cache deletes a minute per application
+ * (`CACHE_DELETE_MAX_PER_MINUTE`) and the GIF library move and the worker's
+ * cleanups share that budget, so the default spends half of it. At 120 a minute
+ * a full default run (500 entries, a video's poster is a second delete) takes
+ * four to eight minutes.
+ */
+export const MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE =
+  config.federation.mediaCacheEviction.deletesPerMinute;
+
+/**
+ * A run stops starting new deletes after this long — 80 % of the interval — so
+ * one run never overlaps the next tick (which may land on another task, where
+ * the in-process overlap guard cannot see it).
+ */
+export const MEDIA_CACHE_EVICTION_RUN_BUDGET_MS = Math.floor(
+  MEDIA_CACHE_EVICTION_INTERVAL_MS * 0.8,
+);
+
+/**
+ * OFF SWITCH for the eviction job alone (`FEDERATION_MEDIA_CACHE_EVICTION_ENABLED`,
+ * default on). `FEDERATION_MEDIA_CACHE_WRITE_ENABLED=false` (below) turns the whole
+ * cache off, eviction included.
+ */
+export const MEDIA_CACHE_EVICTION_ENABLED = config.federation.mediaCacheEviction.enabled;
 
 /**
  * MASTER ENABLE FLAG for the write side of the cache (worker + eviction).

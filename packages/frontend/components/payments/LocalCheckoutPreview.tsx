@@ -8,9 +8,7 @@ import {
 } from '@/lib/payments/merchantInstallmentPreview';
 import { useCheckoutFeedback } from '@/hooks/useCheckoutFeedback';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
-import { useSticker } from '@oxy.so/stickers/react';
-import { EmptyStateSticker } from '@/components/common/EmptyStateSticker';
-import { EMPTY_STATE_STICKERS } from '@/lib/stickers';
+import { EmptyState, EmptyStateArt } from '@/components/common/EmptyState.bloom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Image as ShapeImage } from '@oxy.so/bloom/shapes';
@@ -35,7 +33,8 @@ import type {
   CheckoutScenario,
   PreviewOutcome,
 } from '@/lib/payments/checkoutPreview';
-import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry';
+import { LocalCheckoutCardEntry } from './LocalCheckoutCardEntry.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Local memory-only adapter. This file deliberately has no payment, storage or entitlement APIs. */
 export function LocalCheckoutPreview({
@@ -60,9 +59,6 @@ export function LocalCheckoutPreview({
   merchantInstallmentPreferences?: MerchantInstallmentPreferences;
   previewInstallmentDecision?: 'available' | 'pending' | 'rejected' | 'unavailable';
 } & CheckoutAuthorization) {
-  // Warm the shared catalogue cache while reviewing; completion never waits for artwork.
-  useSticker(EMPTY_STATE_STICKERS.checkoutSuccess);
-  useSticker(EMPTY_STATE_STICKERS.checkoutFailure);
   const { offer, loading, failed } = usePlusOffer(cadence);
   const [reviewedOffer, setReviewedOffer] = useState(offer);
   useEffect(() => {
@@ -242,13 +238,19 @@ export function LocalCheckoutPreview({
   if (!displayOffer?.price && scenario !== 'physical')
     return (
       <Dialog open onClose={close} placement="bottom" detached panelStyle={{ maxWidth: 540 }}>
-        <View style={{ padding: 20, gap: 16 }}>
-          <Text>
-            {t(
-              loading ? 'common.loading' : failed ? 'plus.payment.failed' : 'plus.payment.notReady',
-            )}
-          </Text>
-        </View>
+        {loading ? (
+          <View style={{ padding: 20 }}>
+            <Text>{t('common.loading')}</Text>
+          </View>
+        ) : (
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: failed ? 'unavailable' : 'commerce',
+              title: t(failed ? 'plus.payment.failed' : 'plus.payment.notReady'),
+            }),
+          )
+        )}
       </Dialog>
     );
   const price = displayOffer?.price;
@@ -728,11 +730,11 @@ export function LocalCheckoutPreview({
           : undefined
       }
       resultIllustration={
-        step === 'success' ? (
-          <EmptyStateSticker name="checkoutSuccess" />
-        ) : step === 'failure' ? (
-          <EmptyStateSticker name="checkoutFailure" />
-        ) : undefined
+        step === 'success'
+          ? toElement(EmptyStateArt({ name: 'commerce' }))
+          : step === 'failure'
+            ? toElement(EmptyStateArt({ name: 'unavailable' }))
+            : undefined
       }
       request={request}
       paymentMethods={[
@@ -795,13 +797,15 @@ export function LocalCheckoutPreview({
         ]),
       )}
       cardEntry={
-        step === 'card' ? (
-          <LocalCheckoutCardEntry
-            card={draft.card}
-            onCard={chooseCard}
-            onDone={() => continueWithDraft(pendingDraft.current)}
-          />
-        ) : undefined
+        step === 'card'
+          ? toElement(
+              LocalCheckoutCardEntry({
+                card: draft.card,
+                onCard: chooseCard,
+                onDone: () => continueWithDraft(pendingDraft.current),
+              }),
+            )
+          : undefined
       }
     />
   );

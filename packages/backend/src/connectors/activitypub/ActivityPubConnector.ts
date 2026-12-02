@@ -11,7 +11,8 @@ import type {
   FetchPostsResult,
 } from '@oxy.so/federation';
 import { withEngineId, type FederatedActorRecord } from '../../db/federation/actorRecord';
-import { findActorByUriOrAcct } from '../../db/federation/actorRepository';
+import { findActorByUri, findActorByUriOrAcct } from '../../db/federation/actorRepository';
+import { observeOxySource } from '../oxyIdentity';
 import { isAbsoluteHttpUrl } from '../shared/url';
 import { actorService } from './actor.service';
 import { deliveryService } from './delivery.service';
@@ -163,6 +164,28 @@ class ActivityPubConnector implements NetworkConnector<PostContent> {
     const actorUri = known?.uri ?? (acct ? await actorService.resolveWebFinger(acct) : null);
     if (!actorUri) throw new Error('Fediverse handle did not resolve to an ActivityPub actor');
     return actorUri;
+  }
+
+  /**
+   * Whether this instance refuses the origin of an actor URI (a published block,
+   * or one of our own domains): nothing is delivered to it.
+   */
+  isBlockedActorUri(actorUri: string): boolean {
+    try {
+      return isBlockedDomain(new URL(actorUri).hostname.toLowerCase());
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Whether an actor is gone for good: Mention holds it tombstoned, or Oxy's read
+   * of it answers 410. Any other answer is not that, and a read that fails
+   * rejects.
+   */
+  async isActorGone(actorUri: string): Promise<boolean> {
+    if ((await findActorByUri(actorUri))?.suspended) return true;
+    return (await observeOxySource({ actorUri, protocol: 'activitypub' })).status === 410;
   }
 
   /** Fetch + normalize a remote actor profile by its actor URI. */
@@ -357,13 +380,28 @@ class ActivityPubConnector implements NetworkConnector<PostContent> {
         return;
       case 'follow.add': {
         // In the delivery queue before this resolves: a caller that exits right
-        // after (a one-shot) cannot lose the Follow to background work.
-        const actorUri = await this.followTargetUri(event.targetActorUri);
-        await deliveryService.sendFollow(event.localOxyUserId, event.localUsername, actorUri, {
-          durable: true,
-        });
+        // after (a one-shot) cannot lose the Follow to background work. The
+        // engine rejects, with the row as it was, when no queue took it.
+        const { success } = await deliveryService.sendFollow(
+          event.localOxyUserId,
+          event.localUsername,
+          await this.followTargetUri(event.targetActorUri),
+          { durable: true },
+        );
+        // Refused before queueing (a blocked origin, federation off).
+        if (!success) throw new Error('ActivityPub Follow was not queued');
         return;
       }
+      case 'follow.remove':
+        // The Undo is in the delivery queue before the row goes; the engine
+        // rejects, with the row untouched, when it cannot be queued.
+        await deliveryService.sendUndoFollow(
+          event.localOxyUserId,
+          event.localUsername,
+          await this.followTargetUri(event.targetActorUri),
+          { durable: true },
+        );
+        return;
       default:
         await this.deliver(event);
     }

@@ -19,7 +19,7 @@
  *    (`useFeedQuery`, web and scoped feeds) and the SQLite store (`postsStore`,
  *    native) — because both read through `services/feedService`.
  * 2. **It covers the anonymous transport too.** A signed-out reader's feed goes
- *    out over plain axios (`publicClient`), which has no retry of its own; a
+ *    out over the plain public client (`publicClient`), which has no retry of its own; a
  *    policy expressed as transport config would have left them with none.
  * 3. **It can retry what the transport won't.** The SDK never retries a 4xx, so
  *    a 429 — the status that started this — was the one failure it gave up on.
@@ -87,7 +87,7 @@ export function classifyFeedFailure(error: unknown): FeedFailure {
   const { status, code, message } = normalizeApiError(error);
 
   // No status means nothing answered. `@oxy.so/core` stamps `status: 0` on its
-  // transport failures while axios leaves it undefined — both say the same
+  // transport failures while the public client (as axios did) leaves it undefined — both say the same
   // thing. A TIMEOUT did reach something that then went quiet, so it is the
   // server's problem, not the reader's connection.
   if (status === undefined || status === 0) {

@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { create } from 'zustand';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
 import { getNormalizedUserHandle } from '@oxy.so/core';
@@ -20,20 +19,10 @@ import { Link, useRouter } from '@/lib/navigation/router';
 import { usePostSelector } from '@/stores/postsStore';
 import { WatchVideoRailFrame } from './WatchPlayerSurface';
 import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
-import { useRevealedVideos, videoContentWarning } from './videoWarning';
+import { useRevealedVideos } from './videoWarning';
 import { postAcceptsReplies } from '@/utils/postReplies';
-
-const useWatchDetails = create<{ post?: HydratedPost }>(() => ({}));
-
-export function usePublishWatchDetails(post: HydratedPost | null | undefined, enabled: boolean) {
-  useEffect(() => {
-    if (!post || !enabled) return;
-    useWatchDetails.setState({ post });
-    return () => {
-      if (useWatchDetails.getState().post === post) useWatchDetails.setState({ post: undefined });
-    };
-  }, [post, enabled]);
-}
+import { postContentWarning } from '@/utils/postWarning';
+import { useWatchDetails } from './videoContextRailState';
 
 export function WatchVideoRail() {
   const post = useWatchDetails((state) => state.post);
@@ -56,7 +45,7 @@ export function WatchVideoDetails({ post }: { post: HydratedPost }) {
   const [expanded, setExpanded] = useState(false);
   const revealed = useRevealedVideos((state) => state.ids.has(post.id));
   // Until the reader opens it, the warning stands in for the author's words.
-  const warning = revealed ? '' : videoContentWarning(post);
+  const warning = revealed ? '' : postContentWarning(post);
   const description = warning ? undefined : post.content.text?.trim();
   const caption = videoTitleText(description?.split('\n')[0]);
   const writtenTitle = warning || videoTitleText(post.content.title);

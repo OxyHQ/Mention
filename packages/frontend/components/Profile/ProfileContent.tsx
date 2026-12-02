@@ -2,17 +2,18 @@ import { memo } from 'react';
 import { View, Text, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
-import { ProfileStats } from './ProfileStats';
-import { ProfileMeta } from './ProfileMeta';
+import { ProfileActivityStats, ProfileStats } from './ProfileStats';
+import { ProfileMeta } from './ProfileMeta.bloom';
 import { ProfileLinkChips } from './ProfileLinkChips';
 import { ProfileMedia } from './ProfileMedia';
-import { FollowedByRow } from './FollowedByRow';
+import { FollowedByRow } from './FollowedByRow.bloom';
 import { ProfileCommunities } from './ProfileCommunities';
 import { LAYOUT } from './types';
 import type { ProfileContentProps } from './types';
 import { mergeBioAndProfileLinks } from '@/utils/mergeBioAndProfileLinks';
 import { useAppearanceStore } from '@/stores/appearanceStore';
 import { useExpandableText } from '@/hooks/useExpandableText';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Profile bio collapse threshold (chars) — fixed, not user-configurable; only the on/off toggle is (`collapseLongBio`). */
 const BIO_COLLAPSE_CHARS = 200;
@@ -49,6 +50,7 @@ export const ProfileContent = memo(function ProfileContent({
   // The block is opaque so the banner does not show through it as it scrolls
   // past — in the colour of the column, whichever that is.
   const design = profileData.design;
+  const showStats = !isPrivate || isOwnProfile;
   const collapseLongBio =
     useAppearanceStore((s) => s.mySettings?.appearance?.collapseLongBio) ?? true;
   // `collapseLongBio` is passed as the reset key so toggling it in Settings
@@ -73,22 +75,17 @@ export const ProfileContent = memo(function ProfileContent({
     >
       {identity}
 
-      {/* Stats (following, followers, posts) */}
-      {(!isPrivate || isOwnProfile) && (
+      {showStats && (
         <ProfileStats
           followingCount={followingCount}
           followerCount={followerCount}
           accountKind={profileData.kind}
           postsCount={profileData.postsCount ?? 0}
-          boostsCount={profileData.boostsCount ?? 0}
-          repliesCount={profileData.repliesCount ?? 0}
-          reputationTotal={reputationTotal}
-          showReplies={showReplies}
+          createdAt={profileData.createdAt}
+          aboutHref={aboutHref}
           followingHref={followingHref}
           followersHref={followersHref}
           onPostsPress={onPostsPress}
-          onRepostsPress={onRepostsPress}
-          onRepliesPress={onRepliesPress}
         />
       )}
 
@@ -123,12 +120,25 @@ export const ProfileContent = memo(function ProfileContent({
         )}
       />
 
-      {/* Meta info (location, join date) */}
-      <ProfileMeta
-        location={profileData.primaryLocation}
-        createdAt={profileData.createdAt}
-        aboutHref={aboutHref}
-      />
+      {/* Private profiles keep their public join date in the metadata row. */}
+      {toElement(
+        ProfileMeta({
+          location: profileData.primaryLocation,
+          createdAt: showStats ? undefined : profileData.createdAt,
+          aboutHref,
+        }),
+      )}
+
+      {showStats && (
+        <ProfileActivityStats
+          boostsCount={profileData.boostsCount ?? 0}
+          repliesCount={profileData.repliesCount ?? 0}
+          reputationTotal={reputationTotal}
+          showReplies={showReplies}
+          onRepostsPress={onRepostsPress}
+          onRepliesPress={onRepliesPress}
+        />
+      )}
 
       {/* Profile media — SONG branch renders here, right after the profile meta, when
           pinned (nothing renders when empty; management now lives on the Edit
@@ -139,7 +149,7 @@ export const ProfileContent = memo(function ProfileContent({
       )}
 
       {/* Social proof — mutual followers ("Followed by Ana, Luis and N others") */}
-      <FollowedByRow profileId={profileData.id} username={profileHandle} />
+      {toElement(FollowedByRow({ profileId: profileData.id, username: profileHandle }))}
 
       {/* Communities */}
       {profileData.communities &&

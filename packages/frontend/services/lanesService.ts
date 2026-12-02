@@ -41,7 +41,7 @@ class LanesService {
    * there is no owner-type discriminator to pass.
    */
   async listForOwner(ownerId: string): Promise<Lane[]> {
-    // `publicApi` is raw axios and hands back the backend's `{ data }` envelope
+    // `publicApi` is the raw public client and hands back the backend's `{ data }` envelope
     // VERBATIM — unlike `authenticatedClient`, which is the Oxy linked client and
     // peels it. The two are not interchangeable, and forgetting that here returns
     // the envelope where an array is expected: the `.map` in the caller throws

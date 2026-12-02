@@ -9,12 +9,9 @@ import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import { FollowButton } from '@/components/FollowButton';
 import { Link } from '@/lib/navigation/router';
 import { VideoPreviewCard, VideoPreviewGrid, VideoPreviewSkeleton } from '../VideoPreviewCard';
-import {
-  VideoRecommendations,
-  VideoSuggestions,
-  usePublishVideoSuggestions,
-} from '../VideoSuggestions';
-import { WatchVideoDetails, WatchVideoRail, usePublishWatchDetails } from '../WatchVideoDetails';
+import { VideoRecommendations, VideoSuggestions } from '../VideoSuggestions';
+import { WatchVideoDetails, WatchVideoRail } from '../WatchVideoDetails';
+import { usePublishVideoSuggestions, usePublishWatchDetails } from '../videoContextRailState';
 import { watchVideo } from '../watchVideo';
 
 const mockCommands = {
@@ -35,7 +32,11 @@ let mockCached: HydratedPost | undefined;
 let mockUser: { id: string } | undefined;
 let mockAuthResolved = true;
 let mockLanguage: string | undefined;
-let mockQueryOptions: { enabled: boolean; queryFn: (context: { signal: AbortSignal }) => unknown };
+let mockQueryOptions: {
+  enabled: boolean;
+  queryKey: readonly unknown[];
+  queryFn: (context: { signal: AbortSignal }) => unknown;
+};
 let mockQueryResult: { data?: { items: HydratedPost[] }; isPending?: boolean; isError?: boolean };
 
 jest.mock('@tanstack/react-query', () => ({
@@ -250,7 +251,7 @@ it('handles missing metadata and readers who can open existing replies but canno
   expect(closedRoot.findByType(PostActions).props.onReply).toBeUndefined();
 });
 
-it('requests horizontal recommendations for the current video and sorts related posts first', () => {
+it('requests horizontal recommendations for each current video and preserves the server order', () => {
   const current = post();
   mockUser = { id: 'reader' };
   const unrelated = post('unrelated', {
@@ -270,31 +271,46 @@ it('requests horizontal recommendations for the current video and sorts related 
     engagement: { ...current.engagement, views: null },
   });
   mockQueryResult = { data: { items: [current, unrelated, portrait, related, hidden] } };
-  const root = render(<VideoRecommendations current={current} columns={2} />);
+  const root = render(<VideoRecommendations postId={current.id} columns={2} />);
   expect(mockQueryOptions.enabled).toBe(true);
   const { signal } = new AbortController();
   mockQueryOptions.queryFn({ signal });
   expect(mockGetVideos).toHaveBeenCalledWith('videos', {
     limit: 16,
     orientation: 'landscape',
+    relatedTo: current.id,
     signal,
   });
+  const firstKey = mockQueryOptions.queryKey;
   expect(root.findAllByType(Link).map((item) => item.props.href.params.id)).toEqual([
-    'related',
     'unrelated',
+    'related',
     'sensitive',
   ]);
   expect(root.findAllByType(Image)).toHaveLength(2);
   expect(output()).toContain('1:05');
 
-  render(<VideoRecommendations current={current} />);
+  render(<VideoRecommendations postId={unrelated.id} />);
+  expect(mockQueryOptions.queryKey).not.toEqual(firstKey);
+  mockQueryOptions.queryFn({ signal });
+  expect(mockGetVideos).toHaveBeenLastCalledWith('videos', {
+    limit: 16,
+    orientation: 'landscape',
+    relatedTo: unrelated.id,
+    signal,
+  });
   expect(root.findAllByType(Link)).toHaveLength(3);
+
+  const secondKey = mockQueryOptions.queryKey;
+  render(<VideoRecommendations postId={unrelated.id} active={false} />);
+  expect(mockQueryOptions.enabled).toBe(false);
+  expect(mockQueryOptions.queryKey).toEqual(secondKey);
 });
 
 it('keeps the suggestions rail idle without an active post and supports empty, loading, and retry', () => {
   const current = post();
-  const Rail = ({ enabled }: { enabled: boolean }) => {
-    usePublishVideoSuggestions(current, enabled);
+  const Rail = ({ postId = current.id, enabled }: { postId?: string; enabled: boolean }) => {
+    usePublishVideoSuggestions(postId, enabled);
     return <VideoSuggestions />;
   };
   mockAuthResolved = false;
@@ -305,8 +321,14 @@ it('keeps the suggestions rail idle without an active post and supports empty, l
 
   mockAuthResolved = true;
   mockQueryResult = { data: { items: [] } };
+  render(<Rail enabled postId="skipped-clip" />);
+  expect(mockQueryOptions.enabled).toBe(false);
+  act(() => jest.advanceTimersByTime(100));
   render(<Rail enabled />);
+  expect(mockQueryOptions.enabled).toBe(false);
+  act(() => jest.advanceTimersByTime(300));
   expect(mockQueryOptions.enabled).toBe(true);
+  expect(mockQueryOptions.queryKey).toContain(current.id);
   expect(output()).toContain('No horizontal videos');
 
   mockQueryResult = { isError: true };
@@ -360,4 +382,34 @@ it('routes landscape cards to Watch and clips to the feed while keeping titles a
   expect(root.findAllByType(Image)).toHaveLength(1);
   expect(output()).toContain('A short clip');
   expect(output()).toContain('videos.reel');
+});
+
+it('never draws a warned video behind its card, sharp or blurred', () => {
+  const portrait = { ...horizontal, width: 720, height: 1280 };
+  const warned = post('warned', {
+    content: { title: 'Hidden', media: [portrait] },
+    metadata: { ...post().metadata, isSensitive: true },
+  });
+  const shown = post('shown', { content: { title: 'Shown', media: [portrait] } });
+  const video = watchVideo(warned, null, 0);
+  const visible = watchVideo(shown, null, 0);
+  if (!video || !visible) throw new Error('The fixtures hold a video');
+  const loadEverything = (root: ReactTestRenderer['root']) => {
+    act(() => {
+      for (const image of root.findAllByType(Image)) {
+        image.props.onLoad?.({ source: { width: 720, height: 1280 } });
+      }
+    });
+    return root.findAllByType(Image);
+  };
+
+  // The control: the same shape, unwarned, is drawn twice.
+  const open = render(<VideoPreviewCard video={visible} locale="en" t={t} />);
+  expect(loadEverything(open)).toHaveLength(2);
+  const card = render(<VideoPreviewCard video={video} locale="en" t={t} />);
+  expect(loadEverything(card)).toHaveLength(0);
+
+  mockQueryResult = { data: { items: [warned] } };
+  const rail = render(<VideoRecommendations postId="current" />);
+  expect(loadEverything(rail)).toHaveLength(0);
 });

@@ -8,9 +8,10 @@ import {
   getInstagramGraphSyncQueue,
   getSubscriberNotificationQueue,
   getPostPageEdgePurgeQueue,
+  getFollowSyncQueue,
 } from './queues';
 import { queueAdmissionMode } from './admissionMode';
-import { addWithinCapacity } from './capacity';
+import { addWithinCapacity, countPending } from './capacity';
 import { beginDeliveryOverflow, isDeliveryOverflowing } from './deliveryOverflow';
 import { QueueFullError, type RefusalReason } from './queueFullError';
 import {
@@ -25,8 +26,8 @@ import {
   SUBSCRIBER_NOTIFICATION_JOB_ATTEMPTS,
   SUBSCRIBER_NOTIFICATION_BACKOFF_BASE_MS,
   ACCOUNT_ERASURE_JOB_ATTEMPTS,
-  ACCOUNT_ERASURE_BACKOFF_BASE_MS,
   POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
+  MEDIA_EDGE_PURGE_JOB_ATTEMPTS,
   POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS,
   POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP,
   INBOX_REMOVAL_MAX_DELAYED,
@@ -36,6 +37,10 @@ import {
   DELIVERY_DRAIN_RESERVE_JOBS,
   POST_PAGE_EDGE_PURGE_QUEUE,
   QUEUE_CAPACITY,
+  FEDERATION_FOLLOW_SYNC_QUEUE,
+  FOLLOW_SYNC_JOB_ATTEMPTS,
+  FOLLOW_SYNC_BACKOFF_STRATEGY,
+  FOLLOW_SYNC_FIRST_DELAY_MS,
 } from './constants';
 import { compactRemovalJob, isRemovalActivity } from './inboxRemoval';
 import type {
@@ -47,6 +52,7 @@ import type {
   InstagramGraphSyncJobData,
   SubscriberNotificationJobData,
   PostPageEdgePurgeJobData,
+  FollowSyncJobData,
 } from './types';
 
 /**
@@ -68,6 +74,13 @@ const DELIVERY_DRAIN_BUDGET_BYTES = Math.floor(
   (QUEUE_CAPACITY[FEDERATION_DELIVERY_QUEUE].payload?.budgetBytes ?? 0) *
     DELIVERY_DRAIN_RESERVE_BUDGET_FACTOR,
 );
+/** The BullMQ job name of each kind of edge purge (a label in the queue's UI). */
+const EDGE_PURGE_JOB_NAMES: Record<PostPageEdgePurgeJobData['kind'], string> = {
+  posts: 'post-pages',
+  author: 'author-pages',
+  media: 'media-tags',
+};
+
 /** Room left to a person's own action while sweeps queue page purges. */
 const EDGE_PURGE_SWEEP_MAX_PENDING = QUEUE_CAPACITY[POST_PAGE_EDGE_PURGE_QUEUE].maxPending / 2;
 
@@ -167,6 +180,14 @@ export async function enqueueDelivery(data: DeliveryJobData): Promise<boolean> {
   const jobId = activityId
     ? `delivery-${shortHash(`${data.targetInbox}|${activityId}`)}`
     : undefined;
+
+  // A Follow keeps one activity id for its pair of accounts, and BullMQ ignores
+  // an add for an id it holds: a retained finished job would swallow the Follow
+  // sent again (after a failure, a rejection or an unfollow).
+  if (jobId && data.activityJson.type === 'Follow') {
+    const held = await queue.getJob(jobId);
+    if (held && ((await held.isCompleted()) || (await held.isFailed()))) await held.remove();
+  }
 
   const enforced = queueAdmissionMode() === 'enforce';
   if (enforced && (await isDeliveryOverflowing(queue))) {
@@ -282,7 +303,10 @@ export async function enqueueAccountErasure(
     queue.add('account-erasure', data, {
       jobId,
       attempts: ACCOUNT_ERASURE_JOB_ATTEMPTS,
-      backoff: { type: 'exponential', delay: ACCOUNT_ERASURE_BACKOFF_BASE_MS },
+      // A job that ends without running (`busy`, `deferred`) must not keep its id:
+      // a kept id would swallow the sweep's enqueue of the same generation. The
+      // ledger row records every completion.
+      removeOnComplete: true,
     }),
   );
   if (refused) throw new QueueFullError(queue.name, refused);
@@ -359,14 +383,67 @@ export async function enqueuePostPageEdgePurge(
         : {}),
     },
     () =>
-      queue.add(data.kind === 'posts' ? 'post-pages' : 'author-pages', data, {
+      queue.add(EDGE_PURGE_JOB_NAMES[data.kind], data, {
         ...(jobId ? { jobId } : {}),
         priority: options.priority,
         delay: options.delayMs,
-        attempts: POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
+        attempts:
+          data.kind === 'media' ? MEDIA_EDGE_PURGE_JOB_ATTEMPTS : POST_PAGE_EDGE_PURGE_JOB_ATTEMPTS,
         backoff: { type: 'exponential', delay: POST_PAGE_EDGE_PURGE_BACKOFF_BASE_MS },
       }),
   );
   if (refused) throw new QueueFullError(queue.name, refused);
   return true;
+}
+
+/**
+ * Enqueue the retry of one follow pair, one job per pair. A job still waiting is
+ * replaced, so that a new failure gets the whole schedule of attempts and not
+ * what an older one has left of it; one a worker is running may have read the
+ * state before this failure, so a second job is added beside it.
+ *
+ * Returns false when no queue is available or it is full (the caller keeps its
+ * cursor). The bound holds in every admission mode: a refused retry is not lost,
+ * and an unbounded queue of them would be.
+ */
+export async function enqueueFollowSyncRetry(data: FollowSyncJobData): Promise<boolean> {
+  const queue = getFollowSyncQueue();
+  if (!queue) return false;
+
+  const own = `followsync-${shortHash(`${data.followerId}|${data.targetId}`)}`;
+  let jobId = own;
+  let held = await queue.getJob(jobId);
+  if (held && (await held.isActive())) {
+    jobId = `${own}-next`;
+    held = await queue.getJob(jobId);
+    if (held && (await held.isActive())) {
+      jobId = `${own}-${Date.now()}`;
+      held = undefined;
+    }
+  }
+  const waiting = held && !(await held.isCompleted()) && !(await held.isFailed());
+  if (
+    !waiting &&
+    (await countPending(queue)) >= QUEUE_CAPACITY[FEDERATION_FOLLOW_SYNC_QUEUE].maxPending
+  ) {
+    return false;
+  }
+  try {
+    await held?.remove();
+  } catch (error) {
+    // A worker took it meanwhile, and reads the state from now on. Any other
+    // failure leaves this one held by nothing.
+    if (await held?.isActive()) return true;
+    throw error;
+  }
+  const refused = await addWithinCapacity(queue, { jobId, data }, () =>
+    queue.add('follow-sync', data, {
+      jobId,
+      delay: FOLLOW_SYNC_FIRST_DELAY_MS,
+      attempts: FOLLOW_SYNC_JOB_ATTEMPTS,
+      backoff: { type: FOLLOW_SYNC_BACKOFF_STRATEGY },
+      removeOnComplete: true,
+    }),
+  );
+  return !refused;
 }

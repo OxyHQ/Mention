@@ -196,22 +196,28 @@ and that a profile renders one `<h1>` and anchors to its posts
 
 ## Eligibility
 
-- Only Mention's own content is indexed. A federated post or profile (a copy of
-  a page on another server: the fediverse, Bluesky, a bridged network) is
-  served to everyone as before, but `noindex,follow` and out of the sitemaps.
-  A federated post's `rel=canonical` names its page on the origin
-  (`federation.url`, the note's HTML `url`) when the origin gave one; its
-  `og:url` stays on Mention, so a shared link still opens here. A federated
-  profile keeps its own canonical: Mention stores the origin's actor id, not its
-  HTML profile URL, and a canonical must name an HTML page. The boundary is the
-  one nodeinfo counts by: a post is another server's when it carries a
-  `federation_activity_id` or a `federation_actor_uri` (a local post's own
-  content warning also lives on the federation columns). Measured 2026-11-28:
-  271,013 profile URLs in the sitemaps, 23 of them local; 3,077 local posts
-  against 10.66M external ones.
-- Do not `Disallow` federated URLs in `robots.txt` yet: a crawler that cannot
-  fetch a page cannot see its `noindex`, and keeps it indexed without content.
-  Block them only after Search Console shows them dropped.
+- A federated profile (`/@user@server`: an account on the fediverse, Bluesky
+  or a bridged network) is indexed like a local one, `index,follow` with a
+  self-canonical on the web origin, unless its origin keeps it out of search
+  engines (below) or Mention holds no actor row for it (nothing then says the
+  origin allows it). Only the profile root: its sub-tabs stay `noindex`. Every
+  search engine gets the same page and the same `robots.txt` group.
+- A federated post is a copy of a page on another server. It is served to
+  everyone, but `noindex,follow` and out of the sitemaps, and its
+  `rel=canonical` names its page on the origin (`federation.url`, the note's
+  HTML `url`) when the origin gave one; its `og:url` stays on Mention, so a
+  shared link still opens here. The boundary is the one nodeinfo counts by: a
+  post is another server's when it carries a `federation_activity_id` or a
+  `federation_actor_uri` (a local post's own content warning also lives on the
+  federation columns). Measured 2026-11-28: 3,077 local posts against 10.66M
+  external ones.
+- Do not `Disallow` federated URLs in `robots.txt`: profiles are indexed, and
+  a crawler that cannot fetch a federated post cannot see its `noindex`. The
+  exception is the SEO tools that index nothing for anyone (`SEO_TOOL_AGENTS` in
+  `webShell.routes.ts`, AhrefsBot today): their group disallows `/@*@*` on the
+  web hosts and everything on the API hosts. Each federated profile they render
+  made Mention read that account from its server (2026-11-30: ~350 profile
+  syncs per 20 minutes from one crawler).
 
 - Profiles must resolve through Oxy's public profile endpoint and have public
   Mention profile visibility.
@@ -227,14 +233,16 @@ and that a profile renders one `<h1>` and anchors to its posts
   `noindex,follow` and are left out of the sitemap. A boost of an opted-out
   author's post is `noindex` too: its words are theirs.
 - A federated account has no Mention settings; its choices at its origin feed
-  the same policy (`mentionProfileSeoPolicy`, `publicSeoPost`), read from its
-  `federated_actors` row (`federatedSearchOptOutSql`). It is `noindex` and out
-  of the sitemap when it is not `discoverable`, when it is an ActivityPub actor
-  that did not opt in with `indexable: true` (Mastodon's rule: `false` and
-  absent alike), or when it hides from signed-out readers (Bluesky's
+  the same policy (`mentionProfileSeoPolicy` and `originAllowsIndexing` for the
+  page, `publicSeoPost` for the post sitemaps), read from its
+  `federated_actors` rows (`federatedSearchOptOutSql`; any one row opting out
+  is enough). It is `noindex` when it is not `discoverable`, when it is an
+  ActivityPub actor that did not opt in with `indexable: true` (Mastodon's
+  rule: `false` and absent alike), or when it hides from signed-out readers (Bluesky's
   `!no-unauthenticated` self-label). That last one also makes the page
   unavailable signed out and withholds its posts from every signed-out
-  hydration, through the private-profile gate.
+  hydration, through the private-profile gate. A federated profile is never in
+  the sitemap, whatever its origin allows (see Discovery and operations).
 - Posts must be published, public, safe for discovery, and authored by a public
   profile.
 - Sensitive posts may still produce privacy-safe link previews, but are marked
@@ -256,32 +264,50 @@ be added there, or its page answers 404.
 
 `robots.txt` disallows the unbounded URL spaces: search results, a post's
 reposts, quotes, boosts and corrections, a profile's followers, following and
-suggestion lists, and the signed-in tools. A page request with click-tracking
-parameters (`utm_*`, `fbclid`, `gclid`, …) is sent with one `301` to the same
-URL without them, other parameters kept.
+suggestion lists, and the signed-in tools. It names no search engine: Google,
+Bing (and so DuckDuckGo, Yahoo and Ecosia), Yandex, Naver, Seznam, Qwant, Brave
+and Applebot all read the `*` group; only AI-training agents have their own.
+Cloudflare's managed robots.txt, prepended at the edge, is a zone setting and
+blocks some crawlers of its own (Baiduspider, PetalBot). A page request with
+click-tracking parameters (`utm_*`, `fbclid`, `gclid`, …) is sent with one
+`301` to the same URL without them, other parameters kept.
 
 ## Discovery and operations
 
 `/robots.txt` advertises `/sitemap.xml`. The sitemap index links to bounded
 profile and post sitemaps under `/sitemaps/`, each with its `<lastmod>` (the
-newest of its URLs). They list only Mention's own posts and the local profiles
-and channels that wrote them, in one bucket (`SITEMAP_BUCKET_COUNT = 1`): rows
+newest of its URLs). They list Mention's own posts, the local profiles and
+channels that wrote them, in one
+bucket (`SITEMAP_BUCKET_COUNT = 1`): rows
 are in id order and post ids are UUIDv7, so a new post lands on the last page
 and earlier pages stay as they were. A page holds at most 40,000 URLs, below
 the protocol's 50,000. A post's `lastmod` is when its page changed — its
 creation, or its last edit — never `updated_at`, which every like moves. A
-post's images are listed with Google's image extension (`image:image`). Profile
-entries are derived from authors of eligible local posts, then resolved in
-bounded batches through Oxy's public bulk-profile gate, which excludes archived
-and restricted accounts.
+post's images are listed with Google's image extension (`image:image`). Local
+profile entries are derived from authors of eligible local posts, then resolved
+in bounded batches through Oxy's public bulk-profile gate, which excludes
+archived and restricted accounts.
+
+Remote (federated) profiles are not listed (owner, 2026-12-01), the same
+boundary #2114 drew for federated posts. Listed, they were 292,511 of the
+sitemap's 292,538 profile URLs; in ~31 hours of load-balancer logs Googlebot
+read a profile shard once and bingbot seven times, while one crawler took
+12,479 of their URLs from the shards and fetched them in 2.5 minutes. Their
+pages stay indexable (`index,follow` with a self-canonical unless the origin
+opts out, `originAllowsIndexing`), and search engines find them through links.
 
 Sitemaps are built in ONE pass, off the request path and off every serving task,
 by a scheduled one-shot ECS task (`packages/backend/src/scripts/buildSitemaps.ts`, launched hourly
 from the live task definition by oxy-infra `app-mention-sitemaps.tf`) whenever
 the cached catalog is six hours old: one grouped
-read for every profile shard and one bucket-ordered, streamed read for every post
-shard, then the catalog. Requests only read that cache. A shard the catalog does
-not list is `404`; an empty cache (a fresh deployment, a flushed Redis) is `503`
+read of local posts for the local profiles, one bucket-ordered, streamed read for every post shard, then the catalog. Requests only read that cache. A shard the catalog does
+not list (an earlier build's bucket or page, or a numeric name) is `410 Gone`
+with an empty `urlset`: crawlers keep child sitemap URLs after the index
+changes, and a 404 reads as possibly temporary and is retried, while a 410 says
+the URL is retired. It is not a `301` to the index, because a child sitemap URL
+that answers an index nests one index in another, which the protocol does not
+allow, and HTML there (the application shell) is reported as a malformed
+sitemap. An empty cache (a fresh deployment, a flushed Redis) is `503`
 with `Retry-After` until the first build lands. Building each shard on demand
 cost a full read of the eligible posts per shard (~30 s for a profile shard) and
 a crawler walking the index made that ~70% of Mention's database load (#1160).
@@ -292,13 +318,31 @@ The post read's shards are compressed while its cursor streams and written to
 Redis only after its transaction ends, so the read's connection and snapshot are
 never held across Redis I/O.
 
-Submit only the root sitemap in Google Search Console and monitor Page Indexing,
-ProfilePage markup, crawl failures, and sitemap URL counts. Retired numeric shard
-URLs return XML with `410 Gone`, never the HTML application shell.
+IndexNow (`services/webshell/indexNow.ts`) tells Bing, Yandex, Naver, Seznam
+and the other IndexNow engines what changed, through
+`https://api.indexnow.org/indexnow`. Each sitemap build reads the sitemaps it is
+about to replace, then submits the URLs that are new or whose `<lastmod>` moved,
+in POSTs of at most 10,000 for the web origin's host. The first build with a key
+submits every listed URL once (a Redis marker, `seo:indexnow:v1:baseline`). It
+runs after the catalog is written and never fails the build: each batch is
+tried at most three times (429, 5xx and network failures only, honouring
+`Retry-After`), the whole submission has a five-minute deadline, and the counts
+are in the build's log line (`indexNow`). A submission that failed is not
+retried by the next build; the engines still have the sitemaps. The key
+(`INDEXNOW_KEY`, SSM `/oxy/mention/INDEXNOW_KEY`) is public by design and served
+at `/<key>.txt`; unset, IndexNow is off.
+
+Submit only the root sitemap in Google Search Console and Bing Webmaster Tools
+and monitor Page Indexing, ProfilePage markup, crawl failures, and sitemap URL
+counts; for remote profile pages, filter on the URL regex `/@.+@` (they are
+not in the sitemap counts). Any shard URL not in the index (numeric, 64-bucket,
+or a dropped page) returns XML with `410 Gone`, never the HTML application shell.
 
 The production smoke test is `https://mention.earth/@nate`: it must return a
 `200`, a self-canonical URL, `index,follow` and valid `ProfilePage` JSON-LD to
 both a normal browser user agent and Googlebot. A federated profile
-(`/@aida_quilcue@x.com`) returns a `200`, a self-canonical URL, `ProfilePage`
-JSON-LD and `noindex,follow`. Visible identity text comes from the
+(`/@aida_quilcue@x.com`) returns a `200`, a self-canonical URL and
+`ProfilePage` JSON-LD, with `index,follow` when its actor allows search
+engines and `noindex,follow` when it does not (an ActivityPub actor that never
+stated `indexable: true` does not). Visible identity text comes from the
 application after it loads.

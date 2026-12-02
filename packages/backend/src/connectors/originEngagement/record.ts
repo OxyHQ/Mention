@@ -15,21 +15,22 @@
 
 import {
   createOriginRow,
+  type LocalEngagers,
   type OriginTotalsWrite,
   readLocalEngagersBefore,
   readOriginRows,
+  readPostObjectId,
   readUnmarkedLikers,
   type StoredOriginRow,
   updateOriginTotals,
 } from '../../db/posts/originEngagementRepository';
 import type { PostOriginSource } from '../../db/schema/engagement';
 import { isFediverseSharingEnabled } from '../../services/federation/fediverseSharing';
-import {
-  boundedUserLookup,
-  createRemoteAccountClassifier,
-} from '../../services/federation/remoteAccountClassifier';
+import { classifyMirroredAccounts } from '../../services/federation/remoteAccountClassifier';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { logger } from '../../utils/logger';
+import { atUriFromBridgyObjectUri } from '../activitypub/bridgy';
+import { BRIDGY_FED_BOT_ACTOR_URI } from '../shared/bridgyActor';
 import { hasOriginTotal, ORIGIN_COUNT_KEYS, type OriginCounts } from './counts';
 
 const HOUR_MS = 60 * 60_000;
@@ -39,7 +40,6 @@ const DAY_MS = 24 * HOUR_MS;
 export const DELIVERY_GRACE_MS = 60_000;
 /** Unmarked upvotes one new row will classify; a post with more is left without a row. */
 export const MAX_UNMARKED_LIKERS = 2_000;
-const MAX_ENGAGERS = 1_000;
 /** Accounts whose fediverse sharing is asked; the rest are taken as sharing. */
 const MAX_CONSENT_CHECKS = 50;
 const CONSENT_CONCURRENCY = 5;
@@ -82,65 +82,56 @@ export type OriginWriteResult =
   | 'gone'
   | 'failed';
 
-/**
- * The accounts among `userIds` that are remote, or `null` when Oxy did not answer
- * for every one it was asked about: a remote account taken for local would be
- * counted twice for good.
- */
-async function remoteAmong(userIds: readonly string[]): Promise<ReadonlySet<string> | null> {
-  if (userIds.length === 0) return new Set();
-  const lookup = boundedUserLookup();
-  const unanswered: string[] = [];
-  let threw = false;
-  const classify = createRemoteAccountClassifier(async (ids, source, parts) => {
-    try {
-      const answer = await lookup(ids, source, parts);
-      unanswered.push(...answer.failed.map(String));
-      return answer;
-    } catch (error) {
-      threw = true;
-      throw error;
-    }
-  }, 'federation.origin_engagement');
-  const remote = await classify(userIds);
-  return threw || unanswered.some((id) => !remote.has(id)) ? null : remote;
-}
-
-/** How many of `userIds` send what they do here to other servers. */
-async function countSharing(userIds: readonly string[]): Promise<number> {
-  const asked = userIds.slice(0, MAX_CONSENT_CHECKS);
-  const answers = await mapWithConcurrency(asked, CONSENT_CONCURRENCY, (id) =>
+/** How many of `engagers` send what they do here to other servers. */
+async function countSharing({ total, sample }: LocalEngagers): Promise<number> {
+  const answers = await mapWithConcurrency(sample, CONSENT_CONCURRENCY, (id) =>
     isFediverseSharingEnabled(id),
   );
   const refused = answers.filter(
     (answer) => answer.status === 'fulfilled' && answer.value === false,
   ).length;
-  return userIds.length - refused;
+  // The ones not asked are taken as sharing.
+  return total - refused;
 }
 
 /**
- * How many likes and reposts made on Mention the origin's totals already hold.
- * Only ActivityPub is sent any: a Like or Announce by an account that shares to
- * the fediverse, older than {@link DELIVERY_GRACE_MS}.
+ * How many likes and reposts made on Mention the origin's totals already hold: a
+ * Like or Announce by an account that shares to the fediverse, older than
+ * {@link DELIVERY_GRACE_MS}.
+ *
+ * Only what Mention sends can be in them. An ActivityPub origin is sent all of
+ * it. A Bluesky post stored through Bridgy Fed has it delivered to the bridge,
+ * which carries it on only for accounts that follow the bridge's actor. A native
+ * Bluesky post and an X one are sent nothing.
  */
 async function includedByOrigin(
   observation: OriginObservation,
   mirrored: ReadonlySet<string>,
 ): Promise<{ likes: number; reposts: number }> {
-  if (observation.source !== 'activitypub') return { likes: 0, reposts: 0 };
-  const { likers, reposters } = await readLocalEngagersBefore(
-    observation.postId,
-    new Date(observation.observedAt.getTime() - DELIVERY_GRACE_MS),
-    MAX_ENGAGERS,
-  );
+  const none = { likes: 0, reposts: 0 };
+  const { source, postId, observedAt, counts } = observation;
+  let following: string | undefined;
+  if (source === 'x') return none;
+  if (source === 'atproto') {
+    const objectId = await readPostObjectId(postId);
+    if (!objectId || !atUriFromBridgyObjectUri(objectId)) return none;
+    following = BRIDGY_FED_BOT_ACTOR_URI;
+  }
+  const engagers = await readLocalEngagersBefore({
+    postId,
+    before: new Date(observedAt.getTime() - DELIVERY_GRACE_MS),
+    sampleSize: MAX_CONSENT_CHECKS,
+    excluding: [...mirrored],
+    following,
+  });
   const [likes, reposts] = await Promise.all([
-    countSharing(likers.filter((id) => !mirrored.has(id))),
-    countSharing(reposters),
+    countSharing(engagers.likes),
+    countSharing(engagers.reposts),
   ]);
   // Never more than the total that is said to include them.
   return {
-    likes: Math.min(likes, observation.counts.likes ?? 0),
-    reposts: Math.min(reposts, observation.counts.reposts ?? 0),
+    likes: Math.min(likes, counts.likes ?? 0),
+    reposts: Math.min(reposts, counts.reposts ?? 0),
   };
 }
 
@@ -180,7 +171,7 @@ async function writeOne(
   const likers = await readUnmarkedLikers(observation.postId, MAX_UNMARKED_LIKERS + 1);
   if (likers.length > MAX_UNMARKED_LIKERS) return 'deferred';
   // Asked before the transaction opens: no lock is held across a call to Oxy.
-  const mirrored = await remoteAmong(likers);
+  const mirrored = await classifyMirroredAccounts(likers);
   if (!mirrored) return 'deferred';
   const included = await includedByOrigin(observation, mirrored);
   return createOriginRow(writeOf(observation, included), [...mirrored]);

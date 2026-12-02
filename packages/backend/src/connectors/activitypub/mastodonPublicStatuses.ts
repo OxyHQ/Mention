@@ -62,9 +62,12 @@ const SERVER_FAILURE_TTL_SECONDS = 60 * 60;
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_JSON_BYTES = 2 * 1024 * 1024;
 const MAX_ROBOTS_BYTES = 64 * 1024;
+const MAX_ERROR_BYTES = 4 * 1024;
 
-/** The path robots.txt is matched against: every request this module makes is under it. */
+/** The paths robots.txt is matched against: the account API this module reads, and the
+ * status API the origin engagement lists read (`../originEngagement/people`). */
 const ACCOUNT_API_PATH = '/api/v1/accounts/';
+const STATUS_API_PATH = '/api/v1/statuses/';
 
 const NODEINFO_2_REL = /^https?:\/\/nodeinfo\.diaspora\.software\/ns\/schema\/2\.\d+$/;
 
@@ -80,16 +83,19 @@ const throttleCache = createCache({
   ttlSeconds: ACTOR_ATTEMPT_TTL_SECONDS,
 });
 
-const serverKey = (origin: string) => `fedsync:mastodon-api-server:v1:${origin}`;
+const serverKey = (origin: string) => `fedsync:mastodon-api-server:v2:${origin}`;
 const hostBackoffKey = (origin: string) => `fedsync:public-statuses:host:v1:${origin}`;
 const actorAttemptKey = (actorUri: string) => `fedsync:public-statuses:actor:v1:${actorUri}`;
 
 type Get =
-  | { kind: 'ok'; body: Buffer }
-  | { kind: 'http'; status: number; retryAfter?: string }
+  | { kind: 'ok'; body: Buffer; link?: string }
+  | { kind: 'http'; status: number; retryAfter?: string; body?: Buffer }
   | { kind: 'failed' };
 
-/** One bounded, SSRF-safe GET. Redirects are not followed. */
+/**
+ * One bounded, SSRF-safe GET. Redirects are not followed. A 404 keeps its body,
+ * which says whether the application answered it (`../originEngagement/postCheck`).
+ */
 async function get(url: string, accept: string, maxBytes: number): Promise<Get> {
   try {
     const { response, status, headers } = await safeFetch(url, {
@@ -99,28 +105,43 @@ async function get(url: string, accept: string, maxBytes: number): Promise<Get> 
       headersTimeoutMs: REQUEST_TIMEOUT_MS,
     });
     if (status < 200 || status >= 300) {
+      let body: Buffer | undefined;
+      if (status === 404) {
+        const read = await readResponseBody(response, {
+          maxBytes: MAX_ERROR_BYTES,
+          timeoutMs: REQUEST_TIMEOUT_MS,
+        });
+        if (read.kind === 'ok') body = read.body;
+      }
       response.destroy();
       const retryAfter = headers['retry-after'];
       return {
         kind: 'http',
         status,
         retryAfter: typeof retryAfter === 'string' ? retryAfter : undefined,
+        body,
       };
     }
     const result = await readResponseBody(response, { maxBytes, timeoutMs: REQUEST_TIMEOUT_MS });
-    return result.kind === 'ok' ? { kind: 'ok', body: result.body } : { kind: 'failed' };
+    const link = headers.link;
+    return result.kind === 'ok'
+      ? { kind: 'ok', body: result.body, link: typeof link === 'string' ? link : undefined }
+      : { kind: 'failed' };
   } catch {
     return { kind: 'failed' };
   }
 }
 
-type JsonGet = Exclude<Get, { kind: 'ok' }> | { kind: 'ok'; body: unknown };
+export type MastodonJson =
+  | Exclude<Get, { kind: 'ok' }>
+  | { kind: 'ok'; body: unknown; link?: string };
 
-async function getJson(url: string): Promise<JsonGet> {
+/** One bounded JSON read of a Mastodon-compatible server's public API. */
+export async function getMastodonJson(url: string): Promise<MastodonJson> {
   const answer = await get(url, 'application/json', MAX_JSON_BYTES);
   if (answer.kind !== 'ok') return answer;
   try {
-    return { kind: 'ok', body: JSON.parse(answer.body.toString('utf8')) };
+    return { kind: 'ok', body: JSON.parse(answer.body.toString('utf8')), link: answer.link };
   } catch {
     return { kind: 'failed' };
   }
@@ -140,11 +161,11 @@ export function retryAfterSeconds(value: string | undefined, nowMs = Date.now())
 }
 
 /**
- * Whether robots.txt lets us at {@link ACCOUNT_API_PATH}: the group naming
- * `mention`, else the `*` group, longest matching rule wins, `Allow` on a tie.
- * No robots.txt (or an unreadable one) closes nothing.
+ * Whether robots.txt lets us at `path`: the group naming `mention`, else the `*`
+ * group, longest matching rule wins, `Allow` on a tie. No robots.txt (or an
+ * unreadable one) closes nothing.
  */
-export function robotsAllowsAccountApi(robotsTxt: string): boolean {
+export function robotsAllows(robotsTxt: string, path: string): boolean {
   const groups: { agents: string[]; rules: { allow: boolean; path: string }[] }[] = [];
   let current: (typeof groups)[number] | undefined;
   for (const rawLine of robotsTxt.split(/\r?\n/)) {
@@ -167,9 +188,9 @@ export function robotsAllowsAccountApi(robotsTxt: string): boolean {
   const applicable = named.length > 0 ? named : groups.filter((g) => g.agents.includes('*'));
   let verdict: { allow: boolean; path: string } | undefined;
   for (const rule of applicable.flatMap((group) => group.rules)) {
-    // Only a rule covering the whole account API decides; a narrower one (a
-    // single endpoint) leaves the rest open, and wildcards fail open.
-    if (!ACCOUNT_API_PATH.startsWith(rule.path)) continue;
+    // Only a rule covering the whole API path decides; a narrower one (a single
+    // endpoint) leaves the rest open, and wildcards fail open.
+    if (!path.startsWith(rule.path)) continue;
     if (
       !verdict ||
       rule.path.length > verdict.path.length ||
@@ -183,7 +204,7 @@ export function robotsAllowsAccountApi(robotsTxt: string): boolean {
 
 /** The server's NodeInfo `software.name`, lowercased; null when it publishes none we can read. */
 async function serverSoftware(origin: string): Promise<string | null> {
-  const index = await getJson(`${origin}/.well-known/nodeinfo`);
+  const index = await getMastodonJson(`${origin}/.well-known/nodeinfo`);
   if (index.kind !== 'ok') return null;
   const links = asRecord(index.body)?.links;
   if (!Array.isArray(links)) return null;
@@ -191,26 +212,37 @@ async function serverSoftware(origin: string): Promise<string | null> {
     .map(asRecord)
     .find((link) => typeof link?.rel === 'string' && NODEINFO_2_REL.test(link.rel))?.href;
   if (typeof href !== 'string' || !sameOrigin(href, origin)) return null;
-  const document = await getJson(href);
+  const document = await getMastodonJson(href);
   if (document.kind !== 'ok') return null;
   const name = asRecord(asRecord(document.body)?.software)?.name;
   return typeof name === 'string' ? name.trim().toLowerCase() : null;
 }
 
+/** Which of the public APIs a server serves AND lets us use. */
+export interface MastodonApiSupport {
+  accounts: boolean;
+  statuses: boolean;
+}
+
 /**
- * Whether the server serves Mastodon's account API and lets us use it: its
- * NodeInfo names Mastodon-compatible software and its robots.txt does not
- * close the account API. `null` when NodeInfo could not be read (cached briefly).
+ * Whether the server serves Mastodon's public API and lets us use it: its
+ * NodeInfo names Mastodon-compatible software and its robots.txt does not close
+ * the API in question to us. `null` when NodeInfo could not be read (cached
+ * briefly).
  */
-function serverServesAccountApi(origin: string): Promise<boolean | null> {
+export function mastodonApiSupport(origin: string): Promise<MastodonApiSupport | null> {
   return serverCache.getOrCompute(
     serverKey(origin),
     async () => {
       const software = await serverSoftware(origin);
       if (software === null) return null;
-      if (!MASTODON_API_SOFTWARE.has(software)) return false;
+      if (!MASTODON_API_SOFTWARE.has(software)) return { accounts: false, statuses: false };
       const robots = await get(`${origin}/robots.txt`, 'text/plain', MAX_ROBOTS_BYTES);
-      return robots.kind === 'ok' ? robotsAllowsAccountApi(robots.body.toString('utf8')) : true;
+      const text = robots.kind === 'ok' ? robots.body.toString('utf8') : '';
+      return {
+        accounts: robotsAllows(text, ACCOUNT_API_PATH),
+        statuses: robotsAllows(text, STATUS_API_PATH),
+      };
     },
     {
       ttlSecondsFor: (served) =>
@@ -219,12 +251,19 @@ function serverServesAccountApi(origin: string): Promise<boolean | null> {
   );
 }
 
+/** What is already known about a server's APIs, asking it nothing. */
+export async function knownMastodonApiSupport(
+  origin: string,
+): Promise<MastodonApiSupport | null | undefined> {
+  return serverCache.get<MastodonApiSupport | null>(serverKey(origin));
+}
+
 /**
  * Whether an API answer ends the run. A 401/403 (the server wants credentials,
  * or allows only listed domains) or a 429/503 (it wants us to slow down) also
  * backs the host off, so no other actor on it is asked either.
  */
-async function stopsRun(origin: string, answer: JsonGet): Promise<boolean> {
+async function stopsRun(origin: string, answer: MastodonJson): Promise<boolean> {
   if (answer.kind === 'ok') return false;
   if (answer.kind === 'http') {
     const backoffSeconds =
@@ -278,10 +317,10 @@ export async function* mastodonPublicStatusUris(
   if (await throttleCache.has(hostBackoffKey(origin))) return;
   if (await throttleCache.has(actorAttemptKey(actor.uri))) return;
 
-  if ((await serverServesAccountApi(origin)) !== true) return;
+  if ((await mastodonApiSupport(origin))?.accounts !== true) return;
   await throttleCache.set(actorAttemptKey(actor.uri), true);
 
-  const lookup = await getJson(
+  const lookup = await getMastodonJson(
     `${origin}/api/v1/accounts/lookup?acct=${encodeURIComponent(username)}`,
   );
   if (await stopsRun(origin, lookup)) return;
@@ -300,7 +339,7 @@ export async function* mastodonPublicStatusUris(
       exclude_reblogs: 'true',
     });
     if (maxId) query.set('max_id', maxId);
-    const answer = await getJson(
+    const answer = await getMastodonJson(
       `${origin}/api/v1/accounts/${encodeURIComponent(accountId)}/statuses?${query}`,
     );
     if (await stopsRun(origin, answer)) return;

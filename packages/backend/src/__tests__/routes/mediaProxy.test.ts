@@ -574,6 +574,40 @@ describe('GET /media/proxy — sized variants', () => {
   });
 });
 
+describe('GET /media/proxy — an error after the media headers', () => {
+  it('is never cacheable: an upstream that fails before its first byte answers 502 no-store', async () => {
+    const failing = new Readable({
+      read() {
+        this.destroy(new Error('upstream reset'));
+      },
+    }) as Readable & {
+      statusCode: number;
+      headers: Record<string, string>;
+      setTimeout: () => void;
+    };
+    failing.statusCode = 200;
+    failing.headers = {
+      'content-type': 'image/jpeg',
+      'content-length': '123456',
+      etag: '"abc"',
+    };
+    failing.setTimeout = (): void => {};
+    safeFetch.mockResolvedValue({ response: failing, finalUrl: REMOTE });
+
+    const res = await request(app).get('/media/proxy').query({ url: REMOTE });
+
+    // The public headers were set for the media before the upstream failed.
+    // Kept, the 502 would be a cacheable error (`public, max-age=86400,
+    // immutable`) that Cloudflare could pin under the media's URL for a day.
+    expect(res.status).toBe(502);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['content-type']).toMatch(/^application\/json/);
+    expect(res.headers.etag).not.toBe('"abc"');
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+    expect(res.body).toEqual({ error: 'Upstream media unavailable' });
+  });
+});
+
 describe('GET /media/proxy — cached byte ranges', () => {
   beforeEach(() => {
     mediaCacheEnabled.value = true;

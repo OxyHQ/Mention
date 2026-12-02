@@ -26,14 +26,28 @@ const h = vi.hoisted(() => ({
   deletedFileIds: [] as string[],
   mediaCacheEnabled: { value: true },
   deleteShouldFail: { value: false },
+  enqueueEdgePurge: vi.fn(async (..._args: unknown[]) => true),
 }));
 
 vi.mock('../../services/media/mediaCache/oxyMediaStore', () => ({
   isMediaCacheEnabled: () => h.mediaCacheEnabled.value,
+  isAbsentFromCacheNamespace: () => false,
+  isMediaStoreThrottled: () => false,
+  findLiveCacheFiles: async (ids: readonly string[]) => new Set(ids),
   deleteCachedMedia: async (oxyFileId: string) => {
     if (h.deleteShouldFail.value) throw new Error('media store refused the delete');
     h.deletedFileIds.push(oxyFileId);
   },
+}));
+
+/**
+ * The edge purge's queue, recorded: which Cloudflare calls the run asks for is
+ * this script's claim, and the queue is where it ends. Everything before it
+ * (the tags, the zones, the batching) runs for real.
+ */
+vi.mock('../../queue/producers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../queue/producers')>()),
+  enqueuePostPageEdgePurge: h.enqueueEdgePurge,
 }));
 
 vi.mock('../../scripts/lib/adminScriptLifecycle', async (importOriginal) => ({
@@ -79,6 +93,9 @@ const { adminScriptCursors } = await import('../../db/schema/adminScripts');
 const { withDeadlockRetry } = await import('../helpers/serviceFixtures');
 const { POST_REFERENCE_PROBE_NAMES } = await import('../../scripts/lib/adminDeletionPreflight');
 const { FEDERATION_DOMAIN } = await import('../../connectors/activitypub/constants');
+const { config } = await import('../../config');
+const { mediaHostTag, mediaUrlTag } = await import('../../services/media/mediaEdgeTags');
+const { POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP } = await import('../../queue/constants');
 const {
   buildBlockedContentDomains,
   purgeBlockedDomainContent,
@@ -101,6 +118,8 @@ const BLOCKED_MEDIA_URL = `https://${BLOCKED}/media/1.jpg`;
  */
 const THIRD_PARTY_MEDIA_URL = 'https://cdn.example.org/embedded.jpg';
 const ALLOWED_MEDIA_URL = `https://${ALLOWED}/media/2.jpg`;
+/** A non-blocked entry Oxy deduplicated onto the blocked entry's file (same bytes). */
+const SHARED_BYTES_URL = `https://${ALLOWED}/media/same-bytes.jpg`;
 const BLOCKED_POST_ACTIVITY_ID = `https://${BLOCKED}/notes/1`;
 
 /** Every account id this file writes, so its teardown can name them all. */
@@ -178,6 +197,7 @@ async function clearFixtures(): Promise<void> {
         BLOCKED_MEDIA_URL,
         THIRD_PARTY_MEDIA_URL,
         ALLOWED_MEDIA_URL,
+        SHARED_BYTES_URL,
       ]),
     );
   await db.delete(federatedFollows).where(inArray(federatedFollows.localUserId, ACCOUNTS));
@@ -785,6 +805,22 @@ describe('purgeBlockedDomainContent — what it removes', () => {
     expect(h.deletedFileIds).not.toContain('file-allowed');
   });
 
+  it('keeps a cached file another record still holds, and still purges the blocked entry', async () => {
+    await seed();
+    // Oxy keeps one cache file per content hash: a non-blocked URL serving the
+    // same bytes names the same file.
+    await getDb()
+      .insert(federatedMediaCache)
+      .values({ remoteUrl: SHARED_BYTES_URL, state: 'cached', oxyFileId: 'file-blocked' });
+
+    const report = await run();
+
+    expect(h.deletedFileIds).not.toContain('file-blocked');
+    expect(await mediaCacheRows(BLOCKED_MEDIA_URL)).toBe(0);
+    expect(await mediaCacheRows(SHARED_BYTES_URL)).toBe(1);
+    expect(report.issues.mediaObjectDeleteFailed).toBe(0);
+  });
+
   it('keeps the row when the object store cannot delete, and fails the run', async () => {
     await seed();
     h.deleteShouldFail.value = true;
@@ -1003,6 +1039,89 @@ describe('purgeBlockedDomainContent — the engagement policy', () => {
       await getDb().select().from(pgEntityFollows).where(eq(pgEntityFollows.userId, 'oxy-blocked')),
     ).toEqual([]);
     expect(report.totals.entityFollows).toBe(1);
+  });
+});
+
+describe('purgeBlockedDomainContent — the media it takes off the edge', () => {
+  const MEDIA_ZONES = ['6c2a616f72102ee543329c87fa3b5e08', 'ddc06f6e288850f424a6c06d24fbd605'];
+  const edge = config.edgePurge as { enabled: boolean };
+
+  beforeEach(() => {
+    edge.enabled = true;
+    h.enqueueEdgePurge.mockReset();
+    h.enqueueEdgePurge.mockResolvedValue(true);
+  });
+  afterEach(() => {
+    edge.enabled = false;
+  });
+
+  type MediaJob = { kind: string; zoneId: string; tags: string[]; reason: string };
+  const mediaJobs = () =>
+    h.enqueueEdgePurge.mock.calls
+      .map(([data, opts]) => ({ data: data as MediaJob, opts: opts as { priority: number } }))
+      .filter(({ data }) => data.kind === 'media');
+
+  it('queues the blocked domain and the off-domain media it removed, on both zones, and nothing else', async () => {
+    await seed();
+
+    const report = await run();
+
+    const jobs = mediaJobs();
+    // The domain once (its own media and every subdomain's, under any URL or
+    // API host), and the third-party file its post embedded by URL. Its
+    // on-domain file needs no tag of its own; the allowed instance is untouched.
+    const tags = new Set(jobs.flatMap(({ data }) => data.tags));
+    expect([...tags].sort()).toEqual(
+      [mediaHostTag(BLOCKED), mediaUrlTag(THIRD_PARTY_MEDIA_URL)].sort(),
+    );
+    expect(tags.has(mediaUrlTag(BLOCKED_MEDIA_URL))).toBe(false);
+    expect(tags.has(mediaUrlTag(ALLOWED_MEDIA_URL))).toBe(false);
+    // Each tag reaches each zone, one call per job.
+    for (const tag of tags) {
+      expect(
+        jobs
+          .filter(({ data }) => data.tags.includes(tag))
+          .map(({ data }) => data.zoneId)
+          .sort(),
+      ).toEqual(MEDIA_ZONES);
+    }
+    for (const { data, opts } of jobs) {
+      expect(data.reason).toBe('media_domain_block');
+      expect(opts.priority).toBe(POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP);
+    }
+    // Gathered across the run: one call per zone for this whole domain.
+    expect(jobs).toHaveLength(MEDIA_ZONES.length);
+    expect(report.edgePurge).toEqual({ tags: 2, calls: MEDIA_ZONES.length, refused: 0 });
+  });
+
+  it('queues nothing on a dry run, and reports what it would', async () => {
+    await seed();
+
+    const report = await run({ dryRun: true });
+
+    expect(mediaJobs()).toEqual([]);
+    // The domain's tag and the third-party file's, gathered into one call a zone.
+    expect(report.edgePurge).toEqual({ tags: 2, calls: MEDIA_ZONES.length, refused: 0 });
+  });
+
+  it('still purges the content when the queue refuses the edge purge, and logs it for the alarm', async () => {
+    await seed();
+    h.enqueueEdgePurge.mockRejectedValue(new Error('queue redis unreachable'));
+    const error = vi.spyOn(logger, 'error');
+
+    const report = await run();
+
+    expect(await postExists(P.blockedPost)).toBe(false);
+    expect(await mediaCacheRows(BLOCKED_MEDIA_URL)).toBe(0);
+    expect(report.issues.preflightBlocked).toBe(0);
+    expect(
+      error.mock.calls.some(
+        ([message, meta]) =>
+          String(message).includes('purge gave up') &&
+          (meta as { reason?: string }).reason === 'media_domain_block',
+      ),
+    ).toBe(true);
+    error.mockRestore();
   });
 });
 

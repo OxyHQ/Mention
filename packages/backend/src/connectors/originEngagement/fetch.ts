@@ -1,6 +1,7 @@
 /**
  * Reading one origin's totals for the view refresh: three providers, each a
- * bounded GET of a public document, none of which names a reader.
+ * bounded GET of a public document, none of which names a reader. The engager
+ * lists (`people.ts`) and the post check (`postCheck.ts`) use the same clients.
  *
  * - Bluesky: `app.bsky.feed.getPosts` on the public AppView, up to
  *   {@link BLUESKY_BATCH} posts a request, through the XRPC client that honours
@@ -15,7 +16,7 @@ import { readResponseBody, safeFetch } from '@oxy.so/core/server';
 import { AP_CONTENT_TYPE, USER_AGENT } from '../activitypub/constants';
 import { signedFetch } from '../activitypub/helpers';
 import { PUBLIC_APPVIEW } from '../atproto/constants';
-import { XrpcError, xrpcGet } from '../atproto/xrpcClient';
+import { XrpcError, type XrpcOptions, xrpcGet } from '../atproto/xrpcClient';
 import { activityPubCounts, blueskyViewCounts, fxTweetCounts, type OriginCounts } from './counts';
 
 /** The AppView's maximum for one `getPosts`. */
@@ -45,17 +46,32 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+/** An XRPC client error in this module's terms. */
+export function xrpcFailure(err: unknown): FetchFailure {
+  if (!(err instanceof XrpcError) || err.status === undefined) return { kind: 'unreachable' };
+  return {
+    kind: 'status',
+    status: err.status,
+    retryAfter:
+      err.retryAfterMs === undefined ? undefined : String(Math.ceil(err.retryAfterMs / 1000)),
+  };
+}
+
 /**
  * The totals of up to {@link BLUESKY_BATCH} posts by AT-URI. A post the AppView
  * does not return (deleted, hidden) is absent.
  */
 export async function fetchBlueskyCounts(
   uris: readonly string[],
+  options?: XrpcOptions,
 ): Promise<{ kind: 'ok'; counts: Map<string, OriginCounts> } | FetchFailure> {
   try {
-    const response = await xrpcGet<{ posts?: unknown }>(PUBLIC_APPVIEW, 'app.bsky.feed.getPosts', {
-      uris: uris.slice(0, BLUESKY_BATCH),
-    });
+    const response = await xrpcGet<{ posts?: unknown }>(
+      PUBLIC_APPVIEW,
+      'app.bsky.feed.getPosts',
+      { uris: uris.slice(0, BLUESKY_BATCH) },
+      options,
+    );
     if (!Array.isArray(response?.posts)) return { kind: 'unusable' };
     const found = new Map<string, OriginCounts>();
     for (const raw of response.posts) {
@@ -64,16 +80,16 @@ export async function fetchBlueskyCounts(
     }
     return { kind: 'ok', counts: found };
   } catch (err) {
-    return err instanceof XrpcError && err.status !== undefined
-      ? { kind: 'status', status: err.status }
-      : { kind: 'unreachable' };
+    return xrpcFailure(err);
   }
 }
 
-export async function fetchXCounts(tweetId: string): Promise<CountsAnswer> {
-  let raw: string;
+/** One bounded GET of a FxTwitter document. */
+export async function fetchFxJson(
+  url: string,
+): Promise<{ kind: 'ok'; body: unknown } | FetchFailure> {
   try {
-    const { response, status, headers } = await safeFetch(`${FXTWITTER_STATUS_API}/${tweetId}`, {
+    const { response, status, headers } = await safeFetch(url, {
       redirect: 'manual',
       headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -93,11 +109,16 @@ export async function fetchXCounts(tweetId: string): Promise<CountsAnswer> {
       timeoutMs: REQUEST_TIMEOUT_MS,
     });
     if (body.kind !== 'ok') return { kind: body.kind === 'too_large' ? 'unusable' : 'unreachable' };
-    raw = body.body.toString('utf8');
+    return { kind: 'ok', body: parseJson(body.body.toString('utf8')) };
   } catch {
     return { kind: 'unreachable' };
   }
-  const tweet = asRecord(asRecord(parseJson(raw))?.tweet);
+}
+
+export async function fetchXCounts(tweetId: string): Promise<CountsAnswer> {
+  const answer = await fetchFxJson(`${FXTWITTER_STATUS_API}/${tweetId}`);
+  if (answer.kind !== 'ok') return answer;
+  const tweet = asRecord(asRecord(answer.body)?.tweet);
   if (!tweet || tweet.id !== tweetId) return { kind: 'unusable' };
   return { kind: 'ok', counts: fxTweetCounts(tweet) };
 }
@@ -110,12 +131,17 @@ function parseJson(raw: string): unknown {
   }
 }
 
-export async function fetchActivityPubCounts(uri: string): Promise<CountsAnswer> {
+export type DocumentAnswer = { kind: 'ok'; document: Record<string, unknown> } | FetchFailure;
+
+/** The object `uri` names, fetched signed from its own server. */
+export async function fetchActivityPubDocument(uri: string): Promise<DocumentAnswer> {
   let response: Response;
   try {
     // Redirects are not followed: a stored object id is the object's address.
     response = await signedFetch(uri, AP_CONTENT_TYPE, {
       redirect: 'manual',
+      // A repeat would be a request no budget counted.
+      once: true,
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {
@@ -132,5 +158,10 @@ export async function fetchActivityPubCounts(uri: string): Promise<CountsAnswer>
   const object = asRecord(await response.json().catch(() => undefined));
   // Only the object asked for may speak for it.
   if (!object || object.id !== uri) return { kind: 'unusable' };
-  return { kind: 'ok', counts: activityPubCounts(object) };
+  return { kind: 'ok', document: object };
+}
+
+export async function fetchActivityPubCounts(uri: string): Promise<CountsAnswer> {
+  const answer = await fetchActivityPubDocument(uri);
+  return answer.kind === 'ok' ? { kind: 'ok', counts: activityPubCounts(answer.document) } : answer;
 }

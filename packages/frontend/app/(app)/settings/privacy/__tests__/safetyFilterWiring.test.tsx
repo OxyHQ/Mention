@@ -90,12 +90,12 @@ jest.mock('@oxy.so/bloom/text-field', () => {
 
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ isAuthenticated: true, user: { id: 'viewer-1' }, canUsePrivateApi: true }),
-  OxyAuthPrompt: () => null,
+  OxySignInButton: () => null,
 }));
 
 jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
 jest.mock('@oxy.so/bloom/admonition', () => ({ Admonition: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('@/context/MentionSettingsContext', () => ({ useSettingsBack: () => jest.fn() }));
 
 jest.mock('@oxy.so/core/logger', () => ({

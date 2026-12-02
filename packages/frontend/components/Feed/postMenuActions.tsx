@@ -13,7 +13,8 @@ import * as Clipboard from 'expo-clipboard';
 import { toast } from '@oxy.so/bloom/toast';
 import { presentSheet } from '@/utils/sheet';
 import { getNormalizedUserHandle } from '@oxy.so/core';
-import type { HydratedPost } from '@mention/shared-types';
+import { PostVisibility } from '@mention/shared-types/post';
+import type { HydratedPost, RecommendationFeedSource } from '@mention/shared-types';
 import type { FeedItem } from '@/db';
 import { RiChat3Line } from '@oxy.so/bloom/icons/RiChat3Line';
 import { RiBarChartBoxLine } from '@oxy.so/bloom/icons/RiBarChartBoxLine';
@@ -29,6 +30,7 @@ import { RiMicOffLine } from '@oxy.so/bloom/icons/RiMicOffLine';
 import { RiNodeTree } from '@oxy.so/bloom/icons/RiNodeTree';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiSpamLine } from '@oxy.so/bloom/icons/RiSpamLine';
+import { RiThumbDownLine } from '@oxy.so/bloom/icons/RiThumbDownLine';
 import { RiUnpinLine } from '@oxy.so/bloom/icons/RiUnpinLine';
 import { RiCloseCircleLine } from '@oxy.so/bloom/icons/RiCloseCircleLine';
 import { RiEditBoxLine } from '@oxy.so/bloom/icons/RiEditBoxLine';
@@ -36,6 +38,7 @@ import { muteService } from '@/services/muteService';
 import { lanesService } from '@/services/lanesService';
 import { noteLaneListsChanged } from '@/stores/laneInvalidation';
 import { reportService } from '@/services/reportService';
+import { lessLikeThisService } from '@/services/lessLikeThisService';
 import { communityService } from '@/services/communityService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { invalidateProfileCounts } from '@/stores/profileCountsInvalidation';
@@ -110,6 +113,11 @@ export interface PostMenuParams {
    * server re-checks every action (`assertCanModerateCommunity`).
    */
   moderatesCommunity: boolean;
+  /**
+   * The recommendation feed this menu was opened on, when "show less like this"
+   * is offered there. Absent anywhere the reader chose what they see.
+   */
+  recommendationFeed?: RecommendationFeedSource;
   onSave: () => Promise<void>;
   onOpenArticle: () => void;
   onInsights: () => void;
@@ -148,13 +156,15 @@ export function buildPostMenuActions(
     isSaved,
     hasArticle,
     moderatesCommunity,
+    recommendationFeed,
     onSave,
     onOpenArticle,
     onInsights,
   }: PostMenuParams,
   { theme, viewerId, canUsePrivateApi, router, back, queryClient }: PostMenuDeps,
 ): PostMenuActions {
-  const { removePostEverywhere, reinsertPost, updatePostEverywhere } = usePostsStore.getState();
+  const { removePostEverywhere, removePostLocally, reinsertPost, updatePostEverywhere } =
+    usePostsStore.getState();
   {
     const postId = viewPost?.id;
     const postUrl = postPermalink(postId);
@@ -510,7 +520,53 @@ export function buildPostMenuActions(
       }
     };
 
+    // Kept by the server first, so a post only leaves the feed once it will stay
+    // out. It leaves that one feed: a profile or Following still shows it.
+    // The list in Settings is read again after a tap and after its undo.
+    const listChanged = () =>
+      void queryClient.invalidateQueries({
+        queryKey: viewerQueryKeys.lessLikeThisList(viewerId),
+      });
+    const handleLessLikeThis = async (feed: RecommendationFeedSource) => {
+      if (!(await lessLikeThisService.say(postId, viewerId))) {
+        toast(i18n.t('postActions.lessLikeThisFailed'), { type: 'error' });
+        return;
+      }
+      removePostLocally(postId, feed);
+      listChanged();
+      toast(i18n.t('postActions.lessLikeThisDone'), {
+        type: 'success',
+        action: {
+          label: i18n.t('postActions.lessLikeThisUndo'),
+          onClick: () => {
+            void lessLikeThisService.takeBack(postId, viewerId).then((undone) => {
+              if (undone) listChanged();
+              toast(
+                i18n.t(
+                  undone ? 'postActions.lessLikeThisUndone' : 'postActions.lessLikeThisUndoFailed',
+                ),
+                { type: undone ? 'success' : 'error' },
+              );
+            });
+          },
+        },
+      });
+    };
+
     const muteReportAction: ActionMenuAction[] = [];
+
+    if (
+      recommendationFeed &&
+      !isOwner &&
+      canUsePrivateApi &&
+      viewPost?.metadata?.visibility === PostVisibility.PUBLIC
+    ) {
+      muteReportAction.push({
+        icon: <RiThumbDownLine width={20} height={20} fill={theme.colors.textSecondary} />,
+        label: i18n.t('postActions.lessLikeThis'),
+        onPress: () => handleLessLikeThis(recommendationFeed),
+      });
+    }
 
     if (!isOwner && canUsePrivateApi) {
       const username =

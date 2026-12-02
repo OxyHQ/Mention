@@ -1,0 +1,78 @@
+import {
+  CardForm,
+  CARD_FORM_EMPTY_VALUE,
+  cardDigits,
+  cardExpiryIsWellFormed,
+  cardNumberIsWellFormed,
+  cardSecurityCodeIsWellFormed,
+  matchCardScheme,
+  type CardFormValue,
+  type CardScheme,
+} from "@oxy.so/bloom/card-form"
+import { type CheckoutCard } from "@peable.to/sdk/checkout/ui"
+
+// Recognise only the two familiar local fixture numbers, not a processor's live BIN table.
+private let LOCAL_CARD_SCHEMES: [CardScheme] = [
+  { id: "visa-fixture", name: "Visa", prefixes: ["4242424242424242"], lengths: [16] },
+  { id: "mastercard-fixture", name: "Mastercard", prefixes: ["5555555555554444"], lengths: [16] },
+]
+
+/// Local-only input state. Unmount on Back/close; only masked metadata leaves this component.
+public struct LocalCheckoutCardEntry: View {
+  let card: CheckoutCard?
+  let onCard: (CheckoutCard) -> Unit
+  let onDone: () -> Unit
+  let label = { key: String in String(localized: "plus.checkout.\(key)") }
+  @State private var id = UniqueID()
+  @State private var value: CardFormValue = ({ ..CARD_FORM_EMPTY_VALUE })
+  @State private var saveCard = false
+  let scheme = matchCardScheme(cardDigits(value.number), LOCAL_CARD_SCHEMES)
+  let valid = cardNumberIsWellFormed(value.number, scheme) &&
+    cardExpiryIsWellFormed(value.expiry) &&
+    cardSecurityCodeIsWellFormed(value.securityCode, scheme) &&
+    ["US", "CA", "ES"].contains(value.country) &&
+    value.postcode.trimmed().utf16.count > 0
+
+  var body: some View {
+    Group {
+      CardForm(
+        testID: "local-checkout-card-form",
+        accessibilityLabel: label("secureFields"),
+        value: value,
+        onValueChange: { next in value = next },
+        schemes: LOCAL_CARD_SCHEMES,
+        fields: { name: false, country: true, postcode: true },
+        countries: [
+          { value: "US", label: label("card.countryUS") },
+          { value: "CA", label: label("card.countryCA") },
+          { value: "ES", label: label("card.countryES") },
+        ],
+        labels: {
+          number: label("cardNumber"),
+          expiry: label("card.expiry"),
+          securityCode: label("card.securityCode"),
+          country: label("card.country"),
+          postcode: label("card.postcode"),
+        },
+        secureSecurityCode: true,
+        required: true,
+      )
+      Checkbox($saveCard, label("saveCard")).description(label("saveCardHint"))
+      Button(Text(label("continue")))
+      .size(.lg)
+      .disabled(!valid)
+      .onPress {
+        if !valid { return }
+        let metadata: CheckoutCard = {
+          id: "local-card-\(id.string)",
+          brand: scheme?.name ?? label("card.generic"),
+          last4: cardDigits(value.number).utf16.suffix(4),
+          saveForLater: saveCard,
+        }
+        value = { ..CARD_FORM_EMPTY_VALUE }
+        onCard(metadata)
+        onDone()
+      }
+    }
+  }
+}

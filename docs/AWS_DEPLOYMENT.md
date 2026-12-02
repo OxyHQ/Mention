@@ -148,6 +148,122 @@ only the canonical web host is purged, in `CLOUDFLARE_ZONE_ID`, as before. A web
 without a zone (mention.org today) is skipped and logged once per task. Before a zone is
 listed, the token must be able to purge it (docs/mention-org-domain-move.md, Phase 2).
 
+## Federated media on Cloudflare's edge
+
+`GET /media/proxy` and `GET /media/poster` on the API hosts answer anonymous
+requests `public, max-age=86400` (a poster `604800`), with a 302 to the Oxy copy
+or the remote bytes themselves. When a Cache Rule caches them at the edge,
+federated media Mention stops serving for a policy reason leaves the edge at once,
+on both API hosts (`packages/backend/src/services/media/mediaEdgePurge.ts`):
+
+| Removal                                                                                   | Where                                                         |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| A blocked domain's content purged (the domain, and the off-domain media of its posts)     | `scripts/purgeBlockedDomainContent.ts` (manual and automatic) |
+| The proxy refusing a blocked host (`media_proxy_blocked_host_total`), once a day per host | `routes/media.ts`                                             |
+| A moderation restrict of a post                                                           | `ModerationEnforcementService.ts`                             |
+| An account erased or a channel deleted, batch by batch                                    | `erasePosts.ts`, `channelCascadeQueries.ts`                   |
+
+It purges by cache tag, not by URL. Each response carries `Cache-Tag:
+mention-media-url:<hash of the remote URL>` and `mention-media-host:<host>` for the
+remote host and each parent domain, so one purge reaches every variant, spelling
+and API host that was cached; no list of URLs can, and a URL purge also misses when
+the rule matches only GET and HEAD (`services/media/mediaEdgeTags.ts`). The calls
+go on the post-page purge queue (one zone and up to 100 tags a job, the same
+retries, `post_page_edge_purge_failed_total` and the same alarm, with reasons
+`media_domain_block`, `media_moderation` and `media_erasure`); a confirmed purge is
+counted as `media_edge_purged_total`. A media job is retried for about a day (15
+attempts), as long as an answer can stay at the edge. Calls to a Free-plan zone
+(`CLOUDFLARE_FREE_PLAN_ZONES`, by default mention.earth) share one budget of 4 a
+minute across the fleet, held in the queue's Redis, under Free's limit of 5 a
+minute and a bucket of 25 per account. A job that finds the minute spent waits
+for the next one without spending an attempt (`freePlanPurgeBudget.ts`). A domain purge is one call per zone.
+
+The zones are `CLOUDFLARE_MEDIA_PURGE_ZONES` (`host=zoneId` pairs), by default
+`api.mention.earth` in the mention.earth zone and `api.mention.org` in the
+mention.org zone, which the purge token covers (oxy-infra runbook 73). The off
+switch is `EDGE_CACHE_PURGE_ENABLED`, shared with the post pages. The media
+cache's idle eviction needs no purge: it deletes an Oxy copy only after 30 days
+without an origin access, longer than the edge keeps any answer (a test pins it).
+A hand purge, plan first: `MEDIA_EDGE_PURGE_URLS=<remote url>` or
+`MEDIA_EDGE_PURGE_DOMAINS=<domain>` with `bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts`.
+
+The Cache Rule must exclude requests with an `Authorization` header: the proxy
+checks a supervised viewer's access before it answers, and an edge copy would skip
+that check. Enable it only after this code is deployed, so that every cached
+response already carries its tags.
+
+## Behaviour switches
+
+Each switch below is a backend environment variable that both
+`deploy-aws.yml` and `deploy-backend-config.yml` read from the repository
+variable of the same name. Both render **every** switch on every revision: the
+variable's value when it is set, the code default when it is unset or empty. A
+value outside the accepted list fails the deploy step before any task definition
+is registered. So the repository variable is the only place a switch is set: a
+value edited onto the live task definition is overwritten by the next rollout,
+and a variable that is set takes effect on the next backend rollout of either
+kind, a code release included.
+
+Turn one on (one at a time):
+
+```bash
+gh variable set FEDERATION_INBOUND_GATE --repo OxyHQ/Mention --body enforce
+gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
+  -f reason="FEDERATION_INBOUND_GATE=enforce"
+```
+
+The redeploy ships the image already running with the new environment, runs no
+migration, and is refused until CI has passed on main's head (dispatch again once
+it has, or if main moved during the run). The deploy step's log prints each
+switch with the value it rendered and whether it came from the variable. Its
+smoke checks cover readiness, the anonymous feed and the federation endpoints,
+and a failure restores the previous revision (the variable stays set, so delete
+it before the next rollout). Then watch the public API.
+
+Roll it back the same way:
+
+```bash
+gh variable delete FEDERATION_INBOUND_GATE --repo OxyHQ/Mention
+gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
+  -f reason="roll back FEDERATION_INBOUND_GATE"
+```
+
+Rolling a switch back changes what happens from then on. It does not undo what
+was skipped, dropped or written while it was on; the last column says what that
+is. A switch the running image does not read yet has no effect. The linked
+section of each switch's own document says what it does and what to measure.
+
+| Variable                           | Default   | Other values        | Before turning it on, and what a rollback does not undo                                                                                                                                           |
+| ---------------------------------- | --------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `FEDERATION_DISCOVERY_ADMISSION`   | `enforce` | `off`, `shadow`     | Already enforcing. Lowering it copies more of accounts nobody follows.                                                                                                                            |
+| `FEDERATION_FOLLOWED_POLL_BACKOFF` | `shadow`  | `off`, `enforce`    | Delays reads of followed accounts whose posts arrive by push. A post push missed that the widened read no longer reaches is not imported.                                                         |
+| `FEDERATION_INBOUND_GATE`          | `shadow`  | `off`, `enforce`    | Dropped boosts and edits are acknowledged to the sender and are not delivered again.                                                                                                              |
+| `FEDERATION_IMPORT_QUALITY`        | `shadow`  | `off`, `enforce`    | Changes which screen drops a note, only while discovery admission is `enforce`. A dropped note is imported only if its page is read again.                                                        |
+| `FEDERATION_IMPORT_ADMISSION`      | `shadow`  | `off`, `enforce`    | Posts nobody asked for are dropped, and come in only if read again. A Bluesky mention kept as a link stays one.                                                                                   |
+| `FEDERATION_PROFILE_VIEW_POLICY`   | `shadow`  | `off`, `enforce`    | Signed-out views of remote profiles are served what is stored once the budget is spent. Nothing is removed.                                                                                       |
+| `FEDERATION_UNREQUESTED_MEDIA`     | `shadow`  | `off`, `enforce`    | Media left at its origin is never copied later by a backfill, and is gone if the origin drops it.                                                                                                 |
+| `FEDERATION_ORIGIN_TOTALS`         | `shadow`  | `off`, `enforce`    | Stores totals read from the origin. Rows already stored stay.                                                                                                                                     |
+| `FEDERATION_ORIGIN_TOTALS_DISPLAY` | `off`     | `on`                | Display only. Needs totals being stored.                                                                                                                                                          |
+| `FEDERATION_ORIGIN_PEOPLE`         | `off`     | `shadow`, `enforce` | Reads from other networks when a list is opened.                                                                                                                                                  |
+| `FEDERATION_ORIGIN_CHANGES`        | `off`     | `shadow`, `enforce` | **`enforce` deletes and rewrites posts**, which a rollback cannot restore.                                                                                                                        |
+| `FEDERATION_SIGNATURE_POLICY`      | `report`  | `off`, `enforce`    | `enforce` refuses deliveries, which may be lost. Needs 72 hours of `report` data ([federation behaviours](./federation-behaviors.md#inbound-signature-policy-federation_signature_policy)).       |
+| `FEDERATION_FOLLOW_SYNC`           | `off`     | `shadow`, `enforce` | **`enforce` sends Follows and Undos** for good. See `shadow` figures first ([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).        |
+| `QUALITY_STORE`                    | `off`     | `shadow`, `enforce` | `shadow` and `enforce` write quality rows, which stay.                                                                                                                                            |
+| `QUALITY_ACCOUNT_REVIEW`           | `true`    | `false`             | Only acts while `QUALITY_STORE` is not `off`.                                                                                                                                                     |
+| `QUALITY_SIGNALS`                  | `off`     | `shadow`, `enforce` | Little to consult unless `QUALITY_STORE` has been writing. `enforce` changes what is recommended and ranked and what the discovery backfill keeps; a post it dropped comes in only if read again. |
+| `QUALITY_FEEDBACK`                 | `off`     | `shadow`, `enforce` | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
+| `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                       |
+
+`FEDERATION_FOLLOW_SYNC_OVERRIDE` is not a switch but an optional variable
+(unset, it is removed from the revision): it lets one tick the follow sync's
+circuit breaker holds through, and its value comes from the breaker's log
+([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
+
+A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
+`SWITCH_ENV_<NAME>` binding, and to `switch_values` in
+`.github/scripts/optional-task-bindings.sh`; the backend test
+`deploySwitchBindings.test.ts` fails while those disagree with the config schema.
+
 ## Runtime secrets
 
 SSM Parameter Store is the ONE source of every backend and MCP runtime secret:
@@ -242,6 +358,15 @@ Three things prevent it, and none is sufficient alone:
 - Liveness: `GET /health/live`.
 - Readiness: `GET /health/ready`; it checks `postgres`, `migrations` and `redis`,
   and nothing else — a task that fails readiness is failing one of those three.
+  A new task answers 503 with `phase: "warming"` for its boot warm-up (at most
+  5 s, `packages/backend/src/runtime/warmup.ts`) before its first 200.
+- Draining: the edge ALB closes a draining task's WebSockets when the target
+  group's 60 s deregistration delay ends, before ECS sends SIGTERM. The backend
+  reads the ALB's health checks stopping as the start of that drain and closes
+  its sockets at random moments within it
+  (`packages/backend/src/runtime/socketDrain.ts`), so clients
+  do not all reconnect in the same second. Keep `DEREGISTRATION_DELAY_MS` there
+  equal to the target group's delay.
 - Redis degradation does not fail HTTP readiness, but singleton workers never
   claim leadership without their distributed lock.
 - GitHub authenticates to AWS with OIDC. Runtime secrets are stored in SSM and

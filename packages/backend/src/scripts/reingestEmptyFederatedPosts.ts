@@ -53,7 +53,11 @@ import { buildFederatedNoteContent } from '../connectors/activitypub/apPostConte
 import { signedFetch } from '../connectors/activitypub/helpers';
 import { AP_CONTENT_TYPE } from '../connectors/activitypub/constants';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
-import { DeletionPreflightError, assertPostsSafeToDelete } from './lib/adminDeletionPreflight';
+import {
+  DeletionPreflightError,
+  POST_DESCRIPTION_REFERENCES,
+  assertPostsSafeToDelete,
+} from './lib/adminDeletionPreflight';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { typeIsNotRepost } from '../utils/repostType';
 
@@ -179,8 +183,8 @@ async function reingestEmptyFederatedPosts(): Promise<void> {
             ),
           },
         ],
-        // The origin's totals describe only this post and cascade with it.
-        { removedByCascade: ['post_origin_engagement.post_id'] },
+        // What only describes this post cascades with it.
+        { removedByCascade: POST_DESCRIPTION_REFERENCES },
       );
     } catch (error) {
       if (!(error instanceof DeletionPreflightError)) throw error;

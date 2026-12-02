@@ -107,6 +107,7 @@ export const likePost = async (req: AuthRequest, res: Response) => {
         event: value === 1 ? POST_ENGAGEMENT_EVENTS.LIKED : POST_ENGAGEMENT_EVENTS.UNLIKED,
         postId,
         ...(result.post.oxyUserId ? { authorOxyUserId: result.post.oxyUserId } : {}),
+        imported: Boolean(result.post.federationActivityId),
         counts: {
           likes: result.post.statsLikesCount,
           downvotes: result.post.statsDownvotesCount,
@@ -153,6 +154,7 @@ export const unlikePost = async (req: AuthRequest, res: Response) => {
         event: POST_ENGAGEMENT_EVENTS.UNLIKED,
         postId,
         ...(result.post.oxyUserId ? { authorOxyUserId: result.post.oxyUserId } : {}),
+        imported: Boolean(result.post.federationActivityId),
         counts: {
           likes: result.post.statsLikesCount,
           downvotes: result.post.statsDownvotesCount,

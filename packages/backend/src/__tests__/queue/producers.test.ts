@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   getAccountErasureQueue: vi.fn(),
   inboxGetJob: vi.fn(),
   inboxRemove: vi.fn(),
+  deliveryGetJob: vi.fn(),
 }));
 
 vi.mock('../../queue/queues', () => ({
@@ -29,7 +30,6 @@ import {
   INBOX_JOB_ATTEMPTS,
   INBOX_BACKOFF_BASE_MS,
   ACCOUNT_ERASURE_JOB_ATTEMPTS,
-  ACCOUNT_ERASURE_BACKOFF_BASE_MS,
 } from '../../queue/constants';
 
 /** Mirror the producer's jobId hash (sha256 hex, first 40 chars). */
@@ -56,7 +56,11 @@ beforeEach(() => {
     getJob: mocks.inboxGetJob,
   });
   mocks.inboxGetJob.mockResolvedValue(undefined);
-  mocks.getDeliveryQueue.mockReturnValue({ add: mocks.deliveryAdd });
+  mocks.getDeliveryQueue.mockReturnValue({
+    add: mocks.deliveryAdd,
+    getJob: mocks.deliveryGetJob,
+  });
+  mocks.deliveryGetJob.mockResolvedValue(undefined);
   mocks.inboxAdd.mockResolvedValue(undefined);
   mocks.deliveryAdd.mockResolvedValue(undefined);
   mocks.getAccountErasureQueue.mockReturnValue({ add: mocks.erasureAdd });
@@ -289,6 +293,31 @@ describe('enqueueDelivery', () => {
     expectValidBullmqJobId(firstJobId);
   });
 
+  it.each([
+    ['completed', true, false, 1],
+    ['failed', false, true, 1],
+    ['still waiting', false, false, 0],
+  ])('a Follow sent again over a %s job', async (_state, completed, failed, removals) => {
+    const remove = vi.fn();
+    mocks.deliveryGetJob.mockResolvedValue({
+      isCompleted: async () => completed,
+      isFailed: async () => failed,
+      remove,
+    });
+    const activityJson = { id: 'https://local/users/a/follows/1', type: 'Follow' };
+
+    await expect(
+      enqueueDelivery({
+        activityJson,
+        targetInbox: 'https://remote/inbox',
+        senderOxyUserId: 'oxy_alice',
+      }),
+    ).resolves.toBe(true);
+
+    expect(remove).toHaveBeenCalledTimes(removals);
+    expect(mocks.deliveryAdd).toHaveBeenCalledTimes(1);
+  });
+
   it('omits the jobId (every enqueue is distinct) when the activity has no id', async () => {
     const ok = await enqueueDelivery({
       activityJson: { type: 'Create' },
@@ -304,7 +333,7 @@ describe('enqueueDelivery', () => {
 });
 
 describe('enqueueAccountErasure', () => {
-  it('keys the job on the event id AND the attempt generation, with retries', async () => {
+  it('keys the job on the event id AND the attempt generation, one attempt, not kept once done', async () => {
     await expect(enqueueAccountErasure({ eventId: 'evt:1' }, 0)).resolves.toBe(true);
     await enqueueAccountErasure({ eventId: 'evt:1' }, 0);
     await enqueueAccountErasure({ eventId: 'evt:1' }, 2);
@@ -314,9 +343,11 @@ describe('enqueueAccountErasure', () => {
     expect(first[1]).toEqual({ eventId: 'evt:1' });
     expect(first[2]).toMatchObject({
       jobId: `accounterasure-${shortHash('evt:1|0')}`,
-      attempts: ACCOUNT_ERASURE_JOB_ATTEMPTS,
-      backoff: { type: 'exponential', delay: ACCOUNT_ERASURE_BACKOFF_BASE_MS },
+      attempts: 1,
+      removeOnComplete: true,
     });
+    expect(ACCOUNT_ERASURE_JOB_ATTEMPTS).toBe(1);
+    expect(first[2].backoff).toBeUndefined();
     expectValidBullmqJobId(first[2].jobId);
     // A redelivery of a pending event dedupes; a retry after a failure does not.
     expect(redelivered[2].jobId).toBe(first[2].jobId);

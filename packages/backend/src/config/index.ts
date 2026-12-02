@@ -113,6 +113,15 @@ const cloudflareZoneId = z
   .regex(/^[0-9a-f]{32}$/, 'must be a 32-character hex Cloudflare zone id');
 
 /** `host=zoneId` pairs, comma-separated; absent or blank is `undefined` (the default applies). */
+/**
+ * The API hosts `/media/*` is served on and their Cloudflare zones: mention.earth
+ * and mention.org (oxy-infra runbooks 72 and 73). Ids, not secrets.
+ */
+const DEFAULT_MEDIA_PURGE_ZONES: ReadonlyArray<{ host: string; zoneId: string }> = [
+  { host: 'api.mention.earth', zoneId: '6c2a616f72102ee543329c87fa3b5e08' },
+  { host: 'api.mention.org', zoneId: 'ddc06f6e288850f424a6c06d24fbd605' },
+];
+
 const purgeZones = z.preprocess(
   (value) => {
     if (value === undefined || value === null) return undefined;
@@ -165,6 +174,35 @@ const commaSeparatedDomains = (fallback: readonly string[] = []) =>
 
 /** The value of `FEDERATION_HANDLE_DOMAIN_ACCOUNTS` that switches every local account. */
 export const ALL_HANDLE_DOMAIN_ACCOUNTS = 'all';
+
+/** The most rows, and the most Follows, one follow sync override may name. */
+export const FOLLOW_SYNC_OVERRIDE_CEILING = 20_000;
+
+/** One held tick the follow sync's breaker may let through, and how much of it. */
+export interface FollowSyncOverride {
+  /** The instant the held feed cursor names, as the breaker's log gives it. */
+  heldAtMs: number;
+  maxRemovals: number;
+  maxFollows: number;
+}
+
+/** `FEDERATION_FOLLOW_SYNC_OVERRIDE`: `<held cursor ms>-<removals>-<follows>`. */
+const followSyncOverride = z.preprocess(
+  emptyAsUndefined,
+  z
+    .string()
+    .regex(/^[0-9]{13}-[0-9]{1,5}-[0-9]{1,5}$/, 'must be <cursor ms>-<removals>-<follows>')
+    .transform((value): FollowSyncOverride => {
+      const [heldAtMs, maxRemovals, maxFollows] = value.split('-').map(Number);
+      return { heldAtMs, maxRemovals, maxFollows };
+    })
+    .refine(
+      ({ maxRemovals, maxFollows }) =>
+        Math.max(maxRemovals, maxFollows) <= FOLLOW_SYNC_OVERRIDE_CEILING,
+      `may name at most ${FOLLOW_SYNC_OVERRIDE_CEILING}`,
+    )
+    .optional(),
+);
 
 /** A local username as a rollout list names it: lowercase, no `@`, no separators. */
 const handleRolloutUsername = z
@@ -520,6 +558,21 @@ const environmentSchema = z
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
     /**
+     * The request header the edge sets to `1` (or `true`) for a verified bot,
+     * e.g. a Cloudflare Transform Rule on `cf.client.bot`. A crawler's profile
+     * view serves what is stored and imports nothing, in every policy mode
+     * (`utils/crawlerRequest.ts`), so the header can only ever reduce work.
+     */
+    CRAWLER_SIGNAL_HEADER: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9-]+$/, 'CRAWLER_SIGNAL_HEADER must be a header name')
+        .default('x-verified-bot'),
+    ),
+    /**
      * The minimum an inbound HTTP Signature must cover at the `/ap` inboxes:
      * `off` applies none, `report` (default) gives the same verdicts as `off`
      * and counts what falls short, `enforce` refuses it. `enforce` needs at
@@ -573,6 +626,44 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'on']).default('off'),
     ),
+    /**
+     * The people who liked or reposted an imported post, read from its own network
+     * when somebody opens the list (`connectors/originEngagement/people.ts`):
+     * `off` (default) nothing, `shadow` counts which reads a list would cost and
+     * sends no request, `enforce` reads them, within fleet-wide budgets.
+     */
+    FEDERATION_ORIGIN_PEOPLE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * Deletions and edits that read observes at the origin
+     * (`connectors/originEngagement/postCheck.ts`). Needs
+     * `FEDERATION_ORIGIN_PEOPLE=enforce`: `off` (default) checks nothing,
+     * `shadow` checks the post and counts what it would remove or rewrite,
+     * `enforce` applies it.
+     */
+    FEDERATION_ORIGIN_CHANGES: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * Whether Oxy's follow changes reach the other networks
+     * (`services/federation/followSync/`, Oxy ADR 0069): `off` (default) reads
+     * nothing, `shadow` reads the follow feed and counts what it would send,
+     * writing no follow row and sending nothing, `enforce` sends Follow and
+     * Undo(Follow) and removes rows.
+     */
+    FEDERATION_FOLLOW_SYNC: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * Lets ONE tick the follow sync's breaker holds through, named by the held
+     * cursor and bounded (`services/federation/followSync/budget.ts`). Inert once
+     * that cursor has moved.
+     */
+    FEDERATION_FOLLOW_SYNC_OVERRIDE: followSyncOverride,
     FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
     FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
     /**
@@ -585,6 +676,40 @@ const environmentSchema = z
       emptyAsUndefined,
       z.enum(['off', 'shadow', 'enforce']).default('shadow'),
     ),
+    /**
+     * The quality judge's memory (`services/quality/store/`): `off` (default)
+     * writes and reads nothing, `shadow` writes the rejected posts and the account
+     * notes while every decision is still made as before, `enforce` also answers
+     * the judge's need for an account's history from a fresh note.
+     */
+    QUALITY_STORE: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /** The quiet-hours review of account notes, while `QUALITY_STORE` is not `off`. */
+    QUALITY_ACCOUNT_REVIEW: booleanFromEnv(true),
+    /**
+     * Whether recommendations, ranking, search and import consult what the judge
+     * and outside signals hold (`services/quality/consume/`): `off` (default)
+     * reads nothing, `shadow` reads and counts what would change, `enforce`
+     * applies it. Rows exist only while `QUALITY_STORE` or another writer made
+     * them.
+     */
+    QUALITY_SIGNALS: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
+    /**
+     * "Show less like this" (`services/quality/store/viewerSignals.ts`): `off`
+     * (default) offers nothing and reads nothing, `shadow` is not offered by the
+     * app but keeps the taps sent and counts what they would change, `enforce`
+     * offers it and applies it to that reader's recommendations. It never changes
+     * anybody else's.
+     */
+    QUALITY_FEEDBACK: z.preprocess(
+      emptyAsUndefined,
+      z.enum(['off', 'shadow', 'enforce']).default('off'),
+    ),
     CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
     CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
     /**
@@ -594,6 +719,26 @@ const environmentSchema = z
      * default.
      */
     FEDERATION_MEDIA_CACHE_WRITE_ENABLED: booleanFromEnv(true),
+    /**
+     * The eviction job alone (`services/media/mediaCache/evictionJob.ts`), ON by
+     * default: `false` stops it deleting idle cache files from Oxy while the rest
+     * of the cache keeps working. Its pace is the three values below. Oxy allows
+     * 240 cache deletes a minute per application; the default spends half of it,
+     * leaving the rest to the GIF library move and the worker's own cleanups.
+     */
+    FEDERATION_MEDIA_CACHE_EVICTION_ENABLED: booleanFromEnv(true),
+    /** Idle entries one eviction run selects (one indexed read) and evicts at most. */
+    FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE: integerFromEnv(500, { minimum: 1, maximum: 5_000 }),
+    /** How often the eviction job runs; a run also stops at 80 % of this. */
+    FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS: integerFromEnv(10 * 60_000, {
+      minimum: 60_000,
+      maximum: 86_400_000,
+    }),
+    /** The eviction job's delete pace; never above Oxy's 240 a minute. */
+    FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE: integerFromEnv(120, {
+      minimum: 1,
+      maximum: 240,
+    }),
     /**
      * The media of a post nobody asked for: `off` copies every remote file into
      * Oxy at import, `shadow` (default) does the same and counts what `enforce`
@@ -665,6 +810,20 @@ const environmentSchema = z
      * behaviour before this existed. The token is scoped to Zone > Cache Purge on
      * mention.earth only (oxy-infra runbook 73).
      */
+    /**
+     * The IndexNow key (`services/webshell/indexNow.ts`): public by design, served
+     * at `<web origin>/<key>.txt` so IndexNow can check the submissions are ours.
+     * Unset (local, CI) means IndexNow is off. Production reads it from SSM
+     * (`/oxy/mention/INDEXNOW_KEY`); 8 to 128 of `[A-Za-z0-9-]`, IndexNow's rule.
+     */
+    INDEXNOW_KEY: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9-]{8,128}$/, 'INDEXNOW_KEY must be 8-128 characters of [A-Za-z0-9-]')
+        .optional(),
+    ),
     EDGE_CACHE_PURGE_ENABLED: booleanFromEnv(process.env.NODE_ENV === 'production'),
     CLOUDFLARE_PURGE_TOKEN: trimmedOptionalString,
     /** The mention.earth zone (oxy-infra runbook 72). An id, not a secret. */
@@ -685,6 +844,34 @@ const environmentSchema = z
      * docs/mention-org-domain-move.md
      */
     CLOUDFLARE_PURGE_ZONES: purgeZones,
+    /**
+     * The zones the federated-media proxy (`/media/proxy`, `/media/poster`) is
+     * cached in, as `host=zoneId` pairs for the API hosts. A media purge is by
+     * cache tag, which is zone-wide, so every zone listed here is purged; the host
+     * only says which API host the zone serves. Absent or blank: both API hosts,
+     * api.mention.earth (mention.earth zone) and api.mention.org (mention.org
+     * zone), which the purge token covers (oxy-infra runbook 73).
+     * `services/media/mediaEdgePurge.ts`
+     */
+    CLOUDFLARE_MEDIA_PURGE_ZONES: purgeZones,
+    /**
+     * The zones on Cloudflare's Free plan, as comma-separated zone ids. Free
+     * allows 5 tag, prefix or host purges a minute per account, so calls to these
+     * zones share one budget across the fleet
+     * (`services/webshell/freePlanPurgeBudget.ts`). Absent or blank:
+     * mention.earth, Free since 2026-11-28 (oxy-infra runbook 74).
+     */
+    CLOUDFLARE_FREE_PLAN_ZONES: z.preprocess(
+      (value) => {
+        if (value === undefined || value === null) return undefined;
+        const ids = String(value)
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean);
+        return ids.length > 0 ? ids : undefined;
+      },
+      z.array(cloudflareZoneId).default(['6c2a616f72102ee543329c87fa3b5e08']),
+    ),
 
     /**
      * Instagram posts through Meta's Graph API (Business Discovery). OFF by
@@ -757,6 +944,12 @@ const environmentSchema = z
     MERCARIA_API_URL: optionalHttpOrigin,
     MERCARIA_WEB_URL: optionalHttpOrigin,
     POST_CLASSIFICATION_ENABLED: booleanFromEnv(false),
+    // An account many people are mentioning may appear in the trends, unless it is a
+    // minor or private (Oxy decides) or the person switched it off. The off switch.
+    TREND_PEOPLE_ENABLED: booleanFromEnv(true),
+    // Reports which topics a published post carries to Oxy's shared topic
+    // catalogue (ADR 0060), which learns relations from it. The off switch.
+    TOPIC_OBSERVATIONS_ENABLED: booleanFromEnv(true),
 
     DISCOVERY_GATE_ROLLOUT: z.preprocess(
       emptyAsUndefined,
@@ -1081,9 +1274,10 @@ export function isDiscoveryLanguageFilterEnabled(): boolean | undefined {
 }
 
 /**
- * Whether the popular scans read `post_engagement_ranks` (the banded read in
+ * Whether the popular scans may read `post_engagement_ranks` (the banded read in
  * `db/posts/engagementRankScan.ts`) instead of ordering `posts` through
- * `posts_engagement_rank_idx`. Off until `scripts/backfillPostEngagementRanks.ts`
+ * `posts_engagement_rank_idx`. Only the lanes in `ENGAGEMENT_RANK_TABLE_LANES`
+ * do; ask `readsEngagementRankTable(lane)`, not this, in a reader. Off until `scripts/backfillPostEngagementRanks.ts`
  * has copied and verified the table; read at call time, so
  * `FEED_ENGAGEMENT_RANKS=off` goes back to the expression index without a
  * redeploy for as long as that index exists. Both modes return the same rows in
@@ -1250,15 +1444,26 @@ export const config = {
     importAdmission: environment.FEDERATION_IMPORT_ADMISSION,
     followedPollBackoff: environment.FEDERATION_FOLLOWED_POLL_BACKOFF,
     profileViewPolicy: environment.FEDERATION_PROFILE_VIEW_POLICY,
+    crawlerSignalHeader: environment.CRAWLER_SIGNAL_HEADER,
     signaturePolicy: environment.FEDERATION_SIGNATURE_POLICY,
     originTotals: environment.FEDERATION_ORIGIN_TOTALS,
     originTotalsDisplay: environment.FEDERATION_ORIGIN_TOTALS_DISPLAY,
+    originPeople: environment.FEDERATION_ORIGIN_PEOPLE,
+    originChanges: environment.FEDERATION_ORIGIN_CHANGES,
+    followSync: environment.FEDERATION_FOLLOW_SYNC,
+    followSyncOverride: environment.FEDERATION_FOLLOW_SYNC_OVERRIDE,
     deliveryRetries: environment.FEDERATION_DELIVERY_RETRIES,
     blockedDomains: environment.FEDERATION_BLOCKED_DOMAINS,
     inboundGate: environment.FEDERATION_INBOUND_GATE,
     crosspostRecheckIntervalMs: environment.CROSSPOST_RECHECK_INTERVAL_MS,
     crosspostRecheckBatchSize: environment.CROSSPOST_RECHECK_BATCH_SIZE,
     mediaCacheWriteEnabled: environment.FEDERATION_MEDIA_CACHE_WRITE_ENABLED,
+    mediaCacheEviction: {
+      enabled: environment.FEDERATION_MEDIA_CACHE_EVICTION_ENABLED,
+      batchSize: environment.FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE,
+      intervalMs: environment.FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS,
+      deletesPerMinute: environment.FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE,
+    },
     unrequestedMedia: environment.FEDERATION_UNREQUESTED_MEDIA,
   },
   mcp: {
@@ -1286,6 +1491,10 @@ export const config = {
   federatedMediaDeletion: {
     enabled: environment.FEDERATED_MEDIA_DELETE_ENABLED,
   },
+  indexNow: {
+    /** Public by design (served as `/<key>.txt`); absent turns IndexNow off. */
+    key: environment.INDEXNOW_KEY,
+  },
   edgePurge: {
     /**
      * The EFFECTIVE gate: the flag AND the token. The token itself is read
@@ -1300,6 +1509,11 @@ export const config = {
     zones: (environment.CLOUDFLARE_PURGE_ZONES ?? [
       { host: originHost(environment.MENTION_WEB_ORIGIN), zoneId: environment.CLOUDFLARE_ZONE_ID },
     ]) as ReadonlyArray<{ host: string; zoneId: string }>,
+    /** The zones `/media/*` is cached in (`CLOUDFLARE_MEDIA_PURGE_ZONES`). */
+    mediaZones: (environment.CLOUDFLARE_MEDIA_PURGE_ZONES ??
+      DEFAULT_MEDIA_PURGE_ZONES) as ReadonlyArray<{ host: string; zoneId: string }>,
+    /** Zones on the Free plan, whose purges share one fleet-wide budget (`CLOUDFLARE_FREE_PLAN_ZONES`). */
+    freePlanZoneIds: environment.CLOUDFLARE_FREE_PLAN_ZONES as readonly string[],
   },
   instagramGraph: {
     /**
@@ -1313,6 +1527,15 @@ export const config = {
     businessAccountId: environment.META_IG_BUSINESS_ACCOUNT_ID,
     apiVersion: environment.META_GRAPH_API_VERSION,
     followBackfillLimit: environment.INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT,
+  },
+  quality: {
+    /** See `QUALITY_STORE` above. */
+    store: environment.QUALITY_STORE,
+    accountReview: environment.QUALITY_ACCOUNT_REVIEW,
+    /** See `QUALITY_SIGNALS` above. */
+    signals: environment.QUALITY_SIGNALS,
+    /** See `QUALITY_FEEDBACK` above. */
+    feedback: environment.QUALITY_FEEDBACK,
   },
   atproto: {
     enabled: environment.ATPROTO_ENABLED,
@@ -1429,6 +1652,12 @@ export const config = {
   },
   classification: {
     enabled: environment.POST_CLASSIFICATION_ENABLED,
+  },
+  trendPeople: {
+    enabled: environment.TREND_PEOPLE_ENABLED,
+  },
+  topicObservations: {
+    enabled: environment.TOPIC_OBSERVATIONS_ENABLED,
   },
   crowdSource: {
     baseUrl: environment.CROWDSOURCE_BASE_URL,

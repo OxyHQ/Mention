@@ -1,9 +1,24 @@
+import { getNormalizedUserHandle } from '@oxy.so/core';
 import type { TFunction } from 'i18next';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { dateDiff } from '@/utils/dateUtils';
+import { postContentWarning } from '@/utils/postWarning';
+import type { WatchPost } from './watchVideo';
 
 export function videoTitleText(value?: string): string {
   return toReaderText(value ?? '').trim();
+}
+
+export function videoCardText(post: WatchPost, t: TFunction) {
+  const handle = getNormalizedUserHandle(post.user);
+  const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
+  const title =
+    postContentWarning(post) ||
+    videoTitleText(post.content.title) ||
+    videoTitleText(post.content.text) ||
+    author ||
+    t('videos.reel', { defaultValue: 'Video' });
+  return { title, author };
 }
 
 export function videoPublicationDate(createdAt: string, locale: string) {

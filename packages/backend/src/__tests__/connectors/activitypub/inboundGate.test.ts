@@ -140,6 +140,7 @@ describe('a boost', () => {
   });
 
   it('of a held remote post by an actor nobody follows is dropped too', async () => {
+    await seedActor(scope, { username: 'x', oxyUserId: scope.user('x') });
     await seedPost(scope, {
       oxyUserId: scope.user('x'),
       federation: { activityId: REMOTE_OBJECT, actorUri: `https://elsewhere.${scope.domain}/x` },
@@ -243,6 +244,36 @@ describe('a boost', () => {
     expect(admits('announce', 'local-target', 'enforce')).toBe(1);
   });
 
+  it.each([
+    ['with no remote actor row', async () => undefined],
+    [
+      'who follows somebody from here',
+      async () => {
+        await seedActor(scope, { username: 'moved', oxyUserId: scope.user('moved') });
+        await seedFollow(scope, {
+          localUserId: scope.user('moved'),
+          remoteActorUri: FRIEND_URI,
+          direction: 'outbound',
+          status: 'accepted',
+        });
+      },
+    ],
+  ])(
+    'by anybody of a federated post that now belongs to an account here, %s, is imported',
+    async (_label, arrange) => {
+      await arrange();
+      await seedPost(scope, {
+        oxyUserId: scope.user('moved'),
+        federation: { activityId: REMOTE_OBJECT, actorUri: `https://elsewhere.${scope.domain}/x` },
+      });
+
+      await inboxProcessingService.processInboxActivity(announce(STRANGER_URI), STRANGER_URI);
+
+      expect(mocks.importAnnounce).toHaveBeenCalledTimes(1);
+      expect(admits('announce', 'local-target', 'enforce')).toBe(1);
+    },
+  );
+
   for (const mode of ['shadow', 'off'] as const) {
     it(`by a stranger is still imported in ${mode}`, async () => {
       config.federation.inboundGate = mode;
@@ -325,6 +356,16 @@ describe('a relayed Create', () => {
       expect(admits('relay', reason, 'enforce')).toBe(1);
     });
   }
+
+  it.each([
+    ['names no audience', { to: undefined }],
+    ['is only an id and a type', { to: undefined, content: undefined, attributedTo: undefined }],
+  ])('whose embedded copy %s is judged on the verified one', async (_label, object) => {
+    await inboxProcessingService.processInboxActivity(relayed(object), COMMUNITY_URI);
+
+    expect(mocks.safeFetch).toHaveBeenCalled();
+    expect(admits('relay', 'unjudged', 'enforce')).toBe(1);
+  });
 
   it('is still verified in shadow', async () => {
     config.federation.inboundGate = 'shadow';

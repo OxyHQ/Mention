@@ -16,7 +16,16 @@
  * non-HOT update of all 34 of its indexes (`post_engagement_ranks` in
  * `db/schema/posts.ts`).
  *
- * ## The banded read (`FEED_ENGAGEMENT_RANKS=on`)
+ * ## The banded read (`FEED_ENGAGEMENT_RANKS=on`, for the lanes it is on for)
+ *
+ * The switch is per LANE (`EngagementRankScan.lane`): with the flag on, only the
+ * lanes in {@link ENGAGEMENT_RANK_TABLE_LANES} read the side table, and every
+ * other lane keeps the single query. Measured on production (2026-11-30, #2119):
+ * `popular` and `popularMedia` returned identical pages and got much faster
+ * (per page p50 108 -> 20 ms and 180 -> 20 ms); `popularVideos` was identical
+ * but slower on some pages, and the trending lane and `topReplies` were not
+ * measured there, so they stay on the single query until each is shown to be no
+ * slower. Adding a lane is a reviewed code change, not a deploy variable.
  *
  * The order is `(rank desc, created_at desc, id desc)` (or `(rank desc, id
  * desc)` for `topReplies`), a total order because `id` is unique. Split the
@@ -41,7 +50,11 @@
  *    {@link selectBanded}), so a post whose rank changes while the page is read
  *    is seen at one rank by every run, as the single statement saw it. (A
  *    `REPEATABLE READ` transaction around separate statements would do the same
- *    at two extra round trips per page, about 1 ms; that is why it is not one.)
+ *    at two extra round trips per page, about 1 ms; that is why it is not one.
+ *    The exception is a caller already inside such a transaction, which costs it
+ *    no round trip: the video lane's budgeted language scan. It says so with
+ *    `oneSnapshot`, and a short positive run is then followed by the later runs
+ *    alone instead of being read again.)
  *  - THE SIDE TABLE IS THE SET. The triggers write `post_engagement_ranks` in
  *    the transaction that writes `posts`, so in any snapshot it holds exactly
  *    the listed posts with a non-zero rank, at that rank and `created_at`. What
@@ -83,6 +96,41 @@ import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { engagementRankSql, postEngagementRanks, posts } from '../schema/posts';
 import { readableInLanguagesSql } from '../../mtn/feed/feedLanguage';
 
+/** The callers of the engagement scan; the switch is per lane. */
+export type EngagementRankLane =
+  | 'popular'
+  | 'popularMedia'
+  | 'popularVideos'
+  | 'trending'
+  | 'topReplies';
+
+/**
+ * The lanes that read `post_engagement_ranks` when `FEED_ENGAGEMENT_RANKS` is on.
+ * Every other lane keeps the single query, whatever the flag says.
+ */
+export const ENGAGEMENT_RANK_TABLE_LANES: ReadonlySet<EngagementRankLane> =
+  new Set<EngagementRankLane>(['popular', 'popularMedia']);
+
+let laneOverride: ReadonlySet<EngagementRankLane> | null = null;
+
+/**
+ * Test seam: run the banded read for these lanes instead of
+ * {@link ENGAGEMENT_RANK_TABLE_LANES} (null restores it), so the equivalence
+ * suites keep proving the banded read for every lane, including those not yet on.
+ */
+export function setEngagementRankTableLanesForTests(
+  lanes: Iterable<EngagementRankLane> | null,
+): void {
+  laneOverride = lanes === null ? null : new Set(lanes);
+}
+
+/** Whether `lane` reads the side table right now: the flag is on AND the lane is one it is on for. */
+export function readsEngagementRankTable(lane: EngagementRankLane): boolean {
+  return (
+    isEngagementRankTableReadEnabled() && (laneOverride ?? ENGAGEMENT_RANK_TABLE_LANES).has(lane)
+  );
+}
+
 /** A position in the `(rank desc, created_at desc, id desc)` order. */
 export interface EngagementRankKeyset {
   score: number;
@@ -97,6 +145,8 @@ export interface EngagementRankWindow {
 }
 
 export interface EngagementRankScan {
+  /** Which caller this is; the side table is read only for the lanes it is on for. */
+  lane: EngagementRankLane;
   /**
    * The caller's predicate over `posts`, WITHOUT the three conditions below
    * (pass those as {@link EngagementRankScan.window}, `isReply` and `languages`,
@@ -114,6 +164,16 @@ export interface EngagementRankScan {
    */
   languages?: readonly string[];
   /**
+   * The caller's predicate accepts only posts with a `post_media` row of type
+   * `video` (the video lane's exact and window predicates both do). The side runs
+   * then read only `has_video` rows, through `post_engagement_ranks_video_rank_idx`
+   * (built out of band after the `MODE=video` backfill, recorded by its own migration).
+   * The single query ignores it: its predicate already says so. Never set it for a
+   * predicate that can accept a post without a video row, or the banded read would
+   * drop that post.
+   */
+  hasVideo?: true;
+  /**
    * `'createdAt'`: `(rank desc, created_at desc, id desc)`, the popular order.
    * `'id'`: `(rank desc, id desc)`, `topReplies`'.
    */
@@ -127,6 +187,52 @@ export interface EngagementRankScan {
    * (`withStatementTimeout`, `videoLanguageWindow.ts`).
    */
   db?: DatabaseOrTransaction;
+  /**
+   * `db` is a REPEATABLE READ transaction, so every statement the scan runs on it
+   * sees the snapshot of the transaction's first. A banded read whose positive run
+   * comes back short then reads only the runs after it, with the rows still
+   * needed as a constant LIMIT, and appends them (see {@link selectBanded}).
+   * Never set it for a READ COMMITTED handle: each statement there takes a new
+   * snapshot, and a post whose rank crossed 0 in between would be missed or
+   * served twice.
+   */
+  oneSnapshot?: true;
+  /**
+   * What makes two scans of this lane cost the same (the video lane passes
+   * `popularVideoScanKey`: languages and media filters). With it, a first page
+   * (no `after`, whole posts) reads banded only once this key's positive run is
+   * KNOWN to fill a page; until then it reads with the single query, whose rows
+   * say whether it does (see {@link selectBanded}).
+   */
+  costKey?: string;
+  /**
+   * Read with the single query even where the lane reads the side table: the
+   * caller knows the banded read would be slower for this page (the video lane's
+   * continuation pages near the end of a short positive run). Both reads return
+   * the same rows, so this only chooses the cheaper one.
+   */
+  readSingle?: boolean;
+}
+
+/**
+ * How long what a key's first page showed is remembered. Either read is exact on
+ * its own, so the memory only ever chooses which of two equal answers is cheaper
+ * to read; a stale entry costs time, never a different page.
+ */
+const POSITIVE_RUN_MEMORY_MS = 60 * 60 * 1000;
+/** Cost keys come from request headers (languages), so what is remembered is capped. */
+const MAX_POSITIVE_RUN_KEYS = 200;
+/** Per cost key: whether its first page's positive run filled the page, and until when that holds. */
+const positiveRunFills = new Map<string, { fills: boolean; until: number }>();
+
+function rememberPositiveRun(costKey: string, fills: boolean): void {
+  if (positiveRunFills.size >= MAX_POSITIVE_RUN_KEYS) positiveRunFills.clear();
+  positiveRunFills.set(costKey, { fills, until: Date.now() + POSITIVE_RUN_MEMORY_MS });
+}
+
+/** Test seam: forget what every cost key's first page showed. */
+export function forgetPositiveRuns(): void {
+  positiveRunFills.clear();
 }
 
 /** A `posts` row plus the composite it was ordered by. */
@@ -173,6 +279,8 @@ function sidePrefilters(scan: EngagementRankScan): SQL[] {
   if (scan.languages) {
     conditions.push(arrayOverlaps(postEngagementRanks.languages, [...scan.languages]));
   }
+  // Bare, so it matches the partial index's `WHERE has_video` and the planner can use it.
+  if (scan.hasVideo) conditions.push(sql`${postEngagementRanks.hasVideo}`);
   return conditions;
 }
 
@@ -233,7 +341,7 @@ async function selectByEngagementRank(
     throw new Error('An engagement keyset needs the created_at tiebreak');
   }
   if (scan.limit <= 0) return [];
-  if (!isEngagementRankTableReadEnabled()) return selectSingleQuery(scan, selection);
+  if (!readsEngagementRankTable(scan.lane)) return selectSingleQuery(scan, selection);
   return selectBanded(scan, selection);
 }
 
@@ -293,9 +401,53 @@ async function selectBanded(
   if (score === undefined || score >= 0) included.push('zero_run');
   included.push('negative_run');
 
+  // The caller knows the banded read would lose here (the video lane's tail
+  // model, `videoLanguageWindow.ts`): the single query, which is exact on its own.
+  if (scan.readSingle) return selectSingleQuery(scan, selection);
+
   if (included[0] === 'positive_run') {
+    // A scan whose positive run is short is one whose candidates are few in ALL
+    // of `posts` (a rarely posted language with a rare media filter: Finnish
+    // square videos). The single query reads those few once, through the language
+    // index, and ranks them; the banded read would walk the side table's whole
+    // positive run for them and then read the same posts again for the zero run.
+    // So a key reads banded only once it is KNOWN to fill a page, and the single
+    // query is what finds that out, at no extra statement: its page is all
+    // positive exactly when the positive run fills it. A key never pays for the
+    // banded read's failure before it is known (the single query IS the read
+    // without the side table).
+    // First pages only: a later page of a well-populated scan can find the
+    // positive run nearly spent, and that says nothing about its first page.
+    const costKey = scan.after || selection !== 'post' ? undefined : scan.costKey;
+    if (costKey) {
+      const known = positiveRunFills.get(costKey);
+      if (!known || known.until <= Date.now() || !known.fills) {
+        const page = (await selectSingleQuery(scan, selection)) as EngagementRankedPost[];
+        rememberPositiveRun(
+          costKey,
+          page.length === scan.limit && page.every((row) => row.engagementScore > 0),
+        );
+        return page;
+      }
+    }
     const rows = await sideRunQuery(scan, selectionFields(selection), 'positive', scan.limit);
     if (rows.length === scan.limit) return rows;
+    // Known to fill, and did not (fewer listed posts, a reader's seen set): the
+    // next first pages with this key read with the single query again.
+    if (costKey) rememberPositiveRun(costKey, false);
+    if (scan.oneSnapshot && scan.db) {
+      // The same snapshot as the rows just read, so they ARE the whole positive
+      // run: read only what follows it. Re-reading the positive run in one
+      // statement cost the video lane's rare pages (Finnish and square) its
+      // whole duration again, plus a zero run under a LIMIT the planner could not
+      // see (`greatest(0, n - count(...))`), which it planned as a parallel sort.
+      const rest = await selectRunsTogether(
+        { ...scan, limit: scan.limit - rows.length },
+        selection,
+        included.slice(1),
+      );
+      return [...rows, ...rest];
+    }
   }
   return selectRunsTogether(scan, selection, included);
 }
@@ -378,6 +530,24 @@ function runKeyFields(run: number) {
   };
 }
 
+/**
+ * The caller's predicate, as a side run states it.
+ *
+ * For a `hasVideo` scan it is wrapped in `(…) is true`, which keeps the video
+ * `EXISTS` from being pulled up into a semi-join. `has_video` already means "the
+ * post has a video row", so most candidates pass the `EXISTS`, but the planner
+ * cannot see that correlation across the two tables. It estimated about 1% of
+ * English video rows passing a landscape filter (about 30% do), priced the ordered
+ * walk as thousands of probes, and instead hashed every landscape video row in
+ * each parallel worker: 105-120 ms on the 4.2M-post bench, against 2.6-2.9 ms for
+ * the ordered walk this form gets. `x is true` and a bare `x` reject the same rows
+ * (NULL included), so the result is unchanged. Other lanes keep the bare form,
+ * which is what production measured for them.
+ */
+function sideCallerPredicate(scan: EngagementRankScan): SQL {
+  return scan.hasVideo ? sql`(${scan.where}) is true` : scan.where;
+}
+
 /** A run read from `post_engagement_ranks`, in its index order. */
 function sideRunQuery(
   scan: EngagementRankScan,
@@ -391,7 +561,7 @@ function sideRunQuery(
     ...windowSql(ranks.createdAt, scan.window),
     ...sidePrefilters(scan),
     listedSql(),
-    scan.where,
+    sideCallerPredicate(scan),
   ];
   if (scan.after) {
     // Implied by the keyset; stated so the index scan STARTS at the cursor

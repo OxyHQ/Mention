@@ -107,6 +107,16 @@ export function startSchedulers(): void {
     logger.warn('Failed to start expiry sweep job', error);
   }
 
+  // Quality account notes (leader-gated, quiet hours only): reads again the
+  // notes that weigh against an account, a few per minute. A no-op while
+  // `QUALITY_STORE` is off.
+  try {
+    const { accountQualityReviewJob } = require('../services/quality/store/accountReviewJob');
+    accountQualityReviewJob.start();
+  } catch (error) {
+    logger.warn('Failed to start account quality review job', error);
+  }
+
   // SEO sitemaps are NOT built here: the build streams every eligible post and
   // gzips 64 shards, which is work a task serving requests should not share its
   // event loop with. It runs as its own scheduled one-shot task
@@ -136,6 +146,16 @@ export function startSchedulers(): void {
     accountEventReconciliationJob.start();
   } catch (error) {
     logger.warn('Failed to start account event reconciliation job', error);
+  }
+
+  // Follow sync (leader-gated): reads Oxy's follow feed and brings the remote
+  // half of each changed follow in step (Oxy ADR 0069). A no-op while
+  // `FEDERATION_FOLLOW_SYNC` is off.
+  try {
+    const { followSyncJob } = require('../services/federation/followSync/FollowSyncJob');
+    followSyncJob.start();
+  } catch (error) {
+    logger.warn('Failed to start follow sync job', error);
   }
 
   // Blocklist proposal sweep (leader-gated): reads the blocklists other
@@ -265,6 +285,13 @@ export async function stopSchedulers(): Promise<void> {
   }
 
   try {
+    const { accountQualityReviewJob } = require('../services/quality/store/accountReviewJob');
+    accountQualityReviewJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop account quality review job', error);
+  }
+
+  try {
     const { expirySweepJob } = require('../services/scheduling/ExpirySweepJob');
     expirySweepJob.stop();
   } catch (error) {
@@ -287,6 +314,13 @@ export async function stopSchedulers(): Promise<void> {
     accountEventReconciliationJob.stop();
   } catch (error) {
     logger.warn('Failed to stop account event reconciliation job', error);
+  }
+
+  try {
+    const { followSyncJob } = require('../services/federation/followSync/FollowSyncJob');
+    followSyncJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop follow sync job', error);
   }
 
   try {

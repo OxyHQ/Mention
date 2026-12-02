@@ -37,6 +37,7 @@ export function watchVideo(
     fallbackSource: original === source ? undefined : original,
     poster: item.posterUrl || item.thumbUrl || videoPosterUrl(raw || item.url || '', assets),
     duration: readMediaDurationSec(item),
+    aspectRatio: readMediaAspectRatio(item),
   };
 }
 

@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
 
 import PostAttachmentsRow from '../PostAttachmentsRow';
+import { resetReaderState, revealMedia } from '@/stores/readerStateStore';
 import type { HydratedPostSummary } from '@mention/shared-types';
 import type { NestedPostRenderer } from '../Attachments/PostAttachmentNested';
 
@@ -123,5 +124,34 @@ it('disables sharing if the post id is absent', () => {
     0,
     undefined,
   );
+  act(() => tree.unmount());
+});
+
+it('opens a sensitive post’s viewer only on the images the reader revealed', () => {
+  let tree!: TestRenderer.ReactTestRenderer;
+  act(() => resetReaderState());
+  act(() => {
+    tree = TestRenderer.create(
+      <PostAttachmentsRow
+        postId="flagged"
+        sensitive
+        media={[privateMedia('one'), privateMedia('two'), privateMedia('three')]}
+      />,
+    );
+  });
+  act(() => {
+    revealMedia('flagged', 'one');
+    revealMedia('flagged', 'three');
+  });
+  const third = captured.filter((item) => item.kind === 'media')[2];
+
+  act(() => (third.props.onPress as () => void)());
+
+  const [images, index] = mockOpen.mock.calls.at(-1) as [{ uri: string }[], number];
+  expect(images.map((image) => image.uri)).toEqual([
+    privateMedia('one').url,
+    privateMedia('three').url,
+  ]);
+  expect(index).toBe(1);
   act(() => tree.unmount());
 });

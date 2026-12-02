@@ -1,16 +1,11 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
+import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { tokens } from '@oxy.so/bloom/styles';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Button } from '@oxy.so/bloom/button';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -52,7 +47,8 @@ import { useFeedModules } from '@/hooks/useFeedModules';
 import Feed from '@/components/Feed/Feed';
 import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type MinimalUser = Pick<User, 'id' | 'username' | 'name' | 'avatar'>;
 type ModuleState = { enabled: boolean; params: Record<string, unknown> };
@@ -244,42 +240,17 @@ const AccountPicker = ({
 }) => {
   const theme = useTheme();
   const { t } = useTranslation();
-  const { oxyServices } = useAuth();
-  const [search, setSearch] = useState('');
-  const [results, setResults] = useState<MinimalUser[]>([]);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  const doSearch = useCallback(
-    (q: string) => {
-      setSearch(q);
-      if (timer.current) clearTimeout(timer.current);
-      if (!q.trim()) {
-        setResults([]);
-        return;
-      }
-      timer.current = setTimeout(async () => {
-        try {
-          const { data } = await oxyServices.users.search(q.trim(), { limit: 8 });
-          setResults(data.map(toMinimal));
-        } catch (error) {
-          logger.warn('searchProfiles failed', { error });
-        }
-      }, 300);
-    },
-    [oxyServices],
-  );
-
+  const {
+    search,
+    setSearch,
+    results,
+    loading: loadingSearch,
+    failed: searchFailed,
+    retry: retrySearch,
+  } = useAccountPickerSearch(8);
   const add = (u: MinimalUser) => {
     if (!selected.some((s) => s.id === u.id)) onChange([...selected, u]);
     setSearch('');
-    setResults([]);
   };
 
   return (
@@ -316,11 +287,19 @@ const AccountPicker = ({
       <Search
         label={t('feeds.builder.searchAccounts')}
         value={search}
-        onValueChange={doSearch}
-        onClearText={() => doSearch('')}
+        onValueChange={setSearch}
+        onClearText={() => setSearch('')}
       />
 
-      {results.map((u) => (
+      {results.length === 0 && (
+        <AccountPickerSearchFeedback
+          search={search}
+          loading={loadingSearch}
+          failed={searchFailed}
+          retry={retrySearch}
+        />
+      )}
+      {results.map(toMinimal).map((u) => (
         <TouchableOpacity
           key={u.id}
           className="flex-row items-center gap-3 py-1.5"
@@ -751,7 +730,11 @@ export function FeedBuilder({
   const { t } = useTranslation();
   const { oxyServices, user, canUsePrivateApi } = useAuth();
   const queryClient = useQueryClient();
-  const { catalog, isLoading: catalogLoading } = useFeedModules(canUsePrivateApi);
+  const {
+    catalog,
+    isLoading: catalogLoading,
+    refetch: refetchCatalog,
+  } = useFeedModules(canUsePrivateApi);
 
   const def = initialFeed?.definition;
 
@@ -968,166 +951,181 @@ export function FeedBuilder({
         />
       }
     >
-      <SignInRequired
-        label={t('feeds.builder.signInRequired', { defaultValue: 'Sign in to build a feed' })}
-        description={t('feeds.builder.signInRequiredDesc', {
-          defaultValue: 'Custom feeds are saved to your account, so you can pin and share them.',
-        })}
-      >
-        {catalogLoading || !catalog ? (
-          <FormSkeleton />
-        ) : (
-          <ChipDraftContext.Provider value={chipDraftStore}>
-            <ScreenScrollView
-              contentContainerStyle={styles.scrollContent}
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-            >
-              {/* Details */}
-              <View className="rounded-2xl p-4 bg-muted">
-                <Field label={t('feeds.builder.titleLabel')}>
-                  <TextFieldInput
-                    label={t('feeds.builder.titleLabel')}
-                    value={title}
-                    onValueChange={setTitle}
-                    placeholder={t('feeds.builder.titlePlaceholder')}
-                    maxLength={100}
-                  />
-                </Field>
-                <Divider spacing={12} />
-                <Field label={t('feeds.builder.descriptionLabel')}>
-                  <Textarea
-                    value={description}
-                    onValueChange={setDescription}
-                    placeholder={t('feeds.builder.descriptionPlaceholder')}
-                    maxLength={500}
-                    autoResize
-                    rows={2}
-                    maxRows={6}
-                  />
-                </Field>
-              </View>
-
-              {/* Visibility */}
-              <GroupedSection
-                title={t('feeds.builder.visibility')}
-                footer={t('feeds.builder.publicDescription')}
+      {toElement(
+        SignInRequired({
+          children: catalogLoading ? (
+            <FormSkeleton />
+          ) : !catalog ? (
+            <ScreenScrollView>
+              {toElement(
+                EmptyState({
+                  illustration: 'unavailable',
+                  title: t('feeds.loadError'),
+                  action: { label: t('common.retry'), onPress: () => void refetchCatalog() },
+                }),
+              )}
+            </ScreenScrollView>
+          ) : (
+            <ChipDraftContext.Provider value={chipDraftStore}>
+              <ScreenScrollView
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
               >
-                <GroupedSectionItem
-                  title={t('feeds.builder.public')}
-                  showChevron={false}
-                  rightElement={
-                    <Switch
-                      checked={isPublic}
-                      onCheckedChange={handlePublicChange}
-                      accessibilityLabel={t('feeds.builder.public')}
+                {/* Details */}
+                <View className="rounded-2xl p-4 bg-muted">
+                  <Field label={t('feeds.builder.titleLabel')}>
+                    <TextFieldInput
+                      label={t('feeds.builder.titleLabel')}
+                      value={title}
+                      onValueChange={setTitle}
+                      placeholder={t('feeds.builder.titlePlaceholder')}
+                      maxLength={100}
                     />
+                  </Field>
+                  <Divider spacing={12} />
+                  <Field label={t('feeds.builder.descriptionLabel')}>
+                    <Textarea
+                      value={description}
+                      onValueChange={setDescription}
+                      placeholder={t('feeds.builder.descriptionPlaceholder')}
+                      maxLength={500}
+                      autoResize
+                      rows={2}
+                      maxRows={6}
+                    />
+                  </Field>
+                </View>
+
+                {/* Visibility */}
+                <GroupedSection
+                  title={t('feeds.builder.visibility')}
+                  footer={t('feeds.builder.publicDescription')}
+                >
+                  <GroupedSectionItem
+                    title={t('feeds.builder.public')}
+                    showChevron={false}
+                    rightElement={
+                      <Switch
+                        checked={isPublic}
+                        onCheckedChange={handlePublicChange}
+                        accessibilityLabel={t('feeds.builder.public')}
+                      />
+                    }
+                  />
+                </GroupedSection>
+
+                {/* Mode */}
+                <GroupedSection
+                  title={t('feeds.builder.mode')}
+                  footer={t('feeds.builder.modeDescription')}
+                >
+                  <GroupedSectionItem
+                    title={t('feeds.builder.ranked')}
+                    onPress={() => setMode('ranked')}
+                    showChevron={false}
+                    rightElement={<ModeCheck active={mode === 'ranked'} />}
+                  />
+                  <GroupedSectionItem
+                    title={t('feeds.builder.chronological')}
+                    onPress={() => setMode('chronological')}
+                    showChevron={false}
+                    rightElement={<ModeCheck active={mode === 'chronological'} />}
+                  />
+                </GroupedSection>
+
+                {/* Sources */}
+                <Text className="text-[15px] font-bold text-foreground mt-4 mb-1">
+                  {t('feeds.builder.sources')}
+                </Text>
+                <Text className="text-[13px] text-muted-foreground mb-2">
+                  {t('feeds.builder.sourcesDescription')}
+                </Text>
+                <CategorizedModules
+                  kind="sources"
+                  entries={catalog.sources}
+                  states={sourceStates}
+                  onToggle={toggleSource}
+                  onParam={paramSource}
+                  renderAccountsSlot={(entry) =>
+                    entry.id === 'accounts' ? (
+                      <AccountPicker selected={selectedAccounts} onChange={setSelectedAccounts} />
+                    ) : undefined
                   }
                 />
-              </GroupedSection>
 
-              {/* Mode */}
-              <GroupedSection
-                title={t('feeds.builder.mode')}
-                footer={t('feeds.builder.modeDescription')}
-              >
-                <GroupedSectionItem
-                  title={t('feeds.builder.ranked')}
-                  onPress={() => setMode('ranked')}
-                  showChevron={false}
-                  rightElement={<ModeCheck active={mode === 'ranked'} />}
+                {/* Filters */}
+                <Text className="text-[15px] font-bold text-foreground mt-4 mb-1">
+                  {t('feeds.builder.filters')}
+                </Text>
+                <Text className="text-[13px] text-muted-foreground mb-2">
+                  {t('feeds.builder.filtersDescription')}
+                </Text>
+                <CategorizedModules
+                  kind="filters"
+                  entries={catalog.filters}
+                  states={filterStates}
+                  onToggle={toggleFilter}
+                  onParam={paramFilter}
                 />
-                <GroupedSectionItem
-                  title={t('feeds.builder.chronological')}
-                  onPress={() => setMode('chronological')}
-                  showChevron={false}
-                  rightElement={<ModeCheck active={mode === 'chronological'} />}
-                />
-              </GroupedSection>
 
-              {/* Sources */}
-              <Text className="text-[15px] font-bold text-foreground mt-4 mb-1">
-                {t('feeds.builder.sources')}
-              </Text>
-              <Text className="text-[13px] text-muted-foreground mb-2">
-                {t('feeds.builder.sourcesDescription')}
-              </Text>
-              <CategorizedModules
-                kind="sources"
-                entries={catalog.sources}
-                states={sourceStates}
-                onToggle={toggleSource}
-                onParam={paramSource}
-                renderAccountsSlot={(entry) =>
-                  entry.id === 'accounts' ? (
-                    <AccountPicker selected={selectedAccounts} onChange={setSelectedAccounts} />
-                  ) : undefined
-                }
-              />
+                {/* Ranking signals (ranked mode only) */}
+                {mode === 'ranked' && catalog.signals.length > 0 ? (
+                  <>
+                    <Text className="text-[15px] font-bold text-foreground mt-4 mb-1">
+                      {t('feeds.builder.signals')}
+                    </Text>
+                    <Text className="text-[13px] text-muted-foreground mb-2">
+                      {t('feeds.builder.signalsDescription')}
+                    </Text>
+                    <CategorizedModules
+                      kind="signals"
+                      entries={catalog.signals}
+                      states={signalStates}
+                      onToggle={toggleSignal}
+                      onParam={paramSignal}
+                    />
+                  </>
+                ) : null}
 
-              {/* Filters */}
-              <Text className="text-[15px] font-bold text-foreground mt-4 mb-1">
-                {t('feeds.builder.filters')}
-              </Text>
-              <Text className="text-[13px] text-muted-foreground mb-2">
-                {t('feeds.builder.filtersDescription')}
-              </Text>
-              <CategorizedModules
-                kind="filters"
-                entries={catalog.filters}
-                states={filterStates}
-                onToggle={toggleFilter}
-                onParam={paramFilter}
-              />
-
-              {/* Ranking signals (ranked mode only) */}
-              {mode === 'ranked' && catalog.signals.length > 0 ? (
-                <>
-                  <Text className="text-[15px] font-bold text-foreground mt-4 mb-1">
-                    {t('feeds.builder.signals')}
-                  </Text>
-                  <Text className="text-[13px] text-muted-foreground mb-2">
-                    {t('feeds.builder.signalsDescription')}
-                  </Text>
-                  <CategorizedModules
-                    kind="signals"
-                    entries={catalog.signals}
-                    states={signalStates}
-                    onToggle={toggleSignal}
-                    onParam={paramSignal}
-                  />
-                </>
-              ) : null}
-
-              {/* Live preview (available once the feed is saved) */}
-              <Text className="text-[15px] font-bold text-foreground mt-4 mb-2">
-                {t('feeds.builder.preview')}
-              </Text>
-              {savedFeedId ? (
-                <View className="rounded-2xl overflow-hidden border border-border">
-                  {/* Non-scrolling inside the builder's scroller, so it is not
+                {/* Live preview (available once the feed is saved) */}
+                <Text className="text-[15px] font-bold text-foreground mt-4 mb-2">
+                  {t('feeds.builder.preview')}
+                </Text>
+                {savedFeedId ? (
+                  <View className="rounded-2xl overflow-hidden border border-border">
+                    {/* Non-scrolling inside the builder's scroller, so it is not
                       virtualized: bounded to a preview's worth of rows and never
                       pages (#1103). The full feed is one tap away once saved. */}
-                  <Feed
-                    type="custom"
-                    filters={{ customFeedId: savedFeedId }}
-                    scrollEnabled={false}
-                    previewLimit={FEED_PREVIEW_ROWS}
-                    reloadKey={previewKey}
-                    hideHeader
-                  />
-                </View>
-              ) : (
-                <Text className="text-[13px] text-muted-foreground">
-                  {t('feeds.builder.saveToPreview')}
-                </Text>
-              )}
+                    <Feed
+                      type="custom"
+                      filters={{ customFeedId: savedFeedId }}
+                      scrollEnabled={false}
+                      previewLimit={FEED_PREVIEW_ROWS}
+                      reloadKey={previewKey}
+                      hideHeader
+                    />
+                  </View>
+                ) : (
+                  toElement(
+                    EmptyState({
+                      compact: true,
+                      illustration: 'discovery',
+                      title: t('feeds.builder.saveToPreview'),
+                    }),
+                  )
+                )}
 
-              <View className="h-10" />
-            </ScreenScrollView>
-          </ChipDraftContext.Provider>
-        )}
-      </SignInRequired>
+                <View className="h-10" />
+              </ScreenScrollView>
+            </ChipDraftContext.Provider>
+          ),
+          label: t('feeds.builder.signInRequired', { defaultValue: 'Sign in to build a feed' }),
+          description: t('feeds.builder.signInRequiredDesc', {
+            defaultValue: 'Custom feeds are saved to your account, so you can pin and share them.',
+          }),
+        }),
+      )}
     </Screen>
   );
 }

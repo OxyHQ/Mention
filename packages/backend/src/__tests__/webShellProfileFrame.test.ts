@@ -25,7 +25,6 @@ const palettes: ProfilePalettes = {
 const nate = {
   username: 'nate',
   name: { displayName: 'Nate' },
-  verified: true,
   color: 'garnet-acid',
   avatar: '01a1236a-7bb5-79ea-b83f-cb38c5e2944f',
   createdAt: '2026-02-03T10:08:23.997Z',
@@ -60,10 +59,11 @@ describe('the profile first frame', () => {
     const html = renderPrerenderProfile(page!, '/@nate');
     expect(html).toContain('data-palette="garnet-acid"');
     expect(html).toContain('<a href="/@nate">Nate</a>');
-    expect(html).toContain('aria-label="Verified"');
+    // Neither the retired verified check nor a zero reputation is drawn.
+    expect(html).not.toContain('Verified');
     expect(html).toContain('<b>113</b> Following');
     expect(html).toContain('<b>101</b> Posts');
-    expect(html).toContain('<b>0</b> Reputation');
+    expect(html).not.toContain('Reputation');
     expect(html).toContain('Joined February 2026');
     expect(html).toContain('href="https://nateisern.com/" rel="nofollow ugc noopener me"');
     // The cover at the 640 px rung, the avatar at the app's own.

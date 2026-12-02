@@ -76,6 +76,7 @@
  * deadline alone — see its entry and {@link sweepProcessedEngagementOutbox}.
  */
 
+import { MtnConfig } from '@mention/shared-types';
 import { and, eq, getTableName, sql } from 'drizzle-orm';
 import { executeRows, type SqlExecutor } from '@oxy.so/db';
 import type { ExpirySweepOptions, ExpirySweepResult, ExpirySweepTarget } from '@oxy.so/db/expiry';
@@ -114,6 +115,11 @@ import {
   oxyFileReferenceSync,
   oxyFileStates,
 } from './schema/oxyFiles';
+import {
+  ACCOUNT_QUALITY_RETENTION_SECONDS,
+  accountQuality,
+  qualitySignals,
+} from './schema/quality';
 
 /**
  * Every table whose rows expire. A table with an expiry column but no
@@ -268,6 +274,15 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       'is kept a month to order a late redelivery against it.',
   },
   {
+    table: accountQuality,
+    column: accountQuality.reviewedAt,
+    retentionSeconds: ACCOUNT_QUALITY_RETENTION_SECONDS,
+    reason:
+      "A cache of what an account's recent posts look like. A note nobody has " +
+      'recomputed in thirty days belongs to an account nobody asks about, and the ' +
+      'next reader computes it again from the posts.',
+  },
+  {
     table: engagementOutbox,
     column: engagementOutbox.expiresAt,
     retentionSeconds: 0,
@@ -336,6 +351,60 @@ export async function sweepProcessedEngagementOutbox(
     );
     deleted += rows.length;
     if (rows.length < batchSize) return { table, deleted, truncated: false };
+  }
+  return { table, deleted, truncated: true };
+}
+
+/** A drained sweep of viewer signals is not repeated for this long. */
+export const VIEWER_SIGNAL_SWEEP_REST_MS = 24 * 60 * 60 * 1000;
+let viewerSignalSweepDueAt = 0;
+
+/** Tests only: sweep viewer signals on the next call. */
+export function resetViewerSignalSweep(): void {
+  viewerSignalSweepDueAt = 0;
+}
+
+/**
+ * Delete the `viewer` rows of `quality_signals` untouched for as long as a
+ * "show less like this" speaks (`viewerPreference.maxAgeMs`): past it neither
+ * the feeds nor the reader's list reads them. A `jury` ruling is kept, revoked or
+ * lapsed, as the record of what a decision did.
+ *
+ * Not a registry entry, which deletes by age alone. No index serves the age, so
+ * the statement walks the table; once it finds no further batch it rests for
+ * {@link VIEWER_SIGNAL_SWEEP_REST_MS}.
+ */
+export async function sweepExpiredViewerSignals(
+  db: SqlExecutor,
+  options: ExpirySweepOptions = {},
+): Promise<ExpirySweepResult> {
+  const batchSize = options.batchSize ?? OUTBOX_SWEEP_BATCH_SIZE;
+  const maxBatches = options.maxBatches ?? OUTBOX_SWEEP_MAX_BATCHES;
+  const table = getTableName(qualitySignals);
+  if (Date.now() < viewerSignalSweepDueAt) return { table, deleted: 0, truncated: false };
+  const cutoff = new Date(Date.now() - MtnConfig.feed.qualitySignals.viewerPreference.maxAgeMs);
+  const expired = and(
+    eq(qualitySignals.source, 'viewer'),
+    sql`${qualitySignals.updatedAt} <= ${cutoff.toISOString()}::timestamptz`,
+  );
+
+  let deleted = 0;
+  for (let batch = 0; batch < maxBatches; batch += 1) {
+    const rows = await executeRows(
+      db,
+      sql`
+        delete from ${qualitySignals}
+        where ctid in (
+          select ctid from ${qualitySignals} where ${expired} limit ${batchSize}
+        )
+        returning ctid
+      `,
+    );
+    deleted += rows.length;
+    if (rows.length < batchSize) {
+      viewerSignalSweepDueAt = Date.now() + VIEWER_SIGNAL_SWEEP_REST_MS;
+      return { table, deleted, truncated: false };
+    }
   }
   return { table, deleted, truncated: true };
 }

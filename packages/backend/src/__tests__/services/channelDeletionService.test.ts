@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq, like, sql } from 'drizzle-orm';
+import { eq, inArray, like, sql } from 'drizzle-orm';
 
 /**
  * `ChannelDeletionService` — destroying one channel's archive, against REAL ROWS.
@@ -79,6 +79,7 @@ import { userSettings } from '../../db/schema/userProfile';
 import { deckWorkspaces } from '../../db/schema/deck';
 import { lanes } from '../../db/schema/channels';
 import { clearServiceScope, seedPost, serviceScope } from '../helpers/serviceFixtures';
+import { accountQuality, qualitySignals } from '../../db/schema/quality';
 import { CHANNEL_CASCADE } from '../../services/accounts/channelDeletion/channelCascadeManifest';
 import {
   deleteChannelContent,
@@ -221,6 +222,37 @@ describe('ChannelDeletionService — what happens to real rows', () => {
 
     const repeated = await deleteChannelContent(CHANNEL, { dryRun: false });
     expect(repeated.steps['deck_workspaces.oxyUserId']).toBe(0);
+  });
+
+  it("removes the channel's quality note and the signals about it, and keeps other accounts'", async () => {
+    const db = getDb();
+    const note = { sample: 6, shortCaptionImages: 6, junk: 6, revision: 1, reviewedAt: new Date() };
+    await db.insert(accountQuality).values([
+      { oxyUserId: CHANNEL, ...note },
+      { oxyUserId: STRANGER, ...note },
+    ]);
+    await db.insert(qualitySignals).values([
+      { source: 'jury', sourceRef: CHANNEL, verdict: 'junk', subjectOxyUserId: CHANNEL },
+      { source: 'jury', sourceRef: STRANGER, verdict: 'junk', subjectOxyUserId: STRANGER },
+    ]);
+    const owners = [CHANNEL, STRANGER];
+    const notes = () =>
+      db
+        .select({ owner: accountQuality.oxyUserId })
+        .from(accountQuality)
+        .where(inArray(accountQuality.oxyUserId, owners));
+    const signals = () =>
+      db
+        .select({ owner: qualitySignals.subjectOxyUserId })
+        .from(qualitySignals)
+        .where(inArray(qualitySignals.subjectOxyUserId, owners));
+
+    await deleteChannelContent(CHANNEL, { dryRun: false });
+
+    expect(await notes()).toEqual([{ owner: STRANGER }]);
+    expect(await signals()).toEqual([{ owner: STRANGER }]);
+    await db.delete(accountQuality).where(inArray(accountQuality.oxyUserId, owners));
+    await db.delete(qualitySignals).where(inArray(qualitySignals.subjectOxyUserId, owners));
   });
 
   it('removes a channel community and its children while retaining another community', async () => {

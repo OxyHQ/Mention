@@ -10,6 +10,7 @@
  */
 
 import type { PostOriginSource } from '../../db/schema/engagement';
+import { canonicalHost } from '../../utils/federation/canonicalHost';
 import { mirrorPostKey, mirrorTransportOf } from '../../utils/federation/mirrorTransports';
 import { atUriFromBridgyObjectUri } from '../activitypub/bridgy';
 import { FEDERATION_ENABLED, isBlockedDomain } from '../activitypub/constants';
@@ -38,7 +39,7 @@ export function originOfObject(uri: string): OriginTarget | undefined {
     return undefined;
   }
   if (url.protocol !== 'https:') return undefined;
-  const host = url.hostname.toLowerCase();
+  const host = canonicalHost(url.hostname);
 
   if (host === 'brid.gy' || host.endsWith('.brid.gy')) {
     const atUri = atUriFromBridgyObjectUri(uri);

@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import type { BloomIcon } from '@/components/settings/RowIcon';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
@@ -10,7 +11,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { RiBroadcastLine } from '@oxy.so/bloom/icons/RiBroadcastLine';
 import { RiMic2Line } from '@oxy.so/bloom/icons/RiMic2Line';
 import { SettingsGeneralPage } from '@oxy.so/bloom/settings-modal';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -89,7 +90,7 @@ export default function LivePresenceScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
+        <SignInEmptyState
           label={t('settings.livePresence.signInRequired', {
             defaultValue: 'Sign in to manage your live presence',
           })}

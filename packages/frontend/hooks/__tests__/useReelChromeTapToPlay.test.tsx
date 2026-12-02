@@ -60,6 +60,7 @@ jest.mock('@oxy.so/bloom/video-playback', () => ({
   }),
 }));
 jest.mock('@/hooks/usePipAspectRatio', () => ({ usePipAspectRatio: () => undefined }));
+jest.mock('@/utils/feedTelemetry', () => ({ reportVideoPlayback: jest.fn() }));
 
 import { useReelChrome } from '../useReelChrome';
 

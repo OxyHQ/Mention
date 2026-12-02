@@ -30,13 +30,23 @@ export function WatchBrowseRail({ children }: { children: ReactNode }) {
   return children;
 }
 
-export function WatchPlayerSurface({ video, concealed, children }: WatchPlayerSurfaceProps) {
+export function WatchPlayerSurface({
+  video,
+  focused,
+  concealed,
+  children,
+}: WatchPlayerSurfaceProps) {
   return (
     <View className="aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-black">
       {concealed ? (
         children
       ) : (
-        <WatchPlaybackVideo key={`${video.post.id}:${video.mediaIndex}`} video={video} />
+        <WatchPlaybackVideo
+          key={`${video.post.id}:${video.mediaIndex}`}
+          video={video}
+          postId={video.post.id}
+          focused={focused}
+        />
       )}
     </View>
   );

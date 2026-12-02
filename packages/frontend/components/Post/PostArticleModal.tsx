@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useEffect, useMemo, useState, useCallback, memo } from 'react';
@@ -23,6 +24,7 @@ import { articleService } from '@/services/articleService';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Portal } from '@oxy.so/bloom/portal';
 import { logger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /*
  * A full-screen reader, which Bloom's `Dialog` has no placement for (its
@@ -137,7 +139,6 @@ const PostArticleModal: React.FC<PostArticleModalProps> = ({
   const headerTitleStyle = styles.headerTitle;
   const articleTitleStyle = styles.articleTitle;
   const articleBodyStyle = styles.articleBody;
-  const articleBodyPlaceholderStyle = styles.articleBodyPlaceholder;
   const errorStyle = styles.articleBodyPlaceholder;
 
   // Early return if not visible (prevents unnecessary rendering)
@@ -205,9 +206,9 @@ const PostArticleModal: React.FC<PostArticleModalProps> = ({
                     {loadError}
                   </Text>
                 ) : (
-                  <Text style={articleBodyPlaceholderStyle} className="text-muted-foreground">
-                    {emptyBodyText}
-                  </Text>
+                  toElement(
+                    EmptyState({ compact: true, illustration: 'writing', title: emptyBodyText }),
+                  )
                 )}
               </View>
             </ScrollView>

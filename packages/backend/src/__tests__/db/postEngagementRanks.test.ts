@@ -26,6 +26,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { engagementRankSql, postEngagementRanks, posts } from '../../db/schema/posts';
+import { postMedia } from '../../db/schema/postContent';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 
 const scope = postScope('post-engagement-ranks');
@@ -82,6 +83,7 @@ async function expectInStep(): Promise<void> {
       languages: sql<
         string[]
       >`coalesce(${posts.classificationLanguages}, '{}') || coalesce(${posts.translatedLanguages}, '{}')`,
+      hasVideo: sql<boolean>`exists (select 1 from post_media m where m.post_id = "posts"."id" and m.type = 'video')`,
     })
     .from(posts)
     .where(
@@ -241,6 +243,75 @@ describe('the triggers keep the table in step with posts', () => {
     expect(await rowOf(imported.id)).toBeUndefined();
     expect((await rowOf(moved))?.engagementRank).toBe(5);
     await expectInStep();
+  });
+});
+
+describe("has_video follows the post's video media (0163, 0164)", () => {
+  const media = async (postId: string, position: number, type: 'image' | 'video' | 'gif') => {
+    const [row] = await getDb()
+      .insert(postMedia)
+      .values({ postId, position, mediaId: `${scope.name}-m-${postId}-${position}`, type })
+      .returning({ id: postMedia.id });
+    return row.id;
+  };
+  const like = (id: string, n: number) =>
+    getDb().update(posts).set({ statsLikesCount: n }).where(eq(posts.id, id));
+
+  it('is set by a first engagement on a post that already has a video', async () => {
+    const id = await seed();
+    await media(id, 0, 'image');
+    await media(id, 1, 'video');
+    expect(await rowOf(id)).toBeUndefined(); // rank 0: no row yet
+    await like(id, 1);
+    expect((await rowOf(id))?.hasVideo).toBe(true);
+    await expectInStep();
+  });
+
+  it('follows video rows added, retyped, moved and removed on a listed post', async () => {
+    const id = await seed();
+    const other = await seed();
+    await like(id, 2);
+    await like(other, 3);
+    expect((await rowOf(id))?.hasVideo).toBe(false);
+
+    // An image changes nothing; a video sets it.
+    await media(id, 0, 'image');
+    expect((await rowOf(id))?.hasVideo).toBe(false);
+    const video = await media(id, 1, 'video');
+    expect((await rowOf(id))?.hasVideo).toBe(true);
+
+    // Likes leave it alone.
+    await like(id, 7);
+    expect((await rowOf(id))?.hasVideo).toBe(true);
+
+    // Retyped to a GIF, back to a video.
+    await getDb().update(postMedia).set({ type: 'gif' }).where(eq(postMedia.id, video));
+    expect((await rowOf(id))?.hasVideo).toBe(false);
+    await getDb().update(postMedia).set({ type: 'video' }).where(eq(postMedia.id, video));
+    expect((await rowOf(id))?.hasVideo).toBe(true);
+
+    // Moved to another post: both posts are recomputed.
+    await getDb()
+      .update(postMedia)
+      .set({ postId: other, position: 9 })
+      .where(eq(postMedia.id, video));
+    expect((await rowOf(id))?.hasVideo).toBe(false);
+    expect((await rowOf(other))?.hasVideo).toBe(true);
+    await expectInStep();
+
+    // A second video, then one of the two removed: still a video post.
+    await media(other, 10, 'video');
+    await getDb().delete(postMedia).where(eq(postMedia.id, video));
+    expect((await rowOf(other))?.hasVideo).toBe(true);
+    await getDb().delete(postMedia).where(eq(postMedia.postId, other));
+    expect((await rowOf(other))?.hasVideo).toBe(false);
+    await expectInStep();
+
+    // Deleting a post with a video cascades to its media and removes its row.
+    await media(id, 2, 'video');
+    expect((await rowOf(id))?.hasVideo).toBe(true);
+    await getDb().delete(posts).where(eq(posts.id, id));
+    expect(await rowOf(id)).toBeUndefined();
   });
 });
 

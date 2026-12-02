@@ -1,0 +1,120 @@
+import { type Href, useRouter } from "@/lib/navigation/router"
+import { formatTimeAgo } from "@/utils/dateUtils"
+import { useJobVocabulary } from "@/utils/jobVocabulary"
+import { type MentionJobPosting, type MentionJobStatus } from "@mention/shared-types"
+import { Badge as TSBadge } from "@oxy.so/bloom/badge"
+import { Card } from "@oxy.so/bloom/card"
+
+private let WORKPLACE_LABELS: [String: String] = [
+  "onsite": "On-site",
+  "hybrid": "Hybrid",
+  "remote": "Remote",
+]
+
+private let EMPLOYMENT_LABELS: [String: String] = [
+  "full_time": "Full-time",
+  "part_time": "Part-time",
+  "contract": "Contract",
+  "temporary": "Temporary",
+  "internship": "Internship",
+  "other": "Other",
+]
+
+// bloom: review: `Record< MentionJobStatus, 'default' | 'primary' | 'success' | 'warning' | 'error' | 'info' >` is a `[String: "default" | "primary" | "success" | "warning" | "error" | "info"]`: its keys are no longer checked
+private let STATUS_TONE: [String: "default" | "primary" | "success" | "warning" | "error" | "info"] = [
+  "draft": "default",
+  "published": "success",
+  "paused": "warning",
+  "closed": "error",
+  "expired": "error",
+]
+
+private func formatSalary(_ salary: Foreign<"MentionJobPosting['salary']">) -> String? {
+  if !(salary) { return none }
+  let amount = salary.min != none &&
+    salary.max !=
+      none ? "\(salary.min.toLocaleString())–\(salary.max.toLocaleString())" : salary.min !=
+    none ? "\(salary.min.toLocaleString())+" : salary.max !=
+    none ? "Up to \(salary.max.toLocaleString())" : none
+  if amount == none || amount.isEmpty { return none }
+  "\(salary.currency) \(amount) / \(salary.interval)"
+}
+
+/// One row of a profile's Jobs tab (OxyHQ/Mention#952) — the organization or
+/// project account's OWN listings, read via
+/// `jobsService.getOrganizationJobs(employerOxyUserId)`. That endpoint returns
+/// full `MentionJobPosting` objects (richer than the denormalized
+/// `PostJobContent` `components/Post/JobCard.tsx` renders for a post
+/// attachment), so this is a dedicated row reading `MentionJobPosting` fields
+/// directly rather than forcing the shape through `JobCard`.
+///
+/// A non-operator visitor only ever receives `published` jobs here (enforced
+/// server-side in `jobs.controller.ts#getOrganizationJobs`), so the status
+/// badge below is mostly seen by the operator viewing their own tab.
+public struct OrganizationJobRow: View {
+  let job: MentionJobPosting
+  let router = useRouter()
+  let vocabulary = useJobVocabulary()
+
+  func open() {
+    do {
+      let path = (URL(string: job.canonicalUrl)?.path ?? "")
+      // bloom: review: `as Href` dropped: annotate where the value lands if tsc needs it
+      router.push((path.isEmpty ? "/jobs/\(job.id)" : path))
+    } catch { router.push("/jobs/\(job.id)") }
+  }
+
+  let isPublished = job.status == "published"
+  let badges = ([
+    job.location != none ? vocabulary.formatJobLocation(job.location) : none,
+    (job.workplaceType != none) ? WORKPLACE_LABELS[job.workplaceType] : none,
+    (job.employmentType != none) ? EMPLOYMENT_LABELS[job.employmentType] : none,
+  ]).compactMap { value in (value != none && !value.isEmpty) ? value : none }
+  let salaryLabel = formatSalary(job.salary)
+  let dateLabel = job.publishedAt != none && !job.publishedAt.isEmpty ? String(
+    localized: "jobs.mine.publishedAgo",
+    args: ["time": "\(formatTimeAgo(job.publishedAt))"],
+    defaultValue: "Published {time}",
+  ) : String(
+    localized: "jobs.mine.createdAgo",
+    args: ["time": "\(formatTimeAgo(job.createdAt))"],
+    defaultValue: "Created {time}",
+  )
+
+  var body: some View {
+    Card(
+      radius: "radius-16",
+      onPress: open,
+      style: { padding: 16 },
+      accessibilityRole: "button",
+      accessibilityLabel: job.title,
+      appearance: "outline",
+    ) {
+      HStack(alignment: .start) {
+        Text(job.title).grow().font(.headline).weight(.bold).lines(2)
+        if job.status != "published" {
+          TSBadge(
+            content: job.status,
+            color: STATUS_TONE[job.status],
+            variant: "subtle",
+            size: "sm",
+          )
+        }
+      }
+      .justify(.between)
+      .spacing(.sm)
+      if badges.count > 0 {
+        HStack {
+          for label in badges { Badge(label).color(.default).style(.outlined).size(.sm).id(label) }
+        }
+        .wrap()
+        .spacing("6")
+        .margin(.top, .sm)
+      }
+      if salaryLabel != none && !salaryLabel.isEmpty {
+        Text(salaryLabel).margin(.top, .sm).font(.body).weight(.semibold)
+      }
+      RawText(dateLabel).foregroundStyle(.muted).font(.xs).leading("16px").margin(.top, .sm)
+    }
+  }
+}

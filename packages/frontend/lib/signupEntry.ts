@@ -1,10 +1,6 @@
-import { WEB_BASE_URL } from '@/config';
-
 /**
  * Query keys Oxy's entry link reads for campaign attribution and guest locale
- * (`readEntryLink`). A signup landing must keep these on the document URL: the
- * SDK records them from `window.location` / the initial link, and the account
- * dialog itself does not put them in the address bar.
+ * (`readEntryLink`). Oxy reads these from the document URL or the initial link.
  */
 const ENTRY_QUERY_KEYS = new Set(['fbclid', 'lang']);
 
@@ -16,7 +12,7 @@ export function isPreservedEntryParam(key: string): boolean {
 }
 
 /** `?utm_source=…` (and the other entry params), or `''` when there are none. */
-export function preservedEntryQuery(params: EntryParams): string {
+export function preservedEntryQuery(params: EntryParams): '' | `?${string}` {
   const search = new URLSearchParams();
   for (const key of Object.keys(params).sort()) {
     if (!isPreservedEntryParam(key)) continue;
@@ -29,12 +25,7 @@ export function preservedEntryQuery(params: EntryParams): string {
   return query ? `?${query}` : '';
 }
 
-/** Home, still carrying the campaign query a signed-in visit to `/signup` arrived with. */
-export function homeHrefPreservingEntry(params: EntryParams): string {
+/** Home, still carrying the entry query from a legacy signup link. */
+export function homeHrefPreservingEntry(params: EntryParams): '/' | `/?${string}` {
   return `/${preservedEntryQuery(params)}`;
-}
-
-/** Public signup URL from the configured web origin. No host is hardcoded here. */
-export function signupPublicUrl(): string {
-  return `${WEB_BASE_URL.replace(/\/+$/, '')}/signup`;
 }

@@ -33,7 +33,6 @@ export type ProfilePalettes = Record<string, ProfilePalette>;
 export interface PrerenderProfile {
   name: string;
   handle: string;
-  verified: boolean;
   avatar?: string;
   banner?: string;
   bio: string;
@@ -58,7 +57,6 @@ export interface ProfileFrameSource {
   avatar?: string | null;
   bio?: string;
   description?: string;
-  verified?: boolean;
   color?: string;
   createdAt?: string;
   links?: string[];
@@ -105,7 +103,6 @@ export function prerenderProfile(
   return {
     name: profile.name?.displayName?.trim() || `@${profile.username}`,
     handle: profile.username,
-    verified: Boolean(profile.verified),
     avatar: avatarUrl(profile.avatar, 'thumb'),
     // The frame's cover at the 640 px rung: on a phone's first paint it is the
     // page's LCP, and the app's 1280 px rendition (2.5x the bytes) arrives
@@ -120,7 +117,11 @@ export function prerenderProfile(
       posts: design.posts,
       reposts: design.reposts,
       replies: design.replies,
-      reputation: profile.reputationTotal,
+      // Only earned reputation is a number worth showing: zero is "none yet".
+      reputation:
+        profile.reputationTotal && profile.reputationTotal > 0
+          ? profile.reputationTotal
+          : undefined,
     },
     links: (profile.links ?? [])
       .filter((url) => /^https?:\/\//i.test(url))
@@ -146,9 +147,6 @@ function stat(value: number | undefined, label: string): string {
     ? `<span class="mp-stat"><b>${value}</b> ${label}</span>`
     : '';
 }
-
-const VERIFIED_BADGE =
-  '<svg class="mp-verified" viewBox="0 0 24 24" width="24" height="24" aria-label="Verified"><path fill="#1d9bf0" d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91C2.63 9.33 1.75 10.57 1.75 12s.88 2.67 2.19 3.34c-.46 1.39-.2 2.9.81 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.46 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z"/></svg>';
 
 /** The tabs the app's strip shows, in its order. */
 const TABS = ['Posts', 'Replies', 'Videos', 'Media', 'Reposts', 'Mentions', 'Feeds'];
@@ -179,7 +177,7 @@ export function renderPrerenderProfile(page: PrerenderProfile, profilePath: stri
     `<header class="mp-pf-bar"><a class="mp-pf-back" href="/" aria-label="Mention">&#8592;</a></header>` +
     `<main class="mp-pf"><section class="mp-pf-hero">${cover}${avatar}</section>` +
     `<div class="mp-pf-body">` +
-    `<h1 class="mp-pf-name"><a href="${escapeHtml(profilePath)}">${escapeHtml(page.name)}</a>${page.verified ? VERIFIED_BADGE : ''}</h1>` +
+    `<h1 class="mp-pf-name"><a href="${escapeHtml(profilePath)}">${escapeHtml(page.name)}</a></h1>` +
     `<div class="mp-pf-handle">@${escapeHtml(page.handle)}</div>` +
     (page.bio ? `<p class="mp-pf-bio">${richText(page.bio)}</p>` : '') +
     `<p class="mp-stats">${stat(page.counts.following, 'Following')}${stat(page.counts.followers, 'Followers')}${stat(page.counts.posts, 'Posts')}${stat(page.counts.reposts, 'Reposts')}</p>` +
@@ -224,7 +222,6 @@ export function profileFrameCss(palette: ProfilePalette | undefined): string {
     `${L} .mp-pf-avatar{position:absolute;left:20px;top:129px;display:block;width:82px;height:82px;border-radius:50%;object-fit:cover;background:var(--muted,#ddd);box-shadow:0 0 0 4px var(--card,#fff)}` +
     `${L} .mp-pf-body{padding:24px 16px 0}` +
     `${L} .mp-pf-name{display:flex;align-items:center;gap:4px;margin:0;font-size:24px;line-height:28px;font-weight:700}` +
-    `${L} .mp-verified{flex:none}` +
     `${L} .mp-pf-handle{margin-top:4px;color:var(--muted-foreground,#666);font-size:15px;line-height:20px}` +
     `${L} .mp-pf-bio{margin:8px 0 0;font-size:15px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}` +
     `${L} .mp-stats{display:flex;flex-wrap:wrap;gap:0 11px;margin:12px 0 0;font-size:15px;line-height:17px;color:var(--muted-foreground,#666)}` +

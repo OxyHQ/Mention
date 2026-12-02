@@ -69,6 +69,12 @@ export const ACCOUNT_ERASURE_QUEUE = 'account-erasure';
  */
 export const POST_PAGE_EDGE_PURGE_QUEUE = 'post-page-edge-purge';
 
+/**
+ * One follow pair that did not converge to Oxy's follow graph
+ * (`services/federation/followSync/`). Retried from the pair's state read then.
+ */
+export const FEDERATION_FOLLOW_SYNC_QUEUE = 'federation-follow-sync';
+
 // --- Inbox worker tunables --------------------------------------------------
 
 /**
@@ -310,6 +316,32 @@ export const SHARING_CLEANUP_BACKOFF_BASE_MS = 5 * MS_PER_SECOND;
 /** Concurrency for the sharing-cleanup worker (per process). */
 export const SHARING_CLEANUP_WORKER_CONCURRENCY = 4;
 
+// --- Follow-sync retry worker tunables ---------------------------------------
+
+/**
+ * About a week of attempts: exponential from 30 s, then every 6 h. A pair that
+ * outlasts them is logged, stays among the failed jobs and is counted by the
+ * divergence report; a new change of the pair starts it again. Waits for the
+ * sync's budget, a Follow still being sent or Oxy's rate limit spend none.
+ */
+export const FOLLOW_SYNC_JOB_ATTEMPTS = 40;
+export const FOLLOW_SYNC_BACKOFF_BASE_MS = 30 * MS_PER_SECOND;
+export const FOLLOW_SYNC_BACKOFF_MAX_MS = 6 * 60 * 60 * MS_PER_SECOND;
+/** The name of the capped exponential backoff the worker supplies. */
+export const FOLLOW_SYNC_BACKOFF_STRATEGY = 'follow-sync';
+/** The wait before the first retry: the tick that failed has only just run. */
+export const FOLLOW_SYNC_FIRST_DELAY_MS = 10 * MS_PER_SECOND;
+/** The wait after Oxy's rate limit refused a retry, unless it named a longer one. */
+export const FOLLOW_SYNC_THROTTLED_WAIT_MS = 60 * MS_PER_SECOND;
+export const FOLLOW_SYNC_WORKER_CONCURRENCY = 2;
+/**
+ * Retries a minute across the fleet (BullMQ's limiter is per queue). One asks Oxy
+ * about six times, so this is a fifth of the 600 a minute Oxy allows the
+ * application, which the leader's feed reads share.
+ */
+export const FOLLOW_SYNC_RATE_MAX = 20;
+export const FOLLOW_SYNC_RATE_DURATION_MS = 60 * MS_PER_SECOND;
+
 // --- Media-metadata enrich worker tunables -----------------------------------
 
 /** Total attempts when Oxy ffprobe was not ready at post create. */
@@ -324,15 +356,13 @@ export const MEDIA_METADATA_ENRICH_WORKER_CONCURRENCY = 4;
 // --- Account-erasure worker tunables ----------------------------------------
 
 /**
- * Attempts per enqueue. An erasure is a long, idempotent walk; a failure is
- * usually a transient database or Oxy error, so a few spaced retries converge.
- * When they are exhausted the ledger row is `failed` and the reconciliation sweep
- * enqueues a fresh job (a new job id per attempt generation).
+ * ONE attempt per job: the ledger owns the retries. A failed attempt records its
+ * backoff in `account_erasures` and the reconciliation sweep enqueues the next
+ * attempt (a new job id per attempt generation) once it has passed, until the
+ * retry ceiling (`services/accounts/accountErasure/erasureRetry.ts`). BullMQ's own
+ * retries ran five attempts per generation on top of that, with no ceiling.
  */
-export const ACCOUNT_ERASURE_JOB_ATTEMPTS = 5;
-
-/** Base delay for the account-erasure exponential backoff (ms). */
-export const ACCOUNT_ERASURE_BACKOFF_BASE_MS = MS_PER_MINUTE;
+export const ACCOUNT_ERASURE_JOB_ATTEMPTS = 1;
 
 /**
  * One erasure at a time per process. Each walks a whole account; running several
@@ -386,6 +416,28 @@ export const POST_PAGE_EDGE_PURGE_PRIORITY_ACTION = 1;
 export const POST_PAGE_EDGE_PURGE_PRIORITY_AUTHOR = 2;
 export const POST_PAGE_EDGE_PURGE_PRIORITY_SWEEP = 5;
 
+/**
+ * Pacing of federated-media tag purges in one zone (`services/media/mediaEdgePurge.ts`).
+ * Tag purges have their own Cloudflare budget, and on Free (mention.earth since
+ * 2026-11-28, oxy-infra runbook 74) it is 5 calls a minute per account with a
+ * bucket of 25, shared by every Free zone of the account. So one request's first
+ * {@link MEDIA_EDGE_PURGE_BURST} calls per zone go at once, and each later one
+ * {@link MEDIA_EDGE_PURGE_SPACING_MS} after the one before it: inside the Free
+ * rate, and leaving most of the bucket to everything else. A 429 is retried
+ * with the queue's backoff anyway.
+ */
+export const MEDIA_EDGE_PURGE_BURST = 10;
+
+/**
+ * Attempts of a media purge job: 1 initial + 14 retries, exponential from 5 s,
+ * about 23 hours in all. A media answer stays at the edge for a day (a poster a
+ * week), not a post page's five minutes, so a purge is worth retrying for as
+ * long as the entry can still be served. Waits for the Free-plan budget
+ * (`freePlanPurgeBudget.ts`) spend no attempt.
+ */
+export const MEDIA_EDGE_PURGE_JOB_ATTEMPTS = 15;
+export const MEDIA_EDGE_PURGE_SPACING_MS = 12 * MS_PER_SECOND;
+
 // --- Queue memory bounds ------------------------------------------------------
 
 const SECONDS_PER_DAY = 24 * 60 * 60;
@@ -417,6 +469,7 @@ export const QUEUE_RETENTION: Readonly<Record<string, { completed: KeptJobs; fai
     [SUBSCRIBER_NOTIFICATION_QUEUE]: { completed: { count: 500 }, failed: keep(2_000, 14) },
     [ACCOUNT_ERASURE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 30) },
     [POST_PAGE_EDGE_PURGE_QUEUE]: { completed: keep(500, 30), failed: keep(2_000, 14) },
+    [FEDERATION_FOLLOW_SYNC_QUEUE]: { completed: keep(500, 30), failed: keep(5_000, 30) },
   };
 
 /** Stack traces a job keeps, and the longest failure text it stores. */
@@ -458,6 +511,8 @@ export const QUEUE_CAPACITY: Readonly<Record<string, QueueCapacity>> = {
   [SUBSCRIBER_NOTIFICATION_QUEUE]: { maxPending: 5_000 },
   [ACCOUNT_ERASURE_QUEUE]: { maxPending: 2_000 },
   [POST_PAGE_EDGE_PURGE_QUEUE]: { maxPending: 20_000 },
+  // Held to in every admission mode (`queue/producers`).
+  [FEDERATION_FOLLOW_SYNC_QUEUE]: { maxPending: 10_000 },
 };
 
 /**
@@ -470,7 +525,7 @@ export const PAYLOAD_RECOUNT_INTERVAL_MS = 5 * MS_PER_SECOND;
 /** What an origin is told to wait before delivering again to a full inbox. */
 export const INBOX_RETRY_AFTER_SECONDS = 5 * SECONDS_PER_MINUTE;
 
-/** How often each worker process publishes the queues' sizes. */
+/** How often the worker fleet publishes the shared queues' sizes. */
 export const QUEUE_METRICS_INTERVAL_MS = MS_PER_MINUTE;
 
 /** The most jobs of one queue whose data sizes a report reads. */

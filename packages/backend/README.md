@@ -76,7 +76,9 @@ Production migrations run only as the deployment one-shot. Do not run
 - `GET /health/live` checks that the process can answer.
 - `GET /health/ready` requires completed startup, Postgres connectivity, applied
   migrations, Redis, and the
-  expected migration version.
+  expected migration version. In production it also waits for the boot warm-up
+  (`src/runtime/warmup.ts`: pool connections, Redis, the Oxy service token, at
+  most 5 s); meanwhile it answers 503 with `phase: "warming"`.
 - Metrics (`src/utils/metrics.ts`) are published to CloudWatch namespace
   `Mention/Backend` as EMF log lines through `@oxy.so/telemetry/metrics`; there
   is no scrape endpoint. Labels are Logs Insights properties, not dimensions.

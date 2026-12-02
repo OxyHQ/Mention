@@ -79,6 +79,26 @@ describe('the first frame of a post', () => {
   });
 });
 
+describe('the first frame of a quote', () => {
+  it('draws none of the quoted post as the author’s own', () => {
+    const quoted = {
+      content: {
+        text: 'the quoted words',
+        media: [{ id: 'q', type: 'image', url: 'https://cdn.example/quoted.jpg' }],
+      },
+    };
+    const frame = prerenderPost({
+      ...post,
+      content: { text: '' },
+      originalPost: quoted,
+      quotedPost: quoted,
+    } as unknown as HydratedPost);
+
+    expect(frame.text).toBe('');
+    expect(frame.media).toEqual([]);
+  });
+});
+
 describe('the layer in the document', () => {
   it('goes before #root, so the app boots underneath it untouched', () => {
     const doc = injectPrerender(

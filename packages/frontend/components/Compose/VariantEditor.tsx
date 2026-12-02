@@ -33,7 +33,6 @@ interface VariantEditorProps {
   hasArticle: boolean;
   userAvatar: string | undefined;
   account?: AvatarProps['account'];
-  userVerified: boolean;
   isFocused: boolean;
   isPosting: boolean;
   isTranslating: boolean;
@@ -79,7 +78,6 @@ const VariantEditor = memo(function VariantEditor({
   hasArticle,
   userAvatar,
   account,
-  userVerified,
   isFocused,
   isPosting,
   isTranslating,
@@ -127,7 +125,6 @@ const VariantEditor = memo(function VariantEditor({
           source={userAvatar}
           size={AVATAR_SIZE}
           variant={MEDIA_VARIANT_AVATAR}
-          verified={userVerified}
           style={styles.avatar}
         />
         <View style={styles.column}>

@@ -1,7 +1,12 @@
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { accountStorefronts } from '../../../db/schema/commerce';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
-import { postPromotionImpressions, postPromotions } from '../../../db/schema/promotions';
+import {
+  postBoostContributions,
+  postBoostImpressions,
+  postPromotionImpressions,
+  postPromotions,
+} from '../../../db/schema/promotions';
 import {
   membershipCommunities,
   communityMemberships,
@@ -31,6 +36,7 @@ import {
 } from '../../../db/schema/postContent';
 import { articles } from '../../../db/schema/articles';
 import { authorPostCounts } from '../../../db/schema/posts';
+import { accountQuality, qualitySignals } from '../../../db/schema/quality';
 import { polls, pollVotes } from '../../../db/schema/polls';
 import { postgates, threadgates } from '../../../db/schema/gates';
 import {
@@ -339,6 +345,21 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
           .returning({ id: userSettings.id })
       ).length,
   },
+  'account_quality.oxyUserId|channel-account': {
+    phase: 'account',
+    table: accountQuality,
+    where: accountEq(accountQuality.oxyUserId),
+  },
+  'quality_signals.subjectOxyUserId|channel-account': {
+    phase: 'account',
+    table: qualitySignals,
+    where: accountEq(qualitySignals.subjectOxyUserId),
+  },
+  'quality_signals.actorOxyUserId|channel-account': {
+    phase: 'account',
+    table: qualitySignals,
+    where: accountEq(qualitySignals.actorOxyUserId),
+  },
   'author_post_counts.oxyUserId|channel-account': {
     phase: 'account',
     table: authorPostCounts,
@@ -558,6 +579,16 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: postPromotionImpressions,
     where: accountEq(postPromotionImpressions.viewerOxyUserId),
+  },
+  'post_boost_contributions.contributorOxyUserId|channel-account': {
+    phase: 'account',
+    table: postBoostContributions,
+    where: accountEq(postBoostContributions.contributorOxyUserId),
+  },
+  'post_boost_impressions.viewerOxyUserId|channel-account': {
+    phase: 'account',
+    table: postBoostImpressions,
+    where: accountEq(postBoostImpressions.viewerOxyUserId),
   },
   'membership_communities.ownerOxyUserId|channel-account': {
     phase: 'account',

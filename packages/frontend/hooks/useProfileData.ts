@@ -57,13 +57,13 @@ export interface ProfileData {
   accountCategories?: AccountCategoryId[];
   name: User['name'];
   bio?: string;
-  verified?: boolean;
+  trustScore?: number;
   avatar?: string;
   color?: string;
   createdAt?: string;
   updatedAt?: string;
   postsCount?: number;
-  /** Public reputation total, served by Oxy on the profile with `_count`. */
+  /** Public reputation total (Oxy's figure), served with the counts by the profile-design response. */
   reputationTotal?: number;
   boostsCount?: number;
   repliesCount?: number;
@@ -460,6 +460,9 @@ export function useProfileData(username?: string): {
         (isFederatedProfile ? appearance?.remote?.postsCount : undefined) ?? appearance?.postsCount,
       boostsCount: appearance?.boostsCount,
       repliesCount: appearance?.repliesCount,
+      // From the same response as the counts above, so the stats land together;
+      // it shadows whatever the Oxy profile spread carried.
+      reputationTotal: appearance?.reputationTotal,
       // "Follows you" now rides the Oxy profile fetch: `relationship` is populated
       // on authenticated single-profile fetches (absent for anon/self/bulk), so
       // `undefined` means "unknown", not "does not follow". No extra call and no

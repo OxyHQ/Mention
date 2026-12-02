@@ -6,16 +6,37 @@
 
 import { readableInViewerLanguages } from '../../../../mtn/feed/feedLanguage';
 import { MtnConfig } from '@mention/shared-types';
-import type {
-  BehaviorSets,
-  RankablePost,
-  RankingUserBehavior,
-  SignalContext,
+import {
+  normalizeTopicAffinityName,
+  WEIGHTED_TOPIC_AFFINITY,
+  type BehaviorSets,
+  type RankablePost,
+  type RankingUserBehavior,
+  type SignalContext,
 } from '../signalContext';
 import { getCanonicalTopics } from './classification';
 import type { RankingSignal } from './types';
 
 const R = MtnConfig.ranking;
+
+function weightedTopicMultiplier(post: RankablePost, behaviorSets?: BehaviorSets): number {
+  const weights = behaviorSets?.preferredTopicWeights;
+  if (!weights || (weights.byName.size === 0 && weights.byId.size === 0)) return 1;
+
+  // Use the strongest matching topic. A post gets the same lift whether it names
+  // that interest once, repeats it as a hashtag, or lists many weaker interests.
+  let strongest = 0;
+  for (const tag of post.hashtags ?? []) {
+    strongest = Math.max(strongest, weights.byName.get(normalizeTopicAffinityName(tag)) ?? 0);
+  }
+  for (const { name, topicId } of getCanonicalTopics(post)) {
+    if (typeof name === 'string') {
+      strongest = Math.max(strongest, weights.byName.get(normalizeTopicAffinityName(name)) ?? 0);
+    }
+    if (topicId) strongest = Math.max(strongest, weights.byId.get(String(topicId)) ?? 0);
+  }
+  return 1 + strongest * (R.personalization.topicMatch - 1);
+}
 
 /**
  * Calculate personalization score based on user preferences.
@@ -25,6 +46,7 @@ export function personalizationScore(
   userBehavior: RankingUserBehavior | undefined,
   behaviorSets?: BehaviorSets,
   viewerBaseLanguages: readonly string[] = [],
+  weightedTopicAffinity = false,
 ): number {
   if (!userBehavior) {
     return 1.0;
@@ -33,7 +55,9 @@ export function personalizationScore(
   let score = 1.0;
 
   // Topic matching (hashtags + AI-extracted topics)
-  if (userBehavior.preferredTopics) {
+  if (weightedTopicAffinity) {
+    score *= weightedTopicMultiplier(post, behaviorSets);
+  } else if (userBehavior.preferredTopics) {
     let matchCount = 0;
 
     // Match via hashtags (existing behavior)
@@ -104,5 +128,11 @@ export const personalizationSignal: RankingSignal = {
   id: 'personalization',
   group: 'personalization',
   score: (post: RankablePost, ctx: SignalContext) =>
-    personalizationScore(post, ctx.userBehavior, ctx.behaviorSets, ctx.viewerBaseLanguages),
+    personalizationScore(
+      post,
+      ctx.userBehavior,
+      ctx.behaviorSets,
+      ctx.viewerBaseLanguages,
+      ctx.enabledSignals?.has(WEIGHTED_TOPIC_AFFINITY),
+    ),
 };

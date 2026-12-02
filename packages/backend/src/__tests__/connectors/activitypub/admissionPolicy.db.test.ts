@@ -24,7 +24,22 @@ const mocks = vi.hoisted(() => ({
   safeFetch: vi.fn(),
   create: vi.fn(),
   publicStatuses: [] as string[],
+  /** The actors each stored-note read was asked about. */
+  noteReads: [] as string[][],
 }));
+
+vi.mock('../../../services/quality/consume/importHistory', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../../../services/quality/consume/importHistory')>();
+  return {
+    ...actual,
+    loadStoredAuthorHistories: (uris: Iterable<string>) => {
+      const asked = [...uris];
+      mocks.noteReads.push(asked);
+      return actual.loadStoredAuthorHistories(asked);
+    },
+  };
+});
 
 vi.mock('../../../connectors/activitypub/crypto', () => ({
   getPublicKey: async () => ({
@@ -64,6 +79,7 @@ import {
 } from '../../../connectors/activitypub/outbox.service';
 import {
   findUnrequestedAuthors,
+  loadImportHistories,
   PROBATION_POST_LIMIT,
 } from '../../../connectors/shared/admissionPolicy';
 import { metrics } from '../../../utils/metrics';
@@ -238,6 +254,21 @@ describe('FEDERATION_IMPORT_ADMISSION on a signed-out profile view of a stranger
     expect(stored[0].mentions).toEqual(['oxy_bob']);
   });
 
+  it('enforce names an account held under another spelling of the tag', async () => {
+    federation.importAdmission = 'enforce';
+    await seedActor(scope, {
+      uri: 'https://elsewhere.example/ap/actors/42',
+      username: 'bob',
+      acct: 'bob@elsewhere.example',
+      oxyUserId: 'oxy_bob',
+    });
+
+    const { stored } = await sync({ anonymousViewer: true });
+
+    expect(fetchMention).not.toHaveBeenCalled();
+    expect(stored[0].mentions).toEqual(['oxy_bob']);
+  });
+
   it('off asks and counts nothing', async () => {
     federation.importAdmission = 'off';
 
@@ -322,6 +353,53 @@ describe('the public statuses of a stranger, read for a signed-out view', () => 
       decided(mode, 'anonymous_profile', 'no_content', 'drop'),
     ]);
   });
+});
+
+describe('stored account notes and a walk of public statuses', () => {
+  const signals = config.quality.signals;
+  beforeEach(() => {
+    (config.quality as { signals: string }).signals = 'shadow';
+  });
+  afterEach(() => {
+    (config.quality as { signals: string }).signals = signals;
+  });
+
+  const walk = async (options: {
+    anonymousViewer?: boolean;
+    importReason: 'discovery_backfill' | 'requested_profile';
+  }) => {
+    mocks.publicStatuses = PAGE.map(({ object }) => object.id);
+    mocks.noteReads.length = 0;
+    fetchMention.mockImplementation(async (uri: string) =>
+      uri === ACTOR_URI ? (AUTHOR as never) : null,
+    );
+    await outboxSyncService.syncPublicStatuses(
+      { uri: ACTOR_URI, acct: 'painter@remote.example' },
+      { limit: 20, ...options },
+    );
+    return mocks.noteReads.filter((asked) => asked.length > 0);
+  };
+
+  it('reads the note once for a discovery walk, not once per status', async () => {
+    expect(await walk({ importReason: 'discovery_backfill' })).toEqual([[ACTOR_URI]]);
+  });
+
+  it('reads none for a profile somebody opened', async () => {
+    expect(await walk({ importReason: 'requested_profile', anonymousViewer: true })).toEqual([]);
+  });
+
+  it.each(['accepted', 'pending'] as const)(
+    'reads none for a relayed member somebody here follows (%s)',
+    async (status) => {
+      const member = `${scope.origin}/users/member`;
+      await seedFollow(scope, { remoteActorUri: member, direction: 'outbound', status });
+      mocks.noteReads.length = 0;
+
+      await loadImportHistories('discovery_backfill', [ACTOR_URI, member]);
+
+      expect(mocks.noteReads).toEqual([[ACTOR_URI]]);
+    },
+  );
 });
 
 describe('findUnrequestedAuthors', () => {

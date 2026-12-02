@@ -1,10 +1,10 @@
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
 import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry';
 import { useDeckSync } from '@/components/deck/useDeckSync';
-import { DeckAddPanel } from '@/components/deck/DeckAddPanel';
+import { DeckAddPanel } from '@/components/deck/DeckAddPanel.bloom';
 import { useDeckSettings, deckRouteForSource } from '@/components/deck/deckSettings';
 import { isDefaultLeadingDeckPanel } from '@/components/deck/deckEntry';
-import { useLayoutEffect } from 'react';
+import { Suspense, useLayoutEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { ExperimentalStack, Slot, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -32,8 +32,7 @@ import { RealtimePostsBridge } from '@/components/RealtimePostsBridge';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
 import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
 import { RightBar } from '@/components/RightBar';
-import { VideoSuggestions } from '@/components/videos/VideoSuggestions';
-import { WatchVideoRail } from '@/components/videos/WatchVideoDetails';
+import { VideoSuggestions, WatchVideoRail } from '@/components/videos/lazyVideoContext';
 import { WatchBrowseRail, WatchPlaybackProvider } from '@/components/videos/WatchPlayerSurface';
 import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
 import { SignInBanner } from '@/components/SignInBanner';
@@ -44,6 +43,7 @@ import { usePostEngagementPanels } from '@/components/Post/postEngagementPanels'
 import { postEngagementGroup } from '@/components/Post/postEngagementGroup';
 
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const IS_WEB = Platform.OS === 'web';
 
@@ -55,8 +55,13 @@ function KeyboardShortcutsHost() {
 export default function AppLayout() {
   const { t } = useTranslation();
   useDeckSync();
-  const sidebar = useMentionSidebar();
   const { selectTab } = useTabPager();
+  const composeAction = {
+    icon: RiQuillPenLine,
+    label: t('sidebar.compose'),
+    onPress: () => selectTab('write'),
+  };
+  const sidebar = useMentionSidebar(composeAction);
   const activeDeckPanel = useDeckSettings((state) => state.activePanel);
   const deckRevealPanel = useDeckSettings((state) => state.revealPanel);
   const deckViewer = useDeckSettings((state) => state.viewer);
@@ -224,11 +229,11 @@ export default function AppLayout() {
           presentation="framed"
           drawer="reveal"
           sidebar={sidebar}
-          // The sidebar's compose row and the bar's FAB: the composer page.
+          // The bottom bar's icon-only action opens the same composer page as the sidebar.
           primaryAction={{
-            icon: RiQuillPenLine,
-            accessibilityLabel: t('sidebar.compose'),
-            onPress: () => selectTab('write'),
+            icon: composeAction.icon,
+            accessibilityLabel: composeAction.label,
+            onPress: composeAction.onPress,
           }}
           header={null}
           gutter={8}
@@ -250,7 +255,7 @@ export default function AppLayout() {
                 }
               : undefined,
             revealPanel: deckOpen ? deckRevealPanel : undefined,
-            trailingAction: deckOpen ? <DeckAddPanel /> : undefined,
+            trailingAction: deckOpen ? toElement(DeckAddPanel()) : undefined,
             widths: Object.fromEntries(
               Object.entries(deckPanels).map(([id, panel]) => [id, panel.width]),
             ),
@@ -305,15 +310,16 @@ export default function AppLayout() {
                 appearance: 'plain',
                 chrome: 'none',
                 scroll: 'content',
-                content: onWatchRoute ? (
-                  <WatchVideoRail />
-                ) : onVideosRoute ? (
-                  <VideoSuggestions />
-                ) : (
-                  <WatchBrowseRail>
-                    <RightBar />
-                  </WatchBrowseRail>
-                ),
+                content:
+                  onWatchRoute || onVideosRoute ? (
+                    <Suspense fallback={null}>
+                      {onWatchRoute ? <WatchVideoRail /> : <VideoSuggestions />}
+                    </Suspense>
+                  ) : (
+                    <WatchBrowseRail>
+                      <RightBar />
+                    </WatchBrowseRail>
+                  ),
               },
               ...deckOrder
                 .filter((id) => deckPanels[id])

@@ -45,7 +45,10 @@ const mockServerDrafts: {
   deleteServerDraft: jest.fn(),
 };
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockRouterPush }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: mockRouterPush }),
+}));
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -70,6 +73,7 @@ jest.mock('@/lib/i18n', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -85,16 +89,28 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 jest.mock('@oxy.so/bloom/page-header', () => {
   const react = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
-  return { PageHeader: () => react.createElement(View) };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/page-header'),
+    PageHeader: () => react.createElement(View),
+  };
 });
 
 jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity } = jest.requireActual('react-native');
-  return { Button: TouchableOpacity };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button: TouchableOpacity,
+  };
 });
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 
-jest.mock('@oxy.so/bloom/icons', () => ({ RiCloseLine: () => null }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiCloseLine: () => null,
+}));
 
 jest.mock('@/hooks/useScheduledPosts', () => ({
   useScheduledPosts: () => mockScheduled,
@@ -104,169 +120,429 @@ jest.mock('@/hooks/useServerDrafts', () => ({
   useServerDrafts: () => mockServerDrafts,
 }));
 
-jest.mock('../DraftsList', () => {
-  const react = jest.requireActual('react');
-  const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    // The real list reads its rows from `useDraftsList`; here it only has to
-    // hand the sheet a device draft and an account draft to act on.
-    default: (props: {
-      onPreviewDraft: (draft: { id: string }) => void;
-      onLoadDraft: (draft: { id: string }) => void;
-      onPreviewServerDraft: (post: { id: string }) => void;
-      onEditServerDraft: (post: { id: string }) => void;
-    }) =>
-      react.createElement(
-        View,
-        null,
-        react.createElement(RNText, null, 'DRAFTS PANEL'),
-        react.createElement(TouchableOpacity, {
-          key: 'load',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'draft-load',
-          onPress: () => props.onLoadDraft({ id: 'draft-1' }),
-        }),
-        react.createElement(TouchableOpacity, {
-          key: 'server-preview',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'server-draft-row',
-          onPress: () => props.onPreviewServerDraft({ id: 'server-draft-1' }),
-        }),
-        react.createElement(TouchableOpacity, {
-          key: 'server-edit',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'server-draft-edit',
-          onPress: () => props.onEditServerDraft({ id: 'server-draft-1' }),
-        }),
-        react.createElement(TouchableOpacity, {
-          key: 'preview',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'draft-row',
-          onPress: () => props.onPreviewDraft({ id: 'draft-1' }),
-        }),
-      ),
+jest.mock('../DraftsList.bloom', () => {
+  // `DraftsList`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => {
+    const react = jest.requireActual('react');
+    const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
+    return {
+      __esModule: true,
+      // The real list reads its rows from `useDraftsList`; here it only has to
+      // hand the sheet a device draft and an account draft to act on.
+      DraftsList: (props: {
+        onPreviewDraft: (draft: { id: string }) => void;
+        onLoadDraft: (draft: { id: string }) => void;
+        onPreviewServerDraft: (post: { id: string }) => void;
+        onEditServerDraft: (post: { id: string }) => void;
+      }) =>
+        react.createElement(
+          View,
+          null,
+          react.createElement(RNText, null, 'DRAFTS PANEL'),
+          react.createElement(TouchableOpacity, {
+            key: 'load',
+            accessibilityRole: 'button',
+            accessibilityLabel: 'draft-load',
+            onPress: () => props.onLoadDraft({ id: 'draft-1' }),
+          }),
+          react.createElement(TouchableOpacity, {
+            key: 'server-preview',
+            accessibilityRole: 'button',
+            accessibilityLabel: 'server-draft-row',
+            onPress: () => props.onPreviewServerDraft({ id: 'server-draft-1' }),
+          }),
+          react.createElement(TouchableOpacity, {
+            key: 'server-edit',
+            accessibilityRole: 'button',
+            accessibilityLabel: 'server-draft-edit',
+            onPress: () => props.onEditServerDraft({ id: 'server-draft-1' }),
+          }),
+          react.createElement(TouchableOpacity, {
+            key: 'preview',
+            accessibilityRole: 'button',
+            accessibilityLabel: 'draft-row',
+            onPress: () => props.onPreviewDraft({ id: 'draft-1' }),
+          }),
+        ),
+    };
+  })() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
   };
+  return { ...mod, DraftsList: asView(mod.DraftsList) };
 });
 
-jest.mock('../ScheduledPostsList', () => {
-  const react = jest.requireActual('react');
-  const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: (props: {
-      posts: { id: string }[];
-      onPreview: (post: unknown) => void;
-      onEdit: (post: unknown) => void;
-    }) =>
-      react.createElement(
-        View,
-        null,
+jest.mock('../ScheduledPostsList.bloom', () => {
+  // `ScheduledPostsList`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => {
+    const react = jest.requireActual('react');
+    const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
+    return {
+      __esModule: true,
+      ScheduledPostsList: (props: {
+        posts: { id: string }[];
+        onPreview: (post: unknown) => void;
+        onEdit: (post: unknown) => void;
+      }) =>
         react.createElement(
-          TouchableOpacity,
-          {
-            key: 'row',
+          View,
+          null,
+          react.createElement(
+            TouchableOpacity,
+            {
+              key: 'row',
+              accessibilityRole: 'button',
+              accessibilityLabel: 'row',
+              onPress: () => props.onPreview(props.posts[0]),
+            },
+            react.createElement(RNText, null, 'SCHEDULED PANEL'),
+          ),
+          react.createElement(TouchableOpacity, {
+            key: 'edit',
             accessibilityRole: 'button',
-            accessibilityLabel: 'row',
-            onPress: () => props.onPreview(props.posts[0]),
-          },
-          react.createElement(RNText, null, 'SCHEDULED PANEL'),
+            accessibilityLabel: 'edit-row',
+            onPress: () => props.onEdit(props.posts[0]),
+          }),
         ),
-        react.createElement(TouchableOpacity, {
-          key: 'edit',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'edit-row',
-          onPress: () => props.onEdit(props.posts[0]),
-        }),
-      ),
+    };
+  })() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
   };
+  return { ...mod, ScheduledPostsList: asView(mod.ScheduledPostsList) };
 });
 
-jest.mock('../ServerDraftPreview', () => {
-  const react = jest.requireActual('react');
-  const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: (props: { post: { id: string }; onBack: () => void; onEdit: () => void }) =>
-      react.createElement(
-        View,
-        null,
+jest.mock('../ServerDraftPreview.bloom', () => {
+  // `ServerDraftPreview`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => {
+    const react = jest.requireActual('react');
+    const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
+    return {
+      __esModule: true,
+      ServerDraftPreview: (props: {
+        post: { id: string };
+        onBack: () => void;
+        onEdit: () => void;
+      }) =>
         react.createElement(
-          TouchableOpacity,
-          {
-            key: 'back',
+          View,
+          null,
+          react.createElement(
+            TouchableOpacity,
+            {
+              key: 'back',
+              accessibilityRole: 'button',
+              accessibilityLabel: 'server-draft-back',
+              onPress: props.onBack,
+            },
+            react.createElement(RNText, null, `SERVER DRAFT PREVIEW ${props.post.id}`),
+          ),
+          react.createElement(TouchableOpacity, {
+            key: 'edit',
             accessibilityRole: 'button',
-            accessibilityLabel: 'server-draft-back',
-            onPress: props.onBack,
-          },
-          react.createElement(RNText, null, `SERVER DRAFT PREVIEW ${props.post.id}`),
+            accessibilityLabel: 'server-draft-preview-edit',
+            onPress: props.onEdit,
+          }),
         ),
-        react.createElement(TouchableOpacity, {
-          key: 'edit',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'server-draft-preview-edit',
-          onPress: props.onEdit,
-        }),
-      ),
+    };
+  })() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
   };
+  return { ...mod, ServerDraftPreview: asView(mod.ServerDraftPreview) };
 });
 
-jest.mock('../DraftPreview', () => {
-  const react = jest.requireActual('react');
-  const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: (props: { draft: { id: string }; onBack: () => void; onEdit: () => void }) =>
-      react.createElement(
-        View,
-        null,
+jest.mock('../DraftPreview.bloom', () => {
+  // `DraftPreview`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => {
+    const react = jest.requireActual('react');
+    const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
+    return {
+      __esModule: true,
+      DraftPreview: (props: { draft: { id: string }; onBack: () => void; onEdit: () => void }) =>
         react.createElement(
-          TouchableOpacity,
-          {
-            key: 'back',
+          View,
+          null,
+          react.createElement(
+            TouchableOpacity,
+            {
+              key: 'back',
+              accessibilityRole: 'button',
+              accessibilityLabel: 'draft-back',
+              onPress: props.onBack,
+            },
+            react.createElement(RNText, null, `DRAFT PREVIEW ${props.draft.id}`),
+          ),
+          react.createElement(TouchableOpacity, {
+            key: 'edit',
             accessibilityRole: 'button',
-            accessibilityLabel: 'draft-back',
-            onPress: props.onBack,
-          },
-          react.createElement(RNText, null, `DRAFT PREVIEW ${props.draft.id}`),
+            accessibilityLabel: 'draft-edit',
+            onPress: props.onEdit,
+          }),
         ),
-        react.createElement(TouchableOpacity, {
-          key: 'edit',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'draft-edit',
-          onPress: props.onEdit,
-        }),
-      ),
+    };
+  })() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      // `/core`, which the importer has already loaded: the root also loads every chrome family,
+      // synchronously, inside whichever test first draws this mock (seconds on a cold CI runner).
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
   };
+  return { ...mod, DraftPreview: asView(mod.DraftPreview) };
 });
 
-jest.mock('../ScheduledPostPreview', () => {
-  const react = jest.requireActual('react');
-  const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: (props: { post: { id: string }; onBack: () => void; onEdit: () => void }) =>
-      react.createElement(
-        View,
-        null,
+jest.mock('../ScheduledPostPreview.bloom', () => {
+  // `ScheduledPostPreview`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => {
+    const react = jest.requireActual('react');
+    const { Text: RNText, TouchableOpacity, View } = jest.requireActual('react-native');
+    return {
+      __esModule: true,
+      ScheduledPostPreview: (props: {
+        post: { id: string };
+        onBack: () => void;
+        onEdit: () => void;
+      }) =>
         react.createElement(
-          TouchableOpacity,
-          {
-            key: 'back',
+          View,
+          null,
+          react.createElement(
+            TouchableOpacity,
+            {
+              key: 'back',
+              accessibilityRole: 'button',
+              accessibilityLabel: 'back',
+              onPress: props.onBack,
+            },
+            react.createElement(RNText, null, `PREVIEW ${props.post.id}`),
+          ),
+          react.createElement(TouchableOpacity, {
+            key: 'edit',
             accessibilityRole: 'button',
-            accessibilityLabel: 'back',
-            onPress: props.onBack,
-          },
-          react.createElement(RNText, null, `PREVIEW ${props.post.id}`),
+            accessibilityLabel: 'edit-preview',
+            onPress: props.onEdit,
+          }),
         ),
-        react.createElement(TouchableOpacity, {
-          key: 'edit',
-          accessibilityRole: 'button',
-          accessibilityLabel: 'edit-preview',
-          onPress: props.onEdit,
-        }),
-      ),
+    };
+  })() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
   };
+  return { ...mod, ScheduledPostPreview: asView(mod.ScheduledPostPreview) };
 });
 
 function renderSheet(overrides: Partial<React.ComponentProps<typeof UnpublishedSheet>> = {}) {

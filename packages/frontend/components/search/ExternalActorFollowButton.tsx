@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { FollowButton } from '@/components/FollowButton';
+import { FollowButton, useFollowAccount } from '@/components/FollowButton';
 
 import { FollowButton as BloomFollowButton } from '@oxy.so/bloom/media-header';
 import { feedService, type ExternalActorResolution } from '@/services/feedService';
@@ -10,106 +10,108 @@ import { createLogger } from '@oxy.so/core/logger';
 
 const logger = createLogger('ExternalActorFollow');
 
-interface ExternalActorFollowButtonProps {
+type ExternalActorFollowButtonProps =
   /** The cross-network actor resolved by `GET /federation/resolve`. */
-  actor: ExternalActorResolution;
-}
+  | { actor: ExternalActorResolution; resolveActor?: never; onResolved?: never }
+  /**
+   * A person only listed by their network (a post's likers): nobody has resolved
+   * them until their follow is pressed (or they are opened, which then gives
+   * `actor`).
+   */
+  | {
+      actor?: ExternalActorResolution;
+      resolveActor: () => Promise<ExternalActorResolution | null>;
+      onResolved?: (actor: ExternalActorResolution) => void;
+    };
 
 /**
  * The follow control of a cross-network (Mastodon / Bluesky) actor's row, which
  * renders inline among the normal people results.
  *
- * A resolved actor is in one of two identity states, and each needs a different
- * follow path:
+ * Every follow here is the app's canonical one: the Oxy follow edge, which the
+ * profile, the following list, the feeds and unfollow all read, with the external
+ * network bridged beside it (`POST /federation/follow` / `/unfollow`, the bridge
+ * `useFederatedFollowSync` performs on the profile screen).
  *
- *  - **Already minted in Oxy** (`oxyUserId`) — the row follows through the app's
- *    canonical {@link FollowButton}, so it shares the follow store with every
- *    other surface (an account followed elsewhere already reads "Following") and
- *    writes the Oxy graph edge the feeds are built on. The external network is
- *    bridged from the event handler — `POST /federation/follow` / `/unfollow`,
- *    the same bridge `useFederatedFollowSync` performs on the profile screen.
- *  - **Not an Oxy user yet** — a handle nobody here has ever resolved has no Oxy
- *    id to follow, so the follow goes straight to `POST /federation/follow`,
- *    keyed on the actor's canonical protocol id (an ActivityPub actor URI or an
- *    atproto DID). A locked remote account accepts it as a pending REQUEST, which
- *    the button reflects.
+ *  - An account Oxy holds (`oxyUserId`) is the canonical {@link FollowButton}.
+ *  - One nobody has resolved yet has no Oxy id to follow: pressing resolves it
+ *    (which creates the account) and then follows it the same way.
  */
-export function ExternalActorFollowButton({ actor }: ExternalActorFollowButtonProps) {
+export function ExternalActorFollowButton({
+  actor,
+  resolveActor,
+  onResolved,
+}: ExternalActorFollowButtonProps) {
   const { t } = useTranslation();
   const { canUsePrivateApi } = useAuth();
+  const followAccount = useFollowAccount();
 
-  const [following, setFollowing] = useState(actor.followed);
+  const [followed, setFollowed] = useState<ExternalActorResolution>();
   const [submitting, setSubmitting] = useState(false);
-  // The remote account is locked: the follow was accepted as a REQUEST awaiting
-  // the actor's approval (`pending: true` from `POST /federation/follow`).
-  const [requested, setRequested] = useState(false);
+  const account = followed ?? actor;
 
   /** Mirror an Oxy follow/unfollow onto the actor's own network. */
-  const bridgeToNetwork = useCallback(
-    (isFollowing: boolean) => {
-      const bridged = isFollowing
-        ? feedService.followFederatedActor(actor.externalId)
-        : feedService.unfollowFederatedActor(actor.externalId);
-      bridged.catch((error: unknown) => {
-        // The Oxy edge already flipped optimistically; the bridge failing must not
-        // be silent — a dropped Follow means the remote server never learns about
-        // it (no posts, no accept).
-        logger.warn('Failed to bridge follow to the external network', {
-          actorUri: actor.externalId,
-          error,
-        });
+  const bridgeToNetwork = useCallback((externalId: string, isFollowing: boolean) => {
+    const bridged = isFollowing
+      ? feedService.followFederatedActor(externalId)
+      : feedService.unfollowFederatedActor(externalId);
+    bridged.catch((error: unknown) => {
+      // The Oxy edge already flipped; the bridge failing must not be silent — a
+      // dropped Follow means the remote server never learns about it (no posts,
+      // no accept).
+      logger.warn('Failed to bridge follow to the external network', {
+        actorUri: externalId,
+        error,
       });
-    },
-    [actor.externalId],
-  );
+    });
+  }, []);
 
-  const followExternalActor = useCallback(async () => {
-    if (submitting || following) return;
+  const resolveAndFollow = useCallback(async () => {
+    if (submitting) return;
     setSubmitting(true);
     try {
-      const result = await feedService.followFederatedActor(actor.externalId);
-      if (!result.success) {
-        toast(
-          t('search.external.followFailed', { defaultValue: 'Could not follow this account' }),
-          {
-            type: 'error',
-          },
-        );
-        return;
-      }
-      setFollowing(true);
-      setRequested(result.pending);
+      const target = resolveActor
+        ? await resolveActor()
+        : await feedService.resolveExternalActor(actor.handle);
+      if (!target?.oxyUserId) throw new Error('No account answers to this person');
+      if (!(await followAccount(target.oxyUserId))) return;
+      bridgeToNetwork(target.externalId, true);
+      setFollowed(target);
+      onResolved?.(target);
     } catch (error) {
-      logger.warn('Federated follow failed', { actorUri: actor.externalId, error });
+      logger.warn('Federated follow failed', { error });
       toast(t('search.external.followFailed', { defaultValue: 'Could not follow this account' }), {
         type: 'error',
       });
     } finally {
       setSubmitting(false);
     }
-  }, [submitting, following, actor.externalId, t]);
+  }, [submitting, resolveActor, actor, followAccount, bridgeToNetwork, onResolved, t]);
 
   // Matches every other people row: no follow affordance for a viewer who cannot
   // call private APIs (`FollowButton` renders nothing in that state either).
   if (!canUsePrivateApi) return null;
 
-  if (actor.oxyUserId) {
-    return <FollowButton userId={actor.oxyUserId} size="sm" onFollowChange={bridgeToNetwork} />;
+  if (account?.oxyUserId) {
+    const { oxyUserId, externalId } = account;
+    return (
+      <FollowButton
+        userId={oxyUserId}
+        size="sm"
+        onFollowChange={(isFollowing) => bridgeToNetwork(externalId, isFollowing)}
+      />
+    );
   }
 
   return (
     <BloomFollowButton
-      following={following}
+      following={false}
       size="sm"
-      onFollowChange={() => void followExternalActor()}
+      onFollowChange={() => void resolveAndFollow()}
       loading={submitting}
-      disabled={following || submitting}
+      disabled={submitting}
       label={t('search.external.follow', { defaultValue: 'Follow' })}
-      followingLabel={
-        requested
-          ? t('search.external.requested', { defaultValue: 'Requested' })
-          : t('search.external.following', { defaultValue: 'Following' })
-      }
+      followingLabel={t('search.external.following', { defaultValue: 'Following' })}
     />
   );
 }

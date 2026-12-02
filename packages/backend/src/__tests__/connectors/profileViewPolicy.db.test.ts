@@ -5,6 +5,7 @@
  */
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
 import express from 'express';
 import request from 'supertest';
 import { MtnConfig } from '@mention/shared-types';
@@ -86,9 +87,11 @@ import {
   admitViewRead,
   crawlGraphForView,
   finishViewRead,
+  profileViewerOf,
   profileViewHost,
 } from '../../connectors/profileViewAdmission';
-import { closePostgres, connectPostgres } from '../../db/postgres';
+import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
+import { federatedActors } from '../../db/schema/federation';
 import { metrics } from '../../utils/metrics';
 import {
   clearFederationScope,
@@ -98,12 +101,15 @@ import {
   seedFollow,
 } from '../helpers/federationFixtures';
 import { createMemoryRedis } from '../helpers/memoryRedis';
+import { drainBackgroundWork, trackedBackgroundWorkCount } from '../../runtime/backgroundWork';
 
 const scope = federationScope('profile-view-policy');
 const redis = createMemoryRedis();
 const { cooldownMs, runningTtlMs, signedOutBudget } = MtnConfig.federation.profileView;
-const SIGNED_IN = { signedIn: true };
-const SIGNED_OUT = { signedIn: false };
+const SIGNED_IN = { signedIn: true, crawler: false };
+const SIGNED_OUT = { signedIn: false, crawler: false };
+const CRAWLER = { signedIn: false, crawler: true };
+const AHREFS = 'Mozilla/5.0 (compatible; AhrefsBot/7.0; +http://ahrefs.com/robot/)';
 const DID = 'did:plc:profileviewpolicyaaaaaaa';
 const configured = {
   profileViewPolicy: config.federation.profileViewPolicy,
@@ -111,8 +117,15 @@ const configured = {
 };
 const outboxRead = { syncedCount: 1, shouldStampCooldown: true };
 
-/** Let the detached work run until it stops calling anything. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+/**
+ * Let the detached work of a view run. A pause is enough to prove nothing was
+ * started; an assertion that something did happen passes `done`, because the
+ * work reaches Postgres first and a loaded runner outlasts any fixed pause.
+ */
+async function settle(done?: () => unknown): Promise<void> {
+  if (done) await vi.waitFor(done, { timeout: 4000, interval: 10 });
+  await new Promise((resolve) => setTimeout(resolve, 150));
+}
 
 const seedRemote = (username = 'remote', options: Record<string, unknown> = {}) =>
   seedActor(scope, { username, oxyUserId: scope.user(username), ...options });
@@ -133,7 +146,7 @@ const seedBluesky = (options: Record<string, unknown> = {}) =>
 const follow = (uri: string, network: 'activitypub' | 'atproto' = 'activitypub') =>
   seedFollow(scope, { remoteActorUri: uri, direction: 'outbound', network });
 
-const view = (username: string, viewer: { signedIn: boolean }) =>
+const view = (username: string, viewer: { signedIn: boolean; crawler: boolean }) =>
   federatedProfileSync.syncOnProfileView(scope.user(username), viewer);
 
 /** Spend the whole signed-out budget of the current window. */
@@ -177,8 +190,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await settle();
+  // Every read a test's views started has ended before the next test: they are
+  // tracked (`trackBackgroundWork`), so this waits for exactly them rather than
+  // for a fixed time a slow runner can outlast.
   vi.useRealTimers();
+  await drainBackgroundWork(10_000);
   Object.assign(config.federation, configured);
 });
 
@@ -295,10 +311,9 @@ describe('an enforced profile view', () => {
     mocks.syncProfileOutbox.mockResolvedValue({ syncedCount: 0, shouldStampCooldown: false });
 
     expect(await view('remote', SIGNED_IN)).toBe(true);
-    await settle();
-    // The read failed, so no stamp: the claim alone stops the poll and a second read.
-    expect(await view('remote', SIGNED_IN)).toBe(false);
-    await settle();
+    // The read failed, so no stamp: once it ends, its claim alone stops the poll
+    // and a second read.
+    await settle(async () => expect(await view('remote', SIGNED_IN)).toBe(false));
 
     expect(mocks.syncProfileOutbox).toHaveBeenCalledTimes(1);
     expect(mocks.syncProfileOutbox.mock.calls[0][1]).toEqual({
@@ -314,13 +329,41 @@ describe('an enforced profile view', () => {
     await follow(actor.uri);
 
     await view('remote', SIGNED_IN);
-    await settle();
+    await settle(() => expect(mocks.syncProfileOutbox).toHaveBeenCalled());
 
     expect(mocks.syncProfileOutbox.mock.calls[0][1]).toEqual({
       limit: 20,
       importReason: 'requested_profile',
       anonymousViewer: false,
     });
+  });
+
+  it('tracks the read a view starts until it ends, so a drain waits for it', async () => {
+    await seedRemote();
+    let release: (() => void) | undefined;
+    mocks.syncProfileOutbox.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve(outboxRead);
+        }),
+    );
+
+    expect(await view('remote', SIGNED_OUT)).toBe(true);
+    await settle(() => expect(release).toBeDefined());
+    expect(trackedBackgroundWorkCount()).toBeGreaterThan(0);
+
+    let drained = false;
+    const drain = drainBackgroundWork(10_000).then((complete) => {
+      drained = true;
+      return complete;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(drained).toBe(false);
+
+    release?.();
+    await expect(drain).resolves.toBe(true);
+    expect(trackedBackgroundWorkCount()).toBe(0);
+    expect(await view('remote', SIGNED_OUT)).toBe(false);
   });
 
   it('is pending while the admitted read runs', async () => {
@@ -334,12 +377,11 @@ describe('an enforced profile view', () => {
     );
 
     expect(await view('remote', SIGNED_OUT)).toBe(true);
-    await settle();
+    await settle(() => expect(release).toBeDefined());
     expect(await view('remote', SIGNED_OUT)).toBe(true);
     release?.();
-    await settle();
+    await settle(async () => expect(await view('remote', SIGNED_OUT)).toBe(false));
 
-    expect(await view('remote', SIGNED_OUT)).toBe(false);
     expect(mocks.syncProfileOutbox).toHaveBeenCalledTimes(1);
   });
 
@@ -349,7 +391,7 @@ describe('an enforced profile view', () => {
 
     expect(await view('remote', SIGNED_OUT)).toBe(false);
     federatedProfileSync.refreshOnProfileView(scope.user('remote'), SIGNED_OUT);
-    await settle();
+    await settle(() => expect(decisions('posts')).toEqual(['signed_out:over_global:2']));
 
     expect(mocks.syncProfileOutbox).not.toHaveBeenCalled();
     expect(mocks.refreshActorInBackground).not.toHaveBeenCalled();
@@ -357,13 +399,13 @@ describe('an enforced profile view', () => {
     expect(decisions('posts')).toEqual(['signed_out:over_global:2']);
 
     expect(await view('remote', SIGNED_IN)).toBe(true);
-    await settle();
+    await settle(() => expect(mocks.syncProfileOutbox).toHaveBeenCalled());
     expect(mocks.syncProfileOutbox).toHaveBeenCalledTimes(1);
   });
 
   it('spends nothing on a local profile', async () => {
     expect(await view('nobody', SIGNED_OUT)).toBe(false);
-    await settle();
+    await settle(() => expect(mocks.getUser).toHaveBeenCalled());
 
     expect(mocks.getUser).toHaveBeenCalledOnce();
     expect(redis.keys()).toEqual([]);
@@ -384,7 +426,7 @@ describe('an enforced profile view', () => {
     expect(mocks.fetchRemoteActor).not.toHaveBeenCalled();
 
     await view('new', SIGNED_IN);
-    await settle();
+    await settle(() => expect(mocks.fetchRemoteActor).toHaveBeenCalled());
     expect(mocks.fetchRemoteActor).toHaveBeenCalledOnce();
   });
 
@@ -394,7 +436,7 @@ describe('an enforced profile view', () => {
     await spendBudget();
 
     expect(await view('remote', SIGNED_OUT)).toBe(true);
-    await settle();
+    await settle(() => expect(mocks.syncProfileOutbox).toHaveBeenCalled());
 
     expect(mocks.syncProfileOutbox).toHaveBeenCalledTimes(1);
     expect(mocks.syncProfileOutbox.mock.calls[0][1]).not.toHaveProperty('maxTimelinePages');
@@ -406,7 +448,10 @@ describe('an enforced profile view', () => {
     await seedRemote();
 
     expect(await view('remote', SIGNED_OUT)).toBe(true);
-    await settle();
+    await settle(() => {
+      expect(mocks.syncProfileOutbox).toHaveBeenCalled();
+      expect(mocks.crawl).toHaveBeenCalled();
+    });
 
     expect(mocks.syncProfileOutbox).toHaveBeenCalledTimes(1);
     expect(mocks.crawl).toHaveBeenCalledOnce();
@@ -427,7 +472,10 @@ describe('the follow-graph crawl a view starts', () => {
     if (followed) await follow(actor.uri);
 
     crawlGraphForView(actor, work, viewer);
-    await settle();
+    await settle(() => {
+      expect(decisions(work)).not.toEqual([]);
+      expect(mocks.crawl).toHaveBeenCalledTimes(crawls);
+    });
 
     expect(mocks.crawl).toHaveBeenCalledTimes(crawls);
   });
@@ -437,7 +485,10 @@ describe('the follow-graph crawl a view starts', () => {
     const actor = await seedRemote();
 
     crawlGraphForView(actor, 'graph_profile', SIGNED_OUT);
-    await settle();
+    await settle(() => {
+      expect(mocks.crawl).toHaveBeenCalled();
+      expect(decisions('graph_profile')).not.toEqual([]);
+    });
 
     expect(mocks.crawl).toHaveBeenCalledOnce();
     expect(decisions('graph_profile')).toEqual(['signed_out:not_requested:1']);
@@ -454,7 +505,10 @@ describe('who asked for the read, as the import admission policy is told', () =>
 
     await view('remote', viewer);
     await view('sky', viewer);
-    await settle();
+    await settle(() => {
+      expect(mocks.syncProfileOutbox).toHaveBeenCalled();
+      expect(mocks.fetchPosts).toHaveBeenCalled();
+    });
 
     expect(mocks.syncProfileOutbox.mock.calls[0][1]).toMatchObject({ anonymousViewer });
     expect(mocks.fetchPosts.mock.calls[0][1]).toMatchObject({ anonymousViewer });
@@ -472,7 +526,10 @@ describe('Bluesky starter packs, feeds and history on view', () => {
     await seedBluesky();
 
     await view('sky', SIGNED_OUT);
-    await settle();
+    await settle(() => {
+      expect(mocks.fetchPosts).toHaveBeenCalled();
+      expect(decisions('history')).not.toEqual([]);
+    });
 
     onePageOnly();
     expect(mocks.syncAtprotoProfileGraph).not.toHaveBeenCalled();
@@ -483,7 +540,7 @@ describe('Bluesky starter packs, feeds and history on view', () => {
     await seedBluesky();
 
     await view('sky', SIGNED_IN);
-    await settle();
+    await settle(() => expect(mocks.syncAtprotoProfileGraph).toHaveBeenCalledOnce());
 
     onePageOnly();
     expect(mocks.syncAtprotoProfileGraph).toHaveBeenCalledOnce();
@@ -493,10 +550,10 @@ describe('Bluesky starter packs, feeds and history on view', () => {
   it('reads the starter packs for a signed-in person right after a signed-out read', async () => {
     await seedBluesky();
     await view('sky', SIGNED_OUT);
-    await settle();
+    await settle(() => expect(mocks.fetchPosts).toHaveBeenCalled());
 
     await view('sky', SIGNED_IN);
-    await settle();
+    await settle(() => expect(mocks.syncAtprotoProfileGraph).toHaveBeenCalledOnce());
 
     onePageOnly();
     expect(mocks.syncAtprotoProfileGraph).toHaveBeenCalledOnce();
@@ -507,7 +564,7 @@ describe('Bluesky starter packs, feeds and history on view', () => {
     await follow(DID, 'atproto');
 
     await view('sky', SIGNED_OUT);
-    await settle();
+    await settle(() => expect(mocks.syncAtprotoProfileGraph).toHaveBeenCalledOnce());
 
     onePageOnly();
     expect(mocks.syncAtprotoProfileGraph).toHaveBeenCalledOnce();
@@ -525,7 +582,7 @@ describe('Bluesky starter packs, feeds and history on view', () => {
       await follow(DID, 'atproto');
 
       await view('sky', SIGNED_IN);
-      await settle();
+      await settle(() => expect(mocks.fetchPosts).toHaveBeenCalled());
 
       expect(mocks.fetchPosts).toHaveBeenCalledWith(DID, { limit, anonymousViewer: false });
     },
@@ -538,12 +595,63 @@ describe('Bluesky starter packs, feeds and history on view', () => {
     mocks.fetchPosts.mockRejectedValue(new Error('appview unavailable'));
 
     await view('sky', SIGNED_IN);
+    await settle(async () =>
+      expect(await redis.zRangeByScore('federation:atproto:failed-reads', '-inf', '+inf')).toEqual([
+        DID,
+      ]),
+    );
+
+    expect(await redis.zRangeByScore('federation:atproto:failed-reads', '-inf', '+inf')).toEqual([
+      DID,
+    ]);
+  });
+
+  it.each([
+    ['an account that could not be resolved', 60 * 60 * 1000, { posts: [], unread: true }],
+    ['a catch-up the stream asked for', 50 * 365 * 24 * 60 * 60 * 1000, { posts: [] }],
+  ])('leaves %s owed a periodic read', async (_label, age, result) => {
+    config.federation.followedPollBackoff = 'enforce';
+    await seedBluesky({ lastOutboxSyncAt: new Date(Date.now() - age) });
+    await follow(DID, 'atproto');
+    mocks.fetchPosts.mockResolvedValue(result);
+
+    await view('sky', SIGNED_IN);
     await settle();
 
     expect(await redis.zRangeByScore('federation:atproto:failed-reads', '-inf', '+inf')).toEqual([
       DID,
     ]);
   });
+
+  it.each([
+    ['shadow', 'pending'],
+    ['off', 'pending'],
+    ['enforce', 'complete'],
+  ] as const)(
+    'leaves a history walk cut short on probation, with admission %s, %s',
+    async (mode, status) => {
+      const federation = config.federation as { importAdmission: string };
+      const configured = federation.importAdmission;
+      federation.importAdmission = mode;
+      await seedBluesky();
+      await getDb()
+        .update(federatedActors)
+        .set({
+          outboxBackfillStatus: 'complete',
+          outboxBackfillCursorUrl: 'older',
+          outboxBackfillPageCount: 1,
+        })
+        .where(eq(federatedActors.uri, DID));
+      try {
+        await view('sky', SIGNED_IN);
+        await settle();
+      } finally {
+        federation.importAdmission = configured;
+      }
+
+      expect((await readActor(DID))?.outboxBackfill.status).toBe(status);
+    },
+  );
 });
 
 describe('GET /federation/actor/posts', () => {
@@ -559,9 +667,7 @@ describe('GET /federation/actor/posts', () => {
       mocks.syncProfileOutbox.mockResolvedValue({ syncedCount: 0, shouldStampCooldown: false });
 
       expect((await get(actor.uri)).body.syncing).toBe(true);
-      await settle();
-      expect((await get(actor.uri)).body.syncing).toBe(false);
-      await settle();
+      await settle(async () => expect((await get(actor.uri)).body.syncing).toBe(false));
 
       expect(mocks.syncProfileOutbox).toHaveBeenCalledTimes(1);
     },
@@ -572,7 +678,7 @@ describe('GET /federation/actor/posts', () => {
     config.federation.profileViewPolicy = 'off';
 
     await get(actor.uri);
-    await settle();
+    await settle(async () => expect((await readActor(actor.uri))?.lastOutboxSyncAt).toBeDefined());
     redis.clear();
 
     expect((await readActor(actor.uri))?.lastOutboxSyncAt).toBeDefined();
@@ -589,4 +695,75 @@ describe('GET /federation/actor/posts', () => {
 
     expect(mocks.syncProfileOutbox).not.toHaveBeenCalled();
   });
+});
+
+describe("a known crawler's view", () => {
+  it('is a signed-out request named by its User-Agent or the edge header', () => {
+    const req = (headers: Record<string, string>, user?: { id: string }) =>
+      ({ user, headers }) as never;
+
+    expect(profileViewerOf(req({ 'user-agent': AHREFS }))).toEqual(CRAWLER);
+    expect(profileViewerOf(req({ 'x-verified-bot': '1' }))).toEqual(CRAWLER);
+    expect(profileViewerOf(req({ 'user-agent': 'Bun/1.3.4' }))).toEqual(SIGNED_OUT);
+    // A signed-in request is a person's, whatever it says.
+    expect(profileViewerOf(req({ 'user-agent': AHREFS }, { id: 'person' }))).toEqual(SIGNED_IN);
+  });
+
+  it.each(['off', 'shadow', 'enforce'] as const)(
+    'serves what is stored and starts nothing in %s',
+    async (mode) => {
+      config.federation.profileViewPolicy = mode;
+      const actor = await seedRemote();
+      await seedBluesky();
+      mocks.getUser.mockResolvedValue({
+        id: 'new',
+        type: 'federated',
+        username: 'new@elsewhere.example',
+        federation: { actorUri: 'https://elsewhere.example/users/new' },
+      });
+
+      expect(await view('remote', CRAWLER)).toBe(false);
+      expect(await view('sky', CRAWLER)).toBe(false);
+      expect(await view('new', CRAWLER)).toBe(false);
+      federatedProfileSync.refreshOnProfileView(scope.user('remote'), CRAWLER);
+      crawlGraphForView(actor, 'graph_connections', CRAWLER);
+      await settle();
+
+      expect(mocks.syncProfileOutbox).not.toHaveBeenCalled();
+      expect(mocks.fetchRemoteActor).not.toHaveBeenCalled();
+      expect(mocks.refreshActorInBackground).not.toHaveBeenCalled();
+      expect(mocks.fetchPosts).not.toHaveBeenCalled();
+      expect(mocks.syncAtprotoProfileGraph).not.toHaveBeenCalled();
+      expect(mocks.crawl).not.toHaveBeenCalled();
+      expect(mocks.getUser).not.toHaveBeenCalled();
+      expect(redis.keys()).toEqual([]);
+      expect(decisions('posts')).toEqual(['crawler:crawler:3']);
+      expect(decisions('graph_connections')).toEqual(['crawler:crawler:1']);
+    },
+  );
+
+  it.each(['off', 'shadow', 'enforce'] as const)(
+    'starts no sync from GET /federation/actor/posts in %s',
+    async (mode) => {
+      config.federation.profileViewPolicy = mode;
+      const actor = await seedRemote();
+      const app = express();
+      app.use('/federation', connectorsRoutes);
+
+      const byAgent = await request(app)
+        .get('/federation/actor/posts')
+        .set('User-Agent', AHREFS)
+        .query({ uri: actor.uri });
+      const byHeader = await request(app)
+        .get('/federation/actor/posts')
+        .set('X-Verified-Bot', 'true')
+        .query({ uri: actor.uri });
+      await settle();
+
+      expect(byAgent.body).toMatchObject({ posts: [], syncing: false });
+      expect(byHeader.body).toMatchObject({ posts: [], syncing: false });
+      expect(mocks.syncProfileOutbox).not.toHaveBeenCalled();
+      expect(decisions('posts')).toEqual(['crawler:crawler:2']);
+    },
+  );
 });

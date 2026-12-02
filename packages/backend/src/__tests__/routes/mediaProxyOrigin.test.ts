@@ -62,6 +62,8 @@ vi.mock('../../db/federation/followRepository', () => ({ distinctRemoteActorUris
 import { config } from '../../config';
 import { getBlockedDomainPolicy } from '../../connectors/activitypub/federationBlockPolicy';
 import mediaRoutes from '../../routes/media';
+import { metrics } from '../../utils/metrics';
+import { resolveUncachedAvatarUrl } from '../../utils/mediaResolver';
 
 const app = express();
 app.use('/media', mediaRoutes);
@@ -170,6 +172,75 @@ describe('media left at its origin', () => {
   });
 });
 
+describe('the proxy request budget', () => {
+  it.each([
+    ['off', '240'],
+    ['shadow', '240'],
+    ['enforce', '600'],
+  ])('is, with unrequested media %s, %s requests a minute', async (mode, budget) => {
+    federation.unrequestedMedia = mode;
+
+    expect((await request(app).get('/media/proxy')).headers['ratelimit-limit']).toBe(budget);
+  });
+});
+
+describe('an uncached request, the picture of somebody in an origin list', () => {
+  const uncached = () => request(app).get('/media/proxy').query({ url: PHOTO, cache: 'none' });
+
+  it.each(['off', 'shadow', 'enforce'])('writes nothing under %s', async (mode) => {
+    federation.unrequestedMedia = mode;
+    h.holders.mockResolvedValue([]);
+
+    expect((await uncached()).status).toBe(200);
+
+    expect(h.enqueue).not.toHaveBeenCalled();
+    expect(h.bumpAccess).not.toHaveBeenCalled();
+  });
+
+  it('does not keep a pending copy warm either', async () => {
+    h.lookupCacheRow.mockResolvedValue({ state: 'pending' });
+
+    await uncached();
+
+    expect(h.bumpAccess).not.toHaveBeenCalled();
+    expect(h.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each(['off', 'enforce'])(
+    'marks every segment of a playlist so none is queued, under %s',
+    async (mode) => {
+      federation.unrequestedMedia = mode;
+      h.holders.mockResolvedValue([]);
+      h.safeFetch.mockImplementation(async (url: string) =>
+        url === PLAYLIST
+          ? upstream(url, 'application/vnd.apple.mpegurl', '#EXTM3U\n#EXTINF:6.0,\nseg0.ts\n')
+          : upstream(url, 'video/mp2t', 'segment'),
+      );
+
+      const playlist = await request(app)
+        .get('/media/proxy')
+        .query({ url: PLAYLIST, cache: 'none' })
+        .buffer(true);
+      const segment = (playlist.text ?? playlist.body.toString('utf8'))
+        .split('\n')
+        .find((line: string) => line.startsWith('/media/proxy'));
+
+      expect(segment).toContain('cache=none');
+      expect(segment).toContain('origin=1');
+      expect((await request(app).get(segment ?? '')).status).toBe(200);
+      expect(h.enqueue).not.toHaveBeenCalled();
+    },
+  );
+
+  it('is the URL such a list hands out', () => {
+    const url = new URL(resolveUncachedAvatarUrl(PHOTO) ?? '');
+    expect(url.pathname).toBe('/media/proxy');
+    expect(url.searchParams.get('url')).toBe(PHOTO);
+    expect(url.searchParams.get('cache')).toBe('none');
+    expect(resolveUncachedAvatarUrl('file-id')).toBeUndefined();
+  });
+});
+
 describe('a host federation policy blocks', () => {
   it.each(['/media/proxy', '/media/poster'])('is refused by %s under enforce', async (path) => {
     federation.unrequestedMedia = 'enforce';
@@ -180,6 +251,20 @@ describe('a host federation policy blocks', () => {
     expect(h.safeFetch).not.toHaveBeenCalled();
     expect(h.lookupCacheRow).not.toHaveBeenCalled();
   });
+
+  it.each(['proxy', 'poster'])(
+    'is counted under the %s route that refused it',
+    async (endpoint) => {
+      federation.unrequestedMedia = 'enforce';
+      metrics.reset();
+
+      await request(app).get(`/media/${endpoint}`).query({ url: BLOCKED });
+
+      expect(metrics.getSeries('media_proxy_blocked_host_total').map((s) => s.labels)).toEqual([
+        { endpoint },
+      ]);
+    },
+  );
 
   it('is refused when a redirect lands there', async () => {
     federation.unrequestedMedia = 'enforce';

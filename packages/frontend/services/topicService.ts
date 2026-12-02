@@ -1,4 +1,5 @@
 import { authenticatedClient } from '@/utils/api';
+import type { RelatedTopic } from '@oxy.so/contracts';
 import type { TopicData } from '@oxy.so/core';
 
 class TopicService {
@@ -9,6 +10,15 @@ class TopicService {
       params: locale ? { locale } : undefined,
     });
     return res.data.topics || [];
+  }
+
+  /** Topics the shared catalogue has learned are related to `slug`, strongest first. */
+  async getRelated(slug: string, limit: number = 12): Promise<RelatedTopic[]> {
+    const res = await authenticatedClient.get<{ related?: RelatedTopic[] }>(
+      `/topics/${encodeURIComponent(slug)}/related`,
+      { params: { limit } },
+    );
+    return res.data.related || [];
   }
 
   async search(query: string, limit: number = 10): Promise<TopicData[]> {

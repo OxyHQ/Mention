@@ -360,7 +360,12 @@ export type FollowButtonComponent = React.ComponentType<
 export interface UserNameProps {
   name?: string | null;
   handle?: string | null;
-  verified?: boolean;
+  /**
+   * The account's reputation percentage (0..100). 0 or absent draws no badge;
+   * 1..100 draw Bloom's `TrustBadge`. It is derived from reputation alone, so the old
+   * `verified` flag no longer decides anything here.
+   */
+  trustScore?: number;
   isFederated?: boolean;
   /**
    * The account's Oxy kind. Passed alongside `isFederated` so the identity
@@ -412,6 +417,11 @@ export interface UserNameProps {
    */
   onExplainChannel?: () => void;
   /**
+   * Opt IN to making the trust badge open the trust explainer. Absent (the
+   * default) leaves the badge inert. Only an account's own profile page passes it.
+   */
+  onExplainTrust?: () => void;
+  /**
    * Opt-in tap-to-copy for the `@handle`. Default off so the handle stays plain
    * text inside navigable parents (e.g. who-to-follow cards), letting the parent
    * receive the tap and navigate. Only the profile header enables it.
@@ -441,7 +451,7 @@ export interface ProfileHeaderBaseProps {
  */
 export interface ChannelHeaderProps extends ProfileHeaderBaseProps {
   displayName?: string;
-  verified?: boolean;
+  trustScore?: number;
   UserNameComponent: UserNameComponent;
   isPrivate: boolean;
   privacySettings?: ProfileData['privacy'];
@@ -489,18 +499,8 @@ export interface ProfileStatsProps {
   /** A community's followers are its MEMBERS, and the stat says so. */
   accountKind?: AccountKind;
   postsCount: number;
-  boostsCount: number;
-  repliesCount: number;
-  /** Public Oxy Trust total. `null` renders the stat's unavailable state. */
-  reputationTotal?: number | null;
-  /**
-   * Whether the replies stat is shown. Follows the SAME rule as the replies TAB
-   * — an account that can never author a reply has no honest replies count to
-   * offer, and the stat is a jump link to a tab that would not be there. The
-   * caller derives it from {@link profileTabsForAccountKind} so the two cannot
-   * disagree.
-   */
-  showReplies?: boolean;
+  createdAt?: string;
+  aboutHref: Href | null;
   /**
    * Where the follow-graph stats lead. Passed in rather than built from a handle
    * because the two URL families answer it differently, and a stat row is the
@@ -510,6 +510,21 @@ export interface ProfileStatsProps {
   followingHref: Href | null;
   followersHref: Href | null;
   onPostsPress: () => void;
+}
+
+export interface ProfileActivityStatsProps {
+  boostsCount: number;
+  repliesCount: number;
+  /** Public Oxy Trust total. Only a positive total draws the stat; anything else hides it. */
+  reputationTotal?: number;
+  /**
+   * Whether the replies stat is shown. Follows the SAME rule as the replies TAB
+   * — an account that can never author a reply has no honest replies count to
+   * offer, and the stat is a jump link to a tab that would not be there. The
+   * caller derives it from {@link profileTabsForAccountKind} so the two cannot
+   * disagree.
+   */
+  showReplies?: boolean;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
 }
@@ -599,8 +614,8 @@ export interface ProfileContentProps {
   /** `undefined` hides the stat — see {@link ProfileStatsProps.followingCount}. */
   followingCount: number | undefined;
   followerCount: number | undefined;
-  /** Present for people; channels do not carry an Oxy Trust balance. */
-  reputationTotal?: number | null;
+  /** Present for people with earned reputation; channels do not carry an Oxy Trust balance. */
+  reputationTotal?: number;
   /** The canonical handle, for surfaces that address the account by name. */
   profileHandle: string;
   /**
@@ -611,7 +626,7 @@ export interface ProfileContentProps {
    * part that genuinely does not care.
    */
   identity: React.ReactNode;
-  /** Whether the replies stat is shown; see {@link ProfileStatsProps.showReplies}. */
+  /** Whether the replies stat is shown; see {@link ProfileActivityStatsProps.showReplies}. */
   showReplies: boolean;
   aboutHref: Href | null;
   followingHref: Href | null;

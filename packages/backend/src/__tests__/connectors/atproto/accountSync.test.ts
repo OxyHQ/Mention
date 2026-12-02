@@ -315,6 +315,38 @@ describe('followed sync while Jetstream is healthy', () => {
     expect(await tick(TICK + MINUTE)).toContainEqual([accounts.delivered, pageSize]);
   });
 
+  it.each([
+    ['no profile', null],
+    ['no Oxy user', { externalId: 'unlinked' }],
+  ])('retries on the short cadence an account that answers %s', async (_label, resolved) => {
+    const accounts = await seedAccounts();
+    await streamBehind(MINUTE);
+    // The AppView or Oxy blips: nothing is read, and nothing throws.
+    mocks.fetchAndUpsertAtprotoProfile.mockImplementation(async (uri: string) =>
+      uri === accounts.overdue ? resolved : { externalId: uri, oxyUserId: 'oxy-owner' },
+    );
+    await syncFollowedAtprotoAccounts(now);
+
+    mocks.fetchAndUpsertAtprotoProfile.mockImplementation(async (uri: string) => ({
+      externalId: uri,
+      oxyUserId: 'oxy-owner',
+    }));
+    expect(await tick(TICK + MINUTE)).toContainEqual([accounts.overdue, pageSize]);
+    expect((await tick(2 * TICK + 2 * MINUTE)).map(([uri]) => uri)).not.toContain(accounts.overdue);
+  });
+
+  it('reads once more after a catch-up, whose post the AppView may not have had yet', async () => {
+    const accounts = await seedAccounts();
+    await streamBehind(MINUTE);
+    await requestAtprotoCatchUp([accounts.delivered]);
+    await syncFollowedAtprotoAccounts(now);
+
+    expect(await tick(TICK + MINUTE)).toContainEqual([accounts.delivered, pageSize]);
+    expect((await tick(2 * TICK + 2 * MINUTE)).map(([uri]) => uri)).not.toContain(
+      accounts.delivered,
+    );
+  });
+
   it('lets the set of failed reads expire with the long interval', async () => {
     const accounts = await seedAccounts();
     await streamBehind(MINUTE);
@@ -535,7 +567,10 @@ describe('advanceAtprotoHistoryBackfills', () => {
       });
       await advanceAtprotoHistoryBackfills(new Date(first.getTime() + 2 * MINUTE));
 
+      // From the newest page again: what the probation page refused is above its
+      // cursor.
       expect(mocks.importAuthorFeed.mock.calls.map(([, options]) => options)).toEqual([
+        { limit: HISTORY_PAGE_SIZE, origin: 'followed_outbox', alreadyRead: 0 },
         {
           limit: HISTORY_PAGE_SIZE,
           cursor: 'older',
@@ -543,8 +578,47 @@ describe('advanceAtprotoHistoryBackfills', () => {
           alreadyRead: HISTORY_PAGE_SIZE,
         },
       ]);
-      expect((await readActor(uri))?.outboxBackfill).toMatchObject({ status: 'complete' });
+      expect((await readActor(uri))?.outboxBackfill).toMatchObject({
+        status: 'complete',
+        pageCount: 2,
+      });
       expect((await readActor(uri))?.outboxBackfill?.cursorUrl).toBeUndefined();
+    });
+
+    it.each([
+      ['followed through its Bridgy Fed actor', 'shadow'],
+      ['followed through its Bridgy Fed actor, with history for followed accounts only', 'enforce'],
+    ] as const)('resumes the walk of an account %s', async (_label, policy) => {
+      federation.importAdmission = 'enforce';
+      const uri = await openedAccount();
+      // Too many posts for the walk to take it without a follow.
+      await getDb()
+        .update(federatedActors)
+        .set({
+          postsCount: HISTORY_CHEAP_POSTS + 1,
+          outboxBackfillStatus: 'complete',
+          outboxBackfillCursorUrl: 'older',
+          outboxBackfillPageCount: 1,
+        })
+        .where(eq(federatedActors.uri, uri));
+      await seedFollow(scope, {
+        remoteActorUri: `https://bsky.brid.gy/ap/${uri}`,
+        direction: 'outbound',
+        status: 'accepted',
+        network: 'activitypub',
+      });
+      const configuredPolicy = config.federation.profileViewPolicy;
+      config.federation.profileViewPolicy = policy;
+      try {
+        await advanceAtprotoHistoryBackfills(new Date());
+      } finally {
+        config.federation.profileViewPolicy = configuredPolicy;
+      }
+
+      expect(mocks.importAuthorFeed.mock.calls.map(([, options]) => options.origin)).toEqual([
+        'followed_outbox',
+        'followed_outbox',
+      ]);
     });
   });
 });

@@ -264,6 +264,19 @@ const POSTS_INDEXES: readonly ClassifiedIndex[] = [
       'WHERE (written_by_oxy_user_id IS NOT NULL)',
   },
   {
+    name: 'posts_content_room_host_idx',
+    table: 'posts',
+    serves:
+      "account erasure clearing the live-room host an account was on other people's posts " +
+      '(`erasureSteps` posts.contentRoomHost, `eq(posts.contentRoomHost, id)`). Without it the step ' +
+      'was a sequential scan of all 14M posts, cancelled by the 15 s statement timeout every time, so ' +
+      'one erasure failed 82 times in 8 hours and never finished (production, 2026-11-30). PARTIAL: ' +
+      "every row but a live room's is NULL and nothing asks for the NULL side",
+    definition:
+      'CREATE INDEX posts_content_room_host_idx ON public.posts USING btree (content_room_host) ' +
+      'WHERE (content_room_host IS NOT NULL)',
+  },
+  {
     name: 'posts_one_repost_per_account_key',
     table: 'posts',
     serves:
@@ -466,6 +479,18 @@ const POSTS_INDEXES: readonly ClassifiedIndex[] = [
  */
 const OTHER_TABLE_INDEXES: readonly ClassifiedIndex[] = [
   {
+    name: 'post_recent_repliers_oxy_user_id_idx',
+    table: 'post_recent_repliers',
+    serves:
+      "account erasure removing the account from other people's reply strips (`erasureSteps` " +
+      'eraseRecentRepliers, `eq(postRecentRepliers.oxyUserId, id)`). The only other index leads with ' +
+      'post_id, so each page of that walk was a sequential scan of 2.6M rows, ~10 s (production, ' +
+      '2026-11-30)',
+    definition:
+      'CREATE INDEX post_recent_repliers_oxy_user_id_idx ON public.post_recent_repliers ' +
+      'USING btree (oxy_user_id)',
+  },
+  {
     name: 'post_authorships_author_chrono_idx',
     table: 'post_authorships',
     serves:
@@ -486,6 +511,28 @@ const OTHER_TABLE_INDEXES: readonly ClassifiedIndex[] = [
     definition:
       'CREATE INDEX post_media_video_media_id_idx ON public.post_media USING btree (media_id) ' +
       "WHERE (type = 'video'::text)",
+  },
+  {
+    name: 'federated_media_cache_oxy_file_id_idx',
+    table: 'federated_media_cache',
+    serves:
+      "who holds a federation media-cache file (`db/federation/mediaCacheHolders.ts`): Oxy's " +
+      'holders query (up to 2,000 ids, answered inside 5 s), and the eviction job, worker cleanup and ' +
+      'blocked-domain purge under the per-file lock. Without it each lookup is a sequential scan of ' +
+      'the whole cache table on the primary. PARTIAL: only `cached` rows carry ids',
+    definition:
+      'CREATE INDEX federated_media_cache_oxy_file_id_idx ON public.federated_media_cache ' +
+      'USING btree (oxy_file_id) WHERE (oxy_file_id IS NOT NULL)',
+  },
+  {
+    name: 'federated_media_cache_poster_file_id_idx',
+    table: 'federated_media_cache',
+    serves:
+      'the same holders lookup on the video poster column (`federated_media_cache_oxy_file_id_idx`). ' +
+      'PARTIAL: only cached videos carry a poster',
+    definition:
+      'CREATE INDEX federated_media_cache_poster_file_id_idx ON public.federated_media_cache ' +
+      'USING btree (poster_file_id) WHERE (poster_file_id IS NOT NULL)',
   },
   {
     name: 'post_media_video_chrono_idx',

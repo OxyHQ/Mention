@@ -9,6 +9,13 @@ import {
 import { config } from '../config';
 import { RedisStore } from '../middleware/rateLimitStore';
 import { applyFileEvent } from '../services/media/oxyFiles/fileEvents';
+import { answerFileHoldersQuery } from '../services/media/oxyFiles/fileHoldersAnswer';
+import {
+  FILE_HOLDERS_QUERY_EVENT_TYPE,
+  FileHoldersQueryVerificationError,
+  verifyFileHoldersQuery,
+  type FileHoldersQuery,
+} from '../services/media/oxyFiles/fileHoldersQuery';
 import { hashedIpKey } from '../utils/ipKey';
 import { logger } from '../utils/logger';
 
@@ -36,11 +43,22 @@ import { logger } from '../utils/logger';
  * (echoing it grants nothing), and every event is refused with 503 until one is:
  * Oxy retries with backoff, so nothing is lost while it is being provisioned.
  *
+ * ## The holders query
+ *
+ * `oxy-event-type: files.holders_query` is not a file event: Oxy asking, and
+ * waiting for the answer, which of its `__federation_media_cache__` files
+ * Mention still holds (`services/media/oxyFiles/fileHoldersQuery.ts`). It is
+ * dispatched on that header BEFORE the file-event parse, signed the same way,
+ * and answered 200 `{ held: [...] }`. Any other answer — 400, 401, 503, 500 —
+ * makes Oxy treat every id as held, so a failure here keeps files, never loses
+ * them. The lookup runs read-only under a 4 s statement timeout, inside Oxy's 5 s.
+ *
  * ## Answers
  *
  * - 200 `{ challenge }`: the endpoint challenge.
+ * - 200 `{ held }`: a holders query.
  * - 204: applied, or a duplicate / older event (recorded, nothing to do).
- * - 400: not a file event. 401: the signature did not verify.
+ * - 400: not a file event (or not a holders query). 401: the signature did not verify.
  * - 503: no secret configured yet. 500: applying failed. Oxy retries both.
  */
 
@@ -58,11 +76,16 @@ export const oxyFileEventsRateLimiter = rateLimit({
 
 type Verified = FileEvent | FileWebhookChallenge;
 
-/** Verify with the current secret, then the previous one (a rotation). */
-function verify(raw: Buffer, req: Request): Verified {
-  const secrets = [config.oxyFiles.webhookSecret, config.oxyFiles.webhookPreviousSecret].filter(
+/** The configured signing secrets: the current one, then the previous one (a rotation). */
+function signingSecrets(): string[] {
+  return [config.oxyFiles.webhookSecret, config.oxyFiles.webhookPreviousSecret].filter(
     (secret): secret is string => typeof secret === 'string' && secret.length > 0,
   );
+}
+
+/** Verify with the current secret, then the previous one (a rotation). */
+function verify(raw: Buffer, req: Request): Verified {
+  const secrets = signingSecrets();
   if (secrets.length === 0) {
     // Only a challenge verifies without a secret; anything else throws
     // "No signing secret configured".
@@ -79,10 +102,70 @@ function verify(raw: Buffer, req: Request): Verified {
   throw lastError;
 }
 
+/** Verify a holders query with the current secret, then the previous one. */
+function verifyHoldersQuery(raw: Buffer, req: Request): FileHoldersQuery {
+  const secrets = signingSecrets();
+  if (secrets.length === 0) return verifyFileHoldersQuery(raw, req.headers, '');
+  let lastError: unknown;
+  for (const secret of secrets) {
+    try {
+      return verifyFileHoldersQuery(raw, req.headers, secret);
+    } catch (error) {
+      lastError = error;
+      // A body that is not a holders query is that for every secret.
+      if (error instanceof FileHoldersQueryVerificationError && error.status === 400) break;
+    }
+  }
+  throw lastError;
+}
+
+async function handleHoldersQuery(raw: Buffer, req: Request, res: Response): Promise<void> {
+  let query: FileHoldersQuery;
+  try {
+    query = verifyHoldersQuery(raw, req);
+  } catch (error) {
+    if (error instanceof FileHoldersQueryVerificationError) {
+      if (error.status === 503) {
+        logger.error(
+          '[FileEvents] holders query refused: OXY_FILES_WEBHOOK_SECRET is not configured',
+        );
+      } else {
+        logger.warn('[FileEvents] holders query refused', { reason: error.message });
+      }
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
+
+  try {
+    const answer = await answerFileHoldersQuery(query);
+    logger.info('[FileEvents] answered a cache holders query', {
+      queryId: query.id,
+      asked: query.fileIds.length,
+      held: answer.held.length,
+    });
+    res.status(200).json(answer);
+  } catch (error) {
+    // Oxy keeps every file it asked about when the answer is not a 200.
+    logger.error('[FileEvents] could not answer a cache holders query; Oxy keeps every file', {
+      queryId: query.id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    res.status(500).json({ error: 'Could not answer the holders query' });
+  }
+}
+
 export async function handleFileEvent(req: Request, res: Response): Promise<void> {
   const raw = Buffer.isBuffer(req.body) ? req.body : null;
   if (!raw || raw.length === 0) {
     res.status(400).json({ error: 'Expected a JSON body' });
+    return;
+  }
+
+  // Not a file event: dispatched on the header, before the file-event parse.
+  if (req.get('oxy-event-type') === FILE_HOLDERS_QUERY_EVENT_TYPE) {
+    await handleHoldersQuery(raw, req, res);
     return;
   }
 

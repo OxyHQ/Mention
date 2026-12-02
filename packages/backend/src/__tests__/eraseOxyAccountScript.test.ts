@@ -24,6 +24,8 @@ import { accountErasures } from '../db/schema/accountErasures';
 import { posts } from '../db/schema/posts';
 import { clearServiceScope, seedPost, serviceScope } from './helpers/serviceFixtures';
 import { readOxyAccountState, runOperatorErasure } from '../scripts/eraseOxyAccount';
+import { recordAccountErasureRequest } from '../db/accountErasures/accountErasureRepository';
+import { ERASURE_MAX_ATTEMPTS } from '../services/accounts/accountErasure/erasureRetry';
 
 const scope = serviceScope('erase-oxy-account-script');
 const ACCOUNT = scope.user('gone');
@@ -118,5 +120,53 @@ describe('runOperatorErasure', () => {
     // A re-run resumes the same row and does nothing more.
     const again = await runOperatorErasure({ oxyUserId: ACCOUNT, username: 'gone', dryRun: false });
     expect(again).toMatchObject({ outcome: 'already-completed' });
+  });
+
+  it('resumes an Oxy event the retries gave up on, past the ceiling, instead of starting another', async () => {
+    const post = await seedPost(scope, { oxyUserId: ACCOUNT });
+    getUserById.mockRejectedValue(notFound());
+    await recordAccountErasureRequest({
+      eventId: `oxy-${scope.name}-evt-stuck`,
+      oxyUserId: ACCOUNT,
+      source: 'webhook',
+      reason: 'account.deleted',
+      occurredAt: null,
+      retained: false,
+      username: null,
+    });
+    await getDb()
+      .update(accountErasures)
+      .set({
+        status: 'failed',
+        attempts: ERASURE_MAX_ATTEMPTS,
+        lastError: 'erasure step posts.contentRoomHost failed: 57014 canceling statement',
+      })
+      .where(eq(accountErasures.eventId, `oxy-${scope.name}-evt-stuck`));
+
+    const live = await runOperatorErasure({ oxyUserId: ACCOUNT, username: 'gone', dryRun: false });
+
+    expect(live).toMatchObject({ eventId: `oxy-${scope.name}-evt-stuck`, outcome: 'completed' });
+    const rows = await getDb()
+      .select({
+        eventId: accountErasures.eventId,
+        status: accountErasures.status,
+        attempts: accountErasures.attempts,
+        username: accountErasures.username,
+        lastError: accountErasures.lastError,
+      })
+      .from(accountErasures)
+      .where(eq(accountErasures.oxyUserId, ACCOUNT));
+    // No `operator:` row: the stuck one was resumed and is the one that completed.
+    expect(rows).toEqual([
+      {
+        eventId: `oxy-${scope.name}-evt-stuck`,
+        status: 'completed',
+        attempts: ERASURE_MAX_ATTEMPTS + 1,
+        username: 'gone',
+        lastError: null,
+      },
+    ]);
+    const [gone] = await getDb().select({ id: posts.id }).from(posts).where(eq(posts.id, post.id));
+    expect(gone).toBeUndefined();
   });
 });

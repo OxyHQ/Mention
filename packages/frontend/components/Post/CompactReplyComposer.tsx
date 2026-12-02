@@ -77,7 +77,7 @@ export function CompactReplyComposer({
   const mediaIds = useStore(replyDraft.store, (state) => state.mediaIds);
   const mediaRequests = useMemo(() => mediaIds.map((item) => ({ fileId: item.id })), [mediaIds]);
   const mediaUrl = usePrivateMediaUrls(mediaRequests);
-  const { openMediaPicker } = useMediaPicker({ showBottomSheet, t });
+  const { openMediaPicker } = useMediaPicker({ showBottomSheet });
   const submitting = useStore(replyDraft.store, (state) => state.pending !== null);
   const { capture } = usePublicationContinuation(replyDraft.isCurrent);
   const inputRef = useRef<TextInputInstance | null>(null);

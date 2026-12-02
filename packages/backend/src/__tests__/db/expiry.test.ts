@@ -78,6 +78,8 @@ describe('the sweep registry', () => {
     // this file exists to prevent. The sweep is about the TABLE, never about
     // any code that happened to write it.
     expect(EXPIRY_SWEEP_TARGETS.map((target) => getTableName(target.table)).sort()).toEqual([
+      // One note per account the quality judge read; dormant ones must go.
+      'account_quality',
       // One follower-count sample per author per run, so it only grows.
       'author_follower_snapshots',
       // A hard ceiling so a stalled dispatcher cannot make it unbounded.

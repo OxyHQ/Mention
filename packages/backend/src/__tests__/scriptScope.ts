@@ -292,6 +292,12 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     scope: 'caller-scoped',
     reason: 'SELECT-only aggregate counts in a READ ONLY transaction; the suite asserts deltas.',
   },
+  reportFollowDivergence: {
+    scope: 'caller-scoped',
+    reason:
+      'Reads every outbound follow row and writes nothing; its suite asserts whole-table ' +
+      'counts, so it is also listed in ISOLATED_DATABASE_FILES.',
+  },
   evalFeedQuality: {
     scope: 'caller-scoped',
     reason: 'Reads feed_interactions since a cutoff and scores them; no writes.',
@@ -351,6 +357,14 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
       'touches no database. In production the driving select pages the local accounts with ' +
       'accepted inbound ActivityPub follows (federated_follows) only for ' +
       'FEDERATION_HANDLE_DOMAIN_ACCOUNTS=all, and it writes no row: the record is a Redis hash.',
+  },
+  moveFederationAccounts: {
+    scope: 'caller-scoped',
+    reason:
+      'Its suite injects every dependency (in-memory store, fake account pages, sender and ' +
+      'target check) and touches no database. In production the driving select pages the local ' +
+      'accounts with accepted inbound ActivityPub follows (federated_follows) only for ' +
+      'MOVE_ACCOUNTS=all, and it writes no row: the record is a Redis hash.',
   },
   // The repo-ROOT scripts/lib, not src/scripts: the import regex matches any
   // `../`-depth, so the root helper lands here under the same key shape.

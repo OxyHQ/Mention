@@ -12,6 +12,16 @@ import { and, eq, inArray } from 'drizzle-orm';
 const appView = vi.hoisted(() => ({ xrpcGet: vi.fn() }));
 vi.mock('../../../connectors/atproto/xrpcClient', () => ({ xrpcGet: appView.xrpcGet }));
 
+// Who owns a post a removal or an edit names (`isAccountHere`).
+vi.mock('../../../utils/oxyUserLookup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/oxyUserLookup')>()),
+  lookupOxyUsers: async (ids: string[]) => ({
+    found: ids.map((id) => ({ id, type: 'federated' })),
+    missing: [],
+    failed: [],
+  }),
+}));
+
 // The post creator is registered at boot; a boost here stores a real row.
 vi.mock('../../../services/serviceRegistry', () => ({
   getPostCreator: () => ({

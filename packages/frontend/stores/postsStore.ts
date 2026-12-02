@@ -23,6 +23,7 @@ import { markLocalAction } from '../services/echoGuard';
 import {
   publishNewLocalPost,
   publishNewLocalReply,
+  publishDismissedPost,
   publishRemovedLocalPost,
 } from '@/stores/feedQueryCache';
 import { invalidateEngagementLists } from '@/stores/engagementInvalidation';
@@ -736,7 +737,8 @@ export const usePostsStore = create<PostsStoreState>()(
           });
         }
 
-        if (!keepCachedFeed && (!request.cursor || items.length > 0)) {
+        // An empty continuation is announced too: readers hold the feed's cursor.
+        if (!keepCachedFeed) {
           notifyPostChanges(collectWrittenPostIds(items));
           if (request.cursor) notifyFeedAppended(feedKey, appended);
           else notifyFeedChanges([feedKey]);
@@ -1855,6 +1857,7 @@ export const usePostsStore = create<PostsStoreState>()(
     removePostLocally: (postId: string, feedType: FeedType) => {
       const feedKey = buildFeedKey(feedType);
       dbRemoveFeedItem(feedKey, postId);
+      publishDismissedPost(postId, feedType);
       notifyFeedChanges([feedKey]);
     },
 

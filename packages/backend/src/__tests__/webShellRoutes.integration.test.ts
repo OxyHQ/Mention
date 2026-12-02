@@ -79,8 +79,10 @@ vi.mock('../utils/cache', async (importOriginal) => {
   };
 });
 
-vi.mock('../utils/oxyHelpers', () => ({
-  getServiceOxyClient: () => ({
+const { profileLaneReads } = vi.hoisted(() => ({ profileLaneReads: vi.fn() }));
+
+vi.mock('../utils/oxyHelpers', () => {
+  const client = (lane?: boolean) => ({
     users: {
       byUsername: getProfileByUsername,
       getMany: getUsersByIds,
@@ -89,10 +91,17 @@ vi.mock('../utils/oxyHelpers', () => ({
     serviceRequest,
     withCallOptions: (options: unknown) => {
       callOptions(options);
+      if (lane) profileLaneReads();
       return { users: { byUsername: byUsernameInScope } };
     },
-  }),
-}));
+  });
+  return {
+    getServiceOxyClient: () => client(),
+    // The profile page's own Oxy queue (`runtime/oxyClient.ts`): the same
+    // stand-in, counted so a test can tell which queue a read waited in.
+    getWebShellProfileClient: () => client(true),
+  };
+});
 
 import { config } from '../config';
 import webShellRoutes from '../routes/webShell.routes';
@@ -101,6 +110,8 @@ import * as shellCache from '../services/webshell/webShellOgCache';
 import { mapPostOg } from '../services/webshell/webShellRenderer';
 import { invalidateOxyAuthorVisibility } from '../services/accounts/oxyAuthorVisibilityCache';
 import { logger } from '../utils/logger';
+import * as profileReadBudget from '../services/webshell/profileReadBudget';
+import * as postRenderBudget from '../services/webshell/postRenderBudget';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
@@ -206,6 +217,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   authorVisibilityStore.clear();
+  // The suite has no Redis, so the budget counts in-process; every test starts a fresh minute.
+  profileReadBudget.resetProfileReadBudgetForTests();
+  postRenderBudget.resetPostRenderBudgetForTests();
 });
 
 afterEach(async () => {
@@ -215,6 +229,29 @@ afterEach(async () => {
 afterAll(async () => {
   await closePostgres();
 });
+
+/**
+ * The rules of the robots.txt group that names `agent` (RFC 9309: a group is
+ * its `User-agent` lines and the rules after them, up to the next group).
+ */
+function robotsGroup(text: string, agent: string): string | undefined {
+  const groups: Array<{ agents: string[]; rules: string[] }> = [];
+  let current: { agents: string[]; rules: string[] } | undefined;
+  for (const line of text.split('\n')) {
+    const agentMatch = /^User-agent:\s*(.+)$/i.exec(line);
+    if (agentMatch) {
+      if (!current || current.rules.length > 0) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+      }
+      current.agents.push(agentMatch[1].trim());
+    } else if (current && /^(Allow|Disallow):/i.test(line)) {
+      current.rules.push(line);
+    }
+  }
+  const group = groups.find((candidate) => candidate.agents.includes(agent));
+  return group ? `${group.rules.join('\n')}\n` : undefined;
+}
 
 describe('webShell routes (integration)', () => {
   beforeEach(() => {
@@ -277,8 +314,115 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('Disallow: /search\n');
     expect(res.text).toContain('Disallow: /@*/followers\n');
     expect(res.text).toContain('Disallow: /p/*/quotes\n');
-    // Federated copies stay crawlable until their `noindex` has been seen.
-    expect(res.text).not.toMatch(/Disallow: \/@\*@/);
+    // Federated profiles are indexed, and federated posts must stay crawlable
+    // for their `noindex` to be seen.
+    const everyone = robotsGroup(res.text, '*');
+    expect(everyone).not.toMatch(/Disallow: \/@\*@/);
+    expect(robotsGroup(res.text, 'Googlebot')).toBeUndefined();
+  });
+
+  it('keeps the SEO tools off federated profiles, with every rule of the `*` group', async () => {
+    const res = await request(makeApp())
+      .get('/robots.txt')
+      .set('Host', new URL(config.web.origin).hostname);
+
+    const everyone = robotsGroup(res.text, '*') ?? '';
+    const ahrefs = robotsGroup(res.text, 'AhrefsBot') ?? '';
+    expect(ahrefs).toContain('Disallow: /@*@*\n');
+    expect(ahrefs).not.toMatch(/^Disallow: \/$/m);
+    // A crawler obeys only the group naming it, so nothing of `*` may be lost.
+    for (const rule of everyone.split('\n').filter((line) => line.startsWith('Disallow: '))) {
+      expect(ahrefs.split('\n')).toContain(rule);
+    }
+  });
+
+  it('keeps the SEO tools off the API host and nobody else', async () => {
+    const res = await request(makeApp())
+      .get('/robots.txt')
+      .set('Host', new URL(config.web.apiOrigin).hostname);
+
+    expect(robotsGroup(res.text, 'AhrefsBot')).toMatch(/^Disallow: \/$/m);
+    expect(robotsGroup(res.text, 'AhrefsBot')).not.toMatch(/^Allow: /m);
+    expect(robotsGroup(res.text, '*')).not.toMatch(/^Disallow: \/$/m);
+    expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
+  });
+
+  describe('the IndexNow key file', () => {
+    const KEY = '0123456789abcdef0123456789abcdef';
+    const indexNow = config.indexNow as { key?: string };
+    const configured = indexNow.key;
+
+    afterEach(() => {
+      indexNow.key = configured;
+    });
+
+    it('serves exactly the key at /<key>.txt, and nothing at any other guess', async () => {
+      indexNow.key = KEY;
+      const app = makeApp();
+
+      const res = await request(app).get(`/${KEY}.txt`);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toContain('text/plain');
+      expect(res.text).toBe(KEY);
+
+      for (const guess of [
+        `/${KEY.slice(1)}0.txt`,
+        '/abcdefgh.txt',
+        `/${KEY}.txt/`,
+        `/x/${KEY}.txt`,
+      ]) {
+        expect((await request(app).get(guess)).status).toBe(404);
+      }
+    });
+
+    it('serves nothing without a key, and robots.txt never blocks the file', async () => {
+      indexNow.key = undefined;
+      expect((await request(makeApp()).get(`/${KEY}.txt`)).status).toBe(404);
+
+      const robots = await request(makeApp()).get('/robots.txt');
+      const star = robots.text.split('\n\n')[0];
+      const blocking = star
+        .split('\n')
+        .filter((line) => line.startsWith('Disallow: '))
+        .map((line) => line.slice('Disallow: '.length))
+        .filter((rule) => `/${KEY}.txt`.startsWith(rule.replace(/\*.*$/, '')) && rule !== '');
+      expect(blocking).toEqual([]);
+    });
+  });
+
+  it('gives every search engine the same rules: none is singled out', async () => {
+    const res = await request(makeApp()).get('/robots.txt');
+    // RFC 9309 groups: the agents a group names, and the rules under them.
+    const groups: { agents: string[]; rules: string[] }[] = [];
+    for (const line of res.text.split('\n')) {
+      const [field, ...rest] = line.split(':');
+      const value = rest.join(':').trim();
+      if (/^user-agent$/i.test(field.trim())) {
+        const last = groups.at(-1);
+        if (last && last.rules.length === 0) last.agents.push(value.toLowerCase());
+        else groups.push({ agents: [value.toLowerCase()], rules: [] });
+      } else if (/^(dis)?allow$/i.test(field.trim())) {
+        groups.at(-1)?.rules.push(`${field.trim()}: ${value}`);
+      }
+    }
+    const groupOf = (agent: string) =>
+      groups.find((group) => group.agents.includes(agent.toLowerCase())) ??
+      groups.find((group) => group.agents.includes('*'));
+    const star = groupOf('*');
+    for (const engine of [
+      'Googlebot',
+      'Bingbot',
+      'YandexBot',
+      'Yeti',
+      'SeznamBot',
+      'Applebot',
+      'DuckDuckBot',
+      'Qwantbot',
+    ]) {
+      expect(groupOf(engine)).toBe(star);
+    }
+    expect(star?.rules).toContain('Allow: /');
+    expect(star?.rules.some((rule) => rule.startsWith('Disallow: /@*@'))).toBe(false);
   });
 
   it('sends a page with click-tracking parameters to the same URL without them', async () => {
@@ -515,6 +659,9 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain(
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@nate">',
     );
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="index,follow">',
+    );
     expect(res.text).toContain('<div id="root"></div>');
     // The app's own body is untouched; the first frame is a layer ahead of it.
     expect(withoutFirstFrame(res.text).match(/<body[^>]*>[\s\S]*?<\/body>/)?.[0]).toBe(
@@ -611,12 +758,55 @@ describe('webShell routes (integration)', () => {
       '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/@aida_quilcue@x.com">',
     );
     expect(res.text).toContain('"@type":"ProfilePage"');
-    // A copy of an account on another server: served, never indexed.
+    // Mention holds no actor row for it, so nothing says its origin lets
+    // search engines in: served, not indexed.
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
     );
     // A copy of another server's account gets no first frame.
     expect(res.text).not.toContain('mention-prerender');
+  });
+
+  // 2026-12-01: a crawl of ~12,700 federated profiles filled the process's one
+  // Oxy queue, and every other Oxy call of the process was refused with it.
+  it("reads a profile page's profile through the page's own Oxy queue", async () => {
+    stubFetch({ ok: true, body: { data: { username: 'lane_reader@x.com' } } });
+
+    const res = await request(makeApp()).get('/@lane_reader@x.com');
+
+    expect(res.status).toBe(200);
+    expect(profileLaneReads).toHaveBeenCalledTimes(1);
+    expect(callOptions).toHaveBeenCalledWith({ deadline: 2500, retry: false });
+  });
+
+  it("answers 503 without asking Oxy once the minute's profile read budget is spent", async () => {
+    const draw = vi.spyOn(profileReadBudget, 'drawProfileRead').mockResolvedValueOnce(false);
+    stubFetch({ ok: true, body: { data: { username: 'over_budget@x.com' } } });
+
+    const refused = await request(makeApp()).get('/@over_budget@x.com');
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(byUsernameInScope).not.toHaveBeenCalled();
+
+    // Nothing was remembered: the next minute's request reads the profile.
+    const served = await request(makeApp()).get('/@over_budget@x.com');
+    expect(served.status).toBe(200);
+    expect(byUsernameInScope).toHaveBeenCalledTimes(1);
+    draw.mockRestore();
+  });
+
+  it('answers 503 with Retry-After when the profile queue is full, and caches nothing', async () => {
+    byUsernameInScope.mockRejectedValueOnce(new Error('Request queue is full'));
+    stubFetch({ ok: true, body: { data: { username: 'queue_full@x.com' } } });
+
+    const refused = await request(makeApp()).get('/@queue_full@x.com');
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(refused.headers['cache-control']).toBe('no-store');
+
+    // Nothing was remembered: the next request reads the profile and is served.
+    const served = await request(makeApp()).get('/@queue_full@x.com');
+    expect(served.status).toBe(200);
   });
 
   it('serves a federated profile flagged by Oxy as noindex,follow', async () => {
@@ -750,6 +940,95 @@ describe('webShell routes (integration)', () => {
     } finally {
       await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
     }
+  });
+
+  describe("a federated profile's indexing", () => {
+    const actorUri = `https://origin.example/users/${AUTHOR}`;
+    const handle = `${AUTHOR}@origin.example`;
+
+    async function serveRemoteProfile(
+      values: Partial<typeof federatedActors.$inferInsert>,
+      path = `/@${handle}`,
+    ) {
+      await getDb()
+        .insert(federatedActors)
+        .values({
+          protocol: 'activitypub',
+          uri: actorUri,
+          username: AUTHOR,
+          domain: 'origin.example',
+          acct: handle,
+          networkAcct: handle,
+          type: 'Person',
+          oxyUserId: AUTHOR,
+          discoverable: true,
+          indexable: true,
+          lastFetchedAt: new Date(),
+          ...values,
+        });
+      stubFetch({
+        ok: true,
+        body: {
+          data: {
+            id: AUTHOR,
+            username: handle,
+            name: { displayName: 'Origin Person' },
+            bio: 'Writes about rivers',
+            type: 'federated',
+            isFederated: true,
+            federation: { actorUri, domain: 'origin.example' },
+          },
+        },
+      });
+      return request(makeApp()).get(path);
+    }
+
+    afterEach(async () => {
+      await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
+    });
+
+    it('is indexed with a self-canonical on the web origin when its origin allows it', async () => {
+      const res = await serveRemoteProfile({});
+
+      expect(res.status).toBe(200);
+      const self = `https://mention.earth/@${handle}`;
+      expect(res.text).toContain(`<link data-mention-seo="true" rel="canonical" href="${self}">`);
+      expect(res.text).toContain(
+        `<meta data-mention-seo="true" property="og:url" content="${self}">`,
+      );
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="index,follow">',
+      );
+      expect(res.text).toContain(
+        '<title data-mention-seo="true">Origin Person (@' + handle + ') on Mention</title>',
+      );
+      const page = profileJsonLd(res.text);
+      expect(page.url).toBe(self);
+      expect(page.mainEntity).toMatchObject({
+        sameAs: [actorUri],
+        description: 'Writes about rivers',
+      });
+    });
+
+    it('stays noindex when its origin keeps it out of search engines', async () => {
+      for (const optOut of [{ indexable: null }, { indexable: false }, { discoverable: false }]) {
+        const res = await serveRemoteProfile(optOut);
+        expect(res.status).toBe(200);
+        expect(res.text).toContain(
+          '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+        );
+        await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
+      }
+    });
+
+    it('keeps its sub-tabs noindex', async () => {
+      const res = await serveRemoteProfile({}, `/@${handle}/media`);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+      );
+    });
   });
 
   it('serves a federated profile that hides from signed-out readers as unavailable', async () => {
@@ -935,6 +1214,67 @@ describe('webShell routes (integration)', () => {
       '[webShell] Profile page resolution failed',
       expect.anything(),
     );
+  });
+
+  // 2026-11-24..28: crawlers made 99% of the post pages rendered, nearly all
+  // cold, and nothing bounded how fast they spent Mention's Oxy allowance.
+  it("answers 503 before asking Oxy anything once the post pages' budget is spent", async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender').mockResolvedValueOnce(false);
+
+    const refused = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+
+    expect(refused.status).toBe(503);
+    expect(refused.headers['retry-after']).toBe('60');
+    expect(refused.headers['cache-control']).toBe('no-store');
+    expect(postHydrationService.hydratePosts).not.toHaveBeenCalled();
+    expect(byUsernameInScope).not.toHaveBeenCalled();
+
+    // The next one is served, and drew its own token.
+    const served = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(served.status).toBe(200);
+    expect(draw).toHaveBeenCalledTimes(2);
+    draw.mockRestore();
+  });
+
+  it("lets only the edge's verified-bot header, never a User-Agent, take the reserve", async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender');
+
+    await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(draw).toHaveBeenLastCalledWith(expect.any(Number), { verifiedCrawler: false });
+
+    await request(makeApp())
+      .get(`/p/${postId}`)
+      .set('User-Agent', 'Googlebot/2.1')
+      .set(config.federation.crawlerSignalHeader, '1');
+    expect(draw).toHaveBeenLastCalledWith(expect.any(Number), { verifiedCrawler: true });
+    draw.mockRestore();
+  });
+
+  it('takes no token for a page whose card is cached, and one for its refresh', async () => {
+    stubPublicAuthor();
+    const postId = await seedOgPost();
+    mockHydrated(postId);
+    const held = vi.spyOn(shellCache, 'hasShellCached').mockResolvedValue(true);
+    const draw = vi.spyOn(postRenderBudget, 'drawPostRender');
+    // The suite has no Redis, so the "cached" card is computed: the refresh path.
+    const res = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(res.status).toBe(200);
+    expect(draw).toHaveBeenCalledTimes(1);
+
+    // Refused, a refresh computed inline (the card left the cache between the
+    // check and the read) fails like an outage: 503, nothing cached. Behind a
+    // stale card it is only a refresh skipped (the cache serves the stale card).
+    draw.mockResolvedValueOnce(false);
+    const refused = await request(makeApp()).get(`/p/${postId}`).set('User-Agent', 'Googlebot/2.1');
+    expect(refused.status).toBe(503);
+    held.mockRestore();
+    draw.mockRestore();
   });
 
   it('serves the shell with post OG for a crawler /p/:id request', async () => {

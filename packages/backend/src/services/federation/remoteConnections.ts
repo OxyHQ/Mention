@@ -34,7 +34,7 @@ import {
   loadRemoteGraphStates,
   pageMirroredConnections,
 } from '../../db/federation/remoteGraphRepository';
-import { crawlGraphForView } from '../../connectors/profileViewAdmission';
+import { crawlGraphForView, type ProfileViewer } from '../../connectors/profileViewAdmission';
 import { graphNode } from '../../connectors/remoteGraphMirror';
 import { UserPrivacyManager } from '../../mtn/UserPrivacyManager';
 import { decodeOffsetCursor, encodeOffsetCursor } from '../../utils/offsetCursor';
@@ -52,13 +52,14 @@ const MIRROR_PHASE = 'mirror';
 async function mirrorSelfNodes(
   profileUserId: string,
   kind: ConnectionKind,
-  signedIn: boolean,
+  viewer: ProfileViewer,
 ): Promise<string[]> {
+  const { signedIn } = viewer;
   const actors = (await findActorsByOxyUserIds([profileUserId])).filter(
     (actor) => actor.protocol === 'activitypub' || actor.protocol === 'atproto',
   );
   if (actors.length === 0) return [];
-  for (const actor of actors) crawlGraphForView(actor, 'graph_connections', { signedIn });
+  for (const actor of actors) crawlGraphForView(actor, 'graph_connections', viewer);
   if (actors.some((actor) => actor.suspended)) return [];
   if (
     !signedIn &&
@@ -82,6 +83,8 @@ export async function loadProfileConnections(input: {
   profileUserId: string;
   kind: ConnectionKind;
   viewerId?: string;
+  /** A known crawler's request (`profileViewerOf`): the lists are served as stored. */
+  crawler?: boolean;
   oxyClient?: OxyClient;
   cursor?: string;
   limit: number;
@@ -121,7 +124,10 @@ export async function loadProfileConnections(input: {
     mirrorAfter = cursor.after;
   }
 
-  const selfNodes = await mirrorSelfNodes(profileUserId, kind, Boolean(viewerId));
+  const selfNodes = await mirrorSelfNodes(profileUserId, kind, {
+    signedIn: Boolean(viewerId),
+    crawler: !viewerId && Boolean(input.crawler),
+  });
   if (selfNodes.length > 0) {
     const mirrored = await pageMirroredConnections({
       selfNodes,

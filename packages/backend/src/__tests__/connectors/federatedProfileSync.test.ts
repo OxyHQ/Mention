@@ -86,7 +86,7 @@ import { federatedProfileSync } from '../../connectors/federatedProfileSync';
 const AP_ACTOR_URI = `${scope.origin}/users/alice`;
 const AT_ACTOR_URI = 'did:plc:abc123';
 /** Who is looking: only the profile view policy asks (`profileViewPolicy.db.test.ts`). */
-const VIEWER = { signedIn: true };
+const VIEWER = { signedIn: true, crawler: false };
 
 /** A cached federated actor row, never synced before. */
 function federatedActor(overrides: Record<string, unknown> = {}) {

@@ -20,6 +20,9 @@ import {
   BYTES_PER_POST_KEY,
   CLAIMS_PER_HOUR,
   claimOriginReads,
+  LIST_READS_PER_HOUR,
+  LIST_READS_PER_PERSON_PER_HOUR,
+  LIST_REQUESTS_PER_MINUTE,
   MAX_CLAIM_TTL_MS,
   MAX_LIVE_POST_KEYS,
   originKeys,
@@ -130,6 +133,119 @@ suite('origin refresh limits on a real Redis', () => {
     expect(await used(originKeys.allowance)).toBe(1);
   });
 
+  const list = (
+    id: string,
+    options: { host?: string; person?: string; budget?: 'list' | 'list-shadow' } = {},
+  ) =>
+    claimOriginReads({
+      budget: options.budget ?? 'list',
+      person: options.person,
+      source: 'activitypub',
+      host: options.host ?? 'a.example',
+      posts: [due(id)],
+    });
+
+  it('gives lists a pace of their own: neither side can spend what is the other’s', async () => {
+    const view = REQUESTS_PER_MINUTE.activitypub.perHost;
+    const lists = LIST_REQUESTS_PER_MINUTE.activitypub.perHost;
+    for (let index = 0; index < lists; index += 1) {
+      await expect(list(`l${index}`)).resolves.toMatchObject({ claimed: [0] });
+    }
+    await expect(list('l-over')).resolves.toEqual({ status: 'host-rate' });
+    // The view refresh still has the whole of its own share, and no more.
+    for (let index = 0; index < view; index += 1) {
+      await expect(claim([`v${index}`])).resolves.toMatchObject({ claimed: [0] });
+    }
+    await expect(claim(['v-over'])).resolves.toEqual({ status: 'host-rate' });
+    expect(await used(originKeys.hostRate('a.example'))).toBe(view);
+    expect(await used(originKeys.list.hostRate('a.example'))).toBe(lists);
+    expect(await used(originKeys.allowance)).toBe(view);
+    expect(await used(originKeys.list.allowance)).toBe(lists);
+    expect(await client.exists(originKeys.list.claim('l0'))).toBe(1);
+    expect(await client.exists(originKeys.post('l0'))).toBe(0);
+  });
+
+  it('measures a list in shadow without spending anything a real read counts', async () => {
+    const shadow = (id: string) => list(id, { budget: 'list-shadow', person: 'someone' });
+    for (let index = 0; index < LIST_REQUESTS_PER_MINUTE.activitypub.perHost; index += 1) {
+      await shadow(`s${index}`);
+    }
+    await expect(shadow('s-over')).resolves.toEqual({ status: 'host-rate' });
+
+    await expect(claim(['v'])).resolves.toMatchObject({ claimed: [0] });
+    await expect(list('l', { person: 'someone' })).resolves.toMatchObject({ claimed: [0] });
+    for (const key of [
+      originKeys.hostRate('a.example'),
+      originKeys.networkRate('activitypub'),
+      originKeys.allowance,
+      originKeys.list.hostRate('a.example'),
+      originKeys.list.networkRate('activitypub'),
+      originKeys.list.allowance,
+      originKeys.list.person('someone'),
+    ]) {
+      expect(await used(key)).toBe(1);
+    }
+  });
+
+  it('bounds what one person can spend of everybody’s hour', async () => {
+    // Different hosts, so only the person's bound is in the way.
+    for (let index = 0; index < LIST_READS_PER_PERSON_PER_HOUR; index += 1) {
+      await client.del(originKeys.list.networkRate('activitypub'));
+      await expect(
+        list(`p${index}`, { host: `h${index}.example`, person: 'busy' }),
+      ).resolves.toMatchObject({ claimed: [0] });
+    }
+    await expect(list('p-over', { host: 'new.example', person: 'busy' })).resolves.toEqual({
+      status: 'person',
+    });
+    expect(await client.exists(originKeys.list.claim('p-over'))).toBe(0);
+    await expect(
+      list('q', { host: 'new.example', person: 'somebody-else' }),
+    ).resolves.toMatchObject({ claimed: [0] });
+    expect(await client.pTTL(originKeys.list.person('busy'))).toBeLessThanOrEqual(HOUR);
+    expect(LIST_READS_PER_PERSON_PER_HOUR * 10).toBeLessThanOrEqual(LIST_READS_PER_HOUR);
+  });
+
+  it('never reads a list past its hourly allowance, and gives a released claim back', async () => {
+    await client.set(originKeys.list.allowance, String(LIST_READS_PER_HOUR - 1), { PX: HOUR });
+    const taken = await list('last', { person: 'p' });
+    if (taken.status !== 'ok') throw new Error('expected a claim');
+    await expect(list('over', { host: 'b.example' })).resolves.toEqual({ status: 'allowance' });
+
+    await releaseOriginClaims(['last'], taken.claimedAt, 'list', { person: 'p' });
+    expect(await client.exists(originKeys.list.claim('last'))).toBe(0);
+    expect(await used(originKeys.list.allowance)).toBe(LIST_READS_PER_HOUR - 1);
+    expect(await used(originKeys.list.person('p'))).toBe(0);
+    // The request was made: its place in the minute stays spent.
+    expect(await used(originKeys.list.hostRate('a.example'))).toBe(1);
+  });
+
+  it('gives the request back too when none was sent', async () => {
+    const taken = await list('unsent', { person: 'p' });
+    if (taken.status !== 'ok') throw new Error('expected a claim');
+
+    await releaseOriginClaims(['unsent'], taken.claimedAt, 'list', {
+      person: 'p',
+      unsent: { source: 'activitypub', host: 'a.example' },
+    });
+
+    for (const key of [
+      originKeys.list.hostRate('a.example'),
+      originKeys.list.networkRate('activitypub'),
+      originKeys.list.allowance,
+      originKeys.list.person('p'),
+    ]) {
+      expect(await used(key)).toBe(0);
+    }
+  });
+
+  it('rests a host for lists, shadow lists and refreshes alike', async () => {
+    await backOffOriginHost('a.example', 60);
+    await expect(list('p')).resolves.toEqual({ status: 'backoff' });
+    await expect(list('p', { budget: 'list-shadow' })).resolves.toEqual({ status: 'backoff' });
+    await expect(claim(['p'])).resolves.toEqual({ status: 'backoff' });
+  });
+
   it('answers unavailable, claiming nothing, without a ready client', async () => {
     state.client = { isReady: false };
     await expect(claim(['p'])).resolves.toEqual({ status: 'unavailable' });
@@ -143,9 +259,16 @@ suite('origin refresh limits on a real Redis', () => {
     const bytes = Number(await client.sendCommand(['MEMORY', 'USAGE', originKeys.post(postId)]));
     console.log(`origin claim key: ${bytes} B by MEMORY USAGE`);
     expect(bytes).toBeLessThanOrEqual(BYTES_PER_POST_KEY);
-    const backoffs = 31 * 60 * 6 * 160;
-    expect(MAX_LIVE_POST_KEYS * BYTES_PER_POST_KEY + backoffs).toBeLessThanOrEqual(
-      WORST_CASE_BYTES,
-    );
+    const requestsPerMinute = [REQUESTS_PER_MINUTE, LIST_REQUESTS_PER_MINUTE]
+      .flatMap((limits) => Object.values(limits))
+      .reduce((total, limit) => total + limit.perNetwork, 0);
+    expect(requestsPerMinute).toBe(68);
+    const backoffs = requestsPerMinute * 60 * 6 * 160;
+    const lists = LIST_READS_PER_HOUR * (MAX_CLAIM_TTL_MS / HOUR + 1) * 200;
+    // Shadow claims (5 minutes) and per-person counters (an hour).
+    const shortLived = 2 * (2 * LIST_READS_PER_HOUR) * 200;
+    expect(
+      MAX_LIVE_POST_KEYS * BYTES_PER_POST_KEY + backoffs + lists + shortLived,
+    ).toBeLessThanOrEqual(WORST_CASE_BYTES);
   });
 });

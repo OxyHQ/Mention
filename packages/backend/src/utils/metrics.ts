@@ -21,7 +21,9 @@ import { logger } from './logger';
  * Insights, e.g. `filter ispresent(feed_discovery_gated_total) | stats
  * sum(feed_discovery_gated_total) by reason, source, shadow`. Route x method as
  * dimensions once cost ~80 % of the account's CloudWatch bill (#1334), which
- * is why no label here is promoted to a dimension.
+ * is why a label is promoted to a dimension only by a definition's
+ * `dimensionSets`, and only when its values are a closed set enforced in
+ * {@link boundedLabelValue}.
  */
 
 export interface MetricLabels {
@@ -46,6 +48,14 @@ interface MetricDefinition {
    * with that argument, and state the arithmetic where it is raised.
    */
   maxSeries?: number;
+  /**
+   * Labels also published as CloudWatch dimensions, one dimension set per inner
+   * list, beside the `[Service]` set every metric has. Each distinct combination
+   * of values is a billed custom metric, so a label belongs here only when
+   * {@link boundedLabelValue} closes its values to a handful, and the product
+   * of those handfuls is stated where the set is named.
+   */
+  dimensionSets?: readonly (readonly string[])[];
 }
 
 const DEFINITIONS = {
@@ -165,7 +175,8 @@ const DEFINITIONS = {
   media_proxy_blocked_host_total: {
     kind: 'counter',
     help: 'Media requests refused because the host is blocked by federation policy',
-    labelNames: ['route'],
+    // Not `route`: that label only takes a path (`boundedLabelValue`).
+    labelNames: ['endpoint'],
   },
   post_equivalence_decision_total: {
     kind: 'counter',
@@ -194,6 +205,23 @@ const DEFINITIONS = {
     labelNames: ['mode', 'source', 'via', 'post', 'result'],
     maxSeries: 256,
   },
+  /** One count per page of an origin's engager list a reader asked for. */
+  federation_origin_people_total: {
+    kind: 'counter',
+    help: 'Pages of origin likers and reposters asked for, by what answered them',
+    labelNames: ['mode', 'source', 'kind', 'result'],
+    maxSeries: 256,
+  },
+  /**
+   * The post itself, looked at while its lists are read: `check` is what the
+   * origin answered, `delete` and `edit` what was (or in shadow would be) done.
+   */
+  federation_origin_change_total: {
+    kind: 'counter',
+    help: 'Origin deletions and edits seen by on-demand reads, and what was done',
+    labelNames: ['mode', 'source', 'change', 'result'],
+    maxSeries: 128,
+  },
   federation_origin_request_total: {
     kind: 'counter',
     help: 'Remote reads of origin totals for viewed posts, sent, refused by a budget, or counted in shadow',
@@ -203,6 +231,51 @@ const DEFINITIONS = {
     kind: 'counter',
     help: 'Feed discovery candidates rejected by the discovery gate',
     labelNames: ['reason', 'source', 'shadow'],
+  },
+  quality_store_writes_total: {
+    kind: 'counter',
+    help: 'Rows the quality store wrote or removed, by table',
+    labelNames: ['table', 'op'],
+  },
+  quality_store_dropped_total: {
+    kind: 'counter',
+    help: 'Observations the quality store dropped: past its buffer or its hourly budget, or in a failed write',
+    labelNames: ['table', 'reason'],
+  },
+  quality_account_history_total: {
+    kind: 'counter',
+    help: 'Account histories the judge needed with the quality store on, by whether a stored note answered or the posts were read',
+    labelNames: ['source'],
+  },
+  quality_account_note_drift_total: {
+    kind: 'counter',
+    help: 'New account readings beside a note of the same rules, by whether the note would have judged differently',
+    labelNames: ['farm_changed'],
+  },
+  quality_account_review_total: {
+    kind: 'counter',
+    help: 'Accounts the quiet-hours review read again, or failed to',
+    labelNames: ['outcome'],
+  },
+  quality_jury_signal_total: {
+    kind: 'counter',
+    help: 'What applied CrowdSource decisions did to the jury quality signals, by outcome',
+    labelNames: ['outcome'],
+  },
+  quality_viewer_signal_total: {
+    kind: 'counter',
+    help: '"Show less like this" said or taken back, and how many people stand behind the post it was said about',
+    labelNames: ['op', 'people'],
+  },
+  quality_signals_effect_total: {
+    kind: 'counter',
+    help: 'What consulting stored notes and signals changed, or in shadow would change, by consumer',
+    labelNames: ['consumer', 'mode', 'effect', 'source'],
+  },
+  quality_evidence_unavailable_total: {
+    kind: 'counter',
+    help: 'Reads of stored quality evidence that failed or rested, leaving the decision as without it',
+    labelNames: ['consumer'],
   },
   feed_recommendation_rejected_total: {
     kind: 'counter',
@@ -264,6 +337,21 @@ const DEFINITIONS = {
     help: 'Derived feed view and skip signals',
     labelNames: ['signal', 'descriptor'],
   },
+  feed_video_playback_total: {
+    kind: 'counter',
+    help: 'Foreground video exposures and playback outcomes by surface, feed and media duration band',
+    labelNames: ['surface', 'descriptor', 'duration_band', 'outcome'],
+  },
+  feed_video_played_ms: {
+    kind: 'histogram',
+    help: 'First-pass media milliseconds played per foreground video exposure',
+    labelNames: ['surface', 'descriptor', 'duration_band'],
+  },
+  feed_video_watched_ms: {
+    kind: 'histogram',
+    help: 'Actively watched wall-clock milliseconds per foreground video exposure',
+    labelNames: ['surface', 'descriptor', 'duration_band'],
+  },
   feed_report_total: {
     kind: 'counter',
     help: 'Reports originating from feed surfaces',
@@ -296,8 +384,18 @@ const DEFINITIONS = {
   },
   account_erasure_failed_total: {
     kind: 'counter',
-    help: 'Oxy account erasure attempts that failed and will be retried, by source',
+    help: 'Oxy account erasure attempts that failed, by source (retried with a backoff up to the retry ceiling)',
     labelNames: ['source'],
+  },
+  account_erasure_stuck_total: {
+    kind: 'counter',
+    help: 'Oxy account erasure attempts that failed at the retry ceiling, so the erasure waits for an operator, by source',
+    labelNames: ['source'],
+  },
+  account_erasure_stuck: {
+    kind: 'gauge',
+    help: 'Oxy account erasures at the retry ceiling that wait for an operator (measured by the reconciliation sweep)',
+    labelNames: [],
   },
   account_event_refused_total: {
     kind: 'counter',
@@ -311,8 +409,13 @@ const DEFINITIONS = {
   },
   post_page_edge_purge_failed_total: {
     kind: 'counter',
-    help: 'Cloudflare edge purges of post pages that were given up, by reason and stage',
+    help: 'Cloudflare edge purges (post pages, and federated media for the media_* reasons) that were given up, by reason and stage',
     labelNames: ['reason', 'stage'],
+  },
+  media_edge_purged_total: {
+    kind: 'counter',
+    help: 'Federated-media cache tags Cloudflare confirmed purged from the edge, by reason',
+    labelNames: ['reason'],
   },
   post_page_edge_purged_total: {
     kind: 'counter',
@@ -369,10 +472,25 @@ const DEFINITIONS = {
     help: 'Posts processed by the latest feed ranking operation',
     labelNames: [],
   },
+  /**
+   * `client` (`human`, `crawler`) and `route_group` (`web`, `api`, `probe`) are
+   * also dimensions, so a guard reads the people's API latency as a metric
+   * (`client=human, route_group=api`, statistic p95) instead of the mixed
+   * latency crawled post pages dominate: 3 x 2 = 6 billed metrics, plus `other`
+   * if a process ever overflows the ceiling.
+   *
+   * The ceiling is raised because `client` doubles the label sets, which are
+   * otherwise fixed at compile time: the route templates are the code's own, and
+   * the busiest task over three days (2026-11-27 to -30) recorded 102 distinct
+   * method/route/status sets. Two clients make at most ~204, and `route_group`
+   * follows the route except where one route answers both HTML and JSON.
+   */
   http_request_duration_ms: {
     kind: 'histogram',
-    help: 'HTTP request latency by normalized route and result',
-    labelNames: ['method', 'route', 'status'],
+    help: 'HTTP request latency by normalized route, result, client and route group',
+    labelNames: ['method', 'route', 'status', 'client', 'route_group'],
+    maxSeries: 512,
+    dimensionSets: [['client', 'route_group']],
   },
   legacy_post_payload_total: {
     kind: 'counter',
@@ -569,6 +687,13 @@ function boundedLabelValue(label: string, rawValue: string): string {
   if (label === 'route') {
     return /^\/[a-zA-Z0-9_./:*-]{0,119}$/.test(value) ? value : '/other';
   }
+  // Both are CloudWatch dimensions (`http_request_duration_ms`): closed sets.
+  if (label === 'client') {
+    return value === 'human' || value === 'crawler' ? value : 'other';
+  }
+  if (label === 'route_group') {
+    return value === 'web' || value === 'api' || value === 'probe' ? value : 'other';
+  }
   if (label === 'descriptor') {
     return ALLOWED_DESCRIPTORS.has(value) ? value : 'unknown';
   }
@@ -605,12 +730,16 @@ export interface MetricSeries {
 }
 
 function emfDefinition(metricName: MetricName, definition: MetricDefinition): EmfMetricDefinition {
-  if (definition.kind === 'counter') return { name: metricName, unit: 'Count', kind: 'sum' };
-  if (definition.kind === 'gauge') return { name: metricName, unit: 'None', kind: 'gauge' };
+  const dimensions = definition.dimensionSets ? { dimensionSets: definition.dimensionSets } : {};
+  if (definition.kind === 'counter')
+    return { name: metricName, unit: 'Count', kind: 'sum', ...dimensions };
+  if (definition.kind === 'gauge')
+    return { name: metricName, unit: 'None', kind: 'gauge', ...dimensions };
   return {
     name: metricName,
     unit: metricName.endsWith('_ms') ? 'Milliseconds' : 'None',
     kind: 'distribution',
+    ...dimensions,
   };
 }
 

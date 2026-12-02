@@ -927,6 +927,15 @@ export const posts = pgTable(
     index('posts_written_by_oxy_user_id_idx')
       .on(t.writtenByOxyUserId)
       .where(sql`${t.writtenByOxyUserId} is not null`),
+    // Account erasure clears the live-room host an account was on other
+    // people's posts (`erasureSteps` posts.contentRoomHost). Without this the
+    // step was a sequential scan of all 14M posts (10 GB), past the 15 s
+    // statement timeout every time: one erasure retried 82 times in 8 hours
+    // and never finished (production, 2026-11-30). Every row but a live
+    // room's is NULL, so partial.
+    index('posts_content_room_host_idx')
+      .on(t.contentRoomHost)
+      .where(sql`${t.contentRoomHost} is not null`),
     /**
      * One NATIVE boost per account per post — the constraint that makes "have
      * you already boosted this?" answerable.
@@ -1237,6 +1246,18 @@ export const postEngagementRanks = pgTable(
      * reader-language lane skips unreadable posts inside the index.
      */
     languages: text().array().notNull(),
+    /**
+     * Whether the post has a `post_media` row of type `video`. A PREFILTER, never
+     * the predicate: the video lane still states its full media condition over
+     * `posts`, so this only has to be true for every post that condition can
+     * accept (it may be true for one it rejects, never false for one it accepts).
+     * Kept by the `posts` triggers when a row is inserted (a post's first
+     * engagement) and by the `post_media` triggers when a post's media change
+     * (`drizzle/0163`-`0164`). Without it the video lane walked every ranked post
+     * and paid a `posts` and a `post_media` lookup for each to keep the few
+     * percent that are videos (#2119, production 2026-11-30).
+     */
+    hasVideo: boolean().notNull().default(false),
   },
   (t) => [
     /**

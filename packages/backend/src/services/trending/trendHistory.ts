@@ -7,7 +7,7 @@
  * recommendation), and is cached on a short TTL of its own.
  */
 
-import { and, desc, eq, getTableColumns, gte, inArray, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { TRENDING_RETENTION_SECONDS, trending } from '../../db/schema/discovery';
 import { logger } from '../../utils/logger';
@@ -81,7 +81,10 @@ export async function getTrendingHistory(
   const allDays = await db
     .selectDistinct({ day: dayExpr.as('day') })
     .from(trending)
-    .where(gte(trending.calculatedAt, cutoff))
+    // History is what TERMS trended on a day. A person is never archived here: a
+    // day-old row would outlive the account turning private, and nothing re-checks
+    // history against Oxy the way the live list is re-checked.
+    .where(and(gte(trending.calculatedAt, cutoff), ne(trending.type, 'person')))
     .orderBy(sql`day desc`);
 
   const totalPages = Math.ceil(allDays.length / limit);
@@ -115,7 +118,13 @@ export async function getTrendingHistory(
       )`.as('dedup_rank'),
     })
     .from(trending)
-    .where(and(gte(trending.calculatedAt, cutoff), inArray(dayExpr, pageDays)))
+    .where(
+      and(
+        gte(trending.calculatedAt, cutoff),
+        inArray(dayExpr, pageDays),
+        ne(trending.type, 'person'),
+      ),
+    )
     .as('deduped');
 
   const ranked = db

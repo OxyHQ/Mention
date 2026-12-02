@@ -189,8 +189,19 @@ describe('processAccountErasureJob', () => {
     expect(mocks.processAccountErasure).toHaveBeenCalledWith('evt-1');
   });
 
-  it('throws a retriable error while another task holds the lease', async () => {
-    mocks.processAccountErasure.mockResolvedValueOnce({ outcome: 'busy' });
+  it('completes quietly when the row could not be claimed: the ledger says what happens next', async () => {
+    for (const result of [
+      { outcome: 'busy' },
+      { outcome: 'deferred', retryAt: new Date() },
+      { outcome: 'needs-operator', attempts: 10 },
+    ]) {
+      mocks.processAccountErasure.mockResolvedValueOnce(result);
+      await expect(processAccountErasureJob(job)).resolves.toBeUndefined();
+    }
+  });
+
+  it('lets a failed attempt fail the job, which the queue does not retry', async () => {
+    mocks.processAccountErasure.mockRejectedValueOnce(new Error('erasure step x failed: 57014'));
     const error = await processAccountErasureJob(job).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Error);
     expect(error).not.toBeInstanceOf(UnrecoverableError);

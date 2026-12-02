@@ -23,6 +23,7 @@ import { findPostRecords } from '../db/posts/postRepository';
 import { chronoCursorSql, chronoOrderBy } from '../mtn/feed/CursorBuilder';
 import { encodeChronoCursor } from '../utils/chronoCursor';
 import { feedController } from '../controllers/feed.controller';
+import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { endorsementSignalService } from '../services/feed/EndorsementSignalService';
 import { canViewList } from '../services/accounts/listAccess';
 import { logger } from '../utils/logger';
@@ -502,8 +503,6 @@ type ListWriteOutcome =
       list: typeof accountLists.$inferSelect;
       previousMemberIds: string[];
       memberIds: string[];
-      /** Visibility BEFORE the write: only a public list endorses its members. */
-      wasPublic: boolean;
     };
 
 /**
@@ -592,20 +591,21 @@ router.put('/:id', async (req: AuthRequest, res: Response) => {
         .from(accountLists)
         .where(eq(accountLists.id, existing.id))
         .limit(1);
-      return { kind: 'ok', list, previousMemberIds, memberIds, wasPublic: existing.isPublic };
+      return { kind: 'ok', list, previousMemberIds, memberIds };
     });
 
     if (respondToFailure(res, outcome)) return;
 
-    // Only a public list endorses its members, so the endorsed set is the member
-    // list when public and empty when private. Reporting both sides this way makes
-    // every edit one case: a list turned private retracts everyone it had
-    // endorsed, one turned public endorses its members, and a member edit moves
-    // only the difference.
+    // Only a public list endorses its members, so the endorsed set after the edit
+    // is the member list when public and empty when private. The set BEFORE it is
+    // every previous member, even on a list that was already private: until
+    // #2157 a private list endorsed like a public one, and those edges are still
+    // in Oxy. A replaced member is retracted either way (a remove for an edge
+    // that never existed is a no-op), exactly as `DELETE /:id/members` does.
     syncListMembershipChange(
       outcome.list.id,
       outcome.list.ownerOxyUserId,
-      outcome.wasPublic ? outcome.previousMemberIds : [],
+      outcome.previousMemberIds,
       outcome.list.isPublic ? outcome.memberIds : [],
     );
     res.json(serializeList(outcome.list, outcome.memberIds));
@@ -647,7 +647,6 @@ router.delete('/:id', async (req: AuthRequest, res: Response) => {
         list: existing,
         previousMemberIds: memberIds,
         memberIds,
-        wasPublic: existing.isPublic,
       };
     });
 
@@ -713,7 +712,6 @@ router.post('/:id/members', async (req: AuthRequest, res: Response) => {
         list: existing,
         previousMemberIds,
         memberIds,
-        wasPublic: existing.isPublic,
       };
     });
 
@@ -772,7 +770,6 @@ router.delete('/:id/members', async (req: AuthRequest, res: Response) => {
         list: existing,
         previousMemberIds,
         memberIds,
-        wasPublic: existing.isPublic,
       };
     });
 
@@ -844,11 +841,17 @@ router.get('/:id/timeline', ...timelineRateLimiters, async (req: AuthRequest, re
     const toReturn = hasMore ? docs.slice(0, limit) : docs;
     const anchor = hasMore ? toReturn[limit - 1] : undefined;
     const nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
-    const transformed = await feedController.transformPostsWithProfiles(
-      toReturn,
-      userId,
-      createScopedOxyClient(req),
-      { safetyRequester: safetyRequesterFor(req), rethrow: true },
+    const transformed = await withholdSensitivePosts(
+      await feedController.transformPostsWithProfiles(
+        toReturn,
+        userId,
+        createScopedOxyClient(req),
+        {
+          safetyRequester: safetyRequesterFor(req),
+          rethrow: true,
+        },
+      ),
+      { viewerId: userId },
     );
     // Date lives on the hydrated post's `metadata` (HydratedPost has no top-level
     // `date`); the previous `p.date` read was always undefined under the loose cast.

@@ -3,6 +3,10 @@
 set -euo pipefail
 
 repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+# First: what the backend workflows really send has to be something this script
+# accepts, which no case below, each with its own small environment, can show.
+bun "$repository_root/.github/scripts/test-task-env-render.mjs"
 test_directory="$(mktemp -d)"
 temporary_root="$(realpath "${TMPDIR:-/tmp}")"
 test_directory="$(realpath "$test_directory")"

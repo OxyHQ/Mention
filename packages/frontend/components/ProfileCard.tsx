@@ -67,7 +67,7 @@ export interface ProfileCardData {
   avatar?: string | null;
   /** The account's colour: the avatar placeholder tint, and the paint of a bot's `character`. */
   color?: string | null;
-  verified?: boolean;
+  trustScore?: number;
   description?: string;
   isFederated?: boolean;
   /**
@@ -200,7 +200,6 @@ export function ProfileCard({
               source={resolved.avatar || undefined}
               size={size === 'sm' ? 36 : 44}
               variant={MEDIA_VARIANT_AVATAR}
-              verified={resolved.verified}
               placeholderColor={getUserPlaceholderColor(resolved)}
             />
           </View>
@@ -213,7 +212,7 @@ export function ProfileCard({
             <UserName
               name={nameLabel}
               handle={handle || undefined}
-              verified={resolved.verified}
+              trustScore={resolved.trustScore}
               isFederated={resolved.isFederated}
               kind={resolved.kind}
               style={IDENTITY_STYLE}

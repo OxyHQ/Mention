@@ -26,10 +26,16 @@
  *
  * `MODE=verify` walks the same ranges and compares the table with `posts`:
  * listed posts with no row, rows whose post is gone or unlisted, and rows whose
- * rank, `created_at`, `is_reply` or languages differ. With `DRY_RUN=false` it repairs each one under a
- * `FOR SHARE` lock on that post's row (only the few mismatched rows), so no
- * writer can change the post between the check and the fix. A verify run that
- * reports zero mismatches is the gate for turning the readers on.
+ * rank, `created_at`, `is_reply`, languages or `has_video` differ. With
+ * `DRY_RUN=false` it repairs each one under a `FOR NO KEY UPDATE` lock on that
+ * post's row (only the few mismatched rows), so neither a write to the post nor
+ * a video write to its media (0163) can land between the check and the fix. A
+ * verify run that reports zero mismatches is the gate for turning a lane on.
+ *
+ * `MODE=video` (0163) sets `has_video` on the rows that existed before its
+ * triggers, in the same id ranges: `postsListed` counts the rows it found
+ * lacking the flag, `rowsWritten` those it set. It only ever sets `true` (see
+ * the loop), then `MODE=verify` proves the flag exact.
  *
  * SAFETY:
  *  1. `DRY_RUN` defaults to `true` and only counts; `DRY_RUN=false` writes.
@@ -45,6 +51,7 @@
  *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=backfillPostEngagementRanks \
  *     bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js
  *   MODE=verify bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js
+ *   MODE=video bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js
  */
 
 import { asc, gt, sql, type SQL } from 'drizzle-orm';
@@ -71,7 +78,7 @@ const PAUSE_MS = 100;
 /** Ranges between progress lines. */
 const PROGRESS_EVERY_BATCHES = 50;
 
-export type PostEngagementRanksMode = 'copy' | 'verify';
+export type PostEngagementRanksMode = 'copy' | 'verify' | 'video';
 
 export interface PostEngagementRanksResult {
   mode: PostEngagementRanksMode;
@@ -104,6 +111,9 @@ const RANK = sql`post_engagement_rank(p.stats_likes_count, p.stats_reposts_count
 /** The trigger's `languages`: the two arrays concatenated, NULL as empty. */
 const LANGUAGES = sql`coalesce(p.classification_languages, '{}') || coalesce(p.translated_languages, '{}')`;
 
+/** The triggers' `has_video` (0163): the post has a `post_media` row of type video. */
+const HAS_VIDEO = sql`exists (select 1 from post_media m where m.post_id = p.id and m.type = 'video')`;
+
 /** Range bounds `(after, upTo]`; `upTo` null means everything after `after`. */
 function inRange(column: SQL, after: string, upTo: string | null): SQL {
   return upTo === null
@@ -118,11 +128,12 @@ async function findMismatches(
 ): Promise<{ id: string; kind: 'missing' | 'extra' | 'mismatched' }[]> {
   return getDb().execute<{ id: string; kind: 'missing' | 'extra' | 'mismatched' }>(sql`
     with expected as (
-      select p.id, ${RANK} as engagement_rank, p.created_at, p.is_reply, ${LANGUAGES} as languages
+      select p.id, ${RANK} as engagement_rank, p.created_at, p.is_reply, ${LANGUAGES} as languages,
+        ${HAS_VIDEO} as has_video
       from posts p
       where ${inRange(sql.raw('p.id'), after, upTo)} and ${LISTED}
     ), actual as (
-      select r.post_id, r.engagement_rank, r.created_at, r.is_reply, r.languages
+      select r.post_id, r.engagement_rank, r.created_at, r.is_reply, r.languages, r.has_video
       from post_engagement_ranks r
       where ${inRange(sql.raw('r.post_id'), after, upTo)}
     )
@@ -133,21 +144,23 @@ async function findMismatches(
     from expected e
     full join actual a on a.post_id = e.id
     where a.post_id is null or e.id is null
-      or (a.engagement_rank, a.created_at, a.is_reply, a.languages)
-        is distinct from (e.engagement_rank, e.created_at, e.is_reply, e.languages)
+      or (a.engagement_rank, a.created_at, a.is_reply, a.languages, a.has_video)
+        is distinct from (e.engagement_rank, e.created_at, e.is_reply, e.languages, e.has_video)
   `);
 }
 
 /**
- * Make each post's row what its `posts` row says, under a `FOR SHARE` lock on
- * that row: an UPDATE of the post (and so its trigger) waits for this to commit,
- * and this reads the post's newest committed version.
+ * Make each post's row what its `posts` row says, under a `FOR NO KEY UPDATE`
+ * lock on that row: an UPDATE of the post (and so its trigger) waits for this to
+ * commit, and so does a `post_media` video write (its trigger takes FOR SHARE on
+ * the post, 0163), and this reads the post's newest committed version and media.
+ * `FOR SHARE` would not do since 0163: two share locks do not wait for each other.
  */
 async function repair(ids: string[]): Promise<number> {
   if (ids.length === 0) return 0;
   return getDb().transaction(async (tx) => {
     const locked = await tx.execute<{ id: string }>(sql`
-      select p.id from posts p where p.id = any(${sql.param(ids)}::text[]) order by p.id for share
+      select p.id from posts p where p.id = any(${sql.param(ids)}::text[]) order by p.id for no key update
     `);
     await tx.execute(
       sql`delete from post_engagement_ranks where post_id = any(${sql.param(ids)}::text[])`,
@@ -155,8 +168,8 @@ async function repair(ids: string[]): Promise<number> {
     const lockedIds = locked.map((row) => row.id);
     if (lockedIds.length > 0) {
       await tx.execute(sql`
-        insert into post_engagement_ranks (post_id, engagement_rank, created_at, is_reply, languages)
-        select p.id, ${RANK}, p.created_at, p.is_reply, ${LANGUAGES}
+        insert into post_engagement_ranks (post_id, engagement_rank, created_at, is_reply, languages, has_video)
+        select p.id, ${RANK}, p.created_at, p.is_reply, ${LANGUAGES}, ${HAS_VIDEO}
         from posts p
         where p.id = any(${sql.param(lockedIds)}::text[]) and ${LISTED}
       `);
@@ -222,12 +235,12 @@ export async function backfillPostEngagementRanks(
         const [copied] = await getDb().execute<{ listed: number; written: number }>(sql`
           with listed as (
             select p.id, ${RANK} as engagement_rank, p.created_at, p.is_reply,
-              ${LANGUAGES} as languages
+              ${LANGUAGES} as languages, ${HAS_VIDEO} as has_video
             from posts p
             where ${inRange(sql.raw('p.id'), cursor, upTo)} and ${LISTED}
           ), copied as (
-            insert into post_engagement_ranks (post_id, engagement_rank, created_at, is_reply, languages)
-            select id, engagement_rank, created_at, is_reply, languages from listed
+            insert into post_engagement_ranks (post_id, engagement_rank, created_at, is_reply, languages, has_video)
+            select id, engagement_rank, created_at, is_reply, languages, has_video from listed
             on conflict (post_id) do nothing
             returning 1
           )
@@ -237,6 +250,30 @@ export async function backfillPostEngagementRanks(
         result.postsListed += copied?.listed ?? 0;
         result.rowsWritten += copied?.written ?? 0;
       }
+    } else if (mode === 'video') {
+      // Sets has_video where a row lacks it and the post has a video row; never
+      // clears it. Only ever setting `true` is what makes it safe without locks:
+      // a video written meanwhile is set by its own trigger, a video deleted
+      // meanwhile leaves a harmless `true` (the lanes still state the media
+      // condition), and `MODE=verify` then repairs the flag exactly.
+      if (range.length === 0) break;
+      const [flagged] = await getDb().execute<{ videos: number; written: number }>(
+        dryRun
+          ? sql`select count(*)::int as videos, 0 as written
+                from post_engagement_ranks r
+                where ${inRange(sql.raw('r.post_id'), cursor, upTo)} and not r.has_video
+                  and exists (select 1 from post_media m where m.post_id = r.post_id and m.type = 'video')`
+          : sql`with flagged as (
+                  update post_engagement_ranks r set has_video = true
+                  where ${inRange(sql.raw('r.post_id'), cursor, upTo)} and not r.has_video
+                    and exists (select 1 from post_media m where m.post_id = r.post_id and m.type = 'video')
+                  returning 1
+                )
+                select (select count(*) from flagged)::int as videos,
+                       (select count(*) from flagged)::int as written`,
+      );
+      result.postsListed += flagged?.videos ?? 0;
+      result.rowsWritten += flagged?.written ?? 0;
     } else {
       const found = await findMismatches(cursor, upTo);
       for (const row of found) result[row.kind] += 1;
@@ -265,7 +302,8 @@ export async function backfillPostEngagementRanks(
 
 async function main(): Promise<void> {
   const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
-  const mode: PostEngagementRanksMode = process.env.MODE === 'verify' ? 'verify' : 'copy';
+  const mode: PostEngagementRanksMode =
+    process.env.MODE === 'verify' ? 'verify' : process.env.MODE === 'video' ? 'video' : 'copy';
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   const throttle = createBackfillThrottle({ script: SCRIPT_NAME, pauseMs: PAUSE_MS, dryRun });
   await connectPostgres();

@@ -2,7 +2,7 @@ import { MtnConfig } from '@mention/shared-types';
 import { apList } from '@oxy.so/federation';
 import { normalizeMultilineText } from '@oxy.so/core';
 import { computeDeterministicScores } from '../../services/moderation/contentClassification/spamQuality';
-import { judgeBatch } from '../../services/quality/batch';
+import { judgeImports, type StoredHistories } from '../../services/quality/consume/importHistory';
 import type { JunkReason, QualityPost, QualityVerdict } from '../../services/quality/judge';
 import { htmlToPlainText } from '../../utils/federation/htmlToPlainText';
 import { normalizePostHashtags } from '../../utils/textProcessing';
@@ -168,13 +168,17 @@ function readNote(note: ScreenedNote, actor: ScreenedActor): QualityPost | undef
 function judgeNotes(
   notes: readonly ScreenedNote[],
   actor: ScreenedActor,
+  stored: StoredHistories | undefined,
+  isNew: (index: number) => boolean,
 ): Array<QualityVerdict | undefined> {
-  return judgeBatch(
+  return judgeImports(
     notes.map((note) => ({
       authorKey: note.authorUri,
       isReply: extractInReplyToUri(note.note.inReplyTo) !== undefined,
       post: readNote(note, actor),
     })),
+    stored,
+    isNew,
   );
 }
 
@@ -213,11 +217,16 @@ export function screenProbationNotes<T extends ScreenedNote>(
   actor: ScreenedActor,
   mode: QualityMode,
   measured: (note: T) => boolean = () => true,
+  /** Account notes held for these authors (`QUALITY_SIGNALS`). */
+  storedHistories?: StoredHistories,
 ): NoteScreening<T> {
   const sized = notes.filter(({ note }) => !isOversizedApNote(note));
   const textKeeps =
     mode === 'enforce' ? undefined : sized.map(({ note }) => passesTextScreen(note, actor));
-  const verdicts = mode === 'off' ? undefined : judgeNotes(sized, actor);
+  const verdicts =
+    mode === 'off'
+      ? undefined
+      : judgeNotes(sized, actor, storedHistories, (index) => measured(sized[index]));
   return {
     admitted: sized.filter((_, index) =>
       textKeeps ? textKeeps[index] : verdicts?.[index]?.verdict !== 'junk',

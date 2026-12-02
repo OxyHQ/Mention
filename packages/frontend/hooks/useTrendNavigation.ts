@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useRouter } from '@/lib/navigation/router';
 import type { TrendEventSurface } from '@mention/shared-types';
 import { WEB_BASE_URL } from '@/config';
+import { getNormalizedUserHandle } from '@oxy.so/core';
 import type { Trend } from '@/interfaces/Trend';
 import { reportTrendEvent } from '@/utils/feedTelemetry';
 
@@ -10,7 +11,21 @@ import { reportTrendEvent } from '@/utils/feedTelemetry';
  * resolved by `navigateToTrend` so the link a user shares lands on the same place.
  */
 export function buildTrendUrl(trend: Trend): string {
+  const handle = trendPersonHandle(trend);
+  if (handle) return `${WEB_BASE_URL}/@${handle}`;
   return `${WEB_BASE_URL}/t/${encodeURIComponent(trend.text)}`;
+}
+
+/**
+ * The profile handle of a `person` trend, from the account the server sent with it.
+ * `null` for any other trend, and for a person row that arrived without the
+ * account behind it (which the server never sends, but a stale cached response
+ * could): there is no profile to open and a term feed of an account id is not one.
+ */
+export function trendPersonHandle(trend: Trend): string | null {
+  if (trend.type !== 'person') return null;
+  const account = trend.actors?.find((actor) => actor.id === trend.text);
+  return account ? (getNormalizedUserHandle(account) ?? null) : null;
 }
 
 /**
@@ -75,13 +90,27 @@ export function useTrendNavigation() {
 
   const navigateToTrend = useCallback(
     (trend: Trend, surface: TrendEventSurface, rank?: number) => {
+      // A person opens their profile: there is no term feed for an account.
+      if (trend.type === 'person') {
+        const handle = trendPersonHandle(trend);
+        if (!handle) return;
+        reportTrendEvent({
+          event: 'click',
+          type: 'person',
+          surface,
+          ...(rank !== undefined ? { rank } : {}),
+          ...(trend.recId ? { recId: trend.recId } : {}),
+        });
+        router.push(`/@${handle}`);
+        return;
+      }
       navigateToTerm(trend.text, surface, {
         type: trend.type,
         ...(rank !== undefined ? { rank } : {}),
         ...(trend.recId ? { recId: trend.recId } : {}),
       });
     },
-    [navigateToTerm],
+    [navigateToTerm, router],
   );
 
   return { navigateToTrend, navigateToTerm };

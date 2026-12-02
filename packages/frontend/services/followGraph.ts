@@ -58,6 +58,20 @@ const OXY_IDENTITY_ORIGIN = 'https://oxy.so';
  * durable identity: the feed descriptor is `topic|<slug>` and the lookup is
  * `getBySlug`.
  */
+const TOPIC_URI_PREFIX = `${OXY_IDENTITY_ORIGIN}/topics/`;
+
+/** The slug a {@link topicFollowUri} was made from, or `null` for any other URI. */
+export function topicSlugFromFollowUri(uri: string): string | null {
+  if (!uri.startsWith(TOPIC_URI_PREFIX)) return null;
+  const encoded = uri.slice(TOPIC_URI_PREFIX.length);
+  if (!encoded || encoded.includes('/')) return null;
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return null;
+  }
+}
+
 export function topicFollowUri(slug: string): string {
   return `${OXY_IDENTITY_ORIGIN}/topics/${encodeURIComponent(slug.trim().toLowerCase())}`;
 }

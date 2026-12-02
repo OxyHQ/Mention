@@ -726,7 +726,14 @@
       "loadError": "Impossibile caricare l'elenco",
       "loadErrorMessage": "Controlla la connessione e riprova.",
       "noReposts": "Ancora nessuna ripubblicazione",
-      "noLikes": "Ancora nessun Mi piace"
+      "noLikes": "Ancora nessun Mi piace",
+      "originPartial": "Questa rete non condivide l'elenco completo, quindi potrebbero mancare alcune persone.",
+      "originUnavailable": "Impossibile caricare le persone di altre reti.",
+      "originTruncated": "Sono mostrate solo alcune persone.",
+      "originNotShared": "Elenco non disponibile",
+      "openFailed": "Impossibile aprire questo profilo",
+      "originNoneShown": "Nessuno da mostrare",
+      "originFiltered": "Alcune persone non ti vengono mostrate."
     },
     "pinned": "Fissato",
     "replyingTo": "In risposta a",
@@ -966,9 +973,6 @@
     "communityLabel": "Community",
     "memorial": "In memoria",
     "locked": "Approva i follower",
-    "fields": {
-      "verified": "Verificato"
-    },
     "activity": "Attività",
     "followedBy": {
       "one": "Seguito da {{name1}}",
@@ -1043,6 +1047,7 @@
       "empty": "No jobs yet"
     },
     "experience": {
+      "noOrganizations": "Nessuna organizzazione corrispondente",
       "add": "Aggiungi esperienza",
       "edit": "Modifica esperienza",
       "editRole": "Modifica {{title}}",
@@ -1123,11 +1128,11 @@
       "details": "Dettagli dell'account",
       "connectedVia": "Connesso tramite",
       "dateJoined": "Data di iscrizione",
-      "since": "Dal {{date}}",
       "usernameChanges": "Modifiche del nome utente",
-      "verification": "Verifica",
-      "verifiedAccount": "Account verificato",
-      "website": "Sito web"
+      "website": "Sito web",
+      "trust": "Fiducia",
+      "trustScore": "Percentuale di fiducia",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Persone che potresti conoscere"
@@ -1228,6 +1233,8 @@
       "searchEnginesDesc": "Consenti ai motori di ricerca come Google di mostrare il tuo profilo e i tuoi post nei risultati. Se lo disattivi, restano comunque pubblici su Mention.",
       "showLikes": "Mostra i miei Mi piace sul profilo",
       "showLikesDesc": "Mostra in una scheda del tuo profilo i post che ti sono piaciuti. Il tuo Mi piace resta visibile su ogni post.",
+      "showInTrends": "Compari nelle tendenze",
+      "showInTrendsDesc": "Permetti al tuo account di comparire nelle tendenze quando molte persone lo menzionano. Gli account privati e quelli dei minori di 18 anni non compaiono mai.",
       "allowTags": "Consenti tag",
       "allowTagsDesc": "Consenti ad altri di taggarti nei post",
       "allowMentions": "Consenti menzioni",
@@ -1695,6 +1702,7 @@
     "cookies": "Cookie"
   },
   "agora": {
+    "noParticipants": "Ancora nessun partecipante",
     "title": "Stanze live",
     "createRoom": "Crea stanza",
     "signInRequired": "Accedi per partecipare alle stanze dal vivo",
@@ -2179,6 +2187,11 @@
       "threshold": "Soglia",
       "signInRequired": "Accedi per regolare il tuo feed Per te",
       "signInRequiredDesc": "Regola quali filtri di qualità, interazioni e contenuto modellano il tuo feed di scoperta.",
+      "lessLikeThis": {
+        "title": "Post di cui hai chiesto di vedere meno",
+        "unavailable": "Questo post non è più disponibile",
+        "loadFailed": "Impossibile caricarli"
+      },
       "categories": {
         "quality": "Qualità",
         "engagement": "Interazioni",
@@ -2241,6 +2254,8 @@
     "thankYou": "Grazie per aver contribuito a mantenere sicura la nostra comunità."
   },
   "widgets": {
+    "emptyTrends": "Al momento nessun argomento di tendenza",
+    "emptyRooms": "Al momento nessuna stanza in diretta",
     "notifications": "Widget notifiche",
     "savedPosts": "Widget post salvati",
     "profileStats": "Widget statistiche profilo",
@@ -2419,6 +2434,12 @@
     "deletePost": "Elimina post",
     "deleteConfirmMessage": "Sei sicuro di voler eliminare questo post? Questa azione non può essere annullata.",
     "cancel": "Annulla",
+    "lessLikeThis": "Mostra meno contenuti simili",
+    "lessLikeThisDone": "Ricevuto. Grazie per avercelo detto.",
+    "lessLikeThisUndo": "Annulla",
+    "lessLikeThisUndone": "Annullato. Il post ritorna quando il feed si aggiorna.",
+    "lessLikeThisFailed": "Impossibile salvare. Riprova.",
+    "lessLikeThisUndoFailed": "Impossibile annullare. Riprova.",
     "reportPost": "Segnala post",
     "copyLink": "Copia link",
     "muteUser": "Silenzia @{{username}}",
@@ -2724,6 +2745,7 @@
     "moreCollectionProducts": "Carica altro · {{title}}"
   },
   "memberships": {
+    "noReports": "Ancora nessuna segnalazione",
     "benefitRead": "Leggere i contenuti per i membri",
     "benefitDiscuss": "Partecipare alle discussioni",
     "benefitVote": "Votare nei sondaggi",
@@ -3022,7 +3044,6 @@
     "external": {
       "follow": "Segui",
       "following": "Seguito",
-      "requested": "Richiesto",
       "followFailed": "Impossibile seguire questo account"
     },
     "error": {
@@ -3091,6 +3112,10 @@
       "daysAgo": "{{count}} g fa"
     },
     "peopleCount": "{{formatted}} persone",
+    "person": {
+      "kind": "Persona",
+      "mentionedBy": "Menzionato da {{formatted}} persone"
+    },
     "postCount": "{{formatted}} post",
     "category": {
       "news": "Notizie",
@@ -3572,9 +3597,6 @@
       "signIn": "Accedi",
       "title": "Non perderti quello che succede",
       "subtitle": "Chi è su Mention lo scopre per primo."
-    },
-    "gate": {
-      "title": "Crea un account gratuito per vedere altro"
     }
   },
   "welcome": {
@@ -3626,6 +3648,19 @@
     "empty": {
       "title": "Ancora nessuna menzione privata",
       "subtitle": "Qui compariranno i post che solo tu e le persone menzionate potete vedere. Iniziane uno dall'editor scegliendo \"Menzione privata\"."
+    }
+  },
+  "trust": {
+    "explainer": {
+      "title": "Badge di fiducia",
+      "thisAccount": "Questo account ha guadagnato il {{score}}% di fiducia.",
+      "meaning": "Il badge mostra la reputazione che un account si è guadagnato: grazie al sostegno di persone fidate, essendo una persona reale verificata e aiutando a moderare.",
+      "scale": "Il badge mostra una percentuale dall'1% al 100% guadagnata con la reputazione. Più è alta, più il badge è blu.",
+      "notForSale": "Nessuno può comprare questo badge né riceverlo in regalo. Non è in vendita e lo staff non può assegnarlo. Riflette solo la reputazione guadagnata.",
+      "noBadge": "Nessun badge significa che non c'è ancora reputazione. Non è un segno di cattiva reputazione.",
+      "yourScore": "Per vedere la tua percentuale, guarda il badge accanto al tuo nome nel profilo oppure apri Fiducia in Informazioni. Sale man mano che guadagni reputazione.",
+      "earnTitle": "Cosa fa guadagnare reputazione",
+      "done": "Ho capito"
     }
   }
 }
