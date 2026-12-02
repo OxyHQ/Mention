@@ -158,8 +158,25 @@ for (const width of [1440, 390]) {
         },
       }),
     );
-    await context.route('**/billing/checkout/product-plan', (route) => {
+    await context.route('**/billing/mention-plus/checkout', (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (route.request().method() === 'GET') {
+        return route.fulfill({
+          headers,
+          json: {
+            termsVersion: 'fixture-terms',
+            renewalDates: { month: '2027-01-02T00:00:00.000Z', year: '2027-12-02T00:00:00.000Z' },
+          },
+        });
+      }
       starts++;
+      expect(route.request().postDataJSON().review).toEqual({
+        immediateStart: true,
+        termsVersion: 'fixture-terms',
+        amountMinorUnits: 599,
+        currency: 'USD',
+        renewalDate: '2027-01-02T00:00:00.000Z',
+      });
       return route.fulfill({
         headers,
         json: {
@@ -186,6 +203,11 @@ for (const width of [1440, 390]) {
     await sheet.evaluate((element) => element.setAttribute('data-preparation-probe', 'same-sheet'));
     await expect(sheet.getByRole('textbox', { name: 'Email address', exact: true })).toHaveCount(0);
     const continueButton = sheet.getByRole('button', { name: 'Continue', exact: true });
+    await expect(continueButton).toBeDisabled();
+    const immediateStart = sheet.getByRole('checkbox', { name: /I ask Mention to start Plus now/ });
+    await expect(immediateStart).not.toBeChecked();
+    await immediateStart.click();
+    await expect(continueButton).toBeEnabled();
     await expect(continueButton).toBeInViewport({ ratio: 1 });
     await expect
       .poll(() =>

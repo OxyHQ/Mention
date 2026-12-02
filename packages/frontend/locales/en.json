@@ -35,6 +35,20 @@
     "noReports": "New content reports will appear here for review."
   },
   "plus": {
+    "settings": {
+      "cancel": "Cancel subscription",
+      "renews": "Renews on {{date}}",
+      "canceled": "Cancellation scheduled. Plus ends on {{date}}.",
+      "status": "Payment needs attention.",
+      "noSubscription": "No standalone Plus subscription.",
+      "loadFailed": "Could not load your Plus subscription.",
+      "cancelFailed": "Could not cancel your subscription. Try again.",
+      "withdraw": "Withdraw from contract here",
+      "confirmWithdrawal": "Confirm withdrawal",
+      "withdrawalReceived": "Withdrawal received. Check your email for the acknowledgement.",
+      "withdrawalFailed": "Could not submit your withdrawal. Try again.",
+      "firstRenewal": "First renewal if you subscribe today: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "I ask Mention to start Plus now. I understand that if I withdraw within 14 days I pay for the days already used, and that I would lose my right of withdrawal if the service were fully provided within that time.",
+      "taxInclusiveSuffix": {
+        "month": "/ month, tax included",
+        "year": "/ year, tax included"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

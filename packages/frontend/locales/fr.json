@@ -35,6 +35,20 @@
     "noReports": "Les nouveaux signalements de contenu apparaîtront ici pour examen."
   },
   "plus": {
+    "settings": {
+      "cancel": "Résilier l’abonnement",
+      "renews": "Renouvellement le {{date}}",
+      "canceled": "Résiliation programmée. Plus prend fin le {{date}}.",
+      "status": "Le paiement nécessite votre attention.",
+      "noSubscription": "Aucun abonnement Plus individuel.",
+      "loadFailed": "Impossible de charger votre abonnement Plus.",
+      "cancelFailed": "Impossible de résilier votre abonnement. Réessayez.",
+      "withdraw": "Se rétracter du contrat ici",
+      "confirmWithdrawal": "Confirmer la rétractation",
+      "withdrawalReceived": "Rétractation reçue. Consultez votre e-mail pour l’accusé de réception.",
+      "withdrawalFailed": "Impossible d’envoyer la rétractation. Réessayez.",
+      "firstRenewal": "Premier renouvellement si vous vous abonnez aujourd’hui : {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Je demande à Mention d’activer Plus maintenant. Je comprends que si je me rétracte dans les 14 jours, je paierai les jours déjà utilisés, et que je perdrais mon droit de rétractation si le service était entièrement fourni dans ce délai.",
+      "taxInclusiveSuffix": {
+        "month": "/ mois, taxes incluses",
+        "year": "/ an, taxes incluses"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

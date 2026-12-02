@@ -35,6 +35,20 @@
     "noReports": "ستظهر هنا بلاغات المحتوى الجديدة لمراجعتها."
   },
   "plus": {
+    "settings": {
+      "cancel": "إلغاء الاشتراك",
+      "renews": "يتجدد في {{date}}",
+      "canceled": "تمت جدولة الإلغاء. ينتهي Plus في {{date}}.",
+      "status": "يرجى مراجعة الدفع.",
+      "noSubscription": "لا يوجد اشتراك مستقل في Plus.",
+      "loadFailed": "تعذّر تحميل اشتراك Plus.",
+      "cancelFailed": "تعذّر إلغاء الاشتراك. حاول مرة أخرى.",
+      "withdraw": "انسحب من العقد هنا",
+      "confirmWithdrawal": "تأكيد الانسحاب",
+      "withdrawalReceived": "تم استلام طلب الانسحاب. تحقق من بريدك الإلكتروني لاستلام التأكيد.",
+      "withdrawalFailed": "تعذّر إرسال طلب الانسحاب. حاول مرة أخرى.",
+      "firstRenewal": "أول تجديد إذا اشتركت اليوم: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "أطلب من Mention بدء Plus الآن. أفهم أنني إذا انسحبت خلال 14 يومًا فسأدفع مقابل الأيام التي استخدمت فيها الخدمة، وأنني سأفقد حقي في الانسحاب إذا قُدّمت الخدمة بالكامل خلال تلك المدة.",
+      "taxInclusiveSuffix": {
+        "month": "/ شهر، شامل الضريبة",
+        "year": "/ سنة، شامل الضريبة"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

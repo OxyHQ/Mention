@@ -212,6 +212,8 @@ export const viewerQueryKeys = {
       productId,
       capabilityKey,
     ] as const,
+  mentionPlusSubscriptions: (viewerId: ViewerId, sessionId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'mention-plus-subscriptions', sessionId] as const,
   mentionPersonalization: (
     viewerId: ViewerId,
     sessionId: string | null | undefined,

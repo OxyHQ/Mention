@@ -35,6 +35,20 @@
     "noReports": "Laporan konten baru akan muncul di sini untuk ditinjau."
   },
   "plus": {
+    "settings": {
+      "cancel": "Batalkan langganan",
+      "renews": "Diperpanjang pada {{date}}",
+      "canceled": "Pembatalan dijadwalkan. Plus berakhir pada {{date}}.",
+      "status": "Pembayaran perlu diperiksa.",
+      "noSubscription": "Tidak ada langganan Plus mandiri.",
+      "loadFailed": "Langganan Plus gagal dimuat.",
+      "cancelFailed": "Langganan gagal dibatalkan. Coba lagi.",
+      "withdraw": "Tarik diri dari kontrak di sini",
+      "confirmWithdrawal": "Konfirmasi penarikan diri",
+      "withdrawalReceived": "Permintaan penarikan diri diterima. Periksa email untuk tanda terima.",
+      "withdrawalFailed": "Permintaan penarikan diri gagal dikirim. Coba lagi.",
+      "firstRenewal": "Perpanjangan pertama jika berlangganan hari ini: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Saya meminta Mention untuk memulai Plus sekarang. Saya memahami bahwa jika saya menarik diri dalam 14 hari, saya akan membayar untuk hari-hari penggunaan layanan, dan bahwa saya akan kehilangan hak penarikan diri jika layanan telah diberikan sepenuhnya dalam periode tersebut.",
+      "taxInclusiveSuffix": {
+        "month": "/ bulan, termasuk pajak",
+        "year": "/ tahun, termasuk pajak"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"

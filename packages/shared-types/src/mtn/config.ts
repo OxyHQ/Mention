@@ -1570,8 +1570,7 @@ export const MtnConfig = {
   promotion: {
     /**
      * Off switch for the whole feature: no purchase, no delivery, no ledger
-     * writes. Off until the payment capability, the merchant and the prices
-     * are approved.
+     * writes. Mention has no paid advertising.
      */
     enabled: false,
     /**

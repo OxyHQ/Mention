@@ -35,6 +35,20 @@
     "noReports": "Le nuove segnalazioni di contenuti da esaminare appariranno qui."
   },
   "plus": {
+    "settings": {
+      "cancel": "Annulla abbonamento",
+      "renews": "Si rinnova il {{date}}",
+      "canceled": "Disdetta programmata. Plus termina il {{date}}.",
+      "status": "Il pagamento richiede attenzione.",
+      "noSubscription": "Nessun abbonamento Plus autonomo.",
+      "loadFailed": "Impossibile caricare il tuo abbonamento Plus.",
+      "cancelFailed": "Impossibile annullare l’abbonamento. Riprova.",
+      "withdraw": "Recedi dal contratto qui",
+      "confirmWithdrawal": "Conferma il recesso",
+      "withdrawalReceived": "Recesso ricevuto. Controlla la tua e-mail per la conferma.",
+      "withdrawalFailed": "Impossibile inviare il recesso. Riprova.",
+      "firstRenewal": "Primo rinnovo se ti abboni oggi: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Chiedo a Mention di attivare Plus ora. Comprendo che, se recedo entro 14 giorni, pagherò per i giorni già utilizzati e che perderei il diritto di recesso se il servizio fosse interamente prestato entro tale termine.",
+      "taxInclusiveSuffix": {
+        "month": "/ mese, imposte incluse",
+        "year": "/ anno, imposte incluse"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
