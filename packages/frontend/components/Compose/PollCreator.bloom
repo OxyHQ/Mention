@@ -2,6 +2,7 @@ import { InputGroup, InputGroupAddon } from "@/components/common/LazyInputGroup"
 import { DEFAULT_POLL_DURATION_DAYS, POLL_DURATION_CHOICES_DAYS } from "@/utils/composeContent"
 import { Card } from "@oxy.so/bloom/card"
 import { Textarea } from "@oxy.so/bloom/textarea"
+import { setTimeout } from "js"
 import { StyleSheet, type StyleProp, type ViewStyle, type TextInputInstance } from "react-native"
 
 private let styles = StyleSheet.create(pollCreator: { padding: 12, marginTop: 12, marginRight: 12 })
@@ -159,13 +160,10 @@ public struct PollCreator: View {
       .foregroundStyle(.textTertiary)
     }
     .task(id: autoFocus) {
-      if autoFocus {
-        Task
-        .run { _ in
-          try await sleep(for: .milliseconds(50))
-          pollTitleInputRef.value?.focus()
-        }
-      }
+      // A plain timer, as the .tsx had: `sleep` would make the language's Concurrency module
+      // shared by two lazy chunks (this composer and the settings dialog), which hoists it into
+      // the boot chunk.
+      if autoFocus { setTimeout({ pollTitleInputRef.value?.focus() }, 50) }
     }
   }
 }
