@@ -6,48 +6,11 @@ import VideosIsland
 /// here, beside its readers: a key declared in another file of the module is not in scope yet.
 public let feedMode = EnvironmentKey("feedMode", default: FeedMode.api)
 
-/// What copies a text to the clipboard: the host gives Android's (React Native's `expo-clipboard`).
-public let copyText = EnvironmentKey("copyText", default: { (text: String) -> Void in })
-
-/// The header's menu button (React Native's `MentionHomeHeader`): ☰, or ✕ while the drawer is open.
-let menuGlyph: Glyph = .menuLine
-let closeGlyph: Glyph = .close
-
-/// RiLinkM, the glyph of React Native's "Copy link" (`postMenuActions`).
-let copyLinkGlyph: Glyph = .linkM
-
-/// A post's ⋯ menu (React Native's `PostMenuContent` in Bloom's `DropdownMenu`, a sheet on a phone)
-/// as a signed-out reader has it: "Copy link", the post's permalink (`postPermalink`). Open while
-/// `postId` is a post's.
-struct PostMenu: View {
-  let postId: String?
-  let onClose: () -> Void
-  @Environment(\.copyText) private var copy
-
-  var body: some View {
-    Menu(Text("")) {
-      Item("Copy link").icon(copyLinkGlyph).onPress {
-        if let id = postId { copy("https://mention.org/p/\(id)") }
-      }
-    }
-    .menuStyle(.dropdown)
-    .presented(Binding(get: postId != none, set: { open in
-      if !open { onClose() }
-    }))
-  }
-}
-
-/// Whether the logo takes the action tone (React Native's `MentionNavigationLogo` in an explicit
-/// dark mode); else the text colour. The host sets it from the reader's appearance.
-public let logoAction = EnvironmentKey("logoAction", default: false)
-
 /// Home: the feed, a page at a time, the next one read when the end is near. Mention's API rows
 /// are rebuilt from the items as the reader opens a warning or reveals a picture.
 struct HomeScreen: View {
   @Environment(\.feedMode) private var mode
   @Environment(\.openURL) private var openURL
-  @Environment(\.logoAction) private var logoAction
-  @Environment(\.sidebar) private var sidebar
   /// The fixture's rows (a bench build).
   @State private var posts: [FeedPost] = []
   /// The API's items, and when they were read (their ages).
@@ -58,8 +21,6 @@ struct HomeScreen: View {
   @State private var next: String? = none
   @State private var ended: Bool = false
   @State private var loading: Bool = false
-  /// The post whose ⋯ menu is open.
-  @State private var menuFor: String? = none
 
   func load() async {
     if ended || loading { return }
@@ -104,7 +65,8 @@ struct HomeScreen: View {
   func handle(_ intent: FeedIntent) {
     let kind = intent.kind
     if kind == "open" || kind == "quote" {
-      push(Route.p(id: intent.postId))
+      // A post opens on mention.org until NavigationStack pushes on Kotlin (Bloom #1287).
+      openLink("/p/\(intent.postId)")
     } else if kind == "more" {
       Task { await load() }
     } else if kind == "warning" {
@@ -113,44 +75,16 @@ struct HomeScreen: View {
       reveal(intent.href)
     } else if kind == "link" {
       openLink(intent.href)
-    } else if kind == "menu" {
-      menuFor = intent.postId
     }
   }
 
-  /// Mention's home header (React Native's `MentionHomeHeader`): the menu and search circles, the
-  /// logo in the middle, and Ask Alia with the bell in one group.
   var body: some View {
-    ZStack {
-      FeedIsland(
-        posts: rows(),
-        header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For You")], active: "for_you"),
-        onIntent: { intent in handle(intent) },
-      )
-      PostMenu(postId: menuFor, onClose: { menuFor = none })
-    }
-    .task { await load() }
-    .header(
-      Header(MentionLogo(action: logoAction))
-        .titleAlign(.center)
-        .toolbarLeading {
-          if sidebar.isAvailable {
-            Button(Icon(sidebar.isOpen ? closeGlyph : menuGlyph)).label("Navigation menu").onPress { sidebar.toggle() }
-          }
-          ButtonGroup {
-            Button(Icon(.search)).label("Search").onPress { push(Route.search(query: none)) }
-          }
-        }
-        .toolbar {
-          ButtonGroup {
-            Button(HStack(spacing: .xs) {
-              Icon("agentAvatar")
-              Text("Ask Alia")
-            }).onPress { openLink("/alia") }
-            Button(Icon(.notification3)).label("Notifications").onPress { push(Route.notifications) }
-          }
-        },
+    FeedIsland(
+      posts: rows(),
+      header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For You")], active: "for_you"),
+      onIntent: { intent in handle(intent) },
     )
+    .task { await load() }
   }
 }
 
@@ -159,14 +93,11 @@ struct PostScreen: View {
   let id: String
   @Environment(\.feedMode) private var mode
   @State private var page: PostPage? = none
-  /// The post whose ⋯ menu is open.
-  @State private var menuFor: String? = none
+  @Environment(\.openURL) private var openURL
 
   func handle(_ intent: FeedIntent) {
     if intent.kind == "open" && intent.postId != id {
-      push(Route.p(id: intent.postId))
-    } else if intent.kind == "menu" {
-      menuFor = intent.postId
+      if let url = URL(string: "https://mention.org/p/\(intent.postId)") { openURL(url) }
     }
   }
 
@@ -177,7 +108,6 @@ struct PostScreen: View {
       } else {
         ProgressView()
       }
-      PostMenu(postId: menuFor, onClose: { menuFor = none })
     }
     .title("Post")
     .onBack { dismiss() }
@@ -211,24 +141,14 @@ struct SignedOutScreen: View {
 }
 
 /// Clips: `VideosIsland`'s `VideosReel` (the videos feed, read and paged by the reel itself); a
-/// reel's post opens on its own route.
+/// reel's post opens on mention.org until NavigationStack pushes on Kotlin (Bloom #1287).
 struct VideosScreen: View {
-  var body: some View {
-    VideosReel(onOpen: { id in push(Route.p(id: id)) })
-  }
-}
-
-/// Mention's mark in the header (React Native's `MentionNavigationLogo`): the action tone where the
-/// reader's scheme is an explicit dark, the text colour otherwise.
-struct MentionLogo: View {
-  let action: Bool
+  @Environment(\.openURL) private var openURL
 
   var body: some View {
-    if action {
-      Icon("mentionLogo").foregroundStyle(.tertiary)
-    } else {
-      Icon("mentionLogo").foregroundStyle(.foreground)
-    }
+    VideosReel(onOpen: { id in
+      if let url = URL(string: "https://mention.org/p/\(id)") { openURL(url) }
+    })
   }
 }
 
@@ -253,52 +173,5 @@ struct ComingScreen: View {
     }
     .title(title)
     .onBack { dismiss() }
-  }
-}
-
-/// The drawer's foot for a signed-out reader (React Native's `MentionSidebar` footer): the compose
-/// action, a circle stretched to the drawer's width in the navigation's colours (the logo's), then
-/// "Create account" and "Sign in". Each closes the drawer first.
-struct SidebarFooter: View {
-  @Environment(\.sidebar) private var sidebar
-  @Environment(\.logoAction) private var logoAction
-
-  var body: some View {
-    VStack(spacing: .md) {
-      if logoAction {
-        FAB {
-          Icon(composeGlyph)
-          Text("New Post")
-        }
-        .shape(.circle)
-        .size(.md)
-        .background(.tertiary)
-        .foregroundStyle(.onTertiary)
-        .label("New Post")
-        .frame(width: .full)
-        .onPress { go(Route.compose) }
-      } else {
-        FAB {
-          Icon(composeGlyph)
-          Text("New Post")
-        }
-        .shape(.circle)
-        .size(.md)
-        .background(.foreground)
-        .foregroundStyle(.background)
-        .label("New Post")
-        .frame(width: .full)
-        .onPress { go(Route.compose) }
-      }
-      VStack(spacing: .sm) {
-        Button("Create account").onPress { go(Route.signIn) }.tint(.accent).frame(width: .full)
-        Button("Sign in").onPress { go(Route.signIn) }.buttonStyle(.plain).tint(.neutral).frame(width: .full)
-      }
-    }
-  }
-
-  func go(_ route: Route) {
-    sidebar.close()
-    push(route)
   }
 }

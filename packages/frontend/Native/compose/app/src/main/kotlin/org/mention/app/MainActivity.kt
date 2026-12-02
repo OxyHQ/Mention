@@ -9,29 +9,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
-import bloom.mention.mentionnative.FeedMode
 import bloom.mention.mentionnative.MentionApp
-import bloom.mention.mentionnative.copyText
-import bloom.mention.mentionnative.feedMode
-import bloom.mention.mentionnative.logoAction
-import so.oxy.bloom.ui.AppGlyphs
 import so.oxy.bloom.ui.BloomPresets
 import so.oxy.bloom.ui.BloomThemeProvider
-import so.oxy.bloom.ui.Navigation
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
-    // A bench build (the fixture in its assets) reads the fixture and nothing else; any other build
-    // reads Mention's API.
-    val mode = if (BenchNetwork.install(this)) FeedMode.fixture else FeedMode.api
-    AppGlyphs.register("mentionLogo", MentionLogo)
     keepAppearance(intent)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
-    // A mention.org link (or `mention://`) that started the app opens its screen as the app starts.
-    if (savedInstanceState == null) intent?.data?.let { Navigation.open(it) }
     setContent {
       val look = Appearance.read(this)
       val dark = look.dark ?: isSystemInDarkTheme()
@@ -40,27 +27,12 @@ class MainActivity : ComponentActivity() {
       // are that fill, and every lens samples it. A sheet keeps the theme's background, as Bloom's
       // sheets draw on it.
       val page = palette?.card?.let { mapOf("page" to (it.toArgb().toLong() and 0xFFFFFFFFL)) }
-      BloomThemeProvider(preset = look.preset, dark = dark, colors = page) {
-        CompositionLocalProvider(
-          feedMode.local provides mode,
-          // React Native's `MentionNavigationLogo`: the action tone in an explicit dark mode.
-          logoAction.local provides (look.dark == true),
-          // React Native's `Clipboard.setStringAsync`: the post menu's "Copy link".
-          copyText.local provides { text: String -> copy(text) },
-        ) { MentionApp() }
-      }
+      BloomThemeProvider(preset = look.preset, dark = dark, colors = page) { MentionApp() }
     }
-  }
-
-  private fun copy(text: String) {
-    val clipboard = getSystemService(android.content.ClipboardManager::class.java) ?: return
-    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Mention", text))
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    // A link while the app runs: its screen over the one in front.
-    intent.data?.let { Navigation.open(it) }
     if (keepAppearance(intent)) recreate()
   }
 

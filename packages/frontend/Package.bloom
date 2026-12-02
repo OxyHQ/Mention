@@ -15,8 +15,6 @@ let package = Package(
     build: 2002000,
     displayName: "Mention",
     schemes: ["mention"],
-    // App Links: mention.org's addresses open here (assetlinks.json lists the app's IDs).
-    links: ["mention.org", "www.mention.org"],
     icon: "assets/images/mention-icon.png",
     // Android's adaptive icon: app.config's `android.adaptiveIcon` layers, one source for every
     // Android build (Bloom scales each to the launcher's densities).
