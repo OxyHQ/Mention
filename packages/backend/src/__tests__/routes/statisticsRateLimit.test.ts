@@ -81,6 +81,9 @@ vi.mock('../../controllers/statistics.controller', () => ({
   getEngagementRatios: ok,
   getWeeklySummary: ok,
 }));
+vi.mock('../../controllers/statisticsActivity.controller', () => ({
+  getAccountActivity: ok,
+}));
 
 import statisticsRoutes, { publicStatisticsRouter } from '../../routes/statistics.routes';
 

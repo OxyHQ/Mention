@@ -210,7 +210,8 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
     retentionSeconds: FEED_INTERACTION_RETENTION_SECONDS,
     reason:
       'Ranking-feedback telemetry, kept for ninety days. ' +
-      'The only reader (`evalFeedQuality`) bounds its own `createdAt >= since`.',
+      'Its readers (`evalFeedQuality`, the statistics reach and activity ' +
+      'windows) bound their own `createdAt` range to this retention.',
   },
   {
     table: mcpAuthCodes,
