@@ -28,7 +28,7 @@ struct ProfileSongButton: View {
   var body: some View {
     ZStack {
       if loading {
-        ProgressView().foreground(.onPrimary)
+        ProgressView()
       } else {
         Icon(playing ? .pauseFill : .playFill).size(.sm).foreground(.onPrimary)
       }
@@ -165,7 +165,6 @@ struct ProfilePodcast: View {
           )
           .font("11")
           .weight(.semibold)
-          .tracking(.wide)
           .foreground(.muted)
           if let author = show.author {
             if !author.isEmpty {
