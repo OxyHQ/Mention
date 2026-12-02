@@ -61,6 +61,7 @@ export const SETTINGS_COLUMN_BY_PATH: Readonly<Record<string, WritableColumn>> =
   'appearance.postTextExpand': 'appearancePostTextExpand',
   'appearance.postReadMoreAction': 'appearancePostReadMoreAction',
   'appearance.collapseLongBio': 'appearanceCollapseLongBio',
+  'appearance.goldReputationCheck': 'appearanceGoldReputationCheck',
 
   profileHeaderImage: 'profileHeaderImage',
   fediversePreferredLanguage: 'fediversePreferredLanguage',
@@ -372,6 +373,7 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
       postTextExpand: row.appearancePostTextExpand,
       postReadMoreAction: row.appearancePostReadMoreAction,
       collapseLongBio: row.appearanceCollapseLongBio,
+      goldReputationCheck: row.appearanceGoldReputationCheck ?? undefined,
     },
     ...(row.profileHeaderImage ? { profileHeaderImage: row.profileHeaderImage } : {}),
     privacy: {

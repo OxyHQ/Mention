@@ -109,6 +109,9 @@ jest.mock('@/components/settings/RowIcon.bloom', () => {
 jest.mock('@/components/Fediverse/FediverseInfoDialog', () => ({ showFediverseInfo: jest.fn() }));
 jest.mock('@/components/Trust/TrustInfoDialog', () => ({ showTrustInfo: jest.fn() }));
 jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
+jest.mock('@/hooks/useReputationCheck', () => ({
+  useReputationCheck: () => ({ data: undefined, isError: false }),
+}));
 jest.mock('@/components/Profile/ProfileUnavailable', () => ({
   ProfileUnavailable: 'ProfileUnavailable',
 }));

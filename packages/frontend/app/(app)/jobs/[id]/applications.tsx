@@ -134,14 +134,14 @@ export default function JobApplicationsScreen() {
   // the bottom bar.
   const renderEmpty = () => {
     if (forbidden) {
-      return (
-        <View className="items-center justify-center px-8 py-16">
-          <Text className="text-muted-foreground text-base text-center">
-            {t('jobs.applications.forbidden', {
-              defaultValue: "Only this job's operators can view applications",
-            })}
-          </Text>
-        </View>
+      return toElement(
+        EmptyState({
+          title: t('jobs.applications.forbidden', {
+            defaultValue: "Only this job's operators can view applications",
+          }),
+          illustration: 'access',
+          containerStyle: { paddingTop: 40 },
+        }),
       );
     }
     if (applicationsQuery.isPending) return <ListSkeleton />;

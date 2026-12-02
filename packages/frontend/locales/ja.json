@@ -35,6 +35,20 @@
     "noReports": "確認が必要な新しいコンテンツの報告がここに表示されます。"
   },
   "plus": {
+    "settings": {
+      "cancel": "サブスクリプションを解約",
+      "renews": "{{date}}に更新",
+      "canceled": "解約を予約しました。Plusは{{date}}に終了します。",
+      "status": "お支払いをご確認ください。",
+      "noSubscription": "Plus単体のサブスクリプションはありません。",
+      "loadFailed": "Plusのサブスクリプションを読み込めませんでした。",
+      "cancelFailed": "サブスクリプションを解約できませんでした。もう一度お試しください。",
+      "withdraw": "ここで契約を撤回する",
+      "confirmWithdrawal": "契約の撤回を確定する",
+      "withdrawalReceived": "契約の撤回を受け付けました。受領確認はメールでご確認ください。",
+      "withdrawalFailed": "撤回を送信できませんでした。もう一度お試しください。",
+      "firstRenewal": "本日登録した場合の初回更新日：{{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "MentionにPlusを今すぐ開始するよう求めます。14日以内に契約を撤回した場合は利用済みの日数分を支払い、その期間内にサービスが完全に提供された場合は撤回権を失うことを理解しています。",
+      "taxInclusiveSuffix": {
+        "month": "／月（税込）",
+        "year": "／年（税込）"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus を見る",
+    "benefitSchedule": "投稿を予約する",
+    "benefitEdit": "投稿を作成から24時間以内に編集",
+    "freeBenefitEdit": "投稿を作成から30分以内に編集",
+    "benefitVideo": "最長20分、最大1080pの動画をアップロード",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "続きを書く",
     "draftPreviewThread": "このスレッドの最初の投稿（ほか{{count}}件）",
     "schedule": {
+      "requiresPlus": "投稿の予約には Mention Plus が必要です。",
       "a11y": "この投稿を予約する",
       "now": "今すぐ",
       "chipA11y": "{{time}}に予約済み。タップして変更します。",
@@ -643,6 +668,7 @@
       "title": "投稿を編集",
       "loading": "投稿を読み込み中...",
       "loadFailed": "投稿を読み込めませんでした",
+      "plusEditingNotice": "投稿を編集中です。作成から24時間以内に変更を保存してください。",
       "loadForEditFailed": "編集する投稿を読み込めませんでした",
       "notFound": "投稿が見つかりません"
     },
@@ -699,6 +725,8 @@
     "expand": "全画面のエディターを開く"
   },
   "post": {
+    "loadFailed": "投稿を読み込めませんでした",
+    "notFound": "投稿が見つかりません",
     "restrictedNotice": "この投稿はモデレーションにより制限されています。他のユーザーには表示されません。",
     "threadPosition": "スレッド内の投稿 {{index}} / {{total}}",
     "viewConversation": "会話を見る",
@@ -803,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "エラーの詳細をコピー",
+      "exhausted": "エラーが続いています。アプリを閉じてから開き直してください。",
       "title": "問題が発生しました",
       "message": "ご不便をおかけして申し訳ありません。もう一度お試しください。",
       "retry": "再試行"
@@ -918,9 +948,11 @@
     "processing": "処理中..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "評判に基づく認証済み · Plus 加入者"
+    },
     "editProfile": "プロフィールを編集",
     "followsYou": "あなたをフォローしています",
-    "movedTo": "このアカウントは @{{handle}} に移転しました",
     "tabs": {
       "posts": "投稿",
       "replies": "返信",
@@ -1010,8 +1042,9 @@
       "subscribe": "@{{handle}}の新しい投稿を通知する",
       "unsubscribe": "@{{handle}}の新しい投稿の通知を停止する",
       "messageInAllo": "Allo で @{{handle}} にメッセージを送る",
-      "openOnInstance": "@{{handle}}をホームインスタンスで開く",
-      "share": "@{{handle}}のプロフィールを共有",
+      "openOnInstance": "{{domain}} で表示",
+      "share": "共有…",
+      "copyLinkFailed": "リンクをコピーできませんでした",
       "more": "@{{handle}}のその他の操作",
       "askAlia": "@{{handle}} についてAliaに聞く"
     },
@@ -1024,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "動画はまだありません"
+        "title": "動画はまだありません",
+        "subtitle": "このアカウントが共有した動画がここに表示されます。"
       }
     },
     "bio": {
@@ -1036,10 +1070,12 @@
     "blockUser": "@{{username}}をブロック",
     "blocked": "@{{username}}をブロックしました",
     "feeds": {
-      "empty": "フィードはまだありません"
+      "empty": "フィードはまだありません",
+      "emptyDescription": "このアカウントが公開したフィードがここに表示されます。"
     },
     "lists": {
-      "empty": "リストはまだありません"
+      "empty": "リストはまだありません",
+      "emptyDescription": "このアカウントが作成した公開リストがここに表示されます。"
     },
     "moreOptions": "@{{username}}のオプション",
     "muteFailed": "ユーザーをミュートできませんでした",
@@ -1051,7 +1087,8 @@
     },
     "reportUser": "報告",
     "starterPacks": {
-      "empty": "スターターパックはまだありません"
+      "empty": "スターターパックはまだありません",
+      "emptyDescription": "このアカウントが共有したスターターパックがここに表示されます。"
     },
     "signInRequired": "サインインしてプロフィールを表示",
     "signInRequiredDesc": "サインインすると、投稿・返信・保存した項目がここに表示されます。",
@@ -1061,7 +1098,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "この組織の募集中の求人がここに表示されます。"
     },
     "experience": {
       "noOrganizations": "一致する組織はありません",
@@ -1072,6 +1110,7 @@
       "emptyOwner": "役職を追加して、これまでの経歴を共有しましょう。",
       "emptyVisitor": "このユーザーはまだ職歴を追加していません。",
       "loadError": "職歴を読み込めませんでした。もう一度お試しください。",
+      "loadErrorTitle": "職歴を表示できません",
       "saveError": "変更を保存できませんでした。もう一度お試しください。",
       "deleteError": "この職歴を削除できませんでした。もう一度お試しください。",
       "present": "現在",
@@ -1173,6 +1212,7 @@
     "signOut": "ログアウト",
     "signOutMessage": "ログアウトしてもよろしいですか？",
     "aboutMention": {
+      "legal": "法的情報",
       "version": "バージョン {{version}}",
       "build": "ビルド",
       "buildVersion": "ビルド情報は利用できません",
@@ -1363,6 +1403,10 @@
       "title": "カラーモード"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "金色の認証チェック",
+        "description": "Mention Plus に加入している間、評判に基づく認証チェックを金色で表示します。"
+      },
       "postTextLength": {
         "default": "標準",
         "more": "多め",
@@ -1544,6 +1588,11 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "コピーしました",
+    "legal": {
+      "terms": "利用規約",
+      "privacy": "プライバシーポリシー"
+    },
     "remove": "削除",
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",
@@ -1717,8 +1766,7 @@
   },
   "rightBar": {
     "about": "概要",
-    "privacy": "プライバシー",
-    "terms": "利用規約",
+    "oxyTerms": "Oxyの利用規約",
     "cookies": "クッキー"
   },
   "agora": {
@@ -2399,6 +2447,8 @@
     "title": "通知"
   },
   "poke": {
+    "action": "つつく",
+    "undoAction": "つついた操作を取り消す",
     "error": "つつけませんでした",
     "undoError": "つつきを取り消せませんでした",
     "sent": "つつきました！",
@@ -2729,6 +2779,7 @@
     "collections": "コレクション",
     "search": "Mercaria の商品を検索",
     "empty": "商品が見つかりません",
+    "profileEmptyDescription": "このショップが追加した商品やコレクションがここに表示されます。",
     "more": "さらに読み込む",
     "visitStore": "Mercaria でショップを開く",
     "shopUnavailable": "このショップは利用できません",
@@ -2853,6 +2904,8 @@
     "openClips": "クリップを開く",
     "reel": "動画",
     "upload": "動画をアップロード",
+    "freeUploadLimits": "最長3分、最大720pの動画をアップロードできます。",
+    "plusUploadLimits": "最長20分、最大1080pの動画をアップロードできます。",
     "uploadTitle": "動画のタイトル",
     "uploadDescription": "説明",
     "chooseFile": "動画ファイルを選択",
@@ -3591,6 +3644,9 @@
     "placeholder": "Mentionを検索"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "登録すると、Mentionの{{terms}}と{{privacy}}に同意したことになります。"
+    },
     "signIn": {
       "createAccount": "アカウントを作成",
       "valueProp": "ひとつのアカウントで、Mentionとフェディバース全体の人をフォローできます。",

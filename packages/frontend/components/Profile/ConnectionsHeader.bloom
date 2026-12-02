@@ -34,13 +34,19 @@ public struct ConnectionsHeader: View {
     !!data?.design?.displayName ? "\(data!.design.displayName) \(selected?.label ?? "")" : selected?.label
   // bloom: review: an optional interpolated as `?? ""`: JS printed `undefined` for it
   var body: some View {
-    Header(title)
-    .backLabel(String(localized: "common.back", defaultValue: "Back"))
-    .accessory(
-      Tabs(Binding(get: active, set: { tab in router.push("/@\(handle)/\(tab)") })) {
-        for tab in tabs { TabItem(tab.id, tab.label) }
-      }.style(.underline),
-    )
-    .inPage()
+    VStack {
+      Header(title)
+      .backLabel(String(localized: "common.back", defaultValue: "Back"))
+      .scrollEdge(.none)
+      .inPage()
+      ProfileTabBarRow(children:
+        Tabs(Binding(get: active, set: { tab in router.push("/@\(handle)/\(tab)") })) {
+          for tab in tabs { TabItem(tab.id, tab.label) }
+        }.style(.underline),
+      )
+    }
+    .background(.surfaceFill)
+    .frame(width: .full)
+    .testID("profile-connections-header")
   }
 }

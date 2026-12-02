@@ -86,6 +86,7 @@ public struct ComposeIdentityHeader: View {
         displayName: identity?.name?.displayName ?? "",
         handle: handle,
         trustScore: trustScoreOf(identity),
+        accountId: identity?.id,
       },
       authors: authors,
       avatarSource: identity?.avatar,

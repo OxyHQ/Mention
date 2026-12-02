@@ -35,6 +35,20 @@
     "noReports": "New content reports will appear here for review."
   },
   "plus": {
+    "settings": {
+      "cancel": "Cancel subscription",
+      "renews": "Renews on {{date}}",
+      "canceled": "Cancellation scheduled. Plus ends on {{date}}.",
+      "status": "Payment needs attention.",
+      "noSubscription": "No standalone Plus subscription.",
+      "loadFailed": "Could not load your Plus subscription.",
+      "cancelFailed": "Could not cancel your subscription. Try again.",
+      "withdraw": "Withdraw from contract here",
+      "confirmWithdrawal": "Confirm withdrawal",
+      "withdrawalReceived": "Withdrawal received. Check your email for the acknowledgement.",
+      "withdrawalFailed": "Could not submit your withdrawal. Try again.",
+      "firstRenewal": "First renewal if you subscribe today: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "I ask Mention to start Plus now. I understand that if I withdraw within 14 days I pay for the days already used, and that I would lose my right of withdrawal if the service were fully provided within that time.",
+      "taxInclusiveSuffix": {
+        "month": "/ month, tax included",
+        "year": "/ year, tax included"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "View Mention Plus",
+    "benefitSchedule": "Schedule posts",
+    "benefitEdit": "Edit posts for up to 24 hours",
+    "freeBenefitEdit": "Edit posts for up to 30 minutes",
+    "benefitVideo": "Upload videos up to 20 minutes and 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "Continue writing",
     "draftPreviewThread": "First post of {{count}} more in this thread",
     "schedule": {
+      "requiresPlus": "Scheduling posts requires Mention Plus.",
       "a11y": "Schedule this post",
       "now": "Now",
       "chipA11y": "Scheduled for {{time}}. Tap to change.",
@@ -641,6 +666,7 @@
     },
     "edit": {
       "title": "Edit post",
+      "plusEditingNotice": "Editing post. Save your changes within 24 hours of creation.",
       "loading": "Loading post...",
       "loadFailed": "Failed to load post",
       "loadForEditFailed": "Failed to load post for editing",
@@ -699,6 +725,8 @@
     "expand": "Open full composer"
   },
   "post": {
+    "loadFailed": "Failed to load post",
+    "notFound": "Post not found",
     "restrictedNotice": "This post was restricted by moderation. Other people can’t see it.",
     "threadPosition": "Post {{index}} of {{total}} in thread",
     "viewConversation": "View conversation",
@@ -803,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copy error details",
+      "exhausted": "This keeps failing. Close and reopen the app.",
       "title": "Oops! Something went wrong",
       "message": "We apologize for the inconvenience. Please try again.",
       "retry": "Retry"
@@ -918,9 +948,11 @@
     "processing": "Processing..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Verified by reputation · Plus subscriber"
+    },
     "editProfile": "Edit Profile",
     "followsYou": "Follows you",
-    "movedTo": "This account has moved to @{{handle}}",
     "tabs": {
       "posts": "Posts",
       "replies": "Replies",
@@ -1010,8 +1042,9 @@
       "subscribe": "Notify me about new posts from @{{handle}}",
       "unsubscribe": "Stop notifying me about new posts from @{{handle}}",
       "messageInAllo": "Message @{{handle}} in Allo",
-      "openOnInstance": "Open @{{handle}} on their home instance",
-      "share": "Share @{{handle}}'s profile",
+      "openOnInstance": "View on {{domain}}",
+      "share": "Share…",
+      "copyLinkFailed": "Couldn't copy the link",
       "more": "More options for @{{handle}}",
       "askAlia": "Ask Alia about @{{handle}}"
     },
@@ -1024,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "No videos yet"
+        "title": "No videos yet",
+        "subtitle": "Videos shared by this account will appear here."
       }
     },
     "bio": {
@@ -1036,10 +1070,12 @@
     "blockUser": "Block @{{username}}",
     "blocked": "@{{username}} has been blocked",
     "feeds": {
-      "empty": "No feeds yet"
+      "empty": "No feeds yet",
+      "emptyDescription": "Feeds published by this account will appear here."
     },
     "lists": {
-      "empty": "No lists yet"
+      "empty": "No lists yet",
+      "emptyDescription": "Public lists created by this account will appear here."
     },
     "moreOptions": "Options for @{{username}}",
     "muteFailed": "Failed to mute user",
@@ -1051,7 +1087,8 @@
     },
     "reportUser": "Report",
     "starterPacks": {
-      "empty": "No starter packs yet"
+      "empty": "No starter packs yet",
+      "emptyDescription": "Starter packs shared by this account will appear here."
     },
     "signInRequired": "Sign in to see your profile",
     "signInRequiredDesc": "Your posts, replies and saved items live here once you sign in.",
@@ -1061,7 +1098,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Open roles from this organization will appear here."
     },
     "experience": {
       "noOrganizations": "No matching organizations",
@@ -1072,6 +1110,7 @@
       "emptyOwner": "Add your roles and share your professional journey.",
       "emptyVisitor": "This person hasn’t added any experience yet.",
       "loadError": "Experience could not be loaded. Please try again.",
+      "loadErrorTitle": "Experience unavailable",
       "saveError": "Your changes could not be saved. Please try again.",
       "deleteError": "This experience could not be deleted. Please try again.",
       "present": "Present",
@@ -1173,6 +1212,7 @@
     "signOut": "Sign out",
     "signOutMessage": "Are you sure you want to sign out?",
     "aboutMention": {
+      "legal": "Legal",
       "version": "Version {{version}}",
       "build": "Build",
       "buildVersion": "Build info not available",
@@ -1363,6 +1403,10 @@
       "title": "Color mode"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Gold reputation check",
+        "description": "Show your reputation check in gold while you have Mention Plus."
+      },
       "postTextLength": {
         "default": "Default",
         "more": "More",
@@ -1544,6 +1588,11 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Copied",
+    "legal": {
+      "terms": "Terms of Service",
+      "privacy": "Privacy Policy"
+    },
     "remove": "Remove",
     "tryAgain": "Try again",
     "loadMore": "Load more",
@@ -1717,8 +1766,7 @@
   },
   "rightBar": {
     "about": "About",
-    "privacy": "Privacy",
-    "terms": "Terms",
+    "oxyTerms": "Oxy Terms",
     "cookies": "Cookies"
   },
   "agora": {
@@ -2399,6 +2447,8 @@
     "title": "Notifications"
   },
   "poke": {
+    "action": "Poke",
+    "undoAction": "Unpoke",
     "error": "Failed to poke",
     "undoError": "Failed to undo poke",
     "sent": "Poked!",
@@ -2729,6 +2779,7 @@
     "collections": "Collections",
     "search": "Search Mercaria products",
     "empty": "No items found",
+    "profileEmptyDescription": "Products and collections added by this shop will appear here.",
     "more": "Load more",
     "visitStore": "Visit store on Mercaria",
     "shopUnavailable": "This shop is unavailable",
@@ -2872,6 +2923,8 @@
     "next": "Next video",
     "upload": "Upload video",
     "uploadTitle": "Video title",
+    "freeUploadLimits": "Upload videos up to 3 minutes and 720p.",
+    "plusUploadLimits": "Upload videos up to 20 minutes and 1080p.",
     "uploadDescription": "Description",
     "chooseFile": "Choose video file",
     "replaceFile": "Change video file",
@@ -3591,6 +3644,9 @@
     "placeholder": "Search Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "By signing up, you agree to Mention’s {{terms}} and {{privacy}}."
+    },
     "signIn": {
       "createAccount": "Create account",
       "valueProp": "Follow people on Mention and across the fediverse, from one account.",

@@ -35,6 +35,20 @@
     "noReports": "Neue Meldungen zu Inhalten erscheinen hier zur Prüfung."
   },
   "plus": {
+    "settings": {
+      "cancel": "Abo kündigen",
+      "renews": "Verlängerung am {{date}}",
+      "canceled": "Kündigung vorgemerkt. Plus endet am {{date}}.",
+      "status": "Die Zahlung erfordert deine Aufmerksamkeit.",
+      "noSubscription": "Kein eigenständiges Plus-Abo.",
+      "loadFailed": "Dein Plus-Abo konnte nicht geladen werden.",
+      "cancelFailed": "Dein Abo konnte nicht gekündigt werden. Versuche es erneut.",
+      "withdraw": "Vertrag hier widerrufen",
+      "confirmWithdrawal": "Widerruf bestätigen",
+      "withdrawalReceived": "Dein Widerruf ist eingegangen. Die Bestätigung findest du in deinen E-Mails.",
+      "withdrawalFailed": "Der Widerruf konnte nicht gesendet werden. Versuche es erneut.",
+      "firstRenewal": "Erste Verlängerung bei Abschluss heute: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Ich bitte Mention, Plus jetzt zu starten. Ich verstehe, dass ich bei einem Widerruf innerhalb von 14 Tagen für die bereits genutzten Tage zahle und dass mein Widerrufsrecht erlöschen würde, wenn die Leistung innerhalb dieser Zeit vollständig erbracht würde.",
+      "taxInclusiveSuffix": {
+        "month": "/ Monat, inkl. Steuern",
+        "year": "/ Jahr, inkl. Steuern"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus ansehen",
+    "benefitSchedule": "Beiträge planen",
+    "benefitEdit": "Beiträge bis zu 24 Stunden lang bearbeiten",
+    "freeBenefitEdit": "Beiträge bis zu 30 Minuten lang bearbeiten",
+    "benefitVideo": "Videos mit bis zu 20 Minuten Länge und 1080p hochladen",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "Weiterschreiben",
     "draftPreviewThread": "Erster Beitrag von {{count}} weiteren in diesem Thread",
     "schedule": {
+      "requiresPlus": "Zum Planen von Beiträgen ist Mention Plus erforderlich.",
       "a11y": "Diesen Beitrag planen",
       "now": "Jetzt",
       "chipA11y": "Geplant für {{time}}. Tippe, um das zu ändern.",
@@ -643,6 +668,7 @@
       "title": "Beitrag bearbeiten",
       "loading": "Beitrag wird geladen …",
       "loadFailed": "Beitrag konnte nicht geladen werden",
+      "plusEditingNotice": "Du bearbeitest einen Beitrag. Speichere deine Änderungen innerhalb von 24 Stunden nach der Erstellung.",
       "loadForEditFailed": "Beitrag konnte nicht zum Bearbeiten geladen werden",
       "notFound": "Beitrag nicht gefunden"
     },
@@ -699,6 +725,8 @@
     "expand": "Vollständigen Editor öffnen"
   },
   "post": {
+    "loadFailed": "Der Beitrag konnte nicht geladen werden",
+    "notFound": "Beitrag nicht gefunden",
     "restrictedNotice": "Die Moderation hat diesen Beitrag eingeschränkt. Andere können ihn nicht sehen.",
     "threadPosition": "Beitrag {{index}} von {{total}} im Thread",
     "viewConversation": "Unterhaltung ansehen",
@@ -803,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Fehlerdetails kopieren",
+      "exhausted": "Der Fehler tritt weiterhin auf. Schließe die App und öffne sie erneut.",
       "title": "Ups! Da ist etwas schiefgelaufen",
       "message": "Entschuldige die Unannehmlichkeiten. Bitte versuche es erneut.",
       "retry": "Erneut versuchen"
@@ -918,9 +948,11 @@
     "processing": "Wird verarbeitet …"
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Durch Reputation verifiziert · Plus-Abonnent"
+    },
     "editProfile": "Profil bearbeiten",
     "followsYou": "Folgt dir",
-    "movedTo": "Dieses Konto ist umgezogen zu @{{handle}}",
     "tabs": {
       "posts": "Beiträge",
       "replies": "Antworten",
@@ -1010,8 +1042,9 @@
       "subscribe": "Über neue Beiträge von @{{handle}} benachrichtigen",
       "unsubscribe": "Nicht mehr über neue Beiträge von @{{handle}} benachrichtigen",
       "messageInAllo": "@{{handle}} in Allo eine Nachricht senden",
-      "openOnInstance": "@{{handle}} auf der Heimatinstanz öffnen",
-      "share": "Profil von @{{handle}} teilen",
+      "openOnInstance": "Auf {{domain}} ansehen",
+      "share": "Teilen…",
+      "copyLinkFailed": "Link konnte nicht kopiert werden",
       "more": "Weitere Optionen für @{{handle}}",
       "askAlia": "Alia zu @{{handle}} fragen"
     },
@@ -1024,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Noch keine Videos"
+        "title": "Noch keine Videos",
+        "subtitle": "Hier erscheinen Videos, die dieses Konto teilt."
       }
     },
     "bio": {
@@ -1036,10 +1070,12 @@
     "blockUser": "@{{username}} blockieren",
     "blocked": "@{{username}} wurde blockiert",
     "feeds": {
-      "empty": "Noch keine Feeds"
+      "empty": "Noch keine Feeds",
+      "emptyDescription": "Hier erscheinen Feeds, die dieses Konto veröffentlicht."
     },
     "lists": {
-      "empty": "Noch keine Listen"
+      "empty": "Noch keine Listen",
+      "emptyDescription": "Hier erscheinen öffentliche Listen, die dieses Konto erstellt."
     },
     "moreOptions": "Optionen für @{{username}}",
     "muteFailed": "Nutzer konnte nicht stummgeschaltet werden",
@@ -1051,7 +1087,8 @@
     },
     "reportUser": "Melden",
     "starterPacks": {
-      "empty": "Noch keine Starter-Packs"
+      "empty": "Noch keine Starter-Packs",
+      "emptyDescription": "Hier erscheinen Starterpakete, die dieses Konto teilt."
     },
     "signInRequired": "Melde dich an, um dein Profil zu sehen",
     "signInRequiredDesc": "Deine Beiträge, Antworten und gespeicherten Elemente erscheinen hier, sobald du dich anmeldest.",
@@ -1061,7 +1098,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Hier erscheinen die offenen Stellen dieser Organisation."
     },
     "experience": {
       "noOrganizations": "Keine passenden Organisationen",
@@ -1072,6 +1110,7 @@
       "emptyOwner": "Füge deine Stellen hinzu und teile deinen beruflichen Werdegang.",
       "emptyVisitor": "Diese Person hat noch keine Berufserfahrung hinzugefügt.",
       "loadError": "Die Berufserfahrung konnte nicht geladen werden. Versuche es erneut.",
+      "loadErrorTitle": "Berufserfahrung nicht verfügbar",
       "saveError": "Deine Änderungen konnten nicht gespeichert werden. Versuche es erneut.",
       "deleteError": "Diese Berufserfahrung konnte nicht gelöscht werden. Versuche es erneut.",
       "present": "Heute",
@@ -1173,6 +1212,7 @@
     "signOut": "Abmelden",
     "signOutMessage": "Möchtest du dich wirklich abmelden?",
     "aboutMention": {
+      "legal": "Rechtliches",
       "version": "Version {{version}}",
       "build": "Build",
       "buildVersion": "Build-Infos nicht verfügbar",
@@ -1363,6 +1403,10 @@
       "title": "Farbmodus"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Goldenes Verifizierungshäkchen",
+        "description": "Zeige dein Reputationshäkchen in Gold, solange du Mention Plus hast."
+      },
       "postTextLength": {
         "default": "Standard",
         "more": "Mehr",
@@ -1544,6 +1588,11 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Kopiert",
+    "legal": {
+      "terms": "Nutzungsbedingungen",
+      "privacy": "Datenschutzerklärung"
+    },
     "remove": "Entfernen",
     "tryAgain": "Erneut versuchen",
     "loadMore": "Mehr laden",
@@ -1717,8 +1766,7 @@
   },
   "rightBar": {
     "about": "Über",
-    "privacy": "Datenschutz",
-    "terms": "AGB",
+    "oxyTerms": "Oxy-Nutzungsbedingungen",
     "cookies": "Cookies"
   },
   "agora": {
@@ -2399,6 +2447,8 @@
     "title": "Benachrichtigungen"
   },
   "poke": {
+    "action": "Anstupsen",
+    "undoAction": "Anstupsen rückgängig machen",
     "error": "Anstupsen fehlgeschlagen",
     "undoError": "Anstupser konnte nicht zurückgenommen werden",
     "sent": "Angestupst!",
@@ -2729,6 +2779,7 @@
     "collections": "Kollektionen",
     "search": "Mercaria-Produkte suchen",
     "empty": "Keine Artikel gefunden",
+    "profileEmptyDescription": "Hier erscheinen Produkte und Kollektionen, die dieser Shop hinzufügt.",
     "more": "Mehr laden",
     "visitStore": "Shop auf Mercaria besuchen",
     "shopUnavailable": "Dieser Shop ist nicht verfügbar",
@@ -2853,6 +2904,8 @@
     "openClips": "Clips öffnen",
     "reel": "Video",
     "upload": "Video hochladen",
+    "freeUploadLimits": "Lade Videos mit bis zu 3 Minuten Länge und 720p hoch.",
+    "plusUploadLimits": "Lade Videos mit bis zu 20 Minuten Länge und 1080p hoch.",
     "uploadTitle": "Videotitel",
     "uploadDescription": "Beschreibung",
     "chooseFile": "Videodatei auswählen",
@@ -3591,6 +3644,9 @@
     "placeholder": "Mention durchsuchen"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Mit deiner Registrierung akzeptierst du die {{terms}} und die {{privacy}} von Mention."
+    },
     "signIn": {
       "createAccount": "Konto erstellen",
       "valueProp": "Folge mit einem einzigen Konto Menschen auf Mention und im gesamten Fediverse.",

@@ -11,7 +11,7 @@ import {
   MENTION_JOB_SALARY_INTERVALS,
   MENTION_JOB_WORKPLACE_TYPES,
 } from "@mention/shared-types/job"
-import { TagField } from "@oxy.so/bloom/tag-field"
+import { TagField } from "@/components/common/LazyTagField"
 import { TextField as TSTextField, TextFieldInput } from "@oxy.so/bloom/text-field"
 
 // bloom: review: `Record<MentionJobWorkplaceType, string>` is a `[String: String]`: its keys are no longer checked

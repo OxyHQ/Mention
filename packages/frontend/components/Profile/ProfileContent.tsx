@@ -1,8 +1,8 @@
 import { memo, useCallback } from 'react';
-import { View, Text, type LayoutChangeEvent } from 'react-native';
+import { View, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
-import { ProfileActivityStats, ProfileStats } from './ProfileStats';
+import { ProfileStats } from './ProfileStats';
 import { useRouter } from '@/lib/navigation/router';
 import { ProfileMeta } from '@/Sources/MentionProfile/ProfileMeta.bloom';
 import { ProfileLinkChips } from './ProfileLinkChips';
@@ -45,7 +45,6 @@ export const ProfileContent = memo(function ProfileContent({
   onPostsPress,
   onRepostsPress,
   onRepliesPress,
-  onLayout,
 }: ProfileContentProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -67,17 +66,12 @@ export const ProfileContent = memo(function ProfileContent({
     collapseLongBio,
   );
 
-  const handleLayout = (event: LayoutChangeEvent) => {
-    onLayout?.(event.nativeEvent.layout.height);
-  };
-
   return (
     <View
       style={{
         paddingHorizontal: LAYOUT.DEFAULT_PADDING,
-        paddingBottom: LAYOUT.DEFAULT_PADDING,
+        paddingBottom: LAYOUT.SUMMARY_PADDING_BOTTOM,
       }}
-      onLayout={handleLayout}
     >
       {identity}
 
@@ -92,6 +86,12 @@ export const ProfileContent = memo(function ProfileContent({
           followingHref={followingHref}
           followersHref={followersHref}
           onPostsPress={onPostsPress}
+          boostsCount={profileData.boostsCount ?? 0}
+          repliesCount={profileData.repliesCount ?? 0}
+          reputationTotal={reputationTotal}
+          showReplies={showReplies}
+          onRepostsPress={onRepostsPress}
+          onRepliesPress={onRepliesPress}
         />
       )}
 
@@ -133,17 +133,6 @@ export const ProfileContent = memo(function ProfileContent({
           createdAt: showStats ? undefined : profileData.createdAt,
           onAboutPress: aboutHref ? openAbout : undefined,
         }),
-      )}
-
-      {showStats && (
-        <ProfileActivityStats
-          boostsCount={profileData.boostsCount ?? 0}
-          repliesCount={profileData.repliesCount ?? 0}
-          reputationTotal={reputationTotal}
-          showReplies={showReplies}
-          onRepostsPress={onRepostsPress}
-          onRepliesPress={onRepliesPress}
-        />
       )}
 
       {/* Profile media — SONG branch renders here, right after the profile meta, when

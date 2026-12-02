@@ -178,8 +178,9 @@ until the user reconnects Mention; no broader scope stands in for it.
 | `create-post`             | `POST /posts`                                                                       |
 | `create-thread`           | `POST /posts/thread` (no collaborators)                                             |
 | `update-post`             | `PUT /posts/:id`                                                                    |
+| `schedule-post`           | `PATCH /posts/:id/schedule`                                                         |
 | `move-post-to-lane`       | `PATCH /posts/:id/lane`                                                             |
-| `delete-post`             | `DELETE /posts/:id` (also cancels a draft or scheduled post)                        |
+| `delete-post`             | `DELETE /posts/:id`                                                                 |
 | `publish-post-now`        | `POST /posts/:id/publish`                                                           |
 | `pin-post` / `unpin-post` | `PATCH /posts/:id/settings` (`isPinned`)                                            |
 | `update-post-settings`    | `PATCH /posts/:id/settings` (reply permission, reply review, quotes, hidden counts) |
@@ -189,6 +190,15 @@ until the user reconnects Mention; no broader scope stands in for it.
 | `get-drafts`              | `GET /posts/drafts`                                                                 |
 | `get-scheduled-posts`     | `GET /posts/scheduled`                                                              |
 | `get-saved-posts`         | `GET /posts/saved`                                                                  |
+
+Use `schedule-post` with `id`, `status: "scheduled"`, and a future `scheduledFor`
+in ISO 8601 with a time zone to schedule an existing draft or move a scheduled
+post to a new time. Use `status: "draft"` and omit `scheduledFor` to return a
+scheduled post to drafts. The ID stays the same, and changes to a scheduled
+thread apply to the whole thread. The tool requires `social.posts.publish`.
+`get-scheduled-posts` shows the scheduled publish times.
+Run `.github/scripts/smoke-mcp.sh` with an Oxy-issued `MCP_SMOKE_ACCESS_TOKEN`
+in the environment to verify the authenticated tool schema on a deployment.
 
 Media for a post goes through `POST /posts/intent-media` (SSRF-safe URL fetch
 or inline base64), never Oxy `assetUpload` directly — MCP JWT callers have no

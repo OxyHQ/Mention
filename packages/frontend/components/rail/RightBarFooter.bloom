@@ -5,7 +5,6 @@
 private struct FooterLink: View {
   let label: String
   let url: String
-  @Environment(\.openURL) private var openURL
 
   var body: some View {
     Text(label)
@@ -14,7 +13,7 @@ private struct FooterLink: View {
     .padding(.trailing, .md)
     .padding(.bottom, .xs)
     .cursor(.pointer)
-    .onPress { if let link = URL(string: url) { openURL(link) } }
+    .link(url)
   }
 }
 
@@ -30,11 +29,15 @@ public struct RightBarFooter: View {
           url: "https://oxy.so/mention",
         )
         FooterLink(
-          label: String(localized: "rightBar.privacy", defaultValue: "Privacy"),
-          url: "https://oxy.so/company/transparency/policies/privacy",
+          label: String(localized: "common.legal.terms", defaultValue: "Terms of Service"),
+          url: "https://oxy.so/transparency/legal/mention-terms/",
         )
         FooterLink(
-          label: String(localized: "rightBar.terms", defaultValue: "Terms"),
+          label: String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"),
+          url: "https://oxy.so/transparency/legal/mention-privacy/",
+        )
+        FooterLink(
+          label: String(localized: "rightBar.oxyTerms", defaultValue: "Oxy Terms"),
           url: "https://oxy.so/company/transparency/policies/terms-of-service",
         )
         FooterLink(

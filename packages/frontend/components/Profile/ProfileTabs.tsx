@@ -1,11 +1,9 @@
 import type { AvatarIdentitySummary } from '@mention/shared-types';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import React, { lazy, memo, Suspense } from 'react';
-import { View, Text, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
-import { useTheme } from '@oxy.so/bloom/theme';
-import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Feed } from '@/components/Feed/index';
@@ -80,7 +78,6 @@ export const ProfileTabs = memo(function ProfileTabs({
   listContentContainerStyle,
   onProfileRefresh,
 }: ProfileTabsRuntimeProps) {
-  const theme = useTheme();
   const { t } = useTranslation();
   const { user } = useAuth();
 
@@ -113,18 +110,15 @@ export const ProfileTabs = memo(function ProfileTabs({
     return null;
   }
 
-  // Show private message for restricted profiles
   if (isPrivate && !isOwnProfile) {
-    return (
-      <View className="items-center justify-center p-8" style={{ minHeight: 200 }}>
-        <RiLockLine size="3xl" fill={theme.colors.textSecondary} style={{ marginBottom: 16 }} />
-        <Text className="text-foreground text-lg font-semibold text-center mb-2">
-          {t('profile.private.message', { defaultValue: 'This profile is private' })}
-        </Text>
-        <Text className="text-muted-foreground text-sm text-center">
-          {t('profile.private.subtext', { defaultValue: 'Follow this account to see their posts' })}
-        </Text>
-      </View>
+    return toElement(
+      EmptyState({
+        title: t('profile.private.message', { defaultValue: 'This profile is private' }),
+        subtitle: t('profile.private.subtext', {
+          defaultValue: 'Follow this account to see their posts',
+        }),
+        illustration: 'privacy',
+      }),
     );
   }
 
@@ -273,7 +267,7 @@ export const ProfileTabs = memo(function ProfileTabs({
         listLeadingComponent={pinnedPostElement}
         leadingPostId={pinnedPost?.id}
         leadingPending={canLoadPinnedPost && pinnedPostQuery.isPending}
-        contentContainerStyle={[listContentContainerStyle, { paddingBottom: 100 }]}
+        contentContainerStyle={listContentContainerStyle}
         onRefresh={refreshProfileSurface}
         reloadKey={feedReloadKey}
       />
@@ -297,7 +291,6 @@ export const ProfileTabs = memo(function ProfileTabs({
         listLeadingComponent={pinnedPostElement}
         leadingPostId={pinnedPost?.id}
         leadingPending={canLoadPinnedPost && pinnedPostQuery.isPending}
-        contentContainerStyle={{ paddingBottom: 100 }}
         onRefresh={refreshProfileSurface}
         reloadKey={feedReloadKey}
       />
@@ -392,8 +385,10 @@ const ProfileFeeds = memo(function ProfileFeeds({
     return toElement(
       EmptyState({
         title: t('profile.feeds.empty', { defaultValue: 'No feeds yet' }),
+        subtitle: t('profile.feeds.emptyDescription', {
+          defaultValue: 'Feeds published by this account will appear here.',
+        }),
         illustration: 'discover',
-        containerStyle: { minHeight: 200 },
       }),
     );
   }
@@ -504,8 +499,10 @@ const ProfileJobs = memo(function ProfileJobs({
         ? toElement(
             EmptyState({
               title: t('profile.jobs.empty', { defaultValue: 'No jobs yet' }),
+              subtitle: t('profile.jobs.emptyDescription', {
+                defaultValue: 'Open roles from this organization will appear here.',
+              }),
               illustration: 'work',
-              containerStyle: { minHeight: 200 },
             }),
           )
         : jobs.map((job) => toElement(OrganizationJobRow({ job }), job.id))}
@@ -570,8 +567,10 @@ const ProfileStarterPacks = memo(function ProfileStarterPacks({
     return toElement(
       EmptyState({
         title: t('profile.starterPacks.empty', { defaultValue: 'No starter packs yet' }),
+        subtitle: t('profile.starterPacks.emptyDescription', {
+          defaultValue: 'Starter packs shared by this account will appear here.',
+        }),
         illustration: 'collections',
-        containerStyle: { minHeight: 200 },
       }),
     );
   }
@@ -645,8 +644,10 @@ const ProfileLists = memo(function ProfileLists({
     return toElement(
       EmptyState({
         title: t('profile.lists.empty', { defaultValue: 'No lists yet' }),
+        subtitle: t('profile.lists.emptyDescription', {
+          defaultValue: 'Public lists created by this account will appear here.',
+        }),
         illustration: 'collections',
-        containerStyle: { minHeight: 200 },
       }),
     );
   }

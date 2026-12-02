@@ -1,4 +1,5 @@
 import CommerceSettingsPage from './pages/commerce';
+import PlusSettingsPage from './pages/plus';
 import { RiShoppingBag3Line } from '@oxy.so/bloom/icons/RiShoppingBag3Line';
 import { DeckSettingsPage } from './pages/deck.bloom';
 import { useTranslation } from 'react-i18next';
@@ -67,6 +68,10 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     account: {
       title: t('settings.account.manageAccount', { defaultValue: 'Account' }),
       content: toElement(Page0()),
+    },
+    plus: {
+      title: 'Plus',
+      content: <PlusSettingsPage />,
     },
     'edit-profile': {
       title: t('profile.editProfile'),
@@ -201,6 +206,12 @@ export function useMentionSettingsPages(): MentionSettingsPages {
           page: 'account',
           label: pages.account.title,
           icon: RiUserLine,
+        },
+        {
+          key: 'plus',
+          page: 'plus',
+          label: pages.plus.title,
+          icon: RiSparklingLine,
         },
         {
           key: 'edit-profile',
