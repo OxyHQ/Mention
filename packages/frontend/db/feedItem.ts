@@ -1,5 +1,6 @@
 import type { HydratedPost, HydratedPostSummary } from '@mention/shared-types';
 import type { FeedItem } from './schema';
+import type { PromotionPost } from '@/types/boost';
 
 type TransformOptions = {
   nestingDepth?: number;
@@ -78,10 +79,10 @@ const _allPostKeysHandled: [UnhandledPostKey] extends [never] ? true : Unhandled
 void _allPostKeysHandled;
 
 export function toFeedItem(
-  post: HydratedPost | HydratedPostSummary,
+  post: PromotionPost | HydratedPostSummary,
   options: TransformOptions = {},
 ): FeedItem {
-  const hydrated: HydratedPost = post;
+  const hydrated: PromotionPost = post;
   const mediaIds = post.attachments.media?.map((item) => item.id) ?? [];
   const nestingDepth = options.nestingDepth ?? 0;
   const canIncludeRelated = nestingDepth < MAX_RELATED_POST_DEPTH;
