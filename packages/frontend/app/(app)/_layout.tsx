@@ -40,6 +40,7 @@ import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
 import { SignInBanner } from '@/components/SignInBanner';
 import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate';
 import { BootMilestone } from '@/components/BootMilestone';
+import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { usePostEngagementPanels } from '@/components/Post/postEngagementPanels';
 import { postEngagementGroup } from '@/components/Post/postEngagementGroup';
@@ -58,6 +59,12 @@ function KeyboardShortcutsHost() {
 
 export default function AppLayout() {
   const { t } = useTranslation();
+  const panelErrorBoundary = {
+    onError: reportBoundaryError,
+    emptyState: {
+      illustration: toElement(EmptyStateArt({ name: 'unavailable', compact: true })),
+    },
+  };
   useDeckSync();
   const plus = useMentionPlusFeatures();
   const { selectTab } = useTabPager();
@@ -280,7 +287,7 @@ export default function AppLayout() {
                   visible: true,
                   // A screen that throws fails inside its panel, never the whole app;
                   // navigating to another route recovers it.
-                  errorBoundary: { resetKey: pathname, onError: reportBoundaryError },
+                  errorBoundary: { ...panelErrorBoundary, resetKey: pathname },
                   // The Expo child navigator keeps the same host across every layout mode,
                   // including the Deck entry link that opens the home route.
                   keepMounted: true,
@@ -308,7 +315,7 @@ export default function AppLayout() {
                 role: 'context',
                 visible: !deckOpen && !videoEngagementOpen,
                 keepMounted: onVideosRoute,
-                errorBoundary: { onError: reportBoundaryError },
+                errorBoundary: panelErrorBoundary,
                 sticky: true,
                 width: 350,
                 hideBelow: 990,
@@ -335,7 +342,7 @@ export default function AppLayout() {
                       id,
                       role: 'main',
                       visible: deckOpen && !(hasDefaultLeadingPanel && id === firstDeckId),
-                      errorBoundary: { onError: reportBoundaryError },
+                      errorBoundary: panelErrorBoundary,
                       width: panel.width,
                       appearance: panel.appearance,
                       colorPreset:

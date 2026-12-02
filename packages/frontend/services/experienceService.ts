@@ -3,7 +3,11 @@ import type { Experience, ExperienceInput } from '@clarity.surf/sdk/experience';
 import { CLARITY_API_URL } from '@/config';
 import { oxyServices } from '@/lib/oxyServices';
 
-const publicClarity = new ClarityClient({ baseUrl: CLARITY_API_URL });
+const publicClarity = new ClarityClient({
+  baseUrl: CLARITY_API_URL,
+  // The SDK calls its fetcher as a method. Browser fetch needs its global receiver.
+  fetch: (input, init) => globalThis.fetch(input, init),
+});
 const authenticatedClarity = clarityForOxySession(oxyServices, {
   baseUrl: CLARITY_API_URL,
   timeoutMs: 15_000,

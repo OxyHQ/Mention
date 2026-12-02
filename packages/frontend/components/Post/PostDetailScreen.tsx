@@ -1,7 +1,7 @@
 import { commerceService } from '@/services/commerceService';
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { View, Text, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
 import {
@@ -10,7 +10,6 @@ import {
   AccordionTrigger,
   AccordionContent,
 } from '@oxy.so/bloom/accordion';
-import { RiAlertLine } from '@oxy.so/bloom/icons/RiAlertLine';
 import { RiEqualizerLine } from '@oxy.so/bloom/icons/RiEqualizerLine';
 import { useRouter } from '@/lib/navigation/router';
 import { usePostReadAccess } from '@/hooks/usePostReadAccess';
@@ -38,7 +37,6 @@ import { presentSheet } from '@/utils/sheet';
 import { ReplyPreferencesSheet } from '@/components/ReplyPreferencesSheet.bloom';
 import type { FeedType, HydratedPost, Reply, FeedRepost as Boost } from '@mention/shared-types';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { insightsService } from '@/services/insightsService';
 import { feedService } from '@/services/feedService';
@@ -118,7 +116,6 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
   const revalidatePostById = usePostsStore((state) => state.revalidatePostById);
   const { user } = useAuth();
   const viewerId = user?.id;
-  const theme = useTheme();
   const { t } = useTranslation();
   const { treeView, sortOrder } = useThreadPreferences();
 
@@ -412,7 +409,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         loadContinuations(response);
         loadAncestors(response?.parentPostId);
       } catch {
-        if (!cancelled) setError('Failed to load post');
+        if (!cancelled) setError(t('post.loadFailed', { defaultValue: 'Failed to load post' }));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -649,16 +646,16 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
           description={t('seo.post.notFoundDescription')}
           robots="noindex,nofollow"
         />
-        <View className="flex-1 items-center justify-center px-8">
-          <RiAlertLine size="3xl" fill={theme.colors.error} />
-          <Text className="text-xl font-semibold mt-4 mb-2 text-foreground">Post Not Found</Text>
-          <Text className="text-base text-center leading-[22px] mb-6 text-muted-foreground">
-            {error || "The post you're looking for doesn't exist or has been deleted."}
-          </Text>
-          <Button size="lg" onPress={handleBack}>
-            Go Back
-          </Button>
-        </View>
+        {toElement(
+          EmptyState({
+            title: t('post.notFound', { defaultValue: 'Post not found' }),
+            subtitle: error || t('seo.post.notFoundDescription'),
+            illustration: 'notFound',
+            action: { label: t('common.goBack', { defaultValue: 'Go Back' }), onPress: handleBack },
+            containerStyle: { flex: 1, paddingVertical: 32 },
+            testID: 'post-not-found',
+          }),
+        )}
       </Screen>
     );
   }

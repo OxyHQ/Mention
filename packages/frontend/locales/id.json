@@ -725,6 +725,8 @@
     "expand": "Buka editor lengkap"
   },
   "post": {
+    "loadFailed": "Postingan gagal dimuat",
+    "notFound": "Postingan tidak ditemukan",
     "restrictedNotice": "Postingan ini dibatasi oleh moderasi. Orang lain tidak dapat melihatnya.",
     "threadPosition": "Postingan {{index}} dari {{total}} dalam utas",
     "viewConversation": "Lihat percakapan",
@@ -829,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Salin detail kesalahan",
+      "exhausted": "Kesalahan terus terjadi. Tutup lalu buka kembali aplikasi.",
       "title": "Ups! Terjadi kesalahan",
       "message": "Maaf atas ketidaknyamanannya. Silakan coba lagi.",
       "retry": "Coba lagi"
@@ -949,7 +953,6 @@
     },
     "editProfile": "Edit Profil",
     "followsYou": "Mengikutimu",
-    "movedTo": "Akun ini telah pindah ke @{{handle}}",
     "tabs": {
       "posts": "Postingan",
       "replies": "Balasan",
@@ -1039,8 +1042,9 @@
       "subscribe": "Beri tahu aku tentang postingan baru dari @{{handle}}",
       "unsubscribe": "Berhenti memberi tahu aku tentang postingan baru dari @{{handle}}",
       "messageInAllo": "Kirim pesan ke @{{handle}} di Allo",
-      "openOnInstance": "Buka @{{handle}} di instans asalnya",
-      "share": "Bagikan profil @{{handle}}",
+      "openOnInstance": "Lihat di {{domain}}",
+      "share": "Bagikan…",
+      "copyLinkFailed": "Tautan tidak dapat disalin",
       "more": "Opsi lain untuk @{{handle}}",
       "askAlia": "Tanya Alia tentang @{{handle}}"
     },
@@ -1053,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Belum ada video"
+        "title": "Belum ada video",
+        "subtitle": "Video yang dibagikan oleh akun ini akan muncul di sini."
       }
     },
     "bio": {
@@ -1065,10 +1070,12 @@
     "blockUser": "Blokir @{{username}}",
     "blocked": "@{{username}} telah diblokir",
     "feeds": {
-      "empty": "Belum ada feed"
+      "empty": "Belum ada feed",
+      "emptyDescription": "Umpan yang diterbitkan oleh akun ini akan muncul di sini."
     },
     "lists": {
-      "empty": "Belum ada daftar"
+      "empty": "Belum ada daftar",
+      "emptyDescription": "Daftar publik yang dibuat oleh akun ini akan muncul di sini."
     },
     "moreOptions": "Opsi untuk @{{username}}",
     "muteFailed": "Gagal membisukan pengguna",
@@ -1080,7 +1087,8 @@
     },
     "reportUser": "Laporkan",
     "starterPacks": {
-      "empty": "Belum ada paket awal"
+      "empty": "Belum ada paket awal",
+      "emptyDescription": "Paket awal yang dibagikan oleh akun ini akan muncul di sini."
     },
     "signInRequired": "Masuk untuk melihat profilmu",
     "signInRequiredDesc": "Postingan, balasan, dan item tersimpanmu akan muncul di sini setelah kamu masuk.",
@@ -1090,7 +1098,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Lowongan dari organisasi ini akan muncul di sini."
     },
     "experience": {
       "noOrganizations": "Tidak ada organisasi yang cocok",
@@ -1101,6 +1110,7 @@
       "emptyOwner": "Tambahkan jabatan dan bagikan perjalanan profesional Anda.",
       "emptyVisitor": "Orang ini belum menambahkan pengalaman.",
       "loadError": "Pengalaman tidak dapat dimuat. Coba lagi.",
+      "loadErrorTitle": "Pengalaman tidak tersedia",
       "saveError": "Perubahan tidak dapat disimpan. Coba lagi.",
       "deleteError": "Pengalaman ini tidak dapat dihapus. Coba lagi.",
       "present": "Sekarang",
@@ -1578,6 +1588,7 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Disalin",
     "legal": {
       "terms": "Ketentuan Layanan",
       "privacy": "Kebijakan Privasi"
@@ -2436,6 +2447,8 @@
     "title": "Notifikasi"
   },
   "poke": {
+    "action": "Colek",
+    "undoAction": "Batalkan colekan",
     "error": "Gagal mencolek",
     "undoError": "Gagal membatalkan colekan",
     "sent": "Tercolek!",
@@ -2766,6 +2779,7 @@
     "collections": "Koleksi",
     "search": "Cari produk Mercaria",
     "empty": "Tidak ada barang ditemukan",
+    "profileEmptyDescription": "Produk dan koleksi yang ditambahkan toko ini akan muncul di sini.",
     "more": "Muat lagi",
     "visitStore": "Kunjungi toko di Mercaria",
     "shopUnavailable": "Toko ini tidak tersedia",
@@ -3643,7 +3657,8 @@
     "banner": {
       "createAccount": "Buat akun",
       "signIn": "Masuk",
-      "title": "Jangan lewatkan apa yang sedang terjadi"
+      "title": "Jangan lewatkan apa yang sedang terjadi",
+      "subtitle": "Orang-orang di Mention yang pertama tahu."
     }
   },
   "welcome": {

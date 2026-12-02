@@ -109,7 +109,7 @@ import '../../../connectors/activitypub/inbox.service';
 import { parseInboundActivity } from '../../../connectors/activitypub/apSchemas';
 import { applyInboundMove, recordRemoteMove } from '../../../connectors/activitypub/move.service';
 import { actorService } from '../../../connectors/activitypub/actor.service';
-import { findActorByUri } from '../../../db/federation/actorRepository';
+import { findActorByUri, setActorMovedTo } from '../../../db/federation/actorRepository';
 import { loadRemoteProfileStats } from '../../../services/federation/remoteProfileStats';
 import { deliveryService } from '../../../connectors/activitypub/delivery.service';
 import { reconcileActorIdentityProjection } from '../../../services/accounts/ActorIdentityProjectionService';
@@ -525,6 +525,21 @@ describe('a move to another server (remote → remote)', () => {
       actorUri: NEW_ACTOR,
     });
     fetch.mockRestore();
+  });
+
+  it('projects the last available destination and suppresses a cyclic move', async () => {
+    await seedActor(scope, { username: 'alice', uri: OLD_ACTOR, oxyUserId: SHADOW });
+    await seedTarget([OLD_ACTOR]);
+    const terminal = await seedActor(scope, { username: 'alice-final', alsoKnownAs: [NEW_ACTOR] });
+    await setActorMovedTo(OLD_ACTOR, NEW_ACTOR);
+    await setActorMovedTo(NEW_ACTOR, terminal.uri);
+    expect((await loadRemoteProfileStats(SHADOW))?.movedTo).toEqual({
+      handle: terminal.acct,
+      actorUri: terminal.uri,
+    });
+
+    await setActorMovedTo(terminal.uri, OLD_ACTOR);
+    expect((await loadRemoteProfileStats(SHADOW))?.movedTo).toBeUndefined();
   });
 
   it('refuses a move whose target does not name the old actor in alsoKnownAs', async () => {

@@ -725,6 +725,8 @@
     "expand": "Open full composer"
   },
   "post": {
+    "loadFailed": "Failed to load post",
+    "notFound": "Post not found",
     "restrictedNotice": "This post was restricted by moderation. Other people can’t see it.",
     "threadPosition": "Post {{index}} of {{total}} in thread",
     "viewConversation": "View conversation",
@@ -829,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copy error details",
+      "exhausted": "This keeps failing. Close and reopen the app.",
       "title": "Oops! Something went wrong",
       "message": "We apologize for the inconvenience. Please try again.",
       "retry": "Retry"
@@ -949,7 +953,6 @@
     },
     "editProfile": "Edit Profile",
     "followsYou": "Follows you",
-    "movedTo": "This account has moved to @{{handle}}",
     "tabs": {
       "posts": "Posts",
       "replies": "Replies",
@@ -1039,8 +1042,9 @@
       "subscribe": "Notify me about new posts from @{{handle}}",
       "unsubscribe": "Stop notifying me about new posts from @{{handle}}",
       "messageInAllo": "Message @{{handle}} in Allo",
-      "openOnInstance": "Open @{{handle}} on their home instance",
-      "share": "Share @{{handle}}'s profile",
+      "openOnInstance": "View on {{domain}}",
+      "share": "Share…",
+      "copyLinkFailed": "Couldn't copy the link",
       "more": "More options for @{{handle}}",
       "askAlia": "Ask Alia about @{{handle}}"
     },
@@ -1053,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "No videos yet"
+        "title": "No videos yet",
+        "subtitle": "Videos shared by this account will appear here."
       }
     },
     "bio": {
@@ -1065,10 +1070,12 @@
     "blockUser": "Block @{{username}}",
     "blocked": "@{{username}} has been blocked",
     "feeds": {
-      "empty": "No feeds yet"
+      "empty": "No feeds yet",
+      "emptyDescription": "Feeds published by this account will appear here."
     },
     "lists": {
-      "empty": "No lists yet"
+      "empty": "No lists yet",
+      "emptyDescription": "Public lists created by this account will appear here."
     },
     "moreOptions": "Options for @{{username}}",
     "muteFailed": "Failed to mute user",
@@ -1080,7 +1087,8 @@
     },
     "reportUser": "Report",
     "starterPacks": {
-      "empty": "No starter packs yet"
+      "empty": "No starter packs yet",
+      "emptyDescription": "Starter packs shared by this account will appear here."
     },
     "signInRequired": "Sign in to see your profile",
     "signInRequiredDesc": "Your posts, replies and saved items live here once you sign in.",
@@ -1090,7 +1098,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Open roles from this organization will appear here."
     },
     "experience": {
       "noOrganizations": "No matching organizations",
@@ -1101,6 +1110,7 @@
       "emptyOwner": "Add your roles and share your professional journey.",
       "emptyVisitor": "This person hasn’t added any experience yet.",
       "loadError": "Experience could not be loaded. Please try again.",
+      "loadErrorTitle": "Experience unavailable",
       "saveError": "Your changes could not be saved. Please try again.",
       "deleteError": "This experience could not be deleted. Please try again.",
       "present": "Present",
@@ -1578,6 +1588,7 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Copied",
     "legal": {
       "terms": "Terms of Service",
       "privacy": "Privacy Policy"
@@ -2436,6 +2447,8 @@
     "title": "Notifications"
   },
   "poke": {
+    "action": "Poke",
+    "undoAction": "Unpoke",
     "error": "Failed to poke",
     "undoError": "Failed to undo poke",
     "sent": "Poked!",
@@ -2766,6 +2779,7 @@
     "collections": "Collections",
     "search": "Search Mercaria products",
     "empty": "No items found",
+    "profileEmptyDescription": "Products and collections added by this shop will appear here.",
     "more": "Load more",
     "visitStore": "Visit store on Mercaria",
     "shopUnavailable": "This shop is unavailable",
@@ -3643,7 +3657,8 @@
     "banner": {
       "createAccount": "Create account",
       "signIn": "Sign in",
-      "title": "Don’t miss what’s happening"
+      "title": "Don’t miss what’s happening",
+      "subtitle": "People on Mention are the first to know."
     }
   },
   "welcome": {

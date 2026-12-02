@@ -1,4 +1,6 @@
 import type { Href } from '@/lib/navigation/router';
+import { normalizeFederatedAcct } from '@mention/shared-types/federation';
+import type { RemoteProfileMove } from '@mention/shared-types/profile';
 import { getNormalizedUserHandle, type AccountKind, type UserHandleInput } from '@oxy.so/core';
 import {
   profileRouteFamily,
@@ -16,6 +18,23 @@ import {
  * person-family pages, and the community's own header says what it is.
  */
 export { profileRouteFamily, type ProfileRouteAccount, type ProfileRouteFamily };
+
+/** Route an old federated handle to the verified destination from its profile DTO. */
+export function movedProfileHref(
+  routedHandle: string,
+  currentHandle: string,
+  move: RemoteProfileMove | undefined,
+): Href | null {
+  const target = normalizeFederatedAcct(move?.handle);
+  if (!target || !/^[^\s%@/?#\\]+@[^\s%@/?#\\]+$/.test(target)) return null;
+  if (
+    target === normalizeFederatedAcct(routedHandle) ||
+    target === normalizeFederatedAcct(currentHandle)
+  ) {
+    return null;
+  }
+  return profileBasePath('person', target);
+}
 
 /** The route a given family serves a handle at. */
 export function profileBasePath(family: ProfileRouteFamily, handle: string): Href {

@@ -208,3 +208,43 @@ for (const viewport of [
     expect(unexpected).toEqual([]);
   });
 }
+
+test('profile message and alerts sit beside Alia and overflow keeps a distinct color', async ({
+  context,
+  page,
+  candidate,
+}) => {
+  await installSession(context);
+  const target = {
+    ...viewer,
+    id: '019e23ee-2d68-7000-8001-000000000082',
+    username: 'profile-actions-fixture',
+    name: { displayName: 'Profile actions' },
+    relationship: { isFollowing: false, followsYou: false },
+  };
+  await page.route(`https://api.oxy.so/profiles/username/${target.username}**`, (route) =>
+    route.fulfill({ json: target }),
+  );
+  await page.goto(`/@${target.username}`);
+  const header = page.getByTestId('profile-page-header');
+  const group = header.getByTestId('profile-interaction-actions');
+  await expect(header.getByRole('button', { name: /Ask Alia about/ })).toBeVisible();
+  await expect(group.getByRole('button', { name: /Notify me about/ })).toBeVisible();
+  await expect(group.getByRole('button', { name: /Message.*in Allo/ })).toBeVisible();
+
+  const summary = page.getByTestId('profile-hero-content');
+  const follow = summary.getByRole('button', { name: /^Follow\b/ });
+  const overflow = summary.getByRole('button', { name: /More options/ });
+  await expect(follow).toBeVisible();
+  await expect(overflow).toBeVisible();
+  const followColor = await follow.evaluate((element) =>
+    getComputedStyle(element).getPropertyValue('--bloom-btn-ring'),
+  );
+  const overflowColor = await overflow.evaluate((element) =>
+    getComputedStyle(element).getPropertyValue('--bloom-btn-ring'),
+  );
+  expect(overflowColor).toBeTruthy();
+  expect(followColor).toBeTruthy();
+  expect(overflowColor).not.toBe(followColor);
+  expect(candidate.scriptErrors).toEqual([]);
+});

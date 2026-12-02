@@ -24,7 +24,7 @@ function VerifiedCheck({ accountId, ...badge }: TrustBadgeProps & { accountId: s
   return data?.gold && !isError ? <GoldCheck {...badge} /> : <TrustBadge {...badge} />;
 }
 
-function GoldCheck({ size = 'md', style }: TrustBadgeProps) {
+export function GoldCheck({ size = 'md', style }: Pick<TrustBadgeProps, 'size' | 'style'>) {
   const { t } = useTranslation();
   const { isDark } = useTheme();
   const [visible, setVisible] = useState(false);

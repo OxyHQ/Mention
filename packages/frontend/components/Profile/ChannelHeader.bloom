@@ -146,18 +146,20 @@ public struct ChannelActions: View {
   var profileId: String? = none
   var isFollowing: Bool? = none
   var username: String? = none
+  var moreAction: View? = none
   let FollowButtonComponent: FollowButtonComponent
   var body: some View {
-    if profileId != none && !profileId.isEmpty {
-      HStack(alignment: .center) {
+    HStack(alignment: .center) {
+      if profileId != none && !profileId.isEmpty {
         FollowButtonComponent(
           userId: profileId,
           initiallyFollowing: isFollowing,
           username: username,
         )
       }
-      .justify(.center)
-      .spacing(.md)
+      if let moreAction = moreAction { moreAction }
     }
+    .justify(.center)
+    .spacing(.md)
   }
 }

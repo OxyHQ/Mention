@@ -1,6 +1,6 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { ProfileActivityStats, ProfileStats } from '../ProfileStats';
+import { ProfileStats } from '../ProfileStats';
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -14,9 +14,6 @@ const BASE_PROPS: React.ComponentProps<typeof ProfileStats> = {
   followingHref: null,
   followersHref: null,
   onPostsPress: jest.fn(),
-};
-
-const ACTIVITY_PROPS: React.ComponentProps<typeof ProfileActivityStats> = {
   boostsCount: 4,
   repliesCount: 5,
   onRepostsPress: jest.fn(),
@@ -38,9 +35,7 @@ async function renderedText(element: React.ReactElement): Promise<string[]> {
 
 describe('ProfileStats reputation', () => {
   it('renders a compact Oxy reputation total for people', async () => {
-    const text = await renderedText(
-      <ProfileActivityStats {...ACTIVITY_PROPS} reputationTotal={1234} />,
-    );
+    const text = await renderedText(<ProfileStats {...BASE_PROPS} reputationTotal={1234} />);
 
     expect(text).toContain('1.2K');
     expect(text).toContain('profile.stats.reputation');
@@ -49,7 +44,7 @@ describe('ProfileStats reputation', () => {
   it('shows nothing for zero or unknown reputation instead of a placeholder', async () => {
     for (const reputationTotal of [0, undefined]) {
       const text = await renderedText(
-        <ProfileActivityStats {...ACTIVITY_PROPS} reputationTotal={reputationTotal} />,
+        <ProfileStats {...BASE_PROPS} reputationTotal={reputationTotal} />,
       );
 
       expect(text).not.toContain('--');
@@ -58,7 +53,7 @@ describe('ProfileStats reputation', () => {
   });
 
   it('does not add a reputation stat for channels', async () => {
-    const text = await renderedText(<ProfileActivityStats {...ACTIVITY_PROPS} />);
+    const text = await renderedText(<ProfileStats {...BASE_PROPS} />);
 
     expect(text).not.toContain('profile.stats.reputation');
   });
@@ -84,9 +79,9 @@ describe('ProfileStats follow-graph totals', () => {
 });
 
 describe('ProfileStats join date', () => {
-  it('renders the year below Joined at the end of the main stats', async () => {
+  it('renders every value under its label, including the join year and activity', async () => {
     const text = await renderedText(
-      <ProfileStats {...BASE_PROPS} createdAt="2023-01-01T00:00:00.000Z" />,
+      <ProfileStats {...BASE_PROPS} createdAt="2023-01-01T00:00:00.000Z" reputationTotal={6} />,
     );
 
     expect(text).toEqual([
@@ -96,6 +91,12 @@ describe('ProfileStats join date', () => {
       '1',
       'profile.stats.posts',
       '3',
+      'profile.stats.replies',
+      '5',
+      'profile.stats.reposts',
+      '4',
+      'profile.stats.reputation',
+      '6',
       'profile.joined',
       '2023',
     ]);

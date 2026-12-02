@@ -6,9 +6,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiRobot2Line } from '@oxy.so/bloom/icons/RiRobot2Line';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
-import { MentionTrustBadge } from '@/components/MentionTrustBadge';
-import type { BloomSize } from '@oxy.so/bloom/appearance';
-import { AccountBadge } from '@/components/AccountBadge';
+import { AccountBadge, AccountTrustBadge } from '@/components/AccountBadge';
 import type { UserNameProps } from '@/components/Profile/types';
 
 const UserName: React.FC<UserNameProps> = ({
@@ -55,19 +53,12 @@ const UserName: React.FC<UserNameProps> = ({
   const flattenedNameStyle = style?.name
     ? (StyleSheet.flatten(style.name) as TextStyle)
     : undefined;
+  const iconColor =
+    typeof flattenedNameStyle?.color === 'string' ? flattenedNameStyle.color : theme.colors.text;
   const passedFontSize = flattenedNameStyle?.fontSize;
   const effectiveFontSize = passedFontSize ?? (variant === 'small' ? 14 : 15);
   // Use the same size as the font so badge matches text size (profile header requirement)
   const iconSize = Math.round(effectiveFontSize);
-  // Bloom's badge comes in four sizes (14/16/18/22); take the one nearest the text.
-  const badgeSize: BloomSize =
-    iconSize <= 14 ? 'xs' : iconSize <= 16 ? 'sm' : iconSize <= 19 ? 'md' : 'lg';
-  // Small positive translateY to nudge the icon downward to align with text baseline.
-  // Use a slightly larger nudge for larger fonts (e.g., header titles) to improve visual alignment.
-  const baselineNudge = Math.round(
-    effectiveFontSize >= 18 ? effectiveFontSize * 0.18 : effectiveFontSize * 0.06,
-  );
-
   // Single source of truth for the "display name else handle, once" rule:
   //  - a real display name owns the bold primary slot, with the muted `@handle`
   //    line trailing below (as before);
@@ -184,18 +175,12 @@ const UserName: React.FC<UserNameProps> = ({
     <>
       <View className={nameRowClassName} style={styles.nameRow}>
         {primaryText != null && nameText}
-        {/* The trust badge: Bloom draws it from the account's reputation
-                    percentage (grey blending to the verified blue at 100) and nothing at 0.
-                    INERT here, like the fediverse marker: a row's tap is never
-                    swallowed by it. Only the account's own profile page opens the
-                    explainer, by passing `onExplainTrust`. */}
         {trustScore ? (
-          <MentionTrustBadge
+          <AccountTrustBadge
             accountId={isFederated ? undefined : accountId}
             score={trustScore}
-            size={badgeSize}
+            size={iconSize}
             onPress={onExplainTrust}
-            style={{ transform: [{ translateY: baselineNudge }] }}
           />
         ) : null}
         {/* One marker for the account's whole identity state — remote or
@@ -208,25 +193,14 @@ const UserName: React.FC<UserNameProps> = ({
           onExplainNetwork={onExplainNetwork}
           onExplainChannel={onExplainChannel}
           size={iconSize}
-          color={theme.colors.text}
-          style={{ transform: [{ translateY: baselineNudge }] }}
+          color={iconColor}
         />
 
         {isAgent && (
-          <RiSparklingLine
-            width={iconSize}
-            height={iconSize}
-            fill={theme.colors.textSecondary}
-            style={{ transform: [{ translateY: baselineNudge }] }}
-          />
+          <RiSparklingLine width={iconSize} height={iconSize} fill={theme.colors.textSecondary} />
         )}
         {isAutomated && (
-          <RiRobot2Line
-            width={iconSize}
-            height={iconSize}
-            fill={theme.colors.textSecondary}
-            style={{ transform: [{ translateY: baselineNudge }] }}
-          />
+          <RiRobot2Line width={iconSize} height={iconSize} fill={theme.colors.textSecondary} />
         )}
       </View>
       {handleLineNode}

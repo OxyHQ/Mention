@@ -5,7 +5,6 @@
 # Batch 1 (compiler 1.13.0): migrated from main's TS (JS codemod 0.8.1, then `bloom migrate`).
 components/Compose/DraftPreview.bloom
 components/Profile/FollowedByRow.bloom
-components/Profile/ProfileMovedNotice.bloom
 components/Profile/ProfileWriters.bloom
 components/deck/DeckAddPanel.bloom
 components/payments/LocalCheckoutCardEntry.bloom

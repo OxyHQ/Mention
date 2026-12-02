@@ -36,11 +36,13 @@ import ListsRoute from '@/app/(app)/[username]/lists';
 
 let mockUsername: string | undefined = '@nate';
 let mockPathname = '/@nate';
+let mockMovedTo: { handle: string; actorUri: string } | undefined;
 
 jest.mock('expo-router', () => {
   const React2 = jest.requireActual<typeof import('react')>('react');
   return {
     Slot: () => React2.createElement('MockSlot'),
+    Redirect: ({ href }: { href: string }) => React2.createElement('MockRedirect', { href }),
     useLocalSearchParams: () => ({ username: mockUsername }),
     usePathname: () => mockPathname,
     // A `.bloom` route's Screen reads the router (Bloom's panel-aware adapter wraps expo-router's).
@@ -53,6 +55,11 @@ jest.mock('expo-router', () => {
     }),
   };
 });
+
+jest.mock('@oxy.so/core', () => ({ getNormalizedUserHandle: jest.fn() }));
+jest.mock('@/components/Profile/hooks/useProfileAccount', () => ({
+  useProfileAccount: (handle: string) => ({ handle, profileData: { movedTo: mockMovedTo } }),
+}));
 
 // Stubbed to recognisable host elements so PRESENCE is asserted against the
 // real output tree rather than a spy that is never wired into the code path.
@@ -166,6 +173,20 @@ describe('[username] layout', () => {
     ).toHaveLength(0);
 
     act(() => renderer.unmount());
+  });
+
+  it('redirects a moved profile without removing the segment navigator', () => {
+    mockMovedTo = { handle: 'new@new.example', actorUri: 'https://new.example/users/new' };
+    const renderer = renderLayout('/@old@old.example/about', '@old@old.example');
+
+    expect(
+      renderer.root.findByType('MockRedirect' as unknown as React.ComponentType).props.href,
+    ).toBe('/@new@new.example');
+    expect(renderer.root.findAllByType('MockSlot' as unknown as React.ComponentType)).toHaveLength(
+      1,
+    );
+    act(() => renderer.unmount());
+    mockMovedTo = undefined;
   });
 
   it('renders the same navigator element type for the profile and its sub-routes', () => {

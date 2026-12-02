@@ -1,22 +1,30 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
+import { writeClipboardText } from '@oxy.so/bloom/hooks';
+import { toast } from '@oxy.so/bloom/toast';
 import { DropdownMenuItem } from '@oxy.so/bloom/dropdown-menu';
 import type { ProfileData } from '@/hooks/useProfileData';
-import { ProfileMoreMenu, type ProfileMoreMenuProps } from '../ProfileMoreMenu.bloom';
+import { ProfileMoreMenu } from '../ProfileMoreMenu.bloom';
 import { toElement, Embed } from '@oxy.so/bloom-language';
 
-/**
- * Which rows the profile "…" menu offers, and whether it exists at all.
- *
- * Signed out, every shared row (lists, starter packs, mute, block, report) is a
- * write on the viewer's own account and could only answer 401 (#1126), so none
- * is offered — and with nothing left, the menu renders nothing so neither
- * profile screen renders a "…" that opens an empty menu.
- */
-
-let mockAuth = { canUsePrivateApi: true, oxyServices: { blockUser: jest.fn() } };
+const signedIn = {
+  isAuthenticated: true,
+  canUsePrivateApi: true,
+  oxyServices: { blockUser: jest.fn() },
+};
+const signedOut = { ...signedIn, isAuthenticated: false, canUsePrivateApi: false };
+let mockAuth = signedIn;
+const mockSignIn = jest.fn();
+const mockPush = jest.fn();
+jest.mock('@/components/auth/useAccountEntry', () => ({
+  useAccountEntry: () => ({ signInAccount: mockSignIn }),
+}));
+jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@oxy.so/services/ui/client', () => ({ useAuth: () => mockAuth }));
 
+jest.mock('@oxy.so/bloom/hooks', () => ({
+  writeClipboardText: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('@oxy.so/bloom/toast', () => ({
   ...jest.requireActual('@oxy.so/bloom/toast'),
   toast: jest.fn(),
@@ -42,22 +50,25 @@ jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
 const profileData = { id: 'u1', username: 'ana' } as ProfileData;
 const channelSettings = <DropdownMenuItem>Channel settings</DropdownMenuItem>;
 
-/** The labels of the menu's rows, or `null` when the component renders nothing. */
-async function render(props: Omit<ProfileMoreMenuProps, 'profileData' | 'children'>) {
+type MenuProps = Omit<Parameters<typeof ProfileMoreMenu>[0], 'profileData' | 'children'>;
+
+async function renderRows(props: MenuProps) {
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
       toElement(ProfileMoreMenu({ children: Embed(<Text>more</Text>), profileData, ...props })),
     );
   });
-  if (renderer.toJSON() === null) return null;
-  return renderer.root
-    .findAll((node) => node.type === Text && node.props.accessibilityRole === 'menuitem')
-    .map((node) => String(node.props.children));
+  return renderer.root.findAllByType(DropdownMenuItem);
+}
+
+async function render(props: MenuProps) {
+  return (await renderRows(props)).map((row) => row.props.children);
 }
 
 beforeEach(() => {
-  mockAuth = { canUsePrivateApi: true, oxyServices: { blockUser: jest.fn() } };
+  jest.clearAllMocks();
+  mockAuth = signedIn;
 });
 
 describe('ProfileMoreMenu', () => {
@@ -71,23 +82,61 @@ describe('ProfileMoreMenu', () => {
     ]);
   });
 
-  it('keeps curation but withholds mute, block and report from an operator', async () => {
-    expect(await render({ viewerOperatesAccount: true, leadingItems: channelSettings })).toEqual([
+  it('keeps Report visible but disabled for an operator', async () => {
+    const rows = await renderRows({ viewerOperatesAccount: true, leadingItems: channelSettings });
+    expect(rows.map((row) => row.props.children)).toEqual([
       'Channel settings',
       'lists.addTo.menuItem',
       'starterPacks.addTo.menuItem',
+      'profile.reportUser',
     ]);
+    expect(rows.at(-1)?.props.disabled).toBe(true);
+    expect(rows.at(-1)?.props.onPress).toBeUndefined();
   });
 
-  it('gives a signed-out reader no menu at all', async () => {
-    mockAuth = { ...mockAuth, canUsePrivateApi: false };
-    expect(await render({ viewerOperatesAccount: false })).toBeNull();
+  it('offers sharing and direct copying without a session', async () => {
+    mockAuth = signedOut;
+    const onShare = jest.fn();
+    const shareUrl = 'https://mention.org/@ana';
+    const rows = await renderRows({ viewerOperatesAccount: false, onShare, shareUrl });
+
+    expect(rows.slice(0, 2).map((row) => row.props.children)).toEqual([
+      'profile.actions.share',
+      'postActions.copyLink',
+    ]);
+    await act(async () => {
+      rows[1].props.onPress();
+    });
+    expect(writeClipboardText).toHaveBeenCalledWith(shareUrl);
+    expect(toast).toHaveBeenCalledWith('widgetMenu.linkCopied', { type: 'success' });
+    expect(onShare).not.toHaveBeenCalled();
+    await act(async () => {
+      rows[0].props.onPress();
+    });
+    expect(onShare).toHaveBeenCalledTimes(1);
   });
 
-  it('signed out, keeps only rows the caller supplied, never the viewer-account ones', async () => {
-    mockAuth = { ...mockAuth, canUsePrivateApi: false };
-    expect(await render({ viewerOperatesAccount: false, leadingItems: channelSettings })).toEqual([
-      'Channel settings',
+  it('opens About from its supplied route', async () => {
+    mockAuth = signedOut;
+    const rows = await renderRows({ viewerOperatesAccount: false, aboutHref: '/c/ana/about' });
+    const about = rows.find((row) => row.props.children === 'profile.about.title');
+    expect(about).toBeDefined();
+    about?.props.onPress();
+    expect(mockPush).toHaveBeenCalledWith('/c/ana/about');
+  });
+
+  it('asks signed-out readers to sign in before muting, blocking or reporting', async () => {
+    mockAuth = signedOut;
+    const rows = await renderRows({ viewerOperatesAccount: false });
+    expect(rows.map((row) => row.props.children)).toEqual([
+      'profile.muteUser',
+      'profile.blockUser',
+      'profile.reportUser',
     ]);
+    for (const row of rows) {
+      expect(row.props.disabled).toBe(false);
+      row.props.onPress();
+    }
+    expect(mockSignIn).toHaveBeenCalledTimes(3);
   });
 });

@@ -732,6 +732,8 @@
     "expand": "Abrir o editor completo"
   },
   "post": {
+    "loadFailed": "Não foi possível carregar a publicação",
+    "notFound": "Publicação não encontrada",
     "restrictedNotice": "A moderação restringiu esta publicação. Outras pessoas não podem vê-la.",
     "threadPosition": "Publicação {{index}} de {{total}} na sequência",
     "viewConversation": "Ver conversa",
@@ -843,6 +845,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copiar detalhes do erro",
+      "exhausted": "O erro persiste. Fecha a aplicação e volta a abri-la.",
       "title": "Ups! Algo correu mal",
       "message": "Pedimos desculpa pelo incómodo. Tenta novamente.",
       "retry": "Tentar novamente"
@@ -963,7 +967,6 @@
     },
     "editProfile": "Editar perfil",
     "followsYou": "Segue-te",
-    "movedTo": "Esta conta mudou-se para @{{handle}}",
     "tabs": {
       "posts": "Publicações",
       "replies": "Respostas",
@@ -1057,8 +1060,9 @@
       "subscribe": "Notificar-me sobre novas publicações de @{{handle}}",
       "unsubscribe": "Deixar de me notificar sobre novas publicações de @{{handle}}",
       "messageInAllo": "Enviar mensagem para @{{handle}} no Allo",
-      "openOnInstance": "Abrir @{{handle}} na instância de origem",
-      "share": "Partilhar o perfil de @{{handle}}",
+      "openOnInstance": "Ver em {{domain}}",
+      "share": "Partilhar…",
+      "copyLinkFailed": "Não foi possível copiar a ligação",
       "more": "Mais opções para @{{handle}}",
       "askAlia": "Perguntar à Alia sobre @{{handle}}"
     },
@@ -1071,7 +1075,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Ainda não há vídeos"
+        "title": "Ainda não há vídeos",
+        "subtitle": "Os vídeos partilhados por esta conta aparecerão aqui."
       }
     },
     "bio": {
@@ -1083,10 +1088,12 @@
     "blockUser": "Bloquear @{{username}}",
     "blocked": "@{{username}} foi bloqueado",
     "feeds": {
-      "empty": "Ainda não há feeds"
+      "empty": "Ainda não há feeds",
+      "emptyDescription": "Os feeds publicados por esta conta aparecerão aqui."
     },
     "lists": {
-      "empty": "Ainda não há listas"
+      "empty": "Ainda não há listas",
+      "emptyDescription": "As listas públicas criadas por esta conta aparecerão aqui."
     },
     "moreOptions": "Opções para @{{username}}",
     "muteFailed": "Falha ao silenciar o utilizador",
@@ -1098,7 +1105,8 @@
     },
     "reportUser": "Denunciar",
     "starterPacks": {
-      "empty": "Ainda não há pacotes iniciais"
+      "empty": "Ainda não há pacotes iniciais",
+      "emptyDescription": "Os pacotes iniciais partilhados por esta conta aparecerão aqui."
     },
     "signInRequired": "Inicia sessão para ver o teu perfil",
     "signInRequiredDesc": "As tuas publicações, respostas e itens guardados aparecem aqui depois de iniciares sessão.",
@@ -1108,7 +1116,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "As vagas desta organização aparecerão aqui."
     },
     "experience": {
       "noOrganizations": "Nenhuma organização corresponde à busca",
@@ -1119,6 +1128,7 @@
       "emptyOwner": "Adicione os seus cargos e partilhe o seu percurso profissional.",
       "emptyVisitor": "Esta pessoa ainda não adicionou experiências.",
       "loadError": "Não foi possível carregar a experiência. Tente novamente.",
+      "loadErrorTitle": "Experiência indisponível",
       "saveError": "Não foi possível guardar as alterações. Tente novamente.",
       "deleteError": "Não foi possível eliminar esta experiência. Tente novamente.",
       "present": "Atualmente",
@@ -1598,6 +1608,7 @@
     "liveBadge": "EM DIRETO"
   },
   "common": {
+    "copied": "Copiado",
     "legal": {
       "terms": "Termos de Serviço",
       "privacy": "Política de Privacidade"
@@ -2462,6 +2473,8 @@
     "title": "Notificações"
   },
   "poke": {
+    "action": "Dar um toque",
+    "undoAction": "Retirar o toque",
     "error": "Falha ao dar o toque",
     "undoError": "Falha ao anular o toque",
     "sent": "Toque enviado!",
@@ -2792,6 +2805,7 @@
     "collections": "Coleções",
     "search": "Pesquisar produtos na Mercaria",
     "empty": "Nenhum artigo encontrado",
+    "profileEmptyDescription": "Os produtos e as coleções adicionados por esta loja aparecerão aqui.",
     "more": "Carregar mais",
     "visitStore": "Visitar a loja na Mercaria",
     "shopUnavailable": "Esta loja está indisponível",
@@ -3677,7 +3691,8 @@
     "banner": {
       "createAccount": "Criar conta",
       "signIn": "Iniciar sessão",
-      "title": "Não percas o que se passa"
+      "title": "Não percas o que se passa",
+      "subtitle": "Quem está no Mention é o primeiro a saber."
     }
   },
   "welcome": {

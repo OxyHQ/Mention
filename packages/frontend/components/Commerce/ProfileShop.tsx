@@ -159,6 +159,17 @@ export function ProfileShop({
       }
     }
   };
+  const emptyShop = (
+    subtitleKey: string,
+    illustration: 'commerce' | 'search' | 'collections' = 'commerce',
+  ) =>
+    toElement(
+      EmptyState({
+        illustration,
+        title: t('commerce.empty'),
+        subtitle: t(subtitleKey),
+      }),
+    );
   if (store.isPending) append('loading', <ListSkeleton />);
   else if (!available || store.data?.state !== 'available')
     append(
@@ -275,17 +286,7 @@ export function ProfileShop({
       else {
         const refs = shelf.data?.pages.flatMap((page) => page.items.map((item) => item.ref)) ?? [];
         if (refs.length) appendCards(refs, `featured-${collection.ref.id}-`);
-        else
-          append(
-            `featured-${collection.ref.id}-empty`,
-            toElement(
-              EmptyState({
-                illustration: 'commerce',
-                title: t('commerce.empty'),
-                subtitle: t('emptyStates.shopShelf'),
-              }),
-            ),
-          );
+        else append(`featured-${collection.ref.id}-empty`, emptyShop('emptyStates.shopShelf'));
         if (shelf.hasNextPage)
           append(
             `featured-${collection.ref.id}-more`,
@@ -318,12 +319,9 @@ export function ProfileShop({
     else if (!productRefs.length)
       append(
         'products-empty',
-        toElement(
-          EmptyState({
-            illustration: showCuration ? 'commerce' : 'search',
-            title: t('commerce.empty'),
-            subtitle: t(showCuration ? 'emptyStates.shopProducts' : 'emptyStates.shopSearch'),
-          }),
+        emptyShop(
+          showCuration ? 'emptyStates.shopProducts' : 'emptyStates.shopSearch',
+          showCuration ? 'commerce' : 'search',
         ),
       );
     else appendCards(productRefs);
@@ -358,16 +356,7 @@ export function ProfileShop({
           ),
         );
       else if (!collectionRefs.length)
-        append(
-          'collections-empty',
-          toElement(
-            EmptyState({
-              illustration: 'collections',
-              title: t('commerce.empty'),
-              subtitle: t('emptyStates.shopCollections'),
-            }),
-          ),
-        );
+        append('collections-empty', emptyShop('emptyStates.shopCollections', 'collections'));
       else appendCards(collectionRefs);
       if (collections.hasNextPage)
         append(
