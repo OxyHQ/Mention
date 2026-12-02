@@ -758,6 +758,11 @@ const environmentSchema = z
     MENTION_INSIGHTS_PLUS_REQUIRED: booleanFromEnv(false),
     BOOST_ENABLED: booleanFromEnv(false),
     BOOST_LABEL_ENABLED: booleanFromEnv(false),
+    BOOST_PEABLE_MERCHANT_ID: trimmedOptionalString,
+    BOOST_PEABLE_MODE: z.preprocess(emptyAsUndefined, z.enum(['test', 'live']).optional()),
+    BOOST_PEABLE_RETURN_URL: trimmedOptionalString,
+    BOOST_PEABLE_TAX_CODE: trimmedOptionalString,
+    BOOST_TERMS_VERSION: trimmedOptionalString,
     MENTION_GOLD_REPUTATION_CHECK_ENABLED: booleanFromEnv(false),
     MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS: z.preprocess(
       emptyAsUndefined,
@@ -1372,6 +1377,13 @@ export const config = {
   deployment: readManagedDeployment(process.env),
   deploymentMcp: mcpDeploymentIdentity(process.env),
   goldReputationCheckEnabled: environment.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
+  boostPayments: Object.freeze({
+    merchantId: environment.BOOST_PEABLE_MERCHANT_ID,
+    mode: environment.BOOST_PEABLE_MODE,
+    returnUrl: environment.BOOST_PEABLE_RETURN_URL,
+    taxCode: environment.BOOST_PEABLE_TAX_CODE,
+    termsVersion: environment.BOOST_TERMS_VERSION,
+  }),
   insights: {
     plusRequired: environment.MENTION_INSIGHTS_PLUS_REQUIRED,
     officialAccountIds: new Set(environment.MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS?.split(',')),

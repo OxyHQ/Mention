@@ -141,6 +141,40 @@ export async function createPendingContribution(input: {
   });
 }
 
+export async function findBoostCheckout(payer: string, key: string) {
+  const [record] = await getDb()
+    .select()
+    .from(postBoostContributions)
+    .where(
+      and(
+        eq(postBoostContributions.contributorOxyUserId, payer),
+        eq(postBoostContributions.checkoutKey, key),
+      ),
+    )
+    .limit(1);
+  return record;
+}
+
+export async function advanceBoostCheckout(
+  order: BoostContributionRow,
+  context: NonNullable<BoostContributionRow['checkoutContext']>,
+  status: 'pending_payment' | 'canceled' = 'pending_payment',
+) {
+  const [updated] = await getDb()
+    .update(postBoostContributions)
+    .set({ checkoutContext: context, status })
+    .where(
+      and(
+        eq(postBoostContributions.id, order.id),
+        eq(postBoostContributions.status, 'pending_payment'),
+        sql`${postBoostContributions.checkoutContext} is not distinct from
+        ${order.checkoutContext === null ? null : JSON.stringify(order.checkoutContext)}::jsonb`,
+      ),
+    )
+    .returning();
+  return updated;
+}
+
 /** Apply only a result obtained from the authenticated payment gateway. */
 export async function applyPayment(id: string, payment: BoostPayment): Promise<boolean> {
   return getDb().transaction(async (tx) => {

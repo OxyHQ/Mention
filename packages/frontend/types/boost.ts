@@ -46,6 +46,11 @@ export interface BoostCheckoutReview {
 }
 
 export interface BoostCheckoutResponse {
-  contribution: { id: string };
-  checkoutUrl: string;
+  contribution: { id: string; status: 'pending_payment' | 'paid' };
+  checkout?: {
+    clientSecret: string;
+    checkoutAmountMinorUnits: number;
+    currency: 'EUR';
+    livemode: boolean;
+  };
 }

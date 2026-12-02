@@ -51,6 +51,7 @@ type Checkout = {
   source: Extract<SheetCheckoutSource, { type: 'checkout_session' }>;
   amountMinor: string;
   currency: string;
+  livemode: boolean;
 };
 
 type PageList = 'boosters' | 'withdrawals';
@@ -200,6 +201,14 @@ export default function BoostSheet({
     onBalance(data.remaining);
   }
 
+  function finishCheckout() {
+    setStatus('paymentSubmitted');
+    setAmount('');
+    setPoliticalDeclaration(false);
+    setImmediateStartAcknowledged(false);
+    if (!signal.aborted) void refreshDetails().catch(() => undefined);
+  }
+
   async function startCheckout() {
     if (signal.aborted || inFlight.current || !details.eligible) return;
     if (checkout) {
@@ -212,7 +221,7 @@ export default function BoostSheet({
     setRejection(undefined);
     setSubmitting(true);
     try {
-      const { sheetSourceFromUrl } = await loadPeableCheckoutUi();
+      const { sessionSource } = await loadPeableCheckoutUi();
       if (signal.aborted) return;
       const { data } = await authenticatedClient.post<BoostCheckoutResponse>(
         `${endpoint}/contributions`,
@@ -226,12 +235,32 @@ export default function BoostSheet({
         { signal },
       );
       if (signal.aborted) return;
-      const source = data.checkoutUrl ? sheetSourceFromUrl(data.checkoutUrl) : null;
-      if (source?.type !== 'checkout_session') {
+      if (data.contribution.status === 'paid' && !data.checkout) {
+        finishCheckout();
+        return;
+      }
+      const payment = data.checkout;
+      if (
+        !payment ||
+        payment.currency !== currency ||
+        !Number.isSafeInteger(payment.checkoutAmountMinorUnits) ||
+        payment.checkoutAmountMinorUnits <= 0 ||
+        payment.checkoutAmountMinorUnits > minorUnits
+      ) {
         setStatus('checkoutUnavailable');
         return;
       }
-      setCheckout({ source, amountMinor: String(minorUnits), currency });
+      const source = sessionSource(payment.clientSecret);
+      if (!source) {
+        setStatus('checkoutUnavailable');
+        return;
+      }
+      setCheckout({
+        source,
+        amountMinor: String(payment.checkoutAmountMinorUnits),
+        currency: payment.currency,
+        livemode: payment.livemode,
+      });
       setCheckoutOpen(true);
     } catch (error) {
       if (signal.aborted) return;
@@ -425,18 +454,18 @@ export default function BoostSheet({
       {checkout && checkoutOpen && (
         <PeableSheetCheckout
           source={checkout.source}
-          expected={{ amount: checkout.amountMinor, currency: checkout.currency }}
+          expected={{
+            amount: checkout.amountMinor,
+            currency: checkout.currency,
+            livemode: checkout.livemode,
+          }}
           locale={i18n.language}
           presentation={{ merchant: 'Oxy Platforms, Inc.' }}
           onSettled={(settlement) => {
             setCheckout(undefined);
             setCheckoutOpen(false);
             if (settlement === 'complete') {
-              setStatus('paymentSubmitted');
-              setAmount('');
-              setPoliticalDeclaration(false);
-              setImmediateStartAcknowledged(false);
-              if (!signal.aborted) void refreshDetails().catch(() => undefined);
+              finishCheckout();
             } else {
               setStatus('checkoutFailed');
             }

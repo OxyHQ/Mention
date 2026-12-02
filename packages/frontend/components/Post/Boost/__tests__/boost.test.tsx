@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
-import { PeableSheetCheckout, sheetSourceFromUrl } from '@peable.to/sdk/checkout/ui';
+import { PeableSheetCheckout, sessionSource } from '@peable.to/sdk/checkout/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as peableCheckoutUi from '@/components/payments/peableCheckoutUi';
 import { BoostWithdrawalSettings } from '@/components/settings/BoostWithdrawalSettings';
@@ -33,7 +33,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
 }));
 jest.mock('@peable.to/sdk/checkout/ui', () => ({
   PeableSheetCheckout: () => null,
-  sheetSourceFromUrl: jest.fn(),
+  sessionSource: jest.fn(),
 }));
 jest.mock('react-native-gesture-handler', () => ({
   ...jest.requireActual('react-native-gesture-handler'),
@@ -91,7 +91,7 @@ beforeEach(() => {
   post.mockReset();
   present.mockReset().mockResolvedValue(undefined);
   jest.mocked(confirmDialog).mockReset();
-  jest.mocked(sheetSourceFromUrl).mockReset();
+  jest.mocked(sessionSource).mockReset();
 });
 
 afterEach(async () => {
@@ -284,11 +284,19 @@ it('does not create a contribution when the checkout UI cannot load', async () =
   }
 });
 
-it('hands a valid contribution to the Plus payment sheet with the reviewed total', async () => {
+it('uses the exact Peable-paid remainder in the embedded payment sheet', async () => {
   const source = { type: 'checkout_session', id: 'cs_test', clientSecret: 'test-secret' } as const;
-  jest.mocked(sheetSourceFromUrl).mockReturnValueOnce(source);
+  jest.mocked(sessionSource).mockReturnValueOnce(source);
   post.mockResolvedValueOnce({
-    data: { contribution: { id: 'contribution' }, checkoutUrl: 'url' },
+    data: {
+      contribution: { id: 'contribution', status: 'pending_payment' },
+      checkout: {
+        clientSecret: 'test-secret',
+        checkoutAmountMinorUnits: 375,
+        currency: 'EUR',
+        livemode: false,
+      },
+    },
   });
   await renderSheet(initial, true);
   get.mockResolvedValueOnce({ data: initial });
@@ -299,9 +307,23 @@ it('hands a valid contribution to the Plus payment sheet with the reviewed total
   await act(async () => button('promotion.continue')?.props.onPress());
   const checkout = renderer.root.findByType(PeableSheetCheckout);
   expect(checkout.props.source).toEqual(source);
-  expect(checkout.props.expected).toEqual({ amount: '875', currency: 'EUR' });
+  expect(sessionSource).toHaveBeenCalledWith('test-secret');
+  expect(checkout.props.expected).toEqual({ amount: '375', currency: 'EUR', livemode: false });
   expect(checkout.props.presentation).toEqual({ merchant: 'Oxy Platforms, Inc.' });
   await act(async () => checkout.props.onSettled('complete'));
+  expect(hasCopy('promotion.paymentSubmitted')).toBe(true);
+  expect(get).toHaveBeenCalledWith(endpoint, expect.anything());
+});
+
+it('refreshes a fully credit-funded Boost without opening Peable', async () => {
+  post.mockResolvedValueOnce({ data: { contribution: { id: 'contribution', status: 'paid' } } });
+  await renderSheet(initial, true);
+  get.mockResolvedValueOnce({ data: initial });
+  await enterAmount('8.75');
+  await check('promotion.declaration');
+  await check('promotion.immediateStart');
+  await act(async () => button('promotion.continue')?.props.onPress());
+  expect(renderer.root.findAllByType(PeableSheetCheckout)).toHaveLength(0);
   expect(hasCopy('promotion.paymentSubmitted')).toBe(true);
   expect(get).toHaveBeenCalledWith(endpoint, expect.anything());
 });

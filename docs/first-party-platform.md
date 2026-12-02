@@ -64,11 +64,11 @@ private-graph contract or caller was found in the audited docs/tests. A future
 external service delegation must gain an explicit bounded central proof, not
 reuse the own path or infer an account from a header.
 
-Paid Boost uses the registered Mention workload to call Oxy billing as the
-payer under the `oxy:mention-boost` write declaration. The same declaration
-covers review, checkout, settlement reads and withdrawals. The checkout
-and recovery paths carry the payer account through `actingFor`.
-[Oxy billing contract](https://github.com/OxyHQ/oxy/pull/2496).
+Paid Boost uses Mention's registered workload acting for the payer. Oxy's
+`oxy:mention-boost` receiver handles Business grant consumption and resolution.
+Mention uses `peableForOxyService` for direct Oxy own-sale payments and card refunds.
+Peable write authority and the first-party merchant binding are rollout prerequisites.
+[Boost deployment and billing](./boost.md).
 
 ## Migration ledger
 

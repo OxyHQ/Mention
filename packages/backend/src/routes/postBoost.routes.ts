@@ -21,8 +21,8 @@ import {
   BoostCheckoutError,
   type BoostCheckoutGateway,
   boostTermsVersion,
-  oxyBoostCheckoutGateway,
 } from '../services/monetization/promotion/checkoutGateway';
+import { peableBoostCheckoutGateway } from '../services/monetization/promotion/peableBoostGateway';
 import type { RequestSafetyContext } from '../utils/safetyRequester';
 import { listTransparencyBoosts } from '../services/monetization/promotion/transparency';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
@@ -138,7 +138,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
         if (result.ok) {
           return res
             .status(201)
-            .json({ contribution: result.contribution, checkoutUrl: result.checkoutUrl });
+            .json({ contribution: result.contribution, checkout: result.checkout });
         }
         switch (result.reason) {
           case 'post-not-found':
@@ -229,4 +229,4 @@ export const transparencyBoostRoutes = Router().get('/boosts', async (req, res) 
   return res.json(await listTransparencyBoosts(cursor.data));
 });
 
-export default createPostBoostRouter(oxyBoostCheckoutGateway);
+export default createPostBoostRouter(peableBoostCheckoutGateway);

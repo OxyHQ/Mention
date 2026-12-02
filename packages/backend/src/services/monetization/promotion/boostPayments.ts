@@ -3,6 +3,7 @@ import { MtnConfig } from '../../../config';
 import {
   applyPayment,
   createPendingContribution,
+  findBoostCheckout,
   listPendingPayments,
   listPendingWithdrawals,
   notePaymentPoll,
@@ -14,13 +15,19 @@ import { logger } from '../../../utils/logger';
 import { inspectBoost } from './boostPot';
 import {
   type BoostCheckoutGateway,
+  type BoostCheckoutSession,
+  boostRefundAmount,
   type BoostWithdrawal,
   BoostCheckoutError,
 } from './checkoutGateway';
 import type { BoostIneligibility } from './eligibility';
 
 export type ContributionResult =
-  | { ok: true; contribution: { id: string; postId: string; status: string }; checkoutUrl?: string }
+  | {
+      ok: true;
+      contribution: { id: string; postId: string; status: string };
+      checkout?: BoostCheckoutSession;
+    }
   | {
       ok: false;
       reason:
@@ -110,7 +117,7 @@ export async function startContribution(
       postId: input.postId,
       status: payment.state === 'fulfilled' ? 'paid' : 'pending_payment',
     },
-    checkoutUrl: payment.state === 'pending' ? payment.checkoutUrl : undefined,
+    checkout: payment.state === 'pending' ? payment.checkout : undefined,
   };
 }
 
@@ -120,14 +127,21 @@ async function submitWithdrawal(
   id: string,
   withdrawal: BoostWithdrawal,
 ): Promise<void> {
+  const order = await findBoostCheckout(payer, withdrawal.operationKey);
+  const total = order?.amountMinor;
+  if (!total) throw new BoostCheckoutError('WITHDRAWAL_UNAVAILABLE');
+  const expectedRefund = boostRefundAmount(
+    order.checkoutContext?.funding?.checkoutAmountMinorUnits ?? total,
+    total,
+    withdrawal.undeliveredAmountMicros,
+  );
   const response = await gateway.withdraw(payer, withdrawal);
   if (
     response.operationKey !== withdrawal.operationKey ||
     response.withdrawalId !== withdrawal.withdrawalId ||
     Date.parse(response.requestedAt) !== Date.parse(withdrawal.requestedAt) ||
     response.currency !== 'EUR' ||
-    response.refundAmountMinorUnits !==
-      Math.floor((withdrawal.undeliveredAmountMicros + 5_000) / 10_000)
+    response.refundAmountMinorUnits !== expectedRefund
   ) {
     throw new Error('Boost withdrawal attribution differs');
   }
@@ -158,7 +172,7 @@ export async function recoverBoostPayments(gateway: BoostCheckoutGateway): Promi
       continue;
     try {
       const key = operationKey ?? checkoutKey;
-      // The persisted idempotency key is also Oxy's operation key. Poll it even
+      // The persisted idempotency key identifies both funding legs. Poll it even
       // when the original POST response was lost. Replay only an unknown order.
       const payment = await gateway.read(accountId, key).catch((error: unknown) => {
         if (

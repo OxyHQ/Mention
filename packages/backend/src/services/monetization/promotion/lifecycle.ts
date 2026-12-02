@@ -4,7 +4,8 @@ import { MtnConfig } from '../../../config';
 import { expirePendingContributions, settleBoostAds } from '../../../db/promotions/potRepository';
 import { logger } from '../../../utils/logger';
 import { recoverBoostPayments } from './boostPayments';
-import { type BoostCheckoutGateway, oxyBoostCheckoutGateway } from './checkoutGateway';
+import type { BoostCheckoutGateway } from './checkoutGateway';
+import { peableBoostCheckoutGateway } from './peableBoostGateway';
 
 /** How long a contribution may wait for its payment before it is given up. */
 export const PENDING_PAYMENT_TTL_MS = 60 * 60 * 1000;
@@ -61,4 +62,4 @@ export class PromotionLifecycleJob {
   }
 }
 
-export const promotionLifecycleJob = new PromotionLifecycleJob(oxyBoostCheckoutGateway);
+export const promotionLifecycleJob = new PromotionLifecycleJob(peableBoostCheckoutGateway);

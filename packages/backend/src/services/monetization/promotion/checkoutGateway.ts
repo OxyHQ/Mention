@@ -1,69 +1,70 @@
-import { handleHttpError, isHttpRequestError } from '@oxy.so/core';
 import { z } from 'zod';
-import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 
 export const BOOST_TERMS_URL = 'https://oxy.so/transparency/legal/terms/#section-24-heading-6';
 export const boostTermsVersion = z.string().regex(/^[A-Za-z0-9._-]{1,80}$/);
+export const BOOST_WITHDRAWAL_WINDOW_MS = 14 * 86_400_000;
 
-const checkoutPath = '/billing/mention-boost/checkout';
-const operationKey = z.string().regex(/^[A-Za-z0-9_-]{8,160}$/);
-const euros = z.literal('EUR');
+export interface BoostReview {
+  termsVersion: string;
+  currency: 'EUR';
+  minAmountMinorUnits: number;
+  maxAmountMinorUnits: number;
+}
 
-const reviewSchema = z
-  .object({
-    termsVersion: boostTermsVersion,
-    currency: euros,
-    minAmountMinorUnits: z.number().int().positive(),
-    maxAmountMinorUnits: z.number().int().positive(),
-  })
-  .refine((review) => review.minAmountMinorUnits <= review.maxAmountMinorUnits);
+export interface BoostFunding {
+  consumptionId: string;
+  creditAmountMinorUnits: number;
+  checkoutAmountMinorUnits: number;
+}
 
-const paymentFields = {
-  intentId: z.uuid(),
-  operationKey,
-  accountId: z.string().min(1),
-  postId: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/),
-  amount: z.number().positive(),
-  currency: euros,
-};
-const paymentSchema = z.discriminatedUnion('state', [
-  z.object({
-    ...paymentFields,
-    state: z.literal('pending'),
-    checkoutUrl: z
-      .url({ protocol: /^https$/ })
-      .refine((value) => {
-        const url = new URL(value);
-        return !url.username && !url.password;
-      })
-      .optional(),
-  }),
-  z.object({
-    ...paymentFields,
-    state: z.literal('fulfilled'),
-    paidAt: z.iso.datetime(),
-    withdrawalDeadline: z.iso.datetime(),
-  }),
-  z.object({ ...paymentFields, state: z.literal('closed') }),
-]);
+export interface BoostCheckoutContext {
+  billingPeriodId: string | null;
+  merchantId: string;
+  livemode: boolean;
+  taxCode: string;
+  returnUrl: string;
+  expiresAt: number;
+  funding?: BoostFunding;
+  customerId?: string;
+  sessionId?: string;
+}
 
-const withdrawalReceiptSchema = z.object({
-  operationKey,
-  withdrawalId: operationKey,
-  requestedAt: z.iso.datetime(),
-  refundAmountMinorUnits: z.number().int().nonnegative(),
-  currency: euros,
-  state: z.enum(['pending', 'refunded', 'manual_review']),
-});
+export interface BoostCheckoutSession {
+  clientSecret: string;
+  checkoutAmountMinorUnits: number;
+  currency: 'EUR';
+  livemode: boolean;
+}
 
-export type BoostPayment = z.infer<typeof paymentSchema>;
-export type BoostWithdrawalState = z.infer<typeof withdrawalReceiptSchema>['state'];
+interface BoostPaymentBinding {
+  intentId: string;
+  operationKey: string;
+  accountId: string;
+  postId: string;
+  amount: number;
+  currency: 'EUR';
+}
+
+export type BoostPayment = BoostPaymentBinding &
+  (
+    | { state: 'pending'; checkout?: BoostCheckoutSession }
+    | { state: 'fulfilled'; paidAt: string; withdrawalDeadline: string }
+    | { state: 'closed' }
+  );
+
+export type BoostWithdrawalState = 'pending' | 'refunded' | 'manual_review';
 
 export interface BoostWithdrawal {
   operationKey: string;
   withdrawalId: string;
   undeliveredAmountMicros: number;
   requestedAt: string;
+}
+
+export interface BoostWithdrawalReceipt extends BoostWithdrawal {
+  refundAmountMinorUnits: number;
+  currency: 'EUR';
+  state: BoostWithdrawalState;
 }
 
 export interface BoostCheckoutRequest {
@@ -81,17 +82,12 @@ export interface BoostCheckoutRequest {
 }
 
 export interface BoostCheckoutGateway {
-  readReview(accountId: string): Promise<z.infer<typeof reviewSchema>>;
+  readReview(accountId: string): Promise<BoostReview>;
   start(accountId: string, input: BoostCheckoutRequest): Promise<BoostPayment>;
   read(accountId: string, key: string): Promise<BoostPayment>;
-  withdraw(
-    accountId: string,
-    input: BoostWithdrawal,
-  ): Promise<z.infer<typeof withdrawalReceiptSchema>>;
+  withdraw(accountId: string, input: BoostWithdrawal): Promise<BoostWithdrawalReceipt>;
 }
 
-// Oxy's Boost routes use a legacy { error: code } body. Accept only the
-// documented code/status pairs and keep raw billing responses out of logs.
 const billingFailures = {
   ACCOUNT_UNAVAILABLE: 403,
   BILLING_EMAIL_REQUIRED: 403,
@@ -99,81 +95,27 @@ const billingFailures = {
   WITHDRAWAL_UNAVAILABLE: 404,
   CHECKOUT_REVIEW_CHANGED: 409,
   IDEMPOTENCY_CONFLICT: 409,
+  BOOST_CREDIT_PERIOD_CHANGED: 409,
+  BOOST_CREDIT_CURRENCY_MISMATCH: 409,
   INVALID_BOOST_AMOUNT: 422,
   payment_unavailable: 503,
 } as const;
-type BillingFailureCode = keyof typeof billingFailures;
 
 export class BoostCheckoutError extends Error {
   readonly status: number;
 
-  constructor(readonly code: BillingFailureCode = 'payment_unavailable') {
+  constructor(readonly code: keyof typeof billingFailures = 'payment_unavailable') {
     super(code);
     this.status = billingFailures[code];
   }
 }
 
-function billingError(error: unknown): BoostCheckoutError {
-  const failure = isHttpRequestError(error) ? error : handleHttpError(error);
-  const body = isHttpRequestError(error) ? error.response?.data : undefined;
-  const bareCode = body && typeof body === 'object' && 'error' in body ? body.error : undefined;
-  // The SDK's public request lane may preserve a legacy bare code as the
-  // error message only. Recognize it with the same status-bound allowlist.
-  for (const code of [bareCode, failure.code, failure.message]) {
-    if (typeof code !== 'string' || !Object.hasOwn(billingFailures, code)) continue;
-    const known = code as BillingFailureCode;
-    if (failure.status === billingFailures[known]) return new BoostCheckoutError(known);
-  }
-  return new BoostCheckoutError();
+export function boostRefundAmount(
+  checkoutAmountMinorUnits: number,
+  totalAmountMinorUnits: number,
+  undeliveredAmountMicros: number,
+): number {
+  const totalMicros = BigInt(totalAmountMinorUnits) * 10_000n;
+  const share = BigInt(checkoutAmountMinorUnits) * BigInt(undeliveredAmountMicros);
+  return Number((share + totalMicros / 2n) / totalMicros);
 }
-
-async function request<T extends z.ZodType>(
-  payer: string,
-  method: 'GET' | 'POST',
-  path: string,
-  result: T,
-  body?: object,
-): Promise<z.output<T>> {
-  let response: unknown;
-  try {
-    response = await getServiceOxyClient()
-      .actingFor({ accountId: payer })
-      .request<unknown>(method, path, body, { cache: false, deduplicate: false, retry: false });
-  } catch (error) {
-    throw billingError(error);
-  }
-  const parsed = result.safeParse(response);
-  if (!parsed.success) throw new BoostCheckoutError();
-  return parsed.data;
-}
-
-function assertPaymentBinding(payment: BoostPayment, payer: string, key: string): void {
-  if (payment.accountId !== payer || payment.operationKey !== key) throw new BoostCheckoutError();
-}
-
-/** Oxy's declared oxy:mention-boost receiver over the process workload lane. */
-export const oxyBoostCheckoutGateway: BoostCheckoutGateway = {
-  readReview: (payer) => request(payer, 'GET', checkoutPath, reviewSchema),
-  async start(payer, input) {
-    const payment = await request(payer, 'POST', checkoutPath, paymentSchema, input);
-    assertPaymentBinding(payment, payer, input.idempotencyKey);
-    if (payment.postId !== input.postId || payment.amount !== input.amount) {
-      throw new BoostCheckoutError();
-    }
-    return payment;
-  },
-  async read(payer, key) {
-    const status = await request(
-      payer,
-      'GET',
-      `${checkoutPath}/${encodeURIComponent(key)}`,
-      paymentSchema,
-    );
-    assertPaymentBinding(status, payer, key);
-    // The status endpoint never returns a checkout capability.
-    if (status.state === 'pending' && status.checkoutUrl) throw new BoostCheckoutError();
-    return status;
-  },
-  withdraw: (payer, input) =>
-    request(payer, 'POST', '/billing/mention-boost/withdrawals', withdrawalReceiptSchema, input),
-};

@@ -80,7 +80,12 @@ const gateway: BoostCheckoutGateway = {
     state: 'pending',
     operationKey: input.idempotencyKey,
     intentId: `test-${input.idempotencyKey}`,
-    checkoutUrl: 'https://checkout.invalid/session',
+    checkout: {
+      clientSecret: 'cs_test_secret_fixture',
+      checkoutAmountMinorUnits: input.review.amountMinorUnits,
+      currency: input.currency,
+      livemode: false,
+    },
     accountId,
     postId: input.postId,
     amount: input.amount,
@@ -131,7 +136,10 @@ async function startPaidContribution(postId: string) {
     .post(`/posts/${postId}/boost/contributions`)
     .send(checkout);
   expect(response.status, JSON.stringify(response.body)).toBe(201);
-  expect(response.body.checkoutUrl).toBe('https://checkout.invalid/session');
+  expect(response.body.checkout).toMatchObject({
+    clientSecret: 'cs_test_secret_fixture',
+    checkoutAmountMinorUnits: 500,
+  });
   const id = response.body.contribution.id as string;
   const [contribution] = await getDb()
     .select()

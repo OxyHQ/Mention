@@ -1212,6 +1212,13 @@
       "when": 1796230808876,
       "tag": "0172_paid_boost_transparency",
       "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1796254555181,
+      "tag": "0173_paid_boost_peable_checkout",
+      "breakpoints": true
     }
   ]
 }
