@@ -94,7 +94,7 @@ the `oxy-api` audience. Foreground checkout and withdrawal requests require the 
 own signed-in session. Mention keeps the session bearer at the API boundary. Oxy and its
 checkout show the gross total and applicable taxes before payment and on the order summary.
 The consent text refers to Annex A section A6 under Mention's terms.
-[Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24).
+[Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24-heading-6).
 
 The leader polls Oxy by the stored operation key after the payment sheet closes. Only a
 verified settlement matching the stored payer, post, amount, and currency funds delivery.

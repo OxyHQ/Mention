@@ -2,7 +2,7 @@ import { handleHttpError, isHttpRequestError } from '@oxy.so/core';
 import { z } from 'zod';
 import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 
-export const BOOST_TERMS_URL = 'https://oxy.so/transparency/legal/terms/#section-24';
+export const BOOST_TERMS_URL = 'https://oxy.so/transparency/legal/terms/#section-24-heading-6';
 export const boostTermsVersion = z.string().regex(/^[A-Za-z0-9._-]{1,80}$/);
 
 const checkoutPath = '/billing/mention-boost/checkout';

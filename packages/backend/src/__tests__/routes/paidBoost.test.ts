@@ -57,7 +57,6 @@ import { createPostBoostRouter, transparencyBoostRoutes } from '../../routes/pos
 import { recoverBoostPayments } from '../../services/monetization/promotion/boostPayments';
 import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
 import {
-  BOOST_TERMS_URL,
   BoostCheckoutError,
   type BoostCheckoutGateway,
 } from '../../services/monetization/promotion/checkoutGateway';
@@ -216,7 +215,9 @@ describe('Paid Boost enabled', () => {
     const direct = client(payer, 'adult', gateway);
     const delegated = client(payer, 'adult', gateway, false);
     const path = `/posts/${post.id}/boost`;
-    expect((await direct.get(`${path}/checkout`)).body.termsUrl).toBe(BOOST_TERMS_URL);
+    expect((await direct.get(`${path}/checkout`)).body.termsUrl).toBe(
+      'https://oxy.so/transparency/legal/terms/#section-24-heading-6',
+    );
     expect((await delegated.get(`${path}/checkout`)).status).toBe(401);
     expect((await delegated.post(`${path}/contributions`).send(checkout)).status).toBe(401);
     expect((await delegated.get('/posts/boost/contributions/withdrawable')).status).toBe(401);
