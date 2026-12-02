@@ -1,5 +1,4 @@
 import { AVATAR_SIZE, HPAD } from "./composeLayout"
-import { type CollaboratorUser } from "@/components/Compose/CollaboratorPicker"
 import { default as PostHeader } from "@/components/Post/PostHeader"
 import { trustScoreOf } from "@/utils/trustScore"
 import { type HydratedAuthor } from "@mention/shared-types"

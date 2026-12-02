@@ -46,8 +46,8 @@ import { useComposeExit, type ComposePresentation } from './useComposeExit';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
-import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
-import RoomCard from '@/components/RoomCard';
+import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
+import { RoomCard } from '@/components/RoomCard.bloom';
 import ComposeToolbar from '@/components/ComposeToolbar';
 import { formatScheduledShort } from '@/utils/dateUtils';
 import { RiDraftLine } from '@oxy.so/bloom/icons/RiDraftLine';
@@ -199,7 +199,10 @@ import { contentLanguageForLocale, describeContentLanguage } from '@/constants/c
 import type { ThreadItem } from '@/hooks/useThreadManager';
 import { useQuoteManager } from '@/hooks/useQuoteManager';
 import { QuoteCard } from '@/components/Compose/QuoteCard.bloom';
-import CollaboratorPicker, { type CollaboratorUser } from '@/components/Compose/CollaboratorPicker';
+import {
+  CollaboratorPicker,
+  type CollaboratorUser,
+} from '@/components/Compose/CollaboratorPicker.bloom';
 import { ComposeScheduleIndicator } from '@/components/Compose/ComposeScheduleIndicator.bloom';
 import {
   areMentionDataEqual,
@@ -3680,20 +3683,18 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                   if (!(hasRoomContent && attachedRoom)) return null;
                                   return toElement(
                                     AttachmentCarouselItem({
-                                      children: Embed(
-                                        <RoomCard
-                                          room={{
-                                            _id: attachedRoom.roomId,
-                                            title: attachedRoom.title,
-                                            status: attachedRoom.status || 'scheduled',
-                                            topic: attachedRoom.topic,
-                                            participants: [],
-                                            host: attachedRoom.host || '',
-                                          }}
-                                          variant="compact"
-                                          style={styles.articleAttachmentPreview}
-                                        />,
-                                      ),
+                                      children: RoomCard({
+                                        room: {
+                                          _id: attachedRoom.roomId,
+                                          title: attachedRoom.title,
+                                          status: attachedRoom.status || 'scheduled',
+                                          topic: attachedRoom.topic,
+                                          participants: [],
+                                          host: attachedRoom.host || '',
+                                        },
+                                        variant: 'compact',
+                                        style: styles.articleAttachmentPreview,
+                                      }),
                                       attachmentKey: key,
                                       index,
                                       total,
@@ -3715,15 +3716,13 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                   if (!(hasPodcastContent && podcast)) return null;
                                   return toElement(
                                     AttachmentCarouselItem({
-                                      children: Embed(
-                                        <PostPodcastAttachment
-                                          podcast={podcast}
-                                          width={320}
-                                          height={120}
-                                          showSaveButton={false}
-                                          onPress={openPodcastPicker}
-                                        />,
-                                      ),
+                                      children: PostPodcastAttachment({
+                                        podcast,
+                                        width: 320,
+                                        height: 120,
+                                        showSaveButton: false,
+                                        onPress: openPodcastPicker,
+                                      }),
                                       attachmentKey: key,
                                       index,
                                       total,
@@ -3967,14 +3966,15 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         {/* Collaborators — chosen from the attachment row's people
                       icon, so the panel it opens sits with the other editors
                       that row spawns rather than above it. */}
-                        {collaboratorsEligible && (
-                          <CollaboratorPicker
-                            selected={collaborators}
-                            onChange={setCollaborators}
-                            expanded={collaboratorSearchOpen}
-                            onExpandedChange={setCollaboratorSearchOpen}
-                          />
-                        )}
+                        {collaboratorsEligible &&
+                          toElement(
+                            CollaboratorPicker({
+                              selected: collaborators,
+                              onChange: setCollaborators,
+                              expanded: collaboratorSearchOpen,
+                              onExpandedChange: setCollaboratorSearchOpen,
+                            }),
+                          )}
 
                         {/* Location Display */}
                         {location &&

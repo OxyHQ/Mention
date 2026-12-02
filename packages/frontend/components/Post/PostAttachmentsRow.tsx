@@ -28,7 +28,7 @@ import type { GeoJSONPoint } from '@mention/shared-types/common';
 import { MEDIA_VARIANT_THUMB, MEDIA_VARIANT_FULL } from '@mention/shared-types/post';
 import { useRouter } from '@/lib/navigation/router';
 import JobCard from '@/components/Post/JobCard';
-import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
+import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
 import { MEDIA_CARD_RADIUS } from '@/utils/composeUtils';
 import { LazyZoomableGallery } from '@/components/common/LazyZoomableGallery';
 import { galleryPostPermalink } from '@/utils/gallerySharePermalink';
@@ -65,6 +65,7 @@ import { useExternalEmbedsStore } from '@/stores/externalEmbedsStore';
 import { useReaderStateStore } from '@/stores/readerStateStore';
 import type { NestedPostRenderer } from './Attachments/PostAttachmentNested';
 import type { OpenPostPanel } from '@/components/Post/postEngagementContext';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Runtime media reference. The server now resolves final URLs (`url`, `thumbUrl`,
 // `posterUrl`, `fullUrl`); `id` remains for the legacy fallback path (old cached
@@ -1036,14 +1037,14 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
 
       if (item.type === 'podcast') {
         if (!podcast) return null;
-        return (
-          <PostPodcastAttachment
-            key={`podcast-${postId ?? ''}-${idx}`}
-            podcast={podcast}
-            postId={postId}
-            width={isSingleItem ? '100%' : 340}
-            height={rowHeight}
-          />
+        return toElement(
+          PostPodcastAttachment({
+            podcast,
+            postId,
+            width: isSingleItem ? '100%' : 340,
+            height: rowHeight,
+          }),
+          `podcast-${postId ?? ''}-${idx}`,
         );
       }
       if (item.type === 'link') {
