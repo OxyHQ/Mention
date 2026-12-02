@@ -70,7 +70,8 @@ store.readCache = async (viewerId, current) => {
 store.writeCache = (viewerId, prefs, current) => {
   const id = viewerCacheId(viewerId);
   void enqueueExternalEmbedsStorage(id, async () => {
-    if (current()) await AsyncStorage.setItem(viewerStorageKey(CACHE_KEY, id), JSON.stringify(prefs));
+    if (current())
+      await AsyncStorage.setItem(viewerStorageKey(CACHE_KEY, id), JSON.stringify(prefs));
   }).catch((error) => {
     logger.debug('Failed to cache external-embed prefs', { error });
   });
