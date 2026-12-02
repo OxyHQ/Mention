@@ -138,6 +138,14 @@ private func filterRecents(_ history: [String], _ query: String, limit: Int) -> 
   )
 }
 
+/// One of Search's two rows: the band (the field and the tabs) and the page under it. Not
+/// `private`: Kotlin writes the list's row record for it beside the module's other files.
+struct SearchPart: Identifiable, Equatable {
+  let id: String
+}
+
+private let searchParts = [SearchPart(id: "band"), SearchPart(id: "page")]
+
 public struct SearchScreen: View {
   /// The query the address carries; the field starts with it and a new one replaces it.
   var initialQuery: String = ""
@@ -598,36 +606,40 @@ public struct SearchScreen: View {
     }
   }
 
-  var body: some View {
+  /// The field and the tabs: the list's first row, which docks under the header and stays there
+  /// while the page scrolls under it (RN's `StickySection` in `HeaderDockProvider`).
+  func band() -> View {
+    VStack {
+      Search($query)
+      .label(String(localized: "search.placeholder", defaultValue: "Search..."))
+      .autoFocus()
+      .onSubmit { submit() }
+      .onClearText { clear() }
+      .margin(.horizontal, .lg)
+      .margin(.vertical, .sm)
+      Tabs($activeTab) {
+        TabItem("all", String(localized: "search.tabs.all", defaultValue: "All"))
+        TabItem("posts", String(localized: "search.tabs.posts", defaultValue: "Posts"))
+        TabItem("users", String(localized: "search.tabs.users", defaultValue: "Users"))
+        TabItem("feeds", String(localized: "search.tabs.feeds", defaultValue: "Feeds"))
+        TabItem("hashtags", String(localized: "search.tabs.hashtags", defaultValue: "Hashtags"))
+        TabItem("lists", String(localized: "search.tabs.lists", defaultValue: "Lists"))
+        TabItem(
+          "starterPacks",
+          String(localized: "search.tabs.starterPacks", defaultValue: "Starter Packs"),
+        )
+      }
+      .style(.underline)
+    }
+    .background(.surfaceFill)
+    .border(.border, .thin, .bottom)
+  }
+
+  /// Everything under the band: suggestions, results, loading, failure and "no results".
+  func page() -> View {
     let isIdle = query.trimmed().isEmpty
     let showIntro = isIdle && history.isEmpty && trends.isEmpty && trendsSettled && !trendsFailed
-    VStack {
-      // The field and the tabs stay at the top of the page while it scrolls under them.
-      VStack {
-        Search($query)
-        .label(String(localized: "search.placeholder", defaultValue: "Search..."))
-        .autoFocus()
-        .onSubmit { submit() }
-        .onClearText { clear() }
-        .margin(.horizontal, .lg)
-        .margin(.vertical, .sm)
-        Tabs($activeTab) {
-          TabItem("all", String(localized: "search.tabs.all", defaultValue: "All"))
-          TabItem("posts", String(localized: "search.tabs.posts", defaultValue: "Posts"))
-          TabItem("users", String(localized: "search.tabs.users", defaultValue: "Users"))
-          TabItem("feeds", String(localized: "search.tabs.feeds", defaultValue: "Feeds"))
-          TabItem("hashtags", String(localized: "search.tabs.hashtags", defaultValue: "Hashtags"))
-          TabItem("lists", String(localized: "search.tabs.lists", defaultValue: "Lists"))
-          TabItem(
-            "starterPacks",
-            String(localized: "search.tabs.starterPacks", defaultValue: "Starter Packs"),
-          )
-        }
-        .style(.underline)
-      }
-      .background(.background)
-      .border(.border, .thin, .bottom)
-      .sticky(.top)
+    return VStack {
       if showIntro {
         EmptyState(String(localized: "search.startSearching", defaultValue: "Search Mention"))
         .description(
@@ -650,8 +662,13 @@ public struct SearchScreen: View {
           .onPress { Task { await loadMore() } }
         }
       }
-    }
-    .padding(.bottom, "64")
+    }.padding(.bottom, "64")
+  }
+
+  var body: some View {
+    // Two rows: the band, pinned under the header once it reaches it, and the page.
+    VirtualList(searchParts, { part in if part.item.id == "band" { band() } else { page() } })
+    .stickyIndices([0])
     .task {
       history = readSearchHistory()
       if !initialQuery.trimmed().isEmpty {
@@ -736,6 +753,8 @@ public struct SearchScreen: View {
     }
     .title(String(localized: "search.title", defaultValue: "Search"))
     .backLabel(String(localized: "common.back", defaultValue: "Back"))
+    // The header's fill behind its title once the page scrolls under it (RN's PageHeader scrim).
+    .scrollEdge(.auto)
   }
 }
 
