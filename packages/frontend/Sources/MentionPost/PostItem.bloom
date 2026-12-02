@@ -404,6 +404,34 @@ struct PostMuteButton: View, Equatable {
 
 /// A picture, or a video, at the column's width (PostItem's single media box). A video plays
 /// looping while it is on screen, its poster until the first frame.
+/// The hairline rule inside a picture's or a video's corners (Bloom's MediaInsetBorder, which the
+/// Kotlin backend doesn't draw yet): the border colour at 60%, over the media (it has no press: the media's own is around it).
+struct PostInsetRule: View {
+  var body: some View {
+    VStack(spacing: .none) {}
+    .border(.border, .hairline)
+    .corner("15")
+    .opacity("60")
+    .position({ top: "none", bottom: "none", leading: "none", trailing: "none" })
+  }
+}
+
+/// The "ALT" chip on a picture with alt text (PostAttachmentMedia's `hasAlt`): white 10 bold on
+/// black at 60%, 4 in from the bottom leading corner (no press of its own).
+struct PostAltBadge: View {
+  var body: some View {
+    Text("ALT")
+    .font("2xs")
+    .weight(.bold)
+    .foregroundStyle(.white)
+    .padding(.horizontal, .xs)
+    .padding(.vertical, "2xs")
+    .background(.black.opacity(0.6))
+    .corner(.xs)
+    .position({ bottom: "xs", leading: "xs" })
+  }
+}
+
 struct PostMediaBox: View, Equatable {
   let media: ItemMedia
   var concealed: Bool = false
@@ -427,15 +455,22 @@ struct PostMediaBox: View, Equatable {
         .autoplay()
         .frame(width: .full)
         .aspectRatio(aspect)
+        PostInsetRule()
         if mutable { PostMuteButton(muted: muted, onPress: onMute) }
       } else {
         Image(media.url).contentFit(.cover).frame(width: .full).aspectRatio(aspect)
+        PostInsetRule()
+        if !media.alt.isEmpty { PostAltBadge() }
       }
     }
     .alignment(.bottomTrailing)
+    // Across the column up to its cap: the picture's width is the box's, not its own.
+    .alignSelf(.stretch)
     .frame(maxWidth: max(ITEM_MEDIA_MAX * aspect, ITEM_MEDIA_MIN))
     .background(.surface)
     .corner("15")
+    // The picture takes the box's corners (the TSX box clips it).
+    .clipped()
   }
 
   static func == (a: Self, b: Self) -> Bool {
@@ -495,8 +530,11 @@ struct PostCellStrip: View {
               .frame(width: width, height: height)
               .corner("15")
             } else {
-              Image(row.media[i].url)
-              .contentFit(.cover)
+              ZStack {
+                Image(row.media[i].url).contentFit(.cover).frame(width: width, height: height)
+                PostInsetRule()
+                if !row.media[i].alt.isEmpty { PostAltBadge() }
+              }
               .frame(width: width, height: height)
               .background(.surface)
               .corner("15")
@@ -1356,6 +1394,8 @@ public struct PostItem: View, Equatable {
             onReveal: { reveal(row.media[cell.media].key) },
           )
           .onPress { onMedia(cell.media) }
+          // The press wraps the box: across the column, so the box's own cap is what narrows it.
+          .alignSelf(.stretch)
         } else if cell.kind == "link" {
           if let link = row.link {
             if let embed = row.embed, !hiddenEmbeds.contains(embed.source) {
@@ -1461,44 +1501,30 @@ public struct PostItem: View, Equatable {
     let chip = row.lane.flatMap { l in feedDescriptor == "lane|\(l.id)" ? none : l }
     // A closed warning stands for the body and everything under it.
     let closed = !row.warning.isEmpty && !warningOpen
-    VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .top, spacing: .none) {
-        PostAvatarRail(
-          top: top + ITEM_CONTEXT_DROP * Double(lines),
-          fromAbove: thread.fromAbove,
+    if detail {
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .top, spacing: .none) {
           // A focal post's trunk ends at its avatar: its replies are drawn under its block.
-          below: thread.below && !detail,
-          avatar: row.author.avatar ?? "",
-          booster: repostPlacement == .headOnly ? none : reposter.flatMap {
-            itemRenderURL($0.avatar, variant: "w96")
-          },
-          branch: replyBranch,
-          onPress: { onProfile(row.user) },
-        )
-        VStack(alignment: .leading, spacing: .none) {
-          // The focal post opens nothing (`isTappable`).
-          if detail {
+          PostAvatarRail(
+            top: top + ITEM_CONTEXT_DROP * Double(lines),
+            fromAbove: thread.fromAbove,
+            below: false,
+            avatar: row.author.avatar ?? "",
+            booster: repostPlacement == .headOnly ? none : reposter.flatMap {
+              itemRenderURL($0.avatar, variant: "w96")
+            },
+            branch: replyBranch,
+            onPress: { onProfile(row.user) },
+          )
+          // It opens nothing (`isTappable`).
+          VStack(alignment: .leading, spacing: .none) {
             header(row, lines, reposter, repostLine, socialLabel, chip, closed, shownRuns)
-          } else {
-            VStack(alignment: .leading, spacing: .none) {
-              header(row, lines, reposter, repostLine, socialLabel, chip, closed, shownRuns)
-            }
-            .onPress { onOpen(row.id) }
-            // Across the column, so the ⋯ sits at its end however short the text.
-            .alignSelf(.stretch)
           }
-          // A closed warning stands for everything under the header, the actions too (`isContentGated`).
-          if !closed && !detail {
-            blocks(row, inset: ITEM_BLOCK_INSET, top: row.runs.isEmpty ? 4.0 : 12.0)
-          }
+          .padding(.top, top)
+          .grow()
         }
-        .padding(.top, top)
-        .padding(.bottom, thread.closed || detail ? 0.0 : ITEM_ROW_PAD)
-        .grow()
-      }
-      // Across the row (the outer stack sets its children at their leading edge).
-      .alignSelf(.stretch)
-      if detail {
+        // Across the row (the outer stack sets its children at their leading edge).
+        .alignSelf(.stretch)
         // Under the header, across the row from its 12: the warning and the whole body, then (the
         // warning open) the attachments, the actions and the block under them. The gaps are the TSX's
         // `headerToBlocksGap`: 12 after a body, 4 without one.
@@ -1535,9 +1561,39 @@ public struct PostItem: View, Equatable {
           .alignSelf(.stretch)
         }
       }
+      .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
+      .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
+    } else {
+      // A feed row's root is its line (a wrapper around it shifts how Chrome rasterizes the
+      // pictures in it by a pixel against the TSX).
+      HStack(alignment: .top, spacing: .none) {
+        PostAvatarRail(
+          top: top + ITEM_CONTEXT_DROP * Double(lines),
+          fromAbove: thread.fromAbove,
+          below: thread.below,
+          avatar: row.author.avatar ?? "",
+          booster: repostPlacement == .headOnly ? none : reposter.flatMap {
+            itemRenderURL($0.avatar, variant: "w96")
+          },
+          branch: replyBranch,
+          onPress: { onProfile(row.user) },
+        )
+        VStack(alignment: .leading, spacing: .none) {
+          VStack(alignment: .leading, spacing: .none) {
+            header(row, lines, reposter, repostLine, socialLabel, chip, closed, shownRuns)
+          }
+          .onPress { onOpen(row.id) }
+          // Across the column, so the ⋯ sits at its end however short the text.
+          .alignSelf(.stretch)
+          // A closed warning stands for everything under the header, the actions too (`isContentGated`).
+          if !closed { blocks(row, inset: ITEM_BLOCK_INSET, top: row.runs.isEmpty ? 4.0 : 12.0) }
+        }
+        .padding(.top, top)
+        .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
+        .grow()
+      }
+      .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
     }
-    .padding(.bottom, detail && !thread.closed ? ITEM_ROW_PAD : 0.0)
-    .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
   }
 
   /// A row is drawn again when what it shows changed: the post's identity, its edit, the reader's
