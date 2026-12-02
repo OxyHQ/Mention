@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "Überprüfe deine Verbindung und versuche es erneut.",
+    "feedProfiles": {
+      "title": "Keine Profile in diesem Feed",
+      "body": "Sobald Profile zu diesem Feed hinzugefügt werden, erscheinen sie hier."
+    },
+    "feedTopics": {
+      "title": "Keine Themen in diesem Feed",
+      "body": "Sobald Themen zu diesem Feed hinzugefügt werden, erscheinen sie hier."
+    },
+    "feedReviews": {
+      "title": "Noch keine Rezensionen",
+      "body": "Hast du diesen Feed ausprobiert? Erzähl, was dir geholfen hat.",
+      "failed": "Rezensionen konnten nicht geladen werden",
+      "write": "Rezension schreiben"
+    },
+    "trending": {
+      "title": "Keine Trends in diesem Zeitraum",
+      "body": "Wähle einen anderen Zeitraum oder schau später wieder vorbei.",
+      "failed": "Trends konnten nicht geladen werden"
+    },
+    "gifSearch": "Probiere ein anderes Wort, eine andere Reaktion oder einen anderen Ausdruck.",
+    "podcastSearch": "Probiere den Titel der Sendung, den Namen der Moderation oder einen kürzeren Suchbegriff.",
+    "notesToRate": "Schau wieder vorbei, sobald weitere Notizen zur Prüfung durch die Community bereitstehen.",
+    "notesRated": "Notizen, die du bewertest, erscheinen hier.",
+    "notesWritten": "Notizen, die du zu einem Beitrag einreichst, erscheinen hier.",
+    "accountsSearch": "Probiere einen anderen Namen oder den genauen Benutzernamen.",
+    "noBlocked": "Hier erscheinen Konten, die du blockierst. Du kannst die Blockierung direkt in dieser Liste aufheben.",
+    "noMuted": "Hier erscheinen Konten, die du stummschaltest. Du kannst die Stummschaltung direkt in dieser Liste aufheben.",
+    "shopSearch": "Gib einen kürzeren Suchbegriff ein oder entferne die Filter, um den ganzen Shop zu sehen.",
+    "shopProducts": "Produkte erscheinen hier, sobald der Shop sie hinzufügt.",
+    "shopCollections": "Kollektionen erscheinen hier, sobald der Shop sie veröffentlicht.",
+    "shopShelf": "In dieser Kollektion erscheinen Produkte, sobald der Verkäufer sie hinzufügt.",
+    "noReports": "Neue Meldungen zu Inhalten erscheinen hier zur Prüfung."
+  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",

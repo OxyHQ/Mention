@@ -142,7 +142,7 @@ jobs:
             || { echo '::error::preview_run_id is not a successful dispatch of this workflow on this source'; exit 1; }
           gh run download "$PREVIEW_RUN_ID" --repo "$GITHUB_REPOSITORY" --name instagram-one-shot --dir reviewed-preview
       - name: Configure AWS credentials (OIDC, no stored keys)
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
         with:
           role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
           aws-region: ${{ env.AWS_REGION }}

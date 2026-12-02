@@ -160,7 +160,8 @@ describe('trend identity', () => {
 describe('resyncAfterReconnect', () => {
   it('refetches the WHOLE list, never appending the batch it missed', async () => {
     respond([trend('tech', [1, 2, 3, 4, 5, 6])]);
-    await useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
+    await Promise.resolve();
 
     // The client slept through five batches; the server's current series shares
     // no points with the one on screen. A delta/append would leave a gap here —
@@ -184,7 +185,8 @@ describe('resyncAfterReconnect', () => {
 
   it('stays silent — a reconnect never flashes the list back to a spinner', async () => {
     respond([trend('tech', [1, 2, 3, 4, 5, 6])]);
-    await useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
+    await Promise.resolve();
 
     respond([trend('tech', [2, 3, 4, 5, 6, 7])], 'batch-2');
     useTrendsStore.getState().resyncAfterReconnect();

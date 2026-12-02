@@ -148,7 +148,7 @@ jest.mock('@/components/Post/PostActions', () => ({
 jest.mock('@/components/FollowButton', () => ({ FollowButton: () => null }));
 jest.mock('@/components/videos/VideoRepostBubble', () => ({ VideoRepostBubble: () => null }));
 jest.mock('@/components/videos/VideoFeedTabs', () => ({ VideoFeedTabs: () => null }));
-jest.mock('@/components/videos/VideoSuggestions', () => ({
+jest.mock('@/components/videos/videoContextRailState', () => ({
   usePublishVideoSuggestions: jest.fn(),
 }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ VideoSkeleton: () => null }));

@@ -71,6 +71,7 @@ import { buildAuthorship } from '../utils/postAuthorship';
 import { validatePublicShareTarget } from '../utils/postAccessControl';
 import { postIsAuthoredByChannel } from '../utils/channelReplyGate';
 import { baselineContentClassifier } from '../services/moderation/BaselineContentClassifier';
+import { carriesOnlyText } from '../services/moderation/contentClassification/linkOnly';
 import { toStoredContent } from '../services/posts/postVariants';
 import { createScopedOxyClient, callerOxyUser } from '../utils/oxyHelpers';
 import { safetyRequesterFor } from '../utils/safetyRequester';
@@ -517,6 +518,7 @@ class FeedController {
         const signals = await baselineContentClassifier.classify({
           text: replyContent?.text,
           hashtags: mergedTags,
+          bodyOnly: carriesOnlyText(replyContent),
         });
         // The classification carries ONLY the multi-language `languages` array;
         // the primary (`languages[0]`) is written to the top-level AP

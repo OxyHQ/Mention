@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
@@ -56,6 +56,7 @@ export default function RestrictedUsersScreen() {
   const [restrictedUserIds, setRestrictedUserIds] = useState<string[]>([]);
   const [restrictedUsers, setRestrictedUsers] = useState<RestrictedUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<RestrictedUser[]>([]);
   const [searching, setSearching] = useState(false);
@@ -74,6 +75,7 @@ export default function RestrictedUsersScreen() {
 
     try {
       setLoading(true);
+      setLoadFailed(false);
       restrictedLogger.debug('Loading restricted users...');
       // Bound to the account asking, before the first request leaves.
       const actors = actorWriter();
@@ -122,11 +124,11 @@ export default function RestrictedUsersScreen() {
       restrictedLogger.error('Error loading restricted users', error, {
         responseData: err.response?.data,
       });
-      void showSettingsAlert(t('common.error'), t('settings.privacy.failedToLoadRestrictedUsers'));
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [t, currentUser?.id, canUsePrivateApi, oxyServices]);
+  }, [currentUser?.id, canUsePrivateApi, oxyServices]);
 
   useEffect(() => {
     if (canUsePrivateApi) {
@@ -323,15 +325,17 @@ export default function RestrictedUsersScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('settings.privacy.restricted.signInRequired', {
-            defaultValue: 'Sign in to manage restricted accounts',
-          })}
-          description={t('settings.privacy.restricted.signInRequiredDesc', {
-            defaultValue:
-              'Restricted accounts can interact with you but their replies are hidden by default.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('settings.privacy.restricted.signInRequired', {
+              defaultValue: 'Sign in to manage restricted accounts',
+            }),
+            description: t('settings.privacy.restricted.signInRequiredDesc', {
+              defaultValue:
+                'Restricted accounts can interact with you but their replies are hidden by default.',
+            }),
+          }),
+        )}
       </View>
     );
   }
@@ -416,6 +420,7 @@ export default function RestrictedUsersScreen() {
               compact: true,
               illustration: 'search',
               title: t('settings.privacy.noUsersFound'),
+              subtitle: t('emptyStates.accountsSearch'),
             }),
           )}
 
@@ -423,6 +428,16 @@ export default function RestrictedUsersScreen() {
           <GroupedSection>
             {loading ? (
               <ListSkeleton />
+            ) : loadFailed ? (
+              toElement(
+                EmptyState({
+                  error: {
+                    title: t('settings.privacy.failedToLoadRestrictedUsers'),
+                    message: t('emptyStates.tryAgain'),
+                    onRetry: loadRestrictedUsers,
+                  },
+                }),
+              )
             ) : restrictedUsers.length === 0 ? (
               <View className="py-4">
                 {toElement(

@@ -22,7 +22,7 @@ type MockHandler = (payload?: unknown) => void;
 class MockSocket {
   readonly handlers = new Map<string, MockHandler>();
   readonly managerHandlers = new Map<string, MockHandler>();
-  connected = true;
+  connected = false;
   active = false;
   disconnectCalls = 0;
   connectCalls = 0;
@@ -52,11 +52,13 @@ class MockSocket {
   disconnect() {
     this.disconnectCalls += 1;
     this.connected = false;
+    this.handlers.get('disconnect')?.();
   }
 
   connect() {
     this.connectCalls += 1;
     this.connected = true;
+    this.handlers.get('connect')?.();
   }
 
   /** Deliver a server broadcast to whatever the service registered. */
@@ -132,6 +134,7 @@ beforeEach(() => {
   mockSockets.length = 0;
   mockApiGet.mockReset();
   useTrendsStore.getState().resetViewerState();
+  useTrendsStore.getState().setReaderLanguages([]);
 });
 
 afterAll(() => {
@@ -178,13 +181,13 @@ describe('trends:updated → trendsStore', () => {
       .mockImplementationOnce(() => new Promise((resolve) => (finishInitial = resolve)))
       .mockImplementationOnce(() => new Promise((resolve) => (finishBroadcast = resolve)));
 
-    const initial = useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
     liveSocket().emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {});
     expect(mockApiGet).toHaveBeenCalledTimes(2);
     finishBroadcast({ data: { trending: [trend('tech', 55)], recId: 'batch-2' } });
     await settle();
     finishInitial({ data: { trending: [trend('tech', 40)], recId: 'batch-1' } });
-    await initial;
+    await settle();
     expect(useTrendsStore.getState().trends[0].volume).toBe(55);
     expect(useTrendsStore.getState().trends[0].recId).toBe('batch-2');
   });
@@ -192,13 +195,19 @@ describe('trends:updated → trendsStore', () => {
   it('ignores a broadcast read from the prior viewer after reset', async () => {
     publicRealtimeService.connect();
     respond([trend('tech', 40)], 'initial');
-    await useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
+    await settle();
     let finishOldViewer!: (value: unknown) => void;
     mockApiGet.mockImplementationOnce(() => new Promise((resolve) => (finishOldViewer = resolve)));
     liveSocket().emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {});
     useTrendsStore.getState().resetViewerState();
+    // The old viewer's lease must not keep fetching during the account switch.
+    liveSocket().emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {});
+    liveSocket().emitReconnect();
+    expect(mockApiGet).toHaveBeenCalledTimes(2);
     respond([trend('tech', 90)], 'current');
-    await useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
+    await settle();
     finishOldViewer({ data: { trending: [trend('tech', 55)], recId: 'old-viewer' } });
     await settle();
 
@@ -206,16 +215,37 @@ describe('trends:updated → trendsStore', () => {
     expect(useTrendsStore.getState().trends[0].recId).toBe('current');
   });
 
-  it('does not fetch on a broadcast until trends have been requested', async () => {
+  it('does not fetch on a broadcast until a surface subscribes', async () => {
     publicRealtimeService.connect();
     liveSocket().emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {});
     await settle();
     expect(mockApiGet).not.toHaveBeenCalled();
 
     respond([trend('tech', 40)], 'batch-1');
-    await useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
+    await settle();
     expect(useTrendsStore.getState().trends[0].volume).toBe(40);
     expect(mockApiGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('resumes with fresh data in the current language when a surface returns', async () => {
+    publicRealtimeService.connect();
+    const store = useTrendsStore.getState();
+    respond([trend('tech', 40)], 'batch-1');
+    const lease = store.startPolling();
+    await settle();
+    store.stopPolling(lease);
+
+    store.setReaderLanguages(['es']);
+    liveSocket().emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {});
+    liveSocket().emitReconnect();
+    expect(mockApiGet).toHaveBeenCalledTimes(1);
+
+    respond([trend('tech', 55)], 'batch-2');
+    store.startPolling();
+    await settle();
+    expect(mockApiGet).toHaveBeenNthCalledWith(2, '/trending', { limit: 10, lang: 'es' });
+    expect(useTrendsStore.getState().trends[0].recId).toBe('batch-2');
   });
 
   it('refreshes when the first requested list is still loading', async () => {
@@ -238,12 +268,12 @@ describe('trends:updated → trendsStore', () => {
           finishSecond = resolve;
         }),
     );
-    const first = useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
     liveSocket().emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {});
     expect(mockApiGet).toHaveBeenCalledTimes(2);
 
     finishFirst({ data: { trending: [trend('tech', 40)], summary: '', recId: 'batch-1' } });
-    await first;
+    await settle();
     finishSecond({ data: { trending: [trend('tech', 55)], summary: '', recId: 'batch-2' } });
     await settle();
     expect(useTrendsStore.getState().trends[0].volume).toBe(55);
@@ -253,7 +283,8 @@ describe('trends:updated → trendsStore', () => {
     publicRealtimeService.connect();
 
     respond([trend('tech', 40, [1, 2, 3, 4, 5, 6])], 'batch-1');
-    await useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
+    await settle();
     expect(useTrendsStore.getState().trends[0].series).toEqual([1, 2, 3, 4, 5, 6]);
 
     // A batch lands server-side and the notice arrives on the wire.
@@ -272,7 +303,8 @@ describe('trends:updated → trendsStore', () => {
   it('refetches silently — a push never flashes the list back to a spinner', async () => {
     publicRealtimeService.connect();
     respond([trend('tech', 40)], 'batch-1');
-    await useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
+    await settle();
 
     respond([trend('tech', 55)], 'batch-2');
     liveSocket().emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {});
@@ -296,7 +328,8 @@ describe('reconnect resync', () => {
   it('refetches the WHOLE list after a reconnection, never appending', async () => {
     publicRealtimeService.connect();
     respond([trend('tech', 40, [1, 2, 3, 4, 5, 6])], 'batch-1');
-    await useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
+    await settle();
 
     // The client slept through five batches; the server's current series shares
     // no points with the one on screen. A delta path would leave a gap here.
@@ -312,6 +345,70 @@ describe('reconnect resync', () => {
     liveSocket().emitReconnect();
 
     expect(mockApiGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('trends safety polling', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    useTrendsStore.getState().resetViewerState();
+    jest.useRealTimers();
+  });
+
+  it('checks at 15 minutes while connected and returns to five minutes after disconnect', async () => {
+    publicRealtimeService.connect();
+    liveSocket().emitFromServer('connect');
+    respond([trend('tech', 40)], 'batch-1');
+    useTrendsStore.getState().startPolling();
+    await settle();
+
+    await jest.advanceTimersByTimeAsync(10 * 60_000);
+    expect(mockApiGet).toHaveBeenCalledTimes(1);
+    respond([trend('tech', 55)], 'missed-notice');
+    await jest.advanceTimersByTimeAsync(5 * 60_000);
+    expect(mockApiGet).toHaveBeenCalledTimes(2);
+    expect(useTrendsStore.getState().trends[0].recId).toBe('missed-notice');
+
+    liveSocket().emitFromServer('disconnect');
+    respond([trend('tech', 60)], 'disconnected');
+    await jest.advanceTimersByTimeAsync(5 * 60_000);
+    expect(mockApiGet).toHaveBeenCalledTimes(3);
+    expect(useTrendsStore.getState().trends[0].recId).toBe('disconnected');
+  });
+
+  it('recovers a failed push read within five minutes on an open socket', async () => {
+    publicRealtimeService.connect();
+    liveSocket().emitFromServer('connect');
+    respond([trend('tech', 40)], 'batch-1');
+    useTrendsStore.getState().startPolling();
+    await settle();
+
+    mockApiGet.mockRejectedValueOnce(new Error('unavailable'));
+    liveSocket().emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {});
+    await settle();
+
+    respond([trend('tech', 55)], 'recovered');
+    await jest.advanceTimersByTimeAsync(5 * 60_000);
+    expect(mockApiGet).toHaveBeenCalledTimes(3);
+    expect(useTrendsStore.getState().trends[0].recId).toBe('recovered');
+    await jest.advanceTimersByTimeAsync(5 * 60_000);
+    expect(mockApiGet).toHaveBeenCalledTimes(3);
+  });
+
+  it('can recover from a stalled first read before the older response arrives', async () => {
+    publicRealtimeService.connect();
+    let finishInitial!: (value: unknown) => void;
+    mockApiGet.mockImplementationOnce(() => new Promise((resolve) => (finishInitial = resolve)));
+    useTrendsStore.getState().startPolling();
+
+    respond([trend('tech', 55)], 'recovered');
+    await jest.advanceTimersByTimeAsync(5 * 60_000);
+    expect(mockApiGet).toHaveBeenCalledTimes(2);
+    expect(useTrendsStore.getState().trends[0].recId).toBe('recovered');
+
+    finishInitial({ data: { trending: [trend('tech', 40)], recId: 'stalled' } });
+    await settle();
+    expect(useTrendsStore.getState().trends[0].recId).toBe('recovered');
   });
 });
 
@@ -351,7 +448,8 @@ describe('back/forward-cache freeze and restore', () => {
   it('refetches the whole list on restore, having slept through every batch', async () => {
     publicRealtimeService.connect();
     respond([trend('tech', 40, [1, 2, 3, 4, 5, 6])], 'batch-1');
-    await useTrendsStore.getState().fetchTrends();
+    useTrendsStore.getState().startPolling();
+    await settle();
 
     // Reopening by hand is not a Manager `reconnect`, so the handler bound to
     // that event never fires on this path — without its own resync the restored

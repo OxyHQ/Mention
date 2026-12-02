@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { useState, useCallback } from 'react';
@@ -119,14 +119,16 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
       {isPrivateApiPending || isLoading ? (
         <InsightsSkeleton />
       ) : !canUsePrivateApi ? (
-        <SignInEmptyState
-          illustration="analytics"
-          label={t('insights.signInRequired', { defaultValue: 'Sign in to see your insights' })}
-          description={t('insights.signInRequiredDesc', {
-            defaultValue:
-              'Your posts, views, and engagement stats will appear here once you sign in.',
-          })}
-        />
+        toElement(
+          SignInEmptyState({
+            illustration: 'analytics',
+            label: t('insights.signInRequired', { defaultValue: 'Sign in to see your insights' }),
+            description: t('insights.signInRequiredDesc', {
+              defaultValue:
+                'Your posts, views, and engagement stats will appear here once you sign in.',
+            }),
+          }),
+        )
       ) : isError ? (
         // A failed read must SAY so. Both tab bodies return `null` when
         // their data is missing, so without this branch a refusal or an

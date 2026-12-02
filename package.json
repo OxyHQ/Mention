@@ -10,10 +10,10 @@
       "packages/*"
     ],
     "catalog": {
-      "@oxy.so/bloom": "24.0.0",
+      "@oxy.so/bloom": "24.1.0",
       "@oxy.so/bloom-data": "0.1.2",
       "@oxy.so/contracts": "7.12.0",
-      "@oxy.so/core": "7.64.0",
+      "@oxy.so/core": "7.67.0",
       "@oxy.so/mcp": "1.4.3",
       "@oxy.so/services": "15.1.1",
       "@oxy.so/utils": "^1.5.2",
@@ -138,7 +138,7 @@
     "metro-transform-worker": "0.87.1",
     "ob1": "0.87.1",
     "@oxy.so/bloom": "catalog:",
-    "@oxy.so/core": "7.64.0",
+    "@oxy.so/core": "7.67.0",
     "@oxy.so/services": "15.1.1",
     "fast-uri": "3.1.9",
     "fast-xml-parser": "5.12.0",
@@ -150,7 +150,12 @@
     "ip-address": "10.7.6",
     "socket.io-parser": "4.2.7",
     "cross-spawn": "7.1.0",
-    "engine.io": "6.6.12",
+    "engine.io": "6.6.13",
+    "websocket-driver": "0.8.1",
+    "engine.io-client>ws@~8.21.0": "8.23.1",
+    "socket.io-adapter>ws@~8.21.0": "8.23.1",
+    "@react-native/dev-middleware>ws@^7.5.10": "7.5.14",
+    "@expo/cli>ws@~8.21.0": "8.23.1",
     "nanoid": "3.3.20",
     "browserslist": "4.29.5",
     "@tanstack/react-query": "5.105.3",
@@ -174,6 +179,6 @@
     "react-native-gesture-handler@3.4.0": "patches/react-native-gesture-handler@3.4.0.patch",
     "expo-video@58.0.13": "patches/expo-video@58.0.13.patch",
     "expo-router@58.0.30": "patches/expo-router@58.0.30.patch",
-    "@oxy.so/bloom@24.0.0": "patches/@oxy.so%2Fbloom@24.0.0.patch"
+    "@oxy.so/bloom@24.1.0": "patches/@oxy.so%2Fbloom@24.1.0.patch"
   }
 }

@@ -32,9 +32,21 @@ import {
   chronoKeyset,
   parseChronoCursor,
 } from '../../utils/chronoCursor';
+import { WEIGHTED_TOPIC_AFFINITY } from '../../services/feed/ranking/signalContext';
+import type { FeedDefinition } from './engine/types';
 
 /** Explore uses double-precision decay; old numeric-power boundaries must restart. */
 export const EXPLORE_RANKING_VERSION = 4;
+/** Ranked feeds without a surface-specific scoring revision. */
+export const DEFAULT_RANKING_VERSION = 2;
+
+/** A continuation can only compare against scores made by the same formula. */
+export function rankingVersionFor(definition: FeedDefinition): number {
+  if (definition.id === 'explore') return EXPLORE_RANKING_VERSION;
+  return definition.signals.some((ref) => ref.enabled && ref.module === WEIGHTED_TOPIC_AFFINITY)
+    ? 3
+    : DEFAULT_RANKING_VERSION;
+}
 
 // --- Score-based cursor (for ranked feeds: for_you, explore) ---
 
