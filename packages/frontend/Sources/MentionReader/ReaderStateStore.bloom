@@ -1,0 +1,191 @@
+// What the reader did to things on screen this session: a post they translated, a content warning
+// they opened, a sensitive image they revealed, a long post they expanded, a notification group they
+// opened, a suggestion card they dismissed. One store for TS (stores/readerStateStore.ts, its facade),
+// the DOM and Android.
+//
+// Held by the post (or notification, or card), never by the row that draws it: every surface that
+// shows these is a virtualized list, which recycles or unmounts rows, so row state either leaked into
+// another post or was lost on scroll. In memory for the session only, bounded oldest first, and
+// cleared on an account switch.
+
+/// The reader's override of the rendition the server served for one post.
+public struct PostTranslationState {
+  /// The language the reader picked; `none` is the server's own choice.
+  public let selectedTag: String?
+  /// Machine bodies fetched this session, by their canonical tag.
+  public let fetchedBodies: [String: String]
+  public let isTranslating: Bool
+}
+
+/// What the reader did to one post. Absent fields: nothing yet.
+public struct PostReaderEntry {
+  public let translation: PostTranslationState?
+  public let contentWarningOpen: Bool?
+  public let textExpanded: Bool?
+  /// Sensitive media the reader chose to see, by media id.
+  public let revealedMedia: [String: Bool]?
+}
+
+@Observable
+public final class ReaderStateStore {
+  /// The app's one store.
+  public static let shared = ReaderStateStore()
+  /// Enough for a long session of scrolling; each entry is a few small fields.
+  public static let maxEntries = 1000
+
+  /// Each post's entry, by post id.
+  public private(set) var posts: [String: PostReaderEntry] = [:]
+  /// On/off answers about things that are not posts (a notification group, a community note); only
+  /// the ones that are on.
+  public private(set) var flags: [String: Bool] = [:]
+  /// Suggestion cards the reader dismissed, by interstitial band kind.
+  public private(set) var dismissedInterstitialItems: [String: Set<String>] = [:]
+
+  /// Moves on every `reset`: a write started for the previous viewer (a translation landing) is
+  /// dropped.
+  @ObservationIgnored public private(set) var epoch: Int = 0
+  /// `posts`' and `flags`' keys, oldest first: the order the cap evicts in. Kept apart because a
+  /// dictionary's order is not the same on every platform.
+  @ObservationIgnored private var postOrder: [String] = []
+  @ObservationIgnored private var flagOrder: [String] = []
+
+  public static let emptyEntry = PostReaderEntry(
+    translation: none,
+    contentWarningOpen: none,
+    textExpanded: none,
+    revealedMedia: none
+  )
+
+  public static let noTranslation = PostTranslationState(
+    selectedTag: none,
+    fetchedBodies: [:],
+    isTranslating: false
+  )
+
+  /// `key` moved to the newest place, or removed when `keep` is false.
+  private static func touched(_ order: [String], _ key: String, _ keep: Bool) -> [String] {
+    var next = order
+    if let at = next.firstIndex(of: key) { next.remove(at: at) }
+    if keep { next.append(key) }
+    return next
+  }
+
+  /// One post's entry; the empty one when the reader did nothing to it.
+  public func entry(_ postId: String) -> PostReaderEntry {
+    posts[postId] ?? ReaderStateStore.emptyEntry
+  }
+
+  /// Replaces one post's entry and makes it the newest. `startedIn`, when set, is the `epoch` the
+  /// write was started under: a write from a previous viewer is dropped.
+  public func setPost(_ postId: String, _ value: PostReaderEntry, _ startedIn: Int?) {
+    if postId.isEmpty { return }
+    if let started = startedIn {
+      if started != epoch { return }
+    }
+    var order = ReaderStateStore.touched(postOrder, postId, true)
+    var next = posts
+    next[postId] = value
+    while order.count > ReaderStateStore.maxEntries {
+      let oldest = order.removeFirst()
+      next.removeValue(forKey: oldest)
+    }
+    postOrder = order
+    posts = next
+  }
+
+  /// The reader chose to see one sensitive media item of a post.
+  public func revealMedia(_ postId: String, _ mediaKey: String) {
+    let current = entry(postId)
+    var revealed = current.revealedMedia ?? [:]
+    revealed[mediaKey] = true
+    setPost(
+      postId,
+      PostReaderEntry(
+        translation: current.translation,
+        contentWarningOpen: current.contentWarningOpen,
+        textExpanded: current.textExpanded,
+        revealedMedia: revealed
+      ),
+      none
+    )
+  }
+
+  /// Opens or closes a post's content warning.
+  public func setContentWarningOpen(_ postId: String, _ open: Bool) {
+    let current = entry(postId)
+    setPost(
+      postId,
+      PostReaderEntry(
+        translation: current.translation,
+        contentWarningOpen: open,
+        textExpanded: current.textExpanded,
+        revealedMedia: current.revealedMedia
+      ),
+      none
+    )
+  }
+
+  /// Expands or collapses a long post.
+  public func setTextExpanded(_ postId: String, _ expanded: Bool) {
+    let current = entry(postId)
+    setPost(
+      postId,
+      PostReaderEntry(
+        translation: current.translation,
+        contentWarningOpen: current.contentWarningOpen,
+        textExpanded: expanded,
+        revealedMedia: current.revealedMedia
+      ),
+      none
+    )
+  }
+
+  public func isFlagOn(_ key: String) -> Bool {
+    flags[key] == true
+  }
+
+  /// Turns a flag on (the newest) or off (gone).
+  public func setFlag(_ key: String, _ on: Bool) {
+    var order = ReaderStateStore.touched(flagOrder, key, on)
+    var next = flags
+    if on {
+      next[key] = true
+    } else {
+      next.removeValue(forKey: key)
+    }
+    while order.count > ReaderStateStore.maxEntries {
+      let oldest = order.removeFirst()
+      next.removeValue(forKey: oldest)
+    }
+    flagOrder = order
+    flags = next
+  }
+
+  public func toggleFlag(_ key: String) {
+    setFlag(key, !isFlagOn(key))
+  }
+
+  /// The cards of one interstitial band kind the reader dismissed. Held by the kind, not the band: a
+  /// band is a feed row, recycled or unmounted on scroll.
+  public func dismissed(_ kind: String) -> Set<String> {
+    dismissedInterstitialItems[kind] ?? Set<String>()
+  }
+
+  public func dismissInterstitialItem(_ kind: String, _ itemId: String) {
+    var items = dismissed(kind)
+    items.insert(itemId)
+    var next = dismissedInterstitialItems
+    next[kind] = items
+    dismissedInterstitialItems = next
+  }
+
+  /// A new viewer: forget everything, and drop the previous viewer's writes still in flight.
+  public func reset() {
+    epoch = epoch + 1
+    postOrder = []
+    flagOrder = []
+    posts = [:]
+    flags = [:]
+    dismissedInterstitialItems = [:]
+  }
+}
