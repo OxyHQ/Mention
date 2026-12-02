@@ -129,7 +129,6 @@ export const ProfileContent = memo(function ProfileContent({
         }),
       )}
 
-
       {/* Profile media — SONG branch renders here, right after the profile meta, when
           pinned (nothing renders when empty; management now lives on the Edit
           Profile screen). The PODCAST branch renders as a card at the bottom

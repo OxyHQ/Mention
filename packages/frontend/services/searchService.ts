@@ -14,7 +14,10 @@ import { createKeyedAsyncQueue } from '@/lib/keyedAsyncQueue';
 import type { User } from '@oxy.so/core';
 import type { HydratedPost } from '@mention/shared-types';
 import type { StarterPackSummary } from './starterPacksService';
-import { SEARCH_OVERVIEW_LANE_LIMIT, type SearchOverviewResponse } from '@mention/shared-types/search';
+import {
+  SEARCH_OVERVIEW_LANE_LIMIT,
+  type SearchOverviewResponse,
+} from '@mention/shared-types/search';
 import { isRecord } from '@/utils/isRecord';
 
 const logger = createLogger('SearchService');
