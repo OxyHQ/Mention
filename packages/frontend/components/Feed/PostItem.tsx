@@ -786,7 +786,9 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const contentLeftOffset = isNested || isDetailMain ? HPAD : AVATAR_OFFSET;
 
   // Focused content and actions share the full-width inset.
-  const fullTimestamp = isDetailMain ? formatFullTimestamp(metadata.createdAt ?? '') : '';
+  // The scheduled preview shows the publish time above the card.
+  const postDate = metadata.status === 'scheduled' ? undefined : metadata.createdAt;
+  const fullTimestamp = isDetailMain ? formatFullTimestamp(postDate ?? '') : '';
 
   // Keep text posts on the normal section rhythm, but let no-text posts hug
   // their first external content block using the same small gap PostHeader uses
@@ -1200,7 +1202,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
             // pair or reorder; passing it would be a no-op wearing
             // the clothes of a rule.
             boostedBy={repostPlacement === 'headOnly' ? undefined : reposter}
-            date={metadata.createdAt}
+            date={postDate}
             isEdited={metadata.isEdited}
             isPrivateMention={isPrivateMention(viewPost)}
             showBoost={Boolean(viewPost.repost) && !isNested}

@@ -29,6 +29,8 @@ output_file=""
 header_file=""
 write_out=""
 authorization=""
+session_id=""
+request_body=""
 url=""
 
 while (($# > 0)); do
@@ -41,9 +43,14 @@ while (($# > 0)); do
         --output) output_file="$value" ;;
         --dump-header) header_file="$value" ;;
         --write-out) write_out="$value" ;;
+        --data) request_body="$value" ;;
         --header)
           if [[ "$value" == Authorization:* ]]; then
             authorization="$value"
+          elif [[ "$value" == @* ]]; then
+            authorization="$(cat "${value#@}")"
+          elif [[ "$value" == 'Mcp-Session-Id: '* ]]; then
+            session_id="${value#Mcp-Session-Id: }"
           fi
           ;;
       esac
@@ -105,6 +112,17 @@ case "$url" in
     elif [[ -n "$authorization" && "${BROKEN_CASE:-}" == "inactive-token-accepted" ]]; then
       status=200
     fi
+    if [[ "$authorization" == 'Authorization: Bearer test-access-token' && "$request_body" == *'"method":"initialize"'* ]]; then
+      status=200
+      headers='Mcp-Session-Id: smoke-session'
+    elif [[ "$authorization" == 'Authorization: Bearer test-access-token' && "$session_id" == 'smoke-session' && "$request_body" == *'"method":"tools/list"'* ]]; then
+      status=200
+      headers='Content-Type: text/event-stream'
+      body='data: {"result":{"tools":[{"name":"schedule-post","inputSchema":{"required":["id","status"],"properties":{"id":{"type":"string"},"status":{"enum":["scheduled","draft"]},"scheduledFor":{"type":"string","format":"date-time"}}}}]}}'
+      if [[ "${BROKEN_CASE:-}" == "missing-schedule-tool" ]]; then
+        body='data: {"result":{"tools":[]}}'
+      fi
+    fi
     ;;
   https://mcp.mention.test/_oxy/mcp)
     status=401
@@ -140,12 +158,15 @@ run_smoke() {
     MCP_ORIGIN=https://mcp.mention.test \
     OXY_OAUTH_ORIGIN=https://api.oxy.test \
     OXY_AUTHORIZATION_ENDPOINT=https://auth.oxy.test/authorize \
+    MCP_SMOKE_ACCESS_TOKEN=test-access-token \
     BROKEN_CASE="${1:-}" \
     bash "$repository_root/.github/scripts/smoke-mcp.sh"
 }
 
 run_smoke >"$test_directory/success.log"
 grep -F 'Mention MCP and central OAuth post-deploy smoke checks passed.' \
+  "$test_directory/success.log" >/dev/null
+grep -F 'Mention MCP schedule-post schema smoke check passed.' \
   "$test_directory/success.log" >/dev/null
 
 for broken_case in \
@@ -155,6 +176,7 @@ for broken_case in \
   wrong-scopes \
   missing-challenge \
   inactive-token-accepted \
+  missing-schedule-tool \
   internal-unregistered; do
   if run_smoke "$broken_case" >"$test_directory/$broken_case.log" 2>&1; then
     echo "Smoke gate accepted broken fixture: $broken_case" >&2
