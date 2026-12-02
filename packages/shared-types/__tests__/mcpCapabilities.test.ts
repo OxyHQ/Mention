@@ -95,6 +95,9 @@ describe('Mention MCP capability routes', () => {
     expect(mentionCapabilityRequirementsForRequest('GET', '/statistics/platform')).toEqual([
       { toolName: 'get-platform-stats', requiredCapabilities: ['social.insights.read'] },
     ]);
+    expect(mentionCapabilityRequirementsForRequest('GET', '/statistics/followers')).toEqual([
+      { toolName: 'get-follower-stats', requiredCapabilities: ['social.insights.read'] },
+    ]);
     // Read-only: the view write and the other statistics routes stay closed to MCP.
     expect(mentionCapabilityRequirementsForRequest('POST', '/statistics/post/post-1/view')).toEqual(
       [],
@@ -107,6 +110,7 @@ describe('Mention MCP capability routes', () => {
       'get-top-posts',
       'get-post-insights',
       'get-platform-stats',
+      'get-follower-stats',
     ]) {
       expect(MENTION_TOOL_POLICIES[name]).toMatchObject({
         effect: 'read',
@@ -117,7 +121,7 @@ describe('Mention MCP capability routes', () => {
     }
   });
 
-  test('keeps all 103 tool policies in the one shared registry', () => {
-    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(103);
+  test('keeps all 104 tool policies in the one shared registry', () => {
+    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(104);
   });
 });

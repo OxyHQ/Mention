@@ -1,3 +1,4 @@
+import { accountFollowerDaily } from '../db/schema/followerHistory';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1323,6 +1324,20 @@ describe('assertActorSafeToDelete — one planted row per probe', () => {
         await getDb()
           .delete(authorFollowerSnapshots)
           .where(eq(authorFollowerSnapshots.oxyUserId, s.oxyUserId));
+      },
+    },
+    {
+      probe: 'account_follower_daily.oxy_user_id',
+      arm: 'beyondCascade',
+      plant: async (s) => {
+        await getDb()
+          .insert(accountFollowerDaily)
+          .values({ oxyUserId: s.oxyUserId, day: '2026-12-01', followers: 1 });
+      },
+      clear: async (s) => {
+        await getDb()
+          .delete(accountFollowerDaily)
+          .where(eq(accountFollowerDaily.oxyUserId, s.oxyUserId));
       },
     },
     {
