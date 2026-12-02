@@ -1,4 +1,10 @@
 import { membershipBillingReceipts } from './membershipBilling';
+import {
+  postBoostAds,
+  postBoostContributions,
+  postBoostDecisions,
+  postBoostImpressions,
+} from './promotions';
 /**
  * Id-Shaped Columns That Carry No Foreign Key
  *
@@ -229,6 +235,36 @@ export function isOxyAccountColumn(column: PgColumn): boolean {
  * like.
  */
 export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[] = [
+  {
+    table: postBoostAds,
+    column: postBoostAds.postId,
+    reason: 'Retain the promoted post identifier after deletion for the transparency repository.',
+  },
+  {
+    table: postBoostAds,
+    column: postBoostAds.withdrawalId,
+    reason: 'A caller-generated billing idempotency key with no local parent.',
+  },
+  {
+    table: postBoostContributions,
+    column: postBoostContributions.postId,
+    reason: 'The payer can exercise their withdrawal right after post deletion.',
+  },
+  {
+    table: postBoostDecisions,
+    column: postBoostDecisions.postId,
+    reason: 'Retain paid distribution decisions after post deletion.',
+  },
+  {
+    table: postBoostDecisions,
+    column: postBoostDecisions.requesterOxyUserId,
+    reason: 'Oxy owns requester identity; account erasure clears this reference.',
+  },
+  {
+    table: postBoostImpressions,
+    column: postBoostImpressions.adId,
+    reason: 'A delivery reference; reclaim the viewer ledger independently of the ad audit.',
+  },
   ...(
     [
       'invoiceId',

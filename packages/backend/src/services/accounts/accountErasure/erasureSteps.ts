@@ -1,7 +1,9 @@
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
 import {
+  postBoostAds,
   postBoostContributions,
+  postBoostDecisions,
   postBoostImpressions,
   postPromotionImpressions,
   postPromotions,
@@ -560,6 +562,30 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     postBoostContributions,
     postBoostContributions.id,
     accountIs(postBoostContributions.contributorOxyUserId),
+  ),
+  'post_boost_ads.authorOxyUserId': replaceAccount(
+    postBoostAds,
+    postBoostAds.authorOxyUserId,
+    postBoostAds.id,
+    null,
+  ),
+  'post_boost_ads.payerOxyUserId': replaceAccount(
+    postBoostAds,
+    postBoostAds.payerOxyUserId,
+    postBoostAds.id,
+    null,
+  ),
+  'post_boost_contributions.authorOxyUserId': replaceAccount(
+    postBoostContributions,
+    postBoostContributions.authorOxyUserId,
+    postBoostContributions.id,
+    null,
+  ),
+  'post_boost_decisions.requesterOxyUserId': replaceAccount(
+    postBoostDecisions,
+    postBoostDecisions.requesterOxyUserId,
+    postBoostDecisions.id,
+    null,
   ),
   'post_boost_impressions.viewerOxyUserId': deleteRows(
     'account',

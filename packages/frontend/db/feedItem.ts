@@ -65,6 +65,9 @@ type HandledPostKey =
   // `boost` is the deprecated duplicate of `repost` the server still emits for older clients; it is not carried.
   | 'boost'
   | 'repost'
+  | 'promotionBalance'
+  // Delivery-specific payer disclosure is reserved for the label feature.
+  | 'paidPromotion'
   | 'context';
 
 type UnhandledPostKey = Exclude<keyof HydratedPost, HandledPostKey>;
@@ -154,6 +157,7 @@ export function toFeedItem(
     quotedPostUnavailable: hydrated.quotedPostUnavailable,
     quotedPostUrls: hydrated.quotedPostUrls,
     repost,
+    ...(hydrated.promotionBalance ? { promotionBalance: hydrated.promotionBalance } : {}),
     context: hydrated.context,
     date: post.metadata.createdAt,
     mediaIds,

@@ -1,0 +1,352 @@
+import { and, eq, inArray } from 'drizzle-orm';
+import express from 'express';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { HydratedPost } from '@mention/shared-types';
+
+vi.mock('../../config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../config')>();
+  return {
+    ...actual,
+    MtnConfig: { ...actual.MtnConfig, promotion: { ...actual.MtnConfig.promotion, enabled: true } },
+  };
+});
+vi.mock('../../services/posts/access/postReadAccess', () => ({
+  canRequestReadPost: vi.fn(async () => true),
+}));
+vi.mock('../../utils/privacyHelpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/privacyHelpers')>()),
+  getBlockedUserIds: vi.fn(async () => []),
+}));
+vi.mock('../../utils/oxyHelpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../utils/oxyHelpers')>()),
+  createScopedOxyClient: vi.fn(),
+  getServiceOxyClient: () => ({
+    users: {
+      lookupMany: async (ids: string[]) => ({
+        found: ids.map((id) => ({ id, username: id, name: { displayName: id } })),
+      }),
+    },
+  }),
+}));
+
+import { updateUserSettings } from '../../db/userProfile/userSettingsRepository';
+import { gatherPromotionWeights } from '../../mtn/feed/engine/sources/promotionSource';
+import {
+  markRankedPromotions,
+  recordPromotionImpressions,
+  sealPromotionDelivery,
+} from '../../services/monetization/promotion/impressions';
+import { getRedisClient } from '../../utils/redis';
+import { MtnConfig } from '../../config';
+import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
+import {
+  applyPayment,
+  listDeliverablePots,
+  recordBoostImpression,
+} from '../../db/promotions/potRepository';
+import {
+  postBoostAds,
+  postBoostContributions,
+  postBoostDecisions,
+} from '../../db/schema/promotions';
+import { reports } from '../../db/schema/moderation';
+import { posts } from '../../db/schema/posts';
+import { userSettings } from '../../db/schema/userProfile';
+import { createPostBoostRouter, transparencyBoostRoutes } from '../../routes/postBoost.routes';
+import {
+  attachPromotionBalances,
+  type BoostCheckoutGateway,
+} from '../../services/monetization/promotion/boostPot';
+import { listTransparencyBoosts } from '../../services/monetization/promotion/transparency';
+import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
+import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
+
+const scope = postScope('paid-boost');
+const author = scope.user('author');
+const payer = scope.user('payer');
+const viewer = scope.user('viewer');
+
+const gateway: BoostCheckoutGateway = {
+  readReview: vi.fn(async () => ({
+    termsVersion: 'test-terms',
+    currency: 'EUR',
+    minAmountMinorUnits: 500,
+    maxAmountMinorUnits: 50_000,
+  })),
+  start: vi.fn(async (input) => ({
+    state: 'pending',
+    operationKey: input.idempotencyKey,
+    intentId: `test-${input.idempotencyKey}`,
+    checkoutUrl: 'https://checkout.invalid/session',
+    accountId: input.accountId,
+    postId: input.postId,
+    amount: input.amount,
+    currency: input.currency,
+  })),
+  read: vi.fn(async () => {
+    throw new Error('test gateway has no network');
+  }),
+  withdraw: vi.fn(async (_account, input) => ({ ...input, state: 'pending' })),
+};
+const anonymousCheckout = { currency: 'EUR', amount: 5, immediateStartAcknowledged: true };
+const checkout = { ...anonymousCheckout, political: false, termsVersion: 'test-terms' };
+
+function client(
+  account = payer,
+  ageBand: 'adult' | 'teen' | 'under13' | 'unknown' = 'adult',
+  payments?: BoostCheckoutGateway,
+) {
+  const app = express();
+  app.use(express.json(), (req, _res, next) => {
+    Object.assign(req, { user: { id: account, ...(ageBand === 'unknown' ? {} : { ageBand }) } });
+    next();
+  });
+  app.use('/posts', createPostBoostRouter(payments));
+  app.use('/transparency', transparencyBoostRoutes);
+  return request(app);
+}
+
+async function startPaidContribution(postId: string) {
+  const response = await client(payer, 'adult', gateway)
+    .post(`/posts/${postId}/boost/contributions`)
+    .send(checkout);
+  expect(response.status, JSON.stringify(response.body)).toBe(201);
+  expect(response.body.checkoutUrl).toBe('https://checkout.invalid/session');
+  const id = response.body.contribution.id as string;
+  const [contribution] = await getDb()
+    .select()
+    .from(postBoostContributions)
+    .where(eq(postBoostContributions.id, id));
+  if (!contribution.operationKey) throw new Error('Pending checkout did not save its key');
+  expect(contribution.consentAt).toBeInstanceOf(Date);
+  expect(contribution.immediateStartAcknowledged).toBe(true);
+  expect(contribution.termsVersion).toBe('test-terms');
+  const now = Date.now();
+  const confirmation = {
+    state: 'fulfilled',
+    intentId: `test-${contribution.checkoutKey}`,
+    operationKey: contribution.operationKey,
+    accountId: payer,
+    postId,
+    amount: 5,
+    currency: 'EUR',
+    paidAt: new Date(now).toISOString(),
+    withdrawalDeadline: new Date(now + 14 * 86_400_000).toISOString(),
+  } as const;
+  expect(await applyPayment(id, { ...confirmation, accountId: viewer })).toBe(false);
+  expect(await applyPayment(id, confirmation)).toBe(true);
+  expect(await applyPayment(id, confirmation)).toBe(false);
+  return id;
+}
+
+beforeAll(async () => {
+  await connectPostgres();
+});
+afterAll(async () => {
+  const db = getDb();
+  await Promise.all([
+    db.delete(postBoostAds).where(eq(postBoostAds.payerOxyUserId, payer)),
+    db.delete(postBoostContributions).where(eq(postBoostContributions.contributorOxyUserId, payer)),
+    db
+      .delete(postBoostDecisions)
+      .where(inArray(postBoostDecisions.requesterOxyUserId, [payer, viewer])),
+    db.delete(reports).where(eq(reports.reporter, viewer)),
+    db.delete(userSettings).where(eq(userSettings.oxyUserId, author)),
+  ]);
+  await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, viewer));
+  await clearPostScope(scope);
+  await closePostgres();
+});
+
+describe('Paid Boost enabled', () => {
+  it('requires explicit consent and rejects political content, minors, and unknown age', async () => {
+    const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
+    const purchase = `/posts/${post.id}/boost/contributions`;
+    const missing = await client().post(purchase).send(anonymousCheckout);
+    expect(missing.status).toBe(422);
+    expect(missing.body.details).toMatchObject({
+      reasons: ['political-declaration-required'],
+      decisionId: expect.any(String),
+    });
+    const noAcknowledgement = await client()
+      .post(purchase)
+      .send({ ...checkout, immediateStartAcknowledged: false });
+    expect(noAcknowledgement.body.code).toBe('immediate-start-acknowledgement-required');
+    for (const age of ['teen', 'under13', 'unknown'] as const) {
+      expect(allowsPaidPromotion(age === 'unknown' ? undefined : age)).toBe(false);
+      const response = await client(payer, age).post(purchase).send(checkout);
+      expect(response.status, JSON.stringify(response.body)).toBe(422);
+      expect(response.body.details.reasons).toContain('buyer-protected');
+    }
+    const political = await seedPost(scope, {
+      postClassification: { status: 'baseline', topics: ['politics'] },
+    });
+    const rejected = await client()
+      .post(`/posts/${political.id}/boost/contributions`)
+      .send(checkout);
+    expect(rejected.body.details.reasons).toContain('political-content');
+    const unavailable = await client().post(purchase).send(checkout);
+    expect(unavailable.status, JSON.stringify(unavailable.body)).toBe(503);
+    expect(unavailable.body.code).toBe('payment_unavailable');
+  });
+
+  it('credits a third-party top-up once and counts only eligible non-author views', async () => {
+    const post = await seedPost(scope, {
+      oxyUserId: author,
+      postClassification: { status: 'baseline' },
+    });
+    const id = await startPaidContribution(post.id);
+    const now = new Date();
+    expect(await listDeliverablePots([post], author, now)).toEqual([]);
+    expect(await listDeliverablePots([post], viewer, now)).toMatchObject([{ id, postId: post.id }]);
+    expect(await recordBoostImpression({ adId: id, postId: post.id, viewer: author, now })).toBe(
+      false,
+    );
+    const duplicate = () => recordBoostImpression({ adId: id, postId: post.id, viewer, now });
+    expect((await Promise.all([duplicate(), duplicate()])).sort()).toEqual([false, true]);
+
+    const [ad] = await getDb().select().from(postBoostAds).where(eq(postBoostAds.id, id));
+    expect(ad).toMatchObject({
+      postId: post.id,
+      authorOxyUserId: author,
+      payerOxyUserId: payer,
+      amountMinor: 500,
+      currency: 'EUR',
+      political: false,
+      impressions: 1,
+      reach: 1,
+      impressionsByDay: { [now.toISOString().slice(0, 10)]: 1 },
+    });
+    const dto = { id: post.id } as HydratedPost;
+    await attachPromotionBalances([dto], viewer, [post]);
+    expect(dto.promotionBalance).toEqual({ currency: 'EUR', amount: 4.998 });
+    expect(dto.paidPromotion).toBeUndefined();
+    const options = await client().get(`/posts/${post.id}/boost?currency=EUR`);
+    expect(options.status, JSON.stringify(options.body)).toBe(200);
+    expect(options.body.boosters).toEqual([
+      { oxyUserId: payer, handle: payer, displayName: payer, contributedAt: expect.any(String) },
+    ]);
+    expect(options.body.withdrawableContributions).toMatchObject([{ id }]);
+    expect((await client().get('/transparency/boosts')).status).toBe(404);
+
+    const blocked = await client(viewer).post(`/posts/${post.id}/boost/remove`);
+    expect(blocked.status).toBe(404);
+    expect((await client(author).post(`/posts/${post.id}/boost/remove`)).status).toBe(204);
+    expect(await listDeliverablePots([post], viewer, now)).toEqual([]);
+
+    await getDb().delete(posts).where(eq(posts.id, post.id));
+    const retained = (await listTransparencyBoosts()).boosts.find((boost) => boost.adId === id);
+    expect(retained).toMatchObject({ status: 'removed_by_author', impressions: 1, payer });
+    expect(
+      (await client().get('/posts/boost/contributions/withdrawable')).body
+        .withdrawableContributions,
+    ).toContainEqual(expect.objectContaining({ id }));
+    const withdrawal = await client(payer, 'adult', gateway).post(
+      `/posts/boost/contributions/${id}/withdrawal`,
+    );
+    expect(withdrawal.status, JSON.stringify(withdrawal.body)).toBe(202);
+    expect(gateway.withdraw).toHaveBeenLastCalledWith(
+      payer,
+      expect.objectContaining({
+        undeliveredAmountMicros: 4_998_000,
+        withdrawalId: withdrawal.body.withdrawalId,
+      }),
+    );
+  });
+
+  it('honors the viewer preference and requires a paid delivery receipt for impressions', async () => {
+    const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
+    const adId = await startPaidContribution(post.id);
+    const receipts = new Map<string, string>();
+    const multi = {
+      set: vi.fn((key: string, value: string) => {
+        receipts.set(key, value);
+      }),
+      execAsPipeline: vi.fn(async () => []),
+    };
+    vi.mocked(getRedisClient).mockReturnValueOnce({ isReady: true } as ReturnType<
+      typeof getRedisClient
+    >);
+    const candidate = { ...post, _discovery: true };
+    const context = { currentUserId: viewer, allowsPaidPromotion: true, hideBoostedPosts: false };
+    const promotions = await gatherPromotionWeights([candidate], context);
+    expect(promotions.get(post.id)).toMatchObject({ id: adId, multiplier: 3 });
+    expect(
+      await gatherPromotionWeights([candidate], { ...context, allowsPaidPromotion: false }),
+    ).toEqual(new Map());
+    expect(
+      await gatherPromotionWeights([candidate], { ...context, hideBoostedPosts: true }),
+    ).toEqual(new Map());
+
+    const redis = {
+      isReady: true,
+      mGet: async (keys: string[]) => keys.map((key) => receipts.get(key) ?? null),
+      multi: () => multi,
+    } as unknown as ReturnType<typeof getRedisClient>;
+    vi.mocked(getRedisClient).mockReturnValueOnce(redis);
+    await recordPromotionImpressions(viewer, [post.id], new Date());
+    const dto = { id: post.id } as HydratedPost;
+    markRankedPromotions([dto], promotions, new Set([post.id]));
+    vi.mocked(getRedisClient).mockReturnValueOnce(redis);
+    await sealPromotionDelivery([dto], viewer);
+    expect(dto.paidPromotion).toBeUndefined();
+    expect(receipts.size).toBe(1);
+
+    try {
+      const settings = await updateUserSettings(viewer, {
+        set: { 'privacy.hideBoostedPosts': true, 'privacy.allowBoostsFromOthers': false },
+      });
+      expect(settings.privacy.hideBoostedPosts).toBe(true);
+      expect(settings.privacy.allowBoostsFromOthers).toBe(false);
+      vi.mocked(getRedisClient).mockReturnValueOnce(redis);
+      await recordPromotionImpressions(viewer, [post.id], new Date());
+      const [ad] = await getDb().select().from(postBoostAds).where(eq(postBoostAds.id, adId));
+      expect(ad.impressions).toBe(0);
+    } finally {
+      await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, viewer));
+    }
+    vi.mocked(getRedisClient).mockReturnValueOnce(redis);
+    await recordPromotionImpressions(viewer, [post.id], new Date());
+    const [ad] = await getDb().select().from(postBoostAds).where(eq(postBoostAds.id, adId));
+    expect(ad.impressions).toBe(1);
+  });
+
+  it('blocks existing and new boosts after a report, political reclassification, or author opt-out', async () => {
+    const post = await seedPost(scope, {
+      oxyUserId: author,
+      postClassification: { status: 'baseline' },
+    });
+    const id = await startPaidContribution(post.id);
+    const now = new Date();
+    await getDb()
+      .insert(userSettings)
+      .values({ oxyUserId: author, privacyAllowBoostsFromOthers: false });
+    try {
+      expect(await listDeliverablePots([post], viewer, now)).toEqual([]);
+      const response = await client().post(`/posts/${post.id}/boost/contributions`).send(checkout);
+      expect(response.body.details.reasons).toContain('others-boost-disabled');
+    } finally {
+      await getDb().delete(userSettings).where(eq(userSettings.oxyUserId, author));
+    }
+    await getDb()
+      .insert(reports)
+      .values({
+        reportedType: 'post',
+        reportedId: post.id,
+        reporter: viewer,
+        categories: ['spam'],
+      });
+    expect(await listDeliverablePots([post], viewer, now)).toEqual([]);
+    await getDb()
+      .delete(reports)
+      .where(and(eq(reports.reportedId, post.id), eq(reports.reporter, viewer)));
+    await getDb()
+      .update(posts)
+      .set({ classificationTopics: ['politics'] })
+      .where(eq(posts.id, post.id));
+    expect(await listDeliverablePots([post], viewer, now)).toEqual([]);
+    expect(await recordBoostImpression({ adId: id, postId: post.id, viewer, now })).toBe(false);
+    expect(MtnConfig.promotion.enabled).toBe(true);
+  });
+});
