@@ -227,27 +227,20 @@ func itemLinkify(_ text: String) -> [ItemRun] {
         continue
       }
     }
-    if starts && c == "h" {
-      var probe = ""
-      var k = i
-      while k < n && k < i + 8 {
-        probe = probe + chars[k]
-        k = k + 1
-      }
-      if probe.hasPrefix("https://") || probe.hasPrefix("http://") {
-        var j = i
-        var link = ""
-        while j < n && !chars[j].isWhitespace {
-          link = link + chars[j]
-          j = j + 1
-        }
-        while link.count > 0 && itemTrailing(link.characters.last ?? "") { link = link.dropLast() }
+    // An address, anywhere (`textEntities`' url has no boundary): the link as trimmed, opened as
+    // `toOpenableUrl` makes it; the punctuation after it stays the sentence's.
+    if let run = itemURLRunAt(chars, i) {
+      let url = itemTrimURL(run)
+      if !url.isEmpty {
         if !plain.isEmpty { out.append(ItemRun(text: plain)) }
         plain = ""
-        out.append(ItemRun(text: link, kind: "url", href: link))
-        i = i + link.characters.count
-        continue
+        out.append(ItemRun(text: url, kind: "url", href: itemOpenable(url)))
+        plain = run.dropFirst(url.characters.count)
+      } else {
+        plain = plain + run
       }
+      i = i + run.characters.count
+      continue
     }
     plain = plain + c
     i = i + 1
@@ -300,57 +293,6 @@ func itemLinkCards(_ urls: [String], _ documents: [Document], quoted: [String]) 
 /// A post's documents as the link cards read them: their two addresses.
 func itemDocAddresses(_ documents: [Document]) -> [ItemDocAddress] {
   documents.map { ItemDocAddress(canonical: $0.canonicalUrl, requested: $0.requestedUrl ?? "") }
-}
-
-/// The text's lines.
-func itemLines(_ text: String) -> [String] {
-  var lines: [String] = []
-  var line = ""
-  for c in text.characters {
-    if c == "\n" {
-      lines.append(line)
-      line = ""
-    } else {
-      line = line + c
-    }
-  }
-  lines.append(line)
-  return lines
-}
-
-/// `withoutCardLinks`: the body without the addresses a card (or the quote's embed) already shows,
-/// each removed when it is alone on its line, or when it ends the body; then no run of more than one
-/// blank line, and no trailing space.
-func itemWithoutLinks(_ text: String, _ urls: [String]) -> String {
-  if urls.isEmpty { return text }
-  var lines = itemLines(text)
-  for url in urls {
-    if url.isEmpty { continue }
-    if let k = lines.firstIndex(where: { l in l.trimmingStart().trimmingEnd() == url }) {
-      lines.remove(at: k)
-      continue
-    }
-    // Last on the body's last line, after its words.
-    var last = lines.count - 1
-    while last > 0 && lines[last].trimmingStart().trimmingEnd().isEmpty { last = last - 1 }
-    let tail = lines[last].trimmingEnd()
-    let n = url.characters.count
-    if tail.characters.count > n && tail.characters.count >= n && tail.hasSuffix(url) {
-      lines[last] = tail.prefix(tail.characters.count - n)
-    }
-  }
-  var out = ""
-  var blanks = 0
-  for (i, l) in lines.enumerated() {
-    if l.trimmingStart().trimmingEnd().isEmpty {
-      blanks = blanks + 1
-      if blanks > 1 { continue }
-    } else {
-      blanks = 0
-    }
-    out = i == 0 ? l : out + "\n" + l
-  }
-  return out.trimmingEnd()
 }
 
 /// The media under the text, at the card's renditions (`PostAttachmentsRow`'s `thumb`: a picture's
@@ -689,9 +631,10 @@ func itemData(
   // The body leaves out what the cards (or the quote's embed) show.
   var shownURLs: [String] = []
   for card in cards { shownURLs = shownURLs + card.sources }
-  let bodyText = itemWithoutLinks(
+  let bodyText = itemWithoutCardLinks(
     rawText,
-    shownURLs + itemQuotedLinks(itemDocAddresses(shown.documents), quotedURLs),
+    shownURLs,
+    itemQuotedLinks(itemDocAddresses(shown.documents), quotedURLs),
   )
   let runs = itemBodyRuns(bodyText, full: full, more: more)
   var row = ItemData(
