@@ -10,7 +10,7 @@ import { lazy, Suspense, type ComponentProps } from 'react';
  * is a worse interruption than none), so it appears the way it did, once its
  * chunk and its data are there. The feed rows key it per slot, so a recycled
  * cell still remounts the card. Native takes the module directly
- * (`./FeedInterstitialSlot.ts`).
+ * (`./FeedInterstitialSlot.tsx`).
  */
 const FeedInterstitial = lazy(() => import('./FeedInterstitial'));
 
