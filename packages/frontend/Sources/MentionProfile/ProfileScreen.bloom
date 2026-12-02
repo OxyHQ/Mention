@@ -332,48 +332,61 @@ public struct ProfileScreen: View {
         ProgressView()
       }
     }
-    // No title at the top: ProfilePageHeader's floats over the banner with its buttons only.
+    // The header floats over the banner with its buttons only until it docks (below).
     // The banner starts behind the header (ProfileShell's `headerPlacement`): a drawn account always
     // has the band; while it loads or fails the header keeps its room.
     .headerPlacement(user != nil ? .overlay : .inset)
-    .onBack { onBack() }
-    .toolbar {
-      // ProfilePageHeader's actions (`usePersonProfileView`): Ask Alia about the account, then one
-      // group of open on its home instance (a federated account) and share.
-      if let account = user {
-        Button(Icon(.sparkling))
-        .label(
-          String(
-            localized: "profile.actions.askAlia",
-            args: ["handle": account.username],
-            defaultValue: "Ask Alia about @{handle}",
-          ),
-        )
-        .onPress { onAsk(account.username) }
-        ButtonGroup {
-          if let actor = account.federation?.actorUri {
-            Button(Icon(.externalLink))
+    // RN docks ProfilePageHeader once the tab strip reaches it: opaque, with the name by the back
+    // button. At rest the header is the buttons only.
+    .header(
+      // The name as RN's docked `UserName` draws it: bold, at the header's headline size.
+      Header(
+        Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
+          .font(.headline)
+          .weight(.bold)
+          .lineLimit(1),
+      )
+        .titleReveal(.onDock)
+        .onBack { onBack() }
+        .toolbar {
+          // ProfilePageHeader's actions (`usePersonProfileView`): Ask Alia about the account, then one
+          // group of open on its home instance (a federated account) and share.
+          if let account = user {
+            Button(Icon(.sparkling))
             .label(
               String(
-                localized: "profile.actions.openOnInstance",
+                localized: "profile.actions.askAlia",
                 args: ["handle": account.username],
-                defaultValue: "Open @{handle} on their home instance",
+                defaultValue: "Ask Alia about @{handle}",
               ),
             )
-            .onPress { if let url = URL(string: actor) { openURL(url) } }
+            .onPress { onAsk(account.username) }
+            ButtonGroup {
+              if let actor = account.federation?.actorUri {
+                Button(Icon(.externalLink))
+                .label(
+                  String(
+                    localized: "profile.actions.openOnInstance",
+                    args: ["handle": account.username],
+                    defaultValue: "Open @{handle} on their home instance",
+                  ),
+                )
+                .onPress { if let url = URL(string: actor) { openURL(url) } }
+              }
+              Button(Icon(.upload2))
+              .label(
+                String(
+                  localized: "profile.actions.share",
+                  args: ["handle": account.username],
+                  defaultValue: "Share @{handle}'s profile",
+                ),
+              )
+              .onPress { onShare(profileWebURL()) }
+            }
           }
-          Button(Icon(.upload2))
-          .label(
-            String(
-              localized: "profile.actions.share",
-              args: ["handle": account.username],
-              defaultValue: "Share @{handle}'s profile",
-            ),
-          )
-          .onPress { onShare(profileWebURL()) }
-        }
-      }
-    }
+        },
+    )
+    .scrollEdge(.auto)
     .task(id: username) { await readProfile() }
   }
 }
