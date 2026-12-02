@@ -1,14 +1,6 @@
 /**
- * Paid distribution of a post (the "Boost" a person buys for their own post).
- *
- * A promotion is a purchase of `purchasedImpressions` views, spent over a window,
- * delivered through the ordinary ranked feed (see `docs/boost.md`). Nothing here
- * is a billing record: Peable stays the fiscal system of record and `paymentRef`
- * only names the invoice, so a refund or an audit starts from Peable's side.
- *
- * Named `promotion` in code because "boost" still means "repost" in stored
- * values and old wire names until that rename completes; the word people see is
- * a client concern.
+ * Historical paid post promotion tables. Paid Boost is disabled (see
+ * `docs/boost.md`). The schemas remain for existing data and deletion handling.
  */
 import { sql } from 'drizzle-orm';
 import {
@@ -50,7 +42,7 @@ export const postPromotions = pgTable(
       .references(() => posts.id, { onDelete: 'cascade' }),
     /** Whoever bought it; always the post's author (checked at purchase). */
     authorOxyUserId: text().notNull(),
-    /** The tier bought, a key of `MtnConfig.promotion.tiers`. Prices come from the payment catalogue. */
+    /** The historical promotion tier key. */
     tier: text().notNull(),
     purchasedImpressions: integer().notNull(),
     /** Rolled up from the impression ledger by the lifecycle job; the ledger is the truth. */
