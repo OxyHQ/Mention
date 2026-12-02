@@ -60,6 +60,90 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
+describe('schedule-post', () => {
+  const future = '2099-12-01T10:00:00+02:00';
+  const utc = '2099-12-01T08:00:00.000Z';
+
+  test('sends a future timestamp and reports the saved publish time and same ID', async () => {
+    const captured = captureFetch({ id: 'post-1', status: 'scheduled', scheduledFor: utc });
+    const result = await callAs(['social.posts.publish'], 'schedule-post', {
+      id: 'post-1',
+      status: 'scheduled',
+      scheduledFor: future,
+    });
+    expect(result.isError).toBeFalsy();
+    expect(captured).toEqual([
+      {
+        method: 'PATCH',
+        path: '/posts/post-1/schedule',
+        body: { status: 'scheduled', scheduledFor: future },
+      },
+    ]);
+    expect(result.content).toEqual([
+      { type: 'text', text: `[post-1] Status: scheduled\nScheduled for: ${utc}` },
+    ]);
+  });
+
+  test('cancels the schedule without deleting the post', async () => {
+    const captured = captureFetch({ id: 'post-1', status: 'draft', scheduledFor: null });
+    const result = await callAs(['social.posts.publish'], 'schedule-post', {
+      id: 'post-1',
+      status: 'draft',
+    });
+    expect(result.isError).toBeFalsy();
+    expect(captured).toEqual([
+      { method: 'PATCH', path: '/posts/post-1/schedule', body: { status: 'draft' } },
+    ]);
+    expect(result.content).toEqual([
+      { type: 'text', text: '[post-1] Status: draft\nSchedule cleared.' },
+    ]);
+  });
+
+  test.each([
+    [{ status: 'scheduled' }, 'required'],
+    [{ status: 'scheduled', scheduledFor: '2099-12-01' }, 'ISO 8601'],
+    [{ status: 'scheduled', scheduledFor: '2000-12-01T01:00:00Z' }, 'future'],
+    [{ status: 'draft', scheduledFor: future }, 'Omit scheduledFor'],
+    [{ status: 'published' }, 'status'],
+  ])('refuses invalid arguments before calling the API (%j)', async (args, message) => {
+    const captured = captureFetch({});
+    const result = await callAs(['social.posts.publish'], 'schedule-post', {
+      id: 'post-1',
+      ...args,
+    });
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.content)).toContain(message);
+    expect(captured).toHaveLength(0);
+  });
+
+  test('requires publish authority to change the schedule', async () => {
+    const captured = captureFetch({});
+    const result = await callAs(['social.posts.update'], 'schedule-post', {
+      id: 'post-1',
+      status: 'scheduled',
+      scheduledFor: future,
+    });
+    expect(result.isError).toBe(true);
+    expect(captured).toHaveLength(0);
+  });
+
+  test('lists the scheduled time and never substitutes the creation date', async () => {
+    const createdAt = '2026-01-01T00:00:00.000Z';
+    captureFetch({
+      posts: [
+        { id: 'post-1', metadata: { status: 'scheduled', scheduledFor: utc, createdAt } },
+        { id: 'post-2', metadata: { status: 'scheduled', createdAt } },
+      ],
+    });
+    const result = await callAs(['social.posts.read'], 'get-scheduled-posts', {});
+    expect(result.isError).toBeFalsy();
+    const output = JSON.stringify(result.content);
+    expect(output).toContain(`Scheduled for: ${utc}`);
+    expect(output).toContain('Scheduled for: time unavailable');
+    expect(output).not.toContain(createdAt);
+  });
+});
+
 describe('language variants and lanes on create-post', () => {
   test('sends variants inside content and laneId on the post', async () => {
     const captured = captureFetch({ success: true, data: { id: 'post-1' } });

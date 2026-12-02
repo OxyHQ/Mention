@@ -26,7 +26,7 @@ import { registerPanelSurface } from '@/components/shell/panelSurface';
 import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
 
 import { stackSceneLayout } from '@oxy.so/bloom/panel-routing/expo-router';
-import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal';
+import { KeyboardShortcutsModal } from '@/components/KeyboardShortcutsModal.bloom';
 import RegisterPush from '@/components/RegisterPushToken';
 import { PushNotificationOpener } from '@/components/PushNotificationOpener';
 import { AppIconBadge } from '@/components/AppIconBadge';
@@ -51,7 +51,9 @@ const IS_WEB = Platform.OS === 'web';
 
 function KeyboardShortcutsHost() {
   const { showHelpModal, setShowHelpModal } = useKeyboardShortcuts();
-  return <KeyboardShortcutsModal visible={showHelpModal} onClose={() => setShowHelpModal(false)} />;
+  return toElement(
+    KeyboardShortcutsModal({ visible: showHelpModal, onClose: () => setShowHelpModal(false) }),
+  );
 }
 
 export default function AppLayout() {

@@ -787,17 +787,22 @@ class PostCreationService {
     ownerId?: string;
     from?: ClaimablePostStatus;
     validateDraft?: (draft: PostRecord) => Promise<void>;
+    dueBy?: Date;
   }): Promise<PostRecord | null> {
     const [pending] = await getDb()
       .select({
         parentPostId: posts.parentPostId,
         status: posts.status,
         oxyUserId: posts.oxyUserId,
+        scheduledFor: posts.scheduledFor,
       })
       .from(posts)
       .where(eq(posts.id, params.postId))
       .limit(1);
-    if (!pending) {
+    if (
+      !pending ||
+      (params.dueBy && (!pending.scheduledFor || pending.scheduledFor > params.dueBy))
+    ) {
       return null;
     }
     if ((params.from ?? 'scheduled') === 'scheduled' && pending.status === 'scheduled') {
@@ -833,9 +838,9 @@ class PostCreationService {
             return null;
           }
           await validateDraft(draft);
-          return claimUnpublishedPost(params.postId, params.ownerId, 'draft', tx);
+          return claimUnpublishedPost(params.postId, params.ownerId, 'draft', params.dueBy, tx);
         })
-      : await claimUnpublishedPost(params.postId, params.ownerId, params.from);
+      : await claimUnpublishedPost(params.postId, params.ownerId, params.from, params.dueBy);
     if (!claimed) {
       return null;
     }

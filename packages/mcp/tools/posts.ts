@@ -268,6 +268,65 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
   );
 
   server.tool(
+    'schedule-post',
+    'Schedule or reschedule one of your existing drafts or scheduled posts, or return it to drafts, keeping the same ID (requires authorization). Scheduled threads are changed together.',
+    {
+      id: z.string().describe('Existing draft or scheduled post ID'),
+      status: z
+        .enum(['scheduled', 'draft'])
+        .describe(
+          'scheduled to schedule or reschedule, draft to cancel the schedule and keep the post',
+        ),
+      scheduledFor: z.iso
+        .datetime({
+          offset: true,
+          message: 'scheduledFor must be an ISO 8601 date-time with a time zone',
+        })
+        .optional()
+        .describe(
+          'Future ISO 8601 date-time with a time zone, required for scheduled and omitted for draft',
+        ),
+    },
+    withAuthGuard(async ({ id, status, scheduledFor }) => {
+      if (status === 'scheduled' && !scheduledFor) {
+        return {
+          content: [{ type: 'text', text: 'scheduledFor is required when status is scheduled.' }],
+          isError: true,
+        };
+      }
+      if (
+        scheduledFor !== undefined &&
+        (status === 'draft' || Date.parse(scheduledFor) <= Date.now())
+      ) {
+        const text =
+          status === 'draft'
+            ? 'Omit scheduledFor when returning a post to draft.'
+            : 'scheduledFor must be in the future.';
+        return { content: [{ type: 'text', text }], isError: true };
+      }
+
+      try {
+        const result = await api.patch(`/posts/${encodeURIComponent(id)}/schedule`, {
+          status,
+          scheduledFor,
+        });
+        const post = unwrapApiResponse<{
+          id: string;
+          status: 'scheduled' | 'draft';
+          scheduledFor: string | null;
+        }>(result);
+        const text =
+          post.status === 'scheduled'
+            ? `[${post.id}] Status: scheduled\nScheduled for: ${post.scheduledFor}`
+            : `[${post.id}] Status: draft\nSchedule cleared.`;
+        return { content: [{ type: 'text', text }] };
+      } catch (error) {
+        return { content: [{ type: 'text', text: formatApiError(error) }], isError: true };
+      }
+    }),
+  );
+
+  server.tool(
     'move-post-to-lane',
     'Move one of your top-level posts into one of your lanes, or out of any lane with laneId null (requires authorization).',
     {
@@ -370,7 +429,7 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
 
   server.tool(
     'publish-post-now',
-    'Publish one of your drafts or scheduled posts immediately instead of waiting for its scheduled time (requires authorization). Cancel a draft or scheduled post with delete-post instead.',
+    'Publish one of your drafts or scheduled posts immediately instead of waiting for its scheduled time (requires authorization). To return a scheduled post to drafts, use schedule-post with status draft.',
     { id: z.string().describe('Draft or scheduled post ID') },
     withAuthGuard(async ({ id }) => {
       try {
@@ -494,7 +553,7 @@ export function registerPostsTools(server: MentionToolRegistrar): void {
 
   server.tool(
     'get-scheduled-posts',
-    'Get your scheduled posts (requires authorization).',
+    'Get your scheduled posts and their scheduled publish times (requires authorization).',
     {
       limit: z.number().optional(),
       cursor: z.string().optional(),

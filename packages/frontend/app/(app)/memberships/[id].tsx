@@ -1,4 +1,4 @@
-import { MembershipDirectory } from '@/components/Memberships/MembershipDirectory';
+import { MembershipDirectory } from '@/components/Memberships/MembershipDirectory.bloom';
 import { MembershipTierEditor } from '@/components/Memberships/MembershipTierEditor.bloom';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -247,9 +247,9 @@ export default function MembershipCommunityScreen() {
                 )}
               </Text>
             ) : null}
-            {['active', 'paused'].includes(landing.data.community.status) ? (
-              <MembershipDirectory communityId={id} />
-            ) : null}
+            {['active', 'paused'].includes(landing.data.community.status)
+              ? toElement(MembershipDirectory({ communityId: id }))
+              : null}
             {manage && landing.data.canManage ? (
               <MembershipManagement
                 key={`${id}:${user?.id}`}

@@ -164,4 +164,49 @@ if [[ "$internal_status" != "401" ]] || ! jq -e '.error.code == -32001' "$smoke_
   exit 1
 fi
 
+# Supply an Oxy-issued access token to also verify the deployed tool schema.
+# This probe is read-only and the token is kept out of curl's arguments.
+if [[ -n "${MCP_SMOKE_ACCESS_TOKEN:-}" ]]; then
+  printf 'Authorization: Bearer %s\n' "$MCP_SMOKE_ACCESS_TOKEN" >"$smoke_dir/tool-auth.header"
+  initialize_status="$(capture_response \
+    initialize \
+    --request POST \
+    --header "@$smoke_dir/tool-auth.header" \
+    --header 'Accept: application/json, text/event-stream' \
+    --header 'Content-Type: application/json' \
+    --data '{"jsonrpc":"2.0","id":"smoke-initialize","method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"mention-production-smoke","version":"1.0.0"}}}' \
+    "$MCP_ORIGIN/mcp")"
+  session_id="$(awk 'tolower($1) == "mcp-session-id:" { sub(/\r$/, "", $2); print $2 }' "$smoke_dir/initialize.headers")"
+  if [[ "$initialize_status" != "200" || -z "$session_id" ]]; then
+    echo "::error::Mention MCP could not initialize the authenticated smoke session (HTTP $initialize_status)."
+    exit 1
+  fi
+  tools_status="$(capture_response \
+    tools \
+    --request POST \
+    --header "@$smoke_dir/tool-auth.header" \
+    --header "Mcp-Session-Id: $session_id" \
+    --header 'MCP-Protocol-Version: 2025-06-18' \
+    --header 'Accept: application/json, text/event-stream' \
+    --header 'Content-Type: application/json' \
+    --data '{"jsonrpc":"2.0","id":"smoke-tools","method":"tools/list"}' \
+    "$MCP_ORIGIN/mcp")"
+  if [[ "$tools_status" != "200" ]] || ! jq -Rse '
+    . as $body
+    | (try fromjson catch ($body | split("\n") | select(length > 0) | .[]
+        | select(startswith("data:")) | .[5:] | fromjson))
+    | .result.tools
+    | any(.name == "schedule-post" and (.inputSchema |
+        ((.required | sort) == ["id", "status"]) and
+        (.properties.id.type == "string") and
+        ((.properties.status.enum | sort) == ["draft", "scheduled"]) and
+        (.properties.scheduledFor.type == "string") and
+        (.properties.scheduledFor.format == "date-time")))
+  ' "$smoke_dir/tools.body" >/dev/null; then
+    echo "::error::Mention MCP scheduling tool schema did not match (HTTP $tools_status)."
+    exit 1
+  fi
+  echo "Mention MCP schedule-post schema smoke check passed."
+fi
+
 echo "Mention MCP and central OAuth post-deploy smoke checks passed."

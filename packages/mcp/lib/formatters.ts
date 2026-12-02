@@ -31,7 +31,6 @@ export function formatPost(post: PostView): string {
   // Say when a post is NOT public, so a client never repeats a followers-only
   // or private post to an audience its author did not choose.
   const visibility = post.metadata?.visibility;
-  const date = post.metadata?.createdAt || '';
 
   // A count the author hides arrives as `null`; it prints as 0, as before.
   const likesCount = post.engagement?.likes ?? 0;
@@ -112,7 +111,11 @@ export function formatPost(post: PostView): string {
     parts.push('Collab invite: pending (use accept-collab-invite or decline-collab-invite)');
   }
 
-  if (date) parts.push(`Date: ${date}`);
+  if (post.metadata?.status === 'scheduled') {
+    parts.push(`Scheduled for: ${post.metadata.scheduledFor || 'time unavailable'}`);
+  } else if (post.metadata?.createdAt) {
+    parts.push(`Date: ${post.metadata.createdAt}`);
+  }
 
   const flags: string[] = [];
   if (post.viewerState?.isLiked) flags.push('liked');
