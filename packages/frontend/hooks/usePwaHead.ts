@@ -32,7 +32,7 @@ const PWA_META_TAGS: readonly { name: string; content: string }[] = [
   ...(INSTANCE_ACCENT_COLOR ? [{ name: 'theme-color', content: INSTANCE_ACCENT_COLOR }] : []),
 ];
 
-export function PwaHead(): null {
+export function usePwaHead(): void {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
 
@@ -54,8 +54,4 @@ export function PwaHead(): null {
       head.appendChild(meta);
     }
   }, []);
-
-  return null;
 }
-
-export default PwaHead;
