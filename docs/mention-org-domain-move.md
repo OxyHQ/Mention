@@ -74,7 +74,7 @@ Cloudflare's API and with `curl`.
   `WEB_BASE_URL` (`EXPO_PUBLIC_WEB_BASE_URL`). These links still work after Phase 2 because the
   301 sends them to mention.org. Phase 2 moves them to `WEB_BASE_URL`.
 - **The fediverse handle shown in settings** is `@user@${WEB_BASE_URL host}`
-  (`components/settings/pages/fediverse/index.tsx`). It must read the federation domain before
+  (`components/settings/pages/fediverse/index.bloom`). It must read the federation domain before
   `WEB_BASE_URL` changes, or people would be shown `@user@mention.org`, which WebFinger refused
   until Phase 1.
 - **Own-link recognition.** `utils/ownProfileLinks.ts` (frontend) and `OWN_DOMAINS`
@@ -99,12 +99,12 @@ Cloudflare's API and with `curl`.
 
 Measured: from `https://mention.org`, `api.syra.fm/api/rooms/live-users` was blocked by CORS. The
 same single-origin allowlists are in:
-- Syra `packages/backend/src/middleware/apiCors.ts`
-- Homiio `packages/backend/middlewares/publicCaseCors.ts`
-- Peable `packages/backend/src/config.ts` (Mention+ payments)
-- Vibbr `packages/backend/src/config.ts` (`embedOrigins`)
-- Gemies `packages/api/src/lib/cors-origins.ts`
-- Clarity `packages/backend/src/lib/app-origins.ts`
+- Syra `OxyHQ/Syra:packages/backend/src/middleware/apiCors.ts`
+- Homiio `OxyHQ/Homiio:packages/backend/middlewares/publicCaseCors.ts`
+- Peable `OxyHQ/Peable:packages/backend/src/config.ts` (Mention+ payments)
+- Vibbr `OxyHQ/Vibbr:packages/backend/src/config.ts` (`embedOrigins`)
+- Gemies `OxyHQ/Gemies:packages/api/src/lib/cors-origins.ts`
+- Clarity `OxyHQ/Clarity:packages/backend/src/lib/app-origins.ts`
 
 Each gets `https://mention.org` added (one PR per repo, Phase 1). Move only calls
 `api.mention.earth`, which is unchanged.
@@ -115,7 +115,7 @@ There are no passkeys, no FedCM, no cookies and no RP ID (oxy ADR 0030 D8, ADR 0
 second registrable domain breaks no session. Each origin keeps its own device credential, joined
 through the browser bridge on first sign-in, so a person is not signed out of Oxy. What gates
 mention.org is **data on Mention's application row** (`6a2f851751b784a86fd0e916`,
-`packages/api/src/scripts/seedOxyApplicationsSpecs.ts`):
+`OxyHQ/oxy:packages/api/src/scripts/seedOxyApplicationsSpecs.ts`):
 - **`redirectUris`.** It feeds credentialed CORS and Socket.IO CORS on `api.oxy.so`, the CSRF
   origin guard, `requireOfficialOrigin` on every sign-in route, the OAuth `redirect_uri` exact
   match, the browser bridge, the Commons QR `originVerified`, linked-account `returnTo` and app
@@ -123,8 +123,8 @@ mention.org is **data on Mention's application row** (`6a2f851751b784a86fd0e916`
   **`https://mention.earth` is never removed from it.**
 - **`webOrigins`** (`application_web_origins`): the app assertion for `platform: web`.
 - Add `https://mention.org` to both, then run the seed. The seed only ever adds.
-- Code allowlists: `packages/core/src/utils/officialOrigins.ts` (`OFFICIAL_APEXES`, not a sign-in
-  gate) and `packages/telemetry/src/collector.ts` (`OXY_API_SERVICES`, attribution only).
+- Code allowlists: `OxyHQ/oxy:packages/core/src/utils/officialOrigins.ts` (`OFFICIAL_APEXES`, not a sign-in
+  gate) and `OxyHQ/oxy:packages/telemetry/src/collector.ts` (`OXY_API_SERVICES`, attribution only).
 - **The first-party registry (`actsForPeople`)** is keyed on the application ID, not on a domain.
   Nothing to change.
 - **OxyCallerPolicy (Android)** is keyed on package plus signing certificate. `org.mention.app` and
@@ -247,14 +247,14 @@ Sources:
 - **Android**
   - `app.config.js` has an `autoVerify` intent filter for `https://mention.earth` only. The
     package moves to `org.mention.app` (#2061, open), and `earth.mention.app` stays in every Oxy
-    allowlist and in `assetlinks.json` (`RETIRING_MENTION_APP_IDS`) until the owner's phones move.
-  - Live `assetlinks.json` names only `earth.mention.app` with one fingerprint. The repository
+    allowlist and in `/.well-known/assetlinks.json` (`RETIRING_MENTION_APP_IDS`) until the owner's phones move.
+  - Live `/.well-known/assetlinks.json` names only `earth.mention.app` with one fingerprint. The repository
     variable `ANDROID_APP_SIGNING_SHA256` (Play key) is not set.
 - **iOS**
   - `associatedDomains: ['applinks:mention.earth']`.
   - **The AASA answers 404** because the repository variable `APPLE_TEAM_ID` is not set. Universal
     links do not work today on any host.
-- **Both documents are served by the backend for any host.** Measured: `mention.org/.well-known/assetlinks.json`
+- **Both documents are served by the backend for any host.** Measured: `https://mention.org/.well-known/assetlinks.json`
   answers 200 with the same document.
 - **Order:**
   1. mention.org serves both documents (Phase 1, done for assetlinks).
