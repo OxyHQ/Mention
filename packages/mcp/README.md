@@ -114,12 +114,30 @@ OAuth bundle administration through a Mention content grant.
 | `get-top-posts`        | `GET /statistics/user?days=&sort=` (`topPosts`, up to 10) | `social.insights.read` |
 | `get-post-insights`    | `GET /statistics/post/:postId`                            | `social.insights.read` |
 | `get-platform-stats`   | `GET /statistics/platform`                                | `social.insights.read` |
+| `get-account-activity` | `GET /statistics/user/activity?days=` (1-90, default 30)  | `social.insights.read` |
 
 The account tools read the active account (`switch-account`); the API takes it
-from the token, so no tool accepts an account id. Impressions are feed views
-counted once per viewer per post per 24 h. A window selects posts created in it,
-and their counts are lifetime totals, not events inside the window. Reach and
-unique viewers are not stored yet and are always `null`.
+from the token, so no tool accepts an account id. In `get-account-insights` and
+`get-top-posts`, impressions are feed views counted once per viewer per post per
+24 h, and a window selects posts created in it: their counts are lifetime
+totals, not events inside the window.
+
+`get-account-activity` reports by event date instead: what happened to ANY of
+the account's posts during the last `days` UTC days (today included), with a
+daily series and the previous period of the same length. Impressions, views
+(deduped per viewer, post and UTC day), reach (distinct viewers) and post opens
+are feed impressions and clicks by signed-in viewers; they exclude the author,
+and anonymous and direct-link views are not counted. Likes made on Mention (net
+of unlikes), reposts, replies and quotes are counted by the date they happened,
+excluding the account's own. The window is capped at 90 days because raw feed
+telemetry is kept 90 days; previous-period telemetry is `null` once it would
+reach past that.
+
+Reach and unique viewers carry the same telemetry definition everywhere:
+`get-post-insights` reports the post's distinct viewers over the last 90 days
+(`reachWindowDays`), and `get-account-insights` reports the account's reach over
+its window (`null` for windows over 90 days). Only counts are returned, never
+who viewed.
 
 `get-platform-stats` returns the instance-wide figures `GET /nodeinfo/2.0`
 publishes, from the same caches: Oxy's registered-account total with `computedAt`

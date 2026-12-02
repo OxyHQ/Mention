@@ -2,6 +2,7 @@ import { z } from 'zod/v4';
 import { api, formatApiError } from '../lib/api-client.js';
 import { withAuthGuard } from '../lib/auth-guard.js';
 import type { MentionToolRegistrar } from '../lib/tool-registry.js';
+import { ACTIVITY_MAX_DAYS, type AccountActivityResponse } from './insights-activity.js';
 
 /**
  * Read-only analytics for the ACTIVE account (the one `switch-account` selected;
@@ -53,7 +54,14 @@ export interface PostInsightsResponse {
     quotes: number;
     shares: number;
   };
-  engagement: { totalInteractions: number; engagementRate: number };
+  engagement: {
+    totalInteractions: number;
+    engagementRate: number;
+    reach?: number;
+    /** Distinct signed-in feed viewers over the telemetry kept; null from an older API. */
+    uniqueViewers?: number | null;
+    reachWindowDays?: number;
+  };
 }
 
 /** `GET /statistics/platform` as the API answers it. */
@@ -65,7 +73,7 @@ export interface PlatformStatisticsResponse {
 }
 
 const METRIC_SEMANTICS =
-  'Impressions are feed views counted once per viewer per post per 24 h. The window selects posts CREATED in it; their counts are lifetime totals, not events that happened in the window. Reach (distinct viewers) is not measured yet and is null.';
+  'Impressions are feed views counted once per viewer per post per 24 h. The window selects posts CREATED in it; their counts are lifetime totals, not events that happened in the window. Reach is different: distinct signed-in viewers who got ANY of the account’s posts in a feed during the window (feed impressions by signed-in viewers; excludes the author; anonymous and direct-link views are not counted); it is null for windows over 90 days, the telemetry kept. get-account-activity reports every figure by event date.';
 
 const daysSchema = z
   .number()
@@ -87,7 +95,7 @@ function day(iso: string): string {
   return iso.slice(0, 10);
 }
 
-export function accountInsights(stats: UserStatisticsResponse) {
+export function accountInsights(stats: UserStatisticsResponse, reach: number | null = null) {
   return {
     period: stats.period,
     overview: {
@@ -96,7 +104,7 @@ export function accountInsights(stats: UserStatisticsResponse) {
       interactions: stats.overview.totalInteractions,
       engagementRate: stats.overview.engagementRate,
       averageInteractionsPerPost: stats.overview.averageEngagementPerPost,
-      reach: null,
+      reach,
     },
     interactions: stats.interactions,
     dailyBreakdown: stats.dailyBreakdown.map(({ date, views, ...rest }) => ({
@@ -117,7 +125,9 @@ function formatAccountInsights(insights: ReturnType<typeof accountInsights>): st
     `Interactions: ${overview.interactions} (${interactions.likes} likes, ${interactions.replies} replies, ${interactions.boosts} reposts, ${interactions.shares} shares)`,
     `Engagement rate: ${overview.engagementRate}% of impressions`,
     `Average interactions per post: ${overview.averageInteractionsPerPost}`,
-    'Reach: not measured yet',
+    overview.reach === null
+      ? 'Reach: not available for windows over 90 days'
+      : `Reach (distinct signed-in feed viewers of any of your posts in the window): ${overview.reach}`,
   ];
   const types = Object.entries(postsByType);
   if (types.length > 0) {
@@ -162,6 +172,10 @@ function formatTopPosts(
 }
 
 export function postInsights(response: PostInsightsResponse) {
+  const uniqueViewers =
+    typeof response.engagement.uniqueViewers === 'number'
+      ? response.engagement.uniqueViewers
+      : null;
   return {
     postId: response.postId,
     createdAt: response.createdAt,
@@ -173,10 +187,12 @@ export function postInsights(response: PostInsightsResponse) {
     shares: response.stats.shares,
     interactions: response.engagement.totalInteractions,
     engagementRate: response.engagement.engagementRate,
-    // Distinct viewers are not stored yet; the API's `reach` mirrors the view
-    // counter, so it is not repeated here as if it were a second measurement.
-    reach: null,
-    uniqueViewers: null,
+    // An API from before distinct viewers were measured answers
+    // `uniqueViewers: null` with a `reach` that mirrored the view counter; that
+    // mirror is not passed on as if it were a second measurement.
+    reach: uniqueViewers,
+    uniqueViewers,
+    reachWindowDays: uniqueViewers === null ? null : (response.engagement.reachWindowDays ?? null),
   };
 }
 
@@ -186,7 +202,9 @@ function formatPostInsights(insights: ReturnType<typeof postInsights>): string {
     `Impressions: ${insights.impressions}`,
     `Likes: ${insights.likes} · Replies: ${insights.replies} · Reposts: ${insights.reposts} · Quotes: ${insights.quotes} · Shares: ${insights.shares}`,
     `Interactions: ${insights.interactions} (${insights.engagementRate}% of impressions)`,
-    'Unique viewers: not measured yet',
+    insights.uniqueViewers === null
+      ? 'Unique viewers: not measured'
+      : `Unique viewers: ${insights.uniqueViewers} (distinct signed-in feed viewers, last ${insights.reachWindowDays ?? 90} days, excluding the author; anonymous and direct-link views are not counted)`,
   ].join('\n');
 }
 
@@ -217,8 +235,15 @@ export function registerInsightsTools(server: MentionToolRegistrar): void {
     { days: daysSchema },
     withAuthGuard(async ({ days }) => {
       try {
-        const stats = await api.get<UserStatisticsResponse>('/statistics/user', { days });
-        const insights = accountInsights(stats);
+        // Reach is an event-window figure, read from the activity route while
+        // the window fits inside the telemetry kept.
+        const [stats, activity] = await Promise.all([
+          api.get<UserStatisticsResponse>('/statistics/user', { days }),
+          (days ?? 30) <= ACTIVITY_MAX_DAYS
+            ? api.get<AccountActivityResponse>('/statistics/user/activity', { days })
+            : Promise.resolve(null),
+        ]);
+        const insights = accountInsights(stats, activity?.totals.reach ?? null);
         return ok(formatAccountInsights(insights), insights);
       } catch (error) {
         return failure(error);
@@ -264,7 +289,7 @@ export function registerInsightsTools(server: MentionToolRegistrar): void {
 
   server.tool(
     'get-post-insights',
-    'Lifetime analytics for one post the active account owns or operates: impressions, likes, replies, reposts, quotes, shares and engagement rate. Unique viewers are not measured yet and are null.',
+    'Lifetime analytics for one post the active account owns or operates: impressions, likes, replies, reposts, quotes, shares and engagement rate, plus reach (= uniqueViewers): feed impressions by signed-in viewers, counted as distinct viewers over the last 90 days (reachWindowDays); excludes the author; anonymous and direct-link views are not counted.',
     { postId: z.string().min(1).describe('The post id') },
     withAuthGuard(async ({ postId }) => {
       try {

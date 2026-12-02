@@ -4,6 +4,7 @@ import { registerAccountTools } from '../tools/accounts.js';
 import { registerFeedTools } from '../tools/feed.js';
 import { registerHashtagsTools } from '../tools/hashtags.js';
 import { registerInsightsTools } from '../tools/insights.js';
+import { registerInsightsActivityTools } from '../tools/insights-activity.js';
 import { registerInteractionsTools } from '../tools/interactions.js';
 import { registerJobsTools } from '../tools/jobs.js';
 import { registerLanesTools } from '../tools/lanes.js';
@@ -42,6 +43,7 @@ function buildRegistry(): MentionToolRegistry {
   registerAccountTools(registry);
   registerMediaTools(registry);
   registerInsightsTools(registry);
+  registerInsightsActivityTools(registry);
   registry.assertComplete();
   return registry;
 }

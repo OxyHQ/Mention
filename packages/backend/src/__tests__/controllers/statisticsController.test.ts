@@ -90,6 +90,7 @@ import { uuidv7 } from '@oxy.so/db';
 import { posts } from '../../db/schema/posts';
 import { postAuthorships, postContentVariants } from '../../db/schema/postContent';
 import { userSettings } from '../../db/schema/userProfile';
+import { feedInteractions } from '../../db/schema/feeds';
 
 let db: Database;
 const createdPostIds: string[] = [];
@@ -212,6 +213,7 @@ afterEach(async () => {
   followingIds.value = [];
   inferenceChat.mockClear();
   if (createdPostIds.length > 0) {
+    await db.delete(feedInteractions).where(inArray(feedInteractions.postUri, createdPostIds));
     // `posts` self-references cascade/set-null; delete newest first so a reply
     // never outlives the row it points at.
     await db.delete(posts).where(inArray(posts.id, createdPostIds.splice(0)));
@@ -509,6 +511,22 @@ describe('GET /statistics/post/:postId', () => {
     await seedPost({ owner: userId, type: 'quote', quoteOf: subject });
     // A post related to NOTHING must not be counted by any of the three.
     await seedPost({ owner: userId });
+    // Reach: two distinct viewers (one seen twice); the author's own impression
+    // and a click-only viewer are not reach.
+    await db.insert(feedInteractions).values(
+      [
+        ['viewer-a', 'impression'],
+        ['viewer-a', 'impression'],
+        ['viewer-b', 'impression'],
+        [userId, 'impression'],
+        ['viewer-c', 'click'],
+      ].map(([viewer, event]) => ({
+        userId: viewer,
+        feedDescriptor: 'for_you',
+        postUri: subject,
+        event: event as 'impression' | 'click',
+      })),
+    );
 
     const res = await call(getPostInsights, {
       user: { id: userId },
@@ -517,7 +535,13 @@ describe('GET /statistics/post/:postId', () => {
     const body = res.body as {
       postId: string;
       stats: { replies: number; boosts: number; quotes: number; views: number; likes: number };
-      engagement: { totalInteractions: number; engagementRate: number; uniqueViewers: null };
+      engagement: {
+        totalInteractions: number;
+        engagementRate: number;
+        reach: number;
+        uniqueViewers: number;
+        reachWindowDays: number;
+      };
       breakdown: { likedBy: number; hasReplies: boolean; hasBoosts: boolean; hasQuotes: boolean };
     };
 
@@ -526,7 +550,7 @@ describe('GET /statistics/post/:postId', () => {
     // The counters, not the related rows: likes + comments + boosts + shares.
     expect(body.engagement.totalInteractions).toBe(5);
     expect(body.engagement.engagementRate).toBe(5);
-    expect(body.engagement.uniqueViewers).toBeNull();
+    expect(body.engagement).toMatchObject({ reach: 2, uniqueViewers: 2, reachWindowDays: 90 });
     expect(body.breakdown).toEqual({
       likedBy: 4,
       hasReplies: true,

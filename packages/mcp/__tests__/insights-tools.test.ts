@@ -10,6 +10,7 @@ const INSIGHTS_TOOLS = [
   'get-top-posts',
   'get-post-insights',
   'get-platform-stats',
+  'get-account-activity',
 ];
 
 interface CapturedRequest {
@@ -18,7 +19,8 @@ interface CapturedRequest {
   query: Record<string, string>;
 }
 
-function captureFetch(response: unknown): CapturedRequest[] {
+/** One body for every request, or one per API path. */
+function captureFetch(response: unknown, byPath: Record<string, unknown> = {}): CapturedRequest[] {
   const captured: CapturedRequest[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input));
@@ -27,7 +29,7 @@ function captureFetch(response: unknown): CapturedRequest[] {
       path: url.pathname,
       query: Object.fromEntries(url.searchParams),
     });
-    return new Response(JSON.stringify(response), {
+    return new Response(JSON.stringify(byPath[url.pathname] ?? response), {
       status: 200,
       headers: { 'content-type': 'application/json' },
     });
@@ -106,6 +108,64 @@ const USER_STATISTICS = {
   postsByType: { text: 2, image: 1 },
 };
 
+const ACCOUNT_ACTIVITY = {
+  period: {
+    startDate: '2026-11-26T00:00:00.000Z',
+    endDate: '2026-12-02T10:00:00.000Z',
+    days: 7,
+    timezone: 'UTC',
+  },
+  totals: {
+    impressions: 50,
+    views: 40,
+    reach: 25,
+    uniqueViewers: 25,
+    postOpens: 6,
+    likes: 9,
+    reposts: 2,
+    replies: 3,
+    quotes: 1,
+    interactions: 15,
+  },
+  previous: {
+    startDate: '2026-11-19T00:00:00.000Z',
+    endDate: '2026-11-26T00:00:00.000Z',
+    impressions: 30,
+    views: 28,
+    reach: 20,
+    postOpens: 4,
+    likes: 5,
+    reposts: 1,
+    replies: 1,
+    quotes: 0,
+    interactions: 7,
+  },
+  daily: [
+    {
+      date: '2026-12-01',
+      impressions: 50,
+      views: 40,
+      reach: 25,
+      postOpens: 6,
+      likes: 9,
+      reposts: 2,
+      replies: 3,
+      quotes: 1,
+    },
+    {
+      date: '2026-12-02',
+      impressions: 0,
+      views: 0,
+      reach: 0,
+      postOpens: 0,
+      likes: 0,
+      reposts: 0,
+      replies: 0,
+      quotes: 0,
+    },
+  ],
+};
+
 afterEach(() => {
   globalThis.fetch = originalFetch;
 });
@@ -138,21 +198,36 @@ describe('insights tools in the catalog', () => {
 });
 
 describe('insights handlers', () => {
-  test('get-account-insights relabels views as impressions and leaves reach null', async () => {
-    const captured = captureFetch(USER_STATISTICS);
+  test('get-account-insights relabels views as impressions and takes reach from the activity window', async () => {
+    const captured = captureFetch(USER_STATISTICS, {
+      '/statistics/user/activity': ACCOUNT_ACTIVITY,
+    });
     const result = await callAs(['social.insights.read'], 'get-account-insights', { days: 7 });
 
     expect(result.isError).toBeFalsy();
-    expect(captured).toEqual([{ method: 'GET', path: '/statistics/user', query: { days: '7' } }]);
+    expect(captured).toHaveLength(2);
+    expect(captured).toEqual(
+      expect.arrayContaining([
+        { method: 'GET', path: '/statistics/user', query: { days: '7' } },
+        { method: 'GET', path: '/statistics/user/activity', query: { days: '7' } },
+      ]),
+    );
     expect(result.structuredContent).toMatchObject({
       period: USER_STATISTICS.period,
-      overview: { posts: 3, impressions: 120, interactions: 12, engagementRate: 10, reach: null },
+      overview: { posts: 3, impressions: 120, interactions: 12, engagementRate: 10, reach: 25 },
       interactions: USER_STATISTICS.interactions,
       dailyBreakdown: [{ date: '2026-11-30', impressions: 120, interactions: 12 }],
       postsByType: { text: 2, image: 1 },
     });
     expect(text(result)).toContain('Impressions: 120');
-    expect(text(result)).toContain('Reach: not measured yet');
+    expect(text(result)).toContain('feed viewers of any of your posts in the window): 25');
+  });
+
+  test('get-account-insights leaves reach null past the 90 days of telemetry', async () => {
+    const captured = captureFetch(USER_STATISTICS);
+    const result = await callAs(['social.insights.read'], 'get-account-insights', { days: 120 });
+    expect(captured.map((request) => request.path)).toEqual(['/statistics/user']);
+    expect(result.structuredContent).toMatchObject({ overview: { reach: null } });
   });
 
   test('get-account-insights rejects a window outside 1-366 days', async () => {
@@ -202,7 +277,32 @@ describe('insights handlers', () => {
     expect(text(result)).toContain('(no text)');
   });
 
-  test('get-post-insights never reports a unique-viewer figure', async () => {
+  test('get-post-insights passes measured unique viewers through as reach', async () => {
+    captureFetch({
+      postId: 'post-a',
+      createdAt: '2026-11-30T10:00:00.000Z',
+      stats: { views: 80, likes: 6, replies: 1, boosts: 1, quotes: 0, shares: 1 },
+      engagement: {
+        totalInteractions: 9,
+        engagementRate: 11.25,
+        reach: 31,
+        uniqueViewers: 31,
+        reachWindowDays: 90,
+      },
+    });
+    const result = await callAs(['social.insights.read'], 'get-post-insights', {
+      postId: 'post-a',
+    });
+    expect(result.structuredContent).toMatchObject({
+      impressions: 80,
+      reach: 31,
+      uniqueViewers: 31,
+      reachWindowDays: 90,
+    });
+    expect(text(result)).toContain('Unique viewers: 31');
+  });
+
+  test('get-post-insights does not pass an older API’s view-count reach off as viewers', async () => {
     const captured = captureFetch({
       postId: 'post/a',
       createdAt: '2026-11-30T10:00:00.000Z',
@@ -222,6 +322,28 @@ describe('insights handlers', () => {
       reach: null,
       uniqueViewers: null,
     });
+  });
+
+  test('get-account-activity returns the event-window figures with the previous period', async () => {
+    const captured = captureFetch(ACCOUNT_ACTIVITY);
+    const result = await callAs(['social.insights.read'], 'get-account-activity', { days: 7 });
+
+    expect(captured).toEqual([
+      { method: 'GET', path: '/statistics/user/activity', query: { days: '7' } },
+    ]);
+    expect(result.structuredContent).toEqual(ACCOUNT_ACTIVITY);
+    const output = text(result);
+    expect(output).toContain('Reach (distinct signed-in viewers): 25 (+5 vs previous 20)');
+    expect(output).toContain('2026-12-01: 50 impressions');
+    expect(output).not.toContain('2026-12-02:');
+    expect(output).toContain('anonymous and direct-link views are not counted');
+  });
+
+  test('get-account-activity rejects a window over 90 days before calling the API', async () => {
+    const captured = captureFetch(ACCOUNT_ACTIVITY);
+    const result = await callAs(['social.insights.read'], 'get-account-activity', { days: 91 });
+    expect(result.isError).toBe(true);
+    expect(captured).toEqual([]);
   });
 
   test('get-platform-stats passes a stale snapshot through as stale', async () => {
