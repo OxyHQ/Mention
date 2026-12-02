@@ -110,7 +110,8 @@ const texts = (tree: TestRenderer.ReactTestRenderer) =>
 
 it('reads the account and draws its summary, strip and posts on the web', async () => {
   const tree = await draw();
-  expect(calls).toEqual(['/profile/by-handle', '/profile/design/u1', '/feed/mtn']);
+  // The publisher's lanes (their tabs) are read after the tab's first page.
+  expect(calls).toEqual(['/profile/by-handle', '/profile/design/u1', '/feed/mtn', '/lanes']);
   expect(texts(tree)).toEqual(expect.arrayContaining(['Nate', 'Followers', 'Joined', '2020']));
   expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
   expect(tree.root.findAllByProps({ testID: 'row-p2' }).length).toBeGreaterThan(0);

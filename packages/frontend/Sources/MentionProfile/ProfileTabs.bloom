@@ -69,19 +69,49 @@ public func profileTabKeys(_ kind: String?) -> [String] {
   return all.filter { !excluded.contains($0) } + ["writers"]
 }
 
+/// The key of a lane's tab (`laneTabKey`): `lane:<id>`.
+public func profileLaneTabKey(_ laneId: String) -> String { "lane:\(laneId)" }
+
+/// The lane a tab shows (a `lane:<id>` key), or none.
+public func profileTabLane(_ key: String) -> String? {
+  key.hasPrefix("lane:") ? String(key.dropFirst(5)) : none
+}
+
+/// What a tab draws: a lane's tab is the posts tab of that lane (a lens over the author's posts).
+public func profileTabSurface(_ key: String) -> String { key.hasPrefix("lane:") ? "posts" : key }
+
+/// The strip's last tab on the reader's own profile: it opens the lane management screen
+/// (`/lanes`) instead of showing a tab.
+public let PROFILE_MANAGE_LANES = "manage-lanes"
+
 /// The strip's tabs (`buildProfileTabDescriptors`): Likes only on the reader's own profile or when
-/// the account shows its likes, Writers only for a channel that names them. Lane tabs and the
-/// shop come with their sources.
+/// the account shows its likes, Writers only for a channel that names them. The publisher's lanes
+/// that have a tab follow Posts, each labelled with its name; `manageLanes` (the reader's own
+/// profile) ends the strip with Lanes. The shop comes with its source.
 public func profileTabs(
   kind: String?,
   showsLikes: Bool,
   disclosesWriters: Bool = false,
+  lanes: [ProfileLane] = [],
+  manageLanes: Bool = false,
 ) -> [ProfileTabItem] {
   var tabs: [ProfileTabItem] = []
   for key in profileTabKeys(kind) {
     if key == "likes" && !showsLikes { continue }
     if key == "writers" && !disclosesWriters { continue }
     tabs.append(ProfileTabItem(key: key, label: profileTabLabel(key)))
+    if key == "posts" {
+      for lane in lanes { tabs.append(ProfileTabItem(key: profileLaneTabKey(lane.id), label: lane.name)) }
+    }
+  }
+  if manageLanes {
+    tabs
+    .append(
+      ProfileTabItem(
+        key: PROFILE_MANAGE_LANES,
+        label: String(localized: "lanes.title", defaultValue: "Lanes"),
+      ),
+    )
   }
   return tabs
 }
