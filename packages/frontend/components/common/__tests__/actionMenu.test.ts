@@ -74,7 +74,9 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       sourceFiles(full, out);
-    } else if (/\.tsx?$/.test(entry)) {
+    } else if (/\.tsx?$/.test(entry) && !entry.endsWith('.d.bloom.ts')) {
+      // `*.d.bloom.ts` are the declarations `bloom-lang-dts` writes beside each
+      // `.bloom` (ignored by git): the `.bloom` itself is the source.
       out.push(full);
     }
   }
