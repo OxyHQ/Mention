@@ -19,7 +19,7 @@ import { usePrivacyControls } from '@/hooks/usePrivacyControls';
 import { type FeedFilters, feedReceivesOwnNewPost, shallowFiltersEqual } from '@/utils/feedUtils';
 import { resolveFeedDescriptor, useFeedImpressionTracker } from '@/utils/feedTelemetry';
 import { classifyFeedFailure, logFeedFailure } from '@/utils/feedRetry';
-import { FeedHeader } from './FeedHeader';
+import { FeedHeader } from './FeedHeader.bloom';
 import { FeedFooter } from './FeedFooter.bloom';
 import { FeedEmptyState } from './FeedEmptyState.bloom';
 import { useAdvancePastEmptyPages } from '@/hooks/useAdvancePastEmptyPages';
@@ -303,13 +303,8 @@ export function useFeedCore(props: FeedProps) {
   const { listHeaderComponent, showComposeButton, onComposePress, hideHeader } = merged;
   const header = useMemo(
     () =>
-      listHeaderComponent ?? (
-        <FeedHeader
-          showComposeButton={showComposeButton}
-          onComposePress={onComposePress}
-          hideHeader={hideHeader}
-        />
-      ),
+      listHeaderComponent ??
+      toElement(FeedHeader({ showComposeButton, onComposePress, hideHeader })),
     [listHeaderComponent, showComposeButton, onComposePress, hideHeader],
   );
 
