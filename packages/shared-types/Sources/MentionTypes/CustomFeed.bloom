@@ -1,0 +1,78 @@
+// Generated from `src/customFeed.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+public struct CustomFeedListResponse: Codable {
+    public var items: [CustomFeed]
+    public var total: Int
+}
+
+public struct CustomFeed: Codable, Identifiable {
+    public var id: String
+    public var _id: String? = none
+    public var ownerOxyUserId: String
+    public var title: String
+    public var description: String? = none
+    public var isPublic: Bool
+  /// The composable definition the FeedEngine runs (Phase 3).
+    public var definition: FeedDefinitionInput? = none
+  /// Lucide icon name shown in the feeds screen / builder.
+    public var icon: String? = none
+    public var memberOxyUserIds: [String]
+    public var sourceListIds: [String]? = none
+    public var keywords: [String]? = none
+    public var topicIds: [String]? = none
+    public var includeReplies: Bool? = none
+    public var includeBoosts: Bool? = none
+    public var includeMedia: Bool? = none
+    public var language: String? = none
+    public var category: FeedCategory? = none
+    public var tags: [String]? = none
+    public var coverImage: String? = none
+    public var subscriberCount: Int? = none
+    public var averageRating: Double? = none
+    public var ratingsCount: Int? = none
+  /// Enriched on responses: total likes for this feed.
+    public var likeCount: Int? = none
+  /// Enriched on responses: whether the requesting viewer liked this feed.
+    public var isLiked: Bool? = none
+  /// Enriched on responses: resolved member count.
+    public var memberCount: Int? = none
+    public var createdAt: String
+    public var updatedAt: String
+}
+
+/// The composable definition a custom feed stores and the FeedEngine runs: a
+/// `mode` plus the sources / signals / filters module lists. This is exactly the
+/// body the builder submits under `definition` and what the backend validates.
+public struct FeedDefinitionInput: Codable {
+    public var mode: FeedDefinitionMode
+    public var sources: [FeedModuleRef]
+    public var signals: [FeedModuleRef]
+    public var filters: [FeedModuleRef]
+}
+
+public enum FeedCategory: String, Codable, CaseIterable {
+  case other
+  case news
+  case tech
+  case culture
+  case finance
+  case health
+  case sports
+  case entertainment
+}
+
+/// The two execution modes a composable feed definition can run in.
+public enum FeedDefinitionMode: String, Codable, CaseIterable {
+  case ranked
+  case chronological
+}
+
+/// A single toggleable, parameterized module reference inside a stored feed
+/// definition. Mirrors the backend engine's `ModuleRef`; the wire contract shared
+/// by the custom-feed builder, the write endpoints, and the engine.
+public struct FeedModuleRef: Codable {
+    public var module: String
+    public var enabled: Bool
+  // `params` (TS `Record<string, unknown> | undefined`) is left out until JSONValue is Codable.
+    public var weight: Double? = none
+}

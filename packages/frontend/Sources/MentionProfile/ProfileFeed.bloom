@@ -1,0 +1,78 @@
+// A profile tab's posts: the author's feed (`GET /feed/mtn` with `authorFeedDescriptor`), a page at
+// a time, each item MentionTypes' `HydratedPost`. The same file on the web and on Android.
+
+import MentionTypes
+
+/// A post of a profile's list. VirtualList's rows are Identifiable, and `HydratedPost` is not
+/// (yet): the post with its id.
+public struct ProfilePost: Identifiable, Equatable {
+  public let id: String
+  public let post: HydratedPost
+
+  static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+}
+
+/// A page of a tab's posts, and the cursor of the next (none: the last page).
+public struct ProfileFeedPage: Equatable {
+  public var posts: [ProfilePost] = []
+  public var nextCursor: String? = none
+  /// Items the page carried that did not decode as a `HydratedPost`, left out of `posts`.
+  public var skipped: Int = 0
+  /// Why the first of them did not decode (the decoder's path and what it found).
+  public var firstError: String? = none
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.posts == b.posts &&
+      a.nextCursor == b.nextCursor &&
+      a.skipped == b.skipped &&
+      a.firstError == b.firstError
+  }
+}
+
+/// How many posts a page asks for (the feed's `limit`).
+public let PROFILE_FEED_PAGE = 20
+
+/// A page of the author's posts for `filter` (`posts`, `replies`, `likes`, `reposts`, `mentions`)
+/// after `cursor` (none: the first). Each item decodes on its own: an item the types don't read
+/// yet (a value the wire grew) is skipped and counted, never the whole page lost.
+public func profileFeedPage(
+  _ client: HTTPClient,
+  _ userId: String,
+  _ filter: String,
+  after cursor: String? = none,
+  limit: Int = PROFILE_FEED_PAGE,
+) async throws -> ProfileFeedPage {
+  var query: [String: String] = [
+    "descriptor": authorFeedDescriptor(userId, filter),
+    "limit": "\(limit)",
+  ]
+  if let c = cursor { query = query.setting("cursor", c) }
+  let response = try await client.send(.get, "/feed/mtn", query: query)
+  let body = try response.json()
+  let data = body.object?["data"]?.object
+  var page = ProfileFeedPage()
+  for item in data?["items"]?.array ?? [] {
+    do {
+      let post = try HydratedPost.decode(item, "HydratedPost")
+      page.posts.append(ProfilePost(id: post.id, post: post))
+    } catch {
+      page.skipped += 1
+      if page.firstError == none { page.firstError = error.message }
+    }
+  }
+  let more = data?["hasMore"]?.bool ?? false
+  page.nextCursor = more ? data?["nextCursor"]?.string : none
+  return page
+}
+
+/// The account's pinned post (`GET /feed/user/:id/pinned`, `feedService.getPinnedPost`): none when
+/// it has none, or when the answer doesn't read (a pinned post is never worth a failed tab).
+public func profilePinnedPost(_ client: HTTPClient, _ userId: String) async -> HydratedPost? {
+  do {
+    let response = try await client.send(.get, "/feed/user/\(userId)/pinned")
+    let body = try response.json()
+    guard let item = body.object?["item"] else { return none }
+    if item.object == none { return none }
+    return try HydratedPost.decode(item, "HydratedPost")
+  } catch { return none }
+}

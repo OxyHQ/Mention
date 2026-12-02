@@ -1,9 +1,8 @@
 import { AddToStarterPackSheet } from "@/components/AddToStarterPackSheet"
-import { useAccountEntry } from "@/components/auth/useAccountEntry"
 import { AddToListSheet } from "@/components/Lists/AddToListSheet"
+import { useAccountEntry } from "@/components/auth/useAccountEntry"
 import { ReportModal } from "@/components/report/ReportModal"
 import { setPrivacyListMembership } from "@/hooks/usePrivacyControls"
-import { type ProfileData } from "@/hooks/useProfileData"
 import { useRouter, type Href } from "@/lib/navigation/router"
 import { muteService } from "@/services/muteService"
 import { refreshPrivacyLists } from "@/services/privacyService"
@@ -21,9 +20,16 @@ import { writeClipboardText } from "@oxy.so/bloom/hooks"
 import { toast } from "@oxy.so/bloom/toast"
 import { useAuth } from "@oxy.so/services/ui/client"
 
+/// The account the menu acts on: all it reads of a profile (a `ProfileData` is one, and so is
+/// MentionProfile's account).
+public struct ProfileMenuAccount {
+  public let id: String
+  public let username: String
+}
+
 /// What the profile's "…" button needs: the menu's name and its groups, built on open.
 public struct ProfileMoreMenuProps {
-  @jsNull let profileData: ProfileData?
+  @jsNull let profileData: ProfileMenuAccount?
   // Whether the viewer OPERATES this account — may speak with its voice. Being
   // the account is one case of it; running a channel, organization, project or
   // bot is the rest. Callers compute it as
@@ -46,7 +52,7 @@ public struct ProfileMoreMenuProps {
 /// The shared profile menu. Public actions work without a session. Curation
 /// requires a private session, and guest moderation actions open sign-in.
 public struct ProfileMoreMenu: View {
-  let profileData: ProfileData?
+  let profileData: ProfileMenuAccount?
   let viewerOperatesAccount: Bool
   var showAccountActions: Bool = true
   var onShare: (() -> Unit)? = none
@@ -197,12 +203,18 @@ public struct ProfileMoreMenu: View {
               do {
                 try await writeClipboardText(shareUrl)
                 toast(
-                  String(localized: "widgetMenu.linkCopied", defaultValue: "Link copied to clipboard"),
+                  String(
+                    localized: "widgetMenu.linkCopied",
+                    defaultValue: "Link copied to clipboard",
+                  ),
                   type: "success",
                 )
               } catch {
                 toast(
-                  String(localized: "profile.actions.copyLinkFailed", defaultValue: "Couldn't copy the link"),
+                  String(
+                    localized: "profile.actions.copyLinkFailed",
+                    defaultValue: "Couldn't copy the link",
+                  ),
                   type: "error",
                 )
               }
