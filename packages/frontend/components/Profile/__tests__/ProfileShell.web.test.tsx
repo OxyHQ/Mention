@@ -178,8 +178,8 @@ function makeProps(tab: TabsProps['tab'] = 'lists'): ProfileShellProps & { tabs:
     chrome: {
       loadMore: jest.fn(),
       scrollToContent: jest.fn(),
-      contentHeight: 0,
-      setContentHeight: jest.fn(),
+      scrollToTabs: jest.fn(),
+      registerTabsJump: jest.fn(),
     },
     loading: false,
     notFound: false,

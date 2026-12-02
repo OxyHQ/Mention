@@ -706,6 +706,8 @@
     "expand": "Abrir el editor completo"
   },
   "post": {
+    "loadFailed": "No se pudo cargar la publicación",
+    "notFound": "Publicación no encontrada",
     "restrictedNotice": "La moderación ha restringido esta publicación. Otras personas no pueden verla.",
     "threadPosition": "Publicación {{index}} de {{total}} del hilo",
     "viewConversation": "Ver conversación",
@@ -817,6 +819,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copiar detalles del error",
+      "exhausted": "El error persiste. Cierra la aplicación y vuelve a abrirla.",
       "title": "¡Ups! Algo salió mal",
       "message": "Lamentamos el inconveniente. Por favor, inténtalo de nuevo.",
       "retry": "Reintentar"
@@ -934,7 +938,6 @@
   "profile": {
     "editProfile": "Editar Perfil",
     "followsYou": "Te sigue",
-    "movedTo": "Esta cuenta se ha mudado a @{{handle}}",
     "tabs": {
       "posts": "Publicaciones",
       "replies": "Respuestas",
@@ -1028,8 +1031,9 @@
       "subscribe": "Avisarme de las nuevas publicaciones de @{{handle}}",
       "unsubscribe": "Dejar de avisarme de las nuevas publicaciones de @{{handle}}",
       "messageInAllo": "Enviar un mensaje a @{{handle}} en Allo",
-      "openOnInstance": "Abrir @{{handle}} en su instancia de origen",
-      "share": "Compartir el perfil de @{{handle}}",
+      "openOnInstance": "Ver en {{domain}}",
+      "share": "Compartir…",
+      "copyLinkFailed": "No se pudo copiar el enlace",
       "more": "Más opciones para @{{handle}}",
       "askAlia": "Preguntar a Alia sobre @{{handle}}"
     },
@@ -1042,7 +1046,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Aún no hay vídeos"
+        "title": "Aún no hay vídeos",
+        "subtitle": "Aquí aparecerán los vídeos que comparta esta cuenta."
       }
     },
     "bio": {
@@ -1054,10 +1059,12 @@
     "blockUser": "Bloquear a @{{username}}",
     "blocked": "Has bloqueado a @{{username}}",
     "feeds": {
-      "empty": "Todavía no hay feeds"
+      "empty": "Todavía no hay feeds",
+      "emptyDescription": "Aquí aparecerán los feeds que publique esta cuenta."
     },
     "lists": {
-      "empty": "Todavía no hay listas"
+      "empty": "Todavía no hay listas",
+      "emptyDescription": "Aquí aparecerán las listas públicas que cree esta cuenta."
     },
     "moreOptions": "Opciones para @{{username}}",
     "muteFailed": "No se pudo silenciar al usuario",
@@ -1069,7 +1076,8 @@
     },
     "reportUser": "Reportar",
     "starterPacks": {
-      "empty": "Todavía no hay packs de inicio"
+      "empty": "Todavía no hay packs de inicio",
+      "emptyDescription": "Aquí aparecerán los paquetes de inicio que comparta esta cuenta."
     },
     "signInRequired": "Inicia sesión para ver tu perfil",
     "signInRequiredDesc": "Tus publicaciones, respuestas y guardados aparecen aquí cuando inicias sesión.",
@@ -1079,7 +1087,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Aquí aparecerán las vacantes de esta organización."
     },
     "experience": {
       "noOrganizations": "No hay organizaciones que coincidan",
@@ -1090,6 +1099,7 @@
       "emptyOwner": "Añade tus puestos y comparte tu trayectoria profesional.",
       "emptyVisitor": "Esta persona aún no ha añadido experiencia.",
       "loadError": "No se ha podido cargar la experiencia. Inténtalo de nuevo.",
+      "loadErrorTitle": "Experiencia no disponible",
       "saveError": "No se han podido guardar los cambios. Inténtalo de nuevo.",
       "deleteError": "No se ha podido eliminar esta experiencia. Inténtalo de nuevo.",
       "present": "Actualidad",
@@ -1564,6 +1574,7 @@
     "liveBadge": "VIVO"
   },
   "common": {
+    "copied": "Copiado",
     "remove": "Eliminar",
     "tryAgain": "Reintentar",
     "loadMore": "Cargar más",
@@ -2425,6 +2436,8 @@
     "title": "Notificaciones"
   },
   "poke": {
+    "action": "Dar un toque",
+    "undoAction": "Retirar el toque",
     "error": "No se pudo hacer el poke",
     "undoError": "No se pudo deshacer el poke",
     "sent": "¡Poke enviado!",
@@ -2755,6 +2768,7 @@
     "collections": "Colecciones",
     "search": "Buscar productos en Mercaria",
     "empty": "No se encontraron artículos",
+    "profileEmptyDescription": "Aquí aparecerán los productos y las colecciones que añada esta tienda.",
     "more": "Cargar más",
     "visitStore": "Visitar tienda en Mercaria",
     "shopUnavailable": "Esta tienda no está disponible",

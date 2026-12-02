@@ -1,11 +1,36 @@
-import type { RemoteProfileField, RemoteProfileStats } from '@mention/shared-types/profile';
+import type {
+  RemoteProfileField,
+  RemoteProfileMove,
+  RemoteProfileStats,
+} from '@mention/shared-types/profile';
 import type { FederatedActorField, FederatedActorRecord } from '../../db/federation/actorRecord';
 import {
   findActorByOxyUserId,
   findActorByUri,
   loadActorFields,
 } from '../../db/federation/actorRepository';
+import { isRefusedFederatedSource } from '../../connectors/profileSourcePolicy';
 import { htmlToInlineLabel } from '../../utils/federation/htmlToPlainText';
+
+const MAX_MOVE_HOPS = 8;
+
+/** Follow only recorded moves, and withhold a destination on a loop or a dead end. */
+async function resolveRemoteProfileMove(
+  actor: FederatedActorRecord,
+): Promise<RemoteProfileMove | undefined> {
+  const visited = new Set([actor.uri]);
+  let next = actor.movedTo;
+  while (next && visited.size <= MAX_MOVE_HOPS) {
+    if (visited.has(next)) return undefined;
+    visited.add(next);
+    const target = await findActorByUri(next);
+    if (!target || target.suspended || isRefusedFederatedSource(target.uri, target.domain))
+      return undefined;
+    if (!target.movedTo) return { handle: target.acct, actorUri: target.uri };
+    next = target.movedTo;
+  }
+  return undefined;
+}
 
 /**
  * The origin figures for the account behind `oxyUserId`, or `undefined` for a
@@ -18,14 +43,12 @@ export async function loadRemoteProfileStats(
 ): Promise<RemoteProfileStats | undefined> {
   const actor = await findActorByOxyUserId(oxyUserId);
   if (!actor) return undefined;
-  const [fields, target] = await Promise.all([
+  const [fields, movedTo] = await Promise.all([
     loadActorFields(actor.id),
-    // `recordRemoteMove` resolved the target before writing, so its row exists;
-    // a target purged since then simply leaves the move unstated.
-    actor.movedTo ? findActorByUri(actor.movedTo) : null,
+    actor.movedTo ? resolveRemoteProfileMove(actor) : undefined,
   ]);
   const stats = remoteProfileStats(actor, fields);
-  if (target) stats.movedTo = { handle: target.acct, actorUri: target.uri };
+  if (movedTo) stats.movedTo = movedTo;
   return stats;
 }
 

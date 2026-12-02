@@ -478,8 +478,8 @@ function ConnectionsContent({
   // Fetching the next page of a list is not a pull-to-refresh.
   const activeRefreshing = activeQuery.isFetching && !(listKind !== null && isFetchingNextPage);
   const { refetch: refetchActive } = activeQuery;
-  const refreshCurrent = useCallback(() => {
-    void refetchActive();
+  const refreshCurrent = useCallback(async () => {
+    await refetchActive();
   }, [refetchActive]);
 
   // Who-may-know is about the VIEWER, so it is the one tab that does not need
@@ -525,7 +525,6 @@ function ConnectionsContent({
         title: getEmptyMessage(),
         subtitle: getEmptySubtitle() || undefined,
         illustration: 'people',
-        containerStyle: { paddingTop: 60 },
       }),
     );
   };
@@ -546,7 +545,6 @@ function ConnectionsContent({
       initialNumToRender={10}
       recycleItems={true}
       maintainVisibleContentPosition={true}
-      contentContainerStyle={{ paddingBottom: 20 }}
       refreshing={activeRefreshing}
       onRefresh={refreshCurrent}
       onEndReached={listKind !== null ? loadMoreConnections : undefined}

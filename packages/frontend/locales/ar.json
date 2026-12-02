@@ -727,6 +727,8 @@
     "expand": "فتح المحرر الكامل"
   },
   "post": {
+    "loadFailed": "تعذر تحميل المنشور",
+    "notFound": "المنشور غير موجود",
     "restrictedNotice": "قيّد الإشراف هذا المنشور. لا يمكن للآخرين رؤيته.",
     "threadPosition": "المنشور {{index}} من {{total}} في السلسلة",
     "viewConversation": "عرض المحادثة",
@@ -859,6 +861,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "نسخ تفاصيل الخطأ",
+      "exhausted": "يتكرر هذا الخطأ. أغلق التطبيق وافتحه مجددًا.",
       "title": "عذرًا! حدث خطأ ما",
       "message": "نعتذر عن الإزعاج. يرجى إعادة المحاولة.",
       "retry": "إعادة المحاولة"
@@ -976,7 +980,6 @@
   "profile": {
     "editProfile": "تعديل الملف الشخصي",
     "followsYou": "يتابعك",
-    "movedTo": "انتقل هذا الحساب إلى @{{handle}}",
     "tabs": {
       "posts": "المنشورات",
       "replies": "الردود",
@@ -1082,8 +1085,9 @@
       "subscribe": "أشعِرني بالمنشورات الجديدة من @{{handle}}",
       "unsubscribe": "أوقِف إشعاري بالمنشورات الجديدة من @{{handle}}",
       "messageInAllo": "مراسلة @{{handle}} على Allo",
-      "openOnInstance": "فتح @{{handle}} على خادمه الأصلي",
-      "share": "مشاركة الملف الشخصي لـ@{{handle}}",
+      "openOnInstance": "عرض على {{domain}}",
+      "share": "مشاركة…",
+      "copyLinkFailed": "تعذّر نسخ الرابط",
       "more": "خيارات أخرى لـ@{{handle}}",
       "askAlia": "اسأل Alia عن @{{handle}}"
     },
@@ -1096,7 +1100,8 @@
     },
     "videos": {
       "empty": {
-        "title": "لا توجد فيديوهات بعد"
+        "title": "لا توجد فيديوهات بعد",
+        "subtitle": "ستظهر هنا الفيديوهات التي يشاركها هذا الحساب."
       }
     },
     "bio": {
@@ -1108,10 +1113,12 @@
     "blockUser": "حظر @{{username}}",
     "blocked": "تم حظر @{{username}}",
     "feeds": {
-      "empty": "لا توجد خلاصات بعد"
+      "empty": "لا توجد خلاصات بعد",
+      "emptyDescription": "ستظهر هنا خلاصات هذا الحساب المنشورة."
     },
     "lists": {
-      "empty": "لا توجد قوائم بعد"
+      "empty": "لا توجد قوائم بعد",
+      "emptyDescription": "ستظهر هنا القوائم العامة التي أنشأها هذا الحساب."
     },
     "moreOptions": "خيارات @{{username}}",
     "muteFailed": "فشل كتم المستخدم",
@@ -1123,7 +1130,8 @@
     },
     "reportUser": "إبلاغ",
     "starterPacks": {
-      "empty": "لا توجد حزم بداية بعد"
+      "empty": "لا توجد حزم بداية بعد",
+      "emptyDescription": "ستظهر هنا حزم البدء التي يشاركها هذا الحساب."
     },
     "signInRequired": "سجّل الدخول لعرض ملفك الشخصي",
     "signInRequiredDesc": "ستظهر منشوراتك وردودك وعناصرك المحفوظة هنا بمجرد تسجيل الدخول.",
@@ -1133,7 +1141,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "ستظهر هنا الوظائف الشاغرة في هذه المؤسسة."
     },
     "experience": {
       "noOrganizations": "لا توجد مؤسسات مطابقة",
@@ -1144,6 +1153,7 @@
       "emptyOwner": "أضف وظائفك وشارك مسيرتك المهنية.",
       "emptyVisitor": "لم يضف هذا الشخص أي خبرة بعد.",
       "loadError": "تعذّر تحميل الخبرات. حاول مرة أخرى.",
+      "loadErrorTitle": "الخبرة غير متاحة",
       "saveError": "تعذّر حفظ الخبرة. حاول مرة أخرى.",
       "deleteError": "تعذّر حذف الخبرة. حاول مرة أخرى.",
       "present": "حتى الآن",
@@ -1624,6 +1634,7 @@
     "liveBadge": "مباشر"
   },
   "common": {
+    "copied": "تم النسخ",
     "remove": "إزالة",
     "tryAgain": "إعادة المحاولة",
     "loadMore": "تحميل المزيد",
@@ -2503,6 +2514,8 @@
     "title": "الإشعارات"
   },
   "poke": {
+    "action": "نكز",
+    "undoAction": "إلغاء النكز",
     "error": "فشلت النكزة",
     "undoError": "فشل التراجع عن النكزة",
     "sent": "تمت النكزة!",
@@ -2833,6 +2846,7 @@
     "collections": "المجموعات",
     "search": "البحث عن منتجات Mercaria",
     "empty": "لم يتم العثور على منتجات",
+    "profileEmptyDescription": "ستظهر هنا المنتجات والمجموعات التي يضيفها هذا المتجر.",
     "more": "تحميل المزيد",
     "visitStore": "زيارة المتجر على Mercaria",
     "shopUnavailable": "هذا المتجر غير متاح",

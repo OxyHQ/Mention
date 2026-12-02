@@ -21,7 +21,7 @@ const mockPush = jest.fn();
 const mockShell = jest.fn();
 const mockTabs = jest.fn();
 const mockViewArgs = jest.fn();
-const mockScrollToContent = jest.fn();
+const mockScrollToTabs = jest.fn();
 let mockView: Record<string, unknown>;
 
 jest.mock('expo-router', () => ({
@@ -155,9 +155,6 @@ jest.mock('../ProfileTabBarRow.bloom', () => {
   };
   return { ...mod, ProfileTabBarRow: asView(mod.ProfileTabBarRow) };
 });
-jest.mock('../ProfilePageHeader', () => ({
-  profileTabsOffset: (height: number) => 125 + height,
-}));
 jest.mock('../hooks/useRoutedProfileUsername', () => ({ useRoutedProfileUsername: () => 'nate' }));
 jest.mock('../hooks/usePersonProfileView', () => ({
   usePersonProfileView: (args: object) => {
@@ -186,7 +183,7 @@ function makeView(overrides: Record<string, unknown> = {}) {
       { key: 'posts', tab: 'posts', label: 'Posts' },
       { key: 'media', tab: 'media', label: 'Media' },
     ],
-    chrome: { contentHeight: 255, scrollToContent: mockScrollToContent },
+    chrome: { scrollToTabs: mockScrollToTabs },
     ...overrides,
   };
 }
@@ -256,12 +253,12 @@ test('a wrong-family URL holds the skeleton while the screen redirects', () => {
   act(() => tree.unmount());
 });
 
-test('re-selecting the active tab jumps to where the strip starts, overlap included', () => {
+test('re-selecting the active tab jumps to the measured tab strip', () => {
   const tree = render();
   act(() => {
     mockTabs.mock.calls.at(-1)?.[0].onReselect();
   });
-  expect(mockScrollToContent).toHaveBeenCalledWith(125 + 255);
+  expect(mockScrollToTabs).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
 });
 

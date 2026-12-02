@@ -19,7 +19,7 @@ import { useSurfaceFill } from "@oxy.so/bloom/styles"
 //    `CoverHeader` and the same two measurements `ProfileShell` uses, so the
 //    avatar (90px, 3px background ring) lands at its identical final Y — with
 //    a placeholder action row (button + icon) on the right;
-//  - display-name and handle bars, main stats, bio, metadata and activity stats;
+//  - display-name and handle bars, stats, bio and metadata;
 //  - the tab bar (matching the Bloom Tabs strip's border + `py-2.5` cells); and
 //  - a few post-row placeholders matching the feed's POST_ITEM_SPACING.
 //
@@ -32,9 +32,9 @@ private let AVATAR_SIZE = 90
 // A channel's avatar overlaps no banner; its ring stays ChannelHeader's 3px.
 private let CHANNEL_AVATAR_RING = 3
 
-// Followers, following, posts and joined.
-private let MAIN_STAT_WIDTHS = [62, 62, 43, 45]
-private let ACTIVITY_STAT_WIDTHS = [78, 84]
+// Representative label widths for the account stats.
+private let PERSON_STAT_WIDTHS = [58, 60, 33, 42, 52, 45]
+private let CHANNEL_STAT_WIDTHS = [58, 60, 33, 42, 52]
 
 private let TAB_CHIP_WIDTHS = [42, 54, 50, 58, 44, 56]
 
@@ -42,7 +42,7 @@ private let FEED_ROW_COUNT = 4
 
 // A CHANNEL's anatomy, which is a different shape rather than a smaller one: no
 // banner to overlap, a CENTRED masthead (avatar, then name, then handle, then
-// the follow control), main stats, one activity stat (no replies) and
+// the follow control), stats (no replies) and
 // four tabs. Mirrors `ChannelHeader` + `useProfileChrome({ hasBannerBand:
 // false })`.
 //
@@ -53,10 +53,12 @@ private let CHANNEL_CONTENT_OFFSET = 60
 
 private let CHANNEL_TAB_CHIP_WIDTHS = [42, 50, 58, 56]
 
-private struct MainStatsSkeleton: View {
+private struct ProfileStatsSkeleton: View {
+  let widths: [Int]
+
   var body: some View {
     HStack {
-      for (index, width) in MAIN_STAT_WIDTHS.enumerated() {
+      for (index, width) in widths.enumerated() {
         VStack {
           Skeleton.Box(width: width, height: 18, borderRadius: 6)
           Skeleton.Box(width: 32, height: 21, borderRadius: 6)
@@ -66,9 +68,9 @@ private struct MainStatsSkeleton: View {
       }
     }
     .wrap()
-    .horizontalSpacing("2xl")
+    .horizontalSpacing(.xl)
     .verticalSpacing(.sm)
-    .margin(.bottom, .lg)
+    .margin(.bottom, .md)
   }
 }
 
@@ -133,7 +135,7 @@ public struct ProfileSkeleton: View {
             .margin(.top, .lg)
             .margin(.bottom, .lg)
             .justify(.center)
-            MainStatsSkeleton()
+            ProfileStatsSkeleton(widths: CHANNEL_STAT_WIDTHS)
             VStack {
               Skeleton.Box(width: "92%", height: 14, borderRadius: 6)
               Skeleton.Box(width: "78%", height: 14, borderRadius: 6)
@@ -142,10 +144,9 @@ public struct ProfileSkeleton: View {
             .spacing(.sm)
             VStack { Skeleton.Box(width: 110, height: 15, borderRadius: 6) }
             .margin(.bottom, .md)
-            Skeleton.Box(width: 78, height: 15, borderRadius: 6)
           }
           .padding(.horizontal, .lg)
-          .padding(.bottom, .lg)
+          .padding(.bottom, .sm)
           HStack {
             for (index, width) in CHANNEL_TAB_CHIP_WIDTHS.enumerated() {
               VStack {
@@ -188,7 +189,7 @@ public struct ProfileSkeleton: View {
           style: { backgroundColor: surfaceFill },
           contentStyle: {
             paddingHorizontal: LAYOUT.DEFAULT_PADDING,
-            paddingBottom: LAYOUT.DEFAULT_PADDING,
+            paddingBottom: LAYOUT.SUMMARY_PADDING_BOTTOM,
           },
         ) {
           HStack {
@@ -206,15 +207,15 @@ public struct ProfileSkeleton: View {
           }
           .justify(.between)
           .align(.end)
-          .margin(.bottom, "10")
+          .margin(.bottom, "6")
           VStack {
             // Display name (fontSize 24) + handle (fontSize 15).
             Skeleton.Box(width: "55%", height: 22, borderRadius: 6)
           }
-          .margin(.top, "10")
+          .margin(.top, .xs)
           .margin(.bottom, .xs)
-          VStack { Skeleton.Box(width: "32%", height: 14, borderRadius: 6) }.margin(.bottom, .md)
-          MainStatsSkeleton()
+          VStack { Skeleton.Box(width: "32%", height: 14, borderRadius: 6) }.margin(.bottom, "10")
+          ProfileStatsSkeleton(widths: PERSON_STAT_WIDTHS)
           VStack {
             // Bio (two lines).
             Skeleton.Box(width: "92%", height: 14, borderRadius: 6)
@@ -224,15 +225,6 @@ public struct ProfileSkeleton: View {
           .spacing(.sm)
           VStack { Skeleton.Box(width: 110, height: 15, borderRadius: 6) }
           .margin(.bottom, .md)
-          HStack {
-            // Activity stats (reposts and replies).
-            for (index, width) in ACTIVITY_STAT_WIDTHS.enumerated() {
-              Skeleton.Box(width: width, height: 15, borderRadius: 6).id(index)
-            }
-          }
-          .wrap()
-          .horizontalSpacing(.lg)
-          .verticalSpacing(.sm)
         }
         HStack {
           // Tab bar — matches the Bloom Tabs strip (bottom border, `py-2.5 px-3`

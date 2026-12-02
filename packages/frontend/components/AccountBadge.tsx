@@ -1,4 +1,4 @@
-import { tokens } from '@oxy.so/bloom/styles';
+import { mixColors, tokens } from '@oxy.so/bloom/styles';
 import { useCallback } from 'react';
 import {
   Pressable,
@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import type { AccountKind } from '@oxy.so/core';
 import { isMentionChannel } from '@mention/shared-types/profileUrls';
 import type { BloomIconComponent } from '@oxy.so/bloom';
+import { RiVerifiedBadgeFill } from '@oxy.so/bloom/icons/RiVerifiedBadgeFill';
 import { RiFediverseLine } from '@oxy.so/bloom/icons/RiFediverseLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiMegaphoneLine } from '@oxy.so/bloom/icons/RiMegaphoneLine';
@@ -56,7 +57,7 @@ interface IdentityBadgeVisualProps {
   color?: string;
   /** Layout class for the wrapper (e.g. `self-center ml-1` at a call site). */
   containerClassName?: string;
-  /** Style for the wrapper (e.g. the baseline-nudge transform in UserName). */
+  /** Style for the wrapper. */
   style?: StyleProp<ViewStyle>;
 }
 
@@ -128,6 +129,32 @@ function IdentityMarker({
     >
       {icon}
     </Pressable>
+  );
+}
+
+interface AccountTrustBadgeProps {
+  score?: number;
+  size?: number;
+  onPress?: () => void;
+}
+
+/** The same ringless trust seal on names, cards, and in the trust explainer. */
+export function AccountTrustBadge({ score, ...props }: AccountTrustBadgeProps) {
+  if (!score || !Number.isFinite(score) || score < 0) return null;
+  return <TrustSeal score={Math.min(score, 100)} {...props} />;
+}
+
+function TrustSeal({ score, size, onPress }: AccountTrustBadgeProps & { score: number }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  return (
+    <IdentityMarker
+      Icon={RiVerifiedBadgeFill}
+      a11yLabel={t('trust.explainer.thisAccount', { score })}
+      size={size}
+      color={mixColors(colors.textSecondary, '#0095F6', Math.max(0, score - 1) / 99)}
+      onExplain={onPress}
+    />
   );
 }
 

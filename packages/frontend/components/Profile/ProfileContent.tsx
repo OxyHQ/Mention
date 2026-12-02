@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { View, Text, type LayoutChangeEvent } from 'react-native';
+import { View, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { ProfileStats } from './ProfileStats';
@@ -44,7 +44,6 @@ export const ProfileContent = memo(function ProfileContent({
   onPostsPress,
   onRepostsPress,
   onRepliesPress,
-  onLayout,
 }: ProfileContentProps) {
   const { t } = useTranslation();
   // The block is opaque so the banner does not show through it as it scrolls
@@ -61,17 +60,12 @@ export const ProfileContent = memo(function ProfileContent({
     collapseLongBio,
   );
 
-  const handleLayout = (event: LayoutChangeEvent) => {
-    onLayout?.(event.nativeEvent.layout.height);
-  };
-
   return (
     <View
       style={{
         paddingHorizontal: LAYOUT.DEFAULT_PADDING,
         paddingBottom: LAYOUT.DEFAULT_PADDING,
       }}
-      onLayout={handleLayout}
     >
       {identity}
 

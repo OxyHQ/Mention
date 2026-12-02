@@ -362,7 +362,7 @@ export interface UserNameProps {
   handle?: string | null;
   /**
    * The account's reputation percentage (0..100). 0 or absent draws no badge;
-   * 1..100 draw Bloom's `TrustBadge`. It is derived from reputation alone, so the old
+   * 1..100 draw the shared trust seal. It is derived from reputation alone, so the old
    * `verified` flag no longer decides anything here.
    */
   trustScore?: number;
@@ -484,8 +484,7 @@ export interface ProfileHeaderProps extends ProfileHeaderBaseProps {
   FollowButtonComponent: FollowButtonComponent;
   /** See {@link followVerbForAccountKind}. */
   followVerb?: FollowVerb;
-  /** Contact and notification controls rendered in the group beside Poke. */
-  interactionActions?: React.ReactNode;
+  moreAction?: React.ReactNode;
 }
 
 // Profile stats props
@@ -622,7 +621,6 @@ export interface ProfileContentProps {
   onPostsPress: () => void;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
-  onLayout?: (height: number) => void;
 }
 
 // Layout constants
@@ -630,6 +628,7 @@ export const LAYOUT = {
   HEADER_HEIGHT_EXPANDED: 120,
   HEADER_HEIGHT_NARROWED: 50,
   DEFAULT_PADDING: 16,
+  SUMMARY_PADDING_BOTTOM: 8,
   SCROLL_CHECK_THROTTLE: 180,
   LOAD_MORE_THRESHOLD: 500,
   FEED_LIMIT: 20,

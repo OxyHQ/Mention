@@ -1,10 +1,10 @@
 import { resolveProfileColor, type ProfileColor } from '@oxy.so/bloom/color-presets';
 import type React from 'react';
 import { Screen, type ScreenProps } from '@oxy.so/bloom/screen';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, View, type ViewProps } from 'react-native';
 import { VirtualList } from '@oxy.so/bloom/list';
-import { HeaderDockProvider, StickySection } from '@oxy.so/bloom/layout';
+import { HeaderDockProvider, StickySection, useHeaderDockInset } from '@oxy.so/bloom/layout';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 import { ProfileUnavailable } from './ProfileUnavailable';
 import type { ProfileData } from '@/hooks/useProfileData';
@@ -123,6 +123,17 @@ function ProfileShellBody({
 }: ProfileShellProps & Pick<ViewProps, 'style'> & { color?: ProfileColor }) {
   const surfaceFill = useSurfaceFill();
   const [summaryHeight, setSummaryHeight] = useState<number>();
+  const headerInset = useHeaderDockInset();
+  const { registerTabsJump, scrollToContent } = chrome;
+  const canJumpToTabs = Boolean(active && !loading && profileData && tabBar);
+  useEffect(() => {
+    if (!canJumpToTabs || summaryHeight === undefined) return;
+    return registerTabsJump(() => {
+      // The sticky tabs dock underneath the page header as soon as the measured
+      // summary reaches it. Scrolling the entire summary height hides feed rows.
+      scrollToContent(Math.max(0, summaryHeight - (IS_WEB ? headerInset : 0)));
+    });
+  }, [canJumpToTabs, summaryHeight, headerInset, registerTabsJump, scrollToContent]);
 
   const nativeFeedOwnsScroll = tabs
     ? shouldFeedOwnProfileScroll({
@@ -151,7 +162,7 @@ function ProfileShellBody({
   // every other feed.
   const listHeader = (
     <View
-      onLayout={IS_WEB ? undefined : (event) => setSummaryHeight(event.nativeEvent.layout.height)}
+      onLayout={(event) => setSummaryHeight(event.nativeEvent.layout.height)}
       style={{ flexGrow: 0, flexShrink: 0, backgroundColor: surfaceFill }}
     >
       {banner ? (
