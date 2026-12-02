@@ -100,6 +100,11 @@ import {
   accountFollowerDaily,
 } from './schema/followerHistory';
 import {
+  ACCOUNT_ACTIVITY_DAILY_RETENTION_SECONDS,
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from './schema/accountActivityDaily';
+import {
   MCP_AUTH_CODE_RETENTION_SECONDS,
   MCP_EFFECT_RECEIPT_RETENTION_SECONDS,
   mcpAuthCodes,
@@ -188,6 +193,24 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       'One follower count per sampled account per UTC day, so it only grows. ' +
       'Insights read at most the last 400 days, the owner-approved 13-month ' +
       'rollup window, so an older day is unreachable by construction.',
+  },
+  {
+    table: accountActivityDaily,
+    column: accountActivityDaily.day,
+    retentionSeconds: ACCOUNT_ACTIVITY_DAILY_RETENTION_SECONDS,
+    reason:
+      'One activity summary per tracked account per UTC day, so it only grows. ' +
+      'The activity read bounds its window by the same 400 days (13 months, ' +
+      'owner-approved for #2371), so an older day is unreachable by construction.',
+  },
+  {
+    table: accountActivityRollupAccounts,
+    column: accountActivityRollupAccounts.requestedAt,
+    retentionSeconds: ACCOUNT_ACTIVITY_DAILY_RETENTION_SECONDS,
+    reason:
+      'Which accounts the daily rollup keeps summarised. An account that has not ' +
+      'asked for a long window in 30 days is no longer rolled, and after 400 days ' +
+      'every summary it had is gone too, so the row tracks nothing.',
   },
   {
     table: topicAffinityPosts,

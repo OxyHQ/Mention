@@ -509,6 +509,20 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: "The account's own daily follower-count history (insights).",
   },
   {
+    table: 'account_activity_daily',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The account's own daily activity summaries (insights).",
+  },
+  {
+    table: 'account_activity_rollup_accounts',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'Marks the account for the daily activity rollup; with the account gone it rolls nothing.',
+  },
+  {
     table: 'author_follower_snapshots',
     column: 'oxyUserId',
     disposition: 'delete-row',

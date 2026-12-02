@@ -1,12 +1,13 @@
 /**
  * `GET /statistics/user/activity` against real Postgres rows: every count is an
  * event dated inside the window, on any of the account's posts, never the
- * account's own action.
+ * account's own action. Windows up to 30 days read the raw rows; longer ones
+ * read the daily summaries plus the raw days not summarised yet.
  */
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { inArray } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { getAccountActivity } from '../../controllers/statisticsActivity.controller';
 import { activityWindow, queryAccountActivity } from '../../services/engagement/accountActivity';
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
@@ -14,6 +15,10 @@ import { posts } from '../../db/schema/posts';
 import { postAuthorships } from '../../db/schema/postContent';
 import { feedInteractions } from '../../db/schema/feeds';
 import { likes } from '../../db/schema/engagement';
+import {
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from '../../db/schema/accountActivityDaily';
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date();
@@ -114,6 +119,8 @@ describe('queryAccountActivity', () => {
     const activity = await queryAccountActivity(account, 7, now);
 
     expect(activity.period).toMatchObject({ days: 7, timezone: 'UTC' });
+    expect(activity.source).toBe('events');
+    expect(activity.coverage).toMatchObject({ daysCovered: 7, complete: true });
     expect(activity.totals).toEqual({
       impressions: 3,
       views: 2,
@@ -137,17 +144,56 @@ describe('queryAccountActivity', () => {
     expect(activity.daily[0]).toMatchObject({ impressions: 0, likes: 0 });
   });
 
-  it('answers null previous telemetry once that window would start before the 90 days kept', async () => {
+  it('reads a window over 30 days from the daily summaries, today raw, and leaves gaps out', async () => {
     const account = `activity-${randomUUID()}`;
-    const activity = await queryAccountActivity(account, 60, now);
+    const window = activityWindow(60, now);
+    const [today, yesterday, twoDaysAgo] = [...window.dates].reverse();
+    const post = await seedPost({ owner: account, createdAt: daysAgo(200) });
+    await seedEvent(post, 'viewer-a', 'impression', now);
+    await db
+      .insert(accountActivityRollupAccounts)
+      .values({ oxyUserId: account, requestedAt: daysAgo(1), rolledThrough: yesterday });
+    // Two summarised days; every other day of the window was never measured.
+    await db.insert(accountActivityDaily).values([
+      { oxyUserId: account, day: yesterday, impressions: 5, views: 4, reach: 3, likes: 2 },
+      { oxyUserId: account, day: twoDaysAgo, impressions: 1, views: 1, reach: 1, replies: 1 },
+    ]);
 
-    expect(activity.totals.impressions).toBe(0);
-    expect(activity.previous).toMatchObject({ impressions: null, reach: null, likes: 0 });
+    try {
+      const activity = await queryAccountActivity(account, 60, now);
+
+      expect(activity.source).toBe('daily-summaries');
+      expect(activity.daily.map((day) => day.date)).toEqual([twoDaysAgo, yesterday, today]);
+      expect(activity.daily[2]).toMatchObject({ impressions: 1, reach: 1 });
+      expect(activity.totals).toMatchObject({
+        impressions: 7,
+        views: 6,
+        likes: 2,
+        replies: 1,
+        interactions: 3,
+        reach: null,
+        uniqueViewers: null,
+      });
+      expect(activity.coverage).toEqual({ since: twoDaysAgo, daysCovered: 3, complete: false });
+      // The previous 60 days were not summarised, so nothing is compared.
+      expect(activity.previous).toMatchObject({ impressions: null, likes: null, reach: null });
+      // Reading a long window refreshes the account's tracking.
+      const [state] = await db
+        .select()
+        .from(accountActivityRollupAccounts)
+        .where(eq(accountActivityRollupAccounts.oxyUserId, account));
+      expect(state.requestedAt.getTime()).toBe(now.getTime());
+    } finally {
+      await db.delete(accountActivityDaily).where(eq(accountActivityDaily.oxyUserId, account));
+      await db
+        .delete(accountActivityRollupAccounts)
+        .where(eq(accountActivityRollupAccounts.oxyUserId, account));
+    }
   });
 });
 
 describe('GET /statistics/user/activity', () => {
-  it('clamps the window to 90 days and refuses a request with no session', async () => {
+  it('clamps the window to 400 days and refuses a request with no session', async () => {
     const captured: { status: number; body: unknown } = { status: 200, body: undefined };
     const res = {
       status(code: number) {
@@ -159,12 +205,16 @@ describe('GET /statistics/user/activity', () => {
         return res;
       },
     };
+    const account = `activity-${randomUUID()}`;
     await getAccountActivity(
-      { user: { id: `activity-${randomUUID()}` }, query: { days: '500' } } as never,
+      { user: { id: account }, query: { days: '500' } } as never,
       res as never,
     );
+    await db
+      .delete(accountActivityRollupAccounts)
+      .where(eq(accountActivityRollupAccounts.oxyUserId, account));
     expect(captured.status).toBe(200);
-    expect((captured.body as { period: { days: number } }).period.days).toBe(90);
+    expect((captured.body as { period: { days: number } }).period.days).toBe(400);
 
     await getAccountActivity({ query: {} } as never, res as never);
     expect(captured.status).toBe(401);

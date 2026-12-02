@@ -326,15 +326,29 @@ The public activity route is
 `GET /statistics/user/:userId/activity`.
 
 `GET /statistics/user` reports the lifetime counters of the posts created in a
-window. `GET /statistics/user/activity?days=` (1-90, default 30) reports what
+window. `GET /statistics/user/activity?days=` (1-400, default 30) reports what
 happened to any of the account's posts inside the last `days` UTC days, by
 event date: feed impressions, views deduped per (viewer, post, UTC day), reach
 (distinct signed-in viewers) and post opens from `feed_interactions`, and likes
 made on Mention, reposts, replies and quotes received, all excluding the
-account's own actions, with a daily series and the previous period. The cap is
-the 90-day telemetry retention; previous-period telemetry is `null` past it.
+account's own actions, with a daily series and the previous period.
+
+- Up to 30 days the answer is read from the raw rows (`source: "events"`) and
+  `totals.reach` is the window's distinct viewers.
+- Longer windows come from the daily summaries in `account_activity_daily`
+  (`source: "daily-summaries"`), kept 13 months, plus the raw rows for days not
+  summarised yet. Distinct viewers do not add up across days, so `totals.reach`
+  and `totals.uniqueViewers` are `null`; each day keeps its own `reach`. Days
+  never summarised are left out of `daily`, and `coverage` (`since`,
+  `daysCovered`, `complete`) says how much of the window is there. `previous`
+  is all `null` unless every day of it was summarised.
+- Summaries are kept for the accounts that ask for a long window: the first such
+  read starts tracking the account, and a rollup job then summarises the days
+  the raw telemetry still holds (about 88) and every day after, for as long as
+  the account keeps asking at least every 30 days.
+
 `GET /statistics/post/:postId` reports `reach` and `uniqueViewers` as the post's
-distinct signed-in feed viewers over the last 90 days (`reachWindowDays`). Only
+distinct signed-in feed viewers over the last 30 days (`reachWindowDays`). Only
 counts are returned, never viewer identities.
 
 ## Notifications

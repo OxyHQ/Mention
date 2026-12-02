@@ -39,6 +39,10 @@ import {
   userFeedPreferences,
 } from '../../db/schema/feeds';
 import { accountFollowerDaily } from '../../db/schema/followerHistory';
+import {
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from '../../db/schema/accountActivityDaily';
 import { postgates, threadgates } from '../../db/schema/gates';
 import {
   accountListMembers,
@@ -494,6 +498,8 @@ export const ACTOR_REFERENCE_PROBE_NAMES = [
   'user_feed_preferences.oxy_user_id',
   'author_follower_snapshots.oxy_user_id',
   'account_follower_daily.oxy_user_id',
+  'account_activity_daily.oxy_user_id',
+  'account_activity_rollup_accounts.oxy_user_id',
   'actor_key_pairs.oxy_user_id',
 ] as const;
 
@@ -934,6 +940,24 @@ export function actorReferenceProbes(
             accountFollowerDaily,
             accountFollowerDaily.id,
             eq(accountFollowerDaily.oxyUserId, oxyUserId),
+          ),
+      },
+      {
+        name: 'account_activity_daily.oxy_user_id',
+        hasReference: () =>
+          anyRow(
+            accountActivityDaily,
+            accountActivityDaily.oxyUserId,
+            eq(accountActivityDaily.oxyUserId, oxyUserId),
+          ),
+      },
+      {
+        name: 'account_activity_rollup_accounts.oxy_user_id',
+        hasReference: () =>
+          anyRow(
+            accountActivityRollupAccounts,
+            accountActivityRollupAccounts.oxyUserId,
+            eq(accountActivityRollupAccounts.oxyUserId, oxyUserId),
           ),
       },
       {
