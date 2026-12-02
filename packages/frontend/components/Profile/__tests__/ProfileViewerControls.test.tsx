@@ -1,10 +1,10 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { toElement } from '@oxy.so/bloom-language';
-import { ProfileViewerControls } from '../ProfileViewerControls.bloom';
+import { ProfileHeaderActions, ProfileViewerControls } from '../ProfileViewerControls.bloom';
 
-// The web's reader controls in MentionProfile's header slot: the same rows ProfileHeader draws.
+// The web's reader controls in MentionProfile's slots, as #2325 draws them: the follow in the
+// header (the poke moved into the "…" menu), the bell and the message in the top bar.
 let mockPrivateApi = true;
-const mockTogglePoke = jest.fn();
 const mockToggleBell = jest.fn();
 const mockOpenInAllo = jest.fn();
 const mockFollow = jest.fn();
@@ -12,9 +12,6 @@ const mockFollow = jest.fn();
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ canUsePrivateApi: mockPrivateApi, user: { id: 'me' } }),
   useFollow: () => ({ isFollowing: false }),
-}));
-jest.mock('../hooks/usePoke', () => ({
-  usePoke: () => ({ poked: false, loading: false, toggle: mockTogglePoke }),
 }));
 jest.mock('../hooks/useSubscription', () => ({
   useSubscription: () => ({ subscribed: true, loading: false, toggle: mockToggleBell }),
@@ -36,15 +33,21 @@ beforeEach(() => {
   jest.clearAllMocks();
 });
 
-async function draw(props: Record<string, unknown>) {
+async function draw(
+  props: Record<string, unknown>,
+  view: typeof ProfileViewerControls = ProfileViewerControls,
+) {
   let tree!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     tree = TestRenderer.create(
-      toElement(ProfileViewerControls({ userId: 'u1', username: 'ana', ...props } as never)),
+      toElement(view({ userId: 'u1', username: 'ana', ...props } as never)),
     );
   });
   return tree;
 }
+
+const actions = (props: Record<string, unknown>) =>
+  draw(props, ProfileHeaderActions as unknown as typeof ProfileViewerControls);
 
 const labels = (tree: TestRenderer.ReactTestRenderer) =>
   tree.root
@@ -52,13 +55,9 @@ const labels = (tree: TestRenderer.ReactTestRenderer) =>
     .map((n) => n.props.accessibilityLabel as string)
     .filter((l, i, all) => all.indexOf(l) === i);
 
-it('draws the poke, the bell and the message, then the follow, for a local account', async () => {
+it('draws only the follow in the header, with no poke', async () => {
   const tree = await draw({ initiallyFollowing: true });
-  expect(labels(tree)).toEqual([
-    'Poke',
-    'Stop notifying me about new posts from @ana',
-    'Message @ana in Allo',
-  ]);
+  expect(labels(tree)).toEqual([]);
   expect(mockFollow).toHaveBeenLastCalledWith(
     expect.objectContaining({
       userId: 'u1',
@@ -69,16 +68,26 @@ it('draws the poke, the bell and the message, then the follow, for a local accou
   );
 });
 
-it('leaves the poke and the message out for a federated account, and joins a community', async () => {
-  const tree = await draw({ isFederated: true, kind: 'community' });
-  expect(labels(tree)).toEqual(['Stop notifying me about new posts from @ana']);
+it('joins a community', async () => {
+  await draw({ isFederated: true, kind: 'community' });
   expect(mockFollow).toHaveBeenLastCalledWith(expect.objectContaining({ verb: 'join' }));
 });
 
-it('keeps only the poke without a session that may use the private API', async () => {
+it('draws the bell and the message in the top bar for a local account', async () => {
+  const tree = await actions({});
+  expect(labels(tree)).toEqual([
+    'Stop notifying me about new posts from @ana',
+    'Message @ana in Allo',
+  ]);
+});
+
+it('leaves the message out for a federated account', async () => {
+  const tree = await actions({ isFederated: true });
+  expect(labels(tree)).toEqual(['Stop notifying me about new posts from @ana']);
+});
+
+it('draws no top-bar actions without a session that may use the private API', async () => {
   mockPrivateApi = false;
-  const tree = await draw({});
-  expect(labels(tree)).toEqual(['Poke']);
-  const federated = await draw({ isFederated: true });
-  expect(federated.root.findAllByProps({ testID: 'profile-interaction-actions' })).toHaveLength(0);
+  const tree = await actions({});
+  expect(tree.root.findAllByProps({ testID: 'profile-interaction-actions' })).toHaveLength(0);
 });
