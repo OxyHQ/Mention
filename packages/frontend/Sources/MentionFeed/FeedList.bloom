@@ -142,6 +142,7 @@ struct FeedPostCell: View {
         social: row.socialContext.map { feedItemSocial($0) },
         onSocial: { if let context = row.socialContext { actions.onSocial(shown, context) } },
         replyBranch: branch != none && row.nestingDepth > 0,
+        prebuilt: row.prebuilt,
       )
       if showThread {
         FeedThreadLink(
