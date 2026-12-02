@@ -1,0 +1,52 @@
+import { useMentionSettingsPages } from "./settingsPages"
+import { type DialogControlProps } from "@oxy.so/bloom/dialog"
+import { SettingsModal } from "@oxy.so/bloom/settings-modal"
+
+public struct MentionSettingsModalProps {
+  let control: DialogControlProps
+  // Bumped by every `open()`; each new value opens the dialog.
+  let openRequest: Float
+  let page: String
+  let initialView: "navigation" | "page"
+  let onPageChange: (String) -> Unit
+  let onClose: () -> Unit
+}
+
+/// The settings dialog and every page in it. `MentionSettingsProvider` loads this
+/// module on the first open request, so none of it is in the startup bundle.
+///
+/// The pages (`settingsPages`) are static imports on purpose: they are the only
+/// other users of `@oxy.so/bloom/settings-modal`, and a separate `import()` per
+/// page would make Metro share that module between chunks and hoist it into
+/// `__common`, which every page load downloads.
+public struct MentionSettingsModal: View {
+  let control: DialogControlProps
+  let openRequest: Float
+  let page: String
+  let initialView: "navigation" | "page"
+  let onPageChange: (String) -> Unit
+  let onClose: () -> Unit
+  let { pages, groups } = useMentionSettingsPages()
+
+  // Runs after this module's first commit too, so the request that loaded it
+  // opens it: the dialog's imperative handle is attached by then.
+
+  var body: some View {
+    SettingsModal(
+      initialView: initialView,
+      control: control,
+      page: page,
+      defaultPage: page,
+      onPageChange: onPageChange,
+      onClose: onClose,
+      groups: groups,
+      pages: pages,
+      labels: {
+        dialog: String(localized: "settings.title", defaultValue: "Settings"),
+        close: String(localized: "common.close", defaultValue: "Close settings"),
+        back: String(localized: "common.back", defaultValue: "Back"),
+      },
+    )
+    .task(id: (openRequest, control)) { if openRequest != 0 { control.open() } }
+  }
+}
