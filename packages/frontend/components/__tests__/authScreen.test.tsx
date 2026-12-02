@@ -56,12 +56,12 @@ it('shows both Mention legal links on each layout before the signup dialog opens
   const expected = [
     {
       label: 'Terms of Service',
-      href: 'https://oxy.so/transparency/legal/mention-terms/',
+      href: 'https://oxy.so/transparency/legal/terms/#section-24',
       target: '_blank',
     },
     {
       label: 'Privacy Policy',
-      href: 'https://oxy.so/transparency/legal/mention-privacy/',
+      href: 'https://oxy.so/transparency/legal/privacy/#section-11',
       target: '_blank',
     },
   ];
