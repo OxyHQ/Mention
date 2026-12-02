@@ -17,11 +17,16 @@
 # names the lazy chunks it can load as full `_expo/static/...` paths, so the set
 # is closed by following names until no new one appears.
 #
+# The bundled files under `/assets` (Bloom's web fonts, images) are named the
+# same way, as full `/assets/<path>.<hash>.<ext>` strings in the document, the
+# scripts and the stylesheets, and are followed too: a font the previous
+# document preloads is as much a promise as its chunks.
+#
 # Best-effort by design, like the carry itself: an unreachable origin or a first
 # ever deploy leaves the output empty and the release ships only its own files.
 #
 # Usage: capture-live-static.sh <origin> <output-dir>
-#   output-dir is laid out as `_expo/static` is (js/web/…, css/…).
+#   output-dir is laid out as the build output is (`_expo/static/…`, `assets/…`).
 #   WEB_SHELL_ACCESS_KEY, when set, is sent as the shell Worker's access header.
 set -uo pipefail
 
@@ -44,7 +49,12 @@ fetch() {
 }
 
 names() {
-  grep -oE '_expo/static/[A-Za-z0-9_./~@-]+\.(js|css)' "$1" || true
+  {
+    grep -oE '_expo/static/[A-Za-z0-9_./~@-]+\.(js|css)' "$1" || true
+    # Leading slash required: `.../fonts/assets/x.woff2` inside a longer path is
+    # the tail of the `/assets/...` name that starts it, not a name of its own.
+    grep -oE '/assets/[A-Za-z0-9_./~@%+-]+\.[A-Za-z0-9]+' "$1" | sed 's#^/##' || true
+  }
 }
 
 if ! meta="$(fetch --output "$work/document" "$origin/")" || [[ "$meta" != 200* ]]; then
@@ -63,7 +73,7 @@ while :; do
   [[ -n "$next" ]] || break
   echo "$next" >>"$work/seen"
   sort -u "$work/seen" -o "$work/seen"
-  target="$out/${next#_expo/static/}"
+  target="$out/$next"
   mkdir -p "$(dirname "$target")"
   meta="$(fetch --output "$target" "$origin/$next")" || meta=""
   # A name the live release itself cannot serve is not something to carry: the
@@ -74,7 +84,7 @@ while :; do
     continue
   fi
   fetched=$((fetched + 1))
-  if [[ "$next" == *.js ]]; then
+  if [[ "$next" == *.js || "$next" == *.css ]]; then
     names "$target" >>"$work/queue"
   fi
 done
