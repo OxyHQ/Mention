@@ -1,0 +1,96 @@
+// The viewer's engagement writes (like, boost, save) as one app-wide record of when each last
+// changed a list, on the web (React and the DOM) and Android; TS reads it through
+// `stores/engagementInvalidation.ts`, its facade.
+//
+// A like, boost or save changes the post (the posts store does that optimistically) and the
+// membership of the viewer's own likes, boosts or saved list. Those lists are server-ordered and
+// paged, so they have no optimistic path: a feed cache retained before the write reads page 1
+// again (`isStale`), and the saved screen's keyed response is invalidated (`invalidateSaved`).
+
+/// An engagement write that changes which posts one of the viewer's lists holds.
+public enum EngagementKind: String {
+  case like
+  case repost
+  case save
+}
+
+/// The engagement whose writes change a feed's membership, or `none` when no engagement can.
+///
+/// A likes or boosts feed lists what one account engaged with, so only that account's own writes
+/// change it: the viewer must be the profile being read. The saved feed is the viewer's own and
+/// has no subject.
+public func engagementKind(feedType: String, userId: String?, viewerId: String?) -> EngagementKind? {
+  if feedType == "saved" { return .save }
+  guard let viewer = viewerId, !viewer.isEmpty, userId == viewer else { return none }
+  switch feedType {
+  case "likes":
+    return .like
+  case "reposts":
+    return .repost
+  default:
+    return none
+  }
+}
+
+@Observable
+public final class EngagementWrites {
+  /// The app's one record.
+  public static let shared = EngagementWrites()
+
+  /// When the viewer last liked or unliked, in milliseconds since 1970; 0: not since the account
+  /// was opened.
+  public private(set) var likedAt: Double = 0
+  /// When the viewer last boosted or un-boosted.
+  public private(set) var repostedAt: Double = 0
+  /// When the viewer last saved or unsaved.
+  public private(set) var savedAt: Double = 0
+
+  /// What a save also invalidates: the saved screen's keyed response. Set once as the app starts
+  /// (TS's facade: its query client). No default: a default would put the query cache on every
+  /// web boot.
+  @ObservationIgnored public var invalidateSaved: (() -> Unit)? = none
+
+  /// When `kind` last changed a list.
+  public func changedAt(_ kind: EngagementKind) -> Double {
+    switch kind {
+    case .like:
+      return likedAt
+    case .repost:
+      return repostedAt
+    case .save:
+      return savedAt
+    }
+  }
+
+  /// Whether a feed cache retained at `readAt` predates the last write of `kind`.
+  ///
+  /// Inclusive: both stamps are milliseconds, so a retain and a write close together can carry
+  /// the same number, and a cache retained no later than the write cannot be known to show it.
+  /// The cost of `<=` is one extra refetch; the cost of `<` is a likes tab still showing the post
+  /// the viewer just unliked.
+  public func isStale(_ kind: EngagementKind, _ readAt: Double) -> Bool {
+    readAt <= changedAt(kind)
+  }
+
+  /// The server accepted an engagement write of `kind`. Call it only then: a failed write leaves
+  /// every list as the caches already hold it.
+  public func changed(_ kind: EngagementKind) {
+    let now = Date.now.millisecondsSince1970
+    switch kind {
+    case .like:
+      likedAt = now
+    case .repost:
+      repostedAt = now
+    case .save:
+      savedAt = now
+      if let invalidate = invalidateSaved { invalidate() }
+    }
+  }
+
+  /// A new viewer: nothing it retained predates a write of its own.
+  public func reset() {
+    likedAt = 0
+    repostedAt = 0
+    savedAt = 0
+  }
+}

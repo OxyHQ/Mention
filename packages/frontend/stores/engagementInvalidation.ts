@@ -1,6 +1,14 @@
 import type { FeedType } from '@mention/shared-types';
 import { queryClient } from '@/lib/queryClient';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import {
+  type EngagementKind,
+  EngagementWrites$$shared as store,
+  EngagementWrites$changed,
+  EngagementWrites$isStale,
+  EngagementWrites$reset,
+  engagementKind,
+} from '@/Sources/MentionFeedRules/EngagementWrites.bloom';
 
 /**
  * The single authority for "an engagement write changed which posts a list
@@ -36,6 +44,9 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
  * belongs to" and "this family, for the signed-in viewer" describe the same
  * entries.
  *
+ * The record itself is `EngagementWrites` (`Sources/MentionFeedRules/EngagementWrites.bloom`),
+ * shared with Android; this file is its TS facade and wires the saved screen's React Query list.
+ *
  * This module is the authority for ENGAGEMENT writes only. A lane write — moving
  * a post between lanes, changing a lane's `displayMode`, muting one — changes
  * list membership too, but it is a different write class reaching different
@@ -43,58 +54,37 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
  * feed deciding whether its held read is still good; neither subsumes the
  * other.
  */
-export type EngagementKind = 'like' | 'repost' | 'save';
+export type { EngagementKind };
 
-/**
- * When each kind of engagement last changed a list, in `Date.now()` terms. A
- * feed cache retained before that moment is out of date; one retained after it
- * already reflects the write.
- */
-const changedAt: Record<EngagementKind, number> = {
-  like: 0,
-  repost: 0,
-  save: 0,
+// The saved screen is the one engagement list React Query owns; the likes and boosts tabs are
+// `<Feed>` surfaces and read the write times instead.
+store.invalidateSaved = () => {
+  void queryClient.invalidateQueries({
+    predicate: (query) => viewerQueryKeys.isFamily(query.queryKey, 'saved-posts'),
+  });
 };
 
 /**
  * The engagement whose writes change this feed's membership, or `null` when no
- * engagement can.
- *
- * A likes or boosts feed lists what ONE account engaged with, so only that
- * account's own writes change it — which is why the viewer has to match the
- * profile being read. The saved feed is private to the viewer and carries no
- * subject at all.
+ * engagement can. A likes or boosts feed changes only with the writes of the
+ * account it lists, so the viewer has to be that account; the saved feed is the
+ * viewer's own.
  */
 export function engagementKindForFeed(
   type: FeedType,
   userId: string | undefined,
   viewerId: string | undefined,
 ): EngagementKind | null {
-  if (type === 'saved') return 'save';
-  const isOwnList = Boolean(viewerId) && userId === viewerId;
-  if (!isOwnList) return null;
-  if (type === 'likes') return 'like';
-  if (type === 'reposts') return 'repost';
-  return null;
+  return engagementKind(type, userId, viewerId) ?? null;
 }
 
 /**
  * Whether a feed cache retained at `retainedAt` predates the write it must show.
  *
- * The bound is INCLUSIVE, and that is the whole of it: both sides are
- * `Date.now()`, whose resolution is a millisecond, so a retain and a write that
- * happen close enough together carry the SAME number and `<` reads them as
- * "already reflects it". A slice retained no later than the write cannot be
- * known to reflect it, so treat it as stale. The error `<=` can make is one
- * unnecessary refetch; the error `<` makes is rendering a list the viewer has
- * already changed — the likes tab still showing the post they just unliked.
- *
- * Not hypothetical: the two stamps land about a millisecond apart in
- * `hooks/__tests__/engagementListRevalidation.test.tsx`, so which side of a
- * boundary they fall on is decided by where in a millisecond the sequence
- * started, and CI drew the short straw. Freezing `Date.now` to a constant turns
- * that coin-flip into a deterministic failure of three cases in that file — the
- * reproduction, if this ever needs re-deriving.
+ * The bound is INCLUSIVE (see `EngagementWrites.isStale`): a retain and a write
+ * about a millisecond apart can carry the same `Date.now()`, and
+ * `hooks/__tests__/engagementListRevalidation.test.tsx` failed on CI when `<`
+ * read them as "already reflects it".
  */
 export function isFeedCacheStale(
   type: FeedType,
@@ -102,8 +92,8 @@ export function isFeedCacheStale(
   viewerId: string | undefined,
   retainedAt: number,
 ): boolean {
-  const kind = engagementKindForFeed(type, userId, viewerId);
-  return kind === null ? false : retainedAt <= changedAt[kind];
+  const kind = engagementKind(type, userId, viewerId);
+  return kind === undefined ? false : EngagementWrites$isStale(store, kind, retainedAt);
 }
 
 /**
@@ -112,20 +102,10 @@ export function isFeedCacheStale(
  * command leaves every list exactly as the caches already have it.
  */
 export function invalidateEngagementLists(kind: EngagementKind): void {
-  changedAt[kind] = Date.now();
-
-  // The saved screen is the one engagement list React Query owns; the likes and
-  // boosts tabs are `<Feed>` surfaces and read the timestamp above instead.
-  if (kind === 'save') {
-    void queryClient.invalidateQueries({
-      predicate: (query) => viewerQueryKeys.isFamily(query.queryKey, 'saved-posts'),
-    });
-  }
+  EngagementWrites$changed(store, kind);
 }
 
 /** Drop the recorded writes. For tests, and for a viewer switch that clears both caches. */
 export function resetEngagementInvalidation(): void {
-  changedAt.like = 0;
-  changedAt.repost = 0;
-  changedAt.save = 0;
+  EngagementWrites$reset(store);
 }

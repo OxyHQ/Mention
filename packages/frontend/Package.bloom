@@ -9,8 +9,9 @@ let package = Package(
   ],
   targets: [
     .app("Mention", path: ".", dependencies: ["MentionFeedRules"]),
-    // `MentionFeedRules`: the viewer's feed rules as `@Observable` signals (`SafetyFilters.shared`),
-    // pure Bloom for the web and Android; `stores/safetyInvalidation.ts` is its TS facade.
+    // `MentionFeedRules`: the viewer's feed rules as `@Observable` signals (`SafetyFilters.shared`,
+    // `EngagementWrites.shared`), pure Bloom for the web and Android; `stores/safetyInvalidation.ts`
+    // and `stores/engagementInvalidation.ts` are their TS facades.
     .module("MentionFeedRules"),
   ]
 )
