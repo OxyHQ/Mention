@@ -8,6 +8,9 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionLive"]),
+    // `MentionLive`: live audio rooms (`LiveRoomsStore.shared`, an `@Observable` store) and their
+    // types, pure Bloom for the web and Android; `stores/liveRoomsStore.ts` is its TS facade.
+    .module("MentionLive"),
   ]
 )

@@ -3,8 +3,16 @@ import { LiveRoomsWidget } from '../LiveRoomsWidget.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { WhoToFollowWidget } from '../WhoToFollowWidget.bloom';
+import { LiveRoomsStore$$shared as liveRooms } from '@/Sources/MentionLive/LiveRoomsStore.bloom';
 
-const mockLiveRoomsStore = jest.fn();
+// The widget reads `LiveRoomsStore.shared`; the tests write its fields. It has no reader here, so
+// the widget's poll reads nothing.
+function seedLiveRooms(state: { rooms: never[]; hasFetched: boolean; error: string | null }) {
+  liveRooms.$set('rooms', state.rooms);
+  liveRooms.$set('hasFetched', state.hasFetched);
+  liveRooms.$set('error', state.error ?? undefined);
+  liveRooms.$set('hiddenRoomIds', []);
+}
 const mockUseRecommendations = jest.fn();
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -31,9 +39,6 @@ jest.mock('@oxy.so/bloom/typography', () => ({
 jest.mock('@oxy.so/bloom/icons/RiBroadcastLine', () => ({ RiBroadcastLine: 'broadcast-icon' }));
 jest.mock('@oxy.so/bloom/icons/RiCustomerServiceLine', () => ({
   RiCustomerServiceLine: 'service-icon',
-}));
-jest.mock('@/stores/liveRoomsStore', () => ({
-  useLiveRoomsStore: () => mockLiveRoomsStore(),
 }));
 jest.mock('@/hooks/useRecommendations', () => ({
   useRecommendations: () => mockUseRecommendations(),
@@ -121,13 +126,7 @@ it('omits live rooms when the settled result is empty or failed', () => {
     { rooms: [], hasFetched: true, error: null },
     { rooms: [], hasFetched: true, error: 'offline' },
   ]) {
-    mockLiveRoomsStore.mockReturnValue({
-      ...result,
-      hiddenRoomIds: [],
-      startPolling: jest.fn(() => 1),
-      stopPolling: jest.fn(),
-      hideRoom: jest.fn(),
-    });
+    seedLiveRooms(result);
     act(() => {
       renderer = TestRenderer.create(toElement(LiveRoomsWidget()));
     });
@@ -151,15 +150,7 @@ it('omits recommendations when the settled result has no users', () => {
 });
 
 it('keeps widgets visible while their initial results are loading', () => {
-  mockLiveRoomsStore.mockReturnValue({
-    rooms: [],
-    hasFetched: false,
-    error: null,
-    hiddenRoomIds: [],
-    startPolling: jest.fn(() => 1),
-    stopPolling: jest.fn(),
-    hideRoom: jest.fn(),
-  });
+  seedLiveRooms({ rooms: [], hasFetched: false, error: null });
   mockUseRecommendations.mockReturnValue({
     recommendations: [],
     isLoading: true,
