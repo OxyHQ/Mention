@@ -52,12 +52,18 @@ public struct MentionApp: View {
       ],
     ) { route in
       switch route {
-      case .home: HomeScreen()
+      case .home: HomeScreen().footer { SignInBanner() }.replacesBottomBar()
       case .videos: VideosScreen()
-      case .notifications: SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
-      case .you: SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
+      case .notifications:
+        SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
+          .footer { SignInBanner() }
+          .replacesBottomBar()
+      case .you:
+        SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
+          .footer { SignInBanner() }
+          .replacesBottomBar()
       case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
-      case .p(let id): PostScreen(id: id)
+      case .p(let id): PostScreen(id: id).footer { SignInBanner() }.replacesBottomBar()
       case .explore: ComingScreen(title: "Explore", path: "/explore")
       case .watch: ComingScreen(title: "Watch", path: "/watch")
       case .liveRooms: ComingScreen(title: "Live Rooms", path: "/live-rooms")
