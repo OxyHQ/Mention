@@ -32,7 +32,6 @@ const SIGNAL_WEIGHT_KEYS: Record<string, string> = {
   engagement: 'engagement',
   friendEngagement: 'friendEngagement',
   activitySubscriptionBoost: 'activitySubscriptionBoost',
-  promotion: 'promotion',
   recency: 'recency',
   authorRelationship: 'relationship',
   authorAuthority: 'authority',
@@ -72,7 +71,7 @@ export const signalModules: SignalModule[] = Object.entries(SIGNAL_WEIGHT_KEYS).
     id,
     kind: 'signal',
     weightKey,
-    ...(id === 'activitySubscriptionBoost' || id === 'promotion' || id === WEIGHTED_TOPIC_AFFINITY
+    ...(id === 'activitySubscriptionBoost' || id === WEIGHTED_TOPIC_AFFINITY
       ? { userComposable: false }
       : {}),
   }),

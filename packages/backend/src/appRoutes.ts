@@ -149,6 +149,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // and the lanes that need identity report their own status.
   publicApi.use('/search', optionalAuth, searchOverviewRoutes);
   publicApi.use('/feed', optionalAuth, feedRoutes);
+  publicApi.use('/posts', postBoostRoutes);
   publicApi.use('/posts', optionalAuth, publicPostsRouter);
   publicApi.use('/profile/design', profileDesignRoutes);
   publicApi.use('/profile/badge', profileBadgeRoutes);
@@ -185,7 +186,6 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   const authenticatedApi = express.Router();
   if (config.deployment) authenticatedApi.use(createDeploymentAdmission(config.deployment, false));
   authenticatedApi.use('/posts/intent-media', intentMediaRoutes);
-  authenticatedApi.use('/posts', postBoostRoutes);
   authenticatedApi.use('/posts', postsRouter);
   authenticatedApi.use(
     '/publishing/v1',
