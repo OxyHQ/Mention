@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
@@ -77,15 +77,17 @@ export default function MutedLanesScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('lanes.muted.signInRequired', {
-            defaultValue: 'Sign in to manage muted lanes',
-          })}
-          description={t('lanes.muted.description', {
-            defaultValue:
-              'A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('lanes.muted.signInRequired', {
+              defaultValue: 'Sign in to manage muted lanes',
+            }),
+            description: t('lanes.muted.description', {
+              defaultValue:
+                'A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.',
+            }),
+          }),
+        )}
       </View>
     );
   }

@@ -75,6 +75,7 @@ vi.mock('../../controllers/statistics.controller', () => ({
   getUserStatistics: ok,
   getUserActivity: ok,
   getPostInsights: ok,
+  getPlatformStatistics: ok,
   trackPostView: ok,
   getFollowerChanges: ok,
   getEngagementRatios: ok,
@@ -127,6 +128,7 @@ async function hammer(
 const AUTHENTICATED_ROUTES: [string, string][] = [
   ['/statistics/user', 'get'],
   ['/statistics/post/abc', 'get'],
+  ['/statistics/platform', 'get'],
   ['/statistics/followers', 'get'],
   ['/statistics/engagement', 'get'],
   ['/statistics/weekly-summary', 'get'],

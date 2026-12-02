@@ -33,7 +33,7 @@ import { ReelMediaGate } from '@/components/videos/ReelMediaGate';
 import { useConcealedPostIds, useMediaConcealed } from '@/stores/readerStateStore';
 import { postContentWarning } from '@/utils/postWarning';
 import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs.bloom';
-import { usePublishVideoSuggestions } from '@/components/videos/VideoSuggestions';
+import { usePublishVideoSuggestions } from '@/components/videos/videoContextRailState';
 import { RiHeartFill } from '@oxy.so/bloom/icons/RiHeartFill';
 import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';

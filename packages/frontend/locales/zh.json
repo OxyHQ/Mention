@@ -1,4 +1,39 @@
 {
+  "emptyStates": {
+    "tryAgain": "请检查网络连接后重试。",
+    "feedProfiles": {
+      "title": "此信息流暂无个人主页",
+      "body": "创建者添加个人主页后，它们就会显示在这里。"
+    },
+    "feedTopics": {
+      "title": "此信息流暂无话题",
+      "body": "创建者添加的话题会显示在这里。"
+    },
+    "feedReviews": {
+      "title": "暂无评价",
+      "body": "试过这个信息流吗？欢迎分享对你有帮助的地方。",
+      "failed": "无法加载评价",
+      "write": "撰写评价"
+    },
+    "trending": {
+      "title": "所选时段暂无热门话题",
+      "body": "请选择其他时间范围，或稍后再来看看。",
+      "failed": "无法加载热门话题"
+    },
+    "gifSearch": "试试其他词语、反应或短语。",
+    "podcastSearch": "试试节目名称、主持人姓名或更短的关键词。",
+    "notesToRate": "有更多笔记可供社区审核时，请再来看看。",
+    "notesRated": "你评过分的笔记会显示在这里。",
+    "notesWritten": "你从帖子提交的笔记会显示在这里。",
+    "accountsSearch": "试试其他名称或完整的用户名。",
+    "noBlocked": "你屏蔽的账号会显示在这里。你可以在此列表中解除屏蔽。",
+    "noMuted": "你设为静音的账号会显示在这里。你可以在此列表中取消静音。",
+    "shopSearch": "试试更简短的搜索词，或清除筛选条件来查看店铺的全部商品。",
+    "shopProducts": "店铺添加商品后，商品会显示在这里。",
+    "shopCollections": "店铺发布合集后，合集会显示在这里。",
+    "shopShelf": "卖家添加商品后，商品会显示在此合集。",
+    "noReports": "新的内容举报会显示在这里，供你审核。"
+  },
   "plus": {
     "checkout": {
       "soundOn": "Preview sounds on",

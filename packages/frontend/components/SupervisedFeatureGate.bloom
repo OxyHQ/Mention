@@ -1,0 +1,35 @@
+import { DetailSkeleton } from "@/components/loading/ContentSkeleton"
+import { useSupervisionState } from "@/hooks/useSupervisionState"
+import { useTranslation } from "react-i18next"
+
+/// Unreviewed product surfaces are unavailable, not a request to weaken protection.
+public struct SupervisedFeatureGate: View {
+  let children: View
+  var allowSupervised: Bool? = none
+  let allowSupervisedOrDefault = allowSupervised ?? false
+  // Only for a reviewed surface; this never replaces the live server decision.
+  let { t } = useTranslation()
+  let state = useSupervisionState()
+
+  var body: some View {
+    if state.isError {
+      EmptyState(
+        error: {
+          title: t("safety.checkFailed"),
+          message: t("safety.retryDescription"),
+          onRetry: { try await state.refresh() },
+        },
+      )
+    } else if !state.ready {
+      DetailSkeleton()
+    } else if state.supervised && !allowSupervisedOrDefault {
+      EmptyState(
+        illustration: "privacy",
+        title: t("safety.unavailableTitle"),
+        subtitle: t("safety.unavailableDescription"),
+      )
+    } else {
+      children
+    }
+  }
+}

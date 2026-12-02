@@ -23,6 +23,10 @@ import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { viewerOperatesAccount } from '../services/accounts/operatedAccountAccess';
 import { LocalTtlCache } from '../utils/localTtlCache';
 import { typeIsNotRepost } from '../utils/repostType';
+import {
+  nodeinfoLocalUsersCached,
+  nodeinfoStatisticsCached,
+} from '../services/federation/nodeinfoCache';
 
 /**
  * Language the AI weekly summary is written in when the viewer's Oxy account
@@ -39,6 +43,16 @@ const STATISTICS_CACHE_MAX_ENTRIES = 500;
 
 /** How many posts the `topPosts` leaderboard returns. */
 const TOP_POSTS_LIMIT = 10;
+
+/** Characters of the primary body a `topPosts` row carries as its `snippet`. */
+const TOP_POST_SNIPPET_LENGTH = 140;
+
+/** What the `topPosts` leaderboard ranks by: `?sort=views`, else engagement. */
+type TopPostsSort = 'engagement' | 'views';
+
+function requestedTopPostsSort(value: unknown): TopPostsSort {
+  return queryString(value) === 'views' ? 'views' : 'engagement';
+}
 
 /**
  * `sum(column)` as a JS NUMBER.
@@ -143,6 +157,41 @@ async function withStatisticsTimeout<T>(run: (tx: Transaction) => Promise<T>): P
   });
 }
 
+/**
+ * The post's PRIMARY rendition body.
+ *
+ * `resolveVariant(content)` with no requested tag resolves to the primary
+ * author variant, which the schema stores as `position = 0`
+ * (`post_content_variants` — "0 is the PRIMARY"). Selecting it directly
+ * beats loading every variant to throw all but one away.
+ *
+ * `qualified(posts.id)` is defensive, and this is the shape it defends
+ * against: measured against drizzle's own output, a `sql` subquery in the
+ * SELECT list of a single-table, JOIN-FREE statement renders every column
+ * BARE — `where "post_id" = "id"` — so both names resolve against
+ * `post_content_variants` and the subquery returns NULL for every post with
+ * no error at all. Both statements that select it (the `topPosts` leaderboard
+ * and the weekly summary) carry a join, which makes drizzle qualify
+ * everything, so today the two spellings compile identically; drop the join
+ * and the bare form starts losing data silently.
+ */
+const primaryBody = sql<string | null>`(
+  select ${postContentVariants.body}
+  from ${postContentVariants}
+  where ${postContentVariants.postId} = ${qualified(posts.id)}
+    and ${postContentVariants.position} = 0
+  limit 1
+)`;
+
+/** A readable one-line excerpt of a primary body, or null for a post with no text. */
+function postSnippet(body: string | null): string | null {
+  const text = (body ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return text.length > TOP_POST_SNIPPET_LENGTH
+    ? `${text.slice(0, TOP_POST_SNIPPET_LENGTH - 1).trimEnd()}…`
+    : text;
+}
+
 interface UserStatisticsPayload {
   period: { startDate: string; endDate: string; days: number };
   overview: {
@@ -169,6 +218,8 @@ interface UserStatisticsPayload {
     boosts: number;
     engagement: number;
     createdAt: Date;
+    /** The start of the post's primary body, whitespace collapsed; null when it has none. */
+    snippet: string | null;
   }>;
   postsByType: Record<string, number>;
 }
@@ -200,8 +251,12 @@ function rounded(value: number): number {
  * The totals are never read off the `topPosts` branch: its `topRows.length` is
  * the size of the PAGE (10 for a user with 12 posts), not of the matched set.
  */
-async function queryUserStatistics(userId: string, days: number): Promise<UserStatisticsPayload> {
-  const cacheKey = `${userId}:${days}`;
+async function queryUserStatistics(
+  userId: string,
+  days: number,
+  sort: TopPostsSort = 'engagement',
+): Promise<UserStatisticsPayload> {
+  const cacheKey = `${userId}:${days}:${sort}`;
   const cached = statisticsCache.get(cacheKey);
   if (cached) return cached;
 
@@ -255,6 +310,7 @@ async function queryUserStatistics(userId: string, days: number): Promise<UserSt
         boosts: posts.statsRepostsCount,
         engagement: engagementExpr,
         createdAt: posts.createdAt,
+        primaryBody,
       })
       .from(posts)
       .innerJoin(postAuthorships, eq(postAuthorships.postId, posts.id))
@@ -262,7 +318,11 @@ async function queryUserStatistics(userId: string, days: number): Promise<UserSt
       // `id` is not pagination protection (there is no offset here — this is one
       // bounded leaderboard); it makes WHICH posts tie into the last slot
       // reproducible instead of plan-dependent.
-      .orderBy(desc(engagementExpr), desc(posts.createdAt), desc(posts.id))
+      .orderBy(
+        desc(sort === 'views' ? posts.statsViewsCount : engagementExpr),
+        desc(posts.createdAt),
+        desc(posts.id),
+      )
       .limit(TOP_POSTS_LIMIT);
 
     return {
@@ -319,6 +379,7 @@ async function queryUserStatistics(userId: string, days: number): Promise<UserSt
       boosts: row.boosts,
       engagement: row.engagement,
       createdAt: row.createdAt,
+      snippet: postSnippet(row.primaryBody),
     })),
     postsByType: Object.fromEntries(
       facets.typeRows.map(({ type, postCount }) => [type, postCount]),
@@ -420,7 +481,8 @@ export const getUserStatistics = async (req: AuthRequest, res: Response) => {
     }
 
     const days = requestedStatsDays(req.query.days);
-    res.json(await queryUserStatistics(subject.subjectId, days));
+    const sort = requestedTopPostsSort(req.query.sort);
+    res.json(await queryUserStatistics(subject.subjectId, days, sort));
   } catch (error) {
     logger.error('Error fetching user statistics:', error);
     res.status(500).json({
@@ -736,6 +798,58 @@ export const trackPostView = async (req: AuthRequest, res: Response) => {
 };
 
 /**
+ * Instance-wide totals: Oxy's registered-account count for this deployment and
+ * the local public post split, the same figures `GET /nodeinfo/2.0` publishes.
+ *
+ * Read from the NodeInfo caches, never measured here, so a burst of callers
+ * costs no query. `stale` and `computedAt` come through unchanged: when Oxy
+ * serves its last good total while a refresh is pending, the caller is told so
+ * rather than handed a number that looks fresh. Aggregates only, no account ids.
+ *
+ * Unknown is not zero, the rule `/nodeinfo/2.0` follows: a half that has never
+ * been measured is `null`, and with neither half known the route answers 503.
+ */
+export const getPlatformStatistics = async (req: AuthRequest, res: Response) => {
+  if (!req.user?.id) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+
+  const [statsResult, usersResult] = await Promise.allSettled([
+    nodeinfoStatisticsCached(),
+    nodeinfoLocalUsersCached(),
+  ]);
+  const stats = statsResult.status === 'fulfilled' ? statsResult.value : null;
+  const users = usersResult.status === 'fulfilled' ? usersResult.value : null;
+  if (statsResult.status === 'rejected') {
+    logger.warn('[statistics] platform post totals unavailable', {
+      reason: statsResult.reason instanceof Error ? statsResult.reason.message : 'unknown',
+    });
+  }
+  if (usersResult.status === 'rejected') {
+    logger.warn('[statistics] platform user total unavailable', {
+      reason: usersResult.reason instanceof Error ? usersResult.reason.message : 'unknown',
+    });
+  }
+  if (!stats && !users) {
+    return res.status(503).json({ message: 'Platform statistics are not available yet' });
+  }
+
+  res.json({
+    localUsers: users
+      ? {
+          total: users.total,
+          exact: users.exact,
+          computedAt: users.computedAt,
+          stale: users.stale,
+        }
+      : null,
+    localPosts: stats ? stats.local.posts : null,
+    localComments: stats ? stats.local.comments : null,
+    measuredAt: stats ? new Date(stats.measuredAt).toISOString() : null,
+  });
+};
+
+/**
  * Get follower changes over time
  * Shows follower growth/loss trends
  */
@@ -867,31 +981,6 @@ export const getWeeklySummary = async (req: AuthRequest, res: Response) => {
 
     const { startDate } = getDateRange(14);
     const now = new Date();
-
-    /**
-     * The post's PRIMARY rendition body.
-     *
-     * `resolveVariant(content)` with no requested tag resolves to the primary
-     * author variant, which the schema stores as `position = 0`
-     * (`post_content_variants` — "0 is the PRIMARY"). Selecting it directly
-     * beats loading every variant to throw all but one away.
-     *
-     * `qualified(posts.id)` is defensive, and this is the shape it defends
-     * against: measured against drizzle's own output, a `sql` subquery in the
-     * SELECT list of a single-table, JOIN-FREE statement renders every column
-     * BARE — `where "post_id" = "id"` — so both names resolve against
-     * `post_content_variants` and the subquery returns NULL for every post with
-     * no error at all. This particular statement carries a join, which makes
-     * drizzle qualify everything, so today the two spellings compile
-     * identically; drop the join and the bare form starts losing data silently.
-     */
-    const primaryBody = sql<string | null>`(
-      select ${postContentVariants.body}
-      from ${postContentVariants}
-      where ${postContentVariants.postId} = ${qualified(posts.id)}
-        and ${postContentVariants.position} = 0
-      limit 1
-    )`;
 
     const postRows = await withStatisticsTimeout((tx) =>
       tx

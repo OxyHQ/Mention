@@ -104,6 +104,21 @@ public struct CommunityNotesScreen: Screen {
     ),
   }[tab]
 
+  let emptyBody = {
+    rate: String(
+      localized: "emptyStates.notesToRate",
+      defaultValue: "Check back when more notes are ready for community review.",
+    ),
+    ratings: String(
+      localized: "emptyStates.notesRated",
+      defaultValue: "Notes you rate will appear here.",
+    ),
+    notes: String(
+      localized: "emptyStates.notesWritten",
+      defaultValue: "Notes you write will appear here.",
+    ),
+  }[tab]
+
   var body: some View {
     // bloom: review: `as TabId` dropped: annotate where the value lands if tsc needs it
     ScrollView {
@@ -113,7 +128,17 @@ public struct CommunityNotesScreen: Screen {
       .font(.md)
       .leading("20px")
       if entries.count == 0 {
-        EmptyState(title: empty, illustration: "writing")
+        EmptyState(
+          title: empty,
+          subtitle: emptyBody,
+          illustration: tab == "ratings" ? "activity" : "writing",
+          action: tab == "ratings"
+            ? {
+              label: String(localized: "communityNotes.hub.tabRate", defaultValue: "Rate notes"),
+              onPress: { tab = "rate" },
+            }
+            : none,
+        )
       } else {
         for item in entries {
           let { post, note } = item
