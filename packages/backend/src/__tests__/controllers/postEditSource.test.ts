@@ -22,7 +22,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Response } from 'express';
 import type { OxyAuthRequest } from '@oxy.so/core/server';
 import { inArray } from 'drizzle-orm';
-import { PostType, PostVisibility } from '@mention/shared-types';
+import { FREE_POST_EDIT_MINUTES, PostType, PostVisibility } from '@mention/shared-types';
 
 const { resolveUserSummaries, listAccountMembers } = vi.hoisted(() => ({
   resolveUserSummaries: vi.fn(),
@@ -159,6 +159,7 @@ describe('getPostEditSource', () => {
       // Sent unconditionally: the column is `NOT NULL`, and the composer needs
       // it to know whether the 30-minute edit window applies at all.
       status: 'published',
+      editWindowMinutes: FREE_POST_EDIT_MINUTES,
       mentionUsers: [{ id: 'alice-id', username: 'alice', name: { displayName: 'Alice' } }],
       authorship: [{ oxyUserId: OWNER, role: 'owner', status: 'accepted' }],
     });

@@ -57,7 +57,7 @@ import {
   normalizeAuthorship,
 } from '../../utils/postAuthorship';
 import { mediaMetadataService } from '../media/MediaMetadataService';
-import { invalidatePostDetailCache } from './postDetailCache';
+import { invalidate as invalidatePostDetailCache } from './postDetailCache';
 import { enrichIngestedPosts } from './postEnrichment';
 import { authorVariants, declaredBaseLanguages, toStoredContent } from './postVariants';
 import { recordRecentReplierForPost } from './PostRecentReplierService';
