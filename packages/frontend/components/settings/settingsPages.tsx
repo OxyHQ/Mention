@@ -32,16 +32,16 @@ import { ForYouTuningScreen as Page9 } from './pages/for-you.bloom';
 import { InterestsSettingsScreen as Page10 } from './pages/interests.bloom';
 import { LanguageSettingsScreen as Page11 } from './pages/language.bloom';
 import { LivePresenceScreen as Page12 } from './pages/live-presence.bloom';
-import Page13 from './pages/notifications/subscriptions';
+import { ActivitySubscriptionsScreen as Page13 } from './pages/notifications/subscriptions.bloom';
 import { NotificationSettingsScreen as Page14 } from './pages/notifications.bloom';
-import Page15 from './pages/privacy/blocked';
+import { BlockedUsersScreen as Page15 } from './pages/privacy/blocked.bloom';
 import Page16 from './pages/privacy/hidden-words';
 import { HideCountsScreen as Page17 } from './pages/privacy/hide-counts.bloom';
 import Page18 from './pages/privacy/muted-lanes';
-import MutedAccountsPage from './pages/privacy/muted-accounts';
+import { MutedAccountsScreen as MutedAccountsPage } from './pages/privacy/muted-accounts.bloom';
 import { OnlineStatusScreen as Page19 } from './pages/privacy/online-status.bloom';
 import { AvailableProfileVisibilityScreen as Page20 } from './pages/privacy/profile-visibility.bloom';
-import Page21 from './pages/privacy/restricted';
+import { RestrictedUsersScreen as Page21 } from './pages/privacy/restricted.bloom';
 import { TagsMentionsScreen as Page22 } from './pages/privacy/tags-mentions.bloom';
 import { AvailablePrivacySettingsScreen as Page23 } from './pages/privacy.bloom';
 import { ThreadPreferencesScreen as Page24 } from './pages/thread-preferences.bloom';
@@ -135,7 +135,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('subscription.list.title', {
         defaultValue: 'Activity notifications',
       }),
-      content: <Page13 />,
+      content: toElement(Page13()),
     },
     notifications: {
       title: t('settings.notifications.title', {
@@ -145,7 +145,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/blocked': {
       title: t('settings.privacy.blockedProfiles'),
-      content: <Page15 />,
+      content: toElement(Page15()),
     },
     'privacy/hidden-words': {
       title: t('settings.privacy.hiddenWords'),
@@ -157,7 +157,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/muted-accounts': {
       title: t('settings.privacy.mutedAccounts.title'),
-      content: <MutedAccountsPage />,
+      content: toElement(MutedAccountsPage()),
     },
     'privacy/muted-lanes': {
       title: t('lanes.muted.title', { defaultValue: 'Muted lanes' }),
@@ -173,7 +173,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/restricted': {
       title: t('settings.privacy.restrictedProfiles'),
-      content: <Page21 />,
+      content: toElement(Page21()),
     },
     'privacy/tags-mentions': {
       title: t('settings.privacy.tagsAndMentions'),
