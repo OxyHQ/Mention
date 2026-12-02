@@ -34,6 +34,8 @@ public struct ExploreScreen: View {
   var tab: String? = none
   /// Opens a tab's address, Search, or what a tab shows: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
+  /// Leaves Explore: the header's back button (RN's PageHeader `onBack`), the host's own pop.
+  var onBack: () -> Unit = {}
 
   @State private var selected = "all"
 
@@ -56,6 +58,8 @@ public struct ExploreScreen: View {
     .header(
       Header(String(localized: "explore.title", defaultValue: "Explore"))
         .presentation(.floating)
+        .onBack { onBack() }
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .toolbar(
           Button(Icon(.search))
             .shape(.circle)
