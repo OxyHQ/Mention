@@ -13,7 +13,7 @@ import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { Text } from '@oxy.so/bloom/typography';
 
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { Error as ErrorComponent } from '@/components/Error';
+import { Error as ErrorComponent } from '@/components/Error.bloom';
 import { SuggestedUsers } from '@/components/suggestions/LazySuggestedUsers';
 import { SEO } from '@/components/SEO';
 import { ProfileCard } from '@/components/ProfileCard';
@@ -204,16 +204,16 @@ export default function PokesScreen() {
     }
 
     if (errorReceived) {
-      return (
-        <ErrorComponent
-          title={t('pokes.error.load', { defaultValue: 'Failed to load pokes' })}
-          message={t('pokes.error.message', {
+      return toElement(
+        ErrorComponent({
+          title: t('pokes.error.load', { defaultValue: 'Failed to load pokes' }),
+          message: t('pokes.error.message', {
             defaultValue: 'Unable to fetch your pokes. Please try again.',
-          })}
-          onRetry={handleRefresh}
-          hideBackButton={true}
-          style={{ flex: 1 }}
-        />
+          }),
+          onRetry: handleRefresh,
+          hideBackButton: true,
+          style: { flex: 1 },
+        }),
       );
     }
 

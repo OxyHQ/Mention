@@ -17,7 +17,7 @@ import {
   ProfileCardSkeletonList,
   type ProfileCardData,
 } from '@/components/ProfileCard';
-import { Error as ErrorDisplay } from '@/components/Error';
+import { Error as ErrorDisplay } from '@/components/Error.bloom';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import {
   useInfiniteNewestUsers,
@@ -213,14 +213,14 @@ function ProfileDiscoveryList({
   }
 
   if (error && recommendations.length === 0) {
-    return (
-      <ErrorDisplay
-        title={t('common.error', { defaultValue: 'Error' })}
-        message={error.message}
-        onRetry={refetch}
-        hideBackButton={true}
-        style={styles.errorContainer}
-      />
+    return toElement(
+      ErrorDisplay({
+        title: t('common.error', { defaultValue: 'Error' }),
+        message: error.message,
+        onRetry: refetch,
+        hideBackButton: true,
+        style: styles.errorContainer,
+      }),
     );
   }
 

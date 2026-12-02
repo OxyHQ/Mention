@@ -1,5 +1,5 @@
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform } from 'react-native';
 import {
@@ -30,7 +30,7 @@ import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/Feed
 import { FeedSubscribeButton } from '@/components/FeedSubscribeButton';
 import type { CustomFeedListResponse } from '@mention/shared-types';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const PAGE_LIMIT = 20;
 
@@ -524,9 +524,5 @@ const styles = StyleSheet.create({
 });
 
 export default function AvailableFeedMarketplaceScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <FeedMarketplaceScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<FeedMarketplaceScreen />) }));
 }
