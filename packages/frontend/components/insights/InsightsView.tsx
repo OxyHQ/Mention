@@ -13,7 +13,7 @@ import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { InsightsDashboard } from './InsightsDashboard';
+import { InsightsDashboard } from './InsightsDashboard.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface InsightsViewProps {
@@ -161,16 +161,18 @@ export const InsightsView: React.FC<InsightsViewProps> = ({ accountId }) => {
           }),
         )
       ) : stats && engagementRatios ? (
-        <InsightsDashboard
-          stats={stats}
-          engagementRatios={engagementRatios}
-          topPostsData={topPostsData}
-          accountId={accountId}
-          selectedPeriod={selectedPeriod}
-          handlePeriodChange={handlePeriodChange}
-          activeTab={activeTab}
-          isFetching={isFetching}
-        />
+        toElement(
+          InsightsDashboard({
+            stats,
+            engagementRatios,
+            topPostsData,
+            accountId,
+            selectedPeriod,
+            handlePeriodChange,
+            activeTab,
+            isFetching,
+          }),
+        )
       ) : (
         toElement(
           EmptyState({
