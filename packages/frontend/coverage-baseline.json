@@ -893,7 +893,6 @@
     "components/interests/relatedTopics.ts": [12,8,3,10],
     "components/loading/ContentSkeleton.tsx": [19,13,19,19],
     "components/navigation/MentionNavigation.tsx": [18,17,6,18],
-    "components/navigation/MentionNavigationLogo.tsx": [7,2,2,7],
     "components/navigation/useMentionSidebar.tsx": [43,20,17,42],
     "components/navigation/useRouteThemeMode.ts": [14,18,2,12],
     "components/notifications/NotificationItem.tsx": [250,304,47,206],
