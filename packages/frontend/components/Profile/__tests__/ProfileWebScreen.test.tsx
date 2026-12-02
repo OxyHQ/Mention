@@ -27,12 +27,16 @@ jest.mock('../hooks/usePersonProfileHost', () => ({
     askAlia: mockAsk,
     categoryLabel: () => undefined,
     share: mockShare,
+    shareUrl: (username: string) => `https://mention.org/@${username}`,
     openSettings: jest.fn(),
     canonical: (account: { kind?: string }, handle: string) =>
       account.kind === 'channel' ? `/c/${handle}` : undefined,
     token: 'tok',
     language: 'en',
   }),
+}));
+jest.mock('@/components/auth/useAccountEntry', () => ({
+  useAccountEntry: () => ({ signInAccount: jest.fn() }),
 }));
 jest.mock('../hooks/usePoke', () => ({
   usePoke: () => ({ poked: false, loading: false, toggle: jest.fn() }),
@@ -252,7 +256,11 @@ describe('ProfileWebScreen', () => {
     await act(async () => strip(root).props.onValueChange('lane:L1'));
     expect(mockPush).not.toHaveBeenCalled();
     const feed = root.root.findByType('Feed' as never);
-    expect(feed.props).toMatchObject({ type: 'posts', userId: undefined, filters: { laneId: 'L1' } });
+    expect(feed.props).toMatchObject({
+      type: 'posts',
+      userId: undefined,
+      filters: { laneId: 'L1' },
+    });
   });
 
   it("ends the reader's own strip with Lanes, which opens the lane management", async () => {
@@ -282,6 +290,16 @@ describe('ProfileWebScreen', () => {
     );
     await act(async () => followers.props.onPress());
     expect(mockPush).toHaveBeenCalledWith('/@nate/followers');
+  });
+
+  it('draws the web\'s "…" menu (#2325) with the account\'s address, its about route and the share', async () => {
+    const tree = await draw(web);
+    const menu = tree.root.find(
+      (n) =>
+        n.props.shareUrl === 'https://mention.org/@nate' && n.props.aboutHref === '/@nate/about',
+    );
+    await act(async () => menu.props.onShare());
+    expect(mockShare).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1', username: 'nate' }));
   });
 
   it("heads the page with the account's SEO", async () => {

@@ -1,17 +1,17 @@
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { toElement } from '@oxy.so/bloom-language';
-import { ProfileActivityStats } from '@/Sources/MentionProfile/ProfileStats.bloom';
+import { ProfileStats } from '@/Sources/MentionProfile/ProfileStats.bloom';
 
-// The person profile's activity row is ProfileStats.bloom's (ProfileScreen draws it on the web and
-// on Android), not components/Profile/ProfileStats.tsx (which only the channel screen still draws):
+// The person profile's stats are ProfileStats.bloom's, one row since #2325 (ProfileScreen draws it
+// on the web and on Android), not components/Profile/ProfileStats.tsx (which only the channel screen still draws):
 // its reputation total is checked here against the .bloom itself, with no facade.
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-type Props = Parameters<typeof ProfileActivityStats>[0];
+type Props = Parameters<typeof ProfileStats>[0];
 
 const ACTIVITY: Props = {
   boostsCount: 4,
@@ -37,7 +37,7 @@ async function renderedText(element: React.ReactElement): Promise<string> {
 describe('ProfileStats.bloom reputation', () => {
   it('renders a compact Oxy reputation total for people', async () => {
     const text = await renderedText(
-      toElement(ProfileActivityStats({ ...ACTIVITY, reputationTotal: 1234 })),
+      toElement(ProfileStats({ ...ACTIVITY, reputationTotal: 1234 })),
     );
 
     expect(text).toContain('1.2K');
@@ -46,9 +46,7 @@ describe('ProfileStats.bloom reputation', () => {
 
   it('shows nothing for zero or unknown reputation instead of a placeholder', async () => {
     for (const reputationTotal of [0, undefined]) {
-      const text = await renderedText(
-        toElement(ProfileActivityStats({ ...ACTIVITY, reputationTotal })),
-      );
+      const text = await renderedText(toElement(ProfileStats({ ...ACTIVITY, reputationTotal })));
 
       expect(text).not.toContain('--');
       expect(text).not.toMatch(/profile\.stats\.reputation|Reputation/);
