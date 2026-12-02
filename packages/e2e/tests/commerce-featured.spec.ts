@@ -46,6 +46,7 @@ test('seller shelf order survives pagination and removed or failing shelves stop
   let outage = false;
   let pendingPage = false;
   let canceledPage = false;
+  let featuredRequestedAt: number | undefined;
   let releasePage: (() => Promise<void>) | undefined;
   const batches: number[] = [];
   const catalogQueries: URLSearchParams[] = [];
@@ -75,8 +76,10 @@ test('seller shelf order survives pagination and removed or failing shelves stop
       });
     }
     if (url.pathname.includes('/metrics/')) return route.fulfill({ headers, status: 204 });
-    if (url.pathname.endsWith('/featured-collections'))
+    if (url.pathname.endsWith('/featured-collections')) {
+      featuredRequestedAt = Date.now();
       return json({ items: selected.map(collection), nextCursor: null });
+    }
     if (url.pathname.includes('/featured-collections/') && url.pathname.endsWith('/products')) {
       expect(url.searchParams.get('limit')).toBe('6');
       const id = url.pathname.split('/').at(-2);
@@ -127,12 +130,20 @@ test('seller shelf order survives pagination and removed or failing shelves stop
   ]);
   // Put the pending page just before the shelf refresh. Its 15s transport
   // timeout must not be what cancels it when the seller withdraws the shelf.
-  await page.clock.fastForward(29_000);
+  // The refresh is a 30s interval that starts with the featured-collections
+  // request, and the page clock runs in real time until the first jump, so a
+  // fixed jump crosses the refresh on a runner that took over a second to get
+  // here. Anchor both jumps to the refresh instead.
+  if (featuredRequestedAt === undefined) throw new Error('The shop never asked for its shelves');
+  const refreshAt =
+    (await page.evaluate(() => Date.now())) + 30_000 - (Date.now() - featuredRequestedAt);
+  await page.clock.fastForward(refreshAt - 8_000 - (await page.evaluate(() => Date.now())));
   await page.getByRole('button', { name: 'Load more · Shelf b', exact: true }).click();
   await expect.poll(() => pendingPage).toBe(true);
   const pendingAt = await page.evaluate(() => Date.now());
+  expect(pendingAt).toBeLessThan(refreshAt);
   selected = ['a'];
-  await page.clock.fastForward(2_000);
+  await page.clock.fastForward(refreshAt + 1_000 - pendingAt);
   await expect(page.getByRole('heading', { name: 'Shelf b', exact: true })).toHaveCount(0);
   await expect(page.getByText('Featured product b', { exact: true })).toHaveCount(0);
   await expect.poll(() => canceledPage).toBe(true);
