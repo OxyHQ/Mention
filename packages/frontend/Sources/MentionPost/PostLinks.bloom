@@ -33,39 +33,174 @@ func itemTrailing(_ c: Character) -> Bool {
     c == "-"
 }
 
-/// The body's addresses, in order and once each (`extractUrls`), as `itemLinkify` cuts them (its
-/// `url` runs), without linkifying the rest: an address starts a word (the text's start, or after a
-/// space or "("), which no mention, tag or earlier address runs over, so only the `h` characters
-/// are tested.
+/// The address that starts at `i` (`textEntities`' url: `https?://` or a bare `www.`, then every
+/// character up to a space), untrimmed; none when none starts there. Anywhere in a word, as the
+/// pattern has no boundary; case as written (`HTTP://` and `WWW.` are not addresses).
+func itemURLRunAt(_ chars: [Character], _ i: Int) -> String? {
+  let n = chars.count
+  var head = 0
+  if chars[i] == "h" {
+    var probe = ""
+    var k = i
+    while k < n && k < i + 8 {
+      probe = probe + chars[k]
+      k = k + 1
+    }
+    if probe.hasPrefix("https://") { head = 8 } else if probe.hasPrefix("http://") { head = 7 }
+  } else if chars[i] == "w" &&
+    i + 3 < n &&
+    chars[i + 1] == "w" &&
+    chars[i + 2] == "w" &&
+    chars[i + 3] == "." {
+    head = 4
+  }
+  if head == 0 || i + head >= n || chars[i + head].isWhitespace { return none }
+  var run = ""
+  var j = i
+  while j < n && !chars[j].isWhitespace {
+    run = run + chars[j]
+    j = j + 1
+  }
+  return run
+}
+
+/// `trimUrlTrailingPunctuation`: the run without the sentence's punctuation after it (`.`, `,`,
+/// `;`, `:`, `!`, `?`, quotes, `»`), and without a closing `)` or `]` it does not open.
+func itemTrimURL(_ raw: String) -> String {
+  var url = raw
+  while url.count > 0 {
+    let c = url.characters.last ?? ""
+    if c == ")" || c == "]" {
+      let opener: Character = c == ")" ? "(" : "["
+      var closes = 0
+      var opens = 0
+      for ch in url.characters {
+        if ch == c { closes = closes + 1 }
+        if ch == opener { opens = opens + 1 }
+      }
+      if closes <= opens { break }
+    } else if !(c == "." ||
+      c == "," ||
+      c == ";" ||
+      c == ":" ||
+      c == "!" ||
+      c == "?" ||
+      c == "\"" ||
+      c == "'" ||
+      c == "\u{2019}" ||
+      c == "\u{201D}" ||
+      c == "\u{00BB}") {
+      break
+    }
+    url = url.dropLast()
+  }
+  return url
+}
+
+/// `toOpenableUrl`: a bare `www.` address opened over https.
+func itemOpenable(_ url: String) -> String {
+  url.hasPrefix("https://") || url.hasPrefix("http://") ? url : "https://\(url)"
+}
+
+/// The body's addresses, in order and once each, openable (`extractUrls`: every address the
+/// pattern finds, a mention's or a tag's too, trimmed).
 func itemURLs(_ text: String) -> [String] {
   let chars = text.characters
   let n = chars.count
   var urls: [String] = []
   var i = 0
   while i < n {
-    if chars[i] == "h" && (i == 0 || chars[i - 1] == "(" || chars[i - 1].isWhitespace) {
-      var probe = ""
-      var k = i
-      while k < n && k < i + 8 {
-        probe = probe + chars[k]
-        k = k + 1
+    if let run = itemURLRunAt(chars, i) {
+      let url = itemTrimURL(run)
+      if !url.isEmpty {
+        let open = itemOpenable(url)
+        if !urls.contains(open) { urls.append(open) }
       }
-      if probe.hasPrefix("https://") || probe.hasPrefix("http://") {
-        var link = ""
-        var j = i
-        while j < n && !chars[j].isWhitespace {
-          link = link + chars[j]
-          j = j + 1
-        }
-        while link.count > 0 && itemTrailing(link.characters.last ?? "") { link = link.dropLast() }
-        if !urls.contains(link) { urls.append(link) }
-        i = j
-        continue
-      }
+      i = i + run.characters.count
+      continue
     }
     i = i + 1
   }
   return urls
+}
+
+/// `withoutCardLinks`: the body without the addresses a card (`shown`, its sources) or the quote's
+/// embed (`quoted`) already shows: one with no punctuation after it is removed with its line when it
+/// is alone on it, else when nothing but space follows it; then no more than one blank line in a
+/// row, and no space at the end.
+func itemWithoutCardLinks(_ text: String, _ shown: [String], _ quoted: [String]) -> String {
+  let shownKeys = shown.map { itemLinkKey($0) }
+  let quotedKeys = quoted.map { itemQuotedKey($0) }
+  if shownKeys.isEmpty && quotedKeys.isEmpty { return text }
+  let chars = text.characters
+  let n = chars.count
+  var cuts: [[Int]] = []
+  var i = 0
+  while i < n {
+    if let run = itemURLRunAt(chars, i) {
+      let end = i + run.characters.count
+      let url = itemTrimURL(run)
+      if !url.isEmpty && url == run {
+        let open = itemOpenable(url)
+        if shownKeys.contains(itemLinkKey(open)) || quotedKeys.contains(itemQuotedKey(open)) {
+          var lineStart = i
+          while lineStart > 0 && chars[lineStart - 1] != "\n" { lineStart = lineStart - 1 }
+          var lineEnd = end
+          while lineEnd < n && chars[lineEnd] != "\n" { lineEnd = lineEnd + 1 }
+          let before = itemSlice(chars, lineStart, i).trimmingStart().trimmingEnd()
+          let after = itemSlice(chars, end, lineEnd).trimmingStart().trimmingEnd()
+          if before.isEmpty && after.isEmpty {
+            cuts.append([lineStart, lineEnd < n ? lineEnd + 1 : lineEnd])
+          } else if itemSlice(chars, end, n).trimmingStart().trimmingEnd().isEmpty {
+            cuts.append([i, end])
+          }
+        }
+      }
+      i = end
+      continue
+    }
+    i = i + 1
+  }
+  if cuts.isEmpty { return text }
+  var kept: [Character] = []
+  var at = 0
+  for cut in cuts {
+    var k = at
+    while k < cut[0] {
+      kept.append(chars[k])
+      k = k + 1
+    }
+    at = cut[1]
+  }
+  var k = at
+  while k < n {
+    kept.append(chars[k])
+    k = k + 1
+  }
+  // No run of three newlines or more (`\n{3,}` → two).
+  var out = ""
+  var newlines = 0
+  for c in kept {
+    if c == "\n" {
+      newlines = newlines + 1
+      if newlines > 2 { continue }
+    } else {
+      newlines = 0
+    }
+    out = out + c
+  }
+  return out.trimmingEnd()
+}
+
+/// The characters `start..<end` as a string.
+func itemSlice(_ chars: [Character], _ start: Int, _ end: Int) -> String {
+  var s = ""
+  var k = start
+  while k < end {
+    s = s + chars[k]
+    k = k + 1
+  }
+  return s
 }
 
 /// The most link cards a post shows (`MAX_POST_DOCUMENTS`).

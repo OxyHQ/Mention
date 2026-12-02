@@ -188,6 +188,13 @@ describe('itemURLs (Bloom) finds the addresses extractUrls finds', () => {
     'end of line https://a.com/x\nnext line https://b.com/',
     'query https://a.com/x?y=1&z=2, then more',
     'https://a.com/x!',
+    'bare www.a.com/x here',
+    'a sentence ending www.a.com.',
+    '(see www.a.com)',
+    'mid-word xhttps://a.com and awww.b.org',
+    'wiki https://en.wikipedia.org/wiki/Foo_(bar) and [https://a.com/x]',
+    'not an address: WWW.A.COM or www. alone',
+    'curly quotes “https://a.com/x” and www.b.org»',
   ];
   it.each(TEXTS)('%s', (text) => {
     expect([...itemURLs(text)]).toEqual(extractUrls(text));
