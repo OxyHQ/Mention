@@ -6,7 +6,6 @@ import {
 } from "@/stores/appearanceStore"
 import { SettingsGeneralPage } from "@oxy.so/bloom/settings-modal"
 import { useBloomTheme } from "@oxy.so/bloom/theme"
-import { toast } from "@oxy.so/bloom/toast"
 import { useAccountThemeControls } from "@oxy.so/services/ui/client"
 
 private typealias ThemeMode = "system" | "light" | "dark"

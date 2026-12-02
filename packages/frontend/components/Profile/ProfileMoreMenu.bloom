@@ -18,7 +18,6 @@ import {
   DropdownMenuTrigger,
 } from "@oxy.so/bloom/dropdown-menu"
 import { writeClipboardText } from "@oxy.so/bloom/hooks"
-import { toast } from "@oxy.so/bloom/toast"
 import { useAuth } from "@oxy.so/services/ui/client"
 
 /// What the profile's "…" button needs: the menu's name and its groups, built on open.
