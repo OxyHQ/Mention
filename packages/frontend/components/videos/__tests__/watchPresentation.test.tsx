@@ -187,6 +187,18 @@ it('shows readable titles, live counts and expanded descriptions in the Watch ra
   expect(tree?.toJSON()).toBeNull();
 });
 
+it('renders an untitled opening line once and retains the source description', () => {
+  const title = 'A ride through the city';
+  const body = 'With [@Alice](alice)\nhttps://example.test/video';
+  const video = post('untitled', { content: { text: `${title}\n\n${body}` } });
+  const root = render(<WatchVideoDetails post={video} />);
+
+  expect(output().split(title)).toHaveLength(2);
+  expect(
+    root.findAll((node) => node.props.inline === undefined && node.props.text === body),
+  ).not.toHaveLength(0);
+});
+
 it('connects Watch actions and opens replies only on demand', () => {
   const video = post();
   mockUser = { id: 'author' };
