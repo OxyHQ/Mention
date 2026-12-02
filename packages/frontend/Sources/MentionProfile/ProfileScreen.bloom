@@ -39,6 +39,8 @@ let PROFILE_LIST_END = 100.0
 public struct ProfileScreen: View {
   let username: String
   var tab: String? = none
+  /// One of the account's lanes (`/@handle/lane/:laneId`): the posts tab shows that lane's posts.
+  var laneId: String? = none
   /// A post of the list (MentionPost's `PostItem`, its presses bound by the caller).
   let row: (HydratedPost) -> View
   /// Open the account's followers or following (the connections route).
@@ -79,6 +81,9 @@ public struct ProfileScreen: View {
   /// Open another tab as the host's own route (the web's `/@handle/<tab>`). None: the screen
   /// switches its list in place (Android).
   var onSelectTab: ((String) -> Void)? = none
+  /// Open the reader's lane management (the web's `/lanes`): on their own profile the strip ends
+  /// with Lanes. None: no Lanes tab.
+  var onManageLanes: (() -> Void)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -100,8 +105,15 @@ public struct ProfileScreen: View {
   /// The Feeds, Lists or Starter Packs tab's cards, and the tab they were read for.
   @State private var cards: [ProfileCollectionCard] = []
   @State private var cardsTab: String = ""
+  /// The publisher's lanes that have a tab, spliced into the strip after Posts.
+  @State private var lanes: [ProfileLane] = []
 
-  func active() -> String { chosen ?? tab ?? "posts" }
+  /// The tab shown: one chosen in place, else the route's lane (`lane:<id>`) or tab, else posts.
+  func active() -> String {
+    if let key = chosen { return key }
+    if let lane = laneId { return profileLaneTabKey(lane) }
+    return tab ?? "posts"
+  }
 
   /// The profile on mention.org (`/@handle`).
   func profileWebURL() -> String {
@@ -136,8 +148,15 @@ public struct ProfileScreen: View {
     }
   }
 
+  /// The strip (`buildProfileTabDescriptors`): Likes on the reader's own profile or when the
+  /// account shows them, the lanes after Posts, and Lanes at the end of the reader's own.
   func tabs() -> [ProfileTabItem] {
-    profileTabs(kind: user?.kind, showsLikes: design?.privacy?.showLikes ?? false)
+    profileTabs(
+      kind: user?.kind,
+      showsLikes: isOwn() || (design?.privacy?.showLikes ?? false),
+      lanes: lanes,
+      manageLanes: isOwn() && onManageLanes != none,
+    )
   }
 
   /// The next page of the active tab's posts, or its first when the tab changed (`fresh`). A grid
@@ -153,26 +172,34 @@ public struct ProfileScreen: View {
     guard let account = read ?? user else { return }
     let filter = key ?? active()
     let grid = profileGridTabs.contains(filter)
-    if (!profileFeedTabs.contains(filter) && !grid) || (hidden ?? isPrivate()) { return }
+    // A lane's tab is its posts tab, read by the lane's own feed.
+    let feed = profileFeedTabs.contains(profileTabSurface(filter))
+    if (!feed && !grid) || (hidden ?? isPrivate()) { return }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
-      let source = fresh ? filter : paging
+      let source = fresh ? profileTabSurface(filter) : paging
       var page = grid ? try await profileMediaPage(
         client,
         account.id,
         source,
         after: fresh ? none : next,
-      ) : try await profileFeedPage(client, account.id, source, after: fresh ? none : next)
-      var feed = source
+      ) : try await profileFeedPage(
+        client,
+        account.id,
+        source,
+        after: fresh ? none : next,
+        lane: source == "posts" ? profileTabLane(filter) : none,
+      )
+      var paged = source
       if fresh && grid && page.posts.isEmpty && page.nextCursor == none {
         page = try await profileFeedPage(client, account.id, "posts", limit: 60)
-        feed = "posts"
+        paged = "posts"
       }
       if (key ?? active()) == filter {
         posts = fresh ? page.posts : posts + page.posts
         postsTab = filter
-        paging = feed
+        paging = paged
         next = page.nextCursor
         ended = page.nextCursor == none
       }
@@ -223,6 +250,8 @@ public struct ProfileScreen: View {
       let hidden = read?.privacy?.profileVisibility == "private"
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
       await readCards(read: found, tab: active(), hidden: hidden)
+      // The lanes' tabs, after the tab's first page: a federated account has none here.
+      lanes = profileIsFederated(found) ? [] : await profileLanes(client, found.id)
     } catch {
       print("BLOOM_NATIVE profile error \(error.message)")
       load = .failed
@@ -230,6 +259,11 @@ public struct ProfileScreen: View {
   }
 
   func select(_ key: String) {
+    // Lanes is a place, not a tab: the reader's lane management.
+    if key == PROFILE_MANAGE_LANES {
+      if let manage = onManageLanes { manage() }
+      return
+    }
     if key == active() { return }
     // The web's tabs are routes: the host opens the tab's own (a history entry, as RouterTabs pushes).
     if let route = onSelectTab {
@@ -272,7 +306,7 @@ public struct ProfileScreen: View {
       } else {
         for (i, card) in cards.enumerated() { out.append(ProfileRow(id: "card:\(i)", card: card)) }
       }
-    } else if !profileFeedTabs.contains(key) && !profileGridTabs.contains(key) {
+    } else if !profileFeedTabs.contains(profileTabSurface(key)) && !profileGridTabs.contains(key) {
       out
       .append(
         ProfileRow(
