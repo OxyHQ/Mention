@@ -1,0 +1,72 @@
+name: Merge queue sweep
+
+# GitHub does not cancel a merge_group run when the queue drops its group. When
+# an entry is removed or one jumps ahead, every group behind it is rebuilt on a
+# new base, and the old groups' CI runs keep their runners until they finish.
+# On 2026-12-02 (22:15 to 23:03Z), six such runs held hosted runners or sat ahead
+# of the live groups in the hosted queue, and the queue merged nothing for two hours.
+#
+# Each queue entry is tested on its own `gh-readonly-queue/main/pr-<n>-<base>`
+# branch, so a `concurrency` group keyed on the ref can never match an old group
+# to its replacement (the base in the name changes), and expressions cannot cut
+# the PR number out of the ref. Nor would it catch an entry that left the queue.
+# So this sweep runs whenever the queue builds a group (every rebuild fires
+# `checks_requested`) and cancels each queued or running CI merge_group run whose
+# branch is gone, or now points at a different commit than the run tests.
+#
+# Nothing here can hold up a merge: this workflow is not a required check, it
+# only cancels runs whose group the queue has already discarded, and it never
+# cancels a run younger than two minutes. Any API failure stops the sweep
+# without cancelling anything.
+
+on:
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+  actions: write
+
+# One sweep at a time. A burst of group builds leaves one pending sweep, the
+# newest, which sees the newest queue.
+concurrency:
+  group: merge-queue-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Cancel superseded merge-queue runs
+    # Seconds of API calls: the light Seldon class while its route is healthy,
+    # hosted otherwise (oxy-infra runbook 70).
+    runs-on: ${{ vars.SELDON_CI_LIGHT_ROUTE == 'seldon-ci-light' && 'seldon-ci-light' || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    steps:
+      - name: Cancel CI runs whose queue group is gone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # "refs/heads/<queue branch> <sha>" for every live group.
+          live=$(gh api --paginate "repos/$REPO/git/matching-refs/heads/gh-readonly-queue/" \
+            --jq '.[] | "\(.ref) \(.object.sha)"')
+          if [ -z "$live" ]; then
+            echo "No live queue groups listed; cancelling nothing."
+            exit 0
+          fi
+          cutoff=$(date -u -d '-2 minutes' +%Y-%m-%dT%H:%M:%SZ)
+          runs=$(for status in queued in_progress waiting pending requested; do
+            gh api --paginate \
+              "repos/$REPO/actions/workflows/ci.yml/runs?event=merge_group&status=$status&per_page=100" \
+              --jq '.workflow_runs[] | "\(.id) \(.created_at) \(.head_branch) \(.head_sha)"'
+          done | sort -u)
+          while read -r id created branch sha; do
+            [ -n "$id" ] || continue
+            [[ "$created" < "$cutoff" ]] || continue
+            if grep -qxF "refs/heads/$branch $sha" <<<"$live"; then
+              continue
+            fi
+            echo "Cancelling CI run $id ($branch @ $sha): the queue no longer has this group"
+            gh api -X POST "repos/$REPO/actions/runs/$id/cancel" >/dev/null \
+              || echo "::warning::Could not cancel run $id"
+          done <<<"$runs"
