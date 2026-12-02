@@ -16,6 +16,15 @@ CI runs exactly these, in that order, in the `Test frontend` leg. Every failure
 message ends with the pair above, so a red check is reproducible without reading
 the workflow.
 
+The native Android host's own modules (`Sources/MentionNative` and the `*Island` modules it
+draws: Feed, PostDetail, Profile, Notifications, Videos) are left out of `collectCoverageFrom`, as
+`android/` and `ios/` are. Only the Kotlin build compiles them; neither the React Native app nor
+Jest loads them, so a floor on them would be a number no test here can move. No CI job checks
+them yet: their checks are the Kotlin emit (`bloom-native emit --target kotlin-compose . --module
+MentionNative`) with the Gradle release build (`:app:assembleRelease`), and the Pixel 8a parity runs
+against React Native, all run with each native host build. Shared modules the app also uses
+(MentionTypes, MentionCore and the rest) stay measured.
+
 When the gate asks for it:
 
 ```bash
