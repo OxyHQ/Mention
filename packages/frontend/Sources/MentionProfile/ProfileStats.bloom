@@ -1,27 +1,18 @@
 // A profile's counts (`components/Profile/ProfileStats.tsx`), as pure views: the same file on the web
-// and on Android. The summary under the name (Followers, Following, Posts, the join year) and the
-// activity row under the meta line (Reposts, Replies, Reputation).
+// and on Android. One row under the name: Followers, Following, Posts, Replies, Reposts, Reputation
+// and the join year (#2325 folded the activity row into it).
 
 import MentionCore
 
-/// One count of the summary (`ProfileStat`): its word over its figure, the figure 17 bold; `inline`
-/// (the activity row) the figure first, 14 bold, beside its word.
+/// One count of the summary (`ProfileStat`): its word over its figure, the figure 17 bold.
 private struct ProfileStatItem: View {
   let figure: String
   let label: String
-  var inline: Bool = false
 
   var body: some View {
-    if inline {
-      HStack(alignment: .center, spacing: .xs) {
-        Text(figure).font("14").leading("18px").weight(.bold).foregroundStyle(.foreground)
-        Text(label).font("14").leading("18px").foregroundStyle(.muted)
-      }
-    } else {
-      VStack(alignment: .leading, spacing: "2xs") {
-        Text(label).font("14").leading("18px").foregroundStyle(.muted)
-        Text(figure).font(.lg).leading(.close).weight(.bold).foregroundStyle(.foreground)
-      }
+    VStack(alignment: .leading, spacing: "2xs") {
+      Text(label).font("14").leading("18px").foregroundStyle(.muted)
+      Text(figure).font(.lg).leading(.close).weight(.bold).foregroundStyle(.foreground)
     }
   }
 }
@@ -33,9 +24,10 @@ public func profileJoinedYear(_ createdAt: String?) -> Int? {
   return date.components(utc: true).year
 }
 
-/// The summary's counts (`ProfileStats`), in a row that wraps 24 apart: Followers (Members for a
-/// community), Following, Posts and the year it joined. A count the account doesn't have (`none`) is
-/// left out, never drawn as 0; so is an unknown join date.
+/// The summary's counts (`ProfileStats`), in a row that wraps 20 apart: Followers (Members for a
+/// community), Following, Posts, Replies (unless `showReplies` is off), Reposts, Reputation (when
+/// above 0) and the year it joined. A follow count the account doesn't have (`none`) is left out,
+/// never drawn as 0; so is an unknown join date.
 public struct ProfileStats: View {
   var followingCount: Int? = none
   var followerCount: Int? = none
@@ -48,6 +40,13 @@ public struct ProfileStats: View {
   var onFollowingPress: (() -> Void)? = none
   var onFollowersPress: (() -> Void)? = none
   var onPostsPress: () -> Void = {}
+  var boostsCount: Int = 0
+  var repliesCount: Int = 0
+  var reputationTotal: Int? = none
+  /// Channels have no honest replies count.
+  var showReplies: Bool = true
+  var onRepostsPress: () -> Void = {}
+  var onRepliesPress: () -> Void = {}
   /// Open About from the join year; none leaves it unpressable.
   var onJoinedPress: (() -> Void)? = none
 
@@ -84,6 +83,36 @@ public struct ProfileStats: View {
       )
       .onPress { onPostsPress() }
       .role(.button)
+      if showReplies {
+        ProfileStatItem(
+          figure: formatCompactNumber(Double(repliesCount)),
+          label: String(
+            localized: "profile.stats.replies",
+            count: repliesCount,
+            defaultValue: "Replies",
+          ),
+        )
+        .onPress { onRepliesPress() }
+        .role(.button)
+      }
+      ProfileStatItem(
+        figure: formatCompactNumber(Double(boostsCount)),
+        label: String(
+          localized: "profile.stats.reposts",
+          count: boostsCount,
+          defaultValue: "Reposts",
+        ),
+      )
+      .onPress { onRepostsPress() }
+      .role(.button)
+      if let reputation = reputationTotal {
+        if reputation > 0 {
+          ProfileStatItem(
+            figure: formatCompactNumber(Double(reputation)),
+            label: String(localized: "profile.stats.reputation", defaultValue: "Reputation"),
+          )
+        }
+      }
       if let year = profileJoinedYear(createdAt) {
         ProfileStatItem(
           figure: "\(year)",
@@ -95,62 +124,9 @@ public struct ProfileStats: View {
       }
     }
     .wrap()
-    .horizontalSpacing("2xl")
+    .horizontalSpacing(.xl)
     .verticalSpacing(.sm)
-    .margin(.bottom, .lg)
-    .testID("profile-stats")
-  }
-}
-
-/// The activity row under the meta line (`ProfileActivityStats`): Reposts, Replies (unless
-/// `showReplies` is off) and Reputation (when above 0), each figure beside its word, 10 apart.
-public struct ProfileActivityStats: View {
-  var boostsCount: Int = 0
-  var repliesCount: Int = 0
-  var reputationTotal: Int? = none
-  var showReplies: Bool = true
-  var onRepostsPress: () -> Void = {}
-  var onRepliesPress: () -> Void = {}
-
-  var body: some View {
-    HStack(alignment: .center) {
-      ProfileStatItem(
-        figure: formatCompactNumber(Double(boostsCount)),
-        label: String(
-          localized: "profile.stats.reposts",
-          count: boostsCount,
-          defaultValue: "Reposts",
-        ),
-        inline: true,
-      )
-      .onPress { onRepostsPress() }
-      .role(.button)
-      if showReplies {
-        ProfileStatItem(
-          figure: formatCompactNumber(Double(repliesCount)),
-          label: String(
-            localized: "profile.stats.replies",
-            count: repliesCount,
-            defaultValue: "Replies",
-          ),
-          inline: true,
-        )
-        .onPress { onRepliesPress() }
-        .role(.button)
-      }
-      if let reputation = reputationTotal {
-        if reputation > 0 {
-          ProfileStatItem(
-            figure: formatCompactNumber(Double(reputation)),
-            label: String(localized: "profile.stats.reputation", defaultValue: "Reputation"),
-            inline: true,
-          )
-        }
-      }
-    }
-    .wrap()
-    .horizontalSpacing("10")
-    .verticalSpacing("10")
     .margin(.bottom, .md)
+    .testID("profile-stats")
   }
 }
