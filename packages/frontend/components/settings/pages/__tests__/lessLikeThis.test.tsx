@@ -1,7 +1,8 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Text } from 'react-native';
-import { LessLikeThisSection } from '../../LessLikeThisSection';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { LessLikeThisSection } from '../../LessLikeThisSection.bloom';
 
 /** The durable undo: what a reader asked to see less of, each with a way back. */
 
@@ -26,42 +27,6 @@ jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: (user: { username?: string }) => user.username,
 }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
-jest.mock('@oxy.so/bloom/settings-modal', () => ({
-  SettingsSection: ({ children }: { children: React.ReactNode }) => children,
-}));
-jest.mock('@oxy.so/bloom/grouped-section', () => ({
-  GroupedSection: ({ children }: { children: React.ReactNode }) => children,
-  GroupedSectionItem: ({
-    title,
-    description,
-    rightElement,
-  }: {
-    title: string;
-    description?: string;
-    rightElement: React.ReactNode;
-  }) => {
-    const { View, Text: Label } = require('react-native');
-    return (
-      <View>
-        <Label>{title}</Label>
-        {description ? <Label>{description}</Label> : null}
-        {rightElement}
-      </View>
-    );
-  },
-}));
-jest.mock('@oxy.so/bloom/button', () => ({
-  Button: ({
-    onPress,
-    accessibilityLabel,
-  }: {
-    onPress: () => void;
-    accessibilityLabel: string;
-  }) => {
-    const { Pressable: Press } = require('react-native');
-    return <Press accessibilityLabel={accessibilityLabel} onPress={onPress} />;
-  },
-}));
 jest.mock('@/components/common/EmptyState.bloom', () => ({
   EmptyState: ({ title, error }: { title: string; error: { onRetry: () => void } }) => {
     const { Pressable: Press, Text: Label } = require('react-native');
@@ -90,14 +55,23 @@ const render = async () => {
   });
   await act(async () => {
     tree = create(
-      <QueryClientProvider client={client}>
-        <LessLikeThisSection />
-      </QueryClientProvider>,
+      <QueryClientProvider client={client}>{toElement(LessLikeThisSection())}</QueryClientProvider>,
     );
   });
   await settle();
 };
-const texts = () => tree.root.findAllByType(Text).map((node) => node.props.children);
+// The section's own words (its title, the row and footer buttons) are chrome: what is read
+// here is each row's title and excerpt.
+const CHROME = new Set([
+  'feed.tuning.lessLikeThis.title',
+  'postActions.lessLikeThisUndo',
+  'common.loadMore',
+]);
+const texts = () =>
+  tree.root
+    .findAllByType(Text)
+    .map((node) => node.props.children)
+    .filter((text) => typeof text === 'string' && !CHROME.has(text));
 const press = async (label: string) => {
   const target = tree.root.findAll(
     (node) => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function',
