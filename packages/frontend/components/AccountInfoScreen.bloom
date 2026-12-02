@@ -26,8 +26,7 @@ import { RiHashtag } from "@oxy.so/bloom/icons/RiHashtag"
 import { RiLinkM } from "@oxy.so/bloom/icons/RiLinkM"
 import { RiMapPinLine } from "@oxy.so/bloom/icons/RiMapPinLine"
 import { Screen } from "@oxy.so/bloom/screen"
-import { useTheme } from "@oxy.so/bloom/theme"
-import { TrustBadge } from "@oxy.so/bloom/trust-badge"
+import { AccountTrustBadge } from "@/components/AccountBadge"
 
 #if os(web)
 private let isWeb = true
@@ -121,7 +120,6 @@ private struct AccountInfoContent: View {
   let profileLoading: Bool
   let notFound: Bool
   let onRetry: () -> Promise<Unit>
-  let theme = useTheme()
   let categoryLabel = useAccountCategoryLabel()
 
   // Format join date
@@ -207,6 +205,7 @@ private struct AccountInfoContent: View {
             name: profileData.design.displayName ?? profileData.name?.displayName,
             handle: profileData.username,
             trustScore: trustScore,
+            accountId: profileData.id,
             isFederated: profileData.isFederated,
             kind: profileData.kind, // Deliberately NOT opted in: this screen already carries an explicit
             // "Learn more about the fediverse" row below, which is a better
@@ -335,7 +334,7 @@ private struct AccountInfoContent: View {
             GroupedSectionItem(
               String(localized: "profile.about.trustScore", defaultValue: "Trust score"),
             )
-              .leadingView(TrustBadge(score: trustScore, size: "md"))
+              .leadingView(AccountTrustBadge(score: trustScore, size: 18))
               .value(
                 String(
                   localized: "profile.about.trustScoreValue",

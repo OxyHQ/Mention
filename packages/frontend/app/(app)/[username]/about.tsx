@@ -1,13 +1,3 @@
-import { LazyAccountInfoScreen } from '@/components/sharedRouteScreens';
-
-/**
- * A PERSON's about page.
- *
- * The screen itself is shared with `/c/<handle>/about` — what an account is
- * reads the same whoever it belongs to. Only the URL family differs, and it is
- * declared here rather than sniffed, so the shared screen can canonicalize a
- * reader who arrived on the wrong one.
- */
-export default function ProfileAboutRoute() {
-  return <LazyAccountInfoScreen routedFamily="person" />;
-}
+// /@<user>/about: the screen is `about.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './about.bloom';

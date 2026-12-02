@@ -35,6 +35,20 @@
     "noReports": "Laporan konten baru akan muncul di sini untuk ditinjau."
   },
   "plus": {
+    "settings": {
+      "cancel": "Batalkan langganan",
+      "renews": "Diperpanjang pada {{date}}",
+      "canceled": "Pembatalan dijadwalkan. Plus berakhir pada {{date}}.",
+      "status": "Pembayaran perlu diperiksa.",
+      "noSubscription": "Tidak ada langganan Plus mandiri.",
+      "loadFailed": "Langganan Plus gagal dimuat.",
+      "cancelFailed": "Langganan gagal dibatalkan. Coba lagi.",
+      "withdraw": "Tarik diri dari kontrak di sini",
+      "confirmWithdrawal": "Konfirmasi penarikan diri",
+      "withdrawalReceived": "Permintaan penarikan diri diterima. Periksa email untuk tanda terima.",
+      "withdrawalFailed": "Permintaan penarikan diri gagal dikirim. Coba lagi.",
+      "firstRenewal": "Perpanjangan pertama jika berlangganan hari ini: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Saya meminta Mention untuk memulai Plus sekarang. Saya memahami bahwa jika saya menarik diri dalam 14 hari, saya akan membayar untuk hari-hari penggunaan layanan, dan bahwa saya akan kehilangan hak penarikan diri jika layanan telah diberikan sepenuhnya dalam periode tersebut.",
+      "taxInclusiveSuffix": {
+        "month": "/ bulan, termasuk pajak",
+        "year": "/ tahun, termasuk pajak"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Lihat Mention Plus",
+    "benefitSchedule": "Jadwalkan postingan",
+    "benefitEdit": "Edit postingan dalam 24 jam",
+    "freeBenefitEdit": "Edit postingan dalam 30 menit",
+    "benefitVideo": "Unggah video hingga 20 menit dan 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "Lanjut menulis",
     "draftPreviewThread": "Postingan pertama dari {{count}} lainnya di utas ini",
     "schedule": {
+      "requiresPlus": "Penjadwalan postingan memerlukan Mention Plus.",
       "a11y": "Jadwalkan postingan ini",
       "now": "Sekarang",
       "chipA11y": "Dijadwalkan untuk {{time}}. Ketuk untuk mengubah.",
@@ -643,6 +668,7 @@
       "title": "Edit postingan",
       "loading": "Memuat postingan...",
       "loadFailed": "Gagal memuat postingan",
+      "plusEditingNotice": "Anda sedang mengedit postingan. Simpan perubahan dalam 24 jam sejak postingan dibuat.",
       "loadForEditFailed": "Gagal memuat postingan untuk diedit",
       "notFound": "Postingan tidak ditemukan"
     },
@@ -699,6 +725,8 @@
     "expand": "Buka editor lengkap"
   },
   "post": {
+    "loadFailed": "Postingan gagal dimuat",
+    "notFound": "Postingan tidak ditemukan",
     "restrictedNotice": "Postingan ini dibatasi oleh moderasi. Orang lain tidak dapat melihatnya.",
     "threadPosition": "Postingan {{index}} dari {{total}} dalam utas",
     "viewConversation": "Lihat percakapan",
@@ -803,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Salin detail kesalahan",
+      "exhausted": "Kesalahan terus terjadi. Tutup lalu buka kembali aplikasi.",
       "title": "Ups! Terjadi kesalahan",
       "message": "Maaf atas ketidaknyamanannya. Silakan coba lagi.",
       "retry": "Coba lagi"
@@ -918,9 +948,11 @@
     "processing": "Memproses..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Terverifikasi berdasarkan reputasi · pelanggan Plus"
+    },
     "editProfile": "Edit Profil",
     "followsYou": "Mengikutimu",
-    "movedTo": "Akun ini telah pindah ke @{{handle}}",
     "tabs": {
       "posts": "Postingan",
       "replies": "Balasan",
@@ -1010,8 +1042,9 @@
       "subscribe": "Beri tahu aku tentang postingan baru dari @{{handle}}",
       "unsubscribe": "Berhenti memberi tahu aku tentang postingan baru dari @{{handle}}",
       "messageInAllo": "Kirim pesan ke @{{handle}} di Allo",
-      "openOnInstance": "Buka @{{handle}} di instans asalnya",
-      "share": "Bagikan profil @{{handle}}",
+      "openOnInstance": "Lihat di {{domain}}",
+      "share": "Bagikan…",
+      "copyLinkFailed": "Tautan tidak dapat disalin",
       "more": "Opsi lain untuk @{{handle}}",
       "askAlia": "Tanya Alia tentang @{{handle}}"
     },
@@ -1024,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Belum ada video"
+        "title": "Belum ada video",
+        "subtitle": "Video yang dibagikan oleh akun ini akan muncul di sini."
       }
     },
     "bio": {
@@ -1036,10 +1070,12 @@
     "blockUser": "Blokir @{{username}}",
     "blocked": "@{{username}} telah diblokir",
     "feeds": {
-      "empty": "Belum ada feed"
+      "empty": "Belum ada feed",
+      "emptyDescription": "Umpan yang diterbitkan oleh akun ini akan muncul di sini."
     },
     "lists": {
-      "empty": "Belum ada daftar"
+      "empty": "Belum ada daftar",
+      "emptyDescription": "Daftar publik yang dibuat oleh akun ini akan muncul di sini."
     },
     "moreOptions": "Opsi untuk @{{username}}",
     "muteFailed": "Gagal membisukan pengguna",
@@ -1051,7 +1087,8 @@
     },
     "reportUser": "Laporkan",
     "starterPacks": {
-      "empty": "Belum ada paket awal"
+      "empty": "Belum ada paket awal",
+      "emptyDescription": "Paket awal yang dibagikan oleh akun ini akan muncul di sini."
     },
     "signInRequired": "Masuk untuk melihat profilmu",
     "signInRequiredDesc": "Postingan, balasan, dan item tersimpanmu akan muncul di sini setelah kamu masuk.",
@@ -1061,7 +1098,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Lowongan dari organisasi ini akan muncul di sini."
     },
     "experience": {
       "noOrganizations": "Tidak ada organisasi yang cocok",
@@ -1072,6 +1110,7 @@
       "emptyOwner": "Tambahkan jabatan dan bagikan perjalanan profesional Anda.",
       "emptyVisitor": "Orang ini belum menambahkan pengalaman.",
       "loadError": "Pengalaman tidak dapat dimuat. Coba lagi.",
+      "loadErrorTitle": "Pengalaman tidak tersedia",
       "saveError": "Perubahan tidak dapat disimpan. Coba lagi.",
       "deleteError": "Pengalaman ini tidak dapat dihapus. Coba lagi.",
       "present": "Sekarang",
@@ -1173,6 +1212,7 @@
     "signOut": "Keluar",
     "signOutMessage": "Yakin ingin keluar?",
     "aboutMention": {
+      "legal": "Informasi Hukum",
       "version": "Versi {{version}}",
       "build": "Build",
       "buildVersion": "Info build tidak tersedia",
@@ -1331,6 +1371,11 @@
       "tagsMentions": {
         "signInRequired": "Masuk untuk mengelola tag dan sebutan",
         "signInRequiredDesc": "Atur siapa yang bisa menandai atau menyebutmu di postingan."
+      },
+      "analytics": {
+        "section": "Statistik penggunaan",
+        "title": "Bagikan statistik penggunaan anonim",
+        "description": "Hitung kunjungan profil dan klik tautan dari perangkat ini secara anonim. Hanya total harian yang disimpan, tidak pernah siapa Anda. Nonaktif kecuali Anda menyalakannya."
       }
     },
     "livePresence": {
@@ -1358,6 +1403,10 @@
       "title": "Mode warna"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Centang verifikasi emas",
+        "description": "Tampilkan centang reputasi dalam warna emas selama Anda memiliki Mention Plus."
+      },
       "postTextLength": {
         "default": "Bawaan",
         "more": "Lebih banyak",
@@ -1539,6 +1588,11 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Disalin",
+    "legal": {
+      "terms": "Ketentuan Layanan",
+      "privacy": "Kebijakan Privasi"
+    },
     "remove": "Hapus",
     "tryAgain": "Coba lagi",
     "loadMore": "Muat lebih banyak",
@@ -1712,8 +1766,7 @@
   },
   "rightBar": {
     "about": "Tentang",
-    "privacy": "Privasi",
-    "terms": "Ketentuan",
+    "oxyTerms": "Ketentuan Oxy",
     "cookies": "Cookie"
   },
   "agora": {
@@ -2394,6 +2447,8 @@
     "title": "Notifikasi"
   },
   "poke": {
+    "action": "Colek",
+    "undoAction": "Batalkan colekan",
     "error": "Gagal mencolek",
     "undoError": "Gagal membatalkan colekan",
     "sent": "Tercolek!",
@@ -2724,6 +2779,7 @@
     "collections": "Koleksi",
     "search": "Cari produk Mercaria",
     "empty": "Tidak ada barang ditemukan",
+    "profileEmptyDescription": "Produk dan koleksi yang ditambahkan toko ini akan muncul di sini.",
     "more": "Muat lagi",
     "visitStore": "Kunjungi toko di Mercaria",
     "shopUnavailable": "Toko ini tidak tersedia",
@@ -2848,6 +2904,8 @@
     "openClips": "Buka klip",
     "reel": "Video",
     "upload": "Unggah video",
+    "freeUploadLimits": "Unggah video hingga 3 menit dan 720p.",
+    "plusUploadLimits": "Unggah video hingga 20 menit dan 1080p.",
     "uploadTitle": "Judul video",
     "uploadDescription": "Deskripsi",
     "chooseFile": "Pilih berkas video",
@@ -3586,6 +3644,9 @@
     "placeholder": "Cari di Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Dengan mendaftar, Anda menyetujui {{terms}} dan {{privacy}} Mention."
+    },
     "signIn": {
       "createAccount": "Buat akun",
       "valueProp": "Ikuti orang di Mention dan di seluruh fediverse dengan satu akun.",

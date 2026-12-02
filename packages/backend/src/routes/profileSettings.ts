@@ -358,6 +358,9 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
       if (typeof appearance.collapseLongBio === 'boolean') {
         update['appearance.collapseLongBio'] = appearance.collapseLongBio;
       }
+      if (typeof appearance.goldReputationCheck === 'boolean') {
+        update['appearance.goldReputationCheck'] = appearance.goldReputationCheck;
+      }
     }
 
     if (typeof profileHeaderImage === 'string') {

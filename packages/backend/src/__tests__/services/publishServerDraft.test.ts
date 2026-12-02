@@ -260,6 +260,25 @@ describe('publishing a server draft', () => {
 });
 
 describe('the claim takes a post out of ONE state only', () => {
+  it('keeps a draft unpublished until its media passes validation', async () => {
+    const postId = await createDraft();
+    const validateDraft = vi.fn().mockRejectedValueOnce(new Error('video is still processing'));
+    const publish = () =>
+      postCreationService.claimAndPublishScheduledPost({
+        postId,
+        ownerId: AUTHOR,
+        from: 'draft',
+        validateDraft,
+      });
+
+    await expect(publish()).rejects.toThrow('video is still processing');
+    expect((await readPostRow(postId))?.status).toBe('draft');
+
+    await expect(publish()).resolves.toMatchObject({ id: postId, status: 'published' });
+    expect(validateDraft).toHaveBeenLastCalledWith(expect.objectContaining({ id: postId }));
+    expect((await readPostRow(postId))?.status).toBe('published');
+  });
+
   it('never lets the sweep, which names no state, publish a draft', async () => {
     const postId = await createDraft();
 

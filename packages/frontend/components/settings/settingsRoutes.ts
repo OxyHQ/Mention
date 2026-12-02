@@ -13,6 +13,7 @@
  */
 export const SETTINGS_PAGE_IDS = [
   'account',
+  'plus',
   'commerce',
   'about',
   'accessibility',

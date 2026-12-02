@@ -16,6 +16,7 @@ import {
 } from '../../../db/schema/memberships';
 import { accountStorefronts } from '../../../db/schema/commerce';
 import { deckWorkspaces } from '../../../db/schema/deck';
+import { profileDailyMetrics } from '../../../db/schema/traffic';
 import { eventAttendance } from '../../../db/schema/events';
 /**
  * THE STEPS: the one place an erasure-map entry's Postgres shape is written down.
@@ -56,6 +57,10 @@ import { blocklistProposals } from '../../../db/schema/blocklist';
 import { laneMutes, lanes } from '../../../db/schema/channels';
 import { communityBans } from '../../../db/schema/communities';
 import { accountFollowerDaily } from '../../../db/schema/followerHistory';
+import {
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from '../../../db/schema/accountActivityDaily';
 import {
   authorFollowerSnapshots,
   notifications,
@@ -520,6 +525,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     deckWorkspaces.oxyUserId,
     accountIs(deckWorkspaces.oxyUserId),
   ),
+  'profile_daily_metrics.oxyUserId': deleteRows(
+    'account',
+    profileDailyMetrics,
+    profileDailyMetrics.oxyUserId,
+    accountIs(profileDailyMetrics.oxyUserId),
+  ),
   'membership_review_audits.operatorOxyUserId': replaceAccount(
     membershipReviewAudits,
     membershipReviewAudits.operatorOxyUserId,
@@ -647,6 +658,18 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     accountFollowerDaily,
     accountFollowerDaily.id,
     accountIs(accountFollowerDaily.oxyUserId),
+  ),
+  'account_activity_daily.oxyUserId': deleteRows(
+    'account',
+    accountActivityDaily,
+    accountActivityDaily.oxyUserId,
+    accountIs(accountActivityDaily.oxyUserId),
+  ),
+  'account_activity_rollup_accounts.oxyUserId': deleteRows(
+    'account',
+    accountActivityRollupAccounts,
+    accountActivityRollupAccounts.oxyUserId,
+    accountIs(accountActivityRollupAccounts.oxyUserId),
   ),
   'author_follower_snapshots.oxyUserId': deleteRows(
     'account',

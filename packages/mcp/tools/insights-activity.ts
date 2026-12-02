@@ -24,26 +24,30 @@ interface EngagementCounts {
   interactions: number;
 }
 
+type Nullable<T> = { [K in keyof T]: T[K] | null };
+
 /** `GET /statistics/user/activity` as the API answers it. */
 export interface AccountActivityResponse {
   period: { startDate: string; endDate: string; days: number; timezone: 'UTC' };
-  totals: TelemetryCounts & EngagementCounts & { uniqueViewers: number };
-  previous: {
-    startDate: string;
-    endDate: string;
-    impressions: number | null;
-    views: number | null;
-    reach: number | null;
-    postOpens: number | null;
-  } & EngagementCounts;
+  /** `events`: raw rows (windows up to 30 days). `daily-summaries`: the daily rollup. Absent from an older API. */
+  source?: 'events' | 'daily-summaries';
+  /** How much of the window the figures cover. Absent from an older API (always complete). */
+  coverage?: { since: string | null; daysCovered: number; complete: boolean };
+  /** `reach` / `uniqueViewers` are null past {@link ACTIVITY_REACH_MAX_DAYS} days. */
+  totals: Omit<TelemetryCounts, 'reach'> &
+    EngagementCounts & { reach: number | null; uniqueViewers: number | null };
+  previous: { startDate: string; endDate: string } & Nullable<TelemetryCounts> &
+    Nullable<EngagementCounts>;
   daily: Array<TelemetryCounts & Omit<EngagementCounts, 'interactions'> & { date: string }>;
 }
 
-/** Raw feed telemetry is kept 90 days, so no window may be longer. */
-export const ACTIVITY_MAX_DAYS = 90;
+/** Daily summaries are kept 13 months (400 days), so no window may be longer. */
+export const ACTIVITY_MAX_DAYS = 400;
+/** Windows up to this long are read from the raw rows and carry a reach total. */
+export const ACTIVITY_REACH_MAX_DAYS = 30;
 
 export const ACTIVITY_SEMANTICS =
-  'Impressions, views, reach and post opens are feed telemetry from signed-in viewers: they exclude the author, and anonymous and direct-link views are not counted. Window max 90 days (telemetry is kept 90 days). impressions = every feed impression event; views = impressions deduped to one per viewer, post and UTC day; reach (= uniqueViewers) = distinct signed-in viewers; postOpens = posts opened from a feed. Likes (made on Mention, net of unlikes), reposts, replies and quotes are counted by the date they happened, on any of the account’s posts (old ones too), excluding the account’s own. Days are UTC; the window is the last `days` UTC days including today. previous is the same length immediately before; its telemetry fields are null when it would reach past the 90 days kept.';
+  'Impressions, views, reach and post opens are feed telemetry from signed-in viewers: they exclude the author, and anonymous and direct-link views are not counted. impressions = every feed impression event; views = impressions deduped to one per viewer, post and UTC day; reach (= uniqueViewers) = distinct signed-in viewers; postOpens = posts opened from a feed. Likes (made on Mention, net of unlikes), reposts, replies and quotes are counted by the date they happened, on any of the account’s posts (old ones too), excluding the account’s own. Days are UTC; the window is the last `days` UTC days including today, max 400. Up to 30 days the figures come from the raw events and reach is the window’s distinct viewers. Longer windows come from daily summaries kept 13 months: reach has no window total (null; each day keeps its own), days not summarised are left out of the daily series (never shown as zero), and coverage says how much of the window is there. Summaries start when the account first asks for a window over 30 days, covering the ~88 days of raw telemetry still kept, and continue while it keeps asking at least every 30 days. previous is the same length immediately before; a field is null when it cannot be measured.';
 
 function ok(text: string, structuredContent: Record<string, unknown>) {
   return { content: [{ type: 'text' as const, text }], structuredContent };
@@ -53,19 +57,31 @@ function day(iso: string): string {
   return iso.slice(0, 10);
 }
 
-function change(current: number, previous: number | null): string {
-  if (previous === null) return '';
+function change(current: number | null, previous: number | null): string {
+  if (current === null || previous === null) return '';
   const delta = current - previous;
   return ` (${delta >= 0 ? '+' : ''}${delta} vs previous ${previous})`;
 }
 
+function coverageLine(activity: AccountActivityResponse): string | null {
+  const { coverage, period } = activity;
+  if (!coverage || coverage.complete) return null;
+  return coverage.daysCovered === 0
+    ? 'Coverage: no daily summaries in this window yet (they start with your first request for a window over 30 days).'
+    : `Coverage: ${coverage.daysCovered} of ${period.days} days measured${coverage.since ? `, summaries since ${coverage.since}` : ''}; totals cover only those days.`;
+}
+
 export function formatAccountActivity(activity: AccountActivityResponse): string {
   const { period, totals, previous, daily } = activity;
+  const coverage = coverageLine(activity);
   const lines = [
     `Activity on your posts ${day(period.startDate)} to ${day(period.endDate)} (${period.days} UTC days, by event date):`,
+    ...(coverage ? [coverage] : []),
     `Impressions: ${totals.impressions}${change(totals.impressions, previous.impressions)}`,
     `Views (one per viewer, post and day): ${totals.views}${change(totals.views, previous.views)}`,
-    `Reach (distinct signed-in viewers): ${totals.reach}${change(totals.reach, previous.reach)}`,
+    totals.reach === null
+      ? `Reach: no window total past ${ACTIVITY_REACH_MAX_DAYS} days (distinct viewers do not add up across days; see the daily series)`
+      : `Reach (distinct signed-in viewers): ${totals.reach}${change(totals.reach, previous.reach)}`,
     `Post opens: ${totals.postOpens}${change(totals.postOpens, previous.postOpens)}`,
     `Received: ${totals.likes} likes, ${totals.reposts} reposts, ${totals.replies} replies, ${totals.quotes} quotes = ${totals.interactions} interactions${change(totals.interactions, previous.interactions)}`,
   ];
@@ -96,7 +112,7 @@ export function registerInsightsActivityTools(server: MentionToolRegistrar): voi
         .min(1)
         .max(ACTIVITY_MAX_DAYS)
         .optional()
-        .describe('Trailing window in UTC days including today, 1-90 (default 30)'),
+        .describe('Trailing window in UTC days including today, 1-400 (default 30)'),
     },
     withAuthGuard(async ({ days }) => {
       try {

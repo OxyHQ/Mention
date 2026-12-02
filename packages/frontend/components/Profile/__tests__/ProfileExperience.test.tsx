@@ -226,11 +226,33 @@ describe('experience visibility and editing', () => {
     expect(experienceService.list).not.toHaveBeenCalled();
   });
 
+  it('shows illustrated empty history for a visitor, including profiles without a Clarity ID', async () => {
+    jest.mocked(experienceService.list).mockResolvedValue([]);
+    await render(<ProfileExperience profileId="person" isOwnProfile={false} />);
+    await waitUntil(() => rendered().includes('No experience yet'), 'the empty experience state');
+    expect(renderer.root.findByType(EmptyState as never).props).toMatchObject({
+      illustration: 'work',
+      subtitle: 'This person hasn’t added any experience yet.',
+    });
+    await act(async () => {
+      renderer.update(
+        <QueryClientProvider client={client}>
+          <ProfileExperience isOwnProfile={false} />
+        </QueryClientProvider>,
+      );
+    });
+    expect(renderer.root.findByType(EmptyState as never).props.title).toBe('No experience yet');
+  });
+
   it('distinguishes a read failure from empty history and retries', async () => {
     jest.mocked(experienceService.list).mockRejectedValueOnce(new Error('offline'));
     await render(<ProfileExperience profileId="person" isOwnProfile={false} />);
     await waitUntil(() => rendered().includes('Experience could not be loaded'), 'the read error');
-    await press('Try again');
+    const state = renderer.root.findByType(EmptyState as never);
+    expect(state.props.error.title).toBe('Experience unavailable');
+    await act(async () => {
+      await state.props.error.onRetry();
+    });
     await waitUntil(() => rendered().includes('Designer'), 'the role after retrying');
   });
 

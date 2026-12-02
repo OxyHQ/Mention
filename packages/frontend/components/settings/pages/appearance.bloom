@@ -1,3 +1,4 @@
+import { GoldCheckSettings } from "@/components/settings/GoldCheckSettings"
 import {
   useAppearanceStore,
   type PostReadMoreAction,
@@ -89,170 +90,173 @@ public struct AppearanceSettingsScreen: View {
   }
 
   var body: some View {
-    SettingsGeneralPage(
-      sections: [
-        {
-          key: "theme",
-          label: String(localized: "settings.theme.title", defaultValue: "Color mode"),
-          rows: [
-            {
-              key: "sync",
-              label: String(
-                localized: "settings.theme.source.useAccount",
-                defaultValue: "Sync theme with account",
-              ),
-              description: String(
-                localized: "settings.theme.source.useAccountDesc",
-                defaultValue: "Use your Oxy account theme on this device",
-              ),
-              control: (Toggle(
-                Binding(
-                  get: source == "account",
-                  set: { on in changeThemeSource(on ? "account" : "app") },
-                ),
-              ).label(
-                String(
+    VStack(spacing: .lg) {
+      SettingsGeneralPage(
+        sections: [
+          {
+            key: "theme",
+            label: String(localized: "settings.theme.title", defaultValue: "Color mode"),
+            rows: [
+              {
+                key: "sync",
+                label: String(
                   localized: "settings.theme.source.useAccount",
                   defaultValue: "Sync theme with account",
                 ),
-              )),
-            },
-            {
-              key: "mode",
-              label: String(localized: "settings.theme.title", defaultValue: "Color mode"),
-              control: (SettingsSelect(
-                String(localized: "settings.theme.title", defaultValue: "Color mode"),
-                Binding(get: themeMode, set: onThemeModeChange),
-                [
-                  {
-                    value: "system",
-                    label: String(localized: "settings.theme.system", defaultValue: "System"),
-                  },
-                  {
-                    value: "light",
-                    label: String(localized: "settings.theme.light", defaultValue: "Light"),
-                  },
-                  {
-                    value: "dark",
-                    label: String(localized: "settings.theme.dark", defaultValue: "Dark"),
-                  },
-                ],
-              )),
-            },
-          ],
-        },
-        {
-          key: "reading",
-          label: String(localized: "settings.appearance.title", defaultValue: "Appearance"),
-          action: settingsSaving ? Loading().size(.sm) : none,
-          rows: [
-            {
-              key: "length",
-              label: String(
-                localized: "settings.appearance.postTextLength.title",
-                defaultValue: "Post text length",
-              ),
-              control: (SettingsSelect(
-                String(
+                description: String(
+                  localized: "settings.theme.source.useAccountDesc",
+                  defaultValue: "Use your Oxy account theme on this device",
+                ),
+                control: (Toggle(
+                  Binding(
+                    get: source == "account",
+                    set: { on in changeThemeSource(on ? "account" : "app") },
+                  ),
+                ).label(
+                  String(
+                    localized: "settings.theme.source.useAccount",
+                    defaultValue: "Sync theme with account",
+                  ),
+                )),
+              },
+              {
+                key: "mode",
+                label: String(localized: "settings.theme.title", defaultValue: "Color mode"),
+                control: (SettingsSelect(
+                  String(localized: "settings.theme.title", defaultValue: "Color mode"),
+                  Binding(get: themeMode, set: onThemeModeChange),
+                  [
+                    {
+                      value: "system",
+                      label: String(localized: "settings.theme.system", defaultValue: "System"),
+                    },
+                    {
+                      value: "light",
+                      label: String(localized: "settings.theme.light", defaultValue: "Light"),
+                    },
+                    {
+                      value: "dark",
+                      label: String(localized: "settings.theme.dark", defaultValue: "Dark"),
+                    },
+                  ],
+                )),
+              },
+            ],
+          },
+          {
+            key: "reading",
+            label: String(localized: "settings.appearance.title", defaultValue: "Appearance"),
+            action: settingsSaving ? Loading().size(.sm) : none,
+            rows: [
+              {
+                key: "length",
+                label: String(
                   localized: "settings.appearance.postTextLength.title",
                   defaultValue: "Post text length",
                 ),
-                Binding(get: postTextExpand, set: onPostTextExpandChange),
-                [
-                  {
-                    value: "default",
-                    label: String(
-                      localized: "settings.appearance.postTextLength.default",
-                      defaultValue: "Default",
-                    ),
-                  },
-                  {
-                    value: "more",
-                    label: String(
-                      localized: "settings.appearance.postTextLength.more",
-                      defaultValue: "More",
-                    ),
-                  },
-                  {
-                    value: "muchMore",
-                    label: String(
-                      localized: "settings.appearance.postTextLength.muchMore",
-                      defaultValue: "Much more",
-                    ),
-                  },
-                  {
-                    value: "all",
-                    label: String(
-                      localized: "settings.appearance.postTextLength.all",
-                      defaultValue: "Show all",
-                    ),
-                  },
-                ],
-              )),
-            },
-            {
-              key: "read-more",
-              label: String(
-                localized: "settings.appearance.readMoreAction.title",
-                defaultValue: "On \"Read more\" tap",
-              ),
-              control: (SettingsSelect(
-                String(
+                control: (SettingsSelect(
+                  String(
+                    localized: "settings.appearance.postTextLength.title",
+                    defaultValue: "Post text length",
+                  ),
+                  Binding(get: postTextExpand, set: onPostTextExpandChange),
+                  [
+                    {
+                      value: "default",
+                      label: String(
+                        localized: "settings.appearance.postTextLength.default",
+                        defaultValue: "Default",
+                      ),
+                    },
+                    {
+                      value: "more",
+                      label: String(
+                        localized: "settings.appearance.postTextLength.more",
+                        defaultValue: "More",
+                      ),
+                    },
+                    {
+                      value: "muchMore",
+                      label: String(
+                        localized: "settings.appearance.postTextLength.muchMore",
+                        defaultValue: "Much more",
+                      ),
+                    },
+                    {
+                      value: "all",
+                      label: String(
+                        localized: "settings.appearance.postTextLength.all",
+                        defaultValue: "Show all",
+                      ),
+                    },
+                  ],
+                )),
+              },
+              {
+                key: "read-more",
+                label: String(
                   localized: "settings.appearance.readMoreAction.title",
                   defaultValue: "On \"Read more\" tap",
                 ),
-                Binding(get: postReadMoreAction, set: onPostReadMoreActionChange),
-                [
-                  {
-                    value: "openPost",
-                    label: String(
-                      localized: "settings.appearance.readMoreAction.openPost",
-                      defaultValue: "Open post",
-                    ),
-                  },
-                  {
-                    value: "expandInline",
-                    label: String(
-                      localized: "settings.appearance.readMoreAction.expandInline",
-                      defaultValue: "Expand here",
-                    ),
-                  },
-                ],
-              )),
-            },
-            {
-              key: "bio",
-              label: String(
-                localized: "settings.appearance.collapseBio.title",
-                defaultValue: "Profile bios",
-              ),
-              control: (SettingsSelect(
-                String(
+                control: (SettingsSelect(
+                  String(
+                    localized: "settings.appearance.readMoreAction.title",
+                    defaultValue: "On \"Read more\" tap",
+                  ),
+                  Binding(get: postReadMoreAction, set: onPostReadMoreActionChange),
+                  [
+                    {
+                      value: "openPost",
+                      label: String(
+                        localized: "settings.appearance.readMoreAction.openPost",
+                        defaultValue: "Open post",
+                      ),
+                    },
+                    {
+                      value: "expandInline",
+                      label: String(
+                        localized: "settings.appearance.readMoreAction.expandInline",
+                        defaultValue: "Expand here",
+                      ),
+                    },
+                  ],
+                )),
+              },
+              {
+                key: "bio",
+                label: String(
                   localized: "settings.appearance.collapseBio.title",
                   defaultValue: "Profile bios",
                 ),
-                Binding(get: collapseLongBio ? "collapse" : "full", set: onCollapseLongBioChange),
-                [
-                  {
-                    value: "collapse",
-                    label: String(
-                      localized: "settings.appearance.collapseBio.collapse",
-                      defaultValue: "Collapse if long",
-                    ),
-                  },
-                  {
-                    value: "full",
-                    label: String(
-                      localized: "settings.appearance.collapseBio.full",
-                      defaultValue: "Always show full",
-                    ),
-                  },
-                ],
-              )),
-            },
-          ],
-        },
-      ],
-    )
+                control: (SettingsSelect(
+                  String(
+                    localized: "settings.appearance.collapseBio.title",
+                    defaultValue: "Profile bios",
+                  ),
+                  Binding(get: collapseLongBio ? "collapse" : "full", set: onCollapseLongBioChange),
+                  [
+                    {
+                      value: "collapse",
+                      label: String(
+                        localized: "settings.appearance.collapseBio.collapse",
+                        defaultValue: "Collapse if long",
+                      ),
+                    },
+                    {
+                      value: "full",
+                      label: String(
+                        localized: "settings.appearance.collapseBio.full",
+                        defaultValue: "Always show full",
+                      ),
+                    },
+                  ],
+                )),
+              },
+            ],
+          },
+        ],
+      )
+      GoldCheckSettings()
+    }
   }
 }

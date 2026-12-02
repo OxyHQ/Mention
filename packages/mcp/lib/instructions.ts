@@ -50,17 +50,20 @@ To publish the same post in several languages, do NOT post once per language and
 - \`update-post\` with \`variants\` replaces the author's language versions; editing the primary body drops machine translations. \`get-post\` prints \`Languages:\` so you can verify the result.
 
 ## Undoing actions
-Every reversible action has its inverse: \`unlike-post\`, \`unsave-post\`, \`unrepost\` (the original post's id; \`unboost\` is a deprecated alias), \`delete-post\` for posts, quotes and drafts or scheduled posts, \`unpin-post\`, \`unfollow-user\`, \`unfollow-entity\`, \`unmute-user\`, \`unmute-word\`, \`unmute-lane\`, \`unsubscribe-from-user\`, \`unpoke-user\`, \`remove-list-members\`. A poll vote is final.
+Schedule or reschedule an existing post by passing its \`id\`, \`status: "scheduled"\` and a future ISO 8601 \`scheduledFor\` to \`schedule-post\`. Cancel its schedule and keep the same post with \`status: "draft"\` and no \`scheduledFor\`. Verify the time with \`get-scheduled-posts\`.
+
+Every reversible action has its inverse: \`unlike-post\`, \`unsave-post\`, \`unrepost\` (the original post's id; \`unboost\` is a deprecated alias), \`delete-post\` to permanently remove a post, \`unpin-post\`, \`unfollow-user\`, \`unfollow-entity\`, \`unmute-user\`, \`unmute-word\`, \`unmute-lane\`, \`unsubscribe-from-user\`, \`unpoke-user\`, \`remove-list-members\`. A poll vote is final.
 
 Tools that act on a person (\`mute-user\`, \`subscribe-to-user\`, \`poke-user\`, \`get-profile\`) take the Oxy user id every post prints on its author line (\`· user id: …\`).
 
 ## Insights (analytics)
 \`get-account-insights\` (posts, impressions, interactions, engagement rate, reach, daily series, posts by type), \`get-top-posts\` (up to 10, with a text snippet; \`sort: "views"\` ranks by impressions), \`get-post-insights\` and \`get-account-activity\` (what happened in a window by event date: impressions, reach, post opens, likes/reposts/replies/quotes received, daily series, previous period) report on the **active** account; call \`switch-account\` first to read another connected account. \`get-platform-stats\` is instance-wide: local users (with \`computedAt\` and \`stale\`) and local post totals.
 - Impressions are feed views counted once per viewer per post per 24 h.
-- In \`get-account-insights\` and \`get-top-posts\`, \`days\` selects posts CREATED in the window; their counts are lifetime totals. For "what happened this week/month" use \`get-account-activity\` (window max 90 days).
+- In \`get-account-insights\` and \`get-top-posts\`, \`days\` selects posts CREATED in the window; their counts are lifetime totals. For "what happened this week/month" use \`get-account-activity\` (window max 400 days; over 30 days it reads daily summaries, has no reach total and may cover only part of the window).
 - Reach / unique viewers are feed impressions by signed-in viewers, counted as distinct viewers; they exclude the author, and anonymous and direct-link views are not counted. A null reach is unmeasured; do not estimate it.
 - \`get-follower-stats\` gives the active account's live follower count and one sampled count per UTC day: each day's change is NET (gains and losses are unknown), missing days are absent rather than zero, history starts when sampling began, and local follow timestamps do not exist.
 - If a local-user total is \`stale\`, say so and give its \`computedAt\`.
+- \`get-traffic-insights\` gives the active account's profile visits per day and link clicks / profile visits per post. They are anonymous, opt-in counts (consented devices only, so they undercount) that start at the deploy that added them; never present them as complete traffic.
 - These tools need \`social.insights.read\`; a connection made before it existed must reconnect to get it.
 
 ## Pagination

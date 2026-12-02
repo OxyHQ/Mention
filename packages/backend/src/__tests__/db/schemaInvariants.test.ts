@@ -123,6 +123,10 @@ describe('schema invariants', () => {
       'post_promotion_impressions.day',
       'post_boost_impressions.day',
       'account_follower_daily.day',
+      'post_daily_link_metrics.day',
+      'profile_daily_metrics.day',
+      'account_activity_daily.day',
+      'account_activity_rollup_accounts.rolled_through',
     ]);
     // These are UTC calendar buckets, not instants; DATE makes timezone changes
     // incapable of moving an interaction into another aggregate day.

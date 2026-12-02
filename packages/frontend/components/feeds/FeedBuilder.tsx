@@ -36,7 +36,7 @@ import { Switch } from '@oxy.so/bloom/switch';
 import { Field } from '@oxy.so/bloom/field';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Textarea } from '@oxy.so/bloom/textarea';
-import { TagField, commitTag } from '@oxy.so/bloom/tag-field';
+import { TagField, commitTag } from '@/components/common/LazyTagField';
 import { Search } from '@oxy.so/bloom/search';
 import { Divider } from '@oxy.so/bloom/divider';
 import { useHaptics } from '@oxy.so/bloom/hooks';

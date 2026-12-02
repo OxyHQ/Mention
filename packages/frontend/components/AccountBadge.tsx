@@ -1,4 +1,4 @@
-import { tokens } from '@oxy.so/bloom/styles';
+import { mixColors, tokens } from '@oxy.so/bloom/styles';
 import { useCallback } from 'react';
 import {
   Pressable,
@@ -11,8 +11,12 @@ import { useTranslation } from 'react-i18next';
 import type { AccountKind } from '@oxy.so/core';
 import { isMentionChannel } from '@mention/shared-types/profileUrls';
 import type { BloomIconComponent } from '@oxy.so/bloom';
+import { RiVerifiedBadgeFill } from '@oxy.so/bloom/icons/RiVerifiedBadgeFill';
 import { RiFediverseLine } from '@oxy.so/bloom/icons/RiFediverseLine';
 import { useTheme } from '@oxy.so/bloom/theme';
+import type { BloomSize } from '@oxy.so/bloom/appearance';
+import { GoldCheck } from '@/components/MentionTrustBadge';
+import { useReputationCheck } from '@/hooks/useReputationCheck';
 import { RiMegaphoneLine } from '@oxy.so/bloom/icons/RiMegaphoneLine';
 
 /**
@@ -56,7 +60,7 @@ interface IdentityBadgeVisualProps {
   color?: string;
   /** Layout class for the wrapper (e.g. `self-center ml-1` at a call site). */
   containerClassName?: string;
-  /** Style for the wrapper (e.g. the baseline-nudge transform in UserName). */
+  /** Style for the wrapper. */
   style?: StyleProp<ViewStyle>;
 }
 
@@ -128,6 +132,62 @@ function IdentityMarker({
     >
       {icon}
     </Pressable>
+  );
+}
+
+interface AccountTrustBadgeProps {
+  score?: number;
+  size?: number;
+  onPress?: () => void;
+  /**
+   * The Oxy account the score belongs to. At a score of 100 it lets a Plus subscriber who has not
+   * opted out wear the gold reputation check instead of the seal. Leave it out for a remote account,
+   * an explainer or a sample: those always draw the seal.
+   */
+  accountId?: string;
+}
+
+/** Bloom's four badge sizes (14/16/18/22 px): the one nearest the text. */
+function bloomSizeFor(size?: number): BloomSize | undefined {
+  if (size === undefined) return undefined;
+  return size <= 14 ? 'xs' : size <= 16 ? 'sm' : size <= 19 ? 'md' : 'lg';
+}
+
+/** The same ringless trust seal on names, cards, and in the trust explainer. */
+export function AccountTrustBadge({ score, accountId, ...props }: AccountTrustBadgeProps) {
+  if (!score || !Number.isFinite(score) || score < 0) return null;
+  const level = Math.min(score, 100);
+  return accountId && level === 100 ? (
+    <VerifiedSeal accountId={accountId} score={level} {...props} />
+  ) : (
+    <TrustSeal score={level} {...props} />
+  );
+}
+
+/** At 100 the account may be a Plus subscriber: the gold check replaces the seal, never the other way. */
+function VerifiedSeal({
+  accountId,
+  ...seal
+}: AccountTrustBadgeProps & { accountId: string; score: number }) {
+  const { data, isError } = useReputationCheck(accountId);
+  return data?.gold && !isError ? (
+    <GoldCheck size={bloomSizeFor(seal.size)} />
+  ) : (
+    <TrustSeal {...seal} />
+  );
+}
+
+function TrustSeal({ score, size, onPress }: AccountTrustBadgeProps & { score: number }) {
+  const { t } = useTranslation();
+  const { colors } = useTheme();
+  return (
+    <IdentityMarker
+      Icon={RiVerifiedBadgeFill}
+      a11yLabel={t('trust.explainer.thisAccount', { score })}
+      size={size}
+      color={mixColors(colors.textSecondary, '#0095F6', Math.max(0, score - 1) / 99)}
+      onExplain={onPress}
+    />
   );
 }
 

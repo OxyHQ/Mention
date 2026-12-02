@@ -95,7 +95,7 @@ The four external connection-management tools (`whoami`, `list-accounts`,
 `link-account`, `switch-account`) remain MCP-only; a native agent never gains
 OAuth bundle administration through a Mention content grant.
 
-## MCP tools (105 total)
+## MCP tools (106 total)
 
 ### Accounts (auth required)
 
@@ -114,8 +114,9 @@ OAuth bundle administration through a Mention content grant.
 | `get-top-posts`        | `GET /statistics/user?days=&sort=` (`topPosts`, up to 10) | `social.insights.read` |
 | `get-post-insights`    | `GET /statistics/post/:postId`                            | `social.insights.read` |
 | `get-platform-stats`   | `GET /statistics/platform`                                | `social.insights.read` |
-| `get-account-activity` | `GET /statistics/user/activity?days=` (1-90, default 30)  | `social.insights.read` |
+| `get-account-activity` | `GET /statistics/user/activity?days=` (1-400, default 30) | `social.insights.read` |
 | `get-follower-stats`   | `GET /statistics/followers?days=` (1-400, default 30)     | `social.insights.read` |
+| `get-traffic-insights` | `GET /statistics/traffic?days=` (1-400, default 30)       | `social.insights.read` |
 
 The account tools read the active account (`switch-account`); the API takes it
 from the token, so no tool accepts an account id. In `get-account-insights` and
@@ -130,15 +131,26 @@ daily series and the previous period of the same length. Impressions, views
 are feed impressions and clicks by signed-in viewers; they exclude the author,
 and anonymous and direct-link views are not counted. Likes made on Mention (net
 of unlikes), reposts, replies and quotes are counted by the date they happened,
-excluding the account's own. The window is capped at 90 days because raw feed
-telemetry is kept 90 days; previous-period telemetry is `null` once it would
-reach past that.
+excluding the account's own. Up to 30 days the figures come from the raw events.
+Longer windows (max 400 days) come from daily summaries kept 13 months: reach has
+no window total (`null`; each day keeps its own), days never summarised are left
+out of the daily series rather than shown as zero, and `coverage` says how much
+of the window is there. Summaries start with the account's first request for a
+window over 30 days, covering the ~88 days of raw telemetry still kept, and
+continue while it keeps asking at least every 30 days.
 
 Reach and unique viewers carry the same telemetry definition everywhere:
-`get-post-insights` reports the post's distinct viewers over the last 90 days
+`get-post-insights` reports the post's distinct viewers over the last 30 days
 (`reachWindowDays`), and `get-account-insights` reports the account's reach over
-its window (`null` for windows over 90 days). Only counts are returned, never
+its window (`null` for windows over 30 days). Only counts are returned, never
 who viewed.
+
+`get-traffic-insights` returns the active account's profile visits per UTC day
+and the link clicks and profile visits each of its posts led to. They are
+anonymous daily counters (no visitor is stored or listed), reported only by
+devices that opted in to anonymous usage statistics (off by default), so they
+undercount, and they start at the deploy that added them. History is kept 13
+months.
 
 `get-platform-stats` returns the instance-wide figures `GET /nodeinfo/2.0`
 publishes, from the same caches: Oxy's registered-account total with `computedAt`
@@ -166,8 +178,9 @@ until the user reconnects Mention; no broader scope stands in for it.
 | `create-post`             | `POST /posts`                                                                       |
 | `create-thread`           | `POST /posts/thread` (no collaborators)                                             |
 | `update-post`             | `PUT /posts/:id`                                                                    |
+| `schedule-post`           | `PATCH /posts/:id/schedule`                                                         |
 | `move-post-to-lane`       | `PATCH /posts/:id/lane`                                                             |
-| `delete-post`             | `DELETE /posts/:id` (also cancels a draft or scheduled post)                        |
+| `delete-post`             | `DELETE /posts/:id`                                                                 |
 | `publish-post-now`        | `POST /posts/:id/publish`                                                           |
 | `pin-post` / `unpin-post` | `PATCH /posts/:id/settings` (`isPinned`)                                            |
 | `update-post-settings`    | `PATCH /posts/:id/settings` (reply permission, reply review, quotes, hidden counts) |
@@ -177,6 +190,15 @@ until the user reconnects Mention; no broader scope stands in for it.
 | `get-drafts`              | `GET /posts/drafts`                                                                 |
 | `get-scheduled-posts`     | `GET /posts/scheduled`                                                              |
 | `get-saved-posts`         | `GET /posts/saved`                                                                  |
+
+Use `schedule-post` with `id`, `status: "scheduled"`, and a future `scheduledFor`
+in ISO 8601 with a time zone to schedule an existing draft or move a scheduled
+post to a new time. Use `status: "draft"` and omit `scheduledFor` to return a
+scheduled post to drafts. The ID stays the same, and changes to a scheduled
+thread apply to the whole thread. The tool requires `social.posts.publish`.
+`get-scheduled-posts` shows the scheduled publish times.
+Run `.github/scripts/smoke-mcp.sh` with an Oxy-issued `MCP_SMOKE_ACCESS_TOKEN`
+in the environment to verify the authenticated tool schema on a deployment.
 
 Media for a post goes through `POST /posts/intent-media` (SSRF-safe URL fetch
 or inline base64), never Oxy `assetUpload` directly — MCP JWT callers have no

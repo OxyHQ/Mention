@@ -22,9 +22,13 @@ import { Text, Title, Subtitle } from '@oxy.so/bloom/typography';
 import { Button } from '@oxy.so/bloom/button';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { RiPaletteLine } from '@oxy.so/bloom/icons/RiPaletteLine';
+import { RiTimeLine } from '@oxy.so/bloom/icons/RiTimeLine';
+import { RiEditBoxLine } from '@oxy.so/bloom/icons/RiEditBoxLine';
+import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiChat3Line } from '@oxy.so/bloom/icons/RiChat3Line';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { isLocalCheckoutPreview } from '@/lib/payments/checkoutPreview';
 import { PlusPaymentSheet } from '@/components/payments/PlusPaymentSheet';
 import { PlusDisplayEstimate } from '@/components/payments/PlusDisplayEstimate.bloom';
@@ -54,6 +58,7 @@ export default function PlusScreen() {
   const { colors } = useTheme();
   const [cadence, setCadence] = useState<PlusCadence>('month');
   const { offer, hasAccess, purchaseAvailable, failed, loading } = usePlusOffer(cadence);
+  const features = useMentionPlusFeatures();
   const [paymentOpen, setPaymentOpen] = useState(false);
   const developmentCheckout = isLocalCheckoutPreview();
   const { user } = useAuth();
@@ -117,6 +122,15 @@ export default function PlusScreen() {
           title: t('plus.freeBenefitSocial'),
           icon: <RiChat3Line size="lg" fill={colors.primary} />,
         },
+        ...(features?.enforced
+          ? [
+              {
+                id: 'edit',
+                title: t('plus.freeBenefitEdit'),
+                icon: <RiEditBoxLine size="lg" fill={colors.primary} />,
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -128,7 +142,7 @@ export default function PlusScreen() {
             amount: plusPriceMajorUnits(offer.price),
             currency: offer.price.currency,
             locale: i18n.language,
-            suffix: t(`plus.payment.priceSuffix.${offer.price.interval}`),
+            suffix: t(`plus.payment.taxInclusiveSuffix.${offer.price.interval}`),
             description: offer.displayName,
           }
         : t(
@@ -150,6 +164,25 @@ export default function PlusScreen() {
           description: t('plus.benefitMonoDescription'),
           icon: <RiPaletteLine size="lg" fill={colors.primary} />,
         },
+        ...(features?.enforced
+          ? [
+              {
+                id: 'schedule',
+                title: t('plus.benefitSchedule'),
+                icon: <RiTimeLine size="lg" fill={colors.primary} />,
+              },
+              {
+                id: 'edit',
+                title: t('plus.benefitEdit'),
+                icon: <RiEditBoxLine size="lg" fill={colors.primary} />,
+              },
+              {
+                id: 'video',
+                title: t('plus.benefitVideo'),
+                icon: <RiVideoLine size="lg" fill={colors.primary} />,
+              },
+            ]
+          : []),
       ],
     },
   ];

@@ -279,6 +279,7 @@ jest.mock('@oxy.so/core', () => ({
     return username;
   },
 }));
+jest.mock('@/hooks/useReputationCheck', () => ({ useReputationCheck: () => ({}) }));
 
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');

@@ -24,7 +24,6 @@ import type { PostUser } from '@mention/shared-types';
 import UserName from '../UserName';
 import { LinkifiedText } from '../common/LinkifiedText';
 import { ProfileHoverCard } from '../ProfileHoverCard';
-import { AccountBadge } from '@/components/AccountBadge';
 import { CollabAcceptSheet } from '@/components/Compose/CollabAcceptSheet.bloom';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
@@ -754,6 +753,11 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
             <UserName
               name={bylineName}
               trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
+              isFederated={isSingleActor && resolvedPrimary.isFederated}
+              kind={isSingleActor ? resolvedPrimary.kind : undefined}
+              accountId={
+                isSingleActor && !resolvedPrimary.isFederated ? resolvedPrimary.id : undefined
+              }
               style={{ container: { flexShrink: 0 } }}
             />
             {showHandleLine ? (
@@ -765,14 +769,6 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
               >
                 {` @${resolvedPrimary.handle}`}
               </Text>
-            ) : null}
-            {isSingleActor ? (
-              <AccountBadge
-                isFederated={resolvedPrimary.isFederated}
-                kind={resolvedPrimary.kind}
-                size={13}
-                containerClassName="self-center ml-1"
-              />
             ) : null}
           </View>
         </ProfileHoverCard>

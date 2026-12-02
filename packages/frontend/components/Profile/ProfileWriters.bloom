@@ -50,7 +50,6 @@ public struct ProfileWriters: View {
           defaultValue: "This channel names the person who wrote each post. None have been published yet.",
         ),
         illustration: "people",
-        containerStyle: { minHeight: 200 },
       )
     } else {
       VStack {

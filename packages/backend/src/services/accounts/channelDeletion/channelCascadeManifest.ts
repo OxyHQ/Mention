@@ -194,6 +194,13 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     action: 'database',
     why: 'Anonymous post metrics: ON DELETE CASCADE from posts.id when the channel post is destroyed.',
   },
+  {
+    table: 'post_daily_link_metrics',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'Anonymous link-click and profile-visit counts: ON DELETE CASCADE from posts.id when the channel post is destroyed.',
+  },
   // ---------------------------------------------------------------------------
   // PERFORMED BY POSTGRES. Deleting the channel's posts removes or clears every
   // row below inside the same statement.
@@ -881,6 +888,13 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       'from `reports.id`, so the delivery job cannot be stranded.',
   },
   {
+    table: 'profile_daily_metrics',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "Anonymous daily visit counts for the channel's own profile, which is gone.",
+  },
+  {
     table: 'deck_workspaces',
     column: 'oxyUserId',
     scope: 'channel-account',
@@ -915,6 +929,20 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     scope: 'channel-account',
     action: 'delete-row',
     why: "The channel's own daily follower-count history (insights).",
+  },
+  {
+    table: 'account_activity_daily',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "The channel's own daily activity summaries (insights).",
+  },
+  {
+    table: 'account_activity_rollup_accounts',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: 'Marks the channel for the daily activity rollup; with the channel gone it rolls nothing.',
   },
   {
     table: 'author_follower_snapshots',

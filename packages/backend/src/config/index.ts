@@ -754,6 +754,15 @@ const environmentSchema = z
       emptyAsUndefined,
       httpOrigin.default('https://mcp.mention.earth'),
     ),
+    MENTION_INSIGHTS_PLUS_REQUIRED: booleanFromEnv(false),
+    MENTION_GOLD_REPUTATION_CHECK_ENABLED: booleanFromEnv(false),
+    MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .regex(/^[A-Za-z0-9_-]+(?:,[A-Za-z0-9_-]+)*$/)
+        .optional(),
+    ),
     /**
      * The former MCP token-signing secret. Nothing signs with it since the
      * Mention-issued MCP tokens were retired (2026-10-02); it stays only as the
@@ -1350,6 +1359,11 @@ export function getMediaHmacRoot(source: EnvironmentSource = process.env): strin
 export const config = {
   deployment: readManagedDeployment(process.env),
   deploymentMcp: mcpDeploymentIdentity(process.env),
+  goldReputationCheckEnabled: environment.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
+  insights: {
+    plusRequired: environment.MENTION_INSIGHTS_PLUS_REQUIRED,
+    officialAccountIds: new Set(environment.MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS?.split(',')),
+  },
   runtime: {
     processRole: environment.MENTION_PROCESS_ROLE,
     nodeEnv: environment.NODE_ENV,

@@ -10,7 +10,7 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
 import type { HydratedPost, PostSourceLink } from '@mention/shared-types';
-import { ReplySettingsMenuItems } from '@/components/Compose/ReplySettingsMenuItems';
+import { ReplySettingsMenuItems } from '@/components/Compose/ReplySettingsMenuItems.bloom';
 import { usePublisherLanes } from '@/hooks/usePublisherLanes';
 import { useRouter } from '@/lib/navigation/router';
 import { lanesService } from '@/services/lanesService';
@@ -18,6 +18,7 @@ import { openExternalLink } from '@/utils/openExternalLink';
 import { savePostSettings, type PostSettingsPatch } from './postSettings';
 import { noteLaneListsChanged } from '@/stores/laneInvalidation';
 import { usePostsStore } from '@/stores/postsStore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('PostMenuSubmenus');
 
@@ -67,17 +68,15 @@ export function PostReplySettingsSubmenu({ post }: { post: HydratedPost }) {
     if (!(await savePostSettings(post.id, patch))) toast(t(failureKey), { type: 'error' });
   };
 
-  return (
-    <ReplySettingsMenuItems
-      replyPermission={post.metadata?.replyPermission ?? ['anyone']}
-      onReplyPermissionChange={(replyPermission) =>
-        change({ replyPermission }, 'postActions.failedToUpdateReplyPermissions')
-      }
-      quotesDisabled={post.metadata?.quotesDisabled ?? false}
-      onQuotesDisabledChange={(quotesDisabled) =>
-        change({ quotesDisabled }, 'postActions.failedToUpdateQuoteSettings')
-      }
-    />
+  return toElement(
+    ReplySettingsMenuItems({
+      replyPermission: post.metadata?.replyPermission ?? ['anyone'],
+      onReplyPermissionChange: (replyPermission) =>
+        change({ replyPermission }, 'postActions.failedToUpdateReplyPermissions'),
+      quotesDisabled: post.metadata?.quotesDisabled ?? false,
+      onQuotesDisabledChange: (quotesDisabled) =>
+        change({ quotesDisabled }, 'postActions.failedToUpdateQuoteSettings'),
+    }),
   );
 }
 

@@ -43,7 +43,7 @@ import { FollowButton } from '@/components/FollowButton';
 import { useVideoPlayer, type VideoPlayer } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RiMusic2Line } from '@oxy.so/bloom/icons/RiMusic2Line';
-import { TrustBadge } from '@oxy.so/bloom/trust-badge';
+import UserName from '@/components/UserName';
 import { useRouter, useLocalSearchParams, useIsFocused } from '@/lib/navigation/router';
 import { usePostsStore, usePostSelector } from '@/stores/postsStore';
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
@@ -1034,18 +1034,13 @@ const VideoItem = memo<VideoItemProps>(
                     style={styles.userAvatar}
                   />
                   <View style={styles.userNameContainer}>
-                    <View style={styles.userNameRow}>
-                      <Text style={styles.userFullName} numberOfLines={1}>
-                        {userName}
-                      </Text>
-                      {item.user?.trustScore ? (
-                        <TrustBadge
-                          score={item.user.trustScore}
-                          size="xs"
-                          style={styles.verifiedIcon}
-                        />
-                      ) : null}
-                    </View>
+                    <UserName
+                      name={userName}
+                      trustScore={item.user?.trustScore}
+                      isFederated={item.user?.isFederated}
+                      kind={item.user?.kind}
+                      style={{ name: styles.userFullName }}
+                    />
                     <View style={styles.soundRow} pointerEvents="none">
                       <RiMusic2Line width={13} height={13} fill="#FFFFFF" />
                       <Text style={styles.soundText} numberOfLines={1}>
@@ -2254,20 +2249,12 @@ const styles = StyleSheet.create({
   userNameContainer: {
     flex: 1,
   },
-  userNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
   userFullName: {
     flexShrink: 1,
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
     ...TEXT_SHADOW_STRONG,
-  },
-  verifiedIcon: {
-    marginLeft: 2,
   },
   caption: {
     marginTop: 4,

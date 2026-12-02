@@ -20,6 +20,8 @@ interface PostAttachmentExternalEmbedProps {
   siteName?: string;
   author?: string;
   style?: ViewStyle;
+  /** The post the link belongs to, for its anonymous link-click count. */
+  postId?: string;
 }
 
 const GIF_ASPECT_RATIO = 16 / 9;
@@ -42,6 +44,7 @@ const PostAttachmentExternalEmbed: React.FC<PostAttachmentExternalEmbedProps> = 
   siteName,
   author,
   style,
+  postId,
 }) => {
   const params = useMemo(() => parseEmbedPlayerFromUrl(url), [url]);
   const pref = useExternalEmbedsStore((state) => (params ? state.prefs[params.source] : undefined));
@@ -80,6 +83,7 @@ const PostAttachmentExternalEmbed: React.FC<PostAttachmentExternalEmbedProps> = 
         siteName={siteName}
         author={author}
         style={{ ...fullWidthStyle, ...style }}
+        postId={postId}
       />
     );
   }

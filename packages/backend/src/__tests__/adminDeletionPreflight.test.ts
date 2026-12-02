@@ -1,4 +1,8 @@
 import { accountFollowerDaily } from '../db/schema/followerHistory';
+import {
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from '../db/schema/accountActivityDaily';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -1338,6 +1342,32 @@ describe('assertActorSafeToDelete — one planted row per probe', () => {
         await getDb()
           .delete(accountFollowerDaily)
           .where(eq(accountFollowerDaily.oxyUserId, s.oxyUserId));
+      },
+    },
+    {
+      probe: 'account_activity_daily.oxy_user_id',
+      arm: 'beyondCascade',
+      plant: async (s) => {
+        await getDb()
+          .insert(accountActivityDaily)
+          .values({ oxyUserId: s.oxyUserId, day: '2026-12-01' });
+      },
+      clear: async (s) => {
+        await getDb()
+          .delete(accountActivityDaily)
+          .where(eq(accountActivityDaily.oxyUserId, s.oxyUserId));
+      },
+    },
+    {
+      probe: 'account_activity_rollup_accounts.oxy_user_id',
+      arm: 'beyondCascade',
+      plant: async (s) => {
+        await getDb().insert(accountActivityRollupAccounts).values({ oxyUserId: s.oxyUserId });
+      },
+      clear: async (s) => {
+        await getDb()
+          .delete(accountActivityRollupAccounts)
+          .where(eq(accountActivityRollupAccounts.oxyUserId, s.oxyUserId));
       },
     },
     {

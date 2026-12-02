@@ -1,5 +1,9 @@
 import { adultSafetyFixture } from '../helpers/adultSafety';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { config } from '../../config';
+import { hasMentionPlus } from '../../services/accounts/mentionPlusAccess';
+
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({ hasMentionPlus: vi.fn() }));
 
 /**
  * The 30-minute edit window, and the ONE case it does not apply to.
@@ -142,6 +146,9 @@ function buildRequest(
 function buildResponse() {
   const captured: { status?: number; body?: unknown } = {};
   const res = {
+    set() {
+      return this;
+    },
     status(code: number) {
       captured.status = code;
       return this;
@@ -163,6 +170,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  config.insights.plusRequired = false;
   vi.clearAllMocks();
   POST_ID = '';
   hoisted.createScopedOxyClient.mockReturnValue(undefined);
@@ -171,10 +179,55 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  config.insights.plusRequired = false;
   await clearServiceScope(scope);
 });
 
 describe('updatePost — the 30-minute window still binds a PUBLISHED post', () => {
+  it('extends the published edit window to 24 hours for Plus only when enforcement is on', async () => {
+    await seedTarget({ createdAt: new Date(Date.now() - 3 * HOUR_MS) });
+    const body = buildRequest({ content: { text: 'updated' } });
+    vi.mocked(hasMentionPlus).mockResolvedValue(true);
+    const beforeLaunch = buildResponse();
+    await updatePost(body as never, beforeLaunch.res as never);
+    expect(beforeLaunch.captured.status).toBe(403);
+    expect(hasMentionPlus).not.toHaveBeenCalled();
+
+    config.insights.plusRequired = true;
+    vi.mocked(hasMentionPlus).mockResolvedValueOnce(false);
+    const free = buildResponse();
+    await updatePost(body as never, free.res as never);
+    expect(free.captured.status).toBe(403);
+    expect(await storedText()).toBe('original');
+
+    const plus = buildResponse();
+    await updatePost(body as never, plus.res as never);
+    expect(plus.captured.status).toBeUndefined();
+    expect(await storedText()).toBe('updated');
+  });
+
+  it('keeps edits within 30 minutes available during a Plus grant service outage', async () => {
+    await seedTarget({ createdAt: new Date(Date.now() - 60_000) });
+    config.insights.plusRequired = true;
+    vi.mocked(hasMentionPlus).mockRejectedValue(new Error('Unavailable'));
+    const { res, captured } = buildResponse();
+    await updatePost(buildRequest({ content: { text: 'updated' } }) as never, res as never);
+    expect(captured.status).toBeUndefined();
+    expect(hasMentionPlus).not.toHaveBeenCalled();
+    expect(await storedText()).toBe('updated');
+  });
+
+  it('refuses scheduled edits without Plus and keeps the queued post intact', async () => {
+    await seedTarget({ status: 'scheduled' });
+    config.insights.plusRequired = true;
+    vi.mocked(hasMentionPlus).mockResolvedValue(false);
+    const { res, captured } = buildResponse();
+    await updatePost(buildRequest({ content: { text: 'updated' } }) as never, res as never);
+    expect(captured.status).toBe(403);
+    expect(captured.body).toMatchObject({ error: { code: 'MENTION_PLUS_REQUIRED' } });
+    expect(await storedText()).toBe('original');
+  });
+
   it('REFUSES an edit to a published post outside the window', async () => {
     await seedTarget({ status: 'published' });
     const { res, captured } = buildResponse();

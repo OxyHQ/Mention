@@ -13,6 +13,7 @@ import { vibbrEventFromText } from '@mention/shared-types/vibbr';
 import { HomiioCaseCard } from '@/components/Post/Attachments/HomiioCaseCard';
 import { VibbrEventCard } from '@/components/Post/Attachments/VibbrEventCard';
 import { useSupervisionState } from '@/hooks/useSupervisionState';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { usePrivateMediaUrls } from '@/hooks/usePrivateMediaUrls';
 import type React from 'react';
 import {
@@ -59,8 +60,10 @@ import { feedService } from '@/services/feedService';
 import type { CreatePostRequest, HydratedPost, PostUser } from '@mention/shared-types';
 import { COMMUNITY_POST_TITLE_MAX_LENGTH } from '@mention/shared-types/community';
 import {
+  FREE_POST_EDIT_MINUTES,
   MAX_POST_COLLABORATORS,
   MEDIA_VARIANT_AVATAR,
+  PLUS_POST_EDIT_MINUTES,
   PostVisibility,
 } from '@mention/shared-types/post';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -144,7 +147,7 @@ import { LocationDisplay } from '@/components/Compose/LocationDisplay';
 import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
 import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
 import InteractionSettingsPills from '@/components/Compose/InteractionSettingsPills';
-import ComposeIdentityHeader from '@/components/Compose/ComposeIdentityHeader';
+import { ComposeIdentityHeader } from '@/components/Compose/ComposeIdentityHeader.bloom';
 import ComposeThreadItem from '@/components/Compose/ComposeThreadItem';
 import PublishAsDialog from '@/components/Compose/PublishAsDialog';
 import { publishPostWithRepost } from '@/components/Compose/publishPost';
@@ -213,7 +216,7 @@ import { MentionSearchContext, useCreateMentionSearchCache } from '@/context/Men
 import { HPAD, BOTTOM_LEFT_PAD } from '@/components/Compose/composeLayout';
 import { discardDraftDialogActions } from '@/components/Compose/composeDialogActions';
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
@@ -309,6 +312,8 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
     usePublicationContinuation();
   const communitiesPreview = useCommunitiesPreview();
   const supervision = useSupervisionState();
+  const plus = useMentionPlusFeatures();
+  const scheduleRequiresPlus = plus?.canSchedule === false;
   const mentionSearchCache = useCreateMentionSearchCache();
   const { createPost, createThread, createReply, cachePosts, repostPost } = usePostsStore(
     useShallow((state) => ({
@@ -371,6 +376,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
   // same identity read that decides the edit rule), so the notice and the rule
   // cannot disagree.
   const [editingChannelPost, setEditingChannelPost] = useState(false);
+  const [editWindowMinutes, setEditWindowMinutes] = useState(FREE_POST_EDIT_MINUTES);
   const [editCollabEligible, setEditCollabEligible] = useState(false);
   const [replyToPost, setReplyToPost] = useState<HydratedPost | null>(null);
   const [replyLoading, setReplyLoading] = useState(false);
@@ -1261,6 +1267,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
         // case where it applies the 30-minute window, so the banner saying so is
         // the correct reading rather than a fallback.
         setEditingChannelPost(source.authorKind === 'channel');
+        setEditWindowMinutes(source.editWindowMinutes ?? FREE_POST_EDIT_MINUTES);
         if (stillScheduled && source.scheduledFor) {
           const publishAt = new Date(source.scheduledFor);
           if (!Number.isNaN(publishAt.getTime())) {
@@ -1268,8 +1275,15 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           }
         }
       } catch (e) {
+        if (cancelled) return;
         logger.error('Failed to load post for editing', e);
-        toast(t('compose.edit.loadForEditFailed'), { type: 'error' });
+        const { code } = normalizeApiError(e);
+        toast(
+          code === 'MENTION_PLUS_REQUIRED'
+            ? t('compose.schedule.requiresPlus')
+            : t('compose.edit.loadForEditFailed'),
+          { type: 'error' },
+        );
       } finally {
         if (!cancelled) setEditLoading(false);
       }
@@ -1916,6 +1930,19 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
         retainDraft();
         return;
       }
+      if (
+        normalized.code === 'MENTION_PLUS_REQUIRED' ||
+        normalized.code === 'MENTION_PLUS_ACCESS_UNAVAILABLE' ||
+        normalized.code === 'POST_EDIT_WINDOW_EXPIRED' ||
+        normalized.code === 'MEDIA_CHECK_UNAVAILABLE' ||
+        normalized.code === 'MEDIA_UNAVAILABLE' ||
+        normalized.code?.startsWith('VIDEO_')
+      ) {
+        requestStarted = false;
+        if (isCurrentOwner()) toast(normalized.message, { type: 'error' });
+        retainDraft();
+        return;
+      }
       logger.error('Failed to publish post', undefined, {
         reason,
         status: normalized.status,
@@ -2394,8 +2421,30 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
 
   // Wrapper for openScheduleSheet to pass ScheduleSheet component
   const handleSchedulePress = useCallback(() => {
+    if (scheduleRequiresPlus) {
+      if (scheduledAt && !editingScheduledPost) {
+        clearSchedule();
+        return;
+      }
+      void confirmDialog({
+        title: t('compose.schedule.requiresPlus'),
+        okText: t('plus.viewPlan'),
+        cancelText: t('common.cancel'),
+      }).then((viewPlan) => {
+        if (viewPlan) router.push('/plus');
+      });
+      return;
+    }
     openScheduleSheet(ScheduleSheet);
-  }, [openScheduleSheet]);
+  }, [
+    clearSchedule,
+    editingScheduledPost,
+    openScheduleSheet,
+    scheduledAt,
+    scheduleRequiresPlus,
+    router,
+    t,
+  ]);
 
   /**
    * When everything written here goes out, drawn in EVERY box's identity row.
@@ -3323,10 +3372,12 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                               defaultValue:
                                 'Editing a published post. There is no time limit, and your change is recorded in this post’s public correction history.',
                             })
-                          : t('compose.editingNotice', {
-                              defaultValue:
-                                'Editing post — changes must be saved within 30 minutes of creation.',
-                            })}
+                          : editWindowMinutes === PLUS_POST_EDIT_MINUTES
+                            ? t('compose.edit.plusEditingNotice')
+                            : t('compose.editingNotice', {
+                                defaultValue:
+                                  'Editing post — changes must be saved within 30 minutes of creation.',
+                              })}
                 </Text>
               </View>
             )}
@@ -3410,59 +3461,66 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         <View className="bg-primary/20" style={styles.itemConnectorLine} />
                       ) : null}
                       <View style={styles.composerWithTimeline}>
-                        <ComposeIdentityHeader
-                          publishAs={effectiveMainPublishAs}
-                          // The byline this post is going to get: with collaborators
-                          // named, the header draws the same avatar cluster and "A and
-                          // B" name row the published post will.
-                          collaborators={collaboratorsEligible ? collaborators : undefined}
-                          onPressAvatar={
-                            mainPublishAsEligible ? handleMainPublishAsPress : undefined
-                          }
-                          timeSlot={scheduleTimeSlot}
-                        >
-                          {effectiveCommunity ? (
-                            <TextInput
-                              className="text-foreground text-[17px] font-semibold py-1"
-                              placeholder={t('compose.community.titlePlaceholder', {
-                                defaultValue: 'Title (optional)',
-                              })}
-                              placeholderTextColor={theme.colors.textSecondary}
-                              value={postTitle}
-                              onChangeText={setPostTitle}
-                              maxLength={COMMUNITY_POST_TITLE_MAX_LENGTH}
-                              accessibilityLabel={t('compose.community.titleLabel', {
-                                defaultValue: 'Post title',
-                              })}
-                            />
-                          ) : null}
-                          <MentionTextInput
-                            ref={mainTextInputRef}
-                            className="text-foreground"
-                            style={styles.mainTextInput}
-                            placeholder={
-                              replyToPostId
-                                ? t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
-                                : t('compose.placeholder', { defaultValue: "What's new?" })
-                            }
-                            value={postContent}
-                            mentions={mentions}
-                            onValueChange={handleMainMentionValueChange}
-                            onFocus={() => setFocusedItemId('main')}
-                            multiline
-                            autoFocus
-                          />
-                          {/* Who this post will address, including anybody a pasted
+                        {toElement(
+                          ComposeIdentityHeader({
+                            children: Embed(
+                              <>
+                                {effectiveCommunity ? (
+                                  <TextInput
+                                    className="text-foreground text-[17px] font-semibold py-1"
+                                    placeholder={t('compose.community.titlePlaceholder', {
+                                      defaultValue: 'Title (optional)',
+                                    })}
+                                    placeholderTextColor={theme.colors.textSecondary}
+                                    value={postTitle}
+                                    onChangeText={setPostTitle}
+                                    maxLength={COMMUNITY_POST_TITLE_MAX_LENGTH}
+                                    accessibilityLabel={t('compose.community.titleLabel', {
+                                      defaultValue: 'Post title',
+                                    })}
+                                  />
+                                ) : null}
+                                <MentionTextInput
+                                  ref={mainTextInputRef}
+                                  className="text-foreground"
+                                  style={styles.mainTextInput}
+                                  placeholder={
+                                    replyToPostId
+                                      ? t('compose.replyPlaceholder', {
+                                          defaultValue: 'Post your reply',
+                                        })
+                                      : t('compose.placeholder', { defaultValue: "What's new?" })
+                                  }
+                                  value={postContent}
+                                  mentions={mentions}
+                                  onValueChange={handleMainMentionValueChange}
+                                  onFocus={() => setFocusedItemId('main')}
+                                  multiline
+                                  autoFocus
+                                />
+                                {/* Who this post will address, including anybody a pasted
                         profile link resolves to — the only place that mention is
                         visible, since the body shows their URL. */}
-                          {toElement(
-                            ComposeMentionSummary({
-                              texts: [postContent, ...variantTextsForItem(variants, MAIN_ITEM_ID)],
-                              mentions,
-                              isPrivate: isDirect,
-                            }),
-                          )}
-                        </ComposeIdentityHeader>
+                                {toElement(
+                                  ComposeMentionSummary({
+                                    texts: [
+                                      postContent,
+                                      ...variantTextsForItem(variants, MAIN_ITEM_ID),
+                                    ],
+                                    mentions,
+                                    isPrivate: isDirect,
+                                  }),
+                                )}
+                              </>,
+                            ),
+                            publishAs: effectiveMainPublishAs,
+                            collaborators: collaboratorsEligible ? collaborators : undefined,
+                            onPressAvatar: mainPublishAsEligible
+                              ? handleMainPublishAsPress
+                              : undefined,
+                            timeSlot: scheduleTimeSlot,
+                          }),
+                        )}
 
                         {homiioCase ? (
                           <View style={styles.mediaPreviewContainer}>

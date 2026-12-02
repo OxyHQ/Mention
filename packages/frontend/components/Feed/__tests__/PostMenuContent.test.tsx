@@ -4,6 +4,11 @@ import { PostVisibility } from '@mention/shared-types';
 import type { HydratedPost } from '@mention/shared-types';
 
 import { PostMenuContent } from '../PostMenuContent';
+import {
+  FREE_POST_EDIT_MINUTES,
+  PLUS_POST_EDIT_MINUTES,
+  type MentionPlusFeatures,
+} from '@mention/shared-types/post';
 
 /**
  * The rows of a post's ⋯ menu: which are offered to whom. The menu is built
@@ -12,6 +17,8 @@ import { PostMenuContent } from '../PostMenuContent';
  */
 
 const mockPosts = new Map<string, HydratedPost>();
+let mockPlus: MentionPlusFeatures | undefined;
+jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => mockPlus }));
 jest.mock('@/stores/postsStore', () => ({
   usePostsStore: {
     getState: () => ({
@@ -124,6 +131,7 @@ beforeAll(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockPosts.clear();
+  mockPlus = undefined;
   mockOperates = false;
   mockOffersLess = false;
   mockNoteSheets.canWrite = false;
@@ -131,6 +139,26 @@ beforeEach(() => {
 });
 
 describe('PostMenuContent', () => {
+  it('offers editing beyond the free window when the server returns the Plus window', () => {
+    const item = post('owned', { isOwner: true });
+    item.metadata.createdAt = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+    mockPlus = {
+      accountId: 'viewer-1',
+      enforced: true,
+      hasPlus: false,
+      canSchedule: false,
+      editWindowMinutes: FREE_POST_EDIT_MINUTES,
+    };
+    expect(labels(item)).not.toContain('postActions.edit');
+    mockPlus = {
+      ...mockPlus,
+      hasPlus: true,
+      canSchedule: true,
+      editWindowMinutes: PLUS_POST_EDIT_MINUTES,
+    };
+    expect(labels(item)).toContain('postActions.edit');
+  });
+
   it.each([false, true])(
     'honors the server insight permission over ownership (allowed: %s)',
     (allowed) => {

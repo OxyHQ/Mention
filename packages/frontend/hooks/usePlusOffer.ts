@@ -36,32 +36,9 @@ const accessBinding =
   MENTION_PLUS_PRODUCT_ID && MENTION_PLUS_CAPABILITY_KEY
     ? { productId: MENTION_PLUS_PRODUCT_ID, capabilityKey: MENTION_PLUS_CAPABILITY_KEY }
     : null;
-/** Public pricing is independent of sign-in; both individual and bundle access are authoritative. */
-export function usePlusOffer(cadence: PlusCadence = 'month') {
-  const { user, oxyServices, canUsePrivateApi } = useAuth();
+export function useMentionPlusAccess() {
+  const { user, canUsePrivateApi, oxyServices } = useAuth();
   const { activeSessionId } = useOxy();
-  const binding = mentionPlusBindings[cadence];
-  const query = useQuery({
-    queryKey: viewerQueryKeys.mentionPlusOffer(
-      undefined,
-      undefined,
-      binding?.productId,
-      binding?.offerId,
-      binding?.offerVersion,
-      mentionPlusBindings.month?.offerId,
-      mentionPlusBindings.month?.offerVersion,
-    ),
-    queryFn: async () => {
-      if (!binding) return null;
-      const catalogue = await oxyServices.billing.productPlans(binding.productId);
-      const offer = resolvePlusCadenceOffer(catalogue, cadence, mentionPlusBindings);
-      return { offer, purchaseAvailable: !!offer && catalogue.purchase === 'available' };
-    },
-    enabled: !!binding,
-    staleTime: 0,
-    gcTime: 0,
-    retry: false,
-  });
   const accessEnabled = !!accessBinding && canUsePrivateApi && !!user?.id && !!activeSessionId;
   const access = useQuery({
     queryKey: viewerQueryKeys.mentionPlusAccess(
@@ -90,13 +67,44 @@ export function usePlusOffer(cadence: PlusCadence = 'month') {
     retry: false,
   });
   return {
+    hasAccess: accessEnabled && !access.isError && access.data === true,
+    checkingAccess: accessEnabled && access.isPending,
+    accessFailed: accessEnabled && access.isError,
+  };
+}
+
+/** Public pricing is independent of sign-in; both individual and bundle access are authoritative. */
+export function usePlusOffer(cadence: PlusCadence = 'month') {
+  const { oxyServices } = useAuth();
+  const binding = mentionPlusBindings[cadence];
+  const query = useQuery({
+    queryKey: viewerQueryKeys.mentionPlusOffer(
+      undefined,
+      undefined,
+      binding?.productId,
+      binding?.offerId,
+      binding?.offerVersion,
+      mentionPlusBindings.month?.offerId,
+      mentionPlusBindings.month?.offerVersion,
+    ),
+    queryFn: async () => {
+      if (!binding) return null;
+      const catalogue = await oxyServices.billing.productPlans(binding.productId);
+      const offer = resolvePlusCadenceOffer(catalogue, cadence, mentionPlusBindings);
+      return { offer, purchaseAvailable: !!offer && catalogue.purchase === 'available' };
+    },
+    enabled: !!binding,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+  const access = useMentionPlusAccess();
+  return {
     binding,
     offer: binding && !query.isError ? (query.data?.offer ?? null) : null,
     purchaseAvailable: !!binding && !query.isError && query.data?.purchaseAvailable === true,
     loading: !!binding && query.isPending,
     failed: !!binding && query.isError,
-    hasAccess: accessEnabled && !access.isError && access.data === true,
-    checkingAccess: accessEnabled && access.isPending,
-    accessFailed: accessEnabled && access.isError,
+    ...access,
   };
 }

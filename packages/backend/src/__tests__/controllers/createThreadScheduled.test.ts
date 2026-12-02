@@ -80,6 +80,10 @@ vi.mock('../../services/posts/PostCreationService', () => ({
 
 import { closePostgres, connectPostgres } from '../../db/postgres';
 import { createThread } from '../../controllers/posts/createThread';
+import { config } from '../../config';
+import { hasMentionPlus } from '../../services/accounts/mentionPlusAccess';
+
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({ hasMentionPlus: vi.fn() }));
 
 const FUTURE = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 const PAST = new Date(Date.now() - 60 * 60 * 1000).toISOString();
@@ -98,6 +102,9 @@ function buildRequest(body: Record<string, unknown>) {
 function buildResponse() {
   const payload: { value?: { posts?: unknown[]; message?: string }; status?: number } = {};
   const res = {
+    set() {
+      return this;
+    },
     status(code: number) {
       payload.status = code;
       return this;
@@ -144,7 +151,28 @@ describe('createThread — scheduling a beast batch', () => {
   });
 
   afterEach(() => {
+    config.insights.plusRequired = false;
     vi.restoreAllMocks();
+  });
+
+  it('requires Plus to submit a schedule after launch but keeps immediate publication free', async () => {
+    config.insights.plusRequired = true;
+    vi.mocked(hasMentionPlus).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const scheduled = beastBody({ scheduledFor: FUTURE });
+    const free = buildResponse();
+    await createThread(buildRequest(scheduled) as never, free.res as never);
+    expect(free.payload.status).toBe(403);
+    expect(hoisted.create).not.toHaveBeenCalled();
+
+    const plus = buildResponse();
+    await createThread(buildRequest(scheduled) as never, plus.res as never);
+    expect(plus.payload.status).toBe(201);
+    expect(hoisted.create).toHaveBeenCalledTimes(2);
+
+    const immediate = buildResponse();
+    await createThread(buildRequest(beastBody()) as never, immediate.res as never);
+    expect(immediate.payload.status).toBe(201);
+    expect(hasMentionPlus).toHaveBeenCalledTimes(2);
   });
 
   it('schedules EVERY post of a beast batch, at the one time the author picked', async () => {

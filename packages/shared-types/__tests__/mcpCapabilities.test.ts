@@ -67,6 +67,12 @@ describe('Mention MCP capability routes', () => {
     ]);
   });
 
+  test('changing a schedule requires publish authority on its own route', () => {
+    expect(mentionCapabilityRequirementsForRequest('PATCH', '/posts/post-1/schedule')).toEqual([
+      { toolName: 'schedule-post', requiredCapabilities: ['social.posts.publish'] },
+    ]);
+  });
+
   test('returns every valid requirement when tools deliberately share a route', () => {
     expect(mentionCapabilityRequirementsForRequest('GET', '/feed/item/post-1')).toEqual([
       { toolName: 'get-feed-item', requiredCapabilities: ['social.read'] },
@@ -125,7 +131,7 @@ describe('Mention MCP capability routes', () => {
     }
   });
 
-  test('keeps all 105 tool policies in the one shared registry', () => {
-    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(105);
+  test('keeps all 107 tool policies in the one shared registry', () => {
+    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(107);
   });
 });
