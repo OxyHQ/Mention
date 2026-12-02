@@ -88,6 +88,7 @@ interface Props {
   isTranslated?: boolean;
   isTranslating?: boolean;
   postId?: string;
+  promotionAction?: React.ReactNode;
 }
 
 const PostActions: React.FC<Props> = ({
@@ -110,6 +111,7 @@ const PostActions: React.FC<Props> = ({
   onTranslateLongPress,
   isTranslated,
   isTranslating,
+  promotionAction,
 }) => {
   const voteStyle = useVoteStyle();
 
@@ -223,6 +225,7 @@ const PostActions: React.FC<Props> = ({
           onPress={onLike}
         />
       )}
+      {promotionAction}
       {onReply ? (
         <EngagementAction
           icon={ReplyIcon}

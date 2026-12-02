@@ -5,8 +5,9 @@
  * used throughout the app.
  */
 
-import type { HydratedRepostContext, HydratedPost } from '@mention/shared-types';
+import type { HydratedRepostContext } from '@mention/shared-types';
 import { PostVisibility } from '@mention/shared-types/post';
+import type { PromotionPost } from '@/types/boost';
 import type { LinkMetadata } from '@/stores/linksStore';
 import { isRecord } from '@/utils/isRecord';
 import { safeJsonParse } from '@/utils/safeJson';
@@ -95,7 +96,7 @@ type CachedRepostContext = Omit<HydratedRepostContext, 'originalPost'> & {
  * keep the public `originalPost` / `quotedPost` / `boost.originalPost` names at
  * every layer; the cache never manufactures a second alias for the same object.
  */
-export type FeedItem = Omit<HydratedPost, 'originalPost' | 'quotedPost' | 'repost' | 'boost'> & {
+export type FeedItem = Omit<PromotionPost, 'originalPost' | 'quotedPost' | 'repost' | 'boost'> & {
   originalPost?: FeedItem | null;
   quotedPost?: FeedItem | null;
   repost?: CachedRepostContext | null;

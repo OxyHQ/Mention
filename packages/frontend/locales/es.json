@@ -1263,6 +1263,9 @@
       "inviteTitle": "Únete a Mention"
     },
     "privacy": {
+      "hideBoostedPosts": "Ocultar recomendaciones impulsadas",
+      "hideBoostedPostsDesc": "Las publicaciones con saldo de Boost no tendrán peso extra en Para ti, tendencias y búsqueda. Seguirás viendo los botones y saldos de Boost.",
+      "allowBoostsFromOthers": "Permitir que otros hagan Boost a mis publicaciones",
       "mutedAccounts": {
         "title": "Cuentas silenciadas",
         "entry": "Personas cuyas publicaciones has ocultado",
@@ -3758,5 +3761,55 @@
       "earnTitle": "Qué da reputación",
       "done": "Entendido"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, saldo {{balance}}",
+    "loadFailed": "No se pudieron cargar los detalles del impulso.",
+    "boostedBy": "Quién ha hecho Boost",
+    "noBoosters": "No hay cuentas que mostrar.",
+    "moreBoosters": "Mostrar más cuentas",
+    "boostersLoadFailed": "No se pudieron cargar más cuentas.",
+    "topUp": "Recargar el saldo de impulso",
+    "amount": "Importe ({{currency}})",
+    "minimum": "Mínimo de {{amount}}",
+    "declaration": "Esta publicación no es publicidad política ni sobre asuntos públicos. En Mention no se puede hacer Boost de ese tipo de contenido.",
+    "recipient": "Tu compra se realiza a Oxy Platforms, Inc. La persona autora no recibe ningún pago.",
+    "continue": "Continuar al pago",
+    "checkoutFailed": "No se pudo iniciar el pago. Inténtalo de nuevo.",
+    "checkoutUnavailable": "Los pagos de impulso no están disponibles en este momento.",
+    "paymentSubmitted": "Pago enviado. El saldo se actualizará cuando Oxy lo confirme.",
+    "ineligible": {
+      "political": "No se puede impulsar contenido político.",
+      "protected": "Solo las cuentas con mayoría de edad confirmada pueden impulsar publicaciones.",
+      "original": "Solo se pueden impulsar publicaciones originales.",
+      "public": "Solo se pueden impulsar publicaciones públicas.",
+      "published": "Solo se pueden impulsar publicaciones que ya se han publicado.",
+      "audience": "La persona autora limita quién puede ver sus publicaciones.",
+      "restricted": "No se pueden impulsar publicaciones con contenido restringido.",
+      "category": "No se puede impulsar contenido de esta categoría.",
+      "pending": "Aún se está comprobando si se puede impulsar esta publicación.",
+      "reported": "No se puede impulsar esta publicación porque se ha denunciado.",
+      "unavailable": "No se puede impulsar esta publicación.",
+      "othersDisabled": "La persona autora ha desactivado los Boosts de otras cuentas."
+    },
+    "commercialNotice": "Si impulsas esta publicación para promocionar un producto, un servicio o un negocio, debes dejarlo claro tú en la publicación. Mention no añadirá una etiqueta de publicidad por ti.",
+    "immediateStart": "Pido a Oxy que inicie este Boost ahora. Reconozco que perderé mi derecho de desistimiento de 14 días cuando el Boost se haya prestado por completo.",
+    "remove": "Quitar el Boost de esta publicación",
+    "removeDescription": "La publicación dejará de recibir peso extra en las recomendaciones. Los pagos no se reembolsarán automáticamente.",
+    "removed": "Se ha quitado el Boost de esta publicación.",
+    "removeFailed": "No se pudo quitar el Boost. Inténtalo de nuevo.",
+    "withdraw": "Desistir del contrato aquí",
+    "confirmWithdrawal": "Confirmar desistimiento",
+    "withdrawn": "Oxy ha recibido tu solicitud de desistimiento. Recibirás un acuse de recibo por correo electrónico.",
+    "withdrawFailed": "No se pudo enviar tu solicitud de desistimiento. Inténtalo de nuevo.",
+    "withdrawUnavailable": "El desistimiento no está disponible en este momento.",
+    "decisionReference": "Referencia de la decisión {{reference}}",
+    "amountRange": "Mínimo de {{minimum}} · Máximo de {{maximum}}",
+    "reviewChanged": "Las condiciones de pago han cambiado. Revísalas y vuelve a confirmar el inicio inmediato.",
+    "withdrawalsTitle": "Desistimientos de Boost",
+    "withdrawalsLoadFailed": "No se pudieron cargar más Boosts con derecho de desistimiento.",
+    "moreWithdrawals": "Mostrar más Boosts",
+    "totalWithTax": "Total con IVA y demás impuestos aplicables · {{amount}}"
   }
 }
