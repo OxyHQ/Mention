@@ -26,7 +26,7 @@ import { Rating } from '@oxy.so/bloom/rating';
 import { Search } from '@oxy.so/bloom/search';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { cn } from '@/lib/utils';
-import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard';
+import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard.bloom';
 import { FeedSubscribeButton } from '@/components/FeedSubscribeButton';
 import type { CustomFeedListResponse } from '@mention/shared-types';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -94,18 +94,20 @@ const MarketplaceFeedCard = React.memo(function MarketplaceFeedCard({
 
   return (
     <View className="mx-4 mt-3">
-      <FeedCard
-        feed={feedData}
-        showDescription
-        showLikes={false}
-        headerRight={
-          <FeedSubscribeButton
-            isSubscribed={item.isLiked || false}
-            isSubscribing={isSubscribing}
-            onPress={handleSubscribe}
-          />
-        }
-      />
+      {toElement(
+        FeedCard({
+          feed: feedData,
+          showDescription: true,
+          showLikes: false,
+          headerRight: Embed(
+            <FeedSubscribeButton
+              isSubscribed={item.isLiked || false}
+              isSubscribing={isSubscribing}
+              onPress={handleSubscribe}
+            />,
+          ),
+        }),
+      )}
       {/* Extra marketplace metadata below the card */}
       {(averageRating > 0 || subscriberCount > 0) && (
         <View className="flex-row items-center gap-3 px-4 pb-2 -mt-1">
@@ -443,9 +445,7 @@ function FeedMarketplaceScreen() {
           contentView
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, gap: 12 }}
         >
-          {Array.from({ length: 4 }).map((_, i) => (
-            <FeedCardSkeleton key={i} />
-          ))}
+          {Array.from({ length: 4 }).map((_, i) => toElement(FeedCardSkeleton(), i))}
         </ScreenScrollView>
       ) : IS_WEB ? (
         // WEB: the screen scroller is the document, so the marketplace renders

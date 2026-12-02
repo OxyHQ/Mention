@@ -60,8 +60,8 @@ import {
   ProfileCardSkeletonList,
   type ProfileCardData,
 } from '@/components/ProfileCard';
-import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard';
-import { ListCard, type ListCardData } from '@/components/ListCard';
+import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard.bloom';
+import { ListCard, type ListCardData } from '@/components/ListCard.bloom';
 import {
   StarterPackCard,
   StarterPackCardSkeleton,
@@ -413,7 +413,7 @@ function toFeedCardData(feed: SearchFeedResult): FeedCardData | null {
     memberAvatars: feed.memberAvatars,
     displayName: feed.title || feed.displayName || 'Untitled Feed',
     description: feed.description,
-    avatar: feed.avatar,
+    avatar: feed.avatar ?? undefined,
     creator: owner
       ? {
           username: owner.username || owner.handle || '',
@@ -1308,9 +1308,9 @@ function SearchIndex() {
             if (activeTab === 'feeds') {
               return (
                 <View>
-                  {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
-                    <FeedCardSkeleton key={`feed-skeleton-${index}`} />
-                  ))}
+                  {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) =>
+                    toElement(FeedCardSkeleton(), `feed-skeleton-${index}`),
+                  )}
                 </View>
               );
             }
@@ -1384,7 +1384,9 @@ function SearchIndex() {
         case 'feed': {
           const feed = toFeedCardData(item.feed);
           if (!feed) return null;
-          return <FeedCard feed={feed} variant="row" onPress={() => handleOpenFeed(feed.id)} />;
+          return toElement(
+            FeedCard({ feed, variant: 'row', onPress: () => handleOpenFeed(feed.id) }),
+          );
         }
 
         case 'hashtag':
@@ -1414,7 +1416,9 @@ function SearchIndex() {
         case 'list': {
           const list = toListCardData(item.list);
           if (!list) return null;
-          return <ListCard list={list} variant="row" onPress={() => handleOpenList(list.id)} />;
+          return toElement(
+            ListCard({ list, variant: 'row', onPress: () => handleOpenList(list.id) }),
+          );
         }
 
         case 'starterPack': {

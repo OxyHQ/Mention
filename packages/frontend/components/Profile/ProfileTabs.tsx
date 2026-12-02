@@ -14,14 +14,14 @@ import PinnedPostItem from '@/components/Feed/PostItem';
 import { ProfileWriters } from './ProfileWriters.bloom';
 import MediaGrid from './MediaGrid';
 import VideosGrid from './VideosGrid';
-import { FeedCard } from '@/components/FeedCard';
+import { FeedCard } from '@/components/FeedCard.bloom';
 import {
   StarterPackCard,
   StarterPackCardSkeleton,
   type StarterPackCardData,
 } from '@/components/StarterPackCard';
 import { customFeedsService } from '@/services/customFeedsService';
-import { ListCard, type ListCardData } from '@/components/ListCard';
+import { ListCard, type ListCardData } from '@/components/ListCard.bloom';
 import { starterPacksService } from '@/services/starterPacksService';
 import { listsService } from '@/services/listsService';
 import { jobsService } from '@/services/jobsService';
@@ -399,19 +399,16 @@ const ProfileFeeds = memo(function ProfileFeeds({
         // A feed generator (synced Bluesky feed) opens through the MTN engine via
         // its descriptor; a native custom feed uses FeedCard's default `/feeds/:id`.
         const descriptor = feed.descriptor;
-        return (
-          <FeedCard
-            key={feed.id || feed._id}
-            onPress={
-              descriptor
-                ? () =>
-                    router.push({
-                      pathname: '/feeds/view',
-                      params: { descriptor, title: feed.title ?? '' },
-                    })
-                : undefined
-            }
-            feed={{
+        return toElement(
+          FeedCard({
+            onPress: descriptor
+              ? () =>
+                  router.push({
+                    pathname: '/feeds/view',
+                    params: { descriptor, title: feed.title ?? '' },
+                  })
+              : undefined,
+            feed: {
               id: String(feed.id || feed._id),
               displayName: feed.title || 'Untitled',
               description: feed.description,
@@ -422,8 +419,9 @@ const ProfileFeeds = memo(function ProfileFeeds({
               memberProfiles: feed.memberProfiles,
               creator: feed.owner,
               likeCount: feed.likeCount,
-            }}
-          />
+            },
+          }),
+          feed.id || feed._id,
         );
       })}
     </View>
@@ -654,9 +652,9 @@ const ProfileLists = memo(function ProfileLists({
 
   return (
     <View className="p-4 gap-3">
-      {lists.map((list) => (
-        <ListCard key={list.id} list={list} onPress={() => router.push(`/lists/${list.id}`)} />
-      ))}
+      {lists.map((list) =>
+        toElement(ListCard({ list, onPress: () => router.push(`/lists/${list.id}`) }), list.id),
+      )}
     </View>
   );
 });
