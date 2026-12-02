@@ -28,12 +28,11 @@ public func profileTabsOffset(_ summaryHeight: Double) -> Double {
 }
 
 /// The avatar in its ring: the picture, or the account's initials disc without one, on the muted
-/// fill, 90 across with the ring in the surface fill. A press opens it (ZoomableAvatar's gallery).
-public struct ProfileAvatar: View {
+/// fill, 90 across with the ring in the surface fill.
+struct ProfileAvatarDisc: View {
   var avatarUri: String? = none
   /// The initials disc's name when there is no picture.
   var name: String = ""
-  var onPress: (() -> Void)? = none
 
   var body: some View {
     ZStack {
@@ -58,8 +57,23 @@ public struct ProfileAvatar: View {
     .frame(width: PROFILE_AVATAR_SIZE, height: PROFILE_AVATAR_SIZE)
     .background(.surfaceFill)
     .corner(.full)
-    .onPress { if let open = onPress { open() } }
-    .disabled(onPress == none)
+  }
+}
+
+/// The avatar in its ring (`ProfileAvatarDisc`). A press opens it (ZoomableAvatar's gallery); with
+/// none (signed out) it takes no press and is drawn as it is, never faded as a disabled control.
+public struct ProfileAvatar: View {
+  var avatarUri: String? = none
+  /// The initials disc's name when there is no picture.
+  var name: String = ""
+  var onPress: (() -> Void)? = none
+
+  var body: some View {
+    if let open = onPress {
+      ProfileAvatarDisc(avatarUri: avatarUri, name: name).onPress { open() }
+    } else {
+      ProfileAvatarDisc(avatarUri: avatarUri, name: name)
+    }
   }
 }
 
