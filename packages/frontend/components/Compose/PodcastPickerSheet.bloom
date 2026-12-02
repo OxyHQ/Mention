@@ -1,0 +1,128 @@
+import { ListSkeleton } from "@/components/loading/ContentSkeleton"
+import { useImageTransition } from "@/hooks/useImageTransition"
+import { useInfiniteCatalogSearch, ResultsFooter } from "@/hooks/useInfiniteCatalogSearch"
+import { type InfiniteCatalogSearch } from "@/hooks/useInfiniteCatalogSearch"
+import { type PodcastAttachmentData } from "@/hooks/usePodcastManager"
+import { Image } from "expo-image"
+import { FlatList, View } from "react-native"
+
+private struct PodcastSearchResult {
+  let syraPodcastId: String
+  let title: String
+  var author: String? = none
+  var artworkUrl: String? = none
+}
+
+/// A single podcast search result row. Selecting it attaches the show.
+private struct PodcastResultRow: View {
+  let result: PodcastSearchResult
+  let onSelect: (PodcastSearchResult) -> Unit
+  let imageFade = useImageTransition(120)
+
+  func handlePress() { onSelect(result) }
+
+  var body: some View {
+    Row(result.title)
+    .onPress(handlePress)
+    .subtitle(result.author)
+    .leadingView(
+      if result.artworkUrl != none && !result.artworkUrl.isEmpty {
+        Image(
+          source: { uri: result.artworkUrl },
+          style: { width: 40, height: 40, borderRadius: 6 },
+          contentFit: "cover",
+          transition: imageFade,
+        )
+      } else {
+        View(
+          className: "rounded-md bg-muted items-center justify-center",
+          style: { width: 40, height: 40 },
+        ) { Icon(.mic2).size(.md).foregroundStyle(.muted) }
+      },
+    )
+  }
+}
+
+/// Compose podcast picker: a debounced search over the Syra catalog proxy
+/// (`profile/media/search?type=podcast`) that attaches the chosen show to the
+/// draft. No preview, no profile-store coupling — selecting a row reports the show
+/// via `onSelect` and closes. Mirrors the podcast flow of `MediaPickerSheet`.
+public struct PodcastPickerSheet: View {
+  let onSelect: (PodcastAttachmentData) -> Unit
+  let onClose: () -> Unit
+
+  @State private var query = ""
+
+  let search: InfiniteCatalogSearch<PodcastSearchResult> = useInfiniteCatalogSearch(
+    "podcast",
+    query,
+  )
+
+  func handleSelect(_ result: PodcastSearchResult) {
+    onSelect({ syraPodcastId: result.syraPodcastId })
+    onClose()
+  }
+
+  var body: some View {
+    VStack {
+      RawText(String(localized: "compose.podcast.title"))
+      .foregroundStyle(.foreground)
+      .font("18")
+      .leading("28px")
+      .weight(.bold)
+      .margin(.bottom, .md)
+      Search($query)
+      .label(String(localized: "compose.podcast.searchPlaceholder"))
+      .onClearText { query = "" }
+      .autocapitalize(.none)
+      .autocorrect(false)
+      // Results
+      VStack {
+        if search.isLoading {
+          ListSkeleton()
+        } else if search.isError {
+          EmptyState(
+            compact: true,
+            illustration: "unavailable",
+            title: String(localized: "compose.podcast.searchError"),
+            subtitle: String(localized: "emptyStates.tryAgain"),
+          )
+        } else if !search.hasQuery {
+          EmptyState(
+            compact: true,
+            illustration: "media",
+            title: String(localized: "compose.podcast.searchHint"),
+          )
+        } else if search.results.length == 0 {
+          EmptyState(
+            compact: true,
+            illustration: "search",
+            title: String(localized: "compose.podcast.empty"),
+            subtitle: String(localized: "emptyStates.podcastSearch"),
+          )
+        } else {
+          FlatList(
+            data: search.results,
+            keyExtractor: { item in item.syraPodcastId },
+            renderItem: { arg in
+              let { item } = arg
+              PodcastResultRow(result: item, onSelect: handleSelect)
+            },
+            className: "max-h-[340px]",
+            showsVerticalScrollIndicator: false,
+            keyboardShouldPersistTaps: "handled",
+            onEndReached: search.loadMore,
+            onEndReachedThreshold: 0.4,
+            ListFooterComponent: ResultsFooter(loading: search.isFetchingNextPage),
+          )
+        }
+      }
+      .frame(minHeight: "120")
+      .margin(.top, .sm)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+    .background(.background)
+  }
+}
