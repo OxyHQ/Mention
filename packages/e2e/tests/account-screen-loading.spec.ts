@@ -7,7 +7,11 @@ import type { Page } from '@playwright/test';
 async function openSignIn(page: Page, viewport: string) {
   if (viewport === 'phone') {
     await page.getByRole('button', { name: 'Navigation menu' }).click();
-    await page.getByTestId('sidebar-sign-in').click();
+    // The fixed sidebar and the drawer both render the button; the drawer is the one that opens.
+    await page
+      .getByTestId('mention-shell-navigation-drawer')
+      .getByTestId('sidebar-sign-in')
+      .click();
     return;
   }
   await page
