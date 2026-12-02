@@ -3795,7 +3795,8 @@
       "othersDisabled": "La persona autora ha desactivado los Boosts de otras cuentas."
     },
     "commercialNotice": "Si impulsas esta publicación para promocionar un producto, un servicio o un negocio, debes dejarlo claro tú en la publicación. Mention no añadirá una etiqueta de publicidad por ti.",
-    "immediateStart": "Pido a Oxy que inicie este Boost ahora. Reconozco que perderé mi derecho de desistimiento de 14 días cuando el Boost se haya prestado por completo.",
+    "immediateStart": "Acepto los {{terms}} y quiero que el impulso empiece ya; sé que, una vez aplicado, pierdo el derecho a desistir.",
+    "termsLink": "Términos",
     "remove": "Quitar el Boost de esta publicación",
     "removeDescription": "La publicación dejará de recibir peso extra en las recomendaciones. Los pagos no se reembolsarán automáticamente.",
     "removed": "Se ha quitado el Boost de esta publicación.",
