@@ -560,7 +560,7 @@ class MtnFeedController {
         currentUserId,
         feedOxyClient,
         acceptedOutboundFollowUris,
-        requestLanguageTags,
+        requestLanguages,
         { activitySubscriptions: feedSource === 'for_you' },
       );
       const definitionRead = (async () => {
@@ -608,7 +608,6 @@ class MtnFeedController {
       ]);
       const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
 
-      context.requestLanguages = requestLanguages;
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
       context.seenPostIdsPrefetch = seenPostIdsPrefetch;

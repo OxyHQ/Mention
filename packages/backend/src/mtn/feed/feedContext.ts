@@ -25,7 +25,11 @@ import { mergeFederatedFollowIds } from '../../services/feed/viewerFollowGraph';
 import { loadMutedLaneIds } from '../../services/moderation/safety/viewerSafety';
 import type { UserBehaviorRecord } from '../../db/userProfile/userBehaviorRecord';
 import { logger } from '../../utils/logger';
-import { loadViewerLanguages } from '../../utils/viewerLanguage';
+import {
+  languageLadder,
+  loadViewerLanguages,
+  type RequestLanguages,
+} from '../../utils/viewerLanguage';
 import type { FeedEngineContext } from './engine/types';
 
 /**
@@ -128,7 +132,7 @@ export async function loadViewerFeedContext(
   currentUserId: string | undefined,
   oxyClient: OxyClient | undefined,
   acceptedOutboundFollowUris?: Promise<string[]>,
-  requestLanguages: readonly string[] = [],
+  requestLanguages?: RequestLanguages,
   options: { activitySubscriptions?: boolean } = {},
 ): Promise<FeedEngineContext> {
   let activitySubscribedAuthorIds: string[] = [];
@@ -272,11 +276,15 @@ export async function loadViewerFeedContext(
     // anonymous viewer, an account with no languages, or any lookup failure.
     // Consumed by hydration's VARIANT selection, where the region matters.
     viewerLanguages,
+    requestLanguages,
     // The readability set, from the SAME two rungs as `viewerLanguages` but in
     // base form. Resolved for an ANONYMOUS reader too — they have no account, but
     // they do have a request, and a signed-out For You was the surface with no
     // language signal at all (measured 48% `de` on a 6.8%-`de` corpus).
-    viewerBaseLanguages: resolveViewerBaseLanguages(viewerLanguages, requestLanguages),
+    viewerBaseLanguages: resolveViewerBaseLanguages(
+      viewerLanguages,
+      languageLadder(requestLanguages),
+    ),
     // Lanes this reader silenced. Applied by `FeedEngine` as an in-memory
     // predicate — EMPTY for almost everybody, in which case it costs nothing.
     mutedLaneIds,
