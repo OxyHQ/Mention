@@ -64,13 +64,19 @@ permissions:
 # ref, so its group is its own and nothing in the queue ever cancels another;
 # the queue itself abandons a run when it rebuilds a group.
 #
-# The group deliberately still collapses every main push into one lane. That is
-# what bounds the cost: GitHub cancels a previously *pending* run when a new one
-# queues, so main holds at most one running plus one pending run rather than a
-# thundering herd, and the pending one that survives is always the newest
-# commit. Superseded commits are not stranded — deployment-scope.sh diffs
-# against the `deployed/<target>` marker tag, not against the previous commit,
-# so the next successful release carries the whole backlog.
+# Every main push still shares one lane, so main runs one push run at a time,
+# but the lane QUEUES them (`queue: max`) instead of letting each new pending
+# run replace the last. On 2026-12-01 four commits reached main in two minutes
+# by an admin bypass of the merge queue (21:18-21:20Z). GitHub cancelled the
+# pending push runs of the middle two before they created a job, so #2324's own
+# commit (4fa917a0e) never ran `Frontend bundle baseline`, which enforces the
+# absolute bundle ceilings on push, and nothing attributed main going 3,027 B
+# over to it. A queue-verified push costs one job here (`provenance` skips the
+# suites), so queueing them costs little; an unverified push, the case that
+# needs checking, now always gets its full run. Deploys stay ordered on their
+# own: deploy-aws.yml skips a commit main has moved past (require-current-main.sh)
+# and diffs from the `deployed/<target>` marker, so a queued older run never
+# releases over a newer one.
 # A draft's run and a ready pull request's run sit in separate groups. A push
 # and "Ready for review" seconds apart fire two events, and the run created
 # last cancels the other. On 2026-11-30 (#2254, run 46408436086), the run that
@@ -80,6 +86,7 @@ permissions:
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.draft == true && 'draft' || 'ready' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  queue: max
 
 env:
   BUN_VERSION: '1.4.4'
