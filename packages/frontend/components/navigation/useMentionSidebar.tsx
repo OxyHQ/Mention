@@ -16,7 +16,8 @@ import { RiDashboardLine } from '@oxy.so/bloom/icons/RiDashboardLine';
 import { RiHome5Line } from '@oxy.so/bloom/icons/RiHome5Line';
 import { RiLoginBoxLine } from '@oxy.so/bloom/icons/RiLoginBoxLine';
 import { RiUserAddFill } from '@oxy.so/bloom/icons/RiUserAddFill';
-import { MentionNavigationLogo, useMentionNavigationColors } from './MentionNavigationLogo';
+import { MentionNavigationLogo, useMentionNavigationColors } from './MentionNavigationLogo.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Signed-out account actions. ProfileButton only offers Sign in; Create account
@@ -206,7 +207,7 @@ export function useMentionSidebar(
     showSearch: false,
     showThemeToggle: false,
     logo: {
-      icon: <MentionNavigationLogo />,
+      icon: toElement(MentionNavigationLogo()),
       accessibilityLabel: 'Mention',
       onPress: () => selectDestination('index'),
     },
