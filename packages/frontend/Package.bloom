@@ -8,7 +8,7 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionFeedSession", "MentionLive", "MentionMedia", "MentionProfile", "MentionTypes"]),
+    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionFeedSession", "MentionFollows", "MentionLive", "MentionMedia", "MentionProfile", "MentionTypes"]),
     // `MentionCore`: what every Mention module shares (the servers' base URLs and public clients,
     // compact numbers, a profile colour's hex), pure Bloom for the web and for Android.
     .module("MentionCore"),
@@ -35,5 +35,8 @@ let package = Package(
     // `MentionMedia`: how the app plays media (`VideoMuteStore.shared`), pure Bloom for the web and
     // Android; `stores/videoMuteStore.ts` is its TS facade.
     .module("MentionMedia"),
+    // `MentionFollows`: what the viewer follows besides people (`EntityFollowStore.shared`: hashtags
+    // and lists), pure Bloom for the web and Android; `stores/entityFollowStore.ts` is its TS facade.
+    .module("MentionFollows"),
   ]
 )
