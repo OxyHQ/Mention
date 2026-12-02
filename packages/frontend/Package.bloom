@@ -83,9 +83,10 @@ let package = Package(
     // flags, repost lines and recommendation cards), pure Bloom, so Home and a profile's tabs draw
     // threads and reposts the same way on the web and in the native app.
     .module("MentionFeed", dependencies: ["MentionPost", "MentionTypes"]),
-    // `MentionSettings`: the reader's own settings (`ThreadPreferencesStore.shared`, an
-    // `@Observable` store) and their types, pure Bloom for the web and Android;
-    // `hooks/useThreadPreferences.ts` is its TS facade.
+    // `MentionSettings`: the viewer's own settings, as `@Observable` stores (`.shared`) and their
+    // types, pure Bloom for the web and Android; each store's TS facade gives it the app's storage
+    // (`ThreadPreferencesStore`: `hooks/useThreadPreferences.ts`; `ExternalEmbedsStore`:
+    // `stores/externalEmbedsStore.ts`).
     .module("MentionSettings"),
   ]
 )
