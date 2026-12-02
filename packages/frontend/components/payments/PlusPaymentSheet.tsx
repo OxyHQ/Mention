@@ -28,11 +28,7 @@ import {
   type PlusOffer,
   type PlusOfferBinding,
 } from '@/lib/payments/plusCheckout';
-import {
-  MENTION_PLUS_TERMS_URL,
-  OXY_ANNEX_D_TERMS_URL,
-  OXY_PAID_SERVICES_TERMS_URL,
-} from '@/constants/mentionLegal';
+import { OXY_ANNEX_D_TERMS_URL, OXY_PAID_SERVICES_TERMS_URL } from '@/constants/mentionLegal';
 import { Link } from '@/lib/navigation/router';
 
 const OUTCOME_POLL_MS = 3000;
@@ -290,33 +286,9 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
     style: 'currency',
     currency: price.currency,
   }).format(plusPriceMajorUnits(price));
-  const termsLinks = (
-    <View className="gap-1">
-      <Link
-        href={MENTION_PLUS_TERMS_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary underline"
-      >
-        {t('plus.payment.plusTerms')}
-      </Link>
-      <Link
-        href={OXY_PAID_SERVICES_TERMS_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary underline"
-      >
-        {t('plus.payment.paidServicesTerms')}
-      </Link>
-      <Link
-        href={OXY_ANNEX_D_TERMS_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-primary underline"
-      >
-        {t('plus.payment.annexD')}
-      </Link>
-    </View>
+  const termsLabel = t('plus.payment.termsLink');
+  const [beforeTerms, afterTerms] = t('plus.payment.immediateStart', { terms: '<terms>' }).split(
+    '<terms>',
   );
   return (
     <PeableSheetCheckout
@@ -349,51 +321,60 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
               },
             }
           : {}),
-        ...(!canUsePrivateApi
-          ? {
-              renderAdditionalDetails: () => (
-                <View className="gap-3">
-                  {termsLinks}
-                  <Button
-                    onPress={() => {
-                      void signIn();
-                    }}
-                  >
-                    {t('plus.payment.signIn')}
-                  </Button>
-                </View>
-              ),
-            }
-          : {
-              renderAdditionalDetails: ({ disabled }) => (
-                <View className="gap-3">
+        renderAdditionalDetails: ({ disabled }) => (
+          <View className="gap-3">
+            {canUsePrivateApi && (
+              <>
+                <Text>
+                  {t(
+                    price.interval === 'month'
+                      ? 'plus.payment.monthlyPrice'
+                      : 'plus.payment.yearlyPrice',
+                    { price: checkoutTotal },
+                  )}
+                </Text>
+                {firstRenewal ? (
+                  <Text>{t('plus.settings.firstRenewal', { date: firstRenewal })}</Text>
+                ) : (
                   <Text>
-                    {t(
-                      price.interval === 'month'
-                        ? 'plus.payment.monthlyPrice'
-                        : 'plus.payment.yearlyPrice',
-                      { price: checkoutTotal },
-                    )}
+                    {t(checkoutReview.isError ? 'plus.payment.notReady' : 'common.loading')}
                   </Text>
-                  {firstRenewal ? (
-                    <Text>{t('plus.settings.firstRenewal', { date: firstRenewal })}</Text>
-                  ) : (
-                    <Text>
-                      {t(checkoutReview.isError ? 'plus.payment.notReady' : 'common.loading')}
-                    </Text>
-                  )}
-                  {termsLinks}
-                  {review && (
-                    <Checkbox
-                      label={t('plus.payment.immediateStart')}
-                      checked={accepted}
-                      disabled={disabled || operation !== null}
-                      onCheckedChange={(checked) => setAcceptedReview(checked ? reviewKey : null)}
-                    />
-                  )}
-                </View>
-              ),
-            }),
+                )}
+              </>
+            )}
+            <View className="flex-row items-start gap-2">
+              <Checkbox
+                accessibilityLabel={t('plus.payment.immediateStart', { terms: termsLabel })}
+                checked={accepted}
+                disabled={disabled || operation !== null || !canUsePrivateApi || !review}
+                onCheckedChange={(checked) => setAcceptedReview(checked ? reviewKey : null)}
+              />
+              <Text className="flex-1">
+                {beforeTerms}
+                <Link
+                  href={OXY_PAID_SERVICES_TERMS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline"
+                >
+                  {termsLabel}
+                </Link>
+                {afterTerms}
+              </Text>
+            </View>
+            <Link
+              href={OXY_ANNEX_D_TERMS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary underline"
+            >
+              {t('plus.payment.annexD')}
+            </Link>
+            {!canUsePrivateApi && (
+              <Button onPress={() => void signIn()}>{t('plus.payment.signIn')}</Button>
+            )}
+          </View>
+        ),
         canContinue:
           canUsePrivateApi &&
           !!review &&

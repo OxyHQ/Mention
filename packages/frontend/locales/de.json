@@ -274,10 +274,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "plusTerms": "Bedingungen für Mention Plus",
-      "paidServicesTerms": "Bedingungen für kostenpflichtige Oxy-Dienste",
       "annexD": "Anhang D (Oxy One)",
-      "immediateStart": "Ich bitte Mention, Plus jetzt zu starten. Ich verstehe, dass ich bei einem Widerruf innerhalb von 14 Tagen für die bereits genutzten Tage zahle und dass mein Widerrufsrecht erlöschen würde, wenn die Leistung innerhalb dieser Zeit vollständig erbracht würde.",
+      "termsLink": "Bedingungen",
+      "immediateStart": "Ich akzeptiere die {{terms}} und möchte sofort starten; wenn ich innerhalb von 14 Tagen widerrufe, erhalte ich den ungenutzten Anteil zurück.",
       "taxInclusiveSuffix": {
         "month": "/ Monat, inkl. Steuern",
         "year": "/ Jahr, inkl. Steuern"

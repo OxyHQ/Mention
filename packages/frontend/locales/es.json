@@ -274,10 +274,9 @@
       "included": "Ya tienes Mention Plus.",
       "signInRequired": "Inicia sesión para suscribirte o comprobar si ya tienes Mention Plus.",
       "yearlyPrice": "{{price}} / año, impuestos incluidos",
-      "plusTerms": "Condiciones de Mention Plus",
-      "paidServicesTerms": "Condiciones de los servicios de pago de Oxy",
       "annexD": "Anexo D (Oxy One)",
-      "immediateStart": "Solicito a Mention que active Plus ahora. Entiendo que, si desisto en un plazo de 14 días, pagaré por los días ya utilizados, y que perdería mi derecho de desistimiento si el servicio se prestara íntegramente dentro de ese plazo.",
+      "termsLink": "Términos",
+      "immediateStart": "Acepto los {{terms}} y quiero empezar ya; si desisto en 14 días me devuelven la parte no usada.",
       "taxInclusiveSuffix": {
         "month": "/ mes, impuestos incluidos",
         "year": "/ año, impuestos incluidos"
