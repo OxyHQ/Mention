@@ -7,10 +7,8 @@ import type { CommerceReference } from '@mention/shared-types/commerce';
 import { Dimensions, Linking, Text, View } from 'react-native';
 import { useScreenVisible } from '@oxy.so/bloom/screen';
 import { isNotFoundError } from '@/utils/apiError';
-import {
-  FeaturedCollectionObserver,
-  type FeaturedCollectionSnapshot,
-} from './FeaturedCollectionObserver';
+import { FeaturedCollectionObserver } from './FeaturedCollectionObserver.bloom';
+import type { FeaturedCollectionSnapshot } from './useFeaturedCollectionObserver';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@oxy.so/bloom/button';
@@ -390,23 +388,25 @@ export function ProfileShop({
   return (
     <View onLayout={onLayout} style={{ flex: 1, minHeight: 0 }} testID="commerce-shop">
       {storeId
-        ? selectedCollections.map((collection) => (
-            <FeaturedCollectionObserver
-              key={JSON.stringify(
+        ? selectedCollections.map((collection) =>
+            toElement(
+              FeaturedCollectionObserver({
+                viewerId: user?.id,
+                accountId,
+                storeId,
+                collectionId: collection.ref.id,
+                onChange: onShelfChange,
+              }),
+              JSON.stringify(
                 viewerQueryKeys.commerceFeaturedProducts(
                   user?.id,
                   accountId,
                   storeId,
                   collection.ref.id,
                 ),
-              )}
-              viewerId={user?.id}
-              accountId={accountId}
-              storeId={storeId}
-              collectionId={collection.ref.id}
-              onChange={onShelfChange}
-            />
-          ))
+              ),
+            ),
+          )
         : null}
       <VirtualList
         key="catalog-grid"
