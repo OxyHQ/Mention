@@ -1,42 +1,40 @@
-import { useExternalEmbedsStore } from "@/stores/externalEmbedsStore"
 import {
   EXTERNAL_EMBED_SOURCES,
   externalEmbedLabels,
   type EmbedPlayerSource,
-  type ExternalEmbedsSettings,
 } from "@mention/shared-types/externalEmbeds"
 import { type DialogControlProps } from "@oxy.so/bloom/dialog"
+import MentionSettings
 
 // Called after the viewer opts in (this source or all) so playback can start.
 
 /// First-play consent for an external media player, mirroring Bluesky's
 /// EmbedConsent. Lets the viewer enable all providers, just this provider, or
 /// decline (which hides this provider's player going forward). Choices persist
-/// through the external-embeds store.
+/// through `ExternalEmbedsStore.shared`.
 public struct EmbedConsentDialog: View {
   let control: DialogControlProps
   let source: EmbedPlayerSource
   let onAccept: () -> Unit
-  let setPref = useExternalEmbedsStore { state in state.setPref }
-  let setManyPrefs = useExternalEmbedsStore { state in state.setManyPrefs }
+  private let prefs = ExternalEmbedsStore.shared
   let label = externalEmbedLabels[source]
 
   func onShowAll() {
-    var patch: ExternalEmbedsSettings = {}
+    var patch: [String: String] = [:]
     for key in EXTERNAL_EMBED_SOURCES { patch[key] = "show" }
-    task { try await setManyPrefs(patch) }
+    task { await prefs.setManyPrefs(patch) }
     onAccept()
     control.close()
   }
 
   func onShowOne() {
-    task { try await setPref(source, "show") }
+    task { await prefs.setPref(source, "show") }
     onAccept()
     control.close()
   }
 
   func onHide() {
-    task { try await setPref(source, "hide") }
+    task { await prefs.setPref(source, "hide") }
     control.close()
   }
 
