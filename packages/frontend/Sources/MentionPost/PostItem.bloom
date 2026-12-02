@@ -509,7 +509,8 @@ struct PostCellStrip: View {
   var concealed: [Bool] = []
   var card: ((HydratedPost, ItemCell) -> View)? = none
   let onTap: (Int) -> Void
-  var onLink: () -> Void = {}
+  /// A link cell's press, with its address.
+  var onLink: (String) -> Void = { _ in }
   var onReveal: (Int) -> Void = { _ in }
   var onArticle: () -> Void = {}
   /// An event's or a room's route (`/events/<post id>`, `/live-rooms/live/<id>`), when it has one.
@@ -542,8 +543,9 @@ struct PostCellStrip: View {
               .onPress { onTap(i) }
             }
           } else if cell.kind == "link" {
-            if let link = row.link {
-              PostLinkCard(link: link, fill: true, onPress: onLink)
+            if cell.link < row.links.count {
+              let link = row.links[cell.link]
+              PostLinkCard(link: link, fill: true, onPress: { onLink(link.url) })
               .frame(width: width, height: height)
             }
           } else if cell.kind == "article" {
@@ -1381,7 +1383,7 @@ public struct PostItem: View, Equatable {
           concealed: row.media.map { m in hidden(row, m) },
           card: card,
           onTap: { i in onMedia(i) },
-          onLink: { onLink(row.link?.url ?? "") },
+          onLink: { url in onLink(url) },
           onReveal: { i in reveal(row.media[i].key) },
           onArticle: { onArticle(row.article?.articleId ?? row.id) },
           onEvent: { route in if !route.isEmpty { onLink(route) } },
@@ -1401,7 +1403,7 @@ public struct PostItem: View, Equatable {
           // The press wraps the box: across the column, so the box's own cap is what narrows it.
           .alignSelf(.stretch)
         } else if cell.kind == "link" {
-          if let link = row.link {
+          if let link = row.links.first {
             if let embed = row.embed, !hiddenEmbeds.contains(embed.source) {
               PostEmbedCard(
                 link: link,
