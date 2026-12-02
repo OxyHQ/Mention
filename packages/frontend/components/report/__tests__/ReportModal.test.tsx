@@ -8,7 +8,11 @@ jest.mock('react-i18next', () => ({
     t: (key: string, options?: { defaultValue: string }) => options?.defaultValue ?? key,
   }),
 }));
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: {} }) }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  // The rest of the module stays: the language reads its paint (`readThemePaint`) from it.
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: {} }),
+}));
 jest.mock('@oxy.so/bloom/divider', () => ({ Divider: () => null }));
 jest.mock('@oxy.so/bloom/textarea', () => ({ Textarea: () => null }));
 jest.mock('@oxy.so/bloom/checkbox', () => ({ Checkbox: () => null }));
