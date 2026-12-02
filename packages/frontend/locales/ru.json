@@ -946,6 +946,9 @@
     "processing": "Обработка..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Подтверждён по репутации · подписчик Plus"
+    },
     "editProfile": "Редактировать профиль",
     "followsYou": "Подписан(а) на вас",
     "movedTo": "Этот аккаунт переехал на @{{handle}}",
@@ -1403,6 +1406,10 @@
       "title": "Цветовой режим"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Золотая отметка верификации",
+        "description": "Показывать отметку репутации золотым цветом, пока действует подписка Mention Plus."
+      },
       "postTextLength": {
         "default": "По умолчанию",
         "more": "Больше",

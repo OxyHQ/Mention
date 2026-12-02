@@ -918,6 +918,9 @@
     "processing": "Wird verarbeitet …"
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Durch Reputation verifiziert · Plus-Abonnent"
+    },
     "editProfile": "Profil bearbeiten",
     "followsYou": "Folgt dir",
     "movedTo": "Dieses Konto ist umgezogen zu @{{handle}}",
@@ -1363,6 +1366,10 @@
       "title": "Farbmodus"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Goldenes Verifizierungshäkchen",
+        "description": "Zeige dein Reputationshäkchen in Gold, solange du Mention Plus hast."
+      },
       "postTextLength": {
         "default": "Standard",
         "more": "Mehr",

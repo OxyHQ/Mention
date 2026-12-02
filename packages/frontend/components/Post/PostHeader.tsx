@@ -44,6 +44,7 @@ const ROW_GAP = 8;
  * orphaned "reserved text line" space. See `PostItem`'s first-content-block gap.
  */
 interface User {
+  accountId?: string;
   displayName?: string;
   handle: string;
   trustScore?: PostUser['trustScore'];
@@ -449,6 +450,7 @@ const PostHeader: React.FC<PostHeaderProps> = ({
     <UserName
       name={hasDisplayName ? user.displayName : user.handle ? `@${user.handle}` : undefined}
       trustScore={user.trustScore}
+      accountId={user.accountId}
       href={userHref}
       onPress={onPressName}
       asHeading={nameAsHeading}

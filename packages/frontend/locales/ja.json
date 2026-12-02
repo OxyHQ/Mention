@@ -918,6 +918,9 @@
     "processing": "処理中..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "評判に基づく認証済み · Plus 加入者"
+    },
     "editProfile": "プロフィールを編集",
     "followsYou": "あなたをフォローしています",
     "movedTo": "このアカウントは @{{handle}} に移転しました",
@@ -1363,6 +1366,10 @@
       "title": "カラーモード"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "金色の認証チェック",
+        "description": "Mention Plus に加入している間、評判に基づく認証チェックを金色で表示します。"
+      },
       "postTextLength": {
         "default": "標準",
         "more": "多め",

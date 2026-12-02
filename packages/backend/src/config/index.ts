@@ -755,6 +755,7 @@ const environmentSchema = z
       httpOrigin.default('https://mcp.mention.earth'),
     ),
     MENTION_INSIGHTS_PLUS_REQUIRED: booleanFromEnv(false),
+    MENTION_GOLD_REPUTATION_CHECK_ENABLED: booleanFromEnv(false),
     MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS: z.preprocess(
       emptyAsUndefined,
       z
@@ -1358,6 +1359,7 @@ export function getMediaHmacRoot(source: EnvironmentSource = process.env): strin
 export const config = {
   deployment: readManagedDeployment(process.env),
   deploymentMcp: mcpDeploymentIdentity(process.env),
+  goldReputationCheckEnabled: environment.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
   insights: {
     plusRequired: environment.MENTION_INSIGHTS_PLUS_REQUIRED,
     officialAccountIds: new Set(environment.MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS?.split(',')),

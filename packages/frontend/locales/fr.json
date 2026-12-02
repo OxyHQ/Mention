@@ -932,6 +932,9 @@
     "processing": "Traitement…"
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Vérifié par la réputation · abonné à Plus"
+    },
     "editProfile": "Modifier le profil",
     "followsYou": "S'abonne à toi",
     "movedTo": "Ce compte a déménagé vers @{{handle}}",
@@ -1383,6 +1386,10 @@
       "title": "Mode de couleur"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Coche de vérification dorée",
+        "description": "Affichez votre coche de réputation en doré tant que vous avez Mention Plus."
+      },
       "postTextLength": {
         "default": "Par défaut",
         "more": "Plus",

@@ -28,6 +28,7 @@ import statisticsRoutes, { publicStatisticsRouter } from './routes/statistics.ro
 import { trafficEventsRouter, trafficInsightsRouter } from './routes/trafficStatistics.routes';
 import profileSettingsRoutes from './routes/profileSettings';
 import profileDesignRoutes from './routes/profileDesign';
+import profileBadgeRoutes from './routes/profileBadge';
 import profileByHandleRoutes from './routes/profileByHandle.routes';
 import profileConnectionsRoutes from './routes/profileConnections';
 import profileMediaRoutes from './routes/profileMedia';
@@ -150,6 +151,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use('/feed', optionalAuth, feedRoutes);
   publicApi.use('/posts', optionalAuth, publicPostsRouter);
   publicApi.use('/profile/design', profileDesignRoutes);
+  publicApi.use('/profile/badge', profileBadgeRoutes);
   // A profile by handle, federated ones included: the web app asks here, never
   // Oxy, so remote discovery starts server-side under Mention's instance policy.
   publicApi.use('/profile/by-handle', optionalAuth, profileByHandleRoutes);

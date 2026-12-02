@@ -13,7 +13,7 @@ import { ActivityHeatmap } from "@oxy.so/bloom/activity-heatmap"
 import { resolveProfileColor } from "@oxy.so/bloom/color-presets"
 import { HoverCardContent } from "@oxy.so/bloom/hover-card"
 import { BloomColorScope } from "@oxy.so/bloom/theme"
-import { TrustBadge } from "@oxy.so/bloom/trust-badge"
+import { MentionTrustBadge } from "@/components/MentionTrustBadge"
 import { UserHoverCard } from "@oxy.so/bloom/user-hover-card"
 
 /// The open hover card's content (web): the person, the follow action and the
@@ -59,8 +59,8 @@ public struct ProfilePreview: View {
           displayName: profile?.design?.displayName?.trim() || username,
           username: profile?.username || username,
           badge: profile ? (Group {
-            TrustBadge(
-              // Inert, like the fediverse marker: the card's own tap goes to the profile.
+            MentionTrustBadge(
+              accountId: profile.isFederated ? none : profile.id,
               score: trustScoreOf(profile) ?? 0,
               size: "xs",
             )

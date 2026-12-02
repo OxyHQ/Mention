@@ -1188,6 +1188,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
               displayName: author.name?.displayName,
               handle: authorHandle || '',
               trustScore: author.trustScore,
+              accountId: author.id,
               isFederated: author.isFederated,
               kind: author.kind,
               character: author.character,

@@ -6,7 +6,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiRobot2Line } from '@oxy.so/bloom/icons/RiRobot2Line';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
-import { TrustBadge } from '@oxy.so/bloom/trust-badge';
+import { MentionTrustBadge } from '@/components/MentionTrustBadge';
 import type { BloomSize } from '@oxy.so/bloom/appearance';
 import { AccountBadge } from '@/components/AccountBadge';
 import type { UserNameProps } from '@/components/Profile/types';
@@ -15,6 +15,7 @@ const UserName: React.FC<UserNameProps> = ({
   name,
   handle,
   trustScore,
+  accountId,
   isFederated,
   kind,
   isAgent,
@@ -189,7 +190,8 @@ const UserName: React.FC<UserNameProps> = ({
                     swallowed by it. Only the account's own profile page opens the
                     explainer, by passing `onExplainTrust`. */}
         {trustScore ? (
-          <TrustBadge
+          <MentionTrustBadge
+            accountId={isFederated ? undefined : accountId}
             score={trustScore}
             size={badgeSize}
             onPress={onExplainTrust}
