@@ -363,8 +363,8 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
         out.append(ItemMedia(kind: "image", url: url, aspect: aspect, key: item.id))
       }
     default:
-      // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
       ()
+    // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
     }
   }
   return out
@@ -551,14 +551,24 @@ struct ItemData: Equatable {
 func itemCount(_ n: Double?) -> Int { Int(n ?? 0.0) }
 
 /// The row a post is drawn as (PostItem.tsx's `viewPost`): a repost draws its original under the
-/// reposter's line. `full`: the whole body (Post detail).
-func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> ItemData {
+/// reposter's line. `full`: the whole body (Post detail). `record`: the post as it is, a repost too
+/// (Post detail's focal post, which PostItem.tsx draws from the post read by its id): the reposter's
+/// header with the repost mark and its original as the nested card.
+func itemData(
+  _ post: HydratedPost,
+  now: Date,
+  full: Bool,
+  more: String,
+  record: Bool = false,
+) -> ItemData {
   var shown = itemParts(post)
   var reposter: PostUser? = none
-  if let repost = post.repost ?? post.boost {
-    if let original = repost.originalPost ?? post.originalPost {
-      shown = itemSummaryParts(original)
-      reposter = repost.actor
+  if !record {
+    if let repost = post.repost ?? post.boost {
+      if let original = repost.originalPost ?? post.originalPost {
+        shown = itemSummaryParts(original)
+        reposter = repost.actor
+      }
     }
   }
   let rawText = shown.content.text ?? ""
@@ -575,8 +585,8 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
   row.runs = runs
   row.isEdited = shown.metadata.isEdited ?? false
   // PostHeader's repost mark (`showBoost`) reads the SHOWN post's own `repost`: a repost drawn as its
-  // original, under its "Reposted by" line, has none.
-  row.isBoost = false
+  // original, under its "Reposted by" line, has none; a repost drawn as itself has it.
+  row.isBoost = record && post.repost != none
   row.reposter = reposter
   row.pinned = post.metadata.isPinned ?? false
   row.replyTo = post.replyContext?.parentAuthor
@@ -614,16 +624,17 @@ func itemData(_ post: HydratedPost, now: Date, full: Bool, more: String) -> Item
     let homiio = (shown.attachments.homiioCase ?? shown.content.homiioCase) != none
     row.event = itemEvent(event, postId: shown.id, homiio: homiio)
   }
-  if let room = shown.attachments.room ?? shown.content.room {
-    row.room = itemRoom(room)
-  }
+  if let room = shown.attachments.room ?? shown.content.room { row.room = itemRoom(room) }
   row.cells = itemCells(shown, row)
   // PostAttachmentsRow plays the link inline only when it is the row's only item.
   if let link = card {
     if row.cells.count == 1 && !row.sensitive { row.embed = itemEmbed(link.url) }
   }
   row.quoteGone = post.quotedPostUnavailable ?? false
-  if let quoted = post.quotedPost {
+  // The nested card (`nestedPost`): a repost drawn as itself nests its original.
+  let nested = record ? post.repost?.originalPost ??
+    post.quotedPost ?? post.originalPost : post.quotedPost
+  if let quoted = nested {
     row.quote = ItemQuote(
       id: quoted.id,
       user: quoted.user,
@@ -670,9 +681,9 @@ func itemEvent(_ event: PostEventContent, postId: String, homiio: Bool) -> ItemE
   out.month = date.formatted(DateFormat.dateTime.month(.abbreviated))
   out.time = date.formatted(
     DateFormat.dateTime
-    .hour(.twoDigits(amPM: .abbreviated))
-    .minute(.twoDigits)
-    .locale(Locale(identifier: "", hourCycle: .oneToTwelve)),
+      .hour(.twoDigits(amPM: .abbreviated))
+      .minute(.twoDigits)
+      .locale(Locale(identifier: "", hourCycle: .oneToTwelve)),
   )
   return out
 }
