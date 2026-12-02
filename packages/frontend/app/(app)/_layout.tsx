@@ -32,7 +32,7 @@ import { KeyboardShortcutsModal } from '@/components/KeyboardShortcutsModal.bloo
 import { NativeNotificationEffects } from '@/components/NativeNotificationEffects';
 import { RealtimePostsBridge } from '@/components/RealtimePostsBridge.bloom';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
-import { RightBar } from '@/components/RightBar';
+import { RightBar } from '@/components/RightBar.bloom';
 import { VideoSuggestions, WatchVideoRail } from '@/components/videos/lazyVideoContext';
 import { WatchBrowseRail, WatchPlaybackProvider } from '@/components/videos/WatchPlayerSurface';
 import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
@@ -321,9 +321,7 @@ export default function AppLayout() {
                       {onWatchRoute ? <WatchVideoRail /> : <VideoSuggestions />}
                     </Suspense>
                   ) : (
-                    <WatchBrowseRail>
-                      <RightBar />
-                    </WatchBrowseRail>
+                    <WatchBrowseRail>{toElement(RightBar())}</WatchBrowseRail>
                   ),
               },
               ...deckOrder
