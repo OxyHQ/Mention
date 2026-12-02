@@ -12,8 +12,17 @@
  * `interstitials/interstitialTelemetry.ts`.
  */
 
-import { FEED_INTERACTION_BATCH_LIMIT, isRecord } from '@mention/shared-types';
-import type { FeedInteractionEventName, FeedInteractionInput } from '@mention/shared-types';
+import {
+  FEED_INTERACTION_BATCH_LIMIT,
+  MAX_VIDEO_PLAYBACK_MS,
+  isRecord,
+} from '@mention/shared-types';
+import type {
+  VideoPlaybackInteractionInput,
+  FeedInteractionEventName,
+  FeedInteractionInput,
+  RankedFeedInteractionInput,
+} from '@mention/shared-types';
 
 /**
  * Runtime mirror of the `FeedInteractionEventName` union. Typed as a TOTAL
@@ -35,6 +44,47 @@ function isInteractionEventName(value: unknown): value is FeedInteractionEventNa
   return typeof value === 'string' && Object.hasOwn(INTERACTION_EVENTS, value);
 }
 
+function isPlaybackTime(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= MAX_VIDEO_PLAYBACK_MS
+  );
+}
+
+function parseVideoPlayback(
+  feedDescriptor: string,
+  value: Record<string, unknown>,
+): VideoPlaybackInteractionInput | string {
+  const { surface, playedMs, activeMs, mediaDurationMs, swipedAway } = value;
+  if (
+    (surface !== 'clips' && surface !== 'watch') ||
+    (feedDescriptor !== 'videos' && !(surface === 'clips' && feedDescriptor === 'following'))
+  ) {
+    return 'Invalid surface or feedDescriptor for video playback';
+  }
+  if (
+    !isPlaybackTime(playedMs) ||
+    !isPlaybackTime(activeMs) ||
+    typeof swipedAway !== 'boolean' ||
+    (surface === 'watch' && swipedAway) ||
+    (mediaDurationMs !== undefined &&
+      (!isPlaybackTime(mediaDurationMs) || mediaDurationMs === 0 || playedMs > mediaDurationMs))
+  ) {
+    return 'Invalid video playback summary';
+  }
+  return {
+    event: 'video_playback',
+    surface,
+    feedDescriptor,
+    playedMs,
+    activeMs,
+    mediaDurationMs,
+    swipedAway,
+  };
+}
+
 export type ParsedFeedInteractionBatch =
   | { ok: true; interactions: FeedInteractionInput[] }
   | { ok: false; error: string };
@@ -43,11 +93,9 @@ export type ParsedFeedInteractionBatch =
  * Validate one entry of the batch. The body is attacker-controlled, so nothing
  * is coerced and nothing is trusted:
  *
- *  - `feedDescriptor` and `postUri` must be non-empty strings. `postUri` is NOT
- *    validated as an id here — `trackFeedInteractions` already resolves it to a
- *    real public, published, non-self post before any ranking side effect runs,
- *    which is the check that actually matters.
- *  - `event` must be a member of the union; anything else fails the batch.
+ *  - `feedDescriptor` must be a non-empty string. A ranking interaction also
+ *    needs a `postUri`, which the tracker resolves before ranking side effects.
+ *  - `event` must identify a ranking interaction or a valid video playback summary.
  *  - `durationMs` is optional and, when present, must be a finite non-negative
  *    number. It is clamped again server-side before it reaches the dwell
  *    average, so this only rejects values that are not numbers at all.
@@ -63,10 +111,12 @@ function parseInteraction(value: unknown): FeedInteractionInput | string {
     return 'Invalid or missing feedDescriptor';
   }
 
+  if (event === 'video_playback') {
+    return parseVideoPlayback(feedDescriptor, value);
+  }
   if (typeof postUri !== 'string' || postUri.trim().length === 0) {
     return 'Invalid or missing postUri';
   }
-
   if (!isInteractionEventName(event)) {
     return 'Invalid or missing event';
   }
@@ -78,7 +128,7 @@ function parseInteraction(value: unknown): FeedInteractionInput | string {
     return 'Invalid durationMs';
   }
 
-  const interaction: FeedInteractionInput = { feedDescriptor, postUri, event };
+  const interaction: RankedFeedInteractionInput = { feedDescriptor, postUri, event };
   if (typeof durationMs === 'number') {
     interaction.durationMs = durationMs;
   }

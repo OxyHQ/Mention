@@ -33,7 +33,7 @@ it('draws bundled offline SVG as decoration at the compact dialog size', async (
   act(() => tree.unmount());
 });
 
-it('loads distinct SVGs with marked fills for every empty-state entry', async () => {
+it('loads distinct SVGs with marked paint for every empty-state entry', async () => {
   const names = Object.keys(EMPTY_STATE_ILLUSTRATIONS) as EmptyStateIllustration[];
   let tree!: ReactTestRenderer;
   await act(async () => {
@@ -45,7 +45,8 @@ it('loads distinct SVGs with marked fills for every empty-state entry', async ()
   const images = tree.root.findAllByType(SvgXml);
   expect(images).toHaveLength(names.length);
   const sources = images.map(({ props }) => {
-    expect(props.xml).toMatch(/<svg.*<path.*fill="rgb\(/);
+    expect(props.xml).toMatch(/^<svg\b/);
+    expect(props.xml).toMatch(/ (?:fill|stroke|stop-color)="rgb\(/);
     return props.xml;
   });
   expect(new Set(sources).size).toBe(names.length);

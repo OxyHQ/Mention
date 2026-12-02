@@ -254,7 +254,7 @@ export type FeedInteractionEventName =
   | 'save'
   | 'report';
 
-export interface FeedInteractionInput {
+export interface RankedFeedInteractionInput {
   feedDescriptor: string;
   postUri: string;
   event: FeedInteractionEventName;
@@ -264,6 +264,25 @@ export interface FeedInteractionInput {
    */
   durationMs?: number;
 }
+
+/** The maximum duration a single foreground video exposure may report. */
+export const MAX_VIDEO_PLAYBACK_MS = 60 * 60 * 1000;
+
+/** A foreground video exposure summarized without a post identifier. */
+export interface VideoPlaybackInteractionInput {
+  event: 'video_playback';
+  surface: 'clips' | 'watch';
+  feedDescriptor: 'videos' | 'following';
+  /** Played media progress during the first pass, without jumps or repeats. */
+  playedMs: number;
+  /** Actively watched wall-clock time that produced the first-pass progress. */
+  activeMs: number;
+  mediaDurationMs?: number;
+  /** The viewer swiped to another clip after playback was ready. */
+  swipedAway: boolean;
+}
+
+export type FeedInteractionInput = RankedFeedInteractionInput | VideoPlaybackInteractionInput;
 
 /**
  * The request body of `POST /feed/mtn/interactions`. Always a batch, even for a

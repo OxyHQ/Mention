@@ -130,22 +130,28 @@ export interface EngagementRatios {
   };
 }
 
+/**
+ * `GET /statistics/followers`: one sampled follower count per UTC day. `change` is
+ * the net change from the previous day's point (null across a gap); days without
+ * a sample are absent, never zero.
+ */
 export interface FollowerChanges {
   period: {
     startDate: string;
     endDate: string;
     days: number;
   };
-  currentFollowers: number;
-  followerChanges: {
+  currentFollowers: number | null;
+  currentFollowing: number | null;
+  history: { available: boolean; since: string | null };
+  series: {
     date: string;
-    change: number;
-    total: number;
+    followers: number;
+    change: number | null;
+    source: 'sample' | 'snapshot';
   }[];
-  estimatedGrowth: {
-    interactions: number;
-    note: string;
-  };
+  netChange: number | null;
+  remoteFollowersGained: number;
 }
 
 export interface WeeklySummary {

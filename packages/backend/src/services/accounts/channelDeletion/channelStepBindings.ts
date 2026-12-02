@@ -39,6 +39,11 @@ import { authorPostCounts } from '../../../db/schema/posts';
 import { accountQuality, qualitySignals } from '../../../db/schema/quality';
 import { polls, pollVotes } from '../../../db/schema/polls';
 import { postgates, threadgates } from '../../../db/schema/gates';
+import { accountFollowerDaily } from '../../../db/schema/followerHistory';
+import {
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from '../../../db/schema/accountActivityDaily';
 import {
   authorFollowerSnapshots,
   notifications,
@@ -364,6 +369,21 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: authorPostCounts,
     where: accountEq(authorPostCounts.oxyUserId),
+  },
+  'account_follower_daily.oxyUserId|channel-account': {
+    phase: 'account',
+    table: accountFollowerDaily,
+    where: accountEq(accountFollowerDaily.oxyUserId),
+  },
+  'account_activity_daily.oxyUserId|channel-account': {
+    phase: 'account',
+    table: accountActivityDaily,
+    where: accountEq(accountActivityDaily.oxyUserId),
+  },
+  'account_activity_rollup_accounts.oxyUserId|channel-account': {
+    phase: 'account',
+    table: accountActivityRollupAccounts,
+    where: accountEq(accountActivityRollupAccounts.oxyUserId),
   },
   'author_follower_snapshots.oxyUserId|channel-account': {
     phase: 'account',

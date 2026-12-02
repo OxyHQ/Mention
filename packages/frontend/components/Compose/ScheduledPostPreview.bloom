@@ -1,4 +1,3 @@
-import { default as PostPreviewSurface } from "./PostPreviewSurface"
 import { confirmDialog } from "@/utils/alerts"
 import { formatScheduledLabel } from "@/utils/dateUtils"
 import { isPastDue, scheduledDate } from "@/utils/postSchedule"

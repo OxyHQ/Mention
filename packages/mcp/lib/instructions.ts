@@ -54,6 +54,15 @@ Every reversible action has its inverse: \`unlike-post\`, \`unsave-post\`, \`unr
 
 Tools that act on a person (\`mute-user\`, \`subscribe-to-user\`, \`poke-user\`, \`get-profile\`) take the Oxy user id every post prints on its author line (\`· user id: …\`).
 
+## Insights (analytics)
+\`get-account-insights\` (posts, impressions, interactions, engagement rate, reach, daily series, posts by type), \`get-top-posts\` (up to 10, with a text snippet; \`sort: "views"\` ranks by impressions), \`get-post-insights\` and \`get-account-activity\` (what happened in a window by event date: impressions, reach, post opens, likes/reposts/replies/quotes received, daily series, previous period) report on the **active** account; call \`switch-account\` first to read another connected account. \`get-platform-stats\` is instance-wide: local users (with \`computedAt\` and \`stale\`) and local post totals.
+- Impressions are feed views counted once per viewer per post per 24 h.
+- In \`get-account-insights\` and \`get-top-posts\`, \`days\` selects posts CREATED in the window; their counts are lifetime totals. For "what happened this week/month" use \`get-account-activity\` (window max 90 days).
+- Reach / unique viewers are feed impressions by signed-in viewers, counted as distinct viewers; they exclude the author, and anonymous and direct-link views are not counted. A null reach is unmeasured; do not estimate it.
+- \`get-follower-stats\` gives the active account's live follower count and one sampled count per UTC day: each day's change is NET (gains and losses are unknown), missing days are absent rather than zero, history starts when sampling began, and local follow timestamps do not exist.
+- If a local-user total is \`stale\`, say so and give its \`computedAt\`.
+- These tools need \`social.insights.read\`; a connection made before it existed must reconnect to get it.
+
 ## Pagination
 Feed and list tools support \`cursor\` and \`limit\`. Responses include \`hasMore\` and \`nextCursor\` when more results exist.
 

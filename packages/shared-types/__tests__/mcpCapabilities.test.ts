@@ -84,7 +84,48 @@ describe('Mention MCP capability routes', () => {
     expect(mentionCapabilityRequirementsForRequest('GET', '/admin')).toEqual([]);
   });
 
-  test('keeps all 99 tool policies in the one shared registry', () => {
-    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(99);
+  test('gates every insights route on social.insights.read alone', () => {
+    expect(mentionCapabilityRequirementsForRequest('GET', '/statistics/user')).toEqual([
+      { toolName: 'get-account-insights', requiredCapabilities: ['social.insights.read'] },
+      { toolName: 'get-top-posts', requiredCapabilities: ['social.insights.read'] },
+    ]);
+    expect(mentionCapabilityRequirementsForRequest('GET', '/statistics/post/post-1')).toEqual([
+      { toolName: 'get-post-insights', requiredCapabilities: ['social.insights.read'] },
+    ]);
+    expect(mentionCapabilityRequirementsForRequest('GET', '/statistics/platform')).toEqual([
+      { toolName: 'get-platform-stats', requiredCapabilities: ['social.insights.read'] },
+    ]);
+    expect(mentionCapabilityRequirementsForRequest('GET', '/statistics/user/activity')).toEqual([
+      { toolName: 'get-account-activity', requiredCapabilities: ['social.insights.read'] },
+    ]);
+    expect(mentionCapabilityRequirementsForRequest('GET', '/statistics/followers')).toEqual([
+      { toolName: 'get-follower-stats', requiredCapabilities: ['social.insights.read'] },
+    ]);
+    // Read-only: the view write and the other statistics routes stay closed to MCP.
+    expect(mentionCapabilityRequirementsForRequest('POST', '/statistics/post/post-1/view')).toEqual(
+      [],
+    );
+    expect(mentionCapabilityRequirementsForRequest('GET', '/statistics/weekly-summary')).toEqual(
+      [],
+    );
+    for (const name of [
+      'get-account-insights',
+      'get-top-posts',
+      'get-post-insights',
+      'get-platform-stats',
+      'get-account-activity',
+      'get-follower-stats',
+    ]) {
+      expect(MENTION_TOOL_POLICIES[name]).toMatchObject({
+        effect: 'read',
+        idempotency: 'none',
+        exposure: ['internal', 'mcp'],
+        requiredCapabilities: ['social.insights.read'],
+      });
+    }
+  });
+
+  test('keeps all 105 tool policies in the one shared registry', () => {
+    expect(Object.keys(MENTION_TOOL_POLICIES)).toHaveLength(105);
   });
 });

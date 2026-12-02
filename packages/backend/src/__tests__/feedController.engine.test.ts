@@ -11,13 +11,18 @@ const engineRun = vi.fn(async (_definition?: unknown, _context?: Record<string, 
   slices: [],
   items: [{ id: 'p1', user: { id: 'u1', username: 'ana' } }],
   hasMore: false,
-  nextCursor: undefined,
+  nextCursor: undefined as string | undefined,
   totalCount: 1,
 }));
 vi.mock('../mtn/feed/engine/FeedEngine', () => ({
   feedEngine: {
     run: (...a: unknown[]) => engineRun(...(a as [])),
   },
+}));
+
+const canReadWatchAnchor = vi.hoisted(() => vi.fn(async () => true));
+vi.mock('../services/posts/access/postReadAccess', () => ({
+  canRequestReadPost: canReadWatchAnchor,
 }));
 
 vi.mock('../runtime/oxyClient', () => ({
@@ -89,6 +94,11 @@ vi.mock('../services/feed/UserPreferenceService', () => ({
     getUserBehavior: vi.fn(async () => undefined),
     getTopRegion: vi.fn(() => undefined),
   },
+}));
+
+const getSeenPostIds = vi.hoisted(() => vi.fn(async (_userId: string) => ['seen-post']));
+vi.mock('../services/feed/FeedSeenPostsService', () => ({
+  feedSeenPostsService: { getSeenPostIds },
 }));
 
 // Driveable anon-feed cache: read defaults to a miss so the engine still runs
@@ -213,6 +223,41 @@ describe('MtnFeedController.getFeed → engine', () => {
     expect(engineRun).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['for_you', 'adult', true],
+    ['videos', 'adult', true],
+    ['media', 'adult', true],
+    ['following', 'adult', false],
+    ['explore', 'adult', false],
+    ['saved', 'adult', false],
+    ['for_you', 'teen', false],
+  ])(
+    'prefetches seen posts only if %s for %s uses them (%s)',
+    async (descriptor, ageBand, enabled) => {
+      const res = makeRes();
+      const viewerId = 'seen-budget-viewer';
+      await mtnFeedController.getFeed(
+        {
+          accessToken: 'test-viewer-session',
+          query: { descriptor },
+          user: { id: viewerId, ageBand },
+        } as never,
+        res as never,
+      );
+
+      expect(res.statusCode).toBe(200);
+      expect(engineRun).toHaveBeenCalledOnce();
+      const prefetch = engineRun.mock.calls[0]?.[1]?.seenPostIdsPrefetch;
+      if (enabled) {
+        expect(getSeenPostIds).toHaveBeenCalledExactlyOnceWith(viewerId);
+        await expect(prefetch).resolves.toEqual(['seen-post']);
+      } else {
+        expect(getSeenPostIds).not.toHaveBeenCalled();
+        expect(prefetch).toBeUndefined();
+      }
+    },
+  );
+
   it('runs the engine for a for_you descriptor and returns the response', async () => {
     const req = { query: { descriptor: 'for_you' }, user: undefined } as never;
     const res = makeRes();
@@ -221,6 +266,57 @@ describe('MtnFeedController.getFeed → engine', () => {
     const body = res.body as { success: boolean; data: { items: unknown[] } };
     expect(body.success).toBe(true);
     expect(body.data.items).toHaveLength(1);
+  });
+
+  it('uses the readable Watch anchor for one anonymous shelf without touching the catalog cache', async () => {
+    const req = { query: { descriptor: 'videos', relatedTo: 'watch-post' } } as never;
+    const res = makeRes();
+    engineRun.mockResolvedValueOnce({
+      slices: [],
+      items: [{ id: 'p1', user: { id: 'u1', username: 'ana' } }],
+      hasMore: true,
+      nextCursor: 'another-page',
+      totalCount: 1,
+    });
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(canReadWatchAnchor).toHaveBeenCalledWith(req, 'watch-post');
+    expect(engineRun.mock.calls[0]?.[0]).toMatchObject({
+      execution: { seenPosts: false, sessionPagination: false, threadGrouping: false },
+    });
+    expect(engineRun.mock.calls[0]?.[1]).toMatchObject({
+      videoFilters: { orientation: 'landscape', relatedTo: 'watch-post' },
+    });
+    expect(anonCache.buildKey).not.toHaveBeenCalled();
+    expect(anonCache.write).not.toHaveBeenCalled();
+    expect(res.statusCode).toBe(200);
+    expect((res.body as { data: unknown }).data).toMatchObject({ hasMore: false });
+    expect((res.body as { data: unknown }).data).not.toHaveProperty('nextCursor');
+  });
+
+  it('returns 404 for an inaccessible Watch anchor before candidate generation', async () => {
+    const req = { query: { descriptor: 'videos', relatedTo: 'hidden-post' } } as never;
+    const res = makeRes();
+    canReadWatchAnchor.mockResolvedValueOnce(false);
+
+    await mtnFeedController.getFeed(req, res as never);
+
+    expect(res.statusCode).toBe(404);
+    expect(engineRun).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { descriptor: 'videos', relatedTo: ['first', 'second'] },
+    { descriptor: 'videos', relatedTo: 'anchor', cursor: 'a-page' },
+    { descriptor: 'videos', relatedTo: 'anchor', orientation: 'portrait' },
+    { descriptor: 'for_you', relatedTo: 'anchor' },
+  ])('rejects invalid Watch shelf parameters: %j', async (query) => {
+    const res = makeRes();
+    await mtnFeedController.getFeed({ query } as never, res as never);
+    expect(res.statusCode).toBe(400);
+    expect(canReadWatchAnchor).not.toHaveBeenCalled();
+    expect(engineRun).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -477,6 +573,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect.objectContaining({ accepted: expect.any(Array) }),
       expect.any(Number),
     );
+    expect(anonCache.readStale).not.toHaveBeenCalled();
     expect(engineRun).toHaveBeenCalledOnce();
     // The freshly built page is persisted for the next anonymous viewer.
     expect(anonCache.write).toHaveBeenCalledWith(
@@ -582,7 +679,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       hasMore: false,
       totalCount: 1,
     };
-    anonCache.read.mockResolvedValueOnce(cached);
+    anonCache.read.mockResolvedValueOnce({ freshness: 'fresh', page: cached });
     const req = { query: { descriptor: 'for_you' }, user: undefined } as never;
     const res = makeRes();
 
@@ -598,8 +695,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     const anon = { query: { descriptor: 'for_you' }, user: undefined } as never;
 
     it('answers with the stale page, then rebuilds and writes without a second answer', async () => {
-      anonCache.read.mockResolvedValueOnce(null);
-      anonCache.readStale.mockResolvedValueOnce(stale);
+      anonCache.read.mockResolvedValueOnce({ freshness: 'stale', page: stale });
       const settle = vi.fn();
       anonCache.claimBuild.mockReturnValueOnce({ role: 'lead', settle });
       const res = makeRes();
@@ -609,13 +705,13 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect(res.body).toEqual({ success: true, data: stale });
       expect(res.sent).toBe(1);
       expect(engineRun).toHaveBeenCalledOnce();
+      expect(anonCache.readStale).not.toHaveBeenCalled();
       expect(anonCache.write).toHaveBeenCalledOnce();
       expect(settle).toHaveBeenCalledWith(expect.objectContaining({ page: expect.any(Object) }));
     });
 
     it('does not build a second copy while another request is refreshing', async () => {
-      anonCache.read.mockResolvedValueOnce(null);
-      anonCache.readStale.mockResolvedValueOnce(stale);
+      anonCache.read.mockResolvedValueOnce({ freshness: 'stale', page: stale });
       anonCache.claimBuild.mockReturnValueOnce({
         role: 'join',
         result: new Promise(() => {}),
@@ -630,8 +726,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     });
 
     it('keeps the stale page and answers once when the refresh fails', async () => {
-      anonCache.read.mockResolvedValueOnce(null);
-      anonCache.readStale.mockResolvedValueOnce(stale);
+      anonCache.read.mockResolvedValueOnce({ freshness: 'stale', page: stale });
       anonCache.claimBuild.mockReturnValueOnce({ role: 'lead', settle: vi.fn() });
       engineRun.mockRejectedValueOnce(new Error('statement timeout'));
       const res = makeRes();
@@ -691,7 +786,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
 
       await mtnFeedController.getFeed(explore('fs1:next'), makeRes() as never);
 
-      expect(anonCache.readStale).toHaveBeenCalledOnce();
+      expect(anonCache.readStale).not.toHaveBeenCalled();
     });
 
     it('builds live when the previous page cannot be re-authorized', async () => {

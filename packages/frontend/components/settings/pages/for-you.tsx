@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSectionItem, GroupedSection } from '@oxy.so/bloom/grouped-section';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
 import { LessLikeThisSection } from '@/components/settings/LessLikeThisSection';
@@ -17,6 +17,7 @@ import { Text, View } from 'react-native';
 import { Slider } from '@oxy.so/bloom/slider';
 import { useForYouTuning } from '@/hooks/useForYouTuning';
 import { resolveTuning, updateTuning } from '@/utils/forYouTuning';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 type TuningCategory = ForYouTuningModuleSpec['category'];
 
@@ -124,16 +125,18 @@ export default function ForYouTuningScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          illustration="discovery"
-          label={t('feed.tuning.signInRequired', {
-            defaultValue: 'Sign in to tune your For You feed',
-          })}
-          description={t('feed.tuning.signInRequiredDesc', {
-            defaultValue:
-              'Adjust which quality, engagement, and content filters shape your discovery feed.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            illustration: 'discovery',
+            label: t('feed.tuning.signInRequired', {
+              defaultValue: 'Sign in to tune your For You feed',
+            }),
+            description: t('feed.tuning.signInRequiredDesc', {
+              defaultValue:
+                'Adjust which quality, engagement, and content filters shape your discovery feed.',
+            }),
+          }),
+        )}
       </View>
     );
   }

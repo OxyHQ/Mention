@@ -2,7 +2,10 @@ import { mcpDeploymentIdentity } from '@mention/shared-types/deployment';
 import type { AppCapabilityCatalog } from '@oxy.so/contracts';
 import { registerAccountTools } from '../tools/accounts.js';
 import { registerFeedTools } from '../tools/feed.js';
+import { registerFollowerStatsTools } from '../tools/follower-stats.js';
 import { registerHashtagsTools } from '../tools/hashtags.js';
+import { registerInsightsTools } from '../tools/insights.js';
+import { registerInsightsActivityTools } from '../tools/insights-activity.js';
 import { registerInteractionsTools } from '../tools/interactions.js';
 import { registerJobsTools } from '../tools/jobs.js';
 import { registerLanesTools } from '../tools/lanes.js';
@@ -40,6 +43,9 @@ function buildRegistry(): MentionToolRegistry {
   registerStarterPackTools(registry);
   registerAccountTools(registry);
   registerMediaTools(registry);
+  registerInsightsTools(registry);
+  registerInsightsActivityTools(registry);
+  registerFollowerStatsTools(registry);
   registry.assertComplete();
   return registry;
 }

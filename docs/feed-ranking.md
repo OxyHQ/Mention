@@ -554,6 +554,10 @@ scores. Pre-scored sources retain their own score order.
 - Surface-aware engagement: likes/saves/boosts from the Videos feed dampen
   author affinity but boost topic + post-type affinity. `Like.source` is
   persisted.
+- For You and Videos rank topic affinity by the strongest matching learned
+  topic or hashtag. Topic IDs and legacy names can both match. A match provides
+  a bounded lift, so repeated tags and duplicate classification evidence
+  cannot accumulate extra weight.
 - `userBehavior` context is loaded in `feed.controller` on every ForYou
   request — affinity and preferred-topic signals were dead without it.
 - Viewer languages: `loadViewerLanguages` (`utils/viewerLanguage.ts`) reads
@@ -590,6 +594,23 @@ translates on its own, and an edit drops them.
 The language filter describes the post text, not speech or text embedded inside
 video frames. Mention does not transcribe audio or OCR video as part of feed
 selection.
+
+### Watch and Clips
+
+The Watch shelf uses the open post's classified topics, hashtags, and author
+to retrieve and rank related landscape videos inside a bounded recent media
+window. General landscape videos can fill the page when related inventory is
+sparse or the contextual query times out. The feed applies the viewer's
+language and recommendation eligibility and checks permission to read the
+anchor before retrieving suggestions. Contextual ranking uses public,
+published anchor metadata. A shelf request returns one page.
+
+Watch and Clips report foreground playback summaries separately from viewport
+dwell. Watch measures playback while its detail page is focused. Clips measures
+clips shown in its feeds. A summary includes active time and first-pass progress
+through the media. Use reported exposures as the denominator for qualified
+plays, completion, and early swipes in Clips. Compare the rates within each
+duration band. Playback summaries update aggregate telemetry only.
 
 ### The Videos lanes with a reader language
 

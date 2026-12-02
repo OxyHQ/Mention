@@ -34,6 +34,7 @@ import {
   resolveInboundMentions,
 } from './apMentions';
 import {
+  carriesMoreThanBody,
   buildFederatedNoteContent,
   buildFederatedNoteProvenance,
   isOversizedApNote,
@@ -124,6 +125,7 @@ export type NotePostParams = Pick<
   | 'languages'
   | 'instanceDomain'
   | 'actorType'
+  | 'carriesMoreThanBody'
   | 'status'
   | 'metadata'
   | 'createdAt'
@@ -298,6 +300,7 @@ export async function buildPostFromNote(
       languages: extractApLanguages(note),
       instanceDomain: getRemoteHost(author.uri),
       actorType: author.type ?? undefined,
+      carriesMoreThanBody: carriesMoreThanBody(note, author.uri),
       // WITHHELD when the note quotes something we could not produce: its text
       // was written about that post. Stored rather than dropped, so the quoted-
       // post backfill can promote it if the quote ever resolves.

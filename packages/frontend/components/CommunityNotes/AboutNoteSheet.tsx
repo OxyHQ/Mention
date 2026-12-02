@@ -4,7 +4,7 @@ import { RiEyeOffLine } from '@oxy.so/bloom/icons/RiEyeOffLine';
 import { RiTeamLine } from '@oxy.so/bloom/icons/RiTeamLine';
 import { RiThumbUpLine } from '@oxy.so/bloom/icons/RiThumbUpLine';
 import type { CommunityNoteRating, CommunityNoteSummary } from '@mention/shared-types';
-import { NoteSheetHeader } from './NoteSheetHeader';
+import { NoteSheetHeader } from './NoteSheetHeader.bloom';
 import { NoteTipList } from './NoteTipList.bloom';
 import { CommunityNoteCard } from './CommunityNoteCard';
 import { toElement } from '@oxy.so/bloom-language/core';
@@ -21,10 +21,12 @@ export function AboutNoteSheet({ note, onRate, onClose }: AboutNoteSheetProps) {
   const { t } = useTranslation();
   return (
     <View className="bg-background flex-1">
-      <NoteSheetHeader
-        title={t('communityNotes.about.title', { defaultValue: 'About this note' })}
-        onClose={onClose}
-      />
+      {toElement(
+        NoteSheetHeader({
+          title: t('communityNotes.about.title', { defaultValue: 'About this note' }),
+          onClose,
+        }),
+      )}
       <ScrollView className="flex-1" contentContainerClassName="gap-6 px-5 pb-6">
         <CommunityNoteCard note={note} variant="rate" onRate={onRate} />
         {toElement(

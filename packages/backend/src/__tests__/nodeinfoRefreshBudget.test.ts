@@ -32,7 +32,10 @@ vi.mock('../utils/withStatementTimeout', async (importOriginal) => {
   };
 });
 
-import { nodeinfoStatisticsCached, resetNodeinfoRefreshBackoffForTests } from '../runtimeApp';
+import {
+  nodeinfoStatisticsCached,
+  resetNodeinfoRefreshBackoffForTests,
+} from '../services/federation/nodeinfoCache';
 
 afterEach(() => {
   budgets.length = 0;

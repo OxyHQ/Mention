@@ -1,4 +1,3 @@
-import { default as PostPreviewSurface } from "./PostPreviewSurface"
 import {
   confirmAndDeleteServerDraft,
   confirmAndPublishDraft,

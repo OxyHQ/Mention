@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
@@ -13,6 +13,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const PRESETS = {
   mostRecent: {
@@ -138,15 +139,17 @@ export default function FeedSettingsScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          illustration="discovery"
-          label={t('settings.feed.signInRequired', {
-            defaultValue: 'Sign in to customize your feed',
-          })}
-          description={t('settings.feed.signInRequiredDesc', {
-            defaultValue: 'Tune the algorithm, diversity, and recency to your taste.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            illustration: 'discovery',
+            label: t('settings.feed.signInRequired', {
+              defaultValue: 'Sign in to customize your feed',
+            }),
+            description: t('settings.feed.signInRequiredDesc', {
+              defaultValue: 'Tune the algorithm, diversity, and recency to your taste.',
+            }),
+          }),
+        )}
       </View>
     );
   }

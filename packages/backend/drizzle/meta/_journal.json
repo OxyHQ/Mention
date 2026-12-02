@@ -1170,6 +1170,20 @@
       "when": 1796045506938,
       "tag": "0166_trending_person_type",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1796181876874,
+      "tag": "0167_account_follower_daily",
+      "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1796186938903,
+      "tag": "0168_account_activity_daily",
+      "breakpoints": true
     }
   ]
 }

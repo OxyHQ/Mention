@@ -75,7 +75,7 @@ import {
   federatedMediaIdsOfPost,
   findGoneFederatedMedia,
 } from '../federation/mediaDeletionRepository';
-import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { unionAll, type AnyPgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import { PostType, PostVisibility } from '@mention/shared-types';
 import type {
   MediaItem,
@@ -103,6 +103,7 @@ import { countPostRows, deletePostRows, inPostRemovalTransaction } from './postC
 import { mapWithConcurrencyByKey } from '../../utils/concurrency';
 import { uuidv7 } from '@oxy.so/db';
 import { posts } from '../schema/posts';
+import { bookmarks, likes } from '../schema/engagement';
 import {
   postAttachments,
   postAuthorships,
@@ -2587,29 +2588,33 @@ export async function countQuotesOf(
   return counts;
 }
 
-/**
- * The ids, among `postIds`, that `viewerId` has boosted.
- *
- * A boost is a `type:'boost'` post owned by the booster, so "did I boost this?"
- * is a query over `posts` itself rather than a join table.
- */
-export async function findRepostedPostIds(
+type ViewerPostInteraction = 'liked' | 'downvoted' | 'saved' | 'reposted';
+
+/** Read the page's viewer flags in one statement, keeping each relationship's indexed lookup. */
+export async function loadViewerPostInteractions(
   viewerId: string,
   postIds: readonly string[],
   db: DatabaseOrTransaction = getDb(),
-): Promise<Set<string>> {
-  const reposted = new Set<string>();
-  if (postIds.length === 0) return reposted;
+): Promise<Array<{ postId: string | null; kind: ViewerPostInteraction }>> {
+  if (postIds.length === 0) return [];
 
-  const rows = await db
-    .select({ boostOf: posts.repostOf })
-    .from(posts)
-    .where(and(eq(posts.oxyUserId, viewerId), inArray(posts.repostOf, [...postIds])));
-
-  for (const row of rows) {
-    if (row.boostOf) reposted.add(row.boostOf);
-  }
-  return reposted;
+  return unionAll(
+    db
+      .select({
+        postId: sql<string | null>`${likes.postId}`,
+        kind: sql<ViewerPostInteraction>`case ${likes.value} when 1 then 'liked' else 'downvoted' end`,
+      })
+      .from(likes)
+      .where(and(eq(likes.userId, viewerId), inArray(likes.postId, postIds))),
+    db
+      .select({ postId: bookmarks.postId, kind: sql<ViewerPostInteraction>`'saved'` })
+      .from(bookmarks)
+      .where(and(eq(bookmarks.userId, viewerId), inArray(bookmarks.postId, postIds))),
+    db
+      .select({ postId: posts.repostOf, kind: sql<ViewerPostInteraction>`'reposted'` })
+      .from(posts)
+      .where(and(eq(posts.oxyUserId, viewerId), inArray(posts.repostOf, postIds))),
+  );
 }
 
 /**

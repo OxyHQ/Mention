@@ -170,6 +170,83 @@ describe('screenProbationNotes', () => {
     ).toEqual(['confident_spam', 'hashtag_stuffing']);
   });
 
+  describe('notes that mention someone', () => {
+    const handles = ['robin', 'sasha', 'noor', 'kim', 'ariel', 'juno', 'remy', 'tal'];
+    const anchor = (handle: string) =>
+      `<span class="h-card"><a href="https://social.example/@${handle}" class="u-url mention">@<span>${handle}</span></a></span>`;
+    const flat =
+      '<a href="https://other.example/@juno" class="u-url mention">@juno@other.example</a>';
+    const mentioning = (count: number, tail: string, extra?: Record<string, unknown>) =>
+      note(`<p>${[...handles.slice(0, count).map(anchor), tail].join(' ')}</p>`, extra);
+    const counts = [1, 2, 4, 5, 8];
+    const words = [
+      'Agreed.',
+      'yes!',
+      'OK',
+      'Merci !',
+      'ありがとう',
+      '本当にそうですね',
+      '好的，明天见',
+      '감사합니다',
+      'شكرا جزيلا',
+      'धन्यवाद',
+    ];
+    const modes = ['off', 'shadow', 'enforce'] as const;
+
+    it.each(modes)('admits short replies in any script (%s)', (mode) => {
+      const reply = { inReplyTo: 'https://social.example/users/other/statuses/1' };
+      const notes = counts.flatMap((count) =>
+        words.flatMap((tail) => [mentioning(count, tail), mentioning(count, tail, reply)]),
+      );
+      notes.push(note(`<p>${flat} おはよう</p>`));
+
+      expect(admitted(notes, mode)).toEqual(notes);
+    });
+
+    it.each(modes)('admits photos, with a caption or none (%s)', (mode) => {
+      // One page of its own each, so no note is judged by the others' history.
+      for (const count of counts) {
+        for (const tail of ['', 'look!', 'これ見て', 'https://example.com/a']) {
+          const photoNote = mentioning(count, tail, { attachment: [image] });
+          expect(admitted([photoNote], mode)).toEqual([photoNote]);
+        }
+      }
+    });
+
+    // The two screens already differ on a reply that is only an emoji.
+    it('admits an emoji reply by the text screen and not by the judge', () => {
+      const notes = counts.map((count) => mentioning(count, '👍'));
+      expect(admitted(notes, 'off')).toEqual(notes);
+      expect(admitted(notes, 'shadow')).toEqual(notes);
+      expect(admitted(notes, 'enforce')).toEqual([]);
+    });
+
+    const link = '<a href="https://example.com/a">example.com/a</a>';
+
+    it.each(modes)('drops a link-only note, whoever it mentions (%s)', (mode) => {
+      for (const count of counts) {
+        expect(admitted([mentioning(count, link)], mode)).toEqual([]);
+      }
+      expect(admitted([note(`<p>${flat} ${link}</p>`)], mode)).toEqual([]);
+    });
+
+    it.each<[string, Record<string, unknown>]>([
+      ['a photo', { attachment: [image] }],
+      ['a video', { attachment: [video] }],
+      ['a poll', { type: 'Question', oneOf: [{ name: 'yes' }, { name: 'no' }] }],
+      ['a quote', { quoteUrl: 'https://social.example/users/other/statuses/2' }],
+      ['a content warning', { summary: 'Spoilers' }],
+    ])('keeps a mention and a link that come with %s', (_name, extra) => {
+      const withMore = mentioning(1, link, extra);
+      for (const mode of modes) expect(admitted([withMore], mode)).toEqual([withMore]);
+    });
+
+    it.each(modes)('keeps a mention and a link that come with a word (%s)', (mode) => {
+      const worded = mentioning(1, `これ ${link}`);
+      expect(admitted([worded], mode)).toEqual([worded]);
+    });
+  });
+
   describe('an account’s own page as its image history', () => {
     const { minSample } = MtnConfig.feed.recommendationQuality.imageFarm;
     const photos = (count: number) => Array.from({ length: count }, () => photo());
