@@ -10,11 +10,14 @@ import MentionTypes
 /// Oxy's CDN (`OXY_CLOUD_URL`).
 let itemOxyCloud = "https://cloud.oxy.so"
 
-/// An Oxy file at a rendition (`assets.renderUrl`): an absolute URL as it is, else the CDN's.
+/// An Oxy file at a rendition (`assets.renderUrl`): an address as it is (Bloom's `isImageUrl`: http,
+/// https, data, blob, file or a path), else the CDN's.
 func itemRenderURL(_ ref: String?, variant: String) -> String? {
   guard let r = ref else { return none }
   if r.isEmpty { return none }
-  if r.hasPrefix("http://") || r.hasPrefix("https://") { return r }
+  for scheme in ["http://", "https://", "data:", "blob:", "file:", "/"] {
+    if r.hasPrefix(scheme) { return r }
+  }
   return "\(itemOxyCloud)/\(r)?variant=\(variant)"
 }
 
@@ -136,6 +139,7 @@ struct ItemParts {
   let viewerState: PostViewerState
   let permissions: PostPermissions
   let metadata: PostMetadataState
+  let authors: [HydratedAuthor]
 }
 
 func itemParts(_ p: HydratedPost) -> ItemParts {
@@ -149,6 +153,7 @@ func itemParts(_ p: HydratedPost) -> ItemParts {
     viewerState: p.viewerState,
     permissions: p.permissions,
     metadata: p.metadata,
+    authors: p.authors,
   )
 }
 
@@ -163,6 +168,7 @@ func itemSummaryParts(_ p: HydratedPostSummary) -> ItemParts {
     viewerState: p.viewerState,
     permissions: p.permissions,
     metadata: p.metadata,
+    authors: p.authors,
   )
 }
 
@@ -544,6 +550,10 @@ struct ItemData: Equatable {
   var lane: LaneSummary? = none
   /// A private mention (`visibility: direct`): the lock after the time.
   var isPrivate: Bool = false
+  /// The post's authors (`authors`): more than one is a collaborative byline.
+  var byline: [ItemByline] = []
+  /// The byline's last name is the writer a channel signs with (" by "), not a co-author (" and ").
+  var bylineWriter: Bool = false
 
   static func == (a: Self, b: Self) -> Bool {
     a.id == b.id &&
@@ -581,8 +591,72 @@ struct ItemData: Equatable {
       a.replyTo?.id == b.replyTo?.id &&
       a.lane?.id == b.lane?.id &&
       a.lane?.name == b.lane?.name &&
-      a.isPrivate == b.isPrivate
+      a.isPrivate == b.isPrivate &&
+      a.byline == b.byline &&
+      a.bylineWriter == b.bylineWriter
   }
+}
+
+/// One name of a collaborative byline (PostHeader's `HeaderAuthor`): a person's first name, else
+/// an account's whole title, else its `@handle`; the author it opens, and its avatar in the cluster.
+struct ItemByline: Equatable {
+  let name: String
+  let user: PostUser
+  var avatar: String? = none
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.name == b.name && a.user.id == b.user.id && a.avatar == b.avatar
+  }
+}
+
+/// PostHeader's byline name: a person (no kind, or `personal`) gives a first name (`name.first`,
+/// else the display name's first word); an organization or a channel its whole title; else the
+/// `@handle`.
+func itemBylineName(_ a: HydratedAuthor) -> String {
+  let handle = a.username ?? ""
+  let at = handle.isEmpty ? "" : "@\(handle)"
+  let whole = (a.name.displayName ?? "").trimmingStart().trimmingEnd()
+  if a.kind == none || a.kind == .personal {
+    let first = (a.name.first ?? "").trimmingStart().trimmingEnd()
+    if !first.isEmpty { return first }
+    let word = whole.components(separatedBy: " ").first ?? ""
+    return word.isEmpty ? at : word
+  }
+  return whole.isEmpty ? at : whole
+}
+
+/// A byline author as the post's own user shape (what `onProfile` routes by).
+func itemAuthorUser(_ a: HydratedAuthor) -> PostUser {
+  PostUser(
+    id: a.id,
+    username: a.username,
+    name: a.name,
+    avatar: a.avatar,
+    // A named parameter: Kotlin's `PostUserKind(rawValue:)` is a lookup whose own `it` shadows `$0`.
+    kind: a.kind.flatMap { k in PostUserKind(rawValue: k.rawValue) },
+    isFederated: a.isFederated,
+    instance: a.instance,
+  )
+}
+
+/// The avatar cluster in the solo avatar's place (PostHeader's `clusterMembers`): the authors, and a
+/// reposter who is one of them leads; a reposter who is not joins a solo author behind them. Fewer
+/// than two: the solo avatar (empty).
+func itemCluster(_ byline: [ItemByline], author: String?, reposter: PostUser?) -> [String] {
+  var members: [String] = byline.map { $0.avatar ?? "" }
+  if let by = reposter {
+    let avatar = itemRenderURL(by.avatar, variant: "w96") ?? ""
+    if let at = byline.firstIndex(where: { $0.user.id == by.id }) {
+      if at > 0 {
+        var led: [String] = [members[at]]
+        for (i, m) in members.enumerated() { if i != at { led = led + [m] } }
+        members = led
+      }
+    } else if byline.count == 1 {
+      members = members + [avatar]
+    }
+  }
+  return members.count > 1 ? members : []
 }
 
 /// A count off the wire (a JS number, null for none).
@@ -652,7 +726,17 @@ func itemData(
   row.hideCounts = shown.metadata.hideEngagementCounts ?? false
   row.warning = (shown.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
   row.sensitive = shown.metadata.isSensitive ?? false
-  row.lane = reposter == none ? post.lane : none
+  row.byline = shown.authors.map {
+    a in
+    ItemByline(
+      name: itemBylineName(a),
+      user: itemAuthorUser(a),
+      avatar: itemRenderURL(a.avatar, variant: "w96"),
+    )
+  }
+  row.bylineWriter = shown.authors.contains { $0.role == .writer }
+  // A collaborative post draws no lane chip (`!isCollab`).
+  row.lane = reposter == none && row.byline.count < 2 ? post.lane : none
   row.isPrivate = shown.metadata.visibility == .DIRECT
   row.media = itemMedia(shown.attachments.media ?? shown.content.media ?? [])
   row.links = cards

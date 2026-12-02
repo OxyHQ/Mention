@@ -31,9 +31,7 @@ let ITEM_BRANCH_INDENT = 24.0
 /// VideoPlayer's preview mute button: its side, and its inset from the video's corner.
 let ITEM_MUTE_SIZE = 32.0
 let ITEM_MUTE_INSET = 10.0
-/// The repost pair: each 24 bubble 5.4 off the 36 box's centre (Bloom's cluster layout for two).
-let ITEM_PAIR_SHIFT = 5.4
-let ITEM_PAIR_BACK = -5.4
+/// The avatar cluster's box (a byline's authors, or an author and their reposter).
 let ITEM_PAIR_BOX = 36.0
 /// A link card's cover height (Bloom's `LinkPreviewCard`), and its cell's width in the carousel.
 let ITEM_LINK_COVER = 160.0
@@ -129,6 +127,12 @@ func itemSocialLabel(_ social: ItemSocial) -> String? {
   )
 }
 
+/// A piece of a collaborative byline: a name (its author's index) or the words between (-1).
+struct ItemBylinePart {
+  let text: String
+  let index: Int
+}
+
 /// The name line: the name, the handle and its account mark, the time, and the edited and repost
 /// marks. The handle gives way first, then the name; the time and the marks never do.
 struct PostNameLine: View, Equatable {
@@ -153,10 +157,47 @@ struct PostNameLine: View, Equatable {
   /// Post detail's focal post (PostHeader's `detail`): the name, a heading, and its account mark on
   /// one line, the handle under it, and no time.
   var detail: Bool = false
+  /// A collaborative byline (two authors or more): their names in one sentence in place of the
+  /// name and handle, each opening its author (`onAuthor`).
+  var byline: [ItemByline] = []
+  /// The last name is the writer a channel signs with (" by "), not a co-author (" and ").
+  var bylineWriter: Bool = false
+  var onAuthor: (PostUser) -> Void = { _ in }
+
+  /// The byline's words between names: ", ", and before the last " and " (or " by ").
+  func bylineGap(_ i: Int) -> String {
+    if i == 0 { return "" }
+    if i < byline.count - 1 { return ", " }
+    if bylineWriter { return String(localized: "collab.by", defaultValue: " by ") }
+    return String(localized: "collab.and", defaultValue: " and ")
+  }
+
+  /// The sentence's pieces: each gap (index -1) and each name (its author's index).
+  func bylineParts() -> [ItemBylinePart] {
+    var parts: [ItemBylinePart] = []
+    for (i, a) in byline.enumerated() {
+      if i > 0 { parts = parts + [ItemBylinePart(text: bylineGap(i), index: -1)] }
+      parts = parts + [ItemBylinePart(text: a.name, index: i)]
+    }
+    return parts
+  }
 
   var body: some View {
     HStack(alignment: .bottom, spacing: .none) {
-      if detail {
+      if byline.count > 1 {
+        // PostHeader's collaborative line: 15 semibold, `leading-tight`, two lines at most.
+        Text(
+          ..bylineParts().map {
+            p in
+            p.index < 0 ? Text(p.text) : Text(p.text).onPress { onAuthor(byline[p.index].user) }
+          },
+        )
+        .font(.md)
+        .weight(.semibold)
+        .leading(.close)
+        .lineLimit(2)
+        .shrink(.normal)
+      } else if detail {
         VStack(alignment: .leading, spacing: .none) {
           HStack(alignment: .center, spacing: .none) {
             Text(author.name)
@@ -248,7 +289,9 @@ struct PostNameLine: View, Equatable {
       a.boost == b.boost &&
       a.nameOpens == b.nameOpens &&
       a.timeInline == b.timeInline &&
-      a.detail == b.detail
+      a.detail == b.detail &&
+      a.byline == b.byline &&
+      a.bylineWriter == b.bylineWriter
   }
 }
 
@@ -386,26 +429,143 @@ struct PostLinkCard: View, Equatable {
   static func == (a: Self, b: Self) -> Bool { a.link == b.link && a.fill == b.fill }
 }
 
-/// PostItem's pair for a repost: the author in front, the reposter behind, 36 across.
-struct PostAvatarPair: View, Equatable {
-  let author: String
-  let booster: String
+/// Bloom's `cluster` AvatarGroup at 36 (`computeClusterLayout`), as PostHeader draws a byline's
+/// authors: each bubble's centre and diameter in the 36 box, the first on top with a 1 ring in the
+/// background's colour. Six at most (an owner and five collaborators).
+let ITEM_CLUSTER: [[[Double]]] = [
+  [[12.6, 23.4, 23.04], [23.4, 12.6, 23.04]],
+  [[18.0, 24.84, 19.44], [10.26, 8.64, 14.4], [25.74, 8.64, 14.4]],
+  [
+    [10.3651, 10.3651, 14.4054],
+    [25.6349, 10.3651, 14.4054],
+    [10.3651, 25.6349, 14.4054],
+    [25.6349, 25.6349, 14.4054],
+  ],
+  [
+    [19.8743, 19.3105, 11.3409],
+    [11.589, 27.2197, 10.2068],
+    [20.8592, 8.0884, 9.8288],
+    [26.6135, 28.1006, 9.4507],
+    [9.1975, 17.1804, 9.0727],
+  ],
+  [
+    [18.8526, 19.3162, 11.6568],
+    [10.3715, 27.4823, 10.4911],
+    [19.6706, 7.7174, 10.1997],
+    [25.8386, 28.4283, 9.9083],
+    [7.7442, 17.0548, 9.6169],
+    [28.4015, 13.4814, 9.3255],
+  ],
+]
+
+/// A cluster bubble's picture: its diameter less the 1 ring each side (Bloom's `inner`), by tier
+/// (`ITEM_CLUSTER_TIER`).
+private let clusterTokens = defineTokens(
+  {
+    avatarSize: {
+      b0: 21.04,
+      b1: 17.44,
+      b2: 12.4,
+      b3: 12.4054,
+      b4: 9.3409,
+      b5: 8.2068,
+      b6: 7.8288,
+      b7: 7.4507,
+      b8: 7.0727,
+      b9: 9.6568,
+      b10: 8.4911,
+      b11: 8.1997,
+      b12: 7.9083,
+      b13: 7.6169,
+      b14: 7.3255,
+    },
+  },
+)
+
+/// Each cluster bubble's picture size (`clusterTokens`' `b<n>`), as `ITEM_CLUSTER` lists them.
+let ITEM_CLUSTER_TIER: [[Int]] = [
+  [0, 0],
+  [1, 2, 2],
+  [3, 3, 3, 3],
+  [4, 5, 6, 7, 8],
+  [9, 10, 11, 12, 13, 14],
+]
+
+/// One bubble of the cluster: the cell (its diameter, a 1 ring in the background's colour) with
+/// the picture centred in it, laid out at its corner as AvatarGroup's absolute `left`/`top` are
+/// (an offset rasterizes its edges a fraction apart on the web).
+struct PostClusterBubble: View, Equatable {
+  let avatar: String
+  /// The bubble's centre and diameter in the 36 box.
+  let box: [Double]
+  let tier: Int
 
   var body: some View {
+    VStack(alignment: .center, spacing: .none) {
+      if tier == 0 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b0)
+      } else if tier == 1 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b1)
+      } else if tier == 2 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b2)
+      } else if tier == 3 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b3)
+      } else if tier == 4 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b4)
+      } else if tier == 5 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b5)
+      } else if tier == 6 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b6)
+      } else if tier == 7 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b7)
+      } else if tier == 8 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b8)
+      } else if tier == 9 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b9)
+      } else if tier == 10 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b10)
+      } else if tier == 11 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b11)
+      } else if tier == 12 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b12)
+      } else if tier == 13 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b13)
+      } else if tier == 14 {
+        Avatar(avatar).size(clusterTokens.avatarSize.b14)
+      }
+    }
+    .frame(width: box[2], height: box[2])
+    .border(.background, .thin)
+    .corner(.full)
+    .clipped()
+    .padding(.leading, box[0] - box[2] / 2.0)
+    .padding(.top, box[1] - box[2] / 2.0)
+    .position({ top: "none", leading: "none" })
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.avatar == b.avatar && a.box == b.box && a.tier == b.tier
+  }
+}
+
+/// PostHeader's avatar cluster (two to six authors, or an author and their reposter), 36 across.
+struct PostAvatarCluster: View, Equatable {
+  let avatars: [String]
+
+  var body: some View {
+    let count = avatars.count < 6 ? avatars.count : 6
+    let layout = ITEM_CLUSTER[count - 2]
     ZStack {
-      Avatar(booster)
-      .size(.sm)
-      .border(.background, .thin)
-      .corner(.full)
-      .offset(x: ITEM_PAIR_SHIFT, y: ITEM_PAIR_BACK)
-      Avatar(author)
-      .size(.sm)
-      .border(.background, .thin)
-      .corner(.full)
-      .offset(x: ITEM_PAIR_BACK, y: ITEM_PAIR_SHIFT)
+      // The last drawn on top: the first member is the front bubble.
+      for k in 0..<count {
+        let i = count - 1 - k
+        PostClusterBubble(avatar: avatars[i], box: layout[i], tier: ITEM_CLUSTER_TIER[count - 2][i])
+      }
     }
     .frame(width: ITEM_PAIR_BOX, height: ITEM_PAIR_BOX)
   }
+
+  static func == (a: Self, b: Self) -> Bool { a.avatars == b.avatars }
 }
 
 /// `SensitiveMediaCover` as Android draws it (no blur: opaque #191919), the media's own size: the
@@ -1091,7 +1251,8 @@ struct PostAvatarRail: View, Equatable {
   var fromAbove: Bool = false
   var below: Bool = false
   let avatar: String
-  var booster: String? = none
+  /// The avatar cluster in the avatar's place (PostHeader's `clusterMembers`); empty: the avatar.
+  var cluster: [String] = []
   /// A nested reply's elbow (`replyBranch`): from the parent's trunk, 24 to the leading side of this
   /// avatar's centre, down to the avatar's middle and into it; a 2 line with an 8 corner.
   var branch: Bool = false
@@ -1117,8 +1278,8 @@ struct PostAvatarRail: View, Equatable {
       } else {
         VStack(spacing: .none) {}.frame(height: top)
       }
-      if let pair = booster {
-        PostAvatarPair(author: avatar, booster: pair).onPress { onPress() }
+      if cluster.count > 1 {
+        PostAvatarCluster(avatars: cluster).onPress { onPress() }
       } else {
         // No picture: Bloom's default avatar, as React Native's PostItem shows it (no initials).
         Avatar(avatar).size(.lg).onPress { onPress() }
@@ -1142,7 +1303,7 @@ struct PostAvatarRail: View, Equatable {
       a.fromAbove == b.fromAbove &&
       a.below == b.below &&
       a.avatar == b.avatar &&
-      a.booster == b.booster &&
+      a.cluster == b.cluster &&
       a.branch == b.branch
   }
 }
@@ -1271,6 +1432,9 @@ public struct PostItem: View, Equatable {
   let onProfile: (PostUser) -> Void
   /// A body link: an address (`https://…`, opened outside) or an app route (`/@x`, `/hashtag/x`).
   var onLink: (String) -> Void = { _ in }
+  /// A collaborative byline's avatar cluster: the authors list (`CollaboratorsList`, titled
+  /// "Published by" when the byline names a channel's writer).
+  var onCollaborators: () -> Void = {}
   /// A picture or a video pressed, by its index.
   var onMedia: (Int) -> Void = { _ in }
   var onLike: () -> Void = {}
@@ -1344,6 +1508,12 @@ public struct PostItem: View, Equatable {
 
   func reveal(_ key: String) { revealed = revealed.setting(key, true) }
 
+  /// The avatar's press: a collaborative byline's cluster stands for the group (the authors list);
+  /// a solo avatar or an author's pair with their reposter opens the author.
+  func pressAvatar(_ row: ItemData) {
+    if row.byline.count > 1 { onCollaborators() } else { onProfile(row.user) }
+  }
+
   /// The header beside the avatar: the context lines, the name line, and (in a feed row) the warning
   /// and the body; the ⋯ at its end, level with the name.
   func header(
@@ -1403,6 +1573,9 @@ public struct PostItem: View, Equatable {
           nameOpens: true,
           onName: { onProfile(row.user) },
           detail: detail,
+          byline: row.byline,
+          bylineWriter: row.bylineWriter,
+          onAuthor: { u in onProfile(u) },
         )
         if !row.warning.isEmpty && !detail {
           PostWarningGate(
@@ -1576,6 +1749,11 @@ public struct PostItem: View, Equatable {
     } : none
     let shownRuns = translated ?? row.runs
     let reposter = repostedBy ?? row.reposter
+    let cluster = itemCluster(
+      row.byline,
+      author: row.author.avatar,
+      reposter: repostPlacement == .headOnly ? none : reposter,
+    )
     let repostLine = reposter != none && repostPlacement != .shownAbove
     // The feed's social line: only on the post the action was on, never a reposter's own repost again.
     let reposterId = reposter?.id ?? ""
@@ -1603,11 +1781,9 @@ public struct PostItem: View, Equatable {
             fromAbove: thread.fromAbove,
             below: false,
             avatar: row.author.avatar ?? "",
-            booster: repostPlacement == .headOnly ? none : reposter.flatMap {
-              itemRenderURL($0.avatar, variant: "w96")
-            },
+            cluster: cluster,
             branch: replyBranch,
-            onPress: { onProfile(row.user) },
+            onPress: { pressAvatar(row) },
           )
           // It opens nothing (`isTappable`).
           VStack(alignment: .leading, spacing: .none) {
@@ -1668,11 +1844,9 @@ public struct PostItem: View, Equatable {
           fromAbove: thread.fromAbove,
           below: thread.below,
           avatar: row.author.avatar ?? "",
-          booster: repostPlacement == .headOnly ? none : reposter.flatMap {
-            itemRenderURL($0.avatar, variant: "w96")
-          },
+          cluster: cluster,
           branch: replyBranch,
-          onPress: { onProfile(row.user) },
+          onPress: { pressAvatar(row) },
         )
         VStack(alignment: .leading, spacing: .none) {
           VStack(alignment: .leading, spacing: .none) {
