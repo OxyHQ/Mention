@@ -1,9 +1,10 @@
-import { memo } from 'react';
+import { memo, useCallback } from 'react';
 import { View, Text, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { ProfileActivityStats, ProfileStats } from './ProfileStats';
-import { ProfileMeta } from './ProfileMeta.bloom';
+import { useRouter } from '@/lib/navigation/router';
+import { ProfileMeta } from '@/Sources/MentionProfile/ProfileMeta.bloom';
 import { ProfileLinkChips } from './ProfileLinkChips';
 import { ProfileMedia } from './ProfileMedia';
 import { FollowedByRow } from './FollowedByRow.bloom';
@@ -47,6 +48,11 @@ export const ProfileContent = memo(function ProfileContent({
   onLayout,
 }: ProfileContentProps) {
   const { t } = useTranslation();
+  const router = useRouter();
+  // The about screen, pushed in the panel (ProfileMeta's chevron); none draws no chevron.
+  const openAbout = useCallback(() => {
+    if (aboutHref) router.push(aboutHref);
+  }, [aboutHref, router]);
   // The block is opaque so the banner does not show through it as it scrolls
   // past — in the colour of the column, whichever that is.
   const design = profileData.design;
@@ -125,7 +131,7 @@ export const ProfileContent = memo(function ProfileContent({
         ProfileMeta({
           location: profileData.primaryLocation,
           createdAt: showStats ? undefined : profileData.createdAt,
-          aboutHref,
+          onAboutPress: aboutHref ? openAbout : undefined,
         }),
       )}
 

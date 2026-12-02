@@ -1,0 +1,35 @@
+// Generated from `src/communityNotes.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+public enum CommunityNoteRating: String, Codable, CaseIterable {
+  case helpful
+  case notHelpful = "not_helpful"
+}
+
+public struct CommunityNoteSummary: Codable, Identifiable {
+    public var id: String
+  /// The note body, in the language CrowdSource resolved for this reader.
+    public var text: String
+  /// Sources the writer cited, in order.
+    public var sourceUrls: [String]
+    public var status: CommunityNoteStatus
+    public var createdAt: String
+  /// The viewer's own rating, when they rated it. Ratings cannot be changed.
+    public var viewerRating: CommunityNoteRating? = none
+}
+
+/// Where a note stands, as CrowdSource scored it.
+/// 
+/// `shown`: raters of different viewpoints found it helpful, and it is displayed
+/// under the post to everyone. `needs_ratings`: still collecting. `not_shown`:
+/// rated unhelpful. `withdrawn`: its writer took it back.
+/// 
+/// Only `shown` reaches a reader — the other three exist because the writer's own
+/// list has to be able to say what became of a note. A status is a scoring
+/// outcome, never a verdict on the writer, and it can move again as ratings
+/// arrive.
+public enum CommunityNoteStatus: String, Codable, CaseIterable {
+  case shown
+  case needsRatings = "needs_ratings"
+  case notShown = "not_shown"
+  case withdrawn
+}
