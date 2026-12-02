@@ -36,6 +36,11 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  # The safety net (release-reconcile.sh): main's head, proven by CI and still
+  # not released 30 minutes after it landed, because both events above fell
+  # through (a lagging run index, late or lost workflow_run events).
+  schedule:
+    - cron: '11,31,51 * * * *'
 
 permissions:
   contents: read
@@ -63,6 +68,7 @@ jobs:
     if: >-
       vars.OXY_1519_ROLLOUT_HOLD != 'true' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'schedule' && github.ref == 'refs/heads/main') ||
        ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.head_sha == github.sha &&
@@ -111,6 +117,8 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             # The preceding exact-main CI gate authorizes this explicit retry.
             echo 'release=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            bash .github/scripts/release-reconcile.sh
           else
             bash .github/scripts/release-provenance.sh
           fi
