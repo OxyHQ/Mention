@@ -259,8 +259,13 @@ section of each switch's own document says what it does and what to measure.
 circuit breaker holds through, and its value comes from the breaker's log
 ([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
 
-`MENTION_INSIGHTS_PLUS_REQUIRED` defaults to `false`. Keep it off during the
-Mention Plus legal hold. `MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS` is an optional
+For a Mention Plus rollout, set `MENTION_INSIGHTS_PLUS_REQUIRED` and
+`MENTION_GOLD_REPUTATION_CHECK_ENABLED` to `true` and redeploy the backend
+configuration once. Both default to `false`. The first enforces Plus access
+for insights and other Plus-only features. The second enables the gold
+reputation check for eligible accounts. Check `/plus/features` for
+`enforced: true` and `/profile/badge/:accountId` for `enabled: true` in its
+response data. `MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS` is an optional
 comma-separated list of exact Oxy account IDs for the official accounts used
 by Soshie. Confirm these accounts are configured before enabling enforcement.
 

@@ -47,6 +47,7 @@ const SWITCH_SAMPLES = {
   FEDERATION_ORIGIN_TOTALS_DISPLAY: 'on',
   QUALITY_ACCOUNT_REVIEW: 'false',
   MENTION_INSIGHTS_PLUS_REQUIRED: 'true',
+  MENTION_GOLD_REPUTATION_CHECK_ENABLED: 'true',
 };
 
 const AWS_STUB = `#!/usr/bin/env bash
@@ -218,6 +219,11 @@ for (const workflow of ['deploy-aws.yml', 'deploy-backend-config.yml']) {
       values.MENTION_INSIGHTS_PLUS_REQUIRED,
       vars.MENTION_INSIGHTS_PLUS_REQUIRED ?? 'false',
       `${context}: Plus insights enforcement must default to false`,
+    );
+    assert.equal(
+      values.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
+      vars.MENTION_GOLD_REPUTATION_CHECK_ENABLED ?? 'false',
+      `${context}: Gold reputation checks must default to false`,
     );
     for (const name of optional) {
       assert.equal(values[name], vars[name], `${context}: ${name}`);

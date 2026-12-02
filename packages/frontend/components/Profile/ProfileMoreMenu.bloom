@@ -1,7 +1,6 @@
 import { AddToStarterPackSheet } from "@/components/AddToStarterPackSheet"
 import { useAccountEntry } from "@/components/auth/useAccountEntry"
 import { AddToListSheet } from "@/components/Lists/AddToListSheet"
-import { ReportModal } from "@/components/report/ReportModal"
 import { setPrivacyListMembership } from "@/hooks/usePrivacyControls"
 import { type ProfileData } from "@/hooks/useProfileData"
 import { useRouter, type Href } from "@/lib/navigation/router"

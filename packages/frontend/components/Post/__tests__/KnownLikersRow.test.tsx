@@ -16,7 +16,8 @@ jest.mock('@oxy.so/bloom/agent-avatar', () => ({
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { PostUser } from '@mention/shared-types';
-import { KnownLikersRow } from '../KnownLikersRow';
+import { KnownLikersRow } from '../KnownLikersRow.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Coverage for the post-detail social-proof row.
@@ -69,7 +70,9 @@ function render(state: { likers: PostUser[]; total: number; isPending: boolean }
   mockUseKnownLikers.mockReturnValue(state);
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<KnownLikersRow postId="post-1" onPress={jest.fn()} />);
+    renderer = TestRenderer.create(
+      toElement(KnownLikersRow({ postId: 'post-1', onPress: jest.fn() })),
+    );
   });
   return renderer;
 }
