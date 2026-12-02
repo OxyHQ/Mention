@@ -706,7 +706,6 @@
     "components/Post/Attachments/ExternalEmbedPlayer.native.tsx": [41,16,10,35],
     "components/Post/Attachments/ExternalEmbedPlayer.tsx": [0,0,0,0],
     "components/Post/Attachments/ExternalEmbedPlayer.web.tsx": [5,2,3,5],
-    "components/Post/Attachments/ExternalEmbedPoster.tsx": [12,14,4,10],
     "components/Post/Attachments/HomiioCaseCard.tsx": [8,8,2,8],
     "components/Post/Attachments/PostAttachmentArticle.tsx": [4,5,1,4],
     "components/Post/Attachments/PostAttachmentEvent.tsx": [14,22,2,13],
