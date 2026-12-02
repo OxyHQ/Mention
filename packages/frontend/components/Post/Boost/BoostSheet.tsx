@@ -7,12 +7,13 @@ import { Field } from '@oxy.so/bloom/field';
 import { ListItem } from '@oxy.so/bloom/list';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Text } from '@oxy.so/bloom/typography';
-import { PeableSheetCheckout, sheetSourceFromUrl } from '@peable.to/sdk/checkout/ui';
+import type { SheetCheckoutSource } from '@peable.to/sdk/checkout/ui';
 import { useTranslation } from 'react-i18next';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { authenticatedClient, isNotFoundError } from '@/utils/api';
 import { normalizeApiError } from '@/utils/apiError';
 import { isRecord } from '@/utils/isRecord';
+import { loadPeableCheckoutUi, PeableSheetCheckout } from '@/components/payments/peableCheckoutUi';
 import { BoostControls } from './BoostControls';
 import type {
   BoostCheckoutResponse,
@@ -47,7 +48,7 @@ interface Props {
 }
 
 type Checkout = {
-  source: NonNullable<ReturnType<typeof sheetSourceFromUrl>>;
+  source: Extract<SheetCheckoutSource, { type: 'checkout_session' }>;
   amountMinor: string;
   currency: string;
 };
@@ -211,6 +212,8 @@ export default function BoostSheet({
     setRejection(undefined);
     setSubmitting(true);
     try {
+      const { sheetSourceFromUrl } = await loadPeableCheckoutUi();
+      if (signal.aborted) return;
       const { data } = await authenticatedClient.post<BoostCheckoutResponse>(
         `${endpoint}/contributions`,
         {

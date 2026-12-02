@@ -4,6 +4,7 @@ import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { PeableSheetCheckout, sheetSourceFromUrl } from '@peable.to/sdk/checkout/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import * as peableCheckoutUi from '@/components/payments/peableCheckoutUi';
 import { BoostWithdrawalSettings } from '@/components/settings/BoostWithdrawalSettings';
 import { authenticatedClient } from '@/utils/api';
 import { presentCancelableSheet } from '@/utils/sheet';
@@ -264,6 +265,23 @@ it('keeps the payer list accessible while billing review is unavailable', async 
   expect(hasCopy('promotion.checkoutUnavailable')).toBe(true);
   expect(button('promotion.continue')).toBeUndefined();
   expect(post).not.toHaveBeenCalled();
+});
+
+it('does not create a contribution when the checkout UI cannot load', async () => {
+  const load = jest
+    .spyOn(peableCheckoutUi, 'loadPeableCheckoutUi')
+    .mockRejectedValueOnce(new Error('Checkout chunk unavailable'));
+  try {
+    await renderSheet();
+    await enterAmount('5');
+    await check('promotion.declaration');
+    await check('promotion.immediateStart');
+    await act(async () => button('promotion.continue')?.props.onPress());
+    expect(post).not.toHaveBeenCalled();
+    expect(hasCopy('promotion.checkoutFailed')).toBe(true);
+  } finally {
+    load.mockRestore();
+  }
 });
 
 it('hands a valid contribution to the Plus payment sheet with the reviewed total', async () => {
