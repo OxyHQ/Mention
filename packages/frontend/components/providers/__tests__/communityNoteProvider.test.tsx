@@ -14,8 +14,9 @@ jest.mock('@/hooks/useCommunityNotes', () => ({
   useCommunityNoteHandlers: () => mockHandlers.current,
 }));
 
-import { CommunityNoteProvider } from '../CommunityNoteProvider';
+import { CommunityNoteProvider } from '../CommunityNoteProvider.bloom';
 import { useCommunityNoteHandlerContext } from '@/context/CommunityNoteHandlersContext';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 let seen: unknown = null;
 
@@ -42,11 +43,7 @@ describe('CommunityNoteProvider', () => {
     mockHandlers.current = { submitNote, rateNote };
 
     act(() => {
-      TestRenderer.create(
-        <CommunityNoteProvider>
-          <Row />
-        </CommunityNoteProvider>,
-      );
+      TestRenderer.create(toElement(CommunityNoteProvider({ children: Embed(<Row />) })));
     });
 
     expect(seen).toEqual({ submitNote, rateNote });
@@ -54,11 +51,7 @@ describe('CommunityNoteProvider', () => {
 
   it('hands down nothing when notes cannot be written here', () => {
     act(() => {
-      TestRenderer.create(
-        <CommunityNoteProvider>
-          <Row />
-        </CommunityNoteProvider>,
-      );
+      TestRenderer.create(toElement(CommunityNoteProvider({ children: Embed(<Row />) })));
     });
 
     expect(seen).toEqual({});
