@@ -289,7 +289,10 @@ function BrowseRail({
     session?.canContinue && panel.visibilityReady !== false && panel.active !== false;
   return (
     <Screen
-      scroll={showPlayer ? 'auto' : 'none'}
+      // Let the web host select document or element flow, including before
+      // playback. A bounded Screen in a document rail drops its intrinsic height.
+      scroll="auto"
+      style={{ minHeight: 0 }}
       bottomBar={showPlayer ? <WatchDock /> : undefined}
     >
       {children}

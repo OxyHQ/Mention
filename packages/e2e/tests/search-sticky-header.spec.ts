@@ -108,6 +108,45 @@ for (const width of [390, 1440]) {
   }
 }
 
+test('the search panel fills its frame when the right rail grows', async ({ page, candidate }) => {
+  await page.setViewportSize({ width: 1285, height: 913 });
+  await page.goto('/search');
+  await expect(page.getByTestId('search-page-header')).toBeVisible();
+  const rail = page.getByTestId('mention-shell-panels-context');
+  await expect(rail.locator('[data-bloom-screen-viewport="document"]')).toBeVisible();
+  await rail.getByTestId('content-panel-content').evaluate((element) => {
+    // Model a late-loading widget whose content is taller than the search screen.
+    const widget = document.createElement('div');
+    widget.style.height = '1100px';
+    widget.style.flexShrink = '0';
+    element.appendChild(widget);
+  });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight))
+    .toBeGreaterThan(120);
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 1600);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(120);
+
+  const shellPanel = page.getByTestId('mention-shell-panels-main');
+  const routePanel = page.getByTestId('mention-shell-panels-main-content');
+  const frame = routePanel.getByTestId('content-panel-border-frame');
+  await expect(frame).toBeInViewport();
+  await expect
+    .poll(async () => {
+      const [shell, surface, border] = await Promise.all(
+        [shellPanel, routePanel, frame].map((element) => element.boundingBox()),
+      );
+      if (!shell || !surface || !border) return Infinity;
+      return Math.max(
+        Math.abs(shell.y + shell.height - surface.y - surface.height),
+        Math.max(0, border.y + border.height - surface.y - surface.height),
+      );
+    })
+    .toBeLessThanOrEqual(1);
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
 test('search header stays painted within the Deck column', async ({ page, candidate }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.addInitScript(() => {
