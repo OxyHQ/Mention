@@ -69,6 +69,24 @@ public struct PostThread: Equatable {
   public var separator: Bool = true
 }
 
+/// A post's place in its author's thread (`threadPosition`): post `index` of `total`, drawn as a
+/// chip after the body ("1/3"). Post detail numbers its author's spine only when it is whole.
+public struct PostThreadPosition: Equatable {
+  public let index: Int
+  public let total: Int
+}
+
+/// The chip's text: the place, a space on each side (` 1/3 `), so the fill reaches past the digits.
+func itemThreadChip(_ p: PostThreadPosition) -> String { " \(p.index)/\(p.total) " }
+
+/// What assistive technology reads for the chip: `post.threadPosition` ("Post {index} of {total} in
+/// thread") with the place filled in.
+func itemThreadLabel(_ p: PostThreadPosition, _ template: String) -> String {
+  template
+  .replacingOccurrences(of: "{index}", with: "\(p.index)")
+  .replacingOccurrences(of: "{total}", with: "\(p.total)")
+}
+
 /// Where a feed row draws its reposter (`repostPlacement`): `full`, the line and the paired
 /// avatars; `headOnly`, a reposted reply's parent drawn first: the line, no pair; `shownAbove`, the
 /// reply itself under that parent: no line (the original is still drawn).
@@ -319,22 +337,54 @@ struct PostBody: View, Equatable {
   let onRun: (ItemRun) -> Void
   /// Post detail's focal post (PostContentText's `detail`): 17/22.
   var large: Bool = false
+  /// The post's place in its author's thread: after the runs, a no-break space and the chip
+  /// (PostItem.tsx's `trailingContent`: " 1/3 ", 11 muted on the surface, fully rounded).
+  var position: PostThreadPosition? = none
 
   var body: some View {
+    let label = String(
+      localized: "post.threadPosition",
+      defaultValue: "Post {index} of {total} in thread",
+    )
+    // The chip rides as two runs of its own after the body's: the no-break space, then the place
+    // (kind `position`, its `href` what it reads).
+    let shown = position.map {
+      p in
+      runs +
+        [
+          ItemRun(text: "\u{00A0}"),
+          ItemRun(text: itemThreadChip(p), kind: "position", href: itemThreadLabel(p, label)),
+        ]
+    } ??
+      runs
     if large {
       Text(
-        ..runs.map {
+        ..shown.map {
           r in
-          r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
+          r.kind == "position" ? Text(r.text)
+            .font("11")
+            .foregroundStyle(.muted)
+            .background(.surface)
+            .corner(.full)
+            .label(r.href) : r.kind != "" ? Text(r.text)
+            .foregroundStyle(.primary)
+            .onPress { onRun(r) } : Text(r.text)
         },
       )
       .font(.lg)
       .leading("22px")
     } else {
       Text(
-        ..runs.map {
+        ..shown.map {
           r in
-          r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
+          r.kind == "position" ? Text(r.text)
+            .font("11")
+            .foregroundStyle(.muted)
+            .background(.surface)
+            .corner(.full)
+            .label(r.href) : r.kind != "" ? Text(r.text)
+            .foregroundStyle(.primary)
+            .onPress { onRun(r) } : Text(r.text)
         },
       )
       // PostContentText's 15/20.
@@ -343,7 +393,9 @@ struct PostBody: View, Equatable {
     }
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.runs == b.runs && a.large == b.large }
+  static func == (a: Self, b: Self) -> Bool {
+    a.runs == b.runs && a.large == b.large && a.position == b.position
+  }
 }
 
 /// A link's card (Bloom's `LinkPreviewCard`): the cover, then the site, the title and the
@@ -1496,6 +1548,9 @@ public struct PostItem: View, Equatable {
   /// The feed row's data, built with the feed's rows (`postItemRow`), so a row a scroll brings in
   /// does not read its post again. Post detail and the whole body read their own.
   var prebuilt: PostItemRow? = none
+  /// The post's place in its author's thread (Post detail's `threadPosition`): a chip after the body,
+  /// which it draws even when the post has no text.
+  var threadPosition: PostThreadPosition? = none
 
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
@@ -1588,17 +1643,19 @@ public struct PostItem: View, Equatable {
           // PostHeader's children sit in one View: no gap between the title and the body.
           VStack(alignment: .leading, spacing: .none) {
             PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) })
-            if !row.runs.isEmpty {
+            if !row.runs.isEmpty || threadPosition != none {
               PostBody(
                 runs: shownRuns,
                 onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
+                position: threadPosition,
               )
             }
           }
-        } else if !closed && !row.runs.isEmpty && !detail {
+        } else if !closed && (!row.runs.isEmpty || threadPosition != none) && !detail {
           PostBody(
             runs: shownRuns,
             onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
+            position: threadPosition,
           )
         }
       }
@@ -1798,7 +1855,10 @@ public struct PostItem: View, Equatable {
         // warning open) the attachments, the actions and the block under them. The gaps are the TSX's
         // `headerToBlocksGap`: 12 after a body, 4 without one.
         let gap = row.runs.isEmpty && row.title.isEmpty ? 4.0 : 12.0
-        if !row.warning.isEmpty || !row.title.isEmpty || !row.runs.isEmpty {
+        if !row.warning.isEmpty ||
+          !row.title.isEmpty ||
+          !row.runs.isEmpty ||
+          threadPosition != none {
           VStack(alignment: .leading, spacing: .xs) {
             if !row.warning.isEmpty {
               PostWarningGate(
@@ -1810,8 +1870,13 @@ public struct PostItem: View, Equatable {
             if !closed && !row.title.isEmpty {
               PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) })
             }
-            if !closed && !row.runs.isEmpty {
-              PostBody(runs: shownRuns, onRun: { r in onLink(r.href) }, large: true)
+            if !closed && (!row.runs.isEmpty || threadPosition != none) {
+              PostBody(
+                runs: shownRuns,
+                onRun: { r in onLink(r.href) },
+                large: true,
+                position: threadPosition,
+              )
             }
           }
           .padding(.horizontal, .md)
@@ -1901,6 +1966,7 @@ public struct PostItem: View, Equatable {
       a.social == b.social &&
       a.replyBranch == b.replyBranch &&
       a.detail == b.detail &&
+      a.threadPosition == b.threadPosition &&
       a.post.engagement.quotes == b.post.engagement.quotes
   }
 }
