@@ -5,14 +5,13 @@ import {
   starterPackCardData,
 } from "@/components/StarterPackCard"
 import { EmptyState } from "@/components/common/EmptyState"
-import { useRouter, useFocusEffect } from "@/lib/navigation/router"
+import { useFocusEffect } from "@/lib/navigation/router"
 import { starterPacksService, type StarterPackSummary } from "@/services/starterPacksService"
 import { Screen } from "@oxy.so/bloom/screen"
 import { logger } from "@oxy.so/core/logger"
 import { useAuth } from "@oxy.so/services/ui/client"
 
 public struct StarterPacksScreen: Screen {
-  let router = useRouter()
   let { canUsePrivateApi } = useAuth()
   @State private var myPacks: [StarterPackSummary] = []
   @State private var loading = true
@@ -52,14 +51,17 @@ public struct StarterPacksScreen: Screen {
     illustration: "collections",
     action: {
       label: String(localized: "starterPacks.create"),
-      onPress: { router.push("/starter-packs/create") },
+      onPress: { navigate("/starter-packs/create")() },
     },
     containerStyle: { paddingVertical: 36, paddingHorizontal: 20 },
   )) : (VStack {
     for p in myPacks {
       let cardData = starterPackCardData(p)
       VStack {
-        StarterPackCard(pack: cardData, onPress: { router.push("/starter-packs/\(p._id || p.id)") })
+        StarterPackCard(
+          pack: cardData,
+          onPress: { navigate("/starter-packs/[id]", id: p._id || p.id)() },
+        )
       }
       .padding(.horizontal, .md)
       .margin(.bottom, .sm)
@@ -79,7 +81,7 @@ public struct StarterPacksScreen: Screen {
           .backLabel(String(localized: "common.back", defaultValue: "Back"))
           .toolbar(
             if canUsePrivateApi {
-              Button(Text("New")).size(.sm).onPress { router.push("/starter-packs/create") }
+              Button(Text("New")).size(.sm).onPress(navigate("/starter-packs/create"))
             },
           )
           .inPage(),

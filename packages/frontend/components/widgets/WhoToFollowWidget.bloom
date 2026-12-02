@@ -6,7 +6,6 @@ import {
 } from "@/components/ProfileCard"
 import { useCachedUserSnapshot } from "@/hooks/useCachedUser"
 import { useRecommendations } from "@/hooks/useRecommendations"
-import { useRouter } from "@/lib/navigation/router"
 import { type ProfileData } from "@/lib/recommendations"
 import * as Skeleton from "@oxy.so/bloom/skeleton"
 
@@ -17,13 +16,12 @@ private let SHOW_MORE_HEIGHT = 32
 
 public struct WhoToFollowWidget: View {
   var divider: Bool? = none
-  let router = useRouter()
 
   // Shared cache: this widget reads a small slice of the same recommendations
   // entry the explore tab and other surfaces use, so it never re-fetches per mount.
   let { recommendations, isLoading: loading } = useRecommendations()
 
-  func handleShowMore() { router.push("/explore/who-to-follow") }
+  func handleShowMore() { navigate("/explore/who-to-follow")() }
 
   let displayedUsers = recommendations[0..<MAX_DISPLAY_USERS]
 
