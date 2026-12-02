@@ -9,6 +9,9 @@ public let feedMode = EnvironmentKey("feedMode", default: FeedMode.api)
 /// What copies a text to the clipboard: the host gives Android's (React Native's `expo-clipboard`).
 public let copyText = EnvironmentKey("copyText", default: { (text: String) -> Void in })
 
+/// What shares a link: the host gives Android's chooser (React Native's `Share.share`, Bloom's `shareUrl`).
+public let shareLink = EnvironmentKey("shareLink", default: { (url: String) -> Void in })
+
 /// The header's menu button (React Native's `MentionHomeHeader`): ☰, or ✕ while the drawer is open.
 let menuGlyph: Glyph = .menuLine
 let closeGlyph: Glyph = .close

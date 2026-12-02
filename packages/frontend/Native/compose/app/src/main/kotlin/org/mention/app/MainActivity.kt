@@ -16,6 +16,7 @@ import bloom.mention.mentionnative.MentionApp
 import bloom.mention.mentionnative.copyText
 import bloom.mention.mentionnative.feedMode
 import bloom.mention.mentionnative.logoAction
+import bloom.mention.mentionnative.shareLink
 import so.oxy.bloom.ui.AppGlyphs
 import so.oxy.bloom.ui.BloomPresets
 import so.oxy.bloom.ui.BloomThemeProvider
@@ -54,6 +55,8 @@ class MainActivity : ComponentActivity() {
           logoAction.local provides (look.dark == true),
           // React Native's `Clipboard.setStringAsync`: the post menu's "Copy link".
           copyText.local provides { text: String -> copy(text) },
+          // React Native's `Share.share`: a profile's Share opens Android's chooser (Bloom's `shareUrl`).
+          shareLink.local provides { url: String -> so.oxy.bloom.ui.shareUrl(so.oxy.bloom.ui.ShareUrlInput(url = url), this) },
         ) { MentionApp() }
       }
     }

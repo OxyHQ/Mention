@@ -70,6 +70,7 @@ let composeGlyph: Glyph = .quillPen
 /// tabs, the drawer's rows and the compose action; every screen pushed over them.
 public struct MentionApp: View {
   @Environment(\.logoAction) private var logoAction
+  @Environment(\.shareLink) private var shareLink
 
   var body: some View {
     AppLayout {
@@ -124,6 +125,7 @@ public struct MentionApp: View {
             onBack: { dismiss() },
             onOpen: { id in push(Route.p(id: id)) },
             onPlace: { path in place(path) },
+            onShare: { url in shareLink(url) },
           )
           .footer { SignInBanner() }
           .replacesBottomBar()
