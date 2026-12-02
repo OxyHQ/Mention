@@ -77,6 +77,16 @@ export function startSchedulers(): void {
     logger.warn('Failed to start follower snapshot job', error);
   }
 
+  // Daily account activity summaries (leader-gated + env-gated on REDIS_URL): rolls
+  // the tracked accounts' activity per UTC day so insights reach past the 90 days
+  // of raw telemetry (#2371). Bounded per tick; timers are unref'd.
+  try {
+    const { accountActivityRollupJob } = require('../services/engagement/accountActivityRollup');
+    accountActivityRollupJob.start();
+  } catch (error) {
+    logger.warn('Failed to start account activity rollup job', error);
+  }
+
   // Paid promotions: the delivered count follows the impression ledger and a
   // finished promotion is completed. Leader-gated; a no-op while the feature is off.
   try {
@@ -266,6 +276,13 @@ export async function stopSchedulers(): Promise<void> {
     followerSnapshotJob.stop();
   } catch (error) {
     logger.warn('Failed to stop follower snapshot job', error);
+  }
+
+  try {
+    const { accountActivityRollupJob } = require('../services/engagement/accountActivityRollup');
+    accountActivityRollupJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop account activity rollup job', error);
   }
 
   try {
