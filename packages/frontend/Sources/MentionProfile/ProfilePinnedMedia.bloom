@@ -103,7 +103,7 @@ struct ProfileSong: View {
       )
       HStack(alignment: .center, spacing: .sm) {
         if let art = song.artworkUrl {
-          Image(art, "").contentFit(.cover).frame(width: "3xl", height: "3xl").corner("6")
+          Image(art).label("").contentFit(.cover).frame(width: "3xl", height: "3xl").corner("6")
         } else {
           ZStack { Icon(.music2).size(.sm).foreground(.muted) }
           .frame(width: "3xl", height: "3xl")
@@ -150,7 +150,7 @@ struct ProfilePodcast: View {
   var body: some View {
     HStack(alignment: .center, spacing: .md) {
       if let art = show.artworkUrl {
-        Image(art, "").contentFit(.cover).frame(width: "56", height: "56").corner(.md)
+        Image(art).label("").contentFit(.cover).frame(width: "56", height: "56").corner(.md)
       } else {
         ZStack { Icon(.mic2).size(.lg).foreground(.muted) }
         .frame(width: "56", height: "56")

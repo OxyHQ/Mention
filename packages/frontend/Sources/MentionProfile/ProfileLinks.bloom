@@ -11,7 +11,8 @@ struct ProfileLinkIcon: View {
   var body: some View {
     if let icon = faviconUrl {
       if !failed && !icon.isEmpty {
-        Image(icon, "")
+        Image(icon)
+        .label("")
         .contentFit(.cover)
         .frame(width: .lg, height: .lg)
         .corner(.xs)
@@ -110,13 +111,16 @@ struct ProfileLinkActions: View {
   let onDone: () -> Void
 
   var body: some View {
+    // Typed, so the Kotlin emitter knows the glyph's type inside `.leadingView`.
+    let openGlyph: Glyph = .externalLink
+    let copyGlyph: Glyph = .link
     VStack(alignment: .leading, spacing: .none) {
       GroupedSectionItem(String(localized: "common.open", defaultValue: "Open"))
-      .leadingView(Icon(.externalLink).size(.md).foreground(.muted))
+      .leadingView(Icon(openGlyph).size(.md).foreground(.muted))
       .description(url)
       .onPress { onOpen(url) }
       GroupedSectionItem(String(localized: "postActions.copyLink", defaultValue: "Copy link"))
-      .leadingView(Icon(.link).size(.md).foreground(.muted))
+      .leadingView(Icon(copyGlyph).size(.md).foreground(.muted))
       .onPress {
         onDone()
         Task { await Pasteboard.general.setString(url) }

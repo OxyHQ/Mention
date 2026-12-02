@@ -52,7 +52,8 @@ struct ProfileCommunityCard: View {
       HStack(alignment: .top, spacing: .md) {
         if let icon = community.icon {
           if !icon.isEmpty {
-            Image(icon, "")
+            Image(icon)
+            .label("")
             .contentFit(.cover)
             .frame(width: PROFILE_COMMUNITY_ICON, height: PROFILE_COMMUNITY_ICON)
             .corner(.lg)
