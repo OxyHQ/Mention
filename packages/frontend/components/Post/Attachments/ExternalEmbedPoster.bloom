@@ -1,0 +1,66 @@
+import { linkPreviewImageSources } from "@/utils/linkPreviewImage"
+import { proxyExternalUrl } from "@/utils/mediaUrls"
+import { RiPlayFill } from "@oxy.so/bloom/icons/RiPlayFill"
+import { SpinnerIcon } from "@oxy.so/bloom/loading"
+import { Image } from "expo-image"
+import { Pressable, StyleSheet, View } from "react-native"
+
+/// Shared overlay for an external embed: the thumbnail, a dim scrim, and a center
+/// play button (or a loading spinner once the player is mounting). Returns
+/// nothing once the player is active and finished loading, handing the frame to
+/// the platform-specific player surface (iframe / WebView). Platform-neutral —
+/// used by both `ExternalEmbedPlayer.web.tsx` and `.native.tsx`.
+public struct ExternalEmbedPoster: View {
+  /// Thumbnail (link-preview image) shown behind the play button.
+  var thumb: String? = none
+  /// Whether the underlying player surface has been mounted.
+  let active: Bool
+  /// Whether the active player is still loading (show a spinner over the thumb).
+  let loading: Bool
+  /// Fired when the (inactive) play button is pressed.
+  let onPressPlay: () -> Unit
+  // A remote link-preview thumbnail can 404 or fail to load even through the
+  // proxy — fall back to the plain dim scrim + play button rather than showing a
+  // broken image. The failure is kept with the URL that failed, so a new thumb
+  // is tried on its first frame (no reset pass, no frame of the old failure).
+  @State private var erroredThumb: String? = none
+  let thumbErrored = erroredThumb != none && erroredThumb == thumb
+
+  // Every rendition goes through the proxy, so expo-image still picks the one
+  // the poster's size needs.
+  let thumbSources = linkPreviewImageSources(thumb)?.map {
+    source in
+    ({ ..source, uri: proxyExternalUrl(source.uri) })
+  }
+
+  var body: some View {
+    Group {
+      if !(active && !loading) {
+        View(className: "absolute inset-0", pointerEvents: "box-none") {
+          if thumb != none && !thumb.isEmpty && !thumbErrored {
+            Image(
+              source: thumbSources,
+              style: StyleSheet.absoluteFill,
+              contentFit: "cover",
+              onError: { erroredThumb = thumb },
+            )
+          }
+          View(className: "absolute inset-0 bg-black/30")
+          Pressable(
+            onPress: active ? none : onPressPlay,
+            accessibilityRole: "button",
+            className: "flex-1 items-center justify-center",
+          ) {
+            if active {
+              SpinnerIcon(size: 36, color: "white")
+            } else {
+              View(className: "h-16 w-16 items-center justify-center rounded-full bg-black/60") {
+                RiPlayFill(size: "2xl", fill: "white")
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
