@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useMemo } from 'react';
-import { type ViewStyle, Platform } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import { LinkPreviewCard } from '@oxy.so/bloom/link-preview';
 import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 import { openExternalLink } from '@/utils/openExternalLink';
@@ -32,9 +32,6 @@ interface PostAttachmentLinkProps {
 
 const defaultWidthStyle: ViewStyle = { width: 280 };
 
-const webGrabCursorStyle: ViewStyle | null =
-  Platform.OS === 'web' ? ({ cursor: 'grab' } as unknown as ViewStyle) : null;
-
 const PostAttachmentLink: React.FC<PostAttachmentLinkProps> = ({
   url,
   title,
@@ -60,7 +57,7 @@ const PostAttachmentLink: React.FC<PostAttachmentLinkProps> = ({
         void openExternalLink(url);
       }}
       coverFill={coverFill}
-      style={[defaultWidthStyle, webGrabCursorStyle, style]}
+      style={[defaultWidthStyle, style]}
     />
   );
 };

@@ -15,6 +15,8 @@ import { authenticatedClient, isNotFoundError } from '@/utils/api';
 import { normalizeApiError } from '@/utils/apiError';
 import { isRecord } from '@/utils/isRecord';
 import { loadPeableCheckoutUi, PeableSheetCheckout } from '@/components/payments/peableCheckoutUi';
+import { OXY_BOOST_TERMS_URL } from '@/constants/mentionLegal';
+import { Link } from '@/lib/navigation/router';
 import { BoostControls } from './BoostControls';
 import type {
   BoostCheckoutResponse,
@@ -95,6 +97,10 @@ export default function BoostSheet({
   const currency = details.minimum.currency;
   const amountLabel = t('promotion.amount', { currency });
   const money = new Intl.NumberFormat(i18n.language, { style: 'currency', currency });
+  const termsLabel = t('promotion.termsLink');
+  const [beforeTerms, afterTerms] = t('promotion.immediateStart', { terms: '<terms>' }).split(
+    '<terms>',
+  );
   const digits = money.resolvedOptions().maximumFractionDigits ?? 2;
   const factor = 10 ** digits;
   const minimum = Math.max(details.minimum.amount, (review?.minAmountMinorUnits ?? 0) / factor);
@@ -419,12 +425,26 @@ export default function BoostSheet({
             disabled={submitting || !!checkout}
             onCheckedChange={setPoliticalDeclaration}
           />
-          <Checkbox
-            label={t('promotion.immediateStart')}
-            checked={immediateStartAcknowledged}
-            disabled={submitting || !!checkout || !review}
-            onCheckedChange={setImmediateStartAcknowledged}
-          />
+          <View className="flex-row items-start gap-2">
+            <Checkbox
+              accessibilityLabel={t('promotion.immediateStart', { terms: termsLabel })}
+              checked={immediateStartAcknowledged}
+              disabled={submitting || !!checkout || !review}
+              onCheckedChange={setImmediateStartAcknowledged}
+            />
+            <Text className="flex-1">
+              {beforeTerms}
+              <Link
+                href={OXY_BOOST_TERMS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-primary underline"
+              >
+                {termsLabel}
+              </Link>
+              {afterTerms}
+            </Text>
+          </View>
           <Text className="text-muted-foreground">{t('promotion.recipient')}</Text>
           <Text className="text-muted-foreground">{t('promotion.commercialNotice')}</Text>
           {reviewFailed ? (

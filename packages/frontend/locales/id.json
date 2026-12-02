@@ -3761,7 +3761,8 @@
       "othersDisabled": "The author has turned off Boosts from other accounts."
     },
     "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
-    "immediateStart": "I ask Oxy to start this Boost now. I acknowledge that I will lose my 14-day right of withdrawal once the Boost has been fully delivered.",
+    "immediateStart": "Saya menerima {{terms}} dan ingin boost dimulai sekarang; saya memahami bahwa setelah diterapkan, saya kehilangan hak untuk menarik diri.",
+    "termsLink": "Ketentuan",
     "remove": "Remove Boost from this post",
     "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
     "removed": "Boost removed from this post.",
