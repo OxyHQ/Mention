@@ -12,7 +12,7 @@ import { usePostInteractions } from '@/components/Feed/postInteractions';
 import { showRepostMenu } from '@/components/Feed/showRepostMenu';
 import { FollowButton } from '@/components/FollowButton';
 import PostActions from '@/components/Post/PostActions';
-import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
+import { CompactReplyComposer } from '@/components/Post/LazyCompactReplyComposer';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Link, useRouter } from '@/lib/navigation/router';
