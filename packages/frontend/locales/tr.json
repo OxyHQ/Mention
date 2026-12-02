@@ -3659,6 +3659,7 @@
       "withOxy": "Oxy ile giriş yap"
     },
     "banner": {
+      "continueWithOxy": "Oxy ile devam et",
       "createAccount": "Hesap oluştur",
       "signIn": "Giriş yap",
       "title": "Neler olduğunu kaçırma",

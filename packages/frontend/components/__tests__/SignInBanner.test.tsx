@@ -1,7 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { SignInBanner } from '../SignInBanner';
 
-const mockCreateAccount = jest.fn();
+const mockSignInAccount = jest.fn();
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@oxy.so/bloom/bottom-promo', () => ({ BottomPromo: 'BottomPromo' }));
@@ -9,10 +9,10 @@ jest.mock('@/components/auth/SignupLegalNotice', () => ({
   SignupLegalNotice: 'SignupLegalNotice',
 }));
 jest.mock('@/components/auth/useAccountEntry', () => ({
-  useAccountEntry: () => ({ createAccount: mockCreateAccount }),
+  useAccountEntry: () => ({ signInAccount: mockSignInAccount }),
 }));
 
-it('uses the single-action promo to open account creation', () => {
+it('opens Oxy sign-in from the single-action promo', () => {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(<SignInBanner />);
@@ -20,8 +20,7 @@ it('uses the single-action promo to open account creation', () => {
   const promo = tree.root.findByType('BottomPromo' as never);
   expect(promo.props.testID).toBe('sign-in-banner');
   expect(promo.props.title).toBe('auth.banner.title');
-  expect(promo.props.actionLabel).toBe('auth.banner.createAccount');
-  // The legal notice is part of the description, so sign-up always carries it.
+  expect(promo.props.actionLabel).toBe('auth.banner.continueWithOxy');
   let description!: TestRenderer.ReactTestRenderer;
   act(() => {
     description = TestRenderer.create(promo.props.description);
@@ -29,6 +28,6 @@ it('uses the single-action promo to open account creation', () => {
   expect(description.root.findAllByType('SignupLegalNotice' as never)).toHaveLength(1);
   act(() => description.unmount());
   act(() => promo.props.onAction());
-  expect(mockCreateAccount).toHaveBeenCalledTimes(1);
+  expect(mockSignInAccount).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
 });

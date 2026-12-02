@@ -3693,6 +3693,7 @@
       "withOxy": "Iniciar sessão com Oxy"
     },
     "banner": {
+      "continueWithOxy": "Continuar com a Oxy",
       "createAccount": "Criar conta",
       "signIn": "Iniciar sessão",
       "title": "Não percas o que se passa",
