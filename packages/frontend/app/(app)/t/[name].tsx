@@ -25,7 +25,7 @@ import { SEO } from '@/components/SEO';
 import { TopicInlineWidgets } from '@/components/topic/LazyTopicWidgets';
 import { WEB_BASE_URL } from '@/config';
 import { useTrendItemMenu } from '@/hooks/useTrendItemMenu';
-import { ReportModal } from '@/components/report/ReportModal';
+import { ReportModal } from '@/components/report/ReportModal.bloom';
 import { reportService } from '@/services/reportService';
 import { presentSheet } from '@/utils/sheet';
 import { trendingService } from '@/services/trendingService';
@@ -35,6 +35,7 @@ import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { shareLink } from '@/utils/shareLink';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   category: {
@@ -159,28 +160,30 @@ export default function TrendScreen() {
 
   // Reporting a trend stores it for Mention's moderators (`reportedType: 'trend'`).
   const reportTopic = () => {
-    void presentSheet((surface) => (
-      <ReportModal
-        visible={true}
-        onClose={() => surface.dismiss()}
-        onSubmit={async (categories, details) => {
-          surface.dismiss();
-          const success = await reportService.reportTrend(term, categories, details);
-          if (success) {
-            toast(
-              t('report.thankYou', {
-                defaultValue: 'Thank you for helping keep our community safe.',
-              }),
-              { type: 'success' },
-            );
-          } else {
-            toast(t('report.failed', { defaultValue: 'Failed to submit report.' }), {
-              type: 'error',
-            });
-          }
-        }}
-      />
-    ));
+    void presentSheet((surface) =>
+      toElement(
+        ReportModal({
+          visible: true,
+          onClose: () => surface.dismiss(),
+          onSubmit: async (categories, details) => {
+            surface.dismiss();
+            const success = await reportService.reportTrend(term, categories, details);
+            if (success) {
+              toast(
+                t('report.thankYou', {
+                  defaultValue: 'Thank you for helping keep our community safe.',
+                }),
+                { type: 'success' },
+              );
+            } else {
+              toast(t('report.failed', { defaultValue: 'Failed to submit report.' }), {
+                type: 'error',
+              });
+            }
+          },
+        }),
+      ),
+    );
   };
 
   const headerActions = (

@@ -28,7 +28,14 @@ import { useJobVocabulary } from '@/utils/jobVocabulary';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 const ReportModal = lazy(() =>
-  import('@/components/report/ReportModal').then((m) => ({ default: m.ReportModal })),
+  import('@/components/report/ReportModal.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ReportModal> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ReportModal>[number]>,
+    ) =>
+      toElement((m.ReportModal as (...args: unknown[]) => ReturnType<typeof m.ReportModal>)(props)),
+  })),
 );
 
 const WORKPLACE_LABELS: Record<string, string> = {
