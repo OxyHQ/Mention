@@ -31,7 +31,7 @@ import type {
   ModuleParamProperty,
 } from '@mention/shared-types';
 
-import { Slider } from '@oxy.so/bloom/slider';
+import { Slider } from '@/components/common/LazySlider';
 import { Switch } from '@oxy.so/bloom/switch';
 import { Field } from '@oxy.so/bloom/field';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';

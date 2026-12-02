@@ -2,7 +2,7 @@ import { SignInEmptyState } from '@/components/common/SignInEmptyState';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import { Slider } from '@oxy.so/bloom/slider';
+import { Slider } from '@/components/common/LazySlider';
 import { DEFAULT_FEED_SETTINGS, useFeedSettings, type FeedSettings } from '@/hooks/useFeedSettings';
 import { confirmDialog } from '@/utils/alerts';
 import { Button } from '@oxy.so/bloom/button';

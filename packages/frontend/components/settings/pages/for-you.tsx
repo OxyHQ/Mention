@@ -14,7 +14,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
 
-import { Slider } from '@oxy.so/bloom/slider';
+import { Slider } from '@/components/common/LazySlider';
 import { useForYouTuning } from '@/hooks/useForYouTuning';
 import { resolveTuning, updateTuning } from '@/utils/forYouTuning';
 

@@ -1,3 +1,4 @@
+import { preloadSlider } from '@/components/common/LazySlider';
 import { MentionSettingsContext } from '@/context/MentionSettingsContext';
 import { useDialogControl } from '@oxy.so/bloom/dialog';
 import { useRouter, type Href } from '@/lib/navigation/router';
@@ -21,7 +22,10 @@ import {
 // The dialog and its pages load on the first open request, not at startup:
 // this provider wraps the whole app, and the dialog is never visible before
 // someone asks for it.
-const MentionSettingsModal = lazy(() => import('./MentionSettingsModal'));
+// The slider two of its pages draw is its own chunk, fetched alongside.
+const MentionSettingsModal = lazy(() =>
+  Promise.all([import('./MentionSettingsModal'), preloadSlider()]).then(([module]) => module),
+);
 
 export { SETTINGS_PAGE_IDS, settingsPageFromRoute };
 
