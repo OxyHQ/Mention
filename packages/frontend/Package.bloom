@@ -8,6 +8,10 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionSettings"]),
+    // `MentionSettings`: the reader's own settings (`ThreadPreferencesStore.shared`, an
+    // `@Observable` store) and their types, pure Bloom for the web and Android;
+    // `hooks/useThreadPreferences.ts` is its TS facade.
+    .module("MentionSettings"),
   ]
 )
