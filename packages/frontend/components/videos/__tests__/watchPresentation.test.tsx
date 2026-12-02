@@ -9,12 +9,9 @@ import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import { FollowButton } from '@/components/FollowButton';
 import { Link } from '@/lib/navigation/router';
 import { VideoPreviewCard, VideoPreviewGrid, VideoPreviewSkeleton } from '../VideoPreviewCard';
-import {
-  VideoRecommendations,
-  VideoSuggestions,
-  usePublishVideoSuggestions,
-} from '../VideoSuggestions';
-import { WatchVideoDetails, WatchVideoRail, usePublishWatchDetails } from '../WatchVideoDetails';
+import { VideoRecommendations, VideoSuggestions } from '../VideoSuggestions';
+import { WatchVideoDetails, WatchVideoRail } from '../WatchVideoDetails';
+import { usePublishVideoSuggestions, usePublishWatchDetails } from '../videoContextRailState';
 import { watchVideo } from '../watchVideo';
 
 const mockCommands = {
