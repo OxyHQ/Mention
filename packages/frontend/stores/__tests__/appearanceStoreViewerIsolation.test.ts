@@ -1,6 +1,7 @@
 const mockPut = jest.fn();
 const mockInvalidateQueries = jest.fn();
 const mockFetchViewerSettings = jest.fn();
+const mockIsUnauthorized = jest.fn((_error: unknown) => false);
 
 jest.mock('@/utils/api', () => ({
   api: {
@@ -9,7 +10,7 @@ jest.mock('@/utils/api', () => ({
   publicApi: {
     get: jest.fn(),
   },
-  isUnauthorizedError: () => false,
+  isUnauthorizedError: (error: unknown) => mockIsUnauthorized(error),
 }));
 
 jest.mock('@/lib/queryClient', () => ({
@@ -101,5 +102,19 @@ describe('appearanceStore viewer isolation', () => {
     await requestA;
     expect(useAppearanceStore.getState().mySettings?.oxyUserId).toBe('viewer-b');
     expect(mockInvalidateQueries).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a failed read, but not the end of the session', async () => {
+    mockFetchViewerSettings.mockRejectedValueOnce(new Error('offline'));
+    await useAppearanceStore.getState().loadMySettings('viewer-a');
+    expect(useAppearanceStore.getState().error).toBe('offline');
+    expect(useAppearanceStore.getState().loading).toBe(false);
+
+    // A 401 is the session ending, which the store leaves to the sign-out, not an error to show.
+    mockIsUnauthorized.mockReturnValueOnce(true);
+    mockFetchViewerSettings.mockRejectedValueOnce(new Error('unauthorized'));
+    await useAppearanceStore.getState().loadMySettings('viewer-a');
+    expect(useAppearanceStore.getState().error).toBeNull();
+    expect(useAppearanceStore.getState().loading).toBe(false);
   });
 });
