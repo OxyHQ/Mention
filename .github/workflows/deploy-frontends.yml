@@ -38,7 +38,11 @@ on:
     branches: [main]
   # The safety net (release-reconcile.sh): main's head, proven by CI and still
   # not released 30 minutes after it landed, because both events above fell
-  # through (a lagging run index, late or lost workflow_run events).
+  # through (a lagging run index, late or lost workflow_run events). It obeys
+  # everything a release obeys: OXY_1519_ROLLOUT_HOLD, the `production`
+  # environment and the release concurrency lane, and it promotes through the
+  # same deploy-frontend job. The repo variable MENTION_RELEASE_RECONCILE_OFF=true
+  # switches off this trigger alone.
   schedule:
     - cron: '11,31,51 * * * *'
 
@@ -68,7 +72,8 @@ jobs:
     if: >-
       vars.OXY_1519_ROLLOUT_HOLD != 'true' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-       (github.event_name == 'schedule' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+        vars.MENTION_RELEASE_RECONCILE_OFF != 'true') ||
        ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.head_sha == github.sha &&

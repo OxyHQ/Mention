@@ -25,6 +25,10 @@ so a late one is skipped once main has moved. When main's head is still not the
 `deployed/frontend` marker 30 minutes after it landed, no Deploy Frontends run
 is in flight, and the head passed CI in the merge queue or on push, the
 scheduled run releases it. It releases nothing unproven, and an API error is red.
+It goes through the same jobs as every release, so `OXY_1519_ROLLOUT_HOLD`, the
+`production` environment and the release concurrency lane all hold it. To switch
+off the scheduled net alone, set the repository variable
+`MENTION_RELEASE_RECONCILE_OFF` to `true`.
 
 CI answers the same question (`merge-queue-verified.sh`) on every push to main.
 A queue-verified push runs only the bundle baseline that queue entries restore
