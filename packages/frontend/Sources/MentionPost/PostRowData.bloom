@@ -70,6 +70,8 @@ struct ItemLink: Equatable {
   var sources: [String] = []
   /// The title is the document's own (not the address standing in for one).
   var titled: Bool = false
+  /// The document's byline (`documentByline`): its authors' names, joined; empty when it names none.
+  var author: String = ""
 }
 
 /// A picture, a GIF or a video below the text.
@@ -261,6 +263,7 @@ func itemLink(_ url: String, _ document: Document?, sources: [String]) -> ItemLi
     image: document?.imageUrl,
     sources: sources,
     titled: !(document?.title ?? "").isEmpty,
+    author: (document?.authors ?? []).map { $0.name }.filter { !$0.isEmpty }.joined(", "),
   )
 }
 
