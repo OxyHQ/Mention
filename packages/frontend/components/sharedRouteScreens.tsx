@@ -1,3 +1,4 @@
+import { preloadTagField } from '@/components/common/tagFieldLoader';
 import { DetailSkeleton, FormSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { lazy, Suspense, type ComponentProps } from 'react';
 import type { ProfileShopProps } from './Commerce/ProfileShop';
@@ -48,8 +49,9 @@ const OperatedAccountSettingsScreen = lazy(() =>
 const ProfileShop = lazy(() =>
   import('./Commerce/ProfileShop').then((module) => ({ default: module.ProfileShop })),
 );
+// The tag field the job form draws is its own chunk, fetched alongside.
 const JobFormFields = lazy(() =>
-  import('./Jobs/JobFormFields.bloom').then((module) => ({
+  Promise.all([import('./Jobs/JobFormFields.bloom'), preloadTagField()]).then(([module]) => ({
     default: (
       props: Parameters<typeof module.JobFormFields> extends []
         ? Record<string, never>
