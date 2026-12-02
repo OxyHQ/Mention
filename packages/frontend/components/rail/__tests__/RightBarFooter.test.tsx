@@ -56,9 +56,9 @@ it('opens each page at its address', () => {
   const tree = render();
   for (const [label, url] of [
     ['About', 'https://oxy.so/mention'],
-    ['Terms of Service', 'https://oxy.so/transparency/legal/mention-terms/'],
-    ['Privacy Policy', 'https://oxy.so/transparency/legal/mention-privacy/'],
-    ['Oxy Terms', 'https://oxy.so/company/transparency/policies/terms-of-service'],
+    ['Terms of Service', 'https://oxy.so/transparency/legal/terms/#section-24'],
+    ['Privacy Policy', 'https://oxy.so/transparency/legal/privacy/#section-11'],
+    ['Oxy Terms', 'https://oxy.so/transparency/legal/terms/'],
     ['Cookies', 'https://oxy.so/company/transparency/policies/cookies'],
     ['Oxy', 'https://oxy.so/'],
     ['CrowdSource', 'https://crowdsource.oxy.so/'],
