@@ -9,6 +9,7 @@ import {
   getEngagementRatios,
   getWeeklySummary,
 } from '../controllers/statistics.controller';
+import { getAccountActivity } from '../controllers/statisticsActivity.controller';
 import { postViewRateLimiter, statisticsRateLimiter } from '../middleware/security';
 
 const router = express.Router();
@@ -26,6 +27,9 @@ router.use(statisticsRateLimiter);
 // All routes on THIS router require authentication (handled by the oxy.auth()
 // gate applied to the authenticated API group in appRoutes.ts).
 router.get('/user', getUserStatistics);
+// What happened to the account's posts inside a window, by event date (max 90
+// days: the feed telemetry it reads is kept that long).
+router.get('/user/activity', getAccountActivity);
 router.get('/post/:postId', getPostInsights);
 // Instance-wide aggregates (the NodeInfo figures), served from their caches.
 router.get('/platform', getPlatformStatistics);

@@ -1,12 +1,13 @@
 import type { Response } from 'express';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { getBaseLanguage, getPrimaryLanguage } from '@oxy.so/core';
-import { and, asc, desc, eq, gte, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { PostVisibility } from '@mention/shared-types';
 import { qualified } from '@oxy.so/db';
 import { getDb, type Transaction } from '../db/postgres';
 import { posts } from '../db/schema/posts';
+import { FEED_INTERACTION_RETENTION_DAYS, feedInteractions } from '../db/schema/feeds';
 import { postAuthorships, postContentVariants } from '../db/schema/postContent';
 import { userSettings } from '../db/schema/userProfile';
 import { logger } from '../utils/logger';
@@ -457,7 +458,7 @@ type StatisticsSubject =
  * be wrong about who may read a private dashboard — so the accurate status is
  * deliberately the thing given up.
  */
-async function resolveStatisticsSubject(req: AuthRequest): Promise<StatisticsSubject> {
+export async function resolveStatisticsSubject(req: AuthRequest): Promise<StatisticsSubject> {
   const callerId = req.user?.id;
   if (!callerId) {
     return { ok: false, status: 401, message: 'Unauthorized' };
@@ -701,6 +702,26 @@ export const getPostInsights = async (req: AuthRequest, res: Response) => {
       return row;
     });
 
+    // Distinct signed-in viewers who got the post in a feed, from the feed
+    // telemetry (kept 90 days, so this is the last 90 days, not the lifetime).
+    // The author's own impressions are recorded too and are excluded. One probe
+    // of `feed_interactions_post_event_idx`; only the count leaves the query.
+    const uniqueViewers = await withStatisticsTimeout(async (tx) => {
+      const [row] = await tx
+        .select({
+          viewers: sql<number>`count(distinct ${feedInteractions.userId})`.mapWith(Number),
+        })
+        .from(feedInteractions)
+        .where(
+          and(
+            eq(feedInteractions.postUri, post.id),
+            eq(feedInteractions.event, 'impression'),
+            post.oxyUserId ? ne(feedInteractions.userId, post.oxyUserId) : undefined,
+          ),
+        );
+      return row?.viewers ?? 0;
+    });
+
     // Calculate engagement metrics. The counters are `NOT NULL DEFAULT 0`
     // columns, so no fallback for missing stats is needed.
     const totalInteractions =
@@ -721,11 +742,12 @@ export const getPostInsights = async (req: AuthRequest, res: Response) => {
       engagement: {
         totalInteractions,
         engagementRate: parseFloat(engagementRate.toFixed(2)),
-        // Reach is the measured view counter. Mention does not currently retain
-        // a durable lifetime unique-viewer set, so that metric is explicit null
-        // rather than a fabricated estimate.
-        reach: post.viewsCount,
-        uniqueViewers: null,
+        // Distinct signed-in feed viewers over the telemetry kept (the last
+        // `reachWindowDays`), excluding the author. `reach` used to mirror
+        // `views`; it now carries the same measured number as `uniqueViewers`.
+        reach: uniqueViewers,
+        uniqueViewers,
+        reachWindowDays: FEED_INTERACTION_RETENTION_DAYS,
       },
       breakdown: {
         likedBy: post.likesCount,
