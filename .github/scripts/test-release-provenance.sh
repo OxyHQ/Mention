@@ -22,6 +22,12 @@ path="${@: -1}"
 case "$path" in
   *"/actions/workflows/ci.yml/runs?"*) file="$FIXTURES/runs.json" ;;
   *"/actions/runs/"*"/jobs?"*) id="${path#*/actions/runs/}"; file="$FIXTURES/jobs-${id%%/*}.json" ;;
+  *"/actions/runs?"*)
+    # The unfiltered list of the newest runs; page 1 only.
+    [[ -f "$FIXTURES/fail-recent" ]] && { echo "HTTP 502" >&2; exit 1; }
+    case "$path" in *"page=1") ;; *) echo '{"workflow_runs":[]}'; exit 0 ;; esac
+    file="$FIXTURES/recent.json"
+    [[ -f "$file" ]] || { echo '{"workflow_runs":[]}'; exit 0; } ;;
   *) echo "unexpected gh call: $*" >&2; exit 2 ;;
 esac
 [[ -f "$FIXTURES/fail" ]] && { echo "HTTP 502" >&2; exit 1; }
@@ -66,6 +72,16 @@ fixture api-down '{"workflow_runs":[]}'
 touch "$work/api-down/fail"
 # The run list answers, the jobs call fails: must still be red.
 fixture jobs-down "{\"workflow_runs\":[$(run_json 18 merge_group success)]}"
+# The filtered index lags (answers empty) while the newest-runs list already
+# holds the green merge_group run: verified (2026-12-02, two releases lost).
+fixture stale-index '{"workflow_runs":[]}' 22 "$(jobs_json success)"
+printf '{"workflow_runs":[%s,%s]}' "$(run_json 23 push success)" "$(run_json 22 merge_group success)" >"$work/stale-index/recent.json"
+# The newest runs hold only another commit's queue run: not verified.
+fixture stale-index-other-sha '{"workflow_runs":[]}' 24 "$(jobs_json success)"
+printf '{"workflow_runs":[%s]}' "$(run_json 24 merge_group success OxyHQ/Mention .github/workflows/ci.yml fedcba9876543210fedcba9876543210fedcba98)" >"$work/stale-index-other-sha/recent.json"
+# The index answers empty and the newest-runs read fails: red, not "no".
+fixture recent-down '{"workflow_runs":[]}'
+touch "$work/recent-down/fail-recent"
 
 # Prints "<exit> <outputs>".
 run() {
@@ -75,7 +91,7 @@ run() {
   : >"$output_file"
   local status=0
   env -i PATH="$work/bin:$PATH" FIXTURES="$work/$name" GITHUB_OUTPUT="$output_file" \
-    GITHUB_REPOSITORY=OxyHQ/Mention DEPLOY_SHA="$sha" "$@" bash "$script" >/dev/null 2>&1 || status=$?
+    GITHUB_REPOSITORY=OxyHQ/Mention DEPLOY_SHA="$sha" MERGE_QUEUE_RETRY_DELAY=0 "$@" bash "$script" >/dev/null 2>&1 || status=$?
   echo "$status $(tr '\n' ' ' <"$output_file")"
 }
 
@@ -122,7 +138,7 @@ run_predicate() {
   local name="$1" output_file="$work/output" status=0 stdout
   : >"$output_file"
   stdout="$(env -i PATH="$work/bin:$PATH" FIXTURES="$work/$name" GITHUB_OUTPUT="$output_file" \
-    GITHUB_REPOSITORY=OxyHQ/Mention DEPLOY_SHA="$sha" bash "$predicate" 2>/dev/null)" || status=$?
+    GITHUB_REPOSITORY=OxyHQ/Mention DEPLOY_SHA="$sha" MERGE_QUEUE_RETRY_DELAY=0 bash "$predicate" 2>/dev/null)" || status=$?
   echo "$status [$stdout] $(tr '\n' ' ' <"$output_file")"
 }
 expect 'predicate-verified' '0 [11] verified=true ' "$(run_predicate verified)"
@@ -130,6 +146,14 @@ expect 'predicate-none' '0 [] verified=false ' "$(run_predicate none)"
 expect 'predicate-red-gate' '0 [] verified=false ' "$(run_predicate red-gate)"
 expect 'predicate-api-down' '1 [] ' "$(run_predicate api-down)"
 expect 'predicate-jobs-down' '1 [] ' "$(run_predicate jobs-down)"
+
+# A lagging filtered index is checked against the newest runs.
+expect 'stale-index-push-releases' '0 release=true ' "$(run stale-index "${push[@]}")"
+expect 'stale-index-fallback-skips' '0 release=false ' "$(run stale-index "${fallback[@]}")"
+expect 'predicate-stale-index' '0 [22] verified=true ' "$(run_predicate stale-index)"
+expect 'predicate-stale-index-other-sha' '0 [] verified=false ' "$(run_predicate stale-index-other-sha)"
+expect 'predicate-recent-down' '1 [] ' "$(run_predicate recent-down)"
+expect 'recent-down-push-fails' '1 ' "$(run recent-down "${push[@]}")"
 
 if [[ "$failures" -gt 0 ]]; then
   echo "$failures release-provenance case(s) failed" >&2

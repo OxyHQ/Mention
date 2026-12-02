@@ -23,6 +23,8 @@
 # Inputs: DEPLOY_SHA, GITHUB_REPOSITORY, GH_TOKEN (needs `actions: read`).
 
 set -euo pipefail
+# An API failure inside a $(...) below must still stop the script.
+shopt -s inherit_errexit
 
 : "${DEPLOY_SHA:?DEPLOY_SHA is required}"
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
@@ -35,46 +37,84 @@ if [[ ! "$DEPLOY_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then
   exit 1
 fi
 
-# Every successful merge_group run of ci.yml for exactly this SHA. The workflow
-# is addressed by FILE, not by the display name "CI", so a second workflow that
-# happens to be called CI cannot vouch for a commit.
-candidate_runs="$(
-  gh api --paginate \
-    "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$DEPLOY_SHA&event=merge_group&per_page=100" |
-    jq -r \
-      --arg sha "$DEPLOY_SHA" \
-      --arg repo "$GITHUB_REPOSITORY" \
-      --arg path "$ci_workflow_path" \
-      '.workflow_runs[]
-        | select(.head_sha == $sha
-            and .event == "merge_group"
-            # `cancelled` too: the Seldon race cancels a losing lane, which makes
-            # the run conclude `cancelled` with CI complete green. `failure`
-            # too: a Seldon lane that failed on the house network is rescued
-            # by a hosted rerun (the `-rescue` jobs), and the failed lane makes
-            # the run conclude `failure`. The CI complete check below is what
-            # vouches, for any of the three.
-            and (.conclusion == "success" or .conclusion == "cancelled" or .conclusion == "failure")
-            and .head_repository.full_name == $repo
-            and (.path == $path or (.path | startswith($path + "@"))))
-        | .id'
-)"
+# Which runs may vouch: a merge_group run of ci.yml for exactly this SHA, in
+# this repository. The workflow is addressed by FILE, not by the display name
+# "CI", so a second workflow that happens to be called CI cannot vouch for a
+# commit.
+#
+# `cancelled` too: the Seldon race cancels a losing lane, which makes the run
+# conclude `cancelled` with CI complete green. `failure` too: a Seldon lane
+# that failed on the house network is rescued by a hosted rerun (the `-rescue`
+# jobs), and the failed lane makes the run conclude `failure`. The CI complete
+# check below is what vouches, for any of the three.
+candidate_filter='.workflow_runs[]
+  | select(.head_sha == $sha
+      and .event == "merge_group"
+      and (.conclusion == "success" or .conclusion == "cancelled" or .conclusion == "failure")
+      and .head_repository.full_name == $repo
+      and (.path == $path or (.path | startswith($path + "@"))))
+  | .id'
 
-verified_run=
-for run_id in $candidate_runs; do
-  # The run's own conclusion is not trusted alone: `CI complete` is the job
-  # branch protection requires, and it is the one that asserts every other job
-  # ran on the path its event demands. Its latest attempt must be green.
-  #
-  # Fetched into a variable first, so an API failure trips `set -e` here instead
-  # of reading as "not green" inside the `if` below.
-  jobs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100")"
-  if jq -e -s --arg job "$required_job" \
-    '[.[].jobs[] | select(.name == $job and .conclusion == "success")] | length > 0' <<<"$jobs" >/dev/null; then
-    verified_run="$run_id"
-    break
-  fi
-done
+# How many pages (of 100) of the newest runs the unfiltered read scans, and how
+# long to wait before asking a second time.
+recent_pages="${MERGE_QUEUE_RECENT_PAGES:-3}"
+retry_delay="${MERGE_QUEUE_RETRY_DELAY:-30}"
+
+# Prints the id of the first candidate whose latest `CI complete` is green.
+# The run's own conclusion is not trusted alone: `CI complete` is the job
+# branch protection requires, and it is the one that asserts every other job
+# ran on the path its event demands. Its latest attempt must be green.
+#
+# Each API answer is fetched into a variable first, so an API failure trips
+# `set -e` (the function runs in the caller's shell, never in a pipeline)
+# instead of reading as "not green" or "no candidates".
+first_green() {
+  local run_id jobs
+  for run_id in "$@"; do
+    jobs="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?filter=latest&per_page=100")"
+    if jq -e -s --arg job "$required_job" \
+      '[.[].jobs[] | select(.name == $job and .conclusion == "success")] | length > 0' <<<"$jobs" >/dev/null; then
+      echo "$run_id"
+      return 0
+    fi
+  done
+}
+
+candidates() {
+  jq -r --arg sha "$DEPLOY_SHA" --arg repo "$GITHUB_REPOSITORY" --arg path "$ci_workflow_path" "$candidate_filter"
+}
+
+# The filtered run list (`?head_sha=&event=`) is served from an index that can
+# lag the runs by many minutes: on 2026-12-02 it answered empty for two
+# queue-merged commits whose green merge_group runs had finished 13 and 30
+# minutes earlier, so their pushes released nothing and production stayed
+# behind main. The unfiltered list of the newest runs did not lag. So a "no"
+# from the index is checked against the newest runs, and then asked once more
+# after a short wait, before it counts as "not verified".
+verify() {
+  local answer page ids found
+  answer="$(gh api --paginate \
+    "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$DEPLOY_SHA&event=merge_group&per_page=100")"
+  ids="$(candidates <<<"$answer")"
+  # shellcheck disable=SC2086 # run ids are integers
+  found="$(first_green $ids)"
+  [[ -n "$found" ]] && { echo "$found"; return 0; }
+  for ((page = 1; page <= recent_pages; page++)); do
+    answer="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?per_page=100&page=$page")"
+    ids="$(candidates <<<"$answer")"
+    # shellcheck disable=SC2086
+    found="$(first_green $ids)"
+    [[ -n "$found" ]] && { echo "$found"; return 0; }
+    [[ "$(jq '.workflow_runs | length' <<<"$answer")" -lt 100 ]] && break
+  done
+  return 0
+}
+
+verified_run="$(verify)"
+if [[ -z "$verified_run" && "$retry_delay" != 0 ]]; then
+  sleep "$retry_delay"
+  verified_run="$(verify)"
+fi
 
 if [[ -n "$verified_run" ]]; then
   echo "Merge-queue verified: CI run $verified_run tested $DEPLOY_SHA in merge_group and '$required_job' passed." >&2
