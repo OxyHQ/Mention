@@ -7,6 +7,7 @@ import { EdgeScrim } from '@oxy.so/bloom/page-header';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Text } from '@oxy.so/bloom/typography';
+import { SignupLegalNotice } from '@/components/auth/SignupLegalNotice';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
 
 /** Height of the fade that rises above the solid block. Matches Bloom's BottomPromo. */
@@ -37,7 +38,7 @@ export const SignInBanner = memo(function SignInBanner() {
       <View
         style={{
           backgroundColor: fill,
-          gap: 16,
+          gap: 8,
           paddingHorizontal: SIDE_PADDING,
           paddingBottom: Math.max(MIN_BOTTOM_PADDING, safeAreaBottom),
         }}
@@ -46,14 +47,9 @@ export const SignInBanner = memo(function SignInBanner() {
           <Text variant="title-2-bold" style={{ textAlign: 'center', color: theme.colors.text }}>
             {t('auth.banner.title')}
           </Text>
-          <Text
-            variant="body-regular"
-            style={{ textAlign: 'center', color: theme.colors.textSecondary }}
-          >
-            {t('auth.banner.subtitle')}
-          </Text>
+          <SignupLegalNotice />
         </View>
-        <View style={{ gap: 8 }}>
+        <View style={{ gap: 4 }}>
           <Button
             testID="sign-in-banner-create-account"
             appearance="solid"

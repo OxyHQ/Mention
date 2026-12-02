@@ -1242,6 +1242,7 @@
     "signOut": "Выйти",
     "signOutMessage": "Вы уверены, что хотите выйти?",
     "aboutMention": {
+      "legal": "Правовая информация",
       "version": "Версия {{version}}",
       "build": "Сборка",
       "buildVersion": "Информация о сборке недоступна",
@@ -1617,6 +1618,10 @@
     "liveBadge": "ЭФИР"
   },
   "common": {
+    "legal": {
+      "terms": "Условия использования",
+      "privacy": "Политика конфиденциальности"
+    },
     "remove": "Удалить",
     "tryAgain": "Попробовать снова",
     "loadMore": "Загрузить ещё",
@@ -1790,8 +1795,7 @@
   },
   "rightBar": {
     "about": "О нас",
-    "privacy": "Конфиденциальность",
-    "terms": "Условия",
+    "oxyTerms": "Условия Oxy",
     "cookies": "Cookie"
   },
   "agora": {
@@ -3694,6 +3698,9 @@
     "placeholder": "Поиск по Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "При регистрации вы принимаете документы Mention «{{terms}}» и «{{privacy}}»."
+    },
     "signIn": {
       "createAccount": "Создать аккаунт",
       "valueProp": "Подписывайтесь на людей в Mention и по всему федиверсу с одного аккаунта.",
@@ -3704,8 +3711,7 @@
     "banner": {
       "createAccount": "Создать аккаунт",
       "signIn": "Вход",
-      "title": "Не пропустите, что происходит",
-      "subtitle": "В Mention узнают первыми."
+      "title": "Не пропустите, что происходит"
     }
   },
   "welcome": {

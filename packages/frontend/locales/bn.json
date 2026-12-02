@@ -1202,6 +1202,7 @@
     "signOut": "সাইন আউট",
     "signOutMessage": "আপনি কি নিশ্চিতভাবে সাইন আউট করতে চান?",
     "aboutMention": {
+      "legal": "আইনি তথ্য",
       "version": "সংস্করণ {{version}}",
       "build": "বিল্ড",
       "buildVersion": "বিল্ড তথ্য পাওয়া যায়নি",
@@ -1577,6 +1578,10 @@
     "liveBadge": "লাইভ"
   },
   "common": {
+    "legal": {
+      "terms": "পরিষেবার শর্তাবলি",
+      "privacy": "গোপনীয়তা নীতি"
+    },
     "remove": "সরান",
     "tryAgain": "আবার চেষ্টা করুন",
     "loadMore": "আরও লোড করুন",
@@ -1750,8 +1755,7 @@
   },
   "rightBar": {
     "about": "সম্পর্কে",
-    "privacy": "গোপনীয়তা",
-    "terms": "শর্তাবলি",
+    "oxyTerms": "Oxy-এর শর্তাবলি",
     "cookies": "কুকি"
   },
   "agora": {
@@ -3626,6 +3630,9 @@
     "placeholder": "Mention-এ খুঁজুন"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "সাইন আপ করলে আপনি Mention-এর {{terms}} ও {{privacy}} মেনে নিচ্ছেন।"
+    },
     "signIn": {
       "createAccount": "অ্যাকাউন্ট তৈরি করুন",
       "valueProp": "একটি অ্যাকাউন্ট দিয়েই Mention ও পুরো ফেডিভার্সের মানুষদের অনুসরণ করুন।",
@@ -3636,8 +3643,7 @@
     "banner": {
       "createAccount": "অ্যাকাউন্ট তৈরি করুন",
       "signIn": "সাইন ইন",
-      "title": "যা ঘটছে তা মিস করবেন না",
-      "subtitle": "Mention-এর মানুষই সবার আগে জানেন।"
+      "title": "যা ঘটছে তা মিস করবেন না"
     }
   },
   "welcome": {

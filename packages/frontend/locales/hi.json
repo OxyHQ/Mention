@@ -1202,6 +1202,7 @@
     "signOut": "साइन आउट",
     "signOutMessage": "क्या आप वाकई साइन आउट करना चाहते हैं?",
     "aboutMention": {
+      "legal": "कानूनी जानकारी",
       "version": "वर्शन {{version}}",
       "build": "बिल्ड",
       "buildVersion": "बिल्ड जानकारी उपलब्ध नहीं",
@@ -1577,6 +1578,10 @@
     "liveBadge": "लाइव"
   },
   "common": {
+    "legal": {
+      "terms": "सेवा की शर्तें",
+      "privacy": "गोपनीयता नीति"
+    },
     "remove": "हटाएँ",
     "tryAgain": "फिर कोशिश करें",
     "loadMore": "और लोड करें",
@@ -1750,8 +1755,7 @@
   },
   "rightBar": {
     "about": "परिचय",
-    "privacy": "गोपनीयता",
-    "terms": "शर्तें",
+    "oxyTerms": "Oxy की शर्तें",
     "cookies": "कुकीज़"
   },
   "agora": {
@@ -3626,6 +3630,9 @@
     "placeholder": "Mention में खोजें"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "साइन अप करके आप Mention की {{terms}} और {{privacy}} से सहमत होते हैं।"
+    },
     "signIn": {
       "createAccount": "खाता बनाएँ",
       "valueProp": "एक ही खाते से Mention और पूरे फ़ेडिवर्स के लोगों को फ़ॉलो करें।",
@@ -3636,8 +3643,7 @@
     "banner": {
       "createAccount": "खाता बनाएँ",
       "signIn": "साइन इन",
-      "title": "जो हो रहा है उसे मिस न करें",
-      "subtitle": "Mention के लोगों को सबसे पहले पता चलता है।"
+      "title": "जो हो रहा है उसे मिस न करें"
     }
   },
   "welcome": {

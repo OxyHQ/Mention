@@ -1,10 +1,12 @@
 import TestRenderer, { act } from 'react-test-renderer';
+import { Link } from '@/lib/navigation/router';
+import { catalogText } from '@/test-support/catalog';
 import { SignInBanner } from '../SignInBanner';
 
 const mockCreateAccount = jest.fn();
 const mockSignInAccount = jest.fn();
 
-jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('react-i18next', () => require('@/test-support/catalog').catalogTranslationMock());
 jest.mock('@oxy.so/bloom/page-header', () => ({ EdgeScrim: 'EdgeScrim' }));
 jest.mock('@oxy.so/bloom/styles', () => ({ useSurfaceFill: () => '#fff' }));
 jest.mock('@oxy.so/bloom/theme', () => ({
@@ -32,13 +34,18 @@ it('puts create account ahead of sign in on the bottom banner', () => {
   expect(tree.root.findByProps({ testID: 'sign-in-banner' })).toBeTruthy();
   const buttons = tree.root.findAllByType('Button' as never);
   expect(buttons.map((button) => button.props.children)).toEqual([
-    'auth.banner.createAccount',
-    'auth.banner.signIn',
+    catalogText('auth.banner.createAccount'),
+    catalogText('auth.banner.signIn'),
   ]);
   expect(buttons[0]?.props.testID).toBe('sign-in-banner-create-account');
   act(() => buttons[0]?.props.onPress());
   expect(mockCreateAccount).toHaveBeenCalledTimes(1);
   act(() => buttons[1]?.props.onPress());
   expect(mockSignInAccount).toHaveBeenCalledTimes(1);
-  expect(JSON.stringify(tree.toJSON())).toContain('auth.banner.title');
+  expect(JSON.stringify(tree.toJSON())).toContain(catalogText('auth.banner.title'));
+  expect(tree.root.findAllByType(Link).map((link) => link.props.href)).toEqual([
+    'https://oxy.so/transparency/legal/mention-terms/',
+    'https://oxy.so/transparency/legal/mention-privacy/',
+  ]);
+  act(() => tree.unmount());
 });

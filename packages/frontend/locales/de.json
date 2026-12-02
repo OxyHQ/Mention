@@ -1202,6 +1202,7 @@
     "signOut": "Abmelden",
     "signOutMessage": "Möchtest du dich wirklich abmelden?",
     "aboutMention": {
+      "legal": "Rechtliches",
       "version": "Version {{version}}",
       "build": "Build",
       "buildVersion": "Build-Infos nicht verfügbar",
@@ -1577,6 +1578,10 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "legal": {
+      "terms": "Nutzungsbedingungen",
+      "privacy": "Datenschutzerklärung"
+    },
     "remove": "Entfernen",
     "tryAgain": "Erneut versuchen",
     "loadMore": "Mehr laden",
@@ -1750,8 +1755,7 @@
   },
   "rightBar": {
     "about": "Über",
-    "privacy": "Datenschutz",
-    "terms": "AGB",
+    "oxyTerms": "Oxy-Nutzungsbedingungen",
     "cookies": "Cookies"
   },
   "agora": {
@@ -3626,6 +3630,9 @@
     "placeholder": "Mention durchsuchen"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Mit deiner Registrierung akzeptierst du die {{terms}} und die {{privacy}} von Mention."
+    },
     "signIn": {
       "createAccount": "Konto erstellen",
       "valueProp": "Folge mit einem einzigen Konto Menschen auf Mention und im gesamten Fediverse.",
@@ -3636,8 +3643,7 @@
     "banner": {
       "createAccount": "Konto erstellen",
       "signIn": "Anmelden",
-      "title": "Verpasse nicht, was gerade passiert",
-      "subtitle": "Menschen auf Mention wissen es zuerst."
+      "title": "Verpasse nicht, was gerade passiert"
     }
   },
   "welcome": {

@@ -1282,6 +1282,7 @@
     "signOut": "تسجيل الخروج",
     "signOutMessage": "هل تريد بالتأكيد تسجيل الخروج؟",
     "aboutMention": {
+      "legal": "المعلومات القانونية",
       "version": "الإصدار {{version}}",
       "build": "رقم البناء",
       "buildVersion": "معلومات البناء غير متاحة",
@@ -1657,6 +1658,10 @@
     "liveBadge": "مباشر"
   },
   "common": {
+    "legal": {
+      "terms": "شروط الخدمة",
+      "privacy": "سياسة الخصوصية"
+    },
     "remove": "إزالة",
     "tryAgain": "إعادة المحاولة",
     "loadMore": "تحميل المزيد",
@@ -1830,8 +1835,7 @@
   },
   "rightBar": {
     "about": "حول",
-    "privacy": "الخصوصية",
-    "terms": "الشروط",
+    "oxyTerms": "شروط Oxy",
     "cookies": "ملفات تعريف الارتباط"
   },
   "agora": {
@@ -3761,6 +3765,9 @@
     "placeholder": "ابحث في Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "بالتسجيل، فإنك توافق على وثيقتي Mention: {{terms}} و{{privacy}}."
+    },
     "signIn": {
       "createAccount": "إنشاء حساب",
       "valueProp": "تابِع الأشخاص على Mention وعبر الفيديفيرس كله بحساب واحد.",
@@ -3771,8 +3778,7 @@
     "banner": {
       "createAccount": "إنشاء حساب",
       "signIn": "تسجيل الدخول",
-      "title": "لا تفوّت ما يحدث",
-      "subtitle": "من هم على Mention يعرفون أولًا."
+      "title": "لا تفوّت ما يحدث"
     }
   },
   "welcome": {

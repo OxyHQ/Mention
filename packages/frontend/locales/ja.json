@@ -1202,6 +1202,7 @@
     "signOut": "ログアウト",
     "signOutMessage": "ログアウトしてもよろしいですか？",
     "aboutMention": {
+      "legal": "法的情報",
       "version": "バージョン {{version}}",
       "build": "ビルド",
       "buildVersion": "ビルド情報は利用できません",
@@ -1577,6 +1578,10 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "legal": {
+      "terms": "利用規約",
+      "privacy": "プライバシーポリシー"
+    },
     "remove": "削除",
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",
@@ -1750,8 +1755,7 @@
   },
   "rightBar": {
     "about": "概要",
-    "privacy": "プライバシー",
-    "terms": "利用規約",
+    "oxyTerms": "Oxyの利用規約",
     "cookies": "クッキー"
   },
   "agora": {
@@ -3626,6 +3630,9 @@
     "placeholder": "Mentionを検索"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "登録すると、Mentionの{{terms}}と{{privacy}}に同意したことになります。"
+    },
     "signIn": {
       "createAccount": "アカウントを作成",
       "valueProp": "ひとつのアカウントで、Mentionとフェディバース全体の人をフォローできます。",
@@ -3636,8 +3643,7 @@
     "banner": {
       "createAccount": "アカウントを作成",
       "signIn": "ログイン",
-      "title": "いま起きていることを見逃さない",
-      "subtitle": "Mentionのみんなが、いちばん早く知っています。"
+      "title": "いま起きていることを見逃さない"
     }
   },
   "welcome": {
