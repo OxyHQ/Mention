@@ -910,6 +910,13 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       'names it anyway, which is what keeps a column no gate can find from being the one nobody swept.',
   },
   {
+    table: 'account_follower_daily',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "The channel's own daily follower-count history (insights).",
+  },
+  {
     table: 'author_follower_snapshots',
     column: 'oxyUserId',
     scope: 'channel-account',

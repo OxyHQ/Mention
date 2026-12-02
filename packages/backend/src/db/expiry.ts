@@ -96,6 +96,10 @@ import {
 } from './schema/discovery';
 import { FEED_INTERACTION_RETENTION_SECONDS, feedInteractions } from './schema/feeds';
 import {
+  ACCOUNT_FOLLOWER_DAILY_RETENTION_SECONDS,
+  accountFollowerDaily,
+} from './schema/followerHistory';
+import {
   MCP_AUTH_CODE_RETENTION_SECONDS,
   MCP_EFFECT_RECEIPT_RETENTION_SECONDS,
   mcpAuthCodes,
@@ -175,6 +179,15 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       'A rolling time series. The `risingCreators` delta only ever reads ' +
       'first/last INSIDE its window, so a sample older than the retention is ' +
       'unreachable by construction.',
+  },
+  {
+    table: accountFollowerDaily,
+    column: accountFollowerDaily.sampledAt,
+    retentionSeconds: ACCOUNT_FOLLOWER_DAILY_RETENTION_SECONDS,
+    reason:
+      'One follower count per sampled account per UTC day, so it only grows. ' +
+      'Insights read at most the last 400 days, the owner-approved 13-month ' +
+      'rollup window, so an older day is unreachable by construction.',
   },
   {
     table: topicAffinityPosts,

@@ -63,6 +63,7 @@ import {
   resolvePostIdFromObjectUri,
 } from './helpers';
 import {
+  carriesMoreThanBody,
   buildFederatedNoteContentForEdit,
   hasStorableContent,
   isOversizedApNote,
@@ -1289,6 +1290,7 @@ export class InboxProcessingService {
       sensitive: built.sensitive,
       isFederated: true,
       instanceDomain: getRemoteHost(actorUri),
+      bodyOnly: !existingPost.quoteOf && !carriesMoreThanBody(object, actorUri),
       // The RSS/bridge/bot-mirror spam signal: leaving it undefined would score
       // an edited bot mirror as ordinary prose.
       actorType: editActor?.type,

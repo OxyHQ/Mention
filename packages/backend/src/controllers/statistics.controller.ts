@@ -23,6 +23,19 @@ import { postManagementRefusal } from '../services/posts/access/postManagementAc
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { viewerOperatesAccount } from '../services/accounts/operatedAccountAccess';
 import { LocalTtlCache } from '../utils/localTtlCache';
+import {
+  FOLLOWER_HISTORY_MAX_DAYS,
+  type FollowerCountSample,
+  backfillFromSnapshots,
+  buildFollowerSeries,
+  countRemoteFollowersGained,
+  readFollowerHistory,
+  recordFollowerSamples,
+  sampleFromSummary,
+  shiftDay,
+  utcDay,
+} from '../services/accounts/followerHistory';
+import { resolveUserSummaries } from '../services/posts/PostHydrationService';
 import { typeIsNotRepost } from '../utils/repostType';
 import {
   nodeinfoLocalUsersCached,
@@ -871,18 +884,93 @@ export const getPlatformStatistics = async (req: AuthRequest, res: Response) => 
   });
 };
 
+/** Default window of `/statistics/followers` when `?days` is absent. */
+const DEFAULT_FOLLOWER_WINDOW_DAYS = 30;
+
+function requestedFollowerDays(value: unknown): number {
+  const parsed = queryInt(value);
+  return parsed === undefined
+    ? DEFAULT_FOLLOWER_WINDOW_DAYS
+    : Math.min(FOLLOWER_HISTORY_MAX_DAYS, Math.max(1, parsed));
+}
+
 /**
- * Get follower changes over time
- * Shows follower growth/loss trends
+ * Record the subject's own live count as today's point (which also keeps it on
+ * the sweep's tracked list) and copy its pre-history snapshots in. Best effort: a
+ * failed write costs today's point, never the read.
+ */
+async function recordOwnFollowerHistory(
+  subjectId: string,
+  live: FollowerCountSample | null,
+  now: Date,
+): Promise<void> {
+  try {
+    if (live) await recordFollowerSamples([live], now, { requested: true });
+    await backfillFromSnapshots(subjectId);
+  } catch (error) {
+    logger.warn('Could not record follower history for the insights reader', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * Daily follower history of the viewer, or of an account they operate when
+ * `?accountId` names one, over the last `?days` UTC days (1-400, default 30,
+ * today included).
+ *
+ * Oxy owns local follows and gives Mention counts only, so every figure here is
+ * a COUNT sampled once or more per day (`account_follower_daily`): a point's
+ * `change` is the NET change from the previous day's point (gains and losses are
+ * not knowable), days nobody sampled are absent rather than zero, and history
+ * starts when sampling of the account began (`history.since`). `currentFollowers`
+ * is the live count. `remoteFollowersGained` is separate: accepted fediverse
+ * follows first recorded inside the window.
  */
 export const getFollowerChanges = async (req: AuthRequest, res: Response) => {
-  if (!req.user?.id) {
-    return res.status(401).json({ message: 'Unauthorized' });
+  try {
+    const subject = await resolveStatisticsSubject(req);
+    if (!subject.ok) {
+      return res.status(subject.status).json({ message: subject.message });
+    }
+    const { subjectId } = subject;
+    const days = requestedFollowerDays(req.query.days);
+    const now = new Date();
+    const endDay = utcDay(now);
+    const startDay = shiftDay(endDay, -(days - 1));
+
+    const summaries = await resolveUserSummaries([subjectId]);
+    const live = sampleFromSummary(subjectId, summaries.get(subjectId));
+    await recordOwnFollowerHistory(subjectId, live, now);
+
+    const { stored, remoteFollowersGained } = await withStatisticsTimeout(async (tx) => ({
+      stored: await readFollowerHistory(tx, subjectId, startDay),
+      remoteFollowersGained: await countRemoteFollowersGained(
+        tx,
+        subjectId,
+        new Date(`${startDay}T00:00:00.000Z`),
+      ),
+    }));
+    const series = buildFollowerSeries(stored.points, startDay);
+    const first = series[0];
+    const last = series[series.length - 1];
+
+    res.json({
+      period: { startDate: startDay, endDate: endDay, days },
+      currentFollowers: live?.followers ?? null,
+      currentFollowing: live?.following ?? null,
+      history: { available: stored.since !== null, since: stored.since },
+      series,
+      netChange: first && last && first !== last ? last.followers - first.followers : null,
+      remoteFollowersGained,
+    });
+  } catch (error) {
+    logger.error('Error fetching follower history:', error);
+    res.status(500).json({
+      message: 'Error fetching follower history',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
   }
-  return res.status(501).json({
-    message: 'Follower history is unavailable until authoritative Oxy snapshots are enabled',
-    available: false,
-  });
 };
 
 /**
