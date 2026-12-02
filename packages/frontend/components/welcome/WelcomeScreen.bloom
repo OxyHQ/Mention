@@ -1,5 +1,5 @@
 import { WelcomeStarterPacks } from "./WelcomeStarterPacks"
-import { TopicPicker } from "@/components/interests/LazyTopicPicker"
+import { TopicPicker as LazyTopicPicker } from "@/components/interests/LazyTopicPicker"
 import { requestSettings } from "@/components/settings/settingsRoutes"
 import { LazyWhoToFollowTab } from "@/components/sharedRouteScreens"
 import { useCompleteWelcome } from "@/hooks/useWelcome"
@@ -72,7 +72,7 @@ public struct WelcomeScreen: Screen {
       if step == 0 {
         ScrollView {
           StepHeading(title: steps[0].title, description: steps[0].description)
-          TopicPicker(query: "")
+          LazyTopicPicker(query: "")
         }
       } else if step == 1 {
         LazyWhoToFollowTab(

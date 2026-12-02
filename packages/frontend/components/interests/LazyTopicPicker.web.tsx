@@ -1,10 +1,8 @@
-import { type ComponentProps, lazy, Suspense, useState } from 'react';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { lazy, Suspense, useState } from 'react';
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import {
-  loadedTopicPicker,
-  preloadTopicPicker,
-  type TopicPickerModule,
-} from './topicPickerLoader.web';
+import type { TopicPickerProps } from './TopicPicker.bloom';
+import { loadedTopicPicker, preloadTopicPicker } from './topicPickerLoader.web';
 
 // The topic picker (with its follow hooks) is drawn by the settings dialog's
 // interests page and by the first-run /welcome flow, which load in different
@@ -15,15 +13,18 @@ import {
 // While it loads, the picker's own loading state (`SettingsSkeleton`, already
 // in the boot chunk) shows, so the swap is the one the picker would make anyway.
 
+// The picker is a Bloom view (TopicPicker.bloom): a node, drawn here as an element.
 const LoadingTopicPicker = lazy(() =>
-  preloadTopicPicker().then((module) => ({ default: module.TopicPicker })),
+  preloadTopicPicker().then((module) => ({
+    default: (props: TopicPickerProps) => toElement(module.TopicPicker(props)),
+  })),
 );
 
 /** The topic picker, loaded with the first chunk that draws one. */
-export function TopicPicker(props: ComponentProps<TopicPickerModule['TopicPicker']>) {
+export function TopicPicker(props: TopicPickerProps) {
   // Chosen once, so the picker never swaps component type (and state) later.
-  const [Loaded] = useState(() => loadedTopicPicker()?.TopicPicker);
-  if (Loaded) return <Loaded {...props} />;
+  const [loaded] = useState(() => loadedTopicPicker()?.TopicPicker);
+  if (loaded) return toElement(loaded(props));
   return (
     <Suspense fallback={<SettingsSkeleton />}>
       <LoadingTopicPicker {...props} />

@@ -891,7 +891,6 @@
     "components/insights/insightsScreens.ts": [0,0,0,0],
     "components/insights/insightsSeries.ts": [51,22,7,45],
     "components/insights/loadInsightsScreens.ts": [12,0,8,8],
-    "components/interests/TopicPicker.tsx": [59,53,18,52],
     "components/interests/relatedTopics.ts": [12,8,3,10],
     "components/loading/ContentSkeleton.tsx": [19,13,19,19],
     "components/navigation/MentionNavigation.tsx": [18,17,6,18],

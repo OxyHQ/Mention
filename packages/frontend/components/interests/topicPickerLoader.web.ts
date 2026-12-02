@@ -1,4 +1,4 @@
-export type TopicPickerModule = typeof import('./TopicPicker');
+export type TopicPickerModule = typeof import('./TopicPicker.bloom');
 
 // The one `import()` of the topic picker on the web (see LazyTopicPicker.web.tsx). It lives
 // apart from the component so the loaders that preload it with their own chunk
@@ -13,7 +13,7 @@ export function loadedTopicPicker(): TopicPickerModule | undefined {
 
 /** Starts loading the topic picker once; later calls share the same load. */
 export function preloadTopicPicker(): Promise<TopicPickerModule> {
-  loading ??= import('./TopicPicker').then(
+  loading ??= import('./TopicPicker.bloom').then(
     (module) => {
       loaded = module;
       return module;

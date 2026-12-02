@@ -31,7 +31,7 @@
     "Every insights surface (post insights sheet, dashboard, weekly recap) is one chunk (components/insights/insightsScreens), with the chart cards only it draws": "/node_modules/@oxy\\.so/bloom/lib/module/chart-cards/(index|RadarChartCard|ContributionsCard|SleepScoreCard|StepsCard|StageBarsCard|HeatmapChartCard)\\.js$",
     "Watch's preview cards load with /watch (the rail's grid is components/videos/VideoPreviewGrid), and the video playback measurement with the first measured video (hooks/useVideoPlaybackMetrics loads it), never with the page": "/packages/frontend/(components/videos/VideoPreviewCard\\.tsx|utils/(videoPlaybackSession|videoPlaybackMeasurement)\\.ts)$",
     "Bloom's tag field loads with the feed builder or the job form (components/common/tagFieldLoader's one import()), never with the page": "/node_modules/@oxy\\.so/bloom/lib/module/tag-field/",
-    "The topic picker loads with the settings dialog or /welcome (components/interests/topicPickerLoader's one import()), never with the page": "/packages/frontend/(components/interests/TopicPicker\\.tsx|hooks/useTopicFollows\\.ts)$",
+    "The topic picker loads with the settings dialog or /welcome (components/interests/topicPickerLoader's one import()), never with the page": "/packages/frontend/(components/interests/TopicPicker\\.(tsx|bloom)|hooks/useTopicFollows\\.ts)$",
     "Bloom's input group loads with the composer, the new channel or community form or the job application (components/common/inputGroupLoader's one import()), never with the page": "/node_modules/@oxy\\.so/bloom/lib/module/input-group/"
   }
 }
