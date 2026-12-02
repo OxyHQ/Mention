@@ -147,27 +147,57 @@ struct PostNameLine: View, Equatable {
   /// The time on the name's line (a post's header); false: the caller draws it (a quote's header
   /// centres it on its 20 row, as the TSX does).
   var timeInline: Bool = true
+  /// Post detail's focal post (PostHeader's `detail`): the name, a heading, and its account mark on
+  /// one line, the handle under it, and no time.
+  var detail: Bool = false
 
   var body: some View {
     HStack(alignment: .bottom, spacing: .none) {
-      if nameOpens {
-        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal).onPress { onName() }
+      if detail {
+        VStack(alignment: .leading, spacing: .none) {
+          HStack(alignment: .center, spacing: .none) {
+            Text(author.name)
+            .font(.md)
+            .weight(.bold)
+            .lineLimit(1)
+            .shrink(.normal)
+            // Not `.role(.header)` yet (UserName's `asHeading`): on the web the heading's <h1> lends
+            // the text the page's heading face.
+            .onPress { onName() }
+            if author.isFederated {
+              Icon(.fediverse).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+            } else if author.isChannel {
+              Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+            }
+          }
+          Text("@\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1)
+        }
+        .shrink(.normal)
       } else {
-        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+        if nameOpens {
+          Text(author.name)
+          .font(.md)
+          .weight(.bold)
+          .lineLimit(1)
+          .shrink(.normal)
+          .onPress { onName() }
+        } else {
+          Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+        }
+        // The handle (after a no-break space, as PostHeader writes it) and the time at `leading-tight` (1.25).
+        Text("\u{00A0}@\(author.handle)")
+        .font(.md)
+        .leading(.close)
+        .foregroundStyle(.muted)
+        .lineLimit(1)
+        .shrink(.first)
+        if author.isFederated {
+          Icon(.fediverse).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+        } else if author.isChannel {
+          Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
+        }
       }
-      // The handle (after a no-break space, as PostHeader writes it) and the time at `leading-tight` (1.25).
-      Text("\u{00A0}@\(author.handle)")
-      .font(.md)
-      .leading(.close)
-      .foregroundStyle(.muted)
-      .lineLimit(1)
-      .shrink(.first)
-      if author.isFederated {
-        Icon(.fediverse).size("13").foregroundStyle(.muted).padding(.leading, .xs)
-      } else if author.isChannel {
-        Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
-      }
-      if timeInline {
+      if timeInline && !detail {
         Text("· \(time)")
         .font(.md)
         .leading(.close)
@@ -214,7 +244,8 @@ struct PostNameLine: View, Equatable {
       a.laneOpens == b.laneOpens &&
       a.boost == b.boost &&
       a.nameOpens == b.nameOpens &&
-      a.timeInline == b.timeInline
+      a.timeInline == b.timeInline &&
+      a.detail == b.detail
   }
 }
 
@@ -222,20 +253,33 @@ struct PostNameLine: View, Equatable {
 struct PostBody: View, Equatable {
   let runs: [ItemRun]
   let onRun: (ItemRun) -> Void
+  /// Post detail's focal post (PostContentText's `detail`): 17/22.
+  var large: Bool = false
 
   var body: some View {
-    Text(
-      ..runs.map {
-        r in
-        r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
-      },
-    )
-    // PostContentText's 15/20.
-    .font(.md)
-    .leading("20px")
+    if large {
+      Text(
+        ..runs.map {
+          r in
+          r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
+        },
+      )
+      .font(.lg)
+      .leading("22px")
+    } else {
+      Text(
+        ..runs.map {
+          r in
+          r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
+        },
+      )
+      // PostContentText's 15/20.
+      .font(.md)
+      .leading("20px")
+    }
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.runs == b.runs }
+  static func == (a: Self, b: Self) -> Bool { a.runs == b.runs && a.large == b.large }
 }
 
 /// A link's card (Bloom's `LinkPreviewCard`): the cover, then the site, the title and the
@@ -773,7 +817,12 @@ struct PostEventCard: View, Equatable {
       .justify(.center)
       .background(.primary)
       VStack(alignment: .leading, spacing: .none) {
-        Text(event.name).font(.md).leading("20px").weight(.semibold).lineLimit(2).padding(.bottom, .xs)
+        Text(event.name)
+        .font(.md)
+        .leading("20px")
+        .weight(.semibold)
+        .lineLimit(2)
+        .padding(.bottom, .xs)
         if !event.time.isEmpty {
           Text(event.time).font(.xs).leading("16px").foregroundStyle(.muted).padding(.bottom, .xs)
         }
@@ -1036,6 +1085,8 @@ struct PostActionRow: View, Equatable {
   var canTranslate: Bool = false
   var isTranslated: Bool = false
   var onTranslate: () -> Void = {}
+  /// The owner's insights on their focal post (PostActions' `onInsightsPress`), after the translate.
+  var onInsights: (() -> Void)? = none
 
   var body: some View {
     let shown = !row.hideCounts
@@ -1070,6 +1121,10 @@ struct PostActionRow: View, Equatable {
         .active(isTranslated)
         .onPress { onTranslate() }
       }
+      if let insights = onInsights {
+        Action(.barChartBox, String(localized: "postActions.insights", defaultValue: "Insights"))
+        .onPress { insights() }
+      }
     }
     .countFormat(itemCompactCount)
     // EngagementBar spans the column (it is stretched, its own -6 margins outside it): the save
@@ -1087,7 +1142,8 @@ struct PostActionRow: View, Equatable {
       a.row.isSaved == b.row.isSaved &&
       a.row.hideCounts == b.row.hideCounts &&
       a.canTranslate == b.canTranslate &&
-      a.isTranslated == b.isTranslated
+      a.isTranslated == b.isTranslated &&
+      (a.onInsights == none) == (b.onInsights == none)
   }
 }
 
@@ -1155,6 +1211,20 @@ public struct PostItem: View, Equatable {
   /// A nested reply in Post detail (`replyBranch`): the elbow from the parent's trunk, 24 to the
   /// leading side, into this avatar. The caller draws the indent and the trunks around the row.
   var replyBranch: Bool = false
+  /// Post detail's focal post (PostItem.tsx's `isPostDetail`): the name over the handle and no time,
+  /// the whole body at 17/22 across the row under the header, the attachments and actions from the
+  /// row's edge (12), then the timestamp, the author's restrictions and the counts (PostDetailStats).
+  /// The row itself opens nothing.
+  var detail: Bool = false
+  /// Post detail's known-likers row (KnownLikersRow, which reads the viewer's follows), first in the
+  /// block under the actions; it draws its own top rule.
+  var likers: ((HydratedPost) -> View)? = none
+  /// The counts under a focal post: the likes, reposts and quotes lists.
+  var onLikes: () -> Void = {}
+  var onReposts: () -> Void = {}
+  var onQuotes: () -> Void = {}
+  /// The insights of the reader's own focal post (the action after the translate).
+  var onInsights: (() -> Void)? = none
 
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
@@ -1167,13 +1237,209 @@ public struct PostItem: View, Equatable {
 
   func reveal(_ key: String) { revealed = revealed.setting(key, true) }
 
+  /// The header beside the avatar: the context lines, the name line, and (in a feed row) the warning
+  /// and the body; the ⋯ at its end, level with the name.
+  func header(
+    _ row: ItemData,
+    _ lines: Int,
+    _ reposter: PostUser?,
+    _ repostLine: Bool,
+    _ socialLabel: String?,
+    _ chip: LaneSummary?,
+    _ closed: Bool,
+    _ shownRuns: [ItemRun],
+  ) -> View {
+    HStack(alignment: .top, spacing: .none) {
+      VStack(alignment: .leading, spacing: .xs) {
+        if let by = reposter, repostLine {
+          PostContextLine(
+            glyph: "repost",
+            text: "\(String(localized: "post.repostedBy", defaultValue: "Reposted by")) \(postUserName(by))",
+            onPress: { onProfile(by) },
+          )
+        }
+        if let label = socialLabel {
+          PostContextLine(
+            glyph: social?.reposted ?? false ? "repost" : "like",
+            text: label,
+            onPress: onSocial,
+          )
+        }
+        if row.pinned {
+          PostContextLine(
+            glyph: "pin",
+            text: String(localized: "post.pinned", defaultValue: "Pinned"),
+          )
+        }
+        if let parent = row.replyTo {
+          PostContextLine(
+            glyph: "reply",
+            text: "\(String(localized: "post.replyingTo", defaultValue: "Replying to")) @\(parent.username ?? postUserName(parent))",
+            onPress: { onProfile(parent) },
+          )
+        } else if row.replyUnknown {
+          PostContextLine(
+            glyph: "reply",
+            text: String(localized: "post.replyingToUnknown", defaultValue: "Replying to a post"),
+            onPress: { onOpen(post.parentPostId ?? "") },
+          )
+        }
+        PostNameLine(
+          author: row.author,
+          time: row.time,
+          edited: row.isEdited,
+          locked: row.isPrivate,
+          lane: chip.map { "› \($0.name)" },
+          laneOpens: chip?.displayMode == .tab && !row.author.handle.isEmpty,
+          onLane: { onLink("/@\(row.author.handle)/lane/\(chip?.id ?? "")") },
+          boost: row.isBoost,
+          nameOpens: true,
+          onName: { onProfile(row.user) },
+          detail: detail,
+        )
+        if !row.warning.isEmpty && !detail {
+          PostWarningGate(
+            warning: row.warning,
+            open: warningOpen,
+            onToggle: { warningOpen = !warningOpen },
+          )
+        }
+        if !closed && !row.runs.isEmpty && !detail {
+          PostBody(
+            runs: shownRuns,
+            onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
+          )
+        }
+      }
+      .padding(.leading, .md)
+      .shrink(.normal)
+      .grow()
+      // Level with the name, under the context lines (PostItem's `menuColumn`).
+      Icon(.moreFill)
+      .size("18")
+      .foregroundStyle(.muted)
+      .padding(.horizontal, .sm)
+      .padding(.top, ITEM_CONTEXT_DROP * Double(lines))
+      .onPress { onMenu() }
+    }
+    .padding(.trailing, .md)
+    // Across the column, so the ⋯ sits at its end however short the text.
+    .alignSelf(.stretch)
+  }
+
+  /// What the post shows under its header: the attachments (one cell across the column, more as a
+  /// strip), the quote, the community note and the actions; from `inset` (the column's 16 in a feed
+  /// row, the row's 12 in Post detail), `top` under the header or the body.
+  func blocks(_ row: ItemData, inset: Double, top: Double) -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      if row.cells.count > 1 {
+        PostCellStrip(
+          post: post,
+          row: row,
+          concealed: row.media.map { m in hidden(row, m) },
+          card: card,
+          onTap: { i in onMedia(i) },
+          onLink: { onLink(row.link?.url ?? "") },
+          onReveal: { i in reveal(row.media[i].key) },
+          onArticle: { onArticle(row.article?.articleId ?? row.id) },
+          onEvent: { route in if !route.isEmpty { onLink(route) } },
+          onOpen: { onOpen(row.id) },
+        )
+      } else if let cell = row.cells.first {
+        if cell.kind == "media" {
+          PostMediaBox(
+            media: row.media[cell.media],
+            concealed: hidden(row, row.media[cell.media]),
+            muted: muted,
+            mutable: true,
+            onMute: { onMute() },
+            onReveal: { reveal(row.media[cell.media].key) },
+          )
+          .onPress { onMedia(cell.media) }
+        } else if cell.kind == "link" {
+          if let link = row.link {
+            if let embed = row.embed, !hiddenEmbeds.contains(embed.source) {
+              PostEmbedCard(
+                link: link,
+                embed: embed,
+                player: embedPlayer,
+                onOpen: { onLink(link.url) },
+              )
+            } else {
+              PostLinkCard(link: link, onPress: { onLink(link.url) })
+            }
+          }
+        } else if cell.kind == "article" {
+          if let article = row.article {
+            PostArticleCard(
+              title: (article.title ?? "").trimmingStart().trimmingEnd(),
+              text: (article.body ?? "").trimmingStart().trimmingEnd(),
+              onPress: { onArticle(article.articleId ?? row.id) },
+            )
+          }
+        } else if cell.kind == "poll" && row.pollId == none {
+          if let poll = row.poll { PostPollCard(poll: poll) }
+        } else if cell.kind == "event" {
+          if let event = row.event {
+            PostEventCard(event: event, onOpen: { if !event.route.isEmpty { onLink(event.route) } })
+            .frame(width: .full)
+          }
+        } else if cell.kind == "room" {
+          if let room = row.room {
+            PostRoomCard(room: room, onOpen: { if !room.route.isEmpty { onLink(room.route) } })
+          }
+        } else if let draw = card {
+          draw(post, cell)
+        } else {
+          PostCardFallback(onOpen: { onOpen(row.id) })
+        }
+      }
+      if let quote = row.quote {
+        PostQuoteCard(
+          quote: quote,
+          onOpen: { onOpen(quote.id) },
+          onLink: onLink,
+          onMenu: { onQuoteMenu(quote.id) },
+        )
+      } else if row.quoteGone {
+        PostQuoteGone()
+      }
+      // Below everything the author posted, above the actions: context ABOUT the post.
+      if let note = post.communityNote {
+        if note.status == .shown {
+          PostNoteCard(note: note, onSource: onLink, onAbout: onNoteAbout)
+        }
+      }
+      PostActionRow(
+        row: row,
+        onLike: onLike,
+        onReply: { if row.canReply { onReply() } else { onOpen(row.id) } },
+        onRepost: onRepost,
+        onSend: onSend,
+        onShare: onShare,
+        onSave: onSave,
+        canTranslate: canTranslate,
+        isTranslated: isTranslated,
+        onTranslate: onTranslate,
+        onInsights: detail && post.viewerState.isOwner ? onInsights : none,
+      )
+    }
+    .padding(.leading, inset)
+    .padding(.trailing, .md)
+    .padding(.top, top)
+    // The column's width: the action bar spreads across it and a link card spans it.
+    .frame(width: .full)
+  }
+
   var body: some View {
     let more = String(localized: "profile.bio.readMore", defaultValue: "Read more")
-    let row = itemData(post, now: now ?? Date.now, full: full, more: more)
+    // Post detail's focal post shows the whole body.
+    let whole = full || detail
+    let row = itemData(post, now: now ?? Date.now, full: whole, more: more, record: detail)
     // The reader's translation, in place of the post's own body.
     let translated: [ItemRun]? = isTranslated ? translation.map {
       t in
-      itemBodyRuns(t, full: full, more: more)
+      itemBodyRuns(t, full: whole, more: more)
     } : none
     let shownRuns = translated ?? row.runs
     let reposter = repostedBy ?? row.reposter
@@ -1195,69 +1461,50 @@ public struct PostItem: View, Equatable {
     let chip = row.lane.flatMap { l in feedDescriptor == "lane|\(l.id)" ? none : l }
     // A closed warning stands for the body and everything under it.
     let closed = !row.warning.isEmpty && !warningOpen
-    HStack(alignment: .top, spacing: .none) {
-      PostAvatarRail(
-        top: top + ITEM_CONTEXT_DROP * Double(lines),
-        fromAbove: thread.fromAbove,
-        below: thread.below,
-        avatar: row.author.avatar ?? "",
-        booster: repostPlacement == .headOnly ? none : reposter.flatMap {
-          itemRenderURL($0.avatar, variant: "w96")
-        },
-        branch: replyBranch,
-        onPress: { onProfile(row.user) },
-      )
-      VStack(alignment: .leading, spacing: .none) {
-        HStack(alignment: .top, spacing: .none) {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .top, spacing: .none) {
+        PostAvatarRail(
+          top: top + ITEM_CONTEXT_DROP * Double(lines),
+          fromAbove: thread.fromAbove,
+          // A focal post's trunk ends at its avatar: its replies are drawn under its block.
+          below: thread.below && !detail,
+          avatar: row.author.avatar ?? "",
+          booster: repostPlacement == .headOnly ? none : reposter.flatMap {
+            itemRenderURL($0.avatar, variant: "w96")
+          },
+          branch: replyBranch,
+          onPress: { onProfile(row.user) },
+        )
+        VStack(alignment: .leading, spacing: .none) {
+          // The focal post opens nothing (`isTappable`).
+          if detail {
+            header(row, lines, reposter, repostLine, socialLabel, chip, closed, shownRuns)
+          } else {
+            VStack(alignment: .leading, spacing: .none) {
+              header(row, lines, reposter, repostLine, socialLabel, chip, closed, shownRuns)
+            }
+            .onPress { onOpen(row.id) }
+            // Across the column, so the ⋯ sits at its end however short the text.
+            .alignSelf(.stretch)
+          }
+          // A closed warning stands for everything under the header, the actions too (`isContentGated`).
+          if !closed && !detail {
+            blocks(row, inset: ITEM_BLOCK_INSET, top: row.runs.isEmpty ? 4.0 : 12.0)
+          }
+        }
+        .padding(.top, top)
+        .padding(.bottom, thread.closed || detail ? 0.0 : ITEM_ROW_PAD)
+        .grow()
+      }
+      // Across the row (the outer stack sets its children at their leading edge).
+      .alignSelf(.stretch)
+      if detail {
+        // Under the header, across the row from its 12: the warning and the whole body, then (the
+        // warning open) the attachments, the actions and the block under them. The gaps are the TSX's
+        // `headerToBlocksGap`: 12 after a body, 4 without one.
+        let gap = row.runs.isEmpty ? 4.0 : 12.0
+        if !row.warning.isEmpty || !row.runs.isEmpty {
           VStack(alignment: .leading, spacing: .xs) {
-            if let by = reposter, repostLine {
-              PostContextLine(
-                glyph: "repost",
-                text: "\(String(localized: "post.repostedBy", defaultValue: "Reposted by")) \(postUserName(by))",
-                onPress: { onProfile(by) },
-              )
-            }
-            if let label = socialLabel {
-              PostContextLine(
-                glyph: social?.reposted ?? false ? "repost" : "like",
-                text: label,
-                onPress: onSocial,
-              )
-            }
-            if row.pinned {
-              PostContextLine(
-                glyph: "pin",
-                text: String(localized: "post.pinned", defaultValue: "Pinned"),
-              )
-            }
-            if let parent = row.replyTo {
-              PostContextLine(
-                glyph: "reply",
-                text: "\(String(localized: "post.replyingTo", defaultValue: "Replying to")) @\(parent.username ?? postUserName(parent))",
-                onPress: { onProfile(parent) },
-              )
-            } else if row.replyUnknown {
-              PostContextLine(
-                glyph: "reply",
-                text: String(
-                  localized: "post.replyingToUnknown",
-                  defaultValue: "Replying to a post",
-                ),
-                onPress: { onOpen(post.parentPostId ?? "") },
-              )
-            }
-            PostNameLine(
-              author: row.author,
-              time: row.time,
-              edited: row.isEdited,
-              locked: row.isPrivate,
-              lane: chip.map { "› \($0.name)" },
-              laneOpens: chip?.displayMode == .tab && !row.author.handle.isEmpty,
-              onLane: { onLink("/@\(row.author.handle)/lane/\(chip?.id ?? "")") },
-              boost: row.isBoost,
-              nameOpens: true,
-              onName: { onProfile(row.user) },
-            )
             if !row.warning.isEmpty {
               PostWarningGate(
                 warning: row.warning,
@@ -1266,137 +1513,30 @@ public struct PostItem: View, Equatable {
               )
             }
             if !closed && !row.runs.isEmpty {
-              PostBody(
-                runs: shownRuns,
-                onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
-              )
+              PostBody(runs: shownRuns, onRun: { r in onLink(r.href) }, large: true)
             }
           }
-          .padding(.leading, .md)
-          .shrink(.normal)
-          .grow()
-          // Level with the name, under the context lines (PostItem's `menuColumn`).
-          Icon(.moreFill)
-          .size("18")
-          .foregroundStyle(.muted)
-          .padding(.horizontal, .sm)
-          .padding(.top, ITEM_CONTEXT_DROP * Double(lines))
-          .onPress { onMenu() }
-        }
-        .padding(.trailing, .md)
-        .onPress { onOpen(row.id) }
-        // Across the column, so the ⋯ sits at its end however short the text.
-        .alignSelf(.stretch)
-        // A closed warning stands for everything under the header, the actions too (`isContentGated`).
-        if !closed {
-          VStack(alignment: .leading, spacing: .md) {
-            if !closed {
-              if row.cells.count > 1 {
-                PostCellStrip(
-                  post: post,
-                  row: row,
-                  concealed: row.media.map { m in hidden(row, m) },
-                  card: card,
-                  onTap: { i in onMedia(i) },
-                  onLink: { onLink(row.link?.url ?? "") },
-                  onReveal: { i in reveal(row.media[i].key) },
-                  onArticle: { onArticle(row.article?.articleId ?? row.id) },
-                  onEvent: { route in if !route.isEmpty { onLink(route) } },
-                  onOpen: { onOpen(row.id) },
-                )
-              } else if let cell = row.cells.first {
-                if cell.kind == "media" {
-                  PostMediaBox(
-                    media: row.media[cell.media],
-                    concealed: hidden(row, row.media[cell.media]),
-                    muted: muted,
-                    mutable: true,
-                    onMute: { onMute() },
-                    onReveal: { reveal(row.media[cell.media].key) },
-                  )
-                  .onPress { onMedia(cell.media) }
-                } else if cell.kind == "link" {
-                  if let link = row.link {
-                    if let embed = row.embed, !hiddenEmbeds.contains(embed.source) {
-                      PostEmbedCard(
-                        link: link,
-                        embed: embed,
-                        player: embedPlayer,
-                        onOpen: { onLink(link.url) },
-                      )
-                    } else {
-                      PostLinkCard(link: link, onPress: { onLink(link.url) })
-                    }
-                  }
-                } else if cell.kind == "article" {
-                  if let article = row.article {
-                    PostArticleCard(
-                      title: (article.title ?? "").trimmingStart().trimmingEnd(),
-                      text: (article.body ?? "").trimmingStart().trimmingEnd(),
-                      onPress: { onArticle(article.articleId ?? row.id) },
-                    )
-                  }
-                } else if cell.kind == "poll" && row.pollId == none {
-                  if let poll = row.poll { PostPollCard(poll: poll) }
-                } else if cell.kind == "event" {
-                  if let event = row.event {
-                    PostEventCard(
-                      event: event,
-                      onOpen: { if !event.route.isEmpty { onLink(event.route) } },
-                    )
-                    .frame(width: .full)
-                  }
-                } else if cell.kind == "room" {
-                  if let room = row.room {
-                    PostRoomCard(room: room, onOpen: { if !room.route.isEmpty { onLink(room.route) } })
-                  }
-                } else if let draw = card {
-                  draw(post, cell)
-                } else {
-                  PostCardFallback(onOpen: { onOpen(row.id) })
-                }
-              }
-              if let quote = row.quote {
-                PostQuoteCard(
-                  quote: quote,
-                  onOpen: { onOpen(quote.id) },
-                  onLink: onLink,
-                  onMenu: { onQuoteMenu(quote.id) },
-                )
-              } else if row.quoteGone {
-                PostQuoteGone()
-              }
-            }
-            // Below everything the author posted, above the actions: context ABOUT the post.
-            if let note = post.communityNote {
-              if note.status == .shown {
-                PostNoteCard(note: note, onSource: onLink, onAbout: onNoteAbout)
-              }
-            }
-            PostActionRow(
-              row: row,
-              onLike: onLike,
-              onReply: { if row.canReply { onReply() } else { onOpen(row.id) } },
-              onRepost: onRepost,
-              onSend: onSend,
-              onShare: onShare,
-              onSave: onSave,
-              canTranslate: canTranslate,
-              isTranslated: isTranslated,
-              onTranslate: onTranslate,
-            )
-          }
-          .padding(.leading, ITEM_BLOCK_INSET)
-          .padding(.trailing, .md)
-          .padding(.top, row.runs.isEmpty || closed ? 4.0 : 12.0)
-          // The column's width: the action bar spreads across it and a link card spans it.
+          .padding(.horizontal, .md)
+          .padding(.top, gap)
           .frame(width: .full)
         }
+        if !closed {
+          blocks(row, inset: ITEM_ROW_PAD, top: gap)
+          PostDetailStats(
+            post: post,
+            detail: itemDetail(post),
+            likers: likers,
+            onLikes: onLikes,
+            onReposts: onReposts,
+            onQuotes: onQuotes,
+          )
+          .padding(.top, .md)
+          // Across the row: its rules span it, as the row's own bottom border.
+          .alignSelf(.stretch)
+        }
       }
-      .padding(.top, top)
-      .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
-      .grow()
     }
+    .padding(.bottom, detail && !thread.closed ? ITEM_ROW_PAD : 0.0)
     .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
   }
 
@@ -1427,6 +1567,8 @@ public struct PostItem: View, Equatable {
       a.repostedBy?.id == b.repostedBy?.id &&
       a.repostPlacement == b.repostPlacement &&
       a.social == b.social &&
-      a.replyBranch == b.replyBranch
+      a.replyBranch == b.replyBranch &&
+      a.detail == b.detail &&
+      a.post.engagement.quotes == b.post.engagement.quotes
   }
 }
