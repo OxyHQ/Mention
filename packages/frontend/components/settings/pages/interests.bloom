@@ -1,4 +1,4 @@
-import { TopicPicker } from "@/components/interests/LazyTopicPicker"
+import { TopicPicker as LazyTopicPicker } from "@/components/interests/LazyTopicPicker"
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { Search } from "@oxy.so/bloom/search"
 import { useAuth } from "@oxy.so/services/ui/client"
@@ -68,7 +68,7 @@ public struct InterestsSettingsScreen: View {
           .padding(.bottom, .sm)
           SettingsSection(
             String(localized: "settings.interests.title", defaultValue: "Your interests"),
-            GroupedSection(TopicPicker(query: query)),
+            GroupedSection(LazyTopicPicker(query: query)),
           )
           .description(
             String(
