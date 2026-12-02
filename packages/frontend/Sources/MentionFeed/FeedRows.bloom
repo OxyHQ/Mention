@@ -7,6 +7,7 @@
 // It is pure: what it reads is its input (the clock too, as `now`), and it decides only which
 // rows there are and where a card goes, never what a row draws.
 
+import MentionPost
 import MentionTypes
 
 /// How deep a conversation's replies indent before "View conversation" takes over.
@@ -46,6 +47,8 @@ public struct FeedPostRow {
   public var headReposter: PostUser? = none
   /// The repost row of such a slice: its line is already drawn above.
   public var repostShownAbove: Bool = false
+  /// PostItem's row, read ahead of the scroll (`feedPrebuild`); none: PostItem reads it as it draws.
+  public var prebuilt: PostItemRow? = none
 }
 
 /// What a feed draws: a post, or a recommendation card (its placement; the card loads its own
