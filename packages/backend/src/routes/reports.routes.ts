@@ -1,3 +1,5 @@
+import { MtnConfig } from '../config';
+import { pauseBoostForReportedPost } from '../services/monetization/promotion/boostPot';
 import { resolvePageLimit } from '@oxy.so/utils/paging';
 import { Router, type Response } from 'express';
 import { z } from 'zod';
@@ -199,6 +201,11 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       details,
     });
 
+    if (MtnConfig.promotion.enabled && reportedType === 'post') {
+      await pauseBoostForReportedPost(reportedId).catch((error) => {
+        logger.warn('Failed to pause reported Boost', { error });
+      });
+    }
     logger.info('Report created', {
       type: reportedType,
       categoryCount: categories.length,

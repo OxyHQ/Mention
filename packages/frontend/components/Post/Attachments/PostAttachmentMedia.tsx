@@ -1,13 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Pressable,
-  Text,
-  View,
-  StyleSheet,
-  type ViewStyle,
-  Platform,
-  type ViewInstance,
-} from 'react-native';
+import { Pressable, Text, View, StyleSheet, type ViewStyle, type ViewInstance } from 'react-native';
 import { Image, type ImageLoadEventData } from 'expo-image';
 import { appI18n } from '@/lib/i18n';
 import { isPreloadedLcpImage } from '@/lib/lcpImage';
@@ -43,9 +35,6 @@ import type { VideoPlayer as ExpoVideoPlayer } from 'expo-video';
  * the close fly-back. Called with the host `View` on mount and `null` on unmount.
  */
 export type RegisterThumbHost = (node: ViewInstance | null) => void;
-
-const webGrabCursorStyle: ViewStyle | null =
-  Platform.OS === 'web' ? ({ cursor: 'grab' } as unknown as ViewStyle) : null;
 
 const MIN_WIDTH = 100;
 
@@ -263,10 +252,7 @@ const PostAttachmentVideoShell: React.FC<
     tallRow,
   );
   return (
-    <View
-      className={`bg-muted rounded-[15px] overflow-hidden ${cardClass}`}
-      style={[webGrabCursorStyle, cardStyle]}
-    >
+    <View className={`bg-muted rounded-[15px] overflow-hidden ${cardClass}`} style={cardStyle}>
       <VideoPlayer
         src={src}
         fallbackSrc={fallbackSrc}
@@ -331,10 +317,7 @@ const PostAttachmentGif: React.FC<{
     tallRow,
   );
   return (
-    <View
-      className={`bg-muted rounded-[15px] overflow-hidden ${cardClass}`}
-      style={[webGrabCursorStyle, cardStyle]}
-    >
+    <View className={`bg-muted rounded-[15px] overflow-hidden ${cardClass}`} style={cardStyle}>
       <VideoPlayer
         src={src}
         style={styles.videoFill}
@@ -450,9 +433,6 @@ const PostAttachmentImage: React.FC<{
     styles.fullSize,
     { backgroundColor: theme.colors.backgroundSecondary },
   ];
-  if (webGrabCursorStyle) {
-    containerStyles.push(webGrabCursorStyle);
-  }
 
   const hasAlt = typeof alt === 'string' && alt.trim().length > 0;
   // The page's LCP image (the one the document preloaded) loads at once.

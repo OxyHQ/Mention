@@ -134,7 +134,11 @@ describe('the behaviour switches a deploy renders', () => {
     expect(release).toEqual(expect.arrayContaining(declared));
   });
 
-  it('include both Mention Plus switches', () => {
+  it('renders both paid Boost switches', () => {
+    expect(release).toEqual(expect.arrayContaining(['BOOST_ENABLED', 'BOOST_LABEL_ENABLED']));
+  });
+
+  it('renders both Mention Plus switches', () => {
     expect(release).toEqual(
       expect.arrayContaining([
         'MENTION_INSIGHTS_PLUS_REQUIRED',

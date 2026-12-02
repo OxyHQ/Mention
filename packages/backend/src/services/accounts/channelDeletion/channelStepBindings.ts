@@ -2,7 +2,9 @@ import { membershipReviewAudits } from '../../../db/schema/membershipModeration'
 import { accountStorefronts } from '../../../db/schema/commerce';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
 import {
+  postBoostAds,
   postBoostContributions,
+  postBoostDecisions,
   postBoostImpressions,
   postPromotionImpressions,
   postPromotions,
@@ -610,6 +612,58 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: postBoostContributions,
     where: accountEq(postBoostContributions.contributorOxyUserId),
+  },
+  'post_boost_ads.authorOxyUserId|channel-account': {
+    phase: 'account',
+    table: postBoostAds,
+    where: accountEq(postBoostAds.authorOxyUserId),
+    update: async (_targets, where) =>
+      (
+        await getDb()
+          .update(postBoostAds)
+          .set({ authorOxyUserId: null })
+          .where(where)
+          .returning({ id: postBoostAds.id })
+      ).length,
+  },
+  'post_boost_ads.payerOxyUserId|channel-account': {
+    phase: 'account',
+    table: postBoostAds,
+    where: accountEq(postBoostAds.payerOxyUserId),
+    update: async (_targets, where) =>
+      (
+        await getDb()
+          .update(postBoostAds)
+          .set({ payerOxyUserId: null })
+          .where(where)
+          .returning({ id: postBoostAds.id })
+      ).length,
+  },
+  'post_boost_contributions.authorOxyUserId|channel-account': {
+    phase: 'account',
+    table: postBoostContributions,
+    where: accountEq(postBoostContributions.authorOxyUserId),
+    update: async (_targets, where) =>
+      (
+        await getDb()
+          .update(postBoostContributions)
+          .set({ authorOxyUserId: null })
+          .where(where)
+          .returning({ id: postBoostContributions.id })
+      ).length,
+  },
+  'post_boost_decisions.requesterOxyUserId|channel-account': {
+    phase: 'account',
+    table: postBoostDecisions,
+    where: accountEq(postBoostDecisions.requesterOxyUserId),
+    update: async (_targets, where) =>
+      (
+        await getDb()
+          .update(postBoostDecisions)
+          .set({ requesterOxyUserId: null })
+          .where(where)
+          .returning({ id: postBoostDecisions.id })
+      ).length,
   },
   'post_boost_impressions.viewerOxyUserId|channel-account': {
     phase: 'account',

@@ -134,6 +134,34 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: 'A contribution names the person who paid; it goes with the account. The pot keeps its balance (a contribution is never refunded) and Peable owns the fiscal record.',
   },
   {
+    table: 'post_boost_ads',
+    column: 'authorOxyUserId',
+    disposition: 'anonymise',
+    phase: 'account',
+    why: 'Retain the public delivery totals and erase the author identity.',
+  },
+  {
+    table: 'post_boost_ads',
+    column: 'payerOxyUserId',
+    disposition: 'anonymise',
+    phase: 'account',
+    why: 'Retain the public delivery totals and erase the payer identity.',
+  },
+  {
+    table: 'post_boost_contributions',
+    column: 'authorOxyUserId',
+    disposition: 'anonymise',
+    phase: 'account',
+    why: 'Preserve the payer’s withdrawal record without the erased author identity.',
+  },
+  {
+    table: 'post_boost_decisions',
+    column: 'requesterOxyUserId',
+    disposition: 'anonymise',
+    phase: 'account',
+    why: 'Retain the reason codes without the erased requester identity.',
+  },
+  {
     table: 'post_boost_impressions',
     column: 'viewerOxyUserId',
     disposition: 'delete-row',
@@ -1010,6 +1038,7 @@ export const ACCOUNT_REFERENCE_EXTRAS: ReadonlyMap<string, string> = new Map([
  * account id, each with what it does hold. Dismissed once, here, in writing.
  */
 export const NOT_AN_ACCOUNT_COLUMN: ReadonlyMap<string, string> = new Map([
+  ['post_boost_ads.impressionsByDay', 'Maps UTC dates to aggregate counts. No viewer identities.'],
   ['posts.contentPodcastAuthor', "the display name of a podcast's author from Syra's catalog"],
   [
     'federated_actors.instagramGraphUserId',

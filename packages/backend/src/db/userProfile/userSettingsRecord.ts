@@ -92,6 +92,8 @@ export interface PrivacySettings {
    * private account is never shown whatever this says (Oxy decides that).
    */
   showInTrends?: boolean;
+  hideBoostedPosts?: boolean;
+  allowBoostsFromOthers?: boolean;
   hiddenWords?: string[];
   restrictedUsers?: string[];
   labelPreferences?: LabelPreferences;

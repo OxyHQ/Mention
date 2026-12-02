@@ -396,6 +396,32 @@ it('aligns focused actions with the full-width text and keeps them before metada
   });
 });
 
+it.each([false, true])(
+  'updates the paid Boost action from hydration (detail=%s)',
+  (isPostDetail) => {
+    const post = postWith([owner]);
+    const promotionBalance = { currency: 'EUR', amount: 0 };
+    let renderer: TestRenderer.ReactTestRenderer | undefined;
+    act(() => {
+      renderer = TestRenderer.create(
+        <PostItem post={{ ...post, promotionBalance }} isPostDetail={isPostDetail} />,
+      );
+    });
+    if (!renderer) throw new Error('Post render did not complete');
+    const tree = renderer;
+    const action = () =>
+      tree.root.find((node) => String(node.type) === 'PostActions').props.promotionAction;
+    expect(action().props).toMatchObject({
+      postId: post.id,
+      authorId: owner.id,
+      balance: promotionBalance,
+    });
+    act(() => tree.update(<PostItem post={post} isPostDetail={isPostDetail} />));
+    expect(action()).toBeUndefined();
+    act(() => tree.unmount());
+  },
+);
+
 it('shows only the supplied social reason, updates recycled rows and opens the liked post', () => {
   const parent = postWith([owner]);
   const socialContext = {

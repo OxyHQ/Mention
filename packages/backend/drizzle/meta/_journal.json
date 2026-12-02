@@ -1205,6 +1205,13 @@
       "when": 1796192685388,
       "tag": "0171_gold_reputation_check",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1796230808876,
+      "tag": "0172_paid_boost_transparency",
+      "breakpoints": true
     }
   ]
 }

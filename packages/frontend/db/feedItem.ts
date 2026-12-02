@@ -1,5 +1,6 @@
 import type { HydratedPost, HydratedPostSummary } from '@mention/shared-types';
 import type { FeedItem } from './schema';
+import type { PromotionPost } from '@/types/boost';
 
 type TransformOptions = {
   nestingDepth?: number;
@@ -65,6 +66,9 @@ type HandledPostKey =
   // `boost` is the deprecated duplicate of `repost` the server still emits for older clients; it is not carried.
   | 'boost'
   | 'repost'
+  | 'promotionBalance'
+  // Delivery-specific payer disclosure is reserved for the label feature.
+  | 'paidPromotion'
   | 'context';
 
 type UnhandledPostKey = Exclude<keyof HydratedPost, HandledPostKey>;
@@ -75,10 +79,10 @@ const _allPostKeysHandled: [UnhandledPostKey] extends [never] ? true : Unhandled
 void _allPostKeysHandled;
 
 export function toFeedItem(
-  post: HydratedPost | HydratedPostSummary,
+  post: PromotionPost | HydratedPostSummary,
   options: TransformOptions = {},
 ): FeedItem {
-  const hydrated: HydratedPost = post;
+  const hydrated: PromotionPost = post;
   const mediaIds = post.attachments.media?.map((item) => item.id) ?? [];
   const nestingDepth = options.nestingDepth ?? 0;
   const canIncludeRelated = nestingDepth < MAX_RELATED_POST_DEPTH;
@@ -154,6 +158,7 @@ export function toFeedItem(
     quotedPostUnavailable: hydrated.quotedPostUnavailable,
     quotedPostUrls: hydrated.quotedPostUrls,
     repost,
+    ...(hydrated.promotionBalance ? { promotionBalance: hydrated.promotionBalance } : {}),
     context: hydrated.context,
     date: post.metadata.createdAt,
     mediaIds,
