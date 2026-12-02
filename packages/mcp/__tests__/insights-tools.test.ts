@@ -239,9 +239,9 @@ describe('insights handlers', () => {
     expect(result.structuredContent).toMatchObject({ overview: { reach: null } });
   });
 
-  test('get-account-insights leaves reach null past the 90 days of telemetry', async () => {
+  test('get-account-insights leaves reach null for windows over 30 days', async () => {
     const captured = captureFetch(USER_STATISTICS);
-    const result = await callAs(['social.insights.read'], 'get-account-insights', { days: 120 });
+    const result = await callAs(['social.insights.read'], 'get-account-insights', { days: 31 });
     expect(captured.map((request) => request.path)).toEqual(['/statistics/user']);
     expect(result.structuredContent).toMatchObject({ overview: { reach: null } });
   });
@@ -303,7 +303,7 @@ describe('insights handlers', () => {
         engagementRate: 11.25,
         reach: 31,
         uniqueViewers: 31,
-        reachWindowDays: 90,
+        reachWindowDays: 30,
       },
     });
     const result = await callAs(['social.insights.read'], 'get-post-insights', {
@@ -313,7 +313,7 @@ describe('insights handlers', () => {
       impressions: 80,
       reach: 31,
       uniqueViewers: 31,
-      reachWindowDays: 90,
+      reachWindowDays: 30,
     });
     expect(text(result)).toContain('Unique viewers: 31');
   });
@@ -355,9 +355,33 @@ describe('insights handlers', () => {
     expect(output).toContain('anonymous and direct-link views are not counted');
   });
 
-  test('get-account-activity rejects a window over 90 days before calling the API', async () => {
+  test('get-account-activity reads a long window from the daily summaries without a reach total', async () => {
+    const summarised = {
+      ...ACCOUNT_ACTIVITY,
+      period: { ...ACCOUNT_ACTIVITY.period, days: 90 },
+      source: 'daily-summaries',
+      coverage: { since: '2026-11-20', daysCovered: 13, complete: false },
+      totals: { ...ACCOUNT_ACTIVITY.totals, reach: null, uniqueViewers: null },
+      previous: Object.fromEntries(
+        Object.entries(ACCOUNT_ACTIVITY.previous).map(([key, value]) => [
+          key,
+          key.endsWith('Date') ? value : null,
+        ]),
+      ),
+    };
+    const captured = captureFetch(summarised);
+    const result = await callAs(['social.insights.read'], 'get-account-activity', { days: 90 });
+
+    expect(captured[0]?.query).toEqual({ days: '90' });
+    const output = text(result);
+    expect(output).toContain('Coverage: 13 of 90 days measured, summaries since 2026-11-20');
+    expect(output).toContain('Reach: no window total past 30 days');
+    expect(output).not.toContain('vs previous');
+  });
+
+  test('get-account-activity rejects a window over 400 days before calling the API', async () => {
     const captured = captureFetch(ACCOUNT_ACTIVITY);
-    const result = await callAs(['social.insights.read'], 'get-account-activity', { days: 91 });
+    const result = await callAs(['social.insights.read'], 'get-account-activity', { days: 401 });
     expect(result.isError).toBe(true);
     expect(captured).toEqual([]);
   });

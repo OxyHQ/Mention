@@ -114,7 +114,7 @@ OAuth bundle administration through a Mention content grant.
 | `get-top-posts`        | `GET /statistics/user?days=&sort=` (`topPosts`, up to 10) | `social.insights.read` |
 | `get-post-insights`    | `GET /statistics/post/:postId`                            | `social.insights.read` |
 | `get-platform-stats`   | `GET /statistics/platform`                                | `social.insights.read` |
-| `get-account-activity` | `GET /statistics/user/activity?days=` (1-90, default 30)  | `social.insights.read` |
+| `get-account-activity` | `GET /statistics/user/activity?days=` (1-400, default 30) | `social.insights.read` |
 | `get-follower-stats`   | `GET /statistics/followers?days=` (1-400, default 30)     | `social.insights.read` |
 
 The account tools read the active account (`switch-account`); the API takes it
@@ -130,14 +130,18 @@ daily series and the previous period of the same length. Impressions, views
 are feed impressions and clicks by signed-in viewers; they exclude the author,
 and anonymous and direct-link views are not counted. Likes made on Mention (net
 of unlikes), reposts, replies and quotes are counted by the date they happened,
-excluding the account's own. The window is capped at 90 days because raw feed
-telemetry is kept 90 days; previous-period telemetry is `null` once it would
-reach past that.
+excluding the account's own. Up to 30 days the figures come from the raw events.
+Longer windows (max 400 days) come from daily summaries kept 13 months: reach has
+no window total (`null`; each day keeps its own), days never summarised are left
+out of the daily series rather than shown as zero, and `coverage` says how much
+of the window is there. Summaries start with the account's first request for a
+window over 30 days, covering the ~88 days of raw telemetry still kept, and
+continue while it keeps asking at least every 30 days.
 
 Reach and unique viewers carry the same telemetry definition everywhere:
-`get-post-insights` reports the post's distinct viewers over the last 90 days
+`get-post-insights` reports the post's distinct viewers over the last 30 days
 (`reachWindowDays`), and `get-account-insights` reports the account's reach over
-its window (`null` for windows over 90 days). Only counts are returned, never
+its window (`null` for windows over 30 days). Only counts are returned, never
 who viewed.
 
 `get-platform-stats` returns the instance-wide figures `GET /nodeinfo/2.0`
