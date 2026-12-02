@@ -118,14 +118,14 @@ describe('ReaderStateStore.bloom on its own (as Android reads it)', () => {
     const stopCards = store.$subscribe(['dismissedInterstitialItems'], heardCards);
 
     b.ReaderStateStore$revealMedia(store, 'p', 'm');
-    b.ReaderStateStore$dismissInterstitialItem(store, 'who_to_follow', 'a');
-    b.ReaderStateStore$dismissInterstitialItem(store, 'who_to_follow', 'b');
+    b.ReaderStateStore$dismissInterstitialItem(store, 'suggestedUsers', 'a');
+    b.ReaderStateStore$dismissInterstitialItem(store, 'suggestedUsers', 'b');
     stopPosts();
     stopCards();
 
     expect(heardPosts).toHaveBeenCalledTimes(1);
     expect(heardCards).toHaveBeenCalledTimes(2);
-    expect([...b.ReaderStateStore$dismissed(store, 'who_to_follow')]).toEqual(['a', 'b']);
+    expect([...b.ReaderStateStore$dismissed(store, 'suggestedUsers')]).toEqual(['a', 'b']);
     expect(b.ReaderStateStore$dismissed(store, 'other').size).toBe(0);
   });
 });
@@ -146,7 +146,7 @@ describe('the TS facade', () => {
       seen.push({
         media: useMediaRevealed('p', 'm'),
         flag: useReaderFlag('notification-group:g'),
-        cards: useDismissedInterstitialItems('who_to_follow'),
+        cards: useDismissedInterstitialItems('suggestedUsers'),
       });
       return null;
     }
@@ -162,7 +162,7 @@ describe('the TS facade', () => {
 
     act(() => revealMedia('p', 'm'));
     act(() => seen[seen.length - 1].flag[1]());
-    act(() => dismissInterstitialItem('who_to_follow', 'x'));
+    act(() => dismissInterstitialItem('suggestedUsers', 'x'));
 
     const last = seen[seen.length - 1];
     expect(last.media).toBe(true);
