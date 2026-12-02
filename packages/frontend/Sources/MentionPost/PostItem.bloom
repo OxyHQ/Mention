@@ -252,6 +252,24 @@ struct PostNameLine: View, Equatable {
   }
 }
 
+/// The post's headline (`content.title`, BloomText `headline-semibold`: 16/22 semibold), a link to
+/// the address the post is about when it has one.
+struct PostTitle: View, Equatable {
+  let title: String
+  let link: String?
+  let onLink: (String) -> Void
+
+  var body: some View {
+    if let url = link {
+      Text(title).font("16").leading("22px").weight(.semibold).role(.link).onPress { onLink(url) }
+    } else {
+      Text(title).font("16").leading("22px").weight(.semibold)
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.title == b.title && a.link == b.link }
+}
+
 /// The body, as runs: links, mentions and tags in the primary ink, each opening its own place.
 struct PostBody: View, Equatable {
   let runs: [ItemRun]
@@ -649,7 +667,19 @@ struct PostQuoteCard: View, Equatable {
       // The row spans the card, so a long name and handle give way inside it, not past its edge.
       .alignSelf(.stretch)
       .padding(.horizontal, .md)
-      if !quote.runs.isEmpty {
+      if !quote.title.isEmpty {
+        // The nested PostItem's body: its title, then its text, no gap between them.
+        VStack(alignment: .leading, spacing: .none) {
+          PostTitle(title: quote.title, link: quote.titleLink, onLink: { url in onLink(url) })
+          if !quote.runs.isEmpty {
+            PostBody(
+              runs: quote.runs,
+              onRun: { r in if r.kind == "more" { onOpen() } else { onLink(r.href) } },
+            )
+          }
+        }
+        .padding(.horizontal, .md)
+      } else if !quote.runs.isEmpty {
         PostBody(
           runs: quote.runs,
           onRun: { r in if r.kind == "more" { onOpen() } else { onLink(r.href) } },
@@ -1381,7 +1411,18 @@ public struct PostItem: View, Equatable {
             onToggle: { warningOpen = !warningOpen },
           )
         }
-        if !closed && !row.runs.isEmpty && !detail {
+        if !closed && !row.title.isEmpty && !detail {
+          // PostHeader's children sit in one View: no gap between the title and the body.
+          VStack(alignment: .leading, spacing: .none) {
+            PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) })
+            if !row.runs.isEmpty {
+              PostBody(
+                runs: shownRuns,
+                onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
+              )
+            }
+          }
+        } else if !closed && !row.runs.isEmpty && !detail {
           PostBody(
             runs: shownRuns,
             onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
@@ -1580,8 +1621,8 @@ public struct PostItem: View, Equatable {
         // Under the header, across the row from its 12: the warning and the whole body, then (the
         // warning open) the attachments, the actions and the block under them. The gaps are the TSX's
         // `headerToBlocksGap`: 12 after a body, 4 without one.
-        let gap = row.runs.isEmpty ? 4.0 : 12.0
-        if !row.warning.isEmpty || !row.runs.isEmpty {
+        let gap = row.runs.isEmpty && row.title.isEmpty ? 4.0 : 12.0
+        if !row.warning.isEmpty || !row.title.isEmpty || !row.runs.isEmpty {
           VStack(alignment: .leading, spacing: .xs) {
             if !row.warning.isEmpty {
               PostWarningGate(
@@ -1589,6 +1630,9 @@ public struct PostItem: View, Equatable {
                 open: warningOpen,
                 onToggle: { warningOpen = !warningOpen },
               )
+            }
+            if !closed && !row.title.isEmpty {
+              PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) })
             }
             if !closed && !row.runs.isEmpty {
               PostBody(runs: shownRuns, onRun: { r in onLink(r.href) }, large: true)
@@ -1638,7 +1682,13 @@ public struct PostItem: View, Equatable {
           // Across the column, so the ⋯ sits at its end however short the text.
           .alignSelf(.stretch)
           // A closed warning stands for everything under the header, the actions too (`isContentGated`).
-          if !closed { blocks(row, inset: ITEM_BLOCK_INSET, top: row.runs.isEmpty ? 4.0 : 12.0) }
+          if !closed {
+            blocks(
+              row,
+              inset: ITEM_BLOCK_INSET,
+              top: row.runs.isEmpty && row.title.isEmpty ? 4.0 : 12.0,
+            )
+          }
         }
         .padding(.top, top)
         .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
