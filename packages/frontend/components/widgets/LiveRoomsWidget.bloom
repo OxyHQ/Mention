@@ -2,12 +2,11 @@ import { WidgetItemMenu, type WidgetItemMenuActions } from "./WidgetItemMenu"
 import { WEB_BASE_URL } from "@/config"
 import { useUserById } from "@/hooks/useCachedUser"
 import { useRouter } from "@/lib/navigation/router"
-import { type Room } from "@/lib/syraApi"
-import { useLiveRoomsStore } from "@/stores/liveRoomsStore"
 import { LIVE_INDICATOR_COLOR } from "@/styles/colors"
 import { shareLink } from "@/utils/shareLink"
 import * as Skeleton from "@oxy.so/bloom/skeleton"
 import { useAuth } from "@oxy.so/services/ui/client"
+import MentionLive
 import { TouchableOpacity, View } from "react-native"
 
 private let MAX_ROOMS_DISPLAYED = 3
@@ -22,16 +21,16 @@ private func getDisplayName(
 ) -> String { profile?.name?.displayName || (profile?.username || userId.utf16.slice(0, 10)) }
 
 private struct RoomRow: View {
-  let room: Room
+  let room: LiveRoom
   let isLast: Bool
   let onPress: () -> Unit
-  let getMenuActions: (Room) -> WidgetItemMenuActions
+  let getMenuActions: (LiveRoom) -> WidgetItemMenuActions
   let hostProfile = useUserById(room.host)
   let hostName = hostProfile?.username ? "@\(hostProfile.username)" : getDisplayName(
     hostProfile,
     room.host,
   )
-  let listenerCount = room.participants?.count ?? 0
+  let listenerCount = room.participants.count
 
   var body: some View {
     TouchableOpacity(
@@ -72,19 +71,21 @@ public struct LiveRoomsWidget: View {
   let { isAuthenticated } = useAuth()
   let router = useRouter()
 
-  let { rooms, hasFetched, error, hiddenRoomIds, startPolling, stopPolling, hideRoom } = useLiveRoomsStore()
+  // The store reads with the app's Syra client, which `stores/liveRoomsStore.ts` (loaded at boot by
+  // the account switch and the socket) gives it.
+  private let live = LiveRoomsStore.shared
 
-  let visibleRooms = rooms.filter { room in !hiddenRoomIds.includes(room._id) }
+  let visibleRooms = live.rooms.filter { room in !live.hiddenRoomIds.contains(room._id) }
 
-  let displayedRooms: [Foreign] = visibleRooms.slice(0, MAX_ROOMS_DISPLAYED)
+  let displayedRooms = Array(visibleRooms.prefix(MAX_ROOMS_DISPLAYED))
 
   func handleShowMore() { router.push(LIVE_ROOMS_ROUTE) }
 
   let getMenuActions = {
-    room: Room in
+    room: LiveRoom in
     {
       onNotInterested: {
-        hideRoom(room._id)
+        live.hideRoom(room._id)
         toast(String(localized: "widgetMenu.roomHidden"), type: "success")
       },
       onShare: {
@@ -101,12 +102,12 @@ public struct LiveRoomsWidget: View {
   }
 
   // Same settling rule as `TrendsWidget`.
-  let hasSettled = hasFetched || error != none
+  let hasSettled = live.hasFetched || live.error != none
 
   var body: some View {
     Group {
       if isAuthenticated {
-        if !(hasSettled && visibleRooms.length == 0) {
+        if !(hasSettled && visibleRooms.isEmpty) {
           BaseWidget(
             children: !hasSettled ? (VStack {
               for (i, _) in (0..<3).enumerated() {
@@ -148,10 +149,10 @@ public struct LiveRoomsWidget: View {
         }
       }
     }
-    .task(id: (isAuthenticated, startPolling, stopPolling)) {
+    .task(id: isAuthenticated) {
       if !isAuthenticated { return }
-      let subscriptionId = startPolling()
-      defer { stopPolling(subscriptionId) }
+      let subscriptionId = live.startPolling()
+      defer { live.stopPolling(subscriptionId) }
       await Task.cancellation
     }
   }
