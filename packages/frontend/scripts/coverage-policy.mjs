@@ -707,6 +707,13 @@ if (webForkFailures.length > 0) {
  * when it fails re-anchors and opens an auto-merging pull request.
  */
 const staleIsWarning = process.env.COVERAGE_POLICY_STALE_BASELINE === 'warn';
+const STALE_IN_A_PULL_REQUEST =
+  '\n  A pull request does not need the refresh: CI only warns here\n' +
+  '  (COVERAGE_POLICY_STALE_BASELINE=warn), and a refresh rewrites every number,\n' +
+  '  so it conflicts with every other open change. Run plain `coverage:record`\n' +
+  '  only when a file needs a pin. Reproduce the CI verdict with\n' +
+  '    COVERAGE_POLICY_STALE_BASELINE=warn bun run --cwd packages/frontend coverage:check';
+let staleHintShown = false;
 const measuredSizes = sizesOf(report);
 for (const [index, metric] of METRICS.entries()) {
   const covered = report.total[metric].covered;
@@ -741,7 +748,10 @@ for (const [index, metric] of METRICS.entries()) {
       '    bun run --cwd packages/frontend coverage:record -- --refresh\n' +
       `  (the allowance before this fires is ${policy.uncoveredSlackAllowance[metric]} uncovered ${metric}).`;
     if (staleIsWarning) warnings.push(`${headline}\n${detail}`);
-    else fail(headline, detail);
+    else {
+      fail(headline, staleHintShown ? detail : detail + STALE_IN_A_PULL_REQUEST);
+      staleHintShown = true;
+    }
   }
 }
 
