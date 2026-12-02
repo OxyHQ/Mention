@@ -22,6 +22,27 @@ separate `BILLING_MENTION_BOOST_CHECKOUT_ENABLED` switch for new purchases and
 declaration, checkout contract and prerequisites are tracked in the billing PR.
 [Oxy one-time Boost billing](https://github.com/OxyHQ/oxy/pull/2496).
 
+### Production rollout
+
+Once the backend and frontend changes are deployed and the release prerequisites
+above are met:
+
+1. In the Mention GitHub repository, open **Settings → Secrets and variables →
+   Actions → Variables**. Set the repository variable `BOOST_ENABLED` to
+   `true`. Leave `BOOST_LABEL_ENABLED` unset or set it to `false`.
+2. From **Actions**, run **Redeploy Mention Backend Configuration** on `main`
+   and wait for the ECS rollout to complete. The workflow reuses the running
+   backend image and renders both variables into its new task definition.
+3. Before opening checkout, sign in with a known-adult account and request
+   `GET /posts/:id/boost?currency=EUR` for a readable, eligible public post.
+   Expect HTTP 200 with `enabled: true`, the minimum amount and the balance.
+   Confirm that **Hide boosted recommendations** is present and defaults off on
+   an account that has never changed it. Confirm that the Boost button opens
+   the payer sheet.
+
+To roll back, set `BOOST_ENABLED=false`, rerun the same configuration workflow
+and verify the Boost endpoint returns HTTP 404.
+
 ## Eligibility and delivery
 
 - Eligible posts are original, published, public, safety-eligible and classified, with an

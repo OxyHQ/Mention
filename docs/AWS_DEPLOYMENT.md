@@ -264,6 +264,10 @@ Mention Plus legal hold. `MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS` is an optional
 comma-separated list of exact Oxy account IDs for the official accounts used
 by Soshie. Confirm these accounts are configured before enabling enforcement.
 
+`BOOST_ENABLED` and `BOOST_LABEL_ENABLED` default to `false`. Apply any
+approved change through **Redeploy Mention Backend Configuration** and verify
+the [Boost rollout readbacks](./boost.md#production-rollout).
+
 A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
 `SWITCH_ENV_<NAME>` binding, and to `switch_values` in
 `.github/scripts/optional-task-bindings.sh`; the backend test
