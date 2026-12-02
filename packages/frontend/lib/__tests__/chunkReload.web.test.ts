@@ -59,6 +59,13 @@ describe('chunk error recovery', () => {
     return { listeners, reload, recoverChunkError };
   }
 
+  it("tells the document's boot guard to stand down", () => {
+    register();
+    expect((window as Window & { __mentionChunkRecovery?: boolean }).__mentionChunkRecovery).toBe(
+      true,
+    );
+  });
+
   it('leaves a handled script load failure to its caller', () => {
     const { listeners, reload } = register();
     listeners.error({ target: { src: '/_expo/static/js/web/account.js' } });

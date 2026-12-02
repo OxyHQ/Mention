@@ -141,14 +141,20 @@ export function resetShellDocumentForTests(): void {
  * The inline scripts the app's own document carries, as CSP source hashes.
  *
  * The page's `script-src` has no `'unsafe-inline'`, so an inline script runs
- * only when its exact bytes are authorized. The one the shell carries is the
- * theme prepaint (`<script data-bloom-theme-bootstrap>`, written into
- * `index.html` by the frontend build, `scripts/web-theme-prepaint.mjs`): it sets
- * the reader's light or dark mode before the body paints. Reading the hash from
- * the document itself means a Bloom upgrade that changes those bytes needs no
- * backend change; a document without it yields no hash and changes nothing.
+ * only when its exact bytes are authorized. The shell carries two, both written
+ * into `index.html` by the frontend build:
+ *  - the theme prepaint (`<script data-bloom-theme-bootstrap>`,
+ *    `scripts/web-theme-prepaint.mjs`): it sets the reader's light or dark mode
+ *    before the body paints;
+ *  - the chunk guard (`<script data-mention-chunk-guard>`,
+ *    `scripts/web-chunk-guard.mjs`): it reloads once when the document's own
+ *    boot chunks fail, before the app's recovery could load.
+ * Reading the hashes from the document itself means a release that changes
+ * those bytes needs no backend change; a document without them yields no hash
+ * and changes nothing.
  */
-const INLINE_SCRIPT_RE = /<script data-bloom-theme-bootstrap>([\s\S]*?)<\/script>/g;
+const INLINE_SCRIPT_RE =
+  /<script (?:data-bloom-theme-bootstrap|data-mention-chunk-guard)>([\s\S]*?)<\/script>/g;
 let hashedHtml: string | null = null;
 let hashedSources: string[] = [];
 

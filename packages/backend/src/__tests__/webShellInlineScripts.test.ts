@@ -29,6 +29,20 @@ describe('the theme prepaint under the CSP', () => {
     expect(inlineScriptHashes('<html><script src="/a.js"></script></html>')).toEqual([]);
   });
 
+  it("hashes the document's chunk guard beside the prepaint", () => {
+    const guard = '(function(w){w.addEventListener("error",function(){},true)})(window);';
+    const withGuard = DOCUMENT.replace(
+      '</head>',
+      `<script data-mention-chunk-guard>${guard}</script></head>`,
+    );
+    expect(inlineScriptHashes(withGuard)).toEqual([
+      HASH,
+      `'sha256-${createHash('sha256').update(guard).digest('base64')}'`,
+    ]);
+    // Any other inline script stays unauthorized.
+    expect(inlineScriptHashes('<html><script data-other>alert(1)</script></html>')).toEqual([]);
+  });
+
   it('adds the hash to script-src only, once', () => {
     const res = response(
       "default-src 'self';script-src 'self' https://js.stripe.com;script-src-attr 'none'",
