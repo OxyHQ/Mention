@@ -151,6 +151,8 @@ public struct SearchScreen: View {
   var initialQuery: String = ""
   /// Opens a result, a trend or a profile: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
+  /// Leaves Search: the header's back button (RN's PageHeader `onBack`), the host's own pop.
+  var onBack: () -> Unit = {}
 
   @Environment(\.locale) private var locale
 
@@ -753,6 +755,7 @@ public struct SearchScreen: View {
     }
     .title(String(localized: "search.title", defaultValue: "Search"))
     .backLabel(String(localized: "common.back", defaultValue: "Back"))
+    .onBack { onBack() }
     // The header's fill behind its title once the page scrolls under it (RN's PageHeader scrim).
     .scrollEdge(.auto)
   }
