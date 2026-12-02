@@ -12,7 +12,7 @@ are deliberately separate features.
 
 ## Content warning (Mention)
 
-`metadata.spoilerText` renders as `components/Post/ContentWarning.tsx`. Closed,
+`metadata.spoilerText` renders as `components/Post/ContentWarning.bloom`. Closed,
 it replaces the body, location, sources and the attachments row (including a
 quoted post) with one block and a Show button; open, it collapses to a single
 line that can close it again. Opening it counts as consent, so the per-item
