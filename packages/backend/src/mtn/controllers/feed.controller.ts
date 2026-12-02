@@ -15,7 +15,14 @@ import { revalidateAnonymousFeed } from '../../services/feed/revalidateAnonymous
  */
 
 import type { Response } from 'express';
-import { isValidFeedDescriptor, MtnConfig, parseFeedDescriptor } from '@mention/shared-types';
+import { isValidFeedDescriptor, parseFeedDescriptor } from '@mention/shared-types';
+import { MtnConfig } from '../../config';
+import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
+import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
+import {
+  recordPromotionImpressions,
+  sealPromotionDelivery,
+} from '../../services/monetization/promotion/impressions';
 import type {
   FeedDescriptor,
   FeedPostViewCounts,
@@ -608,6 +615,7 @@ class MtnFeedController {
       ]);
       const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
 
+      context.allowsPaidPromotion = allowsPaidPromotion(ageBandOf(req.user));
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
       context.seenPostIdsPrefetch = seenPostIdsPrefetch;
@@ -753,6 +761,19 @@ class MtnFeedController {
           },
         });
         syncFlattenedItemsWithSlices(response);
+      }
+
+      if (MtnConfig.promotion.enabled && currentUserId && context.allowsPaidPromotion) {
+        const posts = [
+          ...new Set([
+            ...response.items,
+            ...response.slices.flatMap((slice) => slice.items.map(({ post }) => post)),
+          ]),
+        ];
+        await Promise.all([
+          attachPromotionBalances(posts, currentUserId),
+          sealPromotionDelivery(posts, currentUserId),
+        ]);
       }
 
       // A profile feed with nothing in it may be a federated author nobody has
@@ -914,6 +935,18 @@ class MtnFeedController {
         if (entry?.event !== 'impression' || count === null) return;
         viewCounts[entry.postUri] = count;
       });
+
+      if (MtnConfig.promotion.enabled && allowsPaidPromotion(ageBandOf(req.user))) {
+        await recordPromotionImpressions(
+          userId,
+          parsed.interactions.flatMap((entry) =>
+            'postUri' in entry && entry.event === 'impression' && entry.feedDescriptor === 'for_you'
+              ? [entry.postUri]
+              : [],
+          ),
+          timestamp,
+        );
+      }
 
       const counted = Object.keys(viewCounts).length > 0;
       res.json({ success: true, ...(counted ? { viewCounts } : {}) });

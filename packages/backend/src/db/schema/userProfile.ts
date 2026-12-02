@@ -287,6 +287,8 @@ export const userSettings = pgTable(
      * the person's choice and only half of the rule: Oxy decides separately that
      * a minor or a private account is never shown, whatever this says.
      */
+    privacyAllowBoostsFromOthers: boolean().notNull().default(true),
+    privacyHideBoostedPosts: boolean().notNull().default(false),
     privacyShowInTrends: boolean().notNull().default(true),
     privacyHiddenWords: text().array(),
     /** Oxy account ids who see limited content. Read whole — no junction. */

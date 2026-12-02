@@ -730,7 +730,26 @@ export type PostPublicationStatus =
   | 'restricted'
   | 'incomplete';
 
+export interface PaidPromotionPayer {
+  oxyUserId: string;
+  handle: string;
+  displayName?: string;
+}
+
+export interface PaidPromotion {
+  adId: string;
+  payer: PaidPromotionPayer;
+  isDonation: boolean;
+}
+
+export interface PromotionBalance {
+  currency: string;
+  amount: number;
+}
+
 export interface Post {
+  paidPromotion?: PaidPromotion;
+  promotionBalance?: PromotionBalance;
   id: string;
   _id?: string;
   oxyUserId: string; // Links to Oxy user (denormalized owner cache)
@@ -1692,6 +1711,8 @@ export interface HydratedRepostContext {
 }
 
 export interface HydratedPost extends HydratedPostSummary {
+  paidPromotion?: PaidPromotion;
+  promotionBalance?: PromotionBalance;
   originalPost?: HydratedPostSummary | null;
   quotedPost?: HydratedPostSummary | null;
   /** A quote's subject cannot be shown. Reveals no target identity or reason. */

@@ -30,6 +30,9 @@ export interface FeedFetchOptions {
 }
 
 export interface FeedContext {
+  /** The authenticated viewer is a known adult eligible for paid promotion. */
+  allowsPaidPromotion?: boolean;
+  hideBoostedPosts?: boolean;
   safetyRequester?: SafetyRequester;
   currentUserId?: string;
   followingIds?: string[];

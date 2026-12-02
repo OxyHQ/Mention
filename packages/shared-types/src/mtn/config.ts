@@ -1560,8 +1560,20 @@ export const MtnConfig = {
     },
   },
 
-  /** Paid post promotion is disabled. See docs/boost.md. */
-  promotion: Object.freeze({ enabled: false as const }),
+  /** Paid Boost defaults. Deployments opt in through backend configuration. */
+  promotion: Object.freeze({
+    enabled: false,
+    labelEnabled: false,
+    minimumContribution: { currency: 'EUR', amount: 5 },
+    /** €2 per 1,000 impressions, accounted in millionths of a euro. */
+    impressionPriceMicros: 2_000,
+    drainDays: 3,
+    maxMultiplier: 3,
+    maxCandidates: 20,
+    pacingFloorShare: 0.05,
+    aheadSlackShare: 0.1,
+    deliveryDays: 14,
+  }),
 
   // --- Federation upkeep: what the periodic jobs spend on remote accounts ---
   federation: {

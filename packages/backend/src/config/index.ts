@@ -3,6 +3,7 @@ import {
   withManagedDeploymentEnvironment,
   mcpDeploymentIdentity,
 } from '@mention/shared-types/deployment';
+import { MtnConfig as defaults } from '@mention/shared-types/mtn';
 import * as z from 'zod';
 import { MAX_POST_TEXT_LENGTH } from '@mention/shared-types/post';
 import { MENTION_SERVICE_APPLICATION_ID } from '@oxy.so/mention-contracts';
@@ -755,6 +756,8 @@ const environmentSchema = z
       httpOrigin.default('https://mcp.mention.earth'),
     ),
     MENTION_INSIGHTS_PLUS_REQUIRED: booleanFromEnv(false),
+    BOOST_ENABLED: booleanFromEnv(false),
+    BOOST_LABEL_ENABLED: booleanFromEnv(false),
     MENTION_GOLD_REPUTATION_CHECK_ENABLED: booleanFromEnv(false),
     MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS: z.preprocess(
       emptyAsUndefined,
@@ -1355,6 +1358,15 @@ export function getFirebaseConfig():
 export function getMediaHmacRoot(source: EnvironmentSource = process.env): string | undefined {
   return z.object({ MENTION_PRIVATE_KEY: optionalString() }).parse(source).MENTION_PRIVATE_KEY;
 }
+
+export const MtnConfig = {
+  ...defaults,
+  promotion: Object.freeze({
+    ...defaults.promotion,
+    enabled: environment.BOOST_ENABLED,
+    labelEnabled: environment.BOOST_ENABLED && environment.BOOST_LABEL_ENABLED,
+  }),
+};
 
 export const config = {
   deployment: readManagedDeployment(process.env),

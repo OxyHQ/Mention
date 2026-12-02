@@ -90,6 +90,7 @@ export async function loadFeedPreferences(userId: string | undefined): Promise<{
   feedTuning?: FeedTuning;
   feedSettings?: FeedContext['feedSettings'];
   showSensitiveContent: boolean;
+  hideBoostedPosts?: boolean;
 }> {
   if (!userId) return { showSensitiveContent: false };
   try {
@@ -104,6 +105,7 @@ export async function loadFeedPreferences(userId: string | undefined): Promise<{
       // separate loader made the feed path issue a second query for one column
       // of a document it was holding.
       showSensitiveContent: doc?.privacy?.showSensitiveContent === true,
+      hideBoostedPosts: doc?.privacy?.hideBoostedPosts === true,
     };
   } catch (error) {
     logger.warn('[feedContext] Failed to load feed preferences', error);
@@ -262,6 +264,7 @@ export async function loadViewerFeedContext(
     userBehavior,
     oxyClient,
     showSensitiveContent: feedPreferences.showSensitiveContent,
+    hideBoostedPosts: feedPreferences.hideBoostedPosts,
     feedTuning: feedPreferences.feedTuning,
     // The viewer's own ranking knobs from `/settings/feed`. Loaded alongside
     // `feedTuning` from the same row; `undefined` leaves every knob at its
