@@ -5,7 +5,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMentionPlusAccess } from '@/hooks/usePlusOffer';
+import { useMentionPlusAccess } from '@/hooks/useMentionPlusAccess';
 import { useReputationCheck } from '@/hooks/useReputationCheck';
 import { useViewerSettingsSection } from '@/hooks/useViewerSettings';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';

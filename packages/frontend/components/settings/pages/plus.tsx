@@ -1,5 +1,5 @@
 import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import { getPlusWithdrawals, withdrawPlus } from '@/lib/payments/plusBilling';
+import { loadPlusCheckoutRuntime } from '@/lib/payments/loadPlusCheckoutRuntime';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { Button } from '@oxy.so/bloom/button';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
@@ -8,7 +8,6 @@ import type { ProductSubscriptionSummary } from '@oxy.so/contracts';
 import { authenticatedApiCall } from '@oxy.so/core';
 import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { useQuery } from '@tanstack/react-query';
-import { randomUUID } from 'expo-crypto';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -53,8 +52,10 @@ function Subscriptions({ accountId, sessionId }: { accountId: string; sessionId:
   });
   const withdrawals = useQuery({
     queryKey: viewerQueryKeys.mentionPlusWithdrawals(accountId, sessionId),
-    queryFn: () =>
-      authenticatedApiCall(oxyServices, sessionId, () => getPlusWithdrawals(accountId)),
+    queryFn: async () => {
+      const { getPlusWithdrawals } = await loadPlusCheckoutRuntime();
+      return authenticatedApiCall(oxyServices, sessionId, () => getPlusWithdrawals(accountId));
+    },
     retry: false,
     gcTime: 0,
   });
@@ -119,6 +120,7 @@ function Subscription({
     pending.current = true;
     setStatus('saving');
     try {
+      const { randomUUID } = await loadPlusCheckoutRuntime();
       const requestId = (actionId.current ??= randomUUID());
       await authenticatedApiCall(oxyServices, sessionId, () => {
         if (!current.active) throw new Error('Account changed');
@@ -142,6 +144,7 @@ function Subscription({
     pending.current = true;
     setWithdrawalStep('saving');
     try {
+      const { withdrawPlus } = await loadPlusCheckoutRuntime();
       await authenticatedApiCall(oxyServices, sessionId, () => {
         if (!current.active) throw new Error('Account changed');
         return withdrawPlus(accountId, source.sourceId);
