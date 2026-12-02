@@ -16,7 +16,7 @@ import { APP_DEFAULT_COLOR_PRESET } from '@/lib/colorEntitlement';
 
 // Components
 import AppSplashScreen from '@/components/AppSplashScreen';
-import { NativeSplashRelease } from '@/components/NativeSplashRelease';
+import { NativeSplashRelease } from '@/components/NativeSplashRelease.bloom';
 import { NotificationPermissionGate } from '@oxy.so/bloom/notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notificationPermission } from '@/utils/notifications';
@@ -236,7 +236,7 @@ export default function RootLayout() {
                       that started it, which is the entire point. */}
                     <MediaFlightLayer />
                     {/* Last, so it lays out in the same commit as the first screen. */}
-                    {Platform.OS !== 'web' && <NativeSplashRelease />}
+                    {Platform.OS !== 'web' && toElement(NativeSplashRelease())}
                   </MentionSettingsProvider>
                 </PortalProvider>
               </>
