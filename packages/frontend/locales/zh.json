@@ -302,9 +302,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "打开付款页面"
     },
-    "planFree": "免费",
-    "selectorLabel": "选择方案",
-    "freeSubtitle": "加入对话所需的一切。",
     "freeBenefitSocial": "在整个联邦宇宙中发帖、关注和交流",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "了解 Oxy One",
@@ -361,7 +358,6 @@
     "viewPlan": "查看 Mention Plus",
     "benefitSchedule": "定时发布帖子",
     "benefitEdit": "在 24 小时内编辑帖子",
-    "freeBenefitEdit": "在 30 分钟内编辑帖子",
     "benefitVideo": "上传最长 20 分钟、最高 1080p 的视频",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."

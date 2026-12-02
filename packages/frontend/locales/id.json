@@ -302,9 +302,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Buka pembayaran"
     },
-    "planFree": "Gratis",
-    "selectorLabel": "Pilih paket",
-    "freeSubtitle": "Semua yang kamu butuhkan untuk ikut dalam percakapan.",
     "freeBenefitSocial": "Posting, ikuti, dan mengobrol di seluruh fediverse",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Jelajahi Oxy One",
@@ -361,7 +358,6 @@
     "viewPlan": "Lihat Mention Plus",
     "benefitSchedule": "Jadwalkan postingan",
     "benefitEdit": "Edit postingan dalam 24 jam",
-    "freeBenefitEdit": "Edit postingan dalam 30 menit",
     "benefitVideo": "Unggah video hingga 20 menit dan 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."

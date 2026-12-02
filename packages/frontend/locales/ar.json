@@ -302,9 +302,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "فتح صفحة الدفع"
     },
-    "planFree": "مجاني",
-    "selectorLabel": "اختر خطة",
-    "freeSubtitle": "كل ما تحتاجه للانضمام إلى المحادثة.",
     "freeBenefitSocial": "انشر وتابع وتحدث عبر الفيديفرس",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "استكشف Oxy One",
@@ -361,7 +358,6 @@
     "viewPlan": "عرض Mention Plus",
     "benefitSchedule": "جدولة المنشورات",
     "benefitEdit": "تعديل المنشورات خلال 24 ساعة",
-    "freeBenefitEdit": "تعديل المنشورات خلال 30 دقيقة",
     "benefitVideo": "رفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."

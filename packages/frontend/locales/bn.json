@@ -302,9 +302,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "পেমেন্ট খুলুন"
     },
-    "planFree": "বিনামূল্যে",
-    "selectorLabel": "একটি প্ল্যান বেছে নিন",
-    "freeSubtitle": "কথোপকথনে যোগ দিতে যা যা দরকার।",
     "freeBenefitSocial": "পুরো ফেডিভার্সে পোস্ট করুন, ফলো করুন ও কথা বলুন",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Oxy One দেখুন",
@@ -361,7 +358,6 @@
     "viewPlan": "Mention Plus দেখুন",
     "benefitSchedule": "পোস্টের সময় নির্ধারণ করুন",
     "benefitEdit": "২৪ ঘণ্টার মধ্যে পোস্ট সম্পাদনা করুন",
-    "freeBenefitEdit": "৩০ মিনিটের মধ্যে পোস্ট সম্পাদনা করুন",
     "benefitVideo": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
