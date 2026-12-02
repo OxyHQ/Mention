@@ -8,7 +8,7 @@ const mockStop = jest.fn();
 jest.mock('@oxy.so/bloom/app-shell', () => ({ useAppShellPanel: () => mockPanel }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
-jest.mock('../videos/LazyVideoReplies', () => ({ LazyVideoReplies: () => null }));
+jest.mock('../videos/LazyVideoReplies.bloom', () => ({ LazyVideoReplies: () => null }));
 jest.mock('../widgets/WidgetManager', () => ({
   WidgetManager: () => {
     const React = jest.requireActual<typeof import('react')>('react');

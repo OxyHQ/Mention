@@ -1,0 +1,20 @@
+import lazy { VideoReplies } from "./VideoReplies.bloom"
+import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
+
+/// The video replies panel, loaded the first time a video's replies open, never
+/// with startup JavaScript. The feed skeleton holds the panel until it arrives.
+public struct LazyVideoReplies: View {
+  let props: VideoRepliesProps
+
+  var body: some View {
+    Deferred {
+      VideoReplies(
+        postId: props.postId,
+        focusComposerNonce: props.focusComposerNonce,
+        draft: props.draft,
+        onClose: props.onClose,
+        onNavigate: props.onNavigate,
+      )
+    } placeholder: { FeedSkeleton() }
+  }
+}

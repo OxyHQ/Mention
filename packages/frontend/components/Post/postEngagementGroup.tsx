@@ -2,7 +2,7 @@ import { lazy, Suspense, type ErrorInfo } from 'react';
 import type { AppShellPanelDefinition } from '@oxy.so/bloom/app-shell';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { PostEngagementProvider } from './PostEngagementProvider';
-import { LazyVideoReplies } from '@/components/videos/LazyVideoReplies';
+import { LazyVideoReplies } from '@/components/videos/LazyVideoReplies.bloom';
 import type { PostEngagementPanel } from './postEngagementPanels';
 import { loadPostInsightsSheet } from '@/components/insights/loadInsightsScreens';
 import { toElement } from '@oxy.so/bloom-language/core';
@@ -102,14 +102,18 @@ export function postEngagementGroup(
           content: destination ? (
             <Suspense fallback={<ListSkeleton count={4} />}>
               {destination.kind === 'replies' ? (
-                <LazyVideoReplies
-                  key={`replies:${destination.postId}`}
-                  postId={destination.postId}
-                  onNavigate={destination.navigate}
-                  focusComposerNonce={engagement?.focusComposerNonce}
-                  draft={engagement?.replyDraft}
-                  onClose={close}
-                />
+                toElement(
+                  LazyVideoReplies({
+                    props: {
+                      postId: destination.postId,
+                      onNavigate: destination.navigate,
+                      focusComposerNonce: engagement?.focusComposerNonce,
+                      draft: engagement?.replyDraft,
+                      onClose: close,
+                    },
+                  }),
+                  `replies:${destination.postId}`,
+                )
               ) : destination.kind === 'insights' ? (
                 <PostInsightsSheet
                   key={`insights:${destination.postId}`}
