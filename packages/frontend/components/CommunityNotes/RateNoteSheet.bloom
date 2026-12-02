@@ -1,4 +1,3 @@
-import { NoteSheetHeader } from "./NoteSheetHeader"
 import { type CommunityNoteRating } from "@mention/shared-types"
 import {
   COMMUNITY_NOTE_HELPFUL_REASONS,

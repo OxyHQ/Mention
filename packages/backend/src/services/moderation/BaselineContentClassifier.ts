@@ -38,6 +38,7 @@ import {
 import type { PostClassificationScores } from '@mention/shared-types';
 import {
   computeDeterministicScores,
+  type ScoreContext,
   toClassificationScores,
 } from './contentClassification/spamQuality';
 
@@ -330,6 +331,11 @@ export interface ClassifyInput {
    * native posts (neutral).
    */
   actorType?: string;
+  /**
+   * The post carries nothing besides its body
+   * ({@link ScoreContext.bodyOnly}). Left unset when the caller cannot say.
+   */
+  bodyOnly?: boolean;
   /** Author locale (e.g. `"es-ES"`), when known. Weak region fallback. */
   authorLocale?: string;
   /**
@@ -488,6 +494,7 @@ export class BaselineContentClassifier {
         actorType: input.actorType,
         instanceDomain: input.instanceDomain,
         isFederated: input.isFederated,
+        bodyOnly: input.bodyOnly,
       }),
     );
 

@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { ComposeCharacterCount } from './ComposeCharacterCount';
 import { createMediaAttachmentKey } from '@/utils/composeUtils';
 import { consumeReplyComposerHandoff } from '@/utils/replyComposerHandoff';
@@ -4607,13 +4607,15 @@ const ComposeScreen = ({ presentation = 'pushed' }: ComposeScreenProps) => {
           onBack={presentation === 'pushed' ? () => dismiss() : undefined}
           backLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
         />
-        <SignInEmptyState
-          illustration="journal"
-          label={t('compose.signInRequired', { defaultValue: 'Sign in to post' })}
-          description={t('compose.signInRequiredDesc', {
-            defaultValue: 'You need to be signed in to write and publish a post.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            illustration: 'journal',
+            label: t('compose.signInRequired', { defaultValue: 'Sign in to post' }),
+            description: t('compose.signInRequiredDesc', {
+              defaultValue: 'You need to be signed in to write and publish a post.',
+            }),
+          }),
+        )}
       </View>
     );
   }

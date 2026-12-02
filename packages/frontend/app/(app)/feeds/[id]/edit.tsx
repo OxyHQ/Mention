@@ -1,6 +1,6 @@
 import { useScreenBack } from '@oxy.so/bloom/screen';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import { View } from 'react-native';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useLocalSearchParams } from '@/lib/navigation/router';
@@ -12,7 +12,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { customFeedsService } from '@/services/customFeedsService';
 import FeedBuilder from '@/components/feeds/LazyFeedBuilder';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * Edit an existing custom feed (owner only). Loads the feed, re-verifies
@@ -91,9 +91,5 @@ function EditFeedScreen() {
 }
 
 export default function AvailableEditFeedScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <EditFeedScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<EditFeedScreen />) }));
 }

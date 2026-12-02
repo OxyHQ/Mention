@@ -1,5 +1,4 @@
 import { SEO } from "@/components/SEO"
-import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { PrivateMentionRow } from "@/components/privateMentions/PrivateMentionRow"
 import { usePrivateMentionConversations } from "@/hooks/usePrivateMentionConversations"
 import { type PrivateMentionConversation } from "@mention/shared-types"
