@@ -3,6 +3,7 @@
 // three square cells, 1 apart. A post's own media first; a repost's or a quote's when it has none.
 // When the tab's feed is empty, the posts tab's media stand in (`useProfileMediaFeed`'s fallback).
 
+import MentionCore
 import MentionTypes
 
 /// How many posts a media page asks for (`PROFILE_MEDIA_FEED_LIMIT`).
@@ -106,33 +107,100 @@ func mediaVideoExtension(_ ref: String) -> Bool {
   return false
 }
 
-/// The Videos tab's cells (`VideosGrid`): only a post's own videos (`isVideoMediaRef`: the item's
+/// A video of the Videos tab (`VideoGridEntry`): what its card draws and where it opens.
+public struct ProfileVideoEntry: Equatable {
+  public let postId: String
+  public var index: Int = 0
+  /// The content warning, else the post's title, else its text (none: "Video").
+  public var title: String? = none
+  public var posterUri: String? = none
+  public var concealed: Bool = false
+  public var views: Double? = none
+  public var durationSec: Double? = none
+  public var createdAt: String = ""
+  /// Wider than tall: it opens in the watch page, else in the reels.
+  public var landscape: Bool = false
+}
+
+/// The Videos tab's columns, the gap between cards and the room at the sides (`profileVideoLayout`).
+public let PROFILE_VIDEO_COLUMNS = 2
+public let PROFILE_VIDEO_GAP = 12.0
+
+/// The Videos tab's videos (`VideosGrid`): only a post's own videos (`isVideoMediaRef`: the item's
 /// type, or its address's extension), each once; a picture, or a repost's or quote's media, is not
 /// one, so a page of pictures draws "No videos yet" as the web does.
-public func profileVideoCells(_ posts: [ProfilePost]) -> [ProfileMediaCell] {
-  var out: [ProfileMediaCell] = []
+public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
+  var out: [ProfileVideoEntry] = []
   for shown in posts {
     let p = shown.post
     let concealed = postWarned(p.metadata)
+    let warning = (p.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
+    let titled = (p.content.title ?? "").trimmingStart().trimmingEnd()
+    let text = (p.content.text ?? "").trimmingStart().trimmingEnd()
+    let title = !warning.isEmpty ? warning : (!titled.isEmpty ? titled : text)
     var seen: [String: Bool] = [:]
     for (i, item) in (p.content.media ?? []).enumerated() {
       let key = item.id.isEmpty ? (item.url ?? "") : item.id
       if key.isEmpty || (seen[key] ?? false) { continue }
       if item.type != .video && !mediaVideoExtension(key) { continue }
       seen = seen.setting(key, true)
+      let ratio = item.aspectRatio ??
+        ((item.width ?? 0) > 0 && (item.height ?? 0) > 0 ? (item.width ?? 0) /
+          (item.height ?? 1) : 0)
       out
       .append(
-        ProfileMediaCell(
+        ProfileVideoEntry(
           postId: p.id,
-          uri: concealed ? none : (item.thumbUrl ?? item.posterUrl),
-          isVideo: true,
-          concealed: concealed,
           index: i,
+          title: title.isEmpty ? none : title,
+          posterUri: concealed ? none : (item.thumbUrl ?? item.posterUrl),
+          concealed: concealed,
+          views: p.engagement.views,
+          durationSec: (item.durationSec ?? 0) > 0 ? item.durationSec : none,
+          createdAt: p.metadata.createdAt,
+          landscape: ratio > 0 ? ratio > 1 : item.orientation == .landscape,
         ),
       )
     }
   }
   return out
+}
+
+/// Where a video opens (`ProfileVideoCard`'s link): the watch page for a wide one, the reels else.
+public func profileVideoPath(_ v: ProfileVideoEntry) -> String {
+  v.landscape ? "/watch/\(v.postId)?mediaIndex=\(v.index)" : "/videos?postId=\(v.postId)&mediaIndex=\(v.index)"
+}
+
+/// `formatDuration`: `m:ss`, or `h:mm:ss` from an hour.
+public func profileDuration(_ seconds: Double) -> String {
+  let total = Int(seconds)
+  let h = total / 3600
+  let m = (total / 60) % 60
+  let s = total % 60
+  let ss = s < 10 ? "0\(s)" : "\(s)"
+  if h > 0 { return "\(h):\(m < 10 ? "0\(m)" : "\(m)"):\(ss)" }
+  return "\(m):\(ss)"
+}
+
+/// The card's second line (`videoViewCount` · `videoPublicationDate`): "1.2K views · 2 days ago".
+public func profileVideoMeta(_ v: ProfileVideoEntry) -> String {
+  var parts: [String] = []
+  if let views = v.views {
+    let figure = formatCompactNumber(views)
+    parts
+    .append(
+      String(
+        localized: "videos.viewCount",
+        args: ["formattedCount": figure],
+        count: views,
+        defaultValue: views == 1 ? "{formattedCount} view" : "{formattedCount} views",
+      ),
+    )
+  }
+  if let date = try? Date(v.createdAt, strategy: .iso8601) {
+    parts.append(date.formatted(.relative))
+  }
+  return parts.joined(separator: " · ")
 }
 
 /// A page of a grid tab's posts (`filter`: media or videos).
@@ -232,4 +300,94 @@ public func profileMediaRows(_ cells: [ProfileMediaCell]) -> [[ProfileMediaCell]
   }
   if !row.isEmpty { rows.append(row) }
   return rows
+}
+
+/// A video's card (`ProfileVideoCard`): the 16:9 poster with the play mark, the views and the length
+/// along its foot, then the title on up to two lines and "views · when" under it. A press opens it.
+public struct ProfileVideoCard: View, Equatable {
+  let video: ProfileVideoEntry
+  let onPlace: (String) -> Void
+
+  var body: some View {
+    let title = video.title ?? String(localized: "videos.reel", defaultValue: "Video")
+    let meta = profileVideoMeta(video)
+    VStack(alignment: .leading, spacing: .sm) {
+      ZStack {
+        if video.concealed {
+          ZStack { Icon(.eyeOff).size(.lg).foregroundStyle(.muted) }
+          .frame(width: .full, height: .full)
+        } else if let uri = video.posterUri {
+          Image(uri).contentFit(.cover).frame(width: .full, height: .full)
+        } else {
+          ZStack { Icon(.film).size(.lg).foregroundStyle(.muted) }
+          .frame(width: .full, height: .full)
+        }
+        VStack(spacing: .none) {
+          Spacer()
+          HStack(alignment: .center, spacing: .xs) {
+            HStack(alignment: .center, spacing: "2xs") {
+              Icon(.playFill).size(.xs).foregroundStyle(.white)
+              if let views = video.views {
+                if views > 0 {
+                  Text(formatCompactNumber(views))
+                  .font(.xs)
+                  .weight(.semibold)
+                  .foregroundStyle(.white)
+                }
+              }
+            }
+            Spacer()
+            if let length = video.durationSec {
+              Text(profileDuration(length)).font(.xs).weight(.semibold).foregroundStyle(.white)
+            }
+          }
+          .padding(.horizontal, .xs)
+          .padding(.bottom, .xs)
+        }
+        .frame(width: .full, height: .full)
+      }
+      .aspectRatio(16.0 / 9.0)
+      .background(.mutedFill)
+      .corner(.md)
+      .clipped()
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(title)
+        .font("14")
+        .weight(.semibold)
+        .leading("20px")
+        .foregroundStyle(.foreground)
+        .lineLimit(2)
+        if !meta.isEmpty {
+          Text(meta).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+        }
+      }
+      .padding(.horizontal, .xs)
+    }
+    .padding(.bottom, .sm)
+    .onPress { onPlace(profileVideoPath(video)) }
+    .role(.link)
+    .label(title)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.video == b.video }
+}
+
+/// A row of the Videos tab: two cards, 12 apart, 12 in from the sides; a short last row keeps its
+/// card's width.
+public struct ProfileVideoRow: View, Equatable {
+  let videos: [ProfileVideoEntry]
+  let onPlace: (String) -> Void
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .md) {
+      for video in videos {
+        ProfileVideoCard(video: video, onPlace: onPlace).grow().id(video.postId)
+      }
+      if videos.count < PROFILE_VIDEO_COLUMNS { VStack(spacing: .none) {}.grow() }
+    }
+    .padding(.horizontal, .md)
+    .padding(.bottom, .md)
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.videos == b.videos }
 }

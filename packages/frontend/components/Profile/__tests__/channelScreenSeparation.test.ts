@@ -134,8 +134,11 @@ describe('channel and person profiles are separate screens', () => {
    * which one they are on. Each takes an explicit href instead.
    */
   it('keeps the URL family out of the shared meta and stats rows', () => {
-    for (const row of ['ProfileMeta.tsx', 'ProfileStats.tsx']) {
-      const source = code(read('components', 'Profile', row));
+    for (const row of [
+      ['Sources', 'MentionProfile', 'ProfileMeta.bloom'],
+      ['components', 'Profile', 'ProfileStats.tsx'],
+    ]) {
+      const source = code(read(...row));
       expect(source).not.toMatch(/`\/@\$\{/);
       expect(source).not.toMatch(/`\/c\/\$\{/);
     }
