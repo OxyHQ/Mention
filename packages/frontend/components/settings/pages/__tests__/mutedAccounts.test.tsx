@@ -1,6 +1,7 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import MutedAccountsScreen from '../privacy/muted-accounts';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { MutedAccountsScreen } from '../privacy/muted-accounts.bloom';
 
 const mockGetMutedUsers = jest.fn();
 const mockUnmuteUser = jest.fn();
@@ -23,40 +24,6 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   }),
 }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
-jest.mock('@oxy.so/bloom/admonition', () => ({ Admonition: () => null }));
-jest.mock('@oxy.so/bloom/settings-modal', () => ({
-  SettingsSection: ({ children }: { children: React.ReactNode }) => children,
-}));
-jest.mock('@oxy.so/bloom/grouped-section', () => ({
-  GroupedSection: ({ children }: { children: React.ReactNode }) => children,
-  GroupedSectionItem: ({
-    title,
-    rightElement,
-  }: {
-    title: string;
-    rightElement: React.ReactNode;
-  }) => {
-    const { View, Text } = require('react-native');
-    return (
-      <View>
-        <Text>{title}</Text>
-        {rightElement}
-      </View>
-    );
-  },
-}));
-jest.mock('@oxy.so/bloom/button', () => ({
-  Button: ({
-    onPress,
-    accessibilityLabel,
-  }: {
-    onPress: () => void;
-    accessibilityLabel: string;
-  }) => {
-    const { Pressable } = require('react-native');
-    return <Pressable testID="unmute" accessibilityLabel={accessibilityLabel} onPress={onPress} />;
-  },
-}));
 jest.mock('@/components/common/EmptyState.bloom', () => ({
   EmptyState: ({ title }: { title: string }) => {
     const { Text } = require('react-native');
@@ -82,13 +49,21 @@ describe('muted accounts', () => {
     act(() => {
       tree = create(
         <QueryClientProvider client={client}>
-          <MutedAccountsScreen />
+          {toElement(MutedAccountsScreen())}
         </QueryClientProvider>,
       );
     });
     await settle();
   };
   const output = () => JSON.stringify(tree.toJSON());
+  // The row's button, by its label ("Unmute <name>"), as a person finds it.
+  const unmuteButtons = () =>
+    tree.root.findAll(
+      (node) =>
+        typeof node.props.onPress === 'function' &&
+        typeof node.props.accessibilityLabel === 'string' &&
+        node.props.accessibilityLabel.startsWith('settings.privacy.mutedAccounts.unmute '),
+    );
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -111,7 +86,7 @@ describe('muted accounts', () => {
     await render();
     mockGetMutedUsers.mockResolvedValue([]);
     await act(async () => {
-      tree.root.findAll((node) => node.props.testID === 'unmute')[0].props.onPress();
+      unmuteButtons()[0].props.onPress();
     });
     await settle();
     expect(mockUnmuteUser).toHaveBeenCalledWith('a', 'viewer');
@@ -122,7 +97,7 @@ describe('muted accounts', () => {
     mockUnmuteUser.mockResolvedValue(false);
     await render();
     await act(async () => {
-      tree.root.findAll((node) => node.props.testID === 'unmute')[0].props.onPress();
+      unmuteButtons()[0].props.onPress();
     });
     await settle();
     expect(mockToast).toHaveBeenCalledWith('settings.privacy.mutedAccounts.unmuteFailed', {
