@@ -1263,6 +1263,9 @@ public struct PostItem: View, Equatable {
   var onQuotes: () -> Void = {}
   /// The insights of the reader's own focal post (the action after the translate).
   var onInsights: (() -> Void)? = none
+  /// The feed row's data, built with the feed's rows (`postItemRow`), so a row a scroll brings in
+  /// does not read its post again. Post detail and the whole body read their own.
+  var prebuilt: PostItemRow? = none
 
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
@@ -1472,14 +1475,27 @@ public struct PostItem: View, Equatable {
   }
 
   var body: some View {
-    let more = String(localized: "profile.bio.readMore", defaultValue: "Read more")
     // Post detail's focal post shows the whole body.
     let whole = full || detail
-    let row = itemData(post, now: now ?? Date.now, full: whole, more: more, record: detail)
+    let at = now ?? Date.now
+    // The feed's row, while it is still this post's and says today's ages; else read here.
+    let kept = whole ? none : prebuilt.flatMap { p in p.row(post, now: at) }
+    let row = kept ??
+      itemData(
+        post,
+        now: at,
+        full: whole,
+        more: String(localized: "profile.bio.readMore", defaultValue: "Read more"),
+        record: detail,
+      )
     // The reader's translation, in place of the post's own body.
     let translated: [ItemRun]? = isTranslated ? translation.map {
       t in
-      itemBodyRuns(t, full: whole, more: more)
+      itemBodyRuns(
+        t,
+        full: whole,
+        more: String(localized: "profile.bio.readMore", defaultValue: "Read more"),
+      )
     } : none
     let shownRuns = translated ?? row.runs
     let reposter = repostedBy ?? row.reposter
