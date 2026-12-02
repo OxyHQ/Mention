@@ -201,13 +201,14 @@ public struct ExploreTrending: View {
   }
 
   /// The way into the relation graph, ON the list it explains, with the batch's summary above.
+  /// Its texts and the section bands are RN's `FONT_SIZES.sm`, 12 px: Bloom's `.xs` (`.sm` is 13).
   func header() -> View {
     VStack(spacing: .sm) {
-      if !summary.isEmpty { Text(summary).font(.sm).leading("18px").foreground(.muted) }
+      if !summary.isEmpty { Text(summary).font(.xs).leading("18px").foreground(.muted) }
       HStack(spacing: .xs) {
         Icon(.nodeTree).size("14").foreground(.primary)
         Text(String(localized: "trendGraph.openLink", defaultValue: "How these trends relate"))
-        .font(.sm)
+        .font(.xs)
         .foreground(.primary)
       }
       .align(.center)
@@ -239,7 +240,7 @@ public struct ExploreTrending: View {
           for section in all {
             VStack {
               Text(section.title)
-              .font(.sm)
+              .font(.xs)
               .weight(.medium)
               .foreground(.muted)
               .padding(.horizontal, .lg)
@@ -288,7 +289,13 @@ public struct ExploreTrending: View {
       loading = true
       let client = mentionPublicClient(language: locale.identifier)
       do {
-        let current = try await fetchTrends(client: client, limit: 10)
+        // RN's store sends the reader's languages as `lang` (signed out: the interface language),
+        // which selects the list server-side.
+        let current = try await fetchTrends(
+          client: client,
+          limit: 10,
+          languages: locale.identifier == "" ? [] : [locale.identifier],
+        )
         live = current.trends
         summary = current.summary
       } catch { if isCancelled(error) { return } }

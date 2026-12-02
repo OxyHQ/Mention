@@ -88,7 +88,16 @@ public struct MentionApp: View {
         case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
         case .p(let id): PostScreen(id: id).footer { SignInBanner() }.replacesBottomBar()
         case .explore(let tab):
-          ExploreScreen(tab: tab, onOpen: { link in open(link) })
+          // All and Media are feeds (React Native's `<Feed type="explore" | "media">`) with the
+          // tab bar and trends at their head; the other tabs draw their own.
+          ExploreScreen(
+            tab: tab,
+            onOpen: { link in open(link) },
+            feed: FeedList(
+              descriptor: exploreFeedDescriptor(tab) ?? "explore",
+              listHeader: ExploreHeader(tab: tab, onOpen: { link in open(link) }),
+            ),
+          )
             .footer { SignInBanner() }
             .replacesBottomBar()
         case .watch: ComingScreen(title: "Watch", path: "/watch")

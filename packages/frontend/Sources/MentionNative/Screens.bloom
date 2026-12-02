@@ -43,11 +43,21 @@ public let logoAction = EnvironmentKey("logoAction", default: false)
 
 /// Home: the feed, a page at a time, the next one read when the end is near. Mention's API rows
 /// are rebuilt from the items as the reader opens a warning or reveals a picture.
-struct HomeScreen: View {
+/// An address outside opens in the browser; the app's own paths (a mention, a tag) on Mention's
+/// web until their screens are native.
+func appLinkURL(_ href: String) -> URL? {
+  let target = href.hasPrefix("/") ? "https://mention.org\(href)" : href
+  return URL(string: target)
+}
+
+/// A feed read from MTN by its descriptor (`for_you`, `explore`, `media`), drawn by FeedIsland with
+/// the post menu over it. Home and Explore's All and Media draw one each.
+struct FeedList: View {
+  let descriptor: String
+  var header: FeedHeader? = none
+  var listHeader: View? = none
   @Environment(\.feedMode) private var mode
   @Environment(\.openURL) private var openURL
-  @Environment(\.logoAction) private var logoAction
-  @Environment(\.sidebar) private var sidebar
   /// The fixture's rows (a bench build).
   @State private var posts: [FeedPost] = []
   /// The API's items, and when they were read (their ages).
@@ -58,14 +68,23 @@ struct HomeScreen: View {
   @State private var next: String? = none
   @State private var ended: Bool = false
   @State private var loading: Bool = false
+  /// The descriptor the rows are of, once it changed under the list (Explore's All to Media).
+  @State private var shown: String? = none
   /// The post whose ⋯ menu is open.
   @State private var menuFor: String? = none
 
   func load() async {
     if ended || loading { return }
     loading = true
+    let reading = shown ?? descriptor
     do {
-      let got = try await FeedSource.page(mode, after: next)
+      let got = try await FeedSource.page(mode, descriptor: reading, after: next)
+      // A page of the feed the list left meanwhile is dropped, and the new feed's first is read.
+      if reading != (shown ?? descriptor) {
+        loading = false
+        await load()
+        return
+      }
       posts = posts + got.posts
       items = items + got.items
       readAt = Date.now
@@ -77,16 +96,18 @@ struct HomeScreen: View {
     loading = false
   }
 
+  func restart(_ now: String) {
+    shown = now
+    posts = []
+    items = []
+    next = none
+    ended = false
+    Task { await load() }
+  }
+
   func rows() -> [FeedPost] {
     if mode == .fixture { return posts }
     return items.map { feedRow($0, now: readAt, revealed: revealed) }
-  }
-
-  /// An address outside opens in the browser; the app's own paths (a mention, a tag) on Mention's
-  /// web until their screens are native.
-  func openLink(_ href: String) {
-    let target = href.hasPrefix("/") ? "https://mention.org\(href)" : href
-    if let url = URL(string: target) { openURL(url) }
   }
 
   func toggleWarning(_ id: String) {
@@ -112,24 +133,43 @@ struct HomeScreen: View {
     } else if kind == "reveal" {
       reveal(intent.href)
     } else if kind == "link" {
-      openLink(intent.href)
+      if let url = appLinkURL(intent.href) { openURL(url) }
     } else if kind == "menu" {
       menuFor = intent.postId
     }
   }
 
-  /// Mention's home header (React Native's `MentionHomeHeader`): the menu and search circles, the
-  /// logo in the middle, and Ask Alia with the bell in one group.
   var body: some View {
     ZStack {
       FeedIsland(
         posts: rows(),
-        header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For You")], active: "for_you"),
+        header: header,
+        listHeader: listHeader,
         onIntent: { intent in handle(intent) },
       )
       PostMenu(postId: menuFor, onClose: { menuFor = none })
     }
     .task { await load() }
+    .onChange(of: descriptor) { _, now in restart(now) }
+  }
+}
+
+struct HomeScreen: View {
+  @Environment(\.openURL) private var openURL
+  @Environment(\.logoAction) private var logoAction
+  @Environment(\.sidebar) private var sidebar
+
+  func openLink(_ href: String) {
+    if let url = appLinkURL(href) { openURL(url) }
+  }
+
+  /// Mention's home header (React Native's `MentionHomeHeader`): the menu and search circles, the
+  /// logo in the middle, and Ask Alia with the bell in one group.
+  var body: some View {
+    FeedList(
+      descriptor: "for_you",
+      header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For You")], active: "for_you"),
+    )
     .header(
       Header(MentionLogo(action: logoAction))
         .titleAlign(.center)

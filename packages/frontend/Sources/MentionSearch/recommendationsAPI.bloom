@@ -1,0 +1,76 @@
+// "Who to follow" (`lib/recommendations.ts`), TS-free: `GET /recommendations` and the profile shape
+// it sends, read over an `HTTPClient`. The endpoint is public (signed out it lists popular public
+// profiles), so the public client reads it. Explore's Who to follow tab reads it; the rail's widget
+// can share it once it is `.bloom`.
+
+import MentionCards
+
+/// The structured name Oxy sends with a profile; render `displayName`.
+public struct RecommendedName: Codable, Equatable {
+  public var displayName: String? = none
+}
+
+/// One recommended profile, as `GET /recommendations` sends it (`ProfileData`, the fields a row reads).
+public struct RecommendedProfile: Codable, Equatable {
+  public let id: String
+  public var username: String? = none
+  public var name: RecommendedName = RecommendedName()
+  public var avatar: String? = none
+  /// The account's accent colour (Oxy returns it with each recommendation).
+  public var color: String? = none
+  public var bio: String? = none
+  public var trustScore: Double? = none
+  public var isFederated: Bool? = none
+  public var instance: String? = none
+}
+
+/// One page of recommendations and its cursor; `hasMore == false` (no `nextCursor`) means stop.
+public struct RecommendationsPage: Equatable {
+  public var recommendations: [RecommendedProfile] = []
+  public var nextCursor: String? = none
+  public var hasMore: Bool = false
+}
+
+private struct RecommendationsResponse: Codable {
+  var recommendations: [RecommendedProfile]? = none
+  var nextCursor: String? = none
+  var hasMore: Bool? = none
+}
+
+/// One page of "who to follow" (`fetchRecommendationsPage`): the page size and the previous page's
+/// cursor. A reader with no stored filters (signed out) excludes no kind, so no `excludeTypes` is
+/// sent. Items with no id are dropped, as the hook does.
+public func fetchRecommendations(
+  client: HTTPClient,
+  limit: Int,
+  cursor: String? = none,
+) async throws -> RecommendationsPage {
+  var query: [String: String] = ["limit": "\(limit)"]
+  if let cursor, !cursor.isEmpty { query["cursor"] = cursor }
+  let response = try await client.get(
+    "recommendations",
+    as: RecommendationsResponse.self,
+    query: query,
+  )
+  return RecommendationsPage(
+    recommendations: (response.recommendations ?? []).filter { !$0.id.isEmpty },
+    nextCursor: response.nextCursor,
+    hasMore: response.hasMore ?? false,
+  )
+}
+
+/// A recommended profile as the person row reads it (`FollowRow`'s `profile`): the bio as the
+/// row's description.
+public func recommendationCardData(_ data: RecommendedProfile) -> ProfileCardData {
+  ProfileCardData(
+    id: data.id,
+    username: data.username,
+    displayName: data.name.displayName,
+    avatar: data.avatar,
+    color: data.color,
+    trustScore: data.trustScore,
+    description: data.bio,
+    isFederated: data.isFederated,
+    instance: data.instance,
+  )
+}
