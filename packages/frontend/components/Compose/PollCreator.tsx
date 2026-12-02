@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Card } from '@oxy.so/bloom/card';
-import { InputGroup, InputGroupAddon } from '@oxy.so/bloom/input-group';
+import { InputGroup, InputGroupAddon } from '@/components/common/LazyInputGroup';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { useTranslation } from 'react-i18next';

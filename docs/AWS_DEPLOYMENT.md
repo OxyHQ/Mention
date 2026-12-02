@@ -347,9 +347,10 @@ Three things prevent it, and none is sufficient alone:
   Worker no longer has.
 - **The previous release's hashed files ship with the next one.**
   `capture-live-static.sh` reads the release live on the Worker (the document,
-  then every chunk name in every script, transitively) and
-  `carry-previous-static.sh` copies it in before promotion (so N ships N and
-  N-1, never N-2). The source is the live origin, not a stored artifact: an
+  then every chunk and `/assets` name in every script and stylesheet,
+  transitively) and `carry-previous-static.sh` copies its `_expo/static` and
+  `assets` files in before promotion (so N ships N and N-1, never N-2; fonts and
+  images included, since the previous document preloads its own fonts). The source is the live origin, not a stored artifact: an
   artifact that was never kept left the carry empty and the smoke failed on the
   old document's stylesheet. It is best-effort: with nothing live, the release
   ships only its own assets.
