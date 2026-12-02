@@ -60,12 +60,16 @@ const post = (id: string) => ({
 });
 
 const calls: string[] = [];
+const descriptors: string[] = [];
 let profile: Record<string, unknown> = user;
 let pinned: unknown = null;
 let design: Record<string, unknown> = { oxyUserId: 'u1', postsCount: 2 };
 function answer(url: string): unknown {
-  const path = new URL(url).pathname;
+  const parsed = new URL(url);
+  const path = parsed.pathname;
   calls.push(path);
+  const descriptor = parsed.searchParams.get('descriptor');
+  if (descriptor) descriptors.push(descriptor);
   if (path === '/profile/by-handle') return { profile };
   if (path.startsWith('/profile/design/')) return { data: design };
   if (path === '/feed/user/u1/pinned') return { item: pinned };
@@ -76,6 +80,7 @@ function answer(url: string): unknown {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   calls.length = 0;
+  descriptors.length = 0;
   profile = user;
   pinned = null;
   design = { oxyUserId: 'u1', postsCount: 2 };
@@ -160,7 +165,9 @@ it('says what the account is under its handle: category, community, move, origin
   const tree = await draw({
     categoryLabel: (id: string) => (id === 'news' ? 'News' : undefined),
     onPlace: onLink,
+    communityPanel: (u: { id: string }) => <Text testID="panel">{u.id}</Text>,
   } as Partial<Props>);
+  expect(tree.root.findAllByProps({ testID: 'panel' }).length).toBeGreaterThan(0);
   expect(texts(tree)).toEqual(
     expect.arrayContaining([
       'News',
@@ -206,4 +213,88 @@ it("draws a tab the host names with the host's view", async () => {
   } as Partial<Props>);
   expect(tree.root.findAllByProps({ testID: 'host-jobs' }).length).toBeGreaterThan(0);
   expect(texts(tree)).not.toContain('Coming soon');
+});
+
+it("reads a lane's own feed on its posts tab, with no pinned post", async () => {
+  pinned = post('pin');
+  const tree = await draw({ laneId: 'L1' } as Partial<Props>);
+  expect(descriptors).toEqual(['lane|L1']);
+  expect(calls).not.toContain('/feed/user/u1/pinned');
+  expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
+});
+
+it("draws the host's gate in place of a collection tab's cards, and reads none", async () => {
+  const tree = await draw({
+    tab: 'feeds',
+    collectionGate: <Text testID="gate">gated</Text>,
+  } as Partial<Props>);
+  expect(tree.root.findAllByProps({ testID: 'gate' }).length).toBeGreaterThan(0);
+  expect(calls.some((c) => c.startsWith('/feeds') || c.startsWith('/lists'))).toBe(false);
+});
+
+it("gives the host's head the account, its design and the tab once read", async () => {
+  const seo = jest.fn(() => null);
+  await draw({ tab: 'media', seo } as Partial<Props>);
+  const [account, read, tab] = seo.mock.calls.at(-1) as unknown as [
+    { id: string },
+    { oxyUserId: string },
+    string,
+  ];
+  expect(account.id).toBe('u1');
+  expect(read.oxyUserId).toBe('u1');
+  expect(tab).toBe('media');
+});
+
+it("gives the host's head no account for a profile that could not be shown", async () => {
+  profile = null as unknown as Record<string, unknown>;
+  const seo = jest.fn(() => null);
+  const tree = await draw({ seo } as Partial<Props>);
+  expect(texts(tree)).toContain('Profile not found');
+  expect(seo).toHaveBeenCalled();
+  expect((seo.mock.calls.at(-1) as unknown[])[0] ?? null).toBeNull();
+});
+
+it("opens another tab as the host's route, and jumps to the strip for the tab shown", async () => {
+  const onSelectTab = jest.fn();
+  const tree = await draw({ onSelectTab } as Partial<Props>);
+  const strip = tree.root.find(
+    (n) => typeof n.props.onValueChange === 'function' && n.props.value === 'posts',
+  );
+  calls.length = 0;
+  await act(async () => {
+    strip.props.onValueChange('posts');
+  });
+  // The tab shown, pressed again: no route, no read, its posts kept.
+  expect(onSelectTab).not.toHaveBeenCalled();
+  expect(calls).toEqual([]);
+  expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
+  await act(async () => {
+    strip.props.onValueChange('replies');
+  });
+  expect(onSelectTab).toHaveBeenCalledWith('replies');
+});
+
+it('reads the account, the pinned post and the first page again on a pull, the page kept', async () => {
+  pinned = post('pin');
+  const tree = await draw({
+    pinnedRow: (p: { id: string }) => <Text testID={`pinned-${p.id}`}>{p.id}</Text>,
+  } as Partial<Props>);
+  const list = tree.root.find((n) => typeof n.props.onRefresh === 'function');
+  calls.length = 0;
+  pinned = post('pin2');
+  await act(async () => {
+    list.props.onRefresh();
+  });
+  for (let i = 0; i < 10; i++)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  expect(calls).toEqual([
+    '/profile/by-handle',
+    '/profile/design/u1',
+    '/feed/user/u1/pinned',
+    '/feed/mtn',
+  ]);
+  expect(tree.root.findAllByProps({ testID: 'pinned-pin2' }).length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
 });
