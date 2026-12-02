@@ -739,7 +739,6 @@
     "components/Post/PostLaneChip.tsx": [14,6,2,13],
     "components/Post/PostLanguageSheet.bloom": [8,8,4,8],
     "components/Post/PostLocation.tsx": [10,11,1,10],
-    "components/Post/PostReplyFooter.tsx": [7,5,2,6],
     "components/Post/PostReplyNavigationContext.ts": [1,0,0,1],
     "components/Post/ReplyComposerFocusContext.ts": [1,0,0,1],
     "components/Post/RestrictedPostNotice.bloom": [2,2,0,2],
