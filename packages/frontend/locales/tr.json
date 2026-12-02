@@ -3537,7 +3537,8 @@
       "starterPacks": "Başlangıç paketleri"
     },
     "trending": {
-      "title": "Şu anda gündemde"
+      "title": "Şu anda gündemde",
+      "empty": "Gündemde konu yok"
     }
   },
   "discovery": {

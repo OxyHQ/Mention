@@ -3571,7 +3571,8 @@
       "starterPacks": "Pacotes iniciais"
     },
     "trending": {
-      "title": "Em tendência agora"
+      "title": "Em tendência agora",
+      "empty": "Nenhum assunto em alta disponível"
     }
   },
   "discovery": {

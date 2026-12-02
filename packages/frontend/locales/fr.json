@@ -3571,7 +3571,8 @@
       "starterPacks": "Packs de démarrage"
     },
     "trending": {
-      "title": "Tendances du moment"
+      "title": "Tendances du moment",
+      "empty": "Aucune tendance disponible"
     }
   },
   "discovery": {
