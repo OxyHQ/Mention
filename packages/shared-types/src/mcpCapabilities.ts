@@ -161,6 +161,7 @@ export const MENTION_TOOL_POLICIES: Readonly<Record<string, MentionToolPolicy>> 
   'get-top-posts': read('/statistics/user', 'social.insights.read', post, true),
   'get-post-insights': read('/statistics/post/{postId}', 'social.insights.read', post),
   'get-platform-stats': read('/statistics/platform', 'social.insights.read', account),
+  'get-follower-stats': read('/statistics/followers', 'social.insights.read', account),
   whoami: mcpOnly(read('/mcp/bundles/me', 'social.accounts.read', account)),
   'list-accounts': mcpOnly(read('/mcp/bundles/accounts', 'social.accounts.read', account)),
 

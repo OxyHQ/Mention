@@ -26,6 +26,7 @@ export * from './engagement';
 export * from './federation';
 export * from './federationImports';
 export * from './feeds';
+export * from './followerHistory';
 export * from './gates';
 export * from './imports';
 export * from './jobs';

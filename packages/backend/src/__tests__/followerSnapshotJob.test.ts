@@ -39,6 +39,7 @@ vi.mock('../services/posts/PostHydrationService', () => ({
 
 import { closePostgres, connectPostgres, type Database } from '../db/postgres';
 import { authorFollowerSnapshots } from '../db/schema/discovery';
+import { accountFollowerDaily } from '../db/schema/followerHistory';
 import { posts } from '../db/schema/posts';
 import {
   FollowerSnapshotJob,
@@ -95,6 +96,9 @@ afterEach(async () => {
       .delete(authorFollowerSnapshots)
       .where(inArray(authorFollowerSnapshots.oxyUserId, createdAuthorIds));
     await db.delete(posts).where(inArray(posts.oxyUserId, createdAuthorIds));
+    await db
+      .delete(accountFollowerDaily)
+      .where(inArray(accountFollowerDaily.oxyUserId, createdAuthorIds));
     createdAuthorIds.length = 0;
   }
 });
@@ -356,5 +360,46 @@ describe('start() scheduling gate', () => {
     expect(sweep).not.toHaveBeenCalled();
     job.stop();
     vi.useRealTimers();
+  });
+});
+
+describe('the daily follower history the sweep records', () => {
+  it('writes today’s count for every sampled author and every tracked account', async () => {
+    const author = authorId('daily-author');
+    // Never posted, so the snapshot half skips it; it asked for its history.
+    const tracked = authorId('daily-tracked');
+    await seedActivePost(author);
+    await db.insert(accountFollowerDaily).values({
+      oxyUserId: tracked,
+      day: '2026-01-01',
+      followers: 1,
+      requestedAt: new Date(),
+    });
+    summaries = new Map([
+      [author, summary(5)],
+      [tracked, summary(8)],
+    ]);
+
+    await followerSnapshotJob.runSnapshotSweep();
+
+    const today = new Date().toISOString().slice(0, 10);
+    const rows = await db
+      .select({
+        oxyUserId: accountFollowerDaily.oxyUserId,
+        followers: accountFollowerDaily.followers,
+      })
+      .from(accountFollowerDaily)
+      .where(inArray(accountFollowerDaily.oxyUserId, [author, tracked]));
+    expect(
+      rows.filter((row) => row.followers !== 1).sort((a, b) => a.followers - b.followers),
+    ).toEqual([
+      { oxyUserId: author, followers: 5 },
+      { oxyUserId: tracked, followers: 8 },
+    ]);
+    const [todayRow] = await db
+      .select({ day: accountFollowerDaily.day })
+      .from(accountFollowerDaily)
+      .where(inArray(accountFollowerDaily.oxyUserId, [author]));
+    expect(todayRow?.day).toBe(today);
   });
 });
