@@ -1,0 +1,94 @@
+import { recoverChunkError } from "@/lib/chunkReload"
+import { toElement } from "@oxy.so/bloom-language/core"
+import {
+  AppErrorFallback,
+  ErrorBoundary,
+  buildErrorReport,
+  type ErrorBoundaryFallbackContext,
+} from "@oxy.so/bloom/error-boundary"
+import { ScrollArea } from "@oxy.so/bloom/layout"
+import { createLogger } from "@oxy.so/core/logger"
+import { setStringAsync } from "expo-clipboard"
+import { type ErrorInfo } from "react"
+
+private let logger = createLogger("ErrorBoundary")
+private let MAX_RETRIES = 3
+
+/// The one report for the app and panel boundaries.
+public func reportBoundaryError(_ error: Foreign<"Error">, _ errorInfo: ErrorInfo) {
+  recoverChunkError(error)
+  logger.error("Error caught by boundary", error, errorInfo: errorInfo)
+}
+
+/// The illustrated recovery: a retry while retries are left, and a way to copy the
+/// error's details.
+struct AppRecovery: View {
+  let ctx: ErrorBoundaryFallbackContext
+  @State private var copied = false
+
+  func copyDetails() async {
+    do { copied = try await setStringAsync(buildErrorReport(ctx.error, ctx.errorInfo)) } catch {
+      copied = false
+    }
+  }
+
+  var body: some View {
+    let canRetry = ctx.retryCount < MAX_RETRIES
+    ScrollArea(style: { flex: 1 }, contentContainerStyle: { flexGrow: 1 }) {
+      EmptyStateView(
+        title: String(localized: "error.boundary.title"),
+        subtitle: canRetry ? String(localized: "error.boundary.message") : String(
+          localized: "error.boundary.exhausted",
+          defaultValue: "This keeps failing. Close and reopen the app.",
+        ),
+        action: canRetry ? {
+          label: String(localized: "error.boundary.retry"),
+          onPress: ctx.retry,
+        } : none,
+        illustration: "unavailable",
+        footer: Button {
+          Text(
+            copied ? String(localized: "common.copied", defaultValue: "Copied") : String(
+              localized: "error.boundary.copyDetails",
+              defaultValue: "Copy error details",
+            ),
+          )
+        }
+          .buttonStyle("plain")
+          .tint("neutral")
+          .onPress { await copyDetails() },
+        containerStyle: EmptyStateInsets(paddingVertical: 32, flex: 1),
+        testID: "app-error-state",
+      )
+    }
+  }
+}
+
+/// The boundary runs inside BloomProvider. The plain fallback can still recover
+/// if the themed illustration or another dependency of the recovery view fails.
+public struct AppRootErrorBoundary: View {
+  let children: View
+
+  var body: some View {
+    ErrorBoundary(
+      onError: reportBoundaryError,
+      // React elements: ErrorBoundary calls `fallback` and draws what it returns, and a
+      // language node returned to a TS component is not converted.
+      fallback: {
+        ctx in
+        toElement(
+          ErrorBoundary(
+            fallback: toElement(
+              AppErrorFallback(
+                ..ctx,
+                title: String(localized: "error.boundary.title"),
+                message: String(localized: "error.boundary.message"),
+                maxRetries: MAX_RETRIES,
+              ),
+            ),
+          ) { AppRecovery(ctx: ctx) },
+        )
+      },
+    ) { children }
+  }
+}
