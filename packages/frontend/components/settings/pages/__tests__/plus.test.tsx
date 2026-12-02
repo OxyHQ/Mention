@@ -47,6 +47,9 @@ jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGr
 jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'span' }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: (props: object) => <button {...props} /> }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'action-id' }));
+// The page reaches billing through the Plus checkout runtime, which also carries
+// the checkout's key storage; this page never uses it.
+jest.mock('@/lib/payments/plusCheckoutStorage', () => ({}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => key,

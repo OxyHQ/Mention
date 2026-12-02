@@ -17,7 +17,8 @@ import {
   type SheetPreparedCheckout,
 } from '@peable.to/sdk/checkout/ui';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
-import { getPlusCheckoutReview, startPlusCheckout } from '@/lib/payments/plusBilling';
+import { loadPlusCheckoutRuntime } from '@/lib/payments/loadPlusCheckoutRuntime';
+import type { getPlusCheckoutReview } from '@/lib/payments/plusBilling';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import {
   checkoutUrl,
@@ -27,7 +28,6 @@ import {
   type PlusOffer,
   type PlusOfferBinding,
 } from '@/lib/payments/plusCheckout';
-import { clearPlusCheckoutKey, getPlusCheckoutKey } from '@/lib/payments/plusCheckoutStorage';
 
 const OUTCOME_POLL_MS = 3000;
 type Outcome = 'pending' | 'fulfilled' | 'closed' | 'review' | null;
@@ -73,7 +73,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
   const binding = operation?.binding ?? currentBinding;
   const checkoutReview = useQuery({
     queryKey: publicQueryKeys.mentionPlusCheckoutReview(),
-    queryFn: getPlusCheckoutReview,
+    queryFn: async () => (await loadPlusCheckoutRuntime()).getPlusCheckoutReview(),
     enabled: purchaseAvailable && canUsePrivateApi,
     staleTime: 0,
     gcTime: 0,
@@ -158,12 +158,13 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
           return;
         }
       }
-      operationKey.current ??= await getPlusCheckoutKey(user.id, binding);
+      const runtime = await loadPlusCheckoutRuntime();
+      operationKey.current ??= await runtime.getPlusCheckoutKey(user.id, binding);
       if (!isCurrent()) return;
       const key = operationKey.current;
       const result = await authenticatedApiCall(oxyServices, activeSessionId, () => {
         if (!isCurrent()) throw new Error('Account changed');
-        return startPlusCheckout({
+        return runtime.startPlusCheckout({
           expectedSubjectAccountId: user.id,
           offerId: offer.offerId,
           offerVersion: offer.offerVersion,
@@ -196,7 +197,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
       }
       if (result.state === 'closed' || result.state === 'fulfilled') {
         // Clear only this terminal key; a newer operation from another tab must survive.
-        await clearPlusCheckoutKey(user.id, binding, key).catch(() => undefined);
+        await runtime.clearPlusCheckoutKey(user.id, binding, key).catch(() => undefined);
         if (!isCurrent()) return;
       }
       if (result.state === 'fulfilled') {
