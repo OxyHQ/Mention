@@ -3724,5 +3724,25 @@
       "earnTitle": "哪些行为可赢得声誉",
       "done": "知道了"
     }
+  },
+  "topicContext": {
+    "label": "Mention 背景说明",
+    "dismiss": "关闭",
+    "sources": "来源",
+    "asOf": "截至 {{date}}",
+    "donate": {
+      "heading": "直接向该组织捐款",
+      "note": "Mention 不处理也不保管捐款。此链接将打开该组织自己的捐款页面。"
+    },
+    "stat": {
+      "source": "来源",
+      "accounts": "来源的官方账号",
+      "posts": "来源账号的帖子",
+      "noPosts": "此处暂时无法显示来源账号的帖子。",
+      "reports": "最新报告",
+      "reportsEmpty": "目前没有可显示的报告。",
+      "reportsError": "目前无法加载报告。",
+      "unavailable": "此信息不可用。"
+    }
   }
 }

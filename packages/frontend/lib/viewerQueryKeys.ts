@@ -49,6 +49,13 @@ export const publicQueryKeys = {
   profileLinkMentions: (urls: readonly string[]) =>
     [...PUBLIC_ROOT, 'profile-link-mentions', [...urls].sort().join('\n')] as const,
   marketplaceCategories: () => [...PUBLIC_ROOT, 'marketplace-categories'] as const,
+  /** Topic context notices: the same answer for every viewer, in one language. */
+  topicContext: (surface: string, query: string, hashtag: string, locale: string) =>
+    [...PUBLIC_ROOT, 'topic-context', surface, query, hashtag, locale] as const,
+  topicContextStat: (topicId: string, statId: string, locale: string) =>
+    [...PUBLIC_ROOT, 'topic-context-stat', topicId, statId, locale] as const,
+  topicContextReports: (topicId: string, statId: string) =>
+    [...PUBLIC_ROOT, 'topic-context-reports', topicId, statId] as const,
   /** What earns reputation: Oxy's public `GET /reputation/rules`, the same for everyone. */
   reputationRules: () => [...PUBLIC_ROOT, 'reputation-rules'] as const,
   reputationCheck: (id: string) => [...PUBLIC_ROOT, 'reputation-check', id] as const,

@@ -74,6 +74,7 @@ import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Error } from '@/components/Error.bloom';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 import { TrendItemRow } from '@/components/trending/TrendItemRow';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
@@ -1465,16 +1466,20 @@ function SearchIndex() {
     trendsFetched &&
     !trendsError;
 
-  const renderListHeader = () =>
-    showIdleIntro
-      ? toElement(
-          EmptyState({
-            title: t('search.startSearching', 'Search Mention'),
-            subtitle: t('search.startDescription', 'Find people, posts, hashtags, and more'),
-            illustration: 'search',
-          }),
-        )
-      : null;
+  const renderListHeader = () => (
+    <>
+      <TopicContextNotices surface="search" query={debouncedQuery} />
+      {showIdleIntro
+        ? toElement(
+            EmptyState({
+              title: t('search.startSearching', 'Search Mention'),
+              subtitle: t('search.startDescription', 'Find people, posts, hashtags, and more'),
+              illustration: 'search',
+            }),
+          )
+        : null}
+    </>
+  );
 
   return (
     <>

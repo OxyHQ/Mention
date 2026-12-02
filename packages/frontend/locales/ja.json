@@ -3724,5 +3724,25 @@
       "earnTitle": "評判が得られること",
       "done": "了解"
     }
+  },
+  "topicContext": {
+    "label": "Mentionからの背景情報",
+    "dismiss": "閉じる",
+    "sources": "出典",
+    "asOf": "{{date}}時点",
+    "donate": {
+      "heading": "団体に直接寄付する",
+      "note": "Mentionは寄付を処理・保管しません。このリンクは団体自身の寄付ページを開きます。"
+    },
+    "stat": {
+      "source": "出典",
+      "accounts": "情報源の公式アカウント",
+      "posts": "情報源アカウントの投稿",
+      "noPosts": "情報源アカウントの投稿はまだここでは利用できません。",
+      "reports": "最新のレポート",
+      "reportsEmpty": "現在表示できるレポートはありません。",
+      "reportsError": "現在レポートを読み込めませんでした。",
+      "unavailable": "この情報は利用できません。"
+    }
   }
 }

@@ -20,6 +20,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { Text } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import Feed from '@/components/Feed/Feed';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 import type { FeedType } from '@mention/shared-types';
 import { SEO } from '@/components/SEO';
 import { TopicInlineWidgets } from '@/components/topic/LazyTopicWidgets';
@@ -224,31 +225,34 @@ export default function TrendScreen() {
 
   const listHeader = useMemo(
     () => (
-      <View className="px-4 pb-2">
-        <Text style={textStyles.category}>
-          {categoryLabel || t('trend.trendingLabel', { defaultValue: 'Trending' })}
-        </Text>
-        <Text style={textStyles.heading}>{heading}</Text>
-        {updatedLabel ? <Text style={textStyles.updated}>{updatedLabel}</Text> : null}
-        {statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null}
-        {summary ? <Text style={textStyles.summary}>{summary}</Text> : null}
-        {/* Native has no right rail: the same widgets sit under the header. */}
-        {Platform.OS !== 'web' && term ? <TopicInlineWidgets term={term} /> : null}
-        <Tabs
-          value={sort}
-          onValueChange={(value) => setSort(value as TopicSort)}
-          variant="underline"
-          fullWidth
-          // Pressing the sort you are on reselects the screen: back to the top, then a reload.
-          pressOpenTab="reselect"
-          label={t('trend.topic.order', { defaultValue: 'Orden' })}
-        >
-          <TabsTrigger value="top" label={t('trend.topic.sortTop', { defaultValue: 'Top' })} />
-          <TabsTrigger
-            value="latest"
-            label={t('trend.topic.sortLatest', { defaultValue: 'Latest' })}
-          />
-        </Tabs>
+      <View className="pb-2">
+        <TopicContextNotices surface="trend" query={term} />
+        <View className="px-4">
+          <Text style={textStyles.category}>
+            {categoryLabel || t('trend.trendingLabel', { defaultValue: 'Trending' })}
+          </Text>
+          <Text style={textStyles.heading}>{heading}</Text>
+          {updatedLabel ? <Text style={textStyles.updated}>{updatedLabel}</Text> : null}
+          {statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null}
+          {summary ? <Text style={textStyles.summary}>{summary}</Text> : null}
+          {/* Native has no right rail: the same widgets sit under the header. */}
+          {Platform.OS !== 'web' && term ? <TopicInlineWidgets term={term} /> : null}
+          <Tabs
+            value={sort}
+            onValueChange={(value) => setSort(value as TopicSort)}
+            variant="underline"
+            fullWidth
+            // Pressing the sort you are on reselects the screen: back to the top, then a reload.
+            pressOpenTab="reselect"
+            label={t('trend.topic.order', { defaultValue: 'Orden' })}
+          >
+            <TabsTrigger value="top" label={t('trend.topic.sortTop', { defaultValue: 'Top' })} />
+            <TabsTrigger
+              value="latest"
+              label={t('trend.topic.sortLatest', { defaultValue: 'Latest' })}
+            />
+          </Tabs>
+        </View>
       </View>
     ),
     [heading, summary, categoryLabel, updatedLabel, statsLabel, term, sort, t, textStyles],
