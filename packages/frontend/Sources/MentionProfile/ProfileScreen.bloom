@@ -385,7 +385,11 @@ public struct ProfileScreen: View {
         // (`app/(app)/[username]/<tab>`): the list is the tab's.
         .id("list:\(active())")
       } else if load == .notFound {
-        ProfileUnavailable(notFound: true, onRetry: { Task { await readProfile() } })
+        ProfileUnavailable(
+          notFound: true,
+          onRetry: { Task { await readProfile() } },
+          onBack: onBack,
+        )
       } else if load == .failed {
         ProfileUnavailable(notFound: false, onRetry: { Task { await readProfile() } })
       } else {
@@ -541,11 +545,15 @@ struct ProfileSummary: View {
   }
 }
 
-/// No profile to show (`ProfileUnavailable`): not found, or the read failed (a retry, never "not
-/// found" for an outage).
+/// No profile to show (`ProfileUnavailable`): not found (with Go Back), or the read failed (a
+/// retry, never "not found" for an outage). The web's draws Mention's illustrations (`notFound`,
+/// `offline`) above the words; a pure view has no illustration set yet. Its buttons are the empty
+/// state's (`EmptyState`'s action and retry), in the default style.
 public struct ProfileUnavailable: View {
   let notFound: Bool
   var onRetry: () -> Void = {}
+  /// Go Back from "not found"; none draws no button.
+  var onBack: (() -> Void)? = none
 
   var body: some View {
     VStack(alignment: .center, spacing: .md) {
@@ -560,6 +568,9 @@ public struct ProfileUnavailable: View {
           ),
         )
         .foregroundStyle(.muted)
+        if let back = onBack {
+          Button(String(localized: "common.goBack", defaultValue: "Go Back")).onPress { back() }
+        }
       } else {
         Text(String(localized: "common.error", defaultValue: "Something went wrong"))
         .font(.lg)
@@ -571,10 +582,7 @@ public struct ProfileUnavailable: View {
           ),
         )
         .foregroundStyle(.muted)
-        Button(String(localized: "common.retry", defaultValue: "Try again"))
-        .style(.subtle)
-        .tint(.neutral)
-        .onPress { onRetry() }
+        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress { onRetry() }
       }
     }
     .padding(.horizontal, .lg)
