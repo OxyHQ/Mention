@@ -158,8 +158,25 @@ for (const width of [1440, 390]) {
         },
       }),
     );
-    await context.route('**/billing/checkout/product-plan', (route) => {
+    await context.route('**/billing/mention-plus/checkout', (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (route.request().method() === 'GET') {
+        return route.fulfill({
+          headers,
+          json: {
+            termsVersion: 'fixture-terms',
+            renewalDates: { month: '2027-01-02T00:00:00.000Z', year: '2027-12-02T00:00:00.000Z' },
+          },
+        });
+      }
       starts++;
+      expect(route.request().postDataJSON().review).toEqual({
+        immediateStart: true,
+        termsVersion: 'fixture-terms',
+        amountMinorUnits: 599,
+        currency: 'USD',
+        renewalDate: '2027-01-02T00:00:00.000Z',
+      });
       return route.fulfill({
         headers,
         json: {
@@ -207,7 +224,22 @@ for (const width of [1440, 390]) {
     });
     await expect(continueButton).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `/tmp/mention-canonical-review-${width}.png` });
-    await sheet.getByRole('button', { name: 'Continue', exact: true }).click();
+    await continueButton.click();
+
+    // The first Continue opens the SDK's details step. Its Continue is the
+    // action that creates a checkout session and is gated by affirmative consent.
+    const immediateStart = sheet.getByRole('checkbox', { name: /I ask Mention to start Plus now/ });
+    await expect(immediateStart).toBeVisible();
+    await expect(sheet.getByText('$5.99 / month, tax included', { exact: true })).toBeVisible();
+    await expect(sheet.getByText(/First renewal if you subscribe today:/)).toBeVisible();
+    await expect(immediateStart).not.toBeChecked();
+    await expect(continueButton).toBeDisabled();
+    expect(starts).toBe(0);
+    await immediateStart.click();
+    await expect(immediateStart).toBeChecked();
+    await expect(continueButton).toBeEnabled();
+    expect(starts).toBe(0);
+    await continueButton.click();
     await expect.poll(() => starts).toBe(1);
 
     await expect(sheet.getByText('FairCoin', { exact: true }).first()).toBeVisible();

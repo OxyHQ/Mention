@@ -358,6 +358,7 @@ export type FollowButtonComponent = React.ComponentType<
 
 // Component props for UserName
 export interface UserNameProps {
+  accountId?: string;
   name?: string | null;
   handle?: string | null;
   /**

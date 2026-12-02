@@ -35,6 +35,20 @@
     "noReports": "পর্যালোচনার জন্য নতুন কনটেন্ট রিপোর্ট এখানে দেখা যাবে।"
   },
   "plus": {
+    "settings": {
+      "cancel": "সাবস্ক্রিপশন বাতিল করুন",
+      "renews": "{{date}} তারিখে নবায়ন হবে",
+      "canceled": "বাতিলের সময় নির্ধারিত হয়েছে। Plus শেষ হবে {{date}} তারিখে।",
+      "status": "পেমেন্ট পরীক্ষা করুন।",
+      "noSubscription": "কোনো স্বতন্ত্র Plus সাবস্ক্রিপশন নেই।",
+      "loadFailed": "Plus সাবস্ক্রিপশন লোড করা যায়নি।",
+      "cancelFailed": "সাবস্ক্রিপশন বাতিল করা যায়নি। আবার চেষ্টা করুন।",
+      "withdraw": "এখানে চুক্তি থেকে প্রত্যাহার করুন",
+      "confirmWithdrawal": "প্রত্যাহার নিশ্চিত করুন",
+      "withdrawalReceived": "প্রত্যাহারের অনুরোধ পেয়েছি। প্রাপ্তিস্বীকারের জন্য আপনার ইমেইল দেখুন।",
+      "withdrawalFailed": "প্রত্যাহারের অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন।",
+      "firstRenewal": "আজ সাবস্ক্রাইব করলে প্রথম নবায়ন: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "আমি Mention-কে এখনই Plus চালু করতে বলছি। আমি বুঝি যে ১৪ দিনের মধ্যে চুক্তি থেকে প্রত্যাহার করলে ইতিমধ্যে ব্যবহার করা দিনগুলোর জন্য আমাকে মূল্য দিতে হবে এবং ওই সময়ের মধ্যে পরিষেবাটি সম্পূর্ণ প্রদান করা হলে আমার প্রত্যাহারের অধিকার হারাব।",
+      "taxInclusiveSuffix": {
+        "month": "/ মাস, করসহ",
+        "year": "/ বছর, করসহ"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus দেখুন",
+    "benefitSchedule": "পোস্টের সময় নির্ধারণ করুন",
+    "benefitEdit": "২৪ ঘণ্টার মধ্যে পোস্ট সম্পাদনা করুন",
+    "freeBenefitEdit": "৩০ মিনিটের মধ্যে পোস্ট সম্পাদনা করুন",
+    "benefitVideo": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "লেখা চালিয়ে যান",
     "draftPreviewThread": "এই থ্রেডের আরও {{count}}টির মধ্যে প্রথম পোস্ট",
     "schedule": {
+      "requiresPlus": "পোস্টের সময় নির্ধারণ করতে Mention Plus প্রয়োজন।",
       "a11y": "এই পোস্টের সময় নির্ধারণ করুন",
       "now": "এখন",
       "chipA11y": "{{time}}-এর জন্য নির্ধারিত। বদলাতে ট্যাপ করুন।",
@@ -643,6 +668,7 @@
       "title": "পোস্ট সম্পাদনা করুন",
       "loading": "পোস্ট লোড হচ্ছে...",
       "loadFailed": "পোস্ট লোড করা যায়নি",
+      "plusEditingNotice": "পোস্ট সম্পাদনা করছেন। পোস্ট তৈরির ২৪ ঘণ্টার মধ্যে পরিবর্তনগুলো সংরক্ষণ করুন।",
       "loadForEditFailed": "সম্পাদনার জন্য পোস্ট লোড করা যায়নি",
       "notFound": "পোস্ট পাওয়া যায়নি"
     },
@@ -922,6 +948,9 @@
     "processing": "প্রক্রিয়া করা হচ্ছে..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "সুনামের ভিত্তিতে যাচাইকৃত · Plus গ্রাহক"
+    },
     "editProfile": "প্রোফাইল সম্পাদনা",
     "followsYou": "আপনাকে ফলো করেন",
     "tabs": {
@@ -1183,6 +1212,7 @@
     "signOut": "সাইন আউট",
     "signOutMessage": "আপনি কি নিশ্চিতভাবে সাইন আউট করতে চান?",
     "aboutMention": {
+      "legal": "আইনি তথ্য",
       "version": "সংস্করণ {{version}}",
       "build": "বিল্ড",
       "buildVersion": "বিল্ড তথ্য পাওয়া যায়নি",
@@ -1373,6 +1403,10 @@
       "title": "কালার মোড"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "সোনালি যাচাই চিহ্ন",
+        "description": "Mention Plus সাবস্ক্রিপশন সক্রিয় থাকা পর্যন্ত সুনামের যাচাই চিহ্নটি সোনালি রঙে দেখান।"
+      },
       "postTextLength": {
         "default": "ডিফল্ট",
         "more": "আরও বেশি",
@@ -1555,6 +1589,10 @@
   },
   "common": {
     "copied": "কপি হয়েছে",
+    "legal": {
+      "terms": "পরিষেবার শর্তাবলি",
+      "privacy": "গোপনীয়তা নীতি"
+    },
     "remove": "সরান",
     "tryAgain": "আবার চেষ্টা করুন",
     "loadMore": "আরও লোড করুন",
@@ -1728,8 +1766,7 @@
   },
   "rightBar": {
     "about": "সম্পর্কে",
-    "privacy": "গোপনীয়তা",
-    "terms": "শর্তাবলি",
+    "oxyTerms": "Oxy-এর শর্তাবলি",
     "cookies": "কুকি"
   },
   "agora": {
@@ -2867,6 +2904,8 @@
     "openClips": "ছোট ভিডিও খুলুন",
     "reel": "ভিডিও",
     "upload": "ভিডিও আপলোড করুন",
+    "freeUploadLimits": "৩ মিনিট ও ৭২০পি পর্যন্ত ভিডিও আপলোড করুন।",
+    "plusUploadLimits": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন।",
     "uploadTitle": "ভিডিওর শিরোনাম",
     "uploadDescription": "বিবরণ",
     "chooseFile": "ভিডিও ফাইল বেছে নিন",
@@ -3605,6 +3644,9 @@
     "placeholder": "Mention-এ খুঁজুন"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "সাইন আপ করলে আপনি Mention-এর {{terms}} ও {{privacy}} মেনে নিচ্ছেন।"
+    },
     "signIn": {
       "createAccount": "অ্যাকাউন্ট তৈরি করুন",
       "valueProp": "একটি অ্যাকাউন্ট দিয়েই Mention ও পুরো ফেডিভার্সের মানুষদের অনুসরণ করুন।",

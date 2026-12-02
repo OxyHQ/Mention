@@ -78,6 +78,7 @@ jest.mock('@/components/AccountBadge', () => ({ AccountBadge: () => null }));
 // `@oxy.so/core` ships ESM that jest does not transform, and only the collab
 // byline calls into it — a solo header never reaches this.
 jest.mock('@oxy.so/core', () => ({ getNormalizedUserHandle: () => '' }));
+jest.mock('@/hooks/useReputationCheck', () => ({ useReputationCheck: () => ({}) }));
 jest.mock('@/components/ui/LiveAvatar', () => ({ LiveAvatar: () => null }));
 jest.mock('@/components/ProfileHoverCard', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');

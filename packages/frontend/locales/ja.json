@@ -35,6 +35,20 @@
     "noReports": "確認が必要な新しいコンテンツの報告がここに表示されます。"
   },
   "plus": {
+    "settings": {
+      "cancel": "サブスクリプションを解約",
+      "renews": "{{date}}に更新",
+      "canceled": "解約を予約しました。Plusは{{date}}に終了します。",
+      "status": "お支払いをご確認ください。",
+      "noSubscription": "Plus単体のサブスクリプションはありません。",
+      "loadFailed": "Plusのサブスクリプションを読み込めませんでした。",
+      "cancelFailed": "サブスクリプションを解約できませんでした。もう一度お試しください。",
+      "withdraw": "ここで契約を撤回する",
+      "confirmWithdrawal": "契約の撤回を確定する",
+      "withdrawalReceived": "契約の撤回を受け付けました。受領確認はメールでご確認ください。",
+      "withdrawalFailed": "撤回を送信できませんでした。もう一度お試しください。",
+      "firstRenewal": "本日登録した場合の初回更新日：{{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "MentionにPlusを今すぐ開始するよう求めます。14日以内に契約を撤回した場合は利用済みの日数分を支払い、その期間内にサービスが完全に提供された場合は撤回権を失うことを理解しています。",
+      "taxInclusiveSuffix": {
+        "month": "／月（税込）",
+        "year": "／年（税込）"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus を見る",
+    "benefitSchedule": "投稿を予約する",
+    "benefitEdit": "投稿を作成から24時間以内に編集",
+    "freeBenefitEdit": "投稿を作成から30分以内に編集",
+    "benefitVideo": "最長20分、最大1080pの動画をアップロード",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "続きを書く",
     "draftPreviewThread": "このスレッドの最初の投稿（ほか{{count}}件）",
     "schedule": {
+      "requiresPlus": "投稿の予約には Mention Plus が必要です。",
       "a11y": "この投稿を予約する",
       "now": "今すぐ",
       "chipA11y": "{{time}}に予約済み。タップして変更します。",
@@ -643,6 +668,7 @@
       "title": "投稿を編集",
       "loading": "投稿を読み込み中...",
       "loadFailed": "投稿を読み込めませんでした",
+      "plusEditingNotice": "投稿を編集中です。作成から24時間以内に変更を保存してください。",
       "loadForEditFailed": "編集する投稿を読み込めませんでした",
       "notFound": "投稿が見つかりません"
     },
@@ -922,6 +948,9 @@
     "processing": "処理中..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "評判に基づく認証済み · Plus 加入者"
+    },
     "editProfile": "プロフィールを編集",
     "followsYou": "あなたをフォローしています",
     "tabs": {
@@ -1183,6 +1212,7 @@
     "signOut": "ログアウト",
     "signOutMessage": "ログアウトしてもよろしいですか？",
     "aboutMention": {
+      "legal": "法的情報",
       "version": "バージョン {{version}}",
       "build": "ビルド",
       "buildVersion": "ビルド情報は利用できません",
@@ -1373,6 +1403,10 @@
       "title": "カラーモード"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "金色の認証チェック",
+        "description": "Mention Plus に加入している間、評判に基づく認証チェックを金色で表示します。"
+      },
       "postTextLength": {
         "default": "標準",
         "more": "多め",
@@ -1555,6 +1589,10 @@
   },
   "common": {
     "copied": "コピーしました",
+    "legal": {
+      "terms": "利用規約",
+      "privacy": "プライバシーポリシー"
+    },
     "remove": "削除",
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",
@@ -1728,8 +1766,7 @@
   },
   "rightBar": {
     "about": "概要",
-    "privacy": "プライバシー",
-    "terms": "利用規約",
+    "oxyTerms": "Oxyの利用規約",
     "cookies": "クッキー"
   },
   "agora": {
@@ -2867,6 +2904,8 @@
     "openClips": "クリップを開く",
     "reel": "動画",
     "upload": "動画をアップロード",
+    "freeUploadLimits": "最長3分、最大720pの動画をアップロードできます。",
+    "plusUploadLimits": "最長20分、最大1080pの動画をアップロードできます。",
     "uploadTitle": "動画のタイトル",
     "uploadDescription": "説明",
     "chooseFile": "動画ファイルを選択",
@@ -3605,6 +3644,9 @@
     "placeholder": "Mentionを検索"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "登録すると、Mentionの{{terms}}と{{privacy}}に同意したことになります。"
+    },
     "signIn": {
       "createAccount": "アカウントを作成",
       "valueProp": "ひとつのアカウントで、Mentionとフェディバース全体の人をフォローできます。",

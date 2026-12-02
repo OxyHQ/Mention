@@ -35,6 +35,20 @@
     "noReports": "ستظهر هنا بلاغات المحتوى الجديدة لمراجعتها."
   },
   "plus": {
+    "settings": {
+      "cancel": "إلغاء الاشتراك",
+      "renews": "يتجدد في {{date}}",
+      "canceled": "تمت جدولة الإلغاء. ينتهي Plus في {{date}}.",
+      "status": "يرجى مراجعة الدفع.",
+      "noSubscription": "لا يوجد اشتراك مستقل في Plus.",
+      "loadFailed": "تعذّر تحميل اشتراك Plus.",
+      "cancelFailed": "تعذّر إلغاء الاشتراك. حاول مرة أخرى.",
+      "withdraw": "انسحب من العقد هنا",
+      "confirmWithdrawal": "تأكيد الانسحاب",
+      "withdrawalReceived": "تم استلام طلب الانسحاب. تحقق من بريدك الإلكتروني لاستلام التأكيد.",
+      "withdrawalFailed": "تعذّر إرسال طلب الانسحاب. حاول مرة أخرى.",
+      "firstRenewal": "أول تجديد إذا اشتركت اليوم: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "أطلب من Mention بدء Plus الآن. أفهم أنني إذا انسحبت خلال 14 يومًا فسأدفع مقابل الأيام التي استخدمت فيها الخدمة، وأنني سأفقد حقي في الانسحاب إذا قُدّمت الخدمة بالكامل خلال تلك المدة.",
+      "taxInclusiveSuffix": {
+        "month": "/ شهر، شامل الضريبة",
+        "year": "/ سنة، شامل الضريبة"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "عرض Mention Plus",
+    "benefitSchedule": "جدولة المنشورات",
+    "benefitEdit": "تعديل المنشورات خلال 24 ساعة",
+    "freeBenefitEdit": "تعديل المنشورات خلال 30 دقيقة",
+    "benefitVideo": "رفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -390,6 +414,7 @@
     "draftPreviewEdit": "متابعة الكتابة",
     "draftPreviewThread": "المنشور الأول من {{count}} أخرى في هذا الخيط",
     "schedule": {
+      "requiresPlus": "جدولة المنشورات تتطلب Mention Plus.",
       "a11y": "جدولة هذا المنشور",
       "now": "الآن",
       "chipA11y": "مجدول في {{time}}. اضغط للتغيير.",
@@ -647,6 +672,7 @@
       "title": "تعديل المنشور",
       "loading": "جارٍ تحميل المنشور...",
       "loadFailed": "فشل تحميل المنشور",
+      "plusEditingNotice": "أنت تعدّل منشورًا. احفظ تغييراتك خلال 24 ساعة من إنشائه.",
       "loadForEditFailed": "فشل تحميل المنشور للتعديل",
       "notFound": "المنشور غير موجود"
     },
@@ -978,6 +1004,9 @@
     "processing": "جارٍ المعالجة..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "موثّق بالسمعة · مشترك في Plus"
+    },
     "editProfile": "تعديل الملف الشخصي",
     "followsYou": "يتابعك",
     "tabs": {
@@ -1263,6 +1292,7 @@
     "signOut": "تسجيل الخروج",
     "signOutMessage": "هل تريد بالتأكيد تسجيل الخروج؟",
     "aboutMention": {
+      "legal": "المعلومات القانونية",
       "version": "الإصدار {{version}}",
       "build": "رقم البناء",
       "buildVersion": "معلومات البناء غير متاحة",
@@ -1453,6 +1483,10 @@
       "title": "وضع الألوان"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "علامة التحقق الذهبية",
+        "description": "اعرض علامة التحقق بالسمعة باللون الذهبي ما دام اشتراكك في Mention Plus نشطًا."
+      },
       "postTextLength": {
         "default": "افتراضي",
         "more": "أطول",
@@ -1635,6 +1669,10 @@
   },
   "common": {
     "copied": "تم النسخ",
+    "legal": {
+      "terms": "شروط الخدمة",
+      "privacy": "سياسة الخصوصية"
+    },
     "remove": "إزالة",
     "tryAgain": "إعادة المحاولة",
     "loadMore": "تحميل المزيد",
@@ -1808,8 +1846,7 @@
   },
   "rightBar": {
     "about": "حول",
-    "privacy": "الخصوصية",
-    "terms": "الشروط",
+    "oxyTerms": "شروط Oxy",
     "cookies": "ملفات تعريف الارتباط"
   },
   "agora": {
@@ -2971,6 +3008,8 @@
     "openClips": "فتح المقاطع القصيرة",
     "reel": "فيديو",
     "upload": "رفع فيديو",
+    "freeUploadLimits": "ارفع فيديوهات تصل مدتها إلى 3 دقائق وبدقة 720p.",
+    "plusUploadLimits": "ارفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p.",
     "uploadTitle": "عنوان الفيديو",
     "uploadDescription": "الوصف",
     "chooseFile": "اختر ملف فيديو",
@@ -3740,6 +3779,9 @@
     "placeholder": "ابحث في Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "بالتسجيل، فإنك توافق على وثيقتي Mention: {{terms}} و{{privacy}}."
+    },
     "signIn": {
       "createAccount": "إنشاء حساب",
       "valueProp": "تابِع الأشخاص على Mention وعبر الفيديفيرس كله بحساب واحد.",

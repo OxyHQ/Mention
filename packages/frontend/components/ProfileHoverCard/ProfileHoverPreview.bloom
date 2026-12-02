@@ -60,6 +60,7 @@ public struct ProfilePreview: View {
           badge: profile ? (HStack(alignment: .center) {
             AccountTrustBadge(
               // Inert, like the fediverse marker: the card's own tap goes to the profile.
+              accountId: profile.isFederated ? none : profile.id,
               score: trustScoreOf(profile) ?? 0,
               size: 13,
             )

@@ -35,6 +35,20 @@
     "noReports": "समीक्षा के लिए सामग्री की नई रिपोर्ट यहाँ दिखेंगी।"
   },
   "plus": {
+    "settings": {
+      "cancel": "सदस्यता रद्द करें",
+      "renews": "{{date}} को नवीनीकरण होगा",
+      "canceled": "रद्द करना तय है। Plus {{date}} को समाप्त होगा।",
+      "status": "कृपया भुगतान की जाँच करें।",
+      "noSubscription": "कोई अलग Plus सदस्यता नहीं है।",
+      "loadFailed": "आपकी Plus सदस्यता लोड नहीं हो सकी।",
+      "cancelFailed": "सदस्यता रद्द नहीं हो सकी। फिर कोशिश करें।",
+      "withdraw": "यहाँ अनुबंध से हटें",
+      "confirmWithdrawal": "अनुबंध से हटने की पुष्टि करें",
+      "withdrawalReceived": "अनुबंध से हटने का अनुरोध मिला। पावती के लिए अपना ईमेल देखें।",
+      "withdrawalFailed": "अनुरोध भेजा नहीं जा सका। फिर कोशिश करें।",
+      "firstRenewal": "आज सदस्यता लेने पर पहला नवीनीकरण: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "मैं Mention से Plus अभी शुरू करने का अनुरोध करता हूँ। मैं समझता हूँ कि अगर मैं 14 दिनों के भीतर अनुबंध से हटता हूँ, तो उपयोग किए गए दिनों के लिए भुगतान करूँगा, और अगर उस अवधि में सेवा पूरी तरह प्रदान कर दी गई तो अनुबंध से हटने का अपना अधिकार खो दूँगा।",
+      "taxInclusiveSuffix": {
+        "month": "/ माह, कर सहित",
+        "year": "/ वर्ष, कर सहित"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus देखें",
+    "benefitSchedule": "पोस्ट शेड्यूल करें",
+    "benefitEdit": "24 घंटे के भीतर पोस्ट संपादित करें",
+    "freeBenefitEdit": "30 मिनट के भीतर पोस्ट संपादित करें",
+    "benefitVideo": "20 मिनट और 1080p तक के वीडियो अपलोड करें",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "लिखना जारी रखें",
     "draftPreviewThread": "इस थ्रेड में {{count}} और पोस्ट में से पहली",
     "schedule": {
+      "requiresPlus": "पोस्ट शेड्यूल करने के लिए Mention Plus चाहिए।",
       "a11y": "इस पोस्ट को शेड्यूल करें",
       "now": "अभी",
       "chipA11y": "{{time}} के लिए शेड्यूल किया गया। बदलने के लिए टैप करें।",
@@ -643,6 +668,7 @@
       "title": "पोस्ट संपादित करें",
       "loading": "पोस्ट लोड हो रही है...",
       "loadFailed": "पोस्ट लोड करने में विफल",
+      "plusEditingNotice": "आप पोस्ट संपादित कर रहे हैं। पोस्ट बनाने के 24 घंटे के भीतर बदलाव सहेजें।",
       "loadForEditFailed": "संपादन के लिए पोस्ट लोड करने में विफल",
       "notFound": "पोस्ट नहीं मिली"
     },
@@ -922,6 +948,9 @@
     "processing": "प्रोसेस हो रहा है..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "प्रतिष्ठा के आधार पर सत्यापित · Plus सदस्य"
+    },
     "editProfile": "प्रोफ़ाइल संपादित करें",
     "followsYou": "आपको फ़ॉलो करते हैं",
     "tabs": {
@@ -1183,6 +1212,7 @@
     "signOut": "साइन आउट",
     "signOutMessage": "क्या आप वाकई साइन आउट करना चाहते हैं?",
     "aboutMention": {
+      "legal": "कानूनी जानकारी",
       "version": "वर्शन {{version}}",
       "build": "बिल्ड",
       "buildVersion": "बिल्ड जानकारी उपलब्ध नहीं",
@@ -1373,6 +1403,10 @@
       "title": "कलर मोड"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "सुनहरा सत्यापन चिह्न",
+        "description": "जब तक आपका Mention Plus सक्रिय है, अपना प्रतिष्ठा सत्यापन चिह्न सुनहरे रंग में दिखाएँ।"
+      },
       "postTextLength": {
         "default": "डिफ़ॉल्ट",
         "more": "अधिक",
@@ -1555,6 +1589,10 @@
   },
   "common": {
     "copied": "कॉपी किया गया",
+    "legal": {
+      "terms": "सेवा की शर्तें",
+      "privacy": "गोपनीयता नीति"
+    },
     "remove": "हटाएँ",
     "tryAgain": "फिर कोशिश करें",
     "loadMore": "और लोड करें",
@@ -1728,8 +1766,7 @@
   },
   "rightBar": {
     "about": "परिचय",
-    "privacy": "गोपनीयता",
-    "terms": "शर्तें",
+    "oxyTerms": "Oxy की शर्तें",
     "cookies": "कुकीज़"
   },
   "agora": {
@@ -2867,6 +2904,8 @@
     "openClips": "छोटे वीडियो खोलें",
     "reel": "वीडियो",
     "upload": "वीडियो अपलोड करें",
+    "freeUploadLimits": "3 मिनट और 720p तक के वीडियो अपलोड करें।",
+    "plusUploadLimits": "20 मिनट और 1080p तक के वीडियो अपलोड करें।",
     "uploadTitle": "वीडियो का शीर्षक",
     "uploadDescription": "विवरण",
     "chooseFile": "वीडियो फ़ाइल चुनें",
@@ -3605,6 +3644,9 @@
     "placeholder": "Mention में खोजें"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "साइन अप करके आप Mention की {{terms}} और {{privacy}} से सहमत होते हैं।"
+    },
     "signIn": {
       "createAccount": "खाता बनाएँ",
       "valueProp": "एक ही खाते से Mention और पूरे फ़ेडिवर्स के लोगों को फ़ॉलो करें।",

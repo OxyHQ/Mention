@@ -105,6 +105,8 @@ jest.mock('@/utils/pendingShareMedia', () => ({
 }));
 
 import CameraPage from '../camera';
+
+jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => undefined }));
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
 
 /**

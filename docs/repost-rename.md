@@ -1,8 +1,7 @@
 # The boost -> repost rename in storage
 
-"Boost" is being freed up for the paid feature (`docs/boost.md`); until now it
-meant _repost_ in code, on the wire and in the database. Code and wire names moved
-first; this is the storage half. It runs as expand / contract, so a deploy that
+"Boost" historically meant _repost_ in code, on the wire and in the database.
+Code and wire names moved first. The storage rename runs as expand / contract, so a deploy that
 rolls (old and new pods side by side) never meets a name it cannot read.
 
 ## Status
@@ -33,7 +32,7 @@ done in three releases so a rolling deploy never meets a value it rejects:
 The words people read were renamed too: the profile tab, the notification, the counters, the empty states, the
 settings and the Insights labels say "repost" in every language (they said boost, impulso, продвижение or
 ブースト in twelve of the fifteen). Where a statistics payload still calls the counter `boosts` the label alone
-is mapped. The URLs `/@name/boosts` and `/p/:id/boost` redirect to `/reposts`. "Boost" is left to the paid feature.
+is mapped. The URLs `/@name/boosts` and `/p/:id/boost` redirect to `/reposts`. Paid Boost was a separate feature and is now [disabled](./boost.md).
 
 ## Phases
 

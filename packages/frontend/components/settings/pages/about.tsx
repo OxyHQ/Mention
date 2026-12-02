@@ -15,6 +15,7 @@ import {
   useSettingsRouter as useRouter,
 } from '@/context/MentionSettingsContext';
 import { alertDialog, confirmDialog } from '@/utils/alerts';
+import { MENTION_PRIVACY_URL, MENTION_TERMS_URL } from '@/constants/mentionLegal';
 import { openExternalLink } from '@/utils/openExternalLink';
 import { Button } from '@oxy.so/bloom/button';
 import { SettingsSection, SettingsValueField } from '@oxy.so/bloom/settings-modal';
@@ -165,6 +166,23 @@ export default function AboutScreen() {
             </GroupedSection>
           </SettingsSection>
         ) : null}
+
+        <SettingsSection label={t('settings.aboutMention.legal')}>
+          <GroupedSection>
+            <GroupedSectionItem
+              title={t('common.legal.terms')}
+              titleNumberOfLines={0}
+              accessibilityRole="link"
+              onPress={() => void openExternalLink(MENTION_TERMS_URL)}
+            />
+            <GroupedSectionItem
+              title={t('common.legal.privacy')}
+              titleNumberOfLines={0}
+              accessibilityRole="link"
+              onPress={() => void openExternalLink(MENTION_PRIVACY_URL)}
+            />
+          </GroupedSection>
+        </SettingsSection>
 
         {/* System info */}
         <SettingsSection

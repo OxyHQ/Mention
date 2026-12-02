@@ -1,8 +1,9 @@
-import { Linking, Text } from 'react-native';
+import { openBrowserAsync } from 'expo-web-browser';
+import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
 import { RightBarFooter } from '../RightBarFooter.bloom';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 
 /**
@@ -16,6 +17,7 @@ jest.mock('react-i18next', () => ({
     t: (_key: string, options?: { defaultValue?: string }) => options?.defaultValue ?? '',
   }),
 }));
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn().mockResolvedValue({}) }));
 
 function render(): TestRenderer.ReactTestRenderer {
   let tree: TestRenderer.ReactTestRenderer | null = null;
@@ -33,35 +35,40 @@ type Node = TestRenderer.ReactTestInstance;
 const texts = (root: Node) =>
   root.findAllByType(Text).map((node) => [node.props.children].flat().join(''));
 
-it('names the six pages, then the credit line', () => {
+it('names the legal pages and other footer links, then the credit line', () => {
   const shown = texts(render().root);
-  for (const label of ['About', 'Privacy', 'Terms', 'Cookies', 'Oxy', 'CrowdSource']) {
+  for (const label of [
+    'About',
+    'Terms of Service',
+    'Privacy Policy',
+    'Oxy Terms',
+    'Cookies',
+    'Oxy',
+    'CrowdSource',
+  ]) {
     expect(shown).toContain(label);
   }
   expect(shown).toContain('Made with ❤️ in the 🌎 by Oxy™.');
 });
 
-it('opens each page at its address', async () => {
-  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+it('opens each page at its address', () => {
+  const open = jest.mocked(openBrowserAsync);
   const tree = render();
-  const press = (label: string) =>
-    act(() => {
-      tree.root
-        .findAll((node: Node) => Boolean(node.props.onPress) && texts(node).includes(label))[0]
-        ?.props.onPress();
-    });
   for (const [label, url] of [
     ['About', 'https://oxy.so/mention'],
-    ['Privacy', 'https://oxy.so/company/transparency/policies/privacy'],
-    ['Terms', 'https://oxy.so/company/transparency/policies/terms-of-service'],
+    ['Terms of Service', 'https://oxy.so/transparency/legal/mention-terms/'],
+    ['Privacy Policy', 'https://oxy.so/transparency/legal/mention-privacy/'],
+    ['Oxy Terms', 'https://oxy.so/company/transparency/policies/terms-of-service'],
     ['Cookies', 'https://oxy.so/company/transparency/policies/cookies'],
     ['Oxy', 'https://oxy.so/'],
     ['CrowdSource', 'https://crowdsource.oxy.so/'],
   ] as const) {
     open.mockClear();
-    press(label);
-    await act(async () => {});
+    const link = tree.root
+      .findAllByType(Text)
+      .find((node) => node.props.role === 'link' && node.props.children === label);
+    expect(link).toBeDefined();
+    act(() => link?.props.onPress({ stopPropagation: jest.fn() }));
     expect(open).toHaveBeenCalledWith(url);
   }
-  open.mockRestore();
 });

@@ -1,5 +1,5 @@
 import TestRenderer, { act, type ReactTestRenderer } from 'react-test-renderer';
-import { LiveRoomsWidget } from '../LiveRoomsWidget';
+import { LiveRoomsWidget } from '../LiveRoomsWidget.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { WhoToFollowWidget } from '../WhoToFollowWidget.bloom';
@@ -129,7 +129,7 @@ it('omits live rooms when the settled result is empty or failed', () => {
       hideRoom: jest.fn(),
     });
     act(() => {
-      renderer = TestRenderer.create(<LiveRoomsWidget />);
+      renderer = TestRenderer.create(toElement(LiveRoomsWidget()));
     });
     expect(screen().toJSON()).toBeNull();
     act(() => renderer?.unmount());
@@ -168,7 +168,7 @@ it('keeps widgets visible while their initial results are loading', () => {
   });
 
   act(() => {
-    renderer = TestRenderer.create(<LiveRoomsWidget />);
+    renderer = TestRenderer.create(toElement(LiveRoomsWidget()));
   });
   expect(screen().toJSON()).not.toBeNull();
   act(() => renderer?.unmount());

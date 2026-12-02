@@ -17,6 +17,7 @@ import { and, eq } from 'drizzle-orm';
 import { postMatchesFederatedObjectSql } from '../../connectors/shared/upstreamPostKey';
 import { resolveMentionCommunity } from '../accounts/publishAsAccount';
 import { accountsWithClosedAudience } from '../../db/userProfile/profileAudience';
+import { hasFederationMoveIntent } from './federationMoveIntent';
 
 const AP_PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
 
@@ -96,6 +97,9 @@ const cleanup = z.union([
   z.object({ ...controlFields, type: z.literal('Undo'), object: narrowReference }).strict(),
 ]);
 const follow = z.object({ ...controlFields, type: z.literal('Follow'), object: iri }).strict();
+const move = z
+  .object({ ...controlFields, type: z.literal('Move'), object: iri, target: iri })
+  .strict();
 const accept = z
   .object({
     ...controlFields,
@@ -238,6 +242,24 @@ export async function authorizeFederationDelivery({
     return cleanup.safeParse(activity).success;
   if (!(await authorsMayFederate([senderAccountId]))) return false;
   if (activity.type === 'Follow') return follow.safeParse(activity).success;
+  if (activity.type === 'Move') {
+    const parsed = move.safeParse(activity);
+    if (!parsed.success) return false;
+    const { id, actor, object, target } = parsed.data;
+    const source = new URL(actor);
+    const destination = new URL(target);
+    return (
+      actor === object &&
+      source.protocol === 'https:' &&
+      source.host === config.federation.actorDomain &&
+      /^\/ap\/users\/[^/]+$/.test(source.pathname) &&
+      actor === `https://${source.host}${source.pathname}` &&
+      destination.host !== source.host &&
+      target === `https://${destination.host}${source.pathname}` &&
+      id === `${actor}#moves/${destination.host}` &&
+      (await hasFederationMoveIntent(senderAccountId, source.host, target))
+    );
+  }
   if (activity.type === 'Accept') return accept.safeParse(activity).success;
   if (activity.type === 'Block') {
     const community = await resolveMentionCommunity(senderAccountId);

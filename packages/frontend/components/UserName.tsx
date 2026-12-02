@@ -13,6 +13,7 @@ const UserName: React.FC<UserNameProps> = ({
   name,
   handle,
   trustScore,
+  accountId,
   isFederated,
   kind,
   isAgent,
@@ -175,7 +176,12 @@ const UserName: React.FC<UserNameProps> = ({
       <View className={nameRowClassName} style={styles.nameRow}>
         {primaryText != null && nameText}
         {trustScore ? (
-          <AccountTrustBadge score={trustScore} size={iconSize} onPress={onExplainTrust} />
+          <AccountTrustBadge
+            accountId={isFederated ? undefined : accountId}
+            score={trustScore}
+            size={iconSize}
+            onPress={onExplainTrust}
+          />
         ) : null}
         {/* One marker for the account's whole identity state — remote or
                     channel, never both, and nothing at all for an ordinary local

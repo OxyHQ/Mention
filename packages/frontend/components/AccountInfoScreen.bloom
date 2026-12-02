@@ -205,6 +205,7 @@ private struct AccountInfoContent: View {
             name: profileData.design.displayName ?? profileData.name?.displayName,
             handle: profileData.username,
             trustScore: trustScore,
+            accountId: profileData.id,
             isFederated: profileData.isFederated,
             kind: profileData.kind, // Deliberately NOT opted in: this screen already carries an explicit
             // "Learn more about the fediverse" row below, which is a better

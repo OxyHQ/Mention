@@ -35,6 +35,20 @@
     "noReports": "Neue Meldungen zu Inhalten erscheinen hier zur Prüfung."
   },
   "plus": {
+    "settings": {
+      "cancel": "Abo kündigen",
+      "renews": "Verlängerung am {{date}}",
+      "canceled": "Kündigung vorgemerkt. Plus endet am {{date}}.",
+      "status": "Die Zahlung erfordert deine Aufmerksamkeit.",
+      "noSubscription": "Kein eigenständiges Plus-Abo.",
+      "loadFailed": "Dein Plus-Abo konnte nicht geladen werden.",
+      "cancelFailed": "Dein Abo konnte nicht gekündigt werden. Versuche es erneut.",
+      "withdraw": "Vertrag hier widerrufen",
+      "confirmWithdrawal": "Widerruf bestätigen",
+      "withdrawalReceived": "Dein Widerruf ist eingegangen. Die Bestätigung findest du in deinen E-Mails.",
+      "withdrawalFailed": "Der Widerruf konnte nicht gesendet werden. Versuche es erneut.",
+      "firstRenewal": "Erste Verlängerung bei Abschluss heute: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Ich bitte Mention, Plus jetzt zu starten. Ich verstehe, dass ich bei einem Widerruf innerhalb von 14 Tagen für die bereits genutzten Tage zahle und dass mein Widerrufsrecht erlöschen würde, wenn die Leistung innerhalb dieser Zeit vollständig erbracht würde.",
+      "taxInclusiveSuffix": {
+        "month": "/ Monat, inkl. Steuern",
+        "year": "/ Jahr, inkl. Steuern"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus ansehen",
+    "benefitSchedule": "Beiträge planen",
+    "benefitEdit": "Beiträge bis zu 24 Stunden lang bearbeiten",
+    "freeBenefitEdit": "Beiträge bis zu 30 Minuten lang bearbeiten",
+    "benefitVideo": "Videos mit bis zu 20 Minuten Länge und 1080p hochladen",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "Weiterschreiben",
     "draftPreviewThread": "Erster Beitrag von {{count}} weiteren in diesem Thread",
     "schedule": {
+      "requiresPlus": "Zum Planen von Beiträgen ist Mention Plus erforderlich.",
       "a11y": "Diesen Beitrag planen",
       "now": "Jetzt",
       "chipA11y": "Geplant für {{time}}. Tippe, um das zu ändern.",
@@ -643,6 +668,7 @@
       "title": "Beitrag bearbeiten",
       "loading": "Beitrag wird geladen …",
       "loadFailed": "Beitrag konnte nicht geladen werden",
+      "plusEditingNotice": "Du bearbeitest einen Beitrag. Speichere deine Änderungen innerhalb von 24 Stunden nach der Erstellung.",
       "loadForEditFailed": "Beitrag konnte nicht zum Bearbeiten geladen werden",
       "notFound": "Beitrag nicht gefunden"
     },
@@ -922,6 +948,9 @@
     "processing": "Wird verarbeitet …"
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Durch Reputation verifiziert · Plus-Abonnent"
+    },
     "editProfile": "Profil bearbeiten",
     "followsYou": "Folgt dir",
     "tabs": {
@@ -1183,6 +1212,7 @@
     "signOut": "Abmelden",
     "signOutMessage": "Möchtest du dich wirklich abmelden?",
     "aboutMention": {
+      "legal": "Rechtliches",
       "version": "Version {{version}}",
       "build": "Build",
       "buildVersion": "Build-Infos nicht verfügbar",
@@ -1373,6 +1403,10 @@
       "title": "Farbmodus"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Goldenes Verifizierungshäkchen",
+        "description": "Zeige dein Reputationshäkchen in Gold, solange du Mention Plus hast."
+      },
       "postTextLength": {
         "default": "Standard",
         "more": "Mehr",
@@ -1555,6 +1589,10 @@
   },
   "common": {
     "copied": "Kopiert",
+    "legal": {
+      "terms": "Nutzungsbedingungen",
+      "privacy": "Datenschutzerklärung"
+    },
     "remove": "Entfernen",
     "tryAgain": "Erneut versuchen",
     "loadMore": "Mehr laden",
@@ -1728,8 +1766,7 @@
   },
   "rightBar": {
     "about": "Über",
-    "privacy": "Datenschutz",
-    "terms": "AGB",
+    "oxyTerms": "Oxy-Nutzungsbedingungen",
     "cookies": "Cookies"
   },
   "agora": {
@@ -2867,6 +2904,8 @@
     "openClips": "Clips öffnen",
     "reel": "Video",
     "upload": "Video hochladen",
+    "freeUploadLimits": "Lade Videos mit bis zu 3 Minuten Länge und 720p hoch.",
+    "plusUploadLimits": "Lade Videos mit bis zu 20 Minuten Länge und 1080p hoch.",
     "uploadTitle": "Videotitel",
     "uploadDescription": "Beschreibung",
     "chooseFile": "Videodatei auswählen",
@@ -3605,6 +3644,9 @@
     "placeholder": "Mention durchsuchen"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Mit deiner Registrierung akzeptierst du die {{terms}} und die {{privacy}} von Mention."
+    },
     "signIn": {
       "createAccount": "Konto erstellen",
       "valueProp": "Folge mit einem einzigen Konto Menschen auf Mention und im gesamten Fediverse.",

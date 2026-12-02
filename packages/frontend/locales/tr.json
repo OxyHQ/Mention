@@ -35,6 +35,20 @@
     "noReports": "Yeni içerik bildirimleri incelenmek üzere burada görünür."
   },
   "plus": {
+    "settings": {
+      "cancel": "Aboneliği iptal et",
+      "renews": "Yenileme tarihi: {{date}}",
+      "canceled": "İptal planlandı. Plus {{date}} tarihinde sona erecek.",
+      "status": "Ödemenizi kontrol edin.",
+      "noSubscription": "Bağımsız bir Plus aboneliğiniz yok.",
+      "loadFailed": "Plus aboneliğiniz yüklenemedi.",
+      "cancelFailed": "Aboneliğiniz iptal edilemedi. Tekrar deneyin.",
+      "withdraw": "Sözleşmeden burada cayın",
+      "confirmWithdrawal": "Caymayı onayla",
+      "withdrawalReceived": "Cayma bildirimi alındı. Alındı onayı için e-postanızı kontrol edin.",
+      "withdrawalFailed": "Cayma bildirimi gönderilemedi. Tekrar deneyin.",
+      "firstRenewal": "Bugün abone olursanız ilk yenileme: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -260,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Mention’dan Plus’ı şimdi başlatmasını istiyorum. 14 gün içinde cayarsam hizmeti kullandığım günler için ödeme yapacağımı ve hizmet bu süre içinde tamamen sunulursa cayma hakkımı kaybedeceğimi anlıyorum.",
+      "taxInclusiveSuffix": {
+        "month": "/ ay, vergiler dahil",
+        "year": "/ yıl, vergiler dahil"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -339,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus’ı Gör",
+    "benefitSchedule": "Gönderileri planla",
+    "benefitEdit": "Gönderileri 24 saat içinde düzenle",
+    "freeBenefitEdit": "Gönderileri 30 dakika içinde düzenle",
+    "benefitVideo": "20 dakikaya ve 1080p’ye kadar video yükle",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -386,6 +410,7 @@
     "draftPreviewEdit": "Yazmaya devam et",
     "draftPreviewThread": "Bu konu dizisindeki ilk gönderi, {{count}} gönderi daha var",
     "schedule": {
+      "requiresPlus": "Gönderi planlamak için Mention Plus gerekir.",
       "a11y": "Bu gönderiyi zamanla",
       "now": "Şimdi",
       "chipA11y": "Zamanlandı: {{time}}. Değiştirmek için dokun.",
@@ -643,6 +668,7 @@
       "title": "Gönderiyi düzenle",
       "loading": "Gönderi yükleniyor...",
       "loadFailed": "Gönderi yüklenemedi",
+      "plusEditingNotice": "Gönderiyi düzenliyorsun. Değişikliklerini gönderiyi oluşturduktan sonraki 24 saat içinde kaydet.",
       "loadForEditFailed": "Gönderi düzenlemek üzere yüklenemedi",
       "notFound": "Gönderi bulunamadı"
     },
@@ -922,6 +948,9 @@
     "processing": "İşleniyor..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "İtibarla doğrulanmış · Plus abonesi"
+    },
     "editProfile": "Profili düzenle",
     "followsYou": "Seni takip ediyor",
     "tabs": {
@@ -1183,6 +1212,7 @@
     "signOut": "Çıkış yap",
     "signOutMessage": "Çıkış yapmak istediğine emin misin?",
     "aboutMention": {
+      "legal": "Yasal Bilgiler",
       "version": "Sürüm {{version}}",
       "build": "Derleme",
       "buildVersion": "Derleme bilgisi yok",
@@ -1373,6 +1403,10 @@
       "title": "Renk modu"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Altın doğrulama işareti",
+        "description": "Mention Plus aboneliğiniz sürdüğü sürece itibar işaretinizi altın renginde gösterin."
+      },
       "postTextLength": {
         "default": "Varsayılan",
         "more": "Daha fazla",
@@ -1555,6 +1589,10 @@
   },
   "common": {
     "copied": "Kopyalandı",
+    "legal": {
+      "terms": "Hizmet Koşulları",
+      "privacy": "Gizlilik Politikası"
+    },
     "remove": "Kaldır",
     "tryAgain": "Tekrar dene",
     "loadMore": "Daha fazla yükle",
@@ -1728,8 +1766,7 @@
   },
   "rightBar": {
     "about": "Hakkında",
-    "privacy": "Gizlilik",
-    "terms": "Koşullar",
+    "oxyTerms": "Oxy Koşulları",
     "cookies": "Çerezler"
   },
   "agora": {
@@ -2867,6 +2904,8 @@
     "openClips": "Klipleri aç",
     "reel": "Video",
     "upload": "Video yükle",
+    "freeUploadLimits": "3 dakikaya ve 720p’ye kadar video yükle.",
+    "plusUploadLimits": "20 dakikaya ve 1080p’ye kadar video yükle.",
     "uploadTitle": "Video başlığı",
     "uploadDescription": "Açıklama",
     "chooseFile": "Video dosyası seç",
@@ -3605,6 +3644,9 @@
     "placeholder": "Mention'da ara"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Kaydolduğunuzda Mention’ın «{{terms}}» ve «{{privacy}}» belgelerini kabul etmiş olursunuz."
+    },
     "signIn": {
       "createAccount": "Hesap oluştur",
       "valueProp": "Tek hesapla Mention'daki ve tüm fediverse'teki kişileri takip edin.",

@@ -3,6 +3,7 @@ import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
 
 import { LogoIcon } from '@/assets/logo';
+import { SignupLegalNotice } from '@/components/auth/SignupLegalNotice';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { Button } from '@oxy.so/bloom/button';
 
@@ -32,6 +33,7 @@ function AuthActions() {
       >
         {t('auth.signIn.withOxy')}
       </Button>
+      <SignupLegalNotice />
     </View>
   );
 }

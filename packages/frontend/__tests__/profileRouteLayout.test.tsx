@@ -45,6 +45,14 @@ jest.mock('expo-router', () => {
     Redirect: ({ href }: { href: string }) => React2.createElement('MockRedirect', { href }),
     useLocalSearchParams: () => ({ username: mockUsername }),
     usePathname: () => mockPathname,
+    // A `.bloom` route's Screen reads the router (Bloom's panel-aware adapter wraps expo-router's).
+    useRouter: () => ({
+      push: jest.fn(),
+      replace: jest.fn(),
+      navigate: jest.fn(),
+      back: jest.fn(),
+      canGoBack: () => false,
+    }),
   };
 });
 

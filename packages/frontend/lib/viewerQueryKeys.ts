@@ -26,6 +26,7 @@ export function viewerCacheId(viewerId: ViewerId): string {
  * `useEntity(User, id)` and written through `lib/actorCache`.
  */
 export const publicQueryKeys = {
+  mentionPlusCheckoutReview: () => [...PUBLIC_ROOT, 'mention-plus-checkout-review'] as const,
   commerceProducts: (query: string) => [...PUBLIC_ROOT, 'commerce-products', query] as const,
   all: () => PUBLIC_ROOT,
   customFeedReviews: (feedId: string) => [...PUBLIC_ROOT, 'custom-feed-reviews', feedId] as const,
@@ -50,6 +51,7 @@ export const publicQueryKeys = {
   marketplaceCategories: () => [...PUBLIC_ROOT, 'marketplace-categories'] as const,
   /** What earns reputation: Oxy's public `GET /reputation/rules`, the same for everyone. */
   reputationRules: () => [...PUBLIC_ROOT, 'reputation-rules'] as const,
+  reputationCheck: (id: string) => [...PUBLIC_ROOT, 'reputation-check', id] as const,
   /**
    * One post's correction trail. Public because the endpoint is: a publication's
    * corrections are addressed to whoever read the post, so the answer does not
@@ -212,6 +214,10 @@ export const viewerQueryKeys = {
       productId,
       capabilityKey,
     ] as const,
+  mentionPlusSubscriptions: (viewerId: ViewerId, sessionId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'mention-plus-subscriptions', sessionId] as const,
+  mentionPlusWithdrawals: (viewerId: ViewerId, sessionId: string) =>
+    [...viewerQueryKeys.mentionPlusSubscriptions(viewerId, sessionId), 'withdrawals'] as const,
   mentionPersonalization: (
     viewerId: ViewerId,
     sessionId: string | null | undefined,
@@ -223,6 +229,8 @@ export const viewerQueryKeys = {
       sessionId ?? null,
       canUsePrivateApi,
     ] as const,
+  mentionPlusFeatures: (viewerId: ViewerId, sessionId: string | null | undefined) =>
+    [...viewerQueryKeys.all(viewerId), 'mention-plus-features', sessionId ?? null] as const,
   postsRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'posts'] as const,
   post: (viewerId: ViewerId, postId: string) =>
     [...viewerQueryKeys.postsRoot(viewerId), 'detail', postId] as const,

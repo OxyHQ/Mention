@@ -10,6 +10,7 @@ jest.mock('@oxy.so/bloom/typography', () => {
 jest.mock('@/hooks/useCheckoutConfiguration', () => ({
   useCheckoutConfiguration: () => undefined,
 }));
+jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => undefined }));
 let mockPreparedProps: { review: unknown; operationKey: string; onClose(): void } | null = null;
 let mockDevelopment = false;
 let mockUserId: string | undefined;

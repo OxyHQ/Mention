@@ -755,6 +755,9 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
               trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
               isFederated={isSingleActor && resolvedPrimary.isFederated}
               kind={isSingleActor ? resolvedPrimary.kind : undefined}
+              accountId={
+                isSingleActor && !resolvedPrimary.isFederated ? resolvedPrimary.id : undefined
+              }
               style={{ container: { flexShrink: 0 } }}
             />
             {showHandleLine ? (

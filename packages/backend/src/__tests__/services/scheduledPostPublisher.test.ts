@@ -153,7 +153,7 @@ describe('ScheduledPostPublisher', () => {
 
     await scheduledPostPublisher.publishDuePosts(pastSweepWindow(now));
 
-    expect(claim).toHaveBeenCalledWith({ postId: due });
+    expect(claim).toHaveBeenCalledWith({ postId: due, dueBy: pastSweepWindow(now) });
   });
 
   /**

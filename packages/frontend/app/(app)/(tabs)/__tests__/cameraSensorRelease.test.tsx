@@ -94,6 +94,8 @@ jest.mock('@/utils/pendingShareMedia', () => ({ setPendingShareMedia: jest.fn() 
 
 import CameraPage from '../camera';
 
+jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => undefined }));
+
 const mounted: TestRenderer.ReactTestRenderer[] = [];
 
 beforeEach(() => {
