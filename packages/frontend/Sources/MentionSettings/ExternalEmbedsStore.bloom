@@ -1,0 +1,107 @@
+// The viewer's external media choices: for each provider of an inline player (YouTube, Spotify,
+// GIPHY, …), "show", "hide" or no choice yet. One store for TS (`stores/externalEmbedsStore.ts`,
+// its facade), the DOM and Android: the consent dialog, the settings page and every post's embed
+// read it.
+//
+// The server owns the choices (`UserSettings.externalEmbeds`); the store mirrors them so a post
+// decides at once whether to mount a player, and caches them per viewer so they draw before the
+// server answers on a cold boot.
+
+@Observable
+public final class ExternalEmbedsStore {
+  /// The app's one store.
+  public static let shared = ExternalEmbedsStore()
+
+  /// Each provider's choice ("show" or "hide"); a provider with none is not in it.
+  public private(set) var prefs: [String: String] = [:]
+  /// The first `hydrate` (the cache, then the server when it can be read) has settled.
+  public private(set) var hydrated: Bool = false
+
+  // Storage and the server, set once as the app starts: the TS facade's on the web, the host's on
+  // Android. No defaults, which would put a storage and an HTTP client on every web boot. A viewer
+  // is its cache id (`none` before any `hydrate`: the anonymous viewer's).
+  //
+  // The cache's calls run one at a time per viewer, so a reset's removal lands after the previous
+  // session's writes and before the next one's read. `current` says whether the call still
+  // belongs to the store's viewer: a queued call that no longer does is skipped.
+  @ObservationIgnored public var readCache: ((String?, () -> Bool) async throws -> [String: String]?)? = none
+  @ObservationIgnored public var writeCache: ((String?, [String: String], () -> Bool) -> Unit)? = none
+  @ObservationIgnored public var removeCache: ((String?) -> Unit)? = none
+  @ObservationIgnored public var readServer: ((String?) async throws -> [String: String]?)? = none
+  /// Saves the changed providers only; throws when the save fails.
+  @ObservationIgnored public var saveServer: ((String?, [String: String]) async throws -> Unit)? = none
+
+  // A reset or a newer `hydrate` moves the generation: work started before it changes nothing.
+  @ObservationIgnored private var generation = 0
+  @ObservationIgnored private var viewer: String? = none
+  /// The viewer whose cache was read: one read per viewer, so A's never stands in for B's.
+  @ObservationIgnored private var cacheReadFor: String? = none
+
+  /// Loads the cached choices, then, when `canFetch`, the server's, which win. Safe to call again:
+  /// the latest call's answer is the one kept.
+  public func hydrate(_ canFetch: Bool, _ viewerId: String) async {
+    viewer = viewerId
+    generation += 1
+    let started = generation
+    let current = { self.generation == started && self.viewer == viewerId }
+
+    if cacheReadFor != viewerId, let read = readCache {
+      cacheReadFor = viewerId
+      do {
+        let cached = try await read(viewerId, current)
+        if !current() { return }
+        if let saved = cached { prefs = saved }
+      } catch {}
+    }
+
+    guard canFetch, let fetch = readServer else {
+      if current() { hydrated = true }
+      return
+    }
+    do {
+      let server = try await fetch(viewerId)
+      if !current() { return }
+      if let saved = server {
+        prefs = saved
+        writeCache?(viewerId, saved, current)
+      }
+      hydrated = true
+    } catch {
+      if current() { hydrated = true }
+    }
+  }
+
+  public func setPref(_ source: String, _ value: String) async {
+    await setManyPrefs([source: value])
+  }
+
+  /// Shows the change at once and saves it in one request; a failed save puts the previous
+  /// choices back.
+  public func setManyPrefs(_ patch: [String: String]) async {
+    let started = generation
+    let viewerId = viewer
+    let current = { self.generation == started && self.viewer == viewerId }
+    let previous = prefs
+    var next = previous
+    for (source, value) in patch { next[source] = value }
+    prefs = next
+    guard let save = saveServer else { return }
+    do {
+      try await save(viewerId, patch)
+      if current() { writeCache?(viewerId, next, current) }
+    } catch {
+      if current() { prefs = previous }
+    }
+  }
+
+  /// A new viewer: nothing of the previous one's choices or work carries over, and `viewerId`'s
+  /// cache is removed.
+  public func resetViewerState(_ viewerId: String?) {
+    generation += 1
+    cacheReadFor = none
+    viewer = none
+    prefs = [:]
+    hydrated = false
+    removeCache?(viewerId)
+  }
+}

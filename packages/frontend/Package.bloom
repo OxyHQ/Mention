@@ -8,6 +8,10 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionSettings"]),
+    // `MentionSettings`: the viewer's own settings, as `@Observable` stores (`.shared`) and their
+    // types, pure Bloom for the web and Android; each store's TS facade gives it the app's storage
+    // (`ExternalEmbedsStore`: `stores/externalEmbedsStore.ts`).
+    .module("MentionSettings"),
   ]
 )
