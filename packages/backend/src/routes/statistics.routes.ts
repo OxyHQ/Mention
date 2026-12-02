@@ -3,6 +3,7 @@ import {
   getUserStatistics,
   getUserActivity,
   getPostInsights,
+  getPlatformStatistics,
   trackPostView,
   getFollowerChanges,
   getEngagementRatios,
@@ -26,6 +27,8 @@ router.use(statisticsRateLimiter);
 // gate applied to the authenticated API group in appRoutes.ts).
 router.get('/user', getUserStatistics);
 router.get('/post/:postId', getPostInsights);
+// Instance-wide aggregates (the NodeInfo figures), served from their caches.
+router.get('/platform', getPlatformStatistics);
 // The one WRITE here, and the only route that hits the database on every single
 // call, so it carries a second, tighter bound of its own on top of the router's. See
 // `postViewRateLimiter` for the ceiling and why it is not the feed's.
