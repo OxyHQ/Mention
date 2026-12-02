@@ -1,0 +1,245 @@
+import { liveRoomRuntimeController } from "@/context/LiveRoomContext"
+import { claimViewerCache } from "@/db"
+import { useAppLanguage } from "@/hooks/useAppLanguage"
+import { resetRecommendationFiltersViewer } from "@/lib/recommendationFilters"
+import { viewerCacheId } from "@/lib/viewerQueryKeys"
+import { resetLocalActions } from "@/services/echoGuard"
+import { setFeedViewerRequestScope } from "@/services/feedService"
+import { searchService } from "@/services/searchService"
+import { socketService } from "@/services/socketService"
+import { useAppearanceStore } from "@/stores/appearanceStore"
+import { resetEngagementInvalidation } from "@/stores/engagementInvalidation"
+import { useEntityFollowStore } from "@/stores/entityFollowStore"
+import { useExternalEmbedsStore } from "@/stores/externalEmbedsStore"
+import { clearFeedScrollOffsets } from "@/stores/feedScrollStore"
+import { resetLivePresence } from "@/stores/livePresenceStore"
+import { useLiveRoomsStore } from "@/stores/liveRoomsStore"
+import { resetPendingDocuments } from "@/stores/pendingDocuments"
+import { usePostsStore } from "@/stores/postsStore"
+import {
+  noteReaderLanguages,
+  resetReaderLanguageInvalidation,
+} from "@/stores/readerLanguageInvalidation"
+import { resetReaderState } from "@/stores/readerStateStore"
+import { resetSafetyInvalidation } from "@/stores/safetyInvalidation"
+import { useTrendsStore } from "@/stores/trendsStore"
+import { useBloomTheme } from "@oxy.so/bloom/theme"
+import { getUserLanguages } from "@oxy.so/core"
+import { logger } from "@oxy.so/core/logger"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { type QueryClient, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useLayoutEffect, useMemo } from "react"
+
+/// The cache identity to gate on: none while auth is still resolving (or a
+/// signed-in account has no id yet), the anonymous viewer when signed out.
+func resolvedViewerId(isAuthResolved: Bool, isAuthenticated: Bool, userId: String) -> String? {
+  if !isAuthResolved { return none }
+  if !isAuthenticated { return viewerCacheId(none) }
+  return userId == "" ? none : viewerCacheId(userId)
+}
+
+/// `id` when it names a signed-in viewer, none for no viewer or the anonymous one.
+func privateViewerId(_ id: String?, anonymous: String) -> String? {
+  if let id = id, id != anonymous { return id }
+  return none
+}
+
+/// Clears everything the previous identity left in this process.
+func clearRuntimeState(
+  _ previousViewerId: String?,
+  clearCachedData: Bool,
+  queryClient: QueryClient,
+  resetAppearance: () -> Unit,
+  resetTheme: () -> Unit,
+) {
+  // Stop the old identity's event stream before invalidating its state.
+  socketService.disconnect()
+  resetLocalActions()
+  liveRoomRuntimeController.resetViewerState()
+
+  // `clear()` destroys active queries/mutations and removes every cache key,
+  // including legacy keys that predate the viewer-key factory.
+  queryClient.clear()
+  usePostsStore.getState().resetViewerState({ clearCachedData: clearCachedData })
+  useEntityFollowStore.getState().reset()
+  // What the previous viewer translated, opened, revealed or dismissed.
+  resetReaderState()
+  useExternalEmbedsStore.getState().resetViewerState(previousViewerId)
+  useLiveRoomsStore.getState().resetViewerState()
+  resetLivePresence()
+  useTrendsStore.getState().resetViewerState()
+  clearFeedScrollOffsets()
+  // The previous viewer's engagements say nothing about the next viewer's
+  // lists, and every cache they could have marked stale is gone anyway. The
+  // same holds for the safety rules they changed — muted words and the
+  // sensitive-content toggle are per-account — and for their languages.
+  resetEngagementInvalidation()
+  resetSafetyInvalidation()
+  resetReaderLanguageInvalidation()
+  // Link cards still in flight belong to the previous viewer.
+  resetPendingDocuments()
+
+  resetAppearance()
+  resetTheme()
+
+  if let previousViewerId = previousViewerId, previousViewerId != "" {
+    resetRecommendationFiltersViewer(previousViewerId)
+    _ = Task.run {
+      _ in
+      do { try await searchService.clearSearchHistory(previousViewerId) } catch let error {
+        logger.warn("Failed to clear search history after account change", error: error)
+      }
+    }
+  }
+}
+
+/// Identity boundary for every account-dependent frontend cache.
+///
+/// Replaces the SDK's removed per-button `onBeforeSessionChange` hook — and
+/// covers more: it fires for every switch path (sidebar ProfileButton, the
+/// unified account dialog, remote-driven switches over the device socket),
+/// not just one button.
+///
+/// During cold-boot auth restoration, A → logout and direct A → B transitions,
+/// descendants stay unmounted. The layout effect first proves that persisted
+/// post/feed data belongs to the resolved identity (or wipes it), then clears
+/// process-local private state before descendants can mount.
+///
+/// `fallback` is what covers the screen for exactly as long as descendants are
+/// held back, and it is REQUIRED: this gate sits ABOVE the root layout's own
+/// splash branch, so whatever it renders IS the whole screen. Rendering nothing
+/// here is what produced a multi-second blank boot — on a returning viewer whose
+/// warm access token has expired, the device-secret mint is a real network
+/// round-trip, and `isAuthResolved` stays false (so `viewerId` stays null) for
+/// its whole duration, bounded only by the SDK's 12s cold-boot deadline. The
+/// fallback keeps the boot visual up across that window instead.
+public struct AccountSwitchReset: View {
+  var children: View? = none
+  let fallback: View
+  let { user, isAuthenticated, isAuthResolved } = useAuth()
+  let queryClient = useQueryClient()
+  let { resetTheme } = useBloomTheme()
+  let resetAppearance = useAppearanceStore { state in state.resetViewerState }
+  @State private var prevViewerId = Ref<String?>(value: none)
+  @State private var readyViewerId: String? = none
+
+  let rawUserId: String = user?.id ?? ""
+  let trimmedUserId = rawUserId.trimmingStart().trimmingEnd()
+  let viewerId = resolvedViewerId(
+    isAuthResolved: isAuthResolved,
+    isAuthenticated: isAuthenticated,
+    userId: trimmedUserId,
+  )
+
+  // The reader's content languages, from the one place that already knows who
+  // is reading.
+  //
+  // The ACCOUNT's declared locales first (`getUserLanguages` — the same helper
+  // the backend reads them with, so a bilingual reader gets both languages
+  // ordered first rather than only the one the app happens to be in), with the
+  // interface language behind them so a signed-out visitor still gets one.
+  // Subscribed, not read once: a signed-out reader changes language without any
+  // identity change, and nothing remounts this boundary when they do.
+  let appLanguage = useAppLanguage()
+  let accountLanguages: [String] = useMemo(
+    { isAuthenticated && user != none ? getUserLanguages(user!) : [] },
+    [isAuthenticated, user],
+  )
+  let readerLanguages: [String] = useMemo(
+    { accountLanguages + [appLanguage ?? ""] },
+    [accountLanguages, appLanguage],
+  )
+  let _ = useEffect(
+    {
+      useTrendsStore.getState().setReaderLanguages(readerLanguages)
+      return none
+    },
+    [readerLanguages],
+  )
+
+  // What the SERVER resolves each post's rendition against (`resolveViewerTag`):
+  // the account's languages, in order, for a signed-in reader — the interface
+  // language trails them as the lowest rung and follows the account's primary
+  // anyway — and the interface language for a signed-out one. A change of it for
+  // the same viewer refetches every post already on screen
+  // (`stores/readerLanguageInvalidation`).
+  let renditionLanguages: [String] = useMemo(
+    {
+      if isAuthenticated { return accountLanguages }
+      if let language = appLanguage, language != "" { return [language] }
+      return []
+    },
+    [isAuthenticated, accountLanguages, appLanguage],
+  )
+  let _ = useEffect(
+    {
+      if let viewerId = viewerId { noteReaderLanguages(viewerId, renditionLanguages) }
+      return none
+    },
+    [viewerId, renditionLanguages],
+  )
+
+  let _ = useLayoutEffect(
+    {
+      let anonymous = viewerCacheId(none)
+      let ready = readyViewerId
+      guard let viewerId = viewerId else {
+        setFeedViewerRequestScope(none)
+        if let previousViewerId = prevViewerId.value {
+          if previousViewerId == anonymous { searchService.invalidateSearchHistory() }
+          clearRuntimeState(
+            previousViewerId == anonymous ? none : previousViewerId,
+            clearCachedData: true,
+            queryClient: queryClient,
+            resetAppearance: resetAppearance,
+            resetTheme: resetTheme,
+          )
+          prevViewerId.value = none
+        }
+        if ready != none { readyViewerId = none }
+        return none
+      }
+
+      let prev = prevViewerId.value
+      // Advance request ownership before the new viewer can render. This drops
+      // shared promises from the previous identity even if their transport did
+      // not expose cancellation.
+      setFeedViewerRequestScope(viewerId)
+      let cacheClaim = claimViewerCache(viewerId)
+      if !cacheClaim.trusted {
+        if ready != none { readyViewerId = none }
+        return none
+      }
+      let identityChanged = prev != none && prev != viewerId
+
+      if identityChanged || cacheClaim.reset {
+        if identityChanged && prev == anonymous { searchService.invalidateSearchHistory() }
+        // claimViewerCache already replaced persistence atomically. Reset only
+        // process-local posts state here so its selector invalidation cannot
+        // delete the new viewer-owner marker again.
+        let previousPrivateViewerId = privateViewerId(prev, anonymous: anonymous) ??
+          privateViewerId(cacheClaim.previousViewerId, anonymous: anonymous)
+        clearRuntimeState(
+          previousPrivateViewerId,
+          clearCachedData: false,
+          queryClient: queryClient,
+          resetAppearance: resetAppearance,
+          resetTheme: resetTheme,
+        )
+      }
+
+      prevViewerId.value = viewerId
+      if ready != viewerId { readyViewerId = viewerId }
+      return none
+    },
+    [viewerId, readyViewerId, queryClient, resetAppearance, resetTheme],
+  )
+
+  var body: some View {
+    if viewerId != none && readyViewerId == viewerId {
+      if let children = children { children }
+    } else {
+      fallback
+    }
+  }
+}
