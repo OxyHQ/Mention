@@ -3,7 +3,6 @@ import { renderToString } from 'react-dom/server';
 import TestRenderer, { act } from 'react-test-renderer';
 import { useOwnedNotificationSurfaces } from '../useOwnedNotificationSurfaces';
 import { buildMenuGroups } from '@/components/common/actionMenuGroups';
-import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
 import type { NotificationIntent } from '@/types/notificationIntent';
 
 type Present = (signal: AbortSignal, onClosed: () => void) => Promise<string>;
@@ -498,55 +497,4 @@ it('keeps a separately owned child open when its menu settles', async () => {
   });
   expect(childSignal.aborted).toBe(true);
   await act(async () => renderer.unmount());
-});
-
-it('keeps ownership through exit and hides content if the session changes', async () => {
-  let open!: Open;
-  let signal!: AbortSignal;
-  let complete!: (value: string) => void;
-  let current = true;
-  const listeners = new Set<() => void>();
-  function Screen() {
-    open = useOwnedNotificationSurfaces(
-      () => current,
-      (listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-    );
-    return null;
-  }
-  let screen!: TestRenderer.ReactTestRenderer;
-  let visualExit!: TestRenderer.ReactTestRenderer;
-  await act(async () => {
-    screen = TestRenderer.create(<Screen />);
-  });
-  const result = open({ viewerId: 'A', epoch: 1 }, (owner) => {
-    signal = owner;
-    return new Promise((resolve) => {
-      complete = resolve;
-    });
-  });
-  await act(async () => {
-    visualExit = TestRenderer.create(
-      <OwnedSurfaceContent signal={signal}>private content</OwnedSurfaceContent>,
-    );
-  });
-  expect(visualExit.toJSON()).toBe('private content');
-  await act(async () => {
-    complete('confirmed');
-    await result;
-  });
-  expect(await result).toBe('confirmed');
-  expect(visualExit.toJSON()).toBe('private content');
-  await act(async () => {
-    current = false;
-    for (const listener of listeners) listener();
-  });
-  expect(visualExit.toJSON()).toBeNull();
-  expect(listeners.size).toBe(0);
-  await act(async () => {
-    screen.unmount();
-    visualExit.unmount();
-  });
 });

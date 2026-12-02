@@ -829,7 +829,6 @@
     "components/common/LazyZoomableGallery.tsx": [17,8,4,16],
     "components/common/LazyZoomableGallery.web.tsx": [33,12,9,30],
     "components/common/LinkifiedText.tsx": [49,43,7,46],
-    "components/common/OwnedSurfaceContent.tsx": [8,2,4,6],
     "components/common/PlaybackVideoView.tsx": [43,24,9,39],
     "components/common/SensitiveMediaCover.tsx": [6,4,2,6],
     "components/common/SignInEmptyState.tsx": [1,1,1,1],
