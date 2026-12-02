@@ -315,6 +315,7 @@ Authenticated statistics routes:
 | Method | Path |
 | --- | --- |
 | GET | `/statistics/user` |
+| GET | `/statistics/user/activity` |
 | GET | `/statistics/post/:postId` |
 | GET | `/statistics/followers` |
 | GET | `/statistics/engagement` |
@@ -323,6 +324,18 @@ Authenticated statistics routes:
 
 The public activity route is
 `GET /statistics/user/:userId/activity`.
+
+`GET /statistics/user` reports the lifetime counters of the posts created in a
+window. `GET /statistics/user/activity?days=` (1-90, default 30) reports what
+happened to any of the account's posts inside the last `days` UTC days, by
+event date: feed impressions, views deduped per (viewer, post, UTC day), reach
+(distinct signed-in viewers) and post opens from `feed_interactions`, and likes
+made on Mention, reposts, replies and quotes received, all excluding the
+account's own actions, with a daily series and the previous period. The cap is
+the 90-day telemetry retention; previous-period telemetry is `null` past it.
+`GET /statistics/post/:postId` reports `reach` and `uniqueViewers` as the post's
+distinct signed-in feed viewers over the last 90 days (`reachWindowDays`). Only
+counts are returned, never viewer identities.
 
 ## Notifications
 
