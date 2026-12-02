@@ -61,11 +61,16 @@ public struct ProfileScreen: View {
   /// Edit profile, Analytics and Settings in place of the follow.
   var viewerId: String? = none
   var viewerUsername: String? = none
-  /// Another's profile, read by a signed-in host: the header's controls (the poke, the bell, the
-  /// message and the follow), drawn with the reader's session. None: the signed-out header.
+  /// Another's profile, read by a signed-in host: the header's follow, drawn with the reader's
+  /// session. None: the signed-out header.
   var controls: ((ProfileUser) -> View)? = none
   /// Under the summary, another's profile only (the suggestions a follow brings up).
   var belowSummary: ((ProfileUser) -> View)? = none
+  /// The top bar's actions after Ask Alia on another's profile (the web's bell and Allo message).
+  var headerActions: ((ProfileUser) -> View)? = none
+  /// The header's "…" menu for `account`, drawn by a host with the reader's session; none draws
+  /// `ProfileMenu`, whose account rows ask to sign in.
+  var moreMenu: ((ProfileUser) -> View)? = none
   var onEditProfile: () -> Void = {}
   var onInsights: () -> Void = {}
   var onSettings: () -> Void = {}
@@ -341,6 +346,18 @@ public struct ProfileScreen: View {
             isSelf: isOwn() && viewerUsername == account.username,
             controls: isOwn() ? none : controls,
             below: isOwn() ? none : belowSummary,
+            menu: moreMenu?.(account) ??
+              ProfileMenu(
+                account: account,
+                isOwnProfile: isOwn(),
+                viewerOperatesAccount: isOwn(),
+                shareUrl: profileWebURL(),
+                onShare: onShare,
+                onAbout: onAbout ??
+                  { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
+                onSignIn: onSignIn,
+                onOpenURL: { href in if let url = URL(string: href) { openURL(url) } },
+              ),
             onEditProfile: onEditProfile,
             onInsights: onInsights,
             onSettings: onSettings,
@@ -381,39 +398,22 @@ public struct ProfileScreen: View {
     .headerPlacement(user != nil ? .overlay : .inset)
     .onBack { onBack() }
     .toolbar {
-      // ProfilePageHeader's actions (`usePersonProfileView`): Ask Alia about the account, then one
-      // group of open on its home instance (a federated account) and share.
+      // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account, then
+      // the host's own (the web's bell and Allo message, with the reader's session). Share, copy
+      // link and "View on <instance>" moved into the header's "…" menu.
+      // Neither on the reader's own profile.
       if let account = user {
-        Button(Icon(.sparkling))
-        .label(
-          String(
-            localized: "profile.actions.askAlia",
-            args: ["handle": account.username],
-            defaultValue: "Ask Alia about @{handle}",
-          ),
-        )
-        .onPress { onAsk(account.username) }
-        ButtonGroup {
-          if let actor = account.federation?.actorUri {
-            Button(Icon(.externalLink))
-            .label(
-              String(
-                localized: "profile.actions.openOnInstance",
-                args: ["handle": account.username],
-                defaultValue: "Open @{handle} on their home instance",
-              ),
-            )
-            .onPress { if let url = URL(string: actor) { openURL(url) } }
-          }
-          Button(Icon(.upload2))
+        if !isOwn() {
+          Button(Icon(.sparkling))
           .label(
             String(
-              localized: "profile.actions.share",
+              localized: "profile.actions.askAlia",
               args: ["handle": account.username],
-              defaultValue: "Share @{handle}'s profile",
+              defaultValue: "Ask Alia about @{handle}",
             ),
           )
-          .onPress { onShare(profileWebURL()) }
+          .onPress { onAsk(account.username) }
+          if let actions = headerActions { actions(account) }
         }
       }
     }
@@ -478,6 +478,8 @@ struct ProfileSummary: View {
   var isSelf: Bool = false
   var controls: ((ProfileUser) -> View)? = none
   var below: ((ProfileUser) -> View)? = none
+  /// The header's "…" menu.
+  var menu: View? = none
   var onEditProfile: () -> Void = {}
   var onInsights: () -> Void = {}
   var onSettings: () -> Void = {}
@@ -511,6 +513,7 @@ struct ProfileSummary: View {
           onEditProfile: onEditProfile,
           onInsights: onInsights,
           onSettings: onSettings,
+          moreMenu: menu,
           controls: controls,
           account: user,
         )
