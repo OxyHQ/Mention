@@ -190,6 +190,13 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: 'Private Deck settings, navigation and scroll belong only to the erased account.',
   },
   {
+    table: 'profile_daily_metrics',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'Anonymous daily visit counts for the erased account’s profile; with the profile gone they describe nothing.',
+  },
+  {
     table: 'event_attendance',
     column: 'oxyUserId',
     disposition: 'delete-entry',
@@ -500,6 +507,27 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     disposition: 'pull-from-array',
     phase: 'account',
     why: "The account inside someone else's blocked-authors list.",
+  },
+  {
+    table: 'account_follower_daily',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The account's own daily follower-count history (insights).",
+  },
+  {
+    table: 'account_activity_daily',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The account's own daily activity summaries (insights).",
+  },
+  {
+    table: 'account_activity_rollup_accounts',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'Marks the account for the daily activity rollup; with the account gone it rolls nothing.',
   },
   {
     table: 'author_follower_snapshots',

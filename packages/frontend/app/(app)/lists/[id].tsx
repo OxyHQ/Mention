@@ -1,5 +1,5 @@
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import type React from 'react';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, RefreshControl, Platform, TouchableOpacity, Pressable } from 'react-native';
@@ -33,10 +33,10 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { shareLink } from '@/utils/shareLink';
 import { webUrl } from '@/utils/webUrl';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { trustScoreOf } from '@/utils/trustScore';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 interface ListOwner {
   _id?: string;
@@ -332,11 +332,13 @@ function ListDetailScreen() {
             gap: 12,
           }}
         >
-          <EmptyState
-            illustration={error ? 'unavailable' : 'notFound'}
-            title={error || 'List not found'}
-            action={{ label: t('common.retry'), onPress: loadList }}
-          />
+          {toElement(
+            EmptyState({
+              illustration: error ? 'unavailable' : 'notFound',
+              title: error || 'List not found',
+              action: { label: t('common.retry'), onPress: loadList },
+            }),
+          )}
         </ScreenScrollView>
       </Screen>
     );
@@ -378,14 +380,16 @@ function ListDetailScreen() {
                 <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
               ))}
             </Tabs>
-            <EmptyState
-              title={t('lists.emptyPosts', { defaultValue: 'No posts yet' })}
-              subtitle={t('lists.emptyPostsSubtext', {
-                defaultValue: 'Add people to this list to see their posts here',
-              })}
-              illustration="feed"
-              containerStyle={{ minHeight: 200 }}
-            />
+            {toElement(
+              EmptyState({
+                title: t('lists.emptyPosts', { defaultValue: 'No posts yet' }),
+                subtitle: t('lists.emptyPostsSubtext', {
+                  defaultValue: 'Add people to this list to see their posts here',
+                }),
+                illustration: 'feed',
+                containerStyle: { minHeight: 200 },
+              }),
+            )}
           </ScreenScrollView>
         ) : (
           <Feed
@@ -489,18 +493,18 @@ function ListMembers({
       )}
 
       {memberIds.length === 0 ? (
-        <EmptyState
-          title={t('lists.emptyMembers', { defaultValue: 'No members yet' })}
-          subtitle={
-            isOwnList
+        toElement(
+          EmptyState({
+            title: t('lists.emptyMembers', { defaultValue: 'No members yet' }),
+            subtitle: isOwnList
               ? t('lists.emptyMembersSubtext', {
                   defaultValue: 'Add people to curate this list',
                 })
-              : undefined
-          }
-          illustration="people"
-          containerStyle={{ minHeight: 200 }}
-        />
+              : undefined,
+            illustration: 'people',
+            containerStyle: { minHeight: 200 },
+          }),
+        )
       ) : (
         <View className="pt-2">
           <Text className="text-muted-foreground text-sm mb-2 px-4">
@@ -535,11 +539,7 @@ function ListMembers({
 }
 
 export default function AvailableListDetailScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <ListDetailAccess />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<ListDetailAccess />) }));
 }
 
 function ListDetailAccess() {

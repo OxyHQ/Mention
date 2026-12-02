@@ -1,5 +1,5 @@
-import { EmptyState } from '@/components/common/EmptyState';
-import { useEffect } from 'react';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { Suspense, useEffect } from 'react';
 import { View, useWindowDimensions } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
@@ -9,9 +9,9 @@ import { Screen } from '@oxy.so/bloom/screen';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { useDeckSettings } from '@/components/deck/deckSettings';
 import { WatchVideoSkeleton } from '@/components/loading/ContentSkeleton';
-import { VideoRecommendations } from '@/components/videos/VideoSuggestions';
+import { VideoRecommendations, WatchVideoDetails } from '@/components/videos/lazyVideoContext';
 import { WatchPlayerSurface } from '@/components/videos/WatchPlayerSurface';
-import { WatchVideoDetails, usePublishWatchDetails } from '@/components/videos/WatchVideoDetails';
+import { usePublishWatchDetails } from '@/components/videos/videoContextRailState';
 import { watchVideo } from '@/components/videos/watchVideo';
 import { concealVideo, revealVideo, useRevealedVideos } from '@/components/videos/videoWarning';
 import { SensitiveMediaCover } from '@/components/common/SensitiveMediaCover';
@@ -21,6 +21,7 @@ import { useIsFocused, useLocalSearchParams, useRouter } from '@/lib/navigation/
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { usePostsStore } from '@/stores/postsStore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function WatchRoute() {
   const { id, mediaIndex } = useLocalSearchParams<{ id: string; mediaIndex?: string }>();
@@ -65,7 +66,7 @@ export default function WatchRoute() {
     >
       {video && post ? (
         <View className="gap-4 px-3 pb-8 pt-2">
-          <View className="min-w-0 flex-1 gap-4">
+          <View className="min-w-0 gap-4">
             <WatchPlayerSurface
               video={video}
               focused={focused}
@@ -88,13 +89,19 @@ export default function WatchRoute() {
               ) : null}
             </WatchPlayerSurface>
           </View>
-          {hasSidebar ? null : <WatchVideoDetails key={post.id} post={post} />}
-          <VideoRecommendations current={post} columns={width >= 600 ? 3 : 2} />
+          <Suspense fallback={null}>
+            {hasSidebar ? null : <WatchVideoDetails key={post.id} post={post} />}
+            <VideoRecommendations
+              postId={post.id}
+              columns={width >= 600 ? 3 : 2}
+              active={focused}
+            />
+          </Suspense>
         </View>
       ) : pending ? (
         <WatchVideoSkeleton showDetails={!hasSidebar} />
       ) : (
-        <EmptyState illustration="notFound" title={t('videos.unavailable')} />
+        toElement(EmptyState({ illustration: 'notFound', title: t('videos.unavailable') }))
       )}
     </Screen>
   );

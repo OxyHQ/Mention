@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -9,7 +9,8 @@ import { Button } from '@oxy.so/bloom/button';
 import { Card } from '@oxy.so/bloom/card';
 import { Chip } from '@oxy.so/bloom/chip';
 import { Field } from '@oxy.so/bloom/field';
-import { InputGroup, InputGroupAddon } from '@oxy.so/bloom/input-group';
+import { InputGroup, InputGroupAddon } from '@/components/common/LazyInputGroup';
+import { preloadInputGroup } from '@/components/common/inputGroupLoader';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView, useScreenBack } from '@oxy.so/bloom/screen';
 import { TextField, TextFieldInput } from '@oxy.so/bloom/text-field';
@@ -22,6 +23,11 @@ import { displayNameOrHandle } from '@/utils/displayName';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { jobsService, recordJobMetric } from '@/services/jobsService';
 import { jobApplicationsService, getJobErrorMessage } from '@/services/jobApplicationsService';
+import { toElement } from '@oxy.so/bloom-language/core';
+
+// The portfolio links field is Bloom's input group, its own chunk on the web:
+// start it as this route loads, not when the form first renders.
+void preloadInputGroup().catch(() => undefined);
 
 /**
  * The Mention-native apply flow (OxyHQ/Mention#952) for a job whose
@@ -160,7 +166,7 @@ export default function JobApplyScreen() {
     return (
       <Screen header={header}>
         <View className="flex-1 items-center justify-center px-8">
-          <EmptyState illustration="work" title={t('jobs.apply.unavailable')} />
+          {toElement(EmptyState({ illustration: 'work', title: t('jobs.apply.unavailable') }))}
         </View>
       </Screen>
     );
@@ -173,7 +179,7 @@ export default function JobApplyScreen() {
     return (
       <Screen header={header}>
         <View className="flex-1 items-center justify-center px-8">
-          <EmptyState illustration="work" title={t('jobs.apply.notAccepting')} />
+          {toElement(EmptyState({ illustration: 'work', title: t('jobs.apply.notAccepting') }))}
         </View>
       </Screen>
     );

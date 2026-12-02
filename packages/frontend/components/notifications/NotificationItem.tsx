@@ -24,7 +24,6 @@ import type { PostUser } from '@mention/shared-types';
 import UserName from '../UserName';
 import { LinkifiedText } from '../common/LinkifiedText';
 import { ProfileHoverCard } from '../ProfileHoverCard';
-import { AccountBadge } from '@/components/AccountBadge';
 import { CollabAcceptSheet } from '@/components/Compose/CollabAcceptSheet.bloom';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
@@ -39,7 +38,7 @@ import { isPostWarned } from '@/utils/postWarning';
 import { POST_ITEM_SPACING } from '@/styles/shared';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { presentCancelableSheet } from '@/utils/sheet';
-import { showCancelableActionMenu } from '@/components/common/ActionMenu';
+import { showCancelableActionMenu } from '@/components/common/ActionMenu.bloom';
 import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
 import type { OwnNotificationSurface } from '@/hooks/useOwnedNotificationSurfaces';
 import { feedService } from '@/services/feedService';
@@ -754,6 +753,11 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
             <UserName
               name={bylineName}
               trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
+              isFederated={isSingleActor && resolvedPrimary.isFederated}
+              kind={isSingleActor ? resolvedPrimary.kind : undefined}
+              accountId={
+                isSingleActor && !resolvedPrimary.isFederated ? resolvedPrimary.id : undefined
+              }
               style={{ container: { flexShrink: 0 } }}
             />
             {showHandleLine ? (
@@ -765,14 +769,6 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
               >
                 {` @${resolvedPrimary.handle}`}
               </Text>
-            ) : null}
-            {isSingleActor ? (
-              <AccountBadge
-                isFederated={resolvedPrimary.isFederated}
-                kind={resolvedPrimary.kind}
-                size={13}
-                containerClassName="self-center ml-1"
-              />
             ) : null}
           </View>
         </ProfileHoverCard>

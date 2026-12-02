@@ -154,6 +154,8 @@ const POST_REFERENCE_DISPOSITION: Record<PostReferenceProbeName, ReferenceDispos
   // So do the verdict on it and what was said about it.
   'post_quality.post_id': 'database',
   'quality_signals.post_id': 'database',
+  // Anonymous daily link-click and profile-visit counts on the post.
+  'post_daily_link_metrics.post_id': 'database',
   'post_recent_repliers.post_id': 'database',
   'engagement_outbox.payload_post_id': 'database',
   /**

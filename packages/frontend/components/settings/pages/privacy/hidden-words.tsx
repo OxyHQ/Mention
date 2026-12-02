@@ -1,7 +1,7 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import {
   isHashtagMuteWord,
@@ -27,6 +27,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const hiddenWordsLogger = createLogger('HiddenWords');
 
@@ -134,14 +135,16 @@ export default function HiddenWordsScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('settings.privacy.hiddenWordsSignInRequired', {
-            defaultValue: 'Sign in to manage muted words',
-          })}
-          description={t('settings.privacy.hiddenWordsSignInRequiredDesc', {
-            defaultValue: 'Muted words and hashtags hide matching posts from your feeds.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('settings.privacy.hiddenWordsSignInRequired', {
+              defaultValue: 'Sign in to manage muted words',
+            }),
+            description: t('settings.privacy.hiddenWordsSignInRequiredDesc', {
+              defaultValue: 'Muted words and hashtags hide matching posts from your feeds.',
+            }),
+          }),
+        )}
       </View>
     );
   }
@@ -215,31 +218,35 @@ export default function HiddenWordsScreen() {
               <ListSkeleton />
             ) : isError ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('settings.privacy.failedToLoadMutedWords', {
-                    defaultValue: 'Failed to load muted words',
-                  })}
-                  error={{
+                {toElement(
+                  EmptyState({
                     title: t('settings.privacy.failedToLoadMutedWords', {
                       defaultValue: 'Failed to load muted words',
                     }),
-                    message: t('common.tryAgain', {
-                      defaultValue: 'Try again',
-                    }),
-                    onRetry: async () => {
-                      await refetch();
+                    error: {
+                      title: t('settings.privacy.failedToLoadMutedWords', {
+                        defaultValue: 'Failed to load muted words',
+                      }),
+                      message: t('common.tryAgain', {
+                        defaultValue: 'Try again',
+                      }),
+                      onRetry: async () => {
+                        await refetch();
+                      },
                     },
-                  }}
-                />
+                  }),
+                )}
               </View>
             ) : mutedWords.length === 0 ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('settings.privacy.mutedWordsEmpty', {
-                    defaultValue: 'No muted words yet',
-                  })}
-                  illustration="privacy"
-                />
+                {toElement(
+                  EmptyState({
+                    title: t('settings.privacy.mutedWordsEmpty', {
+                      defaultValue: 'No muted words yet',
+                    }),
+                    illustration: 'privacy',
+                  }),
+                )}
               </View>
             ) : (
               mutedWords.map((word) => {

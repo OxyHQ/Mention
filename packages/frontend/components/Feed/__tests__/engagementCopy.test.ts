@@ -13,7 +13,7 @@ import ru from '@/locales/ru.json';
 import { emptyCopyKeys } from '../FeedEmptyState.bloom';
 
 jest.mock('expo-image', () => ({ Image: 'Image' }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: 'EmptyState' }));
 jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
 
 let t: TFunction;

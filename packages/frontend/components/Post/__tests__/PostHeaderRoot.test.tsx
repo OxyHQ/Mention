@@ -97,8 +97,8 @@ it('stacks the focused handle below the name and omits the relative timestamp', 
   expect(json).not.toContain('·');
   const column = renderer.root.findAll((node) => node.props.className === 'items-start')[0];
   expect(column).toBeDefined();
-  const nameRow = column.findAll((node) => node.props.className === 'flex-row items-center')[0];
-  expect(nameRow.findAll((node) => node.props.name === 'Nate Isern').length).toBeGreaterThan(0);
-  expect(nameRow.findAll((node) => node.children.includes('@nate'))).toHaveLength(0);
+  const name = column.findAll((node) => node.props.name === 'Nate Isern')[0];
+  expect(name).toBeDefined();
+  expect(name.findAll((node) => node.children.includes('@nate'))).toHaveLength(0);
   act(() => renderer?.unmount());
 });

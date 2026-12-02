@@ -234,15 +234,15 @@ and that a profile renders one `<h1>` and anchors to its posts
   author's post is `noindex` too: its words are theirs.
 - A federated account has no Mention settings; its choices at its origin feed
   the same policy (`mentionProfileSeoPolicy` and `originAllowsIndexing` for the
-  page, `readRemoteProfilePage` and `publicSeoPost` for the sitemaps), read from
-  its `federated_actors` rows (`federatedSearchOptOutSql`; any one row opting
-  out is enough). It is `noindex` and out
-  of the sitemap when it is not `discoverable`, when it is an ActivityPub actor
-  that did not opt in with `indexable: true` (Mastodon's rule: `false` and
-  absent alike), or when it hides from signed-out readers (Bluesky's
+  page, `publicSeoPost` for the post sitemaps), read from its
+  `federated_actors` rows (`federatedSearchOptOutSql`; any one row opting out
+  is enough). It is `noindex` when it is not `discoverable`, when it is an
+  ActivityPub actor that did not opt in with `indexable: true` (Mastodon's
+  rule: `false` and absent alike), or when it hides from signed-out readers (Bluesky's
   `!no-unauthenticated` self-label). That last one also makes the page
   unavailable signed out and withholds its posts from every signed-out
-  hydration, through the private-profile gate.
+  hydration, through the private-profile gate. A federated profile is never in
+  the sitemap, whatever its origin allows (see Discovery and operations).
 - Posts must be published, public, safe for discovery, and authored by a public
   profile.
 - Sensitive posts may still produce privacy-safe link previews, but are marked
@@ -277,7 +277,7 @@ click-tracking parameters (`utm_*`, `fbclid`, `gclid`, …) is sent with one
 `/robots.txt` advertises `/sitemap.xml`. The sitemap index links to bounded
 profile and post sitemaps under `/sitemaps/`, each with its `<lastmod>` (the
 newest of its URLs). They list Mention's own posts, the local profiles and
-channels that wrote them, and the remote profiles that may be indexed, in one
+channels that wrote them, in one
 bucket (`SITEMAP_BUCKET_COUNT = 1`): rows
 are in id order and post ids are UUIDv7, so a new post lands on the last page
 and earlier pages stay as they were. A page holds at most 40,000 URLs, below
@@ -286,22 +286,28 @@ creation, or its last edit — never `updated_at`, which every like moves. A
 post's images are listed with Google's image extension (`image:image`). Local
 profile entries are derived from authors of eligible local posts, then resolved
 in bounded batches through Oxy's public bulk-profile gate, which excludes
-archived and restricted accounts. Remote profile entries come from
-`federated_actors`, keyset-paginated by id 5,000 rows a statement
-(`readRemoteProfilePage`, ~0.1 s a page on the 4.2M-post bench): an actor
-linked to an Oxy account, not gone, that no row of its account opts out and
-that has at least one public, published, discovery-safe stored post (one
-newest-first probe of `posts_owner_chrono_idx`, which is also its `lastmod`).
-Its URL is `/@<network_acct>`, Oxy's handle for the source, so no Oxy call is
-made for them; an account Oxy has since archived answers its page with a 404.
+archived and restricted accounts.
+
+Remote (federated) profiles are not listed (owner, 2026-12-01), the same
+boundary #2114 drew for federated posts. Listed, they were 292,511 of the
+sitemap's 292,538 profile URLs; in ~31 hours of load-balancer logs Googlebot
+read a profile shard once and bingbot seven times, while one crawler took
+12,479 of their URLs from the shards and fetched them in 2.5 minutes. Their
+pages stay indexable (`index,follow` with a self-canonical unless the origin
+opts out, `originAllowsIndexing`), and search engines find them through links.
 
 Sitemaps are built in ONE pass, off the request path and off every serving task,
 by a scheduled one-shot ECS task (`packages/backend/src/scripts/buildSitemaps.ts`, launched hourly
 from the live task definition by oxy-infra `app-mention-sitemaps.tf`) whenever
 the cached catalog is six hours old: one grouped
-read of local posts for the local profiles, the remote profiles page by page,
-one bucket-ordered, streamed read for every post shard, then the catalog. Requests only read that cache. A shard the catalog does
-not list is `404`; an empty cache (a fresh deployment, a flushed Redis) is `503`
+read of local posts for the local profiles, one bucket-ordered, streamed read for every post shard, then the catalog. Requests only read that cache. A shard the catalog does
+not list (an earlier build's bucket or page, or a numeric name) is `410 Gone`
+with an empty `urlset`: crawlers keep child sitemap URLs after the index
+changes, and a 404 reads as possibly temporary and is retried, while a 410 says
+the URL is retired. It is not a `301` to the index, because a child sitemap URL
+that answers an index nests one index in another, which the protocol does not
+allow, and HTML there (the application shell) is reported as a malformed
+sitemap. An empty cache (a fresh deployment, a flushed Redis) is `503`
 with `Retry-After` until the first build lands. Building each shard on demand
 cost a full read of the eligible posts per shard (~30 s for a profile shard) and
 a crawler walking the index made that ~70% of Mention's database load (#1160).
@@ -328,8 +334,9 @@ at `/<key>.txt`; unset, IndexNow is off.
 
 Submit only the root sitemap in Google Search Console and Bing Webmaster Tools
 and monitor Page Indexing, ProfilePage markup, crawl failures, and sitemap URL
-counts; for remote profiles, filter on the URL regex `/@.+@`. Retired numeric shard
-URLs return XML with `410 Gone`, never the HTML application shell.
+counts; for remote profile pages, filter on the URL regex `/@.+@` (they are
+not in the sitemap counts). Any shard URL not in the index (numeric, 64-bucket,
+or a dropped page) returns XML with `410 Gone`, never the HTML application shell.
 
 The production smoke test is `https://mention.earth/@nate`: it must return a
 `200`, a self-canonical URL, `index,follow` and valid `ProfilePage` JSON-LD to

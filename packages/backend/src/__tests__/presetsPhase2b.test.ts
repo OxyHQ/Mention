@@ -83,10 +83,11 @@ describe('preset definitions include Phase 2b signals', () => {
     const forYouIds = forYouDefinition.signals.map((ref) => ref.module);
     const videoIds = videosDefinition.signals.map((ref) => ref.module);
     expect(videoIds).toEqual([
-      // The For You-only signals: the bell priority and the paid-promotion lift.
-      ...forYouIds.filter((id) => id !== 'activitySubscriptionBoost' && id !== 'promotion'),
+      // The For You-only bell priority.
+      ...forYouIds.filter((id) => id !== 'activitySubscriptionBoost'),
       'portraitBoost',
     ]);
+    expect(forYouIds).toContain('weightedTopicAffinity');
     expect(forYouIds).toContain('activitySubscriptionBoost');
     expect(videoIds).not.toContain('activitySubscriptionBoost');
     expect(videoIds).not.toContain('promotion');

@@ -22,7 +22,7 @@ import { displayNameOrHandle } from '@/utils/displayName';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { jobsService, getJobErrorMessage } from '@/services/jobsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 type JobAction = 'publish' | 'pause' | 'close' | 'duplicate';
@@ -209,19 +209,21 @@ export default function MyJobsScreen() {
     <Screen header={header}>
       <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 40 }}>
         {jobs.length === 0 ? (
-          <EmptyState
-            title={t('jobs.mine.emptyTitle', { defaultValue: 'No jobs yet' })}
-            subtitle={t('jobs.mine.emptySubtitle', {
-              defaultValue:
-                'Create a job listing for an organization or project account you operate.',
-            })}
-            action={{
-              label: t('jobs.mine.create', { defaultValue: 'Create job' }),
-              onPress: () => router.push('/jobs/create'),
-            }}
-            illustration="work"
-            containerStyle={{ paddingTop: 40 }}
-          />
+          toElement(
+            EmptyState({
+              title: t('jobs.mine.emptyTitle', { defaultValue: 'No jobs yet' }),
+              subtitle: t('jobs.mine.emptySubtitle', {
+                defaultValue:
+                  'Create a job listing for an organization or project account you operate.',
+              }),
+              action: {
+                label: t('jobs.mine.create', { defaultValue: 'Create job' }),
+                onPress: () => router.push('/jobs/create'),
+              },
+              illustration: 'work',
+              containerStyle: { paddingTop: 40 },
+            }),
+          )
         ) : (
           <View className="px-4 gap-3 mt-2">
             {jobs.map((job) => {

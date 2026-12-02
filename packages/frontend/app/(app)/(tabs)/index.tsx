@@ -1,7 +1,7 @@
 import type React from 'react';
 import { Activity, useState, useEffect, useMemo } from 'react';
 import { Screen } from '@oxy.so/bloom/screen';
-import { MentionHomeHeader } from '@/components/navigation/MentionHomeHeader';
+import { MentionHomeHeader } from '@/components/navigation/MentionHomeHeader.bloom';
 import { useTranslation } from 'react-i18next';
 import { useRouter } from '@/lib/navigation/router';
 import Feed from '@/components/Feed/Feed';
@@ -14,6 +14,7 @@ import { SEO } from '@/components/SEO';
 import { siteStructuredData } from '@mention/shared-types/seo';
 import { INSTANCE_LOGO_URL, INSTANCE_NAME, WEB_BASE_URL } from '@/config';
 import { useAuth } from '@oxy.so/services/ui/client';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The site's own identity (site name and logo in search results). The
@@ -165,7 +166,11 @@ const HomeScreen: React.FC = () => {
         description={t('seo.home.description')}
         jsonLd={SITE_STRUCTURED_DATA}
       />
-      <Screen reselect={{ refresh: reloadCurrentTab }} scroll="auto" header={<MentionHomeHeader />}>
+      <Screen
+        reselect={{ refresh: reloadCurrentTab }}
+        scroll="auto"
+        header={toElement(MentionHomeHeader())}
+      >
         <Tabs
           value={activeTab}
           onValueChange={setActiveTab}

@@ -1,4 +1,8 @@
 import { parseCommerceReferences } from '../../utils/commerceReferences';
+import { respondWithApiError } from '../../utils/error';
+import { requireMentionScheduling } from '../../services/accounts/mentionPlusFeatures';
+import { postEditWindowMinutes } from '../../services/posts/access/postEditWindow';
+import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
 import { sanitizeHomiioCase, homiioCaseFromText } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent, vibbrEventFromText } from '@mention/shared-types/vibbr';
 import {
@@ -22,8 +26,10 @@ import {
 } from '../../db/posts/postRepository';
 import { POST_CLASSIFICATION_PENDING, type PostRecord } from '../../db/posts/postRecord';
 import { baselineContentClassifier } from '../../services/moderation/BaselineContentClassifier';
+import { carriesOnlyText } from '../../services/moderation/contentClassification/linkOnly';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import {
+  FREE_POST_EDIT_MINUTES,
   PostVisibility,
   type StoredPostContent,
   type PostContentVariant,
@@ -190,13 +196,18 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
     const editingScheduledPost = loaded.status === 'scheduled';
     const editingUnpublishedPost = editingScheduledPost || loaded.status === 'draft';
     const editingChannelPost = await isChannelAccount(loaded.oxyUserId);
+    if (editingScheduledPost) await requireMentionScheduling(req);
     if (!editingUnpublishedPost && !editingChannelPost) {
-      const EDIT_WINDOW_MS = 30 * 60 * 1000; // 30 minutes
-      if (Date.now() - loaded.createdAt.getTime() > EDIT_WINDOW_MS) {
-        return res.status(403).json({
-          message:
-            'Edit window has expired. Posts can only be edited within 30 minutes of creation.',
-        });
+      const ageMinutes = (Date.now() - loaded.createdAt.getTime()) / 60_000;
+      if (ageMinutes > FREE_POST_EDIT_MINUTES) {
+        const minutes = await postEditWindowMinutes(req);
+        if (ageMinutes > minutes) {
+          const window = minutes === FREE_POST_EDIT_MINUTES ? '30 minutes' : '24 hours';
+          return res.status(403).json({
+            message: `Edit window has expired. Posts can only be edited within ${window} of creation.`,
+            code: 'POST_EDIT_WINDOW_EXPIRED',
+          });
+        }
       }
     }
 
@@ -372,6 +383,18 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
         renditions: declaredVariants,
         sensitive: post.federation?.sensitive ?? post.metadata.isSensitive,
         isFederated: post.federation != null,
+        // `content` is not finished yet: a location, source or article this
+        // request adds further down counts as well.
+        bodyOnly:
+          !post.quoteOf &&
+          !post.federation?.spoilerText &&
+          !contentLocation &&
+          !sources?.length &&
+          !req.body.article &&
+          carriesOnlyText({
+            ...content,
+            variants: [...(content.variants ?? []), ...declaredVariants],
+          }),
       });
       // A fresh Stage-A baseline with status reset to `pending`, and the Stage-B
       // fields reset WITH it: `attempts` back to 0, the AI `scores`/`sentiment`/
@@ -420,6 +443,10 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
           detectedPrimary: primaryLanguage,
         }),
       );
+    }
+
+    if (loaded.status !== 'draft') {
+      await assertPostVideoLimits(req, [content], loaded.content);
     }
 
     // Handle content location updates (user's shared location)
@@ -765,6 +792,7 @@ export const updatePost = async (req: AuthRequest, res: Response) => {
     }
     res.json(hydrated[0]);
   } catch (error) {
+    if (respondWithApiError(res, error)) return;
     if (error instanceof PostPublicationPolicyError)
       return res
         .status(error.status)

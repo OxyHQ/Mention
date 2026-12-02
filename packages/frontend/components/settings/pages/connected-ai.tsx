@@ -1,7 +1,7 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { confirmDialog } from '@/utils/alerts';
 import { MCP_RESOURCE_URL } from '@/config';
@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('ConnectedAiSettings');
 
@@ -116,14 +117,17 @@ export default function ConnectedAiScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <SignInEmptyState
-          label={t('mcp.connections.signInRequired', {
-            defaultValue: 'Sign in to manage connected apps',
-          })}
-          description={t('mcp.connections.signInRequiredDesc', {
-            defaultValue: 'Sign in to review and revoke AI apps connected to your Mention account.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('mcp.connections.signInRequired', {
+              defaultValue: 'Sign in to manage connected apps',
+            }),
+            description: t('mcp.connections.signInRequiredDesc', {
+              defaultValue:
+                'Sign in to review and revoke AI apps connected to your Mention account.',
+            }),
+          }),
+        )}
       </View>
     );
   }
@@ -134,27 +138,31 @@ export default function ConnectedAiScreen() {
         {isLoading ? (
           <ListSkeleton />
         ) : isError ? (
-          <EmptyState
-            illustration="offline"
-            error={{
-              title: t('mcp.connections.loadError', {
-                defaultValue: "Couldn't load connected apps",
-              }),
-              message: t('common.tryAgain', { defaultValue: 'Try again' }),
-              onRetry: async () => {
-                await refetch();
+          toElement(
+            EmptyState({
+              illustration: 'offline',
+              error: {
+                title: t('mcp.connections.loadError', {
+                  defaultValue: "Couldn't load connected apps",
+                }),
+                message: t('common.tryAgain', { defaultValue: 'Try again' }),
+                onRetry: async () => {
+                  await refetch();
+                },
               },
-            }}
-          />
+            }),
+          )
         ) : connections.length === 0 ? (
-          <EmptyState
-            illustration="privacy"
-            title={t('mcp.connections.empty.title', { defaultValue: 'No connected apps' })}
-            subtitle={t('mcp.connections.empty.description', {
-              defaultValue:
-                'AI apps you authorize to access your Mention account will appear here. You can revoke access anytime.',
-            })}
-          />
+          toElement(
+            EmptyState({
+              illustration: 'privacy',
+              title: t('mcp.connections.empty.title', { defaultValue: 'No connected apps' }),
+              subtitle: t('mcp.connections.empty.description', {
+                defaultValue:
+                  'AI apps you authorize to access your Mention account will appear here. You can revoke access anytime.',
+              }),
+            }),
+          )
         ) : (
           <SettingsSection
             description={t('mcp.connections.footer', {

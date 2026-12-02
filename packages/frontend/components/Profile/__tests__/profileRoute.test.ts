@@ -29,6 +29,7 @@ jest.mock('@oxy.so/core', () => ({
 // The mock above must be installed first.
 import {
   canonicalProfileHref,
+  movedProfileHref,
   profileBasePath,
   profileHrefForUser,
   profileRouteFamily,
@@ -369,4 +370,20 @@ describe('profileHrefForUser', () => {
       }),
     ).toBeNull();
   });
+});
+
+describe('movedProfileHref', () => {
+  const source = 'alice@old.example';
+  const actorUri = 'https://new.example/users/alice';
+
+  it('normalizes the destination to a local profile route', () => {
+    expect(movedProfileHref(source, source, { handle: '@Alice@new.example', actorUri })).toBe(
+      '/@alice@new.example',
+    );
+  });
+
+  it.each([source, 'alice@new.example/@someone', 'alice@new.example%2F', 'a@b@c'])(
+    'does not follow a self-reference or invalid handle %s',
+    (handle) => expect(movedProfileHref(source, source, { handle, actorUri })).toBeNull(),
+  );
 });

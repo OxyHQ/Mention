@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import type React from 'react';
 import { useState, useRef, useEffect } from 'react';
@@ -30,6 +30,7 @@ import { usePostsStore } from '../stores/postsStore';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { logger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const MAX_CHARACTERS = 280;
 
@@ -113,7 +114,7 @@ const RepostScreen: React.FC = () => {
   if (!originalPost) {
     return (
       <View className="flex-1">
-        <EmptyState illustration="notFound" title="Post not found" />
+        {toElement(EmptyState({ illustration: 'notFound', title: 'Post not found' }))}
       </View>
     );
   }
@@ -178,6 +179,7 @@ const RepostScreen: React.FC = () => {
                   name={originalPost.user.name?.displayName}
                   handle={getNormalizedUserHandle(originalPost.user) ?? undefined}
                   trustScore={originalPost.user.trustScore}
+                  accountId={originalPost.user.isFederated ? undefined : originalPost.user.id}
                   variant="small"
                   style={{ handle: { fontSize: 13 } }}
                 />

@@ -110,6 +110,9 @@ validate_env_value() {
     INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT)
       [[ "$value" =~ ^[1-9][0-9]{0,2}$ ]] && (( value <= 200 ))
       ;;
+    MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS)
+      [[ "$value" =~ ^[[:alnum:]_-]+(,[[:alnum:]_-]+)*$ ]]
+      ;;
     FEDERATION_FOLLOW_SYNC_OVERRIDE)
       # <held cursor ms>-<removals>-<follows>, each count at most 20000: one
       # tick the follow sync's breaker may let through.
@@ -138,6 +141,7 @@ switch_values() {
     FEDERATION_ORIGIN_PEOPLE | FEDERATION_ORIGIN_CHANGES | QUALITY_STORE | \
       QUALITY_SIGNALS | QUALITY_FEEDBACK | FEDERATION_FOLLOW_SYNC) echo 'off shadow enforce' ;;
     QUALITY_ACCOUNT_REVIEW) echo 'true false' ;;
+    MENTION_INSIGHTS_PLUS_REQUIRED) echo 'false true' ;;
     *) return 1 ;;
   esac
 }

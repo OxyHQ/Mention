@@ -970,6 +970,8 @@ async function createPostFromNormalized(
       language: post.language,
       languages: post.languages,
       instanceDomain,
+      // A quote that did not resolve, or media that could not be stored.
+      carriesMoreThanBody: post.quotedUri !== undefined || (post.media?.length ?? 0) > 0,
       status: 'published',
       metadata: { isSensitive: post.sensitive === true },
       skipNotifications: true,
@@ -1104,7 +1106,10 @@ function qualityPostOfView(view: AtprotoPostView, did: string): QualityPost {
     structured: false,
     hasImage: !video && media.some((item) => item.type === 'image'),
     hasVideo: video || media.some((item) => item.type !== 'image'),
-    spamScore: computeDeterministicScores(body, hashtags.length, { isFederated: true }).spam,
+    spamScore: computeDeterministicScores(body, hashtags.length, {
+      isFederated: true,
+      bodyOnly: !video && media.length === 0 && !post.quotedUri && !post.linkUrl,
+    }).spam,
     // Any embed counts, including one this server cannot show.
     hasOtherContent: view.embed !== undefined || view.record?.embed !== undefined,
   };

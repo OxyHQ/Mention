@@ -46,6 +46,8 @@ public struct ProfileLinkMetadata: Codable, Equatable {
   public var description: String? = none
   public var image: String? = none
   public var id: String? = none
+  /// The site's icon, as Clarity serves it for the link's host.
+  public var faviconUrl: String? = none
 }
 
 /// `User['federation']`: where a federated account lives.
@@ -96,6 +98,9 @@ public struct ProfileUser: Codable, Equatable {
   /// The reputation percentage, 0 to 100; absent when unknown.
   public var trustScore: Double? = none
   public var primaryLocation: String? = none
+  /// The communities the account belongs to (`useProfileData`'s `communities`). No server sends it
+  /// today, so the section draws nothing, as on the web.
+  public var communities: [ProfileCommunity]? = none
 }
 
 /// `GET /profile/by-handle`'s answer: none for every way of having nothing to show.
@@ -151,6 +156,8 @@ public struct ProfileDesign: Codable, Equatable {
   public var privacy: ProfilePrivacy? = none
   /// Never present for a local account.
   public var remote: RemoteProfileStats? = none
+  /// The song or podcast show pinned to the profile (`UserAppearance['profileMedia']`).
+  public var profileMedia: ProfilePinnedMedia? = none
   public var createdAt: String? = none
   public var updatedAt: String? = none
 }

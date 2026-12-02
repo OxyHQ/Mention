@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
 import { useMemo, type ReactNode } from 'react';
 import { useLocalSearchParams } from '@/lib/navigation/router';
@@ -9,9 +9,10 @@ import { getNormalizedUserHandle, type AccountNode } from '@oxy.so/core';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
 
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import LazyInsightsView from '@/components/insights/LazyInsightsView';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * A CHANNEL's insights — the same dashboard a person gets at `/insights`, about
@@ -93,26 +94,26 @@ export default function ChannelInsightsScreen() {
 
   let content: ReactNode;
   if (!isAuthenticated) {
-    content = (
-      <SignInEmptyState
-        illustration="analytics"
-        label={t('channels.signInRequired', { defaultValue: 'Sign in to manage your channels' })}
-        description={t('channels.signInRequiredDesc', {
+    content = toElement(
+      SignInEmptyState({
+        illustration: 'analytics',
+        label: t('channels.signInRequired', { defaultValue: 'Sign in to manage your channels' }),
+        description: t('channels.signInRequiredDesc', {
           defaultValue:
             'A channel is an account people follow without following the people who write for it.',
-        })}
-      />
+        }),
+      }),
     );
   } else if (!readsReady || accountsPending) {
     content = <InsightsSkeleton />;
   } else if (!channel) {
-    content = (
-      <EmptyState
-        title={t('channels.insights.operatorOnly', {
+    content = toElement(
+      EmptyState({
+        title: t('channels.insights.operatorOnly', {
           defaultValue: 'Only an operator can see this channel’s insights',
-        })}
-        illustration="privacy"
-      />
+        }),
+        illustration: 'privacy',
+      }),
     );
   } else {
     content = <LazyInsightsView accountId={channel.accountId} />;

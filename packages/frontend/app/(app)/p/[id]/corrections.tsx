@@ -5,7 +5,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
-import { Button } from '@oxy.so/bloom/button';
 import { Text } from '@oxy.so/bloom/typography';
 
 import { LinkifiedText } from '@/components/common/LinkifiedText';
@@ -14,8 +13,9 @@ import { feedService } from '@/services/feedService';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { useStorePost } from '@/hooks/useStorePost';
 import { formatFullTimestamp } from '@/utils/dateUtils';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   intro: {
@@ -25,7 +25,6 @@ const useTextStyles = createTokenStyles((t) => ({
     paddingTop: 4,
     color: t.mutedForeground,
   },
-  errorText: { fontSize: 14, lineHeight: 20, textAlign: 'center', color: t.mutedForeground },
   truncated: { fontSize: 13, paddingHorizontal: 16, paddingBottom: 12, color: t.mutedForeground },
   versionTitle: { fontSize: 15, fontWeight: '600' },
   versionSubtitle: { fontSize: 13, color: t.mutedForeground },
@@ -96,24 +95,29 @@ export default function PostCorrectionsScreen() {
             // An unreachable trail must not render as an empty one: "no
             // corrections" over an outage would say the post was never
             // changed, which is the opposite of what the marker promised.
-            <View className="items-center gap-3 px-4 py-10">
-              <Text style={textStyles.errorText}>
-                {t('post.corrections.error', {
+            toElement(
+              EmptyState({
+                title: t('post.corrections.error', {
                   defaultValue: "Couldn't load this post's correction history.",
-                })}
-              </Text>
-              <Button onPress={() => void refetch()}>
-                {t('post.corrections.retry', { defaultValue: 'Try again' })}
-              </Button>
-            </View>
+                }),
+                illustration: 'unavailable',
+                action: {
+                  label: t('post.corrections.retry', { defaultValue: 'Try again' }),
+                  onPress: () => void refetch(),
+                },
+                containerStyle: { paddingVertical: 40 },
+              }),
+            )
           ) : corrections.length === 0 ? (
-            <EmptyState
-              title={t('post.corrections.empty', {
-                defaultValue: 'This post has not been corrected.',
-              })}
-              illustration="writing"
-              containerStyle={{ paddingTop: 40 }}
-            />
+            toElement(
+              EmptyState({
+                title: t('post.corrections.empty', {
+                  defaultValue: 'This post has not been corrected.',
+                }),
+                illustration: 'writing',
+                containerStyle: { paddingTop: 40 },
+              }),
+            )
           ) : (
             <>
               {droppedVersions > 0 ? (

@@ -15,7 +15,17 @@ jest.setTimeout(30_000);
 
 const mockSupervision = { ready: true, supervised: false, isError: false, refetch: jest.fn() };
 jest.mock('@/hooks/useSupervisionState', () => ({ useSupervisionState: () => mockSupervision }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'empty-state' }));
+jest.mock('@/components/common/EmptyState.bloom', () => {
+  // Mention's EmptyState is a .bloom view: a .bloom importer calls it, a TS one draws it. Either way
+  // the stand-in is an element of its own type (`findByType(EmptyState)`) drawing the host `empty-state`.
+  const React = require('react');
+  function EmptyState(props: Record<string, unknown>): unknown {
+    return props.__drawn
+      ? React.createElement('empty-state', props)
+      : React.createElement(EmptyState, { ...props, __drawn: true });
+  }
+  return { EmptyState };
+});
 
 const mockAuth = {
   user: { id: 'person' },
@@ -88,12 +98,13 @@ jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn().mockResolvedValue(
 import { experienceService } from '@/services/experienceService';
 import { confirmDialog } from '@/utils/alerts';
 import { ProfileExperience } from '../ProfileExperience';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
-import { EmptyState } from '@/components/common/EmptyState';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Item } from '@oxy.so/bloom/item';
 import { ExperienceEditor } from '../ExperienceEditor';
 import type { Organization } from '@oxy.so/contracts';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const entry: Experience = {
   id: 'role',
@@ -215,11 +226,33 @@ describe('experience visibility and editing', () => {
     expect(experienceService.list).not.toHaveBeenCalled();
   });
 
+  it('shows illustrated empty history for a visitor, including profiles without a Clarity ID', async () => {
+    jest.mocked(experienceService.list).mockResolvedValue([]);
+    await render(<ProfileExperience profileId="person" isOwnProfile={false} />);
+    await waitUntil(() => rendered().includes('No experience yet'), 'the empty experience state');
+    expect(renderer.root.findByType(EmptyState as never).props).toMatchObject({
+      illustration: 'work',
+      subtitle: 'This person hasn’t added any experience yet.',
+    });
+    await act(async () => {
+      renderer.update(
+        <QueryClientProvider client={client}>
+          <ProfileExperience isOwnProfile={false} />
+        </QueryClientProvider>,
+      );
+    });
+    expect(renderer.root.findByType(EmptyState as never).props.title).toBe('No experience yet');
+  });
+
   it('distinguishes a read failure from empty history and retries', async () => {
     jest.mocked(experienceService.list).mockRejectedValueOnce(new Error('offline'));
     await render(<ProfileExperience profileId="person" isOwnProfile={false} />);
     await waitUntil(() => rendered().includes('Experience could not be loaded'), 'the read error');
-    await press('Try again');
+    const state = renderer.root.findByType(EmptyState as never);
+    expect(state.props.error.title).toBe('Experience unavailable');
+    await act(async () => {
+      await state.props.error.onRetry();
+    });
     await waitUntil(() => rendered().includes('Designer'), 'the role after retrying');
   });
 
@@ -625,11 +658,12 @@ describe('central employer identity', () => {
 });
 
 it('withholds unrated history until current supervision permits it and hides cached content on revocation', async () => {
-  const element = () => (
-    <SupervisedFeatureGate>
-      <ProfileExperience profileId="person" isOwnProfile />
-    </SupervisedFeatureGate>
-  );
+  const element = () =>
+    toElement(
+      SupervisedFeatureGate({
+        children: Embed(<ProfileExperience profileId="person" isOwnProfile />),
+      }),
+    );
   mockSupervision.ready = false;
   await render(element());
   expect(experienceService.list).not.toHaveBeenCalled();
@@ -646,13 +680,15 @@ it('withholds unrated history until current supervision permits it and hides cac
   });
   expect(JSON.stringify(renderer.toJSON())).not.toContain('Designer');
   expect(button('Add experience')).toBeUndefined();
-  expect(renderer.root.findByType(EmptyState).props.title).toBe('Unavailable for this account');
+  expect(renderer.root.findByType(EmptyState as never).props.title).toBe(
+    'Unavailable for this account',
+  );
   mockSupervision.isError = true;
   await act(async () => {
     renderer.update(<QueryClientProvider client={client}>{element()}</QueryClientProvider>);
   });
   expect(JSON.stringify(renderer.toJSON())).not.toContain('Designer');
-  expect(renderer.root.findByType(EmptyState).props.error.title).toBe(
+  expect(renderer.root.findByType(EmptyState as never).props.error.title).toBe(
     'Could not check account availability',
   );
 });
@@ -660,9 +696,12 @@ it('withholds unrated history until current supervision permits it and hides cac
 it('manages its own roles using minimal employer identities and never loads the public directory', async () => {
   mockSupervision.supervised = true;
   await render(
-    <SupervisedFeatureGate allowSupervised>
-      <ProfileExperience profileId="person" isOwnProfile />
-    </SupervisedFeatureGate>,
+    toElement(
+      SupervisedFeatureGate({
+        children: Embed(<ProfileExperience profileId="person" isOwnProfile />),
+        allowSupervised: true,
+      }),
+    ),
   );
   await waitUntil(() => rendered().includes('Apple'), 'the minimal employer identity');
   expect(rendered()).toContain('Designer');

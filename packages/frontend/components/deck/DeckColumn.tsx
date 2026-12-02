@@ -1,4 +1,4 @@
-import { EmptyStateArt } from '@/components/common/EmptyState';
+import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
 import { PostEngagementProvider } from '@/components/Post/PostEngagementProvider';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { FeedUpdatePolicyProvider } from '@/components/Feed/FeedUpdatePolicy';
@@ -29,12 +29,15 @@ import {
 export { DECK_SOURCES } from './deckSettings';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import { toElement } from '@oxy.so/bloom-language/core';
+import { canUseDeckColor } from '@/lib/colorEntitlement';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 
 /** Column actions compose into the current screen header through Bloom. */
 export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
   const { t } = useTranslation();
   const navigation = usePanelNavigation();
   const { canUsePrivateApi } = useAuth();
+  const plus = useMentionPlusFeatures();
   const settings = useDeckSettings(
     (state) => state.panels[panelId] ?? DEFAULT_DECK_SETTINGS[panelId],
   );
@@ -116,13 +119,19 @@ export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
               rightElement={
                 <SettingsSelect
                   label={t('deck.color')}
-                  value={settings.colorPreset ?? 'inherit'}
+                  value={
+                    settings.colorPreset && canUseDeckColor(settings.colorPreset, plus)
+                      ? settings.colorPreset
+                      : 'inherit'
+                  }
                   items={[
                     { value: 'inherit', label: t('deck.inherit') },
-                    ...Object.keys(APP_COLOR_PRESETS).map((value) => ({
-                      value,
-                      label: value.charAt(0).toUpperCase() + value.slice(1),
-                    })),
+                    ...(Object.keys(APP_COLOR_PRESETS) as AppColorName[])
+                      .filter((value) => canUseDeckColor(value, plus))
+                      .map((value) => ({
+                        value,
+                        label: value.charAt(0).toUpperCase() + value.slice(1),
+                      })),
                   ]}
                   onChange={(value) =>
                     updatePanel(panelId, {
@@ -219,7 +228,7 @@ function DeckColumnContent() {
           onError={reportBoundaryError}
           resetKey={navigation.entry.key}
           emptyState={{
-            illustration: <EmptyStateArt name="unavailable" compact />,
+            illustration: toElement(EmptyStateArt({ name: 'unavailable', compact: true })),
             action: { label: t('common.retry'), onPress: retryFailedDeckRoutes },
           }}
         >

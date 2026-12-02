@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useMemo, useState } from 'react';
@@ -17,6 +17,7 @@ import { starterPacksService, type StarterPackCollection } from '@/services/star
 import { createLogger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { RiRocket2Line } from '@oxy.so/bloom/icons/RiRocket2Line';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('AddToStarterPackSheet');
 
@@ -218,15 +219,17 @@ export function AddToStarterPackSheet({
           </TouchableOpacity>
         </View>
       ) : rows.length === 0 ? (
-        <EmptyState
-          compact
-          illustration="collections"
-          title={t('starterPacks.addTo.empty', { defaultValue: 'You have no starter packs yet' })}
-          action={{
-            label: t('starterPacks.create', { defaultValue: 'Create starter pack' }),
-            onPress: goCreate,
-          }}
-        />
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'collections',
+            title: t('starterPacks.addTo.empty', { defaultValue: 'You have no starter packs yet' }),
+            action: {
+              label: t('starterPacks.create', { defaultValue: 'Create starter pack' }),
+              onPress: goCreate,
+            },
+          }),
+        )
       ) : (
         <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
           {rows.map((row) => (

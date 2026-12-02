@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { memo, useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { Dialog } from '@oxy.so/bloom/dialog';
 import { Item } from '@oxy.so/bloom/item';
 import { Search } from '@oxy.so/bloom/search';
 import { foldSearchText } from '@/utils/foldSearchText';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface CodePickerOption<Code extends string> {
   code: Code;
@@ -67,26 +68,26 @@ function CodePickerDialogInner<Code extends string>({
         onClearText={() => setQuery('')}
       />
       <ScrollView style={{ maxHeight: 360, marginTop: 8 }} keyboardShouldPersistTaps="handled">
-        {filtered.length === 0 ? (
-          <EmptyState
-            compact
-            illustration="search"
-            title={t('jobs.create.noMatches', { defaultValue: 'Nothing matches' })}
-          />
-        ) : (
-          filtered.map((option) => (
-            <Item
-              key={option.code}
-              onPress={() => {
-                setQuery('');
-                onSelect(option.code);
-              }}
-              title={option.name ?? option.code}
-              subtitle={option.name ? option.code : undefined}
-              selected={option.code === selected}
-            />
-          ))
-        )}
+        {filtered.length === 0
+          ? toElement(
+              EmptyState({
+                compact: true,
+                illustration: 'search',
+                title: t('jobs.create.noMatches', { defaultValue: 'Nothing matches' }),
+              }),
+            )
+          : filtered.map((option) => (
+              <Item
+                key={option.code}
+                onPress={() => {
+                  setQuery('');
+                  onSelect(option.code);
+                }}
+                title={option.name ?? option.code}
+                subtitle={option.name ? option.code : undefined}
+                selected={option.code === selected}
+              />
+            ))}
       </ScrollView>
     </Dialog>
   );

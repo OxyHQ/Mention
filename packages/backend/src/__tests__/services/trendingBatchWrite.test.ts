@@ -29,6 +29,8 @@ import { MtnConfig } from '@mention/shared-types';
 import { asc, eq, inArray, lt } from 'drizzle-orm';
 
 import { TrendingType } from '../../db/schema/discovery';
+import { config } from '../../config';
+import { metrics } from '../../utils/metrics';
 
 const mocks = vi.hoisted(() => ({
   resolveNames: vi.fn(),
@@ -60,6 +62,7 @@ import { getTrendingHistory } from '../../services/trending/trendHistory';
 import type { TrendItem } from '../../services/trending/trendItems';
 
 let db: Database;
+let previousQueryMetricsEnabled: boolean;
 const createdPostIds: string[] = [];
 const createdBatchStamps: Date[] = [];
 
@@ -133,6 +136,8 @@ async function seedPost(hashtags: string[], author?: string): Promise<void> {
 }
 
 beforeAll(async () => {
+  previousQueryMetricsEnabled = config.postgres.queryMetricsEnabled;
+  config.postgres.queryMetricsEnabled = true;
   db = await connectPostgres();
 });
 
@@ -151,6 +156,7 @@ afterEach(async () => {
 
 afterAll(async () => {
   await closePostgres();
+  config.postgres.queryMetricsEnabled = previousQueryMetricsEnabled;
 });
 
 describe('saveTrendingBatch — a collision costs ONE trend, never the batch', () => {
@@ -279,6 +285,10 @@ describe('getTrending — the wire format is the contract', () => {
     await db.insert(trendBatches).values({ calculatedAt: at, summary });
   }
 
+  function statementsDuringRead(): number {
+    return metrics.getSeries('db_query_duration_ms').reduce((total, { count }) => total + count, 0);
+  }
+
   it('emits _id, Date timestamps, and OMITS topicId when there is none', async () => {
     /**
      * The legacy ODM's `.lean()` gave an ObjectId `_id` that JSON-serialized to a
@@ -357,20 +367,36 @@ describe('getTrending — the wire format is the contract', () => {
     await saveTrendingBatch(
       [
         item({ name: newer, score: 50 }),
-        item({ name: newerTopic, type: TrendingType.TOPIC, score: 40 }),
+        item({ name: newerTopic, type: TrendingType.TOPIC, score: 50 }),
       ],
       latest,
     );
     await db.insert(trendBatches).values({ calculatedAt: latest, summary: '' });
 
+    metrics.reset();
     const all = await trendingService.getTrending(500);
-    expect(all.trending.map((row) => row.name)).toContain(newer);
-    expect(all.trending.map((row) => row.name)).not.toContain(older);
+    expect(all.trending.map((row) => row.name)).toEqual([newer, newerTopic]);
+    // One statement for the ranked batch, one for the volume series.
+    expect(statementsDuringRead()).toBe(2);
 
     // The route hands the ENUM member through, not the plain stored string.
     const hashtagsOnly = await trendingService.getTrending(500, TrendingType.HASHTAG);
     expect(hashtagsOnly.trending.map((row) => row.name)).toContain(newer);
     expect(hashtagsOnly.trending.map((row) => row.name)).not.toContain(newerTopic);
+  });
+
+  it('reads an empty latest batch and its attribution in one SQL statement', async () => {
+    await publishBatch([uniqueName('older')], batchStamp(-60_000));
+    const latest = batchStamp();
+    await db.insert(trendBatches).values({ calculatedAt: latest, summary: 'latest summary' });
+    metrics.reset();
+
+    expect(await trendingService.getTrending(20)).toEqual({
+      trending: [],
+      summary: 'latest summary',
+      recId: expect.any(String),
+    });
+    expect(statementsDuringRead()).toBe(1);
   });
 
   it('does not surface a trend from a batch that was never published', async () => {

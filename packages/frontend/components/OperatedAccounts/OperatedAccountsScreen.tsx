@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -7,7 +7,7 @@ import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
 import { Field } from '@oxy.so/bloom/field';
-import { InputGroup, InputGroupAddon } from '@oxy.so/bloom/input-group';
+import { InputGroup, InputGroupAddon } from '@/components/common/LazyInputGroup';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Item } from '@oxy.so/bloom/item';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -206,7 +206,7 @@ export function OperatedAccountsScreen({ kind, copy }: OperatedAccountsScreenPro
                   <ListSkeleton />
                 </View>
               ) : ofKind.length === 0 ? (
-                <EmptyState compact illustration="people" title={copy.none} />
+                toElement(EmptyState({ compact: true, illustration: 'people', title: copy.none }))
               ) : (
                 ofKind.map((account) => {
                   const accountHandle = getNormalizedUserHandle(account.account) ?? '';

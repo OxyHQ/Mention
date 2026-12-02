@@ -1,9 +1,9 @@
 import { memo, useCallback } from 'react';
-import { View, Text, type LayoutChangeEvent } from 'react-native';
+import { View, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
-import { useRouter } from '@/lib/navigation/router';
 import { ProfileStats } from './ProfileStats';
+import { useRouter } from '@/lib/navigation/router';
 import { ProfileMeta } from '@/Sources/MentionProfile/ProfileMeta.bloom';
 import { ProfileLinkChips } from './ProfileLinkChips';
 import { ProfileMedia } from './ProfileMedia';
@@ -45,7 +45,6 @@ export const ProfileContent = memo(function ProfileContent({
   onPostsPress,
   onRepostsPress,
   onRepliesPress,
-  onLayout,
 }: ProfileContentProps) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -56,6 +55,7 @@ export const ProfileContent = memo(function ProfileContent({
   // The block is opaque so the banner does not show through it as it scrolls
   // past — in the colour of the column, whichever that is.
   const design = profileData.design;
+  const showStats = !isPrivate || isOwnProfile;
   const collapseLongBio =
     useAppearanceStore((s) => s.mySettings?.appearance?.collapseLongBio) ?? true;
   // `collapseLongBio` is passed as the reset key so toggling it in Settings
@@ -66,34 +66,30 @@ export const ProfileContent = memo(function ProfileContent({
     collapseLongBio,
   );
 
-  const handleLayout = (event: LayoutChangeEvent) => {
-    onLayout?.(event.nativeEvent.layout.height);
-  };
-
   return (
     <View
       style={{
         paddingHorizontal: LAYOUT.DEFAULT_PADDING,
-        paddingBottom: LAYOUT.DEFAULT_PADDING,
+        paddingBottom: LAYOUT.SUMMARY_PADDING_BOTTOM,
       }}
-      onLayout={handleLayout}
     >
       {identity}
 
-      {/* Stats (following, followers, posts) */}
-      {(!isPrivate || isOwnProfile) && (
+      {showStats && (
         <ProfileStats
           followingCount={followingCount}
           followerCount={followerCount}
           accountKind={profileData.kind}
           postsCount={profileData.postsCount ?? 0}
+          createdAt={profileData.createdAt}
+          aboutHref={aboutHref}
+          followingHref={followingHref}
+          followersHref={followersHref}
+          onPostsPress={onPostsPress}
           boostsCount={profileData.boostsCount ?? 0}
           repliesCount={profileData.repliesCount ?? 0}
           reputationTotal={reputationTotal}
           showReplies={showReplies}
-          followingHref={followingHref}
-          followersHref={followersHref}
-          onPostsPress={onPostsPress}
           onRepostsPress={onRepostsPress}
           onRepliesPress={onRepliesPress}
         />
@@ -130,11 +126,11 @@ export const ProfileContent = memo(function ProfileContent({
         )}
       />
 
-      {/* Meta info (location, join date) */}
+      {/* Private profiles keep their public join date in the metadata row. */}
       {toElement(
         ProfileMeta({
           location: profileData.primaryLocation,
-          createdAt: profileData.createdAt,
+          createdAt: showStats ? undefined : profileData.createdAt,
           onAboutPress: aboutHref ? openAbout : undefined,
         }),
       )}

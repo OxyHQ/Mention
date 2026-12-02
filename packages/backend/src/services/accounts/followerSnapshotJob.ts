@@ -32,6 +32,8 @@ import { withStatementTimeout } from '../../utils/withStatementTimeout';
 import { authorFollowerSnapshots } from '../../db/schema/discovery';
 import { posts } from '../../db/schema/posts';
 import { resolveUserSummaries } from '../posts/PostHydrationService';
+import { runFollowerHistoryRollup } from './followerHistory';
+import type { CachedUserSummary } from './userSummaryCache';
 import { logger } from '../../utils/logger';
 
 /** Sampling cadence. 6 hours — follower growth is a slow signal. */
@@ -236,7 +238,8 @@ export class FollowerSnapshotJob {
   /**
    * One snapshot sweep: find recently-active local authors, resolve their current
    * follower counts (cached Oxy summaries), and append one snapshot per author
-   * that reports a numeric count. Bounded, re-entrancy-guarded, never throws.
+   * that reports a numeric count; then record the day's follower history.
+   * Bounded, re-entrancy-guarded, never throws.
    */
   async runSnapshotSweep(): Promise<void> {
     if (this.isSweeping) {
@@ -244,12 +247,34 @@ export class FollowerSnapshotJob {
       return;
     }
     this.isSweeping = true;
+    const sampled = new Map<string, CachedUserSummary>();
+    try {
+      await this.recordSnapshots(sampled);
+      // The daily follower history (`account_follower_daily`) rides on this
+      // sweep's due-ness and reuses the counts it resolved, after the snapshot
+      // write, which does not depend on it. Both halves catch their own errors.
+      await runFollowerHistoryRollup(sampled);
+    } finally {
+      this.isSweeping = false;
+    }
+  }
+
+  /**
+   * The snapshot half of a sweep, unchanged in meaning: append one
+   * `author_follower_snapshots` row per sampled author. Records every summary it
+   * resolved into `sampled` for the daily history. Never throws.
+   */
+  private async recordSnapshots(sampled: Map<string, CachedUserSummary>): Promise<void> {
     try {
       const windowStart = new Date(Date.now() - FOLLOWER_SNAPSHOT_ACTIVE_WINDOW_MS);
       const authorIds = await this.selectAuthorsToSample(windowStart);
       if (authorIds.length === 0) return;
 
       const summaries = await resolveUserSummaries(authorIds);
+      for (const oxyUserId of authorIds) {
+        const summary = summaries.get(oxyUserId);
+        if (summary) sampled.set(oxyUserId, summary);
+      }
       const at = new Date();
       // A count must be a non-negative INTEGER, not merely finite: the column is
       // `integer` with a `>= 0` CHECK, and one bad value would abort the whole
@@ -273,8 +298,6 @@ export class FollowerSnapshotJob {
       logger.warn('[FollowerSnapshotJob] snapshot sweep failed', {
         error: error instanceof Error ? error.message : String(error),
       });
-    } finally {
-      this.isSweeping = false;
     }
   }
 }

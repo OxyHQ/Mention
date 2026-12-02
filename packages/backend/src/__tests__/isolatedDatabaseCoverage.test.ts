@@ -120,6 +120,8 @@ interface JobEntryPoint {
 const JOB_ENTRY_POINTS: readonly JobEntryPoint[] = [
   { name: 'calculateTrending', call: /\.calculateTrending\s*\(/ },
   { name: 'cleanupOldTrends', call: /\bcleanupOldTrends\s*\(/ },
+  // Reads (and its suite replaces) the latest trend batch of the whole table.
+  { name: 'TopicObservationReporter', call: /\bnew TopicObservationReporter\s*\(/ },
   // Global reads also need isolation when their result cohort is the fixture.
   { name: 'gatherGlobalLane', call: /\bgatherGlobalLane\s*\(/ },
   // Reads the latest trend batch of the whole table: a fixture batch is the answer.

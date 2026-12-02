@@ -21,7 +21,10 @@ jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: ({ username, instance }: { username?: string; instance?: string }) =>
     username && !username.includes('@') && instance ? `${username}@${instance}` : username,
 }));
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: 'PageHeader' }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: 'PageHeader',
+}));
 jest.mock('@/components/ZoomableAvatar', () => ({ ZoomableAvatar: 'ZoomableAvatar' }));
 jest.mock('@oxy.so/bloom/screen', () => ({
   ...jest.requireActual('@oxy.so/bloom/screen'),
@@ -29,23 +32,86 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   ScreenScrollView: ({ children }: { children: unknown }) => children,
 }));
 jest.mock('@oxy.so/bloom/grouped-section', () => ({
+  ...jest.requireActual('@oxy.so/bloom/grouped-section'),
   GroupedSection: 'GroupedSection',
   GroupedSectionItem: 'GroupedSectionItem',
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: 'Loading' }));
-jest.mock('expo-router', () => ({ Redirect: 'Redirect' }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: 'Loading',
+}));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  Redirect: 'Redirect',
+}));
 jest.mock('@/hooks/useAccountCategoryLabel', () => ({
   useAccountCategoryLabel: () => (id: string) => id,
 }));
 jest.mock('@/components/UserName', () => ({ __esModule: true, default: 'UserName' }));
-jest.mock('@/components/settings/RowIcon', () => ({ RowIcon: 'RowIcon' }));
+jest.mock('@/components/settings/RowIcon.bloom', () => {
+  // `RowIcon`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({ RowIcon: 'RowIcon' }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      // The language's core entry: the root's source pulls in every family (454 modules under
+      // jest-expo, seconds on a cold cache); these three are the core's.
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, RowIcon: asView(mod.RowIcon) };
+});
 jest.mock('@/components/Fediverse/FediverseInfoDialog', () => ({ showFediverseInfo: jest.fn() }));
 jest.mock('@/components/Trust/TrustInfoDialog', () => ({ showTrustInfo: jest.fn() }));
 jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
+jest.mock('@/hooks/useReputationCheck', () => ({
+  useReputationCheck: () => ({ data: undefined, isError: false }),
+}));
 jest.mock('@/components/Profile/ProfileUnavailable', () => ({
   ProfileUnavailable: 'ProfileUnavailable',
 }));
@@ -66,9 +132,10 @@ jest.mock('react-i18next', () =>
   jest.requireActual('@/test-support/catalog').catalogTranslationMock(),
 );
 
-import { AccountInfoScreen } from '../AccountInfoScreen';
+import { AccountInfoScreen } from '../AccountInfoScreen.bloom';
 import { RiFediverseLine } from '@oxy.so/bloom/icons/RiFediverseLine';
 import { catalogText } from '@/test-support/catalog';
+import { toElement } from '@oxy.so/bloom-language';
 
 function render(profile: Record<string, unknown>): ReactTestRenderer {
   mockProfile.current = {
@@ -80,7 +147,7 @@ function render(profile: Record<string, unknown>): ReactTestRenderer {
   };
   let renderer!: ReactTestRenderer;
   TestRenderer.act(() => {
-    renderer = TestRenderer.create(<AccountInfoScreen routedFamily="person" />);
+    renderer = TestRenderer.create(toElement(AccountInfoScreen({ routedFamily: 'person' })));
   });
   return renderer;
 }
@@ -164,7 +231,10 @@ describe('avatar gallery share link', () => {
     [{ username: undefined }, null],
   ])('passes the resolved profile permalink or disables sharing', (profile, expected) => {
     const renderer = render(profile);
-    expect(renderer.root.findByType('ZoomableAvatar' as never).props.shareUrl).toBe(expected);
+    // The `.bloom` screen hands `none` (undefined), which ZoomableAvatar defaults to `null` as the TS did.
+    expect(renderer.root.findByType('ZoomableAvatar' as never).props.shareUrl ?? null).toBe(
+      expected,
+    );
     TestRenderer.act(() => renderer.unmount());
   });
 });

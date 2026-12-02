@@ -2,7 +2,7 @@ import { handleKey } from '@mention/shared-types/handle';
 import { useDebouncedCallback } from '@oxy.so/bloom/hooks';
 import { tokens } from '@oxy.so/bloom/styles';
 import { FeedSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
@@ -72,8 +72,8 @@ import {
 import { ExternalActorFollowButton } from '@/components/search/ExternalActorFollowButton';
 import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
-import { EmptyState } from '@/components/common/EmptyState';
-import { Error } from '@/components/Error';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { Error } from '@/components/Error.bloom';
 import { TrendItemRow } from '@/components/trending/TrendItemRow';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { useTrendNavigation } from '@/hooks/useTrendNavigation';
@@ -84,6 +84,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useLatchedState } from '@/hooks/useLatchedState';
 import { useSearchAllSources } from '@/hooks/useSearchAllSources';
 import { trustScoreOf } from '@/utils/trustScore';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 type ResultTab = 'posts' | 'users' | 'feeds' | 'hashtags' | 'lists' | 'starterPacks' | 'saved';
 type SearchTab = 'all' | ResultTab;
@@ -1220,13 +1221,13 @@ function SearchIndex() {
           );
 
         case 'trendsError':
-          return (
-            <EmptyState
-              compact
-              illustration="unavailable"
-              title={t('error.fetch_trends')}
-              action={{ label: t('search.retry', 'Retry'), onPress: () => void fetchTrends() }}
-            />
+          return toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'unavailable',
+              title: t('error.fetch_trends'),
+              action: { label: t('search.retry', 'Retry'), onPress: () => void fetchTrends() },
+            }),
           );
 
         case 'operators':
@@ -1335,26 +1336,26 @@ function SearchIndex() {
             );
           }
           if (item.state === 'error') {
-            return (
-              <Error
-                title={t('search.error.title', 'Search failed')}
-                message={t(
+            return toElement(
+              Error({
+                title: t('search.error.title', 'Search failed'),
+                message: t(
                   'search.error.message',
                   "We couldn't complete that search. Check your connection and try again.",
-                )}
-                onRetry={retrySearch}
-                hideBackButton
-              />
+                ),
+                onRetry: retrySearch,
+                hideBackButton: true,
+              }),
             );
           }
           // A resolved cross-network actor is a normal row, so it keeps the
           // results non-empty on its own — nothing to special-case here.
-          return (
-            <EmptyState
-              title={t('search.noResults', 'No results found')}
-              subtitle={t('search.tryDifferent', 'Try searching for something else')}
-              illustration="search"
-            />
+          return toElement(
+            EmptyState({
+              title: t('search.noResults', 'No results found'),
+              subtitle: t('search.tryDifferent', 'Try searching for something else'),
+              illustration: 'search',
+            }),
           );
 
         case 'user':
@@ -1465,13 +1466,15 @@ function SearchIndex() {
     !trendsError;
 
   const renderListHeader = () =>
-    showIdleIntro ? (
-      <EmptyState
-        title={t('search.startSearching', 'Search Mention')}
-        subtitle={t('search.startDescription', 'Find people, posts, hashtags, and more')}
-        illustration="search"
-      />
-    ) : null;
+    showIdleIntro
+      ? toElement(
+          EmptyState({
+            title: t('search.startSearching', 'Search Mention'),
+            subtitle: t('search.startDescription', 'Find people, posts, hashtags, and more'),
+            illustration: 'search',
+          }),
+        )
+      : null;
 
   return (
     <>
@@ -1556,9 +1559,5 @@ function SearchIndex() {
 }
 
 export default function AvailableSearchIndex() {
-  return (
-    <SupervisedFeatureGate>
-      <SearchIndex />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<SearchIndex />) }));
 }

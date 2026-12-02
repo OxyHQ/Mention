@@ -1,11 +1,9 @@
 import type { AvatarIdentitySummary } from '@mention/shared-types';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import React, { lazy, memo, Suspense } from 'react';
-import { View, Text, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
-import { useTheme } from '@oxy.so/bloom/theme';
-import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Feed } from '@/components/Feed/index';
@@ -33,13 +31,13 @@ import type { FeedType, MentionJobPosting } from '@mention/shared-types';
 import type { ProfileTabsProps } from './types';
 import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Button } from '@oxy.so/bloom/button';
 import { useReselectReloadKey } from '@/hooks/useReselectReloadKey';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import { pinnedPostQueryOptions } from './pinnedPostQuery';
 import { LazyProfileShop } from '@/components/sharedRouteScreens';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const ProfileExperience = lazy(() =>
   import('./ProfileExperience').then((module) => ({ default: module.ProfileExperience })),
@@ -80,7 +78,6 @@ export const ProfileTabs = memo(function ProfileTabs({
   listContentContainerStyle,
   onProfileRefresh,
 }: ProfileTabsRuntimeProps) {
-  const theme = useTheme();
   const { t } = useTranslation();
   const { user } = useAuth();
 
@@ -113,31 +110,30 @@ export const ProfileTabs = memo(function ProfileTabs({
     return null;
   }
 
-  // Show private message for restricted profiles
   if (isPrivate && !isOwnProfile) {
-    return (
-      <View className="items-center justify-center p-8" style={{ minHeight: 200 }}>
-        <RiLockLine size="3xl" fill={theme.colors.textSecondary} style={{ marginBottom: 16 }} />
-        <Text className="text-foreground text-lg font-semibold text-center mb-2">
-          {t('profile.private.message', { defaultValue: 'This profile is private' })}
-        </Text>
-        <Text className="text-muted-foreground text-sm text-center">
-          {t('profile.private.subtext', { defaultValue: 'Follow this account to see their posts' })}
-        </Text>
-      </View>
+    return toElement(
+      EmptyState({
+        title: t('profile.private.message', { defaultValue: 'This profile is private' }),
+        subtitle: t('profile.private.subtext', {
+          defaultValue: 'Follow this account to see their posts',
+        }),
+        illustration: 'privacy',
+      }),
     );
   }
 
   // Starter Packs tab
   if (tab === 'starter_packs') {
-    return (
-      <SupervisedFeatureGate>
-        <ProfileStarterPacks
-          profileId={profileId}
-          isOwnProfile={isOwnProfile}
-          viewerId={user?.id}
-        />
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <ProfileStarterPacks
+            profileId={profileId}
+            isOwnProfile={isOwnProfile}
+            viewerId={user?.id}
+          />,
+        ),
+      }),
     );
   }
 
@@ -153,52 +149,59 @@ export const ProfileTabs = memo(function ProfileTabs({
       />
     );
   if (tab === 'jobs') {
-    return (
-      <SupervisedFeatureGate>
-        <ProfileJobs
-          employerOxyUserId={profileId}
-          isOwnProfile={isOwnProfile}
-          viewerId={user?.id}
-        />
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <ProfileJobs
+            employerOxyUserId={profileId}
+            isOwnProfile={isOwnProfile}
+            viewerId={user?.id}
+          />,
+        ),
+      }),
     );
   }
 
   if (tab === 'experience') {
-    return (
-      <SupervisedFeatureGate allowSupervised={isOwnProfile && user?.id === profileId}>
-        <Suspense fallback={<ListSkeleton />}>
-          <ProfileExperience profileId={profileId} isOwnProfile={isOwnProfile} />
-        </Suspense>
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <Suspense fallback={<ListSkeleton />}>
+            <ProfileExperience profileId={profileId} isOwnProfile={isOwnProfile} />
+          </Suspense>,
+        ),
+        allowSupervised: isOwnProfile && user?.id === profileId,
+      }),
     );
   }
 
   // Lists tab
   if (tab === 'lists') {
-    return (
-      <SupervisedFeatureGate>
-        <ProfileLists profileId={profileId} isOwnProfile={isOwnProfile} viewerId={user?.id} />
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <ProfileLists profileId={profileId} isOwnProfile={isOwnProfile} viewerId={user?.id} />,
+        ),
+      }),
     );
   }
 
   // Feeds tab
   if (tab === 'feeds') {
-    return (
-      <SupervisedFeatureGate>
-        <ProfileFeeds profileId={profileId} isOwnProfile={isOwnProfile} viewerId={user?.id} />
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({
+        children: Embed(
+          <ProfileFeeds profileId={profileId} isOwnProfile={isOwnProfile} viewerId={user?.id} />,
+        ),
+      }),
     );
   }
 
   // Writers tab — a channel's masthead. The strip only carries it for a channel
   // that names its writers, so reaching here already means the list exists.
   if (tab === 'writers') {
-    return (
-      <SupervisedFeatureGate>
-        {toElement(ProfileWriters({ channelOxyUserId: profileId }))}
-      </SupervisedFeatureGate>
+    return toElement(
+      SupervisedFeatureGate({ children: ProfileWriters({ channelOxyUserId: profileId }) }),
     );
   }
 
@@ -264,7 +267,7 @@ export const ProfileTabs = memo(function ProfileTabs({
         listLeadingComponent={pinnedPostElement}
         leadingPostId={pinnedPost?.id}
         leadingPending={canLoadPinnedPost && pinnedPostQuery.isPending}
-        contentContainerStyle={[listContentContainerStyle, { paddingBottom: 100 }]}
+        contentContainerStyle={listContentContainerStyle}
         onRefresh={refreshProfileSurface}
         reloadKey={feedReloadKey}
       />
@@ -288,7 +291,6 @@ export const ProfileTabs = memo(function ProfileTabs({
         listLeadingComponent={pinnedPostElement}
         leadingPostId={pinnedPost?.id}
         leadingPending={canLoadPinnedPost && pinnedPostQuery.isPending}
-        contentContainerStyle={{ paddingBottom: 100 }}
         onRefresh={refreshProfileSurface}
         reloadKey={feedReloadKey}
       />
@@ -380,12 +382,14 @@ const ProfileFeeds = memo(function ProfileFeeds({
   }
 
   if (feeds.length === 0) {
-    return (
-      <EmptyState
-        title={t('profile.feeds.empty', { defaultValue: 'No feeds yet' })}
-        illustration="discover"
-        containerStyle={{ minHeight: 200 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('profile.feeds.empty', { defaultValue: 'No feeds yet' }),
+        subtitle: t('profile.feeds.emptyDescription', {
+          defaultValue: 'Feeds published by this account will appear here.',
+        }),
+        illustration: 'discover',
+      }),
     );
   }
 
@@ -491,15 +495,17 @@ const ProfileJobs = memo(function ProfileJobs({
         </Button>
       )}
 
-      {jobs.length === 0 ? (
-        <EmptyState
-          title={t('profile.jobs.empty', { defaultValue: 'No jobs yet' })}
-          illustration="work"
-          containerStyle={{ minHeight: 200 }}
-        />
-      ) : (
-        jobs.map((job) => toElement(OrganizationJobRow({ job }), job.id))
-      )}
+      {jobs.length === 0
+        ? toElement(
+            EmptyState({
+              title: t('profile.jobs.empty', { defaultValue: 'No jobs yet' }),
+              subtitle: t('profile.jobs.emptyDescription', {
+                defaultValue: 'Open roles from this organization will appear here.',
+              }),
+              illustration: 'work',
+            }),
+          )
+        : jobs.map((job) => toElement(OrganizationJobRow({ job }), job.id))}
     </View>
   );
 });
@@ -558,12 +564,14 @@ const ProfileStarterPacks = memo(function ProfileStarterPacks({
   }
 
   if (packs.length === 0) {
-    return (
-      <EmptyState
-        title={t('profile.starterPacks.empty', { defaultValue: 'No starter packs yet' })}
-        illustration="collections"
-        containerStyle={{ minHeight: 200 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('profile.starterPacks.empty', { defaultValue: 'No starter packs yet' }),
+        subtitle: t('profile.starterPacks.emptyDescription', {
+          defaultValue: 'Starter packs shared by this account will appear here.',
+        }),
+        illustration: 'collections',
+      }),
     );
   }
 
@@ -633,12 +641,14 @@ const ProfileLists = memo(function ProfileLists({
   }
 
   if (lists.length === 0) {
-    return (
-      <EmptyState
-        title={t('profile.lists.empty', { defaultValue: 'No lists yet' })}
-        illustration="collections"
-        containerStyle={{ minHeight: 200 }}
-      />
+    return toElement(
+      EmptyState({
+        title: t('profile.lists.empty', { defaultValue: 'No lists yet' }),
+        subtitle: t('profile.lists.emptyDescription', {
+          defaultValue: 'Public lists created by this account will appear here.',
+        }),
+        illustration: 'collections',
+      }),
     );
   }
 

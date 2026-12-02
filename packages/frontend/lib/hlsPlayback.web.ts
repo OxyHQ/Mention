@@ -42,8 +42,8 @@ const logger = createLogger('HlsPlayback');
  * is the subtitle, alternate-audio and EME controllers — bytes a viewer only
  * downloads when they actually open an HLS video, since this chunk stays async.
  *
- * Module scope rather than inside the hook, so the fetch is shared by every
- * player and starts as soon as the first one mounts.
+ * Module scope so every player shares the import. The first player with
+ * playback or preload demand starts it.
  */
 let hlsModulePromise: Promise<typeof HlsJs> | null = null;
 function loadHls(): Promise<typeof HlsJs> {
@@ -207,45 +207,65 @@ export function useHlsPlayback(
     if (!active || !element) return;
     let hls: HlsJs | null = null;
     let cancelled = false;
-    let unsubscribeLoading: (() => void) | undefined;
-    void loadHls()
-      .then((Hls) => {
-        if (cancelled) return;
+    let shouldLoad = false;
+    let initializing = false;
+
+    const destroyDecoder = () => {
+      const decoder = hls;
+      hls = null;
+      decoder?.destroy();
+    };
+
+    const startLoading = (decoder: HlsJs) => {
+      if (decoder.url !== src) decoder.loadSource(src);
+      if (hls === decoder) decoder.startLoad(-1);
+    };
+
+    const initialize = async () => {
+      initializing = true;
+      try {
+        const Hls = await loadHls();
+        // The import is shared and may finish after this view has scrolled away.
+        if (cancelled || !shouldLoad) return;
         const created = new Hls(HLS_CONFIG);
         hls = created;
         created.on(Hls.Events.ERROR, (_event, data) => {
-          if (!data.fatal) return;
+          if (!data.fatal || hls !== created) return;
           logger.warn('Fatal HLS error, giving up on this source', {
             errorType: data.type,
             details: data.details,
           });
           const resume = !element.paused;
-          unsubscribeLoading?.();
-          created.destroy();
-          if (hls === created) hls = null;
+          unsubscribeLoading();
+          destroyDecoder();
           const fallback = fallbackRef.current;
           if (fallback) playProgressiveInstead(element, fallback, resume);
         });
         created.attachMedia(element);
-        unsubscribeLoading = subscribeVideoLoadingDemand(player, (loading) => {
-          if (loading) {
-            // Hidden media does not fetch its manifest. Resuming preserves buffer.
-            if (created.url !== src) created.loadSource(src);
-            created.startLoad(-1);
-          } else {
-            created.stopLoad();
-          }
-        });
-      })
-      .catch((error: unknown) => {
+        if (hls === created) startLoading(created);
+      } catch (error: unknown) {
+        if (cancelled) return;
+        unsubscribeLoading();
+        destroyDecoder();
         logger.warn('Failed to load the HLS decoder', {
           reason: error instanceof Error ? error.message : String(error),
         });
-      });
+      } finally {
+        initializing = false;
+      }
+    };
+
+    const unsubscribeLoading = subscribeVideoLoadingDemand(player, (loading) => {
+      shouldLoad = loading;
+      // Keep any existing decoder and its buffer for the next visible presenter.
+      if (!loading) hls?.stopLoad();
+      else if (hls) startLoading(hls);
+      else if (!initializing) void initialize();
+    });
     return () => {
       cancelled = true;
-      unsubscribeLoading?.();
-      hls?.destroy();
+      unsubscribeLoading();
+      destroyDecoder();
     };
   }, [active, src, element, player]);
 

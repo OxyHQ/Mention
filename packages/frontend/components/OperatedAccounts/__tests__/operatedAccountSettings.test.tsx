@@ -68,7 +68,7 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   Screen: ({ children }: { children: unknown }) => children,
   ScreenScrollView: ({ children }: { children: unknown }) => children,
 }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('../ChannelBylineSettings', () => ({ ChannelBylineSettings: () => null }));
 jest.mock('../CommunityModerationSettings.bloom', () => {
   // `CommunityModerationSettings`: the migrated module's view(s); each mocked component is drawn as the view's node.

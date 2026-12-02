@@ -24,7 +24,7 @@ import {
   MENTION_JOB_EMPLOYMENT_TYPES,
   MENTION_JOB_WORKPLACE_TYPES,
 } from '@mention/shared-types/job';
-import { Error as ErrorState } from '@/components/Error';
+import { Error as ErrorState } from '@/components/Error.bloom';
 import { presentSheet } from '@/utils/sheet';
 import { Storage } from '@/utils/storage';
 import { viewerQueryKeys, viewerStorageKey } from '@/lib/viewerQueryKeys';
@@ -34,7 +34,7 @@ import {
   JobDiscoveryResultCard,
   ExternalJobReportSheet,
 } from '@/components/Jobs/JobDiscoveryResultCard.bloom';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 const WORKPLACE_LABELS: Record<MentionJobWorkplaceType, string> = {
@@ -439,26 +439,26 @@ export default function JobsDiscoveryScreen() {
         return <ListSkeleton />;
       }
       if (item.state === 'error') {
-        return (
-          <ErrorState
-            title={t('jobs.discovery.errorTitle', { defaultValue: 'Could not load jobs' })}
-            message={t('jobs.discovery.errorMessage', {
+        return toElement(
+          ErrorState({
+            title: t('jobs.discovery.errorTitle', { defaultValue: 'Could not load jobs' }),
+            message: t('jobs.discovery.errorMessage', {
               defaultValue: 'Check your connection and try again.',
-            })}
-            onRetry={() => void discoveryQuery.refetch()}
-            hideBackButton
-          />
+            }),
+            onRetry: () => void discoveryQuery.refetch(),
+            hideBackButton: true,
+          }),
         );
       }
-      return (
-        <EmptyState
-          title={t('jobs.discovery.emptyTitle', { defaultValue: 'No jobs found' })}
-          subtitle={t('jobs.discovery.emptySubtitle', {
+      return toElement(
+        EmptyState({
+          title: t('jobs.discovery.emptyTitle', { defaultValue: 'No jobs found' }),
+          subtitle: t('jobs.discovery.emptySubtitle', {
             defaultValue: 'Try a different search or clear a filter.',
-          })}
-          illustration="search"
-          containerStyle={{ paddingTop: 40 }}
-        />
+          }),
+          illustration: 'search',
+          containerStyle: { paddingTop: 40 },
+        }),
       );
     },
     [t, savedIds, toggleSave, reportJob, discoveryQuery],

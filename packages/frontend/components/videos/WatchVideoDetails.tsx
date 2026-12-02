@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { create } from 'zustand';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
 import { getNormalizedUserHandle } from '@oxy.so/core';
@@ -23,18 +22,7 @@ import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMet
 import { useRevealedVideos } from './videoWarning';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { postContentWarning } from '@/utils/postWarning';
-
-const useWatchDetails = create<{ post?: HydratedPost }>(() => ({}));
-
-export function usePublishWatchDetails(post: HydratedPost | null | undefined, enabled: boolean) {
-  useEffect(() => {
-    if (!post || !enabled) return;
-    useWatchDetails.setState({ post });
-    return () => {
-      if (useWatchDetails.getState().post === post) useWatchDetails.setState({ post: undefined });
-    };
-  }, [post, enabled]);
-}
+import { useWatchDetails } from './videoContextRailState';
 
 export function WatchVideoRail() {
   const post = useWatchDetails((state) => state.post);

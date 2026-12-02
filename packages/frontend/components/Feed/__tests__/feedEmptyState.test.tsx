@@ -24,6 +24,8 @@ jest.mock('react-i18next', () => ({
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  // The rest of the module stays: the language reads its paint (`readThemePaint`) from it.
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: {} }),
 }));
 
@@ -86,10 +88,18 @@ function iconNames(tree: TestRenderer.ReactTestRenderer): string[] {
 
 /** The bundled illustration each block draws. */
 function illustrationNames(tree: TestRenderer.ReactTestRenderer): string[] {
-  return blocks(tree)
-    .map((node) => node.props.illustration as { props?: { name?: string } } | undefined)
-    .map((illustration) => illustration?.props?.name)
-    .filter((name): name is string => typeof name === 'string');
+  return (
+    blocks(tree)
+      // The .bloom EmptyState hands Bloom's block the IllustrationSlot of its art: named by that art.
+      .map((node) => node.props.illustration as { props?: { art?: unknown } } | undefined)
+      .map((illustration) => {
+        const { EMPTY_STATE_ILLUSTRATIONS } = jest.requireActual('@/lib/emptyStateIllustrations');
+        return Object.keys(EMPTY_STATE_ILLUSTRATIONS).find(
+          (name) => EMPTY_STATE_ILLUSTRATIONS[name] === illustration?.props?.art,
+        );
+      })
+      .filter((name): name is string => typeof name === 'string')
+  );
 }
 
 /** The retry affordance: the block's action, leading with the refresh glyph. */

@@ -1,5 +1,4 @@
 import { languageLabel, translateTargets, type PostLanguageOption } from "@/utils/postLanguages"
-import { useTheme } from "@oxy.so/bloom/theme"
 
 // The renditions this post can be read in right now.
 // The one on screen, ticked.
@@ -20,7 +19,6 @@ public struct PostLanguageSheet: View {
   let options: [PostLanguageOption]
   let activeTag: String?
   let onSelect: (String) -> Unit
-  let theme = useTheme()
 
   var body: some View {
     VStack {

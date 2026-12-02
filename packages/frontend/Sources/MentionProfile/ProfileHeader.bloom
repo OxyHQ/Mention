@@ -150,6 +150,9 @@ public struct ProfileHeader: View {
           }
           .wrap()
           .justify(.end)
+          // The column's width, so `.end` reaches its edge: a stack's row is as wide as its content on
+          // Android (the "…" sat beside the avatar, 628 px left of React Native's).
+          .frame(width: .full)
         } else {
           HStack(alignment: .center, spacing: .sm) {
             if let own = controls, let shown = account {
@@ -161,6 +164,7 @@ public struct ProfileHeader: View {
           }
           .wrap()
           .justify(.end)
+          .frame(width: .full)
         }
       }
       .grow()

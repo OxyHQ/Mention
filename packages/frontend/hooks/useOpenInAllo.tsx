@@ -8,7 +8,7 @@ import { RiGlobalLine } from '@oxy.so/bloom/icons/RiGlobalLine';
 
 import { alloStoreUrl, openInAllo, type AlloLinks } from '@oxy.so/allo-sdk/links';
 
-import { showActionMenu } from '@/components/common/ActionMenu';
+import { showActionMenu } from '@/components/common/ActionMenu.bloom';
 import { ALLO_APP_STORE_URL, ALLO_PLAY_STORE_URL } from '@/config';
 import { openExternalLink } from '@/utils/openExternalLink';
 

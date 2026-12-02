@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo, useCallback, useMemo } from 'react';
 import { Text, View } from 'react-native';
@@ -14,6 +14,7 @@ import { getNormalizedUserHandle, type AccountNode } from '@oxy.so/core';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { displayNameOrHandle } from '@/utils/displayName';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const PICKER_AVATAR_SIZE = 36;
 
@@ -148,14 +149,16 @@ const PublishAsDialog = memo(function PublishAsDialog({
       {isLoading ? (
         <ListSkeleton />
       ) : otherAccounts.length === 0 ? (
-        <EmptyState
-          compact
-          illustration="people"
-          title={t('compose.publishAs.empty', {
-            defaultValue:
-              'You do not operate any other account yet. A channel is one people follow without following the people who write for it.',
-          })}
-        />
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'people',
+            title: t('compose.publishAs.empty', {
+              defaultValue:
+                'You do not operate any other account yet. A channel is one people follow without following the people who write for it.',
+            }),
+          }),
+        )
       ) : (
         otherAccounts.map((account) => {
           const handle = getNormalizedUserHandle(account.account) ?? '';

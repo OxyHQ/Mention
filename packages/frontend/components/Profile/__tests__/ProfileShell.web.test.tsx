@@ -84,7 +84,7 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@/components/UserName', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('../ProfileSkeleton.bloom', () => {
   // `ProfileSkeleton`: the migrated module's view(s); each mocked component is drawn as the view's node.
   // The language is read when a view is drawn, not here: a factory runs mid-import.
@@ -178,8 +178,8 @@ function makeProps(tab: TabsProps['tab'] = 'lists'): ProfileShellProps & { tabs:
     chrome: {
       loadMore: jest.fn(),
       scrollToContent: jest.fn(),
-      contentHeight: 0,
-      setContentHeight: jest.fn(),
+      scrollToTabs: jest.fn(),
+      registerTabsJump: jest.fn(),
     },
     loading: false,
     notFound: false,

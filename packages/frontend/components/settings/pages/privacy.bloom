@@ -1,0 +1,381 @@
+import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
+import { useSettingsRouter } from "@/context/MentionSettingsContext"
+import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
+import { queryClient } from "@/lib/queryClient"
+import {
+  DEFAULT_RECOMMENDATION_FILTERS,
+  getRecommendationFilters,
+  saveRecommendationFilters,
+  type RecommendationFilters,
+} from "@/lib/recommendationFilters"
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { invalidateSafetyFilters } from "@/stores/safetyInvalidation"
+import { RiEarthLine } from "@oxy.so/bloom/icons/RiEarthLine"
+import { RiRefreshLine } from "@oxy.so/bloom/icons/RiRefreshLine"
+import { RiSparklingLine } from "@oxy.so/bloom/icons/RiSparklingLine"
+import { logger } from "@oxy.so/core/logger"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+private let FILTER_TOGGLES: [{ icon: BloomIcon, titleKey: String, descKey: String, titleDefault: String, descDefault: String, filterKey: WritableKeyPath<RecommendationFilters, Bool> }] = [
+  {
+    icon: RiEarthLine,
+    titleKey: "settings.privacy.showFediverse",
+    descKey: "settings.privacy.showFediverseDesc",
+    titleDefault: "Fediverse accounts in suggestions",
+    descDefault: "Show accounts from Mastodon and other fediverse instances",
+    filterKey: \.showFederated,
+  },
+  {
+    icon: RiSparklingLine,
+    titleKey: "settings.privacy.showAgents",
+    descKey: "settings.privacy.showAgentsDesc",
+    titleDefault: "AI agents in suggestions",
+    descDefault: "Show AI-powered bot accounts",
+    filterKey: \.showAgents,
+  },
+  {
+    icon: RiRefreshLine,
+    titleKey: "settings.privacy.showAutomated",
+    descKey: "settings.privacy.showAutomatedDesc",
+    titleDefault: "Automated accounts in suggestions",
+    descDefault: "Show scheduled and feed-based accounts",
+    filterKey: \.showAutomated,
+  },
+]
+
+private struct PrivacySettingsScreen: View {
+  let router = useSettingsRouter()
+
+  let { isAuthenticated, isAuthResolved, canUsePrivateApi, isPrivateApiPending, user } = useAuth()
+  let viewerId = user?.id
+
+  let { value: privacySettings, isLoading: loading, update: updatePrivacy } = useViewerSettingsSection(
+    "privacy",
+  )
+  @State private var recFilters: RecommendationFilters = DEFAULT_RECOMMENDATION_FILTERS
+
+  func updateRecFilter(_ key: WritableKeyPath<RecommendationFilters, Bool>, _ value: Bool) {
+    var updated = recFilters
+    updated[keyPath: key] = value
+    recFilters = updated
+    task { try await saveRecommendationFilters(updated, viewerId) }
+
+    // Prime the shared filters query so `useRecommendations` re-derives its
+    // `excludeTypes` cache key and refetches every recommendation surface
+    // (explore tab, widget, suggestions) reactively — no manual invalidation.
+    if viewerId {
+      queryClient.setQueryData(viewerQueryKeys.recommendationFilters(viewerId), updated)
+    }
+  }
+
+  func updatePrivacyToggle(
+    _ field: "showSensitiveContent" | "searchEngineIndexing" | "showLikes" | "showInTrends",
+    _ value: Bool,
+  ) async {
+    do {
+      try await updatePrivacy([field: value])
+
+      // Sensitive content is excluded by the SERVER's feed/search queries,
+      // so a cache filled under the previous answer is now showing (or
+      // withholding) exactly what the viewer just decided about. One
+      // authority tells both read caches: `stores/safetyInvalidation`.
+      if field == "showSensitiveContent" { invalidateSafetyFilters() }
+    } catch { logger.error("Error updating privacy setting", error, field: field) }
+  }
+
+  func getProfileVisibilityText() -> String {
+    let visibility = privacySettings.profileVisibility || "public"
+    if visibility == "private" { return String(localized: "settings.privacy.private") }
+    if visibility == "followers_only" { return String(localized: "settings.privacy.followersOnly") }
+    String(localized: "settings.privacy.public")
+  }
+
+  var body: some View {
+    Group {
+      if !isAuthResolved || isPrivateApiPending {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else if !canUsePrivateApi {
+        VStack(spacing: .lg) {
+          SignInEmptyState(
+            label: String(
+              localized: "settings.privacy.signInRequired",
+              defaultValue: "Sign in to manage your privacy settings",
+            ),
+            description: String(
+              localized: "settings.privacy.signInRequiredDesc",
+              defaultValue: "Control who can see your profile, mention you, and more.",
+            ),
+          )
+          AnalyticsConsentSection()
+        }
+      } else if loading {
+        VStack(spacing: .lg) { SettingsSkeleton() }
+      } else {
+        VStack(spacing: .lg) {
+          VStack {
+            SettingsSection(
+              none,
+              GroupedSection {
+                GroupedSectionItem(String(localized: "settings.privacy.privateProfile"))
+                .wrapControl()
+                .description(
+                  String(
+                    localized: "settings.privacy.privateProfileDesc",
+                    defaultValue: "Control who can see your profile",
+                  ),
+                )
+                .trailing(
+                  Button(Text(getProfileVisibilityText()))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { router.push("/settings/privacy/profile-visibility") }
+                    .label(String(localized: "settings.privacy.privateProfile")),
+                )
+                GroupedSectionItem(String(localized: "settings.privacy.searchEngines"))
+                .wrapControl()
+                .description(String(localized: "settings.privacy.searchEnginesDesc"))
+                .trailing(
+                  Toggle(
+                    Binding(
+                      get: privacySettings.searchEngineIndexing ?? true,
+                      set: {
+                        value in
+                        task { try await updatePrivacyToggle("searchEngineIndexing", value) }
+                      },
+                    ),
+                  ).label(String(localized: "settings.privacy.searchEngines")),
+                )
+                GroupedSectionItem(String(localized: "settings.privacy.showLikes"))
+                .wrapControl()
+                .description(String(localized: "settings.privacy.showLikesDesc"))
+                .trailing(
+                  Toggle(
+                    Binding(
+                      get: privacySettings.showLikes ?? false,
+                      set: { value in task { try await updatePrivacyToggle("showLikes", value) } },
+                    ),
+                  ).label(String(localized: "settings.privacy.showLikes")),
+                )
+                GroupedSectionItem(String(localized: "settings.privacy.showInTrends"))
+                .wrapControl()
+                .description(String(localized: "settings.privacy.showInTrendsDesc"))
+                .trailing(
+                  Toggle(
+                    Binding(
+                      get: privacySettings.showInTrends ?? true,
+                      set: {
+                        value in
+                        task { try await updatePrivacyToggle("showInTrends", value) }
+                      },
+                    ),
+                  ).label(String(localized: "settings.privacy.showInTrends")),
+                )
+                GroupedSectionItem(String(localized: "settings.privacy.tagsAndMentions"))
+                .wrapControl()
+                .description(
+                  String(
+                    localized: "settings.privacy.tagsAndMentionsDesc",
+                    defaultValue: "Choose who can tag or mention you",
+                  ),
+                )
+                .trailing(
+                  Button(Text(String(localized: "common.open", defaultValue: "Open")))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { router.push("/settings/privacy/tags-mentions") }
+                    .label(String(localized: "settings.privacy.tagsAndMentions")),
+                )
+                GroupedSectionItem(String(localized: "settings.privacy.onlineStatus.title"))
+                .wrapControl()
+                .description(
+                  String(
+                    localized: "settings.privacy.onlineStatusDesc",
+                    defaultValue: "Show when you are active",
+                  ),
+                )
+                .trailing(
+                  Button(Text(String(localized: "common.open", defaultValue: "Open")))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { router.push("/settings/privacy/online-status") }
+                    .label(String(localized: "settings.privacy.onlineStatus.title")),
+                )
+              },
+            )
+            SettingsSection(
+              none,
+              GroupedSection {
+                GroupedSectionItem(String(localized: "settings.privacy.restrictedProfiles"))
+                .wrapControl()
+                .description(
+                  String(
+                    localized: "settings.privacy.restrictedProfilesDesc",
+                    defaultValue: "Limit interactions from specific people",
+                  ),
+                )
+                .trailing(
+                  Button(Text(String(localized: "common.open", defaultValue: "Open")))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { router.push("/settings/privacy/restricted") }
+                    .label(String(localized: "settings.privacy.restrictedProfiles")),
+                )
+                GroupedSectionItem(String(localized: "settings.privacy.mutedAccounts.title"))
+                .wrapControl()
+                .description(String(localized: "settings.privacy.mutedAccounts.entry"))
+                .trailing(
+                  Button(Text(String(localized: "common.open", defaultValue: "Open")))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { router.push("/settings/privacy/muted-accounts") }
+                    .label(String(localized: "settings.privacy.mutedAccounts.title")),
+                )
+                GroupedSectionItem(String(localized: "settings.privacy.blockedProfiles"))
+                .wrapControl()
+                .description(
+                  String(
+                    localized: "settings.privacy.blockedProfilesDesc",
+                    defaultValue: "People you have blocked",
+                  ),
+                )
+                .trailing(
+                  Button(Text(String(localized: "common.open", defaultValue: "Open")))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { router.push("/settings/privacy/blocked") }
+                    .label(String(localized: "settings.privacy.blockedProfiles")),
+                )
+              },
+            )
+            SettingsSection(
+              none,
+              GroupedSection {
+                GroupedSectionItem(String(localized: "settings.privacy.hiddenWords"))
+                .wrapControl()
+                .description(
+                  String(
+                    localized: "settings.privacy.hiddenWordsDesc",
+                    defaultValue: "Filter posts containing specific words",
+                  ),
+                )
+                .trailing(
+                  Button(Text(String(localized: "common.open", defaultValue: "Open")))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { router.push("/settings/privacy/hidden-words") }
+                    .label(String(localized: "settings.privacy.hiddenWords")),
+                )
+                // Beside muted words because a reader looking for "stop
+                //                          showing me this" looks in one place — but a separate
+                //                          screen, because the two are different rules: a muted word
+                //                          is a safety filter that reaches search and notifications,
+                //                          a muted lane is a timeline preference that reaches feeds
+                //                          only.
+                GroupedSectionItem(
+                  String(localized: "lanes.muted.title", defaultValue: "Muted lanes"),
+                )
+                .wrapControl()
+                .description(
+                  String(
+                    localized: "lanes.muted.settingsDesc",
+                    defaultValue: "Hide one track of an account you follow",
+                  ),
+                )
+                .trailing(
+                  Button(Text(String(localized: "common.open", defaultValue: "Open")))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { router.push("/settings/privacy/muted-lanes") }
+                    .label(String(localized: "lanes.muted.title", defaultValue: "Muted lanes")),
+                )
+                GroupedSectionItem(String(localized: "settings.privacy.hideLikeShareCounts"))
+                .wrapControl()
+                .description(
+                  String(
+                    localized: "settings.privacy.hideLikeShareCountsDesc",
+                    defaultValue: "Hide engagement counts on posts",
+                  ),
+                )
+                .trailing(
+                  Button(Text(String(localized: "common.open", defaultValue: "Open")))
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { router.push("/settings/privacy/hide-counts") }
+                    .label(String(localized: "settings.privacy.hideLikeShareCounts")),
+                )
+              },
+            )
+            SettingsSection(
+              String(localized: "settings.privacy.content"),
+              GroupedSection(
+                GroupedSectionItem(String(localized: "settings.privacy.showSensitiveContent"))
+                  .wrapControl()
+                  .description(
+                    String(
+                      localized: "settings.privacy.showSensitiveContentDesc",
+                      defaultValue: "Sensitive and NSFW posts never appear in your feeds. They remain visible on the author's profile.",
+                    ),
+                  )
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: privacySettings.showSensitiveContent ?? false,
+                        set: {
+                          value in
+                          task { try await updatePrivacyToggle("showSensitiveContent", value) }
+                        },
+                      ),
+                    ),
+                  ),
+              ),
+            )
+            SettingsSection(
+              none,
+              GroupedSection(
+                FILTER_TOGGLES.map { arg in
+                  let { icon, titleKey, descKey, titleDefault, descDefault, filterKey } = arg
+                  (GroupedSectionItem(String(localized: titleKey, defaultValue: titleDefault))
+                    .wrapControl()
+                    .description(String(localized: descKey, defaultValue: descDefault))
+                    .trailing(
+                      Toggle(
+                        Binding(
+                          get: recFilters[keyPath: filterKey],
+                          set: { v in updateRecFilter(filterKey, v) },
+                        ),
+                      ),
+                    )
+                    .id(filterKey))
+                },
+              ),
+            )
+            AnalyticsConsentSection()
+          }
+          .spacing(.lg)
+        }
+      }
+    }
+    .task(id: (isAuthResolved, isPrivateApiPending, isAuthenticated, viewerId)) {
+      if ((!isAuthResolved || isPrivateApiPending) || !isAuthenticated) || !viewerId { return }
+      task {
+        let next = try await getRecommendationFilters(viewerId)
+        recFilters = next
+      }
+    }
+  }
+}
+
+public struct AvailablePrivacySettingsScreen: View {
+  var body: some View {
+    SupervisedFeatureGate() { PrivacySettingsScreen() }
+  }
+}

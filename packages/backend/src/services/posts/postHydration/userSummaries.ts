@@ -72,6 +72,7 @@ export function toCachedUser(userId: string, userData: OxyUser): CachedUserSumma
   };
 
   const followerCount = userData._count?.followers;
+  const followingCount = userData._count?.following;
   // Two RANKING-side account facts Oxy has always sent and this serializer used to
   // drop on the floor, because it names its fields one by one. Neither belongs on
   // `PostUser` — same reasoning as `followerCount`: they describe the ACCOUNT
@@ -87,6 +88,7 @@ export function toCachedUser(userId: string, userData: OxyUser): CachedUserSumma
   return {
     user,
     followerCount: typeof followerCount === 'number' ? followerCount : undefined,
+    followingCount: typeof followingCount === 'number' ? followingCount : undefined,
     accountCreatedAt,
     reputationTier,
   };

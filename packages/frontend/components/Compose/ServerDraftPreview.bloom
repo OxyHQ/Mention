@@ -1,11 +1,9 @@
-import { default as PostPreviewSurface } from "./PostPreviewSurface"
 import {
   confirmAndDeleteServerDraft,
   confirmAndPublishDraft,
   otherDraftLanguages,
 } from "./serverDraftActions"
 import { type HydratedPost } from "@mention/shared-types"
-import { useTheme } from "@oxy.so/bloom/theme"
 
 public struct ServerDraftPreviewProps {
   let post: HydratedPost
@@ -33,7 +31,6 @@ public struct ServerDraftPreview: View {
   let onPublish: (String) -> Promise<Unit>
   let onDelete: (String) -> Promise<Unit>
   let onDone: () -> Unit
-  let theme = useTheme()
   @State private var isPublishing = false
   @State private var isDeleting = false
   let busy = isPublishing || isDeleting

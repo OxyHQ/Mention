@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import type { Href } from '@/lib/navigation/router';
 import { useMemo, useState } from 'react';
@@ -61,32 +61,32 @@ function EmployerPickerDialog({
       title={t('jobs.create.employerPickerTitle', { defaultValue: 'Publish as' })}
       label={t('jobs.create.employerPickerTitle', { defaultValue: 'Publish as' })}
     >
-      {accounts.length === 0 ? (
-        <EmptyState
-          compact
-          illustration="work"
-          title={t('jobs.create.noEmployers', {
-            defaultValue:
-              'You do not operate an organization or project account yet. Create one to publish a job.',
-          })}
-        />
-      ) : (
-        accounts.map((account) => (
-          <Item
-            key={account.accountId}
-            onPress={() => onSelect(account)}
-            leading={
-              <Avatar source={account.account.avatar} size={36} variant={MEDIA_VARIANT_AVATAR} />
-            }
-            title={displayNameOrHandle(
-              account.account.name?.displayName,
-              `@${account.account.username}`,
-            )}
-            subtitle={`@${account.account.username} · ${account.kind}`}
-            selected={account.accountId === selectedId}
-          />
-        ))
-      )}
+      {accounts.length === 0
+        ? toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'work',
+              title: t('jobs.create.noEmployers', {
+                defaultValue:
+                  'You do not operate an organization or project account yet. Create one to publish a job.',
+              }),
+            }),
+          )
+        : accounts.map((account) => (
+            <Item
+              key={account.accountId}
+              onPress={() => onSelect(account)}
+              leading={
+                <Avatar source={account.account.avatar} size={36} variant={MEDIA_VARIANT_AVATAR} />
+              }
+              title={displayNameOrHandle(
+                account.account.name?.displayName,
+                `@${account.account.username}`,
+              )}
+              subtitle={`@${account.account.username} · ${account.kind}`}
+              selected={account.accountId === selectedId}
+            />
+          ))}
     </Dialog>
   );
 }

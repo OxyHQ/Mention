@@ -19,36 +19,33 @@ import { RiFlowerLine } from '@oxy.so/bloom/icons/RiFlowerLine';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { isMentionCommunity } from '@mention/shared-types/profileUrls';
 import { CommunityPanel } from '@/components/Community/CommunityPanel.bloom';
-import { RiExternalLinkLine } from '@oxy.so/bloom/icons/RiExternalLinkLine';
 import { RiSendPlaneFill } from '@oxy.so/bloom/icons/RiSendPlaneFill';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
-import { RiUpload2Line } from '@oxy.so/bloom/icons/RiUpload2Line';
 
 import { useAskGemie } from '@gemies/sdk/ask';
 import { usePostsStore } from '@/stores/postsStore';
 import { lanesService } from '@/services/lanesService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { openExternalLink } from '@/utils/openExternalLink';
 import { shareLink } from '@/utils/shareLink';
 import { webUrl } from '@/utils/webUrl';
 import { SEO } from '@/components/SEO';
 import { useProfileSEOPolicy } from '@/hooks/useProfileSEOPolicy';
+import { useReportProfileVisit } from '@/hooks/useReportProfileVisit';
 import { WEB_BASE_URL } from '@/config';
 import { showFediverseInfo } from '@/components/Fediverse/FediverseInfoDialog';
 import { showTrustInfo } from '@/components/Trust/TrustInfoDialog';
 import { trustScoreOf } from '@/utils/trustScore';
-import { SuggestedUsers } from '@/components/suggestions/SuggestedUsers';
+import { SuggestedUsers } from '@/components/suggestions/LazySuggestedUsers';
 import UserName from '@/components/UserName';
 
-import { profileTabsOffset } from '../ProfilePageHeader';
 import { AccountCategoryLine } from '../AccountCategoryLine.bloom';
 import { PrivateBadge } from '../PrivateBadge.bloom';
-import { ProfileMovedNotice } from '../ProfileMovedNotice.bloom';
 import { ProfileContent } from '../ProfileContent';
 import { ProfileHeader } from '../ProfileHeader';
+import { PersonProfileMoreMenu } from '../PersonProfileMoreMenu';
 import { profileBasePath, profileRouteFamily } from '../profileRoute';
 import { galleryProfilePermalink } from '@/utils/gallerySharePermalink';
 import {
@@ -68,7 +65,6 @@ import {
   type ProfileAccount,
 } from './useProfileAccount';
 import { useProfileChrome, type ProfileChrome } from './useProfileChrome';
-import { ProfileMoreMenu } from '../ProfileMoreMenu';
 import { useOperatesAccount } from './useOperatesAccount';
 import { useJustFollowed } from './useJustFollowed';
 import { useSubscription } from './useSubscription';
@@ -227,6 +223,11 @@ export function usePersonProfileView({
   const showsLikes =
     viewerOwnsProfile(profileData, currentUser?.id, isFederated) ||
     profileData?.privacy?.showLikes === true;
+  // One anonymous visit per opened local profile, only with analytics consent (#2371).
+  useReportProfileVisit(profileData?.id, {
+    isOwnProfile: viewerOwnsProfile(profileData, currentUser?.id, isFederated),
+    isFederated: isFederated || profileData?.isFederated === true,
+  });
   const storefront = useCommerceStorefront(profileData?.isFederated ? undefined : profileData?.id);
   const shopLabel =
     storefront.isSuccess && storefront.data.state === 'available'
@@ -371,7 +372,7 @@ export function usePersonProfileView({
       const descriptor = tabDescriptors[index];
       if (!descriptor) return;
       if (descriptor.key === activeDescriptor?.key) {
-        chrome.scrollToContent(profileTabsOffset(chrome.contentHeight));
+        chrome.scrollToTabs();
         return;
       }
       onSelectTab(descriptor, profileTabHref(handle, descriptor));
@@ -383,9 +384,10 @@ export function usePersonProfileView({
   const handleRepostsPress = useCallback(() => selectTab('reposts'), [selectTab]);
   const handleRepliesPress = useCallback(() => selectTab('replies'), [selectTab]);
 
+  const shareUrl = webUrl(`/@${handle}`);
+  const aboutHref: Href = `/@${handle}/about`;
   const handleShare = useCallback(async () => {
     if (!profileData) return;
-    const shareUrl = webUrl(`/@${handle}`);
     const shareMessage = t('profile.share.message', {
       name: profileData.design.displayName,
       defaultValue: `Check out ${profileData.design.displayName}'s profile on Mention!`,
@@ -400,7 +402,7 @@ export function usePersonProfileView({
       copiedToast: t('widgetMenu.linkCopied'),
       errorToast: t('widgetMenu.shareFailed'),
     });
-  }, [profileData, handle, t]);
+  }, [profileData, shareUrl, t]);
 
   /**
    * `isOwnProfile` still governs everything else on this screen, and correctly:
@@ -428,15 +430,10 @@ export function usePersonProfileView({
     [openInAllo, profileData?.id, handle, t],
   );
 
-  // Open on remote instance (federated only)
-  const handleOpenOnInstance = useCallback(() => {
-    if (profileData?.actorUri) openExternalLink(profileData.actorUri);
-  }, [profileData?.actorUri]);
-
   const userNameStyle = useMemo(
     () => ({
-      name: { fontSize: 24, fontWeight: 'bold' as const, marginTop: 10, marginBottom: 4 },
-      handle: { fontSize: 15, marginBottom: 12 },
+      name: { fontSize: 24, fontWeight: 'bold' as const, marginTop: 4, marginBottom: 4 },
+      handle: { fontSize: 15, marginBottom: 10 },
       container: undefined,
     }),
     [],
@@ -471,41 +468,25 @@ export function usePersonProfileView({
           profileId={profileData.id}
           FollowButtonComponent={OxyFollowButton}
           followVerb={followVerbForAccountKind(profileData.kind)}
-          interactionActions={
-            canUsePrivateApi && !isOwnProfile ? (
-              <>
-                <Button
-                  iconOnly
-                  leadingIcon={subscribed ? RiNotification3Fill : RiNotification3Line}
-                  onPress={toggleSubscription}
-                  disabled={subLoading}
-                  accessibilityLabel={
-                    subscribed
-                      ? t('profile.actions.unsubscribe', {
-                          handle,
-                          defaultValue: 'Stop notifying me about new posts from @{{handle}}',
-                        })
-                      : t('profile.actions.subscribe', {
-                          handle,
-                          defaultValue: 'Notify me about new posts from @{{handle}}',
-                        })
-                  }
-                />
-                {!isFederated && (
-                  <Button
-                    iconOnly
-                    renderLeadingIcon={({ size, color }) => (
-                      <RiSendPlaneFill width={size} height={size} fill={color} />
-                    )}
-                    onPress={handleDM}
-                    accessibilityLabel={t('profile.actions.messageInAllo', {
-                      handle,
-                      defaultValue: 'Message @{{handle}} in Allo',
-                    })}
-                  />
-                )}
-              </>
-            ) : undefined
+          moreAction={
+            <PersonProfileMoreMenu
+              profileData={profileData}
+              isOwnProfile={isOwnProfile}
+              viewerOperatesAccount={isOwnProfile || operatesThisAccount}
+              shareUrl={shareUrl}
+              aboutHref={aboutHref}
+              onShare={handleShare}
+            >
+              <Button
+                appearance="subtle"
+                iconOnly
+                leadingIcon={RiMoreFill}
+                accessibilityLabel={t('profile.actions.more', {
+                  handle,
+                  defaultValue: 'More options for @{{handle}}',
+                })}
+              />
+            </PersonProfileMoreMenu>
           }
         />
         <View>
@@ -513,6 +494,7 @@ export function usePersonProfileView({
             name={profileData.design.displayName}
             handle={profileData.username}
             trustScore={profileTrustScore}
+            accountId={profileData.id}
             isFederated={profileData.isFederated}
             kind={profileData.kind}
             // The profile is the ONE surface that opts the marker in: a reader
@@ -562,7 +544,6 @@ export function usePersonProfileView({
                 hosted: isMentionCommunity(profileData),
               }),
             )}
-          {profileData.movedTo && toElement(ProfileMovedNotice({ movedTo: profileData.movedTo }))}
           {/* What a federated account's origin says about it: kept in memory of
               someone who died, or approving each follower. */}
           {(profileData.memorial || profileData.locked) && (
@@ -601,13 +582,11 @@ export function usePersonProfileView({
     currentUser,
     userNameStyle,
     t,
-    canUsePrivateApi,
-    subscribed,
-    toggleSubscription,
-    subLoading,
     handle,
-    isFederated,
-    handleDM,
+    shareUrl,
+    aboutHref,
+    handleShare,
+    operatesThisAccount,
   ]);
 
   const summary = useMemo(() => {
@@ -624,19 +603,18 @@ export function usePersonProfileView({
           profileHandle={handle}
           identity={identity}
           showReplies={profileTabsForAccountKind(profileData.kind).includes('replies')}
-          aboutHref={`/@${handle}/about`}
+          aboutHref={aboutHref}
           followingHref={`/@${handle}/following`}
           followersHref={`/@${handle}/followers`}
           onPostsPress={handlePostsPress}
           onRepostsPress={handleRepostsPress}
           onRepliesPress={handleRepliesPress}
-          onLayout={chrome.setContentHeight}
         />
         {!isOwnProfile && <SuggestedUsers visible={justFollowed} sourceUserId={profileData.id} />}
       </View>
     );
   }, [
-    chrome.setContentHeight,
+    aboutHref,
     followerCount,
     followingCount,
     handle,
@@ -666,41 +644,40 @@ export function usePersonProfileView({
           })}
         />
       )}
-      <Button.Group testID="profile-header-actions">
-        {isFederated && (
+      {profileData && !isOwnProfile && canUsePrivateApi && (
+        <Button.Group testID="profile-interaction-actions">
           <Button
             iconOnly
-            leadingIcon={RiExternalLinkLine}
-            onPress={handleOpenOnInstance}
-            accessibilityLabel={t('profile.actions.openOnInstance', {
-              handle,
-              defaultValue: 'Open @{{handle}} on their home instance',
-            })}
+            leadingIcon={subscribed ? RiNotification3Fill : RiNotification3Line}
+            onPress={toggleSubscription}
+            disabled={subLoading}
+            accessibilityLabel={
+              subscribed
+                ? t('profile.actions.unsubscribe', {
+                    handle,
+                    defaultValue: 'Stop notifying me about new posts from @{{handle}}',
+                  })
+                : t('profile.actions.subscribe', {
+                    handle,
+                    defaultValue: 'Notify me about new posts from @{{handle}}',
+                  })
+            }
           />
-        )}
-
-        <Button
-          iconOnly
-          leadingIcon={RiUpload2Line}
-          onPress={handleShare}
-          accessibilityLabel={t('profile.actions.share', {
-            handle,
-            defaultValue: "Share @{{handle}}'s profile",
-          })}
-        />
-        {!isOwnProfile && canUsePrivateApi && (
-          <ProfileMoreMenu profileData={profileData} viewerOperatesAccount={operatesThisAccount}>
+          {!isFederated && (
             <Button
               iconOnly
-              leadingIcon={RiMoreFill}
-              accessibilityLabel={t('profile.actions.more', {
+              renderLeadingIcon={({ size, color }) => (
+                <RiSendPlaneFill width={size} height={size} fill={color} />
+              )}
+              onPress={handleDM}
+              accessibilityLabel={t('profile.actions.messageInAllo', {
                 handle,
-                defaultValue: 'More options for @{{handle}}',
+                defaultValue: 'Message @{{handle}} in Allo',
               })}
             />
-          </ProfileMoreMenu>
-        )}
-      </Button.Group>
+          )}
+        </Button.Group>
+      )}
     </>
   );
 

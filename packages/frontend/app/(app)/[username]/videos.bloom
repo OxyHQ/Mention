@@ -1,0 +1,10 @@
+import { useRoutedProfileUsername } from "@/components/Profile/hooks/useRoutedProfileUsername"
+import { default as ProfileScreen } from "@/components/ProfileScreen"
+
+public struct ProfileVideosRoute: Screen {
+  let username = useRoutedProfileUsername()
+
+  var body: some View {
+    ProfileScreen(username: username, tab: "videos").ownScreen()
+  }
+}

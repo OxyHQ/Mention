@@ -1,7 +1,8 @@
 import type React from 'react';
 import { Modal, TextInput } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import { ArticleEditor } from '../ArticleEditor';
+import { ArticleEditor, type ArticleEditorProps } from '../ArticleEditor.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The article editor is a long-form writing surface, and the two things worth
@@ -29,6 +30,7 @@ jest.mock('react-i18next', () => ({
 jest.mock('@oxy.so/bloom/dialog', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/dialog'),
     Dialog: (props: Record<string, unknown> & { children?: React.ReactNode }) => {
       mockDialogProps.push(props);
       return <View testID="bloomDialog">{props.children}</View>;
@@ -40,15 +42,22 @@ jest.mock('@oxy.so/bloom/dialog', () => {
 jest.mock('@oxy.so/bloom/text-field', () => {
   const { TextInput: RNTextInput } =
     jest.requireActual<typeof import('react-native')>('react-native');
-  return { TextFieldInput: (props: Record<string, unknown>) => <RNTextInput {...props} /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/text-field'),
+    TextFieldInput: (props: Record<string, unknown>) => <RNTextInput {...props} />,
+  };
 });
 jest.mock('@oxy.so/bloom/textarea', () => {
   const { TextInput: RNTextInput } =
     jest.requireActual<typeof import('react-native')>('react-native');
-  return { Textarea: (props: Record<string, unknown>) => <RNTextInput multiline {...props} /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/textarea'),
+    Textarea: (props: Record<string, unknown>) => <RNTextInput multiline {...props} />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -63,20 +72,22 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 
 const noop = () => {};
 
-function renderEditor(overrides: Partial<React.ComponentProps<typeof ArticleEditor>> = {}) {
+function renderEditor(overrides: Partial<ArticleEditorProps> = {}) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ArticleEditor
-        visible
-        title="On scheduling"
-        body="A long body that must survive a round trip."
-        onTitleChange={noop}
-        onBodyChange={noop}
-        onSave={noop}
-        onClose={noop}
-        {...overrides}
-      />,
+      toElement(
+        ArticleEditor({
+          visible: true,
+          title: 'On scheduling',
+          body: 'A long body that must survive a round trip.',
+          onTitleChange: noop,
+          onBodyChange: noop,
+          onSave: noop,
+          onClose: noop,
+          ...overrides,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('ArticleEditor failed to render');
@@ -161,17 +172,18 @@ describe('ArticleEditor surface', () => {
 
   it('keeps the title and body across an open, close and reopen', () => {
     let tree: TestRenderer.ReactTestRenderer | undefined;
-    const render = (visible: boolean) => (
-      <ArticleEditor
-        visible={visible}
-        title="On scheduling"
-        body="A long body that must survive a round trip."
-        onTitleChange={noop}
-        onBodyChange={noop}
-        onSave={noop}
-        onClose={noop}
-      />
-    );
+    const render = (visible: boolean) =>
+      toElement(
+        ArticleEditor({
+          visible,
+          title: 'On scheduling',
+          body: 'A long body that must survive a round trip.',
+          onTitleChange: noop,
+          onBodyChange: noop,
+          onSave: noop,
+          onClose: noop,
+        }),
+      );
 
     act(() => {
       tree = TestRenderer.create(render(true));

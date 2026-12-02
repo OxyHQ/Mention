@@ -28,6 +28,8 @@ interface LinkifiedTextProps {
    * opens the complete source URL instead of the visibly cut prefix.
    */
   linkTargetText?: string;
+  /** Opens an external URL; defaults to `openExternalLink`. */
+  onLinkPress?: (url: string) => void;
 }
 
 /**
@@ -58,6 +60,7 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
   suffix,
   numberOfLines,
   linkTargetText,
+  onLinkPress = openExternalLink,
 }) => {
   const nodes = useMemo(() => {
     if (!text) return null;
@@ -132,7 +135,7 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
             key={`u-${key++}`}
             className="text-primary"
             style={linkStyle}
-            onPress={() => openExternalLink(href)}
+            onPress={() => onLinkPress(href)}
           >
             {url}
           </Text>,
@@ -152,7 +155,7 @@ export const LinkifiedText: React.FC<LinkifiedTextProps> = ({
 
     pushText(text.slice(lastIndex));
     return elements;
-  }, [text, linkStyle, linkTargetText]);
+  }, [text, linkStyle, linkTargetText, onLinkPress]);
 
   if (!text) return null;
   if (inline)

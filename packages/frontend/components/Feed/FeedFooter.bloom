@@ -1,0 +1,57 @@
+import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
+
+// The next page failed to load; rows on screen are kept and the reader can ask again.
+// The feed loads its next page when asked, not when its end is reached (a
+// minor's account, oxy ADR 0068): offer the page instead of fetching it.
+// A home timeline has been read to its end: say so, instead of just stopping.
+
+/// Feed footer component
+/// Displays loading indicator when loading more items
+/// Offers to load again when the next page failed, so a failed page is not a
+/// feed that silently ends
+/// Offers the next page on a feed that loads on request
+/// Says "you're all caught up" at the end of a home timeline
+public struct FeedFooter: View {
+  let hasMore: Bool
+  let isLoadingMore: Bool
+  let hasItems: Bool
+  var loadFailed: Bool? = none
+  var onRetryLoadMore: (() -> Unit)? = none
+  var loadOnRequest: Bool? = none
+  var caughtUp: Bool? = none
+
+  var body: some View {
+    if ((loadFailed == true && hasMore) && hasItems) && onRetryLoadMore != none {
+      VStack {
+        Button(Text(String(localized: "common.loadMore")))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress(onRetryLoadMore)
+      }
+      .padding(.vertical, .lg)
+      .align(.center)
+    } else if (((loadOnRequest == true && hasMore) && hasItems) && !isLoadingMore) &&
+      onRetryLoadMore != none {
+      VStack {
+        Button(Text(String(localized: "common.loadMore")))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress(onRetryLoadMore)
+      }
+      .padding(.vertical, .lg)
+      .align(.center)
+    } else if (caughtUp == true && hasItems) && !hasMore {
+      VStack {
+        RawText(String(localized: "feed.caughtUp"))
+        .foregroundStyle(.muted)
+        .font(.md)
+        .textAlign(.center)
+      }
+      .padding(.vertical, .xxl)
+      .padding(.horizontal, .xl)
+      .align(.center)
+    } else if !(!hasMore || !isLoadingMore) {
+      if hasItems { FeedSkeleton(count: 2) }
+    }
+  }
+}

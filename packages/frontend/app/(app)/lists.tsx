@@ -1,4 +1,4 @@
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import { useCallback, useEffect } from 'react';
 import { View, Text } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,7 +13,7 @@ import { useRouter, useFocusEffect } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { SEO } from '@/components/SEO';
 import { ListCard as ListCardComponent, type ListCardData } from '@/components/ListCard';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
@@ -105,16 +105,18 @@ function ListsScreen() {
   // Directory body — identical on both platforms; only the scroll host differs.
   const content =
     !hasOwned && !hasFollowed ? (
-      <EmptyState
-        title={t('lists.empty.title')}
-        subtitle={t('lists.empty.subtitle')}
-        illustration="collections"
-        action={{
-          label: t('lists.createList'),
-          onPress: () => router.push('/lists/create'),
-        }}
-        containerStyle={{ paddingVertical: 36, paddingHorizontal: 20 }}
-      />
+      toElement(
+        EmptyState({
+          title: t('lists.empty.title'),
+          subtitle: t('lists.empty.subtitle'),
+          illustration: 'collections',
+          action: {
+            label: t('lists.createList'),
+            onPress: () => router.push('/lists/create'),
+          },
+          containerStyle: { paddingVertical: 36, paddingHorizontal: 20 },
+        }),
+      )
     ) : (
       <View className="px-1 pb-4">
         {hasOwned ? (
@@ -193,9 +195,5 @@ function ListsScreen() {
 }
 
 export default function AvailableListsScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <ListsScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<ListsScreen />) }));
 }

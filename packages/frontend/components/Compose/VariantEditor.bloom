@@ -1,0 +1,313 @@
+import { AVATAR_SIZE, BOTTOM_LEFT_PAD, HPAD } from "./composeLayout"
+import { ComposeAltButton } from "@/components/Compose/ComposeAltButton"
+import { ComposeMediaPreview } from "@/components/Compose/ComposeMediaPreview"
+import {
+  default as MentionTextInput,
+  type MentionTextInputHandle,
+} from "@/components/MentionTextInput"
+import { default as PostArticlePreview } from "@/components/Post/PostArticlePreview"
+import { AccountAvatar } from "@/components/ui/AccountAvatar"
+import { describeContentLanguage } from "@/constants/contentLanguages"
+import { MEDIA_CARD_HEIGHT, MEDIA_CARD_WIDTH, type ComposerMediaItem } from "@/utils/composeUtils"
+import { type ComposeVariantItem } from "@/utils/composeVariants"
+import { type MentionData, type MentionTextValue } from "@/utils/mentions"
+import { MEDIA_VARIANT_AVATAR } from "@mention/shared-types/post"
+import { type AvatarProps } from "@oxy.so/bloom/avatar"
+import { Loading } from "@oxy.so/bloom/loading"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { type Ref } from "react"
+import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native"
+
+private let loadingStyle = { flex: none }
+
+private let styles = StyleSheet.create(
+  container: { flexDirection: "column", gap: 12, paddingVertical: 12 },
+  unfocused: { opacity: 0.4 },
+  headerRow: { flexDirection: "row", alignItems: "flex-start", paddingHorizontal: HPAD },
+  avatar: { marginRight: 12 },
+  textInput: { fontSize: 16, minHeight: 40, textAlignVertical: "top" },
+  reference: { borderLeftWidth: 2, paddingLeft: 10, marginTop: 8 },
+  mediaScroll: { paddingLeft: BOTTOM_LEFT_PAD, paddingRight: 12, gap: 12 },
+  mediaCard: {
+    width: MEDIA_CARD_WIDTH,
+    height: MEDIA_CARD_HEIGHT,
+    borderRadius: 15,
+    borderWidth: 1,
+    overflow: "hidden",
+    position: "relative",
+  },
+  mediaAddCard: { width: MEDIA_CARD_WIDTH / 2, height: MEDIA_CARD_HEIGHT },
+  mediaImage: { width: "100%", height: "100%" },
+  mediaModeButton: {
+    marginLeft: BOTTOM_LEFT_PAD,
+    paddingHorizontal: HPAD,
+    paddingVertical: 8,
+    alignSelf: "flex-start",
+  },
+  articleCard: {
+    marginLeft: BOTTOM_LEFT_PAD,
+    marginHorizontal: HPAD,
+    width: MEDIA_CARD_WIDTH,
+    height: MEDIA_CARD_HEIGHT,
+    borderRadius: 15,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  articlePreview: {
+    flex: 1,
+    width: "100%",
+    height: "100%",
+    padding: 16,
+    borderWidth: 0,
+    borderRadius: 0,
+    backgroundColor: "transparent",
+    justifyContent: "space-between",
+  },
+)
+
+// `MAIN_ITEM_ID` for the main post, or the thread item's id.
+// The language this rendition is written in.
+// The primary body of THIS item, shown as the reference being translated.
+// The media set this rendition shows unless it replaces it.
+// Whether the primary item carries an article that can be localized.
+// Alt for one of the SHARED images, in this language.
+// Alt for one of this language's OWN images — it lives on the image itself.
+// Keeps the same composer actions available in every language.
+
+/// One item (the main post, or a thread item) as seen from a NON-PRIMARY language
+/// tab.
+///
+/// A rendition can only override what a language actually changes: the body, the
+/// descriptions of the shared images, the images themselves, and the article. The
+/// poll, the location, the sources, the schedule and the reply settings belong to
+/// the post, not to a language, so they are not editable here — the primary tab
+/// owns them.
+///
+/// Alt and own-images are two arms of a union rather than two toggles: choosing
+/// this language's own images means the descriptions ride on those images, so the
+/// localized-alt controls are GONE, not merely ignored.
+public struct VariantEditor: View {
+  let itemId: String
+  let tag: String
+  let item: ComposeVariantItem
+  let primaryText: String
+  let sharedMedia: [ComposerMediaItem]
+  let hasArticle: Bool
+  let userAvatar: String?
+  var account: Foreign<"AvatarProps['account']">? = none
+  let isFocused: Bool
+  let isPosting: Bool
+  let isTranslating: Bool
+  let getFileDownloadUrl: (String) -> String
+  let mentions: [MentionData]
+  let onMentionValueChange: (String, MentionTextValue) -> Unit
+  let onFocus: (String) -> Unit
+  let onTranslate: (String) -> Unit
+  let onSharedAltPress: (String, ComposerMediaItem) -> Unit
+  let onOwnAltPress: (String, ComposerMediaItem) -> Unit
+  let onPickOwnMedia: (String) -> Unit
+  let onRemoveOwnMedia: (String, String) -> Unit
+  let onUseSharedMedia: (String) -> Unit
+  let onArticlePress: (String) -> Unit
+  let onArticleReset: (String) -> Unit
+  var textInputRef: Ref<MentionTextInputHandle>? = none
+  var toolbar: View? = none
+  let theme = useTheme()
+  let language = describeContentLanguage(tag)
+
+  let handleMentionValueChange = { value: MentionTextValue in onMentionValueChange(itemId, value) }
+  let handleFocus = { onFocus(itemId) }
+  let handleTranslate = { onTranslate(itemId) }
+  let handlePickOwnMedia = { onPickOwnMedia(itemId) }
+  let handleUseSharedMedia = { onUseSharedMedia(itemId) }
+  let handleArticlePress = { onArticlePress(itemId) }
+  let handleArticleReset = { onArticleReset(itemId) }
+
+  let ownMedia = item.media.mode == "override" ? item.media.media : none
+  let canTranslate = primaryText.trimmed().utf16.count > 0 && !isTranslating && !isPosting
+
+  var body: some View {
+    View(style: [styles.container, !isFocused && styles.unfocused]) {
+      View(style: styles.headerRow) {
+        AccountAvatar(
+          account: account,
+          source: userAvatar,
+          size: AVATAR_SIZE,
+          variant: MEDIA_VARIANT_AVATAR,
+          style: styles.avatar,
+        )
+        VStack {
+          MentionTextInput(
+            ref: textInputRef,
+            className: "text-foreground",
+            style: styles.textInput,
+            placeholder: String(
+              localized: "compose.languages.variantPlaceholder",
+              args: ["language": "\(language.nativeName)"],
+              defaultValue: "Write this post in {language}",
+            ),
+            value: item.text,
+            mentions: mentions,
+            onValueChange: handleMentionValueChange,
+            onFocus: handleFocus,
+            multiline: true,
+          )
+          if primaryText.trimmed().utf16.count > 0 {
+            View(style: [styles.reference, { borderLeftColor: theme.colors.border }]) {
+              RawText(primaryText).foregroundStyle(.muted).font(.sm).lineLimit(3)
+            }
+          }
+          TouchableOpacity(
+            onPress: handleTranslate,
+            disabled: !canTranslate,
+            activeOpacity: 0.75,
+            className: "flex-row items-center gap-1.5 self-start px-3 py-1.5 rounded-full border mt-2",
+            style: { borderColor: theme.colors.border, opacity: canTranslate ? 1 : 0.5 },
+          ) {
+            if isTranslating { Loading(variant: "inline", size: "sm", style: loadingStyle) }
+            RawText(
+              String(localized: "compose.languages.translate", defaultValue: "Translate with AI"),
+            )
+            .font(.sm)
+            .weight(.semibold)
+            .foregroundStyle(.primary)
+          }
+        }
+        .padding(.top, .xxs)
+        .grow()
+      }
+      if let toolbar = toolbar { toolbar }
+      if sharedMedia.count > 0 {
+        VStack {
+          ScrollView(
+            horizontal: true,
+            showsHorizontalScrollIndicator: false,
+            contentContainerStyle: styles.mediaScroll,
+          ) {
+            for media in (ownMedia ?? sharedMedia) {
+              View(className: "border-border bg-muted", style: styles.mediaCard) {
+                ComposeMediaPreview(
+                  type: media.type,
+                  uri: getFileDownloadUrl(media.id),
+                  imageStyle: styles.mediaImage,
+                )
+                if media.type == "image" {
+                  ComposeAltButton(
+                    hasAlt: ownMedia != none ? ((media.alt?.trimmed() ?? "") !=
+                      "") : item.media.mode == "inherit" &&
+                      ((item.media.alt[media.id]?.trimmed() ?? "") != ""),
+                    onPress: {
+                      ownMedia != none ? onOwnAltPress(itemId, media) : onSharedAltPress(
+                        itemId,
+                        media,
+                      )
+                    },
+                  )
+                }
+                if let ownMedia = ownMedia {
+                  VStack { Icon(.close).size(.sm).foregroundStyle(.foreground) }
+                  .padding(.all, "6")
+                  .background(.card)
+                  .corner(.full)
+                  .position(top: .sm, right: .sm)
+                  .onPress { onRemoveOwnMedia(itemId, media.id) }
+                  .hitSlop(.sm)
+                  .pressFade()
+                }
+              }
+              .id(media.id)
+            }
+            if let ownMedia = ownMedia {
+              TouchableOpacity(
+                onPress: handlePickOwnMedia,
+                activeOpacity: 0.75,
+                className: "items-center justify-center border border-dashed border-border rounded-[15px]",
+                style: styles.mediaAddCard,
+              ) {
+                Icon(.add).size(.md).foregroundStyle(.muted)
+                RawText(String(localized: "compose.languages.addImage", defaultValue: "Add image"))
+                .font(.sm)
+                .margin(.top, .xs)
+                .foregroundStyle(.muted)
+              }
+            }
+          }
+          TouchableOpacity(
+            onPress: ownMedia != none ? handleUseSharedMedia : handlePickOwnMedia,
+            activeOpacity: 0.75,
+            style: styles.mediaModeButton,
+          ) {
+            RawText(
+              ownMedia != none ? String(
+                localized: "compose.languages.useSharedMedia",
+                defaultValue: "Use the original images",
+              ) : String(
+                localized: "compose.languages.useOwnMedia",
+                args: ["language": "\(language.nativeName)"],
+                defaultValue: "Use different images for {language}",
+              ),
+            )
+            .font(.sm)
+            .weight(.semibold)
+            .foregroundStyle(.primary)
+          }
+        }
+        .margin(.top, .xs)
+      }
+      if hasArticle {
+        VStack {
+          if item.article != none {
+            Group {
+              TouchableOpacity(
+                className: "border-border bg-muted",
+                style: styles.articleCard,
+                activeOpacity: 0.85,
+                onPress: handleArticlePress,
+              ) {
+                PostArticlePreview(
+                  title: item.article.title,
+                  body: item.article.body,
+                  onPress: handleArticlePress,
+                  style: styles.articlePreview,
+                )
+              }
+              TouchableOpacity(
+                onPress: handleArticleReset,
+                activeOpacity: 0.75,
+                style: styles.mediaModeButton,
+              ) {
+                RawText(
+                  String(
+                    localized: "compose.languages.useSharedArticle",
+                    defaultValue: "Use the original article",
+                  ),
+                )
+                .font(.sm)
+                .weight(.semibold)
+                .foregroundStyle(.primary)
+              }
+            }
+          } else {
+            TouchableOpacity(
+              onPress: handleArticlePress,
+              activeOpacity: 0.75,
+              style: styles.mediaModeButton,
+            ) {
+              RawText(
+                String(
+                  localized: "compose.languages.localizeArticle",
+                  args: ["language": "\(language.nativeName)"],
+                  defaultValue: "Write the article in {language}",
+                ),
+              )
+              .font(.sm)
+              .weight(.semibold)
+              .foregroundStyle(.primary)
+            }
+          }
+        }
+        .margin(.top, .xs)
+      }
+    }
+  }
+}

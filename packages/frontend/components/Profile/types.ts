@@ -358,11 +358,12 @@ export type FollowButtonComponent = React.ComponentType<
 
 // Component props for UserName
 export interface UserNameProps {
+  accountId?: string;
   name?: string | null;
   handle?: string | null;
   /**
    * The account's reputation percentage (0..100). 0 or absent draws no badge;
-   * 1..100 draw Bloom's `TrustBadge`. It is derived from reputation alone, so the old
+   * 1..100 draw the shared trust seal. It is derived from reputation alone, so the old
    * `verified` flag no longer decides anything here.
    */
   trustScore?: number;
@@ -484,8 +485,7 @@ export interface ProfileHeaderProps extends ProfileHeaderBaseProps {
   FollowButtonComponent: FollowButtonComponent;
   /** See {@link followVerbForAccountKind}. */
   followVerb?: FollowVerb;
-  /** Contact and notification controls rendered in the group beside Poke. */
-  interactionActions?: React.ReactNode;
+  moreAction?: React.ReactNode;
 }
 
 // Profile stats props
@@ -499,6 +499,17 @@ export interface ProfileStatsProps {
   /** A community's followers are its MEMBERS, and the stat says so. */
   accountKind?: AccountKind;
   postsCount: number;
+  createdAt?: string;
+  aboutHref: Href | null;
+  /**
+   * Where the follow-graph stats lead. Passed in rather than built from a handle
+   * because the two URL families answer it differently, and a stat row is the
+   * wrong place to know which family it is on. `null` renders the count without
+   * making it a link.
+   */
+  followingHref: Href | null;
+  followersHref: Href | null;
+  onPostsPress: () => void;
   boostsCount: number;
   repliesCount: number;
   /** Public Oxy Trust total. Only a positive total draws the stat; anything else hides it. */
@@ -511,15 +522,6 @@ export interface ProfileStatsProps {
    * disagree.
    */
   showReplies?: boolean;
-  /**
-   * Where the follow-graph stats lead. Passed in rather than built from a handle
-   * because the two URL families answer it differently, and a stat row is the
-   * wrong place to know which family it is on. `null` renders the count without
-   * making it a link.
-   */
-  followingHref: Href | null;
-  followersHref: Href | null;
-  onPostsPress: () => void;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
 }
@@ -629,7 +631,6 @@ export interface ProfileContentProps {
   onPostsPress: () => void;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
-  onLayout?: (height: number) => void;
 }
 
 // Layout constants
@@ -637,6 +638,7 @@ export const LAYOUT = {
   HEADER_HEIGHT_EXPANDED: 120,
   HEADER_HEIGHT_NARROWED: 50,
   DEFAULT_PADDING: 16,
+  SUMMARY_PADDING_BOTTOM: 8,
   SCROLL_CHECK_THROTTLE: 180,
   LOAD_MORE_THRESHOLD: 500,
   FEED_LIMIT: 20,

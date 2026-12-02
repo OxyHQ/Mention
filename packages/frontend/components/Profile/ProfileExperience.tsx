@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { experienceService } from '@/services/experienceService';
 import { useState } from 'react';
@@ -16,6 +16,7 @@ import type { Organization, SafetyOrganizationIdentity } from '@oxy.so/contracts
 import { useSupervisionState } from '@/hooks/useSupervisionState';
 import { ExperienceEditor } from './ExperienceEditor';
 import { experienceMonthLabel, experienceMonths, groupExperience } from './experiencePresentation';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 function CompanyLogo({
   company,
@@ -124,6 +125,7 @@ export function ProfileExperience({
     companies.set(organization.accountId, organization);
   useScreenReselectHandler({
     refresh: async () => {
+      if (!profileId) return;
       await Promise.all([query.refetch(), ...(employerIds.length ? [employers.refetch()] : [])]);
     },
   });
@@ -197,20 +199,21 @@ export function ProfileExperience({
     );
   }
 
-  if (!profileId) return null;
-
+  const isEmpty = !profileId || (query.isSuccess && displayEntries.length === 0);
   return (
-    <View className="px-4 pb-8">
-      <View className="flex-row items-center justify-between gap-3 py-5">
-        <Text accessibilityRole="header" className="text-foreground text-xl font-bold">
-          {t('profile.tabs.experience')}
-        </Text>
-        {canEdit ? (
-          <Button appearance="subtle" tone="neutral" size="sm" onPress={() => setEditing('new')}>
-            {t('profile.experience.add')}
-          </Button>
-        ) : null}
-      </View>
+    <View className="px-4">
+      {!isEmpty ? (
+        <View className="flex-row items-center justify-between gap-3 py-5">
+          <Text accessibilityRole="header" className="text-foreground text-xl font-bold">
+            {t('profile.tabs.experience')}
+          </Text>
+          {canEdit ? (
+            <Button appearance="subtle" tone="neutral" size="sm" onPress={() => setEditing('new')}>
+              {t('profile.experience.add')}
+            </Button>
+          ) : null}
+        </View>
+      ) : null}
       {employers.isError ? (
         <View className="gap-2 pb-4">
           <Text className="text-muted-foreground text-sm">
@@ -226,25 +229,35 @@ export function ProfileExperience({
           </Button>
         </View>
       ) : null}
-      {query.isPending ? (
+      {isEmpty ? (
+        toElement(
+          EmptyState({
+            illustration: 'work',
+            title: t('profile.experience.empty'),
+            subtitle: t(
+              canEdit ? 'profile.experience.emptyOwner' : 'profile.experience.emptyVisitor',
+            ),
+            action: canEdit
+              ? { label: t('profile.experience.add'), onPress: () => setEditing('new') }
+              : undefined,
+          }),
+        )
+      ) : query.isPending ? (
         <ListSkeleton />
       ) : query.isError ? (
-        <View className="items-center gap-3 py-8">
-          <Text className="text-muted-foreground text-center">
-            {t('profile.experience.loadError')}
-          </Text>
-          <Button appearance="subtle" tone="neutral" onPress={() => void query.refetch()}>
-            {t('common.retry', { defaultValue: 'Try again' })}
-          </Button>
-        </View>
-      ) : !query.data?.length ? (
-        <EmptyState
-          illustration="work"
-          title={t('profile.experience.empty')}
-          subtitle={t(
-            canEdit ? 'profile.experience.emptyOwner' : 'profile.experience.emptyVisitor',
-          )}
-        />
+        toElement(
+          EmptyState({
+            error: {
+              title: t('profile.experience.loadErrorTitle', {
+                defaultValue: 'Experience unavailable',
+              }),
+              message: t('profile.experience.loadError'),
+              onRetry: async () => {
+                await query.refetch();
+              },
+            },
+          }),
+        )
       ) : (
         groupExperience(displayEntries).map((group, index, groups) => (
           <View

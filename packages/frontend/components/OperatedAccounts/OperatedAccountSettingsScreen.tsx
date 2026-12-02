@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { StorefrontSettings } from '@/components/Commerce/StorefrontSettings';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { type ReactNode, useCallback, useMemo } from 'react';
@@ -11,7 +11,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { AccountSettings, type AccountSettingsProps } from '@oxy.so/services/screens';
 import { getNormalizedUserHandle, type AccountNode } from '@oxy.so/core';
 
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { noteIdentityChanged } from '@/lib/actorCache';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { ChannelBylineSettings } from './ChannelBylineSettings';
@@ -100,17 +100,17 @@ export function OperatedAccountSettingsScreen({
 
   let body: ReactNode;
   if (!isAuthenticated) {
-    body = (
-      <SignInEmptyState
-        illustration="people"
-        label={copy.signInRequired}
-        description={copy.signInRequiredDesc}
-      />
+    body = toElement(
+      SignInEmptyState({
+        illustration: 'people',
+        label: copy.signInRequired,
+        description: copy.signInRequiredDesc,
+      }),
     );
   } else if (!readsReady || accountsPending) {
     body = <FormSkeleton />;
   } else if (!node) {
-    body = <EmptyState title={copy.operatorOnly} illustration="privacy" />;
+    body = toElement(EmptyState({ title: copy.operatorOnly, illustration: 'privacy' }));
   } else {
     body = <OperatedAccountSettings accountId={node.accountId} kind={kind} />;
   }

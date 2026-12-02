@@ -17,8 +17,8 @@ import {
   ProfileCardSkeletonList,
   type ProfileCardData,
 } from '@/components/ProfileCard';
-import { Error as ErrorDisplay } from '@/components/Error';
-import { EmptyState } from '@/components/common/EmptyState';
+import { Error as ErrorDisplay } from '@/components/Error.bloom';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import {
   useInfiniteNewestUsers,
   useInfiniteRecommendations,
@@ -26,6 +26,7 @@ import {
 } from '@/hooks/useRecommendations';
 import type { ProfileData } from '@/lib/recommendations';
 import { trustScoreOf } from '@/utils/trustScore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   inviteTitle: { lineHeight: 24 },
@@ -212,14 +213,14 @@ function ProfileDiscoveryList({
   }
 
   if (error && recommendations.length === 0) {
-    return (
-      <ErrorDisplay
-        title={t('common.error', { defaultValue: 'Error' })}
-        message={error.message}
-        onRetry={refetch}
-        hideBackButton={true}
-        style={styles.errorContainer}
-      />
+    return toElement(
+      ErrorDisplay({
+        title: t('common.error', { defaultValue: 'Error' }),
+        message: error.message,
+        onRetry: refetch,
+        hideBackButton: true,
+        style: styles.errorContainer,
+      }),
     );
   }
 
@@ -232,7 +233,7 @@ function ProfileDiscoveryList({
         keyExtractor={(item: ProfileData) => item.id || item.username || ''}
         ListHeaderComponent={listHeader}
         ListFooterComponent={renderFooter}
-        ListEmptyComponent={<EmptyState title={emptyTitle} illustration="people" />}
+        ListEmptyComponent={toElement(EmptyState({ title: emptyTitle, illustration: 'people' }))}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
         removeClippedSubviews={false}

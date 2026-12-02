@@ -1,5 +1,5 @@
 import { Screen } from '@oxy.so/bloom/screen';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import { ConnectionsHeader } from '@/components/Profile/ConnectionsHeader.bloom';
 import { useRoutedProfileUsername } from '@/components/Profile/hooks/useRoutedProfileUsername';
 import {
@@ -21,10 +21,9 @@ import { View, TouchableOpacity, Platform } from 'react-native';
 import { VirtualList } from '@oxy.so/bloom/list';
 import { useInfiniteQuery, useQuery, keepPreviousData } from '@tanstack/react-query';
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { actorWriter } from '@/lib/actorCache';
 import { useAuth, type CacheableUser } from '@oxy.so/services/ui/client';
-import { Error as ErrorComponent } from '@/components/Error';
 import { ProfileUnavailable } from '@/components/Profile/ProfileUnavailable';
 import { useProfileData, type ProfileData } from '@/hooks/useProfileData';
 import { resolveProfileColor, type ProfileColor } from '@oxy.so/bloom/color-presets';
@@ -37,7 +36,7 @@ import { webUrl } from '@/utils/webUrl';
 import { getErrorMessage } from '@/utils/apiError';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { fetchProfileConnections } from '@/services/profileConnectionsService';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   mutualTitle: { fontSize: 15, fontWeight: '700', marginBottom: 2 },
@@ -131,11 +130,7 @@ function toProfileCardData(item: ConnectionUser): ProfileCardData | null {
 }
 
 export default function ConnectionsScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <AuthorizedConnectionsScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<AuthorizedConnectionsScreen />) }));
 }
 function AuthorizedConnectionsScreen() {
   const cleanUsername = useRoutedProfileUsername();
@@ -482,8 +477,8 @@ function ConnectionsContent({
   // Fetching the next page of a list is not a pull-to-refresh.
   const activeRefreshing = activeQuery.isFetching && !(listKind !== null && isFetchingNextPage);
   const { refetch: refetchActive } = activeQuery;
-  const refreshCurrent = useCallback(() => {
-    void refetchActive();
+  const refreshCurrent = useCallback(async () => {
+    await refetchActive();
   }, [refetchActive]);
 
   // Who-may-know is about the VIEWER, so it is the one tab that does not need
@@ -506,14 +501,14 @@ function ConnectionsContent({
     }
 
     if (activeError && !activeLoading) {
-      return (
-        <ErrorComponent
-          title={t('common.error', { defaultValue: 'Error' })}
-          message={activeError}
-          onRetry={refreshCurrent}
-          hideBackButton={true}
-          style={{ flex: 1, paddingVertical: 40 }}
-        />
+      return toElement(
+        EmptyState({
+          error: {
+            title: t('common.error', { defaultValue: 'Error' }),
+            message: activeError,
+            onRetry: refreshCurrent,
+          },
+        }),
       );
     }
 
@@ -524,13 +519,12 @@ function ConnectionsContent({
       return <ProfileCardSkeletonList count={SKELETON_ROW_COUNT} showFollowButton />;
     }
 
-    return (
-      <EmptyState
-        title={getEmptyMessage()}
-        subtitle={getEmptySubtitle() || undefined}
-        illustration="people"
-        containerStyle={{ paddingTop: 60 }}
-      />
+    return toElement(
+      EmptyState({
+        title: getEmptyMessage(),
+        subtitle: getEmptySubtitle() || undefined,
+        illustration: 'people',
+      }),
     );
   };
 
@@ -550,7 +544,6 @@ function ConnectionsContent({
       initialNumToRender={10}
       recycleItems={true}
       maintainVisibleContentPosition={true}
-      contentContainerStyle={{ paddingBottom: 20 }}
       refreshing={activeRefreshing}
       onRefresh={refreshCurrent}
       onEndReached={listKind !== null ? loadMoreConnections : undefined}

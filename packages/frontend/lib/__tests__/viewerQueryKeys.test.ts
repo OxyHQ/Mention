@@ -1,5 +1,19 @@
 import { publicQueryKeys, viewerQueryKeys, viewerStorageKey } from '@/lib/viewerQueryKeys';
 
+it('shares public Plus checkout review and scopes withdrawals to the subscription and session', () => {
+  expect(publicQueryKeys.mentionPlusCheckoutReview()).toEqual([
+    ...publicQueryKeys.all(),
+    'mention-plus-checkout-review',
+  ]);
+  const withdrawals = viewerQueryKeys.mentionPlusWithdrawals('viewer-a', 'session-a');
+  expect(withdrawals).toEqual([
+    ...viewerQueryKeys.mentionPlusSubscriptions('viewer-a', 'session-a'),
+    'withdrawals',
+  ]);
+  expect(withdrawals).not.toEqual(viewerQueryKeys.mentionPlusWithdrawals('viewer-b', 'session-a'));
+  expect(withdrawals).not.toEqual(viewerQueryKeys.mentionPlusWithdrawals('viewer-a', 'session-b'));
+});
+
 describe('viewer-scoped private cache', () => {
   function everyPrivateKey(viewerId: string) {
     return [
@@ -8,6 +22,8 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.mentionPlusOffer(viewerId, undefined, undefined, undefined, undefined),
       viewerQueryKeys.mentionPlusAccess(viewerId, 'session-a', 'mention-product', 'plus'),
       viewerQueryKeys.mentionPlusAccess(viewerId, undefined, undefined, undefined),
+      viewerQueryKeys.mentionPlusFeatures(viewerId, 'session-a'),
+      viewerQueryKeys.mentionPlusFeatures(viewerId, null),
       viewerQueryKeys.commerceStorefront(viewerId, 'account-a'),
       viewerQueryKeys.commerceStorefront(viewerId),
       viewerQueryKeys.commerceCatalog(viewerId, 'account-a', 'store-a', 'products'),
@@ -76,10 +92,10 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.feedPreferences(viewerId),
       viewerQueryKeys.watchVideo(viewerId, 'post-1', 'en'),
       viewerQueryKeys.watchVideo(viewerId, 'post-1'),
-      viewerQueryKeys.videoSuggestions(viewerId, 'es'),
+      viewerQueryKeys.videoSuggestions(viewerId, 'post-1', 'es'),
       viewerQueryKeys.watchCatalog(viewerId, 'en'),
       viewerQueryKeys.watchClips(viewerId, 'en'),
-      viewerQueryKeys.videoSuggestions(viewerId),
+      viewerQueryKeys.videoSuggestions(viewerId, undefined),
       viewerQueryKeys.feedTuning(viewerId),
       viewerQueryKeys.labelers(viewerId, 'search'),
       viewerQueryKeys.postInsights(viewerId, 'post-1'),

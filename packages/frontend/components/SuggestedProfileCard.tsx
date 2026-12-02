@@ -92,6 +92,7 @@ export function SuggestedProfileCard({
           name={nameLabel}
           handle={handle || undefined}
           trustScore={resolved.trustScore}
+          accountId={resolved.id}
           isFederated={resolved.isFederated}
           kind={resolved.kind}
           align="center"

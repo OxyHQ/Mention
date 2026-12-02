@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "Verifique sua conexão e tente novamente.",
+    "feedProfiles": {
+      "title": "Nenhum perfil neste feed",
+      "body": "Os perfis aparecerão aqui quando a pessoa que criou o feed os adicionar."
+    },
+    "feedTopics": {
+      "title": "Nenhum assunto neste feed",
+      "body": "Os assuntos que a pessoa que criou o feed adicionar aparecerão aqui."
+    },
+    "feedReviews": {
+      "title": "Ainda não há avaliações",
+      "body": "Já experimentou este feed? Conte o que foi útil para você.",
+      "failed": "Não foi possível carregar as avaliações",
+      "write": "Escrever uma avaliação"
+    },
+    "trending": {
+      "title": "Nenhum assunto em alta neste período",
+      "body": "Escolha outro intervalo ou volte mais tarde.",
+      "failed": "Não foi possível carregar os assuntos em alta"
+    },
+    "gifSearch": "Tente outra palavra, reação ou expressão.",
+    "podcastSearch": "Tente o nome do programa, de quem o apresenta ou uma palavra-chave mais curta.",
+    "notesToRate": "Volte quando houver mais notas prontas para a revisão da comunidade.",
+    "notesRated": "As notas que você avaliar aparecerão aqui.",
+    "notesWritten": "As notas que você enviar a partir de uma publicação aparecerão aqui.",
+    "accountsSearch": "Tente outro nome ou o nome de usuário exato.",
+    "noBlocked": "As contas que você bloquear aparecerão aqui. Você pode desbloqueá-las nesta lista.",
+    "noMuted": "As contas que você silenciar aparecerão aqui. Você pode reativá-las nesta lista.",
+    "shopSearch": "Use um termo mais curto ou limpe os filtros para ver tudo na loja.",
+    "shopProducts": "Os produtos aparecerão aqui quando a loja os adicionar.",
+    "shopCollections": "As coleções aparecerão aqui quando a loja as publicar.",
+    "shopShelf": "Os produtos aparecerão nesta coleção quando o vendedor os adicionar.",
+    "noReports": "Novas denúncias de conteúdo aparecerão aqui para revisão."
+  },
   "plus": {
+    "settings": {
+      "cancel": "Cancelar assinatura",
+      "renews": "Renova em {{date}}",
+      "canceled": "Cancelamento agendado. O Plus termina em {{date}}.",
+      "status": "O pagamento precisa de atenção.",
+      "noSubscription": "Nenhuma assinatura independente do Plus.",
+      "loadFailed": "Não foi possível carregar sua assinatura Plus.",
+      "cancelFailed": "Não foi possível cancelar sua assinatura. Tente novamente.",
+      "withdraw": "Desistir do contrato aqui",
+      "confirmWithdrawal": "Confirmar desistência",
+      "withdrawalReceived": "Desistência recebida. Confira o comprovante no seu e-mail.",
+      "withdrawalFailed": "Não foi possível enviar a desistência. Tente novamente.",
+      "firstRenewal": "Primeira renovação se assinar hoje: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -225,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "Peço à Mention que ative o Plus agora. Entendo que, se desistir em até 14 dias, pagarei pelos dias já utilizados e que perderia meu direito de desistência se o serviço fosse integralmente prestado nesse prazo.",
+      "taxInclusiveSuffix": {
+        "month": "/ mês, impostos incluídos",
+        "year": "/ ano, impostos incluídos"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -304,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Ver Mention Plus",
+    "benefitSchedule": "Agendar publicações",
+    "benefitEdit": "Editar publicações por até 24 horas",
+    "freeBenefitEdit": "Editar publicações por até 30 minutos",
+    "benefitVideo": "Enviar vídeos de até 20 minutos e 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -352,6 +411,7 @@
     "draftPreviewEdit": "Continuar a escrever",
     "draftPreviewThread": "Primeira publicação de mais {{count}} neste tópico",
     "schedule": {
+      "requiresPlus": "Para agendar publicações, é necessário ter o Mention Plus.",
       "a11y": "Agendar esta publicação",
       "now": "Agora",
       "chipA11y": "Agendada para {{time}}. Toca para alterar.",
@@ -609,6 +669,7 @@
       "title": "Editar publicação",
       "loading": "A carregar a publicação...",
       "loadFailed": "Falha ao carregar a publicação",
+      "plusEditingNotice": "Você está editando uma publicação. Salve as alterações em até 24 horas após a criação.",
       "loadForEditFailed": "Falha ao carregar a publicação para edição",
       "notFound": "Publicação não encontrada"
     },
@@ -671,6 +732,8 @@
     "expand": "Abrir o editor completo"
   },
   "post": {
+    "loadFailed": "Não foi possível carregar a publicação",
+    "notFound": "Publicação não encontrada",
     "restrictedNotice": "A moderação restringiu esta publicação. Outras pessoas não podem vê-la.",
     "threadPosition": "Publicação {{index}} de {{total}} na sequência",
     "viewConversation": "Ver conversa",
@@ -782,6 +845,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copiar detalhes do erro",
+      "exhausted": "O erro persiste. Fecha a aplicação e volta a abri-la.",
       "title": "Ups! Algo correu mal",
       "message": "Pedimos desculpa pelo incómodo. Tenta novamente.",
       "retry": "Tentar novamente"
@@ -897,9 +962,11 @@
     "processing": "A processar..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Verificado por reputação · assinante Plus"
+    },
     "editProfile": "Editar perfil",
     "followsYou": "Segue-te",
-    "movedTo": "Esta conta mudou-se para @{{handle}}",
     "tabs": {
       "posts": "Publicações",
       "replies": "Respostas",
@@ -993,8 +1060,9 @@
       "subscribe": "Notificar-me sobre novas publicações de @{{handle}}",
       "unsubscribe": "Deixar de me notificar sobre novas publicações de @{{handle}}",
       "messageInAllo": "Enviar mensagem para @{{handle}} no Allo",
-      "openOnInstance": "Abrir @{{handle}} na instância de origem",
-      "share": "Partilhar o perfil de @{{handle}}",
+      "openOnInstance": "Ver em {{domain}}",
+      "share": "Partilhar…",
+      "copyLinkFailed": "Não foi possível copiar a ligação",
       "more": "Mais opções para @{{handle}}",
       "askAlia": "Perguntar à Alia sobre @{{handle}}"
     },
@@ -1007,7 +1075,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Ainda não há vídeos"
+        "title": "Ainda não há vídeos",
+        "subtitle": "Os vídeos partilhados por esta conta aparecerão aqui."
       }
     },
     "bio": {
@@ -1019,10 +1088,12 @@
     "blockUser": "Bloquear @{{username}}",
     "blocked": "@{{username}} foi bloqueado",
     "feeds": {
-      "empty": "Ainda não há feeds"
+      "empty": "Ainda não há feeds",
+      "emptyDescription": "Os feeds publicados por esta conta aparecerão aqui."
     },
     "lists": {
-      "empty": "Ainda não há listas"
+      "empty": "Ainda não há listas",
+      "emptyDescription": "As listas públicas criadas por esta conta aparecerão aqui."
     },
     "moreOptions": "Opções para @{{username}}",
     "muteFailed": "Falha ao silenciar o utilizador",
@@ -1034,7 +1105,8 @@
     },
     "reportUser": "Denunciar",
     "starterPacks": {
-      "empty": "Ainda não há pacotes iniciais"
+      "empty": "Ainda não há pacotes iniciais",
+      "emptyDescription": "Os pacotes iniciais partilhados por esta conta aparecerão aqui."
     },
     "signInRequired": "Inicia sessão para ver o teu perfil",
     "signInRequiredDesc": "As tuas publicações, respostas e itens guardados aparecem aqui depois de iniciares sessão.",
@@ -1044,7 +1116,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "As vagas desta organização aparecerão aqui."
     },
     "experience": {
       "noOrganizations": "Nenhuma organização corresponde à busca",
@@ -1055,6 +1128,7 @@
       "emptyOwner": "Adicione os seus cargos e partilhe o seu percurso profissional.",
       "emptyVisitor": "Esta pessoa ainda não adicionou experiências.",
       "loadError": "Não foi possível carregar a experiência. Tente novamente.",
+      "loadErrorTitle": "Experiência indisponível",
       "saveError": "Não foi possível guardar as alterações. Tente novamente.",
       "deleteError": "Não foi possível eliminar esta experiência. Tente novamente.",
       "present": "Atualmente",
@@ -1158,6 +1232,7 @@
     "signOut": "Terminar sessão",
     "signOutMessage": "Tens a certeza de que queres terminar sessão?",
     "aboutMention": {
+      "legal": "Informações legais",
       "version": "Versão {{version}}",
       "build": "Compilação",
       "buildVersion": "Informação de compilação indisponível",
@@ -1316,6 +1391,11 @@
       "tagsMentions": {
         "signInRequired": "Inicia sessão para gerires etiquetas e menções",
         "signInRequiredDesc": "Controla quem te pode etiquetar ou mencionar em publicações."
+      },
+      "analytics": {
+        "section": "Estatísticas de uso",
+        "title": "Compartilhar estatísticas de uso anônimas",
+        "description": "Conta de forma anônima as visitas a perfis e os cliques em links deste dispositivo. Só são guardados totais diários, nunca quem você é. Desativado, a menos que você ative."
       }
     },
     "livePresence": {
@@ -1343,6 +1423,10 @@
       "title": "Modo de cor"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Marca de verificação dourada",
+        "description": "Mostra a tua marca de verificação por reputação a dourado enquanto tiveres Mention Plus."
+      },
       "postTextLength": {
         "default": "Predefinido",
         "more": "Mais",
@@ -1524,6 +1608,11 @@
     "liveBadge": "EM DIRETO"
   },
   "common": {
+    "copied": "Copiado",
+    "legal": {
+      "terms": "Termos de Serviço",
+      "privacy": "Política de Privacidade"
+    },
     "remove": "Remover",
     "tryAgain": "Tentar novamente",
     "loadMore": "Carregar mais",
@@ -1697,8 +1786,7 @@
   },
   "rightBar": {
     "about": "Acerca",
-    "privacy": "Privacidade",
-    "terms": "Termos",
+    "oxyTerms": "Termos da Oxy",
     "cookies": "Cookies"
   },
   "agora": {
@@ -2385,6 +2473,8 @@
     "title": "Notificações"
   },
   "poke": {
+    "action": "Dar um toque",
+    "undoAction": "Retirar o toque",
     "error": "Falha ao dar o toque",
     "undoError": "Falha ao anular o toque",
     "sent": "Toque enviado!",
@@ -2715,6 +2805,7 @@
     "collections": "Coleções",
     "search": "Pesquisar produtos na Mercaria",
     "empty": "Nenhum artigo encontrado",
+    "profileEmptyDescription": "Os produtos e as coleções adicionados por esta loja aparecerão aqui.",
     "more": "Carregar mais",
     "visitStore": "Visitar a loja na Mercaria",
     "shopUnavailable": "Esta loja está indisponível",
@@ -2839,6 +2930,8 @@
     "openClips": "Abrir clipes",
     "reel": "Vídeo",
     "upload": "Enviar vídeo",
+    "freeUploadLimits": "Envie vídeos de até 3 minutos e 720p.",
+    "plusUploadLimits": "Envie vídeos de até 20 minutos e 1080p.",
     "uploadTitle": "Título do vídeo",
     "uploadDescription": "Descrição",
     "chooseFile": "Escolher arquivo de vídeo",
@@ -3585,6 +3678,9 @@
     "placeholder": "Pesquisar no Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Ao se cadastrar, você concorda com os {{terms}} e a {{privacy}} do Mention."
+    },
     "signIn": {
       "createAccount": "Criar conta",
       "valueProp": "Siga pessoas no Mention e em todo o fediverso com uma única conta.",

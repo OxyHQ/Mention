@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import type React from 'react';
 import { useState, useCallback, useMemo } from 'react';
 import { View, TouchableOpacity } from 'react-native';
@@ -51,8 +51,8 @@ import { toast } from '@oxy.so/bloom/toast';
 import { confirmDialog } from '@/utils/alerts';
 import { SEO } from '@/components/SEO';
 import { requestSettings } from '@/components/settings/settingsRoutes';
-import { Error as ErrorDisplay } from '@/components/Error';
-import { EmptyState } from '@/components/common/EmptyState';
+import { Error as ErrorDisplay } from '@/components/Error.bloom';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
@@ -684,29 +684,31 @@ const NotificationsScreen: React.FC = () => {
   }, [activeTab, t]);
 
   const renderEmptyState = useCallback(
-    () => (
-      <EmptyState
-        title={emptyStateConfig.title}
-        subtitle={emptyStateConfig.subtitle}
-        illustration="activity"
-      />
-    ),
+    () =>
+      toElement(
+        EmptyState({
+          title: emptyStateConfig.title,
+          subtitle: emptyStateConfig.subtitle,
+          illustration: 'activity',
+        }),
+      ),
     [emptyStateConfig],
   );
 
-  const renderErrorState = () => (
-    <ErrorDisplay
-      title={t('notification.error.load', { defaultValue: 'Failed to load notifications' })}
-      message={t('notification.error.message', {
-        defaultValue: 'Unable to fetch your notifications. Please try again.',
-      })}
-      onRetry={() => {
-        refetch();
-      }}
-      hideBackButton={true}
-      style={{ flex: 1 }}
-    />
-  );
+  const renderErrorState = () =>
+    toElement(
+      ErrorDisplay({
+        title: t('notification.error.load', { defaultValue: 'Failed to load notifications' }),
+        message: t('notification.error.message', {
+          defaultValue: 'Unable to fetch your notifications. Please try again.',
+        }),
+        onRetry: () => {
+          refetch();
+        },
+        hideBackButton: true,
+        style: { flex: 1 },
+      }),
+    );
 
   const renderContent = () => {
     // Auth cold-boot: the SSO restore can take several seconds. Show a
@@ -718,16 +720,16 @@ const NotificationsScreen: React.FC = () => {
     }
 
     if (!canUsePrivateApi) {
-      return (
-        <SignInEmptyState
-          illustration="activity"
-          label={t('notification.signInRequired', {
+      return toElement(
+        SignInEmptyState({
+          illustration: 'activity',
+          label: t('notification.signInRequired', {
             defaultValue: 'Sign in to see your notifications',
-          })}
-          description={t('notification.signInRequiredDesc', {
+          }),
+          description: t('notification.signInRequiredDesc', {
             defaultValue: 'Mentions, follows, likes, and more will appear here once you sign in.',
-          })}
-        />
+          }),
+        }),
       );
     }
 

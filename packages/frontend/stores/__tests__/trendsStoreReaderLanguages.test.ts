@@ -30,7 +30,8 @@ it('does not fetch trends on startup until a surface requests them', async () =>
 
 it('retries a previous failed read when the language changes', async () => {
   (api.get as jest.Mock).mockRejectedValueOnce(new Error('offline'));
-  await useTrendsStore.getState().fetchTrends();
+  useTrendsStore.getState().startPolling();
+  await Promise.resolve();
   expect(useTrendsStore.getState().error).toBe('offline');
   useTrendsStore.getState().setReaderLanguages(['es']);
   await Promise.resolve();

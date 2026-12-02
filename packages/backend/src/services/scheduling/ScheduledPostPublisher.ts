@@ -69,7 +69,7 @@ class ScheduledPostPublisher {
       // Chains are independent of one another, so one thread failing must not
       // hold up anybody else's posts.
       const results = await Promise.allSettled(
-        orderScheduledChains(duePosts).map((chain) => this.publishChain(chain)),
+        orderScheduledChains(duePosts).map((chain) => this.publishChain(chain, now)),
       );
 
       let published = 0;
@@ -112,12 +112,12 @@ class ScheduledPostPublisher {
    * in which case the tail would be publishable — but re-deriving that costs a
    * read per post to buy at most 60 seconds, so the chain just waits.)
    */
-  private async publishChain(chain: PostRecord[]): Promise<number> {
+  private async publishChain(chain: PostRecord[], dueBy: Date): Promise<number> {
     let published = 0;
     for (const post of chain) {
       const postId = post.id;
       try {
-        const result = await postCreationService.claimAndPublishScheduledPost({ postId });
+        const result = await postCreationService.claimAndPublishScheduledPost({ postId, dueBy });
         if (result === null) {
           // Not an error: somebody else claimed it first, or it is still behind
           // a parent that has not published.
