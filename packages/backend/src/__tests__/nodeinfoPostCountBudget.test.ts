@@ -33,7 +33,7 @@ import { closePostgres, connectPostgres } from '../db/postgres';
 import { metrics } from '../utils/metrics';
 import { inArray, sql } from 'drizzle-orm';
 import { getDb } from '../db/postgres';
-import { nodeinfoStatisticsCached } from '../runtimeApp';
+import { nodeinfoStatisticsCached } from '../services/federation/nodeinfoCache';
 import { posts } from '../db/schema/posts';
 import { measureNodeinfoStatistics } from '../services/federation/nodeinfoStatistics';
 
