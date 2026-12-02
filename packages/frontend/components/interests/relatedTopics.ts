@@ -29,3 +29,10 @@ export function mergeRelatedTopics(
     .slice(0, limit)
     .map(({ topic }) => topic);
 }
+
+/** Each related-topics answer's list, empty while it loads or when it failed. */
+export function relatedAnswerLists(
+  answers: ReadonlyArray<{ data?: readonly RelatedTopic[] }>,
+): (readonly RelatedTopic[])[] {
+  return answers.map((answer) => answer.data ?? []);
+}

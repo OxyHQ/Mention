@@ -2,10 +2,12 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { TopicPicker } from '../LazyTopicPicker.web';
 import { preloadTopicPicker } from '../topicPickerLoader.web';
 
-jest.mock('../TopicPicker', () => {
+jest.mock('../TopicPicker.bloom', () => {
   const { Text } = require('react-native');
+  const { Embed } = require('@oxy.so/bloom-language/core');
   return {
-    TopicPicker: ({ query }: { query: string }) => <Text testID="topic-picker">{query}</Text>,
+    // A Bloom view: a node, which the lazy boundary draws as an element.
+    TopicPicker: ({ query }: { query: string }) => Embed(<Text testID="topic-picker">{query}</Text>),
   };
 });
 jest.mock('@/components/loading/ContentSkeleton', () => {
