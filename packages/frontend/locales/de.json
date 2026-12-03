@@ -3780,5 +3780,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Kontext von Mention",
+    "dismiss": "Schließen",
+    "sources": "Quellen",
+    "asOf": "Stand: {{date}}",
+    "donate": {
+      "heading": "Direkt an die Organisation spenden",
+      "note": "Mention verarbeitet oder verwaltet keine Spenden. Dieser Link öffnet die Spendenseite der Organisation selbst."
+    },
+    "stat": {
+      "source": "Quelle",
+      "accounts": "Offizielle Konten der Quellen",
+      "posts": "Beiträge der Quellenkonten",
+      "noPosts": "Von den Quellenkonten sind hier noch keine Beiträge verfügbar.",
+      "reports": "Neueste Berichte",
+      "reportsEmpty": "Derzeit keine Berichte anzuzeigen.",
+      "reportsError": "Berichte konnten derzeit nicht geladen werden.",
+      "unavailable": "Diese Informationen sind nicht verfügbar."
+    }
   }
 }

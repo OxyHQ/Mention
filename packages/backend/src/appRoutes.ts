@@ -60,6 +60,7 @@ import { createOxyAccountEventsRoutes } from './routes/oxyAccountEvents.routes';
 import { createOxyFileEventsRoutes } from './routes/oxyFileEvents.routes';
 import trendingRoutes from './routes/trending.routes';
 import topicsRoutes from './routes/topics.routes';
+import topicContextRoutes from './routes/topicContext.routes';
 import entityFollowRoutes from './routes/entity-follow.routes';
 import mediaRoutes from './routes/media';
 import recommendationsRoutes from './routes/recommendations';
@@ -171,6 +172,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use('/articles', optionalAuth, articlesRoutes);
   publicApi.use('/trending', trendingRoutes);
   publicApi.use('/topics', topicsRoutes);
+  publicApi.use('/topic-context', topicContextRoutes);
   publicApi.use('/federation', optionalAuth, federationApiRoutes);
   publicApi.use('/feeds', optionalAuth, customFeedsRoutes);
   publicApi.use('/recommendations', optionalAuth, recommendationsRoutes);

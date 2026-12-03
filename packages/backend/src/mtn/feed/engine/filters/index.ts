@@ -688,6 +688,21 @@ export const keywordDenylistFilter: FilterModule = {
   },
 };
 
+/**
+ * `keywordAllowlist`: keep only posts matching any of `params.keywords`; no
+ * keywords keeps everything. Not user-composable: a topic context stat's feed is
+ * its one caller (`definitions/topicStatDefinition.ts`).
+ */
+export const keywordAllowlistFilter: FilterModule = {
+  id: 'keywordAllowlist',
+  needsTextMedia: true,
+  kind: 'filter',
+  keep: (post, _ctx, params) => {
+    const keywords = Array.isArray(params.keywords) ? (params.keywords as string[]) : [];
+    return keywords.length === 0 || matchesAnyWord(post, keywords);
+  },
+};
+
 /** `languageStrict`: drop posts with no declared classification language. */
 export const languageStrictFilter: FilterModule = {
   id: 'languageStrict',
@@ -1299,6 +1314,7 @@ export const filterModules: FilterModule[] = [
   domainDenylistFilter,
   customMuteWordsFilter,
   keywordDenylistFilter,
+  keywordAllowlistFilter,
   languageStrictFilter,
   localOnlyFilter,
   federatedOnlyFilter,
