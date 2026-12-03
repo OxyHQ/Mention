@@ -14,9 +14,12 @@ import {
   arrayOverlaps,
   desc,
   eq,
+  exists,
   getTableColumns,
   gte,
+  inArray,
   lte,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
@@ -43,7 +46,9 @@ import {
 import { rankingWeight } from '../../../../utils/rankingWeight';
 import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
 import { logger } from '../../../../utils/logger';
+import { buildPreferredTopicWeights } from '../../../../services/feed/ranking/signalContext';
 import { ScoreCursor, chronoOrderBy, type ScoreCursorData } from '../../CursorBuilder';
+import { recordFeedSourceFailed } from '../../feedMetrics';
 import { discoverySafeSql, filterDiscoverable } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
 import {
@@ -155,6 +160,25 @@ function discoveryGuardsSql(ctx: FeedEngineContext): SQL {
   ) as SQL;
 }
 
+function boundedVideoConditions(ctx: FeedEngineContext): SQL {
+  return and(
+    newestVideoWindowSql(ctx),
+    FeedQueryBuilder.videoPostConditions(),
+    discoveryGuardsSql(ctx),
+  ) as SQL;
+}
+
+function excludedVideoAuthors(ctx: FeedEngineContext): SQL | undefined {
+  return authorNotInSql([
+    ...new Set([
+      ...(ctx.excludedAuthorIds ?? []),
+      ...(ctx.userBehavior?.hiddenAuthors ?? []),
+      ...(ctx.userBehavior?.mutedAuthors ?? []),
+      ...(ctx.userBehavior?.blockedAuthors ?? []),
+    ]),
+  ]);
+}
+
 /**
  * The Videos lane's chronological candidate scan, driven from `post_media`.
  *
@@ -233,13 +257,7 @@ async function selectVideoCandidatesByMediaChrono(
             db
               .select()
               .from(posts)
-              .where(
-                and(
-                  newestVideoWindowSql(ctx),
-                  FeedQueryBuilder.videoPostConditions(),
-                  discoveryGuardsSql(ctx),
-                ),
-              )
+              .where(boundedVideoConditions(ctx))
               .orderBy(...chronoOrderBy())
               .limit(cap),
           exact,
@@ -344,6 +362,78 @@ export const videosSource: SourceModule = {
     ctx.videoFilters?.relatedTo
       ? selectWatchCandidates(ctx, ctx.videoFilters.relatedTo, cap)
       : selectVideoCandidatesByMediaChrono(ctx, cap),
+};
+
+const VIDEO_AFFINITY_STATEMENT_BUDGET_MS = 750;
+
+function strongestVideoAffinities(weights: ReadonlyMap<string, number>): string[] {
+  return [...weights]
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics)
+    .map(([value]) => value);
+}
+
+/** Supplement the chronological pool with eligible videos matching established interests. */
+export const videoAffinitySource: SourceModule = {
+  id: 'videoAffinity',
+  kind: 'source',
+  userComposable: false,
+  gather: async (ctx, _params, cap) => {
+    const preferredTopics = ctx.userBehavior?.preferredTopics;
+    if (!ctx.currentUserId || ctx.videoFilters?.relatedTo || !preferredTopics?.length) return [];
+    // A small sample supplements page one. Its short result also exhausts the
+    // source in a ranked session, where the normal video source keeps paging.
+    // Stateless pages reuse the score cursor and seen state to refill the pool.
+    const sampleSize = Math.floor(Math.min(cap, ctx.pageLimit ?? cap) / 2);
+    if (sampleSize < 1) return [];
+
+    const topicWeights = buildPreferredTopicWeights(preferredTopics);
+    if (topicWeights.byName.size === 0 && topicWeights.byId.size === 0) return [];
+
+    const names = strongestVideoAffinities(topicWeights.byName);
+    const ids = strongestVideoAffinities(topicWeights.byId);
+    try {
+      const db = getDb();
+      const referenceMatch = exists(
+        db
+          .select({ postId: postClassificationTopicRefs.postId })
+          .from(postClassificationTopicRefs)
+          .where(
+            and(
+              eq(postClassificationTopicRefs.postId, posts.id),
+              or(
+                names.length ? inArray(postClassificationTopicRefs.name, names) : undefined,
+                ids.length ? inArray(postClassificationTopicRefs.topicId, ids) : undefined,
+              ),
+            ),
+          ),
+      );
+      const interestMatch = names.length
+        ? or(
+            referenceMatch,
+            arrayOverlaps(posts.classificationTopics, names),
+            arrayOverlaps(posts.hashtags, names),
+          )
+        : referenceMatch;
+      const rows = await withStatementTimeout(VIDEO_AFFINITY_STATEMENT_BUDGET_MS, (tx) =>
+        tx
+          .select()
+          .from(posts)
+          .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx), interestMatch))
+          .orderBy(...chronoOrderBy())
+          .limit(sampleSize),
+      );
+      return await assemblePostRecords(rows, db);
+    } catch (error) {
+      // The affinity pool is supplemental, including on the stateless path
+      // where a rejected source would otherwise fail the entire page.
+      recordFeedSourceFailed('videos', 'videoAffinity');
+      logger.warn('[videos] topic affinity retrieval failed; using the chronological pool', {
+        timedOut: isStatementTimeout(error),
+      });
+      return [];
+    }
+  },
 };
 
 /** `media`: ranked candidate query for media posts (wraps `buildMediaFeedQuery`). */
@@ -902,6 +992,7 @@ export const popularMediaSource: SourceModule = {
 
 export const discoverySourceModules: SourceModule[] = [
   videosSource,
+  videoAffinitySource,
   mediaSource,
   exploreSource,
   popularSource,

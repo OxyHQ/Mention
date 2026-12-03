@@ -636,6 +636,14 @@ timeout. `engine/sources/videoLanguageWindow.ts` bounds both lanes:
 
 A reader with no language predicate takes neither path.
 
+For signed-in readers with established topic interests, the Videos and Clips
+presets also sample matching candidates inside the same bounded media window.
+The sample is at most half a page, uses the ranking affinity threshold, and
+matches hashtags, classification slugs and registered topic references. The
+chronological source supplies the regular pool and keeps its continuation.
+The topic source runs once per stored ranked session, with a 750 ms statement
+budget. A failure or timeout in the topic source leaves the regular pool available.
+
 MCP feed tools accept an optional explicit `lang` tag. Their delegated Oxy client
 does not expose the owner-profile language read: without a warm viewer-language
 cache or an explicit request language, readability is unknown and language
