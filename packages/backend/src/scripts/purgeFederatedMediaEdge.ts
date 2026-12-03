@@ -5,7 +5,7 @@
  * `/media/*` Cache Rule end to end, and for an urgent removal that cannot wait.
  *
  * It names exactly the tags the proxy's responses carry, on every configured
- * zone (`CLOUDFLARE_MEDIA_PURGE_ZONES`, both API hosts by default), and calls
+ * zone (both API hosts, `config.edgePurge.mediaZones`), and calls
  * Cloudflare directly, in the call sizes the queue uses. It needs no database
  * and no queue: only the purge token.
  *
@@ -15,7 +15,8 @@
  *   DRY_RUN                   a plan unless exactly `0` or `false`: prints the tags and calls, sends nothing
  *   CONFIRM_ADMIN_MUTATION    must equal `purgeFederatedMediaEdge` for a live run
  *   CLOUDFLARE_PURGE_TOKEN    live run only (SSM `/oxy/mention/CLOUDFLARE_PURGE_TOKEN`); never printed
- *   EDGE_CACHE_PURGE_ENABLED  `true` for a live run outside production
+ *
+ * A live run needs NODE_ENV=production (the purge is off elsewhere).
  *
  *   MEDIA_EDGE_PURGE_URLS='https://files.example/a.jpg' \
  *     bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts
@@ -68,7 +69,7 @@ async function main(): Promise<void> {
   if (dryRun) return;
   if (!config.edgePurge.enabled) {
     throw new Error(
-      'The purge is off: set EDGE_CACHE_PURGE_ENABLED=true and CLOUDFLARE_PURGE_TOKEN.',
+      'The purge is off: run it with NODE_ENV=production and CLOUDFLARE_PURGE_TOKEN.',
     );
   }
   // In order, one at a time: the queue's pacing exists for bulk, and a hand run is small.

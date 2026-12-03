@@ -1,11 +1,12 @@
 import express from 'express';
 import request from 'supertest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createWebTelemetryRouter,
   normalizeWebTelemetryRoute,
 } from '../routes/webTelemetry.routes';
 import { metrics } from '../utils/metrics';
+import { logger } from '../utils/logger';
 import { recordedMetricsText } from './helpers/recordedMetrics';
 
 describe('web RUM telemetry', () => {
@@ -16,8 +17,12 @@ describe('web RUM telemetry', () => {
   beforeEach(() => {
     metrics.reset();
   });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
-  it('records bounded Core Web Vitals and runtime events without raw route ids', async () => {
+  it('records bounded browser timings without raw route ids or server slow-operation warnings', async () => {
+    const warn = vi.spyOn(logger, 'warn');
     await request(app)
       .post('/telemetry/web')
       .set('origin', 'http://localhost:8081')
@@ -48,6 +53,7 @@ describe('web RUM telemetry', () => {
     expect(output).not.toContain('507f1f77bcf86cd799439011');
     expect(output).not.toContain('alice');
     expect(output).not.toContain('secret');
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('accepts beacons from the web app on mention.earth and on the mention.org alias', async () => {

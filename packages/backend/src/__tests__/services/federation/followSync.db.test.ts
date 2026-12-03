@@ -76,7 +76,6 @@ import { actorService } from '../../../connectors/activitypub/actor.service';
 import connectorsRoutes from '../../../connectors/connectors.routes';
 import { followCursorTime } from '../../../services/federation/followSync/feed';
 import { logger } from '../../../utils/logger';
-import { parseRuntimeEnvironment } from '../../../config';
 import {
   FOLLOW_SYNC_BREAKER_MAX_PAUSE_MS,
   FOLLOW_SYNC_BREAKER_PAUSE_MS,
@@ -1113,9 +1112,9 @@ describe('the circuit breaker', () => {
     }
     expect(await held()).toBe(OVER);
 
-    config.federation.followSyncOverride = parseRuntimeEnvironment({
-      FEDERATION_FOLLOW_SYNC_OVERRIDE: String(trip()?.override),
-    }).FEDERATION_FOLLOW_SYNC_OVERRIDE;
+    // The log line names the override as `<held cursor ms>-<removals>-<follows>`.
+    const [loggedAtMs, maxRemovals, maxFollows] = String(trip()?.override).split('-').map(Number);
+    config.federation.followSyncOverride = { heldAtMs: loggedAtMs, maxRemovals, maxFollows };
     await expect(job.runOnce()).resolves.toMatchObject({ breakerTripped: false });
 
     expect(await held()).toBe(0);

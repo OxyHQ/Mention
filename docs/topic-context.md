@@ -170,15 +170,18 @@ states the figure with its source (a link) and its date every time it is opened.
 
 - `mention`: a Mention handle (`example-source`).
 - `fediverse`: a handle on another server (`user@example.org`).
-- `x`: an X handle (`@example`). **X accounts are never fetched.** Their posts
-  cannot be read here, so they are only shown as links to the account's page
-  (`url`).
+- `x`: an X handle (`@example`). **X accounts are never fetched** for a stat's
+  feed.
+
+The API serves each account as its **Mention profile handle** (an X account as
+`example@x.com`), and the screen links that profile. A configured `url`, the
+account's own page, records it for review and is never served.
 
 Only `mention` and `fediverse` accounts feed the stat's posts: the feed shows
 **only posts those accounts published**, newest first, boosts excluded, the
 usual safety filter applied, no ranking and no labelling. When a stat has no
 readable account the screen shows its header, its reports and a "no posts
-available yet" note with the links to the accounts' pages.
+available yet" note with the links to the accounts' profiles.
 
 **Reports** are official [ReliefWeb](https://reliefweb.int) RSS feeds (any
 `https` RSS feed validates; ReliefWeb's are what is configured). The server
@@ -321,7 +324,7 @@ The response types are in `packages/shared-types/src/topicContext.ts`.
 ## The Palestine topic
 
 `packages/backend/src/services/topicContext/topics/palestine.json` is the first
-topic: a one-sentence text, an attributed statement, six stats, eight sources
+topic: a short text, two attributed statements, six stats, eight sources
 and three donation links supplied and verified by Legal. It is published and
 `enabled: true`, so it is served by the deploy that carries it. It matches
 searches, hashtag pages, trends and feeds that name Gaza, the Gaza Strip,

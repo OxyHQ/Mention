@@ -93,7 +93,8 @@ const topicContent = z.strictObject({
 
 /**
  * A handle on the platform it is published on. Only `mention` and `fediverse`
- * accounts can be read here; an `x` account is shown as a link to its page.
+ * accounts can be read here. Every account is linked to its Mention profile;
+ * `url` records its own page for review and is never served.
  */
 const sourceAccount = z
   .strictObject({

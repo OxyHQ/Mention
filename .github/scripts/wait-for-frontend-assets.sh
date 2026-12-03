@@ -21,6 +21,9 @@
 #   ROUNDS (default 5), INTERVAL (default 3), TIMEOUT (default 180).
 set -uo pipefail
 
+# shellcheck source=expo-static-names.sh
+source "$(dirname "${BASH_SOURCE[0]}")/expo-static-names.sh"
+
 origin="${1:?usage: wait-for-frontend-assets.sh <origin> <index.html>}"
 document="${2:?usage: wait-for-frontend-assets.sh <origin> <index.html>}"
 key="${WEB_SHELL_ACCESS_KEY:-}"
@@ -28,7 +31,7 @@ rounds="${ROUNDS:-5}"
 interval="${INTERVAL:-3}"
 timeout="${TIMEOUT:-180}"
 
-mapfile -t names < <(grep -oE '_expo/static/[A-Za-z0-9_./~@-]+\.(js|css)' "$document" | sort -u)
+mapfile -t names < <(expo_static_names "$document" | sort -u)
 if [[ "${#names[@]}" -eq 0 ]]; then
   echo "::error::$document names no _expo/static file; nothing to wait for is not a proof."
   exit 1
@@ -42,7 +45,7 @@ fi
 serves_all() {
   local name meta
   for name in "${names[@]}"; do
-    meta="$(curl --silent --max-time 15 --max-redirs 0 "${auth[@]}" --output /dev/null \
+    meta="$(curl --globoff --silent --max-time 15 --max-redirs 0 "${auth[@]}" --output /dev/null \
       --write-out '%{http_code} %{content_type}' "$origin/$name")" || meta=""
     if [[ "$meta" != 200* || "$meta" == *text/html* ]]; then
       echo "  $name: ${meta:-no answer}"

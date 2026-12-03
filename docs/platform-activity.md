@@ -20,8 +20,7 @@ somebody's laptop" is a fact about the environment: ECS sets the container
 credentials endpoint on every task and nothing else does, which is the same
 signal the credential-free service token uses to prove what the process IS
 (oxy ADR 0026). A local checkout with AWS storage configured therefore
-publishes nothing. The shared call honours `OXY_ECOSYSTEM_ACTIVITY_ENABLED` when it is set (the
-API task does not set it; the `mention-mcp` task sets `true`): `false` silences a process, `true`
+publishes nothing. The shared call honours `OXY_ECOSYSTEM_ACTIVITY_ENABLED` when it is set (neither the API task nor the `mention-mcp` task sets it any more): `false` silences a process, `true`
 starts one outside ECS, and any other value stops the process at startup.
 
 `AWS_REGION` supplies the process location. Publication authenticates with the

@@ -11,7 +11,7 @@ fail() { echo "FAIL: $1" >&2; exit 1; }
 site="$work/site"
 mkdir -p "$site/_expo/static/js/web" "$site/_expo/static/css"
 cat >"$work/index.html" <<'HTML'
-<html><link href="/_expo/static/css/global-aaaa.css"><script src="/_expo/static/js/web/__common-bbbb.js"></script><script src="/_expo/static/js/web/entry-cccc.js"></script></html>
+<html><link href="/_expo/static/css/global-aaaa.css"><script src="/_expo/static/js/web/__common-bbbb.js"></script><script src="/_expo/static/js/web/entry-cccc.js"></script><script src="/_expo/static/js/web/[name]-dddd.js"></script></html>
 HTML
 echo "body{}" >"$site/_expo/static/css/global-aaaa.css"
 echo "common" >"$site/_expo/static/js/web/__common-bbbb.js"
@@ -28,8 +28,14 @@ if TIMEOUT=2 bash "$script" "http://127.0.0.1:$port" "$work/index.html" >/dev/nu
   fail "passed while a named chunk was missing"
 fi
 
-# All present: passes after the required streak.
+# Only a route chunk is missing: its name is waited for like any other.
 echo "entry" >"$site/_expo/static/js/web/entry-cccc.js"
+if TIMEOUT=2 bash "$script" "http://127.0.0.1:$port" "$work/index.html" >/dev/null 2>&1; then
+  fail "passed while a named route chunk was missing"
+fi
+
+# All present: passes after the required streak.
+echo "route" >"$site/_expo/static/js/web/[name]-dddd.js"
 TIMEOUT=10 bash "$script" "http://127.0.0.1:$port" "$work/index.html" >/dev/null || fail "did not pass once every chunk was served"
 
 # A chunk that answers HTML (the SPA fallback of a location still on the

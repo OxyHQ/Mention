@@ -87,7 +87,7 @@ export function buildFfmpegArgs(inputPath: string): string[] {
 /** Result of a poster extraction attempt. */
 export type PosterResult =
   | { ok: true; jpeg: Buffer }
-  | { ok: false; reason: 'no-frame' | 'timeout' | 'output-too-large' | 'spawn-failed' };
+  | { ok: false; reason: 'no-frame' | 'timeout' | 'output-too-large' | 'spawn-failed' | 'aborted' };
 
 /**
  * Run ffmpeg on a local temp file holding `videoPrefix` and return one JPEG
@@ -98,15 +98,20 @@ export type PosterResult =
  * invocation auditable/testable (the test asserts `-protocol_whitelist file`
  * and the arg-array shape, and that no network URL is ever passed to ffmpeg).
  */
-export async function extractPosterFrame(videoPrefix: Buffer): Promise<PosterResult> {
+export async function extractPosterFrame(
+  videoPrefix: Buffer,
+  signal?: AbortSignal,
+): Promise<PosterResult> {
+  signal?.throwIfAborted();
   // Per-extraction directory so concurrent requests never collide and cleanup
   // is a single recursive remove regardless of what ffmpeg may write.
   const dir = await mkdtemp(join(tmpdir(), TEMP_DIR_PREFIX));
   const inputPath = join(dir, `${randomBytes(TEMP_NAME_RANDOM_BYTES).toString('hex')}.bin`);
 
   try {
-    await writeFile(inputPath, videoPrefix);
-    return await runFfmpeg(inputPath);
+    await writeFile(inputPath, videoPrefix, { signal });
+    signal?.throwIfAborted();
+    return await runFfmpeg(inputPath, signal);
   } finally {
     // Always remove the temp directory and its contents. `force` swallows a
     // missing-path race; failure to clean up is logged, never thrown.
@@ -119,7 +124,7 @@ export async function extractPosterFrame(videoPrefix: Buffer): Promise<PosterRes
 }
 
 /** Spawn ffmpeg against the local file and collect a bounded JPEG from stdout. */
-function runFfmpeg(inputPath: string): Promise<PosterResult> {
+function runFfmpeg(inputPath: string, signal?: AbortSignal): Promise<PosterResult> {
   return new Promise<PosterResult>((resolve) => {
     const args = buildFfmpegArgs(inputPath);
 
@@ -144,7 +149,12 @@ function runFfmpeg(inputPath: string): Promise<PosterResult> {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
       resolve(result);
+    };
+    const abort = () => {
+      if (!child.killed) child.kill('SIGKILL');
+      settle({ ok: false, reason: 'aborted' });
     };
 
     // Hard wall-clock ceiling: SIGKILL a stuck/oversized decode.
@@ -153,6 +163,7 @@ function runFfmpeg(inputPath: string): Promise<PosterResult> {
       logger.warn('[VideoPoster] ffmpeg timed out', { timeoutMs: FFMPEG_TIMEOUT_MS });
       settle({ ok: false, reason: 'timeout' });
     }, FFMPEG_TIMEOUT_MS);
+    signal?.addEventListener('abort', abort, { once: true });
 
     child.on('error', (error: Error) => {
       logger.warn('[VideoPoster] ffmpeg process error', { reason: error.message });
@@ -168,6 +179,7 @@ function runFfmpeg(inputPath: string): Promise<PosterResult> {
     }
 
     stdout.on('data', (chunk: Buffer) => {
+      if (settled) return;
       outputBytes += chunk.length;
       if (outputBytes > MAX_OUTPUT_BYTES) {
         if (!child.killed) child.kill('SIGKILL');

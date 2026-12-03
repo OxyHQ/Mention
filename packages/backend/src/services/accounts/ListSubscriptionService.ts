@@ -13,11 +13,11 @@
  *     subscribes to, for merging into the main feed's author candidate set.
  */
 
-import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, sql } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { accountListMembers, accountLists } from '../../db/schema/lists';
 import { entityFollows } from '../../db/schema/engagement';
-import { canViewList } from './listAccess';
+import { canViewListCondition } from './listAccess';
 import { logger } from '../../utils/logger';
 
 /** `entity_follows.entity_type` value for list subscriptions. */
@@ -86,9 +86,8 @@ export class ListSubscriptionService {
 
   /**
    * Resolve the deduplicated set of member oxyUserIds across all lists the given
-   * user subscribes to. Three batched queries (no N+1), and both the number of
-   * lists and the number of resolved authors are capped, logging when either
-   * bound truncates the result.
+   * user subscribes to. Both the number of lists and the number of resolved
+   * authors are capped, with a warning when either bound truncates the result.
    *
    * Re-checks list visibility per row rather than trusting the subscription. The
    * write path gates a new subscription, but a subscription outlives the state
@@ -100,57 +99,45 @@ export class ListSubscriptionService {
    * @returns deduplicated member oxyUserIds (empty on no subscriptions)
    */
   async getSubscribedListMemberIds(userId: string): Promise<string[]> {
-    const db = getDb();
+    // Take the oldest subscriptions before checking list access, so a deleted
+    // or newly private list within the cap is not replaced by a newer one.
+    // Reading access and membership in the same statement also gives them one
+    // Postgres snapshot. The extra row at each limit detects truncation.
+    const [result] = await getDb().execute<{ truncatedLists: boolean; memberIds: string[] }>(sql`
+      with subscriptions (list_id, subscribed_at, follow_id) as (
+        select ${entityFollows.entityId}, ${entityFollows.createdAt}, ${entityFollows.id}
+        from ${entityFollows}
+        where ${and(eq(entityFollows.userId, userId), eq(entityFollows.entityType, LIST_ENTITY_TYPE))}
+        order by ${entityFollows.createdAt}, ${entityFollows.id}
+        limit ${MAX_SUBSCRIBED_LISTS_FOR_FEED + 1}
+      )
+      select exists (
+        select 1 from subscriptions offset ${MAX_SUBSCRIBED_LISTS_FOR_FEED}
+      ) as "truncatedLists",
+      array(
+        select distinct ${accountListMembers.oxyUserId}
+        from (
+          select list_id from subscriptions
+          order by subscribed_at, follow_id
+          limit ${MAX_SUBSCRIBED_LISTS_FOR_FEED}
+        ) as selected_lists
+        join ${accountLists} on ${accountLists.id} = selected_lists.list_id
+        join ${accountListMembers} on ${accountListMembers.listId} = ${accountLists.id}
+        where ${canViewListCondition(userId)}
+        order by ${accountListMembers.oxyUserId}
+        limit ${MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED + 1}
+      ) as "memberIds"
+    `);
 
-    // Ordered so truncation is deterministic: the OLDEST subscriptions are the
-    // ones that survive the cap. An unordered scan would make a truncated feed
-    // differ run to run.
-    const subscriptions = await db
-      .select({ entityId: entityFollows.entityId })
-      .from(entityFollows)
-      .where(and(eq(entityFollows.userId, userId), eq(entityFollows.entityType, LIST_ENTITY_TYPE)))
-      .orderBy(asc(entityFollows.createdAt), asc(entityFollows.id))
-      .limit(MAX_SUBSCRIBED_LISTS_FOR_FEED + 1);
-
-    if (subscriptions.length === 0) return [];
-
-    if (subscriptions.length > MAX_SUBSCRIBED_LISTS_FOR_FEED) {
+    if (result.truncatedLists) {
       logger.warn('[ListSubscriptionService] Subscribed-list count exceeds cap; truncating', {
         userId,
-        subscribedLists: subscriptions.length,
+        subscribedLists: MAX_SUBSCRIBED_LISTS_FOR_FEED + 1,
         cap: MAX_SUBSCRIBED_LISTS_FOR_FEED,
       });
     }
 
-    const listIds = subscriptions
-      .slice(0, MAX_SUBSCRIBED_LISTS_FOR_FEED)
-      .map((row) => row.entityId);
-
-    const lists = await db
-      .select({
-        id: accountLists.id,
-        isPublic: accountLists.isPublic,
-        ownerOxyUserId: accountLists.ownerOxyUserId,
-      })
-      .from(accountLists)
-      .where(inArray(accountLists.id, listIds));
-
-    const visibleListIds = lists.filter((list) => canViewList(list, userId)).map((list) => list.id);
-    if (visibleListIds.length === 0) return [];
-
-    // DISTINCT in the database rather than a `Set` in JS, so the cap is a real
-    // work bound rather than a bound applied after everything was already read.
-    // Ordered by member id purely so a truncated result is REPRODUCIBLE — which
-    // one of two members survives the cap is arbitrary either way, but it must
-    // not change between two identical requests.
-    const members = await db
-      .selectDistinct({ oxyUserId: accountListMembers.oxyUserId })
-      .from(accountListMembers)
-      .where(inArray(accountListMembers.listId, visibleListIds))
-      .orderBy(asc(accountListMembers.oxyUserId))
-      .limit(MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED + 1);
-
-    if (members.length > MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED) {
+    if (result.memberIds.length > MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED) {
       logger.warn(
         '[ListSubscriptionService] Subscribed-list author count exceeds cap; truncating',
         {
@@ -158,10 +145,10 @@ export class ListSubscriptionService {
           cap: MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED,
         },
       );
-      return members.slice(0, MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED).map((row) => row.oxyUserId);
+      return result.memberIds.slice(0, MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED);
     }
 
-    return members.map((row) => row.oxyUserId);
+    return result.memberIds;
   }
 }
 

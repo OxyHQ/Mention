@@ -304,9 +304,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "भुगतान खोलें"
     },
-    "planFree": "मुफ़्त",
-    "selectorLabel": "प्लान चुनें",
-    "freeSubtitle": "बातचीत में शामिल होने के लिए आपको जो कुछ चाहिए।",
     "freeBenefitSocial": "पूरे फ़ेडिवर्स में पोस्ट करें, फ़ॉलो करें और बात करें",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Oxy One देखें",
@@ -363,7 +360,6 @@
     "viewPlan": "Mention Plus देखें",
     "benefitSchedule": "पोस्ट शेड्यूल करें",
     "benefitEdit": "24 घंटे के भीतर पोस्ट संपादित करें",
-    "freeBenefitEdit": "30 मिनट के भीतर पोस्ट संपादित करें",
     "benefitVideo": "20 मिनट और 1080p तक के वीडियो अपलोड करें",
     "benefitInsights": "पोस्ट और दर्शकों के उन्नत आँकड़े"
   },

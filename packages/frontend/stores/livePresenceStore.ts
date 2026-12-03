@@ -1,4 +1,12 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import {
+  LivePresenceStore$addReader,
+  LivePresenceStore$removeReader,
+  LivePresenceStore$reset,
+  LivePresenceStore$roomId,
+  LivePresenceStore$setRooms,
+  LivePresenceStore$$shared as store,
+} from '@/Sources/MentionLive/LivePresenceStore.bloom';
 
 /**
  * Who is live in a Syra room right now, keyed by Oxy user id.
@@ -17,28 +25,40 @@ import { useCallback, useSyncExternalStore } from 'react';
  *
  * Per-viewer state: `AccountSwitchReset` calls {@link resetLivePresence} on
  * every identity change, and the poller re-keys its query by viewer id.
+ *
+ * The state and its rules (which rows count, change-only writes, demand)
+ * live in `Sources/MentionLive/LivePresenceStore.bloom`, which `.bloom`
+ * readers and Android read directly. This file keeps the TS API and the
+ * per-key notification React needs: the store tells its readers that `rooms`
+ * changed, and this diffs it so only the users whose room changed re-render.
  */
 
 type Listener = () => void;
 
-let roomByUser = new Map<string, string>();
 const keyListeners = new Map<string, Set<Listener>>();
-let subscriberCount = 0;
-const demandListeners = new Set<Listener>();
+let lastRooms: Readonly<Record<string, string>> = store.rooms;
+
+store.$subscribe(['rooms'], () => {
+  const previous = lastRooms;
+  const next = store.rooms;
+  lastRooms = next;
+  const changed: string[] = [];
+  for (const userId of Object.keys(next)) {
+    if (previous[userId] !== next[userId]) changed.push(userId);
+  }
+  for (const userId of Object.keys(previous)) {
+    if (!Object.hasOwn(next, userId)) changed.push(userId);
+  }
+  for (const userId of changed) {
+    const listeners = keyListeners.get(userId);
+    if (!listeners) continue;
+    for (const listener of Array.from(listeners)) listener();
+  }
+});
 
 export interface LiveUserEntryLike {
   userId?: string | null;
   roomId?: string | null;
-}
-
-function notifyKey(userId: string): void {
-  const listeners = keyListeners.get(userId);
-  if (!listeners) return;
-  for (const listener of Array.from(listeners)) listener();
-}
-
-function notifyDemand(): void {
-  for (const listener of Array.from(demandListeners)) listener();
 }
 
 /**
@@ -46,31 +66,23 @@ function notifyDemand(): void {
  * changed (went live, went offline, or moved rooms).
  */
 export function setLivePresence(entries: readonly LiveUserEntryLike[] | undefined): void {
-  const next = new Map<string, string>();
-  for (const entry of entries ?? []) {
-    if (entry.userId && entry.roomId) next.set(entry.userId, entry.roomId);
-  }
-
-  const changed: string[] = [];
-  for (const [userId, roomId] of next) {
-    if (roomByUser.get(userId) !== roomId) changed.push(userId);
-  }
-  for (const userId of roomByUser.keys()) {
-    if (!next.has(userId)) changed.push(userId);
-  }
-
-  roomByUser = next;
-  for (const userId of changed) notifyKey(userId);
+  LivePresenceStore$setRooms(
+    store,
+    (entries ?? []).map((entry) => ({
+      userId: entry.userId ?? undefined,
+      roomId: entry.roomId ?? undefined,
+    })),
+  );
 }
 
 /** Drop every live entry (account switch / sign-out). */
 export function resetLivePresence(): void {
-  setLivePresence(undefined);
+  LivePresenceStore$reset(store);
 }
 
 /** Non-reactive read, for callers outside React. */
 export function getLiveRoomId(userId: string | undefined): string | undefined {
-  return userId ? roomByUser.get(userId) : undefined;
+  return userId ? LivePresenceStore$roomId(store, userId) : undefined;
 }
 
 function subscribeToUser(userId: string, listener: Listener): () => void {
@@ -80,15 +92,13 @@ function subscribeToUser(userId: string, listener: Listener): () => void {
     keyListeners.set(userId, listeners);
   }
   listeners.add(listener);
-  subscriberCount += 1;
-  if (subscriberCount === 1) notifyDemand();
+  LivePresenceStore$addReader(store);
 
   return () => {
     const current = keyListeners.get(userId);
     if (current?.delete(listener)) {
       if (current.size === 0) keyListeners.delete(userId);
-      subscriberCount -= 1;
-      if (subscriberCount === 0) notifyDemand();
+      LivePresenceStore$removeReader(store);
     }
   };
 }
@@ -117,14 +127,9 @@ export function useLiveUser(userId: string | undefined): LiveUserState {
   return { isLive: roomId !== undefined, roomId };
 }
 
-function subscribeToDemand(listener: Listener): () => void {
-  demandListeners.add(listener);
-  return () => {
-    demandListeners.delete(listener);
-  };
-}
+const subscribeToDemand = (listener: Listener) => store.$subscribe(['hasDemand'], listener);
 
-const getHasDemand = () => subscriberCount > 0;
+const getHasDemand = () => store.hasDemand;
 
 /**
  * Whether any mounted component is reading live presence. The poller only runs

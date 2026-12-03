@@ -116,20 +116,25 @@ and grants are still managed by Oxy.
 
 ### Billing and tax setup
 
-| Mention backend setting       | Requirement                                                                                   |
-| ----------------------------- | --------------------------------------------------------------------------------------------- |
-| `BOOST_PEABLE_MERCHANT_ID`    | Peable's Oxy first-party merchant ID bound to Mention's workload in the selected environment. |
-| `BOOST_PEABLE_WEBHOOK_SECRET` | Peable signing secret for `POST /webhooks/peable/boost`.                                      |
-| `BOOST_PEABLE_MODE`           | `test` or `live`, matching the bound merchant, service workload and embedded session.         |
-| `BOOST_PEABLE_RETURN_URL`     | Approved HTTPS Mention return URL.                                                            |
-| `BOOST_PEABLE_TAX_CODE`       | Approved Peable tax code and active tax registration for tax-inclusive EUR Boost pricing.     |
-| `BOOST_TERMS_VERSION`         | Version of the published Boost terms accepted by the payer.                                   |
+The approved values are constants in `fixedEnvironment`
+(`packages/backend/src/config/index.ts`), absent until the merchant is approved.
+The webhook signing secret is the one backend variable: it comes from SSM, so its
+parameter is written first and then bound in both backend deploy workflows.
+
+| Setting                       | Where    | Requirement                                                                                   |
+| ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `BOOST_PEABLE_MERCHANT_ID`    | constant | Peable's Oxy first-party merchant ID bound to Mention's workload in the selected environment. |
+| `BOOST_PEABLE_WEBHOOK_SECRET` | secret   | Peable signing secret for `POST /webhooks/peable/boost`.                                      |
+| `BOOST_PEABLE_MODE`           | constant | `test` or `live`, matching the bound merchant, service workload and embedded session.         |
+| `BOOST_PEABLE_RETURN_URL`     | constant | Approved HTTPS Mention return URL.                                                            |
+| `BOOST_PEABLE_TAX_CODE`       | constant | Approved Peable tax code and active tax registration for tax-inclusive EUR Boost pricing.     |
+| `BOOST_TERMS_VERSION`         | constant | Version of the published Boost terms accepted by the payer.                                   |
 
 No merchant API key is configured in Mention. Oxy must declare Peable write authority
 for this workload, and Peable must bind the app and environment to the verified
 first-party merchant. Missing settings or binding return `503 payment_unavailable`.
 Validate creation, settlement, recovery, refunds and tax reporting in Peable test mode.
-Before a production enable, bind the settings into the backend deployment and
+Before a production enable, commit the settings, bind the webhook secret and
 verify the credit issuer and consumer withdrawal email acknowledgement. For FairCoin,
 Treasury also needs a verified repayment and tax-reversal procedure. FairCoin refunds
 remain in manual review.

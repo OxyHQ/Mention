@@ -33,6 +33,7 @@ import {
   isMutedSubject,
 } from '../services/moderation/safety/muteWordMatcher';
 import { loadFollowedAuthorIds } from '../services/feed/viewerFollowGraph';
+import { resolveViewerPrivacyAndGraph } from '../utils/privacyHelpers';
 import { searchRateLimiter } from '../middleware/security';
 
 const router = express.Router();
@@ -478,23 +479,32 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // `post.metadata?.hashtags`, which `includeFullMetadata: false` would drop
       // entirely, silently disabling muted-hashtag filtering in search.
       const scopedOxyClient = createScopedOxyClient(req);
-      // Only `hydrate` reads the follow graph (for an `exclude-following` rule),
-      // so it loads beside the first search page rather than ahead of it.
-      // `loadFollowedAuthorIds` is fail-soft; the guard only keeps a request that
-      // fails before `hydrate` from leaving a rejection unhandled.
-      const followedAuthors = compiledMuteWords?.needsFollowState
-        ? loadFollowedAuthorIds(currentUserId, scopedOxyClient)
-        : Promise.resolve(NO_FOLLOWED_AUTHORS);
-      followedAuthors.catch(() => undefined);
+      // Start on the first non-empty batch, and reuse the same authoritative
+      // viewer context across follow-up batches and the mute-word filter.
+      let viewerRelations: ReturnType<typeof resolveViewerPrivacyAndGraph> | undefined;
+      const loadViewerRelations = () => {
+        viewerRelations ??= resolveViewerPrivacyAndGraph(currentUserId, scopedOxyClient);
+        return viewerRelations;
+      };
+      let followedAuthors: Promise<ReadonlySet<string>> | undefined;
       const hydrate = async (rows: SearchRow[]) => {
+        if (rows.length === 0) return [];
+        if (compiledMuteWords?.needsFollowState) {
+          followedAuthors ??= loadFollowedAuthorIds(
+            currentUserId,
+            scopedOxyClient,
+            loadViewerRelations().then((context) => context?.viewerGraph.followingIds ?? []),
+          );
+        }
         const [hydrated, followedAuthorIds] = await Promise.all([
           postHydrationService.hydratePosts(rows, {
             ...hydrationOptionsFor(req, scopedOxyClient),
+            loadViewerRelations,
             maxDepth: 1,
             includeLinkMetadata: true,
             includeFullArticleBody: false,
           }),
-          followedAuthors,
+          followedAuthors ?? NO_FOLLOWED_AUTHORS,
         ]);
         // Muted words are matched on the HYDRATED post — the rendition and
         // canonical hashtags the viewer would actually be shown — which is

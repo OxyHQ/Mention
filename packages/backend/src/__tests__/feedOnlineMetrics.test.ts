@@ -26,6 +26,14 @@ import { PostVisibility } from '@mention/shared-types';
  * and none of them decides a metric label.
  */
 
+// The rollout mode is a constant in production (`shadow`); these suites drive the
+// other two modes through the config's one reader of it.
+const rollout = vi.hoisted(() => ({ mode: 'shadow' as 'shadow' | 'experiment' | 'enforce' }));
+vi.mock('../config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../config')>()),
+  getDiscoveryGateRolloutMode: () => rollout.mode,
+}));
+
 vi.mock('../services/engagement/feedViewCounter', () => ({
   // A counted view resolves to the post's new total (null when it did not count).
   recordDedupedView: vi.fn(async () => 1),
@@ -190,10 +198,8 @@ describe('feedMetrics helpers', () => {
 });
 
 describe('discovery-gate A/B bucketing', () => {
-  const original = process.env.DISCOVERY_GATE_ROLLOUT;
   afterEach(() => {
-    if (original === undefined) delete process.env.DISCOVERY_GATE_ROLLOUT;
-    else process.env.DISCOVERY_GATE_ROLLOUT = original;
+    rollout.mode = 'shadow';
   });
 
   it('is deterministic and stable per user id', () => {
@@ -215,11 +221,11 @@ describe('discovery-gate A/B bucketing', () => {
   });
 
   it('is gated by the env flag and requires a user id', () => {
-    delete process.env.DISCOVERY_GATE_ROLLOUT;
+    rollout.mode = 'shadow';
     expect(isDiscoveryGateExperimentEnabled()).toBe(false);
     expect(resolveDiscoveryGateBucket('u1')).toBeUndefined();
 
-    process.env.DISCOVERY_GATE_ROLLOUT = 'experiment';
+    rollout.mode = 'experiment';
     expect(isDiscoveryGateExperimentEnabled()).toBe(true);
     expect(resolveDiscoveryGateBucket(undefined)).toBeUndefined();
     expect(resolveDiscoveryGateBucket('u1')).toBe(bucketForDiscoveryGate('u1'));

@@ -6,6 +6,7 @@ import type {
   OxyClient,
   ViewerGraphContext,
   ViewerPrivacyContext,
+  ViewerRelationsContext,
 } from '../../../utils/privacyHelpers';
 import type { DEFAULT_PRIVACY } from '../../engagement/engagementCountPrivacy';
 import type { OperatedAccountReader } from '../../accounts/publishAsAccount';
@@ -114,6 +115,8 @@ export interface HydrationOptions {
    * (the feed always threads both) so the graph is applied atomically.
    */
   viewerGraph?: ViewerGraphContext;
+  /** Request-scoped lookup shared by callers that hydrate several batches. */
+  loadViewerRelations?: () => Promise<ViewerRelationsContext | undefined>;
   /**
    * The viewer's already-resolved Oxy privacy lists, threaded from the feed
    * controller's `UserPrivacyManager.loadPrivacyState`. Exactly the same

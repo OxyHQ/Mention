@@ -9,9 +9,9 @@
  *   OXY_API_URL                  — Central Oxy OAuth authority (default: https://api.oxy.so)
  *   AWS workload credentials    — Registered process role (ECS or assumed-role provider)
  *   MCP_PORT                     — Listen port (default: 3100)
- *   MCP_ALLOWED_ORIGINS          — CORS allowlist (comma-separated)
- *   MCP_MAX_REQUEST_BODY_BYTES   — Max JSON body size (default: 1048576)
- *   MCP_MAX_SESSIONS             — Max open legacy SSE sessions per task (default: 1000)
+ *
+ * Production sets none of these but NODE_ENV; the limits and the CORS allowlist
+ * are constants in `lib/config.ts`.
  */
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';

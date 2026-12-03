@@ -1,10 +1,10 @@
 /**
- * `FEED_ENGAGEMENT_RANKS` is switched per lane (`db/posts/engagementRankScan.ts`).
+ * The engagement-rank side table is switched per lane (`db/posts/engagementRankScan.ts`).
  *
  * Measured on production on 2026-11-30 (#2119): `popular` and `popularMedia`
  * returned identical pages and got much faster on the side table, while
  * `popularVideos` was identical but slower on some pages, and the trending lane
- * and `topReplies` were not measured there. So the flag turns the side table on
+ * and `topReplies` were not measured there. So the side table is on
  * for those two lanes only. Every other lane keeps the single query until it is
  * shown to be no slower; adding one changes this test on purpose.
  */
@@ -17,7 +17,6 @@ import {
   setEngagementRankTableLanesForTests,
 } from '../../db/posts/engagementRankScan';
 
-const FLAG = 'FEED_ENGAGEMENT_RANKS';
 const ALL_LANES: EngagementRankLane[] = [
   'popular',
   'popularMedia',
@@ -25,16 +24,9 @@ const ALL_LANES: EngagementRankLane[] = [
   'trending',
   'topReplies',
 ];
-const previous = process.env[FLAG];
-
-function setFlag(value: string | undefined): void {
-  if (value === undefined) delete process.env[FLAG];
-  else process.env[FLAG] = value;
-}
 
 afterEach(() => {
   setEngagementRankTableLanesForTests(null);
-  setFlag(previous);
 });
 
 describe('the side table is read per lane', () => {
@@ -42,24 +34,14 @@ describe('the side table is read per lane', () => {
     expect([...ENGAGEMENT_RANK_TABLE_LANES].sort()).toEqual(['popular', 'popularMedia']);
   });
 
-  it('flag on: only those lanes read it', () => {
-    setFlag('on');
+  it('only those lanes read it', () => {
     expect(ALL_LANES.filter(readsEngagementRankTable)).toEqual(['popular', 'popularMedia']);
   });
 
-  it.each([undefined, 'off', 'false', '0'])('flag %s: no lane reads it', (value) => {
-    setFlag(value);
-    expect(ALL_LANES.filter(readsEngagementRankTable)).toEqual([]);
-  });
-
-  it('the test seam widens the lanes, and only while the flag is on', () => {
+  it('the test seam widens, or empties, the lanes', () => {
     setEngagementRankTableLanesForTests(ALL_LANES);
-    setFlag('on');
     expect(ALL_LANES.filter(readsEngagementRankTable)).toEqual(ALL_LANES);
-    setFlag('off');
+    setEngagementRankTableLanesForTests([]);
     expect(ALL_LANES.filter(readsEngagementRankTable)).toEqual([]);
-    setEngagementRankTableLanesForTests(null);
-    setFlag('on');
-    expect(ALL_LANES.filter(readsEngagementRankTable)).toEqual(['popular', 'popularMedia']);
   });
 });

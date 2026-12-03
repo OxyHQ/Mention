@@ -64,15 +64,24 @@ async function delivery(host: string, { coverBody = true } = {}): Promise<Delive
   return { headers: { ...headers, 'User-Agent': 'Mastodon/4.4.0' }, body: ACTIVITY };
 }
 
-type Mode = 'off' | 'report' | 'enforce' | undefined;
+type Mode = 'off' | 'report' | 'enforce';
 
 /** The real actor router under one switch value, with that load's metrics registry. */
 async function load(mode: Mode) {
   vi.resetModules();
-  vi.stubEnv('FEDERATION_SIGNATURE_POLICY', mode ?? '');
+  vi.doMock('../../../config', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../../config')>();
+    return {
+      ...actual,
+      config: {
+        ...actual.config,
+        federation: { ...actual.config.federation, signaturePolicy: mode },
+      },
+    };
+  });
   const { actorRouter } = await import('../../../connectors/activitypub/routes/engine.routes');
   const { metrics } = await import('../../../utils/metrics');
-  vi.unstubAllEnvs();
+  vi.doUnmock('../../../config');
 
   const app = express();
   // As `app.ts` does: the bytes a digest covers are kept beside the parsed body.
@@ -129,7 +138,7 @@ describe('FEDERATION_SIGNATURE_POLICY at the inbox', () => {
     };
 
     const off = await verdicts('off');
-    const report = await verdicts(undefined);
+    const report = await verdicts('report');
 
     expect(off.statuses).toEqual({
       compliant: 202,
@@ -324,15 +333,12 @@ describe('signature evaluation counts', () => {
 });
 
 describe('FEDERATION_SIGNATURE_POLICY', () => {
-  it('is report unless set, and takes only its three values', async () => {
+  it('is a constant, and production runs it at report', async () => {
     const { parseRuntimeEnvironment } = await import('../../../config');
-    const parse = (value?: string) =>
-      parseRuntimeEnvironment({ FEDERATION_SIGNATURE_POLICY: value }).FEDERATION_SIGNATURE_POLICY;
-
-    expect(parse()).toBe('report');
-    expect(parse('  ')).toBe('report');
-    expect(parse('off')).toBe('off');
-    expect(parse('enforce')).toBe('enforce');
-    expect(() => parse('shadow')).toThrow('FEDERATION_SIGNATURE_POLICY');
+    expect(parseRuntimeEnvironment({}).FEDERATION_SIGNATURE_POLICY).toBe('report');
+    expect(
+      parseRuntimeEnvironment({ FEDERATION_SIGNATURE_POLICY: 'enforce' })
+        .FEDERATION_SIGNATURE_POLICY,
+    ).toBe('report');
   });
 });
