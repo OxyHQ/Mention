@@ -42,8 +42,6 @@ public struct AvatarIdentitySummaryFederation: Codable {
 }
 
 public struct HydratedPost: Codable, Identifiable {
-    public var paidPromotion: PaidPromotion? = none
-    public var promotionBalance: PromotionBalance? = none
     public var originalPost: HydratedPostSummary? = none // null on the wire
     public var quotedPost: HydratedPostSummary? = none // null on the wire
   /// A quote's subject cannot be shown. Reveals no target identity or reason.
@@ -54,6 +52,8 @@ public struct HydratedPost: Codable, Identifiable {
     public var repost: HydratedRepostContext? = none // null on the wire
     public var boost: HydratedRepostContext? = none // null on the wire
     public var context: PostFeedContext? = none
+    public var paidPromotion: PaidPromotion? = none
+    public var promotionBalance: PromotionBalance? = none
     public var id: String
     public var content: PostContent
     public var attachments: PostAttachmentBundle
@@ -111,6 +111,8 @@ public struct HydratedPost: Codable, Identifiable {
 }
 
 public struct HydratedPostSummary: Codable, Identifiable {
+    public var paidPromotion: PaidPromotion? = none
+    public var promotionBalance: PromotionBalance? = none
     public var id: String
     public var content: PostContent
     public var attachments: PostAttachmentBundle
@@ -348,17 +350,6 @@ public struct PrivateMentionConversation: Codable {
     public var latestPost: HydratedPost
 }
 
-public struct PaidPromotion: Codable {
-    public var adId: String
-    public var payer: PaidPromotionPayer
-    public var isDonation: Bool
-}
-
-public struct PromotionBalance: Codable {
-    public var currency: String
-    public var amount: Double
-}
-
 public struct HydratedRepostContext: Codable {
   /// The boosted original. `null` ONLY when the original is genuinely gone
   /// (deleted or never imported) — paired with `unavailable: true`. A boost has an
@@ -379,6 +370,19 @@ public struct PostFeedContext: Codable {
     public var position: Int? = none
     public var parentThreadId: String? = none
     public var isThreadParent: Bool? = none
+}
+
+/// Present on a post a Boost is funding; `promotionBalance` is the money backing it.
+public struct PaidPromotion: Codable {
+    public var adId: String
+  /// Absent only when the account cannot be named right now.
+    public var payer: PaidPromotionPayer? = none
+    public var isDonation: Bool
+}
+
+public struct PromotionBalance: Codable {
+    public var currency: String
+    public var amount: Double
 }
 
 public struct PostContent: Codable {
