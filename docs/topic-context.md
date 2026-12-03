@@ -302,7 +302,7 @@ The response types are in `packages/shared-types/src/topicContext.ts`.
 topic: the text, six stats, eight sources and three donation links supplied and
 verified by Legal. It is published and `enabled: true`, so it is served by the
 deploy that carries it. It matches searches, hashtag pages, trends and feeds that
-name Gaza, the Gaza Strip, Palestine, the West Bank or Rafah (in Spanish or
-English) or use #Gaza, #Palestina, #Palestine or #FreePalestine, and never a
-country, people or religion on its own. See [its notes](./topic-context/README.md)
+name Gaza, the Gaza Strip, Palestine, the West Bank, Rafah or Israel (in Spanish
+or English) or use #Gaza, #Palestina, #Palestine, #FreePalestine or #Israel, and
+never a religious or ethnic term on its own. See [its notes](./topic-context/README.md)
 for what it contains and Legal's internal notes.

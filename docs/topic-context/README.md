@@ -44,12 +44,14 @@ schema does not model are kept in each `metadata` for audit.
   not the transparency page) and Acción contra el Hambre. No UNICEF or UNRWA
   links. The button labels ("Donar a …", "Donate to …") were written from the
   organisation names and need Legal's confirmation.
-- **Match words**, approved by Nate on 3 Dec 2026. Terms: Gaza, Franja de Gaza,
-  Palestina, Cisjordania, Rafah (Spanish); Gaza, Gaza Strip, Palestine, West Bank,
-  Rafah (English). Hashtags: #Gaza, #Palestina, #Palestine, #FreePalestine. They
-  are whole-term and case- and accent-insensitive, and never include Israel, a
-  people, a religion or any other identity word; a test holds that. No
-  topic-level `asOf` is set: the text carries its own dates.
+- **Match words**, approved by Nate and Legalus on 3 Dec 2026. Terms: Gaza,
+  Franja de Gaza, Palestina, Cisjordania, Rafah, Israel (Spanish); Gaza, Gaza
+  Strip, Palestine, West Bank, Rafah, Israel (English). Hashtags: #Gaza,
+  #Palestina, #Palestine, #FreePalestine, #Israel. Israel is listed as a country;
+  religious and ethnic terms (judío, judía, Jewish, Jew and the like) are never
+  listed and never match, and a test holds that. Matching is whole-term and case-
+  and accent-insensitive, so `israelí`, `Israeli` and `Palestinian` do not match.
+  No topic-level `asOf` is set: the text carries its own dates.
 
 ## Turning it off
 

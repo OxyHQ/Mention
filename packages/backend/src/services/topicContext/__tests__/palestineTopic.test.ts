@@ -75,27 +75,30 @@ describe('the published Palestine topic', () => {
       'Cisjordania',
       'West Bank',
       'Rafah',
+      'Israel',
+      'noticias sobre ISRAEL hoy',
     ]) {
       expect(await context.match({ surface: 'search', query })).toHaveLength(1);
     }
-    for (const hashtag of ['Gaza', '#Palestina', '#Palestine', '#FreePalestine']) {
+    for (const hashtag of ['Gaza', '#Palestina', '#Palestine', '#FreePalestine', '#Israel']) {
       expect(await context.match({ surface: 'hashtag', hashtag })).toHaveLength(1);
     }
-    expect(await context.match({ surface: 'search', query: 'ver #FreePalestine' })).toHaveLength(1);
+    for (const query of ['ver #FreePalestine', 'ver #israel']) {
+      expect(await context.match({ surface: 'search', query })).toHaveLength(1);
+    }
   });
 
-  it('never matches a country, a people or a religion on its own', async () => {
+  it('never matches a religious or ethnic term, or an identity, on its own', async () => {
     const context = createTopicContext({ topics: [palestine], snapshots: snapshotsOf(api) });
     for (const query of [
-      'Israel',
-      'israelí',
-      'Israeli',
       'judío',
       'judio',
+      'judía',
       'judíos',
+      'judías',
       'Jewish',
+      'Jew',
       'Jews',
-      'jew',
       'hebreo',
       'Hebrew',
       'sionista',
@@ -106,22 +109,24 @@ describe('the published Palestine topic', () => {
       'Muslim',
       'cristiano',
       'Christian',
+      'israelí',
+      'Israeli',
       'Palestinian',
       'Hamas',
       'noticias de hoy',
     ]) {
       expect(await context.match({ surface: 'search', query })).toEqual([]);
     }
-    for (const hashtag of ['Israel', 'Jewish', 'Muslim', 'IsraelGaza', 'Gazas']) {
+    for (const hashtag of ['Jewish', 'Jew', 'judio', 'Muslim', 'Israeli', 'IsraelGaza', 'Gazas']) {
       expect(await context.match({ surface: 'hashtag', hashtag })).toEqual([]);
     }
   });
 
-  it('lists no term or hashtag that names an identity', () => {
+  it('lists no religious or ethnic term among its terms or hashtags', () => {
     const identity =
-      /israel|isra[eé]l[ií]|jud[ií]|jew|hebr|s[ií]onis|zionis|[aá]rab|musulm|muslim|islam|crist|christ|catol|cathol|hind[uú]|budis|buddh|ateo|atheis/i;
+      /jud[ií]|jew|hebr|s[ií]onis|zionis|[aá]rab|musulm|muslim|islam|crist|christ|catol|cathol|hind[uú]|budis|buddh|ateo|atheis/i;
     const listed = [...Object.values(palestine.match.terms).flat(), ...palestine.match.hashtags];
-    expect(listed.length).toBeGreaterThan(0);
+    expect(listed).toContain('Israel');
     for (const entry of listed) expect(entry).not.toMatch(identity);
   });
 

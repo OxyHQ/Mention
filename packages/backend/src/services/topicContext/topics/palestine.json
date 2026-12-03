@@ -4,10 +4,10 @@
   "defaultLocale": "en",
   "match": {
     "terms": {
-      "es": ["Gaza", "Franja de Gaza", "Palestina", "Cisjordania", "Rafah"],
-      "en": ["Gaza", "Gaza Strip", "Palestine", "West Bank", "Rafah"]
+      "es": ["Gaza", "Franja de Gaza", "Palestina", "Cisjordania", "Rafah", "Israel"],
+      "en": ["Gaza", "Gaza Strip", "Palestine", "West Bank", "Rafah", "Israel"]
     },
-    "hashtags": ["Gaza", "Palestina", "Palestine", "FreePalestine"],
+    "hashtags": ["Gaza", "Palestina", "Palestine", "FreePalestine", "Israel"],
     "surfaces": ["search", "hashtag", "trend", "feed"]
   },
   "content": {
