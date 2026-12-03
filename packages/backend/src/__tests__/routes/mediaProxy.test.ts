@@ -619,6 +619,7 @@ describe('GET /media/proxy — cached byte ranges', () => {
   it('redirects a cached video range to the original without reading the remote host', async () => {
     cacheStore.lookupCacheRow.mockResolvedValue({
       state: 'cached',
+      accessRefreshDue: true,
       oxyFileId: 'oxyfile123',
       contentType: 'video/mp4',
     });
@@ -633,6 +634,24 @@ describe('GET /media/proxy — cached byte ranges', () => {
     expect(cacheStore.bumpAccess).toHaveBeenCalledWith(REMOTE);
     expect(safeFetch).not.toHaveBeenCalled();
     expect(isNegativelyCached).not.toHaveBeenCalled();
+  });
+
+  it('serves repeated video requests without another write inside the refresh interval', async () => {
+    cacheStore.lookupCacheRow.mockResolvedValue({
+      state: 'cached',
+      accessRefreshDue: false,
+      oxyFileId: 'oxyfile123',
+      contentType: 'video/mp4',
+    });
+
+    for (let index = 0; index < 10; index += 1) {
+      const response = await request(app).get('/media/proxy').query({ url: REMOTE });
+      expect(response.status).toBe(302);
+      expect(response.headers.location).toBe(OXY_CDN_URL);
+    }
+    expect(cacheStore.lookupCacheRow).toHaveBeenCalledTimes(10);
+    expect(cacheStore.bumpAccess).not.toHaveBeenCalled();
+    expect(safeFetch).not.toHaveBeenCalled();
   });
 
   it('never applies an image variant to offsets in the original file', async () => {

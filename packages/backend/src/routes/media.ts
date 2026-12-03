@@ -794,8 +794,7 @@ async function tryServeFromCache(
         decision.oxyFileId,
         cdnVariantFor(variant, row?.contentType),
       );
-      // Bump access in the background; do not delay the redirect on the write.
-      void bumpAccess(remoteUrl);
+      if (row?.accessRefreshDue) void bumpAccess(remoteUrl);
       setPublicMediaCors(res);
       res.setHeader('Cache-Control', mediaCacheControl(res, MEDIA_CACHE_CONTROL));
       res.redirect(HTTP_STATUS.FOUND, oxyUrl);
@@ -819,7 +818,7 @@ async function tryServeFromCache(
           reason: error instanceof Error ? error.message : 'unknown',
         });
       });
-    } else {
+    } else if (row?.accessRefreshDue) {
       // stream-only (pending/failed): keep the entry warm, no enqueue.
       void bumpAccess(remoteUrl);
     }
@@ -873,7 +872,7 @@ async function tryServePosterFromCache(remoteUrl: string, res: Response): Promis
     if (!row?.posterFileId) return false;
 
     const oxyUrl = cachedMediaCdnUrl(row.posterFileId);
-    void bumpAccess(remoteUrl);
+    if (row.accessRefreshDue) void bumpAccess(remoteUrl);
     setPublicMediaCors(res);
     res.setHeader('Cache-Control', mediaCacheControl(res, POSTER_CACHE_CONTROL));
     res.redirect(HTTP_STATUS.FOUND, oxyUrl);
