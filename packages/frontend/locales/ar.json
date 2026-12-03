@@ -274,7 +274,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "أطلب من Mention بدء Plus الآن. أفهم أنني إذا انسحبت خلال 14 يومًا فسأدفع مقابل الأيام التي استخدمت فيها الخدمة، وأنني سأفقد حقي في الانسحاب إذا قُدّمت الخدمة بالكامل خلال تلك المدة.",
+      "annexD": "الملحق D (Oxy One)",
+      "termsLink": "الشروط",
+      "immediateStart": "أوافق على {{terms}} وأريد البدء الآن؛ إذا انسحبت خلال 14 يومًا، فسأسترد قيمة الجزء غير المستخدم.",
       "taxInclusiveSuffix": {
         "month": "/ شهر، شامل الضريبة",
         "year": "/ سنة، شامل الضريبة"

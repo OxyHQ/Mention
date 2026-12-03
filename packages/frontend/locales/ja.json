@@ -274,7 +274,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "MentionにPlusを今すぐ開始するよう求めます。14日以内に契約を撤回した場合は利用済みの日数分を支払い、その期間内にサービスが完全に提供された場合は撤回権を失うことを理解しています。",
+      "annexD": "付属書D（Oxy One）",
+      "termsLink": "利用規約",
+      "immediateStart": "{{terms}}に同意し、今すぐ利用を開始することを希望します。14日以内に契約を撤回した場合、未使用分の返金を受けます。",
       "taxInclusiveSuffix": {
         "month": "／月（税込）",
         "year": "／年（税込）"

@@ -274,7 +274,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Peço à Mention que ative o Plus agora. Entendo que, se desistir em até 14 dias, pagarei pelos dias já utilizados e que perderia meu direito de desistência se o serviço fosse integralmente prestado nesse prazo.",
+      "annexD": "Anexo D (Oxy One)",
+      "termsLink": "Termos",
+      "immediateStart": "Aceito os {{terms}} e quero começar agora; se eu desistir em até 14 dias, receberei de volta a parte não utilizada.",
       "taxInclusiveSuffix": {
         "month": "/ mês, impostos incluídos",
         "year": "/ ano, impostos incluídos"

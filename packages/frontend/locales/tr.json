@@ -274,7 +274,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Mention’dan Plus’ı şimdi başlatmasını istiyorum. 14 gün içinde cayarsam hizmeti kullandığım günler için ödeme yapacağımı ve hizmet bu süre içinde tamamen sunulursa cayma hakkımı kaybedeceğimi anlıyorum.",
+      "annexD": "Ek D (Oxy One)",
+      "termsLink": "Koşulları",
+      "immediateStart": "{{terms}} kabul ediyorum ve hemen başlamak istiyorum; 14 gün içinde cayarsam kullanılmayan kısmın bedelini geri alırım.",
       "taxInclusiveSuffix": {
         "month": "/ ay, vergiler dahil",
         "year": "/ yıl, vergiler dahil"

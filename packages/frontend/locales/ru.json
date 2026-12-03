@@ -274,7 +274,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Я прошу Mention активировать Plus сейчас. Я понимаю, что при отказе от договора в течение 14 дней заплачу за уже использованные дни и что потеряю право на отказ, если услуга будет полностью оказана в этот срок.",
+      "annexD": "Приложение D (Oxy One)",
+      "termsLink": "Условия",
+      "immediateStart": "Я принимаю {{terms}} и хочу начать сейчас; если я откажусь от договора в течение 14 дней, мне вернут стоимость неиспользованной части.",
       "taxInclusiveSuffix": {
         "month": "/ месяц, включая налоги",
         "year": "/ год, включая налоги"
