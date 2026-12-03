@@ -17,6 +17,19 @@ gives every commit to exactly one of them:
 The check is fail-closed: a push that is not merge-queue verified releases
 nothing, and an API error is a red run rather than a skip.
 
+The frontend release has a third, scheduled trigger as a safety net
+(`.github/scripts/release-reconcile.sh`, at :11, :31 and :51). Both event paths
+depend on GitHub delivering on time: the run index the push path asks can lag,
+and a `workflow_run` event is admitted only while its SHA is still main's head,
+so a late one is skipped once main has moved. When main's head is still not the
+`deployed/frontend` marker 30 minutes after it landed, no Deploy Frontends run
+is in flight, and the head passed CI in the merge queue or on push, the
+scheduled run releases it. It releases nothing unproven, and an API error is red.
+It goes through the same jobs as every release, so `OXY_1519_ROLLOUT_HOLD`, the
+`production` environment and the release concurrency lane all hold it. To switch
+off the scheduled net alone, set the repository variable
+`MENTION_RELEASE_RECONCILE_OFF` to `true`.
+
 CI answers the same question (`merge-queue-verified.sh`) on every push to main.
 A queue-verified push runs only the bundle baseline that queue entries restore
 and `CI complete`, which then accepts the tests, e2e and quality jobs (the
