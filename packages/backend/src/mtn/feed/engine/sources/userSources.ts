@@ -8,7 +8,6 @@ import {
   and,
   arrayOverlaps,
   eq,
-  getTableColumns,
   inArray,
   isNull,
   notInArray,
@@ -141,13 +140,14 @@ export async function fetchAuthored(
     .limit(cap)
     .as('profile_page');
 
-  // The three scans still sort and deduplicate only keys. Join the bounded
-  // page to its full rows in the same statement and repeat the page order.
+  // The three scans still sort and deduplicate only keys. Hand the bounded keys
+  // to one primary-key lookup in the same statement so Postgres can batch them.
+  const pageIds = db.select({ id: page.id }).from(page);
   const rows = await db
-    .select(getTableColumns(posts))
-    .from(page)
-    .innerJoin(posts, eq(posts.id, page.id))
-    .orderBy(sql`${page.createdAt} desc nulls last`, sql`${page.id} desc nulls last`);
+    .select()
+    .from(posts)
+    .where(sql`${posts.id} = any(array(${pageIds}))`)
+    .orderBy(...chronoOrderBy());
   return assemblePostRecords(rows, db);
 }
 
