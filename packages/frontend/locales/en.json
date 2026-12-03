@@ -822,7 +822,8 @@
     },
     "inCommunity": "in !{{handle}}",
     "sources": "Sources",
-    "imageWithoutAlt": "Image"
+    "imageWithoutAlt": "Image",
+    "openPost": "Open the post"
   },
   "navigation": {
     "menu": "Navigation menu",
@@ -2674,7 +2675,8 @@
       "helpful": "Helpful",
       "sourcesCount": "Sources ({{count}})",
       "source": "Source",
-      "about": "About this note"
+      "about": "About this note",
+      "sources": "Sources"
     },
     "write": {
       "title": "Write community note",
