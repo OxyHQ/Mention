@@ -11,11 +11,15 @@
 // The posts of a tab are the feed's (`GET /feed/mtn` with `authorFeedDescriptor`), read by the
 // feed's own source; this file names the descriptor only.
 
-/// The client the profile is read with: Mention's API, signed out. A host with a session provides
-/// its own (`.environment(\.profileClient, client)`), the viewer's bearer on every request.
+import MentionCore
+
+/// The client the profile is read with: Mention's API (`mentionAPIBase`), signed out. A host with a
+/// session provides its own (`.environment(\.profileClient, client)`), the viewer's bearer on every
+/// request. The screens add the reader's language to either (`withReaderLanguage`), as React
+/// Native's do, so a post reads in the same language on both.
 public let profileClient = EnvironmentKey(
   "profileClient",
-  default: HTTPClient(baseURL: URL.parse("https://api.mention.org") ?? fatal("Mention's API URL")),
+  default: mentionPublicClient(language: ""),
 )
 
 /// `UserNameResponse`: the structured name. `displayName` is what a reader sees.
