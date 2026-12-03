@@ -96,7 +96,7 @@ import { presentSheet } from '@/utils/sheet';
 import { Dialog, useDialogControl } from '@oxy.so/bloom/dialog';
 // Import types separately (not lazy loaded)
 import type { ReplyPermission } from '@/components/Compose/replyPermission';
-import { ReplySettingsMenu } from '@/components/Compose/ReplySettingsMenu';
+import { ReplySettingsMenu } from '@/components/Compose/ReplySettingsMenu.bloom';
 import { useDrafts, type Draft } from '@/hooks/useDrafts';
 
 // New imports for refactored components and hooks
@@ -4429,23 +4429,26 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                   <>
                     {/* Who may reply means nothing inside a private mention:
                         only its participants can. */}
-                    {!isDirect && !isPrivateMention(replyToPost) ? (
-                      <ReplySettingsMenu
-                        replyPermission={replyPermission}
-                        onReplyPermissionChange={setReplyPermission}
-                        quotesDisabled={quotesDisabled}
-                        onQuotesDisabledChange={setQuotesDisabled}
-                      >
-                        <Chip
-                          size="xl"
-                          variant="subtle"
-                          leadingIcon={InteractionIcon}
-                          trailingIcon={RiArrowDownSLine}
-                        >
-                          {interactionLabel}
-                        </Chip>
-                      </ReplySettingsMenu>
-                    ) : null}
+                    {!isDirect && !isPrivateMention(replyToPost)
+                      ? toElement(
+                          ReplySettingsMenu({
+                            children: Embed(
+                              <Chip
+                                size="xl"
+                                variant="subtle"
+                                leadingIcon={InteractionIcon}
+                                trailingIcon={RiArrowDownSLine}
+                              >
+                                {interactionLabel}
+                              </Chip>,
+                            ),
+                            replyPermission,
+                            onReplyPermissionChange: setReplyPermission,
+                            quotesDisabled,
+                            onQuotesDisabledChange: setQuotesDisabled,
+                          }),
+                        )
+                      : null}
                     <Chip
                       size="xl"
                       variant="subtle"
