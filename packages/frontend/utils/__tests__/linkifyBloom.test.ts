@@ -138,4 +138,19 @@ describe('MentionCore linkifyRuns', () => {
       expect(bloom).toEqual(tsRuns(text));
     },
   );
+
+  // A post's body (PostContentText): inline markdown reads `[@Label](target)` as a link whose text
+  // is `@Label`, so the mention keeps its `@` there; the place it opens is LinkifiedText's.
+  it.each(INPUTS.map((text) => [JSON.stringify(text), text]))(
+    '%s cuts as a post body',
+    (_, text) => {
+      const post = (
+        linkifyRuns(text, true) as Array<{ text: string; kind?: string; href?: string }>
+      ).map((r) => ({ text: r.text, kind: r.kind ?? '', href: r.href ?? '' }));
+      const expected = tsRuns(text).map((r) =>
+        r.kind === 'route' && !/^[@#$]/.test(r.text) ? { ...r, text: `@${r.text}` } : r,
+      );
+      expect(merged(post)).toEqual(expected);
+    },
+  );
 });
