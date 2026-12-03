@@ -1,5 +1,6 @@
-import RepostScreen from '@/components/RepostScreen';
+import { RepostScreen } from '@/components/RepostScreen.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export default function RepostPage() {
-  return <RepostScreen />;
+  return toElement(RepostScreen());
 }
