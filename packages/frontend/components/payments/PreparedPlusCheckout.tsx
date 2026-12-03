@@ -11,11 +11,9 @@ import {
   prepareEmbeddedCheckout,
   type EmbeddedCheckoutBinding,
 } from '@/lib/payments/embeddedCheckout';
+import { useCheckoutOutcomeRefresh } from '@/hooks/useCheckoutOutcomeRefresh';
 import { createLocalProviderTestBinding } from '@/lib/payments/localProviderTest';
 import { checkoutMatchesReview, type CheckoutReview } from '@/lib/payments/checkoutReview';
-
-/** How often a settled local subscription is asked whether it is active. */
-const OBSERVE_MS = 3000;
 
 /**
  * The local provider test: Mention Plus's subscription payment, prepared on
@@ -100,26 +98,19 @@ export function PreparedPlusCheckout({
       if (failureToast !== undefined) toast.dismiss(failureToast);
     };
   }, [operationKey, review, attempt, href]);
-  // A paid first invoice alone is not an active subscription: observe until it is.
-  useEffect(() => {
-    if (!binding || settled !== 'complete') return;
-    let disposed = false;
-    const observe = () => {
-      observeEmbeddedSubscription(binding)
-        .then((ready) => {
-          if (!disposed && ready) setActive(true);
-        })
-        .catch(() => {
-          // The next observation retries; the sheet stays on "confirming".
-        });
-    };
-    observe();
-    const timer = setInterval(observe, OBSERVE_MS);
-    return () => {
-      disposed = true;
-      clearInterval(timer);
-    };
-  }, [binding, settled]);
+  // A paid first invoice alone is not an active subscription: observe it once when the sheet
+  // settles, again on each `product_access_changed` signal and return to the app, never on a timer.
+  useCheckoutOutcomeRefresh(
+    binding !== undefined && settled === 'complete' && !active,
+    async () => {
+      if (!binding) return;
+      try {
+        if (await observeEmbeddedSubscription(binding)) setActive(true);
+      } catch {
+        // The next signal or return to the app reads again; the sheet stays on "confirming".
+      }
+    },
+  );
 
   const source = binding ? intentSource(binding.intentId, binding.clientSecret) : null;
   if (!binding || !source) return null;

@@ -91,7 +91,38 @@ jest.mock('@/hooks/usePlusOffer', () => ({
     purchaseAvailable: mockAvailable,
   }),
 }));
+const mockSignalHandlers = new Set<(payload: unknown) => void>();
+const mockFocusListeners = new Set<(event: string) => void>();
+const emitSignal = () =>
+  act(async () =>
+    mockSignalHandlers.forEach((handler) => {
+      handler({});
+    }),
+  );
+const emitFocus = () =>
+  act(async () =>
+    mockFocusListeners.forEach((listener) => {
+      listener('focus');
+    }),
+  );
+jest.mock('@oxy.so/bloom-data', () => ({
+  environment: {
+    subscribe: (listener: (event: string) => void) => {
+      mockFocusListeners.add(listener);
+      return () => mockFocusListeners.delete(listener);
+    },
+  },
+}));
 jest.mock('@oxy.so/services/ui/client', () => ({
+  useOxyEvent: (event: string, handler: (payload: unknown) => void) => {
+    mockUseEffect(() => {
+      if (event !== 'product_access_changed') return;
+      mockSignalHandlers.add(handler);
+      return () => {
+        mockSignalHandlers.delete(handler);
+      };
+    }, [event, handler]);
+  },
   useAuth: () => ({
     user: mockUser,
     oxyServices: mockServices,
@@ -168,6 +199,8 @@ async function prepare() {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSignalHandlers.clear();
+  mockFocusListeners.clear();
   mockProps = undefined;
   mockMounts = 0;
   mockUnmounts = 0;
@@ -252,6 +285,30 @@ it('hands the authoritative session to the same mounted SDK only after Continue'
   expect(mockInvalidate).not.toHaveBeenCalled();
   expect(window.open).not.toHaveBeenCalled();
 });
+it.each([
+  [{ status: 429, message: 'CHECKOUT_PROVIDER_RATE_LIMITED' }, 'plus.payment.rateLimited'],
+  [{ status: 503, message: 'CHECKOUT_PROVIDER_UNAVAILABLE' }, 'plus.payment.providerUnavailable'],
+])(
+  'shows Mention copy, never provider wording, for a provider refusal (%j)',
+  async (failure, key) => {
+    mockCheckout.mockRejectedValueOnce(
+      Object.assign(new Error(failure.message), {
+        ...failure,
+        // A raw provider message must never be what the payer reads.
+        response: {
+          data: { error: failure.message, message: 'Peable request failed with status 429' },
+        },
+      }),
+    );
+    await mount();
+    await acceptImmediateStart();
+    const failed = prepare();
+    await expect(failed).rejects.toThrow(key);
+    await expect(failed).rejects.not.toThrow(/Peable request failed/);
+    // The durable key is kept, so Continue retries the same checkout.
+    expect(mockClearKey).not.toHaveBeenCalled();
+  },
+);
 it('retains the original offer and durable key through ambiguous retries', async () => {
   mockCheckout.mockRejectedValueOnce(new Error('network lost'));
   await mount();
@@ -265,23 +322,82 @@ it('retains the original offer and durable key through ambiguous retries', async
   expect(mockClearKey).not.toHaveBeenCalled();
   expect(mockCheckout.mock.calls[1]).toEqual(mockCheckout.mock.calls[0]);
 });
-it('never grants access merely because Peable closes; it polls Oxy until fulfilled', async () => {
+it('never grants access merely because Peable closes; one read on settle, then the push signal', async () => {
   jest.useFakeTimers();
+  await mount();
+  await acceptImmediateStart();
+  await prepare();
+  expect(mockCheckout).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    mockProps?.onSettled('complete');
+  });
+  // Exactly one authoritative read when the sheet settles.
+  expect(mockCheckout).toHaveBeenCalledTimes(2);
+  expect(mockProps?.outcome).toBeNull();
+  expect(mockInvalidate).not.toHaveBeenCalled();
+  // No timer ever reads again.
+  await act(async () => {
+    jest.advanceTimersByTime(60_000);
+  });
+  expect(mockCheckout).toHaveBeenCalledTimes(2);
+  mockCheckout.mockResolvedValue({ state: 'fulfilled', intentId: 'intent' });
+  await emitSignal();
+  expect(mockCheckout).toHaveBeenCalledTimes(3);
+  expect(mockProps?.outcome).toBe('succeeded');
+  expect(mockInvalidate).toHaveBeenCalledTimes(2);
+  expect(mockClearKey).toHaveBeenCalledWith('account-a', binding, 'durable-key');
+  // A terminal outcome stops every further read.
+  await emitSignal();
+  await emitFocus();
+  await act(async () => {
+    jest.advanceTimersByTime(60_000);
+  });
+  expect(mockCheckout).toHaveBeenCalledTimes(3);
+});
+it('reads exactly once per return to the app until the outcome is terminal', async () => {
   await mount();
   await acceptImmediateStart();
   await prepare();
   await act(async () => {
     mockProps?.onSettled('complete');
   });
-  expect(mockProps?.outcome).toBeNull();
-  expect(mockInvalidate).not.toHaveBeenCalled();
-  mockCheckout.mockResolvedValue({ state: 'fulfilled', intentId: 'intent' });
+  expect(mockCheckout).toHaveBeenCalledTimes(2);
+  await emitFocus();
+  expect(mockCheckout).toHaveBeenCalledTimes(3);
+  await emitFocus();
+  expect(mockCheckout).toHaveBeenCalledTimes(4);
+  mockCheckout.mockResolvedValue({ state: 'closed', intentId: 'intent' });
+  await emitFocus();
+  expect(mockProps?.outcome).toBe('failed');
+  await emitFocus();
+  await emitSignal();
+  expect(mockCheckout).toHaveBeenCalledTimes(5);
+});
+it('reads nothing on a signal before the sheet has settled', async () => {
+  await mount();
+  await acceptImmediateStart();
+  await prepare();
+  await emitSignal();
+  await emitFocus();
+  expect(mockCheckout).toHaveBeenCalledTimes(1);
+});
+it('never overlaps reads: a signal during a read is that read', async () => {
+  await mount();
+  await acceptImmediateStart();
+  await prepare();
+  let resolve: (value: unknown) => void = () => {};
+  mockCheckout.mockReturnValue(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
   await act(async () => {
-    jest.advanceTimersByTime(3000);
+    mockProps?.onSettled('complete');
   });
-  expect(mockProps?.outcome).toBe('succeeded');
-  expect(mockInvalidate).toHaveBeenCalledTimes(2);
-  expect(mockClearKey).toHaveBeenCalledWith('account-a', binding, 'durable-key');
+  await emitSignal();
+  await emitFocus();
+  expect(mockCheckout).toHaveBeenCalledTimes(2);
+  await act(async () => resolve({ state: 'pending', intentId: 'intent' }));
 });
 it('stops a late account A response from becoming account B checkout', async () => {
   let resolve: (value: unknown) => void = () => {};
