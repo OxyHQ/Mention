@@ -44,6 +44,7 @@ jest.mock('react-native-safe-area-context', () => ({
   ...jest.requireActual('react-native-safe-area-context'),
   SafeAreaProvider: ({ children }: { children: React.ReactNode }) => children,
   initialWindowMetrics: null,
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
 jest.mock('react-native-gesture-handler', () => ({
@@ -61,6 +62,7 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   useTheme: () => ({ isDark: false }),
 }));
 jest.mock('@oxy.so/services/ui/one-video', () => ({ OxyOneVideo: () => null }));
+jest.mock('@oxy.so/services/ui', () => ({ TermsNoticeBanner: () => null }));
 jest.mock('@gemies/sdk/avatar', () => ({ GemieAvatarIcon: () => null }));
 
 // The boot visual AppProviders hands to AccountSwitchReset as its `fallback`.
@@ -404,4 +406,12 @@ describe('app-shell contexts reach hoisted content', () => {
     expect(fromSheet).toBe(fromTree);
     expect(fromSheet).not.toBe(outsideApp);
   });
+});
+
+it('mounts the Oxy terms notice once', () => {
+  const { TermsNoticeBanner } = jest.requireMock<{ TermsNoticeBanner: React.ComponentType }>(
+    '@oxy.so/services/ui',
+  );
+  const banners = renderApp(null).root.findAllByType(TermsNoticeBanner);
+  expect(banners.map((banner) => banner.props)).toEqual([{ style: { margin: 8 } }]);
 });
