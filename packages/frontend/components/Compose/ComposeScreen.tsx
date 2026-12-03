@@ -48,7 +48,7 @@ import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
 import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
 import RoomCard from '@/components/RoomCard';
-import ComposeToolbar from '@/components/ComposeToolbar';
+import { ComposeToolbar as ComposeToolbarView } from '@/components/ComposeToolbar.bloom';
 import { formatScheduledShort } from '@/utils/dateUtils';
 import { RiDraftLine } from '@oxy.so/bloom/icons/RiDraftLine';
 import { RiTimeFill } from '@oxy.so/bloom/icons/RiTimeFill';
@@ -217,6 +217,11 @@ import { HPAD, BOTTOM_LEFT_PAD } from '@/components/Compose/composeLayout';
 import { discardDraftDialogActions } from '@/components/Compose/composeDialogActions';
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
+
+/** The attachment row, a Bloom view, drawn as a React component. */
+const ComposeToolbar = (props: Parameters<typeof ComposeToolbarView>[0]) =>
+  toElement(ComposeToolbarView(props));
+
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));

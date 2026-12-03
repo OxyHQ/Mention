@@ -15,7 +15,7 @@ import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
 import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
 import RoomCard from '@/components/RoomCard';
-import ComposeToolbar from '@/components/ComposeToolbar';
+import { ComposeToolbar as ComposeToolbarView } from '@/components/ComposeToolbar.bloom';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
 import { ComposeMentionSummary } from '@/components/Compose/ComposeMentionSummary.bloom';
 import { RiArrowLeftLine } from '@oxy.so/bloom/icons/RiArrowLeftLine';
@@ -40,6 +40,10 @@ import type { MentionTextValue } from '@/utils/mentions';
 
 import { HPAD, BOTTOM_LEFT_PAD } from './composeLayout';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
+
+/** The attachment row, a Bloom view, drawn as a React component. */
+const ComposeToolbar = (props: Parameters<typeof ComposeToolbarView>[0]) =>
+  toElement(ComposeToolbarView(props));
 
 /**
  * The exact slice of the composer's stylesheet this row renders with. The
