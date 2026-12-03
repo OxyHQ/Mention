@@ -6,13 +6,13 @@ import { SignupLegalNotice } from '@/components/auth/SignupLegalNotice';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
 
 /**
- * The anonymous reader's invitation in the main panel's bottom slot: ONE action, Create account.
+ * The anonymous reader's invitation in the main panel's bottom slot opens the Oxy sign-in dialog.
  * The sign-up legal notice is not a second action, so it rides in the description under the
  * headline (Bloom's BottomPromo has no slot below the button).
  */
 export const SignInBanner = memo(function SignInBanner() {
   const { t } = useTranslation();
-  const { createAccount } = useAccountEntry();
+  const { signInAccount } = useAccountEntry();
 
   return (
     <BottomPromo
@@ -24,8 +24,8 @@ export const SignInBanner = memo(function SignInBanner() {
           <SignupLegalNotice />
         </>
       }
-      actionLabel={t('auth.banner.createAccount')}
-      onAction={createAccount}
+      actionLabel={t('auth.banner.continueWithOxy')}
+      onAction={signInAccount}
     />
   );
 });

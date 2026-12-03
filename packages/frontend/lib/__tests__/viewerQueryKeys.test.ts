@@ -1,5 +1,12 @@
 import { publicQueryKeys, viewerQueryKeys, viewerStorageKey } from '@/lib/viewerQueryKeys';
 
+it('scopes Boost withdrawals to the payer and session', () => {
+  const key = viewerQueryKeys.boostWithdrawals('viewer-a', 'session-a');
+  expect(key).toEqual(['viewer', 'viewer-a', 'boost-withdrawals', 'session-a']);
+  expect(key).not.toEqual(viewerQueryKeys.boostWithdrawals('viewer-b', 'session-a'));
+  expect(key).not.toEqual(viewerQueryKeys.boostWithdrawals('viewer-a', 'session-b'));
+});
+
 it('shares public Plus checkout review and scopes withdrawals to the subscription and session', () => {
   expect(publicQueryKeys.mentionPlusCheckoutReview()).toEqual([
     ...publicQueryKeys.all(),

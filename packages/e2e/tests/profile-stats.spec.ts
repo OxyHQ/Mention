@@ -55,7 +55,7 @@ test('profile stats show the join year and link it to About', async ({ page, can
   await expect(poke).not.toBeVisible();
   const promo = page.getByTestId('sign-in-banner').filter({ visible: true });
   await expect(promo.getByRole('button')).toHaveCount(1);
-  await expect(promo.getByRole('button', { name: 'Create account' })).toBeVisible();
+  await expect(promo.getByRole('button', { name: 'Continue with Oxy', exact: true })).toBeVisible();
   const sameRow = () =>
     stats.evaluate((element) => {
       const tops = Array.from(element.children, (stat) => stat.getBoundingClientRect().top);

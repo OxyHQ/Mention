@@ -5,7 +5,6 @@ import React, { useCallback, useMemo, useState, lazy, Suspense, Fragment } from 
 import { StyleSheet, View, Pressable, Text, type GestureResponderEvent } from 'react-native';
 import { Link, useRouter, type Href } from '@/lib/navigation/router';
 import type {
-  HydratedPost,
   PostUser,
   PostAttachmentDescriptor,
   PostAttachmentBundle,
@@ -31,6 +30,8 @@ import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
+import { LazyBoostAction } from '../Post/Boost/LazyBoostAction';
+import type { PromotionPost } from '@/types/boost';
 import PostDetailStats from '../Post/PostDetailStats';
 import PostLocation from '../Post/PostLocation';
 import PostAttachmentsRow from '../Post/PostAttachmentsRow';
@@ -118,7 +119,7 @@ const EMPTY_CONTENT: PostContent = {};
 const NESTED_CARD_PADDING = 12;
 
 interface PostItemProps {
-  post: HydratedPost;
+  post: PromotionPost;
   isNested?: boolean;
   showPinned?: boolean;
   style?: object;
@@ -1328,6 +1329,15 @@ const PostItemContent: React.FC<PostItemProps> = ({
                     onShare={handleShare}
                     onSendInAllo={handleSendInAllo}
                     postId={viewPostId}
+                    promotionAction={
+                      viewPostId && viewPost.promotionBalance ? (
+                        <LazyBoostAction
+                          postId={viewPostId}
+                          authorId={author.id}
+                          balance={viewPost.promotionBalance}
+                        />
+                      ) : undefined
+                    }
                     onTranslate={canTranslate ? toggleReaderTranslation : undefined}
                     onTranslateLongPress={openLanguagePicker}
                     isTranslated={isTranslated}
@@ -1465,6 +1475,7 @@ const MemoPostItem = React.memo(PostItemContent, (prevProps, nextProps) => {
     prev?.quotedPostUnavailable === next?.quotedPostUnavailable &&
     prev?.originalPost === next?.originalPost &&
     prev?.repost === next?.repost &&
+    prev?.promotionBalance === next?.promotionBalance &&
     prev?.viewerState?.isLiked === next?.viewerState?.isLiked &&
     prev?.viewerState?.isDownvoted === next?.viewerState?.isDownvoted &&
     prev?.viewerState?.isReposted === next?.viewerState?.isReposted &&

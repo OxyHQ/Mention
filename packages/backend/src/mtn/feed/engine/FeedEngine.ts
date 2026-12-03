@@ -26,6 +26,9 @@ import {
   type SlicedFeedResponse,
 } from '@mention/shared-types';
 import { getDiscoveryGateRolloutMode } from '../../../config';
+import { gatherPromotionWeights, type RankedPromotion } from './sources/promotionSource';
+import { promotionMultiplierFor } from '../../../services/feed/ranking/signals/promotion';
+import { markRankedPromotions } from '../../../services/monetization/promotion/impressions';
 import { feedRankingService } from '../../../services/feed/FeedRankingService';
 import { feedSeenPostsService } from '../../../services/feed/FeedSeenPostsService';
 import { postHydrationService } from '../../../services/posts/PostHydrationService';
@@ -987,7 +990,11 @@ export class FeedEngine {
         break;
       }
     }
-    candidates = this.orderForReader(candidates, preference);
+    const promotions =
+      definition.id === 'for_you' && state.phase === 'ranked'
+        ? await gatherPromotionWeights(candidates, ctx)
+        : new Map<string, RankedPromotion>();
+    candidates = this.orderForReader(candidates, preference, promotions);
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
 
     // Slice the bounded pool, then select from the whole result. Deferred
@@ -1062,6 +1069,12 @@ export class FeedEngine {
     ]);
     if (definition.id === 'for_you' || definition.id === 'friends_popular')
       await attachSocialFeedContext(hydrated, ctx);
+    if (promotions.size)
+      markRankedPromotions(
+        FeedResponseBuilder.flattenSlicesToItems(hydrated),
+        promotions,
+        new Set(selected.flatMap((slice) => sliceCursorAnchor(slice)?.id ?? [])),
+      );
     if (exec.seenPosts && ctx.currentUserId) this.markSlicesSeen(ctx.currentUserId, hydrated);
     return {
       slices: hydrated,
@@ -1080,9 +1093,15 @@ export class FeedEngine {
   private orderForReader(
     candidates: CandidatePost[],
     preference: ViewerPreference,
+    promotions: ReadonlyMap<string, RankedPromotion>,
   ): CandidatePost[] {
     const ranks = new Map(
-      candidates.map((post) => [post, (post.finalScore ?? 0) * preference.weight(post)]),
+      candidates.map((post) => [
+        post,
+        (post.finalScore ?? 0) *
+          preference.weight(post) *
+          promotionMultiplierFor(promotions, post.id),
+      ]),
     );
     return candidates.sort(
       (a, b) => (ranks.get(b) ?? 0) - (ranks.get(a) ?? 0) || b.id.localeCompare(a.id),
@@ -1277,6 +1296,7 @@ export class FeedEngine {
       return this.finalizeOrdered(ctx, exec, pool, limit);
     }
 
+    let promotions: ReadonlyMap<string, RankedPromotion> = new Map();
     let deduped: RankedCandidate[];
 
     if (exec.preScored) {
@@ -1331,12 +1351,16 @@ export class FeedEngine {
       });
       // Read with the pool (`gatherPool`); this is the same answer.
       const preference = await viewerPreferenceFor(definition, ctx);
+      if (definition.id === 'for_you') promotions = await gatherPromotionWeights(pool, ctx);
       const ranked: RankedCandidate[] = [];
       for (const post of rankedPosts) {
         const weighed = applyQualityWeight(post);
         if (weighed.finalScore !== undefined) {
           const watchBoost = 1 + (weighed._watchRelatedness ?? 0) / 2;
-          weighed.finalScore *= preference.weight(weighed) * watchBoost;
+          weighed.finalScore *=
+            preference.weight(weighed) *
+            watchBoost *
+            promotionMultiplierFor(promotions, weighed.id);
         }
         const candidate = toRankedCandidate(weighed);
         if (candidate) ranked.push(candidate);
@@ -1478,6 +1502,12 @@ export class FeedEngine {
 
     if (definition.id === 'for_you' || definition.id === 'friends_popular')
       await attachSocialFeedContext(hydratedSlices, ctx);
+    if (promotions.size)
+      markRankedPromotions(
+        FeedResponseBuilder.flattenSlicesToItems(hydratedSlices),
+        promotions,
+        new Set(pageSlices.flatMap((slice) => sliceCursorAnchor(slice)?.id ?? [])),
+      );
     if (exec.seenPosts && ctx.currentUserId) {
       this.markSlicesSeen(ctx.currentUserId, hydratedSlices);
     }

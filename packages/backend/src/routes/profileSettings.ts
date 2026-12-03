@@ -501,6 +501,8 @@ router.put('/settings', async (req: AuthRequest, res: Response) => {
         'showSensitiveContent',
         'searchEngineIndexing',
         'showInTrends',
+        'hideBoostedPosts',
+        'allowBoostsFromOthers',
       ] as const;
 
       privacyFields.forEach((field) => {

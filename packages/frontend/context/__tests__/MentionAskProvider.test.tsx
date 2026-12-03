@@ -2,10 +2,11 @@ import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 
 import { MentionAskProvider, useMentionAskBridge } from '@/context/MentionAskProvider';
+import { insightsChartCards } from '@/components/insights/insightsChartCards';
 
 const mockProvider = jest.fn((props: { children: React.ReactNode }) => props.children);
 const mockAsk = jest.fn();
-jest.mock('@gemies/sdk/ask', () => {
+jest.mock('@gemies/sdk/ask/lean', () => {
   const React = require('react');
   return {
     GemieAskProvider: React.forwardRef(function MockGemieAskProvider(
@@ -33,6 +34,8 @@ describe('MentionAskProvider', () => {
     const props = mockProvider.mock.calls.at(-1)?.[0] as unknown as Record<string, unknown>;
     expect(props.app).toBe('mention');
     expect(props.clientContext).toBe('alia.clientContext alia.onScreen /@ada');
+    // The sheet draws its charts with the insights chunk's cards, so they load once.
+    expect(props.chartCards).toBe(insightsChartCards);
     expect(props.welcomeSuggestions).toEqual([
       { id: 'news', text: 'alia.suggestion.news' },
       { id: 'write', text: 'alia.suggestion.write' },

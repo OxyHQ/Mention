@@ -1,4 +1,9 @@
-import { videoPublicationDate, videoTitleText, videoViewCount } from '../videoMetadata';
+import {
+  videoPublicationDate,
+  videoTitleText,
+  videoViewCount,
+  watchVideoText,
+} from '../videoMetadata';
 import type { TFunction } from 'i18next';
 
 it('uses the same readable mention label as the post body in video titles', () => {
@@ -45,6 +50,40 @@ it('falls back to the compact post-header label where Intl has no RelativeTimeFo
     intl.RelativeTimeFormat = RelativeTimeFormat;
     jest.useRealTimers();
   }
+});
+
+it('uses a short first line as the heading and keeps the remaining caption intact', () => {
+  expect(watchVideoText(null, ' First line\r\n\r\n[@Alice](alice)\nhttps://example.test ')).toEqual(
+    {
+      heading: 'First line',
+      description: '[@Alice](alice)\nhttps://example.test',
+    },
+  );
+  expect(watchVideoText(null, '[@Alice](alice)')).toEqual({
+    heading: '[@Alice](alice)',
+    description: '',
+  });
+});
+
+it('keeps a long untitled caption intact and handles an empty caption', () => {
+  const caption = `${'A long sentence. '.repeat(8)}https://example.test`;
+  expect(watchVideoText(null, caption)).toEqual({ heading: '', description: caption });
+  expect(watchVideoText()).toEqual({ heading: '', description: '' });
+});
+
+it('keeps authored titles and only removes an equivalent complete caption or first line', () => {
+  expect(watchVideoText('Ride with Alice', 'Ride with [@Alice](alice)\n\nA city tour.')).toEqual({
+    heading: 'Ride with [@Alice](alice)',
+    description: 'A city tour.',
+  });
+  expect(watchVideoText('Ride with Alice', 'Ride  with [@Alice](alice)')).toEqual({
+    heading: 'Ride  with [@Alice](alice)',
+    description: '',
+  });
+  expect(watchVideoText('Ride', 'Ride with Alice')).toEqual({
+    heading: 'Ride',
+    description: 'Ride with Alice',
+  });
 });
 
 it('provides localized counts only when the video has a view count', () => {

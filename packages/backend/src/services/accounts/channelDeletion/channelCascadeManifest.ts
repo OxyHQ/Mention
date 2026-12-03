@@ -1280,8 +1280,8 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     table: 'post_boost_contributions',
     column: 'postId',
     scope: 'channel-posts',
-    action: 'database',
-    why: 'The contributions to a destroyed post end with it, unrefunded. `ON DELETE CASCADE` on `posts.id`.',
+    action: 'retain',
+    why: 'The payer can still withdraw after the post is deleted.',
   },
   {
     table: 'post_boost_pots',
@@ -1289,6 +1289,48 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     scope: 'channel-posts',
     action: 'database',
     why: 'The pot of a destroyed post ends with it, unrefunded. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
+    table: 'post_boost_ads',
+    column: 'authorOxyUserId',
+    scope: 'channel-account',
+    action: 'unset-field',
+    why: 'Retain the public delivery totals and erase the author identity.',
+  },
+  {
+    table: 'post_boost_ads',
+    column: 'payerOxyUserId',
+    scope: 'channel-account',
+    action: 'unset-field',
+    why: 'Retain the public delivery totals and erase the payer identity.',
+  },
+  {
+    table: 'post_boost_contributions',
+    column: 'authorOxyUserId',
+    scope: 'channel-account',
+    action: 'unset-field',
+    why: 'Preserve the payer’s withdrawal record without the erased author identity.',
+  },
+  {
+    table: 'post_boost_decisions',
+    column: 'requesterOxyUserId',
+    scope: 'channel-account',
+    action: 'unset-field',
+    why: 'Retain the reason codes without the erased requester identity.',
+  },
+  {
+    table: 'post_boost_ads',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'retain',
+    why: 'Paid delivery evidence survives deletion of the post.',
+  },
+  {
+    table: 'post_boost_decisions',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'retain',
+    why: 'Statements of reasons survive deletion of the post.',
   },
   {
     table: 'post_boost_impressions',
@@ -1495,6 +1537,11 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
  * topic ids, file ids and run ids too. Each is dismissed once, here, in writing.
  */
 export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
+  ['post_boost_ads.withdrawalId', 'Idempotency key for an Oxy billing request.'],
+  [
+    'post_boost_impressions.adId',
+    'Identifies the retained Boost record, not a channel account or post.',
+  ],
   [
     'post_evaluation_topics.evaluationId',
     'the shadow evaluation owning this probability; cascades through the evaluation when its post is deleted',

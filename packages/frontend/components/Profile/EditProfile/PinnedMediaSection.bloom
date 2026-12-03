@@ -1,4 +1,3 @@
-import { ProfileSong } from "../ProfileSong"
 import { openProfileMediaPicker } from "../openProfileMediaPicker"
 import { PodcastCard } from "@/components/Podcast/PodcastCard"
 import { useAppearanceStore } from "@/stores/appearanceStore"

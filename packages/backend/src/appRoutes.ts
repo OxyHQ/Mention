@@ -52,7 +52,7 @@ import communitiesRoutes from './routes/communities.routes';
 import { membershipRoutes, publicMembershipRoutes } from './routes/memberships';
 import { requireCommunitiesPreview } from './services/communities/communityPreview';
 import reportsRoutes from './routes/reports.routes';
-import postBoostRoutes from './routes/postBoost.routes';
+import postBoostRoutes, { transparencyBoostRoutes } from './routes/postBoost.routes';
 import communityNotesRoutes from './routes/communityNotes.routes';
 import { createCrowdSourceWebhookRoutes } from './routes/crowdSourceWebhook.routes';
 import { createOxyAccountEventsRoutes } from './routes/oxyAccountEvents.routes';
@@ -153,6 +153,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use('/search', optionalAuth, searchOverviewRoutes);
   publicApi.use('/feed', optionalAuth, feedRoutes);
   publicApi.use('/posts', postBoostRoutes);
+  publicApi.use('/transparency', transparencyBoostRoutes);
   publicApi.use('/posts', optionalAuth, publicPostsRouter);
   publicApi.use('/profile/design', profileDesignRoutes);
   publicApi.use('/profile/badge', profileBadgeRoutes);

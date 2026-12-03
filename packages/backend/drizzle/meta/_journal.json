@@ -1209,8 +1209,15 @@
     {
       "idx": 172,
       "version": "7",
-      "when": 1796259225704,
-      "tag": "0172_casualty_snapshots",
+      "when": 1796230808876,
+      "tag": "0172_paid_boost_transparency",
+      "breakpoints": true
+    },
+    {
+      "idx": 173,
+      "version": "7",
+      "when": 1796266462156,
+      "tag": "0173_casualty_snapshots",
       "breakpoints": true
     }
   ]
