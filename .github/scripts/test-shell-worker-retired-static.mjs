@@ -62,7 +62,11 @@ const env = {
   SHELL_ACCESS_KEY: KEY,
   ASSETS: assetsServing({ '/_expo/static/js/web/entry-new.js': 'new' }),
   RETIRED_STATIC: bucketHolding(
-    { '_expo/static/js/web/entry-old.js': 'old', 'assets/fonts/Inter.eeee.woff2': 'font' },
+    {
+      '_expo/static/js/web/entry-old.js': 'old',
+      '_expo/static/js/web/[name]-old.js': 'route',
+      'assets/fonts/Inter.eeee.woff2': 'font',
+    },
     reads,
   ),
 };
@@ -95,6 +99,18 @@ check(
 
 response = await worker.fetch(get('/assets/fonts/Inter.eeee.woff2', 'HEAD'), env);
 check(response.status === 200 && reads.at(-1)?.[0] === 'head', 'HEAD reads only the metadata');
+
+// The asset server redirects `[name]` to `%5Bname%5D`; the object keeps the file's name.
+response = await worker.fetch(get('/_expo/static/js/web/%5Bname%5D-old.js'), env);
+check(
+  response.status === 200 && (await response.text()) === 'route',
+  'an encoded path finds the file by its name',
+);
+response = await worker.fetch(get('/_expo/static/js/web/%E0%A4%A.js'), env);
+check(
+  response.headers.get('content-type')?.startsWith('text/html'),
+  'a path that does not decode is a plain miss',
+);
 
 // Not in the bucket either: the miss passes through unchanged (the backend turns it into a 404).
 response = await worker.fetch(get('/_expo/static/js/web/gone.js'), env);

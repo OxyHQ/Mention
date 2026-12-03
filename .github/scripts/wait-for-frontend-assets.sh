@@ -45,8 +45,8 @@ fi
 serves_all() {
   local name meta
   for name in "${names[@]}"; do
-    meta="$(curl --globoff --silent --max-time 15 --max-redirs 0 "${auth[@]}" --output /dev/null \
-      --write-out '%{http_code} %{content_type}' "$origin/$name")" || meta=""
+    meta="$(fetch_static "$origin" "$origin/$name" --silent --max-time 15 "${auth[@]}" \
+      --output /dev/null)" || meta=""
     if [[ "$meta" != 200* || "$meta" == *text/html* ]]; then
       echo "  $name: ${meta:-no answer}"
       return 1

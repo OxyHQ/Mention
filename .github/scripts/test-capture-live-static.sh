@@ -26,8 +26,8 @@ echo 'load("_expo/static/js/web/lazy-bbbb.js");load("_expo/static/js/web/gone-cc
 echo 'load("_expo/static/js/web/deep-dddd.js")' >"$site/_expo/static/js/web/lazy-bbbb.js"
 echo "deep" >"$site/_expo/static/js/web/deep-dddd.js"
 # expo-router names a route's chunk after its file. The lazy chunk names these;
-# the live release serves all but the last. `[name]` unglobbed would ask curl
-# for `n-eeee.js`, so it is only captured if the literal name is fetched.
+# the live release serves all but the last. The origin redirects most of them
+# (and `@oxy.so` fonts) to a percent-encoded path, as the Worker does.
 routes=('[name]-eeee.js' '[statId]-ffff.js' '[...slug]-1111.js' '+not-found-2222.js' '(app)-3333.js')
 for file in "${routes[@]}"; do
   echo "$file" >"$site/_expo/static/js/web/$file"
@@ -36,7 +36,7 @@ done
 printf 'load("/_expo/static/js/web/[gone]-4444.js")' >>"$site/_expo/static/js/web/lazy-bbbb.js"
 
 port=18765
-python3 -m http.server "$port" --bind 127.0.0.1 --directory "$site" >/dev/null 2>&1 &
+python3 "$(dirname "$script")/test-static-origin.py" "$port" "$site" >/dev/null 2>&1 &
 server_pid=$!
 for _ in $(seq 1 50); do curl -s "http://127.0.0.1:$port/" >/dev/null && break; sleep 0.1; done
 
