@@ -53,13 +53,13 @@ export function forgetSlowVideoScans(): void {
   slowScans.clear();
 }
 
-/** Start at the media chronology and skip seen posts before capping the window. */
-export function newestVideoMediaIds(
-  db: DatabaseOrTransaction,
-  ctx: FeedEngineContext,
-  limit: number,
-) {
-  return db
+/**
+ * "This post carries one of the newest qualifying videos the reader has not seen".
+ * Build the array from the media index first, so Postgres can look up its posts
+ * by primary key. Apply the seen predicate before the limit to advance the window.
+ */
+export function newestVideoWindowSql(ctx: FeedEngineContext, limit = VIDEO_WINDOW_MEDIA_ROWS): SQL {
+  const newest = getDb()
     .select({ postId: postMedia.postId })
     .from(postMedia)
     .where(
@@ -76,11 +76,8 @@ export function newestVideoMediaIds(
       sql`${postMedia.postId} desc nulls last`,
     )
     .limit(limit);
-}
 
-/** Filter posts to the newest qualifying video media, built as an array first. */
-export function newestVideoWindowSql(ctx: FeedEngineContext): SQL {
-  return sql`${posts.id} = any(array(${newestVideoMediaIds(getDb(), ctx, VIDEO_WINDOW_MEDIA_ROWS)}))`;
+  return sql`${posts.id} = any(array(${newest}))`;
 }
 
 /** A read-only transaction whose statements all see the snapshot of its first. */
