@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { EventState } from '@oxy.so/mention-contracts';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { connectQueryClient } from '@oxy.so/bloom-data';
 import { Switch } from 'react-native';
 import { waitUntil } from '@/test-support/waitUntil';
 import EventScreen from '../../../app/(app)/events/[id]';
@@ -21,7 +22,11 @@ const mockAttendees = jest.fn(
 jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ user: { id: mockUser }, signIn: jest.fn() }),
 }));
-jest.mock('expo-router', () => ({ useLocalSearchParams: () => ({ id: 'event-one' }) }));
+// The route's `id` is its own prop, which the language reads from the URL (expo-router's params).
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useLocalSearchParams: () => ({ id: 'event-one' }),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (_key: string, options: { defaultValue: string }) => options.defaultValue,
@@ -49,13 +54,18 @@ async function settle() {
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
 }
+let disconnect: (() => void) | undefined;
+afterEach(() => disconnect?.());
 async function mount() {
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // The screen refetches through Bloom's query cache, which reads the app's client
+  // (`lib/queryClient.ts` connects it); here that client is this test's.
+  disconnect = connectQueryClient(cache);
   let tree!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     tree = TestRenderer.create(
       <QueryClientProvider client={cache}>
-        <EventScreen />
+        <EventScreen id="event-one" />
       </QueryClientProvider>,
     );
   });
@@ -131,7 +141,7 @@ it('clears unsaved public visibility when the signed-in account changes', async 
   await act(async () => {
     tree.update(
       <QueryClientProvider client={cache}>
-        <EventScreen />
+        <EventScreen id="event-one" />
       </QueryClientProvider>,
     );
   });

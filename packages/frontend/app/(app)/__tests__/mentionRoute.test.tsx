@@ -39,7 +39,7 @@ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) =>
 let renderer: TestRenderer.ReactTestRenderer;
 function render() {
   act(() => {
-    renderer = TestRenderer.create(<MentionRoute />);
+    renderer = TestRenderer.create(<MentionRoute uri={mockUri} />);
   });
   return renderer.root;
 }
