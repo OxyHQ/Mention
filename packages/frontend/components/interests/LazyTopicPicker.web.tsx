@@ -1,10 +1,11 @@
 import { type ComponentProps, lazy, Suspense, useState } from 'react';
-import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { SettingsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import {
   loadedTopicPicker,
   preloadTopicPicker,
   type TopicPickerModule,
 } from './topicPickerLoader.web';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // The topic picker (with its follow hooks) is drawn by the settings dialog's
 // interests page and by the first-run /welcome flow, which load in different
@@ -25,7 +26,7 @@ export function TopicPicker(props: ComponentProps<TopicPickerModule['TopicPicker
   const [Loaded] = useState(() => loadedTopicPicker()?.TopicPicker);
   if (Loaded) return <Loaded {...props} />;
   return (
-    <Suspense fallback={<SettingsSkeleton />}>
+    <Suspense fallback={toElement(SettingsSkeleton())}>
       <LoadingTopicPicker {...props} />
     </Suspense>
   );

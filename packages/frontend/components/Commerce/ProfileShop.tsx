@@ -29,7 +29,7 @@ import { useCommerceStorefront } from '@/hooks/useCommerceStorefront';
 import { commerceReferenceKey } from '@/utils/commerceReferences';
 import { CommerceCard } from '@/components/Post/Attachments/CommerceCard';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 type ShopRow =
@@ -168,7 +168,7 @@ export function ProfileShop({
         subtitle: t(subtitleKey),
       }),
     );
-  if (store.isPending) append('loading', <ListSkeleton />);
+  if (store.isPending) append('loading', toElement(ListSkeleton()));
   else if (!available || store.data?.state !== 'available')
     append(
       'unavailable',
@@ -273,7 +273,7 @@ export function ProfileShop({
         </Text>,
       );
       if (!shelf || shelf.isPending)
-        append(`featured-${collection.ref.id}-loading`, <ListSkeleton />);
+        append(`featured-${collection.ref.id}-loading`, toElement(ListSkeleton()));
       else if (shelf.isError)
         append(
           `featured-${collection.ref.id}-error`,
@@ -306,7 +306,7 @@ export function ProfileShop({
     );
     const productRefs =
       products.data?.pages.flatMap((page) => page.items.map((item) => item.ref)) ?? [];
-    if (products.isPending) append('products-loading', <ListSkeleton />);
+    if (products.isPending) append('products-loading', toElement(ListSkeleton()));
     else if (products.isError)
       append(
         'products-error',
@@ -345,7 +345,7 @@ export function ProfileShop({
       );
       const collectionRefs =
         collections.data?.pages.flatMap((page) => page.items.map((item) => item.ref)) ?? [];
-      if (collections.isPending) append('collections-loading', <ListSkeleton />);
+      if (collections.isPending) append('collections-loading', toElement(ListSkeleton()));
       else if (collections.isError)
         append(
           'collections-error',

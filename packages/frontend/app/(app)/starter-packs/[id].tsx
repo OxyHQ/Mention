@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
+import { DetailSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCallback, useMemo, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { Button } from '@oxy.so/bloom/button';
@@ -245,13 +245,11 @@ export default function StarterPackDetailScreen() {
         }
       >
         <ScreenScrollView>
-          {error ? (
-            toElement(EmptyState({ illustration: 'unavailable', title: error }))
-          ) : loading ? (
-            <DetailSkeleton />
-          ) : (
-            packBody
-          )}
+          {error
+            ? toElement(EmptyState({ illustration: 'unavailable', title: error }))
+            : loading
+              ? toElement(DetailSkeleton())
+              : packBody}
         </ScreenScrollView>
       </Screen>
     </>

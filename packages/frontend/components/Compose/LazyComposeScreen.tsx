@@ -1,7 +1,8 @@
 import { preloadInputGroup } from '@/components/common/inputGroupLoader';
-import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { lazy, Suspense } from 'react';
 import type { ComposeScreenProps } from './ComposeScreen';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // The composer is served by two routes, `/compose` and the `/write` tab. Each
 // route is its own async chunk, so a static import from both would make Metro
@@ -16,7 +17,7 @@ const ComposeScreen = lazy(() =>
 
 export default function LazyComposeScreen(props: ComposeScreenProps) {
   return (
-    <Suspense fallback={<FormSkeleton />}>
+    <Suspense fallback={toElement(FormSkeleton())}>
       <ComposeScreen {...props} />
     </Suspense>
   );

@@ -1,5 +1,5 @@
 import { useScreenBack } from '@oxy.so/bloom/screen';
-import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { getNormalizedUserHandle } from '@oxy.so/core';
@@ -10,6 +10,7 @@ import { ProfileUnavailable } from '@/components/Profile/ProfileUnavailable';
 import { SEO } from '@/components/SEO';
 import { resolveMention } from '@/utils/resolveMention';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Imported mentions without an ID resolve on demand, never outside Mention. */
 export default function MentionRoute() {
@@ -40,7 +41,7 @@ export default function MentionRoute() {
         backLabel={t('common.back', { defaultValue: 'Back' })}
       />
       {valid && query.isPending ? (
-        <FeedSkeleton />
+        toElement(FeedSkeleton())
       ) : (
         <ProfileUnavailable
           notFound={!valid || (!query.isError && !handle)}

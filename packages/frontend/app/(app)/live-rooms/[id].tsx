@@ -1,4 +1,4 @@
-import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
+import { DetailSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { useEffect, useState, useCallback } from 'react';
 import { View, Text } from 'react-native';
@@ -399,7 +399,7 @@ const RoomDetailScreen = () => {
       >
         <ScreenScrollView>
           {loading ? (
-            <DetailSkeleton />
+            toElement(DetailSkeleton())
           ) : !room ? (
             toElement(
               EmptyState({

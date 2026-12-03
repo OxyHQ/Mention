@@ -1,4 +1,4 @@
-import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { preloadCompactReplyComposer } from '@/components/Post/compactReplyComposerLoader';
 import { lazy, Suspense } from 'react';
 import type { VideoRepliesProps } from './VideoReplies.bloom';
@@ -14,7 +14,7 @@ const VideoReplies = lazy(() =>
 
 export function LazyVideoReplies(props: VideoRepliesProps) {
   return (
-    <Suspense fallback={<FeedSkeleton />}>
+    <Suspense fallback={toElement(FeedSkeleton())}>
       <VideoReplies {...props} />
     </Suspense>
   );

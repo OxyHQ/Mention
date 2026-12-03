@@ -1,4 +1,4 @@
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import React, { useCallback, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -256,7 +256,7 @@ const LabelersScreen: React.FC = () => {
         </View>
 
         {isLoading ? (
-          <ListSkeleton />
+          toElement(ListSkeleton())
         ) : labelers.length === 0 ? (
           toElement(
             EmptyState({

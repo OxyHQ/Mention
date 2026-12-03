@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { memo, useCallback, useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -146,51 +146,49 @@ const PublishAsDialog = memo(function PublishAsDialog({
         }
       />
 
-      {isLoading ? (
-        <ListSkeleton />
-      ) : otherAccounts.length === 0 ? (
-        toElement(
-          EmptyState({
-            compact: true,
-            illustration: 'people',
-            title: t('compose.publishAs.empty', {
-              defaultValue:
-                'You do not operate any other account yet. A channel is one people follow without following the people who write for it.',
-            }),
-          }),
-        )
-      ) : (
-        otherAccounts.map((account) => {
-          const handle = getNormalizedUserHandle(account.account) ?? '';
-          return (
-            <Item
-              key={account.accountId}
-              onPress={() => handleSelect(account)}
-              leading={
-                <AccountAvatar
-                  account={account.account}
-                  source={account.account.avatar}
-                  size={PICKER_AVATAR_SIZE}
-                  variant={MEDIA_VARIANT_AVATAR}
+      {isLoading
+        ? toElement(ListSkeleton())
+        : otherAccounts.length === 0
+          ? toElement(
+              EmptyState({
+                compact: true,
+                illustration: 'people',
+                title: t('compose.publishAs.empty', {
+                  defaultValue:
+                    'You do not operate any other account yet. A channel is one people follow without following the people who write for it.',
+                }),
+              }),
+            )
+          : otherAccounts.map((account) => {
+              const handle = getNormalizedUserHandle(account.account) ?? '';
+              return (
+                <Item
+                  key={account.accountId}
+                  onPress={() => handleSelect(account)}
+                  leading={
+                    <AccountAvatar
+                      account={account.account}
+                      source={account.account.avatar}
+                      size={PICKER_AVATAR_SIZE}
+                      variant={MEDIA_VARIANT_AVATAR}
+                    />
+                  }
+                  title={displayNameOrHandle(
+                    account.account.name?.displayName,
+                    handle ? `@${handle}` : '',
+                  )}
+                  subtitle={handle ? `@${handle}` : undefined}
+                  selected={account.accountId === selectedOxyUserId}
+                  trailing={
+                    account.accountId === selectedOxyUserId ? (
+                      <Text className="text-primary text-[13px] font-semibold">
+                        {t('compose.publishAs.current', { defaultValue: 'Current' })}
+                      </Text>
+                    ) : undefined
+                  }
                 />
-              }
-              title={displayNameOrHandle(
-                account.account.name?.displayName,
-                handle ? `@${handle}` : '',
-              )}
-              subtitle={handle ? `@${handle}` : undefined}
-              selected={account.accountId === selectedOxyUserId}
-              trailing={
-                account.accountId === selectedOxyUserId ? (
-                  <Text className="text-primary text-[13px] font-semibold">
-                    {t('compose.publishAs.current', { defaultValue: 'Current' })}
-                  </Text>
-                ) : undefined
-              }
-            />
-          );
-        })
-      )}
+              );
+            })}
 
       {/* The way OUT of an empty list. Without it the dialog explains what a
           channel is and offers no way to have one — which is exactly how the

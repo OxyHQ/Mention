@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
+import { DetailSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, RefreshControl } from 'react-native';
 import { Divider } from '@oxy.so/bloom/divider';
@@ -257,9 +257,7 @@ const LabelerDetailScreen: React.FC = () => {
           />
         }
       >
-        <ScreenScrollView>
-          <DetailSkeleton />
-        </ScreenScrollView>
+        <ScreenScrollView>{toElement(DetailSkeleton())}</ScreenScrollView>
       </Screen>
     );
   }

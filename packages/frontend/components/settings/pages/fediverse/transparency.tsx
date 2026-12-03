@@ -1,4 +1,4 @@
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -143,7 +143,7 @@ export default function TransparencySettingsPage() {
       <SectionTitle>{t('transparency.list.title')}</SectionTitle>
 
       {blocksQuery.isPending ? (
-        <ListSkeleton />
+        toElement(ListSkeleton())
       ) : blocksQuery.isError ? (
         <Paragraph>{t('transparency.list.error')}</Paragraph>
       ) : blocks && blocks.length > 0 ? (

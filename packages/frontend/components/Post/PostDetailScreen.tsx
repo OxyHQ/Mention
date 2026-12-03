@@ -1,5 +1,5 @@
 import { commerceService } from '@/services/commerceService';
-import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { View, Platform } from 'react-native';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -634,7 +634,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         bottomBarPlacement="overlay"
         bottomBarKeyboardBehavior="follow"
       >
-        <FeedSkeleton />
+        {toElement(FeedSkeleton())}
       </Screen>
     );
   if (!loading && (error || !post)) {
@@ -690,7 +690,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         modifiedTime={post && 'metadata' in post ? post.metadata?.updatedAt : undefined}
       />
       {loading && !post ? (
-        <FeedSkeleton />
+        toElement(FeedSkeleton())
       ) : (
         <Feed
           type={'replies' as FeedType}

@@ -1,4 +1,3 @@
-import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { LessLikeThisSection } from "@/components/settings/LessLikeThisSection"
 import { useForYouTuning } from "@/hooks/useForYouTuning"
 import { resolveTuning, updateTuning } from "@/utils/forYouTuning"

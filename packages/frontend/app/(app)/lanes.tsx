@@ -1,6 +1,6 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCallback, useState } from 'react';
 import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -360,7 +360,7 @@ export default function LanesScreen() {
 
           <GroupedSection title={t('lanes.yourLanes', { defaultValue: 'Your lanes' })}>
             {isLoading ? (
-              <ListSkeleton />
+              toElement(ListSkeleton())
             ) : isError ? (
               <View className="py-4">
                 {toElement(

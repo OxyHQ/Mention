@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -233,7 +233,7 @@ const JobApplicationDetailSheet = ({
         </Text>
 
         {notesQuery.isLoading ? (
-          <ListSkeleton count={2} />
+          toElement(ListSkeleton({ count: 2 }))
         ) : (
           <View className="gap-2 mb-3">
             {(notesQuery.data?.notes ?? []).map((note) => (

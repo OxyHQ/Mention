@@ -1,4 +1,3 @@
-import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { loadPlusCheckoutRuntime } from "@/lib/payments/loadPlusCheckoutRuntime"
 import { formatPlusPeriodEnd, isMentionPlusSource } from "@/lib/payments/plusSettings"
 import { viewerQueryKeys } from "@/lib/viewerQueryKeys"

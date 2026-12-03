@@ -1,7 +1,6 @@
 import { default as Feed } from "@/components/Feed/Feed"
 import { SEO } from "@/components/SEO"
 import { EmptyState } from "@/components/common/EmptyState"
-import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
 import { useLocalSearchParams } from "@/lib/navigation/router"
 import { type FeedType } from "@mention/shared-types/feed"
 import { PRESET_FEEDS } from "@mention/shared-types/mtn/presetFeeds"

@@ -8,11 +8,12 @@ import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { MentionTextLink } from '@/components/common/LinkifiedText';
 import Feed from '@/components/Feed/Feed';
-import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { topicContextService } from '@/services/topicContextService';
 import { TopicStatHeader } from './TopicStatHeader';
 import { TopicStatReports } from './TopicStatReports';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** The Mention profiles of the source accounts. */
 function SourceAccountLinks({ detail }: { detail: TopicContextStatDetail }) {
@@ -103,7 +104,7 @@ export function TopicStatScreen({ topicId, statId }: { topicId: string; statId: 
       }
     >
       {isPending ? (
-        <FeedSkeleton />
+        toElement(FeedSkeleton())
       ) : isError || !data ? (
         <View className="items-start gap-3 px-4 py-6" testID="topic-stat-unavailable">
           <Text className="text-foreground text-base">{t('topicContext.stat.unavailable')}</Text>

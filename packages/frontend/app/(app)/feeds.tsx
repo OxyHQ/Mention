@@ -1,6 +1,6 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -488,38 +488,36 @@ const FeedsScreen: React.FC = () => {
         />
       </View>
 
-      {(loading || !isAuthResolved || isPrivateApiPending) && publicFeeds.length === 0 ? (
-        <ListSkeleton />
-      ) : loadFailed && publicFeeds.length === 0 ? (
-        toElement(
-          EmptyState({
-            compact: true,
-            illustration: 'unavailable',
-            title: t('feed.empty.title'),
-            action: { label: t('common.retry'), onPress: loadFeeds },
-          }),
-        )
-      ) : filteredPublic.length === 0 ? (
-        toElement(
-          EmptyState({
-            compact: true,
-            illustration: searchQuery.trim() ? 'search' : 'discover',
-            title: t('marketplace.emptyTitle'),
-            subtitle: searchQuery.trim() ? t('marketplace.emptySearchSubtitle') : undefined,
-          }),
-        )
-      ) : (
-        filteredPublic.map((item) => (
-          <FeedRow
-            key={String(item._id || item.id)}
-            item={item}
-            pinned={isPinned(`custom:${item._id || item.id}`)}
-            canEdit={canEdit}
-            onOpen={() => router.push(`/feeds/${item._id || item.id}`)}
-            onTogglePin={() => toggleCustom(String(item._id || item.id))}
-          />
-        ))
-      )}
+      {(loading || !isAuthResolved || isPrivateApiPending) && publicFeeds.length === 0
+        ? toElement(ListSkeleton())
+        : loadFailed && publicFeeds.length === 0
+          ? toElement(
+              EmptyState({
+                compact: true,
+                illustration: 'unavailable',
+                title: t('feed.empty.title'),
+                action: { label: t('common.retry'), onPress: loadFeeds },
+              }),
+            )
+          : filteredPublic.length === 0
+            ? toElement(
+                EmptyState({
+                  compact: true,
+                  illustration: searchQuery.trim() ? 'search' : 'discover',
+                  title: t('marketplace.emptyTitle'),
+                  subtitle: searchQuery.trim() ? t('marketplace.emptySearchSubtitle') : undefined,
+                }),
+              )
+            : filteredPublic.map((item) => (
+                <FeedRow
+                  key={String(item._id || item.id)}
+                  item={item}
+                  pinned={isPinned(`custom:${item._id || item.id}`)}
+                  canEdit={canEdit}
+                  onOpen={() => router.push(`/feeds/${item._id || item.id}`)}
+                  onTogglePin={() => toggleCustom(String(item._id || item.id))}
+                />
+              ))}
 
       {/* Your feeds */}
       {myFeeds.length > 0 && (

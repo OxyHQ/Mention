@@ -1,4 +1,3 @@
-import { ListSkeleton } from "@/components/loading/ContentSkeleton"
 import { useImageTransition } from "@/hooks/useImageTransition"
 import { useInfiniteCatalogSearch, ResultsFooter } from "@/hooks/useInfiniteCatalogSearch"
 import { type InfiniteCatalogSearch } from "@/hooks/useInfiniteCatalogSearch"

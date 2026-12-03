@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ErrorInfo } from 'react';
 import type { AppShellPanelDefinition } from '@oxy.so/bloom/app-shell';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { PostEngagementProvider } from './PostEngagementProvider.bloom';
 import { LazyVideoReplies } from '@/components/videos/LazyVideoReplies';
 import type { PostEngagementPanel } from './postEngagementPanels';
@@ -98,7 +98,7 @@ export function postEngagementGroup(
             label,
           },
           content: destination ? (
-            <Suspense fallback={<ListSkeleton count={4} />}>
+            <Suspense fallback={toElement(ListSkeleton({ count: 4 }))}>
               {destination.kind === 'replies' ? (
                 <LazyVideoReplies
                   key={`replies:${destination.postId}`}

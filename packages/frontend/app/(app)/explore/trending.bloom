@@ -1,4 +1,3 @@
-import { ListSkeleton } from "@/components/loading/ContentSkeleton"
 import { TrendItemRow } from "@/components/trending/TrendItemRow"
 import { useTrendItemMenu } from "@/hooks/useTrendItemMenu"
 import { useTrendNavigation } from "@/hooks/useTrendNavigation"

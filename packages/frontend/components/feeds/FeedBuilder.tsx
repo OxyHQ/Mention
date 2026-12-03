@@ -3,7 +3,7 @@ import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSe
 import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { tokens } from '@oxy.so/bloom/styles';
-import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
@@ -954,7 +954,7 @@ export function FeedBuilder({
       {toElement(
         SignInRequired({
           children: catalogLoading ? (
-            <FormSkeleton />
+            toElement(FormSkeleton())
           ) : !catalog ? (
             <ScreenScrollView>
               {toElement(

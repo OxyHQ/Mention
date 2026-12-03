@@ -5,7 +5,6 @@ import {
   PROFILE_BANNER_HEIGHT,
 } from "./ProfilePageHeader"
 import { LAYOUT } from "./types"
-import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
 import { CoverHeader } from "@oxy.so/bloom/cover-header"
 import { useContentSafeAreaInsets } from "@oxy.so/bloom/layout"
 import * as Skeleton from "@oxy.so/bloom/skeleton"
@@ -142,8 +141,7 @@ public struct ProfileSkeleton: View {
             }
             .margin(.bottom, .md)
             .spacing(.sm)
-            VStack { Skeleton.Box(width: 110, height: 15, borderRadius: 6) }
-            .margin(.bottom, .md)
+            VStack { Skeleton.Box(width: 110, height: 15, borderRadius: 6) }.margin(.bottom, .md)
           }
           .padding(.horizontal, .lg)
           .padding(.bottom, .sm)
@@ -223,8 +221,7 @@ public struct ProfileSkeleton: View {
           }
           .margin(.bottom, .md)
           .spacing(.sm)
-          VStack { Skeleton.Box(width: 110, height: 15, borderRadius: 6) }
-          .margin(.bottom, .md)
+          VStack { Skeleton.Box(width: 110, height: 15, borderRadius: 6) }.margin(.bottom, .md)
         }
         HStack {
           // Tab bar — matches the Bloom Tabs strip (bottom border, `py-2.5 px-3`

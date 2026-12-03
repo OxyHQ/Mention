@@ -1,4 +1,4 @@
-import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
+import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { TouchableOpacity, View } from 'react-native';
@@ -243,20 +243,20 @@ const MediaGrid: React.FC<MediaGridProps> = ({
   // Loading state first; if no items yet and feeds are still loading, show spinner
   const isLoading = (!primaryFeed && !postsFeed) || primaryFeed?.isLoading || postsFeed?.isLoading;
   const emptyContent =
-    isLoading && mediaItems.length === 0 ? (
-      <MediaGridSkeleton />
-    ) : !isLoading && mediaItems.length === 0 ? (
-      toElement(
-        EmptyState({
-          title: t('profile.media.empty.title', { defaultValue: 'No media posts yet' }),
-          subtitle: t('profile.media.empty.subtitle', {
-            defaultValue: 'Photos and videos you share will appear here.',
-          }),
-          illustration: 'media',
-          containerStyle: { flex: 1 },
-        }),
-      )
-    ) : null;
+    isLoading && mediaItems.length === 0
+      ? toElement(MediaGridSkeleton())
+      : !isLoading && mediaItems.length === 0
+        ? toElement(
+            EmptyState({
+              title: t('profile.media.empty.title', { defaultValue: 'No media posts yet' }),
+              subtitle: t('profile.media.empty.subtitle', {
+                defaultValue: 'Photos and videos you share will appear here.',
+              }),
+              illustration: 'media',
+              containerStyle: { flex: 1 },
+            }),
+          )
+        : null;
 
   if (!ownsScroll && emptyContent) {
     return emptyContent;

@@ -6,7 +6,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { Suspense, useState } from 'react';
 import { PanelRouterProvider, PanelRouteSlot } from '@oxy.so/bloom/panel-routing';
 import { Screen } from '@oxy.so/bloom/screen';
-import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { NotFoundScreen } from '@/components/NotFoundScreen.bloom';
 import { deckRoutes, retryFailedDeckRoutes } from './deckRoutes';
 import { PanelErrorBoundary } from '@oxy.so/bloom/error-boundary';
@@ -236,13 +236,7 @@ function DeckColumnContent() {
                 action: { label: t('common.retry'), onPress: retryFailedDeckRoutes },
               }}
             >
-              <Suspense
-                fallback={
-                  <Screen scroll="auto">
-                    <FeedSkeleton />
-                  </Screen>
-                }
-              >
+              <Suspense fallback={<Screen scroll="auto">{toElement(FeedSkeleton())}</Screen>}>
                 <PanelRouteSlot />
               </Suspense>
             </PanelErrorBoundary>,

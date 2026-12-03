@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { memo, useCallback } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -92,7 +92,7 @@ const JobPickerSheet = memo(function JobPickerSheet({
 
       <View className="min-h-[120px]">
         {isLoading ? (
-          <ListSkeleton />
+          toElement(ListSkeleton())
         ) : isError ? (
           toElement(
             EmptyState({

@@ -1,6 +1,6 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCallback, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
 import { RiAddLine } from '@oxy.so/bloom/icons/RiAddLine';
@@ -204,7 +204,7 @@ export function AddToStarterPackSheet({
       </View>
 
       {isLoading ? (
-        <ListSkeleton />
+        toElement(ListSkeleton())
       ) : isError ? (
         <View className="items-center justify-center py-8 gap-3">
           <Text className="text-muted-foreground text-sm text-center">

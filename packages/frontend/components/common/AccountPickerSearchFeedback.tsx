@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 export function AccountPickerSearchFeedback({
@@ -19,7 +19,7 @@ export function AccountPickerSearchFeedback({
   const { t } = useTranslation();
 
   if (!search.trim()) return null;
-  if (loading) return <ListSkeleton count={2} />;
+  if (loading) return toElement(ListSkeleton({ count: 2 }));
   if (failed) {
     return toElement(
       EmptyState({

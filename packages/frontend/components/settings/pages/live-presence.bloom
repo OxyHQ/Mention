@@ -1,4 +1,3 @@
-import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import {
   getLivePresencePreference,
   updateLivePresencePreference,

@@ -1,6 +1,6 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { lanesService } from '@/services/lanesService';
@@ -107,7 +107,7 @@ export default function MutedLanesScreen() {
         <SettingsSection label={t('lanes.muted.title', { defaultValue: 'Muted lanes' })}>
           <GroupedSection>
             {isLoading ? (
-              <ListSkeleton />
+              toElement(ListSkeleton())
             ) : isError ? (
               <View className="py-4">
                 {toElement(

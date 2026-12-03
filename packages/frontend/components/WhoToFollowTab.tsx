@@ -1,6 +1,6 @@
 import { shareLink } from '@/utils/shareLink';
 import { webUrl } from '@/utils/webUrl';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -121,7 +121,9 @@ function ProfileDiscoveryList({
   // The next page's skeleton; the list itself asks for that page (`onEndReached`).
   const renderFooter = useCallback(
     () => (
-      <View style={styles.footer}>{isFetchingNextPage ? <ListSkeleton count={2} /> : null}</View>
+      <View style={styles.footer}>
+        {isFetchingNextPage ? toElement(ListSkeleton({ count: 2 })) : null}
+      </View>
     ),
     [isFetchingNextPage],
   );
