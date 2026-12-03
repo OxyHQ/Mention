@@ -40,6 +40,7 @@ import { legacyCustomFeedToDefinition } from '../mtn/feed/definitions/legacyCust
 import { logger } from '../utils/logger';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 
 /** Feeds scanned per page (stable ascending `id` cursor pagination). */
 const DEFAULT_PAGE_SIZE = 500;
@@ -143,7 +144,7 @@ export async function backfillCustomFeedDefinitions(
 
 async function main(): Promise<void> {
   const startedAt = Date.now();
-  const dryRun = process.argv.includes('--dry-run');
+  const dryRun = booleanArg('dry-run', scriptArg('dry-run'), false);
 
   try {
     assertAdminMutationAllowed({
@@ -157,7 +158,7 @@ async function main(): Promise<void> {
 
     const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
     logger.info(
-      `[backfillCustomFeedDefinitions] done${dryRun ? ' (DRY_RUN — no writes)' : ''}: scanned ${result.scanned}, updated ${result.updated}, failed ${result.failed} (${elapsedSeconds}s)`,
+      `[backfillCustomFeedDefinitions] done${dryRun ? ' (dry run — no writes)' : ''}: scanned ${result.scanned}, updated ${result.updated}, failed ${result.failed} (${elapsedSeconds}s)`,
     );
 
     assertAdminRunComplete('backfillCustomFeedDefinitions', {
@@ -172,6 +173,7 @@ async function main(): Promise<void> {
 }
 
 if (require.main === module) {
+  parseScriptArgs(['dry-run']);
   main()
     .then(() => process.exit(0))
     .catch((error) => {

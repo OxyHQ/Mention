@@ -257,8 +257,8 @@ jobs:
 
           echo "purge task definition: $PURGE_TASK_DEF"
 
-          # The booleans go through verbatim. `readBooleanEnv` in the script takes
-          # "true"/"false" and "1"/"0" alike and THROWS on anything else, so a
+          # The booleans go through verbatim. The script takes "true"/"false"
+          # and THROWS on anything else, so a
           # value that arrives mangled stops the run rather than resolving to an
           # answer nobody chose — and the ECS console then shows the operator the
           # same word they typed here.
@@ -270,20 +270,17 @@ jobs:
             --arg reset "$RESET_CURSOR" \
             '{containerOverrides:[{
                name: $name,
-               command: [
-                 "busybox","timeout","-s","TERM","-k","30","3300",
-                 "bun","packages/backend/dist/src/scripts/purgeBlockedDomainPlatformData.js"
-               ],
-               environment: (
+               command: (
                  [
-                   {name:"DRY_RUN", value:$dry},
-                   {name:"CONFIRM_ADMIN_MUTATION", value:"purgeBlockedDomainPlatformData"},
-                   {name:"PURGE_BATCH_LIMIT", value:$limit},
-                   {name:"RESET_CURSOR", value:$reset}
+                   "busybox","timeout","-s","TERM","-k","30","3300",
+                   "bun","packages/backend/dist/src/scripts/purgeBlockedDomainPlatformData.js",
+                   "--dry-run=\($dry)",
+                   "--batch-limit=\($limit)",
+                   "--reset-cursor=\($reset)",
+                   "--confirm=purgeBlockedDomainPlatformData"
                  ]
-                 # Omitted entirely when blank: an empty PURGE_DOMAIN would be a
-                 # domain that is not in the policy, not "every domain".
-                 + (if $domain == "" then [] else [{name:"PURGE_DOMAIN", value:$domain}] end)
+                 # Omitted entirely when blank: an empty domain is not "every domain".
+                 + (if $domain == "" then [] else ["--domain=\($domain)"] end)
                )
              }]}')
 

@@ -24,6 +24,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { restoreScriptArgs, stubScriptArgs } from '../helpers/scriptArgv';
 
 vi.mock('../../utils/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -88,11 +89,11 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  vi.stubEnv('CONFIRM_ADMIN_MUTATION', 'backfillThreadRootThreadId');
+  stubScriptArgs('--confirm=backfillThreadRootThreadId');
 });
 
 afterEach(async () => {
-  vi.unstubAllEnvs();
+  restoreScriptArgs();
   await clearPostScope(scope);
 });
 
@@ -183,12 +184,12 @@ describe('backfillThreadRootThreadId', () => {
     expect((await rootState(rootId))?.threadId).toBeNull();
   });
 
-  it('writes nothing in DRY_RUN mode', async () => {
-    // `DRY_RUN` is read once at module load, so the script is re-imported with
-    // the env set — reading it per call would be a different script.
+  it('writes nothing in dry-run mode', async () => {
+    // `--dry-run` is read once at module load, so the script is re-imported with
+    // the argument given — reading it per call would be a different script.
     const rootId = await seedBrokenThread();
 
-    vi.stubEnv('DRY_RUN', 'true');
+    stubScriptArgs('--dry-run', '--confirm=backfillThreadRootThreadId');
     vi.resetModules();
     const { default: dryRunBackfill } = await import('../../scripts/backfillThreadRootThreadId');
     // The reset gives the re-imported script a FRESH `db/postgres`, so its
@@ -201,7 +202,7 @@ describe('backfillThreadRootThreadId', () => {
       await dryRunBackfill();
     } finally {
       await freshPostgres.closePostgres();
-      vi.unstubAllEnvs();
+      restoreScriptArgs();
       vi.resetModules();
     }
 

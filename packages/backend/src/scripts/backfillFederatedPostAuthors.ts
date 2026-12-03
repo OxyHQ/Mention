@@ -54,15 +54,15 @@
  *      bucket on purpose: a bridged post whose author DELETED it on Bluesky answers
  *      404/410 at the object URL while its author stays perfectly knowable, so
  *      without the derivation it would be a deletion candidate under
- *      `BACKFILL_DELETE_GONE` despite a repair being available.
+ *      `--delete-gone` despite a repair being available.
  *
  * SAFETY / OPERATION
  * ------------------
  * Idempotent (a linked post leaves the `oxyUserId: null` set), batched via a
  * stable ascending `_id` cursor, bounded concurrency, best-effort per post (one
  * failure never aborts the run). Writes and deletes are OFF by default:
- *   - `BACKFILL_APPLY=true`   — actually write `oxyUserId`/`authorship`.
- *   - `BACKFILL_DELETE_GONE=true` — additionally allow deleting 404/410-gone posts.
+ *   - `--apply=true`   — actually write `oxyUserId`/`authorship`.
+ *   - `--delete-gone=true` — additionally allow deleting 404/410-gone posts.
  * With neither set the script is a pure DRY RUN that reports what it WOULD do.
  * Dry-run actor resolution is lookup-only: it never calls the identity-minting
  * actor fetch path, so a live run may link additional actors that were not
@@ -70,9 +70,8 @@
  *
  * It makes signed remote fetches (instance key pair + service token), so run it
  * as a Fargate one-shot in the oxy-api SG/subnets, post-deploy:
- *   BACKFILL_APPLY=true \
- *     CONFIRM_ADMIN_MUTATION=backfillFederatedPostAuthors \
- *     bun dist/src/scripts/backfillFederatedPostAuthors.js
+ *   bun dist/src/scripts/backfillFederatedPostAuthors.js --apply=true \
+ *     --confirm=backfillFederatedPostAuthors
  *
  * EXIT CODES — three outcomes, because two of them are not failures
  * ----------------------------------------------------------------
@@ -112,6 +111,7 @@ import { assertSafePublicUrl } from '@oxy.so/core/server';
 import { buildAuthorship } from '../utils/postAuthorship';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 import {
   DeletionPreflightError,
   POST_DESCRIPTION_REFERENCES,
@@ -141,10 +141,10 @@ const PAGE_SIZE = 200;
 const CONCURRENCY = 4;
 
 /** Write `oxyUserId`/`authorship` (else dry-run: report only). */
-const APPLY = process.env.BACKFILL_APPLY === 'true';
+const APPLY = booleanArg('apply', scriptArg('apply'), false);
 
 /** Additionally allow deleting posts whose source is definitively gone (404/410). */
-const DELETE_GONE = process.env.BACKFILL_DELETE_GONE === 'true';
+const DELETE_GONE = booleanArg('delete-gone', scriptArg('delete-gone'), false);
 
 type OrphanRow = PostRecord;
 
@@ -246,7 +246,7 @@ export async function resolveOrphanAuthorUri(orphan: OrphanRow): Promise<AuthorU
   // The object URL 404s once the author deletes the post on Bluesky, which sends
   // the orphan to the `gone` bucket — so without this branch, a post whose author
   // was locally knowable all along becomes a deletion candidate under
-  // `BACKFILL_DELETE_GONE`. An actor also outlives any single post, so the
+  // `--delete-gone`. An actor also outlives any single post, so the
   // derived URI resolves in cases where the object fetch cannot.
   const derivedActorUri = deriveBridgyActorUri(
     orphan.federation?.activityId,
@@ -377,7 +377,7 @@ export interface BackfillVerdict {
  *
  * `gone` counts only on a write run that was not allowed to delete: there the
  * post is a real leftover with an operator action attached (re-run with
- * `BACKFILL_DELETE_GONE`). On a delete-enabled run it has already become
+ * `--delete-gone`). On a delete-enabled run it has already become
  * `deleted`, and on a dry run it is part of the preview.
  */
 export function countRemaining(
@@ -517,6 +517,7 @@ async function backfillFederatedPostAuthors(): Promise<BackfillVerdict> {
 }
 
 if (require.main === module) {
+  parseScriptArgs(['apply', 'delete-gone']);
   // Exit deterministically: imported singletons (BullMQ Redis, MediaCache workers)
   // otherwise keep the event loop alive after the work completes.
   backfillFederatedPostAuthors()

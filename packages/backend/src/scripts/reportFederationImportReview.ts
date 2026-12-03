@@ -2,6 +2,7 @@
 import { sql } from 'drizzle-orm';
 import { connectPostgres, closePostgres, getDb, type Database } from '../db/postgres';
 import type { FederationImportReason } from '../db/schema/federationImports';
+import { parseScriptArgs } from './lib/scriptArgs';
 
 interface ReviewEvidence extends Record<string, unknown> {
   id: string;
@@ -123,10 +124,11 @@ export async function reportFederationImportReview(
 if (require.main === module) {
   (async () => {
     try {
+      const args = parseScriptArgs(['limit', 'after-id']);
       await connectPostgres();
       const result = await reportFederationImportReview({
-        limit: Number(process.env.FEDERATION_REVIEW_LIMIT ?? 100),
-        afterId: process.env.FEDERATION_REVIEW_AFTER_ID,
+        limit: Number(args.limit ?? 100),
+        afterId: args['after-id'],
       });
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     } finally {

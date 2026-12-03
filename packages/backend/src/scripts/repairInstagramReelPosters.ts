@@ -12,7 +12,7 @@
  * stored.
  *
  * WHAT IT DOES. For every actor the Graph sync has synced, it walks the media
- * listing newest-first (at most `REPAIR_DEPTH` items per actor, default 100)
+ * listing newest-first (at most `--depth` items per actor, default 100)
  * with the BACKGROUND Graph budget, and for each listed item that this app
  * imported through the Graph API (`posts.federation_activity_id` is its source
  * key) compares the stored media with what Meta lists NOW:
@@ -30,7 +30,7 @@
  * (`waiting` — re-run later; `gone` — it never will be, the poster stays).
  *
  * SAFETY:
- *  1. `DRY_RUN` defaults to `true`: it lists the candidates (post id, source
+ *  1. `--dry-run` defaults to `true`: it lists the candidates (post id, source
  *     key, slot positions) and writes nothing, uploads nothing.
  *  2. `assertAdminMutationAllowed` refuses a mutating run until the operator
  *     names the script back.
@@ -39,8 +39,8 @@
  *     rate limit): re-run later, it resumes by re-checking.
  *
  *   bun packages/backend/dist/src/scripts/repairInstagramReelPosters.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=repairInstagramReelPosters \
- *     bun packages/backend/dist/src/scripts/repairInstagramReelPosters.js
+ *   bun packages/backend/dist/src/scripts/repairInstagramReelPosters.js --dry-run=false \
+ *     --confirm=repairInstagramReelPosters
  */
 
 import { and, asc, gt, inArray, isNotNull } from 'drizzle-orm';
@@ -61,6 +61,7 @@ import { enqueueMediaMetadataEnrich } from '../services/media/mediaMetadataEnric
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'repairInstagramReelPosters';
 const ACTOR_BATCH = 100;
@@ -278,8 +279,9 @@ export function reelPosterRepairExitCode(
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
-  const depth = Number(process.env.REPAIR_DEPTH ?? DEFAULT_DEPTH);
+  const args = parseScriptArgs(['dry-run', 'depth']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const depth = Number(args.depth ?? DEFAULT_DEPTH);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
   logger.info(`[${SCRIPT_NAME}] starting`, { dryRun, depth });

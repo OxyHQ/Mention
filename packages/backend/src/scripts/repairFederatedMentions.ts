@@ -34,7 +34,7 @@
  *       a handle with no `@domain` (the first three damage shapes), or a mention
  *       still kept as a link to its source profile. A post with some mentions
  *       resolved is selected too when one is still bare.
- *   Optionally narrowed to one origin actor via `REPAIR_ACTOR_URI`.
+ *   Optionally narrowed to one origin actor via `--actor-uri`.
  *
  *   The regex also matches ordinary text (an `@` used as a word). Those cost one
  *   re-fetch and re-derive to the stored body, so they are counted `unresolved`
@@ -62,7 +62,7 @@
  *   stored row keeps its source URL as a labelled external mention link.
  *
  * OUTCOMES (per post)
- *   `repaired`          a field changed — written (or, under DRY_RUN, would be)
+ *   `repaired`          a field changed — written (or, under --dry-run, would be)
  *   `unchanged`         re-mapping matched what is stored; nothing written
  *   `unresolved`        no identity or usable source mention link can be repaired
  *   `gone`              origin answered 404/410 — SKIPPED, never deleted
@@ -105,33 +105,32 @@
  *     and a tolerated-but-non-zero rate is logged as a warning.
  *
  * ENV
- *   DRY_RUN=true              resolve + report, write NOTHING. Collects a sample
+ *   --dry-run=true              resolve + report, write NOTHING. Collects a sample
  *                             of before/after bodies on the RETURNED summary (the
  *                             run logs only how many — see {@link RepairSample}).
- *   REPAIR_BATCH_SIZE=500     posts per `_id` page
- *   REPAIR_CONCURRENCY=8      posts re-fetched in parallel (clamped to 32)
- *   REPAIR_LIMIT=<n>          cap total posts scanned (canary budget)
- *   REPAIR_AFTER_ID=<oid>     shard lower bound, EXCLUSIVE — where this shard's
+ *   --batch-size=500     posts per `_id` page
+ *   --concurrency=8      posts re-fetched in parallel (clamped to 32)
+ *   --limit=<n>          cap total posts scanned (canary budget)
+ *   --after-id=<oid>     shard lower bound, EXCLUSIVE — where this shard's
  *                             territory STARTS. Resuming does not use it: that is
  *                             automatic (see RESUMING below). A malformed value
  *                             ABORTS — never a silent rescan.
- *   REPAIR_BEFORE_ID=<oid>    shard upper bound, INCLUSIVE. Only needed for
+ *   --before-id=<oid>    shard upper bound, INCLUSIVE. Only needed for
  *                             PARALLEL shards; a single sequential sweep has none.
- *   REPAIR_RESET_CURSOR=true  forget this shard's recorded progress and start
+ *   --reset-cursor=true  forget this shard's recorded progress and start
  *                             again at the declared bound (see RESUMING below)
- *   REPAIR_POST_IDS=<id,...> restrict to an explicit set of post IDs
- *   REPAIR_ACTOR_URI=<uri>    restrict to one `federation.actorUri`
- *   REPAIR_NOTE_TIMEOUT_MS    per-note fetch budget (default 20000; note the
+ *   --post-ids=<id,...> restrict to an explicit set of post IDs
+ *   --actor-uri=<uri>    restrict to one `federation.actorUri`
+ *   --note-timeout-ms    per-note fetch budget (default 20000; note the
  *                             transport's own `ACTIVITYPUB_FETCH_DEADLINE_MS` of
  *                             15000 is the tighter, inner bound)
- *   REPAIR_SAMPLE_SIZE=5      before/after samples collected under DRY_RUN
- *   REPAIR_FAILURE_SAMPLE_SIZE=20  failure records collected on the summary
+ *   --sample-size=5      before/after samples collected under --dry-run
+ *   --failure-sample-size=20  failure records collected on the summary
  *
  * RUN AS A FARGATE ONE-SHOT (dry run FIRST):
- *   DRY_RUN=true REPAIR_LIMIT=50 \
- *     bun packages/backend/dist/src/scripts/repairFederatedMentions.js
- *   CONFIRM_ADMIN_MUTATION=repairFederatedMentions \
- *     bun packages/backend/dist/src/scripts/repairFederatedMentions.js
+ *   bun packages/backend/dist/src/scripts/repairFederatedMentions.js --dry-run=true --limit=50
+ *   bun packages/backend/dist/src/scripts/repairFederatedMentions.js \
+ *     --confirm=repairFederatedMentions
  *
  * RESUMING (why the cursor lives in the database)
  *   The candidate filter only stops matching a post once it is REPAIRED. An
@@ -139,7 +138,7 @@
  *   forever — and those sit at the LOWEST ids. So a run that restarts at the
  *   beginning re-fetches the entire stuck head of the previous one: thousands of
  *   requests to other people's servers that cannot produce a repair. Measured in
- *   production on 2026-08-01: a `REPAIR_LIMIT=20000` chunk left 9,466 stuck, and
+ *   production on 2026-08-01: a `--limit=20000` chunk left 9,466 stuck, and
  *   the unbounded run that followed re-walked all of it — 9,500 posts scanned for
  *   51 repairs (0.5%), against 70% for that run overall.
  *
@@ -158,15 +157,13 @@
  *   the same command again and it continues past everything the previous run
  *   visited, stuck posts included.
  *
- *     REPAIR_LIMIT=20000 CONFIRM_ADMIN_MUTATION=repairFederatedMentions \
- *       bun .../repairFederatedMentions.js
+ *     bun .../repairFederatedMentions.js --limit=20000 --confirm=repairFederatedMentions
  *     # the SAME command again — it resumes, it does not restart:
- *     REPAIR_LIMIT=20000 CONFIRM_ADMIN_MUTATION=repairFederatedMentions \
- *       bun .../repairFederatedMentions.js
+ *     bun .../repairFederatedMentions.js --limit=20000 --confirm=repairFederatedMentions
  *
  *   Progress is recorded per SHARD SCOPE — the range and actor a run declares —
  *   so parallel shards never read or overwrite each other's cursor, and a
- *   deliberate re-sweep of a scope is `REPAIR_RESET_CURSOR=true`. A DRY RUN reads
+ *   deliberate re-sweep of a scope is `--reset-cursor=true`. A DRY RUN reads
  *   the cursor (so a preview shows what the next live run would do) but never
  *   writes one, so previewing 50 posts can never make a live run skip them.
  *
@@ -197,13 +194,13 @@
  *
  * PARALLEL SHARDS
  *   Compute the boundary ids ONCE, then give each task a half-open range. The
- *   upper bound is what makes shards safe: `REPAIR_LIMIT` bounds WORK, not RANGE,
+ *   upper bound is what makes shards safe: `--limit` bounds WORK, not RANGE,
  *   so a shard whose range holds fewer candidates than its limit would keep
  *   walking into the next shard's territory.
  *     // boundary k (repeat for k = 1..N-1)
  *     db.posts.find(<candidate filter>).sort({_id:1}).skip(k*20000).limit(1)
  *     // then, per task:
- *     REPAIR_AFTER_ID=<b[k-1]> REPAIR_BEFORE_ID=<b[k]> bun .../repairFederatedMentions.js
+ *     bun .../repairFederatedMentions.js --after-id=<b[k-1]> --before-id=<b[k]>
  *
  * REVIEW THE BODIES AND THE FAILING URLS (returned in full, never logged in full):
  *   bun -e "const m=require('./packages/backend/dist/src/scripts/repairFederatedMentions');\
@@ -233,6 +230,7 @@ import { DEFAULT_CONCURRENCY, MAX_CONCURRENCY, mapWithConcurrency } from '../uti
 import { repairVariantText } from './lib/variantTextRepair';
 import { LOCAL_HANDLE_SOURCE } from '../utils/federation/htmlToPlainText';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import {
   clearAdminScriptCursor,
@@ -333,7 +331,7 @@ export interface CandidatePostRow {
 }
 
 /**
- * One reviewed before/after pair, collected under DRY_RUN.
+ * One reviewed before/after pair, collected under --dry-run.
  *
  * RETURNED, never LOGGED. The backend logging policy forbids putting post ids or
  * bodies into a log record (enforced by `__tests__/utils/loggerPolicy.test.ts`),
@@ -447,7 +445,7 @@ export interface RepairFederatedMentionsSummary {
   fetchFailed: number;
   skippedNoSource: number;
   skippedEmptyBody: number;
-  /** Posts a write actually landed on (always 0 under DRY_RUN). */
+  /** Posts a write actually landed on (always 0 under --dry-run). */
   written: number;
   /** `fetchFailed` split by cause — the first thing to read after a bad run. */
   fetchFailedByReason: Record<FetchFailureReason, number>;
@@ -632,7 +630,7 @@ export function buildCandidateFilter(
  * position it has reached.
  *
  * Built from the CANONICAL parsed bounds rather than the raw strings, so
- * `REPAIR_AFTER_ID=" 65FD… "` and `65fd…` are one shard rather than two that
+ * `--after-id=" 65FD… "` and `65fd…` are one shard rather than two that
  * silently re-walk each other's ground. Every component is always present, so no
  * two different shards can spell the same scope.
  */
@@ -674,7 +672,7 @@ export function buildCursorScope(scope: {
  * pre-cutover one. Sharding stays correct — the order is total and stable, so
  * `(b[k-1], b[k]]` still partitions the corpus with no gap and no overlap, and
  * that is the property the resume cursor and the parallel shards actually rely
- * on. But an operator reading `REPAIR_AFTER_ID` as "posts newer than this" is
+ * on. But an operator reading `--after-id` as "posts newer than this" is
  * wrong across the boundary. Say so rather than let the run look narrower than
  * it is.
  */
@@ -1394,7 +1392,7 @@ export function assertRepairRunComplete(summary: RepairFederatedMentionsSummary)
   );
 }
 
-/** Parse a strictly-positive integer env value, falling back on absent/invalid input. */
+/** Parse a strictly-positive integer argument, falling back on absent/invalid input. */
 function parsePositiveInt(value: string | undefined, fallback: number): number {
   if (value === undefined) return fallback;
   const parsed = Number.parseInt(value, 10);
@@ -1403,7 +1401,21 @@ function parsePositiveInt(value: string | undefined, fallback: number): number {
 
 async function main(): Promise<void> {
   const startedAt = Date.now();
-  const dryRun = process.env.DRY_RUN === 'true';
+  const args = parseScriptArgs([
+    'dry-run',
+    'after-id',
+    'before-id',
+    'reset-cursor',
+    'batch-size',
+    'concurrency',
+    'limit',
+    'actor-uri',
+    'post-ids',
+    'note-timeout-ms',
+    'sample-size',
+    'failure-sample-size',
+  ]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], false);
 
   try {
     assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
@@ -1414,20 +1426,17 @@ async function main(): Promise<void> {
 
     const summary = await repairFederatedMentions({
       dryRun,
-      afterId: process.env.REPAIR_AFTER_ID,
-      beforeId: process.env.REPAIR_BEFORE_ID,
-      resetCursor: process.env.REPAIR_RESET_CURSOR === 'true',
-      batchSize: parsePositiveInt(process.env.REPAIR_BATCH_SIZE, DEFAULT_PAGE_SIZE),
-      concurrency: parsePositiveInt(process.env.REPAIR_CONCURRENCY, DEFAULT_CONCURRENCY),
-      limit: process.env.REPAIR_LIMIT ? parsePositiveInt(process.env.REPAIR_LIMIT, 0) : undefined,
-      actorUri: process.env.REPAIR_ACTOR_URI?.trim() || undefined,
-      postIds: process.env.REPAIR_POST_IDS?.split(',').map((id) => id.trim()),
-      noteTimeoutMs: parsePositiveInt(process.env.REPAIR_NOTE_TIMEOUT_MS, DEFAULT_NOTE_TIMEOUT_MS),
-      sampleSize: parsePositiveInt(process.env.REPAIR_SAMPLE_SIZE, DEFAULT_SAMPLE_SIZE),
-      failureSampleSize: parsePositiveInt(
-        process.env.REPAIR_FAILURE_SAMPLE_SIZE,
-        DEFAULT_FAILURE_SAMPLE_SIZE,
-      ),
+      afterId: args['after-id'],
+      beforeId: args['before-id'],
+      resetCursor: booleanArg('reset-cursor', args['reset-cursor'], false),
+      batchSize: parsePositiveInt(args['batch-size'], DEFAULT_PAGE_SIZE),
+      concurrency: parsePositiveInt(args.concurrency, DEFAULT_CONCURRENCY),
+      limit: args.limit ? parsePositiveInt(args.limit, 0) : undefined,
+      actorUri: args['actor-uri']?.trim() || undefined,
+      postIds: args['post-ids']?.split(',').map((id) => id.trim()),
+      noteTimeoutMs: parsePositiveInt(args['note-timeout-ms'], DEFAULT_NOTE_TIMEOUT_MS),
+      sampleSize: parsePositiveInt(args['sample-size'], DEFAULT_SAMPLE_SIZE),
+      failureSampleSize: parsePositiveInt(args['failure-sample-size'], DEFAULT_FAILURE_SAMPLE_SIZE),
     });
 
     // ONE machine-readable summary record for a Fargate one-shot's log scrape:

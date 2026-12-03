@@ -198,8 +198,8 @@ mention.org zone, which the purge token covers (oxy-infra runbook 73). The off
 switch is `EDGE_CACHE_PURGE_ENABLED`, shared with the post pages. The media
 cache's idle eviction needs no purge: it deletes an Oxy copy only after 30 days
 without an origin access, longer than the edge keeps any answer (a test pins it).
-A hand purge, plan first: `MEDIA_EDGE_PURGE_URLS=<remote url>` or
-`MEDIA_EDGE_PURGE_DOMAINS=<domain>` with `bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts`.
+A hand purge, plan first: `bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts` with
+`--urls=<remote url>` or `--domains=<domain>`.
 
 The Cache Rule must exclude requests with an `Authorization` header: the proxy
 checks a supervised viewer's access before it answers, and an edge copy would skip

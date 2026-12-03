@@ -190,7 +190,7 @@ jobs:
             echo "::error::A live erasure requires the exact confirmation phrase."
             exit 1
           fi
-          # A plain id only: it is passed into the task's environment.
+          # A plain id only: it is passed on the task's command line.
           if [[ ! "$ERASE_OXY_USER_ID" =~ ^[A-Za-z0-9-]{8,64}$ ]]; then
             echo "::error::oxy_user_id must be a bare Oxy account id."
             exit 1
@@ -251,19 +251,16 @@ jobs:
             --arg handle "${ERASE_USERNAME:-}" \
             '{containerOverrides:[{
                name: $name,
-               command: [
-                 "busybox","timeout","-s","TERM","-k","30","3300",
-                 "bun","packages/backend/dist/src/scripts/eraseOxyAccount.js"
-               ],
-               environment: [
-                 {name:"ERASE_DRY_RUN", value:$dry},
-                 {name:"ERASE_OXY_USER_ID", value:$user},
-                 {name:"ERASE_USERNAME", value:$handle},
-                 {
-                   name:"CONFIRM_ADMIN_MUTATION",
-                   value:(if $dry == "true" then "" else "eraseOxyAccount" end)
-                 }
-               ]
+               command: (
+                 [
+                   "busybox","timeout","-s","TERM","-k","30","3300",
+                   "bun","packages/backend/dist/src/scripts/eraseOxyAccount.js",
+                   "--dry-run=\($dry)",
+                   "--oxy-user-id=\($user)"
+                 ]
+                 + (if $handle == "" then [] else ["--username=\($handle)"] end)
+                 + (if $dry == "true" then [] else ["--confirm=eraseOxyAccount"] end)
+               )
              }]}')
 
           # Where the service runs: its capacity provider strategy when it has

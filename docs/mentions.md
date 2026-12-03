@@ -186,8 +186,8 @@ links whose identities still cannot resolve, and skips bodies already repaired.
 `repairFederatedMentions.ts` is the backfill: it re-fetches every federated post
 whose body still holds a handle with no `@domain` (bare `@user` text, an
 unqualified `[@@user](…)` link, or a raw `https://host/@user` URL) and re-derives
-it with the ingest rules. It supports a bounded repair with `REPAIR_POST_IDS`
-(comma-separated IDs) and `DRY_RUN=true` for reviewing the exact changes first.
+it with the ingest rules. It supports a bounded repair with `--post-ids`
+(comma-separated IDs) and `--dry-run` for reviewing the exact changes first.
 
 Only locally hosted mentioned users receive a Mention notification for an
 inbound federated post, and each recipient's fediverse-sharing consent is

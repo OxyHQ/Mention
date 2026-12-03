@@ -38,7 +38,7 @@ import { sleep } from '../../../utils/sleep';
  * writes are never undone), and reports the counts.
  *
  * The nightly run always APPLIES. An operator who wants to see what a run
- * would change first runs `reconcileOxyFileReferences` with `MODE=dry_run`.
+ * would change first runs `reconcileOxyFileReferences` with `--mode=dry_run`.
  *
  * ## The one race a commit has, and how it is closed
  *

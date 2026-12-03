@@ -59,8 +59,8 @@
  * Pinned by `__tests__/scripts/migrateThreadFanToChain.test.ts`
  * ("can no longer repair a fan whose root was already stamped with a threadId").
  *
- * Runnable as a Fargate one-shot post-deploy (DRY_RUN first):
- *   DRY_RUN=true bun packages/backend/dist/src/scripts/backfillThreadRootThreadId.js
+ * Runnable as a Fargate one-shot post-deploy (--dry-run first):
+ *   bun packages/backend/dist/src/scripts/backfillThreadRootThreadId.js --dry-run=true
  *   bun packages/backend/dist/src/scripts/backfillThreadRootThreadId.js
  */
 
@@ -70,6 +70,7 @@ import { posts } from '../db/schema/posts';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 
 /** Root posts fetched per `$in` chunk when verifying ownership / current state. */
 const ROOT_FETCH_CHUNK_SIZE = 500;
@@ -77,7 +78,7 @@ const ROOT_FETCH_CHUNK_SIZE = 500;
 /** Candidate groups reported per progress line. */
 const PROGRESS_EVERY = 500;
 
-const DRY_RUN = process.env.DRY_RUN === 'true';
+const DRY_RUN = booleanArg('dry-run', scriptArg('dry-run'), false);
 
 /** A candidate single-author thread group from the aggregation. */
 interface CandidateThreadGroup {
@@ -169,7 +170,7 @@ async function backfillThreadRootThreadId(): Promise<void> {
   const startedAt = Date.now();
 
   await connectPostgres();
-  logger.info(`[backfillThreadRootThreadId] connected to PostgreSQL; DRY_RUN=${DRY_RUN}`);
+  logger.info(`[backfillThreadRootThreadId] connected to PostgreSQL; dryRun=${DRY_RUN}`);
 
   const candidates = await loadCandidateGroups();
   logger.info(
@@ -246,7 +247,7 @@ async function backfillThreadRootThreadId(): Promise<void> {
 
   const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
   logger.info(
-    `[backfillThreadRootThreadId] done${DRY_RUN ? ' (DRY_RUN — no writes)' : ''}: ` +
+    `[backfillThreadRootThreadId] done${DRY_RUN ? ' (dry run — no writes)' : ''}: ` +
       `candidate groups ${candidates.length}, ` +
       `roots stamped ${DRY_RUN ? `${rootsStampedPlanned} (planned)` : `${rootsStampedWritten} written / ${rootsStampedPlanned} planned`}, ` +
       `skipped (root missing) ${skippedRootMissing}, (federated) ${skippedRootFederated}, ` +
@@ -270,6 +271,7 @@ async function run(): Promise<void> {
 }
 
 if (require.main === module) {
+  parseScriptArgs(['dry-run']);
   run();
 }
 

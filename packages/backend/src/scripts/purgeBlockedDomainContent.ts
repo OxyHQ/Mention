@@ -104,10 +104,10 @@
  *                       already gone.
  *
  * SAFETY
- *   - `DRY_RUN=1` is fully supported and writes NOTHING: every destructive step
+ *   - `--dry-run=true` is fully supported and writes NOTHING: every destructive step
  *     funnels through {@link countOrDelete}, which counts instead; the posts
  *     themselves are counted from the rows the batch captured.
- *   - A mutating run requires `CONFIRM_ADMIN_MUTATION=purgeBlockedDomainContent`.
+ *   - A mutating run requires `--confirm=purgeBlockedDomainContent`.
  *   - Bounded batches throughout; never one unbounded `deleteMany` over the
  *     corpus.
  *   - Resumable + idempotent: progress is recorded in the database after every
@@ -126,19 +126,19 @@
  *   would not clean.
  *
  * ENV
- *   DRY_RUN=1                 report only, write nothing (default: mutating,
+ *   --dry-run=true              report only, write nothing (default: mutating,
  *                             which additionally requires the confirmation below)
- *   CONFIRM_ADMIN_MUTATION    must equal `purgeBlockedDomainContent` for a live run
- *   PURGE_LIMIT               cap on actors processed in phase 1 (a canary budget)
- *   PURGE_DOMAIN              restrict every phase to ONE blocked domain
- *   RESET_CURSOR=1            forget recorded progress and start from the top
+ *   --confirm    must equal `purgeBlockedDomainContent` for a live run
+ *   --limit               cap on actors processed in phase 1 (a canary budget)
+ *   --domain              restrict every phase to ONE blocked domain
+ *   --reset-cursor              forget recorded progress and start from the top
  *
  * RUN AS AN ECS ONE-SHOT. The blocklist is the committed policy (plus
  * `FEDERATION_BLOCKED_DOMAINS` in `fixedEnvironment`, empty today): to purge a
  * domain, commit it there first. This script never writes configuration.
- *   DRY_RUN=1 bun packages/backend/dist/src/scripts/purgeBlockedDomainContent.js
- *   CONFIRM_ADMIN_MUTATION=purgeBlockedDomainContent \
- *     bun packages/backend/dist/src/scripts/purgeBlockedDomainContent.js
+ *   bun packages/backend/dist/src/scripts/purgeBlockedDomainContent.js --dry-run=true
+ *   bun packages/backend/dist/src/scripts/purgeBlockedDomainContent.js \
+ *     --confirm=purgeBlockedDomainContent
  */
 
 import { createHash } from 'node:crypto';
@@ -212,6 +212,7 @@ import { CLOUDFLARE_PURGE_MAX_TAGS } from '../services/webshell/cloudflarePurgeC
 import { remoteMediaUrlsOfPosts } from '../db/posts/postMediaRemoteUrls';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import {
   DeletionPreflightError,
   POST_DESCRIPTION_REFERENCES,
@@ -285,18 +286,22 @@ const SCOPE_ORPHAN_POSTS = 'orphan-posts';
 const SCOPE_MEDIA = 'media';
 const SCOPE_ANCHORS = 'anchors';
 
-// --- environment -------------------------------------------------------------
+// --- arguments ---------------------------------------------------------------
 
-function readBooleanEnv(name: string): boolean {
-  return ['1', 'true', 'yes'].includes((process.env[name] || '').trim().toLowerCase());
+/** One domain, or every one when omitted; given but unusable must never widen the run. */
+function domainArg(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const domain = canonicalFederationHost(raw);
+  if (!domain) throw new Error(`--domain=${raw} is not a domain; omit it to sweep every domain`);
+  return domain;
 }
 
-function readPositiveIntEnv(name: string): number | undefined {
-  const raw = process.env[name]?.trim();
-  if (!raw) return undefined;
-  const parsed = Number.parseInt(raw, 10);
+function positiveIntArg(name: string, raw: string | undefined): number | undefined {
+  const value = raw?.trim();
+  if (!value) return undefined;
+  const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed) || parsed <= 0) {
-    throw new Error(`${name} must be a positive integer (got "${raw}")`);
+    throw new Error(`--${name} must be a positive integer (got "${value}")`);
   }
   return parsed;
 }
@@ -310,11 +315,12 @@ export interface PurgeOptions {
 }
 
 function readOptions(): PurgeOptions {
+  const args = parseScriptArgs(['dry-run', 'limit', 'domain', 'reset-cursor']);
   return {
-    dryRun: readBooleanEnv('DRY_RUN'),
-    limit: readPositiveIntEnv('PURGE_LIMIT'),
-    domain: canonicalFederationHost(process.env.PURGE_DOMAIN || '') || undefined,
-    resetCursor: readBooleanEnv('RESET_CURSOR'),
+    dryRun: booleanArg('dry-run', args['dry-run'], false),
+    limit: positiveIntArg('limit', args.limit),
+    domain: domainArg(args.domain),
+    resetCursor: booleanArg('reset-cursor', args['reset-cursor'], false),
   };
 }
 
@@ -362,7 +368,7 @@ export class EmptyBlocklistError extends Error {
  *
  * `configured` is the COMMITTED POLICY UNIONED WITH the environment lever, which
  * is the one place the two are treated alike — and only because a human is
- * confirming this exact run by name through `CONFIRM_ADMIN_MUTATION`. The
+ * confirming this exact run by name through `--confirm`. The
  * AUTOMATIC path is the opposite and reads the reviewed policy only: nothing
  * unattended may be triggered by a value someone can change in a console with no
  * diff, no author and no review.
@@ -397,9 +403,7 @@ export function buildBlockedContentDomains(
   if (restrictTo === undefined) return targets;
 
   if (!targets.has(restrictTo)) {
-    throw new EmptyBlocklistError(
-      `PURGE_DOMAIN "${restrictTo}" is not in the configured blocklist.`,
-    );
+    throw new EmptyBlocklistError(`--domain "${restrictTo}" is not in the configured blocklist.`);
   }
   return new Set([restrictTo]);
 }
@@ -407,7 +411,7 @@ export function buildBlockedContentDomains(
 // --- counters ----------------------------------------------------------------
 
 /**
- * Everything a run removes (or, under `DRY_RUN`, WOULD remove), tallied per
+ * Everything a run removes (or, under `--dry-run`, WOULD remove), tallied per
  * domain and in total. Every field is a count of documents affected, so the
  * dry-run report and the live report are the same shape and directly comparable.
  */
@@ -590,7 +594,7 @@ function record(report: PurgeReport, domain: string, key: keyof PurgeCounts, del
 // --- the one destructive chokepoint -----------------------------------------
 
 /**
- * Count (under `DRY_RUN`) or delete (live) the rows matching `where`, returning
+ * Count (under `--dry-run`) or delete (live) the rows matching `where`, returning
  * the affected count either way.
  *
  * This is the SINGLE place a row is removed, which is what makes the dry-run
@@ -1604,7 +1608,7 @@ async function purgeActorContent(
  * The namespace is derived here rather than passed in, so no caller can forget
  * it. Identical sets resume each other (the point of a cursor); any change of
  * set starts fresh, and re-running an identical set deliberately is what
- * `RESET_CURSOR` is for.
+ * `--reset-cursor` is for.
  */
 function cursorScope(phase: string, domains: ReadonlySet<string>): string {
   const namespace = createHash('sha256')
@@ -1614,7 +1618,7 @@ function cursorScope(phase: string, domains: ReadonlySet<string>): string {
   return `${phase}:${namespace}`;
 }
 
-/** Where a phase resumes from, honouring `RESET_CURSOR`. */
+/** Where a phase resumes from, honouring `--reset-cursor`. */
 async function resumePoint(
   scope: string,
   options: PurgeOptions,
@@ -1665,7 +1669,7 @@ async function saveProgress(
 
 /**
  * Walk every `FederatedActor` on a blocked domain, in `_id` order, applying
- * `PURGE_LIMIT` to the MATCHED actors.
+ * `--limit` to the MATCHED actors.
  *
  * Shared by the content phase and the anchor phase so both cover exactly the same
  * actors under the same canary budget — an anchor dropped for an actor whose

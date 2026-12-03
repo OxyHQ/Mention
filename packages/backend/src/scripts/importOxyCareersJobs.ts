@@ -67,12 +67,12 @@
  *
  * ## Running it
  *
- *   DRY_RUN defaults to `true`; only `DRY_RUN=false` writes, and only together
- *   with `CONFIRM_ADMIN_MUTATION=importOxyCareersJobs`.
+ *   --dry-run defaults to `true`; only `--dry-run=false` writes, and only together
+ *   with `--confirm=importOxyCareersJobs`.
  *
  *   bun packages/backend/dist/src/scripts/importOxyCareersJobs.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=importOxyCareersJobs \
- *     bun packages/backend/dist/src/scripts/importOxyCareersJobs.js
+ *   bun packages/backend/dist/src/scripts/importOxyCareersJobs.js --dry-run=false \
+ *     --confirm=importOxyCareersJobs
  *
  * `.github/workflows/run-oxy-careers-jobs-import.yml` runs it as a Fargate
  * one-shot inside the VPC, which is the only place the database is reachable
@@ -100,6 +100,7 @@ import { syncJobToClarity } from '../services/jobsBoard/clarityJobsAdapter';
 import { resolveUserSummaries } from '../services/posts/PostHydrationService';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import rawOxyCareersJobs from './fixtures/oxyCareersJobs.json';
 
@@ -504,9 +505,10 @@ function logSummary(summary: OxyCareersImportSummary): void {
 }
 
 async function main(): Promise<void> {
-  // DEFAULT TRUE. An import that writes when nobody said `DRY_RUN` is one
+  // DEFAULT TRUE. An import that writes when nobody said `--dry-run=false` is one
   // typo away from 21 public listings; the preview costs a minute.
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+  const args = parseScriptArgs(['dry-run']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
 
   try {
     assertAdminMutationAllowed({ scriptName: 'importOxyCareersJobs', dryRun });

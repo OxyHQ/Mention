@@ -39,10 +39,10 @@
  * selection filter, so a re-run only fills gaps) and batched via a stable
  * ascending `_id` page cursor. A single post's classify failure is isolated so
  * the scan can finish, but the completed run exits non-zero rather than reporting
- * a partial backfill as successful. Supports `--dry-run` or `DRY_RUN=true` (report what it would
+ * a partial backfill as successful. Supports `--dry-run` (report what it would
  * update, write nothing).
  *
- * `--all` (`ALL_POSTS=true`) re-derives every post rather than the gaps: needed
+ * `--all` re-derives every post rather than the gaps: needed
  * once after a detector change that the version does not record.
  *
  * ## The dry run is a review, not a count
@@ -73,8 +73,8 @@
  * DEFAULT_WRITE_BATCH_SIZE} rows (one commit per group rather than per post),
  * each under `lock_timeout` / `statement_timeout`, so a write that would queue
  * behind a lock gives up instead of piling up. The rate is held at or below
- * `BACKFILL_ROWS_PER_SECOND` (default {@link DEFAULT_ROWS_PER_SECOND}) with at
- * least `BACKFILL_PAUSE_MS` between groups; a group that hits a timeout is
+ * `--rows-per-second` (default {@link DEFAULT_ROWS_PER_SECOND}) with at
+ * least `--pause-ms` between groups; a group that hits a timeout is
  * retried with exponential backoff, and a group that keeps failing stops the run
  * (exit non-zero) rather than pressing on against a struggling database.
  *
@@ -92,18 +92,18 @@
  * resumes after it. The position cannot be logged — the logger redacts post ids
  * under every key — so it is read back with
  * `select cursor, scanned, completed_at from admin_script_cursors where script = 'backfillPostLanguages'`.
- * `START_AFTER_ID=<id>` overrides it; `RESET_CURSOR=true` starts over. A resume
+ * `--start-after-id=<id>` overrides it; `--reset-cursor=true` starts over. A resume
  * re-scans at most one page, whose already-written rows are unchanged and skipped.
  *
  * Runnable as a Fargate one-shot post-deploy (the live run also needs
- * `CONFIRM_ADMIN_MUTATION=backfillPostLanguages`):
+ * `--confirm=backfillPostLanguages`):
  *   bun packages/backend/dist/src/scripts/backfillPostLanguages.js --dry-run [--all]
  *   bun packages/backend/dist/src/scripts/backfillPostLanguages.js [--all]
- * Pacing env (all optional): BACKFILL_ROWS_PER_SECOND, BACKFILL_WRITE_BATCH_SIZE,
- * BACKFILL_PAUSE_MS, BACKFILL_LOCK_TIMEOUT_MS, BACKFILL_STATEMENT_TIMEOUT_MS;
- * read pacing: BACKFILL_PAGE_SIZE, BACKFILL_PAGE_PAUSE_MS,
- * BACKFILL_MAX_PAGES_PER_SECOND, BACKFILL_MAX_ACTIVE_QUERIES (0 disables the
- * load check), BACKFILL_LOAD_BACKOFF_MS; cursor env: START_AFTER_ID, RESET_CURSOR.
+ * Pacing arguments (all optional): --rows-per-second, --write-batch-size,
+ * --pause-ms, --lock-timeout-ms, --statement-timeout-ms;
+ * read pacing: --page-size, --page-pause-ms,
+ * --max-pages-per-second, --max-active-queries (0 disables the
+ * load check), --load-backoff-ms; cursor: --start-after-id, --reset-cursor.
  *
  * ## The scan is paced too
  *
@@ -113,9 +113,9 @@
  * on the id cursor, and the page's renditions in ONE query with only the
  * primary's body — instead of whole records with their nine child tables. The
  * full record is loaded only for a row whose rendition tag is rewritten. Pages
- * are spaced by at least `BACKFILL_PAGE_PAUSE_MS` and at most
- * `BACKFILL_MAX_PAGES_PER_SECOND`, and before each page the run waits while
- * more than `BACKFILL_MAX_ACTIVE_QUERIES` other queries are active on this
+ * are spaced by at least `--page-pause-ms` and at most
+ * `--max-pages-per-second`, and before each page the run waits while
+ * more than `--max-active-queries` other queries are active on this
  * database (`pg_stat_activity` — no CloudWatch access needed).
  */
 
@@ -153,7 +153,9 @@ import {
   recordAdminScriptCursor,
 } from './lib/adminScriptCursor';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import {
+  BACKFILL_THROTTLE_ARGS,
   type BackfillThrottle,
   backfillExitCode,
   createBackfillThrottle,
@@ -728,7 +730,7 @@ function parseStartAfter(value: string | undefined): string | undefined {
   if (trimmed.length === 0) return undefined;
   if (!isLiveEntityId(trimmed)) {
     // Never degrade a malformed bound into a full rescan that looks like success.
-    throw new Error('START_AFTER_ID must be a 24-character hex ObjectId or a uuid v7');
+    throw new Error('--start-after-id must be a 24-character hex ObjectId or a uuid v7');
   }
   return trimmed;
 }
@@ -793,7 +795,7 @@ export async function backfillPostLanguages(
     dryRun,
     all: Boolean(opts.all),
     resumed: lastId !== null,
-    resumedFrom: explicitStart ? 'START_AFTER_ID' : stored ? 'stored cursor' : 'beginning',
+    resumedFrom: explicitStart ? '--start-after-id' : stored ? 'stored cursor' : 'beginning',
     scopeCompletedEarlier: Boolean(stored?.completedAt),
     rowsPerSecond: pacing.rowsPerSecond,
     writeBatchSize: pacing.writeBatchSize,
@@ -920,8 +922,7 @@ export async function backfillPostLanguages(
   };
 }
 
-function envNumber(name: string): number | undefined {
-  const raw = process.env[name];
+function optionalNumber(name: string, raw: string | undefined): number | undefined {
   if (raw === undefined || raw.trim() === '') return undefined;
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 0) {
@@ -932,10 +933,26 @@ function envNumber(name: string): number | undefined {
 
 async function main(): Promise<void> {
   const startedAt = Date.now();
-  // `DRY_RUN=true` is how the ECS one-shot runner asks for a preview.
-  const dryRun = process.argv.includes('--dry-run') || process.env.DRY_RUN === 'true';
-  // `--all` (or `ALL_POSTS=true` from the one-shot runner): re-derive every post.
-  const all = process.argv.includes('--all') || process.env.ALL_POSTS === 'true';
+  const args = parseScriptArgs([
+    'dry-run',
+    'all',
+    'rows-per-second',
+    'write-batch-size',
+    'pause-ms',
+    'lock-timeout-ms',
+    'statement-timeout-ms',
+    'page-pause-ms',
+    'max-pages-per-second',
+    'max-active-queries',
+    'load-backoff-ms',
+    'page-size',
+    'start-after-id',
+    'reset-cursor',
+    ...BACKFILL_THROTTLE_ARGS,
+  ]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], false);
+  // `--all`: re-derive every post.
+  const all = booleanArg('all', args.all, false);
 
   try {
     assertAdminMutationAllowed({
@@ -943,22 +960,22 @@ async function main(): Promise<void> {
       dryRun,
     });
     const pacing: Partial<BackfillPacing> = {};
-    const rowsPerSecond = envNumber('BACKFILL_ROWS_PER_SECOND');
-    const writeBatchSize = envNumber('BACKFILL_WRITE_BATCH_SIZE');
-    const pauseMs = envNumber('BACKFILL_PAUSE_MS');
-    const lockTimeoutMs = envNumber('BACKFILL_LOCK_TIMEOUT_MS');
-    const statementTimeoutMs = envNumber('BACKFILL_STATEMENT_TIMEOUT_MS');
+    const rowsPerSecond = optionalNumber('rows-per-second', args['rows-per-second']);
+    const writeBatchSize = optionalNumber('write-batch-size', args['write-batch-size']);
+    const pauseMs = optionalNumber('pause-ms', args['pause-ms']);
+    const lockTimeoutMs = optionalNumber('lock-timeout-ms', args['lock-timeout-ms']);
+    const statementTimeoutMs = optionalNumber('statement-timeout-ms', args['statement-timeout-ms']);
     if (rowsPerSecond !== undefined) pacing.rowsPerSecond = rowsPerSecond;
     if (writeBatchSize !== undefined)
       pacing.writeBatchSize = Math.max(1, Math.floor(writeBatchSize));
     if (pauseMs !== undefined) pacing.pauseMs = pauseMs;
     if (lockTimeoutMs !== undefined) pacing.lockTimeoutMs = lockTimeoutMs;
     if (statementTimeoutMs !== undefined) pacing.statementTimeoutMs = statementTimeoutMs;
-    const pagePauseMs = envNumber('BACKFILL_PAGE_PAUSE_MS');
-    const maxPagesPerSecond = envNumber('BACKFILL_MAX_PAGES_PER_SECOND');
-    const maxActiveQueries = envNumber('BACKFILL_MAX_ACTIVE_QUERIES');
-    const loadBackoffMs = envNumber('BACKFILL_LOAD_BACKOFF_MS');
-    const pageSize = envNumber('BACKFILL_PAGE_SIZE');
+    const pagePauseMs = optionalNumber('page-pause-ms', args['page-pause-ms']);
+    const maxPagesPerSecond = optionalNumber('max-pages-per-second', args['max-pages-per-second']);
+    const maxActiveQueries = optionalNumber('max-active-queries', args['max-active-queries']);
+    const loadBackoffMs = optionalNumber('load-backoff-ms', args['load-backoff-ms']);
+    const pageSize = optionalNumber('page-size', args['page-size']);
     if (pagePauseMs !== undefined) pacing.pagePauseMs = pagePauseMs;
     if (maxPagesPerSecond !== undefined) pacing.maxPagesPerSecond = maxPagesPerSecond;
     // The load check is on by default for the one-shot; 0 turns it off.
@@ -976,16 +993,16 @@ async function main(): Promise<void> {
       ...(pageSize !== undefined ? { batchSize: Math.max(1, Math.floor(pageSize)) } : {}),
       dryRun,
       all,
-      startAfterId: process.env.START_AFTER_ID,
+      startAfterId: args['start-after-id'],
       cursorScope: all ? 'all' : 'gaps',
-      resetCursor: process.env.RESET_CURSOR === 'true',
+      resetCursor: booleanArg('reset-cursor', args['reset-cursor'], false),
       pacing,
       throttle,
     });
 
     const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
     logger.info(
-      `[${SCRIPT_NAME}] done${dryRun ? ' (DRY_RUN — no writes)' : ''}: scanned ${result.scanned}, updated ${result.updated} (retagged ${result.retagged}), failed ${result.failed} (${elapsedSeconds}s)`,
+      `[${SCRIPT_NAME}] done${dryRun ? ' (dry run — no writes)' : ''}: scanned ${result.scanned}, updated ${result.updated} (retagged ${result.retagged}), failed ${result.failed} (${elapsedSeconds}s)`,
     );
 
     assertAdminRunComplete(SCRIPT_NAME, {

@@ -45,29 +45,29 @@
  * PACE: `oxy-postgres` serves every Oxy app. Pages of {@link DEFAULT_PAGE_SIZE}
  * renditions by the variant id cursor; a page's writes go in ONE transaction
  * under `lock_timeout` / `statement_timeout` (a timed-out write backs off and is
- * retried, then stops the run), and at least `BACKFILL_PAUSE_MS` separates
- * pages, longer when needed to stay under `BACKFILL_ROWS_PER_SECOND`.
+ * retried, then stops the run), and at least `--pause-ms` separates
+ * pages, longer when needed to stay under `--rows-per-second`.
  *
  * RESUMING: a live run records its position in `admin_script_cursors`
  * (script `stripTrailingHashtagLines`, scope `all`) after every page whose writes
  * committed, and the next live run resumes after it — an ECS task killed by its
- * timeout or a Spot interruption simply runs again. `START_AFTER_ID=<id>`
- * overrides the stored cursor; `RESET_CURSOR=true` starts over. Every write is
+ * timeout or a Spot interruption simply runs again. `--start-after-id=<id>`
+ * overrides the stored cursor; `--reset-cursor=true` starts over. Every write is
  * guarded on the body it READ, so a concurrent edit is never overwritten and a
  * re-run over a cleaned body changes nothing.
  *
  * Runnable as a Fargate one-shot (dry run first):
- *   DRY_RUN=true bun packages/backend/dist/src/scripts/stripTrailingHashtagLines.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=stripTrailingHashtagLines \
- *     bun packages/backend/dist/src/scripts/stripTrailingHashtagLines.js
+ *   bun packages/backend/dist/src/scripts/stripTrailingHashtagLines.js --dry-run=true
+ *   bun packages/backend/dist/src/scripts/stripTrailingHashtagLines.js --dry-run=false \
+ *     --confirm=stripTrailingHashtagLines
  *
  * Env:
  *   DATABASE_URL     the Postgres database (injected by ECS from SSM)
- *   DRY_RUN          defaults to `true`; only `=false` writes
- *   CONFIRM_ADMIN_MUTATION=stripTrailingHashtagLines  required for a real apply
- *   START_AFTER_ID, RESET_CURSOR  cursor control (live runs)
- *   SAMPLE_POST_IDS  comma-separated post ids always sampled (the measured posts)
- *   BACKFILL_PAGE_SIZE, BACKFILL_PAUSE_MS, BACKFILL_ROWS_PER_SECOND  pacing
+ *   --dry-run          defaults to `true`; only `=false` writes
+ *   --confirm=stripTrailingHashtagLines  required for a real apply
+ *   --start-after-id, --reset-cursor  cursor control (live runs)
+ *   --sample-post-ids  comma-separated post ids always sampled (the measured posts)
+ *   --page-size, --pause-ms, --rows-per-second  pacing
  */
 
 import { isLiveEntityId } from '@oxy.so/db';
@@ -86,6 +86,7 @@ import {
   recordAdminScriptCursor,
 } from './lib/adminScriptCursor';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { sleep as defaultSleep } from '../utils/sleep';
 
 const SCRIPT_NAME = 'stripTrailingHashtagLines';
@@ -247,7 +248,7 @@ function parseStartAfter(value: string | undefined): string | undefined {
   if (!trimmed) return undefined;
   if (!isLiveEntityId(trimmed)) {
     // Never degrade a malformed bound into a full rescan that looks like success.
-    throw new Error('START_AFTER_ID must be a 24-character hex ObjectId or a uuid v7');
+    throw new Error('--start-after-id must be a 24-character hex ObjectId or a uuid v7');
   }
   return trimmed;
 }
@@ -272,7 +273,7 @@ export async function stripTrailingHashtagLines(
   const scannedBefore = explicitStart ? 0 : (stored?.scanned ?? 0);
   logger.info(`[${SCRIPT_NAME}] starting`, {
     dryRun,
-    resumedFrom: explicitStart ? 'START_AFTER_ID' : stored ? 'stored cursor' : 'beginning',
+    resumedFrom: explicitStart ? '--start-after-id' : stored ? 'stored cursor' : 'beginning',
     pageSize,
     pauseMs,
     rowsPerSecond,
@@ -409,8 +410,7 @@ export async function stripTrailingHashtagLines(
   return result;
 }
 
-function envNumber(name: string): number | undefined {
-  const raw = process.env[name];
+function optionalNumber(name: string, raw: string | undefined): number | undefined {
   if (raw === undefined || raw.trim() === '') return undefined;
   const value = Number(raw);
   if (!Number.isFinite(value) || value < 0)
@@ -419,20 +419,29 @@ function envNumber(name: string): number | undefined {
 }
 
 async function main(): Promise<void> {
-  const dryRun = process.env.DRY_RUN !== 'false';
+  const args = parseScriptArgs([
+    'dry-run',
+    'page-size',
+    'pause-ms',
+    'rows-per-second',
+    'start-after-id',
+    'reset-cursor',
+    'sample-post-ids',
+  ]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   try {
     assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
-    const pageSize = envNumber('BACKFILL_PAGE_SIZE');
-    const pauseMs = envNumber('BACKFILL_PAUSE_MS');
-    const rowsPerSecond = envNumber('BACKFILL_ROWS_PER_SECOND');
+    const pageSize = optionalNumber('page-size', args['page-size']);
+    const pauseMs = optionalNumber('pause-ms', args['pause-ms']);
+    const rowsPerSecond = optionalNumber('rows-per-second', args['rows-per-second']);
     await connectPostgres();
 
     const result = await stripTrailingHashtagLines({
       dryRun,
       useCursor: true,
-      startAfterId: process.env.START_AFTER_ID,
-      resetCursor: process.env.RESET_CURSOR === 'true',
-      samplePostIds: (process.env.SAMPLE_POST_IDS ?? '')
+      startAfterId: args['start-after-id'],
+      resetCursor: booleanArg('reset-cursor', args['reset-cursor'], false),
+      samplePostIds: (args['sample-post-ids'] ?? '')
         .split(',')
         .map((id) => id.trim().toLowerCase())
         .filter((id) => id.length > 0),
@@ -459,7 +468,7 @@ async function main(): Promise<void> {
       });
     }
     logger.info(
-      `[${SCRIPT_NAME}] done${dryRun ? ' (DRY_RUN — no writes)' : ''}: scanned ${result.scanned}, ${dryRun ? 'would change' : 'changed'} ${result.changed}, written ${result.written}, fragment posts ${result.fragmentPosts}, fragment posts written ${result.fragmentPostsWritten}`,
+      `[${SCRIPT_NAME}] done${dryRun ? ' (dry run — no writes)' : ''}: scanned ${result.scanned}, ${dryRun ? 'would change' : 'changed'} ${result.changed}, written ${result.written}, fragment posts ${result.fragmentPosts}, fragment posts written ${result.fragmentPostsWritten}`,
     );
 
     assertAdminRunComplete(SCRIPT_NAME, {

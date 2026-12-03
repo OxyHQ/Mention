@@ -29,11 +29,11 @@
  * THIS IS THE ONLY MIGRATION MECHANISM. A schema change goes through `drizzle/`
  * and this file and nothing else.
  *
- * DRY RUN. `DRY_RUN=true` reports which migrations WOULD be applied and writes
+ * DRY RUN. `--dry-run` reports which migrations WOULD be applied and writes
  * nothing — not even the ledger table.
  *
  * TARGET DATABASE. `--target-database=<name>` is REQUIRED, on every run
- * including `DRY_RUN`, and is checked against `current_database()` before any
+ * including `--dry-run`, and is checked against `current_database()` before any
  * other statement. See `@oxy.so/db/migrate`'s `targetDatabase.ts` for why this
  * step needs the guard more than the copy does: aimed at the wrong database the
  * copy dies on a missing table, while this one applies the whole journal to
