@@ -50,7 +50,7 @@
   // it. Listing it is also what COPIES the JSON into `dist/` next to the
   // compiled script, which is what the Fargate one-shot actually reads.
   // Deliberately narrow — test fixtures are excluded from the emitting project
-  // along with the rest of `src/__tests__`.
+  // along with any `__tests__` directory, including those next to the code.
   "include": [
     "server.ts",
     "scripts/**/*.ts",
@@ -59,6 +59,6 @@
     "src/services/topicContext/topics/*.json",
     "package.json"
   ],
-  "exclude": ["dist", "src/__tests__", "**/*.test.ts", "**/*.spec.ts"],
+  "exclude": ["dist", "**/__tests__", "**/*.test.ts", "**/*.spec.ts"],
   "references": [{ "path": "../shared-types" }]
 }
