@@ -22,6 +22,7 @@ import { BootMilestone } from '@/components/BootMilestone';
 import { AccountSwitchReset } from '@/components/providers/AccountSwitchReset.bloom';
 import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
 import { AccountScopeFollower } from '@/components/providers/AccountScopeFollower';
+import { TermsNotice } from '@/components/providers/TermsNotice';
 import { AppShellProviders } from '@/components/providers/AppShellProviders.bloom';
 import { SurfaceHost } from '@oxy.so/bloom/surfaces';
 import { OXY_CLIENT_ID } from '@/config';
@@ -220,6 +221,8 @@ export const AppProviders = memo(function AppProviders({
                 </I18nextProvider>
               </AccountSwitchResetView>
             </StickersProvider>
+            {/* After the app, so it draws above it. */}
+            <TermsNotice />
           </OxyProvider>
         </QueryClientProvider>
       </GestureHandlerRootView>
