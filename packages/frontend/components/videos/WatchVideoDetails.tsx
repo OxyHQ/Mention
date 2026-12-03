@@ -19,7 +19,12 @@ import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Link, useRouter } from '@/lib/navigation/router';
 import { usePostSelector } from '@/stores/postsStore';
 import { WatchVideoRailFrame } from './WatchPlayerSurface';
-import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
+import {
+  VIDEO_DESCRIPTION_PREVIEW_LENGTH,
+  videoPublicationDate,
+  videoViewCount,
+  watchVideoText,
+} from './videoMetadata';
 import { useRevealedVideos } from './videoWarning';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { postContentWarning } from '@/utils/postWarning';
@@ -47,13 +52,11 @@ export function WatchVideoDetails({ post }: { post: PromotionPost }) {
   const revealed = useRevealedVideos((state) => state.ids.has(post.id));
   // Until the reader opens it, the warning stands in for the author's words.
   const warning = revealed ? '' : postContentWarning(post);
-  const description = warning ? undefined : post.content.text?.trim();
-  const caption = videoTitleText(description?.split('\n')[0]);
-  const writtenTitle = warning || videoTitleText(post.content.title);
-  const canExpand = Boolean(
-    description && (description.length > 110 || description.split('\n').length > 3),
-  );
-  const title = writtenTitle || caption || t('videos.reel', { defaultValue: 'Video' });
+  const { heading, description } = warning
+    ? { heading: '', description: '' }
+    : watchVideoText(post.content.title, post.content.text);
+  const canExpand =
+    description.length > VIDEO_DESCRIPTION_PREVIEW_LENGTH || description.split(/\r?\n/).length > 3;
   const handle = getNormalizedUserHandle(post.user);
   const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
   const profile = profileHrefForUser(post.user);
@@ -80,17 +83,21 @@ export function WatchVideoDetails({ post }: { post: PromotionPost }) {
     <View className="gap-3" testID="watch-video-details">
       <Text
         accessibilityRole="header"
-        numberOfLines={writtenTitle ? undefined : 3}
+        numberOfLines={warning || post.content.title?.trim() ? undefined : 3}
         className="text-[22px] font-bold leading-7 text-foreground"
       >
-        {title}
+        {heading ? (
+          <LinkifiedText text={heading} inline />
+        ) : (
+          warning || t('videos.reel', { defaultValue: 'Video' })
+        )}
       </Text>
       {metadata ? (
         <Text testID="watch-video-metadata" className="text-sm font-medium text-muted-foreground">
           {metadata}
         </Text>
       ) : null}
-      {description && (!writtenTitle || videoTitleText(description) !== writtenTitle) ? (
+      {description ? (
         <View className="gap-1" testID="watch-video-description">
           <LinkifiedText
             text={description}

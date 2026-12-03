@@ -3727,6 +3727,7 @@
       "withOxy": "Войти через Oxy"
     },
     "banner": {
+      "continueWithOxy": "Продолжить с Oxy",
       "createAccount": "Создать аккаунт",
       "signIn": "Вход",
       "title": "Не пропустите, что происходит",
