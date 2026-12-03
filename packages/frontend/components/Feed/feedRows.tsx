@@ -17,13 +17,18 @@ import PostItem from './PostItem';
 import { PostErrorBoundary } from './PostErrorBoundary';
 import FeedInterstitial from './interstitials/FeedInterstitialSlot';
 import { enterThreadHover, leaveThreadHover } from '@/stores/threadHoverStore';
-import { ThreadHoverOverlay } from './ThreadHoverOverlay';
+import { ThreadHoverOverlay } from './ThreadHoverOverlay.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 import { createLogger } from '@oxy.so/core/logger';
 import { getItemKey, deduplicateItems, buildReplyTree, type ReplyNode } from '@/utils/feedUtils';
 import { THREAD_LINE_WIDTH, THREAD_LINE_Z_INDEX } from '@/components/Compose/composeLayout';
 import { POST_ITEM_SPACING, POST_AVATAR_SIZE, REPLY_BRANCH_INDENT } from '@/styles/shared';
 import { useTranslation } from 'react-i18next';
 import type { OpenPostPanel } from '@/components/Post/postEngagementContext';
+
+// The `.bloom` overlay drawn as JSX, so the React Compiler keeps compiling the row (see PostItem).
+const ThreadHoverOverlayView = (props: Parameters<typeof ThreadHoverOverlay>[0]) =>
+  toElement(ThreadHoverOverlay(props));
 
 /**
  * Shared feed-row model + render helpers used by BOTH the native (FlashList)
@@ -479,7 +484,7 @@ const ShowThreadLink: React.FC<{ sliceKey: string; onPress: () => void }> = ({
       onHoverIn={() => enterThreadHover(sliceKey, hoverOwner)}
       onHoverOut={() => leaveThreadHover(hoverOwner, sliceKey)}
     >
-      <ThreadHoverOverlay sliceKey={sliceKey} owner={hoverOwner} />
+      <ThreadHoverOverlayView sliceKey={sliceKey} owner={hoverOwner} />
       <Text className="text-primary text-sm font-medium">Show this thread</Text>
     </Pressable>
   );
