@@ -1,0 +1,10 @@
+import { Redirect } from "expo-router"
+
+/// The old URL of the reposts screen (`/p/:id/boost`): links already out there keep working.
+public struct PostBoostRedirect: Screen {
+  let id: String
+
+  var body: some View {
+    Group { Redirect(href: "/p/\(id)/reposts") }.ownScreen()
+  }
+}

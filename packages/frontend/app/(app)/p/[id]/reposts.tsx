@@ -1,6 +1,3 @@
-import { RepostScreen } from '@/components/RepostScreen.bloom';
-import { toElement } from '@oxy.so/bloom-language/core';
-
-export default function RepostPage() {
-  return toElement(RepostScreen());
-}
+// `/p/[id]/reposts`: the screen is `reposts.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './reposts.bloom';
