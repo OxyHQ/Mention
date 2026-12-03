@@ -19,7 +19,7 @@ It does not filter to Instagram, recently active authors or unclustered posts.
 Run the read-only preview first:
 
 ```bash
-DRY_RUN=true bun packages/backend/src/scripts/reconcileMetaIdentityAndCrossposts.ts
+bun packages/backend/src/scripts/reconcileMetaIdentityAndCrossposts.ts --dry-run=true
 ```
 
 Preview calls Oxy **lookup only**. It never calls resolve, creates a remote user,
@@ -31,7 +31,7 @@ cross-post pass; cluster creation is intentionally not simulated.
 Apply the reviewed scan:
 
 ```bash
-DRY_RUN=false CONFIRM_ADMIN_MUTATION=reconcileMetaIdentityAndCrossposts bun packages/backend/src/scripts/reconcileMetaIdentityAndCrossposts.ts
+bun packages/backend/src/scripts/reconcileMetaIdentityAndCrossposts.ts --dry-run=false --confirm=reconcileMetaIdentityAndCrossposts
 ```
 
 Apply refetches each source through Oxy's verified resolver. Each actor projection
@@ -100,7 +100,7 @@ updating the service. No input accepts code, commands, image repositories or ref
    successful preview's `preview_run_id`, and
    `confirm_write=reconcileMetaIdentityAndCrossposts`. The workflow validates the
    earlier workflow run and artifact against the exact source and image before
-   giving the script its existing `CONFIRM_ADMIN_MUTATION` confirmation. If main
+   giving the script its existing `--confirm` confirmation. If main
    or the image changed, obtain a fresh preview after the new backend deploy.
 4. Read every refusal and authorship conflict in the apply report. Exit zero
    means the scan finished, not that every source was resolved. Preserve the

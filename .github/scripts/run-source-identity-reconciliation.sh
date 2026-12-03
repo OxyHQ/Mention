@@ -60,12 +60,13 @@ jq -e '.awsvpcConfiguration | (.subnets | length > 0) and (.securityGroups | len
 # explicit status handling prevents the shell from optimizing into exec.
 jq -n --arg name "$container" --arg dry "$DRY_RUN" --arg operation "$operation" --arg actor "${ACTOR_URI:-}" --arg canonical "${CANONICAL_ACCT:-}" --arg transport "${TRANSPORT_ACCT:-}" '
   {containerOverrides:[{name:$name,
-    command: (["sh","-c","busybox timeout -s TERM -k 30 3300 bun \"$1\"; status=$?; exit \"$status\"","mention-source-identity"] +
-      [if $operation == "inspect_cache" then "packages/backend/dist/src/scripts/inspectFederatedIdentityCache.js" else "packages/backend/dist/src/scripts/reconcileMetaIdentityAndCrossposts.js" end]),
-    environment: (if $operation == "inspect_cache" then [
-      {name:"DRY_RUN",value:"true"},{name:"CONFIRM_ADMIN_MUTATION",value:""},
-      {name:"INSPECT_ACTOR_URI",value:$actor},{name:"INSPECT_CANONICAL_ACCT",value:$canonical},{name:"INSPECT_TRANSPORT_ACCT",value:$transport}
-    ] else [{name:"DRY_RUN",value:$dry},{name:"CONFIRM_ADMIN_MUTATION",value:(if $dry == "false" then "reconcileMetaIdentityAndCrossposts" else "" end)}] end)}]}
+    command: (["sh","-c","busybox timeout -s TERM -k 30 3300 bun \"$@\"; status=$?; exit \"$status\"","mention-source-identity"] +
+      (if $operation == "inspect_cache" then [
+        "packages/backend/dist/src/scripts/inspectFederatedIdentityCache.js",
+        "--actor-uri=\($actor)","--canonical-acct=\($canonical)","--transport-acct=\($transport)"
+      ] else [
+        "packages/backend/dist/src/scripts/reconcileMetaIdentityAndCrossposts.js","--dry-run=\($dry)"
+      ] + (if $dry == "false" then ["--confirm=reconcileMetaIdentityAndCrossposts"] else [] end) end))}]}
 ' > "$work_dir/overrides.json"
 # Re-read the live definition just before the one-shot. Never update the service.
 [[ "$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" --query 'services[0].taskDefinition' --output text)" == "$live_task_def" ]] || exit 1

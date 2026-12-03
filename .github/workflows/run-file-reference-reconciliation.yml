@@ -236,21 +236,20 @@ jobs:
           # `ecs:StopTask`. Every entity type it committed stands; the session
           # it was in is released by Oxy when it expires.
           #
-          # `CONFIRM_ADMIN_MUTATION` is passed only on a confirmed apply: withheld,
-          # a `MODE=apply` that somehow reached the container is refused by the
+          # `--confirm` is passed only on a confirmed apply: withheld, a
+          # `--mode=apply` that somehow reached the container is refused by the
           # script rather than executed.
           OVERRIDES=$(jq -nc \
             --arg name "$CONTAINER" \
             --arg apply "$APPLY" \
             '{containerOverrides:[{
                name: $name,
-               command: ["busybox","timeout","-s","TERM","-k","30","3300",
-                         "bun","packages/backend/dist/src/scripts/reconcileOxyFileReferences.js"],
-               environment: (
-                 if $apply == "true"
-                 then [{name:"MODE", value:"apply"},
-                       {name:"CONFIRM_ADMIN_MUTATION", value:"reconcileOxyFileReferences"}]
-                 else [{name:"MODE", value:"dry_run"}] end
+               command: (
+                 ["busybox","timeout","-s","TERM","-k","30","3300",
+                  "bun","packages/backend/dist/src/scripts/reconcileOxyFileReferences.js"]
+                 + (if $apply == "true"
+                    then ["--mode=apply", "--confirm=reconcileOxyFileReferences"]
+                    else ["--mode=dry_run"] end)
                )
              }]}')
           # Where the service runs: its capacity provider strategy when it has

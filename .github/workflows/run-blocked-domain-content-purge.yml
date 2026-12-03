@@ -12,13 +12,11 @@ name: Purge blocked-domain content from Mention
 # from `main` because it reuses the live service's role, secrets and network.
 #
 # ⚠ THE SAFE DEFAULT IS INVERTED IN THE SCRIPT, WHICH IS WHY THIS FILE GUARDS IT
-#   `purgeBlockedDomainContent` reads `DRY_RUN` as TRUE only for "1"/"true"/"yes"
-#   and treats EVERYTHING ELSE — including unset, empty, or a mangled value — as
-#   a mutating run. That is the opposite of its platform sibling, whose default
+#   `purgeBlockedDomainContent` is a mutating run unless it is told
+#   `--dry-run=true`. That is the opposite of its platform sibling, whose default
 #   is a plan. So this workflow refuses to proceed unless `dry_run` is exactly
-#   "true" or "false", and passes "1" for a plan rather than relying on the
-#   spelling surviving the trip. A value that arrives damaged stops the run
-#   instead of deleting.
+#   "true" or "false" and always passes it; the script refuses any other value
+#   and any argument it does not know.
 #
 # WHAT GETS DELETED IS DECIDED IN GIT
 #   The script sweeps the committed `federationBlockPolicy` unioned with
@@ -176,7 +174,7 @@ jobs:
           }
           trap cleanup EXIT
 
-          # The script treats ANY unrecognised DRY_RUN as a mutating run, so a
+          # The script mutates unless told otherwise, so a
           # damaged value must stop us here rather than reach it.
           if [[ "$DRY_RUN" != "true" && "$DRY_RUN" != "false" ]]; then
             echo "::error::dry_run must be exactly true or false (got: ${DRY_RUN:-<empty>})."
@@ -241,35 +239,28 @@ jobs:
 
           echo "purge task definition: $PURGE_TASK_DEF"
 
-          # "1"/"0" rather than the input's own spelling: this script's reader
-          # accepts only "1"/"true"/"yes" as true and everything else is a live
-          # run, so the plan path is written in the one token it cannot misread.
-          if [[ "$DRY_RUN" == "true" ]]; then SCRIPT_DRY_RUN=1; else SCRIPT_DRY_RUN=0; fi
-          if [[ "$RESET_CURSOR" == "true" ]]; then SCRIPT_RESET_CURSOR=1; else SCRIPT_RESET_CURSOR=0; fi
-
+          # The booleans go through verbatim: the script takes "true"/"false" and
+          # refuses anything else, and refuses an argument it does not know.
           OVERRIDES=$(jq -nc \
             --arg name "$CONTAINER" \
-            --arg dry "$SCRIPT_DRY_RUN" \
+            --arg dry "$DRY_RUN" \
             --arg domain "$PURGE_DOMAIN" \
             --arg limit "$PURGE_LIMIT" \
-            --arg reset "$SCRIPT_RESET_CURSOR" \
+            --arg reset "$RESET_CURSOR" \
             '{containerOverrides:[{
                name: $name,
-               command: [
-                 "busybox","timeout","-s","TERM","-k","30","3300",
-                 "bun","packages/backend/dist/src/scripts/purgeBlockedDomainContent.js"
-               ],
-               environment: (
+               command: (
                  [
-                   {name:"DRY_RUN", value:$dry},
-                   {name:"CONFIRM_ADMIN_MUTATION", value:"purgeBlockedDomainContent"},
-                   {name:"RESET_CURSOR", value:$reset}
+                   "busybox","timeout","-s","TERM","-k","30","3300",
+                   "bun","packages/backend/dist/src/scripts/purgeBlockedDomainContent.js",
+                   "--dry-run=\($dry)",
+                   "--reset-cursor=\($reset)",
+                   "--confirm=purgeBlockedDomainContent"
                  ]
-                 # Omitted when blank rather than sent empty: an empty
-                 # PURGE_DOMAIN is a domain that is not in the policy, and an
-                 # empty PURGE_LIMIT is not "no cap" to every reader.
-                 + (if $domain == "" then [] else [{name:"PURGE_DOMAIN", value:$domain}] end)
-                 + (if $limit == "" then [] else [{name:"PURGE_LIMIT", value:$limit}] end)
+                 # Omitted when blank rather than sent empty: an empty domain is
+                 # not "every domain", and an empty limit is not "no cap".
+                 + (if $domain == "" then [] else ["--domain=\($domain)"] end)
+                 + (if $limit == "" then [] else ["--limit=\($limit)"] end)
                )
              }]}')
 

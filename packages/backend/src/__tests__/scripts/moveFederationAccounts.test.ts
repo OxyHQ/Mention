@@ -9,7 +9,7 @@ import {
   actorListsAlias,
   buildMoveActivity,
   moveFederationAccounts,
-  moveSelectionFromEnv,
+  moveSelectionFromArgs,
 } from '../../scripts/moveFederationAccounts';
 
 const EARTH = 'mention.earth';
@@ -196,28 +196,24 @@ describe('moving accounts', () => {
   });
 });
 
-describe('reading the selection from the environment', () => {
+describe('reading the selection from the command line', () => {
   it('requires a valid target domain and an account selection', () => {
-    expect(() => moveSelectionFromEnv({})).toThrow(/MOVE_TARGET_DOMAIN/);
+    expect(() => moveSelectionFromArgs({})).toThrow(/--target-domain/);
     expect(() =>
-      moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: 'not a domain', MOVE_ACCOUNTS: 'all' }),
+      moveSelectionFromArgs({ 'target-domain': 'not a domain', accounts: 'all' }),
     ).toThrow();
-    expect(() => moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: ORG })).toThrow(/MOVE_ACCOUNTS/);
+    expect(() => moveSelectionFromArgs({ 'target-domain': ORG })).toThrow(/--accounts/);
   });
 
   it('reads `all` or a normalized username list, and refuses both together', () => {
-    expect(
-      moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: 'Mention.Org', MOVE_ACCOUNTS: 'ALL' }),
-    ).toEqual({
+    expect(moveSelectionFromArgs({ 'target-domain': 'Mention.Org', accounts: 'ALL' })).toEqual({
       targetDomain: ORG,
       accounts: 'all',
     });
     expect(
-      moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: ORG, MOVE_ACCOUNTS: 'Nate, alice' }).accounts,
+      moveSelectionFromArgs({ 'target-domain': ORG, accounts: 'Nate, alice' }).accounts,
     ).toEqual(new Set(['nate', 'alice']));
-    expect(() =>
-      moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: ORG, MOVE_ACCOUNTS: 'all,nate' }),
-    ).toThrow();
+    expect(() => moveSelectionFromArgs({ 'target-domain': ORG, accounts: 'all,nate' })).toThrow();
   });
 });
 

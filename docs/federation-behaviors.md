@@ -304,13 +304,13 @@ Instagram deletion, the federated cleanup scripts) goes through
 `scripts/purgeGoneActorContent.ts`
 (`connectors/activitypub/goneActorContentPurge.ts`) removes the posts of ActivityPub
 actors that are tombstoned here and gone at their origin. Irreversible, and a dry
-run unless `DRY_RUN=false` with
-`CONFIRM_ADMIN_MUTATION=purgeGoneActorContent`. Nothing schedules it.
+run unless `--dry-run=false` with
+`--confirm=purgeGoneActorContent`. Nothing schedules it.
 
 An actor is purged only when all of these hold at purge time:
 
 - its row is `suspended`, has no `moved_to`, and has been untouched for
-  `PURGE_MIN_TOMBSTONE_DAYS` (default 7);
+  `--min-tombstone-days` (default 7);
 - its origin answers the actor URI with `410 Gone` or a `Tombstone` naming it.
   `404`, `401`/`403`, `5xx`, a redirect, a timeout or a blocked domain keep
   everything;
@@ -321,11 +321,11 @@ An actor is purged only when all of these hold at purge time:
 Of that actor's posts, one stays when anyone not provably federated authors or
 co-authors it, or another transport also delivered it. No reply is swept along:
 other people's replies stay with no parent. Not reached: legacy rows with neither
-an actor URI nor an author. `PURGE_ACTOR_URI` narrows a run to one actor (set but
-empty or not a URL, the run is refused); `PURGE_ACTOR_LIMIT` (100),
-`PURGE_POST_LIMIT` (5000) and `PURGE_BATCH_SIZE` (25) bound it, the backfill
+an actor URI nor an author. `--actor-uri` narrows a run to one actor (set but
+empty or not a URL, the run is refused); `--actor-limit` (100),
+`--post-limit` (5000) and `--batch-size` (25) bound it, the backfill
 throttle paces it, and a live run resumes from its cursor. A dry run starts after
-that same cursor and writes nothing; it is not bounded by `PURGE_POST_LIMIT`, so
+that same cursor and writes nothing; it is not bounded by `--post-limit`, so
 its counts may span several live runs.
 
 ## A remote account's pinned post, live

@@ -225,8 +225,8 @@ and hide it from the person it was sent to.
 
 `scripts/recoverFederatedDirectMessages.ts` repairs posts stored before this:
 it re-fetches every private or followers-only ActivityPub post and converts a
-direct note with a local recipient to `direct` (DRY_RUN by default,
-`CONFIRM_ADMIN_MUTATION=recoverFederatedDirectMessages`, idempotent). Mastodon
+direct note with a local recipient to `direct` (dry run by default,
+`--confirm=recoverFederatedDirectMessages`, idempotent). Mastodon
 serves those notes only to their addressees or the author's followers, so a
 fetch refused to the instance actor is retried signed as up to three local users
 entitled to read it (the users the post mentions, then local followers of its
@@ -398,11 +398,11 @@ not part of the Oxy identity, so Mention mirrors it into Oxy itself.
   (not an image, undecodable, over 25 MB, 404/410) retries once a day. `failed`
   is a state of the row, not an end.
 - **Recovery.** `packages/backend/src/scripts/queueFederatedBannerMirrors.ts`
-  (`DRY_RUN` by default) queues every account whose source advertises a banner
+  (a dry run by default) queues every account whose source advertises a banner
   and that has none stored: every account resolved since #994 (2026-09-13), when
   the resolve-time mirror stopped, and banners dropped earlier for a mislabelled
-  type or for size. `INCLUDE_EXISTING=true` re-syncs accounts that already have
-  a banner; `RETRY_FAILED=true` makes every `failed` row due now.
+  type or for size. `--include-existing` re-syncs accounts that already have
+  a banner; `--retry-failed` makes every `failed` row due now.
 
   In production, run it with `.github/workflows/run-banner-mirror-recovery.yml`.
   It uses the exact deployed image and runs from protected `main` only, for a
@@ -721,7 +721,7 @@ import. Meta's CDN URLs expire (`oe=`), so an Instagram post never keeps one:
   It never stores an expiring link, and it never degrades a video to its poster:
   that was permanent, because the next sync saw the post as imported.
 - **Repair for posts stored before this rule:**
-  `packages/backend/src/scripts/repairInstagramReelPosters.ts` (`DRY_RUN` by
+  `packages/backend/src/scripts/repairInstagramReelPosters.ts` (a dry run by
   default). It walks each synced account's listing with the background Graph
   budget and finds Graph-imported posts whose slot Meta lists as a video with a
   `media_url` but that is stored as an image. It re-hosts the video, swaps it in
@@ -855,7 +855,7 @@ transactional migrator.
 - Its post-deploy step keyed the pre-0054 kilogram posts and validated the three
   CHECKs; both are done in production. The key is now generic (every keyed
   transport, see [Federated transports](./federated-transports.md)), and
-  `packages/backend/src/scripts/backfillUpstreamPostKeys.ts` (`DRY_RUN` first)
+  `packages/backend/src/scripts/backfillUpstreamPostKeys.ts` (dry run first)
   keys the posts any keyed transport delivered before their key was written,
   batched per transport actor through the actor-URI index. Run it in production
   with the **Run Instagram one-shot** workflow (see below).

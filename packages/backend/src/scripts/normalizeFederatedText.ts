@@ -47,26 +47,26 @@
  * DRY RUN
  * -------
  * This rewrites the body of hundreds of thousands of production posts, so run it
- * dry FIRST. `DRY_RUN=true` scans the same documents and computes the same
+ * dry FIRST. `--dry-run=true` scans the same documents and computes the same
  * updates, but performs NO `bulkWrite`. It reports how many documents WOULD
  * change (not how many were seen), the per-field breakdown, and a bounded sample
  * of the real before/after values. The sample is JSON-quoted deliberately: this
  * backfill is ENTIRELY about whitespace, and a diff that prints `\n` and leading
  * spaces as themselves shows nothing at all.
  *
- * Same `DRY_RUN=true` convention as the sibling backfills in this directory and
+ * Same `--dry-run=true` convention as the sibling backfills in this directory and
  * as oxy-api's `normalize-user-text-fields.ts`.
  *
  * Run — as a Fargate one-shot against the deployed backend image (command
  * overridden), or locally with the same env:
- *   DRY_RUN=true bun packages/backend/dist/src/scripts/normalizeFederatedText.js   # preview, writes nothing
- *   CONFIRM_ADMIN_MUTATION=normalizeFederatedText \
- *     bun packages/backend/dist/src/scripts/normalizeFederatedText.js              # reviewed apply
+ *   bun packages/backend/dist/src/scripts/normalizeFederatedText.js --dry-run=true  # preview, writes nothing
+ *   bun packages/backend/dist/src/scripts/normalizeFederatedText.js \
+ *     --confirm=normalizeFederatedText  # reviewed apply
  *
  * Env:
  *   DATABASE_URL  the Postgres database (injected by ECS from SSM)
- *   DRY_RUN=true  plan only, no writes
- *   CONFIRM_ADMIN_MUTATION=normalizeFederatedText  required for a real apply
+ *   --dry-run=true  plan only, no writes
+ *   --confirm=normalizeFederatedText  required for a real apply
  */
 
 import { normalizeInlineText, normalizeMultilineText } from '@oxy.so/core';
@@ -87,6 +87,7 @@ import { normalizeAlt } from '../services/media/MediaMetadataService';
 import { htmlToInlineLabel } from '../utils/federation/htmlToPlainText';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 
 /** Documents scanned per page (stable ascending `id` cursor pagination). */
@@ -650,7 +651,8 @@ export async function normalizeStoredText(dryRun: boolean): Promise<Normalizatio
 }
 
 async function normalizeFederatedText(): Promise<void> {
-  const dryRun = process.env.DRY_RUN === 'true';
+  const args = parseScriptArgs(['dry-run']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], false);
 
   try {
     assertAdminMutationAllowed({

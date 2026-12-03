@@ -15,13 +15,13 @@
  * banner (`recordFederatedBanner`, the live path's own write) for each whose
  * user has no `user_settings.profile_header_image`. The periodic banner sweep
  * then mirrors them (sniffing, re-encoding, retries). With
- * `INCLUDE_EXISTING=true` it records users that already have a banner too (a
+ * `--include-existing=true` it records users that already have a banner too (a
  * re-sync: a banner changed at its source since it was mirrored). With
- * `RETRY_FAILED=true` it also makes every `failed` row due NOW, with its backoff
+ * `--retry-failed=true` it also makes every `failed` row due NOW, with its backoff
  * reset — for after a fix, rather than waiting out the daily retry.
  *
  * SAFETY:
- *  1. `DRY_RUN` defaults to `true`: it counts and writes nothing.
+ *  1. `--dry-run` defaults to `true`: it counts and writes nothing.
  *  2. `assertAdminMutationAllowed` refuses a mutating run until the operator
  *     names the script back.
  *  3. Idempotent: recording an unchanged URL is a no-op; a re-run queues
@@ -29,8 +29,8 @@
  *     happen in the sweep, at its own pace (50 per 2 minutes).
  *
  *   bun packages/backend/dist/src/scripts/queueFederatedBannerMirrors.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=queueFederatedBannerMirrors \
- *     bun packages/backend/dist/src/scripts/queueFederatedBannerMirrors.js
+ *   bun packages/backend/dist/src/scripts/queueFederatedBannerMirrors.js --dry-run=false \
+ *     --confirm=queueFederatedBannerMirrors
  */
 
 import { and, asc, eq, gt, isNotNull, ne, sql } from 'drizzle-orm';
@@ -42,6 +42,7 @@ import { isAbsoluteHttpUrl } from '../connectors/shared/url';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'queueFederatedBannerMirrors';
 const ACTOR_BATCH = 500;
@@ -138,9 +139,10 @@ export async function queueFederatedBannerMirrors(options: {
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
-  const includeExisting = process.env.INCLUDE_EXISTING === 'true';
-  const retryFailed = process.env.RETRY_FAILED === 'true';
+  const args = parseScriptArgs(['dry-run', 'include-existing', 'retry-failed']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const includeExisting = booleanArg('include-existing', args['include-existing'], false);
+  const retryFailed = booleanArg('retry-failed', args['retry-failed'], false);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
   logger.info(`[${SCRIPT_NAME}] starting`, { dryRun, includeExisting, retryFailed });

@@ -100,7 +100,7 @@ use v2 and live consumers are verified. Existing queue/import records must not
 be reclassified as authorized from app branding or an owner ID.
 
 The manual Telegram export script uploads to the channel's files on Mention's
-declared `oxy:files`, for the person `IMPORT_OPERATOR_OXY_USER_ID` names; Oxy
+declared `oxy:files`, for the person `--operator-oxy-user-id` names; Oxy
 checks they run the channel at that moment. Dry runs upload nothing.
 
 ## Validation and release boundary

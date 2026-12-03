@@ -61,7 +61,7 @@
  *    can break that is a write that bypasses triggers (none in this codebase)
  *    and the unlocked backfill copying a post while it leaves the set, which is
  *    why the readers are switched on only after `backfillPostEngagementRanks`
- *    `MODE=verify` reports no mismatch (it repairs what it finds). The
+ *    `--mode=verify` reports no mismatch (it repairs what it finds). The
  *    positive and negative runs still re-check the joined `posts` row is public
  *    and published (an equality the planner estimates correctly); they do NOT
  *    re-derive the rank from the counters, because an equality between the side
@@ -164,7 +164,7 @@ export interface EngagementRankScan {
    * The caller's predicate accepts only posts with a `post_media` row of type
    * `video` (the video lane's exact and window predicates both do). The side runs
    * then read only `has_video` rows, through `post_engagement_ranks_video_rank_idx`
-   * (built out of band after the `MODE=video` backfill, recorded by its own migration).
+   * (built out of band after the `--mode=video` backfill, recorded by its own migration).
    * The single query ignores it: its predicate already says so. Never set it for a
    * predicate that can accept a post without a video row, or the banded read would
    * drop that post.

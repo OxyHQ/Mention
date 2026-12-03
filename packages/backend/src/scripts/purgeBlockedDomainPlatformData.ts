@@ -33,13 +33,13 @@
  *   Same argument, same boundary as {@link ../services/federation/blockedDomainPolicySource}.
  *
  * SAFE BY DEFAULT, AND THE PLAN IS THE EXECUTE
- *   `DRY_RUN` defaults to TRUE here (unlike its sibling, whose default is a
+ *   `--dry-run` defaults to TRUE here (unlike its sibling, whose default is a
  *   mutating run gated on the confirmation token). The endpoint's own default is
  *   `dryRun:true` and the safe value should be the one you get by omission.
  *   {@link buildPurgeRequest} builds the request body, and `dryRun` is the ONLY
  *   field it derives from the mode — so the numbers a plan reports are the
  *   numbers the execute will act on, request for request, cursor for cursor.
- *   A live run additionally requires `CONFIRM_ADMIN_MUTATION` AND
+ *   A live run additionally requires `--confirm` AND
  *   `FEDERATION_DOMAIN_PURGE_ENABLED=true` on the Oxy deployment (which answers
  *   409 otherwise — arming is an operator decision made over there, not here).
  *
@@ -66,18 +66,18 @@
  *   and the first field of the totals.
  *
  * ENV
- *   DRY_RUN=0                 execute (default: 1, plan only)
- *   CONFIRM_ADMIN_MUTATION    must equal `purgeBlockedDomainPlatformData` to execute
- *   PURGE_DOMAIN              restrict the run to ONE domain, which must be in
+ *   --dry-run=false             execute (default: true, plan only)
+ *   --confirm    must equal `purgeBlockedDomainPlatformData` to execute
+ *   --domain              restrict the run to ONE domain, which must be in
  *                             the committed policy
- *   PURGE_BATCH_LIMIT         actors per request (1–1000, default 200)
- *   PURGE_MAX_PASSES          per-domain ceiling on requests (default 200)
- *   RESET_CURSOR=1            ignore recorded progress and sweep from the top
+ *   --batch-limit         actors per request (1–1000, default 200)
+ *   --max-passes          per-domain ceiling on requests (default 200)
+ *   --reset-cursor              ignore recorded progress and sweep from the top
  *
  * RUN AS A FARGATE ONE-SHOT (in-VPC — it needs the oxy-api service credential):
  *   bun packages/backend/dist/src/scripts/purgeBlockedDomainPlatformData.js
- *   DRY_RUN=0 CONFIRM_ADMIN_MUTATION=purgeBlockedDomainPlatformData \
- *     bun packages/backend/dist/src/scripts/purgeBlockedDomainPlatformData.js
+ *   bun packages/backend/dist/src/scripts/purgeBlockedDomainPlatformData.js --dry-run=false \
+ *     --confirm=purgeBlockedDomainPlatformData
  */
 
 import { canonicalFederationHost } from '@oxy.so/federation';
@@ -87,6 +87,7 @@ import { getBlockedDomainPolicy } from '../connectors/activitypub/federationBloc
 import { OWN_DOMAINS } from '../connectors/activitypub/ownDomain';
 import { buildBlockedContentDomains } from './purgeBlockedDomainContent';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import {
   clearAdminScriptCursor,
@@ -141,24 +142,28 @@ const MAX_CONSECUTIVE_FAILURES = 5;
  */
 const REQUEST_FAILURE_TOLERANCE = 0.05;
 
-// --- environment -------------------------------------------------------------
+// --- arguments ---------------------------------------------------------------
 
-function readBooleanEnv(name: string, fallback: boolean): boolean {
-  const raw = process.env[name]?.trim().toLowerCase();
-  if (raw === undefined || raw === '') return fallback;
-  if (['1', 'true', 'yes', 'on'].includes(raw)) return true;
-  if (['0', 'false', 'no', 'off'].includes(raw)) return false;
-  // Never guessed. An unrecognised value on the flag that decides whether this
-  // deletes must not silently resolve to either answer.
-  throw new Error(`${name} must be a boolean ("1"/"true" or "0"/"false"), got "${raw}"`);
+/** One domain, or every one when omitted; given but unusable must never widen the run. */
+function domainArg(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const domain = canonicalFederationHost(raw);
+  if (!domain) throw new Error(`--domain=${raw} is not a domain; omit it to sweep every domain`);
+  return domain;
 }
 
-function readBoundedIntEnv(name: string, fallback: number, min: number, max: number): number {
-  const raw = process.env[name]?.trim();
+function boundedIntArg(
+  name: string,
+  value: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const raw = value?.trim();
   if (!raw) return fallback;
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isFinite(parsed) || String(parsed) !== raw || parsed < min || parsed > max) {
-    throw new Error(`${name} must be an integer between ${min} and ${max} (got "${raw}")`);
+    throw new Error(`--${name} must be an integer between ${min} and ${max} (got "${raw}")`);
   }
   return parsed;
 }
@@ -177,20 +182,35 @@ export interface PlatformPurgeOptions {
   resetCursor: boolean;
 }
 
-export function readOptions(): PlatformPurgeOptions {
+export function readOptions(
+  argv?: readonly string[],
+  env?: Readonly<Record<string, string | undefined>>,
+): PlatformPurgeOptions {
+  const args = parseScriptArgs(
+    ['dry-run', 'domain', 'batch-limit', 'max-passes', 'reset-cursor'],
+    argv,
+    env,
+  );
   return {
-    dryRun: readBooleanEnv('DRY_RUN', true),
+    dryRun: booleanArg('dry-run', args['dry-run'], true),
     // Canonicalised with the federation engine's own function, so a narrowed run
     // is compared against the policy in exactly the form the policy is held in.
-    domain: canonicalFederationHost(process.env.PURGE_DOMAIN || '') || undefined,
-    batchLimit: readBoundedIntEnv('PURGE_BATCH_LIMIT', DEFAULT_BATCH_LIMIT, 1, MAX_BATCH_LIMIT),
-    maxPassesPerDomain: readBoundedIntEnv(
-      'PURGE_MAX_PASSES',
+    domain: domainArg(args.domain),
+    batchLimit: boundedIntArg(
+      'batch-limit',
+      args['batch-limit'],
+      DEFAULT_BATCH_LIMIT,
+      1,
+      MAX_BATCH_LIMIT,
+    ),
+    maxPassesPerDomain: boundedIntArg(
+      'max-passes',
+      args['max-passes'],
       DEFAULT_MAX_PASSES_PER_DOMAIN,
       1,
       10_000,
     ),
-    resetCursor: readBooleanEnv('RESET_CURSOR', false),
+    resetCursor: booleanArg('reset-cursor', args['reset-cursor'], false),
   };
 }
 
@@ -468,7 +488,7 @@ function emptyOutcome(domain: string): DomainPurgeOutcome {
  *
  * A DRY RUN reads the stored cursor but never writes one, which is the only way
  * a plan can honestly describe the execute that follows it: both start at the
- * same actor. `RESET_CURSOR` on a dry run therefore ignores the row rather than
+ * same actor. `--reset-cursor` on a dry run therefore ignores the row rather than
  * deleting it — deleting would be a write, and a plan writes nothing.
  */
 async function resumeCursor(
@@ -713,7 +733,7 @@ export async function purgeBlockedDomainPlatformData(
  * halves of a blocked domain's cleanup provably target the same hosts: it
  * subtracts our own domains (an operator cannot blocklist us into purging our
  * own users), refuses an empty target set rather than sweeping nothing or
- * everything, and rejects a `PURGE_DOMAIN` that is not in the policy.
+ * everything, and rejects a `--domain` that is not in the policy.
  */
 export function resolvePurgeTargets(options: PlatformPurgeOptions): ReadonlySet<string> {
   return buildBlockedContentDomains(

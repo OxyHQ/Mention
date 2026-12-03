@@ -366,10 +366,11 @@ describe('reportFollowDivergence', () => {
   it('takes a cursor or the watermark and nothing else', () => {
     const cursor = cursorAt(Date.now());
     expect(sinceArgument([], {})).toBeUndefined();
-    expect(sinceArgument([], { SINCE: '' })).toBeUndefined();
-    expect(sinceArgument(['--since', 'watermark'], {})).toBe('watermark');
-    expect(sinceArgument([], { SINCE: cursor })).toBe(cursor);
+    expect(sinceArgument(['--since='], {})).toBeUndefined();
+    expect(sinceArgument(['--since=watermark'], {})).toBe('watermark');
+    expect(sinceArgument([`--since=${cursor}`], {})).toBe(cursor);
     expect(() => sinceArgument(['--since'], {})).toThrow('--since');
-    expect(() => sinceArgument([], { SINCE: 'yesterday' })).toThrow('--since');
+    expect(() => sinceArgument(['--since=yesterday'], {})).toThrow('--since');
+    expect(() => sinceArgument([], { SINCE: cursor })).toThrow('SINCE');
   });
 });

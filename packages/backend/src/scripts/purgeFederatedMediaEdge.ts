@@ -10,16 +10,16 @@
  * and no queue: only the purge token.
  *
  * ENV
- *   MEDIA_EDGE_PURGE_URLS     comma-separated remote media URLs (the `url` the proxy is asked for)
- *   MEDIA_EDGE_PURGE_DOMAINS  comma-separated remote domains (each with its subdomains)
- *   DRY_RUN                   a plan unless exactly `0` or `false`: prints the tags and calls, sends nothing
- *   CONFIRM_ADMIN_MUTATION    must equal `purgeFederatedMediaEdge` for a live run
+ *   --urls     comma-separated remote media URLs (the `url` the proxy is asked for)
+ *   --domains  comma-separated remote domains (each with its subdomains)
+ *   --dry-run                   a plan unless exactly `0` or `false`: prints the tags and calls, sends nothing
+ *   --confirm    must equal `purgeFederatedMediaEdge` for a live run
  *   CLOUDFLARE_PURGE_TOKEN    live run only (SSM `/oxy/mention/CLOUDFLARE_PURGE_TOKEN`); never printed
  *
  * A live run needs NODE_ENV=production (the purge is off elsewhere).
  *
- *   MEDIA_EDGE_PURGE_URLS='https://files.example/a.jpg' \
- *     bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts
+ *   bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts \
+ *     --urls='https://files.example/a.jpg'
  */
 import { config } from '../config';
 import {
@@ -28,11 +28,12 @@ import {
   runMediaEdgePurge,
 } from '../services/media/mediaEdgePurge';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'purgeFederatedMediaEdge';
 
-function list(name: string): string[] {
-  return (process.env[name] ?? '')
+function list(raw: string | undefined): string[] {
+  return (raw ?? '')
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean);
@@ -45,11 +46,12 @@ export function isDryRun(value: string | undefined): boolean {
 }
 
 async function main(): Promise<void> {
-  const dryRun = isDryRun(process.env.DRY_RUN);
-  const urls = list('MEDIA_EDGE_PURGE_URLS');
-  const domains = list('MEDIA_EDGE_PURGE_DOMAINS');
+  const args = parseScriptArgs(['dry-run', 'urls', 'domains']);
+  const dryRun = isDryRun(args['dry-run']);
+  const urls = list(args.urls);
+  const domains = list(args.domains);
   if (urls.length === 0 && domains.length === 0) {
-    throw new Error('Name MEDIA_EDGE_PURGE_URLS or MEDIA_EDGE_PURGE_DOMAINS.');
+    throw new Error('Name --urls or --domains.');
   }
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
 

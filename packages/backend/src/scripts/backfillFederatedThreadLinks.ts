@@ -17,19 +17,19 @@
  *
  * Resolution reuses `OutboxSyncService.ensureFederatedReplyLink`, the same logic
  * the live ingest paths use. By default it resolves ONLY against parents already
- * present locally (no network I/O). Set `BACKFILL_ANCESTORS=true` to ALSO fetch +
+ * present locally (no network I/O). Set `--ancestors=true` to ALSO fetch +
  * import missing ancestor Notes (bounded, signed, SSRF-safe) before linking —
  * this mutates the DB by importing ancestors and is therefore opt-in.
  *
  * Idempotent (re-running skips posts already linked — they no longer match the
  * filter), batched via a stable ascending `_id` cursor, logs progress + a final
- * summary, and supports `DRY_RUN=true` (resolve + report, write nothing; always
+ * summary, and supports `--dry-run=true` (resolve + report, write nothing; always
  * local-only — never imports ancestors).
  *
  * Runnable as a Fargate one-shot post-deploy:
  *   bun packages/backend/dist/src/scripts/backfillFederatedThreadLinks.js
- *   DRY_RUN=true bun packages/backend/dist/src/scripts/backfillFederatedThreadLinks.js
- *   BACKFILL_ANCESTORS=true bun packages/backend/dist/src/scripts/backfillFederatedThreadLinks.js
+ *   bun packages/backend/dist/src/scripts/backfillFederatedThreadLinks.js --dry-run=true
+ *   bun packages/backend/dist/src/scripts/backfillFederatedThreadLinks.js --ancestors=true
  */
 
 import { and, asc, count, eq, gt, isNotNull, isNull, type SQL } from 'drizzle-orm';
@@ -40,6 +40,7 @@ import { outboxSyncService } from '../connectors/activitypub/outbox.service';
 import { extractInReplyToUri } from '../connectors/activitypub/helpers';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 import {
   assertAdminRunComplete,
   closeAdminScriptResources,
@@ -53,10 +54,10 @@ import {
 /** Posts scanned per page (stable `id` cursor pagination). */
 const PAGE_SIZE = 500;
 
-const DRY_RUN = process.env.DRY_RUN === 'true';
+const DRY_RUN = booleanArg('dry-run', scriptArg('dry-run'), false);
 // Opt-in: fetch + import missing ancestor Notes before linking (network I/O,
-// mutates the DB). Never active under DRY_RUN.
-const BACKFILL_ANCESTORS = !DRY_RUN && process.env.BACKFILL_ANCESTORS === 'true';
+// mutates the DB). Never active under --dry-run.
+const BACKFILL_ANCESTORS = !DRY_RUN && booleanArg('ancestors', scriptArg('ancestors'), false);
 
 async function backfillFederatedThreadLinks(): Promise<void> {
   const startedAt = Date.now();
@@ -166,7 +167,7 @@ async function backfillFederatedThreadLinks(): Promise<void> {
 
     const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
     logger.info(
-      `[backfillFederatedThreadLinks] done${DRY_RUN ? ' (DRY_RUN — no writes)' : ''}: scanned ${scanned}, linked ${linked}, unresolved ${unresolved}, malformed ${malformed} (${elapsedSeconds}s)`,
+      `[backfillFederatedThreadLinks] done${DRY_RUN ? ' (dry run — no writes)' : ''}: scanned ${scanned}, linked ${linked}, unresolved ${unresolved}, malformed ${malformed} (${elapsedSeconds}s)`,
     );
 
     assertAdminRunComplete('backfillFederatedThreadLinks', {
@@ -182,6 +183,7 @@ async function backfillFederatedThreadLinks(): Promise<void> {
 }
 
 if (require.main === module) {
+  parseScriptArgs(['dry-run', 'ancestors']);
   // Exit deterministically: imported singletons (the Redis client and BullMQ
   // handles pulled in through the outbox service) keep the event loop alive, so
   // the Fargate one-shot would sit RUNNING forever after the work completed.

@@ -112,8 +112,8 @@ jobs:
             {containerOverrides:[{
               name: $name,
               command: ["busybox","timeout","-s","TERM","-k","30","3300",
-                        "bun","packages/backend/dist/src/scripts/reportFollowDivergence.js"],
-              environment: [{name:"SINCE", value:$since}]
+                        "bun","packages/backend/dist/src/scripts/reportFollowDivergence.js",
+                        "--since=\($since)"]
             }]}')"
           # Where the service runs: its capacity provider strategy when it has
           # one (the oxy-ec2 capacity, whose revisions are EC2-only), otherwise

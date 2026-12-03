@@ -335,7 +335,11 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
   },
   'lib/adminScriptSafety': {
     scope: 'caller-scoped',
-    reason: 'The confirmation-token guard; reads env, writes nothing.',
+    reason: 'The confirmation guard; reads the command line, writes nothing.',
+  },
+  'lib/scriptArgs': {
+    scope: 'caller-scoped',
+    reason: 'Parses a command line and refuses retired variable names; issues no query.',
   },
   'lib/backfillThrottle': {
     scope: 'caller-scoped',

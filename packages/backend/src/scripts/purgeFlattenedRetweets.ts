@@ -32,20 +32,21 @@
  * projection are handled exactly as for any other removed federated post.
  *
  * Runnable as a Fargate one-shot:
- *   PURGE_DRY_RUN=false CONFIRM_ADMIN_MUTATION=purgeFlattenedRetweets \
- *   bun packages/backend/dist/src/scripts/purgeFlattenedRetweets.js
+ *   bun packages/backend/dist/src/scripts/purgeFlattenedRetweets.js --dry-run=false \
+ *     --confirm=purgeFlattenedRetweets
  *
  * Env:
  *   DATABASE_URL       the Postgres database (injected by ECS from SSM)
- *   PURGE_DRY_RUN      defaults to `true`; only `=false` deletes
- *   PURGE_MAX          candidate cap (default 5000)
- *   PURGE_OXY_USER_ID  optional: only this author's posts
- *   CONFIRM_ADMIN_MUTATION=purgeFlattenedRetweets  required for a real apply
+ *   --dry-run      defaults to `true`; only `=false` deletes
+ *   --max          candidate cap (default 5000)
+ *   --oxy-user-id  optional: only this author's posts
+ *   --confirm=purgeFlattenedRetweets  required for a real apply
  */
 
 import { and, asc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
@@ -131,14 +132,17 @@ export async function purgeFlattenedRetweets(
 const SCRIPT_NAME = 'purgeFlattenedRetweets';
 
 async function main(): Promise<void> {
-  const dryRun = process.env.PURGE_DRY_RUN !== 'false';
+  const args = parseScriptArgs(['dry-run', 'max', 'oxy-user-id']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   // Refuses a destructive run until the operator names the script back. This one
   // DELETES production posts and there is no soft-delete to undo it with.
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
 
   await connectPostgres();
-  const max = Number.parseInt(process.env.PURGE_MAX ?? '', 10);
-  const oxyUserId = process.env.PURGE_OXY_USER_ID?.trim();
+  const max = Number.parseInt(args.max ?? '', 10);
+  const oxyUserId = args['oxy-user-id']?.trim();
+  // Given empty must never widen the run to every author.
+  if (oxyUserId === '') throw new Error('--oxy-user-id is empty; omit it to purge every author');
 
   try {
     const result = await purgeFlattenedRetweets({

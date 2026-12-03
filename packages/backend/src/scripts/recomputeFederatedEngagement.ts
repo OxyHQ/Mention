@@ -32,6 +32,7 @@ import { likes } from '../db/schema/engagement';
 import { posts } from '../db/schema/posts';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 
 /** Posts scanned per page (stable `id` cursor pagination). */
@@ -57,7 +58,7 @@ async function countLikes(postIds: string[]): Promise<Map<string, number>> {
 
 async function recomputeFederatedEngagement(): Promise<void> {
   const startedAt = Date.now();
-  const dryRun = process.argv.includes('--dry-run');
+  const dryRun = booleanArg('dry-run', scriptArg('dry-run'), false);
 
   try {
     assertAdminMutationAllowed({
@@ -142,6 +143,7 @@ async function recomputeFederatedEngagement(): Promise<void> {
 }
 
 if (require.main === module) {
+  parseScriptArgs(['dry-run']);
   // Exit deterministically: imported singletons can keep the event loop alive, so
   // the process would otherwise sit RUNNING after the work completes. Mirrors
   // backfillFederatedBanners.
