@@ -100,16 +100,16 @@ public struct CommunityNoteCard: View {
               .font("14")
               .weight(.semibold)
             }
-            .border(.border, .thin)
-            .background(.background)
             .flex("1")
             .align(.center)
             .justify(.center)
             .spacing("6")
-            .corner(.full)
             .padding(.vertical, "sm")
+            .border(.border, .thin)
+            .background(.background)
+            .corner(.full)
             .onPress { onRate("not_helpful") }
-            .pressFade()
+            .when(.pressed, { v in v.opacity("70") })
             HStack {
               Icon(.thumbUp).size(.sm).foregroundStyle(.foreground)
               RawText(t("communityNotes.card.helpful", { defaultValue: "Helpful" }))
@@ -117,16 +117,16 @@ public struct CommunityNoteCard: View {
               .font("14")
               .weight(.semibold)
             }
-            .border(.border, .thin)
-            .background(.background)
             .flex("1")
             .align(.center)
             .justify(.center)
             .spacing("6")
-            .corner(.full)
             .padding(.vertical, "sm")
+            .border(.border, .thin)
+            .background(.background)
+            .corner(.full)
             .onPress { onRate("helpful") }
-            .pressFade()
+            .when(.pressed, { v in v.opacity("70") })
           }
           .margin(.top, "xs")
           .spacing("sm")
@@ -148,14 +148,14 @@ public struct CommunityNoteCard: View {
               .font("sm")
               .weight(.semibold)
             }
-            .background(.background)
             .align(.center)
             .spacing("xs")
-            .corner(.full)
             .padding(.horizontal, "md")
             .padding(.vertical, "6")
+            .background(.background)
+            .corner(.full)
             .onPress { openExternalLink(note.sourceUrls[0]) }
-            .pressFade()
+            .when(.pressed, { v in v.opacity("70") })
           }
           if let onPressAbout = onPressAbout {
             HStack {
@@ -165,23 +165,23 @@ public struct CommunityNoteCard: View {
               .font("sm")
               .weight(.semibold)
             }
-            .background(.background)
             .align(.center)
             .spacing("xs")
-            .corner(.full)
             .padding(.horizontal, "md")
             .padding(.vertical, "6")
+            .background(.background)
+            .corner(.full)
             .onPress(onPressAbout)
-            .pressFade()
+            .when(.pressed, { v in v.opacity("70") })
           }
         }
         .wrap()
         .spacing("sm")
       }
     }
-    .background(.mutedFill)
     .spacing("sm")
-    .corner(.lg)
     .padding(.all, "md")
+    .background(.mutedFill)
+    .corner(.lg)
   }
 }
