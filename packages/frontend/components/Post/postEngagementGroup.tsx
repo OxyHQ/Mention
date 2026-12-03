@@ -1,11 +1,11 @@
 import { lazy, Suspense, type ErrorInfo } from 'react';
 import type { AppShellPanelDefinition } from '@oxy.so/bloom/app-shell';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { PostEngagementProvider } from './PostEngagementProvider';
+import { PostEngagementProvider } from './PostEngagementProvider.bloom';
 import { LazyVideoReplies } from '@/components/videos/LazyVideoReplies';
 import type { PostEngagementPanel } from './postEngagementPanels';
 import { loadPostInsightsSheet } from '@/components/insights/loadInsightsScreens';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
 
 const EngagementList = lazy(() =>
   import('./EngagementList.bloom').then((m) => ({
@@ -54,11 +54,9 @@ export function postEngagementGroup(
           id: host.id,
           role: host.role,
           testID: `mention-shell-panels-${host.id}-content`,
-          content: navigation ? (
-            content
-          ) : (
-            <PostEngagementProvider>{content}</PostEngagementProvider>
-          ),
+          content: navigation
+            ? content
+            : toElement(PostEngagementProvider({ children: Embed(content) })),
           // Navigable hosts place the engagement provider inside their router
           // so panel-local navigation, rather than the global route, owns it.
           navigation,
