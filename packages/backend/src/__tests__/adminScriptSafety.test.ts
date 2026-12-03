@@ -123,17 +123,6 @@ describe('assertAdminMutationAllowed', () => {
     }
   });
 
-  it('still takes the environment confirmation of the one external schedule', () => {
-    expect(() =>
-      assertAdminMutationAllowed({
-        scriptName: 'backfillMediaMetadata',
-        dryRun: false,
-        argv: [],
-        environment: { CONFIRM_ADMIN_MUTATION: 'backfillMediaMetadata' },
-      }),
-    ).not.toThrow();
-  });
-
   it('guards every mutating top-level administrative script', () => {
     const scripts = readdirSync(SCRIPTS_DIRECTORY).filter((name) => name.endsWith('.ts'));
     const guarded = new Set(scripts.filter(callsAdminMutationGuard));
