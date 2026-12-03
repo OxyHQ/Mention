@@ -1,7 +1,12 @@
 import type React from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import UnpublishedSheet from '../UnpublishedSheet';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { UnpublishedSheet as UnpublishedSheetView } from '../UnpublishedSheet.bloom';
+
+/** The sheet as ComposeScreen draws it: the view, as a React component. */
+const UnpublishedSheet = (props: Parameters<typeof UnpublishedSheetView>[0]) =>
+  toElement(UnpublishedSheetView(props));
 
 /**
  * The reported bug was discoverability, not plumbing: the scheduled-posts
