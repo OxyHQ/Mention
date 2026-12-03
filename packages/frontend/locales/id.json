@@ -3782,13 +3782,7 @@
   },
   "topicContext": {
     "label": "Konteks dari Mention",
-    "dismiss": "Tutup",
-    "sources": "Sumber",
     "asOf": "Per {{date}}",
-    "donate": {
-      "heading": "Donasi langsung ke organisasi",
-      "note": "Mention tidak memproses atau menyimpan donasi. Tautan ini membuka halaman donasi milik organisasi itu sendiri."
-    },
     "stat": {
       "source": "Sumber",
       "accounts": "Akun resmi sumber",

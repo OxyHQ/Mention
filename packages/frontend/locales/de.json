@@ -3782,13 +3782,7 @@
   },
   "topicContext": {
     "label": "Kontext von Mention",
-    "dismiss": "Schließen",
-    "sources": "Quellen",
     "asOf": "Stand: {{date}}",
-    "donate": {
-      "heading": "Direkt an die Organisation spenden",
-      "note": "Mention verarbeitet oder verwaltet keine Spenden. Dieser Link öffnet die Spendenseite der Organisation selbst."
-    },
     "stat": {
       "source": "Quelle",
       "accounts": "Offizielle Konten der Quellen",

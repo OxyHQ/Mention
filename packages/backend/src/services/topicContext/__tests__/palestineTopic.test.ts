@@ -132,26 +132,27 @@ describe('the published Palestine topic', () => {
 
   it('states the live figures of the latest snapshot, in both languages', async () => {
     const english = await everythingServed(api, 'en');
-    expect(english.topics[0]?.body).toContain('80,001');
+    expect(english.topics[0]?.body).toBe(
+      "Reported toll in Gaza since October 2023, according to Gaza's Ministry of Health (data compiled by Tech for Palestine), as of 2 Dec 2026.",
+    );
     expect(english.details.map((detail) => detail?.value).slice(0, 3)).toEqual([
       '80,001',
       '30,002',
       '190,003',
     ]);
     const spanish = await everythingServed(api, 'es');
-    expect(spanish.topics[0]?.body).toContain('80.001');
+    expect(spanish.details[0]?.value).toBe('80.001');
     expect(spanish.text).toContain('2 dic 2026');
   });
 
-  it('shares one figure, source and date between the body and the killed tile', async () => {
+  it('shares one source and date between the brief body and the killed tile', async () => {
     for (const [snapshot, source, date] of [
       [api, 'Tech for Palestine', '2 Dec 2026'],
       [seed, 'OCHA', '18 Nov 2026'],
     ] as const) {
       const { topics, details } = await everythingServed(snapshot, 'en');
       const figure = snapshot.killed.toLocaleString('en');
-      expect(topics[0]?.body).toContain(`${figure} people have been killed`);
-      expect(topics[0]?.body).toContain(`(as of ${date})`);
+      expect(topics[0]?.body).toContain(`as of ${date}`);
       expect(topics[0]?.body).toContain(source);
       const killed = details[0];
       expect(killed?.value).toBe(figure);
