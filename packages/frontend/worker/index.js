@@ -27,6 +27,14 @@
  * real 404 by `apexFrontendProxy.ts` (`isContentHashedAsset` + `isHtmlContentType`),
  * which is the only path a browser reaches these bytes through. Repeating the
  * rule here would put one fact in two places and let them drift.
+ *
+ * RETIRED RELEASES' FILES. A hashed file under `/_expo/static/` or `/assets/`
+ * that this version's assets do not have is looked up in the R2 bucket bound as
+ * `RETIRED_STATIC` before the miss is answered. The deploy puts there every
+ * hashed file a release retires (`.github/scripts/archive-retired-static.sh`),
+ * and the bucket deletes each one 7 days after that, so a document up to 7 days
+ * old still finds its chunks. Only misses reach the bucket; a file the assets
+ * have is never read from it.
  */
 
 /**
@@ -64,6 +72,42 @@ function denial(status, body) {
   });
 }
 
+/** Content-hashed trees: a name there never changes its bytes. */
+const RETIRED_STATIC_PREFIXES = ['/_expo/static/', '/assets/'];
+
+/**
+ * The asset pipeline's answer for a miss is `index.html` (the SPA fallback) or,
+ * without that fallback, a 404. For a hashed file either means "not in this
+ * version": serve it from the retired releases' bucket if it is there, else
+ * pass the miss through unchanged.
+ */
+async function withRetiredStatic(request, env, response) {
+  const bucket = env.RETIRED_STATIC;
+  if (!bucket || (request.method !== 'GET' && request.method !== 'HEAD')) return response;
+  const { pathname } = new URL(request.url);
+  if (!RETIRED_STATIC_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return response;
+  const type = response.headers.get('content-type') ?? '';
+  const miss = response.status === 404 || (response.ok && type.includes('text/html'));
+  if (!miss) return response;
+
+  // The key is the path exactly as requested, which is how the deploy names
+  // the file it captured from the live release.
+  const key = pathname.slice(1);
+  let object;
+  try {
+    object = request.method === 'HEAD' ? await bucket.head(key) : await bucket.get(key);
+  } catch {
+    // The bucket is a convenience for old documents; its outage is a plain miss.
+    return response;
+  }
+  if (!object) return response;
+  const headers = new Headers();
+  object.writeHttpMetadata(headers);
+  headers.set('ETag', object.httpEtag);
+  headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  return new Response(request.method === 'HEAD' ? null : object.body, { status: 200, headers });
+}
+
 const assetWorker = {
   async fetch(request, env) {
     const configured = env.SHELL_ACCESS_KEY;
@@ -79,7 +123,7 @@ const assetWorker = {
       return denial(403, 'Not accessible directly. Use https://mention.earth.');
     }
 
-    return env.ASSETS.fetch(request);
+    return withRetiredStatic(request, env, await env.ASSETS.fetch(request));
   },
 };
 

@@ -72,6 +72,7 @@ function createRoutes(): AppRoutes {
     federationContent: passThrough,
     media: passThrough,
     crowdSourceWebhook: passThrough,
+    peableBoostWebhook: passThrough,
     oxyAccountEvents: passThrough,
     oxyFileEvents: passThrough,
     mcpOAuth: passThrough,

@@ -400,6 +400,18 @@ class FeedService {
           });
         }
 
+        // A topic context stat's source-accounts feed, by its own descriptor.
+        if (request.filters?.topicContextId && request.filters.topicContextStatId) {
+          return await this.getMtnFeed(
+            buildFeedDescriptor(
+              'topicstat',
+              request.filters.topicContextId,
+              request.filters.topicContextStatId,
+            ),
+            { cursor: request.cursor, limit: request.limit || 20, signal: options?.signal },
+          );
+        }
+
         // Handle hashtag feed
         if (request.type === 'hashtag' && request.filters?.hashtag) {
           const tag = encodeURIComponent(request.filters.hashtag);

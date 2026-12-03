@@ -363,8 +363,7 @@
     "benefitEdit": "24 घंटे के भीतर पोस्ट संपादित करें",
     "freeBenefitEdit": "30 मिनट के भीतर पोस्ट संपादित करें",
     "benefitVideo": "20 मिनट और 1080p तक के वीडियो अपलोड करें",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "पोस्ट और दर्शकों के उन्नत आँकड़े"
   },
   "compose": {
     "hashtagSuggestions": "हैशटैग सुझाव",
@@ -3780,5 +3779,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Mention की ओर से संदर्भ",
+    "dismiss": "हटाएँ",
+    "sources": "स्रोत",
+    "asOf": "{{date}} तक",
+    "donate": {
+      "heading": "संगठन को सीधे दान करें",
+      "note": "Mention दान को न प्रोसेस करता है और न रखता है। यह लिंक संगठन का अपना दान पृष्ठ खोलता है।"
+    },
+    "stat": {
+      "source": "स्रोत",
+      "accounts": "स्रोतों के आधिकारिक खाते",
+      "posts": "स्रोत खातों की पोस्ट",
+      "noPosts": "स्रोत खातों की पोस्ट अभी यहाँ उपलब्ध नहीं हैं।",
+      "reports": "नवीनतम रिपोर्ट",
+      "reportsEmpty": "अभी दिखाने के लिए कोई रिपोर्ट नहीं है।",
+      "reportsError": "अभी रिपोर्ट लोड नहीं हो सकीं।",
+      "unavailable": "यह जानकारी उपलब्ध नहीं है।"
+    }
   }
 }

@@ -296,8 +296,7 @@
   "plus.benefitEdit": "২৪ ঘণ্টার মধ্যে পোস্ট সম্পাদনা করুন",
   "plus.freeBenefitEdit": "৩০ মিনিটের মধ্যে পোস্ট সম্পাদনা করুন",
   "plus.benefitVideo": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন",
-  "plus.benefitMono": "Monochrome theme",
-  "plus.benefitMonoDescription": "Personalize Mention with the Mono theme.",
+  "plus.benefitInsights": "পোস্ট ও দর্শকের বিস্তারিত পরিসংখ্যান",
   "compose.hashtagSuggestions": "হ্যাশট্যাগ পরামর্শ",
   "compose.hashtagPosts": {
     "one": "{count}টি পোস্ট",

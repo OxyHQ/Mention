@@ -70,6 +70,9 @@ const { MemoryStore, ok } = vi.hoisted(() => {
 });
 
 vi.mock('../../middleware/rateLimitStore', () => ({ RedisStore: MemoryStore }));
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({
+  hasMentionPlus: vi.fn().mockResolvedValue(true),
+}));
 
 vi.mock('../../controllers/statistics.controller', () => ({
   getUserStatistics: ok,

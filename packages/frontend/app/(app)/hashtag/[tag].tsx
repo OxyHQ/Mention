@@ -6,6 +6,7 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Text } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import Feed from '@/components/Feed/Feed';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 import { SEO } from '@/components/SEO';
 import { WEB_BASE_URL } from '@/config';
 import { matchesServerSEOPath, readServerSEO } from '@/lib/seoHandoff';
@@ -38,8 +39,9 @@ export default function HashtagScreen() {
 
   const listHeader = useMemo(
     () => (
-      <View className="px-4 pb-2">
-        <View className="flex-row items-center justify-between">
+      <View className="pb-2">
+        <TopicContextNotices surface="hashtag" hashtag={hashtag} />
+        <View className="flex-row items-center justify-between px-4">
           <Text style={textStyles.title}>{displayTag}</Text>
           <EntityFollowButton
             entityType="hashtag"

@@ -363,8 +363,7 @@
     "benefitEdit": "Edita publicacions durant 24 hores",
     "freeBenefitEdit": "Edita publicacions durant 30 minuts",
     "benefitVideo": "Puja vídeos de fins a 20 minuts i 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Estadístiques avançades de publicacions i audiència"
   },
   "compose": {
     "hashtagSuggestions": "Suggeriments d'etiquetes",
@@ -3814,5 +3813,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Context de Mention",
+    "dismiss": "Descarta",
+    "sources": "Fonts",
+    "asOf": "A data de {{date}}",
+    "donate": {
+      "heading": "Fes un donatiu directament a l'organització",
+      "note": "Mention no processa ni gestiona donacions. Aquest enllaç obre la pàgina de donacions de la mateixa organització."
+    },
+    "stat": {
+      "source": "Font",
+      "accounts": "Comptes oficials de les fonts",
+      "posts": "Publicacions dels comptes de la font",
+      "noPosts": "Encara no hi ha publicacions dels comptes de la font disponibles aquí.",
+      "reports": "Últims informes",
+      "reportsEmpty": "No hi ha informes per mostrar ara.",
+      "reportsError": "No s'han pogut carregar els informes ara.",
+      "unavailable": "Aquesta informació no està disponible."
+    }
   }
 }

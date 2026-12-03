@@ -201,11 +201,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
         setOutcome('fulfilled');
         await queryClient
           .invalidateQueries({
-            queryKey: viewerQueryKeys.mentionPersonalization(
-              user.id,
-              activeSessionId,
-              canUsePrivateApi,
-            ),
+            queryKey: viewerQueryKeys.mentionPlusFeatures(user.id, activeSessionId),
           })
           .catch(() => undefined);
         if (isCurrent())

@@ -363,8 +363,7 @@
     "benefitEdit": "২৪ ঘণ্টার মধ্যে পোস্ট সম্পাদনা করুন",
     "freeBenefitEdit": "৩০ মিনিটের মধ্যে পোস্ট সম্পাদনা করুন",
     "benefitVideo": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "পোস্ট ও দর্শকের বিস্তারিত পরিসংখ্যান"
   },
   "compose": {
     "hashtagSuggestions": "হ্যাশট্যাগ পরামর্শ",
@@ -3780,5 +3779,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Mention-এর পক্ষ থেকে প্রেক্ষাপট",
+    "dismiss": "বন্ধ করুন",
+    "sources": "সূত্র",
+    "asOf": "{{date}} অনুযায়ী",
+    "donate": {
+      "heading": "সরাসরি সংস্থাকে দান করুন",
+      "note": "Mention দান প্রক্রিয়া করে না বা রাখে না। এই লিঙ্কটি সংস্থার নিজস্ব দানের পৃষ্ঠা খোলে।"
+    },
+    "stat": {
+      "source": "সূত্র",
+      "accounts": "সূত্রগুলোর অফিসিয়াল অ্যাকাউন্ট",
+      "posts": "সূত্র অ্যাকাউন্টের পোস্ট",
+      "noPosts": "সূত্র অ্যাকাউন্টের পোস্ট এখনও এখানে পাওয়া যাচ্ছে না।",
+      "reports": "সর্বশেষ প্রতিবেদন",
+      "reportsEmpty": "এখন দেখানোর মতো কোনো প্রতিবেদন নেই।",
+      "reportsError": "এই মুহূর্তে প্রতিবেদন লোড করা যায়নি।",
+      "unavailable": "এই তথ্য পাওয়া যাচ্ছে না।"
+    }
   }
 }
