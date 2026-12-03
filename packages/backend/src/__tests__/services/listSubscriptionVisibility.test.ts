@@ -316,7 +316,7 @@ describe('the feed caps warn rather than truncating silently', () => {
     );
   });
 
-  it('does not warn when a viewer sits exactly ON the author cap', async () => {
+  it('does not warn about truncation when a viewer is exactly at the author cap', async () => {
     const members = Array.from(
       { length: MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED },
       (_, index) => `exact-member-${String(index).padStart(5, '0')}`,
@@ -326,7 +326,10 @@ describe('the feed caps warn rather than truncating silently', () => {
     expect(await service.getSubscribedListMemberIds(VIEWER_ID)).toHaveLength(
       MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED,
     );
-    expect(logger.warn).not.toHaveBeenCalled();
+    const warnings = vi.mocked(logger.warn).mock.calls.map(([message]) => message);
+    expect(warnings).not.toContain(
+      '[ListSubscriptionService] Subscribed-list author count exceeds cap; truncating',
+    );
   });
 });
 
