@@ -1,8 +1,9 @@
 import express from 'express';
 import request from 'supertest';
 import { EventEmitter } from 'node:events';
+import http from 'node:http';
 import { Readable } from 'node:stream';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 
 /**
  * In-process no-op rate limiter store (these tests exercise status mapping and
@@ -158,6 +159,127 @@ beforeEach(() => {
   cacheStore.lookupCacheRow.mockReset().mockResolvedValue(undefined);
   cacheStore.bumpAccess.mockReset().mockResolvedValue(undefined);
   cacheStore.recordAccessAndMaybeEnqueue.mockReset().mockResolvedValue(true);
+});
+
+describe('GET /media/proxy — an abandoned request', () => {
+  const path = `/media/proxy?url=${encodeURIComponent(REMOTE)}`;
+  const body = Buffer.from('still available remotely');
+  let server: http.Server | undefined;
+
+  async function openViewer() {
+    const observedApp = express();
+    let onViewerClose!: () => void;
+    const closed = new Promise<void>((resolve) => {
+      onViewerClose = resolve;
+    });
+    observedApp.use(
+      '/media',
+      (_req, res, next) => {
+        res.once('close', onViewerClose);
+        next();
+      },
+      mediaRoutes,
+    );
+    server = observedApp.listen(0);
+    await new Promise<void>((resolve) => server?.once('listening', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('test server did not bind');
+    const pending = http.get({ port: address.port, path }, (res) => res.resume());
+    pending.on('error', () => undefined);
+    return {
+      server,
+      disconnect: async () => {
+        pending.destroy();
+        await closed;
+      },
+    };
+  }
+
+  beforeEach(() => {
+    isNegativelyCached.mockReset().mockResolvedValue(false);
+    markNegativelyCached.mockReset().mockResolvedValue(undefined);
+    safeFetch.mockReset().mockImplementation(async () => ({
+      response: streamingResponse(200, { 'content-type': 'image/jpeg' }, body),
+      finalUrl: REMOTE,
+    }));
+  });
+
+  afterEach(async () => {
+    server?.closeAllConnections();
+    if (server) await new Promise<void>((resolve) => server?.close(() => resolve()));
+    server = undefined;
+  });
+
+  it('skips the upstream fetch when the viewer closes during cache preflight', async () => {
+    let continuePreflight!: (value: boolean) => void;
+    isNegativelyCached.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        continuePreflight = resolve;
+      }),
+    );
+    const viewer = await openViewer();
+    await vi.waitFor(() => expect(isNegativelyCached).toHaveBeenCalledTimes(1));
+
+    await viewer.disconnect();
+    continuePreflight(false);
+
+    // A live viewer can fetch the same URL. Only that request should read the
+    // origin, even though the first viewer progressed through the same checks.
+    const live = await request(viewer.server).get(path);
+    expect(live.status).toBe(200);
+    expect(live.body).toEqual(body);
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cache a disconnect as a failure for other viewers of that URL', async () => {
+    let sawCancellation = false;
+    let negative = false;
+    safeFetch.mockImplementationOnce(
+      (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => {
+              sawCancellation = true;
+              reject(new Error('client aborted'));
+            },
+            { once: true },
+          );
+        }),
+    );
+    markNegativelyCached.mockImplementation(async () => {
+      negative = true;
+    });
+    isNegativelyCached.mockImplementation(async () => negative);
+    const viewer = await openViewer();
+    await vi.waitFor(() => expect(safeFetch).toHaveBeenCalledTimes(1));
+
+    await viewer.disconnect();
+
+    expect(sawCancellation).toBe(true);
+    const live = await request(viewer.server).get(path);
+    expect(live.status).toBe(200);
+    expect(live.body).toEqual(body);
+    expect(markNegativelyCached).not.toHaveBeenCalled();
+  });
+
+  it('discards an upstream response that arrives after the viewer closed', async () => {
+    const response = fakeResponse(200, { 'content-type': 'image/jpeg' });
+    let headersArrived!: () => void;
+    safeFetch.mockReturnValueOnce(
+      new Promise((resolve) => {
+        headersArrived = () => resolve({ response, finalUrl: REMOTE });
+      }),
+    );
+    const viewer = await openViewer();
+    await vi.waitFor(() => expect(safeFetch).toHaveBeenCalledTimes(1));
+
+    await viewer.disconnect();
+    headersArrived();
+
+    await vi.waitFor(() => expect(response.destroy).toHaveBeenCalledOnce());
+    expect(response.pipe).not.toHaveBeenCalled();
+  });
 });
 
 describe('GET /media/proxy — upstream status mapping', () => {

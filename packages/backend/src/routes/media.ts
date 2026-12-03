@@ -14,13 +14,12 @@ import {
   safeFetch,
   type SafeFetchResult,
 } from '@oxy.so/core/server';
-import { mediaFetchOptions } from '../utils/mediaFetch';
+import { mediaFetchOptions, MEDIA_UPSTREAM_SOCKET_TIMEOUT_MS } from '../utils/mediaFetch';
 import {
   MEDIA_VARIANT_AVATAR,
   MEDIA_VARIANT_FULL,
   MEDIA_VARIANT_THUMB,
 } from '@mention/shared-types';
-import { extractPosterFrame } from '../utils/videoPoster';
 import { isHlsManifestBody, rewriteHlsManifest } from '../utils/hlsManifest';
 import {
   HLS_SIGNATURE_PARAM,
@@ -54,6 +53,10 @@ import { MEDIA_PROXY_UNCACHED } from '../utils/mediaResolver';
 import { verifyGifMediaRequest } from '../services/media/gifLibrary/gifMediaProxy';
 import { MEDIA_CACHE_TAG_HEADER, mediaResponseTags } from '../services/media/mediaEdgeTags';
 import { scheduleRefusedMediaEdgePurge } from '../services/media/mediaEdgePurge';
+import {
+  loadRemoteVideoPoster,
+  POSTER_MAX_REQUEST_DURATION_MS,
+} from '../services/media/remoteVideoPoster';
 
 const router = express.Router();
 
@@ -102,8 +105,6 @@ const ORIGIN_MEDIA_RATE_LIMIT_MAX = 600;
  */
 const HLS_COMPONENT_RATE_LIMIT_MAX = 1200;
 
-/** Idle socket timeout while streaming the body. */
-const UPSTREAM_SOCKET_TIMEOUT_MS = 30_000;
 /**
  * Absolute wall-clock ceiling for a single proxied request, independent of
  * socket activity. The idle timeout above resets on every byte, so a dribbling
@@ -194,33 +195,16 @@ const GENERIC_BINARY_CONTENT_TYPE = 'application/octet-stream';
 
 /**
  * Max requests per IP per window for the poster endpoint. Lower than the proxy
- * budget because each request spawns ffmpeg (CPU) and buffers up to
- * POSTER_MAX_FETCH_BYTES — far more expensive than a passthrough stream.
+ * budget because a cold poster needs a buffered video prefix and an ffmpeg
+ * decode, even when no viewer is streaming that video yet.
  */
 const POSTER_RATE_LIMIT_MAX = 60;
-
-/**
- * Hard cap on the remote-video PREFIX we download for frame extraction. We only
- * need enough bytes for ffmpeg to find a keyframe near the start (faststart MP4,
- * WebM, etc.); we never download the whole video. Bounds memory + bandwidth per
- * poster request.
- */
-const POSTER_MAX_FETCH_BYTES = 24 * 1024 * 1024; // 24 MiB
-
-/**
- * Absolute wall-clock ceiling for a single poster request (fetch + decode). The
- * upstream-fetch deadline; ffmpeg has its own internal timeout in videoPoster.
- */
-const POSTER_MAX_REQUEST_DURATION_MS = 20_000;
 
 /** Strong cache directive for a successfully extracted poster frame. */
 export const POSTER_CACHE_CONTROL = 'public, max-age=604800, immutable';
 
 /** Content type of the extracted poster frame. */
 const POSTER_CONTENT_TYPE = 'image/jpeg';
-
-/** Upstream content-type family the poster endpoint will accept (video only). */
-const POSTER_REQUIRED_TYPE_PREFIX = 'video/';
 
 // --- GIF media proxy tunables -----------------------------------------------
 
@@ -502,55 +486,6 @@ function sendUncacheableError(res: Response, status: number, body: { error: stri
   res.status(status).json(body);
 }
 
-/**
- * Read at most `maxBytes` from an upstream response into a single Buffer. Once
- * the cap is hit the upstream socket is destroyed (we have enough of the prefix)
- * — this is intentional for the poster path, where a keyframe lives near the
- * start of a faststart container and the full video is never needed.
- *
- * Rejects on socket idle timeout or stream error. The returned buffer may be
- * shorter than `maxBytes` (the whole resource was smaller) — that is fine.
- */
-function readBoundedPrefix(response: IncomingMessage, maxBytes: number): Promise<Buffer> {
-  return new Promise<Buffer>((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let total = 0;
-    let settled = false;
-
-    const finish = (buf: Buffer): void => {
-      if (settled) return;
-      settled = true;
-      resolve(buf);
-    };
-    const fail = (error: Error): void => {
-      if (settled) return;
-      settled = true;
-      if (!response.destroyed) response.destroy();
-      reject(error);
-    };
-
-    response.setTimeout(UPSTREAM_SOCKET_TIMEOUT_MS, () => {
-      fail(new Error('upstream socket idle timeout'));
-    });
-
-    response.on('data', (chunk: Buffer) => {
-      chunks.push(chunk);
-      total += chunk.length;
-      if (total >= maxBytes) {
-        // Enough of the prefix captured; stop pulling bytes.
-        if (!response.destroyed) response.destroy();
-        finish(Buffer.concat(chunks, Math.min(total, maxBytes)));
-      }
-    });
-    response.on('end', () => finish(Buffer.concat(chunks, total)));
-    response.on('error', (error: Error) => {
-      // A destroy() triggered by hitting the cap surfaces here as an error after
-      // we've already resolved; `settled` guards against rejecting in that case.
-      fail(error);
-    });
-  });
-}
-
 /** Thrown by {@link readWholeBody} when a body exceeds its cap. */
 class BodyTooLargeError extends Error {}
 
@@ -558,9 +493,8 @@ class BodyTooLargeError extends Error {}
  * Read an ENTIRE upstream body into a Buffer, rejecting with
  * {@link BodyTooLargeError} the moment it exceeds `maxBytes`.
  *
- * Distinct from {@link readBoundedPrefix}, which stops at the cap and resolves
- * with what it has. Truncation is right for poster extraction (a keyframe lives
- * near the start) and wrong here: half a playlist is not a playlist, and
+ * Poster extraction can use a leading video segment. This reader needs every
+ * byte: half a playlist is not a playlist, and
  * rewriting one would emit a manifest whose final URI is silently cut in two.
  */
 function readWholeBody(response: IncomingMessage, maxBytes: number): Promise<Buffer> {
@@ -576,7 +510,7 @@ function readWholeBody(response: IncomingMessage, maxBytes: number): Promise<Buf
       reject(error);
     };
 
-    response.setTimeout(UPSTREAM_SOCKET_TIMEOUT_MS, () => {
+    response.setTimeout(MEDIA_UPSTREAM_SOCKET_TIMEOUT_MS, () => {
       fail(new Error('upstream socket idle timeout'));
     });
 
@@ -787,6 +721,7 @@ async function tryServeFromCache(
 ): Promise<CacheFront> {
   try {
     const row = await lookupCacheRow(remoteUrl);
+    if (res.destroyed) return NOT_SERVED;
     const decision = decideProxyServe(row);
 
     if (decision.action === 'serve-from-oxy') {
@@ -813,6 +748,7 @@ async function tryServeFromCache(
         });
         return { served: false, originOnly: true };
       }
+      if (res.destroyed) return NOT_SERVED;
       void recordAccessAndMaybeEnqueue(remoteUrl).catch((error: unknown) => {
         logger.debug('[MediaProxy] Cache enqueue failed', {
           reason: error instanceof Error ? error.message : 'unknown',
@@ -854,11 +790,20 @@ function refuseBlockedHost(
   res: Response,
 ): boolean {
   if (!isRefusedMediaHost(url)) return false;
+  sendBlockedMediaHost(requestedUrl, url, endpoint, res);
+  return true;
+}
+
+function sendBlockedMediaHost(
+  requestedUrl: string,
+  url: string,
+  endpoint: 'proxy' | 'poster',
+  res: Response,
+): void {
   metrics.incrementCounter('media_proxy_blocked_host_total', 1, { endpoint });
   scheduleRefusedMediaEdgePurge(requestedUrl, url);
   res.setHeader('Cache-Control', 'private, no-store');
   res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'URL not permitted' });
-  return true;
 }
 
 /**
@@ -947,6 +892,7 @@ router.get(
     // keeps exactly ONE DNS resolution per request, and redirect hops are still
     // resolved and re-validated individually.
     const initialGuard = await assertSafePublicUrl(rawUrl);
+    if (res.destroyed) return;
     if (!initialGuard.ok) {
       logger.warn('[MediaProxy] Rejected media URL before cache lookup', {
         reason: initialGuard.reason,
@@ -995,7 +941,7 @@ router.get(
         uncached,
         res,
       );
-      if (front.served) return;
+      if (front.served || res.destroyed) return;
       originOnly ||= front.originOnly;
     }
 
@@ -1006,9 +952,13 @@ router.get(
     // those forwarded headers can make an otherwise valid upstream reply with a
     // request-specific 4xx/304/416 and must not poison or consume the URL cache.
     if (!hasRequestSpecificUpstreamHeaders && (await isNegativelyCached(rawUrl))) {
+      if (res.destroyed) return;
       res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Upstream media unavailable' });
       return;
     }
+    // The connection can close during preflight, before the upstream deadline
+    // can observe it. Don't fetch a body for a viewer who has already gone.
+    if (res.destroyed) return;
 
     const extras = {
       range: hasRange && typeof rangeHeader === 'string' ? rangeHeader : undefined,
@@ -1035,9 +985,9 @@ router.get(
     try {
       upstream = await safeFetch(rawUrl, mediaFetchOptions(deadline.signal, extras, initialGuard));
     } catch (error) {
-      // The deadline timer may already have responded (it aborts the in-flight
-      // request, which surfaces here as an AbortError); don't double-send.
-      if (res.headersSent || res.writableEnded) {
+      // Our own deadline or a viewer leaving also aborts safeFetch. A cancelled
+      // request says nothing about the origin's availability for other viewers.
+      if (deadline.signal.aborted || res.destroyed || res.headersSent || res.writableEnded) {
         return;
       }
       if (error instanceof SsrfRejection) {
@@ -1058,6 +1008,10 @@ router.get(
     }
 
     const { response } = upstream;
+    if (deadline.signal.aborted || res.destroyed) {
+      response.destroy();
+      return;
+    }
     // Expose the live response to the deadline timer so it can be torn down even
     // while streaming (the signal only aborts the request object, not the body).
     deadline.setActiveResponse(response);
@@ -1179,7 +1133,7 @@ router.get(
     );
 
     // --- Stream the body (never buffer whole videos) ---
-    response.setTimeout(UPSTREAM_SOCKET_TIMEOUT_MS, () => {
+    response.setTimeout(MEDIA_UPSTREAM_SOCKET_TIMEOUT_MS, () => {
       response.destroy(new Error('upstream socket idle timeout'));
     });
 
@@ -1226,7 +1180,7 @@ router.get(
  * `safeFetch` (BEFORE any socket is opened) with the
  * connection pinned to the validated IP — a blocked target surfaces as an
  * `SsrfRejection` and maps to 403, (2) download a bounded prefix
- * (POSTER_MAX_FETCH_BYTES) to a temp file, then (3) run ffmpeg ONLY on that local
+ * to a temp file, then (3) run ffmpeg ONLY on that local
  * file with `-protocol_whitelist file` — so even a crafted container cannot make
  * ffmpeg fetch a URL or read an arbitrary local path. On any failure (non-video,
  * no decodable frame in the prefix, ffmpeg error/timeout) we respond 404 so the
@@ -1255,8 +1209,7 @@ router.get(
       return;
     }
 
-    // Absolute request deadline (fetch + decode): hard wall-clock ceiling that
-    // tears the request down regardless of socket activity.
+    if (res.destroyed) return;
     const deadline = withRequestDeadline(res, POSTER_MAX_REQUEST_DURATION_MS, (canRespond) => {
       logger.warn('[MediaPoster] Aborting request past absolute deadline', {
         maxMs: POSTER_MAX_REQUEST_DURATION_MS,
@@ -1266,90 +1219,26 @@ router.get(
       }
     });
 
-    // --- Fetch the SSRF-validated upstream (redirects re-validated per hop) ---
-    let upstream: SafeFetchResult;
-    try {
-      upstream = await safeFetch(rawUrl, mediaFetchOptions(deadline.signal));
-    } catch (error) {
-      if (res.headersSent || res.writableEnded) {
-        return;
-      }
-      if (error instanceof SsrfRejection) {
-        logger.warn('[MediaPoster] Rejected redirect target', { reason: error.message });
-        res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'URL not permitted' });
-        return;
-      }
-      logger.warn('[MediaPoster] Upstream fetch failed', {
-        reason: error instanceof Error ? error.message : 'unknown',
-      });
-      res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Poster unavailable' });
+    const poster = await loadRemoteVideoPoster(rawUrl, deadline.signal);
+    if (!poster || res.destroyed || res.writableEnded) return;
+
+    if (poster.status === 'blocked') {
+      sendBlockedMediaHost(rawUrl, poster.finalUrl, 'poster', res);
       return;
     }
-
-    const { response } = upstream;
-    deadline.setActiveResponse(response);
-    if (refuseBlockedHost(rawUrl, upstream.finalUrl, 'poster', res)) {
-      response.destroy();
+    if (poster.finalUrl) {
+      if (refuseBlockedHost(rawUrl, poster.finalUrl, 'poster', res)) return;
+      tagMediaResponse(res, rawUrl, poster.finalUrl);
+    }
+    if (poster.status === 'forbidden') {
+      res.status(HTTP_STATUS.FORBIDDEN).json({ error: 'URL not permitted' });
       return;
     }
-    tagMediaResponse(res, rawUrl, upstream.finalUrl);
-    const upstreamStatus = response.statusCode ?? HTTP_STATUS.BAD_GATEWAY;
-
-    // Only a 200 with a full body lets us extract a leading frame.
-    if (upstreamStatus !== HTTP_STATUS.OK) {
-      response.resume();
-      logger.warn('[MediaPoster] Upstream returned non-OK status', { status: upstreamStatus });
-      res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Poster unavailable' });
-      return;
-    }
-
-    // Require an actual video content type. ffmpeg never sees this URL, but
-    // rejecting non-video up front avoids buffering/decoding unrelated bytes.
-    const family = contentTypeFamily(response.headers);
-    if (!family.startsWith(POSTER_REQUIRED_TYPE_PREFIX)) {
-      response.destroy();
-      logger.warn('[MediaPoster] Upstream is not a video', { contentType: family || 'unknown' });
+    if (poster.status === 'unsupported') {
       res.status(HTTP_STATUS.UNSUPPORTED_MEDIA_TYPE).json({ error: 'Upstream is not a video' });
       return;
     }
-
-    // --- Buffer a bounded prefix of the video ---
-    let prefix: Buffer;
-    try {
-      prefix = await readBoundedPrefix(response, POSTER_MAX_FETCH_BYTES);
-    } catch (error) {
-      if (res.headersSent || res.writableEnded) {
-        return;
-      }
-      logger.warn('[MediaPoster] Failed to read upstream prefix', {
-        reason: error instanceof Error ? error.message : 'unknown',
-      });
-      res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Poster unavailable' });
-      return;
-    }
-
-    if (prefix.length === 0) {
-      if (!res.headersSent) res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Poster unavailable' });
-      return;
-    }
-
-    if (deadline.signal.aborted || res.destroyed || res.writableEnded) {
-      deadline.abort();
-      return;
-    }
-
-    // --- Extract one frame with network-sandboxed ffmpeg (local temp file) ---
-    const poster = await extractPosterFrame(prefix);
-
-    if (res.headersSent || res.writableEnded) {
-      // The deadline timer already responded (or the client disconnected).
-      return;
-    }
-
-    if (!poster.ok) {
-      // No decodable frame in the prefix (e.g. non-faststart MP4 with moov at the
-      // end), or ffmpeg failed/timed out — the frontend falls back to a placeholder.
-      logger.warn('[MediaPoster] Frame extraction failed', { reason: poster.reason });
+    if (poster.status !== 'ready') {
       res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Poster unavailable' });
       return;
     }
@@ -1492,7 +1381,7 @@ router.get('/gif', gifMediaRateLimiter, async (req: Request, res: Response): Pro
   );
 
   // --- Stream the body (never buffer whole files) ---
-  response.setTimeout(UPSTREAM_SOCKET_TIMEOUT_MS, () => {
+  response.setTimeout(MEDIA_UPSTREAM_SOCKET_TIMEOUT_MS, () => {
     response.destroy(new Error('upstream socket idle timeout'));
   });
 
