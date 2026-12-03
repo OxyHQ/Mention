@@ -44,7 +44,7 @@ export function createTopicContextRouter({
    * The enabled topics that apply to the search text, hashtag, trend or feed being
    * opened, in the reader's language. `{ topics: [] }` when none do.
    */
-  router.get('/', cacheShort, (req, res) => {
+  router.get('/', cacheShort, async (req, res) => {
     const surface = queryString(req.query.surface);
     const query = queryString(req.query.query)?.trim();
     const hashtag = queryString(req.query.hashtag)?.trim();
@@ -65,13 +65,13 @@ export function createTopicContextRouter({
       return;
     }
 
-    res.json({ topics: context.match({ surface, query, hashtag, locale }) });
+    res.json({ topics: await context.match({ surface, query, hashtag, locale }) });
   });
 
   /** GET /api/topic-context/:topicId/stats/:statId?locale= — the header of a stat's screen. */
-  router.get('/:topicId/stats/:statId', cacheShort, (req, res) => {
+  router.get('/:topicId/stats/:statId', cacheShort, async (req, res) => {
     const locale = queryString(req.query.locale)?.trim().slice(0, MAX_LOCALE_LENGTH);
-    const detail = context.statDetail(
+    const detail = await context.statDetail(
       String(req.params.topicId),
       String(req.params.statId),
       locale,

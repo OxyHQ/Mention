@@ -10,6 +10,8 @@
 
 import { TOPIC_CONTEXT_SURFACES } from '@mention/shared-types';
 import { z } from 'zod';
+import { CASUALTY_FIGURES } from './casualtyFigures';
+import { hasStrayBrace, placeholdersIn } from './figureTemplate';
 
 const MAX_TEXT_LENGTH = 2000;
 const MAX_URL_LENGTH = 2048;
@@ -98,16 +100,39 @@ const reportsFeed = z.strictObject({ sourceName: plainText(120), rssUrl: httpsUr
 /** Free-form, validated JSON for the reviewed-config / future-updater design. Never served. */
 const reviewData = z.record(z.string().max(64), z.json());
 
+/**
+ * The live figures a topic states, read from the stored snapshots of one series
+ * (`casualty_snapshots`). Each snapshot names its `source`; the text that credits
+ * it is here, so a topic never says "via X" about a number X did not supply.
+ */
+const figures = z.strictObject({
+  series: slug,
+  sources: z
+    .record(
+      slug,
+      z.strictObject({
+        name: localized(plainText(200)),
+        citation: localized(plainText(300)),
+        url: httpsUrl,
+      }),
+    )
+    .refine((sources) => Object.keys(sources).length > 0, 'needs a source'),
+});
+
 const stat = z.strictObject({
   id: slug,
-  /** A number, or the display string exactly as it must read (`"1,2 M"`). */
-  value: z.union([z.number().finite(), plainText(40)]),
+  /** A number, or the display string exactly as it must read (`"1,2 M"`). Or a live `figure`. */
+  value: z.union([z.number().finite(), plainText(40)]).optional(),
+  /** A live figure of the topic's series, in place of a `value`, source and date. */
+  figure: z.enum(CASUALTY_FIGURES).optional(),
   label: localized(plainText(200)),
   /** The attribution line shown above the stat's feed; absent shows value and label. */
   headerText: localized(plainText()).optional(),
-  sourceName: localized(plainText(200)),
-  sourceUrl: httpsUrl,
-  asOf: isoDate,
+  /** Where a fixed value comes from; a live figure takes its snapshot's source. */
+  sourceName: localized(plainText(200)).optional(),
+  sourceUrl: httpsUrl.optional(),
+  /** The day a fixed value describes; a live figure takes its snapshot's date. */
+  asOf: isoDate.optional(),
   sourceAccounts: z.array(sourceAccount).max(10).default([]),
   /** Optional: only posts matching one of these words are shown in the stat's feed. */
   keywords: z.array(plainText(80)).max(20).default([]),
@@ -152,6 +177,8 @@ export const topicConfigSchema = z
     defaultLocale: localeTag.default('en'),
     match: matchRules.default(() => matchRules.parse({})),
     content: localized(topicContent),
+    /** Live figures for the stats and the text. */
+    figures: figures.optional(),
     stats: z.array(stat).max(12).default([]),
     donations: z.array(donation).max(10).default([]),
     /** Review notes and anything else Legal wants kept with the topic. Never served. */
@@ -177,6 +204,67 @@ export const topicConfigSchema = z
     topic.donations.forEach((entry, index) =>
       needsFallback(['donations', index, 'label'], entry.label),
     );
+    topic.stats.forEach((entry, index) => {
+      const at = (key: string, message: string) =>
+        context.addIssue({ code: 'custom', path: ['stats', index, key], message });
+      if ((entry.value === undefined) === (entry.figure === undefined)) {
+        at('value', 'needs exactly one of `value` and `figure`');
+      }
+      if (entry.figure !== undefined) {
+        if (!topic.figures) at('figure', 'needs the topic to declare `figures`');
+        for (const key of ['sourceName', 'sourceUrl', 'asOf'] as const) {
+          if (entry[key] !== undefined) at(key, 'comes from the snapshot for a live figure');
+        }
+      } else {
+        for (const key of ['sourceName', 'sourceUrl', 'asOf'] as const) {
+          if (entry[key] === undefined) at(key, 'is required for a fixed value');
+        }
+      }
+    });
+    if (topic.figures) {
+      for (const [source, text] of Object.entries(topic.figures.sources)) {
+        needsFallback(['figures', 'sources', source, 'name'], text.name);
+        needsFallback(['figures', 'sources', source, 'citation'], text.citation);
+      }
+    }
+    // A placeholder is a promise that a value will fill it. A typo must fail here,
+    // not reach a reader as `{kiled}`.
+    const allowed = new Set<string>(
+      topic.figures ? [...CASUALTY_FIGURES, 'date', 'source', 'citation'] : [],
+    );
+    const checkText = (path: (string | number)[], text: string) => {
+      const unknown = placeholdersIn(text).filter((name) => !allowed.has(name));
+      if (unknown.length > 0) {
+        context.addIssue({
+          code: 'custom',
+          path,
+          message: `uses {${unknown.join('}, {')}}, which no figure or date fills`,
+        });
+      }
+      if (hasStrayBrace(text)) {
+        context.addIssue({
+          code: 'custom',
+          path,
+          message: 'has a brace that is not a placeholder',
+        });
+      }
+    };
+    for (const [locale, content] of Object.entries(topic.content)) {
+      if (content.title) checkText(['content', locale, 'title'], content.title);
+      checkText(['content', locale, 'body'], content.body);
+    }
+    topic.stats.forEach((entry, index) => {
+      for (const key of ['label', 'headerText', 'sourceName'] as const) {
+        for (const [locale, text] of Object.entries(entry[key] ?? {})) {
+          checkText(['stats', index, key, locale], text);
+        }
+      }
+    });
+    topic.donations.forEach((entry, index) => {
+      for (const [locale, text] of Object.entries(entry.label)) {
+        checkText(['donations', index, 'label', locale], text);
+      }
+    });
     const seen = new Set<string>();
     topic.stats.forEach((entry, index) => {
       if (seen.has(entry.id)) {
@@ -192,6 +280,7 @@ export const topicConfigSchema = z
 
 export type TopicConfig = z.infer<typeof topicConfigSchema>;
 export type TopicStatConfig = TopicConfig['stats'][number];
+export type TopicFiguresConfig = NonNullable<TopicConfig['figures']>;
 
 /** Parses the committed topics; throws with the path of the first problem. */
 export function parseTopicConfigs(raw: readonly unknown[]): readonly TopicConfig[] {

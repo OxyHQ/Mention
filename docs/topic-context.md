@@ -28,14 +28,15 @@ deleting it and redeploying turns everything off again.
 ### Turning a topic on
 
 1. Review the topic file (below) with whoever owns the content.
-2. Copy it to `packages/backend/src/services/topicContext/topics/<id>.json`, set
+2. Put it at `packages/backend/src/services/topicContext/topics/<id>.json` with
    `"enabled": true`, import it in `topics/index.ts` and add it to the list
    passed to `parseTopicConfigs`. This is a normal reviewed pull request, so the
-   text, figures and links each have an author and a diff. A file left under
-   `docs/` is never read by anything.
+   text, figures and links each have an author and a diff. A file anywhere else
+   (a draft under `docs/`) is never read by anything.
 3. Merge and deploy. The topic is still not served.
 4. Set the repository variable `TOPIC_CONTEXT_ENABLED` to `true` and run
-   **Deploy backend config**. The topic is served from that deploy.
+   **Deploy backend config**. The topic is served from that deploy, and the
+   leader starts asking for its live figures (below) as it starts.
 
 To turn it off: delete the variable (or set it to `false`) and redeploy the
 configuration, or set the topic's `enabled` back to `false` in a pull request.
@@ -107,6 +108,11 @@ Each stat is one figure shown in the card's row, as the profile shows its
 counts: the number and its label, nothing else. Tapping it opens a screen with
 the figure's attribution, the latest reports of its sources and the posts of its
 source accounts.
+
+A stat is either **fixed** (a `value`, with its `sourceName`, `sourceUrl` and
+`asOf`, as below) or **live** (a `figure` of the topic's `figures`, below): a
+live stat takes its value, source, link and date from the stored snapshot, so
+none of them is written on the stat.
 
 ```jsonc
 {
@@ -186,10 +192,79 @@ account, and for signed-out readers too) for that topic **and that version of it
 content**: the version changes whenever the text, a figure, a source or a link
 changes in the reader's language, so an updated notice appears again.
 
+## Live figures
+
+A topic can state figures that come from a public API instead of being written
+into its text. Today there is one series, `gaza` (killed, children among the
+killed, injured), read from the Tech for Palestine summary API
+(`https://data.techforpalestine.org/api/v3/summary.json`, no key).
+
+```jsonc
+"figures": {
+  "series": "gaza",
+  "sources": {
+    // The seed row's source, and the API's. Each snapshot names its own.
+    "ocha": {
+      "name": { "en": "Gaza Ministry of Health, via OCHA" },          // {source}: the tile's attribution
+      "citation": { "en": "Gaza's Ministry of Health, cited by the UN (OCHA)" },  // {citation}: the body's
+      "url": "https://example.org/ocha-snapshot"                       // the stat's source link
+    },
+    "tech-for-palestine": { "name": { "en": "…" }, "citation": { "en": "…" }, "url": "https://…" }
+  }
+},
+"stats": [
+  { "id": "killed", "figure": "killed", "label": { "en": "…" },
+    "headerText": { "en": "{killed} reported deaths · {source} · as of {date}" } }
+]
+```
+
+**No figure is written in any served text.** Text uses placeholders, filled when
+it is served, all from the **same** snapshot, so a notice can never contradict
+the stat beside it:
+
+| Placeholder                         | Is                                                                                                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{killed}` `{children}` `{injured}` | the count, with the reader's thousands separator (`74.808` in Spanish, `74,808` in English)                                                                                   |
+| `{date}`                            | the day it describes, as day, short month, year (`2 dic 2026`, `2 Dec 2026`): the killed day in the body, the stat's own day in a stat's text (the children day for children) |
+| `{source}`                          | the snapshot source's `name`                                                                                                                                                  |
+| `{citation}`                        | the snapshot source's `citation`                                                                                                                                              |
+
+A placeholder nothing fills, or a stray brace, fails validation. The topic is
+**not served at all** when no snapshot is stored or the latest one's `source` has
+no entry in `figures.sources`: a figure is never shown without the words that
+say who supplied it.
+
+### Where the figures come from
+
+Snapshots are rows of the `casualty_snapshots` table, inserted and never
+changed. Each has a series, a source, the three counts, the day they describe,
+when it was fetched and a hash of the answer.
+
+- **The seed.** The migration inserts one row, from Legal's verified file: the
+  OCHA figures of 18 Nov 2026 (children's breakdown dated 7 Oct 2026). While it
+  is the latest row the notice says OCHA and those dates. Nothing reads a file at
+  request time.
+- **The sync.** The scheduler leader asks the API when the job starts, if no API
+  snapshot is stored or the last attempt is more than six hours old, and then at
+  most every six hours (it looks every half hour). It runs only while
+  `TOPIC_CONTEXT_ENABLED` is on and an enabled published topic states the series,
+  so nothing is fetched while the feature is off. It stores a snapshot only when
+  the answer has the three counts as non-negative whole numbers and a calendar
+  `last_update`. After the first one the notice says Tech for Palestine and the
+  API's date.
+- **When the API fails**, or answers anything else, nothing is stored and the
+  latest stored snapshot keeps being served **with its own source and date**.
+- **Reading** is the newest row by the day it describes and then when it was
+  fetched, cached in each process for a minute.
+
+Famine, malnutrition and displacement are not live: they stay fixed stats with
+their OCHA and IPC figures and links.
+
 ## Future updater (not built)
 
-Figures change **only through reviewed configuration**. Nothing fetches or
-publishes a figure automatically. To leave room for an updater that proposes new
+Fixed figures change **only through reviewed configuration**. Nothing fetches or
+publishes one automatically (the live figures above are the one reviewed
+exception, for casualty counts). To leave room for an updater that proposes new
 values from public data (OCHA/HDX and the like), a stat accepts two optional,
 validated fields that are stored for review and **never served to clients**:
 
@@ -222,10 +297,11 @@ routes in production.
 
 The response types are in `packages/shared-types/src/topicContext.ts`.
 
-## The Palestine draft
+## The Palestine topic
 
-`docs/topic-context/palestine.draft.json` is a draft of the first topic, with
-the text, six stats, eight sources and three donation links supplied and
-verified by Legal, **disabled and not loaded by anything**. See
-[the draft's notes](./topic-context/README.md) for what it contains, what is
-deliberately missing (match terms) and how it is published.
+`packages/backend/src/services/topicContext/topics/palestine.json` is the first
+topic: the text, six stats, eight sources and three donation links supplied and
+verified by Legal. It is published and `enabled: true`, so only
+`TOPIC_CONTEXT_ENABLED` decides whether it is served. See
+[its notes](./topic-context/README.md) for what it contains, what is
+deliberately missing (match terms) and Legal's internal notes.

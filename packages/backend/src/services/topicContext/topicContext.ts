@@ -9,6 +9,10 @@
 import { createHash } from 'node:crypto';
 import type { TopicContext, TopicContextStatDetail } from '@mention/shared-types';
 import { config } from '../../config';
+import type { CasualtySnapshot } from '../../db/topicContext/casualtySnapshotRepository';
+import type { CasualtyFigure } from './casualtyFigures';
+import { casualtySnapshotReader } from './casualtySnapshotReader';
+import { fillTemplate, formatFigure, formatFigureDate } from './figureTemplate';
 import { compileTopicMatcher, type TopicMatchInput } from './topicMatcher';
 import type { TopicConfig, TopicStatConfig } from './topicSchema';
 import { publishedTopics } from './topics';
@@ -28,19 +32,108 @@ export function pickLocalized<T>(
   throw new Error(`No text for "${defaultLocale}"`);
 }
 
-function projectTopic(topic: TopicConfig, locale: string | undefined): TopicContext {
-  const content = pickLocalized(topic.content, locale, topic.defaultLocale);
+/**
+ * What fills a topic's placeholders, from ONE snapshot: the body, the stat
+ * values and the stat headers all read this, so they cannot disagree.
+ */
+interface FigureContext {
+  /** `{killed}`, `{children}`, `{injured}`, `{source}`, `{citation}`. */
+  values: Record<string, string>;
+  /** The day each figure describes. */
+  dates: Record<CasualtyFigure, string>;
+  /** The snapshot source's own page. */
+  sourceUrl: string;
+  /** The date the body states. */
+  date: string;
+}
+
+/**
+ * Resolves the figures of `topic` for `locale`, or `null` when it has none to
+ * state: the topic has no `figures`, no snapshot is stored, or the snapshot's
+ * source is one the topic has no credit text for. A figure is never served
+ * without the words that say who supplied it.
+ */
+async function resolveFigures(
+  topic: TopicConfig,
+  locale: string | undefined,
+  snapshots: SnapshotReader,
+): Promise<FigureContext | 'none' | null> {
+  if (!topic.figures) return 'none';
+  const snapshot = await snapshots.latest(topic.figures.series);
+  const source = snapshot ? topic.figures.sources[snapshot.source] : undefined;
+  if (!snapshot || !source) return null;
+  const language = locale ?? topic.defaultLocale;
   const text = (map: Record<string, string>) => pickLocalized(map, locale, topic.defaultLocale);
+  return {
+    values: {
+      killed: formatFigure(snapshot.killed, language),
+      children: formatFigure(snapshot.children, language),
+      injured: formatFigure(snapshot.injured, language),
+      source: text(source.name),
+      citation: text(source.citation),
+    },
+    dates: {
+      killed: snapshot.lastUpdate,
+      injured: snapshot.lastUpdate,
+      children: snapshot.childrenLastUpdate,
+    },
+    sourceUrl: source.url,
+    date: snapshot.lastUpdate,
+  };
+}
+
+/** A function that fills a stat's text with the snapshot's figures and the stat's own date. */
+function statFiller(
+  topic: TopicConfig,
+  stat: TopicStatConfig,
+  figures: FigureContext | 'none',
+  locale: string | undefined,
+) {
+  const language = locale ?? topic.defaultLocale;
+  const fill = (map: Record<string, string>) => {
+    const text = pickLocalized(map, locale, topic.defaultLocale);
+    if (figures === 'none') return text;
+    const date = stat.figure ? figures.dates[stat.figure] : stat.asOf;
+    return fillTemplate(text, {
+      ...figures.values,
+      ...(date ? { date: formatFigureDate(date, language) } : {}),
+    });
+  };
+  return fill;
+}
+
+/** A stat's figure or fixed value, as the string or number the card shows. */
+function statValue(stat: TopicStatConfig, figures: FigureContext | 'none') {
+  if (stat.figure && figures !== 'none') return figures.values[stat.figure] as string;
+  return stat.value as string | number;
+}
+
+async function projectTopic(
+  topic: TopicConfig,
+  locale: string | undefined,
+  snapshots: SnapshotReader,
+): Promise<TopicContext | null> {
+  const figures = await resolveFigures(topic, locale, snapshots);
+  if (figures === null) return null;
+  const language = locale ?? topic.defaultLocale;
+  const content = pickLocalized(topic.content, locale, topic.defaultLocale);
+  const bodyValues =
+    figures === 'none' ? {} : { ...figures.values, date: formatFigureDate(figures.date, language) };
+  const fillBody = (text: string) => fillTemplate(text, bodyValues);
   const shown = {
     id: topic.id,
-    ...(content.title ? { title: content.title } : {}),
-    body: content.body,
+    ...(content.title ? { title: fillBody(content.title) } : {}),
+    body: fillBody(content.body),
     ...(content.asOf ? { asOf: content.asOf } : {}),
     sources: content.sources,
-    stats: topic.stats.map((stat) => ({ id: stat.id, value: stat.value, label: text(stat.label) })),
+    stats: topic.stats.map((stat) => ({
+      id: stat.id,
+      value: statValue(stat, figures),
+      label: statFiller(topic, stat, figures, locale)(stat.label),
+    })),
     donations: topic.donations.map((donation) => ({
       ngoName: donation.ngoName,
-      label: text(donation.label),
+      label: fillBody(pickLocalized(donation.label, locale, topic.defaultLocale)),
       url: donation.url,
     })),
   };
@@ -62,21 +155,29 @@ export function statFeedDescriptor(topicId: string, statId: string): string {
   return `topicstat|${topicId}|${statId}`;
 }
 
-function projectStatDetail(
+async function projectStatDetail(
   topic: TopicConfig,
   stat: TopicStatConfig,
   locale: string | undefined,
-): TopicContextStatDetail {
-  const text = (map: Record<string, string>) => pickLocalized(map, locale, topic.defaultLocale);
+  snapshots: SnapshotReader,
+): Promise<TopicContextStatDetail | null> {
+  const figures = await resolveFigures(topic, locale, snapshots);
+  if (figures === null) return null;
+  const fill = statFiller(topic, stat, figures, locale);
+  const live = stat.figure && figures !== 'none' ? figures : null;
+  const sourceName = live ? live.values.source : stat.sourceName && fill(stat.sourceName);
+  const sourceUrl = live ? live.sourceUrl : stat.sourceUrl;
+  const asOf = live && stat.figure ? live.dates[stat.figure] : stat.asOf;
+  if (!sourceName || !sourceUrl || !asOf) return null;
   return {
     topicId: topic.id,
     id: stat.id,
-    value: stat.value,
-    label: text(stat.label),
-    ...(stat.headerText ? { headerText: text(stat.headerText) } : {}),
-    sourceName: text(stat.sourceName),
-    sourceUrl: stat.sourceUrl,
-    asOf: stat.asOf,
+    value: statValue(stat, figures),
+    label: fill(stat.label),
+    ...(stat.headerText ? { headerText: fill(stat.headerText) } : {}),
+    sourceName,
+    sourceUrl,
+    asOf,
     sourceAccounts: stat.sourceAccounts.map(({ platform, handle, url }) => ({
       platform,
       handle,
@@ -89,13 +190,19 @@ function projectStatDetail(
   };
 }
 
+/** Where the stored casualty snapshots are read from. */
+export interface SnapshotReader {
+  latest(series: string): Promise<CasualtySnapshot | null>;
+}
+
 export interface TopicContextOptions {
   topics: readonly TopicConfig[];
+  snapshots: SnapshotReader;
   /** The master switch; read on every call so it can change without a restart. */
   enabled: () => boolean;
 }
 
-export function createTopicContext({ topics, enabled }: TopicContextOptions) {
+export function createTopicContext({ topics, snapshots, enabled }: TopicContextOptions) {
   const matchers = new Map(topics.map((topic) => [topic.id, compileTopicMatcher(topic)]));
   /** Both switches: the master one and the topic's own. Nothing is served unless both are on. */
   const active = (): readonly TopicConfig[] =>
@@ -110,22 +217,29 @@ export function createTopicContext({ topics, enabled }: TopicContextOptions) {
 
   return {
     /** The enabled topics that apply to `input`, in `locale`. */
-    match(input: TopicMatchInput & { locale?: string }): TopicContext[] {
-      return active()
-        .filter((topic) => matchers.get(topic.id)?.(input))
-        .map((topic) => projectTopic(topic, input.locale));
+    async match(input: TopicMatchInput & { locale?: string }): Promise<TopicContext[]> {
+      const matching = active().filter((topic) => matchers.get(topic.id)?.(input));
+      const projected = await Promise.all(
+        matching.map((topic) => projectTopic(topic, input.locale, snapshots)),
+      );
+      return projected.filter((topic): topic is TopicContext => topic !== null);
     },
 
     findStat,
 
-    statDetail(topicId: string, statId: string, locale?: string): TopicContextStatDetail | null {
+    async statDetail(
+      topicId: string,
+      statId: string,
+      locale?: string,
+    ): Promise<TopicContextStatDetail | null> {
       const found = findStat(topicId, statId);
-      return found ? projectStatDetail(found.topic, found.stat, locale) : null;
+      return found ? projectStatDetail(found.topic, found.stat, locale, snapshots) : null;
     },
   };
 }
 
 export const topicContext = createTopicContext({
   topics: publishedTopics,
+  snapshots: casualtySnapshotReader,
   enabled: () => config.topicContext.enabled,
 });

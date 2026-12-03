@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'bun:test';
 import { isValidFeedDescriptor } from '@mention/shared-types';
-import { exampleTopic } from '../../../../services/topicContext/__tests__/exampleTopic';
+import {
+  exampleTopic,
+  snapshotsOf,
+} from '../../../../services/topicContext/__tests__/exampleTopic';
 import { createTopicContext } from '../../../../services/topicContext/topicContext';
 import { createTopicStatDefinitionLoader } from '../topicStatDefinition';
 
@@ -8,7 +11,11 @@ let enabled = true;
 const resolved: Record<string, { id: string }> = { 'example-source': { id: 'oxy-1' } };
 const requested: string[] = [];
 const load = createTopicStatDefinitionLoader({
-  context: createTopicContext({ topics: [exampleTopic()], enabled: () => enabled }),
+  context: createTopicContext({
+    topics: [exampleTopic()],
+    snapshots: snapshotsOf(null),
+    enabled: () => enabled,
+  }),
   resolveProfile: async (handle) => {
     requested.push(handle);
     return resolved[handle] ?? null;

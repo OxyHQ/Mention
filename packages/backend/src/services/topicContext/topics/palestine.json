@@ -1,6 +1,6 @@
 {
   "id": "palestine",
-  "enabled": false,
+  "enabled": true,
   "defaultLocale": "en",
   "match": {
     "terms": {
@@ -12,7 +12,7 @@
   },
   "content": {
     "es": {
-      "body": "Según el Ministerio de Sanidad de Gaza, citado por la ONU (OCHA), han muerto 74.710 personas en Gaza desde octubre de 2023 (a 18 nov 2026). La IPC (ONU) confirmó hambruna en la gobernación de Gaza en agosto de 2025; en julio de 2026 clasificó toda la Franja en «Crisis» (fase 3). En 2024 la CIJ ordenó a Israel medidas para prevenir actos de genocidio; el caso sigue abierto. La CPI emitió órdenes de arresto contra Netanyahu y Gallant por presuntos crímenes de guerra y de lesa humanidad; no han sido juzgados. Israel rechaza esas acusaciones. En España se debate: Pedro Sánchez habló de «detener el genocidio en Gaza» (8 sep 2025) y el diputado Gabriel Rufián llamó a Netanyahu «asesino» (25 mar 2026).",
+      "body": "Según {citation}, han muerto {killed} personas en Gaza desde octubre de 2023 (a {date}). La IPC (ONU) confirmó hambruna en la gobernación de Gaza en agosto de 2025; en julio de 2026 clasificó toda la Franja en «Crisis» (fase 3). En 2024 la CIJ ordenó a Israel medidas para prevenir actos de genocidio; el caso sigue abierto. La CPI emitió órdenes de arresto contra Netanyahu y Gallant por presuntos crímenes de guerra y de lesa humanidad; no han sido juzgados. Israel rechaza esas acusaciones. En España se debate: Pedro Sánchez habló de «detener el genocidio en Gaza» (8 sep 2025) y el diputado Gabriel Rufián llamó a Netanyahu «asesino» (25 mar 2026).",
       "sources": [
         {
           "label": "OCHA oPt – snapshot 18 nov 2026",
@@ -49,7 +49,7 @@
       ]
     },
     "en": {
-      "body": "According to Gaza's Ministry of Health, cited by the UN (OCHA), 74,710 people have been killed in Gaza since October 2023 (as of 18 Nov 2026). The IPC (UN) confirmed famine in Gaza Governorate in August 2025; in July 2026 it classified the whole Strip as \"Crisis\" (Phase 3). In 2024 the ICJ ordered Israel to take measures to prevent acts of genocide; the case remains open. The ICC issued arrest warrants for Netanyahu and Gallant over alleged war crimes and crimes against humanity; neither has been tried. Israel rejects these accusations. In Spain the issue is debated: Pedro Sánchez spoke of \"stopping the genocide in Gaza\" (8 Sep 2025) and MP Gabriel Rufián called Netanyahu a \"murderer\" (25 Mar 2026).",
+      "body": "According to {citation}, {killed} people have been killed in Gaza since October 2023 (as of {date}). The IPC (UN) confirmed famine in Gaza Governorate in August 2025; in July 2026 it classified the whole Strip as \"Crisis\" (Phase 3). In 2024 the ICJ ordered Israel to take measures to prevent acts of genocide; the case remains open. The ICC issued arrest warrants for Netanyahu and Gallant over alleged war crimes and crimes against humanity; neither has been tried. Israel rejects these accusations. In Spain the issue is debated: Pedro Sánchez spoke of \"stopping the genocide in Gaza\" (8 Sep 2025) and MP Gabriel Rufián called Netanyahu a \"murderer\" (25 Mar 2026).",
       "sources": [
         {
           "label": "OCHA oPt – snapshot 18 nov 2026",
@@ -86,24 +86,45 @@
       ]
     }
   },
+  "figures": {
+    "series": "gaza",
+    "sources": {
+      "ocha": {
+        "name": {
+          "es": "Ministerio de Sanidad de Gaza, vía OCHA",
+          "en": "Gaza Ministry of Health, via OCHA"
+        },
+        "citation": {
+          "es": "el Ministerio de Sanidad de Gaza, citado por la ONU (OCHA)",
+          "en": "Gaza's Ministry of Health, cited by the UN (OCHA)"
+        },
+        "url": "https://www.ochaopt.org/sites/default/files/Gaza_Reported_Impact_Snapshot_18_November_2026.pdf"
+      },
+      "tech-for-palestine": {
+        "name": {
+          "es": "Ministerio de Sanidad de Gaza, vía Tech for Palestine",
+          "en": "Gaza Ministry of Health, via Tech for Palestine"
+        },
+        "citation": {
+          "es": "el Ministerio de Sanidad de Gaza (datos recopilados por Tech for Palestine)",
+          "en": "Gaza's Ministry of Health (data compiled by Tech for Palestine)"
+        },
+        "url": "https://data.techforpalestine.org/api/v3/summary.json"
+      }
+    }
+  },
   "stats": [
     {
       "id": "killed",
-      "value": "74.710",
+      "figure": "killed",
       "label": {
         "es": "muertos reportados en Gaza",
         "en": "reported deaths in Gaza"
       },
       "headerText": {
-        "es": "74.710 muertos reportados en Gaza desde oct 2023 · Ministerio de Sanidad de Gaza, vía OCHA · a 18 nov 2026",
-        "en": "74,710 reported deaths in Gaza since Oct 2023 · Gaza Ministry of Health, via OCHA · as of 18 Nov 2026"
+        "es": "{killed} muertos reportados en Gaza desde oct 2023 · {source} · a {date}",
+        "en": "{killed} reported deaths in Gaza since Oct 2023 · {source} · as of {date}"
       },
-      "sourceName": {
-        "es": "Ministerio de Sanidad de Gaza vía OCHA",
-        "en": "Gaza Ministry of Health via OCHA"
-      },
-      "sourceUrl": "https://www.ochaopt.org/sites/default/files/Gaza_Reported_Impact_Snapshot_18_November_2026.pdf",
-      "asOf": "2026-11-18",
       "sourceAccounts": [
         {
           "platform": "x",
@@ -118,7 +139,6 @@
         }
       ],
       "metadata": {
-        "valueRaw": 74710,
         "sourcesRef": "A1",
         "note": "Cifra acumulada reportada por el Ministerio de Sanidad de Gaza (autoridades de facto); OCHA la recoge atribuida y sin verificar por la ONU.",
         "sourceAccountVerification": [
@@ -141,21 +161,15 @@
     },
     {
       "id": "children",
-      "value": "21.976",
+      "figure": "children",
       "label": {
         "es": "niños entre los muertos identificados",
         "en": "children among identified deaths"
       },
       "headerText": {
-        "es": "21.976 niños entre los 74.237 muertos identificados · Ministerio de Sanidad de Gaza, vía OCHA · desglose a 7 oct 2026 (publicado 18 nov 2026)",
-        "en": "21,976 children among 74,237 identified deaths · Gaza Ministry of Health, via OCHA · breakdown as of 7 Oct 2026 (published 18 Nov 2026)"
+        "es": "{children} niños entre los muertos identificados · {source} · desglose a {date}",
+        "en": "{children} children among identified deaths · {source} · breakdown as of {date}"
       },
-      "sourceName": {
-        "es": "Ministerio de Sanidad de Gaza vía OCHA",
-        "en": "Gaza Ministry of Health via OCHA"
-      },
-      "sourceUrl": "https://www.ochaopt.org/sites/default/files/Gaza_Reported_Impact_Snapshot_18_November_2026.pdf",
-      "asOf": "2026-10-07",
       "sourceAccounts": [
         {
           "platform": "x",
@@ -184,7 +198,6 @@
         }
       ],
       "metadata": {
-        "valueRaw": 21976,
         "sourcesRef": "A3",
         "note": "Solo cuenta fallecidos plenamente identificados (74.237 de 74.710); por eso la fecha es 7 oct 2026.",
         "sourceAccountVerification": [
@@ -221,21 +234,15 @@
     },
     {
       "id": "injured",
-      "value": "176.131",
+      "figure": "injured",
       "label": {
         "es": "heridos reportados",
         "en": "reported injured"
       },
       "headerText": {
-        "es": "176.131 heridos reportados en Gaza · Ministerio de Sanidad de Gaza, vía OCHA · a 18 nov 2026",
-        "en": "176,131 reported injured in Gaza · Gaza Ministry of Health, via OCHA · as of 18 Nov 2026"
+        "es": "{injured} heridos reportados en Gaza · {source} · a {date}",
+        "en": "{injured} reported injured in Gaza · {source} · as of {date}"
       },
-      "sourceName": {
-        "es": "Ministerio de Sanidad de Gaza vía OCHA",
-        "en": "Gaza Ministry of Health via OCHA"
-      },
-      "sourceUrl": "https://www.ochaopt.org/sites/default/files/Gaza_Reported_Impact_Snapshot_18_November_2026.pdf",
-      "asOf": "2026-11-18",
       "sourceAccounts": [
         {
           "platform": "x",
@@ -250,7 +257,6 @@
         }
       ],
       "metadata": {
-        "valueRaw": 176131,
         "sourcesRef": "A2",
         "note": "",
         "sourceAccountVerification": [
@@ -513,12 +519,13 @@
     }
   ],
   "metadata": {
-    "status": "BORRADOR: no publicar sin aprobación de Nate",
+    "status": "Approved by Nate on 2026-12-03 (Comisión Palestina). Served only while TOPIC_CONTEXT_ENABLED is on.",
     "generated": "2026-12-02",
     "preparedBy": "Legalus",
     "updateRule": "Actualizar solo desde la fuente primaria, con fecha; si no se puede verificar una cifra, quitar la ficha. Revisar cada semana (OCHA publica sitrep semanal y snapshot cada ~2 semanas).",
     "displayRule": "Ficha = solo valor + etiqueta. Al tocar: cabecera con header_text_* y feed de posts de source_accounts.",
     "feedRule": "Mostrar solo posts publicados por las cuentas de source_accounts, sin reordenar ni etiquetar por postura. Cuentas oficiales verificadas en X; no se ha verificado ninguna cuenta oficial en el fediverso. fediverse_bridges son réplicas no oficiales (bird.makeup): usar solo si Nate lo aprueba y rotulando 'réplica'.",
-    "bridgesDecision": "Legalus rejects the unofficial bird.makeup replicas: they stay disabled and are never fetched or shown."
+    "bridgesDecision": "Legalus rejects the unofficial bird.makeup replicas: they stay disabled and are never fetched or shown.",
+    "liveFigures": "killed, children and injured come from the stored casualty snapshots (casualty_snapshots): the OCHA seed of 2026-11-18 until the sync stores the first answer of the Tech for Palestine API."
   }
 }

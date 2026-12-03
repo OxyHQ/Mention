@@ -3,7 +3,7 @@ import express from 'express';
 import request from 'supertest';
 import { createTopicContextRouter } from '../../../routes/topicContext.routes';
 import { createTopicContext } from '../topicContext';
-import { exampleTopic } from './exampleTopic';
+import { exampleTopic, snapshotsOf } from './exampleTopic';
 
 const reports = {
   read: async () => [
@@ -16,7 +16,11 @@ function app(enabled: boolean) {
   server.use(
     '/topic-context',
     createTopicContextRouter({
-      context: createTopicContext({ topics: [exampleTopic()], enabled: () => enabled }),
+      context: createTopicContext({
+        topics: [exampleTopic()],
+        snapshots: snapshotsOf(null),
+        enabled: () => enabled,
+      }),
       reports,
     }),
   );

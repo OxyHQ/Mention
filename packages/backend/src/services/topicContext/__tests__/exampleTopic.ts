@@ -1,3 +1,4 @@
+import type { CasualtySnapshot } from '../../../db/topicContext/casualtySnapshotRepository';
 import { parseTopicConfigs, type TopicConfig } from '../topicSchema';
 
 /** A neutral placeholder topic. Tests never use real content. */
@@ -55,3 +56,67 @@ export function exampleTopic(overrides: Record<string, unknown> = {}): TopicConf
   const [topic] = parseTopicConfigs([{ ...exampleTopicInput, ...overrides }]);
   return topic as TopicConfig;
 }
+
+/** A topic whose body and stats state live figures. Neutral placeholder text. */
+export function exampleLiveTopic(): TopicConfig {
+  const [stat] = exampleTopicInput.stats;
+  const [topic] = parseTopicConfigs([
+    {
+      ...exampleTopicInput,
+      content: {
+        en: {
+          title: 'Example topic',
+          body: 'According to {citation}, {killed} were counted (as of {date}).',
+        },
+        es: { body: 'Según {citation}, se contaron {killed} (a {date}).' },
+      },
+      figures: {
+        series: 'example-series',
+        sources: {
+          'example-seed': {
+            name: { en: 'Example Seed Org' },
+            citation: { en: 'the Example Seed Org', es: 'la organización semilla' },
+            url: 'https://example.org/seed',
+          },
+          'example-api': {
+            name: { en: 'Example API Org' },
+            citation: { en: 'the Example API Org', es: 'la organización API' },
+            url: 'https://example.org/api',
+          },
+        },
+      },
+      stats: [
+        {
+          id: 'live-killed',
+          figure: 'killed',
+          label: { en: 'counted' },
+          headerText: { en: '{killed} counted · {source} · as of {date}' },
+          sourceAccounts: [],
+        },
+        {
+          id: 'live-children',
+          figure: 'children',
+          label: { en: 'of them children' },
+          headerText: { en: '{children} children · {source} · breakdown as of {date}' },
+        },
+        stat,
+      ],
+    },
+  ]);
+  return topic as TopicConfig;
+}
+
+export const exampleSnapshot: CasualtySnapshot = {
+  source: 'example-api',
+  killed: 12345,
+  children: 2345,
+  injured: 34567,
+  lastUpdate: '2026-03-04',
+  childrenLastUpdate: '2026-03-04',
+  fetchedAt: new Date('2026-03-04T10:00:00Z'),
+};
+
+/** A reader of snapshots that answers with `snapshot`. */
+export const snapshotsOf = (snapshot: CasualtySnapshot | null) => ({
+  latest: async () => snapshot,
+});

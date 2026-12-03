@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { parseTopicConfigs, topicConfigSchema } from '../topicSchema';
 import { exampleTopicInput } from './exampleTopic';
 
@@ -98,29 +96,68 @@ describe('topic configuration', () => {
   });
 });
 
-describe('the Palestine draft', () => {
-  const draftPath = join(
-    import.meta.dir,
-    '../../../../../../docs/topic-context/palestine.draft.json',
-  );
-  const draft: unknown = JSON.parse(readFileSync(draftPath, 'utf8'));
+describe('live figures in a topic', () => {
+  const figures = {
+    series: 'example-series',
+    sources: {
+      'example-api': {
+        name: { en: 'Example API Org' },
+        citation: { en: 'the Example API Org' },
+        url: 'https://example.org/api',
+      },
+    },
+  };
+  const live = (overrides: Record<string, unknown> = {}) => ({
+    id: 'live-stat',
+    figure: 'killed',
+    label: { en: 'counted' },
+    ...overrides,
+  });
+  const withFigures = (stats: unknown[], extra: Record<string, unknown> = {}) =>
+    parse({ figures, stats, ...extra });
 
-  it('validates against the schema and stays off', () => {
-    const topic = topicConfigSchema.parse(draft);
-    expect(topic.enabled).toBe(false);
+  it('accepts a live stat that takes its source and date from the snapshot', () => {
+    expect(withFigures([live()]).success).toBe(true);
   });
 
-  it('is not published: the registry reads no file under docs', async () => {
-    const { publishedTopics } = await import('../topics');
-    expect(publishedTopics.map((topic) => topic.id)).not.toContain('palestine');
+  it('needs exactly one of a value and a figure', () => {
+    const fixed = exampleTopicInput.stats[0];
+    expect(withFigures([live({ value: 5 })]).success).toBe(false);
+    expect(withFigures([{ ...fixed, value: undefined }]).success).toBe(false);
   });
 
-  it('keeps the unofficial bridges disabled and out of every fetchable field', () => {
-    const topic = topicConfigSchema.parse(draft);
-    for (const stat of topic.stats) {
-      expect(stat.sourceAccounts.every((account) => account.platform === 'x')).toBe(true);
-      expect(JSON.stringify(stat.sourceAccounts)).not.toContain('bird.makeup');
-      expect(stat.metadata?.fediverseBridges).toMatchObject({ enabled: false });
-    }
+  it('keeps a live stat from claiming a source or date of its own', () => {
+    expect(withFigures([live({ asOf: '2026-01-01' })]).success).toBe(false);
+    expect(withFigures([live({ sourceUrl: 'https://example.org/x' })]).success).toBe(false);
+    expect(withFigures([live({ sourceName: { en: 'Own' } })]).success).toBe(false);
+  });
+
+  it('needs a fixed stat to say where and when', () => {
+    const { asOf: _asOf, ...undated } = exampleTopicInput.stats[0];
+    expect(parse({ stats: [undated] }).success).toBe(false);
+  });
+
+  it('needs the topic to declare figures for a live stat or a placeholder', () => {
+    expect(parse({ stats: [live()] }).success).toBe(false);
+    expect(parse({ content: { en: { body: 'Counted {killed}.' } } }).success).toBe(false);
+  });
+
+  it('refuses a placeholder nothing fills, and a stray brace, so none reaches a reader', () => {
+    const body = (text: string) => ({ content: { en: { body: text } } });
+    expect(withFigures([], body('Counted {killed} as of {date} by {citation}.')).success).toBe(
+      true,
+    );
+    expect(withFigures([], body('Counted {kiled}.')).success).toBe(false);
+    expect(withFigures([], body('Counted {killed.')).success).toBe(false);
+    expect(withFigures([], body('Counted killed}.')).success).toBe(false);
+    expect(withFigures([live({ headerText: { en: '{wounded} · {source}' } })]).success).toBe(false);
+  });
+
+  it('needs the credit text in the default language', () => {
+    const noDefault = {
+      ...figures,
+      sources: { 'example-api': { ...figures.sources['example-api'], name: { es: 'x' } } },
+    };
+    expect(parse({ figures: noDefault }).success).toBe(false);
   });
 });

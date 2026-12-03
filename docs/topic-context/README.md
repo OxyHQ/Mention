@@ -1,62 +1,64 @@
-# Palestine topic draft
+# The Palestine topic
 
-`palestine.draft.json` is the draft of the first topic context notice. It is
-**not loaded by anything**: it lives under `docs/`, the backend's topic list
-(`packages/backend/src/services/topicContext/topics/index.ts`) is empty, and the
-draft has `"enabled": false`. `TOPIC_CONTEXT_ENABLED` is unset in production.
-A test (`topicSchema.test.ts`) checks that the file validates against the schema
-and that it stays disabled and unpublished.
+`packages/backend/src/services/topicContext/topics/palestine.json` is the first
+topic context notice. It is published (listed in `topics/index.ts`) and has
+`"enabled": true`, so the only thing between it and readers is the repository
+variable `TOPIC_CONTEXT_ENABLED`, which stays unset until Nate says it is live
+(after the website terms clause A4.3 is). Tests check that it validates, that
+nothing it serves carries a committed casualty number, and that its bridges stay
+disabled.
 
-Content was prepared and verified by Legal (Legalus, 2 Dec 2026) and is used as
-supplied: the paragraph of each language is the "Texto final", the eight
-sources are the "Enlaces bajo el recuadro" with their labels, and the six stats
-are `stats.json`'s tiles in its order. Fields the schema does not model are kept
-in each `metadata` for audit.
+Content was prepared and verified by Legal (Legalus, 2 Dec 2026) and approved
+by Nate (Comisión Palestina, 3 Dec 2026). The paragraph of each language is the
+"Texto final" with its casualty figure, its date and its attribution as
+placeholders, the eight sources are the "Enlaces bajo el recuadro" with their
+labels, and the six stats are `stats.json`'s tiles in its order. Fields the
+schema does not model are kept in each `metadata` for audit.
 
 ## What is in it
 
-- **Text**: `content.es.body` and `content.en.body`. There is no `title`.
-- **Sources**: the eight mandatory links. Legal supplied the labels in Spanish
-  only, so both languages carry them as written. One link was `http://` in
-  Legal's file (`gov.il`, Israel's position); it is `https://` here because
-  every link must be https (decision recorded in the pull request).
-- **Stats**: `killed`, `children`, `injured`, `displaced`, `food_insecurity`,
-  `child_malnutrition`. `value` is the display string exactly as supplied;
-  `valueRaw`, `sourcesRef`, `note` and the account verification are in the stat's
-  `metadata`. `headerText` is the exact string shown above the feed.
+- **Text**: `content.es.body` and `content.en.body`. There is no `title`. The
+  first sentence reads `{citation}`, `{killed}` and `{date}`, filled from the
+  latest stored snapshot (see [Live figures](../topic-context.md#live-figures)).
+- **Sources**: the eight mandatory links, https only (Israel's position was
+  `http://` in Legal's file). Legal supplied the labels in Spanish only, so both
+  languages carry them as written.
+- **Stats**: `killed`, `children`, `injured` are **live**: value, source, link and
+  date come from the latest snapshot (the OCHA seed, then the Tech for Palestine
+  API), and their headers are Legal's wording with placeholders. `displaced`,
+  `food_insecurity` and `child_malnutrition` are **fixed** OCHA and IPC figures,
+  exactly as Legal supplied them. The children header dropped the hard-coded count
+  of identified deaths and the "published" date, because they were casualty
+  numbers and dates written into text; the label and the rest are Legal's.
 - **Source accounts**: Legal verified official accounts **on X only**; no official
   fediverse account is verified. Mention cannot read X, so each stat's screen
   shows its header, its reports and links to those accounts' pages, with a
   "no posts available yet" note. No X scraper or integration is built.
 - **bird.makeup replicas** are unofficial and **rejected**: they are kept only as
   disabled metadata (`metadata.fediverseBridges`), never fetched or shown.
-- **Reports** (official ReliefWeb RSS feeds, each verified to answer
-  `application/rss+xml` on 2 Dec 2026): OCHA (`S1503`) for `killed`, `injured`,
-  `displaced`; OCHA and UNICEF (`S1979`) for `children`; IPC (`S3495`, ReliefWeb
-  organisation `ipc-0`) and WFP (`S1741`) for `food_insecurity` and
+- **Reports** (official ReliefWeb RSS feeds): OCHA (`S1503`) for `killed`,
+  `injured`, `displaced`; OCHA and UNICEF (`S1979`) for `children`; IPC (`S3495`,
+  ReliefWeb organisation `ipc-0`) and WFP (`S1741`) for `food_insecurity` and
   `child_malnutrition`. All use country `PC180`.
 - **Donations**, the three approved organisations, each opening its own page:
   Médicos Sin Fronteras (MSF España), Oxfam Intermón (the Gaza emergency page,
   not the transparency page) and Acción contra el Hambre. No UNICEF or UNRWA
-  links. The button labels ("Donar a …", "Donate to …") were written for the
-  draft from the organisation names and need Legal's confirmation.
+  links. The button labels ("Donar a …", "Donate to …") were written from the
+  organisation names and need Legal's confirmation.
 - **No match terms or hashtags.** `match.terms` and `match.hashtags` are empty,
   so the topic matches nothing until Legal supplies the keywords and hashtags per
-  language. No topic-level `asOf` is set either: the text carries its own dates
-  ("a 18 nov 2026").
+  language. No topic-level `asOf` is set either: the text carries its own dates.
 
-## Publishing it (only after Nate approves)
+## Turning it on
 
-1. Legal supplies `match.terms` (per language) and `match.hashtags`, and
-   confirms the labels above.
-2. Open a pull request that copies the file to
-   `packages/backend/src/services/topicContext/topics/palestine.json` with
-   `"enabled": true`, and adds it to `topics/index.ts`.
-3. After it is merged and deployed, set the repository variable
-   `TOPIC_CONTEXT_ENABLED` to `true` and run **Deploy backend config**.
+1. Legal supplies `match.terms` (per language) and `match.hashtags`, in a
+   reviewed pull request that edits `palestine.json`.
+2. When Nate confirms it is live: set the repository variable
+   `TOPIC_CONTEXT_ENABLED` to `true` and run **Deploy backend config**. The
+   leader fetches the API's figures as it starts.
 
-See [Topic context notices](../topic-context.md) for the details and for turning
-it back off.
+To turn it off: delete the variable (or set `false`) and redeploy the
+configuration. See [Topic context notices](../topic-context.md).
 
 ## Legal's internal notes (not shown to readers)
 
