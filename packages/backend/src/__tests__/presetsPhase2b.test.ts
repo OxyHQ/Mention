@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'bun:test';
+import { describe, expect, it } from 'bun:test';
 
 import {
   forYouDefinition,
@@ -9,18 +9,7 @@ import {
 const BASE_SIGNAL_COUNT = 9;
 
 describe('resolvePhase2bSignals', () => {
-  const original = process.env.FOR_YOU_PHASE2B_SIGNALS;
-
-  afterEach(() => {
-    if (original === undefined) {
-      delete process.env.FOR_YOU_PHASE2B_SIGNALS;
-    } else {
-      process.env.FOR_YOU_PHASE2B_SIGNALS = original;
-    }
-  });
-
-  it('defaults to the Phase 5 subset when env is unset', () => {
-    delete process.env.FOR_YOU_PHASE2B_SIGNALS;
+  it('is the Phase 5 subset', () => {
     const ids = resolvePhase2bSignals().map((ref) => ref.module);
     expect(ids).toEqual([
       'penalizeSeen',
@@ -32,22 +21,6 @@ describe('resolvePhase2bSignals', () => {
       'languageMismatchPenalty',
       'starterPackBoost',
     ]);
-  });
-
-  it('returns no opt-in signals when FOR_YOU_PHASE2B_SIGNALS=off', () => {
-    process.env.FOR_YOU_PHASE2B_SIGNALS = 'off';
-    expect(resolvePhase2bSignals()).toEqual([]);
-  });
-
-  it('accepts an explicit comma-separated subset (incl. optional signals)', () => {
-    process.env.FOR_YOU_PHASE2B_SIGNALS = 'penalizeSeen,mediaBoost,dwellTime';
-    const ids = resolvePhase2bSignals().map((ref) => ref.module);
-    expect(ids).toEqual(['penalizeSeen', 'mediaBoost', 'dwellTime']);
-  });
-
-  it('rejects unknown signal ids instead of silently dropping them', () => {
-    process.env.FOR_YOU_PHASE2B_SIGNALS = 'socialProof,notASignal,verifiedBoost';
-    expect(() => resolvePhase2bSignals()).toThrow('FOR_YOU_PHASE2B_SIGNALS');
   });
 });
 

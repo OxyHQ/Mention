@@ -133,12 +133,11 @@
  *   PURGE_DOMAIN              restrict every phase to ONE blocked domain
  *   RESET_CURSOR=1            forget recorded progress and start from the top
  *
- * RUN AS A FARGATE ONE-SHOT (the blocklist is passed to the TASK; this script
- * never writes configuration of any kind):
- *   FEDERATION_BLOCKED_DOMAINS=a.example,b.example DRY_RUN=1 \
- *     bun packages/backend/dist/src/scripts/purgeBlockedDomainContent.js
- *   FEDERATION_BLOCKED_DOMAINS=a.example,b.example \
- *     CONFIRM_ADMIN_MUTATION=purgeBlockedDomainContent \
+ * RUN AS AN ECS ONE-SHOT. The blocklist is the committed policy (plus
+ * `FEDERATION_BLOCKED_DOMAINS` in `fixedEnvironment`, empty today): to purge a
+ * domain, commit it there first. This script never writes configuration.
+ *   DRY_RUN=1 bun packages/backend/dist/src/scripts/purgeBlockedDomainContent.js
+ *   CONFIRM_ADMIN_MUTATION=purgeBlockedDomainContent \
  *     bun packages/backend/dist/src/scripts/purgeBlockedDomainContent.js
  */
 

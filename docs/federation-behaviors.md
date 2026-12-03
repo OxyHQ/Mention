@@ -78,10 +78,10 @@ total) and no unexplained `other` host. A `host-unexpected` for a host of ours
 means the list above is wrong, not the sender.
 
 In `enforce`, refusals show as `outcome=rejected, compliant=false`, without a
-host. Switching is setting the repository variable `FEDERATION_SIGNATURE_POLICY`
-and redeploying the configuration; going back is deleting it (the default,
-`report`) the same way ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
-Every switch on this page is set that way.
+host. Switching is changing the `FEDERATION_SIGNATURE_POLICY` constant (`report` in
+production) in `fixedEnvironment`, in a pull request; going back is the same change
+in the other direction ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
+Every switch on this page is a constant, not a variable.
 
 ## Follows made in Oxy reach the other networks (`FEDERATION_FOLLOW_SYNC`)
 
@@ -170,19 +170,14 @@ moved on, or Oxy answers differently).
 
 When it trips, the error line `[FollowSync] circuit breaker` gives `removals`,
 `follows`, what the hour already holds, the held `cursorAt` and an `override`.
-First find out why Oxy asks for that much. To let that one held tick through:
-
-```bash
-gh variable set FEDERATION_FOLLOW_SYNC_OVERRIDE --repo OxyHQ/Mention --body '<override>'
-gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
-  -f reason="release a held follow sync tick"
-```
-
-The value is `<held cursor in ms>-<removals>-<follows>`, each count at most
+First find out why Oxy asks for that much. To let that one held tick through, a pull
+request sets the `FEDERATION_FOLLOW_SYNC_OVERRIDE` entry of `fixedEnvironment`
+(`packages/backend/src/config/index.ts`) to the held tick: a `FollowSyncOverride` of
+`{ heldAtMs: <held cursor in ms>, maxRemovals, maxFollows }`, each count at most
 20,000; raise a count only as far as you accept. It applies only while that
 cursor is held and only within those counts, and what it admits does not use up
-the hour for what follows. Once the cursor has moved it does nothing; delete the
-variable at the next convenient deploy. If the new demand is larger than the
+the hour for what follows. Once the cursor has moved it does nothing; remove the
+entry at the next convenient change. If the new demand is larger than the
 value allows, the breaker trips again and logs a new one.
 
 **Divergence report** (`Report follow divergence` workflow,

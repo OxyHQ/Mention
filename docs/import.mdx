@@ -23,7 +23,7 @@ and each imported item becomes an ordinary native post of the user.
 Only Oxy Move's verified workload may import for the original account. Use
 `mentionForOxyService` from `@oxy.so/mention-sdk/server`; it uses the shared Oxy
 transport, canonical receiver audience and the shared import contracts. The
-caller application must equal `MOVE_APPLICATION_ID`.
+caller application must equal the Oxy Move application id, a constant in the backend (`MOVE_APPLICATION_ID` in `fixedEnvironment`).
 
 Move names the account with the SDK's `actingFor` option; its entry in Oxy's
 first-party registry declares Mention write (oxy ADR 0066), and Oxy checks that
@@ -33,8 +33,8 @@ does not authorize an import. Own calls have no OAuth scopes or per-app consent.
 
 Every other caller gets `403`: user sessions sent directly to these service
 routes, MCP connections, capability tickets, other own services, external
-credentials and Move for an account Oxy does not admit. If
-`MOVE_APPLICATION_ID` is unset, nobody can import. Managed Mention deployments
+credentials and Move for an account Oxy does not admit. A managed Mention
+deployment has no Move id, so nobody can import there. Managed deployments
 must also set their registered `MENTION_SERVICE_APPLICATION_ID`; callers set
 `receiverApplicationId` to that same registration.
 
@@ -271,9 +271,9 @@ id, replies, likes and moderation. It differs in these ways:
 
 ## Configuration
 
-| Variable | Meaning |
+| Constant | Meaning |
 | --- | --- |
-| `MOVE_APPLICATION_ID` | Oxy application id of Oxy Move. Empty means imports are disabled. |
+| `MOVE_APPLICATION_ID` | Oxy application id of Oxy Move, in `fixedEnvironment` (`packages/backend/src/config/index.ts`). Absent on a managed deployment, where imports are disabled. |
 
 ## A Telegram channel export
 
