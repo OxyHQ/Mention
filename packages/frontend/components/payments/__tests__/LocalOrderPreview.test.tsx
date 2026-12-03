@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import type { PeableOrderDetailsSheetProps } from '@peable.to/sdk/checkout/ui';
-import { LocalOrderPreview } from '../LocalOrderPreview';
+import { LocalOrderPreview } from '../LocalOrderPreview.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 let mockProps: PeableOrderDetailsSheetProps;
 const mockEligible = jest.fn((..._args: unknown[]) => true);
 jest.mock('@peable.to/sdk/checkout/ui', () => ({
@@ -19,11 +20,13 @@ it('keeps quoted paid/remaining and requires an explicit idempotent local claim'
   const close = jest.fn();
   act(() => {
     tree = TestRenderer.create(
-      <LocalOrderPreview
-        paidMinorUnits={700}
-        payments={[{ id: 'one', date: '2026-11-03', amountMinorUnits: 700, status: 'paid' }]}
-        onClose={close}
-      />,
+      toElement(
+        LocalOrderPreview({
+          paidMinorUnits: 700,
+          payments: [{ id: 'one', date: '2026-11-03', amountMinorUnits: 700, status: 'paid' }],
+          onClose: close,
+        }),
+      ),
     );
   });
   expect(mockProps.order.paidMinorUnits).toBe(700);
@@ -53,7 +56,7 @@ it('a rejected eligibility check stays recoverable and never changes payment tot
   let tree: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <LocalOrderPreview paidMinorUnits={2800} payments={[]} onClose={jest.fn()} />,
+      toElement(LocalOrderPreview({ paidMinorUnits: 2800, payments: [], onClose: jest.fn() })),
     );
   });
   const offer = mockProps.reward?.offers[0];

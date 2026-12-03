@@ -10,8 +10,9 @@ import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotic
 import { SEO } from '@/components/SEO';
 import { WEB_BASE_URL } from '@/config';
 import { matchesServerSEOPath, readServerSEO } from '@/lib/seoHandoff';
-import { EntityFollowButton } from '@/components/EntityFollowButton';
+import { EntityFollowButton } from '@/components/EntityFollowButton.bloom';
 import { createTokenStyles } from '@oxy.so/bloom/theme';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles(() => ({
   title: { fontSize: 28, lineHeight: 32, fontWeight: '700', marginBottom: 4, flex: 1 },
@@ -42,12 +43,14 @@ export default function HashtagScreen() {
       <View className="pb-2">
         <View className="flex-row items-center justify-between px-4">
           <Text style={textStyles.title}>{displayTag}</Text>
-          <EntityFollowButton
-            entityType="hashtag"
-            entityId={hashtag}
-            label="Subscribe"
-            followingLabel="Subscribed"
-          />
+          {toElement(
+            EntityFollowButton({
+              entityType: 'hashtag',
+              entityId: hashtag,
+              label: 'Subscribe',
+              followingLabel: 'Subscribed',
+            }),
+          )}
         </View>
         <TopicContextNotices surface="hashtag" hashtag={hashtag} className="px-4" />
       </View>

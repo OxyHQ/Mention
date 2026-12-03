@@ -22,7 +22,7 @@ import { openPostBoostInfo } from '@/components/Post/Boost/PostBoostInfo';
 import { createCommunityNoteSheets } from '@/components/CommunityNotes/useCommunityNoteSheets';
 import { useOperatesAccount } from '@/components/Profile/hooks/useOperatesAccount';
 import { useCommunityNoteHandlerContext } from '@/context/CommunityNoteHandlersContext';
-import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import { useLessLikeThisAvailable } from '@/hooks/useLessLikeThisAvailable';
 import { useRouter } from '@/lib/navigation/router';
 import { buildPostMenuActions, type PostMenuEntry } from './postMenuActions';

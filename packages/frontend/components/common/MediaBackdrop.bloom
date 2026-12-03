@@ -1,0 +1,104 @@
+import { frameMedia } from "@/utils/mediaFit"
+import { Image } from "expo-image"
+import { Platform, StyleSheet, View } from "react-native"
+
+/// `blurRadius` is not one unit across platforms. Web turns it into a CSS
+/// `blur()` in layout pixels; iOS blurs the decoded bitmap with half of it;
+/// Android blurs a quarter-size copy of that bitmap and caps it at 25.
+private let BLUR_RADIUS = Platform.select(web: 24, android: 12, default: 40)
+
+/// How far the blurred copy overhangs its box. A CSS blur fades towards the
+/// element's edges; the overhang keeps that fade outside the clipped area.
+private let BLEED = 48
+
+/// Sets the whole picture apart from its enlarged copy.
+private let DIM_COLOR = "rgba(0, 0, 0, 0.3)"
+
+private let styles = StyleSheet.create(
+  clip: { ..StyleSheet.absoluteFill, overflow: "hidden" },
+  bleed: { position: "absolute", top: -BLEED, right: -BLEED, bottom: -BLEED, left: -BLEED },
+  image: { width: "100%", height: "100%" },
+  dim: { ..StyleSheet.absoluteFill, backgroundColor: DIM_COLOR },
+)
+
+// The URL the foreground draws, so both come out of one download and cache.
+
+/// The picture enlarged and blurred, filling its parent behind the whole copy of
+/// it. A still image: never a second decoder, never a live blur over video.
+///
+/// Render it BEFORE the foreground, and only where the foreground itself is
+/// shown — it draws the picture, so anything that hides one must hide both.
+public struct MediaBackdrop: View {
+  let uri: String
+  var transition: Float? = none
+  var onError: (() -> Unit)? = none
+  var body: some View {
+    View(
+      style: styles.clip,
+      pointerEvents: "none",
+      ..["aria-hidden": true],
+      accessibilityElementsHidden: true,
+      importantForAccessibility: "no-hide-descendants",
+      testID: "media-backdrop",
+    ) {
+      View(style: styles.bleed) {
+        Image(
+          source: { uri: uri },
+          style: styles.image,
+          contentFit: "cover",
+          blurRadius: BLUR_RADIUS,
+          transition: transition,
+          cachePolicy: "memory-disk",
+          priority: "low",
+          accessible: false,
+          onError: onError,
+        )
+      }
+      View(style: styles.dim)
+    }
+  }
+}
+
+// Width / height of the box the parent gives it.
+// The media's stored shape; without it the loaded poster's own is used.
+
+/// A still poster filling its parent: cropped to fill when its shape is close to
+/// the box's, whole over a {@link MediaBackdrop} when it is not.
+public struct PosterWithBackdrop: View {
+  let uri: String
+  let boxAspectRatio: Float
+  var aspectRatio: Float? = none
+  var transition: Float? = none
+  var onError: (() -> Unit)? = none
+  // Tied to the URI it was learned from, so a recycled cell starts over.
+  @State private var loaded: { uri: String, aspectRatio: Float }? = none
+  let isLoaded = loaded?.uri == uri
+  let ratio = aspectRatio ?? (isLoaded ? loaded!.aspectRatio : none)
+  let framing = frameMedia(ratio, width: boxAspectRatio, height: 1)
+  let whole = framing?.contentFit == "contain"
+
+  var body: some View {
+    Group {
+      if whole && isLoaded {
+        MediaBackdrop(
+          // Only once the poster is in the cache: no second request for it, and
+          //            none at all for a cell the browser has not loaded yet.
+          uri: uri,
+          transition: transition,
+        )
+      }
+      Image(
+        source: { uri: uri },
+        style: styles.image,
+        contentFit: whole ? "contain" : "cover",
+        transition: transition,
+        cachePolicy: "memory-disk",
+        onLoad: {
+          event in
+          loaded = { uri: uri, aspectRatio: event.source.width / event.source.height }
+        },
+        onError: onError,
+      )
+    }
+  }
+}

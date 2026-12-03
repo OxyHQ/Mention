@@ -19,7 +19,7 @@ import { GifAttachmentIcon } from '@oxy.so/bloom/icons/GifAttachmentIcon';
 import { useMediaPicker } from '@/hooks/useMediaPicker';
 import { usePrivateMediaUrls } from '@/hooks/usePrivateMediaUrls';
 import { presentSheet } from '@/utils/sheet';
-import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
+import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview.bloom';
 import { AttachmentCarouselItem } from '@/components/Compose/AttachmentCarouselItem.bloom';
 import { ScrollArea } from '@oxy.so/bloom/layout';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -233,13 +233,15 @@ export function CompactReplyComposer({
             {mediaIds.map((item, index) =>
               toElement(
                 AttachmentCarouselItem({
-                  children: mediaUrl(item.id) ? (
-                    <ComposeMediaPreview
-                      type={item.type}
-                      uri={mediaUrl(item.id)}
-                      imageStyle={{ width: 64, height: 64 }}
-                    />
-                  ) : null,
+                  children: mediaUrl(item.id)
+                    ? toElement(
+                        ComposeMediaPreview({
+                          type: item.type,
+                          uri: mediaUrl(item.id),
+                          imageStyle: { width: 64, height: 64 },
+                        }),
+                      )
+                    : null,
                   attachmentKey: item.id,
                   index,
                   total: mediaIds.length,

@@ -1,6 +1,6 @@
 import { useCommerceStorefront } from '@/hooks/useCommerceStorefront';
 import { Button } from '@oxy.so/bloom/button';
-import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import { useOpenInAllo } from '@/hooks/useOpenInAllo';
 import { alloDirectMessageLinks } from '@oxy.so/allo-sdk/links';
 import type React from 'react';

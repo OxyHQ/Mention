@@ -29,7 +29,7 @@ import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
 import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble.bloom';
-import { ReelMediaGate } from '@/components/videos/ReelMediaGate';
+import { ReelMediaGate } from '@/components/videos/ReelMediaGate.bloom';
 import { useConcealedPostIds, useMediaConcealed } from '@/stores/readerStateStore';
 import { postContentWarning } from '@/utils/postWarning';
 import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs.bloom';
@@ -71,7 +71,7 @@ import {
   type MediaPixelSize,
 } from '@/utils/mediaTypes';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
-import { MediaBackdrop } from '@/components/common/MediaBackdrop';
+import { MediaBackdrop } from '@/components/common/MediaBackdrop.bloom';
 import { frameMedia, isWideWindow, type MediaRect } from '@/utils/mediaFit';
 import {
   useOpenPostEngagement,
@@ -109,7 +109,7 @@ import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { postPermalink } from '@/utils/postPermalink';
 import { currentPost, usePostInteractions } from '@/components/Feed/postInteractions';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 // ── Tuning constants ─────────────────────────────────────────────
 // One-screen vertical pager: keep the live-player window tight so only the
@@ -934,75 +934,83 @@ const VideoItem = memo<VideoItemProps>(
         className="web:h-full"
         style={[styles.videoContainer, Platform.OS === 'web' ? null : { height: windowHeight }]}
       >
-        <ReelMediaGate post={item} mediaKey={mediaKey}>
-          {/* One element for both sides of the live-player window, so crossing it
+        {toElement(
+          ReelMediaGate({
+            children: Embed(
+              <>
+                {/* One element for both sides of the live-player window, so crossing it
               never remounts the blur. */}
-          {mediaRect && nearBackdrop && item.posterUrl && !posterFailed ? (
-            <MediaBackdrop uri={item.posterUrl} />
-          ) : null}
-          {canRenderPlayer ? (
-            <ActiveVideoSurface
-              key={item.mediaId ?? item.videoUrl}
-              flightId={item.mediaId ? videoPlayerKey(item.id, item.mediaId) : undefined}
-              postId={item.id}
-              videoUrl={item.videoUrl}
-              fallbackVideoUrl={item.fallbackVideoUrl}
-              posterUrl={item.posterUrl}
-              contentFit={contentFit}
-              mediaRect={mediaRect}
-              posterFailed={posterFailed}
-              onPosterError={handlePosterError}
-              onPosterShape={handlePosterShape}
-              initialDurationSec={item.durationSec}
-              clipPlayback={
-                viewerId && clipPlaybackFeed && item.user?.id !== viewerId
-                  ? { viewerId, feedDescriptor: clipPlaybackFeed }
-                  : undefined
-              }
-              intrinsicSize={item.intrinsicSize}
-              isActive={isActive}
-              onBufferAhead={onBufferAhead}
-              screenFocused={screenFocused}
-              bottomBarHeight={bottomBarHeight}
-              windowHeight={windowHeight}
-              muted={muted}
-              onMutedChange={onMutedChange}
-              onError={handleError}
-              t={t}
-              theme={theme}
-              isLiked={viewerState.isLiked}
-              onLikePost={handleDoubleTapLike}
-              ownsSession={ownsSession}
-              sessionActive={sessionActive}
-              sessionSource={sessionSource}
-              onSessionStart={onSessionStart}
-              onSessionEnd={onSessionEnd}
-              onRegisterTransportSeek={onRegisterTransportSeek}
-            />
-          ) : (
-            // Outside the live window (or errored): no decoder, just the
-            // poster — the SAME element the surface draws on the other side
-            // of the window, so crossing it changes nothing on screen.
-            <>
-              <ReelPoster
-                posterUrl={item.posterUrl}
-                contentFit={contentFit}
-                framed={mediaRect !== undefined}
-                posterFailed={posterFailed}
-                onPosterError={handlePosterError}
-                onPosterShape={handlePosterShape}
-                theme={theme}
-              />
-              {videoError && (
-                <View style={styles.posterLayer} pointerEvents="none">
-                  <Text className="mt-2 text-xs text-muted-foreground">
-                    {t('videos.unavailable')}
-                  </Text>
-                </View>
-              )}
-            </>
-          )}
-        </ReelMediaGate>
+                {mediaRect && nearBackdrop && item.posterUrl && !posterFailed
+                  ? toElement(MediaBackdrop({ uri: item.posterUrl }))
+                  : null}
+                {canRenderPlayer ? (
+                  <ActiveVideoSurface
+                    key={item.mediaId ?? item.videoUrl}
+                    flightId={item.mediaId ? videoPlayerKey(item.id, item.mediaId) : undefined}
+                    postId={item.id}
+                    videoUrl={item.videoUrl}
+                    fallbackVideoUrl={item.fallbackVideoUrl}
+                    posterUrl={item.posterUrl}
+                    contentFit={contentFit}
+                    mediaRect={mediaRect}
+                    posterFailed={posterFailed}
+                    onPosterError={handlePosterError}
+                    onPosterShape={handlePosterShape}
+                    initialDurationSec={item.durationSec}
+                    clipPlayback={
+                      viewerId && clipPlaybackFeed && item.user?.id !== viewerId
+                        ? { viewerId, feedDescriptor: clipPlaybackFeed }
+                        : undefined
+                    }
+                    intrinsicSize={item.intrinsicSize}
+                    isActive={isActive}
+                    onBufferAhead={onBufferAhead}
+                    screenFocused={screenFocused}
+                    bottomBarHeight={bottomBarHeight}
+                    windowHeight={windowHeight}
+                    muted={muted}
+                    onMutedChange={onMutedChange}
+                    onError={handleError}
+                    t={t}
+                    theme={theme}
+                    isLiked={viewerState.isLiked}
+                    onLikePost={handleDoubleTapLike}
+                    ownsSession={ownsSession}
+                    sessionActive={sessionActive}
+                    sessionSource={sessionSource}
+                    onSessionStart={onSessionStart}
+                    onSessionEnd={onSessionEnd}
+                    onRegisterTransportSeek={onRegisterTransportSeek}
+                  />
+                ) : (
+                  // Outside the live window (or errored): no decoder, just the
+                  // poster — the SAME element the surface draws on the other side
+                  // of the window, so crossing it changes nothing on screen.
+                  <>
+                    <ReelPoster
+                      posterUrl={item.posterUrl}
+                      contentFit={contentFit}
+                      framed={mediaRect !== undefined}
+                      posterFailed={posterFailed}
+                      onPosterError={handlePosterError}
+                      onPosterShape={handlePosterShape}
+                      theme={theme}
+                    />
+                    {videoError && (
+                      <View style={styles.posterLayer} pointerEvents="none">
+                        <Text className="mt-2 text-xs text-muted-foreground">
+                          {t('videos.unavailable')}
+                        </Text>
+                      </View>
+                    )}
+                  </>
+                )}
+              </>,
+            ),
+            post: item,
+            mediaKey,
+          }),
+        )}
 
         {/* `box-none`: the overlay container spans the bottom half of the
                 surface, but only its interactive leaves (author press, follow,

@@ -1,0 +1,133 @@
+import { Image as ShapeImage } from "@oxy.so/bloom/shapes"
+import {
+  PeableOrderDetailsSheet,
+  availableOrderReward,
+  matchingRewardOffers,
+  type OrderRewardScreen,
+  type PeableOrderDetails,
+  type PeableOrderReward,
+} from "@peable.to/sdk/checkout/ui"
+import { require } from "js"
+
+/// Explicit physical-order UI fixture. No reward/provider call, persisted claim or entitlement.
+public struct LocalOrderPreview: View {
+  let paidMinorUnits: Float
+  let payments: Foreign<"PeableOrderDetails['payments']">
+  let onClose: () -> Unit
+  @Environment(\.locale) private var locale
+  let es = locale.identifier.startsWith("es")
+  @State private var screen_: OrderRewardScreen = "order"
+  @State private var categories: [String] = []
+  @State private var offerId: String? = none
+  @State private var claimed = false
+  @State private var claimAccepted = Ref(false)
+  @State private var error: String? = none
+  let artwork = ShapeImage(
+    shape: "squircle",
+    size: 160,
+    source: require("../../assets/images/mention-icon.png"),
+    alt: "Mention",
+  )
+  let order: PeableOrderDetails = {
+    id: "local-order-sticker-pack",
+    merchant: "Mention",
+    placedOn: "November 3, 2026",
+    currency: "USD",
+    totalMinorUnits: 2800,
+    paidMinorUnits: paidMinorUnits,
+    remainingMinorUnits: 2800 - paidMinorUnits,
+    items: [
+      {
+        id: "sticker-pack",
+        name: es ? "Pack de pegatinas Mention" : "Mention sticker pack",
+        detail: es ? "1 artículo" : "1 item",
+        artwork: (ShapeImage(
+          shape: "squircle",
+          size: 40,
+          source: require("../../assets/images/mention-icon.png"),
+          alt: "Mention",
+        )),
+      },
+    ],
+    payments: payments,
+  }
+  let reward: PeableOrderReward = {
+    orderId: order.id,
+    eligible: !claimed,
+    title: es ? "Un regalo para ti" : "A gift for you",
+    description: es ? "Elige un detalle de Mention para acompañar tu pedido." : "Choose a little extra from Mention to go with your order.",
+    expiresAt: "2027-01-01T00:00:00Z",
+    deadlineLabel: es ? "Elige antes del 1 de enero de 2027" : "Choose before January 1, 2027",
+    minimumCategories: 2,
+    categories: [
+      { id: "art", label: es ? "Arte y diseño" : "Art and design" },
+      { id: "stationery", label: es ? "Papelería" : "Stationery" },
+      { id: "digital", label: es ? "Personalización digital" : "Digital personalization" },
+    ],
+    terms: [
+      es ? "Una elección por pedido. Es opcional y no modifica tus pagos." : "One choice per order. Optional, with no change to your payments.",
+    ],
+    offers: [
+      {
+        id: "stickers",
+        title: es ? "Mini pack de pegatinas" : "Mini sticker pack",
+        description: es ? "Tres diseños de Mention para tu colección." : "Three Mention designs for your collection.",
+        artwork: artwork,
+        categoryIds: ["art", "stationery", "digital"],
+        terms: [
+          es ? "Incluido sin coste adicional con este pedido." : "Included at no additional cost with this order.",
+          es ? "Se envía con tu pedido a la misma dirección. No canjeable por dinero." : "Ships with your order to the same address. No cash alternative.",
+        ],
+      },
+      {
+        id: "icons",
+        title: es ? "Colección de iconos" : "Icon collection",
+        description: es ? "Una colección de diseños de Mention para personalizar tu espacio." : "A collection of Mention designs to personalize your space.",
+        artwork: artwork,
+        categoryIds: ["art", "digital", "stationery"],
+        terms: [
+          es ? "Contenido digital sin coste adicional. No inicia una suscripción." : "Digital content at no additional cost. Does not start a subscription.",
+          es ? "Una colección por pedido. No canjeable por dinero." : "One collection per order. No cash alternative.",
+        ],
+      },
+    ],
+  }
+  let now = Date.now.millisecondsSince1970
+
+  var body: some View {
+    PeableOrderDetailsSheet(
+      open: true,
+      locale: locale.identifier,
+      order: order,
+      reward: reward,
+      now: now,
+      screen: screen_,
+      selectedCategories: categories,
+      selectedOfferId: offerId,
+      claimError: error,
+      claimedOffer: claimed ? reward.offers.first { offer in offer.id == offerId } : none,
+      onScreen: { next in screen_ = next },
+      onCategories: { ids in
+        categories = ids
+        offerId = none
+      },
+      onOffer: { next in offerId = next },
+      onClose: onClose,
+      onClaim: { offer in
+        if claimAccepted.value { return }
+        if !availableOrderReward(order.id, reward, Date.now.millisecondsSince1970) ||
+          !matchingRewardOffers(reward, categories).contains(
+            where: { candidate in candidate.id == offer.id },
+          ) {
+          error = es ? "Este regalo ya no está disponible." : "This gift is no longer available."
+          return
+        }
+        claimAccepted.value = true
+        claimed = true
+        offerId = offer.id
+        error = none
+        screen_ = "claimed"
+      },
+    )
+  }
+}
