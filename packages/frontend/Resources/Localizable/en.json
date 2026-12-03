@@ -296,8 +296,7 @@
   "plus.benefitEdit": "Edit posts for up to 24 hours",
   "plus.freeBenefitEdit": "Edit posts for up to 30 minutes",
   "plus.benefitVideo": "Upload videos up to 20 minutes and 1080p",
-  "plus.benefitMono": "Monochrome theme",
-  "plus.benefitMonoDescription": "Personalize Mention with the Mono theme.",
+  "plus.benefitInsights": "Advanced post and audience insights",
   "compose.hashtagSuggestions": "Hashtag suggestions",
   "compose.hashtagPosts": {
     "one": "{count} post",

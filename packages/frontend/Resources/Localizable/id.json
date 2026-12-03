@@ -296,8 +296,7 @@
   "plus.benefitEdit": "Edit postingan dalam 24 jam",
   "plus.freeBenefitEdit": "Edit postingan dalam 30 menit",
   "plus.benefitVideo": "Unggah video hingga 20 menit dan 1080p",
-  "plus.benefitMono": "Monochrome theme",
-  "plus.benefitMonoDescription": "Personalize Mention with the Mono theme.",
+  "plus.benefitInsights": "Statistik lanjutan untuk postingan dan audiens",
   "compose.hashtagSuggestions": "Saran tagar",
   "compose.hashtagPosts": {
     "one": "{count} postingan",

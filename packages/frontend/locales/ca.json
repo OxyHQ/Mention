@@ -363,8 +363,7 @@
     "benefitEdit": "Edita publicacions durant 24 hores",
     "freeBenefitEdit": "Edita publicacions durant 30 minuts",
     "benefitVideo": "Puja vídeos de fins a 20 minuts i 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Estadístiques avançades de publicacions i audiència"
   },
   "compose": {
     "hashtagSuggestions": "Suggeriments d'etiquetes",

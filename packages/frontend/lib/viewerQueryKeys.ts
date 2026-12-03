@@ -178,11 +178,6 @@ export const viewerQueryKeys = {
     ] as const,
 
   all: (viewerId: ViewerId) => ['viewer', viewerCacheId(viewerId)] as const,
-  /**
-   * The viewer's central Mention personalization permission (mono colour).
-   * Keyed by session and private-API availability too, so an account or session
-   * change never reuses a cached permission.
-   */
   mentionPlusOffer: (
     viewerId: ViewerId,
     sessionId: string | null | undefined,
@@ -229,17 +224,6 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'boost-checkout', postId] as const,
   boostWithdrawals: (viewerId: ViewerId, sessionId?: string | null) =>
     [...viewerQueryKeys.all(viewerId), 'boost-withdrawals', sessionId] as const,
-  mentionPersonalization: (
-    viewerId: ViewerId,
-    sessionId: string | null | undefined,
-    canUsePrivateApi: boolean,
-  ) =>
-    [
-      ...viewerQueryKeys.all(viewerId),
-      'mention-personalization',
-      sessionId ?? null,
-      canUsePrivateApi,
-    ] as const,
   mentionPlusFeatures: (viewerId: ViewerId, sessionId: string | null | undefined) =>
     [...viewerQueryKeys.all(viewerId), 'mention-plus-features', sessionId ?? null] as const,
   postsRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'posts'] as const,
