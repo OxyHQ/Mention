@@ -253,6 +253,31 @@ func linkSigil(_ chars: [Character], _ at: Int) -> LinkMatch? {
   return none
 }
 
+/// `runs` cut to `limit` visible characters, as PostContentText's preview cuts a body
+/// (`truncateInlineMarkdown`: markup and link targets cost nothing, a link's text counts), with
+/// one "…" inside the last run kept; none when the whole fits.
+public func linkRunsCut(_ runs: [LinkRun], limit: Int) -> [LinkRun]? {
+  var total = 0
+  for r in runs { total = total + r.text.characters.count }
+  if total <= limit { return none }
+  var out: [LinkRun] = []
+  var left = limit
+  for r in runs {
+    if left <= 0 { break }
+    let n = r.text.characters.count
+    if n <= left {
+      out.append(r)
+      left = left - n
+    } else {
+      out.append(LinkRun(text: r.text.prefix(left), kind: r.kind, href: r.href))
+      left = 0
+    }
+  }
+  guard let last = out.last else { return [LinkRun(text: "…")] }
+  out[out.count - 1] = LinkRun(text: last.text + "…", kind: last.kind, href: last.href)
+  return out
+}
+
 /// `text`'s runs as `LinkifiedText` cuts it: addresses (`url`, opened outside), mentions, tags and
 /// cashtags (`route`, the app's paths), the rest plain, with adjacent plain text as one run. `post`:
 /// a post's body, as PostContentText draws it (a `[@Label](target)` mention reads `@Label`).

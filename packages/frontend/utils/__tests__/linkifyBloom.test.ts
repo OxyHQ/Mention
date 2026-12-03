@@ -1,7 +1,9 @@
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { toOpenableUrl, trimUrlTrailingPunctuation } from '@mention/shared-types/textEntities';
 
-import { linkifyRuns } from '@/Sources/MentionCore/Linkify.bloom';
+import { parseInlineMarkdown, truncateInlineMarkdown } from '@oxy.so/bloom/markdown/inline';
+
+import { linkRunsCut, linkifyRuns } from '@/Sources/MentionCore/Linkify.bloom';
 import { scanLinkifyEntities } from '../linkifyPattern';
 
 // MentionCore's TS-free Linkify (a bio and a post body on Android) must cut a text into the same runs
@@ -153,4 +155,21 @@ describe('MentionCore linkifyRuns', () => {
       expect(merged(post)).toEqual(expected);
     },
   );
+
+  // A post's preview (PostContentText): truncateInlineMarkdown keeps 280 visible characters of the
+  // parsed body, so a mention cut at the limit is never left as raw `[@…` markup.
+  const visible = (nodes: unknown[]): string =>
+    (nodes as Array<{ type: string; value?: string; children?: unknown[] }>)
+      .map((n) => (n.type === 'break' ? '\n' : (n.value ?? visible(n.children ?? []))))
+      .join('');
+  const body =
+    'Found a bug? Mention [@Oxy](oxy) in a post. Each app answers too: [@Mention](mention), [@Clarity](clarity), [@Homiio](homiio).';
+  it.each([10, 30, 70, 75, 80, 100, 200])('cuts a post body at %d visible characters', (limit) => {
+    const cut = linkRunsCut(linkifyRuns(body, true), limit);
+    const ts = truncateInlineMarkdown(parseInlineMarkdown(body), limit);
+    expect(cut != null).toBe(ts.isTruncated);
+    const text = (cut ?? linkifyRuns(body, true)).map((r) => r.text).join('');
+    if (ts.isTruncated) expect(text).toBe(visible(ts.nodes));
+    expect(text).not.toContain('[@');
+  });
 });
