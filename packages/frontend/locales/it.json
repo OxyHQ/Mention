@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "I pagamenti sono molto richiesti in questo momento. Attendi un attimo, poi continua per riprovare lo stesso pagamento.",
+      "providerUnavailable": "Il fornitore di pagamenti non è disponibile temporaneamente. Riprova tra qualche istante per continuare con lo stesso pagamento.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",

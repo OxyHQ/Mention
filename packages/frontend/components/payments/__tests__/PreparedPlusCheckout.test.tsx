@@ -25,6 +25,29 @@ jest.mock('@/lib/payments/embeddedCheckout', () => ({
   prepareEmbeddedCheckout: (...args: unknown[]) => mockPrepare(...args),
   observeEmbeddedSubscription: (...args: unknown[]) => mockObserve(...args),
 }));
+const mockSignalHandlers = new Set<(payload: unknown) => void>();
+const mockFocusListeners = new Set<(event: string) => void>();
+jest.mock('@oxy.so/bloom-data', () => ({
+  environment: {
+    subscribe: (listener: (event: string) => void) => {
+      mockFocusListeners.add(listener);
+      return () => mockFocusListeners.delete(listener);
+    },
+  },
+}));
+jest.mock('@oxy.so/services/ui/client', () => {
+  const { useEffect } = jest.requireActual('react');
+  return {
+    useOxyEvent: (_event: string, handler: (payload: unknown) => void) => {
+      useEffect(() => {
+        mockSignalHandlers.add(handler);
+        return () => {
+          mockSignalHandlers.delete(handler);
+        };
+      }, [handler]);
+    },
+  };
+});
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
@@ -70,6 +93,8 @@ function render(operationKey = 'scope-key', onClose = jest.fn()) {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSignalHandlers.clear();
+  mockFocusListeners.clear();
   mockProps = undefined;
   mockPrepare.mockResolvedValue(binding);
   mockObserve.mockResolvedValue(false);
@@ -93,7 +118,7 @@ it("opens Peable's sheet only for the prepared payment, bound to the reviewed te
   unmount();
 });
 
-it('succeeds only once the subscription itself is observed active', async () => {
+it('succeeds only once the subscription itself is observed active, by signal and never by timer', async () => {
   jest.useFakeTimers();
   try {
     mockCreate.mockResolvedValue(binding);
@@ -101,14 +126,36 @@ it('succeeds only once the subscription itself is observed active', async () => 
     await act(async () => {});
     await act(async () => mockProps?.onSettled('complete'));
     await act(async () => {});
+    expect(mockObserve).toHaveBeenCalledTimes(1);
     expect(mockObserve).toHaveBeenCalledWith(binding);
     expect(mockProps?.outcome).toBeUndefined();
-    mockObserve.mockResolvedValue(true);
     await act(async () => {
-      jest.advanceTimersByTime(3000);
+      jest.advanceTimersByTime(60_000);
     });
-    await act(async () => {});
+    expect(mockObserve).toHaveBeenCalledTimes(1);
+    await act(async () =>
+      mockFocusListeners.forEach((listener) => {
+        listener('focus');
+      }),
+    );
+    expect(mockObserve).toHaveBeenCalledTimes(2);
+    mockObserve.mockResolvedValue(true);
+    await act(async () =>
+      mockSignalHandlers.forEach((handler) => {
+        handler({});
+      }),
+    );
+    expect(mockObserve).toHaveBeenCalledTimes(3);
     expect(mockProps?.outcome).toBe('succeeded');
+    await act(async () =>
+      mockSignalHandlers.forEach((handler) => {
+        handler({});
+      }),
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(mockObserve).toHaveBeenCalledTimes(3);
     unmount();
   } finally {
     jest.useRealTimers();

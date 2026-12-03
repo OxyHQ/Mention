@@ -1,3 +1,4 @@
+import { useCheckoutOutcomeRefresh } from "@/hooks/useCheckoutOutcomeRefresh"
 import {
   configurationMatchesBinding,
   type CheckoutConfiguration,
@@ -11,11 +12,8 @@ import {
 import { createLocalProviderTestBinding } from "@/lib/payments/localProviderTest"
 import { toast } from "@oxy.so/bloom/toast"
 import { intentSource, PeableSheetCheckout, type SheetOutcome } from "@peable.to/sdk/checkout/ui"
-import { AbortController, Error, clearInterval, setInterval } from "js"
+import { AbortController, Error } from "js"
 import { useTranslation } from "react-i18next"
-
-/// How often a settled local subscription is asked whether it is active.
-let OBSERVE_MS = 3000
 
 /// The local provider test: Mention Plus's subscription payment, prepared on
 /// the press, paid in Peable's sheet (`PeableSheetCheckout`, the one /plus and
@@ -47,6 +45,21 @@ public struct PreparedPlusCheckout: View {
   @State private var configurationRef = Ref(configuration)
 
   let source = binding != none ? intentSource(binding.intentId, binding.clientSecret) : none
+
+  func observeSubscription() async {
+    if binding == none { return }
+    do {
+      let ready = try await observeEmbeddedSubscription(binding!)
+      if ready { active = true }
+    } catch {
+
+      // The next signal or return to the app reads again; the sheet stays on "confirming".
+    }
+  }
+
+  // A paid first invoice alone is not an active subscription: observe it once when the sheet
+  // settles, again on each `product_access_changed` signal and return to the app, never on a timer.
+  let _ = useCheckoutOutcomeRefresh(binding != none && settled == "complete" && !active, observeSubscription)
 
   var body: some View {
     Group {
@@ -127,30 +140,6 @@ public struct PreparedPlusCheckout: View {
       defer {
         controller.abort()
         if failureToast != none { toast.dismiss(failureToast) }
-      }
-      await Task.cancellation
-    }
-    // A paid first invoice alone is not an active subscription: observe until it is.
-    .task(id: (binding, settled)) {
-      if binding == none || settled != "complete" { return }
-      let current = binding
-      var disposed = false
-      let observe = {
-        task {
-          do {
-            let ready = try await observeEmbeddedSubscription(current)
-            if !disposed && ready { active = true }
-          } catch {
-
-            // The next observation retries; the sheet stays on "confirming".
-          }
-        }
-      }
-      observe()
-      let timer = setInterval(observe, OBSERVE_MS)
-      defer {
-        disposed = true
-        clearInterval(timer)
       }
       await Task.cancellation
     }
