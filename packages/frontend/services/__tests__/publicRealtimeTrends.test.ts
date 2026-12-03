@@ -2,7 +2,7 @@
  * The socket → store hop, executed rather than read.
  *
  * Everything between the wire and the rendered data is REAL here: the real
- * `publicRealtimeService`, the real `trendsStore`, the real handler wiring. Only
+ * `PublicRealtimeService`, the real `trendsStore`, the real handler wiring. Only
  * two things are doubled — `socket.io-client`, so a broadcast can be delivered
  * without a server, and `api`, so the refetch it triggers is observable. The
  * assertions land on STORE STATE, not on a spy handed to the code under test,
@@ -33,9 +33,6 @@ class MockSocket {
     on: (event: string, handler: MockHandler) => {
       this.managerHandlers.set(event, handler);
     },
-    off: (event: string) => {
-      this.managerHandlers.delete(event);
-    },
     reconnection: (value: boolean) => {
       this.reconnectionSettings.push(value);
     },
@@ -45,26 +42,24 @@ class MockSocket {
     this.handlers.set(event, handler);
   }
 
-  off(event: string) {
-    this.handlers.delete(event);
-  }
-
   disconnect() {
     this.disconnectCalls += 1;
+    this.active = false;
     this.connected = false;
     this.handlers.get('disconnect')?.();
   }
 
   connect() {
     this.connectCalls += 1;
-    this.connected = true;
-    this.handlers.get('connect')?.();
+    this.active = true;
   }
 
   /** Deliver a server broadcast to whatever the service registered. */
   emitFromServer(event: string, payload?: unknown) {
     const handler = this.handlers.get(event);
     if (!handler) throw new Error(`nothing is listening for "${event}"`);
+    if (event === 'connect') this.connected = true;
+    if (event === 'disconnect') this.connected = false;
     handler(payload);
   }
 
@@ -89,11 +84,13 @@ jest.mock('socket.io-client', () => ({
 }));
 
 import { api } from '@/utils/api';
-import { publicRealtimeService } from '@/services/publicRealtimeService';
+import { PUBLIC_REALTIME_IDLE_MS, PublicRealtimeService } from '@/services/publicRealtimeService';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { PUBLIC_REALTIME_EVENTS, PUBLIC_REALTIME_NAMESPACE } from '@mention/shared-types';
 
 const mockApiGet = api.get as jest.Mock;
+let publicRealtimeService: PublicRealtimeService;
+let stopWatching: () => void;
 
 /** The socket the service is currently holding. */
 function liveSocket(): MockSocket {
@@ -129,21 +126,24 @@ async function settle() {
 }
 
 beforeEach(() => {
-  publicRealtimeService.disconnect();
   mockIoCalls.length = 0;
   mockSockets.length = 0;
-  mockApiGet.mockReset();
+  mockApiGet.mockReset().mockResolvedValue({ data: { trending: [] } });
   useTrendsStore.getState().resetViewerState();
   useTrendsStore.getState().setReaderLanguages([]);
+  publicRealtimeService = new PublicRealtimeService();
+  stopWatching = publicRealtimeService.watchTrendsDemand();
 });
 
-afterAll(() => {
-  publicRealtimeService.disconnect();
+afterEach(() => {
+  stopWatching();
+  useTrendsStore.getState().resetViewerState();
 });
 
 describe('public realtime transport', () => {
   it('connects to the public namespace with NO credentials', () => {
-    publicRealtimeService.connect();
+    expect(mockIoCalls).toHaveLength(0);
+    useTrendsStore.getState().startPolling();
 
     expect(mockIoCalls).toHaveLength(1);
     expect(mockIoCalls[0].url).toBe(`ws://localhost:4110${PUBLIC_REALTIME_NAMESPACE}`);
@@ -155,7 +155,7 @@ describe('public realtime transport', () => {
   });
 
   it('retries with the shared jittered backoff (lib/socketReconnect)', () => {
-    publicRealtimeService.connect();
+    useTrendsStore.getState().startPolling();
 
     const { opts } = mockIoCalls[0];
     expect(opts).toMatchObject({ reconnectionDelayMax: 30_000, randomizationFactor: 0.5 });
@@ -163,18 +163,86 @@ describe('public realtime transport', () => {
     expect(opts.reconnectionDelay).toBeLessThanOrEqual(5_000);
   });
 
-  it('does not open a second Manager while one is already active', () => {
-    publicRealtimeService.connect();
-    liveSocket().active = true;
-    publicRealtimeService.connect();
+  it('opens one socket for multiple existing leases and releases it after the last', async () => {
+    jest.useFakeTimers();
+    try {
+      const store = useTrendsStore.getState();
+      const firstLease = store.startPolling();
+      const secondLease = store.startPolling();
+      const socket = liveSocket();
+      expect(mockIoCalls).toHaveLength(1);
+      expect(socket.connectCalls).toBe(1);
+      store.stopPolling(firstLease);
+      await jest.advanceTimersByTimeAsync(PUBLIC_REALTIME_IDLE_MS);
+      expect(socket.disconnectCalls).toBe(0);
 
-    expect(mockIoCalls).toHaveLength(1);
+      store.stopPolling(secondLease);
+      await jest.advanceTimersByTimeAsync(PUBLIC_REALTIME_IDLE_MS - 1);
+      expect(socket.disconnectCalls).toBe(0);
+      await jest.advanceTimersByTimeAsync(1);
+      expect(socket.disconnectCalls).toBe(1);
+      expect(socket.reconnectionSettings).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('retains the connection across brief navigation and viewer changes', async () => {
+    jest.useFakeTimers();
+    try {
+      const store = useTrendsStore.getState();
+      const firstLease = store.startPolling();
+      const socket = liveSocket();
+      store.stopPolling(firstLease);
+      await jest.advanceTimersByTimeAsync(PUBLIC_REALTIME_IDLE_MS - 1);
+      const oldViewerLease = store.startPolling();
+      store.resetViewerState();
+      store.startPolling();
+      store.stopPolling(oldViewerLease);
+      await jest.advanceTimersByTimeAsync(PUBLIC_REALTIME_IDLE_MS);
+
+      expect(mockIoCalls).toHaveLength(1);
+      expect(socket.connectCalls).toBe(1);
+      expect(socket.disconnectCalls).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('reopens the same namespace after a long idle period', async () => {
+    jest.useFakeTimers();
+    try {
+      const store = useTrendsStore.getState();
+      const lease = store.startPolling();
+      const socket = liveSocket();
+      store.stopPolling(lease);
+      await jest.advanceTimersByTimeAsync(PUBLIC_REALTIME_IDLE_MS);
+      expect(socket.disconnectCalls).toBe(1);
+
+      store.startPolling();
+      expect(mockIoCalls).toHaveLength(1);
+      expect(socket.connectCalls).toBe(2);
+      expect(mockApiGet).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('opens for existing demand when the app bridge mounts and releases on teardown', () => {
+    stopWatching();
+    useTrendsStore.getState().startPolling();
+    expect(mockIoCalls).toHaveLength(0);
+    stopWatching = publicRealtimeService.watchTrendsDemand();
+    const socket = liveSocket();
+    stopWatching();
+    expect(socket.disconnectCalls).toBe(1);
+    liveSocket().emitReconnect();
+    expect(mockApiGet).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('trends:updated → trendsStore', () => {
   it('keeps the broadcast refresh when the earlier initial read finishes last', async () => {
-    publicRealtimeService.connect();
     let finishInitial!: (value: unknown) => void;
     let finishBroadcast!: (value: unknown) => void;
     mockApiGet
@@ -193,7 +261,6 @@ describe('trends:updated → trendsStore', () => {
   });
 
   it('ignores a broadcast read from the prior viewer after reset', async () => {
-    publicRealtimeService.connect();
     respond([trend('tech', 40)], 'initial');
     useTrendsStore.getState().startPolling();
     await settle();
@@ -215,21 +282,20 @@ describe('trends:updated → trendsStore', () => {
     expect(useTrendsStore.getState().trends[0].recId).toBe('current');
   });
 
-  it('does not fetch on a broadcast until a surface subscribes', async () => {
-    publicRealtimeService.connect();
-    liveSocket().emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {});
-    await settle();
+  it('opens no transport and fetches no data until a surface subscribes', async () => {
+    expect(mockIoCalls).toHaveLength(0);
     expect(mockApiGet).not.toHaveBeenCalled();
 
     respond([trend('tech', 40)], 'batch-1');
     useTrendsStore.getState().startPolling();
+    liveSocket().emitFromServer('connect');
+    expect(publicRealtimeService.isConnected).toBe(true);
     await settle();
     expect(useTrendsStore.getState().trends[0].volume).toBe(40);
     expect(mockApiGet).toHaveBeenCalledTimes(1);
   });
 
   it('resumes with fresh data in the current language when a surface returns', async () => {
-    publicRealtimeService.connect();
     const store = useTrendsStore.getState();
     respond([trend('tech', 40)], 'batch-1');
     const lease = store.startPolling();
@@ -249,7 +315,6 @@ describe('trends:updated → trendsStore', () => {
   });
 
   it('refreshes when the first requested list is still loading', async () => {
-    publicRealtimeService.connect();
     let finishFirst: (value: unknown) => void = () => {
       throw new Error('First request was not started');
     };
@@ -280,8 +345,6 @@ describe('trends:updated → trendsStore', () => {
   });
 
   it('advances the rendered series when the server publishes a new batch', async () => {
-    publicRealtimeService.connect();
-
     respond([trend('tech', 40, [1, 2, 3, 4, 5, 6])], 'batch-1');
     useTrendsStore.getState().startPolling();
     await settle();
@@ -301,7 +364,6 @@ describe('trends:updated → trendsStore', () => {
   });
 
   it('refetches silently — a push never flashes the list back to a spinner', async () => {
-    publicRealtimeService.connect();
     respond([trend('tech', 40)], 'batch-1');
     useTrendsStore.getState().startPolling();
     await settle();
@@ -311,22 +373,10 @@ describe('trends:updated → trendsStore', () => {
 
     expect(useTrendsStore.getState().isLoading).toBe(false);
   });
-
-  it('stops listening once disconnected', () => {
-    publicRealtimeService.connect();
-    const socket = liveSocket();
-    publicRealtimeService.disconnect();
-
-    expect(socket.disconnectCalls).toBe(1);
-    expect(() => socket.emitFromServer(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, {})).toThrow(
-      /nothing is listening/,
-    );
-  });
 });
 
 describe('reconnect resync', () => {
   it('refetches the WHOLE list after a reconnection, never appending', async () => {
-    publicRealtimeService.connect();
     respond([trend('tech', 40, [1, 2, 3, 4, 5, 6])], 'batch-1');
     useTrendsStore.getState().startPolling();
     await settle();
@@ -340,11 +390,14 @@ describe('reconnect resync', () => {
     expect(useTrendsStore.getState().trends[0].series).toEqual([11, 12, 13, 14, 15, 16]);
   });
 
-  it('issues no request for a client that has never rendered a trend', () => {
-    publicRealtimeService.connect();
-    liveSocket().emitReconnect();
-
-    expect(mockApiGet).not.toHaveBeenCalled();
+  it('issues no reconnect request during the idle grace period', () => {
+    const store = useTrendsStore.getState();
+    const lease = store.startPolling();
+    const socket = liveSocket();
+    store.stopPolling(lease);
+    expect(socket.active).toBe(true);
+    socket.emitReconnect();
+    expect(mockApiGet).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -356,10 +409,9 @@ describe('trends safety polling', () => {
   });
 
   it('checks at 15 minutes while connected and returns to five minutes after disconnect', async () => {
-    publicRealtimeService.connect();
-    liveSocket().emitFromServer('connect');
     respond([trend('tech', 40)], 'batch-1');
     useTrendsStore.getState().startPolling();
+    liveSocket().emitFromServer('connect');
     await settle();
 
     await jest.advanceTimersByTimeAsync(10 * 60_000);
@@ -377,10 +429,9 @@ describe('trends safety polling', () => {
   });
 
   it('recovers a failed push read within five minutes on an open socket', async () => {
-    publicRealtimeService.connect();
-    liveSocket().emitFromServer('connect');
     respond([trend('tech', 40)], 'batch-1');
     useTrendsStore.getState().startPolling();
+    liveSocket().emitFromServer('connect');
     await settle();
 
     mockApiGet.mockRejectedValueOnce(new Error('unavailable'));
@@ -396,7 +447,6 @@ describe('trends safety polling', () => {
   });
 
   it('can recover from a stalled first read before the older response arrives', async () => {
-    publicRealtimeService.connect();
     let finishInitial!: (value: unknown) => void;
     mockApiGet.mockImplementationOnce(() => new Promise((resolve) => (finishInitial = resolve)));
     useTrendsStore.getState().startPolling();
@@ -419,7 +469,7 @@ describe('trends safety polling', () => {
  */
 describe('back/forward-cache freeze and restore', () => {
   it('suppresses reconnection rather than only closing the socket', () => {
-    publicRealtimeService.connect();
+    useTrendsStore.getState().startPolling();
     const socket = liveSocket();
 
     publicRealtimeService.suspendForPageFreeze();
@@ -430,8 +480,8 @@ describe('back/forward-cache freeze and restore', () => {
     expect(socket.reconnectionSettings).toEqual([false]);
   });
 
-  it('keeps the socket and its listeners, unlike a disconnect', () => {
-    publicRealtimeService.connect();
+  it('reopens the same socket with its listeners after restore', () => {
+    useTrendsStore.getState().startPolling();
     const socket = liveSocket();
 
     publicRealtimeService.suspendForPageFreeze();
@@ -440,13 +490,12 @@ describe('back/forward-cache freeze and restore', () => {
     // The same Socket, reopened — not a replacement. A second `io()` call here
     // would mean the frozen page lost its listeners and had to renegotiate.
     expect(mockIoCalls).toHaveLength(1);
-    expect(socket.connectCalls).toBe(1);
+    expect(socket.connectCalls).toBe(2);
     expect(socket.reconnectionSettings).toEqual([false, true]);
     expect(socket.handlers.has(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED)).toBe(true);
   });
 
   it('refetches the whole list on restore, having slept through every batch', async () => {
-    publicRealtimeService.connect();
     respond([trend('tech', 40, [1, 2, 3, 4, 5, 6])], 'batch-1');
     useTrendsStore.getState().startPolling();
     await settle();
@@ -463,13 +512,36 @@ describe('back/forward-cache freeze and restore', () => {
   });
 
   it('does nothing on a restore it was never frozen for', () => {
-    publicRealtimeService.connect();
+    useTrendsStore.getState().startPolling();
     const socket = liveSocket();
 
     publicRealtimeService.resumeAfterPageRestore();
 
     // A `pageshow` that follows no freeze must not touch a live connection.
-    expect(socket.connectCalls).toBe(0);
+    expect(socket.connectCalls).toBe(1);
     expect(socket.reconnectionSettings).toEqual([]);
+  });
+
+  it('does not reopen an idle public socket on restore', () => {
+    const store = useTrendsStore.getState();
+    const lease = store.startPolling();
+    const socket = liveSocket();
+    store.stopPolling(lease);
+    publicRealtimeService.suspendForPageFreeze();
+    publicRealtimeService.resumeAfterPageRestore();
+
+    expect(socket.disconnectCalls).toBe(1);
+    expect(socket.connectCalls).toBe(1);
+    expect(socket.reconnectionSettings).toEqual([false, true]);
+    expect(mockApiGet).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for restore if demand arrives while the document is frozen', () => {
+    publicRealtimeService.suspendForPageFreeze();
+    useTrendsStore.getState().startPolling();
+    expect(mockIoCalls).toHaveLength(0);
+    publicRealtimeService.resumeAfterPageRestore();
+    expect(mockIoCalls).toHaveLength(1);
+    expect(liveSocket().connectCalls).toBe(1);
   });
 });
