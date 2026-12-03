@@ -92,6 +92,40 @@ describe('VideoMuteStore.bloom with nothing set (Android before its host)', () =
     expect(store.isMuted).toBe(false);
   });
 
+  // 8a release build, 12-03: the app's boot load (appInitializer) was still reading storage when
+  // the first mute press landed; the read then wrote the old choice over the press.
+  it('a choice made while a load reads wins over what the read returns', async () => {
+    const b = loadBloom();
+    const store = b.VideoMuteStore$$shared;
+    const reads: ((saved: boolean | undefined) => void)[] = [];
+    const failures: ((error: Error) => void)[] = [];
+    store.reader = () =>
+      new Promise<boolean | undefined>((resolve, reject) => {
+        reads.push(resolve);
+        failures.push(reject);
+      });
+
+    const boot = b.VideoMuteStore$load(store);
+    await b.VideoMuteStore$toggleMuted(store);
+    expect(store.isMuted).toBe(true);
+    reads[0](undefined);
+    await boot;
+    expect(store.isMuted).toBe(true);
+    expect(store.isLoading).toBe(false);
+
+    const failing = b.VideoMuteStore$load(store);
+    await b.VideoMuteStore$setMuted(store, false);
+    failures[1](new Error('storage gone'));
+    await failing;
+    expect(store.isMuted).toBe(false);
+
+    // With no choice in between, the read still decides.
+    const later = b.VideoMuteStore$load(store);
+    reads[2](true);
+    await later;
+    expect(store.isMuted).toBe(true);
+  });
+
   it('a default set after the load does not override the loaded choice', async () => {
     const b = loadBloom();
     const store = b.VideoMuteStore$$shared;

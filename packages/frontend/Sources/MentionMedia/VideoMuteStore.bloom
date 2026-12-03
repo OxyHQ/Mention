@@ -20,6 +20,8 @@ public final class VideoMuteStore {
   @ObservationIgnored public var mayPlayWithSound: (() -> Bool)? = none
   @ObservationIgnored public var reader: (() async throws -> Bool?)? = none
   @ObservationIgnored public var saver: ((Bool) async -> Void)? = none
+  /// How many choices (`setMuted`) were made: a load that started before the latest one keeps it.
+  @ObservationIgnored private var choices: Int = 0
 
   /// The platform's default, read before the saved choice is.
   public func applyDefault(muted: Bool) {
@@ -36,6 +38,7 @@ public final class VideoMuteStore {
   /// Sound on or off. Sound the platform would refuse to start (a web page with no gesture yet)
   /// stays off, and the saved choice stays as it was.
   public func setMuted(_ muted: Bool) async {
+    choices = choices + 1
     if !muted && !soundAllowed() {
       isMuted = true
       return
@@ -44,12 +47,12 @@ public final class VideoMuteStore {
     if let save = saver { await save(muted) }
   }
 
-  public func toggleMuted() async {
-    await setMuted(!isMuted)
-  }
+  public func toggleMuted() async { await setMuted(!isMuted) }
 
   /// Reads the saved choice. A page that may not start sound yet starts muted whatever was saved;
-  /// the viewer's own unmute brings the sound back. A read that fails falls back to the default.
+  /// the viewer's own unmute brings the sound back. A read that fails falls back to the default. A
+  /// choice made while the read is out wins over what it returns (the app starts a load at boot,
+  /// and a press of the mute button can come before the read does).
   public func load() async {
     isLoading = true
     guard let read = reader else {
@@ -57,12 +60,11 @@ public final class VideoMuteStore {
       isLoading = false
       return
     }
+    let choicesBefore = choices
     do {
       let saved = try await read()
-      isMuted = (saved ?? mutedByDefault) || !soundAllowed()
-    } catch {
-      isMuted = mutedByDefault
-    }
+      if choices == choicesBefore { isMuted = (saved ?? mutedByDefault) || !soundAllowed() }
+    } catch { if choices == choicesBefore { isMuted = mutedByDefault } }
     isLoading = false
   }
 }
