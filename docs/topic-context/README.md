@@ -9,8 +9,8 @@ stay disabled.
 
 Content was prepared and verified by Legal (Legalus, 2 Dec 2026) and approved
 by Nate (Comisión Palestina, 3 Dec 2026). On 3 Dec 2026 Nate asked for a compact
-notice: the long paragraph was replaced by one sentence, and the notice shows
-only that sentence, the first three stats and the link to the Commission's report
+notice: the long paragraph was replaced by a short text, and the notice shows
+only that text, the first three stats and the links to the two documents
 (see [what a notice shows](../topic-context.md#topic-context-notices)). The eight
 sources are the "Enlaces bajo el recuadro" with their labels, and the six stats
 are `stats.json`'s tiles in its order. Fields the schema does not model are kept
@@ -18,19 +18,24 @@ in each `metadata` for audit.
 
 ## What is in it
 
-- **Text**: `content.es.body` and `content.en.body`, one sentence naming the
-  source and date of the toll. There is no `title`. `{citation}` and `{date}` are
-  filled from the latest stored snapshot (see
-  [Live figures](../topic-context.md#live-figures)); the counts are the stats'.
+- **Text**: `content.es.body` and `content.en.body`, two sentences on the UN
+  Commission of Inquiry's conclusion and the ICC arrest warrant, drafted by
+  Legalus and approved word for word by Nate (3 Dec 2026). There is no `title`
+  and no placeholder, so the notice states no source or date for the live
+  figures; each stat's screen does.
 - **Attributed line** (`statements`), Legalus-approved (3 Dec 2026): the UN
   Independent International Commission of Inquiry's finding of September 2025,
   worded as its own, with its report `A/HRC/60/CRP.3` of 16 Sept 2025 as the
-  link. The notice shows only that link, labelled with the report and its date.
+  link. The notice shows only that link, labelled «Informe de la ONU (sept.
+  2025)» / "UN report (Sept. 2025)".
   The Commission's standard of proof is **reasonable grounds** ("The Commission
   concludes on reasonable grounds…"); the notice does not state it, so the
   standard is recorded here and in the line's `metadata`, with the press release
   and the UN mirror. This wording supersedes the phrasing suggested in the
   internal note below.
+- **Second attributed line**: the International Criminal Court's arrest warrant,
+  the body's second sentence verbatim, linked to the ICC press release of 21 Nov
+  2024 and labelled «Orden de la CPI (nov. 2024)» / "ICC warrant (Nov. 2024)".
 - **Sources**: eight links, served and not shown, https only (Israel's position
   was `http://` in Legal's file). Legal supplied the labels in Spanish only, so
   both languages carry them as written.
@@ -42,9 +47,10 @@ in each `metadata` for audit.
   of identified deaths and the "published" date, because they were casualty
   numbers and dates written into text; the label and the rest are Legal's.
 - **Source accounts**: Legal verified official accounts **on X only**; no official
-  fediverse account is verified. Mention cannot read X, so each stat's screen
-  shows its header, its reports and links to those accounts' pages, with a
-  "no posts available yet" note. No X scraper or integration is built.
+  fediverse account is verified. A stat's feed does not read X accounts, so each
+  stat's screen shows its header, its reports and links to those accounts'
+  Mention profiles (`name@x.com`), with a "no posts available yet" note. No X
+  scraper or integration is built.
 - **bird.makeup replicas** are unofficial and **rejected**: they are kept only as
   disabled metadata (`metadata.fediverseBridges`), never fetched or shown.
 - **Reports** (official ReliefWeb RSS feeds): OCHA (`S1503`) for `killed`,

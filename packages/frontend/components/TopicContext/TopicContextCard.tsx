@@ -1,6 +1,6 @@
 import type { TopicContext } from '@mention/shared-types';
 import { Button } from '@oxy.so/bloom/button';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, type TextStyle, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { StatItem, StatsRow } from '@/components/StatsRow';
 import { formatStatValue } from './formatStatValue';
@@ -9,6 +9,18 @@ import { topicStatHref } from './topicStatHref';
 
 /** How many stats fit the notice: the topic's first ones, in configured order. */
 const SHOWN_STATS = 3;
+
+/**
+ * Lets a source link's label wrap. Bloom's web Button is `white-space: nowrap`,
+ * and its label does not shrink on native; either way a long label runs off the
+ * card. React Native's types do not list the two CSS keys.
+ */
+const WRAPPING_LABEL = {
+  flexShrink: 1,
+  minWidth: 0,
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+} as TextStyle;
 
 interface TopicContextCardProps {
   topic: TopicContext;
@@ -32,10 +44,10 @@ export function TopicContextCard({ topic, className }: TopicContextCardProps) {
     <View
       role="region"
       aria-label={t('topicContext.label')}
-      className={`items-start gap-2 py-1 ${className ?? ''}`}
+      className={`min-w-0 max-w-full items-start gap-2 py-1 ${className ?? ''}`}
       testID={`topic-context-${topic.id}`}
     >
-      <Text className="text-foreground text-sm leading-5">{topic.body}</Text>
+      <Text className="max-w-full text-foreground text-sm leading-5">{topic.body}</Text>
 
       {stats.length > 0 ? (
         <StatsRow>
@@ -51,16 +63,29 @@ export function TopicContextCard({ topic, className }: TopicContextCardProps) {
       ) : null}
 
       {topic.asOf ? (
-        <Text className="text-muted-foreground text-xs">
+        <Text className="max-w-full text-muted-foreground text-xs">
           {t('topicContext.asOf', { date: formatTopicDate(topic.asOf, i18n.language) })}
         </Text>
       ) : null}
 
       {topic.statements?.map(({ source }) => (
-        <Button key={source.url} href={source.url} target="_blank" size="sm" appearance="plain">
+        <Button
+          key={source.url}
+          href={source.url}
+          target="_blank"
+          size="sm"
+          appearance="plain"
+          style={styles.sourceLink}
+          textStyle={WRAPPING_LABEL}
+        >
           {source.label}
         </Button>
       ))}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  /** As wide as its label, and never wider than the card. */
+  sourceLink: { maxWidth: '100%', flexShrink: 1, minWidth: 0 },
+});

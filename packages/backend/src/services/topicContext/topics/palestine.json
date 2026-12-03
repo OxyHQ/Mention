@@ -12,7 +12,7 @@
   },
   "content": {
     "es": {
-      "body": "Balance reportado en Gaza desde octubre de 2023, según {citation}, a {date}.",
+      "body": "La Comisión de Investigación de la ONU concluyó en septiembre de 2025 que Israel está cometiendo genocidio contra el pueblo palestino en Gaza, y que Benjamín Netanyahu, Isaac Herzog y Yoav Gallant incitaron a cometerlo. La Corte Penal Internacional ha dictado una orden de arresto contra Netanyahu por crímenes de guerra y de lesa humanidad, entre ellos el asesinato y el uso del hambre como arma.",
       "sources": [
         {
           "label": "OCHA oPt – snapshot 18 nov 2026",
@@ -49,7 +49,7 @@
       ]
     },
     "en": {
-      "body": "Reported toll in Gaza since October 2023, according to {citation}, as of {date}.",
+      "body": "In September 2025, the UN Commission of Inquiry concluded that Israel is committing genocide against the Palestinian people in Gaza, and that Benjamin Netanyahu, Isaac Herzog and Yoav Gallant incited it. The International Criminal Court has issued an arrest warrant for Netanyahu for war crimes and crimes against humanity, including murder and the use of starvation as a weapon.",
       "sources": [
         {
           "label": "OCHA oPt – snapshot 18 nov 2026",
@@ -98,8 +98,8 @@
       },
       "source": {
         "label": {
-          "es": "Informe de la Comisión de Investigación de la ONU (A/HRC/60/CRP.3, 16 sept. 2025)",
-          "en": "UN Commission of Inquiry report (A/HRC/60/CRP.3, 16 Sept 2025)"
+          "es": "Informe de la ONU (sept. 2025)",
+          "en": "UN report (Sept. 2025)"
         },
         "url": "https://www.ohchr.org/sites/default/files/documents/hrbodies/hrcouncil/sessions-regular/session60/advance-version/a-hrc-60-crp-3.pdf",
         "date": "2025-09-16"
@@ -111,6 +111,28 @@
         "pressRelease": "https://www.ohchr.org/en/press-releases/2025/09/israel-has-committed-genocide-gaza-strip-un-commission-finds",
         "unMirror": "https://www.un.org/unispal/document/commission-of-inquiry-report-genocide-in-gaza-a-hrc-60-crp-3/",
         "verification": "Checked on the UN mirror (3 Dec 2026): symbol, date 16 September 2025, the 'reasonable grounds' conclusion and its link to the OHCHR PDF. ohchr.org answers 403 to automated requests."
+      }
+    },
+    {
+      "text": {
+        "es": "La Corte Penal Internacional ha dictado una orden de arresto contra Netanyahu por crímenes de guerra y de lesa humanidad, entre ellos el asesinato y el uso del hambre como arma.",
+        "en": "The International Criminal Court has issued an arrest warrant for Netanyahu for war crimes and crimes against humanity, including murder and the use of starvation as a weapon."
+      },
+      "attributedTo": {
+        "es": "Corte Penal Internacional",
+        "en": "International Criminal Court"
+      },
+      "source": {
+        "label": {
+          "es": "Orden de la CPI (nov. 2024)",
+          "en": "ICC warrant (Nov. 2024)"
+        },
+        "url": "https://www.icc-cpi.int/news/situation-state-palestine-icc-pre-trial-chamber-i-rejects-state-israels-challenges",
+        "date": "2024-11-21"
+      },
+      "metadata": {
+        "approvedBy": "Nate (3 Dec 2026), Legalus draft",
+        "verification": "ICC press release of 21 November 2024, fetched 3 Dec 2026: HTTP 200, titled with the warrants of arrest for Benjamin Netanyahu and Yoav Gallant."
       }
     }
   ],
@@ -548,6 +570,7 @@
   ],
   "metadata": {
     "status": "Approved by Nate on 2026-12-03 (Comisión Palestina). Served as soon as the backend runs it: there is no master switch.",
+    "bodyApproval": "Final body wording drafted by Legalus and approved by Nate on 2026-12-03, 12:23 Europe/Madrid.",
     "generated": "2026-12-02",
     "preparedBy": "Legalus",
     "updateRule": "Actualizar solo desde la fuente primaria, con fecha; si no se puede verificar una cifra, quitar la ficha. Revisar cada semana (OCHA publica sitrep semanal y snapshot cada ~2 semanas).",
