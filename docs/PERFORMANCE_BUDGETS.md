@@ -728,20 +728,21 @@ that fixture. Use `queryDurationMs` and `oxyDurationMs` alongside the counts
 to attribute request latency. `buildViewerContext`
 (`services/posts/postHydration/viewerContext.ts`) resolves the
 viewer's blocked, restricted, following and follower sets live for any caller
-that does not thread a pre-resolved `viewerGraph` — which the feed path does
-and post detail, notifications, profile and search do not.
+that does not supply their own relation context. The feed passes its resolved
+graph, while search supplies a shared lookup that hydration starts on demand.
 
-**Measured, because that reads like waste and mostly is not.** Threading
-`viewerGraph` into search's hydration was implemented and reverted: the Oxy call
-count was IDENTICAL before and after, because `buildViewerContext` already
-resolves each of the four exactly once per request, so moving the resolution
-moved it without removing it. `__tests__/routes/searchOxyCallBudget.test.ts`
-pins those counts and is what the reversal left behind. The duplication that IS
-real is ACROSS requests — the search screen's "All" tab issues `/search` and
-`/posts/saved` separately and each pays the four for the same answers — and only
-a combined endpoint resolving the context once can collapse that. One genuine
-per-request waste survives and is pinned at its current value: with an
-`exclude-following` muted word, `getUserFollowing` is called twice.
+Search now loads the four viewer relations with one Redis `MGET` on the first
+nonempty hydration batch and shares the result with later batches. The following
+list also serves `exclude-following` muted words. `searchOxyCallBudget.test.ts`
+covers a two-batch search with that rule: one cold Oxy call per relation, one
+cache batch, and no relation reads for a search that finds nothing. The search
+screen's "All" tab still constructs `/search` and `/posts/saved` as separate
+requests.
+
+`listSubscriptionVisibility.test.ts` measures one PostgreSQL statement to
+expand a viewer's list subscriptions into visible authors, down from three
+for a viewer with a visible subscribed list. Both list access and membership
+are checked in the same statement snapshot.
 
 **No PRODUCTION baseline numbers are recorded here yet.** The instrumentation
 exists; a number belongs in this document only once someone has read it off a
