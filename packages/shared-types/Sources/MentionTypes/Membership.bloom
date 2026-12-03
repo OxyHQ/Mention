@@ -1,0 +1,146 @@
+// Generated from `src/membership.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+public struct CreateMembershipContentRequest: Codable {
+    public var kind: CreateMembershipContentRequestKind
+    public var title: String? = none
+    public var body: String
+    public var teaser: String? = none
+    public var requiredTierIds: [String]? = none
+    public var parentContentId: String? = none
+    public var mediaIds: [String]? = none
+    public var poll: CreateMembershipContentRequestPoll? = none
+}
+
+public struct CreateMembershipContentRequestPoll: Codable {
+    public var options: [String]
+    public var endsAt: String
+}
+
+public enum MembershipBenefit: String, Codable, CaseIterable {
+  case contentRead = "content_read"
+  case discussionWrite = "discussion_write"
+  case pollsVote = "polls_vote"
+  case mediaDownload = "media_download"
+}
+
+public struct MembershipCommunity: Codable, Identifiable {
+    public var id: String
+    public var ownerOxyUserId: String
+    public var slug: String
+    public var name: String
+    public var description: String
+    public var visibility: MembershipCommunityVisibility
+    public var status: MembershipCommunityState
+    public var createdAt: String
+    public var updatedAt: String
+}
+
+public struct MembershipContent: Codable, Identifiable {
+    public var title: String? = none // null on the wire
+    public var body: String
+    public var parentContentId: String? = none // null on the wire
+    public var media: [MembershipContentMedia]
+    public var poll: MembershipContentPoll? = none // null on the wire
+    public var id: String
+    public var communityId: String
+    public var authorOxyUserId: String
+    public var kind: MembershipContentKind
+    public var teaser: String? = none // null on the wire
+    public var requiredTierIds: [String]
+    public var createdAt: String
+}
+
+public struct MembershipContentMedia: Codable, Identifiable {
+    public var id: String
+    public var mime: String
+    public var size: Double
+}
+
+public struct MembershipContentPoll: Codable {
+    public var endsAt: String
+    public var options: [MembershipContentPollOptions]
+    public var selectedOptionId: String? = none // null on the wire
+}
+
+public struct MembershipContentPollOptions: Codable, Identifiable {
+    public var id: String
+    public var text: String
+    public var votes: Double
+}
+
+public struct MembershipLandingResponse: Codable {
+    public var community: MembershipCommunity
+    public var tiers: [MembershipTier]
+    public var membership: CommunityMembership? = none // null on the wire
+    public var canManage: Bool
+    public var viewerBenefits: [MembershipBenefit]
+    public var paidSubscriptionsAvailable: Bool
+}
+
+public struct MembershipTier: Codable, Identifiable {
+    public var id: String
+    public var communityId: String
+    public var name: String
+    public var description: String
+    public var kind: MembershipTierKind
+    public var status: MembershipTierStatus
+    public var benefits: [MembershipBenefit]
+}
+
+public enum MembershipCommunityState: String, Codable, CaseIterable {
+  case draft
+  case paused
+  case closed
+  case active
+  case suspended
+}
+
+public struct CommunityMembership: Codable, Identifiable {
+    public var id: String
+    public var communityId: String
+    public var tierId: String
+    public var state: MembershipState
+    public var publicBadge: Bool
+    public var startedAt: String
+    public var accessEndsAt: String? = none // null on the wire
+    public var cancelledAt: String? = none // null on the wire
+}
+
+public enum MembershipState: String, Codable, CaseIterable {
+  case expired
+  case active
+  case gracePeriod = "grace_period"
+  case cancelled
+  case refunded
+  case revoked
+}
+
+public enum CreateMembershipContentRequestKind: String, Codable, CaseIterable {
+  case post
+  case article
+  case discussion
+  case poll
+}
+
+public enum MembershipCommunityVisibility: String, Codable, CaseIterable {
+  case publicCase = "public"
+  case unlisted
+}
+
+public enum MembershipContentKind: String, Codable, CaseIterable {
+  case post
+  case article
+  case discussion
+  case poll
+}
+
+public enum MembershipTierKind: String, Codable, CaseIterable {
+  case free
+  case paid
+}
+
+public enum MembershipTierStatus: String, Codable, CaseIterable {
+  case draft
+  case active
+  case retired
+}

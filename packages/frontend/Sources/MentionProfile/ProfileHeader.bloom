@@ -1,0 +1,176 @@
+// A person's profile header (`components/Profile/ProfileHeader.tsx`), as a pure view: the same file
+// on the web and on Android. The 90 avatar overlaps the banner on the left, cut out of it by a ring
+// in the surface fill, and it shrinks as the profile scrolls. The controls sit on the right: Edit
+// profile, Analytics, Settings and the "…" menu on the reader's own profile; on another's, the
+// follow and the "…" menu (#2325 moved the poke into that menu).
+//
+// The screen gives it values and actions, not hooks: whether the account is live, the follow
+// button (Mention's `FollowButton`) and the menu as views.
+
+/// The banner band's height (`PROFILE_BANNER_HEIGHT`).
+public let PROFILE_BANNER_HEIGHT = 170.0
+/// How far the summary rises into the banner: half the avatar (`PROFILE_AVATAR_OVERLAP`).
+public let PROFILE_AVATAR_OVERLAP = 45.0
+/// The ring that cuts the avatar out of the banner (`PROFILE_AVATAR_RING`).
+public let PROFILE_AVATAR_RING = 4.0
+/// The avatar's box, ring included.
+public let PROFILE_AVATAR_SIZE = 90.0
+/// How far the profile scrolls before the avatar is fully collapsed
+/// (`LAYOUT.HEADER_HEIGHT_EXPANDED`), and how small and how low it ends.
+public let PROFILE_AVATAR_COLLAPSE_DISTANCE = 120.0
+public let PROFILE_AVATAR_COLLAPSE_MIN_SCALE = 0.45
+public let PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y = 16.0
+
+/// Where the tab strip starts on a profile with a banner: the summary begins
+/// `PROFILE_AVATAR_OVERLAP` short of the banner's bottom edge (`profileTabsOffset`).
+public func profileTabsOffset(_ summaryHeight: Double) -> Double {
+  PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP + summaryHeight
+}
+
+/// The avatar in its ring: the picture, or the account's initials disc without one, on the muted
+/// fill, 90 across with the ring in the surface fill.
+struct ProfileAvatarDisc: View {
+  var avatarUri: String? = none
+  /// The initials disc's name when there is no picture.
+  var name: String = ""
+
+  var body: some View {
+    ZStack {
+      if let uri = avatarUri {
+        Image(uri)
+        .contentFit(.cover)
+        .frame(
+          width: PROFILE_AVATAR_SIZE - PROFILE_AVATAR_RING * 2,
+          height: PROFILE_AVATAR_SIZE - PROFILE_AVATAR_RING * 2,
+        )
+        .background(.mutedFill)
+        .corner(.full)
+      } else {
+        Avatar("", { name: name })
+        .frame(
+          width: PROFILE_AVATAR_SIZE - PROFILE_AVATAR_RING * 2,
+          height: PROFILE_AVATAR_SIZE - PROFILE_AVATAR_RING * 2,
+        )
+        .corner(.full)
+      }
+    }
+    .frame(width: PROFILE_AVATAR_SIZE, height: PROFILE_AVATAR_SIZE)
+    .background(.surfaceFill)
+    .corner(.full)
+  }
+}
+
+/// The avatar in its ring (`ProfileAvatarDisc`). A press opens it (ZoomableAvatar's gallery); with
+/// none (signed out) it takes no press and is drawn as it is, never faded as a disabled control.
+public struct ProfileAvatar: View {
+  var avatarUri: String? = none
+  /// The initials disc's name when there is no picture.
+  var name: String = ""
+  var onPress: (() -> Void)? = none
+
+  var body: some View {
+    if let open = onPress {
+      ProfileAvatarDisc(avatarUri: avatarUri, name: name).onPress { open() }
+    } else {
+      ProfileAvatarDisc(avatarUri: avatarUri, name: name)
+    }
+  }
+}
+
+/// The header row: the avatar at the start, the controls at the end, their bottoms aligned.
+public struct ProfileHeader: View {
+  var avatarUri: String? = none
+  var name: String = ""
+  /// The profile is the reader's (`isOwnProfile`).
+  let isOwnProfile: Bool
+  /// The reader is looking at it as themselves (`currentUsername == username`): the owner's
+  /// controls. Own but not self (an account the reader operates) draws no controls.
+  var isSelf: Bool = false
+  /// There is an account to act on (`profileId`).
+  var hasAccount: Bool = true
+  var onEditProfile: () -> Void = {}
+  var onInsights: () -> Void = {}
+  var onSettings: () -> Void = {}
+  var onAvatarPress: (() -> Void)? = none
+  /// The follow button (`FollowButtonComponent`).
+  var followButton: View? = none
+  /// The "…" button with the profile's menu (`moreAction`): last in the owner's group, after the
+  /// follow on another's profile.
+  var moreMenu: View? = none
+  /// Another's profile: the host's own controls for `account` in place of the follow (the web's,
+  /// drawn with the reader's session); the menu follows them.
+  var controls: ((ProfileUser) -> View)? = none
+  var account: ProfileUser? = none
+  /// The live presence dot at the avatar's corner (`PresenceIndicator`), another's profile only.
+  var presence: View? = none
+  /// While the account is live, its live avatar (`LiveAvatar`, 90 with its ring) in place of the
+  /// picture, collapsing the same way.
+  var liveAvatar: View? = none
+
+  var body: some View {
+    HStack(alignment: .bottom) {
+      ZStack {
+        if let live = liveAvatar {
+          VStack { live }
+          .frame(width: PROFILE_AVATAR_SIZE, height: PROFILE_AVATAR_SIZE)
+          .background(.mutedFill)
+          .border(.surfaceFill, "4")
+          .corner(.full)
+          .scrollLinked(
+            over: 0...PROFILE_AVATAR_COLLAPSE_DISTANCE,
+            scale: PROFILE_AVATAR_COLLAPSE_MIN_SCALE,
+            y: PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y,
+          )
+        } else {
+          ProfileAvatar(avatarUri: avatarUri, name: name, onPress: onAvatarPress)
+          .scrollLinked(
+            over: 0...PROFILE_AVATAR_COLLAPSE_DISTANCE,
+            scale: PROFILE_AVATAR_COLLAPSE_MIN_SCALE,
+            y: PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y,
+          )
+        }
+        if !isOwnProfile && hasAccount {
+          if let dot = presence { VStack { dot }.padding(.bottom, .xs).padding(.trailing, .xs) }
+        }
+      }
+      .alignment(.bottomTrailing)
+      VStack {
+        if isOwnProfile && isSelf {
+          HStack(alignment: .center, spacing: .sm) {
+            Button(String(localized: "profile.editProfile", defaultValue: "Edit Profile"))
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { onEditProfile() }
+            ButtonGroup {
+              Button(Icon(.lineChart)).label("Analytics").onPress { onInsights() }
+              Button(Icon(.settings)).label("Settings").onPress { onSettings() }
+              if let more = moreMenu { more }
+            }
+            .testID("profile-owner-actions")
+          }
+          .wrap()
+          .justify(.end)
+          // The column's width, so `.end` reaches its edge: a stack's row is as wide as its content on
+          // Android (the "…" sat beside the avatar, 628 px left of React Native's).
+          .frame(width: .full)
+        } else {
+          HStack(alignment: .center, spacing: .sm) {
+            if let own = controls, let shown = account {
+              own(shown)
+            } else if hasAccount {
+              if let follow = followButton { follow }
+            }
+            if let more = moreMenu { more }
+          }
+          .wrap()
+          .justify(.end)
+          .frame(width: .full)
+        }
+      }
+      .grow()
+      .margin(.leading, .md)
+    }
+    .justify(.between)
+    .margin(.bottom, "6")
+  }
+}

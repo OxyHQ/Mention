@@ -1,13 +1,11 @@
-import { useRouter } from "@/lib/navigation/router"
-import { type Href } from "@/lib/navigation/router"
-
 /// Profile metadata component
 /// Displays location and join date
 public struct ProfileMeta: View {
   var location: String? = none
   var createdAt: String? = none
-  let aboutHref: Href?
-  let router = useRouter()
+  /// Open the about screen (`/@handle/about`, `/c/handle/about`): the caller's push. None draws no
+  /// chevron and no press.
+  var onAboutPress: (() -> Void)? = none
 
   let hasLocation = (location != none && !location.isEmpty)
   let hasJoinDate = (createdAt != none && !createdAt.isEmpty)
@@ -20,8 +18,6 @@ public struct ProfileMeta: View {
     ) ??
       "Invalid Date")
   }
-
-  func openAbout() { if let aboutHref = aboutHref { router.push(aboutHref) } }
 
   var body: some View {
     if !(!hasLocation && !hasJoinDate) {
@@ -37,14 +33,18 @@ public struct ProfileMeta: View {
           if !createdAt.isEmpty {
             HStack(alignment: .center) {
               Icon(.flower).size(.sm).foreground(.muted)
-              RawText(String(localized: "profile.joined"), " ", formatJoinDate(createdAt))
+              RawText(
+                String(localized: "profile.joined", defaultValue: "Joined"),
+                " ",
+                formatJoinDate(createdAt),
+              )
               .foreground(.muted)
               .font(.md)
-              if let aboutHref = aboutHref { Icon(.arrowRightS).size(.sm).foreground(.muted) }
+              if onAboutPress != none { Icon(.arrowRightS).size(.sm).foreground(.muted) }
             }
             .spacing(.xs)
-            .onPress(openAbout)
-            .disabled(aboutHref == none)
+            .onPress { if let open = onAboutPress { open() } }
+            .disabled(onAboutPress == none)
             .pressFade("70")
           }
         }

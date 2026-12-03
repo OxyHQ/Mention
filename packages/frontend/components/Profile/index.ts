@@ -24,7 +24,7 @@ export { ProfileTabBarRow } from './ProfileTabBarRow.bloom';
 export { ProfileHeader } from './ProfileHeader';
 export { ChannelHeader, ChannelActions } from './ChannelHeader.bloom';
 export { ProfileStats } from './ProfileStats';
-export { ProfileMeta } from './ProfileMeta.bloom';
+export { ProfileMeta } from '@/Sources/MentionProfile/ProfileMeta.bloom';
 export { ProfileCommunities } from './ProfileCommunities';
 export { ProfileTabs } from './ProfileTabs';
 export { ProfileWriters } from './ProfileWriters.bloom';
