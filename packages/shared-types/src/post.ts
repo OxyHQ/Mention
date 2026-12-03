@@ -1132,6 +1132,7 @@ export const PLUS_POST_EDIT_MINUTES = 24 * 60;
 
 /** Capabilities of the currently authenticated viewer when enforcement is active. */
 export interface MentionPlusFeatures {
+  goldCheckEnabled?: boolean;
   accountId: string | null;
   enforced: boolean;
   hasPlus: boolean;

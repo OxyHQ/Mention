@@ -143,13 +143,9 @@ describe('the behaviour switches a deploy renders', () => {
     },
   );
 
-  it('renders both Mention Plus switches', () => {
-    expect(release).toEqual(
-      expect.arrayContaining([
-        'MENTION_INSIGHTS_PLUS_REQUIRED',
-        'MENTION_GOLD_REPUTATION_CHECK_ENABLED',
-      ]),
-    );
+  it('only renders the gold reputation check rollout switch for Mention Plus', () => {
+    expect(release).toContain('MENTION_GOLD_REPUTATION_CHECK_ENABLED');
+    expect(release).not.toContain('MENTION_INSIGHTS_PLUS_REQUIRED');
   });
 
   // A switch bound ahead of the code that reads it has no schema to agree with

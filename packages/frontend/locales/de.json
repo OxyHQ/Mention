@@ -363,8 +363,7 @@
     "benefitEdit": "Beiträge bis zu 24 Stunden lang bearbeiten",
     "freeBenefitEdit": "Beiträge bis zu 30 Minuten lang bearbeiten",
     "benefitVideo": "Videos mit bis zu 20 Minuten Länge und 1080p hochladen",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Erweiterte Beitrags- und Zielgruppenstatistiken"
   },
   "compose": {
     "hashtagSuggestions": "Hashtag-Vorschläge",

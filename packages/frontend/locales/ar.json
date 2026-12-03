@@ -363,8 +363,7 @@
     "benefitEdit": "تعديل المنشورات خلال 24 ساعة",
     "freeBenefitEdit": "تعديل المنشورات خلال 30 دقيقة",
     "benefitVideo": "رفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "إحصاءات متقدمة للمنشورات والجمهور"
   },
   "compose": {
     "hashtagSuggestions": "اقتراحات الوسوم",

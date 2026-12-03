@@ -363,8 +363,7 @@
     "benefitEdit": "投稿を作成から24時間以内に編集",
     "freeBenefitEdit": "投稿を作成から30分以内に編集",
     "benefitVideo": "最長20分、最大1080pの動画をアップロード",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "投稿とオーディエンスの詳細な分析"
   },
   "compose": {
     "hashtagSuggestions": "ハッシュタグの候補",

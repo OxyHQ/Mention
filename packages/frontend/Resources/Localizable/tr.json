@@ -296,8 +296,7 @@
   "plus.benefitEdit": "Gönderileri 24 saat içinde düzenle",
   "plus.freeBenefitEdit": "Gönderileri 30 dakika içinde düzenle",
   "plus.benefitVideo": "20 dakikaya ve 1080p’ye kadar video yükle",
-  "plus.benefitMono": "Monochrome theme",
-  "plus.benefitMonoDescription": "Personalize Mention with the Mono theme.",
+  "plus.benefitInsights": "Gönderiler ve kitle için gelişmiş istatistikler",
   "compose.hashtagSuggestions": "Etiket önerileri",
   "compose.hashtagPosts": {
     "one": "{count} gönderi",

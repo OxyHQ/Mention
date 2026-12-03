@@ -363,8 +363,7 @@
     "benefitEdit": "Gönderileri 24 saat içinde düzenle",
     "freeBenefitEdit": "Gönderileri 30 dakika içinde düzenle",
     "benefitVideo": "20 dakikaya ve 1080p’ye kadar video yükle",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Gönderiler ve kitle için gelişmiş istatistikler"
   },
   "compose": {
     "hashtagSuggestions": "Etiket önerileri",

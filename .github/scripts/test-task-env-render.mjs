@@ -44,7 +44,6 @@ const OPTIONAL_SAMPLES = {
 const SWITCH_SAMPLES = {
   FEDERATION_ORIGIN_TOTALS_DISPLAY: 'on',
   QUALITY_ACCOUNT_REVIEW: 'false',
-  MENTION_INSIGHTS_PLUS_REQUIRED: 'true',
   MENTION_GOLD_REPUTATION_CHECK_ENABLED: 'true',
 };
 
@@ -93,6 +92,7 @@ const LIVE = {
         { name: 'BOOST_ENABLED', value: 'false' },
         { name: 'BOOST_LABEL_ENABLED', value: 'true' },
         { name: 'KEPT_TASK_ENV', value: 'keep-me' },
+        { name: 'MENTION_INSIGHTS_PLUS_REQUIRED', value: 'false' },
       ],
       secrets: [],
     },
@@ -211,11 +211,7 @@ for (const workflow of ['deploy-aws.yml', 'deploy-backend-config.yml']) {
     for (const name of ['BOOST_ENABLED', 'BOOST_LABEL_ENABLED']) {
       assert.equal(values[name], undefined, `${context}: ${name} must be removed`);
     }
-    assert.equal(
-      values.MENTION_INSIGHTS_PLUS_REQUIRED,
-      vars.MENTION_INSIGHTS_PLUS_REQUIRED ?? 'false',
-      `${context}: Plus insights enforcement must default to false`,
-    );
+    assert.equal(values.MENTION_INSIGHTS_PLUS_REQUIRED, undefined);
     assert.equal(
       values.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
       vars.MENTION_GOLD_REPUTATION_CHECK_ENABLED ?? 'false',

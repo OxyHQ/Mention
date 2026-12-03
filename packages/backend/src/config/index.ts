@@ -755,7 +755,6 @@ const environmentSchema = z
       emptyAsUndefined,
       httpOrigin.default('https://mcp.mention.earth'),
     ),
-    MENTION_INSIGHTS_PLUS_REQUIRED: booleanFromEnv(false),
     BOOST_PEABLE_MERCHANT_ID: trimmedOptionalString,
     BOOST_PEABLE_WEBHOOK_SECRET: trimmedOptionalString,
     BOOST_PEABLE_MODE: z.preprocess(emptyAsUndefined, z.enum(['test', 'live']).optional()),
@@ -1385,7 +1384,7 @@ export const config = {
     termsVersion: environment.BOOST_TERMS_VERSION,
   }),
   insights: {
-    plusRequired: environment.MENTION_INSIGHTS_PLUS_REQUIRED,
+    plusRequired: true,
     officialAccountIds: new Set(environment.MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS?.split(',')),
   },
   runtime: {

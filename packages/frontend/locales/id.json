@@ -363,8 +363,7 @@
     "benefitEdit": "Edit postingan dalam 24 jam",
     "freeBenefitEdit": "Edit postingan dalam 30 menit",
     "benefitVideo": "Unggah video hingga 20 menit dan 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Statistik lanjutan untuk postingan dan audiens"
   },
   "compose": {
     "hashtagSuggestions": "Saran tagar",

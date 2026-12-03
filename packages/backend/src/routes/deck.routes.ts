@@ -7,29 +7,17 @@ import {
   saveDeckWorkspace,
 } from '../services/communities/deck/deckWorkspaceService';
 import { deckWorkspaceUpdateSchema } from '../services/communities/deck/deckWorkspaceValidation';
-import {
-  canUseMentionPlus,
-  mentionPlusEnforced,
-  readMentionPlusForRequest,
-} from '../services/accounts/mentionPlusFeatures';
 
 const premiumColors = new Set<string>(
   USER_PROFILE_COLORS.filter(({ gate }) => gate === 'premium').map(({ name }) => name),
 );
 
-async function applyThemeAccess<T extends DeckWorkspaceState | null>(
-  req: OxyAuthRequest,
-  state: T,
-  forWrite = false,
-): Promise<T> {
-  if (!state || !mentionPlusEnforced()) return state;
+function removePremiumPresets<T extends DeckWorkspaceState | null>(state: T): T {
+  if (!state) return state;
   const premiumPanels = Object.entries(state.panels).filter(([, panel]) =>
     premiumColors.has(panel.colorPreset ?? ''),
   );
   if (premiumPanels.length === 0) return state;
-  // A grant outage must never erase a subscriber's stored color selection.
-  const canUse = forWrite ? await readMentionPlusForRequest(req) : await canUseMentionPlus(req);
-  if (canUse) return state;
   const panels = { ...state.panels };
   for (const [id, { colorPreset: _premiumColor, ...panel }] of premiumPanels) panels[id] = panel;
   return { ...state, panels };
@@ -43,7 +31,7 @@ router.use((_req, res, next) => {
 });
 router.get('/', async (req: OxyAuthRequest, res) => {
   const workspace = await loadDeckWorkspace(getRequiredOxyUserId(req));
-  res.json({ ...workspace, state: await applyThemeAccess(req, workspace.state) });
+  res.json({ ...workspace, state: removePremiumPresets(workspace.state) });
 });
 router.put('/', async (req: OxyAuthRequest, res) => {
   if (Buffer.byteLength(JSON.stringify(req.body) ?? '', 'utf8') > DECK_LIMITS.payloadBytes) {
@@ -55,14 +43,14 @@ router.put('/', async (req: OxyAuthRequest, res) => {
     res.status(400).json({ error: 'Invalid Deck workspace', issues: parsed.error.issues });
     return;
   }
-  const state = await applyThemeAccess(req, parsed.data.state, true);
+  const state = removePremiumPresets(parsed.data.state);
   const { saved, workspace } = await saveDeckWorkspace(getRequiredOxyUserId(req), {
     ...parsed.data,
     state,
   });
   res.status(saved ? 200 : 409).json({
     ...workspace,
-    state: saved ? workspace.state : await applyThemeAccess(req, workspace.state),
+    state: saved ? workspace.state : removePremiumPresets(workspace.state),
   });
 });
 export default router;

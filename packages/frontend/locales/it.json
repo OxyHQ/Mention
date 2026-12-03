@@ -363,8 +363,7 @@
     "benefitEdit": "Modifica i post entro 24 ore",
     "freeBenefitEdit": "Modifica i post entro 30 minuti",
     "benefitVideo": "Carica video fino a 20 minuti e 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Statistiche avanzate su post e pubblico"
   },
   "compose": {
     "hashtagSuggestions": "Hashtag suggeriti",
