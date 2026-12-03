@@ -696,9 +696,11 @@ describe('a view is not a relationship', () => {
     expect((await loadUserBehavior(VIEWER))?.preferredAuthors).toEqual([]);
 
     await userPreferenceService.recordInteraction(VIEWER, post.id, 'like');
-    expect((await loadUserBehavior(VIEWER))?.preferredAuthors).toEqual([
-      expect.objectContaining({ authorId: author('viewed'), weight: 0.01 }),
-    ]);
+    const preferred = (await loadUserBehavior(VIEWER))?.preferredAuthors ?? [];
+    expect(preferred).toEqual([expect.objectContaining({ authorId: author('viewed') })]);
+    // The weight is accumulated in floating point (0.009999999996 has been seen),
+    // so compare it to 0.01 within a tolerance rather than exactly.
+    expect(preferred[0]?.weight).toBeCloseTo(0.01, 9);
   });
 
   it('keeps a stored zero-weight entry out of the affinity lane and the gate bypass', async () => {
