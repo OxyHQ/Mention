@@ -35,7 +35,7 @@ in each `metadata` for audit.
   internal note below.
 - **Second attributed line**: the International Criminal Court's arrest warrant,
   the body's second sentence verbatim, linked to the ICC press release of 21 Nov
-  2024 and labelled «Orden de la CPI (nov. 2024)» / "ICC warrant (Nov. 2024)".
+  2024 and labelled «Orden de la CPI (nov. 2024)» / "ICC order (Nov. 2024)".
 - **Sources**: eight links, served and not shown, https only (Israel's position
   was `http://` in Legal's file). Legal supplied the labels in Spanish only, so
   both languages carry them as written.

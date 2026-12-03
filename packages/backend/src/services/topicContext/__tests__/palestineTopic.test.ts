@@ -236,7 +236,7 @@ describe('the published Palestine topic', () => {
       [
         'en',
         ['UN Independent International Commission of Inquiry', 'UN report (Sept. 2025)'],
-        ['International Criminal Court', 'ICC warrant (Nov. 2024)'],
+        ['International Criminal Court', 'ICC order (Nov. 2024)'],
       ],
     ] as const) {
       const { topics } = await everythingServed(api, locale);
