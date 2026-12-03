@@ -31,6 +31,11 @@ import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import { toElement } from '@oxy.so/bloom-language/core';
 import { canUseDeckColor } from '@/lib/colorEntitlement';
 import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
+import { DeckAddPanel as DeckAddPanelView } from './DeckAddPanel.bloom';
+
+export function DeckAddPanel() {
+  return toElement(DeckAddPanelView());
+}
 
 /** Column actions compose into the current screen header through Bloom. */
 export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
