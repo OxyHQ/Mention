@@ -10,7 +10,7 @@
       "packages/*"
     ],
     "catalog": {
-      "@oxy.so/bloom": "24.3.0",
+      "@oxy.so/bloom": "24.4.0",
       "@oxy.so/bloom-data": "0.5.0",
       "@oxy.so/contracts": "7.16.0",
       "@oxy.so/core": "7.74.0",
@@ -179,7 +179,6 @@
     "react-native@0.88.1": "patches/react-native@0.88.1.patch",
     "react-native-gesture-handler@3.4.0": "patches/react-native-gesture-handler@3.4.0.patch",
     "expo-video@58.0.13": "patches/expo-video@58.0.13.patch",
-    "expo-router@58.0.30": "patches/expo-router@58.0.30.patch",
-    "@oxy.so/bloom@24.1.0": "patches/@oxy.so%2Fbloom@24.1.0.patch"
+    "expo-router@58.0.30": "patches/expo-router@58.0.30.patch"
   }
 }

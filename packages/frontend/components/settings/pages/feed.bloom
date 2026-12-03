@@ -191,7 +191,7 @@ public struct FeedSettingsScreen: View {
                 }
                 .bounds(0.5, 1)
                 .step(0.01)
-                .valueFormat { v in v.toFixed(2) }
+                .valueFormat { v: Float in v.formatted(fractionDigits: 2) }
                 RawText(t("settings.feed.diversity.sameAuthorPenaltyDesc"))
                 .font("xs")
                 .leading("16px")
@@ -217,7 +217,7 @@ public struct FeedSettingsScreen: View {
                 }
                 .bounds(0.5, 1)
                 .step(0.01)
-                .valueFormat { v in v.toFixed(2) }
+                .valueFormat { v: Float in v.formatted(fractionDigits: 2) }
                 RawText(t("settings.feed.diversity.sameTopicPenaltyDesc"))
                 .font("xs")
                 .leading("16px")
