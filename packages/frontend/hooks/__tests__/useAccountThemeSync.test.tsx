@@ -1,5 +1,5 @@
 import TestRenderer, { act } from 'react-test-renderer';
-import { useAccountThemeSync } from '../useAccountTheme';
+import { markPresetSelection, useAccountThemeSync } from '../useAccountTheme';
 
 /**
  * Mention's preset rules on top of the SDK's account theme: the account colour is
@@ -91,8 +91,9 @@ describe('while the permission read is pending', () => {
 
   it('never restores over a newer selection', () => {
     render();
-    mockColorPreset = 'blue';
+    mockColorPreset = 'teal';
     rerender();
+    markPresetSelection();
     mockAuth = { ...mockAuth, canUsePrivateApi: true };
     rerender();
     expect(mockSetColorPreset).not.toHaveBeenCalledWith('oxy');

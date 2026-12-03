@@ -3,6 +3,13 @@ import { useAccountTheme, useAuth } from '@oxy.so/services/ui/client';
 import { useBloomTheme, APP_COLOR_PRESETS, type AppColorName } from '@oxy.so/bloom/theme';
 import { APP_DEFAULT_COLOR_PRESET, isColorEntitled } from '@/lib/colorEntitlement';
 
+let presetSelectionEpoch = 0;
+
+/** An explicit picker action supersedes a saved handle color held during auth startup. */
+export function markPresetSelection(): void {
+  presetSelectionEpoch += 1;
+}
+
 function isAppColorName(value: string): value is AppColorName {
   return Object.hasOwn(APP_COLOR_PRESETS, value);
 }
@@ -28,17 +35,23 @@ export function useAccountThemeSync(): void {
   //
   // Keep a handle-owned color through auth startup for the same account. If the
   // account changes or the viewer chooses a different color, clear the fallback.
-  const withheld = useRef<{ userId: string; preset: AppColorName } | null>(null);
+  const withheld = useRef<{ userId: string; preset: AppColorName; epoch: number } | null>(null);
   useEffect(() => {
     if (!isColorEntitled(colorPreset, { username })) {
       withheld.current =
-        user?.id && isAppColorName(colorPreset) ? { userId: user.id, preset: colorPreset } : null;
+        user?.id && isAppColorName(colorPreset)
+          ? { userId: user.id, preset: colorPreset, epoch: presetSelectionEpoch }
+          : null;
       setColorPreset(APP_DEFAULT_COLOR_PRESET);
       return;
     }
     const held = withheld.current;
     if (!held) return;
-    if (held.userId !== user?.id || colorPreset !== APP_DEFAULT_COLOR_PRESET) {
+    if (
+      held.userId !== user?.id ||
+      held.epoch !== presetSelectionEpoch ||
+      colorPreset !== APP_DEFAULT_COLOR_PRESET
+    ) {
       withheld.current = null;
       return;
     }
