@@ -211,6 +211,8 @@
   "plus.payment.loading": "Cargando suscripción…",
   "plus.payment.unavailable": "Estamos preparando las suscripciones de Mention Plus. Podrás pagar con Peable desde aquí.",
   "plus.payment.failed": "No pudimos confirmar el estado del pago. Inténtalo de nuevo para recuperar el mismo pago.",
+  "plus.payment.rateLimited": "Hay mucha actividad en los pagos ahora mismo. Espera un momento y continúa de nuevo para reintentar el mismo pago.",
+  "plus.payment.providerUnavailable": "El proveedor de pagos no está disponible temporalmente. Inténtalo de nuevo en unos instantes para continuar con el mismo pago.",
   "plus.payment.pending": "El pago está pendiente. Cerrar esta ventana no cancela un pago ya autorizado.",
   "plus.payment.fulfilled": "Oxy ha confirmado esta suscripción. Tu cuenta de Oxy gestiona el acceso.",
   "plus.payment.closed": "Este pago se ha cerrado. Cierra esta ventana y vuelve a suscribirte para iniciar otro.",
