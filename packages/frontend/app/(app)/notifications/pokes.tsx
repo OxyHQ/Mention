@@ -1,4 +1,4 @@
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { useState, useCallback } from 'react';
 import { View, StyleSheet, RefreshControl, TouchableOpacity } from 'react-native';
@@ -200,7 +200,7 @@ export default function PokesScreen() {
     }
 
     if (isLoading && !refreshing) {
-      return <ListSkeleton />;
+      return toElement(ListSkeleton());
     }
 
     if (errorReceived) {

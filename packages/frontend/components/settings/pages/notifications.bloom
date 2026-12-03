@@ -1,4 +1,3 @@
-import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { useSettingsRouter as useRouter } from "@/context/MentionSettingsContext"
 import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
 import { toast } from "@oxy.so/bloom/toast"

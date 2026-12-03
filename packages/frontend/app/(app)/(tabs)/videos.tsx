@@ -1,5 +1,5 @@
 import { clamp } from '@oxy.so/utils/text';
-import { VideoSkeleton } from '@/components/loading/ContentSkeleton';
+import { VideoSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import type { TFunction } from 'i18next';
 import { useRoute } from 'expo-router';
@@ -1160,20 +1160,18 @@ function VideoStatus({
       style={isLoading ? undefined : { padding: 24, paddingBottom: bottomInset + 24 }}
       testID="videos-status"
     >
-      {isLoading ? (
-        <VideoSkeleton />
-      ) : (
-        toElement(
-          EmptyState({
-            title: t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet'),
-            subtitle: t(
-              hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description',
-            ),
-            illustration: hasLoadError ? 'unavailable' : 'media',
-            action: { label: t('common.retry'), onPress: onRetry },
-          }),
-        )
-      )}
+      {isLoading
+        ? toElement(VideoSkeleton())
+        : toElement(
+            EmptyState({
+              title: t(hasLoadError ? 'videos.load_failed' : 'videos.no_video_posts_yet'),
+              subtitle: t(
+                hasLoadError ? 'videos.load_failed_description' : 'videos.empty_description',
+              ),
+              illustration: hasLoadError ? 'unavailable' : 'media',
+              action: { label: t('common.retry'), onPress: onRetry },
+            }),
+          )}
     </View>
   );
 }

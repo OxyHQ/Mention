@@ -1,0 +1,888 @@
+{
+  "FeedSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "feed-skeleton"
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "48%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "94%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "82%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "48%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "94%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "68%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "48%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "94%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "82%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "48%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "94%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "68%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "48%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "94%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "82%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    }
+  ],
+  "FeedSkeleton count 3": [
+    {
+      "kind": "Region",
+      "testID": "feed-skeleton"
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "48%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "94%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "82%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "48%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "94%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "68%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "48%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "94%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "82%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    },
+    {
+      "kind": "Circle",
+      "size": 18
+    }
+  ],
+  "ListSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "list-skeleton"
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "80%",
+      "height": 12,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "80%",
+      "height": 12,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "80%",
+      "height": 12,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "80%",
+      "height": 12,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "80%",
+      "height": 12,
+      "borderRadius": 6
+    }
+  ],
+  "FormSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "form-skeleton"
+    },
+    {
+      "kind": "Box",
+      "width": "34%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 44,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "34%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 96,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "34%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 44,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "34%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 44,
+      "borderRadius": 12
+    }
+  ],
+  "SettingsSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "settings-skeleton"
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 15,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "85%",
+      "height": 12,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": 40,
+      "height": 24,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 15,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "85%",
+      "height": 12,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": 40,
+      "height": 24,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 15,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "85%",
+      "height": 12,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": 40,
+      "height": 24,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 15,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "85%",
+      "height": 12,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": 40,
+      "height": 24,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "55%",
+      "height": 15,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "85%",
+      "height": 12,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": 40,
+      "height": 24,
+      "borderRadius": 12
+    }
+  ],
+  "PollSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "poll-skeleton"
+    },
+    {
+      "kind": "Box",
+      "width": "80%",
+      "height": 18,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 40,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 40,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 40,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "35%",
+      "height": 12,
+      "borderRadius": 6
+    }
+  ],
+  "DetailSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "detail-skeleton"
+    },
+    {
+      "kind": "Box",
+      "width": "75%",
+      "height": 28,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "45%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 180,
+      "borderRadius": 16
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "65%",
+      "height": 14,
+      "borderRadius": 6
+    }
+  ],
+  "MediaGridSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "media-grid-skeleton"
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "borderRadius": 0,
+      "aspectRatio": 1
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "borderRadius": 0,
+      "aspectRatio": 1
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "borderRadius": 0,
+      "aspectRatio": 1
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "borderRadius": 0,
+      "aspectRatio": 1
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "borderRadius": 0,
+      "aspectRatio": 1
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "borderRadius": 0,
+      "aspectRatio": 1
+    }
+  ],
+  "InsightsSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "insights-skeleton"
+    },
+    {
+      "kind": "Box",
+      "width": 220,
+      "height": 36,
+      "borderRadius": 18
+    },
+    {
+      "kind": "Box",
+      "width": "45%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "35%",
+      "height": 36,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 160,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 28,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 28,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "45%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "35%",
+      "height": 36,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 160,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 28,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 28,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "45%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "35%",
+      "height": 36,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 160,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 28,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 28,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "45%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "35%",
+      "height": 36,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "height": 160,
+      "borderRadius": 12
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 28,
+      "borderRadius": 8
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 28,
+      "borderRadius": 8
+    }
+  ],
+  "VideoSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "video-skeleton"
+    },
+    {
+      "kind": "Circle",
+      "size": 40
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 16,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "85%",
+      "height": 14,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "65%",
+      "height": 14,
+      "borderRadius": 6
+    }
+  ],
+  "WatchVideoSkeleton": [
+    {
+      "kind": "Region",
+      "testID": "watch-video-skeleton"
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "borderRadius": 16,
+      "aspectRatio": 1.7777777777777777
+    },
+    {
+      "kind": "Box",
+      "width": "76%",
+      "height": 22,
+      "borderRadius": 6
+    },
+    {
+      "kind": "Box",
+      "width": "40%",
+      "height": 13,
+      "borderRadius": 5
+    },
+    {
+      "kind": "Box",
+      "width": "88%",
+      "height": 13,
+      "borderRadius": 5
+    }
+  ],
+  "WatchVideoSkeleton without details": [
+    {
+      "kind": "Region",
+      "testID": "watch-video-skeleton"
+    },
+    {
+      "kind": "Box",
+      "width": "100%",
+      "borderRadius": 16,
+      "aspectRatio": 1.7777777777777777
+    }
+  ]
+}

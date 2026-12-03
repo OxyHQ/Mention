@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -85,7 +85,7 @@ const PlaceSearchDialog = memo(function PlaceSearchDialog({
       </Text>
     );
   } else if (isFetching && places.length === 0) {
-    body = <ListSkeleton count={2} />;
+    body = toElement(ListSkeleton({ count: 2 }));
   } else if (places.length === 0) {
     body = toElement(
       EmptyState({ compact: true, illustration: 'search', title: t('jobs.create.noMatches') }),

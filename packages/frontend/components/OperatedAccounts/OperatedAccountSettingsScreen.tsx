@@ -1,6 +1,6 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { StorefrontSettings } from '@/components/Commerce/StorefrontSettings';
-import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { type ReactNode, useCallback, useMemo } from 'react';
 import { Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
@@ -108,7 +108,7 @@ export function OperatedAccountSettingsScreen({
       }),
     );
   } else if (!readsReady || accountsPending) {
-    body = <FormSkeleton />;
+    body = toElement(FormSkeleton());
   } else if (!node) {
     body = toElement(EmptyState({ title: copy.operatorOnly, illustration: 'privacy' }));
   } else {

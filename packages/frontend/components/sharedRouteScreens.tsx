@@ -1,6 +1,10 @@
 import { preloadInputGroup } from '@/components/common/inputGroupLoader';
 import { preloadTagField } from '@/components/common/tagFieldLoader';
-import { DetailSkeleton, FormSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
+import {
+  DetailSkeleton,
+  FormSkeleton,
+  ListSkeleton,
+} from '@/components/loading/ContentSkeleton.bloom';
 import { lazy, Suspense, type ComponentProps } from 'react';
 import type { ProfileShopProps } from './Commerce/ProfileShop';
 import type { OperatedAccountSettingsScreenProps } from './OperatedAccounts/OperatedAccountSettingsScreen';
@@ -78,7 +82,7 @@ const NewUsersTab = lazy(() =>
 /** `/@<handle>/about` and `/c/<handle>/about`. */
 export function LazyAccountInfoScreen(props: ComponentProps<typeof AccountInfoScreen>) {
   return (
-    <Suspense fallback={<DetailSkeleton />}>
+    <Suspense fallback={toElement(DetailSkeleton())}>
       <AccountInfoScreen {...props} />
     </Suspense>
   );
@@ -87,7 +91,7 @@ export function LazyAccountInfoScreen(props: ComponentProps<typeof AccountInfoSc
 /** `/@<handle>/connections` and its four aliases (followers, following, ...). */
 export function LazyConnectionsScreen() {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={toElement(ListSkeleton())}>
       <ConnectionsScreen />
     </Suspense>
   );
@@ -96,7 +100,7 @@ export function LazyConnectionsScreen() {
 /** `/channels` and `/communities`. */
 export function LazyOperatedAccountsScreen(props: OperatedAccountsScreenProps) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={toElement(ListSkeleton())}>
       <OperatedAccountsScreen {...props} />
     </Suspense>
   );
@@ -105,7 +109,7 @@ export function LazyOperatedAccountsScreen(props: OperatedAccountsScreenProps) {
 /** `/c/<handle>/settings` and `/@<handle>/settings`. */
 export function LazyOperatedAccountSettingsScreen(props: OperatedAccountSettingsScreenProps) {
   return (
-    <Suspense fallback={<FormSkeleton />}>
+    <Suspense fallback={toElement(FormSkeleton())}>
       <OperatedAccountSettingsScreen {...props} />
     </Suspense>
   );
@@ -114,7 +118,7 @@ export function LazyOperatedAccountSettingsScreen(props: OperatedAccountSettings
 /** A person's Shop tab (`ProfileTabs`) and `/c/<handle>/shop`. */
 export function LazyProfileShop(props: ProfileShopProps) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={toElement(ListSkeleton())}>
       <ProfileShop {...props} />
     </Suspense>
   );
@@ -123,7 +127,7 @@ export function LazyProfileShop(props: ProfileShopProps) {
 /** `/jobs/create` and `/jobs/<id>/edit`; their state lives in `Jobs/jobForm.ts`. */
 export function LazyJobFormFields(props: ComponentProps<typeof JobFormFields>) {
   return (
-    <Suspense fallback={<FormSkeleton />}>
+    <Suspense fallback={toElement(FormSkeleton())}>
       <JobFormFields {...props} />
     </Suspense>
   );
@@ -132,7 +136,7 @@ export function LazyJobFormFields(props: ComponentProps<typeof JobFormFields>) {
 /** `/explore/who-to-follow` and `/welcome`. */
 export function LazyWhoToFollowTab(props: WhoToFollowTabProps) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={toElement(ListSkeleton())}>
       <WhoToFollowTab {...props} />
     </Suspense>
   );
@@ -141,7 +145,7 @@ export function LazyWhoToFollowTab(props: WhoToFollowTabProps) {
 /** `/explore/who-to-follow/new`. */
 export function LazyNewUsersTab() {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={toElement(ListSkeleton())}>
       <NewUsersTab />
     </Suspense>
   );

@@ -1,5 +1,4 @@
 import { EmptyState } from "@/components/common/EmptyState"
-import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
 import { default as i18n } from "@/lib/i18n"
 import { confirmDialog } from "@/utils/alerts"
 import { formatScheduledLabel } from "@/utils/dateUtils"

@@ -1,6 +1,6 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
-import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
+import { DetailSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { Suspense, lazy, useCallback, useEffect, useRef } from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
@@ -182,9 +182,7 @@ export default function JobDetailScreen() {
   if (jobQuery.isLoading) {
     return (
       <Screen header={header}>
-        <ScreenScrollView>
-          <DetailSkeleton />
-        </ScreenScrollView>
+        <ScreenScrollView>{toElement(DetailSkeleton())}</ScreenScrollView>
       </Screen>
     );
   }

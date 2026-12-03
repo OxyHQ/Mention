@@ -1,4 +1,3 @@
-import { DetailSkeleton } from "@/components/loading/ContentSkeleton"
 import { useSupervisionState } from "@/hooks/useSupervisionState"
 import { useTranslation } from "react-i18next"
 

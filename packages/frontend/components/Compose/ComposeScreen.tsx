@@ -5,7 +5,7 @@ import { consumeReplyComposerHandoff } from '@/utils/replyComposerHandoff';
 import type { CommerceReference } from '@mention/shared-types/commerce';
 import { commerceReferenceKey, readCommerceReferences } from '@/utils/commerceReferences';
 import { CommerceCard } from '@/components/Post/Attachments/CommerceCard';
-import { FeedSkeleton, FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton, FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { homiioCaseFromText } from '@mention/shared-types/homiio';
@@ -3509,7 +3509,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
               {replyToPostId &&
                 (replyLoading ? (
                   <View style={styles.replyPreviewLoading}>
-                    <FeedSkeleton count={1} />
+                    {toElement(FeedSkeleton({ count: 1 }))}
                   </View>
                 ) : replyToPost ? (
                   <View className="border-b border-border">
@@ -4750,11 +4750,7 @@ const ComposeScreen = ({ presentation = 'pushed' }: ComposeScreenProps) => {
   const { isAuthResolved, canUsePrivateApi, isPrivateApiPending } = useAuth();
 
   if (!isAuthResolved || isPrivateApiPending) {
-    return (
-      <View className="flex-1 bg-card pt-safe">
-        <FormSkeleton />
-      </View>
-    );
+    return <View className="flex-1 bg-card pt-safe">{toElement(FormSkeleton())}</View>;
   }
 
   if (!canUsePrivateApi) {

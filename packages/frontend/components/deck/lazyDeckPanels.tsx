@@ -2,7 +2,8 @@ import { lazy, Suspense } from 'react';
 import { ErrorBoundary } from '@oxy.so/bloom/error-boundary';
 import { Screen } from '@oxy.so/bloom/screen';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
-import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
+import { FeedSkeleton } from '@/components/loading/ContentSkeleton.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Load the Deck route registry and controls together when the workspace opens.
 // The ordinary shell needs only the saved preferences and its layout switch.
@@ -17,13 +18,7 @@ const LazyAddPanel = lazy(() =>
 
 export function DeckColumn({ panelId }: { panelId: string }) {
   return (
-    <Suspense
-      fallback={
-        <Screen scroll="auto">
-          <FeedSkeleton />
-        </Screen>
-      }
-    >
+    <Suspense fallback={<Screen scroll="auto">{toElement(FeedSkeleton())}</Screen>}>
       <LazyColumn panelId={panelId} />
     </Suspense>
   );

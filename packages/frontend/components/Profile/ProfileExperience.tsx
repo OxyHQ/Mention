@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { experienceService } from '@/services/experienceService';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -229,74 +229,72 @@ export function ProfileExperience({
           </Button>
         </View>
       ) : null}
-      {isEmpty ? (
-        toElement(
-          EmptyState({
-            illustration: 'work',
-            title: t('profile.experience.empty'),
-            subtitle: t(
-              canEdit ? 'profile.experience.emptyOwner' : 'profile.experience.emptyVisitor',
-            ),
-            action: canEdit
-              ? { label: t('profile.experience.add'), onPress: () => setEditing('new') }
-              : undefined,
-          }),
-        )
-      ) : query.isPending ? (
-        <ListSkeleton />
-      ) : query.isError ? (
-        toElement(
-          EmptyState({
-            error: {
-              title: t('profile.experience.loadErrorTitle', {
-                defaultValue: 'Experience unavailable',
-              }),
-              message: t('profile.experience.loadError'),
-              onRetry: async () => {
-                await query.refetch();
-              },
-            },
-          }),
-        )
-      ) : (
-        groupExperience(displayEntries).map((group, index, groups) => (
-          <View
-            key={group.key}
-            className={index < groups.length - 1 ? 'border-b border-border mb-6' : ''}
-          >
-            <View className="flex-row gap-4">
-              <CompanyLogo
-                showDetails={!supervision.supervised}
-                company={companyFor(group.employerOxyAccountId)}
-                name={companyName(group.employerOxyAccountId)}
-              />
-              {group.entries.length === 1 ? (
-                <View className="flex-1">{role(group.entries[0], false, true)}</View>
-              ) : (
-                <View className="flex-1 pb-5">
-                  <Text className="text-foreground text-lg font-semibold">
-                    {
-                      <CompanyName
-                        showDetails={!supervision.supervised}
-                        company={companyFor(group.employerOxyAccountId)}
-                        name={companyName(group.employerOxyAccountId)}
-                      />
-                    }
-                  </Text>
-                  <Text className="text-foreground text-base mt-1">
-                    {duration(group.startDate, group.endDate)}
-                  </Text>
+      {isEmpty
+        ? toElement(
+            EmptyState({
+              illustration: 'work',
+              title: t('profile.experience.empty'),
+              subtitle: t(
+                canEdit ? 'profile.experience.emptyOwner' : 'profile.experience.emptyVisitor',
+              ),
+              action: canEdit
+                ? { label: t('profile.experience.add'), onPress: () => setEditing('new') }
+                : undefined,
+            }),
+          )
+        : query.isPending
+          ? toElement(ListSkeleton())
+          : query.isError
+            ? toElement(
+                EmptyState({
+                  error: {
+                    title: t('profile.experience.loadErrorTitle', {
+                      defaultValue: 'Experience unavailable',
+                    }),
+                    message: t('profile.experience.loadError'),
+                    onRetry: async () => {
+                      await query.refetch();
+                    },
+                  },
+                }),
+              )
+            : groupExperience(displayEntries).map((group, index, groups) => (
+                <View
+                  key={group.key}
+                  className={index < groups.length - 1 ? 'border-b border-border mb-6' : ''}
+                >
+                  <View className="flex-row gap-4">
+                    <CompanyLogo
+                      showDetails={!supervision.supervised}
+                      company={companyFor(group.employerOxyAccountId)}
+                      name={companyName(group.employerOxyAccountId)}
+                    />
+                    {group.entries.length === 1 ? (
+                      <View className="flex-1">{role(group.entries[0], false, true)}</View>
+                    ) : (
+                      <View className="flex-1 pb-5">
+                        <Text className="text-foreground text-lg font-semibold">
+                          {
+                            <CompanyName
+                              showDetails={!supervision.supervised}
+                              company={companyFor(group.employerOxyAccountId)}
+                              name={companyName(group.employerOxyAccountId)}
+                            />
+                          }
+                        </Text>
+                        <Text className="text-foreground text-base mt-1">
+                          {duration(group.startDate, group.endDate)}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  {group.entries.length > 1
+                    ? group.entries.map((entry, index) =>
+                        role(entry, true, index === group.entries.length - 1),
+                      )
+                    : null}
                 </View>
-              )}
-            </View>
-            {group.entries.length > 1
-              ? group.entries.map((entry, index) =>
-                  role(entry, true, index === group.entries.length - 1),
-                )
-              : null}
-          </View>
-        ))
-      )}
+              ))}
       {canEdit && editing ? (
         <ExperienceEditor
           key={editing === 'new' ? 'new' : editing.id}

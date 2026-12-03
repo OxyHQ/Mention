@@ -1,5 +1,5 @@
 import { useScreenBack } from '@oxy.so/bloom/screen';
-import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import { View } from 'react-native';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
@@ -48,7 +48,7 @@ function EditFeedScreen() {
           onBack={back}
           backLabel={t('common.back', { defaultValue: 'Back' })}
         />
-        <FormSkeleton />
+        {toElement(FormSkeleton())}
       </View>
     );
   }

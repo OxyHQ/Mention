@@ -1,5 +1,5 @@
 import type { AvatarIdentitySummary } from '@mention/shared-types';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import React, { lazy, memo, Suspense } from 'react';
 import { View, Platform } from 'react-native';
 import { useRouter } from '@/lib/navigation/router';
@@ -167,7 +167,7 @@ export const ProfileTabs = memo(function ProfileTabs({
     return toElement(
       SupervisedFeatureGate({
         children: Embed(
-          <Suspense fallback={<ListSkeleton />}>
+          <Suspense fallback={toElement(ListSkeleton())}>
             <ProfileExperience profileId={profileId} isOwnProfile={isOwnProfile} />
           </Suspense>,
         ),
@@ -379,7 +379,7 @@ const ProfileFeeds = memo(function ProfileFeeds({
   });
 
   if (loading) {
-    return <ListSkeleton />;
+    return toElement(ListSkeleton());
   }
 
   if (feeds.length === 0) {
@@ -479,7 +479,7 @@ const ProfileJobs = memo(function ProfileJobs({
   });
 
   if (loading) {
-    return <ListSkeleton />;
+    return toElement(ListSkeleton());
   }
 
   return (
@@ -625,7 +625,7 @@ const ProfileLists = memo(function ProfileLists({
   });
 
   if (loading) {
-    return <ListSkeleton />;
+    return toElement(ListSkeleton());
   }
 
   if (lists.length === 0) {

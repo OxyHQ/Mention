@@ -1,6 +1,5 @@
 import { profileHrefForUser, type ProfileLinkTarget } from "@/components/Profile/profileRoute"
 import { ProfileCard, ProfileCardSkeletonList } from "@/components/ProfileCard"
-import { ListSkeleton } from "@/components/loading/ContentSkeleton"
 import { useOriginPeople } from "@/hooks/useOriginPeople"
 import { type Href, useRouter } from "@/lib/navigation/router"
 import { type ExternalActorResolution, feedService } from "@/services/feedService"

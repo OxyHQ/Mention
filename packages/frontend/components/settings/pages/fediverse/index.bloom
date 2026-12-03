@@ -1,5 +1,4 @@
 import { showFediverseInfo } from "@/components/Fediverse/FediverseInfoDialog"
-import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { useSettingsRouter as useRouter } from "@/context/MentionSettingsContext"
 import { confirmDialog } from "@/utils/alerts"
 import { api } from "@/utils/api"

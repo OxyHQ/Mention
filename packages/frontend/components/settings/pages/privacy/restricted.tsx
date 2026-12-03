@@ -1,6 +1,6 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { actorWriter } from '@/lib/actorCache';
 import { refreshPrivacyLists } from '@/services/privacyService';
@@ -315,11 +315,7 @@ export default function RestrictedUsersScreen() {
   };
 
   if (!isAuthResolved || isPrivateApiPending) {
-    return (
-      <View className="gap-4">
-        <SettingsSkeleton />
-      </View>
-    );
+    return <View className="gap-4">{toElement(SettingsSkeleton())}</View>;
   }
 
   if (!canUsePrivateApi) {
@@ -367,7 +363,7 @@ export default function RestrictedUsersScreen() {
                 label={t('settings.privacy.searchUsersToRestrict')}
                 onClearText={() => handleSearch('')}
               />
-              {searching && <ListSkeleton count={2} />}
+              {searching && toElement(ListSkeleton({ count: 2 }))}
             </View>
           </GroupedSection>
         </SettingsSection>
@@ -427,7 +423,7 @@ export default function RestrictedUsersScreen() {
         <SettingsSection label={t('settings.privacy.restrictedUsers')}>
           <GroupedSection>
             {loading ? (
-              <ListSkeleton />
+              toElement(ListSkeleton())
             ) : loadFailed ? (
               toElement(
                 EmptyState({

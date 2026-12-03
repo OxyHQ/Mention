@@ -1,4 +1,4 @@
-import { InsightsSkeleton } from '@/components/loading/ContentSkeleton';
+import { InsightsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
@@ -127,7 +127,7 @@ export default function TrendGraphScreen() {
           )}
 
           {isLoading ? (
-            <InsightsSkeleton />
+            toElement(InsightsSkeleton())
           ) : isError ? (
             // An unreachable graph must not render as an empty one: "no relations
             // found" over an outage would say the network has no stories.

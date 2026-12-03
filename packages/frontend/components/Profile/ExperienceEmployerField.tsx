@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import { organizationDirectoryQueryKeys } from '@/lib/viewerQueryKeys';
 import { useState } from 'react';
@@ -185,7 +185,7 @@ export function ExperienceEmployerField({
           {debounced.length >= 2 && debounced === query.trim() && !creating ? (
             <View>
               {results.isPending ? (
-                <ListSkeleton count={2} />
+                toElement(ListSkeleton({ count: 2 }))
               ) : results.isError ? (
                 <View className="gap-2">
                   <Text className="text-muted-foreground text-sm">

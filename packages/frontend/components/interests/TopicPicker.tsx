@@ -2,7 +2,7 @@ import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { SettingsSkeleton } from '@/components/loading/ContentSkeleton';
+import { SettingsSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import {
   useFollowedTopics,
   useTopicFollowTarget,
@@ -94,7 +94,7 @@ export function TopicPicker({ query }: { query: string }) {
     );
   }, [relatedAnswers, chosenSlugs, topics, trimmedQuery]);
 
-  if (catalogue.isLoading) return <SettingsSkeleton />;
+  if (catalogue.isLoading) return toElement(SettingsSkeleton());
 
   // Messages share the chips' inset, so every line of this picker starts on one edge.
   if (catalogue.isError) {

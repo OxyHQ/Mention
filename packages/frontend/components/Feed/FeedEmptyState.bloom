@@ -1,5 +1,4 @@
 import { EmptyState } from "@/components/common/EmptyState"
-import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
 import { type EmptyStateIllustration } from "@/lib/emptyStateIllustrations"
 import { type FeedFailureKind } from "@/utils/feedRetry"
 import { type FeedType } from "@mention/shared-types"

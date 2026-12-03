@@ -1,3 +1,4 @@
+import { AccountTrustBadge } from "@/components/AccountBadge"
 import { showFediverseInfo } from "@/components/Fediverse/FediverseInfoDialog"
 import { ProfileUnavailable } from "@/components/Profile/ProfileUnavailable"
 import {
@@ -9,7 +10,6 @@ import { profileRouteFamily, type ProfileRouteFamily } from "@/components/Profil
 import { showTrustInfo } from "@/components/Trust/TrustInfoDialog"
 import { default as UserName } from "@/components/UserName"
 import { ZoomableAvatar } from "@/components/ZoomableAvatar"
-import { DetailSkeleton } from "@/components/loading/ContentSkeleton"
 import { useAccountCategoryLabel } from "@/hooks/useAccountCategoryLabel"
 import { type ProfileData } from "@/hooks/useProfileData"
 import { Redirect } from "@/lib/navigation/router"
@@ -26,7 +26,6 @@ import { RiHashtag } from "@oxy.so/bloom/icons/RiHashtag"
 import { RiLinkM } from "@oxy.so/bloom/icons/RiLinkM"
 import { RiMapPinLine } from "@oxy.so/bloom/icons/RiMapPinLine"
 import { Screen } from "@oxy.so/bloom/screen"
-import { AccountTrustBadge } from "@/components/AccountBadge"
 
 #if os(web)
 private let isWeb = true

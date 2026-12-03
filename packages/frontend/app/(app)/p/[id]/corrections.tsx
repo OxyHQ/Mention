@@ -1,4 +1,4 @@
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { View } from 'react-native';
 import { useLocalSearchParams } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
@@ -90,7 +90,7 @@ export default function PostCorrectionsScreen() {
           </Text>
 
           {isLoading ? (
-            <ListSkeleton />
+            toElement(ListSkeleton())
           ) : isError ? (
             // An unreachable trail must not render as an empty one: "no
             // corrections" over an outage would say the post was never

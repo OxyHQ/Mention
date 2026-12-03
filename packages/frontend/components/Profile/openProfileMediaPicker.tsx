@@ -1,9 +1,10 @@
-import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type { ProfileMedia } from '@/stores/appearanceStore';
 import { presentSheet } from '@/utils/sheet';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text, View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // The picker is shared by the profile and its editor, but neither needs it
 // until the owner asks to edit their pinned media.
@@ -16,7 +17,7 @@ function MediaPickerLoading() {
   return (
     <View className="bg-background px-4 pt-3 pb-2">
       <Text className="text-foreground text-lg font-bold mb-3">{t('profile.media.title')}</Text>
-      <FormSkeleton />
+      {toElement(FormSkeleton())}
     </View>
   );
 }

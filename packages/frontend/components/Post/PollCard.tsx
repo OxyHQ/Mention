@@ -1,5 +1,5 @@
 import { tokens } from '@oxy.so/bloom/styles';
-import { PollSkeleton } from '@/components/loading/ContentSkeleton';
+import { PollSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { createLogger } from '@oxy.so/core/logger';
 import { pollService, PollContractError, type PollDetailOption } from '@/services/pollService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('PollCard');
 
@@ -100,7 +101,7 @@ const PollCard: React.FC<PollCardProps> = ({ pollId }) => {
   if (loading)
     return (
       <Card radius="radius-16" style={{ flex: 1, width: '100%', padding: 12 }} appearance="outline">
-        <PollSkeleton />
+        {toElement(PollSkeleton())}
       </Card>
     );
 

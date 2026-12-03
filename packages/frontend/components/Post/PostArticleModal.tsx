@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
+import { DetailSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import type React from 'react';
 import { useEffect, useMemo, useState, useCallback, memo } from 'react';
 import {
@@ -179,9 +179,7 @@ const PostArticleModal: React.FC<PostArticleModalProps> = ({
           </View>
 
           {isLoading ? (
-            <ScrollView style={styles.scrollView}>
-              <DetailSkeleton />
-            </ScrollView>
+            <ScrollView style={styles.scrollView}>{toElement(DetailSkeleton())}</ScrollView>
           ) : (
             <ScrollView
               style={styles.scrollView}

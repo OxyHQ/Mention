@@ -15,7 +15,7 @@ import { Textarea } from '@oxy.so/bloom/textarea';
 import { useIsFocused, useLocalSearchParams, useRouter } from '@/lib/navigation/router';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { membershipsService } from '@/services/membershipsService';
 import { getErrorMessage } from '@/utils/apiError';
 import { confirmDestructive } from '@/utils/alerts';
@@ -128,7 +128,7 @@ export default function MembershipCommunityScreen() {
     <Screen header={header}>
       <ScreenScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
         {landing.isPending || landing.isFetching ? (
-          <ListSkeleton />
+          toElement(ListSkeleton())
         ) : landing.isError ? (
           toElement(
             EmptyState({
@@ -306,52 +306,55 @@ export default function MembershipCommunityScreen() {
                       `${id}:${thread ?? 'root'}:${user.id}`,
                     )
                   : null}
-                {contents.isPending || (contents.isFetching && !contents.isFetchingNextPage) ? (
-                  <ListSkeleton />
-                ) : contents.isError ? (
-                  toElement(
-                    EmptyState({
-                      error: {
-                        title: t('memberships.contentUnavailable', 'Member content unavailable'),
-                        message: t('memberships.retry', 'Try again to check your access.'),
-                        onRetry: async () => {
-                          await refresh();
-                        },
-                      },
-                    }),
-                  )
-                ) : !contents.hasNextPage &&
-                  contents.data?.pages.every((page) => page.items.length === 0) &&
-                  (!thread || parent.data) ? (
-                  toElement(
-                    EmptyState({
-                      illustration: thread ? 'conversation' : 'membership',
-                      title: t(
-                        thread ? 'feed.emptyState.thread.title' : 'feed.emptyState.posts.title',
-                      ),
-                    }),
-                  )
-                ) : (
-                  contents.data?.pages.map((page) =>
-                    page.items.map((content) =>
-                      toElement(
-                        MembershipContentCard({
-                          content,
-                          viewerId: user.id,
-                          manager: landing.data.canManage,
-                          benefits: landing.data.viewerBenefits,
-                          onChange: refresh,
-                          onThread: () =>
-                            router.push({
-                              pathname: '/memberships/[id]',
-                              params: { id, thread: content.id },
-                            }),
+                {contents.isPending || (contents.isFetching && !contents.isFetchingNextPage)
+                  ? toElement(ListSkeleton())
+                  : contents.isError
+                    ? toElement(
+                        EmptyState({
+                          error: {
+                            title: t(
+                              'memberships.contentUnavailable',
+                              'Member content unavailable',
+                            ),
+                            message: t('memberships.retry', 'Try again to check your access.'),
+                            onRetry: async () => {
+                              await refresh();
+                            },
+                          },
                         }),
-                        content.id,
-                      ),
-                    ),
-                  )
-                )}
+                      )
+                    : !contents.hasNextPage &&
+                        contents.data?.pages.every((page) => page.items.length === 0) &&
+                        (!thread || parent.data)
+                      ? toElement(
+                          EmptyState({
+                            illustration: thread ? 'conversation' : 'membership',
+                            title: t(
+                              thread
+                                ? 'feed.emptyState.thread.title'
+                                : 'feed.emptyState.posts.title',
+                            ),
+                          }),
+                        )
+                      : contents.data?.pages.map((page) =>
+                          page.items.map((content) =>
+                            toElement(
+                              MembershipContentCard({
+                                content,
+                                viewerId: user.id,
+                                manager: landing.data.canManage,
+                                benefits: landing.data.viewerBenefits,
+                                onChange: refresh,
+                                onThread: () =>
+                                  router.push({
+                                    pathname: '/memberships/[id]',
+                                    params: { id, thread: content.id },
+                                  }),
+                              }),
+                              content.id,
+                            ),
+                          ),
+                        )}
                 {contents.hasNextPage ? (
                   <Button
                     appearance="outline"

@@ -1,5 +1,5 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
@@ -155,9 +155,7 @@ export default function JobApplyScreen() {
   if (jobQuery.isLoading) {
     return (
       <Screen header={header}>
-        <ScreenScrollView>
-          <FormSkeleton />
-        </ScreenScrollView>
+        <ScreenScrollView>{toElement(FormSkeleton())}</ScreenScrollView>
       </Screen>
     );
   }

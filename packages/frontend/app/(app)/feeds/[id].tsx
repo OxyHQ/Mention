@@ -1,4 +1,4 @@
-import { DetailSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
+import { DetailSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
@@ -472,7 +472,7 @@ const ReviewsTab = React.memo(function ReviewsTab({ feedId }: { feedId: string }
   }, [isFetchingNextPage, hasNextPage, fetchNextPage]);
 
   if (reviewsQuery.isPending) {
-    return <ListSkeleton />;
+    return toElement(ListSkeleton());
   }
 
   return (
@@ -764,7 +764,7 @@ function CustomFeedTimelineScreen() {
           )}
         </View>
       ) : isLoading ? (
-        <DetailSkeleton />
+        toElement(DetailSkeleton())
       ) : activeTab === 'recent' ? (
         // `recent` is the ONLY feed tab and it is the virtualized, scroll-owning
         // Feed (NOT scrollEnabled={false}) — it owns the document scroll on web

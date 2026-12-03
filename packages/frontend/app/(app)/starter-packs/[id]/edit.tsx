@@ -1,7 +1,7 @@
 import { AccountPickerSearchFeedback } from '@/components/common/AccountPickerSearchFeedback';
 import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { FormSkeleton } from '@/components/loading/ContentSkeleton';
+import { FormSkeleton } from '@/components/loading/ContentSkeleton.bloom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
@@ -226,9 +226,7 @@ export default function EditStarterPackScreen() {
   if (loading) {
     return (
       <Screen header={header}>
-        <ScreenScrollView>
-          <FormSkeleton />
-        </ScreenScrollView>
+        <ScreenScrollView>{toElement(FormSkeleton())}</ScreenScrollView>
       </Screen>
     );
   }

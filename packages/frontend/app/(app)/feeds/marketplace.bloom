@@ -1,6 +1,5 @@
 import { FeedCard, FeedCardSkeleton, type FeedCardData } from "@/components/FeedCard"
 import { FeedSubscribeButton } from "@/components/FeedSubscribeButton"
-import { ListSkeleton } from "@/components/loading/ContentSkeleton"
 import { cn } from "@/lib/utils"
 import { publicQueryKeys, viewerQueryKeys } from "@/lib/viewerQueryKeys"
 import { customFeedsService, type MarketplaceFeed } from "@/services/customFeedsService"
