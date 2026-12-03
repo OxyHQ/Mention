@@ -756,8 +756,6 @@ const environmentSchema = z
       httpOrigin.default('https://mcp.mention.earth'),
     ),
     MENTION_INSIGHTS_PLUS_REQUIRED: booleanFromEnv(false),
-    BOOST_ENABLED: booleanFromEnv(false),
-    BOOST_LABEL_ENABLED: booleanFromEnv(false),
     BOOST_PEABLE_MERCHANT_ID: trimmedOptionalString,
     BOOST_PEABLE_WEBHOOK_SECRET: trimmedOptionalString,
     BOOST_PEABLE_MODE: z.preprocess(emptyAsUndefined, z.enum(['test', 'live']).optional()),
@@ -1369,8 +1367,8 @@ export const MtnConfig = {
   ...defaults,
   promotion: Object.freeze({
     ...defaults.promotion,
-    enabled: environment.BOOST_ENABLED,
-    labelEnabled: environment.BOOST_ENABLED && environment.BOOST_LABEL_ENABLED,
+    enabled: true,
+    labelEnabled: false,
   }),
 };
 
