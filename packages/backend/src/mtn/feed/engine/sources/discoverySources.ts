@@ -47,11 +47,13 @@ import { ScoreCursor, chronoOrderBy, type ScoreCursorData } from '../../CursorBu
 import { discoverySafeSql, filterDiscoverable } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
 import {
+  newestVideoMediaIds,
   newestVideoWindowSql,
   popularVideoScanKey,
   videoContinuationReadsSingle,
   scanChronologicalVideos,
   scanPopularVideos,
+  VIDEO_WINDOW_MEDIA_ROWS,
 } from './videoLanguageWindow';
 import type { CandidatePost, FeedEngineContext, SourceModule } from '../types';
 
@@ -254,6 +256,7 @@ async function selectVideoCandidatesByMediaChrono(
 const WATCH_TERM_LIMIT = 16;
 const WATCH_RELATED_SCAN_MS = 2_000;
 const WATCH_RECENT_SCAN_MS = 1_000;
+const WATCH_RECENT_FALLBACK_ROWS = 500;
 
 function watchSeedTerms(terms: string[] | null): string[] {
   return [...new Set((terms ?? []).map((term) => term.trim().toLowerCase()).filter(Boolean))].slice(
@@ -262,7 +265,7 @@ function watchSeedTerms(terms: string[] | null): string[] {
   );
 }
 
-/** Select contextual and fallback candidates from the same bounded video window. */
+/** Score the bounded media window, with a smaller chronological fallback. */
 async function selectWatchCandidates(
   ctx: FeedEngineContext,
   anchorId: string,
@@ -298,7 +301,6 @@ async function selectWatchCandidates(
   // The media-index window bounds matching independently of topic prevalence.
   // Zero-overlap videos remain eligible to fill a shelf with few matches.
   const where = and(
-    newestVideoWindowSql(context),
     FeedQueryBuilder.videoPostConditions(),
     discoveryGuardsSql(context),
     authorNotInSql([
@@ -310,22 +312,40 @@ async function selectWatchCandidates(
       ]),
     ]),
   );
-  const scan = (relevance?: SQL<number>) => {
+  const scan = async (windowSize: number, relevance?: SQL<number>) => {
     const watchRelatedness = (relevance ?? sql<null>`null`).as('watch_relatedness');
-    return withStatementTimeout(relevance ? WATCH_RELATED_SCAN_MS : WATCH_RECENT_SCAN_MS, (tx) =>
-      tx
-        .select({ ...getTableColumns(posts), watchRelatedness })
-        .from(posts)
-        .where(where)
-        .orderBy(...(relevance ? [desc(watchRelatedness)] : []), ...chronoOrderBy())
-        .limit(cap),
+    const rows = await withStatementTimeout(
+      relevance ? WATCH_RELATED_SCAN_MS : WATCH_RECENT_SCAN_MS,
+      (tx) => {
+        const media = newestVideoMediaIds(tx, context, windowSize).as('watch_media');
+        const recent = tx.selectDistinct({ postId: media.postId }).from(media).as('watch_recent');
+        // The correlated, limited lookup keeps language predicates inside a
+        // primary-key probe for each media candidate, independent of language size.
+        const candidate = tx
+          .select({ ...getTableColumns(posts), watchRelatedness })
+          .from(posts)
+          .where(and(eq(posts.id, recent.postId), where))
+          .limit(1)
+          .as('watch_candidate');
+        return tx
+          .select()
+          .from(recent)
+          .innerJoinLateral(candidate, sql`true`)
+          .orderBy(
+            ...(relevance ? [desc(candidate.watchRelatedness)] : []),
+            sql`${candidate.createdAt} desc nulls last`,
+            sql`${candidate.id} desc nulls last`,
+          )
+          .limit(cap);
+      },
     );
+    return rows.map((row) => row.watch_candidate);
   };
   const relevance = matches.length ? sql<number>`(${sql.join(matches, sql` + `)})` : undefined;
-  const rows = await scan(relevance).catch((error: unknown) => {
-    if (!relevance || !isStatementTimeout(error)) throw error;
+  const rows = await scan(VIDEO_WINDOW_MEDIA_ROWS, relevance).catch((error: unknown) => {
+    if (!isStatementTimeout(error)) throw error;
     logger.warn('[videos] contextual Watch scan ran out of budget; serving recent videos');
-    return scan();
+    return scan(WATCH_RECENT_FALLBACK_ROWS);
   });
   const candidates: CandidatePost[] = await assemblePostRecords(rows, db);
   candidates.forEach((post, index) => {

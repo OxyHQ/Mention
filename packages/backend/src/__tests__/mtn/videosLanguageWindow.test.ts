@@ -288,19 +288,28 @@ describe('Watch contextual video candidates', () => {
     expect(page.map((post) => post._watchRelatedness)).toEqual([5, 1, 0]);
   });
 
-  it('falls back to general landscape videos if the contextual scan times out', async () => {
+  it('serves recent eligible landscape videos if the contextual scan times out', async () => {
     const anchor = await seed('es', 1, 0, railwayVideo);
     const recent = await seed('es', 2, 0, { orientation: 'landscape' });
+    await seed('de', 3, 0, railwayVideo);
+    await seed('es', 4);
+    const seen = await seed('es', 5, 0, railwayVideo);
+    await seed('es', 6, 0, { ...railwayVideo, author: 'watch-fallback-excluded' });
+    const newest = await seed('es', 7, 0, { orientation: 'landscape' });
     budget.timedOutBudgets.add(2_000);
 
     const page = await videosSource.gather(
-      reader({ videoFilters: { orientation: 'landscape', relatedTo: anchor } }),
+      reader({
+        videoFilters: { orientation: 'landscape', relatedTo: anchor },
+        seenPostIds: [seen],
+        excludedAuthorIds: ['watch-fallback-excluded'],
+      }),
       {},
-      1,
+      4,
     );
 
-    expect(mine(page)).toEqual([recent]);
-    expect(page[0]._watchRelatedness).toBeUndefined();
+    expect(mine(page)).toEqual([newest, recent]);
+    expect(page.every((post) => post._watchRelatedness === undefined)).toBe(true);
     expect(budget.runs).toBe(2);
   });
 });

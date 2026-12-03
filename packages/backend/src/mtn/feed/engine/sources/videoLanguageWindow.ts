@@ -53,18 +53,13 @@ export function forgetSlowVideoScans(): void {
   slowScans.clear();
 }
 
-/**
- * "This post carries one of the newest qualifying videos the reader has not
- * seen".
- *
- * `= any(array(…))` rather than `in (…)`: the array is built first, from the
- * chronological media index, and `posts` is then reached by primary key. Written
- * as a join the planner may again start from the language indexes, which is the
- * defect this exists to remove. The seen set is applied INSIDE, so the window
- * moves back past what was already shown.
- */
-export function newestVideoWindowSql(ctx: FeedEngineContext): SQL {
-  const newest = getDb()
+/** Start at the media chronology and skip seen posts before capping the window. */
+export function newestVideoMediaIds(
+  db: DatabaseOrTransaction,
+  ctx: FeedEngineContext,
+  limit: number,
+) {
+  return db
     .select({ postId: postMedia.postId })
     .from(postMedia)
     .where(
@@ -80,9 +75,12 @@ export function newestVideoWindowSql(ctx: FeedEngineContext): SQL {
       sql`${postMedia.postCreatedAt} desc nulls last`,
       sql`${postMedia.postId} desc nulls last`,
     )
-    .limit(VIDEO_WINDOW_MEDIA_ROWS);
+    .limit(limit);
+}
 
-  return sql`${posts.id} = any(array(${newest}))`;
+/** Filter posts to the newest qualifying video media, built as an array first. */
+export function newestVideoWindowSql(ctx: FeedEngineContext): SQL {
+  return sql`${posts.id} = any(array(${newestVideoMediaIds(getDb(), ctx, VIDEO_WINDOW_MEDIA_ROWS)}))`;
 }
 
 /** A read-only transaction whose statements all see the snapshot of its first. */
