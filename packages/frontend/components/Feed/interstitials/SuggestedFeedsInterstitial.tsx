@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { toast } from '@oxy.so/bloom/toast';
-import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard';
+import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard.bloom';
 import { FeedSubscribeButton } from '@/components/FeedSubscribeButton.bloom';
 import {
   customFeedsService,
@@ -30,7 +30,7 @@ import {
 } from './interstitialTelemetry';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { dismissInterstitialItem, useDismissedInterstitialItems } from '@/stores/readerStateStore';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Custom feeds the viewer does not already read, inline in the feed.
@@ -142,7 +142,7 @@ export function SuggestedFeedsInterstitial({
     [subscribe.isPending, subscribe.variables, report, handleSubscribe, handleDismiss],
   );
 
-  const renderSkeleton = useCallback(() => <FeedCardSkeleton />, []);
+  const renderSkeleton = useCallback(() => toElement(FeedCardSkeleton()), []);
 
   // The session is settled and anonymous: the server never plans a band for an
   // anonymous viewer, so this only happens if one slips through. Show nothing.
@@ -225,17 +225,17 @@ function SuggestedFeedItem({
     topicCount: feed.topicCount,
   };
 
-  return (
-    <FeedCard
-      feed={cardData}
-      variant="card"
-      showDescription
+  return toElement(
+    FeedCard({
+      feed: cardData,
+      variant: 'card',
+      showDescription: true,
       // Reports the tap, then opens the feed exactly as the card does by default.
-      onPress={() => {
+      onPress: () => {
         report('click', position);
         router.push(`/feeds/${id}`);
-      }}
-      headerRight={
+      },
+      headerRight: Embed(
         <View className="flex-row items-center gap-1">
           {toElement(
             FeedSubscribeButton({
@@ -248,8 +248,8 @@ function SuggestedFeedItem({
             onPress={() => onDismiss(id, position)}
             accessibilityLabel={t('feed.interstitial.feeds.dismiss', { name: feed.title })}
           />
-        </View>
-      }
-    />
+        </View>,
+      ),
+    }),
   );
 }
