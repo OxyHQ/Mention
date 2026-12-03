@@ -1,0 +1,70 @@
+// The reader's thread preferences, one store for TS (hooks/useThreadPreferences.ts, its facade),
+// the DOM and Android: the reply sheet, the settings page, the post screen and every post's like
+// control read it.
+
+/// The order a post's replies come in.
+public enum ReplySortOrder: String {
+  case top
+  case oldest
+  case newest
+}
+
+/// How a post's like control draws: a heart, or an up/down vote pill.
+public enum VoteStyle: String {
+  case heart
+  case pill
+}
+
+/// What storage holds, each `none` where nothing is saved. Raw values: the store keeps only the
+/// ones it knows.
+public struct SavedThreadPreferences {
+  public var treeView: Bool? = none
+  public var sortOrder: String? = none
+  public var voteStyle: String? = none
+}
+
+@Observable
+public final class ThreadPreferencesStore {
+  /// The app's one store.
+  public static let shared = ThreadPreferencesStore()
+
+  /// Replies as a threaded tree, or as one list.
+  public private(set) var treeView: Bool = true
+  public private(set) var sortOrder: ReplySortOrder = .top
+  public private(set) var voteStyle: VoteStyle = .heart
+  /// The saved preferences have been read; until then the fields hold the defaults.
+  public private(set) var loaded: Bool = false
+
+  // How the preferences are read and saved, set once as the app starts: the TS facade's storage on
+  // the web, the host's on Android. No default, which would put a storage client on every web boot.
+  @ObservationIgnored public var reader: (() async throws -> SavedThreadPreferences)? = none
+  @ObservationIgnored public var saveTreeView: ((Bool) -> Void)? = none
+  @ObservationIgnored public var saveSortOrder: ((ReplySortOrder) -> Void)? = none
+  @ObservationIgnored public var saveVoteStyle: ((VoteStyle) -> Void)? = none
+
+  public func setTreeView(_ value: Bool) {
+    treeView = value
+    saveTreeView?.(value)
+  }
+
+  public func setSortOrder(_ value: ReplySortOrder) {
+    sortOrder = value
+    saveSortOrder?.(value)
+  }
+
+  public func setVoteStyle(_ value: VoteStyle) {
+    voteStyle = value
+    saveVoteStyle?.(value)
+  }
+
+  /// Reads the saved preferences once; a value storage holds that is not one of the choices reads
+  /// as the default. A read that fails leaves the store unloaded, to be read again.
+  public func load() async {
+    guard !loaded, let read = reader else { return }
+    guard let saved = try? await read() else { return }
+    treeView = saved.treeView ?? true
+    sortOrder = ReplySortOrder(rawValue: saved.sortOrder ?? "") ?? .top
+    voteStyle = VoteStyle(rawValue: saved.voteStyle ?? "") ?? .heart
+    loaded = true
+  }
+}

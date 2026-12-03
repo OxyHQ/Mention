@@ -1,10 +1,12 @@
-import { SORT_OPTIONS, useThreadPreferencesStore } from "@/hooks/useThreadPreferences"
+// The facade gives the store its storage when it loads: the reply sheet and the settings page,
+// which hold the store, reach it through this import.
+import { SORT_OPTIONS } from "@/hooks/useThreadPreferences"
+import MentionSettings
 
 /// One reply-sorting model and Bloom row for both settings and reply preferences.
 public struct ThreadSortGroup: View {
   let title: String
-  let sortOrder = useThreadPreferencesStore { state in state.sortOrder }
-  let setSortOrder = useThreadPreferencesStore { state in state.setSortOrder }
+  private let prefs = ThreadPreferencesStore.shared
 
   var body: some View {
     GroupedSection(
@@ -13,7 +15,7 @@ public struct ThreadSortGroup: View {
         .trailing(
           SettingsSelect(
             title,
-            Binding(get: sortOrder, set: setSortOrder),
+            Binding(get: prefs.sortOrder, set: { prefs.setSortOrder($0) }),
             SORT_OPTIONS.map {
               option in
               ({

@@ -1,11 +1,21 @@
-import { create } from 'zustand';
+import {
+  ThreadPreferencesStore$$shared as store,
+  ThreadPreferencesStore$load,
+  ThreadPreferencesStore$setSortOrder,
+  ThreadPreferencesStore$setTreeView,
+  ThreadPreferencesStore$setVoteStyle,
+  type ReplySortOrder,
+  type VoteStyle,
+} from '@/Sources/MentionSettings/ThreadPreferencesStore.bloom';
+import { observableStore } from '@/lib/observableStore';
 import { Storage } from '@/utils/storage';
 import { STORAGE_KEYS } from '@/lib/constants';
 
-export type SortOrder = 'top' | 'oldest' | 'newest';
+/** The order a post's replies come in. */
+export type SortOrder = ReplySortOrder;
 
 /** How a post's like control renders — a heart, or an up/down vote pill. */
-export type VoteStyle = 'heart' | 'pill';
+export type { VoteStyle };
 
 export const SORT_TO_API: Record<SortOrder, string> = {
   top: 'best',
@@ -38,57 +48,57 @@ interface ThreadPreferencesState {
   load: () => Promise<void>;
 }
 
-const DEFAULTS = {
-  treeView: true,
-  sortOrder: 'top' as SortOrder,
-  voteStyle: 'heart' as VoteStyle,
+/*
+ * The reader's thread preferences, for TS: a facade over
+ * `Sources/MentionSettings/ThreadPreferencesStore.bloom`'s `ThreadPreferencesStore.shared`, the
+ * store `.bloom` readers (the reply sheet, the settings page) and Android read directly. Its
+ * defaults, the values it accepts from storage and the one read live there; this file gives it
+ * the app's storage.
+ */
+
+store.reader = async () => {
+  const [treeView, sortOrder, voteStyle] = await Promise.all([
+    Storage.get<unknown>(STORAGE_KEYS.THREAD_TREE_VIEW),
+    Storage.get<unknown>(STORAGE_KEYS.THREAD_SORT),
+    Storage.get<unknown>(STORAGE_KEYS.VOTE_STYLE),
+  ]);
+  return {
+    treeView: typeof treeView === 'boolean' ? treeView : undefined,
+    sortOrder: typeof sortOrder === 'string' ? sortOrder : undefined,
+    voteStyle: typeof voteStyle === 'string' ? voteStyle : undefined,
+  };
+};
+store.saveTreeView = (value: boolean) => {
+  Storage.set(STORAGE_KEYS.THREAD_TREE_VIEW, value);
+};
+store.saveSortOrder = (value: SortOrder) => {
+  Storage.set(STORAGE_KEYS.THREAD_SORT, value);
+};
+store.saveVoteStyle = (value: VoteStyle) => {
+  Storage.set(STORAGE_KEYS.VOTE_STYLE, value);
 };
 
-export const useThreadPreferencesStore = create<ThreadPreferencesState>((set, get) => ({
-  treeView: DEFAULTS.treeView,
-  sortOrder: DEFAULTS.sortOrder,
-  voteStyle: DEFAULTS.voteStyle,
-  loaded: false,
+const actions = {
+  setTreeView: (value: boolean) => ThreadPreferencesStore$setTreeView(store, value),
+  setSortOrder: (value: SortOrder) => ThreadPreferencesStore$setSortOrder(store, value),
+  setVoteStyle: (value: VoteStyle) => ThreadPreferencesStore$setVoteStyle(store, value),
+  load: () => ThreadPreferencesStore$load(store),
+};
 
-  setTreeView: (value: boolean) => {
-    set({ treeView: value });
-    Storage.set(STORAGE_KEYS.THREAD_TREE_VIEW, value);
-  },
-
-  setSortOrder: (value: SortOrder) => {
-    set({ sortOrder: value });
-    Storage.set(STORAGE_KEYS.THREAD_SORT, value);
-  },
-
-  setVoteStyle: (value: VoteStyle) => {
-    set({ voteStyle: value });
-    Storage.set(STORAGE_KEYS.VOTE_STYLE, value);
-  },
-
-  load: async () => {
-    if (get().loaded) return;
-    const [savedTree, savedSort, savedVoteStyle] = await Promise.all([
-      Storage.get<boolean>(STORAGE_KEYS.THREAD_TREE_VIEW),
-      Storage.get<SortOrder>(STORAGE_KEYS.THREAD_SORT),
-      Storage.get<VoteStyle>(STORAGE_KEYS.VOTE_STYLE),
-    ]);
-    set({
-      treeView: typeof savedTree === 'boolean' ? savedTree : DEFAULTS.treeView,
-      sortOrder: savedSort ?? DEFAULTS.sortOrder,
-      voteStyle:
-        savedVoteStyle === 'heart' || savedVoteStyle === 'pill'
-          ? savedVoteStyle
-          : DEFAULTS.voteStyle,
-      loaded: true,
-    });
-  },
-}));
+export const useThreadPreferencesStore = observableStore<typeof store, ThreadPreferencesState>(
+  store,
+  ['treeView', 'sortOrder', 'voteStyle', 'loaded'],
+  () => ({
+    treeView: store.treeView,
+    sortOrder: store.sortOrder,
+    voteStyle: store.voteStyle,
+    loaded: store.loaded,
+    ...actions,
+  }),
+);
 
 // Load preferences from storage on first import
-useThreadPreferencesStore
-  .getState()
-  .load()
-  .catch(() => {});
+void actions.load();
 
 /**
  * Convenience hook that returns just the preference values (backward-compatible).
