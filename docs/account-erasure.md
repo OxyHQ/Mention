@@ -256,8 +256,7 @@ erasure does to it.
 For an account deleted in Oxy before the webhook existed (it never produced an
 event), run the erasure by hand through the GitHub workflow
 `.github/workflows/run-account-erasure.yml` (an ECS one-shot inside the VPC, from
-`main`, restricted to the logins in the repository variable
-`ACCOUNT_ERASURE_OPERATORS`):
+`main`, restricted to the logins in the workflow's `OPERATORS`):
 
 ```bash
 # 1. Dry run: per-category counts, writes nothing.

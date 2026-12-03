@@ -406,7 +406,7 @@ not part of the Oxy identity, so Mention mirrors it into Oxy itself.
 
   In production, run it with `.github/workflows/run-banner-mirror-recovery.yml`.
   It uses the exact deployed image and runs from protected `main` only, for a
-  login listed in the repository variable `BANNER_MIRROR_RECOVERY_OPERATORS`. A
+  login listed in that workflow's `OPERATORS`. A
   dry run comes first. A write needs `confirm_write=queueFederatedBannerMirrors`
   and the dry run's id, run with the same options:
 
@@ -864,8 +864,8 @@ transactional migrator.
 `.github/workflows/run-instagram-one-shot.yml` runs `repairInstagramReelPosters`
 or `backfillUpstreamPostKeys` as an ECS one-shot on the exact deployed backend
 image. It is dispatched from protected `main` only, when `main` is the recorded
-backend deployment, by a login listed in the repository variable
-`INSTAGRAM_ONE_SHOT_OPERATORS`. A dry run comes first. A write needs
+backend deployment, by a login listed in the workflow's
+`OPERATORS`. A dry run comes first. A write needs
 `confirm_write` set to the script name and `preview_run_id` set to that dry
 run.
 

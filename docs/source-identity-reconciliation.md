@@ -81,8 +81,8 @@ equivalence exists only in Oxy.
 
 After Oxy's authoritative resolver and Mention's package update are deployed,
 use **Reconcile source identity projections** (`run-source-identity-reconciliation.yml`).
-A repository admin sets `SOURCE_IDENTITY_RECONCILIATION_OPERATORS` to the allowed
-GitHub logins. Dispatch only from protected `main`; reruns by another actor are
+The allowed GitHub logins are the gate step's `OPERATORS` in that workflow,
+changed by review. Dispatch only from protected `main`; reruns by another actor are
 refused. The workflow uses the deployed backend task definition, including its
 roles, secrets and VPC configuration, without registering a replacement or
 updating the service. No input accepts code, commands, image repositories or refs.

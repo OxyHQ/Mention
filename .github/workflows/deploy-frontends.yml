@@ -226,29 +226,12 @@ jobs:
         env:
           NODE_ENV: production
           EXPO_PUBLIC_ENV: production
-          EXPO_PUBLIC_API_URL: https://api.mention.org
-          # mention.org is the canonical web host (docs/mention-org-domain-move.md);
-          # the fediverse identity stays mention.earth for good.
-          EXPO_PUBLIC_WEB_BASE_URL: https://mention.org
-          EXPO_PUBLIC_FEDERATION_DOMAIN: mention.earth
-          # Mention's PRODUCTION Oxy client id. `packages/frontend/config.ts`
-          # falls back to a committed id when this is unset, so a local build
-          # runs unconfigured — which is why it must be injected here: without
-          # it the deployed bundle authenticates against the wrong Oxy
-          # application, with nothing empty and nothing erroring. A repo
-          # VARIABLE, not a secret: the id ships inside the bundle, so it is
-          # public by construction and a secret would only hide it from the UI.
-          # The backend's MENTION_OXY_CLIENT_ID is a SecureString in SSM
-          # (/oxy/mention/), where every backend runtime value lives.
-          EXPO_PUBLIC_OXY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_OXY_CLIENT_ID }}
-          # Public catalogue identities are inlined by Expo at build time. Empty
-          # bindings keep purchase unavailable; runtime Worker vars cannot enable it.
-          EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY }}
-          EXPO_PUBLIC_MENTION_PLUS_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION }}
-          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION }}
+          # Mention's PRODUCTION Oxy client id: public (it ships in the bundle), so
+          # a literal. `packages/frontend/config.ts` falls back to a different,
+          # non-production id so that a build that lost this line is not mistaken
+          # for a production one. The origins and the Plus catalogue ids are
+          # `config.ts`'s production defaults, so they are not set here.
+          EXPO_PUBLIC_OXY_CLIENT_ID: oxy_dk_463c7d9366ca7cfd442da884d4963dc78dca829412fd1125
 
       - name: Validate static hosting contract
         if: steps.current_build.outputs.current == 'true'

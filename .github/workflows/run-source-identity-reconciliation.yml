@@ -68,7 +68,8 @@ jobs:
     steps:
       - name: Authorize operator and inputs before credentials
         env:
-          OPERATORS: ${{ vars.SOURCE_IDENTITY_RECONCILIATION_OPERATORS }}
+          # Who may dispatch this: comma-separated GitHub logins, changed by review.
+          OPERATORS: NateIsern
           ACTOR: ${{ github.actor }}
           OPERATION: ${{ inputs.operation }}
           ACTOR_URI: ${{ inputs.actor_uri }}
@@ -83,7 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           operators="${OPERATORS//[[:space:]]/}"
-          [[ -n "$operators" && ",$operators," == *",$ACTOR,"* ]] || { echo '::error::Dispatcher must be in SOURCE_IDENTITY_RECONCILIATION_OPERATORS'; exit 1; }
+          [[ -n "$operators" && ",$operators," == *",$ACTOR,"* ]] || { echo '::error::Dispatcher must be in this workflow's OPERATORS'; exit 1; }
           [[ "$EXPECTED_IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
           case "$OPERATION" in
             reconcile) ;;
