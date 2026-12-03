@@ -93,12 +93,18 @@ jest.mock('@/components/Camera/CameraCapture', () => ({
   },
 }));
 
-jest.mock('@/components/Camera/CaptureReview', () => ({
-  CaptureReview: (props: Record<string, unknown>) => {
-    capturedProps = props;
-    return null;
-  },
-}));
+// A `.bloom` view: called with its props, it hands back a node (an empty one here).
+jest.mock('@/components/Camera/CaptureReview.bloom', () => {
+  const { Embed } = jest.requireActual<typeof import('@oxy.so/bloom-language/core')>(
+    '@oxy.so/bloom-language/core',
+  );
+  return {
+    CaptureReview: (props: Record<string, unknown>) => {
+      capturedProps = props;
+      return Embed(null);
+    },
+  };
+});
 
 jest.mock('@/utils/pendingShareMedia', () => ({
   setPendingShareMedia: (...args: unknown[]) => mockSetPendingShareMedia(...args),

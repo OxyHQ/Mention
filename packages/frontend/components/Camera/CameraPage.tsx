@@ -6,7 +6,8 @@ import { toast } from '@oxy.so/bloom/toast';
 
 import { CameraCapture } from '@/components/Camera/CameraCapture';
 import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
-import { CaptureReview } from '@/components/Camera/CaptureReview';
+import { CaptureReview } from '@/components/Camera/CaptureReview.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 import { useCaptureUpload, type LocalCapture } from '@/components/Camera/useCaptureUpload';
 import { BloomColorScope } from '@oxy.so/bloom/theme';
 import { Screen } from '@oxy.so/bloom/screen';
@@ -15,6 +16,11 @@ import { usePostsStore } from '@/stores/postsStore';
 import { setPendingShareMedia } from '@/utils/pendingShareMedia';
 import { buildCapturePost } from '@/utils/postBuilder';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
+
+// The review is a `.bloom` view; a component of its own keeps CameraPage compiled by the React
+// Compiler (a `toElement` call in render reads as a mutating call).
+const CaptureReviewView = (props: Parameters<typeof CaptureReview>[0]) =>
+  toElement(CaptureReview(props));
 
 /**
  * The camera, as a page of the tab pager — reached by swiping right off Home and
@@ -150,7 +156,7 @@ export default function CameraPage() {
     <BloomColorScope mode="dark" asChild>
       <Screen scroll="none" style={{ backgroundColor: '#000' }}>
         {capture ? (
-          <CaptureReview
+          <CaptureReviewView
             capture={capture}
             onPublish={publishNow}
             onAddText={addText}

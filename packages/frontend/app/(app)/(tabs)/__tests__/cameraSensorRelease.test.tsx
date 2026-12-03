@@ -75,8 +75,13 @@ jest.mock('@/components/Camera/CameraCapture', () => {
   };
 });
 
-jest.mock('@/components/Camera/CaptureReview', () => {
+// A `.bloom` view: called during its host's draw, so its hooks are that draw's; it hands back
+// an empty node.
+jest.mock('@/components/Camera/CaptureReview.bloom', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
+  const { Embed } = jest.requireActual<typeof import('@oxy.so/bloom-language/core')>(
+    '@oxy.so/bloom-language/core',
+  );
   return {
     CaptureReview: () => {
       ReactModule.useEffect(() => {
@@ -85,7 +90,7 @@ jest.mock('@/components/Camera/CaptureReview', () => {
           reviewLive = false;
         };
       }, []);
-      return null;
+      return Embed(null);
     },
   };
 });
