@@ -102,6 +102,8 @@ public struct ProfileScreen: View {
   @State private var reading: Bool = false
   /// The feed `next` pages: the tab's, or `posts` when a grid tab's own feed was empty.
   @State private var paging: String = ""
+  /// The pinned post the posts tab leads with (its id), left out of the pages that follow.
+  @State private var pinnedId: String? = none
   /// Why a tab's first page drew nothing though it carried posts (none decoded).
   @State private var failure: String? = none
   /// The Feeds, Lists or Starter Packs tab's cards, and the tab they were read for.
@@ -184,6 +186,9 @@ public struct ProfileScreen: View {
     reading = true
     do {
       let source = fresh ? profileTabSurface(filter) : paging
+      // The posts tab (not a lane's) leads with the pinned post, read beside its first page and
+      // shown with it (ProfileTabs' `listLeadingComponent`, `leadingPending`).
+      async let pinRead = profilePinnedPost(reader(), fresh && filter == "posts" ? account.id : "")
       var page = grid ? try await profileMediaPage(
         reader(),
         account.id,
@@ -201,8 +206,13 @@ public struct ProfileScreen: View {
         page = try await profileFeedPage(reader(), account.id, "posts", limit: 60)
         paged = "posts"
       }
+      let pin = await pinRead
       if (key ?? active()) == filter {
-        posts = fresh ? page.posts : posts + page.posts
+        // The feed's own copy of the pinned post is left out (`leadingPostId`).
+        let lead = (fresh ? pin?.id : pinnedId) ?? ""
+        let fetched = page.posts.filter { $0.id != lead }
+        posts = fresh ? (pin.map { [$0] } ?? []) + fetched : posts + fetched
+        if fresh { pinnedId = pin?.id }
         postsTab = filter
         paging = paged
         next = page.nextCursor
