@@ -344,22 +344,29 @@ it('opens captured review synchronously and removes it when account/session chan
   mockSessionId = undefined;
 });
 
-it('groups all Plus benefits and renders both selectors under the same row', () => {
+it('offers only Plus: no Free plan, no plan selector, and month/year cadence', () => {
   mockGroupTitles = [];
+  mockOffer = null;
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(<PlusScreen />);
   });
-  const row = tree?.root.findByProps({ testID: 'plus-plan-selectors' });
-  expect(row?.props.style.flexDirection).toBe('row');
-  const labels = row?.findAll(
-    (node) =>
-      node.props.label === 'plus.selectorLabel' || node.props.label === 'plus.payment.cadenceLabel',
+  const labels = tree?.root
+    .findAll((node) => typeof node.props.label === 'string' && node.props.type === 'radio')
+    .map((node) => node.props.label);
+  expect(labels).toEqual(['plus.payment.cadenceLabel']);
+  const cadenceItems = tree?.root.findAll(
+    (node) => node.props.value === 'month' || node.props.value === 'year',
   );
-  expect(new Set(labels?.map((node) => node.props.label))).toEqual(
-    new Set(['plus.selectorLabel', 'plus.payment.cadenceLabel']),
+  expect(new Set(cadenceItems?.map((node) => node.props.value))).toEqual(
+    new Set(['month', 'year']),
   );
+  const screen = JSON.stringify(tree?.toJSON());
+  expect(screen).toContain('Plus');
+  expect(screen).not.toContain('plus.planFree');
+  expect(screen).not.toContain('plus.freeSubtitle');
   expect(mockGroupTitles).toEqual(['plus.freeBenefitSocial']);
+  expect(mockPrimary.children).toBe('plus.subscribe');
   act(() => tree?.unmount());
 });
 

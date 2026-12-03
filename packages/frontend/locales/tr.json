@@ -304,9 +304,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Ödemeyi aç"
     },
-    "planFree": "Ücretsiz",
-    "selectorLabel": "Bir plan seç",
-    "freeSubtitle": "Sohbete katılmak için ihtiyacın olan her şey.",
     "freeBenefitSocial": "Fediverse genelinde paylaş, takip et ve sohbet et",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Oxy One’ı keşfet",
@@ -363,7 +360,6 @@
     "viewPlan": "Mention Plus’ı Gör",
     "benefitSchedule": "Gönderileri planla",
     "benefitEdit": "Gönderileri 24 saat içinde düzenle",
-    "freeBenefitEdit": "Gönderileri 30 dakika içinde düzenle",
     "benefitVideo": "20 dakikaya ve 1080p’ye kadar video yükle",
     "benefitInsights": "Gönderiler ve kitle için gelişmiş istatistikler"
   },

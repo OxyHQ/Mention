@@ -304,9 +304,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Открыть оплату"
     },
-    "planFree": "Бесплатно",
-    "selectorLabel": "Выберите план",
-    "freeSubtitle": "Всё, что нужно, чтобы присоединиться к разговору.",
     "freeBenefitSocial": "Публикуйте, подписывайтесь и общайтесь по всему федиверсу",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Узнать об Oxy One",
@@ -363,7 +360,6 @@
     "viewPlan": "Посмотреть Mention Plus",
     "benefitSchedule": "Планировать публикации",
     "benefitEdit": "Редактировать публикации в течение 24 часов",
-    "freeBenefitEdit": "Редактировать публикации в течение 30 минут",
     "benefitVideo": "Загружать видео длительностью до 20 минут в 1080p",
     "benefitInsights": "Расширенная статистика публикаций и аудитории"
   },
