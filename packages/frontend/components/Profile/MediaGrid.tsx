@@ -10,7 +10,7 @@ import { RiStackLine } from '@oxy.so/bloom/icons/RiStackLine';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import type { FeedItem } from '@/db';
 import type { HydratedPostSummary, MediaItem } from '@mention/shared-types';
-import LiveVideoPosterCell from './LiveVideoPosterCell';
+import { LiveVideoPosterCell } from './LiveVideoPosterCell.bloom';
 import { isVideoMediaRef, readMediaDurationSec } from '@/utils/mediaTypes';
 import { isPostWarned } from '@/utils/postWarning';
 import { SensitiveThumbnail } from '@/components/common/SensitiveMediaCover';
@@ -202,16 +202,18 @@ const MediaGrid: React.FC<MediaGridProps> = ({
           onPress={handlePress}
         >
           {item.isVideo ? (
-            <LiveVideoPosterCell
-              posterUri={item.uri || undefined}
-              concealed={item.concealed}
-              size={itemSize}
-              placeholderColor={theme.colors.textSecondary}
-              viewsPostId={item.viewsPostId}
-              fallbackViews={item.views}
-              durationSec={item.durationSec}
-              scrim
-            />
+            toElement(
+              LiveVideoPosterCell({
+                posterUri: item.uri || undefined,
+                concealed: item.concealed,
+                size: itemSize,
+                placeholderColor: theme.colors.textSecondary,
+                viewsPostId: item.viewsPostId,
+                fallbackViews: item.views,
+                durationSec: item.durationSec,
+                scrim: true,
+              }),
+            )
           ) : item.concealed ? (
             <SensitiveThumbnail iconSize={COVERED_ICON_SIZE} color={theme.colors.textSecondary} />
           ) : (
