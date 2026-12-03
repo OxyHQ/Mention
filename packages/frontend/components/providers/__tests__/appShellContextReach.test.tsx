@@ -206,6 +206,7 @@ jest.mock('@/components/Trust/TrustInfoDialog', () => ({
 }));
 jest.mock('@/components/providers/LiveFeatureProviders', () => ({ LiveFeatureHost: () => null }));
 jest.mock('@/components/providers/LivePresencePoller', () => ({ LivePresencePoller: () => null }));
+jest.mock('@/components/PublicRealtimeBridge', () => ({ PublicRealtimeBridge: () => null }));
 /**
  * Pass-through, like the siblings above: this provider resolves the
  * community-note handlers, which reaches the API client and the Oxy session SDK

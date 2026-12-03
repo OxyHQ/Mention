@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+import { StyleSheet, type TextStyle } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { catalogText } from '@/test-support/catalog';
 import { exampleNotice } from '@/test-support/topicContext';
@@ -58,6 +59,41 @@ describe('TopicContextCard', () => {
     expect(shown).not.toContain('According to the Example Panel, example claim.');
     const link = renderer.root.findAllByProps({ href: 'https://example.org/report.pdf' })[0];
     expect(link?.props.target).toBe('_blank');
+  });
+
+  it('wraps long text inside the card instead of running past it', () => {
+    const label = 'An example source label far too long to fit on one line of a narrow card';
+    const renderer = render({
+      ...exampleNotice,
+      statements: [
+        { text: 'Example claim.', source: { label, url: 'https://example.org/long' } },
+        {
+          text: 'Another claim.',
+          source: { label: 'Second source', url: 'https://example.org/second' },
+        },
+      ],
+    });
+    // Every attributed claim gets its own link.
+    expect(texts(renderer)).toContain('Second source');
+    const textShowing = (content: string) =>
+      renderer.root.find((node) => String(node.type) === 'Text' && node.children[0] === content);
+    const style = (content: string) =>
+      StyleSheet.flatten<TextStyle>(textShowing(content).props.style);
+
+    expect(style(label)).toMatchObject({
+      flexShrink: 1,
+      minWidth: 0,
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
+    });
+    const link = renderer.root.findAllByProps({ href: 'https://example.org/long' })[0];
+    expect(StyleSheet.flatten(link?.props.style)).toMatchObject({
+      maxWidth: '100%',
+      flexShrink: 1,
+      minWidth: 0,
+    });
+    expect(textShowing(exampleNotice.body).props.className).toContain('max-w-full');
+    expect(style('Example stat')).toMatchObject({ maxWidth: '100%' });
   });
 
   it('shows no sources, donations or control to close it', () => {

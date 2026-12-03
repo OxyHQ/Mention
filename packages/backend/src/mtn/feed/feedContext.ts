@@ -129,13 +129,17 @@ export async function loadFeedPreferences(userId: string | undefined): Promise<{
  * descriptor controller, which also intersects it for mutuals) passes it so the
  * request issues that statement ONCE; a caller that does not omits it and the
  * merge reads it itself.
+ *
+ * Profile feeds can opt out of subscribed-list membership and learned behavior
+ * with `personalization: false`. These inputs rank or choose authors. The
+ * viewer's follow graph and feed safety preferences still apply to profiles.
  */
 export async function loadViewerFeedContext(
   currentUserId: string | undefined,
   oxyClient: OxyClient | undefined,
   acceptedOutboundFollowUris?: Promise<string[]>,
   requestLanguages?: RequestLanguages,
-  options: { activitySubscriptions?: boolean } = {},
+  options: { activitySubscriptions?: boolean; personalization?: boolean } = {},
 ): Promise<FeedEngineContext> {
   let activitySubscribedAuthorIds: string[] = [];
   let followingIds: string[] = [];
@@ -196,20 +200,27 @@ export async function loadViewerFeedContext(
       }
     })();
 
-    const subscribedPromise = listSubscriptionService
-      .getSubscribedListMemberIds(currentUserId)
-      .catch((error): string[] => {
-        logger.warn('[feedContext] Failed to load subscribed-list members', error);
-        return [];
-      });
+    const loadPersonalization = options.personalization !== false;
+    const subscribedPromise = loadPersonalization
+      ? listSubscriptionService
+          .getSubscribedListMemberIds(currentUserId)
+          .catch((error): string[] => {
+            logger.warn('[feedContext] Failed to load subscribed-list members', error);
+            return [];
+          })
+      : Promise.resolve<string[]>([]);
 
-    const behaviorPromise = userPreferenceService
-      .getUserBehavior(currentUserId)
-      .then((behavior): UserBehaviorRecord | undefined => behavior ?? undefined)
-      .catch((error): UserBehaviorRecord | undefined => {
-        logger.warn('[feedContext] Failed to load user behavior', error);
-        return undefined;
-      });
+    // A bell still needs negative author preferences if the caller loads bells.
+    const behaviorPromise =
+      loadPersonalization || options.activitySubscriptions
+        ? userPreferenceService
+            .getUserBehavior(currentUserId)
+            .then((behavior): UserBehaviorRecord | undefined => behavior ?? undefined)
+            .catch((error): UserBehaviorRecord | undefined => {
+              logger.warn('[feedContext] Failed to load user behavior', error);
+              return undefined;
+            })
+        : Promise.resolve(undefined);
 
     // Already soft-fails to `{}` internally. ONE read for both documents — they
     // are two fields of the same `UserSettings` row.

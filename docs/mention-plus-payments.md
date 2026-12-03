@@ -100,26 +100,16 @@ same account email again.
   inventing payment failure, or discarding recovery identity. Native secure-page handoff is owned
   by the SDK; Mention does not render a second checkout dialog.
 
-## Deployment binding
+## Catalogue binding
 
-Set these public build-time values only after the commercial owner has approved
-the exact standalone Mention Plus product, capability and offer:
+The Mention Plus product, capability and offer identities are public ids that
+ship inside the bundle, so they are constants in `packages/frontend/config.ts`
+(`MENTION_PLUS_*`), not build variables: web, native and OTA builds read the same
+values. Change them only after the commercial owner has approved the exact
+standalone product, capability and offer, as a reviewed change that builds and
+deploys the frontend. Setting Worker runtime variables does not change the
+already-inlined bundle.
 
-- `EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID`: the registered Mention Plus product ID.
-- `EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY`: the central capability granting Plus.
-- `EXPO_PUBLIC_MENTION_PLUS_OFFER_ID`: the published monthly individual offer ID.
-- `EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION`: its exact positive integer version.
-- `EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID`: the published annual individual offer ID.
-- `EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION`: its exact positive integer version.
-
-For the hosted web app, store these six public identities in the repository or
-`production` environment GitHub Actions variables. `deploy-frontends.yml` passes
-them explicitly to the Expo build; they are not secrets. Changing a value requires
-a new verified frontend build/deploy. Setting Worker runtime variables does not
-change the already-inlined bundle. Missing values continue to disable purchasing.
-Native builds and OTA updates read them from the `production` profile's `env` in
-`packages/frontend/eas.json` (`android-release.yml`, `publish-update.yml`); keep it
-in step with the repository variables.
 The frontend never receives provider credentials or a client-supplied price.
 
 The central catalogue must be configured, allow purchases, and expose exactly one

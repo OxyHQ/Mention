@@ -2,6 +2,77 @@ import type { MercariaProductListOptions } from '@mercaria.co/sdk';
 import type { FeedType } from '@mention/shared-types';
 import { normalizeFeedFilters, type FeedFilters } from '@/utils/feedUtils';
 
+import {
+  membershipKeys$$all,
+  membershipKeys$$community,
+  membershipKeys$$content,
+  membershipKeys$$directory,
+  membershipKeys$$insights,
+  membershipKeys$$landing,
+  membershipKeys$$mine,
+  membershipKeys$$reports,
+  membershipKeys$$teaser,
+  membershipKeys$$thread,
+  organizationDirectoryQueryKeys$$all,
+  organizationDirectoryQueryKeys$$minimalSearch,
+  organizationDirectoryQueryKeys$$search,
+  publicQueryKeys$$commerceProducts,
+  publicQueryKeys$$marketplaceCategories,
+  publicQueryKeys$$mentionResolve,
+  publicQueryKeys$$trendingHistory,
+  viewerQueryKeys$$all,
+  viewerQueryKeys$$bookmarkFolders,
+  viewerQueryKeys$$commerceMetrics,
+  viewerQueryKeys$$communityBans,
+  viewerQueryKeys$$event,
+  viewerQueryKeys$$eventAttendees,
+  viewerQueryKeys$$followedLists,
+  viewerQueryKeys$$gifSearch,
+  viewerQueryKeys$$jobApplicationNotes,
+  viewerQueryKeys$$jobApplications,
+  viewerQueryKeys$$jobApplicationsRoot,
+  viewerQueryKeys$$jobDetail,
+  viewerQueryKeys$$jobEmployerProfile,
+  viewerQueryKeys$$jobMetrics,
+  viewerQueryKeys$$jobsMine,
+  viewerQueryKeys$$labelers,
+  viewerQueryKeys$$lanesRoot,
+  viewerQueryKeys$$lessLikeThisList,
+  viewerQueryKeys$$listsRoot,
+  viewerQueryKeys$$livePresence,
+  viewerQueryKeys$$muteWords,
+  viewerQueryKeys$$mutedAccounts,
+  viewerQueryKeys$$mutedLanes,
+  viewerQueryKeys$$operatedAccounts,
+  viewerQueryKeys$$ownedLanes,
+  viewerQueryKeys$$ownedLists,
+  viewerQueryKeys$$poll,
+  viewerQueryKeys$$postInsights,
+  viewerQueryKeys$$postsRoot,
+  viewerQueryKeys$$profileMediaSearch,
+  viewerQueryKeys$$recommendationFilters,
+  viewerQueryKeys$$savedPosts,
+  viewerQueryKeys$$savedPostsRoot,
+} from './queryKeys.bloom';
+
+/**
+ * A key `lib/queryKeys.bloom` builds (the builders `.bloom` views read, on the web and on Kotlin),
+ * as the readonly tuple its TS callers name. One implementation: these builders are Bloom's.
+ */
+function fromBloom(key: readonly unknown[]): readonly unknown[] {
+  return key;
+}
+
+/** A TS `null` as Bloom's `none` (`undefined`): the Bloom builders take `String?`. */
+function orNone<T>(value: T | null | undefined): T | undefined {
+  return value ?? undefined;
+}
+
+/** A Bloom key whose `none` at `positions` the TS wrote `?? null`: the same `null` again. */
+function withNulls(key: readonly unknown[], positions: readonly number[]): readonly unknown[] {
+  return key.map((part, index) => (part === undefined && positions.includes(index) ? null : part));
+}
+
 export type ViewerId = string | null | undefined;
 
 /** The feed a {@link viewerQueryKeys.feed} key names. */
@@ -27,13 +98,12 @@ export function viewerCacheId(viewerId: ViewerId): string {
  */
 export const publicQueryKeys = {
   mentionPlusCheckoutReview: () => [...PUBLIC_ROOT, 'mention-plus-checkout-review'] as const,
-  commerceProducts: (query: string) => [...PUBLIC_ROOT, 'commerce-products', query] as const,
+  commerceProducts: (query: string) => fromBloom(publicQueryKeys$$commerceProducts(query)),
   all: () => PUBLIC_ROOT,
   customFeedReviews: (feedId: string) => [...PUBLIC_ROOT, 'custom-feed-reviews', feedId] as const,
   externalActorResolve: (query: string) =>
     [...PUBLIC_ROOT, 'external-actor-resolve', query] as const,
-  mentionResolve: (uri: string) =>
-    [...PUBLIC_ROOT, 'external-actor-resolve', uri, 'mention'] as const,
+  mentionResolve: (uri: string) => fromBloom(publicQueryKeys$$mentionResolve(uri)),
   feedModules: () => [...PUBLIC_ROOT, 'feed-modules'] as const,
   /**
    * Who the profile links pasted into one composer body name — one key for the
@@ -48,7 +118,7 @@ export const publicQueryKeys = {
    */
   profileLinkMentions: (urls: readonly string[]) =>
     [...PUBLIC_ROOT, 'profile-link-mentions', [...urls].sort().join('\n')] as const,
-  marketplaceCategories: () => [...PUBLIC_ROOT, 'marketplace-categories'] as const,
+  marketplaceCategories: () => fromBloom(publicQueryKeys$$marketplaceCategories()),
   /** Topic context notices: the same answer for every viewer, in one language. */
   topicContext: (surface: string, query: string, hashtag: string, locale: string) =>
     [...PUBLIC_ROOT, 'topic-context', surface, query, hashtag, locale] as const,
@@ -79,7 +149,7 @@ export const publicQueryKeys = {
   topicCatalogue: (query: string) => [...PUBLIC_ROOT, 'topic-catalogue', query] as const,
   /** What the shared catalogue has learned is related to one topic; the same for every reader. */
   topicRelated: (slug: string) => [...PUBLIC_ROOT, 'topic-related', slug] as const,
-  trendingHistory: () => [...PUBLIC_ROOT, 'trending-history'] as const,
+  trendingHistory: () => fromBloom(publicQueryKeys$$trendingHistory()),
   /**
    * The generated summary of one trend, keyed by its TERM (the stable identity)
    * rather than by its label, which can change between runs.
@@ -100,12 +170,12 @@ export const organizationDirectoryQueryKeys = {
   minimalBatch: (ids: readonly string[], viewerId: ViewerId, privateReady: boolean) =>
     ['oxy', 'safety', 'organizations', 'batch', ids, viewerId, privateReady] as const,
   minimalSearch: (query: string, viewerId: ViewerId, privateReady: boolean) =>
-    ['oxy', 'safety', 'organizations', 'search', query, viewerId, privateReady] as const,
-  all: () => ['oxy', 'organizations'] as const,
+    fromBloom(organizationDirectoryQueryKeys$$minimalSearch(query, orNone(viewerId), privateReady)),
+  all: () => fromBloom(organizationDirectoryQueryKeys$$all()),
   batch: (ids: readonly string[], viewerId: ViewerId, authenticated: boolean) =>
     [...organizationDirectoryQueryKeys.all(), 'batch', ids, viewerId, authenticated] as const,
   search: (query: string, viewerId: ViewerId, authenticated: boolean) =>
-    [...organizationDirectoryQueryKeys.all(), 'search', query, viewerId, authenticated] as const,
+    fromBloom(organizationDirectoryQueryKeys$$search(query, orNone(viewerId), authenticated)),
 };
 
 /**
@@ -143,9 +213,9 @@ export const viewerQueryKeys = {
       'products',
     ] as const,
   commerceMetrics: (viewerId: ViewerId, kind: 'posts' | 'stores', id: string | null | undefined) =>
-    [...viewerQueryKeys.all(viewerId), 'commerce-metrics', kind, id ?? null] as const,
+    withNulls(viewerQueryKeys$$commerceMetrics(orNone(viewerId), kind, orNone(id)), [4]),
   gifSearch: (viewerId: ViewerId, privateReady: boolean, query: string) =>
-    [...viewerQueryKeys.all(viewerId), 'gifs', privateReady, query] as const,
+    fromBloom(viewerQueryKeys$$gifSearch(orNone(viewerId), privateReady, query)),
   minimalProfile: (viewerId: ViewerId, handle: string) =>
     ['mention', 'viewer', viewerCacheId(viewerId), 'minimal-profile', handle] as const,
   postAccess: (viewerId: ViewerId, postId: string) =>
@@ -177,7 +247,7 @@ export const viewerQueryKeys = {
       requests,
     ] as const,
 
-  all: (viewerId: ViewerId) => ['viewer', viewerCacheId(viewerId)] as const,
+  all: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$all(orNone(viewerId))),
   mentionPlusOffer: (
     viewerId: ViewerId,
     sessionId: string | null | undefined,
@@ -226,7 +296,7 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'boost-withdrawals', sessionId] as const,
   mentionPlusFeatures: (viewerId: ViewerId, sessionId: string | null | undefined) =>
     [...viewerQueryKeys.all(viewerId), 'mention-plus-features', sessionId ?? null] as const,
-  postsRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'posts'] as const,
+  postsRoot: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$postsRoot(orNone(viewerId))),
   post: (viewerId: ViewerId, postId: string) =>
     [...viewerQueryKeys.postsRoot(viewerId), 'detail', postId] as const,
   /**
@@ -235,7 +305,7 @@ export const viewerQueryKeys = {
    * poll, so a feed that recycles the same poll row does not refetch it.
    */
   poll: (viewerId: ViewerId, pollId: string) =>
-    [...viewerQueryKeys.postsRoot(viewerId), 'poll', pollId] as const,
+    fromBloom(viewerQueryKeys$$poll(orNone(viewerId), pollId)),
   pinnedPost: (viewerId: ViewerId, profileId: string) =>
     [...viewerQueryKeys.postsRoot(viewerId), 'pinned', profileId] as const,
   /**
@@ -243,9 +313,9 @@ export const viewerQueryKeys = {
    * may manage it, and (for an organizer) the private roster under `attendees`.
    */
   event: (viewerId: ViewerId, postId: string) =>
-    [...viewerQueryKeys.postsRoot(viewerId), 'event', postId] as const,
+    fromBloom(viewerQueryKeys$$event(orNone(viewerId), postId)),
   eventAttendees: (viewerId: ViewerId, postId: string, canManage: boolean) =>
-    [...viewerQueryKeys.event(viewerId, postId), 'attendees', canManage] as const,
+    fromBloom(viewerQueryKeys$$eventAttendees(orNone(viewerId), postId, canManage)),
   /**
    * The not-yet-published posts this viewer can act on — their own, plus the
    * shared editorial queue of every channel they operate.
@@ -297,7 +367,7 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'less-like-this', 'availability'] as const,
   /** The posts this viewer asked to see less of. */
   lessLikeThisList: (viewerId: ViewerId) =>
-    [...viewerQueryKeys.all(viewerId), 'less-like-this', 'mine'] as const,
+    fromBloom(viewerQueryKeys$$lessLikeThisList(orNone(viewerId))),
   feedsRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'feeds'] as const,
   /**
    * One `<Feed>`'s loaded pages (`hooks/useFeedQuery`): a feed type, the
@@ -348,29 +418,28 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'search', 'all', query, source] as const,
   searchHistory: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'search-history'] as const,
-  livePresence: (viewerId: ViewerId) =>
-    [...viewerQueryKeys.all(viewerId), 'live-presence'] as const,
+  livePresence: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$livePresence(orNone(viewerId))),
   savedPostsRoot: (viewerId: ViewerId) =>
-    [...viewerQueryKeys.all(viewerId), 'saved-posts'] as const,
+    fromBloom(viewerQueryKeys$$savedPostsRoot(orNone(viewerId))),
   savedPosts: (viewerId: ViewerId, search: string, folder: string | null) =>
-    [...viewerQueryKeys.savedPostsRoot(viewerId), search, folder ?? 'all'] as const,
+    fromBloom(viewerQueryKeys$$savedPosts(orNone(viewerId), search, orNone(folder))),
   bookmarkFolders: (viewerId: ViewerId) =>
-    [...viewerQueryKeys.all(viewerId), 'bookmark-folders'] as const,
-  listsRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'lists'] as const,
-  ownedLists: (viewerId: ViewerId) => [...viewerQueryKeys.listsRoot(viewerId), 'owned'] as const,
+    fromBloom(viewerQueryKeys$$bookmarkFolders(orNone(viewerId))),
+  listsRoot: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$listsRoot(orNone(viewerId))),
+  ownedLists: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$ownedLists(orNone(viewerId))),
   followedLists: (viewerId: ViewerId) =>
-    [...viewerQueryKeys.listsRoot(viewerId), 'followed'] as const,
+    fromBloom(viewerQueryKeys$$followedLists(orNone(viewerId))),
   list: (viewerId: ViewerId, listId: string) =>
     [...viewerQueryKeys.listsRoot(viewerId), 'detail', listId] as const,
   listMembers: (viewerId: ViewerId, listId: string, memberIds: readonly string[]) =>
     [...viewerQueryKeys.list(viewerId, listId), 'members', memberIds] as const,
-  lanesRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'lanes'] as const,
+  lanesRoot: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$lanesRoot(orNone(viewerId))),
   /** The caller's own lanes, each with its current post count. */
-  ownedLanes: (viewerId: ViewerId) => [...viewerQueryKeys.lanesRoot(viewerId), 'owned'] as const,
+  ownedLanes: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$ownedLanes(orNone(viewerId))),
   /** The lanes this reader has silenced, grouped by publisher. */
   mutedAccounts: (viewerId: ViewerId) =>
-    [...viewerQueryKeys.all(viewerId), 'muted-accounts'] as const,
-  mutedLanes: (viewerId: ViewerId) => [...viewerQueryKeys.lanesRoot(viewerId), 'muted'] as const,
+    fromBloom(viewerQueryKeys$$mutedAccounts(orNone(viewerId))),
+  mutedLanes: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$mutedLanes(orNone(viewerId))),
   /**
    * A publisher's lanes that HAVE a tab. Reader-agnostic on the server, but
    * keyed by viewer like every other private read so an account switch drops it
@@ -397,13 +466,13 @@ export const viewerQueryKeys = {
    * request out twice.
    */
   operatedAccounts: (viewerId: ViewerId) =>
-    [...viewerQueryKeys.all(viewerId), 'accounts', 'operated'] as const,
+    fromBloom(viewerQueryKeys$$operatedAccounts(orNone(viewerId))),
   /** The communities hosted here the viewer joined — the composer's choice of where to post. */
   joinedCommunities: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'communities', 'joined'] as const,
   /** ONE community's bans, as its moderators read them. */
   communityBans: (viewerId: ViewerId, communityId: string) =>
-    [...viewerQueryKeys.all(viewerId), 'communities', 'bans', communityId] as const,
+    fromBloom(viewerQueryKeys$$communityBans(orNone(viewerId), communityId)),
   /**
    * The Mention-owned settings of ONE channel account, keyed by that account's
    * `oxyUserId` — not by the caller's, because a channel has no login of its own
@@ -482,7 +551,7 @@ export const viewerQueryKeys = {
    * status-scoped key would fan one create/publish/pause/close/duplicate
    * mutation out into several invalidations for what is really one list.
    */
-  jobsMine: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'jobs', 'mine'] as const,
+  jobsMine: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$jobsMine(orNone(viewerId))),
   /**
    * `jobsService.searchPlaces({ q })` — the job form's location autocomplete.
    * Viewer-scoped because the route is authenticated, although the gazetteer
@@ -492,10 +561,10 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'jobs', 'places', query] as const,
   /** One job by id or slug (`jobsService.get`) — the edit form and the public job page share this key. */
   jobDetail: (viewerId: ViewerId, idOrSlug: string) =>
-    [...viewerQueryKeys.all(viewerId), 'jobs', 'detail', idOrSlug] as const,
+    fromBloom(viewerQueryKeys$$jobDetail(orNone(viewerId), idOrSlug)),
   /** `jobsService.getMetrics(id)` — the employer-only aggregate summary shown on the job's own edit screen. */
   jobMetrics: (viewerId: ViewerId, jobId: string) =>
-    [...viewerQueryKeys.all(viewerId), 'jobs', 'metrics', jobId] as const,
+    fromBloom(viewerQueryKeys$$jobMetrics(orNone(viewerId), jobId)),
   /**
    * The employer's Oxy profile (`oxyServices.users.get`), for the public
    * job page and the native-apply screen's "who you're applying to" link —
@@ -503,12 +572,7 @@ export const viewerQueryKeys = {
    * `jobs` keys since both call sites reach it FROM a job.
    */
   jobEmployerProfile: (viewerId: ViewerId, employerOxyUserId: string | null | undefined) =>
-    [
-      ...viewerQueryKeys.all(viewerId),
-      'jobs',
-      'employer-profile',
-      employerOxyUserId ?? '',
-    ] as const,
+    fromBloom(viewerQueryKeys$$jobEmployerProfile(orNone(viewerId), orNone(employerOxyUserId))),
   /**
    * `jobsService.list()` — the public Clarity-backed discovery screen
    * (`app/(app)/jobs/index.tsx`). Keyed by viewer anyway, like every other
@@ -553,12 +617,12 @@ export const viewerQueryKeys = {
    */
   /** Every status-filtered view of one job's applications — the prefix a status-change invalidates, since it moves a row between buckets. */
   jobApplicationsRoot: (viewerId: ViewerId, jobId: string) =>
-    [...viewerQueryKeys.all(viewerId), 'jobs', 'applications', jobId] as const,
+    fromBloom(viewerQueryKeys$$jobApplicationsRoot(orNone(viewerId), jobId)),
   jobApplications: (viewerId: ViewerId, jobId: string, status?: string) =>
-    [...viewerQueryKeys.jobApplicationsRoot(viewerId, jobId), status ?? 'all'] as const,
+    fromBloom(viewerQueryKeys$$jobApplications(orNone(viewerId), jobId, status)),
   /** `jobApplicationsService.listNotes(jobId, applicationId)` — one application's internal notes thread. */
   jobApplicationNotes: (viewerId: ViewerId, jobId: string, applicationId: string) =>
-    [...viewerQueryKeys.all(viewerId), 'jobs', 'application-notes', jobId, applicationId] as const,
+    fromBloom(viewerQueryKeys$$jobApplicationNotes(orNone(viewerId), jobId, applicationId)),
   connectedAi: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'connected-ai'] as const,
   interestsCategories: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'interests-categories'] as const,
@@ -590,14 +654,14 @@ export const viewerQueryKeys = {
   settings: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'settings', 'mine'] as const,
   appearanceForUser: (viewerId: ViewerId, userId: string) =>
     [...viewerQueryKeys.all(viewerId), 'appearance', 'user', userId] as const,
-  muteWords: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'mute-words'] as const,
+  muteWords: (viewerId: ViewerId) => fromBloom(viewerQueryKeys$$muteWords(orNone(viewerId))),
   feedPreferences: (viewerId: ViewerId) =>
     [...viewerQueryKeys.all(viewerId), 'feed-preferences'] as const,
   feedTuning: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'feed-tuning'] as const,
   labelers: (viewerId: ViewerId, search: string) =>
-    [...viewerQueryKeys.all(viewerId), 'labelers', search] as const,
+    fromBloom(viewerQueryKeys$$labelers(orNone(viewerId), search)),
   postInsights: (viewerId: ViewerId, postId: string) =>
-    [...viewerQueryKeys.all(viewerId), 'post-insights', postId] as const,
+    fromBloom(viewerQueryKeys$$postInsights(orNone(viewerId), postId)),
   profileFeeds: (viewerId: ViewerId, profileId: string | null | undefined, isOwnProfile: boolean) =>
     [...viewerQueryKeys.all(viewerId), 'profile-feeds', profileId ?? '', isOwnProfile] as const,
   profileStarterPacks: (
@@ -630,7 +694,7 @@ export const viewerQueryKeys = {
   insights: (viewerId: ViewerId, subjectId: string | null | undefined, period: string | number) =>
     [...viewerQueryKeys.all(viewerId), 'insights', subjectId ?? 'self', period] as const,
   recommendationFilters: (viewerId: ViewerId) =>
-    [...viewerQueryKeys.all(viewerId), 'recommendation-filters'] as const,
+    fromBloom(viewerQueryKeys$$recommendationFilters(orNone(viewerId))),
   recommendations: (viewerId: ViewerId, excludeTypesCsv: string) =>
     [...viewerQueryKeys.all(viewerId), 'recommendations', excludeTypesCsv] as const,
   infiniteRecommendations: (viewerId: ViewerId, excludeTypesCsv: string) =>
@@ -652,7 +716,7 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'renamed-profile', handle] as const,
   liveUsers: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'live-users'] as const,
   profileMediaSearch: (viewerId: ViewerId, type: string, query: string) =>
-    [...viewerQueryKeys.all(viewerId), 'profile-media-search', type, query] as const,
+    fromBloom(viewerQueryKeys$$profileMediaSearch(orNone(viewerId), type, query)),
   isFamily: (queryKey: readonly unknown[], family: string): boolean =>
     queryKey[0] === 'viewer' && queryKey[2] === family,
   /**
@@ -715,20 +779,20 @@ export function viewerStorageKey(baseKey: string, viewerId: ViewerId): string {
 
 export const membershipKeys = {
   teaser: (viewer: ViewerId, id: string, thread?: string) =>
-    [...membershipKeys.community(viewer, id), 'teaser', thread] as const,
-  all: (viewer: ViewerId) => [...viewerQueryKeys.all(viewer), 'memberships'] as const,
-  mine: (viewer: ViewerId) => [...membershipKeys.all(viewer), 'mine'] as const,
-  community: (viewer: ViewerId, id: string) => [...membershipKeys.all(viewer), id] as const,
+    fromBloom(membershipKeys$$teaser(orNone(viewer), id, thread)),
+  all: (viewer: ViewerId) => fromBloom(membershipKeys$$all(orNone(viewer))),
+  mine: (viewer: ViewerId) => fromBloom(membershipKeys$$mine(orNone(viewer))),
+  community: (viewer: ViewerId, id: string) =>
+    fromBloom(membershipKeys$$community(orNone(viewer), id)),
   landing: (viewer: ViewerId, id: string, privateReady = false) =>
-    [...membershipKeys.community(viewer, id), 'landing', privateReady] as const,
+    fromBloom(membershipKeys$$landing(orNone(viewer), id, privateReady)),
   content: (viewer: ViewerId, id: string, parent?: string) =>
-    [...membershipKeys.community(viewer, id), 'content', parent ?? 'root'] as const,
+    fromBloom(membershipKeys$$content(orNone(viewer), id, parent)),
   thread: (viewer: ViewerId, id: string, thread?: string) =>
-    [...membershipKeys.community(viewer, id), 'thread', thread] as const,
+    fromBloom(membershipKeys$$thread(orNone(viewer), id, thread)),
   insights: (viewer: ViewerId, id: string) =>
-    [...membershipKeys.community(viewer, id), 'insights'] as const,
-  reports: (viewer: ViewerId, id: string) =>
-    [...membershipKeys.community(viewer, id), 'reports'] as const,
+    fromBloom(membershipKeys$$insights(orNone(viewer), id)),
+  reports: (viewer: ViewerId, id: string) => fromBloom(membershipKeys$$reports(orNone(viewer), id)),
   directory: (viewer: ViewerId, id: string) =>
-    [...membershipKeys.community(viewer, id), 'directory'] as const,
+    fromBloom(membershipKeys$$directory(orNone(viewer), id)),
 };

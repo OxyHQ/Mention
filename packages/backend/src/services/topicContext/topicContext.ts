@@ -8,6 +8,8 @@
 
 import { createHash } from 'node:crypto';
 import type { TopicContext, TopicContextStatDetail } from '@mention/shared-types';
+import { stripHandlePrefix } from '@mention/shared-types/handle';
+import { FEDERATION_NETWORKS } from '@oxy.so/federation';
 import type { CasualtySnapshot } from '../../db/topicContext/casualtySnapshotRepository';
 import type { CasualtyFigure } from './casualtyFigures';
 import { casualtySnapshotReader } from './casualtySnapshotReader';
@@ -161,6 +163,12 @@ export function readableSourceAccounts(stat: TopicStatConfig) {
   return stat.sourceAccounts.filter((account) => READABLE_PLATFORMS.has(account.platform));
 }
 
+/** The handle of the account's Mention profile, without `@`: an X account is `name@x.com` here. */
+function profileHandle({ platform, handle }: TopicStatConfig['sourceAccounts'][number]): string {
+  const name = stripHandlePrefix(handle);
+  return platform === 'x' ? `${name}@${FEDERATION_NETWORKS.x.domain}` : name;
+}
+
 export function statFeedDescriptor(topicId: string, statId: string): string {
   return `topicstat|${topicId}|${statId}`;
 }
@@ -188,10 +196,9 @@ async function projectStatDetail(
     sourceName,
     sourceUrl,
     asOf,
-    sourceAccounts: stat.sourceAccounts.map(({ platform, handle, url }) => ({
-      platform,
-      handle,
-      ...(url ? { url } : {}),
+    sourceAccounts: stat.sourceAccounts.map((account) => ({
+      platform: account.platform,
+      handle: profileHandle(account),
     })),
     ...(readableSourceAccounts(stat).length > 0
       ? { feedDescriptor: statFeedDescriptor(topic.id, stat.id) }

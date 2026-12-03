@@ -1,0 +1,71 @@
+// Who is live in a Syra room right now, by Oxy user id, and whether anything on screen is reading it.
+// One store for TS (stores/livePresenceStore.ts, its facade), the DOM and Android.
+//
+// One writer, the app's presence poll, puts each answer in with `setRooms`; every avatar reads its
+// own user. The poll runs only while something reads presence (`hasDemand`), so the app polls while
+// an avatar or a profile header is on screen and not otherwise. Per viewer: cleared on an account
+// switch.
+
+/// One row of the server's live list. Rows missing either id are skipped.
+public struct LiveUserEntry {
+  public let userId: String?
+  public let roomId: String?
+}
+
+@Observable
+public final class LivePresenceStore {
+  /// The app's one store.
+  public static let shared = LivePresenceStore()
+
+  /// The room each live user is in, by user id. Written only when some user's room changed.
+  public private(set) var rooms: [String: String] = [:]
+  /// Whether anything reads presence now. Flips only between none and some readers.
+  public private(set) var hasDemand: Bool = false
+  /// How many readers are on screen.
+  @ObservationIgnored private var readers: Int = 0
+
+  /// The room a user is live in; none when they are not live.
+  public func roomId(_ userId: String) -> String? {
+    rooms[userId]
+  }
+
+  /// Replaces the live set with `entries`. Returns the users whose room changed (went live, went
+  /// offline or moved rooms); nothing is written when none did.
+  public func setRooms(_ entries: [LiveUserEntry]) -> [String] {
+    var next: [String: String] = [:]
+    for entry in entries {
+      if let userId = entry.userId, let roomId = entry.roomId {
+        if !userId.isEmpty && !roomId.isEmpty {
+          next[userId] = roomId
+        }
+      }
+    }
+    var changed: [String] = []
+    for (userId, roomId) in next {
+      if rooms[userId] != roomId { changed.append(userId) }
+    }
+    for (userId, _) in rooms {
+      if next[userId] == none { changed.append(userId) }
+    }
+    if !changed.isEmpty { rooms = next }
+    return changed
+  }
+
+  /// A new viewer, or signed out: nobody is live.
+  public func reset() -> [String] {
+    setRooms([])
+  }
+
+  /// One more reader on screen.
+  public func addReader() {
+    readers = readers + 1
+    if readers == 1 { hasDemand = true }
+  }
+
+  /// One reader left the screen.
+  public func removeReader() {
+    if readers == 0 { return }
+    readers = readers - 1
+    if readers == 0 { hasDemand = false }
+  }
+}

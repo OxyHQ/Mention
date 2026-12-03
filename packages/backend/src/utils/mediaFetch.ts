@@ -13,6 +13,9 @@ import type { SafeFetchOptions, SsrfCheckOk } from '@oxy.so/core/server';
 /** Redirects a media fetch follows, each one re-validated (the SDK default is 5). */
 export const MEDIA_FETCH_MAX_REDIRECTS = 3;
 
+/** Idle timeout while reading an upstream media body. */
+export const MEDIA_UPSTREAM_SOCKET_TIMEOUT_MS = 30_000;
+
 /** The User-Agent remote media CDNs see. */
 export const PROXY_USER_AGENT = 'MentionMediaProxy/1.0 (+https://mention.earth)';
 

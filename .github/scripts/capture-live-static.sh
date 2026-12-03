@@ -30,6 +30,9 @@
 #   WEB_SHELL_ACCESS_KEY, when set, is sent as the shell Worker's access header.
 set -uo pipefail
 
+# shellcheck source=expo-static-names.sh
+source "$(dirname "${BASH_SOURCE[0]}")/expo-static-names.sh"
+
 origin="${1:?usage: capture-live-static.sh <origin> <output-dir>}"
 out="${2:?usage: capture-live-static.sh <origin> <output-dir>}"
 key="${WEB_SHELL_ACCESS_KEY:-}"
@@ -44,13 +47,13 @@ fetch() {
   if [[ -n "$key" ]]; then
     auth=(--header "X-Mention-Shell-Key: $key")
   fi
-  curl --silent --show-error --max-time 30 --retry 3 --retry-delay 2 --retry-all-errors \
+  curl --globoff --silent --show-error --max-time 30 --retry 3 --retry-delay 2 --retry-all-errors \
     --max-redirs 0 "${auth[@]}" --write-out '%{http_code} %{content_type}' "$@"
 }
 
 names() {
   {
-    grep -oE '_expo/static/[A-Za-z0-9_./~@-]+\.(js|css)' "$1" || true
+    expo_static_names "$1"
     # Leading slash required: `.../fonts/assets/x.woff2` inside a longer path is
     # the tail of the `/assets/...` name that starts it, not a name of its own.
     grep -oE '/assets/[A-Za-z0-9_./~@%+-]+\.[A-Za-z0-9]+' "$1" | sed 's#^/##' || true

@@ -1,0 +1,135 @@
+import { useMediaPicker } from "@/hooks/useMediaPicker"
+import { useMentionPlusFeatures } from "@/hooks/useMentionPlusFeatures"
+import { useSupervisionState } from "@/hooks/useSupervisionState"
+import { useRouter } from "@/lib/navigation/router"
+import { usePostsStore } from "@/stores/postsStore"
+import { normalizeApiError } from "@/utils/apiError"
+import { type ComposerMediaItem } from "@/utils/composeUtils"
+import { COMMUNITY_POST_TITLE_MAX_LENGTH } from "@mention/shared-types/community"
+import { MAX_POST_TEXT_LENGTH, PostVisibility } from "@mention/shared-types/post"
+import { Button } from "@oxy.so/bloom/button"
+import { PageHeader } from "@oxy.so/bloom/page-header"
+import { Screen } from "@oxy.so/bloom/screen"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { Text, TextInput, View } from "react-native"
+
+public struct VideoUploadRoute: Screen {
+  let router = useRouter()
+  let { user, canUsePrivateApi, showBottomSheet, signIn } = useAuth()
+  let supervision = useSupervisionState()
+  let plus = useMentionPlusFeatures()
+  let { openMediaPicker } = useMediaPicker(showBottomSheet: showBottomSheet)
+  let createPost = usePostsStore { state in state.createPost }
+  @State private var draft = { title: "", description: "" }
+  @State private var asset: ComposerMediaItem? = none
+  @State private var publishing = false
+  @State private var busy = Ref(false)
+
+  func publish() async {
+    if (((asset == none || (draft.title.trimmed()).isEmpty) || !canUsePrivateApi) ||
+      !supervision.ready) ||
+      busy.value {
+      return
+    }
+    busy.value = true
+    publishing = true
+    defer {
+      busy.value = false
+      publishing = false
+    }
+    do {
+      let result = try await createPost(
+        visibility: supervision.supervised ? PostVisibility.PRIVATE : PostVisibility.PUBLIC,
+        content: {
+          title: draft.title.trimmed(),
+          text: draft.description.trimmed(),
+          media: [{ id: asset.id, type: "video" }],
+        },
+      )
+      router.replace(pathname: "/watch/[id]", params: { id: result.id, mediaIndex: "0" })
+    } catch {
+      toast(
+        (normalizeApiError(error).message).isEmpty ? String(
+          localized: "common.error",
+        ) : (normalizeApiError(error).message),
+        type: "error",
+      )
+    }
+  }
+
+  var body: some View {
+    Screen(
+      scroll: "auto",
+      testID: "video-upload-screen",
+      header: PageHeader(
+        title: String(localized: "videos.upload", defaultValue: "Upload video"),
+        onBack: { (router.canGoBack() ? router.back() : router.replace("/videos")) },
+      ),
+    ) {
+      View(className: "gap-4 p-5") {
+        if user && canUsePrivateApi {
+          Group {
+            Text(className: "font-semibold text-foreground") {
+              String(localized: "videos.uploadTitle", defaultValue: "Video title")
+            }
+            TextInput(
+              accessibilityLabel: String(
+                localized: "videos.uploadTitle",
+                defaultValue: "Video title",
+              ),
+              className: "rounded-xl border border-border p-3 text-foreground",
+              maxLength: COMMUNITY_POST_TITLE_MAX_LENGTH,
+              editable: !publishing,
+              value: draft.title,
+              onChangeText: { title in draft = ({ ..draft, title: title }) },
+            )
+            Text(className: "font-semibold text-foreground") {
+              String(localized: "videos.uploadDescription", defaultValue: "Description")
+            }
+            TextInput(
+              accessibilityLabel: String(
+                localized: "videos.uploadDescription",
+                defaultValue: "Description",
+              ),
+              className: "min-h-[104px] rounded-xl border border-border p-3 text-foreground",
+              maxLength: MAX_POST_TEXT_LENGTH,
+              editable: !publishing,
+              multiline: true,
+              textAlignVertical: "top",
+              value: draft.description,
+              onChangeText: { description in draft = ({ ..draft, description: description }) },
+            )
+            Button(
+              appearance: "outline",
+              disabled: publishing,
+              onPress: { openMediaPicker({ files in asset = files[0] }, videoOnly: true) },
+            ) {
+              asset != none ? String(
+                localized: "videos.replaceFile",
+                defaultValue: "Change video file",
+              ) : String(localized: "videos.chooseFile", defaultValue: "Choose video file")
+            }
+            if plus?.enforced == true {
+              Text(className: "text-muted-foreground") {
+                plus?.hasPlus == true ? String(localized: "videos.plusUploadLimits") : String(
+                  localized: "videos.freeUploadLimits",
+                )
+              }
+            }
+            Button(
+              tone: "action",
+              loading: publishing,
+              disabled: asset == none || (draft.title.trimmed()).isEmpty || !supervision.ready,
+              onPress: { task { await publish() } },
+            ) { String(localized: "videos.publish", defaultValue: "Publish video") }
+          }
+        } else {
+          Button(onPress: { task { do { try await signIn() } catch {} } }) {
+            String(localized: "auth.banner.signIn")
+          }
+        }
+      }
+    }
+    .ownScreen()
+  }
+}

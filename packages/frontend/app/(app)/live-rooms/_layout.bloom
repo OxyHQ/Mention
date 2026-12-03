@@ -1,0 +1,10 @@
+import { useRequestLiveFeatureRuntime } from "@/components/providers/LiveFeatureProviders"
+import { Slot } from "@/lib/navigation/router"
+
+public struct LiveRoomsLayout: Layout {
+  let _ = useRequestLiveFeatureRuntime()
+
+  var body: some View {
+    Slot()
+  }
+}

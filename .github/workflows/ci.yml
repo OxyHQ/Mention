@@ -261,8 +261,8 @@ jobs:
           bash .github/scripts/test-ci-scope.sh
           bash .github/scripts/test-require-current-main.sh
           bash .github/scripts/test-release-provenance.sh
+          bash .github/scripts/test-release-reconcile.sh
           bash .github/scripts/test-deploy-ecs-image.sh
-          bash .github/scripts/test-optional-task-bindings.sh
           bash .github/scripts/test-wait-one-shot-task.sh
           bash .github/scripts/test-source-identity-reconciliation.sh
           bash .github/scripts/test-instagram-one-shot.sh
@@ -819,11 +819,6 @@ jobs:
         env:
           NODE_ENV: production
           EXPO_PUBLIC_ENV: production
-          # The production web build's origins (deploy-frontends.yml,
-          # docs/mention-org-domain-move.md); the fediverse identity stays mention.earth.
-          EXPO_PUBLIC_API_URL: https://api.mention.org
-          EXPO_PUBLIC_WEB_BASE_URL: https://mention.org
-          EXPO_PUBLIC_FEDERATION_DOMAIN: mention.earth
       - name: Validate static hosting contract
         if: ${{ !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit }}
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
@@ -938,11 +933,6 @@ jobs:
         env:
           NODE_ENV: production
           EXPO_PUBLIC_ENV: production
-          # The production web build's origins (deploy-frontends.yml,
-          # docs/mention-org-domain-move.md); the fediverse identity stays mention.earth.
-          EXPO_PUBLIC_API_URL: https://api.mention.org
-          EXPO_PUBLIC_WEB_BASE_URL: https://mention.org
-          EXPO_PUBLIC_FEDERATION_DOMAIN: mention.earth
       - name: Validate static hosting contract
         if: steps.scope.outputs.run == 'true'
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
@@ -1070,19 +1060,7 @@ jobs:
         env:
           NODE_ENV: production
           EXPO_PUBLIC_ENV: production
-          # The production web build's origins (deploy-frontends.yml,
-          # docs/mention-org-domain-move.md); the fediverse identity stays mention.earth.
-          EXPO_PUBLIC_API_URL: https://api.mention.org
-          EXPO_PUBLIC_WEB_BASE_URL: https://mention.org
-          EXPO_PUBLIC_FEDERATION_DOMAIN: mention.earth
-          EXPO_PUBLIC_OXY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_OXY_CLIENT_ID }}
-          # Match the production export: catalogue bindings are inlined by Expo.
-          EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY }}
-          EXPO_PUBLIC_MENTION_PLUS_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION }}
-          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION }}
+          EXPO_PUBLIC_OXY_CLIENT_ID: oxy_dk_463c7d9366ca7cfd442da884d4963dc78dca829412fd1125
       - name: Validate static hosting contract
         if: steps.scope.outputs.run == 'true'
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist
@@ -1242,19 +1220,7 @@ jobs:
         env:
           NODE_ENV: production
           EXPO_PUBLIC_ENV: production
-          # The production web build's origins (deploy-frontends.yml,
-          # docs/mention-org-domain-move.md); the fediverse identity stays mention.earth.
-          EXPO_PUBLIC_API_URL: https://api.mention.org
-          EXPO_PUBLIC_WEB_BASE_URL: https://mention.org
-          EXPO_PUBLIC_FEDERATION_DOMAIN: mention.earth
-          EXPO_PUBLIC_OXY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_OXY_CLIENT_ID }}
-          # Match the production export: catalogue bindings are inlined by Expo.
-          EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY }}
-          EXPO_PUBLIC_MENTION_PLUS_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION }}
-          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION }}
+          EXPO_PUBLIC_OXY_CLIENT_ID: oxy_dk_463c7d9366ca7cfd442da884d4963dc78dca829412fd1125
       - name: Validate static hosting contract
         if: steps.scope.outputs.run == 'true'
         run: bun .github/scripts/validate-frontend-static-output.mjs packages/frontend/dist

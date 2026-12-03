@@ -1,5 +1,3 @@
-import { Redirect } from '@/lib/navigation/router';
-
-export default function CreateRoomRedirect() {
-  return <Redirect href="/live-rooms" />;
-}
+// `/live-rooms/create`: the screen is `create.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './create.bloom';

@@ -1,4 +1,3 @@
-import { SongPreviewButton } from "./SongPreviewButton"
 import { useImageTransition } from "@/hooks/useImageTransition"
 import { useProfileSongPreview } from "@/hooks/useProfileSongPreview"
 import { type ProfileSongMedia } from "@/stores/appearanceStore"

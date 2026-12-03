@@ -308,9 +308,9 @@ leaves out the review's own reads, and sees nothing for a note whose write was
 dropped. Also read `quality_store_writes_total`, `quality_store_dropped_total`,
 `quality_account_history_total{source}` and `quality_account_review_total`.
 
-**Switching on and off** means setting the repository variable `QUALITY_STORE`
-and redeploying the backend configuration. Deleting the variable and redeploying
-returns it to `off` ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
+**Switching on and off** means changing the `QUALITY_STORE` constant in
+`fixedEnvironment` (`packages/backend/src/config/index.ts`) in a pull request; the
+constant is `off` in production ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
 
 **Reverting the code.** Keep migrations `0160` to `0162` of the quality store
 (their journal entries, snapshots and tables) and the schema that declares them
@@ -382,8 +382,7 @@ statement has a 500 ms timeout. A failed read leaves the decision as it is with
 the switch `off`, is counted in `quality_evidence_unavailable_total{consumer}`,
 and rests that task's reads, longer each time in a row.
 
-**Switching.** As `QUALITY_STORE`: set the repository variable `QUALITY_SIGNALS`
-and redeploy the backend configuration. There is little to consult unless
+**Switching.** As `QUALITY_STORE`: change the `QUALITY_SIGNALS` constant. There is little to consult unless
 `QUALITY_STORE` has been writing.
 
 ### Show less like this (`QUALITY_FEEDBACK`)
@@ -635,6 +634,14 @@ timeout. `engine/sources/videoLanguageWindow.ts` bounds both lanes:
   ends with the window.
 
 A reader with no language predicate takes neither path.
+
+For signed-in readers with established topic interests, the Videos and Clips
+presets also sample matching candidates inside the same bounded media window.
+The sample is at most half a page, uses the ranking affinity threshold, and
+matches hashtags, classification slugs and registered topic references. The
+chronological source supplies the regular pool and keeps its continuation.
+The topic source runs once per stored ranked session, with a 750 ms statement
+budget. A failure or timeout in the topic source leaves the regular pool available.
 
 MCP feed tools accept an optional explicit `lang` tag. Their delegated Oxy client
 does not expose the owner-profile language read: without a warm viewer-language

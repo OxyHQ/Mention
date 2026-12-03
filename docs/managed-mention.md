@@ -85,14 +85,14 @@ signed image and publish accessible source for that revision.
 
 The manifest resolves the existing environment inputs:
 
-| Manifest field    | Runtime inputs                                                                |
-| ----------------- | ----------------------------------------------------------------------------- |
-| public origin     | `FRONTEND_URL`, `MENTION_FRONTEND_ORIGIN`, `MENTION_WEB_ORIGIN`               |
-| API origin        | `MENTION_PUBLIC_API_URL`, `MENTION_API_ORIGIN`, MCP's `MENTION_API_URL`       |
-| MCP origin        | `MENTION_MCP_PUBLIC_URL`                                                      |
-| shell origin      | `WEB_SHELL_ORIGIN`                                                            |
-| federation domain | `FEDERATION_DOMAIN`, `ACTOR_DOMAIN`, frontend `EXPO_PUBLIC_FEDERATION_DOMAIN` |
-| public mode       | `FEDERATION_ENABLED=true`                                                     |
+| Manifest field    | Runtime inputs                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| public origin     | `MENTION_WEB_ORIGIN` (the older `FRONTEND_URL` and `MENTION_FRONTEND_ORIGIN` are no longer read) |
+| API origin        | `MENTION_PUBLIC_API_URL`, `MENTION_API_ORIGIN`, MCP's `MENTION_API_URL`                          |
+| MCP origin        | `MENTION_MCP_PUBLIC_URL`                                                                         |
+| shell origin      | `WEB_SHELL_ORIGIN`                                                                               |
+| federation domain | `FEDERATION_DOMAIN`, `ACTOR_DOMAIN`, frontend `EXPO_PUBLIC_FEDERATION_DOMAIN`                    |
+| public mode       | `FEDERATION_ENABLED=true`                                                                        |
 
 Explicit environment values that disagree with the manifest fail startup. Remove
 public-instance defaults from a copied `.env.example`; do not silently reuse them.

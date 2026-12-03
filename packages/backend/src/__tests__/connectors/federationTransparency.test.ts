@@ -34,10 +34,6 @@ import type { FederationBlocksResponse } from '@mention/shared-types';
  */
 
 const mocks = vi.hoisted(() => {
-  // Set BEFORE any import: `config` parses `process.env` once at module load and
-  // `constants.ts` freezes the domain policy from it at import time.
-  process.env.FEDERATION_BLOCKED_DOMAINS = 'urgent.invalid';
-
   return {
     /**
      * Stands in for the committed policy file. `.invalid` is reserved by RFC 2606
@@ -74,6 +70,19 @@ const mocks = vi.hoisted(() => {
 // policy through `getBlockedDomainPolicy()`, and so does the automatic
 // blocked-domain purge, so mocking here swaps the committed data for every
 // consumer at once. `resolveFederationBlocks` is left real — it is under test.
+// The environment lane is a constant now: the domain policy `constants.ts` freezes
+// at import is built from this one config, so the blocked domain is named here.
+vi.mock('../../config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../config')>();
+  return {
+    ...actual,
+    config: {
+      ...actual.config,
+      federation: { ...actual.config.federation, blockedDomains: ['urgent.invalid'] },
+    },
+  };
+});
+
 vi.mock('../../connectors/activitypub/federationBlockPolicy', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../connectors/activitypub/federationBlockPolicy')>()),
   getBlockedDomainPolicy: () => mocks.policyFixture,
