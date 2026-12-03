@@ -32,19 +32,14 @@ export async function bumpAccess(remoteUrl: string): Promise<void> {
 
 /**
  * Record activity on a remote URL and ensure a cache attempt is scheduled.
- *
- * Returns whether a fresh attempt was (re)scheduled, for logging/metrics. A
- * failure answers `false` and logs — this is the request path, and the cost of
- * being wrong is one missed enqueue that the next access re-attempts, not a
- * failed response.
+ * The next access can retry a failed write while the proxy continues serving media.
  */
-export async function recordAccessAndMaybeEnqueue(remoteUrl: string): Promise<boolean> {
+export async function recordAccessAndMaybeEnqueue(remoteUrl: string): Promise<void> {
   try {
-    return await recordMediaCacheAccess(remoteUrl);
+    await recordMediaCacheAccess(remoteUrl);
   } catch (error: unknown) {
     logger.warn('[MediaCache] Failed to record access on cache entry', {
       reason: error instanceof Error ? error.message : 'unknown',
     });
-    return false;
   }
 }
