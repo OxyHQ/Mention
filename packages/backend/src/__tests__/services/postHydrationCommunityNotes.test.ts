@@ -1,3 +1,6 @@
+vi.mock('../../services/monetization/promotion/disclosure', () => ({
+  discloseBoosts: async () => {},
+}));
 vi.mock('../../db/posts/postSafetyRepository', () => ({
   loadPostSafetyAssessments: vi.fn(async () => new Map()),
 }));

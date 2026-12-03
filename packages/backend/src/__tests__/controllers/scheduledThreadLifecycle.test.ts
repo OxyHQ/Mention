@@ -194,6 +194,7 @@ describe('changing an existing post schedule', () => {
   }
 
   it('schedules, reschedules and cancels one draft under the same ID without publishing', async () => {
+    vi.mocked(hasMentionPlus).mockResolvedValue(true);
     const draft = await seedPost(scope, { oxyUserId: AUTHOR, status: 'draft' });
     const first = later();
     const second = new Date(first.getTime() + 60 * 60 * 1000);

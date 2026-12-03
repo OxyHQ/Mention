@@ -67,7 +67,6 @@ type HandledPostKey =
   | 'boost'
   | 'repost'
   | 'promotionBalance'
-  // Delivery-specific payer disclosure is reserved for the label feature.
   | 'paidPromotion'
   | 'context';
 
@@ -159,6 +158,8 @@ export function toFeedItem(
     quotedPostUrls: hydrated.quotedPostUrls,
     repost,
     ...(hydrated.promotionBalance ? { promotionBalance: hydrated.promotionBalance } : {}),
+    // Who paid for a boosted post; a fresh read without it clears it, like the amount.
+    ...(hydrated.paidPromotion ? { paidPromotion: hydrated.paidPromotion } : {}),
     context: hydrated.context,
     date: post.metadata.createdAt,
     mediaIds,

@@ -1,15 +1,3 @@
-import ComposeScreen from '@/components/Compose/LazyComposeScreen';
-
-/**
- * `/compose` — the composer as a DESTINATION.
- *
- * This is the route fourteen call sites push, almost always with params: a
- * reply (`?replyToPostId=`), an edit (`?editPostId=`), a quote, and the OS
- * share sheet through `lib/shareIntent.native.ts`. It sits ABOVE the tabs in
- * the stack, so Back returns the reader to the post or profile they opened it
- * from — which a tab cannot do, and which is why the composer is served by two
- * routes rather than one. `(tabs)/write.tsx` is the other.
- */
-export default function ComposeRoute() {
-  return <ComposeScreen presentation="pushed" />;
-}
+// `/compose`: the screen is `compose.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './compose.bloom';

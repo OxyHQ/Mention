@@ -16,6 +16,7 @@ import type { FeedDescriptor } from '@mention/shared-types';
 import type { AgeProtections } from '@oxy.so/contracts';
 import type { FeedDefinition } from '../engine/types';
 import { loadCustomFeedDefinition } from './customFeedDefinition';
+import { loadTopicStatDefinition } from './topicStatDefinition';
 import {
   forYouDefinition,
   followingDefinition,
@@ -150,6 +151,8 @@ async function resolveStandardDefinition(
       const listId = params[0];
       return listId ? listDefinition(listId) : null;
     }
+    case 'topicstat':
+      return loadTopicStatDefinition(params[0], params[1]);
     case 'lane': {
       // ONE param: the lane knows its own publisher. The source loads the lane
       // anyway (it needs `displayMode` to decide whether to serve at all), so

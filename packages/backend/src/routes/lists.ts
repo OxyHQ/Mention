@@ -28,6 +28,7 @@ import { endorsementSignalService } from '../services/feed/EndorsementSignalServ
 import { canViewList } from '../services/accounts/listAccess';
 import { logger } from '../utils/logger';
 import { queryString } from '../utils/queryParams';
+import { requestLanguageCandidates } from '../utils/viewerLanguage';
 import { resolvePageLimit, resolvePageOffset } from '@oxy.so/utils/paging';
 import { notCollapsedCrosspostSql } from '../utils/feedQueryBuilder';
 import { feedIPRateLimiter, feedRateLimiter } from '../middleware/security';
@@ -848,6 +849,7 @@ router.get('/:id/timeline', ...timelineRateLimiters, async (req: AuthRequest, re
         createScopedOxyClient(req),
         {
           safetyRequester: safetyRequesterFor(req),
+          requestLanguages: requestLanguageCandidates(req),
           rethrow: true,
         },
       ),

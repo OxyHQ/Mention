@@ -5,6 +5,8 @@ import { dateDiff, formatDateDiff } from '@/utils/dateUtils';
 import { postContentWarning } from '@/utils/postWarning';
 import type { WatchPost } from './watchVideo';
 
+export const VIDEO_DESCRIPTION_PREVIEW_LENGTH = 110;
+
 export function videoTitleText(value?: string): string {
   return toReaderText(value ?? '').trim();
 }
@@ -19,6 +21,32 @@ export function videoCardText(post: WatchPost, t: TFunction) {
     author ||
     t('videos.reel', { defaultValue: 'Video' });
   return { title, author };
+}
+
+export function watchVideoText(title?: string | null, text?: string | null) {
+  const writtenTitle = title?.trim() ?? '';
+  const caption = text?.trim() ?? '';
+  const lineBreak = caption.search(/[\r\n]/);
+  const firstLine = lineBreak === -1 ? caption : caption.slice(0, lineBreak).trimEnd();
+  const remaining = lineBreak === -1 ? '' : caption.slice(lineBreak).trimStart();
+
+  if (writtenTitle) {
+    const normalizedTitle = videoTitleText(writtenTitle).replace(/\s+/g, ' ');
+    // Keep the original caption markup when moving a matching line into the heading.
+    if (normalizedTitle === videoTitleText(caption).replace(/\s+/g, ' ')) {
+      return { heading: caption, description: '' };
+    }
+    if (normalizedTitle === videoTitleText(firstLine).replace(/\s+/g, ' ')) {
+      return { heading: firstLine, description: remaining };
+    }
+    return { heading: writtenTitle, description: caption };
+  }
+
+  // A long first line is already a description, even when it is the only line.
+  if (videoTitleText(firstLine).length > VIDEO_DESCRIPTION_PREVIEW_LENGTH) {
+    return { heading: '', description: caption };
+  }
+  return { heading: firstLine, description: remaining };
 }
 
 export function videoPublicationDate(createdAt: string, locale: string) {

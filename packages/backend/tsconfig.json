@@ -30,7 +30,7 @@
     // `rootDir: "./"` because the entrypoint `server.ts` lives at the package
     // root (not under src/); TypeScript auto-excludes `outDir` (dist) from the
     // compilation, so the emitted production tree mirrors the non-test source
-    // tree under dist/. Tests remain source-only and run directly in Vitest.
+    // tree under dist/. Tests and their helpers remain source-only and run from source.
     "noEmit": false,
     "rootDir": "./",
     "outDir": "dist",
@@ -50,14 +50,19 @@
   // it. Listing it is also what COPIES the JSON into `dist/` next to the
   // compiled script, which is what the Fargate one-shot actually reads.
   // Deliberately narrow — test fixtures are excluded from the emitting project
-  // along with the rest of `src/__tests__`.
+  // along with the rest of the tests.
+  //
+  // Every `__tests__` directory is excluded, at any depth, not only
+  // `src/__tests__`: a colocated helper with no `.test.ts` suffix would otherwise
+  // be emitted into `dist/`, which the runtime image audit rejects.
   "include": [
     "server.ts",
     "scripts/**/*.ts",
     "src/**/*.ts",
     "src/scripts/fixtures/*.json",
+    "src/services/topicContext/topics/*.json",
     "package.json"
   ],
-  "exclude": ["dist", "src/__tests__", "**/*.test.ts", "**/*.spec.ts"],
+  "exclude": ["dist", "**/__tests__/**", "**/*.test.ts", "**/*.spec.ts"],
   "references": [{ "path": "../shared-types" }]
 }

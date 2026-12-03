@@ -41,6 +41,10 @@ const { federatePostBatchDetached, ids } = vi.hoisted(() => ({
   ids: { next: 0 },
 }));
 
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({
+  hasMentionPlus: vi.fn().mockResolvedValue(true),
+}));
+
 vi.mock('../../connectors/threadFederation', () => ({ federatePostBatchDetached }));
 
 vi.mock('../../runtime/socketServer', () => ({

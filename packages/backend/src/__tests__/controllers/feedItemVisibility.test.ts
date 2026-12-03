@@ -84,6 +84,18 @@ describe('GET /feed/item/:id visibility', () => {
     expect(res.body).toEqual({ id: 'p-1' });
   });
 
+  it('passes the guest language through to hydration on the feed item route', async () => {
+    vi.restoreAllMocks();
+    hoisted.loadPost.mockResolvedValue({ id: 'p-1', status: 'published' });
+    const hydrate = vi.spyOn(postHydrationService, 'hydratePosts').mockResolvedValue([]);
+    const req = { ...request('p-1'), acceptsLanguages: () => ['en-US', 'es'] };
+    await feedController.getFeedItemById(req as never, response() as never);
+    expect(hydrate).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({ requestLanguages: { accepted: ['en-US', 'es'] } }),
+    );
+  });
+
   it('answers 500, not 404, when hydrating a readable post fails', async () => {
     hoisted.loadPost.mockResolvedValue({ id: 'p-2', status: 'published' });
     vi.restoreAllMocks();

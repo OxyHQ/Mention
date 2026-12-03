@@ -30,7 +30,7 @@ import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
-import { LazyBoostAction } from '../Post/Boost/LazyBoostAction';
+import { BoostAction } from '../Post/Boost/BoostAction';
 import type { PromotionPost } from '@/types/boost';
 import PostDetailStats from '../Post/PostDetailStats';
 import PostLocation from '../Post/PostLocation';
@@ -1331,10 +1331,11 @@ const PostItemContent: React.FC<PostItemProps> = ({
                     postId={viewPostId}
                     promotionAction={
                       viewPostId && viewPost.promotionBalance ? (
-                        <LazyBoostAction
+                        <BoostAction
                           postId={viewPostId}
                           authorId={author.id}
                           balance={viewPost.promotionBalance}
+                          promotion={viewPost.paidPromotion}
                         />
                       ) : undefined
                     }
@@ -1476,6 +1477,7 @@ const MemoPostItem = React.memo(PostItemContent, (prevProps, nextProps) => {
     prev?.originalPost === next?.originalPost &&
     prev?.repost === next?.repost &&
     prev?.promotionBalance === next?.promotionBalance &&
+    prev?.paidPromotion?.adId === next?.paidPromotion?.adId &&
     prev?.viewerState?.isLiked === next?.viewerState?.isLiked &&
     prev?.viewerState?.isDownvoted === next?.viewerState?.isDownvoted &&
     prev?.viewerState?.isReposted === next?.viewerState?.isReposted &&

@@ -10,7 +10,8 @@ jest.mock('@oxy.so/bloom/typography', () => {
 jest.mock('@/hooks/useCheckoutConfiguration', () => ({
   useCheckoutConfiguration: () => undefined,
 }));
-jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => undefined }));
+let mockFeatures: { enforced: boolean; goldCheckEnabled?: boolean } | undefined;
+jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => mockFeatures }));
 let mockPreparedProps: { review: unknown; operationKey: string; onClose(): void } | null = null;
 let mockDevelopment = false;
 let mockUserId: string | undefined;
@@ -248,9 +249,7 @@ it('preserves production coming-soon gating before payment activation', () => {
   act(() => {
     TestRenderer.create(<PlusScreen />);
   });
-  expect(mockGroupTitles).toEqual(
-    expect.arrayContaining(['plus.freeBenefitSocial', 'plus.benefitMono']),
-  );
+  expect(mockGroupTitles).toContain('plus.freeBenefitSocial');
 
   act(() => mockPrimary.onPress());
   expect(mockPrimary.children).toBe('plus.payment.comingSoon');
@@ -366,7 +365,26 @@ it('offers only Plus: no Free plan, no plan selector, and month/year cadence', (
   expect(screen).toContain('Plus');
   expect(screen).not.toContain('plus.planFree');
   expect(screen).not.toContain('plus.freeSubtitle');
-  expect(mockGroupTitles).toEqual(['plus.freeBenefitSocial', 'plus.benefitMono']);
+  expect(mockGroupTitles).toEqual(['plus.freeBenefitSocial']);
   expect(mockPrimary.children).toBe('plus.subscribe');
   act(() => tree?.unmount());
+});
+
+it('lists the active tools and the cosmetic gold check on the Plus plan', () => {
+  mockFeatures = { enforced: true, goldCheckEnabled: true };
+  mockGroupTitles = [];
+  let tree: TestRenderer.ReactTestRenderer | undefined;
+  act(() => {
+    tree = TestRenderer.create(<PlusScreen />);
+  });
+  expect(mockGroupTitles).toEqual([
+    'plus.freeBenefitSocial',
+    'plus.benefitInsights',
+    'plus.benefitSchedule',
+    'plus.benefitEdit',
+    'plus.benefitVideo',
+    'settings.appearance.goldReputationCheck.title',
+  ]);
+  act(() => tree?.unmount());
+  mockFeatures = undefined;
 });

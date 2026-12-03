@@ -359,8 +359,7 @@
     "benefitSchedule": "Programmer des publications",
     "benefitEdit": "Modifier des publications pendant 24 heures",
     "benefitVideo": "Importer des vidéos de 20 minutes maximum en 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Statistiques avancées sur les publications et leur audience"
   },
   "compose": {
     "hashtagSuggestions": "Suggestions de hashtags",
@@ -3689,6 +3688,7 @@
       "withOxy": "Se connecter avec Oxy"
     },
     "banner": {
+      "continueWithOxy": "Continuer avec Oxy",
       "createAccount": "Créer un compte",
       "signIn": "Se connecter",
       "title": "Ne rate rien de ce qui se passe",
@@ -3791,7 +3791,8 @@
       "othersDisabled": "The author has turned off Boosts from other accounts."
     },
     "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
-    "immediateStart": "I ask Oxy to start this Boost now. I acknowledge that I will lose my 14-day right of withdrawal once the Boost has been fully delivered.",
+    "immediateStart": "J’accepte les {{terms}} et je veux que le boost commence maintenant ; je comprends qu’une fois appliqué, je perds mon droit de rétractation.",
+    "termsLink": "Conditions",
     "remove": "Remove Boost from this post",
     "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
     "removed": "Boost removed from this post.",
@@ -3807,6 +3808,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Infos sur le post",
+    "boosted": "Ce post a un Boost.",
+    "paidBy": "Boost payé par {{payer}}",
+    "donation": "La personne qui a écrit ce post n’a pas payé ce Boost.",
+    "whyRanking": "Un Boost est une somme payée pour donner plus de poids à un post dans les recommandations classées de « Pour vous » ; c’est peut-être pour cela que vous le voyez. Le post devait déjà pouvoir être recommandé, et ce poids dépend de l’argent restant et du rythme de diffusion.",
+    "whyTargeting": "Boost n’utilise ni ciblage personnalisé ni données sensibles. Son poids supplémentaire ne s’applique qu’aux adultes dont l’âge est confirmé.",
+    "whyOptOut": "Vous pouvez masquer les recommandations avec Boost dans les paramètres de confidentialité.",
+    "privacySettings": "Paramètres de confidentialité",
+    "transparency": "Registre de transparence Boost"
+  },
+  "topicContext": {
+    "label": "Contexte de Mention",
+    "asOf": "Au {{date}}",
+    "stat": {
+      "source": "Source",
+      "accounts": "Comptes officiels des sources",
+      "posts": "Publications des comptes sources",
+      "noPosts": "Aucune publication des comptes sources n'est encore disponible ici.",
+      "reports": "Derniers rapports",
+      "reportsEmpty": "Aucun rapport à afficher pour le moment.",
+      "reportsError": "Les rapports n'ont pas pu être chargés pour le moment.",
+      "unavailable": "Cette information n'est pas disponible."
+    }
   }
 }
