@@ -10,9 +10,10 @@ import { FollowButton } from '@/components/FollowButton';
 import { Link } from '@/lib/navigation/router';
 import { VideoPreviewCard, VideoPreviewGrid, VideoPreviewSkeleton } from '../VideoPreviewCard';
 import { VideoRecommendations, VideoSuggestions } from '../VideoSuggestions';
-import { WatchVideoDetails, WatchVideoRail } from '../WatchVideoDetails';
+import { WatchVideoDetails, WatchVideoRail } from '../WatchVideoDetails.bloom';
 import { usePublishVideoSuggestions, usePublishWatchDetails } from '../videoContextRailState';
 import { watchVideo } from '../watchVideo';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const mockCommands = {
   requireSession: jest.fn(),
@@ -160,7 +161,7 @@ it('shows readable titles, live counts and expanded descriptions in the Watch ra
   mockCached = { ...video, engagement: { ...video.engagement, views: 89 } };
   const Scene = ({ enabled }: { enabled: boolean }) => {
     usePublishWatchDetails(video, enabled);
-    return <WatchVideoRail />;
+    return toElement(WatchVideoRail());
   };
 
   render(<Scene enabled={false} />);
@@ -191,7 +192,7 @@ it('renders an untitled opening line once and retains the source description', (
   const title = 'A ride through the city';
   const body = 'With [@Alice](alice)\nhttps://example.test/video';
   const video = post('untitled', { content: { text: `${title}\n\n${body}` } });
-  const root = render(<WatchVideoDetails post={video} />);
+  const root = render(toElement(WatchVideoDetails({ post: video })));
 
   expect(output().split(title)).toHaveLength(2);
   expect(
@@ -202,7 +203,7 @@ it('renders an untitled opening line once and retains the source description', (
 it('connects Watch actions and opens replies only on demand', () => {
   const video = post();
   mockUser = { id: 'author' };
-  const root = render(<WatchVideoDetails post={video} />);
+  const root = render(toElement(WatchVideoDetails({ post: video })));
   const actions = root.findByType(PostActions).props;
   expect(root.findAllByType(FollowButton)).toHaveLength(0);
   expect(mockFeed).not.toHaveBeenCalled();
@@ -251,7 +252,7 @@ it('handles missing metadata and readers who can open existing replies but canno
     metadata: { createdAt: 'invalid', replyPermission: ['nobody'] } as HydratedPost['metadata'],
     engagement: { replies: 4 } as HydratedPost['engagement'],
   });
-  const root = render(<WatchVideoDetails post={video} />);
+  const root = render(toElement(WatchVideoDetails({ post: video })));
   expect(output()).toContain('Video');
   expect(output()).not.toContain('watch-video-metadata');
   expect(root.findAllByType(Link)).toHaveLength(0);
@@ -260,7 +261,7 @@ it('handles missing metadata and readers who can open existing replies but canno
   expect(root.findAllByType(CompactReplyComposer)).toHaveLength(0);
 
   const closed = { ...video, engagement: { ...video.engagement, replies: null } };
-  const closedRoot = render(<WatchVideoDetails key="closed" post={closed} />);
+  const closedRoot = render(toElement(WatchVideoDetails({ post: closed }), 'closed'));
   expect(closedRoot.findByType(PostActions).props.onReply).toBeUndefined();
 });
 

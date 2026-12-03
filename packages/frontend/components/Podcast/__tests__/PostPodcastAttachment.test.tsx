@@ -1,7 +1,8 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
-import { PostPodcastAttachment } from '../PostPodcastAttachment';
+import { PostPodcastAttachment } from '../PostPodcastAttachment.bloom';
 import { syraPodcastCards } from '@/lib/references/syraPodcastCards';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const mockLoad = jest.fn();
 let mockVisible = true;
@@ -25,8 +26,9 @@ jest.mock('../PodcastCard.bloom', () => {
   // `PodcastCard`: the migrated module's view(s); each mocked component is drawn as the view's node.
   // The language is read when a view is drawn, not here: a factory runs mid-import.
   const mod = (() => ({
-    PodcastCard: ({ saveButton: _saveButton, ...props }: { saveButton?: unknown }) =>
-      require('react').createElement('PodcastCard', props),
+    // The save button is drawn as a child, so the test sees the node the card was given.
+    PodcastCard: ({ saveButton, ...props }: { saveButton?: unknown }) =>
+      require('react').createElement('PodcastCard', props, saveButton),
   }))() as Record<string, unknown>;
   // Each mocked view is its own element type: the view a TS importer imports is what it finds
   // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
@@ -80,7 +82,9 @@ jest.mock('../PodcastCard.bloom', () => {
 jest.mock('../PodcastSaveButton.bloom', () => {
   // `PodcastSaveButton`: the migrated module's view(s); each mocked component is drawn as the view's node.
   // The language is read when a view is drawn, not here: a factory runs mid-import.
-  const mod = (() => ({ PodcastSaveButton: () => null }))() as Record<string, unknown>;
+  const mod = (() => ({
+    PodcastSaveButton: () => require('react').createElement('PodcastSaveButtonMock'),
+  }))() as Record<string, unknown>;
   // Each mocked view is its own element type: the view a TS importer imports is what it finds
   // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
   // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
@@ -156,7 +160,7 @@ it('keeps feed usable during outage without ever rendering cached metadata, pres
     renderer = TestRenderer.create(
       <>
         <Text>Feed ready</Text>
-        <PostPodcastAttachment podcast={legacy} width="100%" />
+        {toElement(PostPodcastAttachment({ podcast: legacy, width: '100%' }))}
       </>,
     );
   });
@@ -176,12 +180,15 @@ it('renders current facts, then forgets them immediately on withdrawal and never
     .mockResolvedValueOnce({ items: [current], unavailableIds: [] })
     .mockResolvedValueOnce({ items: [], unavailableIds: ['show'] });
   act(() => {
-    renderer = TestRenderer.create(<PostPodcastAttachment podcast={legacy} width={340} />);
+    renderer = TestRenderer.create(
+      toElement(PostPodcastAttachment({ podcast: legacy, width: 340 })),
+    );
   });
   await act(async () => {
     await jest.advanceTimersByTimeAsync(16);
   });
   expect(screen()).toContain('Current title');
+  expect(screen()).toContain('PodcastSaveButtonMock');
   expect(screen()).not.toContain('Old copied');
   act(() => syraPodcastCards.refresh());
   expect(screen()).not.toContain('Current title');
@@ -196,8 +203,8 @@ it('deduplicates visible cards and defers hidden cards', async () => {
   mockLoad.mockResolvedValue({ items: [current], unavailableIds: [] });
   const cards = (
     <>
-      <PostPodcastAttachment podcast={legacy} width={340} />
-      <PostPodcastAttachment podcast={legacy} width={340} />
+      {toElement(PostPodcastAttachment({ podcast: legacy, width: 340 }))}
+      {toElement(PostPodcastAttachment({ podcast: legacy, width: 340 }))}
     </>
   );
   act(() => {
@@ -211,8 +218,8 @@ it('deduplicates visible cards and defers hidden cards', async () => {
   act(() => {
     renderer.update(
       <>
-        <PostPodcastAttachment podcast={legacy} width={341} />
-        <PostPodcastAttachment podcast={legacy} width={341} />
+        {toElement(PostPodcastAttachment({ podcast: legacy, width: 341 }))}
+        {toElement(PostPodcastAttachment({ podcast: legacy, width: 341 }))}
       </>,
     );
   });

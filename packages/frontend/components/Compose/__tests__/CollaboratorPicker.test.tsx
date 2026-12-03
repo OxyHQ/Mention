@@ -1,7 +1,12 @@
 import type React from 'react';
 import { Text, TextInput } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import CollaboratorPicker, { type CollaboratorUser } from '../CollaboratorPicker';
+import {
+  CollaboratorPicker,
+  type CollaboratorUser,
+  type CollaboratorPickerProps,
+} from '../CollaboratorPicker.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Inviting collaborators is now reached from the people icon in the attachment
@@ -46,6 +51,7 @@ jest.mock('@oxy.so/bloom/icons', () => ({
   RiSearchLine: () => null,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
 jest.mock('@oxy.so/core/logger', () => ({ logger: { error: jest.fn() } }));
@@ -62,17 +68,19 @@ const COLLABORATOR: CollaboratorUser = {
   displayName: 'Ada',
 };
 
-function render(props: Partial<React.ComponentProps<typeof CollaboratorPicker>> = {}) {
+function render(props: Partial<CollaboratorPickerProps> = {}) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <CollaboratorPicker
-        selected={[]}
-        onChange={() => {}}
-        expanded={false}
-        onExpandedChange={() => {}}
-        {...props}
-      />,
+      toElement(
+        CollaboratorPicker({
+          selected: [],
+          onChange: () => {},
+          expanded: false,
+          onExpandedChange: () => {},
+          ...props,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('CollaboratorPicker failed to render');
