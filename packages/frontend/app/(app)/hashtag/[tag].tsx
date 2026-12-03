@@ -40,7 +40,6 @@ export default function HashtagScreen() {
   const listHeader = useMemo(
     () => (
       <View className="pb-2">
-        <TopicContextNotices surface="hashtag" hashtag={hashtag} />
         <View className="flex-row items-center justify-between px-4">
           <Text style={textStyles.title}>{displayTag}</Text>
           <EntityFollowButton
@@ -50,6 +49,7 @@ export default function HashtagScreen() {
             followingLabel="Subscribed"
           />
         </View>
+        <TopicContextNotices surface="hashtag" hashtag={hashtag} className="px-4" />
       </View>
     ),
     [displayTag, hashtag, textStyles],

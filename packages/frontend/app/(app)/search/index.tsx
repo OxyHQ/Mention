@@ -1185,7 +1185,7 @@ function SearchIndex() {
         case 'tabs':
           return item.element;
         case 'topicContext':
-          return <TopicContextNotices surface="search" query={item.query} />;
+          return <TopicContextNotices surface="search" query={item.query} className="px-4" />;
         case 'sectionHeader':
           return (
             <View className="w-full flex-row items-center justify-between px-3 pt-4 pb-2">

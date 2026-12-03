@@ -3782,13 +3782,7 @@
   },
   "topicContext": {
     "label": "Mention 背景说明",
-    "dismiss": "关闭",
-    "sources": "来源",
     "asOf": "截至 {{date}}",
-    "donate": {
-      "heading": "直接向该组织捐款",
-      "note": "Mention 不处理也不保管捐款。此链接将打开该组织自己的捐款页面。"
-    },
     "stat": {
       "source": "来源",
       "accounts": "来源的官方账号",

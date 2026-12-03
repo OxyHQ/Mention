@@ -5,13 +5,9 @@ import { exampleNotice } from '@/test-support/topicContext';
 import { TopicContextNotices } from '../TopicContextNotices';
 
 const mockUseTopicContext = jest.fn();
-const mockDismissal = jest.fn();
 
 jest.mock('@/hooks/useTopicContext', () => ({
   useTopicContext: (...args: unknown[]) => mockUseTopicContext(...args),
-}));
-jest.mock('../useTopicContextDismissal', () => ({
-  useTopicContextDismissal: (...args: unknown[]) => mockDismissal(...args),
 }));
 jest.mock('react-i18next', () =>
   jest.requireActual('@/test-support/catalog').catalogTranslationMock(),
@@ -37,11 +33,10 @@ const cards = (renderer: TestRenderer.ReactTestRenderer) =>
 
 beforeEach(() => {
   mockUseTopicContext.mockReset();
-  mockDismissal.mockReset();
 });
 
 describe('TopicContextNotices', () => {
-  it('renders nothing when no topic applies — every case while the feature is off', () => {
+  it('renders nothing when no topic applies', () => {
     mockUseTopicContext.mockReturnValue([]);
     expect(cards(render())).toHaveLength(0);
     expect(mockUseTopicContext).toHaveBeenCalledWith({
@@ -51,18 +46,8 @@ describe('TopicContextNotices', () => {
     });
   });
 
-  it('shows a notice that has not been dismissed', () => {
+  it('shows every notice that applies', () => {
     mockUseTopicContext.mockReturnValue([exampleNotice]);
-    mockDismissal.mockReturnValue({ dismissed: false, dismiss: jest.fn() });
     expect(cards(render()).length).toBeGreaterThan(0);
-    expect(mockDismissal).toHaveBeenCalledWith(exampleNotice.id, exampleNotice.contentVersion);
-  });
-
-  it('hides a dismissed notice, and one whose dismissal is still being read', () => {
-    mockUseTopicContext.mockReturnValue([exampleNotice]);
-    for (const dismissed of [true, undefined]) {
-      mockDismissal.mockReturnValue({ dismissed, dismiss: jest.fn() });
-      expect(cards(render())).toHaveLength(0);
-    }
   });
 });

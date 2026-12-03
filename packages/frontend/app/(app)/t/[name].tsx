@@ -240,6 +240,7 @@ export default function TrendScreen() {
           {categoryLabel || t('trend.trendingLabel', { defaultValue: 'Trending' })}
         </Text>
         <Text style={textStyles.heading}>{heading}</Text>
+        <TopicContextNotices surface="trend" query={term} />
         {updatedLabel ? <Text style={textStyles.updated}>{updatedLabel}</Text> : null}
         {statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null}
         {summary ? <Text style={textStyles.summary}>{summary}</Text> : null}
@@ -269,10 +270,6 @@ export default function TrendScreen() {
     </StickySection>
   );
 
-  // Below the sort tabs, so the summary above them keeps the height its sticky
-  // offset is measured from.
-  const topicNotice = <TopicContextNotices surface="trend" query={term} />;
-
   return (
     <HeaderDockProvider>
       <Screen
@@ -301,7 +298,6 @@ export default function TrendScreen() {
           <>
             {topicSummary}
             {sortTabs}
-            {topicNotice}
             <Feed type={feedType} hideHeader />
           </>
         ) : (
@@ -310,7 +306,6 @@ export default function TrendScreen() {
             hideHeader
             listContentHeaderComponent={topicSummary}
             listStickyHeaderComponent={sortTabs}
-            listLeadingComponent={topicNotice}
           />
         )}
       </Screen>

@@ -3782,13 +3782,7 @@
   },
   "topicContext": {
     "label": "Mention'dan bağlam",
-    "dismiss": "Kapat",
-    "sources": "Kaynaklar",
     "asOf": "{{date}} itibarıyla",
-    "donate": {
-      "heading": "Doğrudan kuruluşa bağış yapın",
-      "note": "Mention bağışları işlemez veya tutmaz. Bu bağlantı kuruluşun kendi bağış sayfasını açar."
-    },
     "stat": {
       "source": "Kaynak",
       "accounts": "Kaynakların resmî hesapları",

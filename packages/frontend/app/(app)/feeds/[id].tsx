@@ -719,7 +719,7 @@ function CustomFeedTimelineScreen() {
     if (!feed) return null;
     return (
       <View>
-        <TopicContextNotices surface="feed" query={feed.title} />
+        <TopicContextNotices surface="feed" query={feed.title} className="px-4" />
         {tabBar}
       </View>
     );

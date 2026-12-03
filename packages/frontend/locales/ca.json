@@ -3816,13 +3816,7 @@
   },
   "topicContext": {
     "label": "Context de Mention",
-    "dismiss": "Descarta",
-    "sources": "Fonts",
     "asOf": "A data de {{date}}",
-    "donate": {
-      "heading": "Fes un donatiu directament a l'organització",
-      "note": "Mention no processa ni gestiona donacions. Aquest enllaç obre la pàgina de donacions de la mateixa organització."
-    },
     "stat": {
       "source": "Font",
       "accounts": "Comptes oficials de les fonts",

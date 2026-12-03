@@ -3782,13 +3782,7 @@
   },
   "topicContext": {
     "label": "Context from Mention",
-    "dismiss": "Dismiss",
-    "sources": "Sources",
     "asOf": "As of {{date}}",
-    "donate": {
-      "heading": "Donate directly to the organization",
-      "note": "Mention does not process or hold donations. This link opens the organization's own donation page."
-    },
     "stat": {
       "source": "Source",
       "accounts": "Official source accounts",

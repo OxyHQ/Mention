@@ -3782,13 +3782,7 @@
   },
   "topicContext": {
     "label": "Mentionからの背景情報",
-    "dismiss": "閉じる",
-    "sources": "出典",
     "asOf": "{{date}}時点",
-    "donate": {
-      "heading": "団体に直接寄付する",
-      "note": "Mentionは寄付を処理・保管しません。このリンクは団体自身の寄付ページを開きます。"
-    },
     "stat": {
       "source": "出典",
       "accounts": "情報源の公式アカウント",

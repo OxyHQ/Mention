@@ -3816,13 +3816,7 @@
   },
   "topicContext": {
     "label": "Contexto do Mention",
-    "dismiss": "Dispensar",
-    "sources": "Fontes",
     "asOf": "Em {{date}}",
-    "donate": {
-      "heading": "Doe diretamente à organização",
-      "note": "O Mention não processa nem guarda doações. Este link abre a página de doações da própria organização."
-    },
     "stat": {
       "source": "Fonte",
       "accounts": "Contas oficiais das fontes",
