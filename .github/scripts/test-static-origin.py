@@ -6,7 +6,8 @@ from urllib.parse import quote, unquote
 class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         # Like Workers static assets: only the percent-encoded path serves a file.
-        canonical = quote(unquote(self.path), safe="/!~*'()?=")
+        # quote() already encodes CR and LF; stripped as well so a request cannot split the header.
+        canonical = quote(unquote(self.path), safe="/!~*'()?=").replace('\r', '').replace('\n', '')
         if canonical != self.path:
             self.send_response(307)
             self.send_header('Location', canonical)
