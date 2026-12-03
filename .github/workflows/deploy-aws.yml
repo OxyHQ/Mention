@@ -224,11 +224,10 @@ jobs:
       # docs/runbooks/46-app-secrets-in-ssm.md), never a repo secret. Until
       # 2026-10-10 a step here copied GitHub repo secrets into SSM on every
       # deploy; that made GitHub the source of truth for production credentials
-      # and is gone. Two values have a second home that a rotation must update
-      # too (docs/AWS_DEPLOYMENT.md, "Runtime secrets"): MENTION_MCP_JWT_SECRET
-      # is read from BOTH /oxy/mention/ and /oxy/mention-mcp/, and
-      # MENTION_SHELL_ACCESS_KEY is also the shell Worker's key, which
-      # deploy-frontends.yml uploads from the GitHub secret of that name.
+      # and is gone. One value has a second home that a rotation must update
+      # too (docs/AWS_DEPLOYMENT.md, "Runtime secrets"): MENTION_SHELL_ACCESS_KEY
+      # is also the shell Worker's key, which deploy-frontends.yml uploads from
+      # the GitHub secret of that name.
 
       - name: Re-verify current main before ECS rollout
         id: current_release

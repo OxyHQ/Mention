@@ -284,12 +284,12 @@ aws ecs update-service --profile oxy --region us-west-2 --cluster oxy-cluster \
   --service mention --force-new-deployment
 ```
 
-Two values have more than one home, and a rotation writes all of them first:
+One value has more than one home, and a rotation writes all of them first:
 
-- `MENTION_MCP_JWT_SECRET` is read from BOTH `/oxy/mention/` (backend) and
-  `/oxy/mention-mcp/` (MCP). Write both paths with the same value, then roll both
-  services.
 - `MENTION_SHELL_ACCESS_KEY` is also the shell Worker's key (above).
+
+`MENTION_MCP_JWT_SECRET` is read by the backend only, from `/oxy/mention/`; the
+MCP service binds no secret.
 
 A NEW secret is written to SSM FIRST and only then named in the deploy step's
 `TASK_SECRET_OVERRIDES_JSON` (in `deploy-aws.yml` and its copy in
