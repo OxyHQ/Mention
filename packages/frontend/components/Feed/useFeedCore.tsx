@@ -1,6 +1,6 @@
 import { recoverChunkError } from '@/lib/chunkReload';
 import { useFeedVisibility } from '@/hooks/useFeedVisibility';
-import { useFeedLiveUpdates, useHasFeedUpdatePolicy } from './FeedUpdatePolicy';
+import { useFeedLiveUpdates, useHasFeedUpdatePolicy } from './feedUpdatePolicyContext';
 import { useNewPosts } from '@/hooks/useNewPosts';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';

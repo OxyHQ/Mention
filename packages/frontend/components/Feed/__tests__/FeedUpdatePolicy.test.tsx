@@ -1,6 +1,20 @@
-import React from 'react';
+import type React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { FeedUpdatePolicyProvider, useFeedLiveUpdates } from '../FeedUpdatePolicy';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
+import { FeedUpdatePolicyProvider as PolicyView } from '../FeedUpdatePolicy.bloom';
+import { useFeedLiveUpdates } from '../feedUpdatePolicyContext';
+
+/** The provider drawn from TSX, as `DeckColumn` draws it. */
+function FeedUpdatePolicyProvider({
+  children,
+  ...policy
+}: {
+  enabled: boolean;
+  pauseWhileReading: boolean;
+  children: React.ReactNode;
+}) {
+  return toElement(PolicyView({ ...policy, children: Embed(children) }));
+}
 
 const mockOwner = { addEventListener: jest.fn(), removeEventListener: jest.fn() };
 const mockViewport = {

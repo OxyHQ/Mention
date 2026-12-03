@@ -1,23 +1,18 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
 import { useScreenViewport, useScreenVisible } from '@oxy.so/bloom/screen';
 import { socketService } from '@/services/socketService';
 import type { FeedType } from '@mention/shared-types';
 
-interface FeedUpdatePolicy {
+export interface FeedUpdatePolicy {
   enabled: boolean;
   pauseWhileReading: boolean;
 }
-const FeedUpdatePolicyContext = createContext<FeedUpdatePolicy | null>(null);
-
-/** Screen policy only: transport and feed fetching keep their existing owners. */
-export function FeedUpdatePolicyProvider({
-  children,
-  ...policy
-}: FeedUpdatePolicy & { children: ReactNode }) {
-  return (
-    <FeedUpdatePolicyContext.Provider value={policy}>{children}</FeedUpdatePolicyContext.Provider>
-  );
-}
+/**
+ * How a screen above wants its feed updated (a Deck column), as `FeedUpdatePolicyProvider`
+ * (`FeedUpdatePolicy.bloom`) provides it. Screen policy only: transport and feed fetching keep
+ * their existing owners.
+ */
+export const FeedUpdatePolicyContext = createContext<FeedUpdatePolicy | null>(null);
 
 /** Whether a screen above decides how this feed updates (a Deck column). */
 export function useHasFeedUpdatePolicy(): boolean {
