@@ -8,10 +8,14 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: ".", dependencies: ["MentionFeedSession"]),
+    .app("Mention", path: ".", dependencies: ["MentionFeedSession", "MentionLive"]),
     // `MentionFeedSession`: the feeds' session state (`FeedSessionStore.shared`: each native feed's
     // last offset and the viewer's local-post revision), pure Bloom for the web and Android;
     // `stores/feedScrollStore.ts` is its TS facade.
     .module("MentionFeedSession"),
+    // `MentionLive`: who is live in a Syra room (`LivePresenceStore.shared`: each live user's room and
+    // whether anything on screen reads it), pure Bloom for the web and Android;
+    // `stores/livePresenceStore.ts` is its TS facade.
+    .module("MentionLive"),
   ]
 )
