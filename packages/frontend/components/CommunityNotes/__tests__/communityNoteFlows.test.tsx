@@ -303,19 +303,22 @@ describe('CommunityNoteCard actions', () => {
   const { openExternalLink } = jest.requireMock<{ openExternalLink: jest.Mock }>(
     '@/utils/openExternalLink',
   );
-  const { CommunityNoteCard } =
-    jest.requireActual<typeof import('../CommunityNoteCard')>('../CommunityNoteCard');
+  const { CommunityNoteCard } = jest.requireActual<typeof import('../CommunityNoteCard.bloom')>(
+    '../CommunityNoteCard.bloom',
+  );
 
   it('under a post: expands a long note, opens its first source and the about sheet', () => {
     const onPressAbout = jest.fn();
     const tree = render(
-      <CommunityNoteCard
-        note={note({
-          text: 'y'.repeat(300),
-          sourceUrls: ['https://a.example', 'https://b.example'],
-        })}
-        onPressAbout={onPressAbout}
-      />,
+      toElement(
+        CommunityNoteCard({
+          note: note({
+            text: 'y'.repeat(300),
+            sourceUrls: ['https://a.example', 'https://b.example'],
+          }),
+          onPressAbout,
+        }),
+      ),
     );
     pressText(tree, 'y'.repeat(300));
     expect(texts(tree)).not.toContain('Show more');
@@ -327,7 +330,7 @@ describe('CommunityNoteCard actions', () => {
 
   it('for a rater: opens a cited source and sends either rating', () => {
     const onRate = jest.fn();
-    const tree = render(<CommunityNoteCard note={note()} variant="rate" onRate={onRate} />);
+    const tree = render(toElement(CommunityNoteCard({ note: note(), variant: 'rate', onRate })));
     pressText(tree, 'example.com/a');
     expect(openExternalLink).toHaveBeenCalledWith('https://example.com/a');
     pressText(tree, 'Not helpful');
