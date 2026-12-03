@@ -764,12 +764,9 @@ export class MetricsCollector {
   }
 
   /**
-   * Observe a histogram sample that is NOT a duration.
-   *
-   * Separate from {@link recordLatency} because that method reads its argument
-   * as milliseconds and warns above a one-second threshold. Feeding it a COUNT
-   * would make "a request issued 1 001 queries" arrive in the logs as "slow
-   * operation, 1001 ms" — a wrong statement about a real problem.
+   * Observe a histogram sample without a slow-operation warning. Use this for
+   * counts and browser timings, where the one-second server operation threshold
+   * in {@link recordLatency} does not describe the sample.
    */
   observeValue(metricName: MetricName, value: number, labels?: MetricLabels): void {
     if (!Number.isFinite(value) || value < 0) return;

@@ -30,7 +30,7 @@ import {
   userSettings,
 } from '../../../../db/schema';
 import { union, type PgColumn } from 'drizzle-orm/pg-core';
-import { assemblePostRecords, loadPostRecords } from '../../../../db/posts/postRepository';
+import { assemblePostRecords } from '../../../../db/posts/postRepository';
 import { ProfileVisibility, requiresAccessCheck } from '../../../../utils/privacyHelpers';
 import {
   excludedDisplayModesForTab,
@@ -135,17 +135,20 @@ export async function fetchAuthored(
     .orderBy(...chronoOrderBy())
     .limit(cap);
 
-  const merged = await union(ownerBranch, authorshipBranch, communityBranch)
+  const page = union(ownerBranch, authorshipBranch, communityBranch)
     .orderBy(sql`created_at desc nulls last`, sql`id desc nulls last`)
-    .limit(cap);
+    .limit(cap)
+    .as('profile_page');
 
-  // `loadPostRecords` returns them in the order asked for, which is the order
-  // the merge just established — the ids carry it, the second read must not
-  // re-derive it.
-  return loadPostRecords(
-    merged.map((row) => row.id),
-    db,
-  );
+  // The three scans still sort and deduplicate only keys. Hand the bounded keys
+  // to one primary-key lookup in the same statement so Postgres can batch them.
+  const pageIds = db.select({ id: page.id }).from(page);
+  const rows = await db
+    .select()
+    .from(posts)
+    .where(sql`${posts.id} = any(array(${pageIds}))`)
+    .orderBy(...chronoOrderBy());
+  return assemblePostRecords(rows, db);
 }
 
 /** Run a chronological post scan with the shared keyset + order. */

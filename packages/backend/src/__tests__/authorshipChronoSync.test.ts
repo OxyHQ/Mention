@@ -29,7 +29,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { PostType, PostVisibility } from '@mention/shared-types';
 
+import { config } from '../config';
 import { closePostgres, connectPostgres, type Database } from '../db/postgres';
+import { runWithQueryAccounting } from '../db/queryMetrics';
 import { postAuthorships, posts } from '../db/schema';
 import { insertPostRecord, replacePostAuthorship } from '../db/posts/postRepository';
 import type { PostRecordInput } from '../db/posts/postRecord';
@@ -37,6 +39,7 @@ import { authorFeedSql } from '../utils/postAuthorship';
 import { fetchAuthored } from '../mtn/feed/engine/sources/userSources';
 
 let db: Database;
+const previousInstrumentationSetting = config.postgres.queryMetricsEnabled;
 const created: string[] = [];
 
 const AUTHOR = 'chronosync-author';
@@ -104,6 +107,7 @@ async function fastPath(authorId: string): Promise<string[]> {
 }
 
 beforeAll(async () => {
+  config.postgres.queryMetricsEnabled = true;
   db = await connectPostgres();
 });
 
@@ -114,6 +118,7 @@ afterEach(async () => {
 
 afterAll(async () => {
   await closePostgres();
+  config.postgres.queryMetricsEnabled = previousInstrumentationSetting;
 });
 
 describe('post_authorships.post_created_at stays equal to posts.created_at', () => {
@@ -250,14 +255,15 @@ describe('fetchAuthored selects exactly what authorFeedSql specifies', () => {
       authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
     });
 
-    const records = await fetchAuthored(
-      AUTHOR,
-      [eq(posts.visibility, PostVisibility.PUBLIC), eq(posts.status, 'published')],
-      undefined,
-      100,
-    );
-    const ordered = records.map((r) => r.id).filter((id) => created.includes(id));
-
-    expect(ordered).toEqual([newestOwner, middleCollab, oldestOwner]);
+    await runWithQueryAccounting(async (queries) => {
+      const records = await fetchAuthored(
+        AUTHOR,
+        [eq(posts.visibility, PostVisibility.PUBLIC), eq(posts.status, 'published')],
+        undefined,
+        100,
+      );
+      expect(records.map(({ id }) => id)).toEqual([newestOwner, middleCollab, oldestOwner]);
+      expect(queries.count).toBe(2);
+    });
   });
 });
