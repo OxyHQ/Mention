@@ -70,16 +70,7 @@ const UPSERT_POST_SQL = `
     created_at = excluded.created_at,
     updated_at = excluded.updated_at,
     fetched_at = excluded.fetched_at,
-    raw_json = CASE
-      -- A post this viewer was served as paid keeps its label: a later read of
-      -- the same post from another surface carries none, and the paid row is
-      -- still on screen.
-      WHEN json_type(excluded.raw_json, '$.paidPromotion') IS NULL
-        AND json_type(posts.raw_json, '$.paidPromotion') = 'object'
-      THEN json_set(excluded.raw_json, '$.paidPromotion',
-        json_extract(posts.raw_json, '$.paidPromotion'))
-      ELSE excluded.raw_json
-    END
+    raw_json = excluded.raw_json
 `;
 
 // ── Single post operations ───────────────────────────────────────

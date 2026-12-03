@@ -65,7 +65,7 @@ const logger = createLogger('Schema');
 // v18 ADDS `quotedPostUrls` (the links a quote embed already shows), for the same
 // `storePost ?? post` reason as v11: a cached row would keep drawing the card.
 // v19 carries the optional paid Boost balance in the cached post payload.
-// v20 carries the paid label (`paidPromotion`) of a post delivered as a paid Boost.
+// v20 carries who paid for a boosted post (`paidPromotion`) beside its Boost balance.
 export const SCHEMA_VERSION = 20;
 
 /**

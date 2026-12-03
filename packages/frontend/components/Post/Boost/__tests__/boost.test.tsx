@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as peableCheckoutUi from '@/components/payments/peableCheckoutUi';
 import { BoostWithdrawalSettings } from '@/components/settings/BoostWithdrawalSettings';
 import { authenticatedClient } from '@/utils/api';
-import { presentCancelableSheet } from '@/utils/sheet';
+import { presentCancelableSheet, presentSheet } from '@/utils/sheet';
 import { confirmDialog } from '@/utils/alerts';
 import { catalogText, catalogTranslationMock } from '@/test-support/catalog';
 import { Link } from '@/lib/navigation/router';
@@ -16,7 +16,7 @@ import mockSpanish from '@/locales/es.json';
 import PostActions from '../../PostActions';
 import { BoostAction } from '../BoostAction';
 import BoostSheet from '../BoostSheet';
-import { PaidPromotionWhy } from '../PaidPromotionLabel';
+import { PostBoostInfo } from '../PostBoostInfo';
 import type { BoostDetails, PromotionAmount } from '@/types/boost';
 
 let mockLanguage: 'en' | 'es' = 'en';
@@ -44,10 +44,14 @@ jest.mock('@/utils/api', () => ({
   authenticatedClient: { get: jest.fn(), post: jest.fn() },
   isNotFoundError: (error: { status?: number }) => error.status === 404,
 }));
-jest.mock('@/utils/sheet', () => ({ presentCancelableSheet: jest.fn() }));
+jest.mock('@/utils/sheet', () => ({ presentCancelableSheet: jest.fn(), presentSheet: jest.fn() }));
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
+let mockSignedIn = true;
 jest.mock('@oxy.so/services/ui/client', () => ({
-  useAuth: () => ({ user: { id: 'viewer' }, canUsePrivateApi: true }),
+  useAuth: () => ({
+    user: mockSignedIn ? { id: 'viewer' } : null,
+    canUsePrivateApi: mockSignedIn,
+  }),
   useOxy: () => ({ activeSessionId: 'session' }),
 }));
 jest.mock('@peable.to/sdk/checkout/ui', () => ({
@@ -105,6 +109,8 @@ const actions = () =>
 
 beforeEach(() => {
   mockLanguage = 'en';
+  mockSignedIn = true;
+  jest.mocked(presentSheet).mockReset();
   boostQueryClient = new QueryClient();
   get.mockReset().mockImplementation(async (url) => {
     if (url === `${endpoint}/checkout`) return { data: review };
@@ -573,18 +579,54 @@ it('lets the payer withdraw from Account settings without opening the post', asy
   expect(button('promotion.withdraw')).toBeUndefined();
 });
 
-it('says who paid and why a paid post is shown, without a request', async () => {
+const promotion = {
+  adId: 'ad-1',
+  payer: { oxyUserId: 'payer-1', handle: 'ana', displayName: 'Ana' },
+  isDonation: true,
+};
+const boosted = () => (
+  <BloomThemeProvider fonts={false}>
+    <BoostAction
+      postId="post-1"
+      authorId="author"
+      balance={{ currency: 'EUR', amount: 12.5 }}
+      promotion={promotion}
+    />
+  </BloomThemeProvider>
+);
+
+it('shows a signed-out reader the money behind a boosted post, and its info', async () => {
+  mockSignedIn = false;
+  await act(async () => {
+    renderer = create(<Actions balance={{ currency: 'EUR', amount: 12.5 }} />);
+  });
+  expect(actions()).toHaveLength(0);
+
+  await act(async () => renderer.update(boosted()));
+  expect(actions()[0].props.count).toBe(12.5);
+  expect(actions()[0].props.accessibilityLabel).toBe(
+    catalogText('promotion.balance', { balance: '€12.50' }),
+  );
+  await act(async () => actions()[0].props.onPress());
+  expect(presentSheet).toHaveBeenCalledTimes(1);
+  expect(get).not.toHaveBeenCalled();
+});
+
+it('keeps the amount on a boosted post that takes no further top-ups', async () => {
+  get.mockRejectedValueOnce({ status: 404 });
+  await act(async () => {
+    renderer = create(boosted());
+  });
+  await act(async () => actions()[0].props.onPress());
+  expect(actions()[0].props.count).toBe(12.5);
+  expect(presentSheet).toHaveBeenCalledTimes(1);
+});
+
+it('says in Post info that the post has a Boost, who paid and why it is shown', async () => {
   await act(async () => {
     renderer = create(
       <BloomThemeProvider fonts={false}>
-        <PaidPromotionWhy
-          promotion={{
-            adId: 'ad-1',
-            payer: { oxyUserId: 'payer-1', handle: 'ana', displayName: 'Ana' },
-            isDonation: true,
-          }}
-          onOpenPrivacy={jest.fn()}
-        />
+        <PostBoostInfo promotion={promotion} onClose={jest.fn()} />
       </BloomThemeProvider>,
     );
   });
@@ -595,6 +637,7 @@ it('says who paid and why a paid post is shown, without a request', async () => 
     ).length,
   ).toBeGreaterThan(0);
   for (const key of [
+    'promotion.boosted',
     'promotion.donation',
     'promotion.whyRanking',
     'promotion.whyTargeting',
@@ -602,9 +645,9 @@ it('says who paid and why a paid post is shown, without a request', async () => 
   ]) {
     expect(hasCopy(key)).toBe(true);
   }
-  expect(renderer.root.findByType(Link).props.href).toBe(
+  expect(renderer.root.findAllByType(Link).map((link) => link.props.href)).toEqual([
+    expect.stringMatching(/\/transparency\/boosts$/),
     'https://oxy.so/transparency/legal/terms/#section-24-heading-6',
-  );
-  expect(mockSpanish.promotion.promoted).toBe('Impulsado');
-  expect(get).not.toHaveBeenCalled();
+  ]);
+  expect(mockSpanish.promotion.boosted).toContain('Boost');
 });

@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { PostVisibility } from '@mention/shared-types';
 import type { HydratedAuthor, HydratedPost } from '@mention/shared-types';
 
-import { presentSheet } from '@/utils/sheet';
 import PostItem from '../PostItem';
 import { SubtleHover } from '@oxy.so/bloom/subtle-hover';
 import { enterThreadHover, leaveThreadHover, useThreadHoverStore } from '@/stores/threadHoverStore';
@@ -31,8 +30,7 @@ import { enterThreadHover, leaveThreadHover, useThreadHoverStore } from '@/store
 
 jest.mock('../../Post/PostHeader', () => ({
   __esModule: true,
-  // Only the context rows the post hands the header are of interest here.
-  default: ({ contextTop }: { contextTop?: React.ReactNode }) => contextTop ?? null,
+  default: () => null,
 }));
 
 // No `usePathname`: the point of the change is that this component never asks.
@@ -55,7 +53,7 @@ jest.mock('@oxy.so/bloom/icons', () => ({
 
 jest.mock('@oxy.so/bloom/icons', () => ({ RiChat3Fill: 'RiChat3Fill', RiMoreFill: 'RiMoreFill' }));
 
-jest.mock('@oxy.so/bloom/icons/RiRocket2Line', () => ({ RiRocket2Line: () => null }));
+jest.mock('../../Post/Boost/BoostAction', () => ({ BoostAction: () => null }));
 jest.mock('../../Post/PostContentText', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/PostLaneChip', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/ContentWarning', () => ({ __esModule: true, default: () => null }));
@@ -176,34 +174,6 @@ describe('PostItem row element', () => {
 
     expect(detailRow.props.onPress).toBeUndefined();
     expect(detailRow.props.focusable).toBe(false);
-  });
-});
-
-describe('paid label', () => {
-  const paidPromotion = {
-    adId: 'ad-1',
-    payer: { oxyUserId: 'payer', handle: 'ana', displayName: 'Ana' },
-    isDonation: true,
-  };
-  const labels = (item: HydratedPost) => {
-    let renderer!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      renderer = TestRenderer.create(<PostItem post={item} />);
-    });
-    return renderer.root.findAll((node) => node.props?.testID === 'paid-promotion-label', {
-      deep: false,
-    });
-  };
-
-  it('labels a post served as paid, and the label opens who paid and why', () => {
-    expect(labels(post)).toHaveLength(0);
-    const [label] = labels({ ...post, paidPromotion });
-    expect(label.props.accessibilityLabel).toBe('promotion.promoted · promotion.whyTitle');
-
-    act(() => label.props.onPress({ stopPropagation: jest.fn() }));
-    const [render] = jest.mocked(presentSheet).mock.lastCall ?? [];
-    const sheet = render?.({ dismiss: jest.fn() } as never) as React.ReactElement;
-    expect(sheet.props).toMatchObject({ promotion: paidPromotion });
   });
 });
 

@@ -3813,14 +3813,15 @@
     "withdrawalsLoadFailed": "No se pudieron cargar más Boosts con derecho de desistimiento.",
     "moreWithdrawals": "Mostrar más Boosts",
     "totalWithTax": "Total con IVA y demás impuestos aplicables · {{amount}}",
-    "promoted": "Impulsado",
-    "whyTitle": "¿Por qué veo esto?",
-    "paidBy": "Pagado por {{payer}}",
-    "donation": "Quien escribió esta publicación no ha pagado este impulso.",
-    "whyRanking": "Alguien ha pagado para dar más peso a esta publicación en las recomendaciones ordenadas de Para ti. Ya tenía que poder recomendarse en tu caso, y el peso que recibe depende del saldo restante y del ritmo de entrega.",
-    "whyTargeting": "No se usa segmentación personalizada ni datos sensibles. Las recomendaciones de pago solo se muestran a personas adultas con edad confirmada.",
-    "whyOptOut": "Puedes ocultar las recomendaciones impulsadas en los ajustes de privacidad.",
-    "privacySettings": "Ajustes de privacidad"
+    "postInfo": "Información del post",
+    "boosted": "Este post tiene un Boost.",
+    "paidBy": "Boost pagado por {{payer}}",
+    "donation": "Quien escribió este post no ha pagado este Boost.",
+    "whyRanking": "Un Boost es dinero que se paga para dar más peso a un post en las recomendaciones ordenadas de Para ti; puede ser la razón por la que lo ves. El post ya tenía que poder recomendarse, y el peso depende del dinero que queda y del ritmo de entrega.",
+    "whyTargeting": "Boost no usa segmentación personalizada ni datos sensibles. Su peso extra solo se aplica a personas adultas con edad confirmada.",
+    "whyOptOut": "Puedes ocultar las recomendaciones con Boost en los ajustes de privacidad.",
+    "privacySettings": "Ajustes de privacidad",
+    "transparency": "Registro de transparencia de Boost"
   },
   "topicContext": {
     "label": "Contexto de Mention",

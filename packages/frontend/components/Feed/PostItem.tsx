@@ -30,8 +30,7 @@ import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
-import { LazyBoostAction } from '../Post/Boost/LazyBoostAction';
-import { PaidPromotionLabel } from '../Post/Boost/PaidPromotionLabel';
+import { BoostAction } from '../Post/Boost/BoostAction';
 import type { PromotionPost } from '@/types/boost';
 import PostDetailStats from '../Post/PostDetailStats';
 import PostLocation from '../Post/PostLocation';
@@ -865,11 +864,6 @@ const PostItemContent: React.FC<PostItemProps> = ({
   // column grows down). The icon keeps `-ml-4` to poke left into the avatar
   // gutter; repost is the outermost reason, then pinned, then reply.
   const contextRows: React.ReactNode[] = [];
-  // First, above every other reason: this row was paid for.
-  const paidPromotion = viewPost.paidPromotion ?? post.paidPromotion;
-  if (paidPromotion && !isNested) {
-    contextRows.push(<PaidPromotionLabel key="paid" promotion={paidPromotion} />);
-  }
   if (reposter && repostPlacement !== 'shownAbove') {
     const repostedBy = (
       <Text className="text-muted-foreground text-[13px] font-semibold" numberOfLines={1}>
@@ -1337,10 +1331,11 @@ const PostItemContent: React.FC<PostItemProps> = ({
                     postId={viewPostId}
                     promotionAction={
                       viewPostId && viewPost.promotionBalance ? (
-                        <LazyBoostAction
+                        <BoostAction
                           postId={viewPostId}
                           authorId={author.id}
                           balance={viewPost.promotionBalance}
+                          promotion={viewPost.paidPromotion}
                         />
                       ) : undefined
                     }

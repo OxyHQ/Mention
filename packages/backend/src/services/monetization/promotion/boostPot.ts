@@ -5,6 +5,7 @@ import { mutes } from '../../../db/schema/engagement';
 import { postBoostAds } from '../../../db/schema/promotions';
 import { encodeChronoCursor, type ChronoAnchor } from '../../../utils/chronoCursor';
 import { getBlockedUserIds, type OxyClient } from '../../../utils/privacyHelpers';
+import { euroBalance } from './disclosure';
 import { findPromotionReceipt, whyPromotion } from './impressions';
 import { listBoosters, resolvePayers } from './transparency';
 import { MtnConfig } from '../../../config';
@@ -29,11 +30,6 @@ export {
   removeBoostByAuthor,
   pauseDelivery as pauseBoostForReportedPost,
 } from '../../../db/promotions/potRepository';
-
-export const euroBalance = (micros: number) => ({
-  currency: 'EUR',
-  amount: micros / 1_000_000,
-});
 
 export async function inspectBoost(postId: string, buyer: string, buyerIsProtected: boolean) {
   const post = await loadPostRecord(postId);
@@ -92,7 +88,9 @@ export async function attachPromotionBalances(
     const balances = await getPotBalances([...eligible]);
     for (const id of withdrawableIds) eligible.add(id);
     for (const post of posts) {
-      if (eligible.has(post.id)) post.promotionBalance = euroBalance(balances.get(post.id) ?? 0);
+      // A funded post already carries its amount from hydration (`discloseBoosts`).
+      if (!post.paidPromotion && eligible.has(post.id))
+        post.promotionBalance = euroBalance(balances.get(post.id) ?? 0);
     }
   } catch (error) {
     logger.warn('Failed to show post boost balances', { error });

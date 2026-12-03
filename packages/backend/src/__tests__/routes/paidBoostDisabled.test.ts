@@ -1,5 +1,6 @@
 import type { HydratedPost } from '@mention/shared-types';
 import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
+import { discloseBoosts } from '../../services/monetization/promotion/disclosure';
 import express, { type RequestHandler } from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -63,6 +64,7 @@ describe('paid Boost is disabled', () => {
   it('omits the post fields when the code default is rolled back', async () => {
     const post = { id: 'plain-post' } as HydratedPost;
     await attachPromotionBalances([post], 'viewer');
+    await discloseBoosts([post]);
     expect(post.promotionBalance).toBeUndefined();
     expect(post.paidPromotion).toBeUndefined();
   });

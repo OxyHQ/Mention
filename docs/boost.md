@@ -14,23 +14,6 @@ and their disclosure together. Delivery has no separate disclosure setting and c
 run without it. When the switch is off, nothing is served and every Boost and
 disclosure endpoint returns 404.
 
-## Disclosure
-
-Showing paid content without an ad label breaks DSA article 26 and Directive 2005/29/EC.
-
-- A post that holds paid weight on a For You page carries `paidPromotion` (ad ID, payer
-  and whether someone other than the author paid). The payer is resolved before
-  ranking: a Boost whose payer cannot be named gets no paid weight.
-- Paid weight applies only to a request that declares it draws the label, with
-  `paidLabel=1` on `GET /feed/mtn`. An app build or open tab without the label, and any
-  other API client that does not declare it, receives the organic ranking.
-- The app draws **Promoted** (**Impulsado** in Spanish) with **Why am I seeing this?**
-  on the post. The panel names the payer, says when the author did not pay, gives the
-  main parameters, and links to the privacy settings and the Boost terms. The label
-  stays on a post in the device cache after it was served as paid.
-- `GET /posts/:id/promotion/why` answers for a viewer with a delivery receipt, and
-  `GET /transparency/boosts` publishes the repository.
-
 Before deploying the enablement commit, verify the prior flags-off deployment
 is healthy, the frontend controls are deployed, and the Peable and Oxy credit
 integrations are ready. Verify the Boost terms in Annex A, section A6 are live.
@@ -44,7 +27,8 @@ the ECS rollout to complete. For the no-payment smoke test:
    Expect HTTP 200 with `enabled: true`, the minimum amount and the balance.
 2. Confirm **Hide boosted recommendations** is present and defaults off on an
    account that has never changed it. Confirm the Boost button opens the payer
-   sheet.
+   sheet. On a post that has a Boost, confirm the button shows its amount signed in
+   and signed out, and the three-dots menu offers **Post info**.
 3. Confirm `GET /transparency/boosts` returns HTTP 200. `GET /posts/:id/promotion/why`
    returns HTTP 401 signed out, and HTTP 404 for a viewer who was not served that post
    as paid. Leave the payment submission untested in production.
@@ -53,6 +37,31 @@ To roll back, change `MtnConfig.promotion.enabled` to `false` in the same file
 and deploy the code through the normal backend release. Verify that the Boost
 and transparency endpoints return HTTP 404 and the feed skips paid weighting and
 impression accounting.
+
+## Disclosure
+
+The disclosure on a boosted post is its **Boost button**, in the action bar beside
+the like button, showing the money behind the post as a like count is shown. There
+is no separate ad label or badge on the post.
+
+- Hydration puts `promotionBalance` (the unspent money) and `paidPromotion` (ad ID,
+  payer, and whether someone other than the author paid) on every post a Boost is
+  funding, for every reader: feeds, post detail and permalinks, nested posts, and
+  signed-out requests, including pages served from the anonymous feed cache. A
+  failed read of the Boost rows fails the request. If Oxy cannot name the payer, the
+  amount stays and `payer` is absent.
+- Paid ranking resolves the payer first: a Boost whose payer cannot be named gets no
+  paid weight. The amount and payer are set in the same step that ranks the post.
+- Paid weight applies only to a request that declares it draws this, with
+  `boostAmount=1` on `GET /feed/mtn`. An older app build or open tab, and any other
+  API client that does not declare it, receives the organic ranking.
+- The app shows the button with its amount to signed-out readers too. They cannot
+  pay; pressing it opens **Post info**.
+- A boosted post's three-dots menu has **Post info**: the post has a Boost, who paid,
+  why it is shown and the main parameters, and links to privacy settings (signed in),
+  `GET /transparency/boosts` and the Boost terms.
+- `GET /posts/:id/promotion/why` answers for a viewer with a delivery receipt, and
+  `GET /transparency/boosts` publishes the repository.
 
 ## Eligibility and delivery
 

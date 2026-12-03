@@ -3779,14 +3779,15 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
-    "promoted": "Promoted",
-    "whyTitle": "Why am I seeing this?",
-    "paidBy": "Paid for by {{payer}}",
-    "donation": "The author of this post did not pay for this promotion.",
-    "whyRanking": "Someone paid to give this post more weight in the ranked recommendations of For You. It had to be eligible to be recommended to you already, and how much weight it gets depends on the money left and the pace of delivery.",
-    "whyTargeting": "No personal targeting or sensitive data is used. Paid recommendations are only shown to confirmed adults.",
+    "postInfo": "Post info",
+    "boosted": "This post has a Boost.",
+    "paidBy": "Boost paid for by {{payer}}",
+    "donation": "The author of this post did not pay for this Boost.",
+    "whyRanking": "A Boost is money paid to give a post more weight in the ranked recommendations of For You, which may be why you see it. The post has to be eligible to be recommended already, and the weight depends on the money left and the pace of delivery.",
+    "whyTargeting": "Boost uses no personal targeting or sensitive data. Its extra weight only applies for confirmed adults.",
     "whyOptOut": "You can hide boosted recommendations in your privacy settings.",
-    "privacySettings": "Privacy settings"
+    "privacySettings": "Privacy settings",
+    "transparency": "Boost transparency records"
   },
   "topicContext": {
     "label": "Context from Mention",

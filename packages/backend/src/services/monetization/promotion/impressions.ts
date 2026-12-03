@@ -6,6 +6,7 @@ import { BOOST_PARAMETERS, recordBoostImpression } from '../../../db/promotions/
 import { loadUserSettings } from '../../../db/userProfile/userSettingsRepository';
 import { getRedisClient } from '../../../utils/redis';
 import { logger } from '../../../utils/logger';
+import { euroBalance } from './disclosure';
 import { promotionParameters } from './transparency';
 
 const RECEIPT_SECONDS = 30 * 60;
@@ -17,7 +18,7 @@ const receiptKey = (viewer: string, postId: string) =>
     .digest('hex')}`;
 
 /**
- * Label every post on the page that holds a paid weight, in the same step that
+ * Disclose every post on the page that holds a paid weight, in the same step that
  * ranked it. Only the post that anchors its slice is billed.
  */
 export function markRankedPromotions(
@@ -28,7 +29,8 @@ export function markRankedPromotions(
   for (const post of posts) {
     const promotion = promotions.get(post.id);
     if (!promotion) continue;
-    post.paidPromotion = promotion.label;
+    post.paidPromotion = promotion.paidPromotion;
+    post.promotionBalance ??= euroBalance(promotion.remainingMicros);
     if (anchors.has(post.id)) rankedDelivery.set(post, promotion);
   }
 }

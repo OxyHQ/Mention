@@ -1,5 +1,5 @@
 import { isFollowingFeedSort, type FollowingFeedSort } from '@mention/shared-types/feed';
-import { PAID_LABEL_PARAM } from '@mention/shared-types/post';
+import { BOOST_AMOUNT_PARAM } from '@mention/shared-types/post';
 import { buildFeedDescriptor, isAuthorFeedFilter } from '@mention/shared-types/mtn/feedDescriptor';
 import type { AuthorFeedFilter } from '@mention/shared-types/mtn/feedDescriptor';
 import type {
@@ -1117,8 +1117,9 @@ class FeedService {
     if (options?.orientation) params.orientation = options.orientation;
     const relatedTo = descriptor === 'videos' ? options?.relatedTo : undefined;
     if (relatedTo) params.relatedTo = relatedTo;
-    // For You is the one feed with paid ranking, and this app draws its label.
-    if (descriptor === 'for_you') params[PAID_LABEL_PARAM] = '1';
+    // For You is the one feed with paid ranking, and this app shows the money
+    // behind a boosted post on its Boost button.
+    if (descriptor === 'for_you') params[BOOST_AMOUNT_PARAM] = '1';
 
     // Dedup in-flight within one exact viewer generation. Authenticated accounts
     // must never share personalized hydration merely because both are `auth`.

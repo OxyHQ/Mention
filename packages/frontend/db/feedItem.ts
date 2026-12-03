@@ -158,7 +158,7 @@ export function toFeedItem(
     quotedPostUrls: hydrated.quotedPostUrls,
     repost,
     ...(hydrated.promotionBalance ? { promotionBalance: hydrated.promotionBalance } : {}),
-    // The paid label. The native For You timeline is drawn from this cache.
+    // Who paid for a boosted post; a fresh read without it clears it, like the amount.
     ...(hydrated.paidPromotion ? { paidPromotion: hydrated.paidPromotion } : {}),
     context: hydrated.context,
     date: post.metadata.createdAt,

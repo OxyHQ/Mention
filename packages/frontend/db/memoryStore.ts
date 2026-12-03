@@ -42,9 +42,7 @@ function resolveId(post: FeedItem | null | undefined): string {
 export function memUpsertPost(post: FeedItem): void {
   const id = resolveId(post);
   if (!id) return;
-  // The paid label is kept across reads that carry none (see `UPSERT_POST_SQL`).
-  const paidPromotion = post.paidPromotion ?? posts.get(id)?.paidPromotion;
-  posts.set(id, paidPromotion ? { ...post, paidPromotion } : post);
+  posts.set(id, post);
 }
 
 export function memUpsertPosts(items: FeedItem[]): void {

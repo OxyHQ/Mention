@@ -16,8 +16,8 @@ import { revalidateAnonymousFeed } from '../../services/feed/revalidateAnonymous
 
 import type { Response } from 'express';
 import {
+  BOOST_AMOUNT_PARAM,
   isValidFeedDescriptor,
-  PAID_LABEL_PARAM,
   parseFeedDescriptor,
 } from '@mention/shared-types';
 import { MtnConfig } from '../../config';
@@ -620,7 +620,7 @@ class MtnFeedController {
       const { definition: resolvedDefinition, resolveContext, seenPostIdsPrefetch } = resolved;
 
       context.allowsPaidPromotion = allowsPaidPromotion(ageBandOf(req.user));
-      context.rendersPaidLabel = queryString(req.query[PAID_LABEL_PARAM]) === '1';
+      context.rendersBoostAmount = queryString(req.query[BOOST_AMOUNT_PARAM]) === '1';
       context.privacyOxyClient = requestOxyClient;
       context.safetyRequester = safetyRequesterFor(req);
       context.seenPostIdsPrefetch = seenPostIdsPrefetch;

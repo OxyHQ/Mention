@@ -12,8 +12,7 @@ import { usePostInteractions } from '@/components/Feed/postInteractions';
 import { showRepostMenu } from '@/components/Feed/showRepostMenu';
 import { FollowButton } from '@/components/FollowButton';
 import PostActions from '@/components/Post/PostActions';
-import { LazyBoostAction } from '@/components/Post/Boost/LazyBoostAction';
-import { PaidPromotionLabel } from '@/components/Post/Boost/PaidPromotionLabel';
+import { BoostAction } from '@/components/Post/Boost/BoostAction';
 import { CompactReplyComposer } from '@/components/Post/LazyCompactReplyComposer';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
@@ -82,9 +81,6 @@ export function WatchVideoDetails({ post }: { post: PromotionPost }) {
 
   return (
     <View className="gap-3" testID="watch-video-details">
-      {current.paidPromotion ? (
-        <PaidPromotionLabel promotion={current.paidPromotion} placement="panel" />
-      ) : null}
       <Text
         accessibilityRole="header"
         numberOfLines={warning || post.content.title?.trim() ? undefined : 3}
@@ -150,10 +146,11 @@ export function WatchVideoDetails({ post }: { post: PromotionPost }) {
           t={t}
           promotionAction={
             current.promotionBalance ? (
-              <LazyBoostAction
+              <BoostAction
                 postId={post.id}
                 authorId={post.user.id}
                 balance={current.promotionBalance}
+                promotion={current.paidPromotion}
               />
             ) : undefined
           }

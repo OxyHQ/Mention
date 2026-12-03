@@ -11,10 +11,25 @@ vi.mock('../../utils/privacyHelpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../utils/privacyHelpers')>()),
   getBlockedUserIds: vi.fn(async () => []),
 }));
-vi.mock('../../utils/oxyHelpers', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../utils/oxyHelpers')>()),
-  createScopedOxyClient: vi.fn(),
-  getServiceOxyClient: () => ({ users: { lookupMany } }),
+vi.mock('../../utils/oxyHelpers', async (importOriginal) => {
+  const { adultSafetyFixture } = await import('../helpers/adultSafety');
+  const safety = adultSafetyFixture();
+  return {
+    ...(await importOriginal<typeof import('../../utils/oxyHelpers')>()),
+    createScopedOxyClient: vi.fn(),
+    getServiceOxyClient: () => ({
+      users: { lookupMany, getMany: async (ids: string[]) => (await lookupMany(ids)).found },
+      assets: { publicUrl: (id: string) => id },
+      safety,
+    }),
+  };
+});
+
+vi.mock('../../runtime/oxyClient', () => ({
+  getRuntimeOxyClient: () => ({
+    users: { get: async (id: string) => ({ id, username: id }) },
+    follows: { following: async () => [], followers: async () => [] },
+  }),
 }));
 
 const { lookupMany } = vi.hoisted(() => ({
@@ -59,7 +74,9 @@ import {
   type BoostCheckoutGateway,
 } from '../../services/monetization/promotion/checkoutGateway';
 import { listTransparencyBoosts } from '../../services/monetization/promotion/transparency';
+import { discloseBoosts } from '../../services/monetization/promotion/disclosure';
 import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
+import { postHydrationService } from '../../services/posts/PostHydrationService';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 
 const scope = postScope('paid-boost');
@@ -425,14 +442,14 @@ describe('Paid Boost enabled', () => {
     const candidate = { ...post, _discovery: true };
     const context = {
       currentUserId: viewer,
-      rendersPaidLabel: true,
+      rendersBoostAmount: true,
       allowsPaidPromotion: true,
       hideBoostedPosts: false,
     };
     // A boost that cannot be labelled gets no paid weight: a client that does not
     // draw the label, a payer Oxy cannot name, or a lookup that fails.
     expect(
-      await gatherPromotionWeights([candidate], { ...context, rendersPaidLabel: false }),
+      await gatherPromotionWeights([candidate], { ...context, rendersBoostAmount: false }),
     ).toEqual(new Map());
     const ready = { isReady: true } as ReturnType<typeof getRedisClient>;
     vi.mocked(getRedisClient).mockReturnValueOnce(ready);
@@ -460,18 +477,21 @@ describe('Paid Boost enabled', () => {
     vi.mocked(getRedisClient).mockReturnValueOnce(redis);
     await recordPromotionImpressions(viewer, [post.id], new Date());
     const dto = { id: post.id } as HydratedPost;
-    const label = {
-      adId,
-      payer: { oxyUserId: payer, handle: payer, displayName: payer },
-      isDonation: post.oxyUserId !== payer,
+    const disclosed = {
+      paidPromotion: {
+        adId,
+        payer: { oxyUserId: payer, handle: payer, displayName: payer },
+        isDonation: post.oxyUserId !== payer,
+      },
+      promotionBalance: { currency: 'EUR', amount: 5 },
     };
-    // Labelled as soon as it is ranked, before and without any receipt, even
+    // Disclosed as soon as it is ranked, before and without any receipt, even
     // where it is not the post its slice is billed for.
     const unbilled = { id: post.id } as HydratedPost;
     markRankedPromotions([unbilled], promotions, new Set());
-    expect(unbilled.paidPromotion).toEqual(label);
+    expect(unbilled).toMatchObject(disclosed);
     markRankedPromotions([dto], promotions, new Set([post.id]));
-    expect(dto.paidPromotion).toEqual(label);
+    expect(dto).toMatchObject(disclosed);
     vi.mocked(getRedisClient).mockReturnValueOnce(redis);
     await sealPromotionDelivery([dto], viewer);
     expect(receipts.size).toBe(1);
@@ -501,6 +521,41 @@ describe('Paid Boost enabled', () => {
     await recordPromotionImpressions(viewer, [post.id], new Date());
     const [ad] = await getDb().select().from(postBoostAds).where(eq(postBoostAds.id, adId));
     expect(ad.impressions).toBe(1);
+  });
+
+  it('discloses the money behind a funded post to a signed-out reader, by link and from cache', async () => {
+    const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
+    const read = async () => {
+      const [hydrated] = await postHydrationService.hydratePosts([post], {
+        safetyRequester: { accessToken: null },
+        includeCommunityNotes: false,
+        includeLinkMetadata: false,
+      });
+      return hydrated;
+    };
+    expect((await read()).paidPromotion).toBeUndefined();
+
+    const adId = await startPaidContribution(post.id);
+    const disclosed = {
+      paidPromotion: { adId, payer: { handle: payer } },
+      promotionBalance: { currency: 'EUR', amount: 5 },
+    };
+    expect(await read()).toMatchObject(disclosed);
+
+    // A page kept from before is disclosed again as it is served.
+    const kept = [{ id: post.id } as HydratedPost];
+    await discloseBoosts(kept);
+    expect(kept[0]).toMatchObject(disclosed);
+
+    // An unnamed payer keeps the amount.
+    lookupMany.mockRejectedValueOnce(new Error('Oxy unavailable'));
+    await discloseBoosts(kept);
+    expect(kept[0].promotionBalance).toEqual({ currency: 'EUR', amount: 5 });
+    expect(kept[0].paidPromotion).toEqual({ adId, isDonation: expect.any(Boolean) });
+
+    await getDb().update(postBoostAds).set({ status: 'paused' }).where(eq(postBoostAds.id, adId));
+    await discloseBoosts(kept);
+    expect(kept[0]).toEqual({ id: post.id });
   });
 
   it('blocks existing and new boosts after a report, political reclassification, or author opt-out', async () => {

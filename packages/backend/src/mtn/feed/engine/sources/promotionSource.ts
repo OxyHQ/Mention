@@ -10,19 +10,23 @@ import {
   isAheadOfSchedule,
   promotionMultiplier,
 } from '../../../../services/monetization/promotion/pacing';
+import { toPaidPromotion } from '../../../../services/monetization/promotion/disclosure';
 import { resolvePayers } from '../../../../services/monetization/promotion/transparency';
 import { getRedisClient } from '../../../../utils/redis';
 import { logger } from '../../../../utils/logger';
 import type { CandidatePost, FeedEngineContext } from '../types';
 
-export type RankedPromotion = DeliverableBoost & { multiplier: number; label: PaidPromotion };
+export type RankedPromotion = DeliverableBoost & {
+  multiplier: number;
+  paidPromotion: PaidPromotion;
+};
 
 /**
  * Look up paid weight only for posts that the ordinary discovery sources already admitted.
  *
- * A weight is never returned without the label that discloses it: the payer is
- * resolved here, before ranking, so a boost whose payer cannot be named does not
- * rank, and a reader whose client cannot draw the label gets no paid ranking.
+ * A weight is never returned without what discloses it: the payer is resolved
+ * here, before ranking, so a boost whose payer cannot be named does not rank, and
+ * a reader whose client cannot draw the Boost amount gets no paid ranking.
  */
 export async function gatherPromotionWeights(
   candidates: readonly CandidatePost[],
@@ -32,7 +36,7 @@ export async function gatherPromotionWeights(
   const viewer = ctx.currentUserId;
   if (
     !config.enabled ||
-    !ctx.rendersPaidLabel ||
+    !ctx.rendersBoostAmount ||
     !ctx.allowsPaidPromotion ||
     ctx.hideBoostedPosts !== false ||
     !viewer
@@ -69,16 +73,8 @@ export async function gatherPromotionWeights(
       admitted.flatMap(({ ad, multiplier }) => {
         const payer = payers.get(ad.payerOxyUserId);
         if (!payer) return [];
-        const label: PaidPromotion = {
-          adId: ad.id,
-          payer: {
-            oxyUserId: payer.oxyUserId,
-            handle: payer.handle,
-            displayName: payer.displayName,
-          },
-          isDonation: ad.authorOxyUserId !== payer.oxyUserId,
-        };
-        return [[ad.postId, { ...ad, multiplier, label }] as const];
+        const paidPromotion = toPaidPromotion(ad, payer);
+        return [[ad.postId, { ...ad, multiplier, paidPromotion }] as const];
       }),
     );
   } catch (error) {
