@@ -85,6 +85,28 @@ reader.
   "Dismiss", …) come from the app's catalogs (`topicContext.*` in
   `packages/frontend/locales`), in every supported language.
 
+### Attributed statements
+
+```jsonc
+"statements": [
+  {
+    "text": { "en": "According to the Example Panel, …" },
+    "attributedTo": { "en": "Example Panel" },      // must appear in the line, per language
+    "source": {
+      "label": { "en": "Example Panel report (2026)" },
+      "url": "https://example.org/report.pdf",
+      "date": "2026-01-02"
+    },
+    "metadata": {}                                   // e.g. the standard of proof; never served
+  }
+]
+```
+
+A claim somebody else makes is shown as theirs, under the body, with a link to
+the document. A line that does not name who says it, in every language it is
+written in, or has no `https` source link, label and date, fails validation. It
+takes the approved wording only: the app adds nothing to it.
+
 ### Matching
 
 - Text is compared case- and diacritic-insensitively (`México` finds `mexico`).

@@ -68,6 +68,22 @@ const slug = z
 
 const link = z.strictObject({ label: plainText(200), url: httpsUrl });
 
+/** Free-form, validated JSON for the reviewed-config / future-updater design. Never served. */
+const reviewData = z.record(z.string().max(64), z.json());
+
+/**
+ * A claim somebody else makes, shown as theirs. It cannot be configured without
+ * who says it (in the words of the line itself) and the document they say it in:
+ * a line with no attribution or no source fails validation, so it is never served.
+ */
+const attributedStatement = z.strictObject({
+  text: localized(plainText(500)),
+  /** Who says it. The line must name them with these words. */
+  attributedTo: localized(plainText(200)),
+  source: z.strictObject({ label: localized(plainText(200)), url: httpsUrl, date: isoDate }),
+  metadata: reviewData.optional(),
+});
+
 const topicContent = z.strictObject({
   title: plainText(200).optional(),
   body: plainText(),
@@ -96,9 +112,6 @@ const sourceAccount = z
   });
 
 const reportsFeed = z.strictObject({ sourceName: plainText(120), rssUrl: httpsUrl });
-
-/** Free-form, validated JSON for the reviewed-config / future-updater design. Never served. */
-const reviewData = z.record(z.string().max(64), z.json());
 
 /**
  * The live figures a topic states, read from the stored snapshots of one series
@@ -177,6 +190,8 @@ export const topicConfigSchema = z
     defaultLocale: localeTag.default('en'),
     match: matchRules.default(() => matchRules.parse({})),
     content: localized(topicContent),
+    /** Claims of third parties, each shown with who says it and the document. */
+    statements: z.array(attributedStatement).max(5).default([]),
     /** Live figures for the stats and the text. */
     figures: figures.optional(),
     stats: z.array(stat).max(12).default([]),
@@ -204,6 +219,21 @@ export const topicConfigSchema = z
     topic.donations.forEach((entry, index) =>
       needsFallback(['donations', index, 'label'], entry.label),
     );
+    topic.statements.forEach((entry, index) => {
+      needsFallback(['statements', index, 'text'], entry.text);
+      needsFallback(['statements', index, 'source', 'label'], entry.source.label);
+      // Every language the line is written in names who says it, in that language.
+      for (const [locale, text] of Object.entries(entry.text)) {
+        const speaker = entry.attributedTo[locale];
+        if (!speaker || !text.includes(speaker)) {
+          context.addIssue({
+            code: 'custom',
+            path: ['statements', index, 'text', locale],
+            message: 'must name who says it, as `attributedTo` words it in this language',
+          });
+        }
+      }
+    });
     topic.stats.forEach((entry, index) => {
       const at = (key: string, message: string) =>
         context.addIssue({ code: 'custom', path: ['stats', index, key], message });
@@ -249,6 +279,11 @@ export const topicConfigSchema = z
         });
       }
     };
+    topic.statements.forEach((entry, index) => {
+      for (const [locale, text] of Object.entries(entry.text)) {
+        checkText(['statements', index, 'text', locale], text);
+      }
+    });
     for (const [locale, content] of Object.entries(topic.content)) {
       if (content.title) checkText(['content', locale, 'title'], content.title);
       checkText(['content', locale, 'body'], content.body);

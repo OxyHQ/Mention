@@ -124,6 +124,17 @@ async function projectTopic(
     ...(content.title ? { title: fillBody(content.title) } : {}),
     body: fillBody(content.body),
     ...(content.asOf ? { asOf: content.asOf } : {}),
+    ...(topic.statements.length > 0
+      ? {
+          statements: topic.statements.map((statement) => ({
+            text: fillBody(pickLocalized(statement.text, locale, topic.defaultLocale)),
+            source: {
+              label: pickLocalized(statement.source.label, locale, topic.defaultLocale),
+              url: statement.source.url,
+            },
+          })),
+        }
+      : {}),
     sources: content.sources,
     stats: topic.stats.map((stat) => ({
       id: stat.id,

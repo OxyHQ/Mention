@@ -6,6 +6,12 @@ export const exampleNotice: TopicContext = {
   contentVersion: 'v1',
   title: 'Example topic',
   body: 'Example body text.',
+  statements: [
+    {
+      text: 'According to the Example Panel, example claim.',
+      source: { label: 'Example Panel report', url: 'https://example.org/report.pdf' },
+    },
+  ],
   asOf: '2026-01-02',
   sources: [{ label: 'Example source', url: 'https://example.org/source' }],
   stats: [

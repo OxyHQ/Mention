@@ -207,6 +207,23 @@ describe('the published Palestine topic', () => {
     expect(urls.every((url) => url.startsWith('https://'))).toBe(true);
   });
 
+  it('serves its attributed line only together with who says it and the source link', async () => {
+    for (const [locale, speaker] of [
+      ['es', 'Comisión Internacional Independiente de Investigación de la ONU'],
+      ['en', 'UN Independent International Commission of Inquiry'],
+    ] as const) {
+      const { topics } = await everythingServed(api, locale);
+      const statements = topics[0]?.statements ?? [];
+      expect(statements).toHaveLength(1);
+      expect(statements[0]?.text).toContain(speaker);
+      expect(statements[0]?.source.url).toBe(
+        'https://www.ohchr.org/sites/default/files/documents/hrbodies/hrcouncil/sessions-regular/session60/advance-version/a-hrc-60-crp-3.pdf',
+      );
+      expect(statements[0]?.source.label).toContain('A/HRC/60/CRP.3');
+    }
+    expect(palestine.statements[0]?.source.date).toBe('2025-09-16');
+  });
+
   it('keeps the unofficial bridges disabled and out of every fetchable field', () => {
     for (const stat of palestine.stats) {
       expect(stat.sourceAccounts.every((account) => account.platform === 'x')).toBe(true);

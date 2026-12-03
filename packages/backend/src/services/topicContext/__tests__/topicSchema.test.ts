@@ -161,3 +161,37 @@ describe('live figures in a topic', () => {
     expect(parse({ figures: noDefault }).success).toBe(false);
   });
 });
+
+describe('attributed statements', () => {
+  const statement = {
+    text: { en: 'According to the Example Panel, example claim.' },
+    attributedTo: { en: 'Example Panel' },
+    source: {
+      label: { en: 'Example Panel report' },
+      url: 'https://example.org/report.pdf',
+      date: '2026-01-02',
+    },
+  };
+  const withStatement = (overrides: Record<string, unknown>) =>
+    parse({ statements: [{ ...statement, ...overrides }] }).success;
+
+  it('accepts a claim that names who says it and links the document', () => {
+    expect(withStatement({})).toBe(true);
+  });
+
+  it('refuses a line that does not name who says it, in each language', () => {
+    expect(withStatement({ text: { en: 'Example claim.' } })).toBe(false);
+    expect(withStatement({ attributedTo: undefined })).toBe(false);
+    expect(withStatement({ text: { ...statement.text, es: 'Según otro, ejemplo.' } })).toBe(false);
+  });
+
+  it('refuses a claim without a source link, label and date, or with a non-https link', () => {
+    expect(withStatement({ source: undefined })).toBe(false);
+    for (const key of ['label', 'url', 'date']) {
+      expect(withStatement({ source: { ...statement.source, [key]: undefined } })).toBe(false);
+    }
+    expect(
+      withStatement({ source: { ...statement.source, url: 'http://example.org/r.pdf' } }),
+    ).toBe(false);
+  });
+});

@@ -86,6 +86,34 @@
       ]
     }
   },
+  "statements": [
+    {
+      "text": {
+        "es": "Según la Comisión Internacional Independiente de Investigación de la ONU (septiembre de 2025), Israel ha cometido genocidio en Gaza.",
+        "en": "According to the UN Independent International Commission of Inquiry (September 2025), Israel has committed genocide in the Gaza Strip."
+      },
+      "attributedTo": {
+        "es": "Comisión Internacional Independiente de Investigación de la ONU",
+        "en": "UN Independent International Commission of Inquiry"
+      },
+      "source": {
+        "label": {
+          "es": "Informe de la Comisión de Investigación de la ONU (A/HRC/60/CRP.3, 16 sept. 2025)",
+          "en": "UN Commission of Inquiry report (A/HRC/60/CRP.3, 16 Sept 2025)"
+        },
+        "url": "https://www.ohchr.org/sites/default/files/documents/hrbodies/hrcouncil/sessions-regular/session60/advance-version/a-hrc-60-crp-3.pdf",
+        "date": "2025-09-16"
+      },
+      "metadata": {
+        "approvedBy": "Legalus (3 Dec 2026)",
+        "documentSymbol": "A/HRC/60/CRP.3",
+        "standardOfProof": "The Commission concludes on reasonable grounds.",
+        "pressRelease": "https://www.ohchr.org/en/press-releases/2025/09/israel-has-committed-genocide-gaza-strip-un-commission-finds",
+        "unMirror": "https://www.un.org/unispal/document/commission-of-inquiry-report-genocide-in-gaza-a-hrc-60-crp-3/",
+        "verification": "Checked on the UN mirror (3 Dec 2026): symbol, date 16 September 2025, the 'reasonable grounds' conclusion and its link to the OHCHR PDF. ohchr.org answers 403 to automated requests."
+      }
+    }
+  ],
   "figures": {
     "series": "gaza",
     "sources": {

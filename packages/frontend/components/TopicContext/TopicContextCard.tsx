@@ -53,6 +53,20 @@ export function TopicContextCard({ topic, onDismiss }: TopicContextCardProps) {
       ) : null}
       <Text className="text-foreground text-sm leading-5">{topic.body}</Text>
 
+      {topic.statements?.map((statement) => (
+        // The claim and the document it comes from stay together, always.
+        <View
+          key={statement.source.url}
+          className="items-start gap-1"
+          testID="topic-context-statement"
+        >
+          <Text className="text-foreground text-sm leading-5">{statement.text}</Text>
+          <Button href={statement.source.url} target="_blank" size="sm" appearance="plain">
+            {statement.source.label}
+          </Button>
+        </View>
+      ))}
+
       {topic.stats.length > 0 ? (
         <StatsRow>
           {topic.stats.map((stat) => (

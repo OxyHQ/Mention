@@ -26,6 +26,12 @@ export interface TopicContextStat {
   label: string;
 }
 
+/** A third party's claim: the line names who says it, and the link is the document they say it in. */
+export interface TopicContextStatement {
+  text: string;
+  source: TopicContextLink;
+}
+
 /** A link to the NGO's OWN donation page. Mention never handles donations. */
 export interface TopicContextDonation {
   ngoName: string;
@@ -39,6 +45,8 @@ export interface TopicContext {
   contentVersion: string;
   title?: string;
   body: string;
+  /** Attributed claims shown under the body, each with its source. */
+  statements?: TopicContextStatement[];
   /** ISO date (`YYYY-MM-DD`). */
   asOf?: string;
   sources: TopicContextLink[];

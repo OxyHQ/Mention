@@ -19,6 +19,14 @@ schema does not model are kept in each `metadata` for audit.
 - **Text**: `content.es.body` and `content.en.body`. There is no `title`. The
   first sentence reads `{citation}`, `{killed}` and `{date}`, filled from the
   latest stored snapshot (see [Live figures](../topic-context.md#live-figures)).
+- **Attributed line** (`statements`), Legalus-approved (3 Dec 2026): the UN
+  Independent International Commission of Inquiry's finding of September 2025,
+  worded as its own, with its report `A/HRC/60/CRP.3` of 16 Sept 2025 as the
+  link. The Commission's standard of proof is **reasonable grounds** ("The
+  Commission concludes on reasonable grounds…"); Nate and Legalus decided the
+  card shows only the approved line and link, so the standard is recorded here and
+  in the line's `metadata`, with the press release and the UN mirror. This
+  wording supersedes the phrasing suggested in the internal note below.
 - **Sources**: the eight mandatory links, https only (Israel's position was
   `http://` in Legal's file). Legal supplied the labels in Spanish only, so both
   languages carry them as written.

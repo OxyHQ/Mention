@@ -62,6 +62,15 @@ describe('TopicContextCard', () => {
     expect(link?.props.target).toBe('_blank');
   });
 
+  it('shows an attributed line together with its source link', () => {
+    const { renderer } = render();
+    const [statement] = renderer.root.findAllByProps({ testID: 'topic-context-statement' });
+    expect(statement).toBeDefined();
+    expect(texts(renderer)).toContain('According to the Example Panel, example claim.');
+    const link = statement?.findAllByProps({ href: 'https://example.org/report.pdf' })[0];
+    expect(link?.props.target).toBe('_blank');
+  });
+
   it('dismisses through a labelled button', () => {
     const { renderer, onDismiss } = render();
     const dismiss = renderer.root.findAllByProps({
@@ -88,6 +97,7 @@ describe('TopicContextCard', () => {
       stats: [],
       donations: [],
       sources: [],
+      statements: undefined,
       title: undefined,
       asOf: undefined,
     });
