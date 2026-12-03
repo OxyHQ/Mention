@@ -1,5 +1,5 @@
 import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
-import { PostEngagementProvider } from '@/components/Post/PostEngagementProvider';
+import { PostEngagementProvider } from '@/components/Post/PostEngagementProvider.bloom';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { FeedUpdatePolicyProvider } from '@/components/Feed/FeedUpdatePolicy';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -28,7 +28,7 @@ import {
 } from './deckSettings';
 export { DECK_SOURCES } from './deckSettings';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
 import { canUseDeckColor } from '@/lib/colorEntitlement';
 import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 
@@ -223,26 +223,30 @@ function DeckColumnContent() {
   const navigation = usePanelNavigation();
   return (
     <PanelRouterProvider routes={deckRoutes} notFound={toElement(NotFoundScreen())}>
-      <PostEngagementProvider>
-        <PanelErrorBoundary
-          onError={reportBoundaryError}
-          resetKey={navigation.entry.key}
-          emptyState={{
-            illustration: toElement(EmptyStateArt({ name: 'unavailable', compact: true })),
-            action: { label: t('common.retry'), onPress: retryFailedDeckRoutes },
-          }}
-        >
-          <Suspense
-            fallback={
-              <Screen scroll="auto">
-                <FeedSkeleton />
-              </Screen>
-            }
-          >
-            <PanelRouteSlot />
-          </Suspense>
-        </PanelErrorBoundary>
-      </PostEngagementProvider>
+      {toElement(
+        PostEngagementProvider({
+          children: Embed(
+            <PanelErrorBoundary
+              onError={reportBoundaryError}
+              resetKey={navigation.entry.key}
+              emptyState={{
+                illustration: toElement(EmptyStateArt({ name: 'unavailable', compact: true })),
+                action: { label: t('common.retry'), onPress: retryFailedDeckRoutes },
+              }}
+            >
+              <Suspense
+                fallback={
+                  <Screen scroll="auto">
+                    <FeedSkeleton />
+                  </Screen>
+                }
+              >
+                <PanelRouteSlot />
+              </Suspense>
+            </PanelErrorBoundary>,
+          ),
+        }),
+      )}
     </PanelRouterProvider>
   );
 }
