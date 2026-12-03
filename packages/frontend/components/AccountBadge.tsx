@@ -15,7 +15,8 @@ import { RiVerifiedBadgeFill } from '@oxy.so/bloom/icons/RiVerifiedBadgeFill';
 import { RiFediverseLine } from '@oxy.so/bloom/icons/RiFediverseLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import type { BloomSize } from '@oxy.so/bloom/appearance';
-import { GoldCheck } from '@/components/MentionTrustBadge';
+import { GoldCheck } from '@/components/MentionTrustBadge.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 import { useReputationCheck } from '@/hooks/useReputationCheck';
 import { RiMegaphoneLine } from '@oxy.so/bloom/icons/RiMegaphoneLine';
 
@@ -171,7 +172,7 @@ function VerifiedSeal({
 }: AccountTrustBadgeProps & { accountId: string; score: number }) {
   const { data, isError } = useReputationCheck(accountId);
   return data?.gold && !isError ? (
-    <GoldCheck size={bloomSizeFor(seal.size)} />
+    toElement(GoldCheck({ size: bloomSizeFor(seal.size) }))
   ) : (
     <TrustSeal {...seal} />
   );

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import { MtnConfig } from '../../config';
 import { loadPostRecord } from '../posts/postRepository';
 import type { PostRecord } from '../posts/postRecord';
@@ -6,6 +6,11 @@ import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { postBoostAds, postBoostContributions, postBoostDecisions } from '../schema/promotions';
 import { posts } from '../schema/posts';
 import { postRestrictions } from '../../services/monetization/promotion/eligibility';
+import type {
+  BoostPayment,
+  BoostWithdrawal,
+  BoostWithdrawalState,
+} from '../../services/monetization/promotion/checkoutGateway';
 import { isAheadOfSchedule } from '../../services/monetization/promotion/pacing';
 
 export type BoostContributionRow = typeof postBoostContributions.$inferSelect;
@@ -91,6 +96,47 @@ export async function getPotBalances(postIds: readonly string[]): Promise<Map<st
   return new Map(rows.map(({ postId, remaining }) => [postId, Number(remaining)]));
 }
 
+/**
+ * The posts a Boost can deliver right now, with the unspent money behind each and
+ * the earliest funded top-up, which is the one delivery draws from first.
+ */
+export async function listFundedBoosts(postIds: readonly string[]) {
+  const funded = new Map<
+    string,
+    { id: string; authorOxyUserId: string; payerOxyUserId: string; remainingMicros: number }
+  >();
+  if (postIds.length === 0) return funded;
+  const remaining = sql`${postBoostAds.amountMinor}::bigint * 10000 - ${postBoostAds.impressions}::bigint * ${impressionPriceMicros}`;
+  const rows = await getDb()
+    .select({
+      id: postBoostAds.id,
+      postId: postBoostAds.postId,
+      authorOxyUserId: sql<string>`${postBoostAds.authorOxyUserId}`,
+      payerOxyUserId: sql<string>`${postBoostAds.payerOxyUserId}`,
+      remainingMicros: sql<string>`${remaining}`,
+    })
+    .from(postBoostAds)
+    .innerJoin(posts, eq(posts.id, postBoostAds.postId))
+    .where(
+      and(
+        inArray(postBoostAds.postId, [...postIds]),
+        eq(postBoostAds.status, 'active'),
+        sql`${postBoostAds.endsAt} > now()`,
+        sql`${postBoostAds.payerOxyUserId} is not null and ${postBoostAds.authorOxyUserId} = ${posts.oxyUserId}`,
+        sql`${remaining} >= ${impressionPriceMicros}`,
+        activePost,
+        payerPermitted(sql`${postBoostAds.payerOxyUserId}`),
+      ),
+    )
+    .orderBy(postBoostAds.postId, postBoostAds.startsAt, postBoostAds.id);
+  for (const { postId, remainingMicros, ...ad } of rows) {
+    const boost = funded.get(postId);
+    if (boost) boost.remainingMicros += Number(remainingMicros);
+    else funded.set(postId, { ...ad, remainingMicros: Number(remainingMicros) });
+  }
+  return funded;
+}
+
 export async function createPendingContribution(input: {
   postId: string;
   contributorOxyUserId: string;
@@ -108,20 +154,21 @@ export async function createPendingContribution(input: {
       .where(eq(posts.id, input.postId))
       .for('update');
     if (!post) return null;
-    const [pending] = await tx
+    const sameRequest = eq(postBoostContributions.checkoutKey, input.checkoutKey);
+    const [existing] = await tx
       .select()
       .from(postBoostContributions)
       .where(
         and(
           eq(postBoostContributions.postId, input.postId),
           eq(postBoostContributions.contributorOxyUserId, input.contributorOxyUserId),
-          eq(postBoostContributions.status, 'pending_payment'),
           sql`${postBoostContributions.checkoutKey} is not null`,
+          or(sameRequest, eq(postBoostContributions.status, 'pending_payment')),
         ),
       )
-      .orderBy(postBoostContributions.createdAt)
+      .orderBy(sql`case when ${sameRequest} then 0 else 1 end`, postBoostContributions.createdAt)
       .limit(1);
-    if (pending) return pending;
+    if (existing) return existing;
     const [row] = await tx
       .insert(postBoostContributions)
       .values({
@@ -136,18 +183,49 @@ export async function createPendingContribution(input: {
   });
 }
 
-export type BoostPayment = {
-  state: 'pending' | 'fulfilled' | 'closed';
-  intentId: string;
-  operationKey: string;
-  accountId: string;
-  postId: string;
-  amount: number;
-  currency: 'EUR';
-  checkoutUrl?: string;
-  paidAt?: string;
-  withdrawalDeadline?: string;
-};
+export async function findBoostCheckout(payer: string, key: string) {
+  const [record] = await getDb()
+    .select()
+    .from(postBoostContributions)
+    .where(
+      and(
+        eq(postBoostContributions.contributorOxyUserId, payer),
+        eq(postBoostContributions.checkoutKey, key),
+      ),
+    )
+    .limit(1);
+  return record;
+}
+
+/** Webhook keys come from a verified Peable reference, never from a payer request. */
+export async function findBoostCheckoutForEvent(key: string) {
+  const rows = await getDb()
+    .select()
+    .from(postBoostContributions)
+    .where(eq(postBoostContributions.checkoutKey, key))
+    .limit(2);
+  return rows.length === 1 ? rows[0] : undefined;
+}
+
+export async function advanceBoostCheckout(
+  order: BoostContributionRow,
+  context: NonNullable<BoostContributionRow['checkoutContext']>,
+  status: 'pending_payment' | 'canceled' = 'pending_payment',
+) {
+  const [updated] = await getDb()
+    .update(postBoostContributions)
+    .set({ checkoutContext: context, status })
+    .where(
+      and(
+        eq(postBoostContributions.id, order.id),
+        eq(postBoostContributions.status, 'pending_payment'),
+        sql`${postBoostContributions.checkoutContext} is not distinct from
+        ${order.checkoutContext === null ? null : JSON.stringify(order.checkoutContext)}::jsonb`,
+      ),
+    )
+    .returning();
+  return updated;
+}
 
 /** Apply only a result obtained from the authenticated payment gateway. */
 export async function applyPayment(id: string, payment: BoostPayment): Promise<boolean> {
@@ -171,10 +249,9 @@ export async function applyPayment(id: string, payment: BoostPayment): Promise<b
       return false;
 
     const now = new Date();
-    const paidAt = payment.paidAt ? new Date(payment.paidAt) : null;
-    const withdrawalDeadline = payment.withdrawalDeadline
-      ? new Date(payment.withdrawalDeadline)
-      : null;
+    const paidAt = payment.state === 'fulfilled' ? new Date(payment.paidAt) : null;
+    const withdrawalDeadline =
+      payment.state === 'fulfilled' ? new Date(payment.withdrawalDeadline) : null;
     if (
       payment.state === 'fulfilled' &&
       (!paidAt ||
@@ -503,13 +580,6 @@ export async function listWithdrawableContributions(
   return { items, hasMore: rows.length > size };
 }
 
-export interface BoostWithdrawal {
-  operationKey: string;
-  withdrawalId: string;
-  undeliveredAmountMicros: number;
-  requestedAt: string;
-}
-
 /** Freeze the balance exactly once before we call billing. Retries reuse the frozen request. */
 export async function reserveWithdrawal(
   id: string,
@@ -552,7 +622,7 @@ export async function reserveWithdrawal(
         stopReason: 'withdrawn',
         endedAt: ad.endedAt ?? now,
         withdrawalRequestedAt: now,
-        withdrawalState: 'pending',
+        withdrawalState: 'requested',
         withdrawalAmountMicros: remaining,
         withdrawalId,
       })
@@ -566,31 +636,26 @@ export async function reserveWithdrawal(
   });
 }
 
-export async function saveWithdrawalState(
-  id: string,
-  state: 'pending' | 'refunded' | 'manual_review',
-) {
+export async function saveWithdrawalState(id: string, state: BoostWithdrawalState) {
   await getDb()
     .update(postBoostAds)
     .set({ withdrawalState: state })
-    .where(and(eq(postBoostAds.id, id), sql`${postBoostAds.withdrawalState} = 'pending'`));
-}
-
-export function listPendingPayments() {
-  return getDb()
-    .select()
-    .from(postBoostContributions)
     .where(
       and(
-        eq(postBoostContributions.status, 'pending_payment'),
-        sql`${postBoostContributions.checkoutKey} is not null`,
+        eq(postBoostAds.id, id),
+        inArray(
+          postBoostAds.withdrawalState,
+          state === 'refunded'
+            ? ['requested', 'pending', 'manual_review']
+            : state === 'manual_review'
+              ? ['requested', 'pending']
+              : ['requested'],
+        ),
       ),
-    )
-    .orderBy(postBoostContributions.updatedAt, postBoostContributions.id)
-    .limit(25);
+    );
 }
 
-export async function listPendingWithdrawals() {
+function withdrawalRequests() {
   return getDb()
     .select({
       id: postBoostAds.id,
@@ -601,19 +666,33 @@ export async function listPendingWithdrawals() {
       requestedAt: postBoostAds.withdrawalRequestedAt,
     })
     .from(postBoostAds)
-    .innerJoin(postBoostContributions, eq(postBoostAds.id, postBoostContributions.id))
-    .where(eq(postBoostAds.withdrawalState, 'pending'))
-    .orderBy(postBoostAds.withdrawalRequestedAt)
+    .innerJoin(postBoostContributions, eq(postBoostAds.id, postBoostContributions.id));
+}
+
+export function listBoostWithdrawalDispatches() {
+  return withdrawalRequests()
+    .where(eq(postBoostAds.withdrawalState, 'requested'))
+    .orderBy(postBoostContributions.updatedAt, postBoostAds.id)
     .limit(25);
 }
 
-export async function notePaymentPoll(id: string) {
+export async function findBoostWithdrawalForEvent(withdrawalId: string) {
+  const [request] = await withdrawalRequests()
+    .where(
+      and(
+        eq(postBoostAds.withdrawalId, withdrawalId),
+        inArray(postBoostAds.withdrawalState, ['requested', 'pending', 'manual_review']),
+      ),
+    )
+    .limit(1);
+  return request;
+}
+
+export async function noteWithdrawalDispatch(id: string) {
   await getDb()
     .update(postBoostContributions)
     .set({ updatedAt: new Date() })
-    .where(
-      and(eq(postBoostContributions.id, id), eq(postBoostContributions.status, 'pending_payment')),
-    );
+    .where(and(eq(postBoostContributions.id, id), eq(postBoostContributions.status, 'paid')));
 }
 
 export async function hasRemovableBoost(postId: string) {

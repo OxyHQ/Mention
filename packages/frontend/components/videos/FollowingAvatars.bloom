@@ -1,0 +1,65 @@
+import { AccountAvatarGroup } from "@/components/ui/AccountAvatarGroup"
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { useQuery } from "@tanstack/react-query"
+import { View } from "react-native"
+
+/// Real followed accounts, sharing the graph already seeded by the app root.
+public struct FollowingAvatars: View {
+  let { oxyServices, user, canUsePrivateApi } = useAuth()
+  let viewerId = user?.id ?? ""
+  let enabled = canUsePrivateApi && viewerId != ""
+  let graph = useQuery(
+    {
+      queryKey: viewerQueryKeys.viewerFollowing(viewerId),
+      queryFn: { oxyServices.follows.viewerGraph() },
+      enabled: enabled,
+      staleTime: 2 * 60 * 1000,
+      gcTime: 5 * 60 * 1000,
+    },
+  )
+  let ids = enabled ? (graph.data?.followingIds.slice(0, 3) ?? []) : []
+  let profiles = useQuery(
+    {
+      // Whom the viewer follows is the viewer's own, and so is this answer.
+      queryKey: viewerQueryKeys.followingProfiles(viewerId, ids),
+      queryFn: { oxyServices.users.getMany(ids) },
+      enabled: enabled && ids.count > 0,
+      staleTime: 2 * 60 * 1000,
+    },
+  )
+  let accounts = profiles.data
+
+  var body: some View {
+    if !((!enabled || ids.count == 0) || accounts == none) {
+      let items = ids.flatMap { id in
+        let account = accounts.find { profile in profile.id == id }
+        return account ? [
+          {
+            id: id,
+            uri: account.avatar,
+            kind: account.kind,
+            character: account.character,
+            color: account.color,
+          },
+        ] : []
+      }
+      if items.count != 0 {
+        View(
+          pointerEvents: "none",
+          ..["aria-hidden": true],
+          importantForAccessibility: "no-hide-descendants",
+        ) {
+          AccountAvatarGroup(
+            items: items,
+            size: 18,
+            overlap: 6,
+            max: 3,
+            ringWidth: 0,
+            testID: "video-following-avatars",
+          )
+        }
+      }
+    }
+  }
+}

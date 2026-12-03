@@ -207,7 +207,7 @@ pin becomes the minimum covered count it required at the current size, so the
 converting change could not record a looser gate than the one it replaced.
 
 **7. The pre-existing jest thresholds stay.** `lib/viewerQueryKeys.ts` at 100%
-and `components/providers/AccountSwitchReset.tsx` remain enforced by
+and `components/providers/AccountSwitchReset.bloom` remain enforced by
 `package.json`'s own `coverageThreshold`; the policy asserts those numbers
 rather than re-implementing them, so lowering one is a failure here as well as a
 lie there.

@@ -1,5 +1,5 @@
 import CommerceSettingsPage from './pages/commerce';
-import PlusSettingsPage from './pages/plus';
+import { PlusSettingsPage } from './pages/plus.bloom';
 import { RiShoppingBag3Line } from '@oxy.so/bloom/icons/RiShoppingBag3Line';
 import { DeckSettingsPage } from './pages/deck.bloom';
 import { useTranslation } from 'react-i18next';
@@ -20,7 +20,7 @@ import { RiPlayLine } from '@oxy.so/bloom/icons/RiPlayLine';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 import { RiUserLine } from '@oxy.so/bloom/icons/RiUserLine';
 import { AccountSettingsContent as Page0 } from './pages/account.bloom';
-import Page1 from './pages/about';
+import { AboutScreen as Page1 } from './pages/about.bloom';
 import Page2 from './pages/accessibility';
 import { AppearanceSettingsScreen as Page3 } from './pages/appearance.bloom';
 import Page4 from './pages/connected-ai';
@@ -31,7 +31,7 @@ import { FeedSettingsScreen as Page8 } from './pages/feed.bloom';
 import { ForYouTuningScreen as Page9 } from './pages/for-you.bloom';
 import { InterestsSettingsScreen as Page10 } from './pages/interests.bloom';
 import { LanguageSettingsScreen as Page11 } from './pages/language.bloom';
-import Page12 from './pages/live-presence';
+import { LivePresenceScreen as Page12 } from './pages/live-presence.bloom';
 import Page13 from './pages/notifications/subscriptions';
 import { NotificationSettingsScreen as Page14 } from './pages/notifications.bloom';
 import Page15 from './pages/privacy/blocked';
@@ -71,7 +71,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     plus: {
       title: 'Plus',
-      content: <PlusSettingsPage />,
+      content: toElement(PlusSettingsPage()),
     },
     'edit-profile': {
       title: t('profile.editProfile'),
@@ -79,7 +79,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     about: {
       title: t('settings.aboutMention.title', { defaultValue: 'About' }),
-      content: <Page1 />,
+      content: toElement(Page1()),
     },
     accessibility: {
       title: t('settings.accessibility.title', {
@@ -129,7 +129,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('settings.livePresence.title', {
         defaultValue: 'Live presence',
       }),
-      content: <Page12 />,
+      content: toElement(Page12()),
     },
     'notifications/subscriptions': {
       title: t('subscription.list.title', {

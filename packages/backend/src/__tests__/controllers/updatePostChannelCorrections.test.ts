@@ -1,3 +1,4 @@
+import { hasMentionPlus } from '../../services/accounts/mentionPlusAccess';
 import { adultSafetyFixture } from '../helpers/adultSafety';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -207,8 +208,11 @@ afterAll(async () => {
   await closePostgres();
 });
 
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({ hasMentionPlus: vi.fn() }));
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(hasMentionPlus).mockResolvedValue(false);
   POST_ID = '';
   hoisted.createScopedOxyClient.mockReturnValue(undefined);
   hoisted.hydratePosts.mockImplementation(async () => [{ id: POST_ID }]);
@@ -467,6 +471,7 @@ describe('the correction trail', () => {
   });
 
   it('records NOTHING for a channel post nobody has read yet', async () => {
+    vi.mocked(hasMentionPlus).mockResolvedValue(true);
     // A scheduled post has not published. Rewriting it corrects nobody's
     // understanding of anything, so there is nothing to be accountable for.
     await seedChannelPost({

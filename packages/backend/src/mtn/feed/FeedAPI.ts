@@ -14,6 +14,7 @@ import type {
   FeedRankingSettings,
 } from '../../services/feed/ranking/signalContext';
 import type { OxyClient } from '../../utils/privacyHelpers';
+import type { RequestLanguages } from '../../utils/viewerLanguage';
 import type { FeedSettings } from '../../db/userProfile/userSettingsRecord';
 
 export interface FeedAPIResponse {
@@ -32,6 +33,8 @@ export interface FeedFetchOptions {
 export interface FeedContext {
   /** The authenticated viewer is a known adult eligible for paid promotion. */
   allowsPaidPromotion?: boolean;
+  /** The requesting client draws the Boost amount; without it no paid weight applies. */
+  rendersBoostAmount?: boolean;
   hideBoostedPosts?: boolean;
   safetyRequester?: SafetyRequester;
   currentUserId?: string;
@@ -118,6 +121,8 @@ export interface FeedContext {
    * different question in a different unit.
    */
   viewerLanguages?: string[];
+  /** Request preferences for variant selection, including for guests. */
+  requestLanguages?: RequestLanguages;
   /**
    * The reader's READABILITY set: which languages they can read at all, as ISO
    * 639-1 BASE subtags, primary first, capped at 3. Resolved from the Oxy account,

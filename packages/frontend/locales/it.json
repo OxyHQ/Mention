@@ -274,7 +274,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Chiedo a Mention di attivare Plus ora. Comprendo che, se recedo entro 14 giorni, pagherò per i giorni già utilizzati e che perderei il diritto di recesso se il servizio fosse interamente prestato entro tale termine.",
+      "annexD": "Allegato D (Oxy One)",
+      "termsLink": "Termini",
+      "immediateStart": "Accetto i {{terms}} e voglio iniziare subito; se recedo entro 14 giorni, ricevo il rimborso della parte non utilizzata.",
       "taxInclusiveSuffix": {
         "month": "/ mese, imposte incluse",
         "year": "/ anno, imposte incluse"
@@ -363,8 +365,7 @@
     "benefitEdit": "Modifica i post entro 24 ore",
     "freeBenefitEdit": "Modifica i post entro 30 minuti",
     "benefitVideo": "Carica video fino a 20 minuti e 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Statistiche avanzate su post e pubblico"
   },
   "compose": {
     "hashtagSuggestions": "Hashtag suggeriti",
@@ -3813,6 +3814,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Info sul post",
+    "boosted": "Questo post ha un Boost.",
+    "paidBy": "Boost pagato da {{payer}}",
+    "donation": "Chi ha scritto questo post non ha pagato questo Boost.",
+    "whyRanking": "Un Boost è denaro pagato per dare più peso a un post nei suggerimenti ordinati di Per te; potrebbe essere il motivo per cui lo vedi. Il post doveva già poter essere suggerito, e il peso dipende dal denaro rimasto e dal ritmo di distribuzione.",
+    "whyTargeting": "Boost non usa targeting personalizzato né dati sensibili. Il peso aggiuntivo vale solo per adulti con età confermata.",
+    "whyOptOut": "Puoi nascondere i suggerimenti con Boost nelle impostazioni sulla privacy.",
+    "privacySettings": "Impostazioni privacy",
+    "transparency": "Registro di trasparenza Boost"
+  },
+  "topicContext": {
+    "label": "Contesto da Mention",
+    "asOf": "Aggiornato al {{date}}",
+    "stat": {
+      "source": "Fonte",
+      "accounts": "Account ufficiali delle fonti",
+      "posts": "Post degli account della fonte",
+      "noPosts": "Non ci sono ancora post degli account della fonte disponibili qui.",
+      "reports": "Ultimi rapporti",
+      "reportsEmpty": "Nessun rapporto da mostrare al momento.",
+      "reportsError": "Impossibile caricare i rapporti al momento.",
+      "unavailable": "Queste informazioni non sono disponibili."
+    }
   }
 }

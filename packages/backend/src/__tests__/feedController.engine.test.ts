@@ -320,10 +320,10 @@ describe('MtnFeedController.getFeed → engine', () => {
   });
 
   it.each([
-    ['explore', 'mtn:quote-v2:explore-v4:reco-v1'],
-    ['media', 'mtn:quote-v2:media-v2:reco-v1'],
-    ['for_you', 'mtn:quote-v2:reco-v1'],
-    ['following', 'mtn:quote-v2'],
+    ['explore', 'mtn:quote-v2:locale-v1:explore-v4:reco-v1'],
+    ['media', 'mtn:quote-v2:locale-v1:media-v2:reco-v1'],
+    ['for_you', 'mtn:quote-v2:locale-v1:reco-v1'],
+    ['following', 'mtn:quote-v2:locale-v1'],
   ])(
     'versions anonymous %s quote hydration while preserving ranking cutovers',
     async (descriptor, namespace) => {
@@ -566,7 +566,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     await mtnFeedController.getFeed(req, res as never);
 
     expect(anonCache.buildKey).toHaveBeenCalledWith(
-      expect.objectContaining({ namespace: 'mtn:quote-v2:reco-v1', type: 'for_you' }),
+      expect.objectContaining({ namespace: 'mtn:quote-v2:locale-v1:reco-v1', type: 'for_you' }),
     );
     expect(anonCache.read).toHaveBeenCalledWith(
       'anon-key',
@@ -652,7 +652,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     await mtnFeedController.getFeed(withLanguages, res as never);
 
     expect(anonCache.buildKey).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'for_you', languages: ['es', 'en'] }),
+      expect.objectContaining({ type: 'for_you', languages: ['es-ES', 'en-US'] }),
     );
   });
 
@@ -752,7 +752,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       );
       anonCache.read.mockResolvedValue(null);
       anonCache.readStale.mockImplementation((async (key: string) =>
-        key === 'mtn:quote-v2:explore-v4' ? previous : null) as never);
+        key === 'mtn:quote-v2:locale-v1:explore-v4' ? previous : null) as never);
     }
 
     afterEach(() => {
@@ -769,13 +769,13 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect(res.body).toEqual({ success: true, data: previous });
       expect(res.sent).toBe(1);
       expect(anonCache.readStale).toHaveBeenLastCalledWith(
-        'mtn:quote-v2:explore-v4',
+        'mtn:quote-v2:locale-v1:explore-v4',
         expect.anything(),
         { withoutContinuation: true },
       );
       expect(engineRun).toHaveBeenCalledOnce();
       expect(anonCache.write).toHaveBeenCalledWith(
-        'mtn:quote-v2:explore-v4:reco-v1',
+        'mtn:quote-v2:locale-v1:explore-v4:reco-v1',
         expect.anything(),
         expect.anything(),
       );
@@ -792,7 +792,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     it('builds live when the previous page cannot be re-authorized', async () => {
       keepOnlyThePreviousPage();
       anonCache.readStale.mockImplementation((async (key: string) => {
-        if (key === 'mtn:quote-v2:explore-v4') throw new Error('safety unavailable');
+        if (key === 'mtn:quote-v2:locale-v1:explore-v4') throw new Error('safety unavailable');
         return null;
       }) as never);
       const res = makeRes();

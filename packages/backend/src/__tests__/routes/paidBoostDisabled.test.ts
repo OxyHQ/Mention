@@ -1,9 +1,20 @@
 import type { HydratedPost } from '@mention/shared-types';
-import { MtnConfig, parseRuntimeEnvironment } from '../../config';
 import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
+import { discloseBoosts } from '../../services/monetization/promotion/disclosure';
 import express, { type RequestHandler } from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../config')>();
+  return {
+    ...actual,
+    MtnConfig: {
+      ...actual.MtnConfig,
+      promotion: { ...actual.MtnConfig.promotion, enabled: false },
+    },
+  };
+});
 
 vi.mock('../../utils/oxyHelpers', () => ({
   getServiceOxyClient: vi.fn(() => ({})),
@@ -50,25 +61,15 @@ describe('paid Boost is disabled', () => {
     }
   });
 
-  it('defaults both environment switches off and omits the post fields', async () => {
-    expect(parseRuntimeEnvironment({})).toMatchObject({
-      BOOST_ENABLED: false,
-      BOOST_LABEL_ENABLED: false,
-    });
-    expect(parseRuntimeEnvironment({ BOOST_ENABLED: 'true' })).toMatchObject({
-      BOOST_ENABLED: true,
-      BOOST_LABEL_ENABLED: false,
-    });
+  it('omits the post fields when the code default is rolled back', async () => {
     const post = { id: 'plain-post' } as HydratedPost;
     await attachPromotionBalances([post], 'viewer');
+    await discloseBoosts([post]);
     expect(post.promotionBalance).toBeUndefined();
     expect(post.paidPromotion).toBeUndefined();
   });
 
   it('keeps the organic source registry and ranking signals unchanged', () => {
-    expect(Reflect.set(MtnConfig.promotion, 'enabled', true)).toBe(false);
-    expect(MtnConfig.promotion.enabled).toBe(false);
-
     const registry = new FeedModuleRegistry();
     registerAllModules(registry);
     expect(registry.has('promotion')).toBe(false);

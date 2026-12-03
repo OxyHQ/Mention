@@ -1,7 +1,8 @@
 import type React from 'react';
 import { useEffect } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import { PostEngagementProvider } from '../PostEngagementProvider';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
+import { PostEngagementProvider as BloomPostEngagementProvider } from '../PostEngagementProvider.bloom';
 import {
   openPostInsights,
   useOpenPostEngagement,
@@ -23,6 +24,11 @@ jest.mock('@/lib/navigation/router', () => ({
     useEffect(effect, [effect]);
   },
 }));
+
+// The .bloom view drawn from TSX, as its importers draw it.
+function PostEngagementProvider({ children }: { children: React.ReactNode }) {
+  return toElement(BloomPostEngagementProvider({ children: Embed(children) }));
+}
 
 let open: ReturnType<typeof useOpenPostEngagement>;
 function Trigger() {

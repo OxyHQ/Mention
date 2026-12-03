@@ -19,7 +19,7 @@ import { StickersProvider } from '@oxy.so/stickers/react';
 import { AppRootErrorBoundary } from '@/components/AppRootErrorBoundary';
 import AppSplashScreen from '@/components/AppSplashScreen';
 import { BootMilestone } from '@/components/BootMilestone';
-import { AccountSwitchReset } from '@/components/providers/AccountSwitchReset';
+import { AccountSwitchReset } from '@/components/providers/AccountSwitchReset.bloom';
 import { AccountScopeFollower } from '@/components/providers/AccountScopeFollower';
 import { AppShellProviders } from '@/components/providers/AppShellProviders.bloom';
 import { SurfaceHost } from '@oxy.so/bloom/surfaces';
@@ -37,7 +37,7 @@ import i18n, { setLanguage } from '@/lib/i18n';
 import { DEFAULT_LANGUAGE, STORAGE_KEYS, SUPPORTED_LANGUAGES } from '@/lib/constants';
 import { handleLanguageError } from '@/components/providers/handleLanguageError';
 import { configureLottieWeb } from '@/lib/lottieWeb';
-import { toElement, Embed } from '@oxy.so/bloom-language/core';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
 
 // Before any sticker renders: the web Lottie renderer loads from this origin.
 configureLottieWeb();
@@ -45,6 +45,18 @@ configureLottieWeb();
 // The page's own Mention origin on web (mention.earth or mention.org), so sign-in
 // returns to the host it started on; the build-time constant everywhere else.
 const OXY_AUTH_REDIRECT_URI = resolveOxyAuthRedirectUri();
+
+// `AccountSwitchReset` is a `.bloom` view: drawn here as a component of its own,
+// so its children and boot visual go in as embedded React elements.
+function AccountSwitchResetView({
+  children,
+  fallback,
+}: {
+  children?: React.ReactNode;
+  fallback: React.ReactNode;
+}) {
+  return toElement(AccountSwitchReset({ children: Embed(children), fallback: Embed(fallback) }));
+}
 
 interface AppProvidersProps {
   children: React.ReactNode;
@@ -137,7 +149,7 @@ export const AppProviders = memo(function AppProviders({
             {/* Oxy's shared sticker catalogue, read through Mention's query
                 client above. */}
             <StickersProvider client={stickersClient}>
-              <AccountSwitchReset fallback={<AppSplashScreen />}>
+              <AccountSwitchResetView fallback={<AppSplashScreen />}>
                 <BootMilestone name="cache-owner-established" />
                 <I18nextProvider i18n={i18n}>
                   {/*
@@ -203,7 +215,7 @@ export const AppProviders = memo(function AppProviders({
                     }),
                   )}
                 </I18nextProvider>
-              </AccountSwitchReset>
+              </AccountSwitchResetView>
             </StickersProvider>
           </OxyProvider>
         </QueryClientProvider>

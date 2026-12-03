@@ -1,7 +1,8 @@
 import type { ComponentProps } from 'react';
 import type { PeableSheetCheckout } from '@peable.to/sdk/checkout/ui';
 import TestRenderer, { act } from 'react-test-renderer';
-import { PreparedPlusCheckout } from '../PreparedPlusCheckout';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { PreparedPlusCheckout } from '../PreparedPlusCheckout.bloom';
 import type { CheckoutReview } from '@/lib/payments/checkoutReview';
 const mockCreate = jest.fn();
 const mockPrepare = jest.fn();
@@ -55,12 +56,14 @@ function render(operationKey = 'scope-key', onClose = jest.fn()) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <PreparedPlusCheckout
-        review={review}
-        href="http://localhost:8110/plus"
-        operationKey={operationKey}
-        onClose={onClose}
-      />,
+      toElement(
+        PreparedPlusCheckout({
+          review,
+          href: 'http://localhost:8110/plus',
+          operationKey,
+          onClose,
+        }),
+      ),
     );
   });
   return () => act(() => tree?.unmount());
@@ -86,7 +89,7 @@ it("opens Peable's sheet only for the prepared payment, bound to the reviewed te
   expect(mockProps?.gatewayUrl).toBe(binding.apiUrl);
   expect(mockProps?.expected).toEqual({ amount: '599', currency: 'USD', livemode: false });
   expect(mockProps?.order?.recurring).toEqual({ interval: 'month' });
-  expect(mockProps?.outcome).toBeNull();
+  expect(mockProps?.outcome).toBeUndefined();
   unmount();
 });
 
@@ -99,7 +102,7 @@ it('succeeds only once the subscription itself is observed active', async () => 
     await act(async () => mockProps?.onSettled('complete'));
     await act(async () => {});
     expect(mockObserve).toHaveBeenCalledWith(binding);
-    expect(mockProps?.outcome).toBeNull();
+    expect(mockProps?.outcome).toBeUndefined();
     mockObserve.mockResolvedValue(true);
     await act(async () => {
       jest.advanceTimersByTime(3000);
