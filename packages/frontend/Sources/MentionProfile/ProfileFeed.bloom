@@ -41,11 +41,11 @@ public func profileFeedPage(
   _ filter: String,
   after cursor: String? = none,
   limit: Int = PROFILE_FEED_PAGE,
+  lane: String? = none,
 ) async throws -> ProfileFeedPage {
-  var query: [String: String] = [
-    "descriptor": authorFeedDescriptor(userId, filter),
-    "limit": "\(limit)",
-  ]
+  // A lane is its own feed (`lane|<id>`): it knows its publisher, so the id is the whole descriptor.
+  let descriptor = lane.map { "lane|\($0)" } ?? authorFeedDescriptor(userId, filter)
+  var query: [String: String] = ["descriptor": descriptor, "limit": "\(limit)"]
   if let c = cursor { query = query.setting("cursor", c) }
   let response = try await client.send(.get, "/feed/mtn", query: query)
   let body = try response.json()
@@ -63,4 +63,45 @@ public func profileFeedPage(
   let more = data?["hasMore"]?.bool ?? false
   page.nextCursor = more ? data?["nextCursor"]?.string : none
   return page
+}
+
+/// The profile's pinned post as the reader is served it (`GET /feed/user/:id/pinned`,
+/// feedService.getPinnedPost), or none. The posts tab draws it first; it carries
+/// `metadata.isPinned`, so the row says "Pinned". No pinned post, or a failed read, is none.
+public func profilePinnedPost(_ client: HTTPClient, _ userId: String) async -> ProfilePost? {
+  if userId.isEmpty { return none }
+  do {
+    let response = try await client.send(.get, "/feed/user/\(userId)/pinned")
+    let body = try response.json()
+    guard let item = body.object?["item"], item.object != none else { return none }
+    let post = try HydratedPost.decode(item, "HydratedPost")
+    return ProfilePost(id: post.id, post: post)
+  } catch { return none }
+}
+
+/// A lane of a publisher that has a tab (`Lane`, `GET /lanes?ownerId=`): the id it routes by and
+/// the name its tab shows.
+public struct ProfileLane: Codable, Equatable {
+  public let id: String
+  public let name: String
+}
+
+/// `GET /lanes`'s answer: the lanes, in the success envelope.
+struct ProfileLanesAnswer: Codable, Equatable {
+  var data: [ProfileLane]? = none
+}
+
+/// The publisher's lanes that have a tab (`lanesService.listForOwner`), newest first. The same for
+/// every reader (the host's client is signed out on Android); a failed read is no lane tabs, never
+/// an error.
+public func profileLanes(_ client: HTTPClient, _ ownerId: String) async -> [ProfileLane] {
+  if ownerId.isEmpty { return [] }
+  do {
+    let answer = try await client.get(
+      "/lanes",
+      as: ProfileLanesAnswer.self,
+      query: ["ownerId": ownerId],
+    )
+    return answer.data ?? []
+  } catch { return [] }
 }

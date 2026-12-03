@@ -76,13 +76,17 @@ const profile = () =>
   } as Parameters<typeof ProfileScreen>[0]);
 
 describe("the profile's reads carry the reader's language", () => {
-  it('sends it on the account, its design and its posts', async () => {
+  it('sends it on the account, its design, its pinned post, its posts and its lanes', async () => {
     await draw(profile(), 'en-GB');
-    expect(requests.map((r) => r.path)).toEqual([
-      '/profile/by-handle',
-      '/profile/design/u1',
-      '/feed/mtn',
-    ]);
+    expect(requests.map((r) => r.path).sort()).toEqual(
+      [
+        '/profile/by-handle',
+        '/profile/design/u1',
+        '/feed/user/u1/pinned',
+        '/feed/mtn',
+        '/lanes',
+      ].sort(),
+    );
     expect(requests.every((r) => r.language === 'en-GB')).toBe(true);
   });
 

@@ -1,7 +1,9 @@
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { toOpenableUrl, trimUrlTrailingPunctuation } from '@mention/shared-types/textEntities';
 
-import { linkifyRuns } from '@/Sources/MentionCore/Linkify.bloom';
+import { parseInlineMarkdown, truncateInlineMarkdown } from '@oxy.so/bloom/markdown/inline';
+
+import { linkRunsCut, linkifyRuns } from '@/Sources/MentionCore/Linkify.bloom';
 import { scanLinkifyEntities } from '../linkifyPattern';
 
 // MentionCore's TS-free Linkify (a bio and a post body on Android) must cut a text into the same runs
@@ -138,4 +140,36 @@ describe('MentionCore linkifyRuns', () => {
       expect(bloom).toEqual(tsRuns(text));
     },
   );
+
+  // A post's body (PostContentText): inline markdown reads `[@Label](target)` as a link whose text
+  // is `@Label`, so the mention keeps its `@` there; the place it opens is LinkifiedText's.
+  it.each(INPUTS.map((text) => [JSON.stringify(text), text]))(
+    '%s cuts as a post body',
+    (_, text) => {
+      const post = (
+        linkifyRuns(text, true) as Array<{ text: string; kind?: string; href?: string }>
+      ).map((r) => ({ text: r.text, kind: r.kind ?? '', href: r.href ?? '' }));
+      const expected = tsRuns(text).map((r) =>
+        r.kind === 'route' && !/^[@#$]/.test(r.text) ? { ...r, text: `@${r.text}` } : r,
+      );
+      expect(merged(post)).toEqual(expected);
+    },
+  );
+
+  // A post's preview (PostContentText): truncateInlineMarkdown keeps 280 visible characters of the
+  // parsed body, so a mention cut at the limit is never left as raw `[@…` markup.
+  const visible = (nodes: unknown[]): string =>
+    (nodes as Array<{ type: string; value?: string; children?: unknown[] }>)
+      .map((n) => (n.type === 'break' ? '\n' : (n.value ?? visible(n.children ?? []))))
+      .join('');
+  const body =
+    'Found a bug? Mention [@Oxy](oxy) in a post. Each app answers too: [@Mention](mention), [@Clarity](clarity), [@Homiio](homiio).';
+  it.each([10, 30, 70, 75, 80, 100, 200])('cuts a post body at %d visible characters', (limit) => {
+    const cut = linkRunsCut(linkifyRuns(body, true), limit);
+    const ts = truncateInlineMarkdown(parseInlineMarkdown(body), limit);
+    expect(cut != null).toBe(ts.isTruncated);
+    const text = (cut ?? linkifyRuns(body, true)).map((r) => r.text).join('');
+    if (ts.isTruncated) expect(text).toBe(visible(ts.nodes));
+    expect(text).not.toContain('[@');
+  });
 });

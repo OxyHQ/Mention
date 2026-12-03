@@ -13,6 +13,8 @@ struct ProfileRow: Identifiable, Equatable {
   let id: String
   var post: ProfilePost? = none
   var note: String? = none
+  /// A tab with nothing to show, as React's `EmptyState`.
+  var empty: ProfileEmpty? = none
   /// A row of the media grid.
   var cells: [ProfileMediaCell]? = none
   /// A row of the Videos tab's cards.
@@ -40,6 +42,8 @@ let PROFILE_LIST_END = 100.0
 public struct ProfileScreen: View {
   let username: String
   var tab: String? = none
+  /// One of the account's lanes (`/@handle/lane/:laneId`): the posts tab shows that lane's posts.
+  var laneId: String? = none
   /// A post of the list (MentionPost's `PostItem`, its presses bound by the caller).
   let row: (HydratedPost) -> View
   /// Open the account's followers or following (the connections route).
@@ -80,6 +84,9 @@ public struct ProfileScreen: View {
   /// Open another tab as the host's own route (the web's `/@handle/<tab>`). None: the screen
   /// switches its list in place (Android).
   var onSelectTab: ((String) -> Void)? = none
+  /// Open the reader's lane management (the web's `/lanes`): on their own profile the strip ends
+  /// with Lanes. None: no Lanes tab.
+  var onManageLanes: (() -> Void)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
@@ -97,16 +104,25 @@ public struct ProfileScreen: View {
   @State private var reading: Bool = false
   /// The feed `next` pages: the tab's, or `posts` when a grid tab's own feed was empty.
   @State private var paging: String = ""
+  /// The pinned post the posts tab leads with (its id), left out of the pages that follow.
+  @State private var pinnedId: String? = none
   /// Why a tab's first page drew nothing though it carried posts (none decoded).
   @State private var failure: String? = none
   /// The Feeds, Lists or Starter Packs tab's cards, and the tab they were read for.
   @State private var cards: [ProfileCollectionCard] = []
   @State private var cardsTab: String = ""
+  /// The publisher's lanes that have a tab, spliced into the strip after Posts.
+  @State private var lanes: [ProfileLane] = []
 
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
 
-  func active() -> String { chosen ?? tab ?? "posts" }
+  /// The tab shown: one chosen in place, else the route's lane (`lane:<id>`) or tab, else posts.
+  func active() -> String {
+    if let key = chosen { return key }
+    if let lane = laneId { return profileLaneTabKey(lane) }
+    return tab ?? "posts"
+  }
 
   /// The profile on mention.org (`/@handle`).
   func profileWebURL() -> String {
@@ -141,8 +157,15 @@ public struct ProfileScreen: View {
     }
   }
 
+  /// The strip (`buildProfileTabDescriptors`): Likes on the reader's own profile or when the
+  /// account shows them, the lanes after Posts, and Lanes at the end of the reader's own.
   func tabs() -> [ProfileTabItem] {
-    profileTabs(kind: user?.kind, showsLikes: design?.privacy?.showLikes ?? false)
+    profileTabs(
+      kind: user?.kind,
+      showsLikes: isOwn() || (design?.privacy?.showLikes ?? false),
+      lanes: lanes,
+      manageLanes: isOwn() && onManageLanes != none,
+    )
   }
 
   /// The next page of the active tab's posts, or its first when the tab changed (`fresh`). A grid
@@ -158,26 +181,42 @@ public struct ProfileScreen: View {
     guard let account = read ?? user else { return }
     let filter = key ?? active()
     let grid = profileGridTabs.contains(filter)
-    if (!profileFeedTabs.contains(filter) && !grid) || (hidden ?? isPrivate()) { return }
+    // A lane's tab is its posts tab, read by the lane's own feed.
+    let feed = profileFeedTabs.contains(profileTabSurface(filter))
+    if (!feed && !grid) || (hidden ?? isPrivate()) { return }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
-      let source = fresh ? filter : paging
+      let source = fresh ? profileTabSurface(filter) : paging
+      // The posts tab (not a lane's) leads with the pinned post, read beside its first page and
+      // shown with it (ProfileTabs' `listLeadingComponent`, `leadingPending`).
+      async let pinRead = profilePinnedPost(reader(), fresh && filter == "posts" ? account.id : "")
       var page = grid ? try await profileMediaPage(
         reader(),
         account.id,
         source,
         after: fresh ? none : next,
-      ) : try await profileFeedPage(reader(), account.id, source, after: fresh ? none : next)
-      var feed = source
+      ) : try await profileFeedPage(
+        reader(),
+        account.id,
+        source,
+        after: fresh ? none : next,
+        lane: source == "posts" ? profileTabLane(filter) : none,
+      )
+      var paged = source
       if fresh && grid && page.posts.isEmpty && page.nextCursor == none {
         page = try await profileFeedPage(reader(), account.id, "posts", limit: 60)
-        feed = "posts"
+        paged = "posts"
       }
+      let pin = await pinRead
       if (key ?? active()) == filter {
-        posts = fresh ? page.posts : posts + page.posts
+        // The feed's own copy of the pinned post is left out (`leadingPostId`).
+        let lead = (fresh ? pin?.id : pinnedId) ?? ""
+        let fetched = page.posts.filter { $0.id != lead }
+        posts = fresh ? (pin.map { [$0] } ?? []) + fetched : posts + fetched
+        if fresh { pinnedId = pin?.id }
         postsTab = filter
-        paging = feed
+        paging = paged
         next = page.nextCursor
         ended = page.nextCursor == none
       }
@@ -228,6 +267,8 @@ public struct ProfileScreen: View {
       let hidden = read?.privacy?.profileVisibility == "private"
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
       await readCards(read: found, tab: active(), hidden: hidden)
+      // The lanes' tabs, after the tab's first page: a federated account has none here.
+      lanes = profileIsFederated(found) ? [] : await profileLanes(reader(), found.id)
     } catch {
       print("BLOOM_NATIVE profile error \(error.message)")
       load = .failed
@@ -235,6 +276,11 @@ public struct ProfileScreen: View {
   }
 
   func select(_ key: String) {
+    // Lanes is a place, not a tab: the reader's lane management.
+    if key == PROFILE_MANAGE_LANES {
+      if let manage = onManageLanes { manage() }
+      return
+    }
     if key == active() { return }
     // The web's tabs are routes: the host opens the tab's own (a history entry, as RouterTabs pushes).
     if let route = onSelectTab {
@@ -262,10 +308,13 @@ public struct ProfileScreen: View {
       out
       .append(
         ProfileRow(
-          id: "\u{0}note",
-          note: String(
-            localized: "profile.private.subtext",
-            defaultValue: "Follow this account to see their posts",
+          id: "\u{0}empty",
+          empty: ProfileEmpty(
+            title: String(localized: "profile.private.message", defaultValue: "This profile is private"),
+            subtitle: String(
+              localized: "profile.private.subtext",
+              defaultValue: "Follow this account to see their posts",
+            ),
           ),
         ),
       )
@@ -273,11 +322,11 @@ public struct ProfileScreen: View {
       if cardsTab != key {
         out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
       } else if cards.isEmpty {
-        out.append(ProfileRow(id: "\u{0}note", note: profileCollectionEmpty(key)))
+        out.append(ProfileRow(id: "\u{0}empty", empty: profileCollectionEmpty(key)))
       } else {
         for (i, card) in cards.enumerated() { out.append(ProfileRow(id: "card:\(i)", card: card)) }
       }
-    } else if !profileFeedTabs.contains(key) && !profileGridTabs.contains(key) {
+    } else if !profileFeedTabs.contains(profileTabSurface(key)) && !profileGridTabs.contains(key) {
       out
       .append(
         ProfileRow(
@@ -306,28 +355,14 @@ public struct ProfileScreen: View {
         i = end
       }
       if videos.isEmpty && (ended || !reading) {
-        out
-        .append(
-          ProfileRow(
-            id: "\u{0}note",
-            note: String(localized: "profile.videos.empty.title", defaultValue: "No videos yet"),
-          ),
-        )
+        out.append(ProfileRow(id: "\u{0}empty", empty: profileVideosEmpty()))
       }
     } else if postsTab == key && profileGridTabs.contains(key) {
       let grid = profileMediaRows(profileMediaCells(posts))
       for (i, cells) in grid.enumerated() { out.append(ProfileRow(id: "grid:\(i)", cells: cells)) }
       if grid.isEmpty && (ended || !reading) {
-        out
-        .append(
-          ProfileRow(
-            id: "\u{0}note",
-            note: key == "videos" ? String(
-              localized: "profile.videos.empty.title",
-              defaultValue: "No videos yet",
-            ) : String(localized: "profile.media.empty.title", defaultValue: "No media posts yet"),
-          ),
-        )
+        let empty = key == "videos" ? profileVideosEmpty() : profileMediaEmpty()
+        out.append(ProfileRow(id: "\u{0}empty", empty: empty))
       }
     } else if postsTab == key {
       for p in posts { out.append(ProfileRow(id: p.id, post: p)) }
@@ -419,18 +454,13 @@ public struct ProfileScreen: View {
     // toolbar (a screen's `.toolbar`/`.onBack` only compose the default header).
     .headerPlacement(user != nil ? .overlay : .inset)
     .header(
-      // The name as RN's docked `UserName` draws it: bold, at the header's headline size, with the
-      // fediverse mark of a federated account as the summary's name has it.
+      // The name as RN's docked `UserName` draws it: 15 bold (`styles.name`), one line. The
+      // header passes no `isFederated`, so a federated account's name has no fediverse mark there.
       Header(
-        HStack(alignment: .center, spacing: .xs) {
-          Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
-          .font(.headline)
-          .weight(.bold)
-          .lineLimit(1)
-          if let account = user, profileIsFederated(account) {
-            Icon(.fediverse).size(.md).foregroundStyle(.foreground)
-          }
-        },
+        Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
+        .font(.md)
+        .weight(.bold)
+        .lineLimit(1),
       )
         .titleReveal(.onDock)
         .onBack { onBack() }
@@ -485,6 +515,9 @@ struct ProfileListCell: View {
     } else if item.id == "\u{0}videos-top" {
       // The 12 above the first cards (VideosGrid's `h-3` header).
       VStack(spacing: .none) {}.frame(height: .md)
+    } else if let empty = item.empty {
+      // React's `EmptyState` (VideosGrid, MediaGrid, ProfileTabs): the title centred, the line under it.
+      EmptyState(empty.title).description(empty.subtitle)
     } else if let note = item.note {
       VStack(alignment: .leading, spacing: .md) {
         Text(note).font(.md).foregroundStyle(.muted)
