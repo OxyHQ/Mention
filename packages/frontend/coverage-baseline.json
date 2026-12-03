@@ -561,7 +561,7 @@
     "components/AppRootErrorBoundary.tsx": [6,0,3,6],
     "components/AppSplashScreen.tsx": [54,40,15,44],
     "components/BloomNativeWindTheme.tsx": [0,0,0,0],
-    "components/BloomNativeWindTheme.web.tsx": [1,0,1,1],
+    "components/BloomNativeWindTheme.web.ts": [1,0,1,1],
     "components/BootMilestone.tsx": [3,0,2,3],
     "components/Camera/CameraCapture.tsx": [139,96,42,122],
     "components/Camera/CameraPage.tsx": [67,34,7,57],
