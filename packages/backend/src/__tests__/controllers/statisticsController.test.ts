@@ -90,6 +90,7 @@ import { uuidv7 } from '@oxy.so/db';
 import { posts } from '../../db/schema/posts';
 import { postAuthorships, postContentVariants } from '../../db/schema/postContent';
 import { userSettings } from '../../db/schema/userProfile';
+import { feedInteractions } from '../../db/schema/feeds';
 
 let db: Database;
 const createdPostIds: string[] = [];
@@ -212,6 +213,7 @@ afterEach(async () => {
   followingIds.value = [];
   inferenceChat.mockClear();
   if (createdPostIds.length > 0) {
+    await db.delete(feedInteractions).where(inArray(feedInteractions.postUri, createdPostIds));
     // `posts` self-references cascade/set-null; delete newest first so a reply
     // never outlives the row it points at.
     await db.delete(posts).where(inArray(posts.id, createdPostIds.splice(0)));
@@ -392,6 +394,40 @@ describe('topPosts', () => {
     expect(top[0].createdAt).toBeInstanceOf(Date);
   });
 
+  it('carries a one-line snippet of the primary body, and null for a post without text', async () => {
+    const userId = owner();
+    const long = `First line\n\n  ${'word '.repeat(60)}`;
+    const withText = await seedPost({ owner: userId, likes: 3, body: long });
+    const withoutText = await seedPost({ owner: userId, likes: 1 });
+
+    const res = await call(getUserStatistics, { user: { id: userId }, query: {} });
+    const top = (res.body as { topPosts: Array<{ postId: string; snippet: string | null }> })
+      .topPosts;
+
+    expect(top.map((post) => post.postId)).toEqual([withText, withoutText]);
+    expect(top[0].snippet).toMatch(/^First line word word/);
+    expect(top[0].snippet).toHaveLength(140);
+    expect(top[0].snippet?.endsWith('…')).toBe(true);
+    expect(top[1].snippet).toBeNull();
+  });
+
+  it('ranks by views when asked to', async () => {
+    const userId = owner();
+    const engaging = await seedPost({ owner: userId, likes: 9, views: 10 });
+    const seen = await seedPost({ owner: userId, likes: 1, views: 500 });
+
+    const byViews = await call(getUserStatistics, {
+      user: { id: userId },
+      query: { sort: 'views' },
+    });
+    const byDefault = await call(getUserStatistics, { user: { id: userId }, query: {} });
+
+    const ids = (res: { body: unknown }) =>
+      (res.body as { topPosts: Array<{ postId: string }> }).topPosts.map((post) => post.postId);
+    expect(ids(byViews)).toEqual([seen, engaging]);
+    expect(ids(byDefault)).toEqual([engaging, seen]);
+  });
+
   it('breaks a full engagement+createdAt tie by id, so the top ten is reproducible', async () => {
     /**
      * There is no offset here — this is one bounded leaderboard — so the `id`
@@ -475,6 +511,28 @@ describe('GET /statistics/post/:postId', () => {
     await seedPost({ owner: userId, type: 'quote', quoteOf: subject });
     // A post related to NOTHING must not be counted by any of the three.
     await seedPost({ owner: userId });
+    // Reach: two distinct viewers (one seen twice) in the last 30 days; the
+    // author's own impression, a click-only viewer and a viewer from before the
+    // window are not reach.
+    const fortyDaysAgo = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
+    await db.insert(feedInteractions).values(
+      (
+        [
+          ['viewer-a', 'impression'],
+          ['viewer-a', 'impression'],
+          ['viewer-b', 'impression'],
+          [userId, 'impression'],
+          ['viewer-c', 'click'],
+          ['viewer-d', 'impression', fortyDaysAgo],
+        ] as const
+      ).map(([viewer, event, createdAt]) => ({
+        userId: viewer,
+        feedDescriptor: 'for_you',
+        postUri: subject,
+        event,
+        ...(createdAt ? { createdAt } : {}),
+      })),
+    );
 
     const res = await call(getPostInsights, {
       user: { id: userId },
@@ -483,7 +541,13 @@ describe('GET /statistics/post/:postId', () => {
     const body = res.body as {
       postId: string;
       stats: { replies: number; boosts: number; quotes: number; views: number; likes: number };
-      engagement: { totalInteractions: number; engagementRate: number; uniqueViewers: null };
+      engagement: {
+        totalInteractions: number;
+        engagementRate: number;
+        reach: number;
+        uniqueViewers: number;
+        reachWindowDays: number;
+      };
       breakdown: { likedBy: number; hasReplies: boolean; hasBoosts: boolean; hasQuotes: boolean };
     };
 
@@ -492,7 +556,7 @@ describe('GET /statistics/post/:postId', () => {
     // The counters, not the related rows: likes + comments + boosts + shares.
     expect(body.engagement.totalInteractions).toBe(5);
     expect(body.engagement.engagementRate).toBe(5);
-    expect(body.engagement.uniqueViewers).toBeNull();
+    expect(body.engagement).toMatchObject({ reach: 2, uniqueViewers: 2, reachWindowDays: 30 });
     expect(body.breakdown).toEqual({
       likedBy: 4,
       hasReplies: true,

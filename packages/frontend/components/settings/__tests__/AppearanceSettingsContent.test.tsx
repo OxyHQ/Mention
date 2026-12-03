@@ -11,6 +11,9 @@ const mockToast = jest.fn();
 let mockSections: SettingsPageSection[];
 /** What Bloom's select was last handed, so a test can work it as a person does. */
 let mockSelectProps: { onChange: (value: string) => void } | undefined;
+jest.mock('@/components/settings/GoldCheckSettings', () => ({
+  GoldCheckSettings: () => null,
+}));
 jest.mock('@/stores/appearanceStore', () => ({
   useAppearanceStore: (selector: (state: unknown) => unknown) =>
     selector({ mySettings: { appearance: {} }, updateMySettings: mockSave }),

@@ -24,7 +24,7 @@ import {
   MENTION_JOB_EMPLOYMENT_TYPES,
   MENTION_JOB_WORKPLACE_TYPES,
 } from '@mention/shared-types/job';
-import { Error as ErrorState } from '@/components/Error';
+import { Error as ErrorState } from '@/components/Error.bloom';
 import { presentSheet } from '@/utils/sheet';
 import { Storage } from '@/utils/storage';
 import { viewerQueryKeys, viewerStorageKey } from '@/lib/viewerQueryKeys';
@@ -439,15 +439,15 @@ export default function JobsDiscoveryScreen() {
         return <ListSkeleton />;
       }
       if (item.state === 'error') {
-        return (
-          <ErrorState
-            title={t('jobs.discovery.errorTitle', { defaultValue: 'Could not load jobs' })}
-            message={t('jobs.discovery.errorMessage', {
+        return toElement(
+          ErrorState({
+            title: t('jobs.discovery.errorTitle', { defaultValue: 'Could not load jobs' }),
+            message: t('jobs.discovery.errorMessage', {
               defaultValue: 'Check your connection and try again.',
-            })}
-            onRetry={() => void discoveryQuery.refetch()}
-            hideBackButton
-          />
+            }),
+            onRetry: () => void discoveryQuery.refetch(),
+            hideBackButton: true,
+          }),
         );
       }
       return toElement(

@@ -5,7 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { waitUntil } from '@/test-support/waitUntil';
 import { commerceService } from '@/services/commerceService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import CommercePickerSheet from '../CommercePickerSheet';
+import { CommercePickerSheet } from '../CommercePickerSheet.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 jest.mock('@/services/commerceService', () => ({
   commerceService: { products: jest.fn(), storeCollections: jest.fn() },
@@ -28,8 +29,9 @@ jest.mock('@oxy.so/bloom/button', () => {
 jest.mock('@oxy.so/bloom/search', () => {
   const { TextInput } = jest.requireActual('react-native');
   return {
-    Search: ({ onChangeText }: { onChangeText: (value: string) => void }) => (
-      <TextInput testID="picker-search" onChangeText={onChangeText} />
+    // The language's `Search($query)` draws Bloom's Search with `onValueChange`.
+    Search: ({ onValueChange }: { onValueChange: (value: string) => void }) => (
+      <TextInput testID="picker-search" onChangeText={onValueChange} />
     ),
   };
 });
@@ -72,12 +74,14 @@ it.each(['products', 'collections'] as const)(
     act(() => {
       renderer = TestRenderer.create(
         <QueryClientProvider client={client}>
-          <CommercePickerSheet
-            accountId="account"
-            selected={[]}
-            onSelect={jest.fn()}
-            onClose={jest.fn()}
-          />
+          {toElement(
+            CommercePickerSheet({
+              accountId: 'account',
+              selected: [],
+              onSelect: jest.fn(),
+              onClose: jest.fn(),
+            }),
+          )}
         </QueryClientProvider>,
       );
     });
@@ -117,12 +121,14 @@ it.each([
   act(() => {
     renderer = TestRenderer.create(
       <QueryClientProvider client={client}>
-        <CommercePickerSheet
-          accountId="account"
-          selected={[]}
-          onSelect={jest.fn()}
-          onClose={jest.fn()}
-        />
+        {toElement(
+          CommercePickerSheet({
+            accountId: 'account',
+            selected: [],
+            onSelect: jest.fn(),
+            onClose: jest.fn(),
+          }),
+        )}
       </QueryClientProvider>,
     );
   });
@@ -159,12 +165,14 @@ it.each(['products', 'collections'] as const)(
     act(() => {
       renderer = TestRenderer.create(
         <QueryClientProvider client={client}>
-          <CommercePickerSheet
-            accountId="account"
-            selected={[]}
-            onSelect={jest.fn()}
-            onClose={jest.fn()}
-          />
+          {toElement(
+            CommercePickerSheet({
+              accountId: 'account',
+              selected: [],
+              onSelect: jest.fn(),
+              onClose: jest.fn(),
+            }),
+          )}
         </QueryClientProvider>,
       );
     });
@@ -203,7 +211,7 @@ it('starts a separate cursor history when the product search changes', async () 
   act(() => {
     renderer = TestRenderer.create(
       <QueryClientProvider client={client}>
-        <CommercePickerSheet selected={[]} onSelect={jest.fn()} onClose={jest.fn()} />
+        {toElement(CommercePickerSheet({ selected: [], onSelect: jest.fn(), onClose: jest.fn() }))}
       </QueryClientProvider>,
     );
   });
@@ -241,12 +249,9 @@ it('starts a separate collection cursor history for each account and viewer', as
   );
   const render = (accountId: string) => (
     <QueryClientProvider client={client}>
-      <CommercePickerSheet
-        accountId={accountId}
-        selected={[]}
-        onSelect={jest.fn()}
-        onClose={jest.fn()}
-      />
+      {toElement(
+        CommercePickerSheet({ accountId, selected: [], onSelect: jest.fn(), onClose: jest.fn() }),
+      )}
     </QueryClientProvider>
   );
   act(() => {

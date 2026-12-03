@@ -1,4 +1,4 @@
-import { type Dispatch, type SetStateAction, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import { type ProfileScroll, useProfileScroll } from './useProfileScroll';
 import type { ProfileTab } from '../types';
 
@@ -8,13 +8,20 @@ export interface ProfileChromeOptions {
   currentLaneId?: string;
 }
 export interface ProfileChrome extends ProfileScroll {
-  contentHeight: number;
-  setContentHeight: Dispatch<SetStateAction<number>>;
+  scrollToTabs: () => void;
+  registerTabsJump: (jump: () => void) => () => void;
 }
 
 /** Profile pagination/restoration stays product-owned; Bloom owns header geometry. */
 export function useProfileChrome(options: ProfileChromeOptions): ProfileChrome {
   const scroll = useProfileScroll(options);
-  const [contentHeight, setContentHeight] = useState(0);
-  return { ...scroll, contentHeight, setContentHeight };
+  const tabsJump = useRef<(() => void) | null>(null);
+  const registerTabsJump = useCallback((jump: () => void) => {
+    tabsJump.current = jump;
+    return () => {
+      if (tabsJump.current === jump) tabsJump.current = null;
+    };
+  }, []);
+  const scrollToTabs = useCallback(() => tabsJump.current?.(), []);
+  return { ...scroll, scrollToTabs, registerTabsJump };
 }

@@ -14,11 +14,11 @@ describe('Edit Profile presentation', () => {
   });
 
   it('presents the header at its real 3:1 ratio with accessible edit and remove actions', () => {
-    const banner = read('components/Profile/EditProfile/BannerSection.tsx');
+    const banner = read('components/Profile/EditProfile/BannerSection.bloom');
     expect(banner).toMatch(/aspectRatio: 3/);
-    expect(banner).toMatch(/accessibilityLabel=\{`\$\{t\('common\.edit'\)\}/);
-    expect(banner).toMatch(/accessibilityLabel=\{`\$\{t\('common\.remove'\)\}/);
-    expect(banner).toMatch(/defaultVisibility: 'public'/);
+    expect(banner).toMatch(/accessibilityLabel: "\\\(String\(localized: "common\.edit"\)\)/);
+    expect(banner).toMatch(/accessibilityLabel: "\\\(String\(localized: "common\.remove"\)\)/);
+    expect(banner).toMatch(/defaultVisibility: "public"/);
   });
 });
 

@@ -1,11 +1,8 @@
 import type React from 'react';
-import { View, Text, type ViewStyle, Platform } from 'react-native';
+import { View, Text, type ViewStyle } from 'react-native';
 import { cn } from '@/lib/utils';
 import PollCard from '../PollCard';
 import { IS_DEVELOPMENT } from '@/config';
-
-const webGrabCursorStyle: ViewStyle | null =
-  Platform.OS === 'web' ? ({ cursor: 'grab' } as unknown as ViewStyle) : null;
 
 interface PostAttachmentPollProps {
   pollId?: string;
@@ -30,7 +27,7 @@ const PostAttachmentPoll: React.FC<PostAttachmentPollProps> = ({
   // slots to every poll row against a budget with no headroom.
   if (pollId) {
     return (
-      <View className={className} style={[webGrabCursorStyle, style]}>
+      <View className={className} style={style}>
         <PollCard pollId={pollId} />
       </View>
     );
@@ -39,7 +36,7 @@ const PostAttachmentPoll: React.FC<PostAttachmentPollProps> = ({
   return (
     <View
       className={cn('border border-border rounded-[15px] overflow-hidden', className)}
-      style={[webGrabCursorStyle, style]}
+      style={style}
     >
       {pollData ? (
         // Fallback to simple display if we only have poll data without ID

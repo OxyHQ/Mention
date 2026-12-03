@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "请检查网络连接后重试。",
+    "feedProfiles": {
+      "title": "此信息流暂无个人主页",
+      "body": "创建者添加个人主页后，它们就会显示在这里。"
+    },
+    "feedTopics": {
+      "title": "此信息流暂无话题",
+      "body": "创建者添加的话题会显示在这里。"
+    },
+    "feedReviews": {
+      "title": "暂无评价",
+      "body": "试过这个信息流吗？欢迎分享对你有帮助的地方。",
+      "failed": "无法加载评价",
+      "write": "撰写评价"
+    },
+    "trending": {
+      "title": "所选时段暂无热门话题",
+      "body": "请选择其他时间范围，或稍后再来看看。",
+      "failed": "无法加载热门话题"
+    },
+    "gifSearch": "试试其他词语、反应或短语。",
+    "podcastSearch": "试试节目名称、主持人姓名或更短的关键词。",
+    "notesToRate": "有更多笔记可供社区审核时，请再来看看。",
+    "notesRated": "你评过分的笔记会显示在这里。",
+    "notesWritten": "你从帖子提交的笔记会显示在这里。",
+    "accountsSearch": "试试其他名称或完整的用户名。",
+    "noBlocked": "你屏蔽的账号会显示在这里。你可以在此列表中解除屏蔽。",
+    "noMuted": "你设为静音的账号会显示在这里。你可以在此列表中取消静音。",
+    "shopSearch": "试试更简短的搜索词，或清除筛选条件来查看店铺的全部商品。",
+    "shopProducts": "店铺添加商品后，商品会显示在这里。",
+    "shopCollections": "店铺发布合集后，合集会显示在这里。",
+    "shopShelf": "卖家添加商品后，商品会显示在此合集。",
+    "noReports": "新的内容举报会显示在这里，供你审核。"
+  },
   "plus": {
+    "settings": {
+      "cancel": "取消订阅",
+      "renews": "将于 {{date}} 续订",
+      "canceled": "已安排取消。Plus 将于 {{date}} 到期。",
+      "status": "请检查付款。",
+      "noSubscription": "没有独立的 Plus 订阅。",
+      "loadFailed": "无法加载你的 Plus 订阅。",
+      "cancelFailed": "无法取消订阅。请重试。",
+      "withdraw": "在此撤回合同",
+      "confirmWithdrawal": "确认撤回",
+      "withdrawalReceived": "已收到撤回申请。请查收确认邮件。",
+      "withdrawalFailed": "无法提交撤回申请。请重试。",
+      "firstRenewal": "今天订阅的首次续订日期：{{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -225,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "我请求 Mention 立即开通 Plus。我明白，如果我在 14 天内撤回合同，我需要支付已使用天数的费用；如果服务在这段时间内已全部提供，我将失去撤回权。",
+      "taxInclusiveSuffix": {
+        "month": "/ 月，含税",
+        "year": "/ 年，含税"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -304,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "查看 Mention Plus",
+    "benefitSchedule": "定时发布帖子",
+    "benefitEdit": "在 24 小时内编辑帖子",
+    "freeBenefitEdit": "在 30 分钟内编辑帖子",
+    "benefitVideo": "上传最长 20 分钟、最高 1080p 的视频",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -351,6 +410,7 @@
     "draftPreviewEdit": "继续撰写",
     "draftPreviewThread": "此串文中还有 {{count}} 条，这是第一条",
     "schedule": {
+      "requiresPlus": "定时发布帖子需要 Mention Plus。",
       "a11y": "为这条帖子设置定时",
       "now": "现在",
       "chipA11y": "已定时于 {{time}} 发布，点按可修改。",
@@ -608,6 +668,7 @@
       "title": "编辑帖子",
       "loading": "正在加载帖子…",
       "loadFailed": "加载帖子失败",
+      "plusEditingNotice": "你正在编辑帖子。请在创建帖子后的 24 小时内保存更改。",
       "loadForEditFailed": "加载待编辑的帖子失败",
       "notFound": "未找到帖子"
     },
@@ -664,6 +725,8 @@
     "expand": "打开完整编辑器"
   },
   "post": {
+    "loadFailed": "无法加载帖子",
+    "notFound": "找不到帖子",
     "restrictedNotice": "此帖子已被审核限制，其他人无法看到。",
     "threadPosition": "帖子串中的第 {{index}} / {{total}} 条帖子",
     "viewConversation": "查看对话",
@@ -768,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "复制错误详情",
+      "exhausted": "错误持续发生。请关闭应用后重新打开。",
       "title": "糟糕！出了点问题",
       "message": "给你带来不便，敬请谅解。请重试。",
       "retry": "重试"
@@ -883,9 +948,11 @@
     "processing": "处理中…"
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "凭信誉获得认证 · Plus 订阅者"
+    },
     "editProfile": "编辑资料",
     "followsYou": "关注了你",
-    "movedTo": "此账号已迁移至 @{{handle}}",
     "tabs": {
       "posts": "帖子",
       "replies": "回复",
@@ -975,8 +1042,9 @@
       "subscribe": "@{{handle}} 发新帖时通知我",
       "unsubscribe": "@{{handle}} 发新帖时不再通知我",
       "messageInAllo": "在 Allo 中给 @{{handle}} 发消息",
-      "openOnInstance": "在 @{{handle}} 所属的实例上打开",
-      "share": "分享 @{{handle}} 的主页",
+      "openOnInstance": "在 {{domain}} 上查看",
+      "share": "分享…",
+      "copyLinkFailed": "无法复制链接",
       "more": "@{{handle}} 的更多选项",
       "askAlia": "向 Alia 询问 @{{handle}}"
     },
@@ -989,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "暂无视频"
+        "title": "暂无视频",
+        "subtitle": "此账号分享的视频将显示在这里。"
       }
     },
     "bio": {
@@ -1001,10 +1070,12 @@
     "blockUser": "屏蔽 @{{username}}",
     "blocked": "已屏蔽 @{{username}}",
     "feeds": {
-      "empty": "暂无信息流"
+      "empty": "暂无信息流",
+      "emptyDescription": "此账号发布的信息流将显示在这里。"
     },
     "lists": {
-      "empty": "暂无列表"
+      "empty": "暂无列表",
+      "emptyDescription": "此账号创建的公开列表将显示在这里。"
     },
     "moreOptions": "@{{username}} 的选项",
     "muteFailed": "屏蔽用户失败",
@@ -1016,7 +1087,8 @@
     },
     "reportUser": "举报",
     "starterPacks": {
-      "empty": "暂无入门合集"
+      "empty": "暂无入门合集",
+      "emptyDescription": "此账号分享的入门包将显示在这里。"
     },
     "signInRequired": "登录以查看你的个人资料",
     "signInRequiredDesc": "登录后，你的帖子、回复和收藏会显示在这里。",
@@ -1026,7 +1098,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "此组织的空缺职位将显示在这里。"
     },
     "experience": {
       "noOrganizations": "未找到匹配的组织",
@@ -1037,6 +1110,7 @@
       "emptyOwner": "添加职位，分享你的职业历程。",
       "emptyVisitor": "此用户尚未添加工作经历。",
       "loadError": "无法加载工作经历，请重试。",
+      "loadErrorTitle": "工作经历不可用",
       "saveError": "无法保存更改，请重试。",
       "deleteError": "无法删除此工作经历，请重试。",
       "present": "至今",
@@ -1138,6 +1212,7 @@
     "signOut": "退出登录",
     "signOutMessage": "确定要退出登录吗？",
     "aboutMention": {
+      "legal": "法律信息",
       "version": "版本 {{version}}",
       "build": "构建版本",
       "buildVersion": "构建信息不可用",
@@ -1168,6 +1243,9 @@
       "inviteTitle": "加入 Mention"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "已静音的账号",
         "entry": "你已隐藏其帖子的用户",
@@ -1296,6 +1374,11 @@
       "tagsMentions": {
         "signInRequired": "登录后即可管理标记与提及",
         "signInRequiredDesc": "控制谁能在帖子中标记或提及你。"
+      },
+      "analytics": {
+        "section": "使用统计",
+        "title": "分享匿名使用统计",
+        "description": "以匿名方式统计此设备上的个人资料访问和链接点击。只保存每日总数，绝不保存你是谁。除非你开启，否则保持关闭。"
       }
     },
     "livePresence": {
@@ -1323,6 +1406,10 @@
       "title": "配色模式"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "金色认证标记",
+        "description": "在订阅 Mention Plus 期间，以金色显示你的信誉认证标记。"
+      },
       "postTextLength": {
         "default": "默认",
         "more": "更多",
@@ -1504,6 +1591,11 @@
     "liveBadge": "直播中"
   },
   "common": {
+    "copied": "已复制",
+    "legal": {
+      "terms": "服务条款",
+      "privacy": "隐私政策"
+    },
     "remove": "移除",
     "tryAgain": "重试",
     "loadMore": "加载更多",
@@ -1677,8 +1769,7 @@
   },
   "rightBar": {
     "about": "关于",
-    "privacy": "隐私",
-    "terms": "条款",
+    "oxyTerms": "Oxy 条款",
     "cookies": "Cookie"
   },
   "agora": {
@@ -2359,6 +2450,8 @@
     "title": "通知"
   },
   "poke": {
+    "action": "戳一下",
+    "undoAction": "撤销戳一下",
     "error": "戳一戳失败",
     "undoError": "撤销戳一戳失败",
     "sent": "已戳！",
@@ -2689,6 +2782,7 @@
     "collections": "系列",
     "search": "搜索 Mercaria 商品",
     "empty": "未找到商品",
+    "profileEmptyDescription": "此商店添加的商品和系列将显示在这里。",
     "more": "加载更多",
     "visitStore": "在 Mercaria 访问商店",
     "shopUnavailable": "此商店不可用",
@@ -2813,6 +2907,8 @@
     "openClips": "打开短片",
     "reel": "视频",
     "upload": "上传视频",
+    "freeUploadLimits": "上传最长 3 分钟、最高 720p 的视频。",
+    "plusUploadLimits": "上传最长 20 分钟、最高 1080p 的视频。",
     "uploadTitle": "视频标题",
     "uploadDescription": "描述",
     "chooseFile": "选择视频文件",
@@ -2963,6 +3059,7 @@
     }
   },
   "search": {
+    "seeAll": "查看全部",
     "filters": {
       "label": "筛选帖子",
       "media": "含媒体",
@@ -3551,6 +3648,9 @@
     "placeholder": "搜索 Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "注册即表示您同意 Mention 的《{{terms}}》和《{{privacy}}》。"
+    },
     "signIn": {
       "createAccount": "创建账号",
       "valueProp": "用一个账号关注 Mention 和整个联邦宇宙中的人。",
@@ -3559,6 +3659,7 @@
       "withOxy": "使用 Oxy 登录"
     },
     "banner": {
+      "continueWithOxy": "使用 Oxy 继续",
       "createAccount": "创建帐户",
       "signIn": "登录",
       "title": "不错过正在发生的一切",
@@ -3628,5 +3729,56 @@
       "earnTitle": "哪些行为可赢得声誉",
       "done": "知道了"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "我接受{{terms}}，并希望推广立即开始；我知道，推广一旦生效，我将失去撤回的权利。",
+    "termsLink": "条款",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
   }
 }

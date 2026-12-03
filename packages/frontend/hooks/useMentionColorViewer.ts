@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { colorViewerForUser } from '@/lib/colorEntitlement';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { useMentionPlusFeatures } from './useMentionPlusFeatures';
 
 const GRANT_REFRESH_MS = 15_000;
 const DENIED_REFRESH_MS = 60_000;
@@ -12,10 +13,11 @@ export function useMentionColorViewer() {
   const { user, oxyServices, canUsePrivateApi } = useAuth();
   const userId = user?.id;
   const { activeSessionId } = useOxy();
+  const plus = useMentionPlusFeatures();
   const [, refreshAtExpiry] = useReducer((version: number) => version + 1, 0);
   const query = useQuery({
     queryKey: viewerQueryKeys.mentionPersonalization(userId, activeSessionId, canUsePrivateApi),
-    enabled: canUsePrivateApi && !!userId && !!activeSessionId,
+    enabled: !plus?.enforced && canUsePrivateApi && !!userId && !!activeSessionId,
     queryFn: async () => {
       if (!userId) throw new Error('Personalization subject unavailable');
       const result = await oxyServices.users.me({ cache: false });
@@ -63,6 +65,7 @@ export function useMentionColorViewer() {
     return () => clearTimeout(timer);
   }, [expiresAt]);
 
-  const { username, mentionMono } = colorViewerForUser(subject);
+  const { username, mentionMono: legacyMono } = colorViewerForUser(subject);
+  const mentionMono = plus?.enforced ? plus.hasPlus : legacyMono;
   return useMemo(() => ({ username, mentionMono }), [username, mentionMono]);
 }

@@ -57,6 +57,7 @@ import {
   scanFollowChanges,
 } from '../services/federation/followSync/FollowSyncJob';
 import { logger } from '../utils/logger';
+import { sleep as realSleep } from '../utils/sleep';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 
 const SCRIPT_NAME = 'reportFollowDivergence';
@@ -125,6 +126,10 @@ export interface ReportOptions {
   requestGapMs?: number;
   /** The wait before one Oxy refused or failed is asked again. */
   requestRetryMs?: number;
+  /** The clock the questions are spaced by; `Date.now` by default (tests pass their own). */
+  now?: () => number;
+  /** How the pacing waits; a timer by default (tests pass their own). */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 const emptyClass = (): DivergenceClass => ({
@@ -148,22 +153,27 @@ function ageBucket(at: Date, now: number): string {
  * Every question to Oxy, spaced out however many callers ask at once, and asked
  * again when Oxy refuses or fails.
  */
-function pacedReader(gapMs: number, retryMs: number) {
+function pacedReader(
+  gapMs: number,
+  retryMs: number,
+  now: () => number = Date.now,
+  sleep: (ms: number) => Promise<void> = realSleep,
+) {
   let next = 0;
   return async <T>(read: () => Promise<T>): Promise<T> => {
     for (let attempt = 1; ; attempt += 1) {
       // The slot is taken before waiting, so two callers never share one.
-      const at = Math.max(Date.now(), next);
+      const at = Math.max(now(), next);
       next = at + gapMs;
-      const wait = at - Date.now();
-      if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+      const wait = at - now();
+      if (wait > 0) await sleep(wait);
       try {
         return await read();
       } catch (error) {
         const status = getErrorStatus(error);
         const transient = status === 429 || (status !== undefined && status >= 500);
         if (!transient || attempt >= REQUEST_ATTEMPTS) throw error;
-        next = Math.max(next, Date.now() + retryMs);
+        next = Math.max(next, now() + retryMs);
       }
     }
   };
@@ -373,6 +383,8 @@ export async function reportFollowDivergence(
   const paced = pacedReader(
     options.requestGapMs ?? REQUEST_GAP_MS,
     options.requestRetryMs ?? REQUEST_RETRY_MS,
+    options.now,
+    options.sleep,
   );
   const watermark = await readAccountEventCursor(FOLLOW_CHANGES_WATERMARK);
   const since = options.since === 'watermark' ? watermark : options.since;

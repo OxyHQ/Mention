@@ -134,6 +134,19 @@ describe('the behaviour switches a deploy renders', () => {
     expect(release).toEqual(expect.arrayContaining(declared));
   });
 
+  it('renders both paid Boost switches', () => {
+    expect(release).toEqual(expect.arrayContaining(['BOOST_ENABLED', 'BOOST_LABEL_ENABLED']));
+  });
+
+  it('renders both Mention Plus switches', () => {
+    expect(release).toEqual(
+      expect.arrayContaining([
+        'MENTION_INSIGHTS_PLUS_REQUIRED',
+        'MENTION_GOLD_REPUTATION_CHECK_ENABLED',
+      ]),
+    );
+  });
+
   // A switch bound ahead of the code that reads it has no schema to agree with
   // yet; it joins these checks the moment the schema names it.
   const known = release.filter((name) => name in defaults);

@@ -1,40 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { create } from 'zustand';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
-import type { HydratedPost } from '@mention/shared-types';
+import type { PromotionPost } from '@/types/boost';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import Feed from '@/components/Feed/Feed';
 import { usePostInteractions } from '@/components/Feed/postInteractions';
 import { showRepostMenu } from '@/components/Feed/showRepostMenu';
 import { FollowButton } from '@/components/FollowButton';
 import PostActions from '@/components/Post/PostActions';
-import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
+import { LazyBoostAction } from '@/components/Post/Boost/LazyBoostAction';
+import { CompactReplyComposer } from '@/components/Post/LazyCompactReplyComposer';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Link, useRouter } from '@/lib/navigation/router';
 import { usePostSelector } from '@/stores/postsStore';
 import { WatchVideoRailFrame } from './WatchPlayerSurface';
-import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
+import {
+  VIDEO_DESCRIPTION_PREVIEW_LENGTH,
+  videoPublicationDate,
+  videoViewCount,
+  watchVideoText,
+} from './videoMetadata';
 import { useRevealedVideos } from './videoWarning';
 import { postAcceptsReplies } from '@/utils/postReplies';
 import { postContentWarning } from '@/utils/postWarning';
-
-const useWatchDetails = create<{ post?: HydratedPost }>(() => ({}));
-
-export function usePublishWatchDetails(post: HydratedPost | null | undefined, enabled: boolean) {
-  useEffect(() => {
-    if (!post || !enabled) return;
-    useWatchDetails.setState({ post });
-    return () => {
-      if (useWatchDetails.getState().post === post) useWatchDetails.setState({ post: undefined });
-    };
-  }, [post, enabled]);
-}
+import { useWatchDetails } from './videoContextRailState';
 
 export function WatchVideoRail() {
   const post = useWatchDetails((state) => state.post);
@@ -45,7 +39,7 @@ export function WatchVideoRail() {
   ) : null;
 }
 
-export function WatchVideoDetails({ post }: { post: HydratedPost }) {
+export function WatchVideoDetails({ post }: { post: PromotionPost }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
   const { user } = useAuth();
@@ -58,13 +52,11 @@ export function WatchVideoDetails({ post }: { post: HydratedPost }) {
   const revealed = useRevealedVideos((state) => state.ids.has(post.id));
   // Until the reader opens it, the warning stands in for the author's words.
   const warning = revealed ? '' : postContentWarning(post);
-  const description = warning ? undefined : post.content.text?.trim();
-  const caption = videoTitleText(description?.split('\n')[0]);
-  const writtenTitle = warning || videoTitleText(post.content.title);
-  const canExpand = Boolean(
-    description && (description.length > 110 || description.split('\n').length > 3),
-  );
-  const title = writtenTitle || caption || t('videos.reel', { defaultValue: 'Video' });
+  const { heading, description } = warning
+    ? { heading: '', description: '' }
+    : watchVideoText(post.content.title, post.content.text);
+  const canExpand =
+    description.length > VIDEO_DESCRIPTION_PREVIEW_LENGTH || description.split(/\r?\n/).length > 3;
   const handle = getNormalizedUserHandle(post.user);
   const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
   const profile = profileHrefForUser(post.user);
@@ -91,17 +83,21 @@ export function WatchVideoDetails({ post }: { post: HydratedPost }) {
     <View className="gap-3" testID="watch-video-details">
       <Text
         accessibilityRole="header"
-        numberOfLines={writtenTitle ? undefined : 3}
+        numberOfLines={warning || post.content.title?.trim() ? undefined : 3}
         className="text-[22px] font-bold leading-7 text-foreground"
       >
-        {title}
+        {heading ? (
+          <LinkifiedText text={heading} inline />
+        ) : (
+          warning || t('videos.reel', { defaultValue: 'Video' })
+        )}
       </Text>
       {metadata ? (
         <Text testID="watch-video-metadata" className="text-sm font-medium text-muted-foreground">
           {metadata}
         </Text>
       ) : null}
-      {description && (!writtenTitle || videoTitleText(description) !== writtenTitle) ? (
+      {description ? (
         <View className="gap-1" testID="watch-video-description">
           <LinkifiedText
             text={description}
@@ -148,6 +144,15 @@ export function WatchVideoDetails({ post }: { post: HydratedPost }) {
       <View testID="watch-video-actions">
         <PostActions
           t={t}
+          promotionAction={
+            current.promotionBalance ? (
+              <LazyBoostAction
+                postId={post.id}
+                authorId={post.user.id}
+                balance={current.promotionBalance}
+              />
+            ) : undefined
+          }
           engagement={{
             likes: engagement.likes,
             replies: engagement.replies,

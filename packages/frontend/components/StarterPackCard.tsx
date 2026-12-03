@@ -2,11 +2,10 @@ import { AccountAvatarGroup } from '@/components/ui/AccountAvatarGroup';
 import type { AvatarIdentitySummary } from '@mention/shared-types';
 import { useCallback, useMemo, type ReactNode } from 'react';
 import { View, StyleSheet, TouchableOpacity } from 'react-native';
-import { Card } from '@oxy.so/bloom/card';
-import { IconCircle } from '@oxy.so/bloom/icon-circle';
 import { PressableScale } from '@oxy.so/bloom/pressable-scale';
-import { useTheme } from '@oxy.so/bloom/theme';
-import type { AvatarGroupItem } from '@oxy.so/bloom/avatar-group';
+import { Avatar } from '@oxy.so/bloom/avatar';
+import { createTokenStyles } from '@oxy.so/bloom/theme';
+import type { AccountAvatarGroupItem } from '@/components/ui/AccountAvatarGroup';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { useRouter } from '@/lib/navigation/router';
@@ -15,7 +14,6 @@ import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
-import { RiRocket2Line } from '@oxy.so/bloom/icons/RiRocket2Line';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import type { StarterPackSummary } from '@/services/starterPacksService';
 
@@ -23,6 +21,7 @@ export interface StarterPackCardData {
   id: string;
   name: string;
   description?: string;
+  avatar?: string | null;
   creator?: {
     id?: string;
     username: string;
@@ -34,8 +33,6 @@ export interface StarterPackCardData {
   /** Avatar URIs for the responsive avatar stack */
   memberAvatars?: string[];
   memberProfiles?: AvatarIdentitySummary[];
-  /** Total member count for "+N" calculation (defaults to memberCount) */
-  totalMembers?: number;
 }
 
 /** The stable id of a pack as the API returns it (`id`, or a legacy `_id`). */
@@ -50,12 +47,12 @@ export function starterPackCardData(pack: StarterPackSummary): StarterPackCardDa
     id: starterPackId(pack),
     name: pack.name || 'Untitled Pack',
     description: pack.description,
+    avatar: pack.avatar,
     creator: pack.creator,
     memberCount,
     useCount: pack.useCount ?? 0,
     memberAvatars: pack.memberAvatars ?? [],
     memberProfiles: pack.memberProfiles,
-    totalMembers: memberCount,
   };
 }
 
@@ -64,25 +61,21 @@ interface StarterPackCardProps {
   onPress?: () => void;
   /** Hide description (compact variant for notifications) */
   noDescription?: boolean;
-  /** An action drawn inside the card, under its stats (e.g. a Follow-all button). */
+  /** An action below the pack details (e.g. a Follow-all button). */
   footer?: ReactNode;
 }
 
-/** Max avatars shown in the compact row cluster before the "+N" overflow chip. */
-const MAX_ROW_AVATARS = 6;
+const MAX_ROW_AVATARS = 4;
+const PACK_AVATAR_SIZE = 40;
 
-/**
- * Starter pack card matching Bluesky's StarterPackCard layout:
- * - Responsive avatar stack showing member faces at top
- * - Pack name (bold, up to 2 lines)
- * - "Starter pack by @handle" or "Starter pack by you" byline (tappable)
- * - Optional description (up to 3 lines)
- * - "N users have joined!" stat (shown when useCount >= 50)
- * - Falls back to the starter-pack mark when no member avatars available
- */
+const useRowStyles = createTokenStyles((t) => ({
+  separator: { borderBottomWidth: 1, borderColor: t.border },
+  quiet: { color: t.mutedForeground },
+}));
+
 export function StarterPackCard({ pack, onPress, noDescription, footer }: StarterPackCardProps) {
   const router = useRouter();
-  const theme = useTheme();
+  const rowStyles = useRowStyles();
   const { user } = useAuth();
 
   const isOwner = pack.creator?.id ? pack.creator.id === user?.id : false;
@@ -112,9 +105,9 @@ export function StarterPackCard({ pack, onPress, noDescription, footer }: Starte
     return parts.join(', ');
   }, [pack.name, pack.creator, pack.memberCount, pack.useCount, isOwner]);
 
-  const avatarItems = useMemo<AvatarGroupItem[]>(
-    () =>
-      pack.memberProfiles?.map((profile) => ({
+  const avatarItems = useMemo<AccountAvatarGroupItem[]>(() => {
+    if (pack.memberProfiles?.length) {
+      return pack.memberProfiles.slice(0, MAX_ROW_AVATARS).map((profile) => ({
         id: profile.id,
         kind: profile.kind,
         character: profile.character,
@@ -122,176 +115,108 @@ export function StarterPackCard({ pack, onPress, noDescription, footer }: Starte
         uri: profile.avatar,
         displayName: profile.name?.displayName,
         username: getNormalizedUserHandle(profile) ?? undefined,
-      })) ??
-      (pack.memberAvatars ?? []).map((uri, index) => ({
+      }));
+    }
+    if (pack.memberAvatars?.length) {
+      return pack.memberAvatars.slice(0, MAX_ROW_AVATARS).map((uri, index) => ({
         id: `${pack.id}-avatar-${index}`,
         uri,
-      })),
-    [pack.memberAvatars, pack.memberProfiles, pack.id],
-  );
+      }));
+    }
+    return [];
+  }, [pack.memberAvatars, pack.memberProfiles, pack.id]);
 
-  const hasAvatars = avatarItems.length > 0;
+  const byline = pack.creator
+    ? isOwner
+      ? 'Starter pack by you'
+      : `Starter pack by @${pack.creator.username}`
+    : undefined;
+  const memberLabel = `${formatCompactNumber(pack.memberCount)} ${pack.memberCount === 1 ? 'account' : 'accounts'}`;
 
   return (
-    <PressableScale
-      onPress={onPress}
-      style={styles.pressable}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      testID={`starterpack-${pack.id}`}
-    >
-      {/* The press owns the scale; Bloom's `Card` owns the surface. */}
-      <Card border="hairline" radius="radius-12" style={styles.outer} appearance="outline">
-        {/* Compact group-avatar cluster, or the pack mark when no avatars exist */}
-        {hasAvatars ? (
-          <AccountAvatarGroup
-            items={avatarItems}
-            size={32}
+    <View style={rowStyles.separator}>
+      <PressableScale
+        onPress={onPress}
+        style={styles.row}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        testID={`starterpack-${pack.id}`}
+      >
+        {pack.avatar ? (
+          <Avatar
+            testID="starter-pack-avatar"
+            source={pack.avatar}
+            size={PACK_AVATAR_SIZE}
             variant={MEDIA_VARIANT_AVATAR}
-            max={MAX_ROW_AVATARS}
-            total={pack.totalMembers ?? pack.memberCount}
-            ringColor={theme.colors.card}
           />
-        ) : (
-          <IconCircle icon={RiRocket2Line} style={styles.iconBubble} />
-        )}
-
-        {/* Name and byline */}
-        <View style={styles.titleRow}>
-          <View style={styles.titleContainer}>
-            <Text variant="headline-semibold" style={styles.title} numberOfLines={2}>
-              {pack.name}
-            </Text>
-            {pack.creator && (
-              // No preview of yourself — the byline reads "by you" and is not
-              // even a link in that case.
-              <ProfileHoverCard username={isOwner ? undefined : creatorHandle}>
-                <TouchableOpacity
-                  onPress={handleCreatorPress}
-                  disabled={isOwner}
-                  activeOpacity={0.6}
-                  // Vertical only on purpose: the card behind this byline is
-                  // itself pressable, so horizontal slop would take taps meant
-                  // for opening the pack.
-                  hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
-                >
-                  <Text
-                    variant="body-regular"
-                    style={[styles.byline, { color: theme.colors.textSecondary }]}
-                    numberOfLines={1}
-                  >
-                    {isOwner ? 'Starter pack by you' : `Starter pack by @${pack.creator.username}`}
-                  </Text>
-                </TouchableOpacity>
-              </ProfileHoverCard>
-            )}
-          </View>
-        </View>
-
-        {/* Description */}
-        {!noDescription && pack.description ? (
-          <Text variant="body-regular" numberOfLines={3}>
-            {pack.description}
-          </Text>
+        ) : avatarItems.length > 0 ? (
+          <AccountAvatarGroup
+            testID="starter-pack-avatars"
+            items={avatarItems}
+            layout="conversation"
+            overflow="count"
+            size={PACK_AVATAR_SIZE}
+            max={MAX_ROW_AVATARS}
+            total={pack.memberCount}
+            variant={MEDIA_VARIANT_AVATAR}
+            showInitials
+          />
         ) : null}
-
-        {/* Stats */}
-        <Text
-          variant="body-2-medium"
-          style={[styles.statLine, { color: theme.colors.textSecondary }]}
-        >
-          {pack.memberCount} {pack.memberCount === 1 ? 'account' : 'accounts'}
-          {pack.useCount > 0
-            ? ` \u00B7 Used by ${formatCompactNumber(pack.useCount)} ${pack.useCount === 1 ? 'person' : 'people'}`
-            : ''}
-        </Text>
-
-        {/* Joined count — only shown when >= 50, matching Bluesky */}
-        {pack.useCount >= 50 && (
-          <Text
-            variant="body-2-semibold"
-            style={[styles.statLine, { color: theme.colors.textSecondary }]}
-          >
-            {formatCompactNumber(pack.useCount)} users have joined!
+        <View style={styles.details}>
+          <Text variant="body-semibold" style={styles.title} numberOfLines={2}>
+            {pack.name}
           </Text>
-        )}
-
-        {footer}
-      </Card>
-    </PressableScale>
+          {byline && (
+            <ProfileHoverCard username={isOwner ? undefined : creatorHandle}>
+              <TouchableOpacity
+                onPress={handleCreatorPress}
+                disabled={isOwner}
+                activeOpacity={0.6}
+                hitSlop={{ top: 4, bottom: 4, left: 0, right: 0 }}
+              >
+                <Text variant="body-regular" style={rowStyles.quiet} numberOfLines={1}>
+                  {byline}
+                </Text>
+              </TouchableOpacity>
+            </ProfileHoverCard>
+          )}
+          {!noDescription && pack.description ? (
+            <Text variant="body-regular" style={rowStyles.quiet} numberOfLines={2}>
+              {pack.description}
+            </Text>
+          ) : null}
+          <Text variant="body-2-medium" style={rowStyles.quiet}>
+            {memberLabel}
+            {pack.useCount > 0
+              ? ` · Used by ${formatCompactNumber(pack.useCount)} ${pack.useCount === 1 ? 'person' : 'people'}`
+              : ''}
+          </Text>
+        </View>
+      </PressableScale>
+      {footer && <View style={styles.footer}>{footer}</View>}
+    </View>
   );
 }
 
-/**
- * Skeleton placeholder matching StarterPackCard layout.
- */
 export function StarterPackCardSkeleton() {
+  const rowStyles = useRowStyles();
   return (
-    <Card border="hairline" radius="radius-12" style={styles.outer} appearance="outline">
-      {/* Skeleton avatar row */}
-      <View style={styles.skeletonAvatarRow}>
-        {Array.from({ length: 6 }).map((_, i) => (
-          <View
-            key={i}
-            className="bg-input"
-            style={[styles.skeletonCircle, { marginLeft: i > 0 ? -8 : 0, zIndex: 6 - i }]}
-          />
-        ))}
+    <Skeleton.Region testID="starter-pack-skeleton" style={[styles.row, rowStyles.separator]}>
+      <Skeleton.Circle size={PACK_AVATAR_SIZE} />
+      <View style={styles.skeletonDetails}>
+        <Skeleton.Box width="65%" height={16} borderRadius={4} />
+        <Skeleton.Box width="45%" height={12} borderRadius={4} />
+        <Skeleton.Box width="80%" height={14} borderRadius={4} />
+        <Skeleton.Box width={90} height={12} borderRadius={4} />
       </View>
-      <Skeleton.Row style={{ gap: 12 }}>
-        <Skeleton.Col style={{ gap: 6 }}>
-          <Skeleton.Text style={{ width: 160, fontSize: 16 }} />
-          <Skeleton.Text style={{ width: 120, fontSize: 14 }} />
-        </Skeleton.Col>
-      </Skeleton.Row>
-      <Skeleton.Text style={{ width: '70%' as unknown as number, fontSize: 14 }} />
-    </Card>
+    </Skeleton.Region>
   );
 }
 
 const styles = StyleSheet.create({
-  pressable: {
-    width: '100%',
-  },
-  outer: {
-    width: '100%',
-    padding: 16,
-    gap: 10,
-  },
-  // The pack mark keeps its rounded-square tile; `IconCircle` supplies the
-  // primary tint pair, this only its geometry.
-  iconBubble: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-  },
-  titleContainer: {
-    flex: 1,
-    gap: 2,
-  },
-  title: {
-    lineHeight: 20,
-  },
-  byline: {
-    lineHeight: 18,
-  },
-  statLine: {
-    lineHeight: 24,
-  },
-  // Skeleton styles
-  skeletonAvatarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-  },
-  skeletonCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-  },
+  row: { width: '100%', padding: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  title: { fontSize: 16, lineHeight: 20 },
+  details: { flex: 1, minWidth: 0, gap: 4 },
+  skeletonDetails: { flex: 1, minWidth: 0, gap: 7 },
+  footer: { paddingStart: 64, paddingEnd: 12, paddingBottom: 12 },
 });

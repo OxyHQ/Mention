@@ -1,4 +1,6 @@
 import { respondWithApiError, warnOnFailure } from '../../utils/error';
+import { requireMentionScheduling } from '../../services/accounts/mentionPlusFeatures';
+import { assertPostVideoLimits } from '../../services/posts/access/postVideoLimits';
 import { parseCommerceReferences } from '../../utils/commerceReferences';
 import { sanitizeHomiioCase } from '@mention/shared-types/homiio';
 import { sanitizeVibbrEvent } from '@mention/shared-types/vibbr';
@@ -101,6 +103,25 @@ export const createPost = async (req: AuthRequest, res: Response) => {
       publishAsOxyUserId,
       communityOxyUserId,
     } = req.body;
+
+    let postStatus: 'draft' | 'published' | 'scheduled' = 'published';
+    let scheduledForDate: Date | null = null;
+    if (scheduledFor) {
+      const parsed = new Date(scheduledFor);
+      if (Number.isNaN(parsed.getTime())) {
+        return res.status(400).json({ message: 'Invalid scheduled time' });
+      }
+      if (parsed.getTime() <= Date.now()) {
+        return res.status(400).json({ message: 'Scheduled time must be in the future' });
+      }
+      await requireMentionScheduling(req);
+      postStatus = 'scheduled';
+      scheduledForDate = parsed;
+    } else if (incomingStatus === 'draft') {
+      postStatus = 'draft';
+    } else if (incomingStatus === 'scheduled') {
+      return res.status(400).json({ message: 'scheduledFor is required when scheduling a post' });
+    }
 
     const publicationPolicy = await requesterPublicationPolicy(safetyRequesterFor(req));
 
@@ -293,6 +314,7 @@ export const createPost = async (req: AuthRequest, res: Response) => {
       if (!postContent.media) postContent.media = [];
       postContent.media.push({ id: video, type: 'video' });
     }
+    if (postStatus !== 'draft') await assertPostVideoLimits(req, [postContent]);
 
     // Create poll separately if provided and add pollId to content
     let pollId = null;
@@ -438,25 +460,6 @@ export const createPost = async (req: AuthRequest, res: Response) => {
       postContent.attachments = computedAttachments;
     } else {
       delete postContent.attachments;
-    }
-
-    let postStatus: 'draft' | 'published' | 'scheduled' = 'published';
-    let scheduledForDate: Date | null = null;
-
-    if (scheduledFor) {
-      const parsed = new Date(scheduledFor);
-      if (Number.isNaN(parsed.getTime())) {
-        return res.status(400).json({ message: 'Invalid scheduled time' });
-      }
-      if (parsed.getTime() <= Date.now()) {
-        return res.status(400).json({ message: 'Scheduled time must be in the future' });
-      }
-      postStatus = 'scheduled';
-      scheduledForDate = parsed;
-    } else if (incomingStatus === 'draft') {
-      postStatus = 'draft';
-    } else if (incomingStatus === 'scheduled') {
-      return res.status(400).json({ message: 'scheduledFor is required when scheduling a post' });
     }
 
     const postMetadata = buildPostMetadata(req.body.metadata);

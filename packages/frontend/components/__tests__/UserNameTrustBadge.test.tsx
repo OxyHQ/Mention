@@ -4,20 +4,20 @@ import TestRenderer, { act } from 'react-test-renderer';
 import UserName from '../UserName';
 
 /**
- * The trust badge beside a name: nothing at level 0, Bloom's mark at 1..4, and
+ * The trust badge beside a name: nothing at level 0, the shared seal at 1..100, and
  * INERT unless the caller opted in with a handler (only the profile page does),
  * so a feed row's tap is never swallowed. The mark is a host element here so each
- * assertion reads what the component handed Bloom, not Bloom's own drawing.
+ * assertion reads what the identity row passed to the badge.
  */
 
 jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { text: '#000' } }) }));
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
 jest.mock('expo-clipboard', () => ({}));
-jest.mock('@/components/AccountBadge', () => ({ AccountBadge: () => null }));
-jest.mock('@oxy.so/bloom/trust-badge', () => {
+jest.mock('@/components/AccountBadge', () => {
   const ReactActual = jest.requireActual<typeof import('react')>('react');
   return {
-    TrustBadge: (props: Record<string, unknown>) =>
+    AccountBadge: () => null,
+    AccountTrustBadge: (props: Record<string, unknown>) =>
       ReactActual.createElement('TrustBadgeMark', props),
   };
 });

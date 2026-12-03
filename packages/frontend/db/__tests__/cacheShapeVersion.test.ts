@@ -1,7 +1,8 @@
-import type { HydratedPost } from '@mention/shared-types';
 import { PostVisibility } from '@mention/shared-types/post';
 import { toFeedItem } from '../feedItem';
 import { SCHEMA_VERSION } from '../migrations';
+import { postToRow, rowToFeedItem } from '../schema';
+import type { PromotionPost } from '@/types/boost';
 
 /**
  * The local cache keeps most of a post as a serialized `FeedItem` in `raw_json`,
@@ -46,6 +47,7 @@ const PERSISTED_POST_KEYS = [
   'originalPost',
   'parentPostId',
   'permissions',
+  'promotionBalance',
   'quotedPost',
   'quotedPostUnavailable',
   'quotedPostUrls',
@@ -56,9 +58,9 @@ const PERSISTED_POST_KEYS = [
 ] as const;
 
 /** The version that must ship with the key set above. */
-const VERSION_FOR_THESE_KEYS = 18;
+const VERSION_FOR_THESE_KEYS = 19;
 
-function makeFullyPopulatedPost(): HydratedPost {
+function makeFullyPopulatedPost(): PromotionPost {
   return {
     id: 'post-1',
     content: { text: 'body' },
@@ -133,6 +135,7 @@ function makeFullyPopulatedPost(): HydratedPost {
     quotedPostUnavailable: true,
     quotedPostUrls: ['https://mastodon.example/@user1/2'],
     repost: null,
+    promotionBalance: { currency: 'EUR', amount: 0 },
   };
 }
 
@@ -148,5 +151,13 @@ describe('persisted post shape is pinned to the cache schema version', () => {
 
   it('ships the schema version that matches that key set', () => {
     expect(SCHEMA_VERSION).toBe(VERSION_FOR_THESE_KEYS);
+  });
+
+  it('round-trips an available balance and clears it on a fresh response without one', () => {
+    const post = makeFullyPopulatedPost();
+    const restore = (value: PromotionPost) => rowToFeedItem(postToRow(toFeedItem(value)));
+
+    expect(restore(post)?.promotionBalance).toEqual({ currency: 'EUR', amount: 0 });
+    expect(restore({ ...post, promotionBalance: undefined })?.promotionBalance).toBeUndefined();
   });
 });

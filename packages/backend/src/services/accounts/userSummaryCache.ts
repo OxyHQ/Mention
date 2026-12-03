@@ -84,6 +84,8 @@ const SUMMARY_TTL_SECONDS = config.cache.userSummaryTtlSeconds;
 export interface CachedUserSummary {
   user: PostUser;
   followerCount?: number;
+  /** How many accounts this one follows, as Oxy's `_count` reports it. Insights only. */
+  followingCount?: number;
   /**
    * The bounded starter-pack CURATION score for this account — how strongly OTHER
    * people curated them into starter packs that newcomers actually used (see

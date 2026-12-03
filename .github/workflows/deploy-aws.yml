@@ -151,7 +151,7 @@ jobs:
 
       - name: Configure AWS credentials
         if: steps.current_build.outputs.current == 'true'
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
         with:
           role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
           aws-region: ${{ env.AWS_REGION }}
@@ -347,6 +347,8 @@ jobs:
              "MENTION_WEB_ALIAS_ORIGINS":"https://mention.earth",
              "FEDERATION_DOMAIN":"mention.earth",
              "ACTOR_DOMAIN":"mention.earth",
+             "FEDERATION_MOVED_TO_DOMAIN":"mention.org",
+             "FEDERATION_MOVED_TO_ACCOUNTS":"all",
              "CLOUDFLARE_ZONE_ID":"ddc06f6e288850f424a6c06d24fbd605",
              "MOVE_APPLICATION_ID":"4bac8f1baed68fd02d65d592",
              "MENTION_OXY_FOREGROUND_CATALOG_BINDING":"{\"registrationId\":\"01a16014-f77e-7013-b414-50deb9b61c60\",\"version\":\"1.1.0\",\"digest\":\"8cb3806c6caaade2f2b7b11d7a057907eb9a0d957f75334b8cb55f5d2c7bb658\"}"}
@@ -371,6 +373,7 @@ jobs:
             APPLE_TEAM_ID
             ANDROID_APP_SIGNING_SHA256
             FEDERATION_FOLLOW_SYNC_OVERRIDE
+            MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS
           OPTIONAL_ENV_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           OPTIONAL_ENV_ANDROID_APP_SIGNING_SHA256: ${{ vars.ANDROID_APP_SIGNING_SHA256 }}
           OPTIONAL_ENV_INSTAGRAM_GRAPH_ENABLED: ${{ vars.INSTAGRAM_GRAPH_ENABLED }}
@@ -379,6 +382,7 @@ jobs:
           OPTIONAL_ENV_FEDERATED_MEDIA_DELETE_ENABLED: ${{ vars.FEDERATED_MEDIA_DELETE_ENABLED }}
           OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS: ${{ vars.FEED_ENGAGEMENT_RANKS }}
           OPTIONAL_ENV_FEDERATION_FOLLOW_SYNC_OVERRIDE: ${{ vars.FEDERATION_FOLLOW_SYNC_OVERRIDE }}
+          OPTIONAL_ENV_MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS: ${{ vars.MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS }}
           OPTIONAL_ENV_EDGE_CACHE_PURGE_ENABLED: ${{ vars.EDGE_CACHE_PURGE_ENABLED }}
           # BEHAVIOUR SWITCHES, each from the repository variable of the same
           # name and ALWAYS rendered: validated when set, the code default when
@@ -388,6 +392,8 @@ jobs:
           # needs before it is turned on). A switch the running image does not
           # read yet is inert.
           SWITCH_TASK_ENV: >-
+            BOOST_ENABLED
+            BOOST_LABEL_ENABLED
             FEDERATION_DISCOVERY_ADMISSION
             FEDERATION_FOLLOWED_POLL_BACKOFF
             FEDERATION_INBOUND_GATE
@@ -406,6 +412,10 @@ jobs:
             QUALITY_SIGNALS
             QUALITY_FEEDBACK
             QUEUE_ADMISSION_MODE
+            MENTION_INSIGHTS_PLUS_REQUIRED
+            MENTION_GOLD_REPUTATION_CHECK_ENABLED
+          SWITCH_ENV_BOOST_ENABLED: ${{ vars.BOOST_ENABLED }}
+          SWITCH_ENV_BOOST_LABEL_ENABLED: ${{ vars.BOOST_LABEL_ENABLED }}
           SWITCH_ENV_FEDERATION_DISCOVERY_ADMISSION: ${{ vars.FEDERATION_DISCOVERY_ADMISSION }}
           SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF: ${{ vars.FEDERATION_FOLLOWED_POLL_BACKOFF }}
           SWITCH_ENV_FEDERATION_INBOUND_GATE: ${{ vars.FEDERATION_INBOUND_GATE }}
@@ -424,6 +434,8 @@ jobs:
           SWITCH_ENV_QUALITY_SIGNALS: ${{ vars.QUALITY_SIGNALS }}
           SWITCH_ENV_QUALITY_FEEDBACK: ${{ vars.QUALITY_FEEDBACK }}
           SWITCH_ENV_QUEUE_ADMISSION_MODE: ${{ vars.QUEUE_ADMISSION_MODE }}
+          SWITCH_ENV_MENTION_INSIGHTS_PLUS_REQUIRED: ${{ vars.MENTION_INSIGHTS_PLUS_REQUIRED }}
+          SWITCH_ENV_MENTION_GOLD_REPUTATION_CHECK_ENABLED: ${{ vars.MENTION_GOLD_REPUTATION_CHECK_ENABLED }}
           # A standing absence assertion: every revision is derived from the
           # live one, so merely stopping the GitHub-to-SSM sync would otherwise
           # keep injecting this retired provider credential forever.

@@ -395,16 +395,12 @@ export class TrendingService {
   ): Promise<TrendingAnswer> {
     const redis = getRedisClient();
     const db = getDb();
-    // `trend_batches` carries the latest timestamp and summary in one row.
-    const [latestBatch] = await db
-      .select()
+    const latestBatch = db
+      .select({ calculatedAt: trendBatches.calculatedAt, summary: trendBatches.summary })
       .from(trendBatches)
       .orderBy(desc(trendBatches.calculatedAt))
-      .limit(1);
-
-    if (!latestBatch) return { trending: [], summary: '' };
-
-    this.observeBatchAge(latestBatch.calculatedAt);
+      .limit(1)
+      .as('batch');
 
     /**
      * `(score desc, rank asc)` is already a strict total order HERE and needs no
@@ -420,7 +416,7 @@ export class TrendingService {
      * Overfetch before applying the audience membership below, so foreign terms
      * near the top of the global batch do not crowd out lower-ranked matches.
      */
-    const rows = await db
+    const topTrends = db
       .select()
       .from(trending)
       .where(
@@ -430,9 +426,23 @@ export class TrendingService {
         ),
       )
       .orderBy(desc(trending.score), asc(trending.rank))
-      .limit(limit * LANGUAGE_OVERFETCH);
+      .limit(limit * LANGUAGE_OVERFETCH)
+      .as('trend');
 
-    const selected = selectForAudience(rows.map(serializeTrend), languages, region)
+    // Keep an empty published batch and its attribution token, including when
+    // the requested type has no rows. Both reads see the same published snapshot.
+    const rows = await db
+      .select()
+      .from(latestBatch)
+      .leftJoinLateral(topTrends, sql`true`)
+      .orderBy(desc(topTrends.score), asc(topTrends.rank));
+
+    const batch = rows[0]?.batch;
+    if (!batch) return { trending: [], summary: '' };
+
+    this.observeBatchAge(batch.calculatedAt);
+    const candidates = rows.flatMap(({ trend }) => (trend ? [serializeTrend(trend)] : []));
+    const selected = selectForAudience(candidates, languages, region)
       .slice(0, limit)
       .map((trend) => {
         const localized = languages
@@ -477,8 +487,8 @@ export class TrendingService {
 
     const result = {
       trending: shown,
-      summary: latestBatch.summary,
-      recId: mintTrendRecId(latestBatch.calculatedAt),
+      summary: batch.summary,
+      recId: mintTrendRecId(batch.calculatedAt),
     };
 
     if (shown.length > 0) {

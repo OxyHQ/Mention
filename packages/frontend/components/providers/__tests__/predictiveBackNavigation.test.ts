@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 const frontendRoot = resolve(__dirname, '../../..');
 const repositoryRoot = resolve(frontendRoot, '../..');
 const appRoot = join(frontendRoot, 'app');
-const authRouterPath = resolve(__dirname, '../AuthRouter.tsx');
+const authRouterPath = resolve(__dirname, '../AuthRouter.bloom');
 
 function walk(directory: string): string[] {
   return readdirSync(directory).flatMap((entry) => {

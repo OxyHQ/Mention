@@ -3,6 +3,7 @@ import {
   withManagedDeploymentEnvironment,
   mcpDeploymentIdentity,
 } from '@mention/shared-types/deployment';
+import { MtnConfig as defaults } from '@mention/shared-types/mtn';
 import * as z from 'zod';
 import { MAX_POST_TEXT_LENGTH } from '@mention/shared-types/post';
 import { MENTION_SERVICE_APPLICATION_ID } from '@oxy.so/mention-contracts';
@@ -754,6 +755,17 @@ const environmentSchema = z
       emptyAsUndefined,
       httpOrigin.default('https://mcp.mention.earth'),
     ),
+    MENTION_INSIGHTS_PLUS_REQUIRED: booleanFromEnv(false),
+    BOOST_ENABLED: booleanFromEnv(false),
+    BOOST_LABEL_ENABLED: booleanFromEnv(false),
+    MENTION_GOLD_REPUTATION_CHECK_ENABLED: booleanFromEnv(false),
+    MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS: z.preprocess(
+      emptyAsUndefined,
+      z
+        .string()
+        .regex(/^[A-Za-z0-9_-]+(?:,[A-Za-z0-9_-]+)*$/)
+        .optional(),
+    ),
     /**
      * The former MCP token-signing secret. Nothing signs with it since the
      * Mention-issued MCP tokens were retired (2026-10-02); it stays only as the
@@ -1347,9 +1359,23 @@ export function getMediaHmacRoot(source: EnvironmentSource = process.env): strin
   return z.object({ MENTION_PRIVATE_KEY: optionalString() }).parse(source).MENTION_PRIVATE_KEY;
 }
 
+export const MtnConfig = {
+  ...defaults,
+  promotion: Object.freeze({
+    ...defaults.promotion,
+    enabled: environment.BOOST_ENABLED,
+    labelEnabled: environment.BOOST_ENABLED && environment.BOOST_LABEL_ENABLED,
+  }),
+};
+
 export const config = {
   deployment: readManagedDeployment(process.env),
   deploymentMcp: mcpDeploymentIdentity(process.env),
+  goldReputationCheckEnabled: environment.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
+  insights: {
+    plusRequired: environment.MENTION_INSIGHTS_PLUS_REQUIRED,
+    officialAccountIds: new Set(environment.MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS?.split(',')),
+  },
   runtime: {
     processRole: environment.MENTION_PROCESS_ROLE,
     nodeEnv: environment.NODE_ENV,

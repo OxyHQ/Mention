@@ -2,7 +2,7 @@ import { useCommerceStorefront } from '@/hooks/useCommerceStorefront';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
-import { useRouter, Redirect } from '@/lib/navigation/router';
+import { useRouter, Redirect, type Href } from '@/lib/navigation/router';
 import { useQuery } from '@tanstack/react-query';
 import { useSurfaceFill } from '@oxy.so/bloom/styles';
 import { useTheme } from '@oxy.so/bloom/theme';
@@ -11,7 +11,6 @@ import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiSettings3Line } from '@oxy.so/bloom/icons/RiSettings3Line';
-import { RiUpload2Line } from '@oxy.so/bloom/icons/RiUpload2Line';
 import { useTranslation } from 'react-i18next';
 import { useAuth, useFollow } from '@oxy.so/services/ui/client';
 import { FollowButton as OxyFollowButton } from '@/components/FollowButton';
@@ -28,6 +27,7 @@ import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import { DropdownMenuItem } from '@oxy.so/bloom/dropdown-menu';
 import { SEO } from '@/components/SEO';
 import { useProfileSEOPolicy } from '@/hooks/useProfileSEOPolicy';
+import { useReportProfileVisit } from '@/hooks/useReportProfileVisit';
 import { WEB_BASE_URL } from '@/config';
 import { galleryProfilePermalink } from '@/utils/gallerySharePermalink';
 import { shareLink } from '@/utils/shareLink';
@@ -54,7 +54,7 @@ import {
   type LaneTabInput,
   type ProfileTab,
 } from './Profile';
-import { SuggestedUsers } from './suggestions/SuggestedUsers';
+import { SuggestedUsers } from './suggestions/LazySuggestedUsers';
 import { trustScoreOf } from '@/utils/trustScore';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
@@ -119,6 +119,11 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
   // The tab row pins over the scrolling channel feed, so it paints the colour
   // of the column it is in rather than naming `card`.
   const surfaceFill = useSurfaceFill();
+  // One anonymous visit per opened channel page, only with analytics consent (#2371).
+  useReportProfileVisit(profileData?.id, {
+    isOwnProfile: false,
+    isFederated: profileData?.isFederated === true,
+  });
 
   const seoPolicy = useProfileSEOPolicy(
     profileData?.privacy?.profileVisibility,
@@ -241,7 +246,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
     (key: string) => {
       const index = profileTabIndex(tabDescriptors, key);
       if (index === activeTab) {
-        chrome.scrollToContent(chrome.contentHeight);
+        chrome.scrollToTabs();
       } else {
         onTabPress(index);
       }
@@ -256,9 +261,10 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
   // jumps to `posts` rather than to a tab that is not there.
   const handleRepliesPress = handlePostsPress;
 
+  const shareUrl = webUrl(`/c/${handle}`);
+  const aboutHref: Href = `/c/${handle}/about`;
   const handleShare = useCallback(async () => {
     if (!profileData) return;
-    const shareUrl = webUrl(`/c/${handle}`);
     const shareMessage = t('profile.share.message', {
       name: profileData.design.displayName,
       defaultValue: `Check out ${profileData.design.displayName}'s profile on Mention!`,
@@ -273,34 +279,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
       copiedToast: t('widgetMenu.linkCopied'),
       errorToast: t('widgetMenu.shareFailed'),
     });
-  }, [profileData, handle, t]);
-
-  // Operators only, and first: these are the actions about RUNNING this account
-  // rather than about the viewer's relationship to it. Everyone else never sees
-  // a row that would refuse them.
-  //
-  // Insights leads because reading how the channel is doing is the frequent
-  // visit and changing how it is configured is the rare one. It is the channel's
-  // answer to the [Analytics] button a person gets on their own profile header —
-  // a channel has no such header, because it is never anybody's "own profile":
-  // no session's subject can be a channel, so the menu is where its operators'
-  // actions live.
-  const leadingItems = operatesThisChannel ? (
-    <>
-      <DropdownMenuItem
-        leading={<RiBarChartBoxLine width={22} height={22} fill={colors.text} />}
-        onPress={() => router.push(`/c/${handle}/insights`)}
-      >
-        {t('insights.title', { defaultValue: 'Insights' })}
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        leading={<RiSettings3Line width={22} height={22} fill={colors.text} />}
-        onPress={() => router.push(`/c/${handle}/settings`)}
-      >
-        {t('channels.settings.title', { defaultValue: 'Channel settings' })}
-      </DropdownMenuItem>
-    </>
-  ) : undefined;
+  }, [profileData, shareUrl, t]);
 
   // `viewerOperatesAccount`, never `isOwnProfile: false` as this read before.
   // That literal was true of the LOGIN identity — a channel can never be signed
@@ -318,6 +297,24 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
 
   const identity = useMemo(() => {
     if (!profileData) return null;
+    // Channel management is only available to operators.
+    const leadingItems = operatesThisChannel ? (
+      <>
+        <DropdownMenuItem
+          leading={<RiBarChartBoxLine width={22} height={22} fill={colors.text} />}
+          onPress={() => router.push(`/c/${handle}/insights`)}
+        >
+          {t('insights.title', { defaultValue: 'Insights' })}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          leading={<RiSettings3Line width={22} height={22} fill={colors.text} />}
+          onPress={() => router.push(`/c/${handle}/settings`)}
+        >
+          {t('channels.settings.title', { defaultValue: 'Channel settings' })}
+        </DropdownMenuItem>
+      </>
+    ) : undefined;
+
     return (
       <>
         {toElement(
@@ -346,12 +343,42 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
               isFollowing: profileData.isFollowing,
               username: profileData.username,
               FollowButtonComponent: OxyFollowButton,
+              moreAction: ProfileMoreMenu({
+                children: Embed(
+                  <Button
+                    appearance="subtle"
+                    iconOnly
+                    leadingIcon={RiMoreFill}
+                    accessibilityLabel={t('profile.actions.more', {
+                      handle,
+                      defaultValue: 'More options for @{{handle}}',
+                    })}
+                  />,
+                ),
+                profileData,
+                viewerOperatesAccount: operatesThisChannel,
+                leadingItems,
+                onShare: handleShare,
+                shareUrl,
+                aboutHref,
+              }),
             }),
           )}
         </View>
       </>
     );
-  }, [profileData, isPrivate]);
+  }, [
+    profileData,
+    isPrivate,
+    t,
+    handle,
+    operatesThisChannel,
+    colors.text,
+    router,
+    handleShare,
+    shareUrl,
+    aboutHref,
+  ]);
 
   const summary = useMemo(() => {
     if (!profileData) return null;
@@ -361,16 +388,20 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
           profileData={profileData}
           isOwnProfile={false}
           isPrivate={isPrivate}
-          followingCount={rawFollowingCount ?? 0}
-          followerCount={rawFollowerCount ?? 0}
+          followingCount={
+            profileData.isFederated ? profileData.followingCount : (rawFollowingCount ?? 0)
+          }
+          followerCount={
+            profileData.isFederated ? profileData.followersCount : (rawFollowerCount ?? 0)
+          }
           profileHandle={handle}
           identity={identity}
-          showReplies={false}
+          canOpenReplies={false}
           // The channel's OWN about page. `/@<handle>/about` renders
           // fine for a channel, which is exactly why this was wrong
           // and silent: it is the person family's route, and an
           // account should never be sat on a URL it does not own.
-          aboutHref={`/c/${handle}/about`}
+          aboutHref={aboutHref}
           // STILL the person family, and deliberately so pending a
           // decision. These two are not a second `about`: both render
           // `connections.tsx`, whose tab strip navigates with a
@@ -385,13 +416,11 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
           onPostsPress={handlePostsPress}
           onRepostsPress={handleRepostsPress}
           onRepliesPress={handleRepliesPress}
-          onLayout={chrome.setContentHeight}
         />
         <SuggestedUsers visible={justFollowed} sourceUserId={profileData.id} />
       </View>
     );
   }, [
-    chrome.setContentHeight,
     justFollowed,
     handle,
     handleRepostsPress,
@@ -460,36 +489,6 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
               })
         }
       />
-      <Button
-        appearance="subtle"
-        tone="neutral"
-        iconOnly
-        leadingIcon={RiUpload2Line}
-        onPress={handleShare}
-        accessibilityLabel={t('profile.actions.share', {
-          handle,
-          defaultValue: "Share @{{handle}}'s profile",
-        })}
-      />
-      {toElement(
-        ProfileMoreMenu({
-          children: Embed(
-            <Button
-              appearance="subtle"
-              tone="neutral"
-              iconOnly
-              leadingIcon={RiMoreFill}
-              accessibilityLabel={t('profile.actions.more', {
-                handle,
-                defaultValue: 'More options for @{{handle}}',
-              })}
-            />,
-          ),
-          profileData,
-          viewerOperatesAccount: operatesThisChannel,
-          leadingItems,
-        }),
-      )}
     </>
   );
 

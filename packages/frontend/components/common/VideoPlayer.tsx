@@ -39,6 +39,10 @@ interface VideoPlayerProps {
   controlsLayout?: 'default' | 'watch';
   /** Begins a persistent Watch session after the video actually plays. */
   onPlaybackStart?: () => void;
+  playbackObserver?: {
+    render: (player: ExpoVideoPlayer) => React.ReactNode;
+    onSeek: () => void;
+  };
   /**
    * Played once if `src` fails to load — the original upload behind an adaptive
    * stream, so a ladder that turns out to be broken degrades to the file
@@ -148,7 +152,9 @@ const TIME_UPDATE_INTERVAL = 0.25;
  */
 function configurePlayer(
   target: ExpoVideoPlayer,
-  settings: Partial<Pick<ExpoVideoPlayer, 'loop' | 'muted' | 'timeUpdateEventInterval'>>,
+  settings: Partial<
+    Pick<ExpoVideoPlayer, 'loop' | 'muted' | 'timeUpdateEventInterval' | 'currentTime'>
+  >,
 ): void {
   Object.assign(target, settings);
 }
@@ -187,6 +193,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   src,
   controlsLayout = 'default',
   onPlaybackStart,
+  playbackObserver,
   fallbackSrc,
   concealed = false,
   style,
@@ -230,6 +237,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const [showControls, setShowControls] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
+  const [bufferedTime, setBufferedTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [isSeeking, setIsSeeking] = useState(false);
   // First-frame latch: once the video has rendered a frame we drop the poster
@@ -260,6 +268,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setReportedRatio(null);
     setDuration(0);
     setCurrentTime(0);
+    setBufferedTime(0);
   }
 
   const handlePosterError = useCallback(() => setPosterFailed(true), []);
@@ -279,7 +288,6 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const videoViewRef = useRef<VideoViewHandle>(null);
   const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seekSettleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const progressBarRef = useRef<ViewInstance>(null);
 
   const [ownSource] = useState(() =>
     externalPlayer || needsJsHlsDecoder(src) ? null : videoSourceFor(src),
@@ -355,13 +363,16 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   });
 
-  useEventListener(player, 'timeUpdate', ({ currentTime: time }) => {
-    if (tracksTime && !isSeeking) {
+  useEventListener(player, 'timeUpdate', ({ currentTime: time, bufferedPosition }) => {
+    if (!tracksTime) return;
+    setBufferedTime(Number.isFinite(bufferedPosition) ? Math.max(0, bufferedPosition) : 0);
+    if (!isSeeking && Number.isFinite(time)) {
       setCurrentTime(time);
     }
   });
 
   const handleSourceError = useCallback(() => {
+    setBufferedTime(0);
     if (fallbackSrc && !usedFallback) setSrcState({ src, fallbackFor: src });
     else
       setSrcState((previous) =>
@@ -375,7 +386,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       return;
     }
     if (status !== 'readyToPlay') return;
-    if (player.duration > 0) {
+    if (Number.isFinite(player.duration) && player.duration > 0) {
       setDuration(player.duration);
     }
     reportAspectRatio(player.videoTrack?.size?.width, player.videoTrack?.size?.height);
@@ -392,7 +403,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   });
 
   useEventListener(player, 'sourceLoad', ({ duration: loadedDuration, availableVideoTracks }) => {
-    if (loadedDuration > 0) {
+    if (Number.isFinite(loadedDuration) && loadedDuration > 0) {
       setDuration(loadedDuration);
     }
     const track = availableVideoTracks?.find((t) => t.size?.width > 0 && t.size?.height > 0);
@@ -474,38 +485,32 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     scheduleHideControls();
   }, [scheduleHideControls]);
 
-  const handleProgressBarPress = useCallback(
-    (event: GestureResponderEvent) => {
-      if (duration <= 0) return;
+  const handleScrub = useCallback(
+    (ratio: number) => {
+      const seekTime = ratio * duration;
+      if (duration <= 0 || !Number.isFinite(seekTime)) return;
 
-      progressBarRef.current?.measure((_x, _y, width, _height, _pageX, _pageY) => {
-        if (!width || width <= 0) return;
+      playbackObserver?.onSeek();
+      configurePlayer(player, { currentTime: seekTime });
+      setCurrentTime(seekTime);
+      setIsSeeking(true);
 
-        const locationX = event.nativeEvent.locationX;
-        const ratio = Math.max(0, Math.min(1, locationX / width));
-        const seekTime = ratio * duration;
-
-        setIsSeeking(true);
-        setCurrentTime(seekTime);
-        player.currentTime = seekTime;
-
-        // Small delay to let the seek settle
-        if (seekSettleTimer.current) clearTimeout(seekSettleTimer.current);
-        seekSettleTimer.current = setTimeout(() => {
-          seekSettleTimer.current = null;
-          setIsSeeking(false);
-        }, 300);
-      });
-
+      if (seekSettleTimer.current) clearTimeout(seekSettleTimer.current);
+      seekSettleTimer.current = setTimeout(() => {
+        seekSettleTimer.current = null;
+        setIsSeeking(false);
+      }, 300);
       scheduleHideControls();
     },
-    [player, duration, scheduleHideControls],
+    [player, duration, playbackObserver, scheduleHideControls],
   );
 
   const skip = (seconds: number) => {
     if (duration <= 0) return;
     const next = Math.max(0, Math.min(duration, player.currentTime + seconds));
-    player.currentTime = next;
+    if (!Number.isFinite(next)) return;
+    playbackObserver?.onSeek();
+    configurePlayer(player, { currentTime: next });
     setCurrentTime(next);
     scheduleHideControls();
   };
@@ -547,6 +552,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   return (
     <View ref={containerRef} style={[styles.container, style]}>
+      {playbackObserver?.render(player)}
       {flightHostId === undefined ? (
         <PlaybackVideoView
           ref={videoViewRef}
@@ -637,12 +643,12 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
                 isPlaying={isPlaying}
                 isMuted={isMuted}
                 currentTime={currentTime}
+                bufferedTime={bufferedTime}
                 duration={duration}
-                progressBarRef={progressBarRef}
                 onPlayPause={handlePlayPause}
                 onMuteToggle={handleMuteToggle}
                 onFullscreen={handleFullscreen}
-                onScrub={handleProgressBarPress}
+                onScrub={handleScrub}
                 onSkip={skip}
                 onInteraction={scheduleHideControls}
               />
@@ -704,12 +710,12 @@ interface VideoControlsProps {
   isPlaying: boolean;
   isMuted: boolean;
   currentTime: number;
+  bufferedTime: number;
   duration: number;
-  progressBarRef: React.RefObject<ViewInstance | null>;
   onPlayPause: () => void;
   onMuteToggle: () => void;
   onFullscreen: () => void;
-  onScrub: (event: GestureResponderEvent) => void;
+  onScrub: (ratio: number) => void;
   onSkip: (seconds: number) => void;
   onInteraction: () => void;
 }
@@ -720,8 +726,8 @@ function VideoControls({
   isPlaying,
   isMuted,
   currentTime,
+  bufferedTime,
   duration,
-  progressBarRef,
   onPlayPause,
   onMuteToggle,
   onFullscreen,
@@ -732,10 +738,24 @@ function VideoControls({
   const { t } = useTranslation();
   const MuteIcon = isMuted ? RiVolumeMuteLine : RiVolumeUpLine;
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
+  const bufferedProgress = duration > 0 ? Math.min(1, bufferedTime / duration) : 0;
+  const trackWidth = useRef(0);
+
+  const scrub = (event: GestureResponderEvent) => {
+    // On web, locationX is relative to the responder only during dispatch.
+    const { locationX } = event.nativeEvent;
+    if (
+      !Number.isFinite(locationX) ||
+      !Number.isFinite(trackWidth.current) ||
+      trackWidth.current <= 0
+    ) {
+      return;
+    }
+    onScrub(Math.max(0, Math.min(1, locationX / trackWidth.current)));
+  };
 
   const timeline = (
-    <Pressable
-      ref={progressBarRef}
+    <View
       accessibilityRole="adjustable"
       accessibilityLabel={t('videos.playbackPosition', { defaultValue: 'Playback position' })}
       accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(currentTime) }}
@@ -744,14 +764,24 @@ function VideoControls({
         if (event.nativeEvent.actionName === 'increment') onSkip(10);
         if (event.nativeEvent.actionName === 'decrement') onSkip(-10);
       }}
-      style={watch ? styles.watchTimeline : styles.progressBarContainer}
-      onPress={onScrub}
+      style={[watch ? styles.watchTimeline : styles.progressBarContainer, styles.timelineGesture]}
+      onLayout={(event) => {
+        trackWidth.current = event.nativeEvent.layout.width;
+      }}
+      onStartShouldSetResponder={() => true}
+      onResponderGrant={scrub}
+      onResponderMove={scrub}
+      onResponderRelease={scrub}
     >
       <View pointerEvents="none" style={styles.progressBarTrack}>
+        <View
+          testID="video-buffered-progress"
+          style={[styles.progressBarBuffer, { width: `${bufferedProgress * 100}%` }]}
+        />
         <View style={[styles.progressBarFill, { width: `${progress * 100}%` }]} />
         <View style={[styles.progressBarThumb, { left: `${progress * 100}%` }]} />
       </View>
-    </Pressable>
+    </View>
   );
 
   return (
@@ -929,6 +959,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginHorizontal: 7,
   },
+  timelineGesture: Platform.select({ web: { touchAction: 'none' } as ViewStyle, default: {} }),
   watchUtilities: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -959,6 +990,14 @@ const styles = StyleSheet.create({
   progressBarFill: {
     height: '100%',
     backgroundColor: 'white',
+    borderRadius: 1.5,
+  },
+  progressBarBuffer: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.36)',
     borderRadius: 1.5,
   },
   progressBarThumb: {

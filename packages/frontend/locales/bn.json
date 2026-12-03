@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।",
+    "feedProfiles": {
+      "title": "এই ফিডে কোনো প্রোফাইল নেই",
+      "body": "ফিডের নির্মাতা প্রোফাইল যোগ করলে এখানে দেখা যাবে।"
+    },
+    "feedTopics": {
+      "title": "এই ফিডে কোনো বিষয় নেই",
+      "body": "ফিডের নির্মাতা যে বিষয়গুলো যোগ করবেন, সেগুলো এখানে দেখা যাবে।"
+    },
+    "feedReviews": {
+      "title": "এখনও কোনো পর্যালোচনা নেই",
+      "body": "এই ফিডটি ব্যবহার করেছেন? কী কাজে লেগেছে, জানান।",
+      "failed": "পর্যালোচনাগুলো লোড করা যায়নি",
+      "write": "একটি পর্যালোচনা লিখুন"
+    },
+    "trending": {
+      "title": "এই সময়সীমায় কোনো আলোচিত বিষয় নেই",
+      "body": "অন্য সময়সীমা বেছে নিন বা পরে আবার দেখুন।",
+      "failed": "আলোচিত বিষয়গুলো লোড করা যায়নি"
+    },
+    "gifSearch": "অন্য কোনো শব্দ, প্রতিক্রিয়া বা বাক্যাংশ দিয়ে চেষ্টা করুন।",
+    "podcastSearch": "অনুষ্ঠানের নাম, উপস্থাপকের নাম বা ছোট কোনো শব্দ দিয়ে চেষ্টা করুন।",
+    "notesToRate": "কমিউনিটির পর্যালোচনার জন্য আরও নোট এলে আবার দেখুন।",
+    "notesRated": "আপনি যে নোটগুলো মূল্যায়ন করবেন, সেগুলো এখানে দেখা যাবে।",
+    "notesWritten": "পোস্ট থেকে জমা দেওয়া আপনার নোটগুলো এখানে দেখা যাবে।",
+    "accountsSearch": "অন্য নাম বা সঠিক ইউজারনেম দিয়ে চেষ্টা করুন।",
+    "noBlocked": "ব্লক করা অ্যাকাউন্টগুলো এখানে দেখা যাবে। এই তালিকা থেকেই আনব্লক করতে পারবেন।",
+    "noMuted": "মিউট করা অ্যাকাউন্টগুলো এখানে দেখা যাবে। এই তালিকা থেকেই আনমিউট করতে পারবেন।",
+    "shopSearch": "ছোট করে খুঁজুন বা দোকানের সব কিছু দেখতে ফিল্টার সরান।",
+    "shopProducts": "দোকান পণ্য যোগ করলে সেগুলো এখানে দেখা যাবে।",
+    "shopCollections": "দোকান সংগ্রহ প্রকাশ করলে সেগুলো এখানে দেখা যাবে।",
+    "shopShelf": "বিক্রেতা পণ্য যোগ করলে এই সংগ্রহে দেখা যাবে।",
+    "noReports": "পর্যালোচনার জন্য নতুন কনটেন্ট রিপোর্ট এখানে দেখা যাবে।"
+  },
   "plus": {
+    "settings": {
+      "cancel": "সাবস্ক্রিপশন বাতিল করুন",
+      "renews": "{{date}} তারিখে নবায়ন হবে",
+      "canceled": "বাতিলের সময় নির্ধারিত হয়েছে। Plus শেষ হবে {{date}} তারিখে।",
+      "status": "পেমেন্ট পরীক্ষা করুন।",
+      "noSubscription": "কোনো স্বতন্ত্র Plus সাবস্ক্রিপশন নেই।",
+      "loadFailed": "Plus সাবস্ক্রিপশন লোড করা যায়নি।",
+      "cancelFailed": "সাবস্ক্রিপশন বাতিল করা যায়নি। আবার চেষ্টা করুন।",
+      "withdraw": "এখানে চুক্তি থেকে প্রত্যাহার করুন",
+      "confirmWithdrawal": "প্রত্যাহার নিশ্চিত করুন",
+      "withdrawalReceived": "প্রত্যাহারের অনুরোধ পেয়েছি। প্রাপ্তিস্বীকারের জন্য আপনার ইমেইল দেখুন।",
+      "withdrawalFailed": "প্রত্যাহারের অনুরোধ পাঠানো যায়নি। আবার চেষ্টা করুন।",
+      "firstRenewal": "আজ সাবস্ক্রাইব করলে প্রথম নবায়ন: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -225,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "আমি Mention-কে এখনই Plus চালু করতে বলছি। আমি বুঝি যে ১৪ দিনের মধ্যে চুক্তি থেকে প্রত্যাহার করলে ইতিমধ্যে ব্যবহার করা দিনগুলোর জন্য আমাকে মূল্য দিতে হবে এবং ওই সময়ের মধ্যে পরিষেবাটি সম্পূর্ণ প্রদান করা হলে আমার প্রত্যাহারের অধিকার হারাব।",
+      "taxInclusiveSuffix": {
+        "month": "/ মাস, করসহ",
+        "year": "/ বছর, করসহ"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -304,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "Mention Plus দেখুন",
+    "benefitSchedule": "পোস্টের সময় নির্ধারণ করুন",
+    "benefitEdit": "২৪ ঘণ্টার মধ্যে পোস্ট সম্পাদনা করুন",
+    "freeBenefitEdit": "৩০ মিনিটের মধ্যে পোস্ট সম্পাদনা করুন",
+    "benefitVideo": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -351,6 +410,7 @@
     "draftPreviewEdit": "লেখা চালিয়ে যান",
     "draftPreviewThread": "এই থ্রেডের আরও {{count}}টির মধ্যে প্রথম পোস্ট",
     "schedule": {
+      "requiresPlus": "পোস্টের সময় নির্ধারণ করতে Mention Plus প্রয়োজন।",
       "a11y": "এই পোস্টের সময় নির্ধারণ করুন",
       "now": "এখন",
       "chipA11y": "{{time}}-এর জন্য নির্ধারিত। বদলাতে ট্যাপ করুন।",
@@ -608,6 +668,7 @@
       "title": "পোস্ট সম্পাদনা করুন",
       "loading": "পোস্ট লোড হচ্ছে...",
       "loadFailed": "পোস্ট লোড করা যায়নি",
+      "plusEditingNotice": "পোস্ট সম্পাদনা করছেন। পোস্ট তৈরির ২৪ ঘণ্টার মধ্যে পরিবর্তনগুলো সংরক্ষণ করুন।",
       "loadForEditFailed": "সম্পাদনার জন্য পোস্ট লোড করা যায়নি",
       "notFound": "পোস্ট পাওয়া যায়নি"
     },
@@ -664,6 +725,8 @@
     "expand": "সম্পূর্ণ সম্পাদক খুলুন"
   },
   "post": {
+    "loadFailed": "পোস্ট লোড করা যায়নি",
+    "notFound": "পোস্ট পাওয়া যায়নি",
     "restrictedNotice": "মডারেশন এই পোস্টটি সীমাবদ্ধ করেছে। অন্যরা এটি দেখতে পায় না।",
     "threadPosition": "থ্রেডের {{total}}টির মধ্যে {{index}} নম্বর পোস্ট",
     "viewConversation": "কথোপকথন দেখুন",
@@ -768,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "ত্রুটির বিবরণ কপি করুন",
+      "exhausted": "সমস্যাটি বারবার হচ্ছে। অ্যাপটি বন্ধ করে আবার খুলুন।",
       "title": "ওহো! কিছু একটা সমস্যা হয়েছে",
       "message": "অসুবিধার জন্য দুঃখিত। আবার চেষ্টা করুন।",
       "retry": "আবার চেষ্টা করুন"
@@ -883,9 +948,11 @@
     "processing": "প্রক্রিয়া করা হচ্ছে..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "সুনামের ভিত্তিতে যাচাইকৃত · Plus গ্রাহক"
+    },
     "editProfile": "প্রোফাইল সম্পাদনা",
     "followsYou": "আপনাকে ফলো করেন",
-    "movedTo": "এই অ্যাকাউন্টটি @{{handle}}-এ সরানো হয়েছে",
     "tabs": {
       "posts": "পোস্ট",
       "replies": "উত্তর",
@@ -975,8 +1042,9 @@
       "subscribe": "@{{handle}}-এর নতুন পোস্ট সম্পর্কে আমাকে জানান",
       "unsubscribe": "@{{handle}}-এর নতুন পোস্ট সম্পর্কে আমাকে জানানো বন্ধ করুন",
       "messageInAllo": "Allo-তে @{{handle}}-কে বার্তা পাঠান",
-      "openOnInstance": "@{{handle}}-কে তাদের নিজস্ব ইনস্ট্যান্সে খুলুন",
-      "share": "@{{handle}}-এর প্রোফাইল শেয়ার করুন",
+      "openOnInstance": "{{domain}}-এ দেখুন",
+      "share": "শেয়ার করুন…",
+      "copyLinkFailed": "লিঙ্ক কপি করা যায়নি",
       "more": "@{{handle}}-এর জন্য আরও অপশন",
       "askAlia": "@{{handle}} সম্পর্কে Alia-কে জিজ্ঞাসা করুন"
     },
@@ -989,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "এখনও কোনো ভিডিও নেই"
+        "title": "এখনও কোনো ভিডিও নেই",
+        "subtitle": "এই অ্যাকাউন্টের শেয়ার করা ভিডিও এখানে দেখা যাবে।"
       }
     },
     "bio": {
@@ -1001,10 +1070,12 @@
     "blockUser": "@{{username}}-কে ব্লক করুন",
     "blocked": "@{{username}}-কে ব্লক করা হয়েছে",
     "feeds": {
-      "empty": "এখনও কোনো ফিড নেই"
+      "empty": "এখনও কোনো ফিড নেই",
+      "emptyDescription": "এই অ্যাকাউন্টের প্রকাশিত ফিড এখানে দেখা যাবে।"
     },
     "lists": {
-      "empty": "এখনও কোনো তালিকা নেই"
+      "empty": "এখনও কোনো তালিকা নেই",
+      "emptyDescription": "এই অ্যাকাউন্টের তৈরি পাবলিক তালিকা এখানে দেখা যাবে।"
     },
     "moreOptions": "@{{username}}-এর জন্য অপশন",
     "muteFailed": "ব্যবহারকারীকে মিউট করা যায়নি",
@@ -1016,7 +1087,8 @@
     },
     "reportUser": "রিপোর্ট",
     "starterPacks": {
-      "empty": "এখনও কোনো স্টার্টার প্যাক নেই"
+      "empty": "এখনও কোনো স্টার্টার প্যাক নেই",
+      "emptyDescription": "এই অ্যাকাউন্টের শেয়ার করা স্টার্টার প্যাক এখানে দেখা যাবে।"
     },
     "signInRequired": "আপনার প্রোফাইল দেখতে সাইন ইন করুন",
     "signInRequiredDesc": "সাইন ইন করলে আপনার পোস্ট, উত্তর ও সংরক্ষিত আইটেম এখানে দেখা যাবে।",
@@ -1026,7 +1098,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "এই প্রতিষ্ঠানের শূন্যপদ এখানে দেখা যাবে।"
     },
     "experience": {
       "noOrganizations": "কোনো প্রতিষ্ঠানের সঙ্গে মিল পাওয়া যায়নি",
@@ -1037,6 +1110,7 @@
       "emptyOwner": "আপনার পদগুলি যোগ করুন এবং পেশাগত যাত্রা তুলে ধরুন।",
       "emptyVisitor": "এই ব্যক্তি এখনও কোনো অভিজ্ঞতা যোগ করেননি।",
       "loadError": "অভিজ্ঞতা লোড করা যায়নি। আবার চেষ্টা করুন।",
+      "loadErrorTitle": "অভিজ্ঞতা পাওয়া যায়নি",
       "saveError": "অভিজ্ঞতা সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
       "deleteError": "অভিজ্ঞতা মুছে ফেলা যায়নি। আবার চেষ্টা করুন।",
       "present": "বর্তমান",
@@ -1138,6 +1212,7 @@
     "signOut": "সাইন আউট",
     "signOutMessage": "আপনি কি নিশ্চিতভাবে সাইন আউট করতে চান?",
     "aboutMention": {
+      "legal": "আইনি তথ্য",
       "version": "সংস্করণ {{version}}",
       "build": "বিল্ড",
       "buildVersion": "বিল্ড তথ্য পাওয়া যায়নি",
@@ -1168,6 +1243,9 @@
       "inviteTitle": "Mention-এ যোগ দিন"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "মিউট করা অ্যাকাউন্ট",
         "entry": "যাঁদের পোস্ট আপনি লুকিয়েছেন",
@@ -1296,6 +1374,11 @@
       "tagsMentions": {
         "signInRequired": "ট্যাগ ও উল্লেখ পরিচালনা করতে সাইন ইন করুন",
         "signInRequiredDesc": "কারা পোস্টে আপনাকে ট্যাগ বা উল্লেখ করতে পারবেন তা নিয়ন্ত্রণ করুন।"
+      },
+      "analytics": {
+        "section": "ব্যবহারের পরিসংখ্যান",
+        "title": "বেনামি ব্যবহারের পরিসংখ্যান শেয়ার করুন",
+        "description": "এই ডিভাইস থেকে প্রোফাইল ভিজিট ও লিংক ক্লিক বেনামে গণনা করা হয়। শুধু দৈনিক মোট সংখ্যা রাখা হয়, আপনি কে তা কখনও নয়। আপনি চালু না করলে এটি বন্ধ থাকে।"
       }
     },
     "livePresence": {
@@ -1323,6 +1406,10 @@
       "title": "কালার মোড"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "সোনালি যাচাই চিহ্ন",
+        "description": "Mention Plus সাবস্ক্রিপশন সক্রিয় থাকা পর্যন্ত সুনামের যাচাই চিহ্নটি সোনালি রঙে দেখান।"
+      },
       "postTextLength": {
         "default": "ডিফল্ট",
         "more": "আরও বেশি",
@@ -1504,6 +1591,11 @@
     "liveBadge": "লাইভ"
   },
   "common": {
+    "copied": "কপি হয়েছে",
+    "legal": {
+      "terms": "পরিষেবার শর্তাবলি",
+      "privacy": "গোপনীয়তা নীতি"
+    },
     "remove": "সরান",
     "tryAgain": "আবার চেষ্টা করুন",
     "loadMore": "আরও লোড করুন",
@@ -1677,8 +1769,7 @@
   },
   "rightBar": {
     "about": "সম্পর্কে",
-    "privacy": "গোপনীয়তা",
-    "terms": "শর্তাবলি",
+    "oxyTerms": "Oxy-এর শর্তাবলি",
     "cookies": "কুকি"
   },
   "agora": {
@@ -2359,6 +2450,8 @@
     "title": "বিজ্ঞপ্তি"
   },
   "poke": {
+    "action": "খোঁচা দিন",
+    "undoAction": "খোঁচা ফিরিয়ে নিন",
     "error": "পোক করা যায়নি",
     "undoError": "পোক ফিরিয়ে নেওয়া যায়নি",
     "sent": "পোক করা হয়েছে!",
@@ -2689,6 +2782,7 @@
     "collections": "সংগ্রহ",
     "search": "Mercaria-তে পণ্য খুঁজুন",
     "empty": "কোনো পণ্য পাওয়া যায়নি",
+    "profileEmptyDescription": "এই দোকানে যোগ করা পণ্য ও সংগ্রহ এখানে দেখা যাবে।",
     "more": "আরও লোড করুন",
     "visitStore": "Mercaria-তে দোকান দেখুন",
     "shopUnavailable": "এই দোকানটি উপলব্ধ নয়",
@@ -2813,6 +2907,8 @@
     "openClips": "ছোট ভিডিও খুলুন",
     "reel": "ভিডিও",
     "upload": "ভিডিও আপলোড করুন",
+    "freeUploadLimits": "৩ মিনিট ও ৭২০পি পর্যন্ত ভিডিও আপলোড করুন।",
+    "plusUploadLimits": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন।",
     "uploadTitle": "ভিডিওর শিরোনাম",
     "uploadDescription": "বিবরণ",
     "chooseFile": "ভিডিও ফাইল বেছে নিন",
@@ -2963,6 +3059,7 @@
     }
   },
   "search": {
+    "seeAll": "সব দেখুন",
     "filters": {
       "label": "পোস্ট ফিল্টার করুন",
       "media": "মিডিয়াসহ",
@@ -3551,6 +3648,9 @@
     "placeholder": "Mention-এ খুঁজুন"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "সাইন আপ করলে আপনি Mention-এর {{terms}} ও {{privacy}} মেনে নিচ্ছেন।"
+    },
     "signIn": {
       "createAccount": "অ্যাকাউন্ট তৈরি করুন",
       "valueProp": "একটি অ্যাকাউন্ট দিয়েই Mention ও পুরো ফেডিভার্সের মানুষদের অনুসরণ করুন।",
@@ -3559,6 +3659,7 @@
       "withOxy": "Oxy দিয়ে সাইন ইন করুন"
     },
     "banner": {
+      "continueWithOxy": "Oxy দিয়ে চালিয়ে যান",
       "createAccount": "অ্যাকাউন্ট তৈরি করুন",
       "signIn": "সাইন ইন",
       "title": "যা ঘটছে তা মিস করবেন না",
@@ -3628,5 +3729,56 @@
       "earnTitle": "কীভাবে সুনাম অর্জিত হয়",
       "done": "বুঝেছি"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "আমি {{terms}} মেনে নিচ্ছি এবং বুস্ট এখনই শুরু হোক চাই; আমি জানি, একবার প্রয়োগ হয়ে গেলে আমি চুক্তি থেকে সরে আসার অধিকার হারাই।",
+    "termsLink": "শর্তাবলি",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
   }
 }

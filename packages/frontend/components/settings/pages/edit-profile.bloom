@@ -1,5 +1,3 @@
-import { BannerSection } from "@/components/Profile/EditProfile/BannerSection"
-import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { markPresetSelection } from "@/hooks/useAccountTheme"
 import { useMentionColorViewer } from "@/hooks/useMentionColorViewer"
 import { isColorEntitled } from "@/lib/colorEntitlement"

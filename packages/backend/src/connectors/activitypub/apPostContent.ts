@@ -18,7 +18,7 @@ import { materializeFederatedMedia, type ExtractedMediaAttachment } from '../sha
 import type { UnrequestedMediaImport } from '../shared/originMedia';
 import { isAbsoluteHttpUrl } from '../shared/url';
 import { isMediaLinkAttachment, type ApAttachment } from './apMedia';
-import { asRecord, extractApHashtags, extractApMedia } from './helpers';
+import { asRecord, extractApHashtags, extractApMedia, extractDeclaredQuote } from './helpers';
 import { extractApLinkPreviews } from './apLinkPreview';
 import type { RemoteLinkPreview } from '../shared/linkPreviews';
 import { declaredApLanguage, extractApLanguage, getApContentMap } from './apLanguage';
@@ -187,6 +187,22 @@ export function extractDeclaredCustomEmojiNames(object: Record<string, unknown>)
   }
   // Longest first makes overlapping, origin-declared names deterministic.
   return [...names].sort((a, b) => b.length - a.length || a.localeCompare(b));
+}
+
+/**
+ * Whether a note holds anything besides its body: an attachment of any kind, a
+ * poll, a quote, a headline, a content warning or a custom emoji (removed from
+ * the stored body, but part of what the author wrote).
+ */
+export function carriesMoreThanBody(object: Record<string, unknown>, authorUri: string): boolean {
+  return (
+    apList(object.attachment).length > 0 ||
+    extractApPoll(object) !== null ||
+    extractDeclaredQuote(object, authorUri) !== undefined ||
+    extractDeclaredCustomEmojiNames(object).length > 0 ||
+    extractApTitle(object) !== undefined ||
+    extractApSummary(object) !== undefined
+  );
 }
 
 /**

@@ -5,7 +5,6 @@ import React, { useCallback, useMemo, useState, lazy, Suspense, Fragment } from 
 import { StyleSheet, View, Pressable, Text, type GestureResponderEvent } from 'react-native';
 import { Link, useRouter, type Href } from '@/lib/navigation/router';
 import type {
-  HydratedPost,
   PostUser,
   PostAttachmentDescriptor,
   PostAttachmentBundle,
@@ -31,6 +30,8 @@ import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
+import { LazyBoostAction } from '../Post/Boost/LazyBoostAction';
+import type { PromotionPost } from '@/types/boost';
 import PostDetailStats from '../Post/PostDetailStats';
 import PostLocation from '../Post/PostLocation';
 import PostAttachmentsRow from '../Post/PostAttachmentsRow';
@@ -39,6 +40,7 @@ import { RiCornerDownRightLine } from '@oxy.so/bloom/icons/RiCornerDownRightLine
 import { Text as BloomText } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import { usePostInteractions } from './postInteractions';
+import { noteProfileVisitOrigin } from '@/lib/trafficReporter';
 import { showRepostMenu } from './showRepostMenu';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
@@ -117,7 +119,7 @@ const EMPTY_CONTENT: PostContent = {};
 const NESTED_CARD_PADDING = 12;
 
 interface PostItemProps {
-  post: HydratedPost;
+  post: PromotionPost;
   isNested?: boolean;
   showPinned?: boolean;
   style?: object;
@@ -489,7 +491,9 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const authorId = author?.id;
   const prefetchAuthorProfile = useCallback(() => {
     interactions.prefetchProfile(authorId);
-  }, [interactions, authorId]);
+    // Lets the profile's anonymous visit count credit this post (#2371).
+    noteProfileVisitOrigin(authorId, viewPostId);
+  }, [interactions, authorId, viewPostId]);
   const goToAuthorProfile = useCallback(() => {
     if (authorHref) {
       prefetchAuthorProfile();
@@ -783,7 +787,9 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const contentLeftOffset = isNested || isDetailMain ? HPAD : AVATAR_OFFSET;
 
   // Focused content and actions share the full-width inset.
-  const fullTimestamp = isDetailMain ? formatFullTimestamp(metadata.createdAt ?? '') : '';
+  // The scheduled preview shows the publish time above the card.
+  const postDate = metadata.status === 'scheduled' ? undefined : metadata.createdAt;
+  const fullTimestamp = isDetailMain ? formatFullTimestamp(postDate ?? '') : '';
 
   // Keep text posts on the normal section rhythm, but let no-text posts hug
   // their first external content block using the same small gap PostHeader uses
@@ -1183,6 +1189,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
               displayName: author.name?.displayName,
               handle: authorHandle || '',
               trustScore: author.trustScore,
+              accountId: author.id,
               isFederated: author.isFederated,
               kind: author.kind,
               character: author.character,
@@ -1197,7 +1204,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
             // pair or reorder; passing it would be a no-op wearing
             // the clothes of a rule.
             boostedBy={repostPlacement === 'headOnly' ? undefined : reposter}
-            date={metadata.createdAt}
+            date={postDate}
             isEdited={metadata.isEdited}
             isPrivateMention={isPrivateMention(viewPost)}
             showBoost={Boolean(viewPost.repost) && !isNested}
@@ -1322,6 +1329,15 @@ const PostItemContent: React.FC<PostItemProps> = ({
                     onShare={handleShare}
                     onSendInAllo={handleSendInAllo}
                     postId={viewPostId}
+                    promotionAction={
+                      viewPostId && viewPost.promotionBalance ? (
+                        <LazyBoostAction
+                          postId={viewPostId}
+                          authorId={author.id}
+                          balance={viewPost.promotionBalance}
+                        />
+                      ) : undefined
+                    }
                     onTranslate={canTranslate ? toggleReaderTranslation : undefined}
                     onTranslateLongPress={openLanguagePicker}
                     isTranslated={isTranslated}
@@ -1459,6 +1475,7 @@ const MemoPostItem = React.memo(PostItemContent, (prevProps, nextProps) => {
     prev?.quotedPostUnavailable === next?.quotedPostUnavailable &&
     prev?.originalPost === next?.originalPost &&
     prev?.repost === next?.repost &&
+    prev?.promotionBalance === next?.promotionBalance &&
     prev?.viewerState?.isLiked === next?.viewerState?.isLiked &&
     prev?.viewerState?.isDownvoted === next?.viewerState?.isDownvoted &&
     prev?.viewerState?.isReposted === next?.viewerState?.isReposted &&

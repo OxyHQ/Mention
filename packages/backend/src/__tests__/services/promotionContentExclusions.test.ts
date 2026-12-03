@@ -39,6 +39,19 @@ describe('excludedCategory: what a paid Boost can never be bought for', () => {
   });
 });
 
+describe('political issue advertising', () => {
+  it('matches multilingual political terms without depending on the classifier', () => {
+    for (const text of [
+      'Campaign for the referendum',
+      'Reforma legislativa',
+      'Les élections',
+      'Der Wahlkampf',
+    ]) {
+      expect(excludedCategory(texts(text))).toBe('politics');
+    }
+  });
+});
+
 describe('boostIneligibility applies it', () => {
   const BUYER = 'oxy-buyer';
   const post = (overrides: Partial<PromotablePost> = {}): PromotablePost => ({
@@ -54,23 +67,26 @@ describe('boostIneligibility applies it', () => {
   };
 
   it('refuses an excluded category and an unclassified post, and accepts a classified clean one', () => {
-    const clean = post({ classification: { status: 'baseline', topics: ['tech'] } });
+    const clean = post({ postClassification: { status: 'baseline', topics: ['tech'] } });
     expect(boostIneligibility(clean, context)).toEqual([]);
 
     expect(
       boostIneligibility(
-        post({ classification: { status: 'baseline', topics: ['politics'] } }),
+        post({ postClassification: { status: 'baseline', topics: ['politics'] } }),
+        context,
+      ),
+    ).toEqual(['political-content']);
+    expect(
+      boostIneligibility(
+        post({
+          postClassification: { status: 'baseline' },
+          content: { variants: [{ text: 'Join our casino tonight' }] },
+        }),
         context,
       ),
     ).toEqual(['category-excluded']);
     expect(
-      boostIneligibility(
-        post({ content: { variants: [{ text: 'Join our casino tonight' }] } }),
-        context,
-      ),
-    ).toEqual(['category-excluded']);
-    expect(boostIneligibility(post({ classification: { status: 'pending' } }), context)).toEqual([
-      'not-classified',
-    ]);
+      boostIneligibility(post({ postClassification: { status: 'pending' } }), context),
+    ).toEqual(['not-classified']);
   });
 });

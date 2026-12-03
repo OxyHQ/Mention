@@ -1,0 +1,42 @@
+import { fetchDataExport } from "@/services/dataExportService"
+import { saveTextFile } from "@/utils/saveTextFile"
+import { toast } from "@oxy.so/bloom/toast"
+import { createLogger } from "@oxy.so/core/logger"
+import { useTranslation } from "react-i18next"
+
+private let logger = createLogger("DataExport")
+
+/// Downloads the viewer's Mention data to a file of theirs.
+public struct DataExportButton: View {
+  let { t } = useTranslation()
+  @State private var exporting = false
+
+  func run() async throws {
+    let data = try await fetchDataExport()
+    let stamp = Date.now.iso8601[0..<19].replacingOccurrences(of: ":", with: "-")
+    if try await saveTextFile("mention-export-\(stamp).ndjson", data, "application/x-ndjson") {
+      toast(t("settings.account.exportSaved"), type: "success")
+    }
+  }
+
+  func start() {
+    exporting = true
+    task {
+      do { try await run() } catch {
+        logger.warn("Data export failed", { error: error })
+        toast(t("settings.account.exportFailed"), type: "error")
+      }
+      exporting = false
+    }
+  }
+
+  var body: some View {
+    Button(Text(t("settings.account.exportAction")))
+    .size("sm")
+    .style("subtle")
+    .tint("neutral")
+    .loading(exporting)
+    .disabled(exporting)
+    .onPress(start)
+  }
+}

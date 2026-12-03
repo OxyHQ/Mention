@@ -38,28 +38,25 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-async function expectPinnedPaint(control: Locator) {
+async function expectPinnedPaint(control: Locator, fill: Locator) {
   await expect(control).toBeVisible();
+  await expect(fill).toHaveCSS('opacity', '1');
   const geometry = await control.evaluate((node) => {
-    let element: HTMLElement | null = node as HTMLElement;
-    let hasOpaqueBackground = false;
-    while (element) {
-      const style = getComputedStyle(element);
-      if (style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent') {
-        hasOpaqueBackground = true;
-      }
-      if (style.position === 'sticky') {
-        const box = node.getBoundingClientRect();
-        return { hasOpaqueBackground, top: box.top, bottom: box.bottom };
-      }
-      element = element.parentElement;
-    }
-    return null;
+    const sticky = node.closest('[data-testid="search-sticky-tabs"]');
+    if (!sticky || getComputedStyle(sticky).position !== 'sticky') return null;
+    const { top, bottom } = node.getBoundingClientRect();
+    return { top, bottom };
   });
   expect(geometry).not.toBeNull();
   expect(geometry?.top).toBeGreaterThanOrEqual(0);
   expect(geometry?.bottom).toBeLessThan(220);
-  expect(geometry?.hasOpaqueBackground).toBe(true);
+  await expect(fill).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+}
+
+async function expectSearchFieldAboveTabs(field: Locator, tabs: Locator) {
+  const [fieldBox, tabsBox] = await Promise.all([field.boundingBox(), tabs.boundingBox()]);
+  if (!fieldBox || !tabsBox) throw new Error('Search field or tabs have no bounds');
+  expect(fieldBox.y + fieldBox.height).toBeLessThan(tabsBox.y);
 }
 
 for (const width of [390, 1440]) {
@@ -73,7 +70,15 @@ for (const width of [390, 1440]) {
       await page.goto('/search?q=sticky');
       const search = page.getByPlaceholder('Search...', { exact: true });
       const tabs = page.getByRole('tablist');
+      const title = page.getByTestId('search-page-header');
+      const tabsFill = page.getByTestId('search-tabs-dock-fill');
       await expect(search).toHaveValue('sticky');
+      await expect(title).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(page.getByTestId('search-field-row')).toHaveCSS(
+        'background-color',
+        'rgba(0, 0, 0, 0)',
+      );
+      await expect(tabsFill).toHaveCSS('opacity', '0');
       await expect(page.getByText('Search for "sticky"', { exact: true })).toHaveCount(0);
       await expect(
         page.getByRole('button', { name: /Search sticky person 0/ }).first(),
@@ -83,12 +88,19 @@ for (const width of [390, 1440]) {
         .toBeGreaterThan(1600);
       await page.evaluate(() => window.scrollTo(0, 700));
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
-      await expectPinnedPaint(search);
-      await expectPinnedPaint(tabs);
-      const title = page.getByTestId('search-page-header');
+      await expectPinnedPaint(tabs, tabsFill);
+      const titleFill = page.getByTestId('search-page-header-docked-fill');
+      const titleFillColor = await titleFill.evaluate(
+        (node) => getComputedStyle(node).backgroundColor,
+      );
+      await expect(tabsFill).toHaveCSS('background-color', titleFillColor);
       await expect(title).toBeVisible();
       expect((await title.boundingBox())?.y).toBeGreaterThanOrEqual(0);
       expect((await title.boundingBox())?.y).toBeLessThan(100);
+      await expectSearchFieldAboveTabs(search, tabs);
+      const [titleBox, tabsBox] = await Promise.all([title.boundingBox(), tabs.boundingBox()]);
+      if (!titleBox || !tabsBox) throw new Error('Search header or tabs have no bounds');
+      expect(Math.abs(titleBox.y + titleBox.height - tabsBox.y)).toBeLessThanOrEqual(1);
       await tabs.getByRole('tab', { name: 'Users', exact: true }).click();
       await expect(tabs.getByRole('tab', { name: 'Users', exact: true })).toHaveAttribute(
         'aria-selected',
@@ -107,6 +119,45 @@ for (const width of [390, 1440]) {
     });
   }
 }
+
+test('the search panel fills its frame when the right rail grows', async ({ page, candidate }) => {
+  await page.setViewportSize({ width: 1285, height: 913 });
+  await page.goto('/search');
+  await expect(page.getByTestId('search-page-header')).toBeVisible();
+  const rail = page.getByTestId('mention-shell-panels-context');
+  await expect(rail.locator('[data-bloom-screen-viewport="document"]')).toBeVisible();
+  await rail.getByTestId('content-panel-content').evaluate((element) => {
+    // Model a late-loading widget whose content is taller than the search screen.
+    const widget = document.createElement('div');
+    widget.style.height = '1100px';
+    widget.style.flexShrink = '0';
+    element.appendChild(widget);
+  });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight))
+    .toBeGreaterThan(120);
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 1600);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(120);
+
+  const shellPanel = page.getByTestId('mention-shell-panels-main');
+  const routePanel = page.getByTestId('mention-shell-panels-main-content');
+  const frame = routePanel.getByTestId('content-panel-border-frame');
+  await expect(frame).toBeInViewport();
+  await expect
+    .poll(async () => {
+      const [shell, surface, border] = await Promise.all(
+        [shellPanel, routePanel, frame].map((element) => element.boundingBox()),
+      );
+      if (!shell || !surface || !border) return Infinity;
+      return Math.max(
+        Math.abs(shell.y + shell.height - surface.y - surface.height),
+        Math.max(0, border.y + border.height - surface.y - surface.height),
+      );
+    })
+    .toBeLessThanOrEqual(1);
+  expect(candidate.scriptErrors).toEqual([]);
+});
 
 test('search header stays painted within the Deck column', async ({ page, candidate }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -145,8 +196,8 @@ test('search header stays painted within the Deck column', async ({ page, candid
     element.scrollTop = 700;
   });
   await expect.poll(() => viewport.evaluate((element) => element.scrollTop)).toBeGreaterThan(500);
-  await expectPinnedPaint(search);
-  await expectPinnedPaint(tabs);
+  await expectPinnedPaint(tabs, column.getByTestId('search-tabs-dock-fill'));
+  await expectSearchFieldAboveTabs(search, tabs);
   await tabs.getByRole('tab', { name: 'Users', exact: true }).click();
   await expect(tabs.getByRole('tab', { name: 'Users', exact: true })).toHaveAttribute(
     'aria-selected',
@@ -155,7 +206,7 @@ test('search header stays painted within the Deck column', async ({ page, candid
   expect(candidate.scriptErrors).toEqual([]);
 });
 
-test('starter pack results keep the same horizontal gutter as their panel', async ({
+test('starter pack results use the full panel width like other search rows', async ({
   page,
   candidate,
 }) => {
@@ -182,6 +233,6 @@ test('starter pack results keep the same horizontal gutter as their panel', asyn
   expect(cardBox).not.toBeNull();
   expect(panelBox).not.toBeNull();
   if (!cardBox || !panelBox) throw new Error('The pack or its panel has no bounds');
-  expect(cardBox.x - panelBox.x).toBeGreaterThanOrEqual(10);
-  expect(panelBox.x + panelBox.width - cardBox.x - cardBox.width).toBeGreaterThanOrEqual(10);
+  expect(Math.abs(cardBox.x - panelBox.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(cardBox.width - panelBox.width)).toBeLessThanOrEqual(1);
 });

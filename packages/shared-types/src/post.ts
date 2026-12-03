@@ -730,7 +730,26 @@ export type PostPublicationStatus =
   | 'restricted'
   | 'incomplete';
 
+export interface PaidPromotionPayer {
+  oxyUserId: string;
+  handle: string;
+  displayName?: string;
+}
+
+export interface PaidPromotion {
+  adId: string;
+  payer: PaidPromotionPayer;
+  isDonation: boolean;
+}
+
+export interface PromotionBalance {
+  currency: string;
+  amount: number;
+}
+
 export interface Post {
+  paidPromotion?: PaidPromotion;
+  promotionBalance?: PromotionBalance;
   id: string;
   _id?: string;
   oxyUserId: string; // Links to Oxy user (denormalized owner cache)
@@ -1108,6 +1127,18 @@ export type AvatarIdentitySummary = Pick<
   | 'federation'
 >;
 
+export const FREE_POST_EDIT_MINUTES = 30;
+export const PLUS_POST_EDIT_MINUTES = 24 * 60;
+
+/** Capabilities of the currently authenticated viewer when enforcement is active. */
+export interface MentionPlusFeatures {
+  accountId: string | null;
+  enforced: boolean;
+  hasPlus: boolean;
+  canSchedule: boolean;
+  editWindowMinutes: number;
+}
+
 /**
  * Owner-only source used to prefill the post editor.
  *
@@ -1133,6 +1164,8 @@ export interface PostEditSource {
   status?: PostPublicationStatus;
   /** When a `scheduled` post is due to publish, ISO-8601. */
   scheduledFor?: string;
+  /** Minutes from creation for a time-limited published post. Absent for drafts and channels. */
+  editWindowMinutes?: number;
   /**
    * The account kind that PUBLISHED this post, for the same reason
    * {@link PostEditSource.status} is here: the composer must not promise a
@@ -1678,6 +1711,8 @@ export interface HydratedRepostContext {
 }
 
 export interface HydratedPost extends HydratedPostSummary {
+  paidPromotion?: PaidPromotion;
+  promotionBalance?: PromotionBalance;
   originalPost?: HydratedPostSummary | null;
   quotedPost?: HydratedPostSummary | null;
   /** A quote's subject cannot be shown. Reveals no target identity or reason. */

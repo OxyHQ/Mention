@@ -100,14 +100,6 @@ export function checkoutUrl(value: string): string {
   return url.toString();
 }
 
-export function includesPlus(
-  access: import('@oxy.so/contracts').SubjectProductAccess,
-  accountId: string,
-  binding: Pick<PlusOfferBinding, 'productId' | 'capabilityKey'>,
-): boolean {
-  if (access.subjectAccountId !== accountId || access.productId !== binding.productId)
-    throw new Error('Account changed');
-  return access.capabilities.some(
-    (capability) => capability.key === binding.capabilityKey && capability.grantIds.length > 0,
-  );
-}
+// The access check lives on its own so the settings dialog's Plus gate does not
+// load the offer helpers with it.
+export { includesPlus } from './plusAccess';

@@ -81,7 +81,8 @@ export const FEED_GENERATOR_NETWORKS = ['atproto'] as const;
  * 90 days — the `expireAfterSeconds` on `models/FeedInteraction.ts`. Ranking
  * feedback is a rolling window; nothing reads a year-old impression.
  */
-export const FEED_INTERACTION_RETENTION_SECONDS = 90 * 24 * 60 * 60;
+export const FEED_INTERACTION_RETENTION_DAYS = 90;
+export const FEED_INTERACTION_RETENTION_SECONDS = FEED_INTERACTION_RETENTION_DAYS * 24 * 60 * 60;
 
 /**
  * The review scale, exported because the ROUTE has to enforce it too.

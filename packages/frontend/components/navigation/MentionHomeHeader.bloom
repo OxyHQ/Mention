@@ -1,0 +1,68 @@
+import { useRouter } from "@/lib/navigation/router"
+import { useAskGemie } from "@gemies/sdk/ask/lean"
+import { GemieAvatarIcon } from "@gemies/sdk/avatar"
+import { useAppShell } from "@oxy.so/bloom/app-shell/hooks"
+import { Button as TSButton } from "@oxy.so/bloom/button"
+import { RiCloseLine } from "@oxy.so/bloom/icons/RiCloseLine"
+import { RiMenuLine } from "@oxy.so/bloom/icons/RiMenuLine"
+import { useTabPager } from "@oxy.so/bloom/tab-pager"
+
+public struct MentionHomeHeader: View {
+  let router = useRouter()
+  let shell = useAppShell()
+  let { selectDestination } = useTabPager()
+
+  // A sheet, not a page. Signed out, the press opens the Oxy sign-in dialog
+  // (`MentionAskProvider`).
+  let { ask } = useAskGemie()
+
+  var body: some View {
+    Header(
+      VStack { MentionNavigationLogo() }
+        .onPress { selectDestination("index") }
+        .role(.button)
+        .label("Mention")
+        .hitSlop(.md),
+    )
+    .titleAlign(.center)
+    .presentation(.floating)
+    .toolbarLeading(
+      Group {
+        if shell.drawerAvailable {
+          TSButton(
+            appearance: "outline",
+            tone: "neutral",
+            iconOnly: true,
+            size: "md",
+            leadingIcon: shell.drawerOpen ? RiCloseLine : RiMenuLine,
+            accessibilityLabel: String(localized: "navigation.menu"),
+            ..["aria-expanded": shell.drawerOpen],
+            onPress: shell.toggleDrawer,
+            testID: "sidebar-menu-button",
+          )
+        }
+        TSButton
+        .Group(accessibilityLabel: String(localized: "common.search")) {
+          Button(Icon(.search))
+          .shape(.circle)
+          .label(String(localized: "common.search"))
+          .onPress { router.push("/search") }
+        }
+      },
+    )
+    .toolbar(
+      TSButton.Group(
+        accessibilityLabel: String(localized: "common.actions", defaultValue: "Page actions"),
+      ) {
+        TSButton(leadingIcon: GemieAvatarIcon, onPress: { ask() }) {
+          String(localized: "header.askAlia")
+        }
+        Button(Icon(.notification3))
+        .shape(.circle)
+        .label(String(localized: "notifications.title"))
+        .onPress { router.push("/notifications") }
+      },
+    )
+    .inPage()
+  }
+}

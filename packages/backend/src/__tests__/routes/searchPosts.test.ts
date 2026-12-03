@@ -932,7 +932,7 @@ describe('GET /search — muted words', () => {
     });
     await mute(VIEWER, { value: 'spoilers', targets: ['content'] });
 
-    const page = await search({ query: `${TERM} ordinary OR spoilers`, limit: 2 });
+    const page = await search({ query: `${TERM} ordinary OR ${TERM} spoilers`, limit: 2 });
     expect(page.posts.map((post) => post.id)).toEqual([first.id, third.id]);
     expect(page.hasMore).toBe(false);
   });

@@ -64,7 +64,8 @@ const logger = createLogger('Schema');
 // v17 stores a repost under `repost` (the server also still sends `boost`), so older rows are reset.
 // v18 ADDS `quotedPostUrls` (the links a quote embed already shows), for the same
 // `storePost ?? post` reason as v11: a cached row would keep drawing the card.
-export const SCHEMA_VERSION = 18;
+// v19 carries the optional paid Boost balance in the cached post payload.
+export const SCHEMA_VERSION = 19;
 
 /**
  * Create the full schema from scratch. Idempotent (IF NOT EXISTS).

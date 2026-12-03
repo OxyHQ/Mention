@@ -1,6 +1,7 @@
 import { USER_PROFILE_COLOR_PRESETS } from '@oxy.so/contracts';
 import {
   colorViewerForUser,
+  canUseDeckColor,
   APP_DEFAULT_COLOR_PRESET,
   entitledColorNames,
   isColorEntitled,
@@ -27,6 +28,19 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 const NOBODY = { username: undefined, mentionMono: false };
 
 describe('colour entitlement', () => {
+  it('preserves free Deck colors and gates its premium preset only at launch', () => {
+    const policy = {
+      accountId: 'viewer',
+      enforced: false,
+      hasPlus: false,
+      canSchedule: true,
+      editWindowMinutes: 30,
+    };
+    expect(canUseDeckColor('mono', policy)).toBe(true);
+    expect(canUseDeckColor('mono', { ...policy, enforced: true })).toBe(false);
+    expect(canUseDeckColor('mono', { ...policy, enforced: true, hasPlus: true })).toBe(true);
+    expect(canUseDeckColor('blue', { ...policy, enforced: true })).toBe(true);
+  });
   it('gives the free presets to everyone, including a signed-out viewer', () => {
     expect(entitledColorNames(NOBODY)).toEqual(['teal', 'blue', 'red']);
   });

@@ -1,199 +1,256 @@
-/**
- * Reads and writes of a post's pot and the contributions paid into it.
- *
- * Money moves only here, and only in whole statements: a contribution becomes
- * `paid` and raises the pot in one transaction, and delivery spends with a
- * single clamped update, so neither a repeated confirmation nor two concurrent
- * spenders can create or lose money.
- */
-
-import { and, eq, sql } from 'drizzle-orm';
-import { getDb } from '../postgres';
-import { postBoostContributions, postBoostPots } from '../schema/promotions';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { MtnConfig } from '../../config';
+import { loadPostRecord } from '../posts/postRepository';
+import type { PostRecord } from '../posts/postRecord';
+import { getDb, type DatabaseOrTransaction } from '../postgres';
+import { postBoostAds, postBoostContributions, postBoostDecisions } from '../schema/promotions';
+import { posts } from '../schema/posts';
+import { postRestrictions } from '../../services/monetization/promotion/eligibility';
+import { isAheadOfSchedule } from '../../services/monetization/promotion/pacing';
 
 export type BoostContributionRow = typeof postBoostContributions.$inferSelect;
+export type BoostAd = typeof postBoostAds.$inferSelect;
+export const BOOST_PARAMETERS =
+  'Paid ranking weight for eligible ranked discovery posts. No personal targeting or sensitive data.';
 
-/** What is left to spend on a post, in minor units of FairCoin. */
-export interface PotBalance {
-  fundedFair: number;
-  spentFair: number;
-  remainingFair: number;
+const { impressionPriceMicros, deliveryDays } = MtnConfig.promotion;
+const DAY_MS = 86_400_000;
+
+export function utcDay(at: Date): string {
+  return at.toISOString().slice(0, 10);
 }
 
-export async function getPotBalance(postId: string): Promise<PotBalance | null> {
+export function remainingMicros(amountMinor: number, impressions: number): number {
+  return amountMinor * 10_000 - impressions * impressionPriceMicros;
+}
+
+// Used for purchase, ranking, impressions and lifecycle. Reports take effect even if
+// the immediate pause write fails, and new contributions cannot bypass an old report.
+const unreported = sql`not exists (
+  select 1 from reports r where r.reported_type = 'post'
+    and r.reported_id = ${posts.id} and r.status <> 'dismissed'
+)`;
+
+const notAnAuthor = (viewer: string) => sql`${posts.oxyUserId} <> ${viewer}
+  and not exists (select 1 from post_authorships a where a.post_id = ${posts.id}
+    and a.oxy_user_id = ${viewer} and a.status = 'accepted')`;
+
+const activePost = sql`${posts.visibility} = 'public'
+  and ${posts.status} = 'published'
+  and ${posts.classificationStatus} in ('baseline', 'classified')
+  and not ('politics' = any(coalesce(${posts.classificationTopics}, '{}'::text[])))
+  and not exists (select 1 from user_settings us
+    where us.oxy_user_id = ${posts.oxyUserId} and us.privacy_profile_visibility <> 'public')
+  and ${unreported}`;
+
+// SQL aliases below use `ad` where a write needs it and the table name for reads.
+const payerPermitted = (payer: ReturnType<typeof sql>) => sql`(
+  ${payer} = ${posts.oxyUserId} or not exists (select 1 from user_settings us
+    where us.oxy_user_id = ${posts.oxyUserId} and not us.privacy_allow_boosts_from_others)
+)`;
+
+export async function listPromotableRecords(
+  ids: readonly string[],
+  db: DatabaseOrTransaction = getDb(),
+): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(and(inArray(posts.id, [...ids]), activePost));
+  return new Set(rows.map(({ id }) => id));
+}
+
+export async function hasBoostBlockingReport(postId: string): Promise<boolean> {
   const [row] = await getDb()
-    .select({ fundedFair: postBoostPots.fundedFair, spentFair: postBoostPots.spentFair })
-    .from(postBoostPots)
-    .where(eq(postBoostPots.postId, postId))
-    .limit(1);
-  return row ? { ...row, remainingFair: row.fundedFair - row.spentFair } : null;
+    .select({ unreported: sql<boolean>`(${unreported})` })
+    .from(posts)
+    .where(eq(posts.id, postId));
+  return row?.unreported === false;
 }
 
-/** Start a contribution: unpaid, and the pot is untouched until payment confirms. */
+export async function getPotBalances(postIds: readonly string[]): Promise<Map<string, number>> {
+  if (postIds.length === 0) return new Map();
+  const rows = await getDb()
+    .select({
+      postId: postBoostAds.postId,
+      remaining: sql<string>`sum(amount_minor::bigint * 10000 - impressions::bigint * ${impressionPriceMicros})`,
+    })
+    .from(postBoostAds)
+    .innerJoin(posts, eq(posts.id, postBoostAds.postId))
+    .where(
+      and(
+        inArray(postBoostAds.postId, [...postIds]),
+        eq(postBoostAds.status, 'active'),
+        sql`${postBoostAds.endsAt} > now() and ${postBoostAds.payerOxyUserId} is not null`,
+        activePost,
+        payerPermitted(sql`${postBoostAds.payerOxyUserId}`),
+      ),
+    )
+    .groupBy(postBoostAds.postId);
+  return new Map(rows.map(({ postId, remaining }) => [postId, Number(remaining)]));
+}
+
 export async function createPendingContribution(input: {
   postId: string;
   contributorOxyUserId: string;
-  amountFair: number;
-}): Promise<BoostContributionRow> {
-  const [row] = await getDb().insert(postBoostContributions).values(input).returning();
-  return row;
-}
-
-/**
- * Payment confirmed: `pending_payment` -> `paid` and the pot grows by the same amount, together.
- * `false` when the contribution was not pending, so a repeated confirmation adds nothing.
- */
-export async function confirmContribution(input: {
-  id: string;
-  paymentRef: string;
-}): Promise<boolean> {
+  authorOxyUserId: string;
+  amountMinor: number;
+  checkoutKey: string;
+  termsVersion: string;
+}): Promise<BoostContributionRow | null> {
   return getDb().transaction(async (tx) => {
-    const [paid] = await tx
-      .update(postBoostContributions)
-      .set({ status: 'paid', paymentRef: input.paymentRef, updatedAt: new Date() })
+    // The post row serializes reservations, so repeat submissions cannot open
+    // a second provider session for this payer/post while a checkout is pending.
+    const [post] = await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(eq(posts.id, input.postId))
+      .for('update');
+    if (!post) return null;
+    const [pending] = await tx
+      .select()
+      .from(postBoostContributions)
       .where(
         and(
-          eq(postBoostContributions.id, input.id),
+          eq(postBoostContributions.postId, input.postId),
+          eq(postBoostContributions.contributorOxyUserId, input.contributorOxyUserId),
           eq(postBoostContributions.status, 'pending_payment'),
+          sql`${postBoostContributions.checkoutKey} is not null`,
         ),
       )
-      .returning({
-        postId: postBoostContributions.postId,
-        amountFair: postBoostContributions.amountFair,
-      });
-    if (!paid) return false;
+      .orderBy(postBoostContributions.createdAt)
+      .limit(1);
+    if (pending) return pending;
+    const [row] = await tx
+      .insert(postBoostContributions)
+      .values({
+        ...input,
+        currency: 'EUR',
+        political: false,
+        consentAt: new Date(),
+        immediateStartAcknowledged: true,
+      })
+      .returning();
+    return row;
+  });
+}
+
+export type BoostPayment = {
+  state: 'pending' | 'fulfilled' | 'closed';
+  intentId: string;
+  operationKey: string;
+  accountId: string;
+  postId: string;
+  amount: number;
+  currency: 'EUR';
+  checkoutUrl?: string;
+  paidAt?: string;
+  withdrawalDeadline?: string;
+};
+
+/** Apply only a result obtained from the authenticated payment gateway. */
+export async function applyPayment(id: string, payment: BoostPayment): Promise<boolean> {
+  return getDb().transaction(async (tx) => {
+    const [contribution] = await tx
+      .select()
+      .from(postBoostContributions)
+      .where(eq(postBoostContributions.id, id))
+      .for('update');
+    if (
+      contribution?.status !== 'pending_payment' ||
+      contribution.political !== false ||
+      contribution.immediateStartAcknowledged !== true ||
+      contribution.contributorOxyUserId !== payment.accountId ||
+      contribution.postId !== payment.postId ||
+      contribution.currency !== payment.currency ||
+      contribution.amountMinor !== Math.round(payment.amount * 100) ||
+      payment.amount !== contribution.amountMinor / 100 ||
+      (contribution.operationKey ?? contribution.checkoutKey) !== payment.operationKey
+    )
+      return false;
+
+    const now = new Date();
+    const paidAt = payment.paidAt ? new Date(payment.paidAt) : null;
+    const withdrawalDeadline = payment.withdrawalDeadline
+      ? new Date(payment.withdrawalDeadline)
+      : null;
+    if (
+      payment.state === 'fulfilled' &&
+      (!paidAt ||
+        !withdrawalDeadline ||
+        !Number.isFinite(paidAt.getTime()) ||
+        withdrawalDeadline.getTime() !== paidAt.getTime() + 14 * DAY_MS)
+    )
+      return false;
     await tx
-      .insert(postBoostPots)
-      .values({ postId: paid.postId, fundedFair: paid.amountFair })
-      .onConflictDoUpdate({
-        target: postBoostPots.postId,
-        set: {
-          fundedFair: sql`${postBoostPots.fundedFair} + ${paid.amountFair}`,
-          updatedAt: new Date(),
-        },
-      });
+      .update(postBoostContributions)
+      .set({
+        operationKey: payment.operationKey,
+        updatedAt: now,
+        ...(payment.state === 'fulfilled' ? { status: 'paid', paymentRef: payment.intentId } : {}),
+        ...(payment.state === 'closed' ? { status: 'canceled' } : {}),
+      })
+      .where(eq(postBoostContributions.id, id));
+    if (payment.state !== 'fulfilled') return true;
+
+    await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(eq(posts.id, contribution.postId))
+      .for('update');
+    const post = await loadPostRecord(contribution.postId, tx);
+    const reasons = post ? postRestrictions(post) : ['post-unavailable'];
+    const [permitted] = await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(
+        and(
+          eq(posts.id, contribution.postId),
+          activePost,
+          payerPermitted(sql`${contribution.contributorOxyUserId}`),
+        ),
+      );
+    const eligible =
+      Boolean(permitted && post?.oxyUserId === contribution.authorOxyUserId) &&
+      reasons.length === 0;
+    await tx.insert(postBoostAds).values({
+      id,
+      postId: contribution.postId,
+      authorOxyUserId: contribution.authorOxyUserId,
+      payerOxyUserId: contribution.contributorOxyUserId,
+      amountMinor: contribution.amountMinor,
+      currency: contribution.currency,
+      political: false,
+      parameters: BOOST_PARAMETERS,
+      status: eligible ? 'active' : 'paused',
+      startsAt: now,
+      endsAt: new Date(now.getTime() + deliveryDays * DAY_MS),
+      endedAt: eligible ? null : now,
+      stopReason: eligible ? null : (reasons[0] ?? 'post-ineligible'),
+      withdrawalDeadline,
+    });
     return true;
   });
 }
 
-/** Abandon an unpaid contribution. `false` if it is not the contributor's or is no longer pending. */
-export async function cancelPendingContribution(input: {
-  id: string;
-  contributorOxyUserId: string;
-}): Promise<boolean> {
+/** Abandon only an unpaid contribution whose provider checkout never opened. */
+export async function cancelPendingContribution(id: string, contributorOxyUserId: string) {
   const rows = await getDb()
     .update(postBoostContributions)
     .set({ status: 'canceled', updatedAt: new Date() })
     .where(
       and(
-        eq(postBoostContributions.id, input.id),
-        eq(postBoostContributions.contributorOxyUserId, input.contributorOxyUserId),
+        eq(postBoostContributions.id, id),
+        eq(postBoostContributions.contributorOxyUserId, contributorOxyUserId),
         eq(postBoostContributions.status, 'pending_payment'),
+        sql`${postBoostContributions.checkoutKey} is null`,
       ),
     )
     .returning({ id: postBoostContributions.id });
   return rows.length > 0;
 }
 
-/** Spend up to `amountFair` from the pot; returns what was actually spent (never more than is left). */
-export async function spendFromPot(postId: string, amountFair: number): Promise<number> {
-  const rows = await getDb().execute<{ spent: string }>(sql`
-    with prior as (
-      select spent_fair from post_boost_pots where post_id = ${postId} for update
-    )
-    update post_boost_pots as pot
-    set spent_fair = least(pot.funded_fair, pot.spent_fair + ${amountFair}), updated_at = now()
-    from prior
-    where pot.post_id = ${postId}
-    returning pot.spent_fair - prior.spent_fair as spent
-  `);
-  return Number(rows[0]?.spent ?? 0);
-}
-
-/** The UTC calendar day of an instant, as the ledger stores it. */
-export function utcDay(at: Date): string {
-  return at.toISOString().slice(0, 10);
-}
-
-/**
- * Count one viewer's sight of a post for one UTC day and charge the pot for it, in ONE statement:
- * the ledger row and the spend stand or fall together, so a repeated report from the same viewer
- * on the same day (the primary key), a pot with less than one price left, a paused pot and the
- * author looking at their own post all count nothing and spend nothing.
- */
-export async function recordBoostImpression(input: {
-  postId: string;
-  viewerOxyUserId: string;
-  at: Date;
-  priceFair: number;
-}): Promise<boolean> {
-  const rows = await getDb().execute<{ post_id: string }>(sql`
-    with eligible as (
-      select pot.post_id
-      from post_boost_pots pot
-      join posts p on p.id = pot.post_id
-      where pot.post_id = ${input.postId}
-        and not pot.delivery_paused
-        and pot.funded_fair - pot.spent_fair >= ${input.priceFair}
-        and p.oxy_user_id is distinct from ${input.viewerOxyUserId}
-      for update of pot
-    ),
-    counted as (
-      insert into post_boost_impressions (post_id, viewer_oxy_user_id, day)
-      select post_id, ${input.viewerOxyUserId}, ${utcDay(input.at)}::date from eligible
-      on conflict do nothing
-      returning post_id
-    )
-    update post_boost_pots
-    set spent_fair = spent_fair + ${input.priceFair}, updated_at = now()
-    where post_id in (select post_id from counted)
-    returning post_id
-  `);
-  return rows.length > 0;
-}
-
-/** A pot that can still pay for views, with what it has already delivered today. */
-export interface DeliverablePot {
-  postId: string;
-  remainingFair: number;
-  deliveredToday: number;
-}
-
-/** Pots with at least one price left and delivery on, the richest first. */
-export async function listDeliverablePots(
-  now: Date,
-  priceFair: number,
-  limit: number,
-): Promise<DeliverablePot[]> {
-  const rows = await getDb().execute<{ post_id: string; remaining: string; delivered: number }>(sql`
-    select pot.post_id, (pot.funded_fair - pot.spent_fair) as remaining, t.n as delivered
-    from post_boost_pots pot
-    cross join lateral (
-      select count(*)::int as n from post_boost_impressions i
-      where i.post_id = pot.post_id and i.day = ${utcDay(now)}::date
-    ) t
-    where not pot.delivery_paused and pot.funded_fair - pot.spent_fair >= ${priceFair}
-    order by remaining desc
-    limit ${limit}
-  `);
-  return rows.map((row) => ({
-    postId: row.post_id,
-    remainingFair: Number(row.remaining),
-    deliveredToday: row.delivered,
-  }));
-}
-
-/** Stop a post's delivery while a report against it is looked at. Returns whether a pot was paused. */
-export async function pauseDelivery(postId: string): Promise<boolean> {
-  const rows = await getDb()
-    .update(postBoostPots)
-    .set({ deliveryPaused: true, updatedAt: new Date() })
-    .where(and(eq(postBoostPots.postId, postId), eq(postBoostPots.deliveryPaused, false)))
-    .returning({ postId: postBoostPots.postId });
-  return rows.length > 0;
-}
-
-/** Give up unpaid contributions older than `before`. Returns how many. */
 export async function expirePendingContributions(before: Date): Promise<number> {
   const rows = await getDb()
     .update(postBoostContributions)
@@ -201,9 +258,375 @@ export async function expirePendingContributions(before: Date): Promise<number> 
     .where(
       and(
         eq(postBoostContributions.status, 'pending_payment'),
+        sql`${postBoostContributions.checkoutKey} is null`,
         sql`${postBoostContributions.createdAt} < ${before.toISOString()}::timestamptz`,
       ),
     )
     .returning({ id: postBoostContributions.id });
   return rows.length;
+}
+
+export interface DeliverableBoost {
+  id: string;
+  postId: string;
+  authorOxyUserId: string;
+  payerOxyUserId: string;
+  remainingMicros: number;
+  deliveredToday: number;
+}
+
+/** One funded top-up per eligible post, earliest first, for this already discovered pool. */
+export async function listDeliverablePots(
+  candidates: readonly PostRecord[],
+  viewer: string,
+  now: Date,
+): Promise<DeliverableBoost[]> {
+  const ids = candidates.filter((post) => post.oxyUserId !== viewer).map((post) => post.id);
+  if (!ids.length) return [];
+  const day = utcDay(now);
+  return getDb()
+    .selectDistinctOn([postBoostAds.postId], {
+      id: postBoostAds.id,
+      postId: postBoostAds.postId,
+      authorOxyUserId: sql<string>`${postBoostAds.authorOxyUserId}`,
+      payerOxyUserId: sql<string>`${postBoostAds.payerOxyUserId}`,
+      remainingMicros: sql<number>`(${postBoostAds.amountMinor} * 10000 - ${postBoostAds.impressions} * ${impressionPriceMicros})`,
+      deliveredToday: sql<number>`coalesce((${postBoostAds.impressionsByDay} ->> ${day})::int, 0)`,
+    })
+    .from(postBoostAds)
+    .innerJoin(posts, eq(posts.id, postBoostAds.postId))
+    .where(
+      and(
+        inArray(postBoostAds.postId, ids),
+        eq(postBoostAds.status, 'active'),
+        sql`${postBoostAds.endsAt} > ${now.toISOString()}::timestamptz`,
+        sql`${postBoostAds.payerOxyUserId} is not null and ${postBoostAds.authorOxyUserId} = ${posts.oxyUserId}`,
+        notAnAuthor(viewer),
+        sql`${postBoostAds.amountMinor} * 10000 - ${postBoostAds.impressions} * ${impressionPriceMicros} >= ${impressionPriceMicros}`,
+        activePost,
+        payerPermitted(sql`${postBoostAds.payerOxyUserId}`),
+        sql`not exists (select 1 from post_boost_impressions i
+        where i.post_id = ${posts.id} and i.viewer_oxy_user_id = ${viewer} and i.day = ${day}::date)`,
+      ),
+    )
+    .orderBy(postBoostAds.postId, postBoostAds.startsAt, postBoostAds.id);
+}
+
+/** Deduplication, spend, and durable day/total counts stand or fall in one transaction. */
+export async function recordBoostImpression(input: {
+  adId: string;
+  postId: string;
+  viewer: string;
+  now: Date;
+}): Promise<boolean> {
+  const day = utcDay(input.now);
+  return getDb().transaction(async (tx) => {
+    const [eligible] = await tx.execute<{
+      amount_minor: number;
+      impressions: number;
+      delivered_today: number;
+    }>(sql`
+      select ad.amount_minor, ad.impressions,
+        coalesce((ad.impressions_by_day ->> ${day})::int, 0) as delivered_today
+      from post_boost_ads ad join posts on posts.id = ad.post_id
+      where ad.id = ${input.adId} and ad.post_id = ${input.postId}
+        and ad.status = 'active' and ad.ends_at > now()
+        and ad.payer_oxy_user_id is not null and ad.author_oxy_user_id = posts.oxy_user_id
+        and ${notAnAuthor(input.viewer)}
+        and ad.amount_minor * 10000 - ad.impressions * ${impressionPriceMicros} >= ${impressionPriceMicros}
+        and ${activePost} and ${payerPermitted(sql`ad.payer_oxy_user_id`)}
+      for update of ad
+    `);
+    if (
+      !eligible ||
+      isAheadOfSchedule(
+        {
+          remainingMicros: remainingMicros(eligible.amount_minor, eligible.impressions),
+          spentTodayMicros: eligible.delivered_today * impressionPriceMicros,
+        },
+        input.now,
+        MtnConfig.promotion,
+      )
+    )
+      return false;
+    const post = await loadPostRecord(input.postId, tx);
+    if (!post || postRestrictions(post).length) return false;
+    const rows = await tx.execute<{ ad_id: string }>(sql`
+      with prior as (
+        select exists(select 1 from post_boost_impressions
+          where post_id = ${input.postId} and viewer_oxy_user_id = ${input.viewer}
+            and ad_id = ${input.adId}) as seen
+      ), counted as (
+        insert into post_boost_impressions (post_id, viewer_oxy_user_id, day, ad_id)
+        values (${input.postId}, ${input.viewer}, ${day}::date, ${input.adId})
+        on conflict do nothing returning ad_id
+      )
+      update post_boost_ads as ad set
+        impressions = ad.impressions + 1,
+        reach = ad.reach + (case when prior.seen then 0 else 1 end),
+        impressions_by_day = jsonb_set(ad.impressions_by_day, array[${day}::text],
+          to_jsonb(coalesce((ad.impressions_by_day->>${day})::int, 0) + 1)),
+        status = case when ad.amount_minor * 10000 - (ad.impressions + 1) * ${impressionPriceMicros}
+          < ${impressionPriceMicros} then 'completed' else ad.status end,
+        ended_at = case when ad.amount_minor * 10000 - (ad.impressions + 1) * ${impressionPriceMicros}
+          < ${impressionPriceMicros} then now() else ad.ended_at end
+      from counted, prior where ad.id = counted.ad_id returning counted.ad_id
+    `);
+    return rows.length > 0;
+  });
+}
+
+export async function pauseDelivery(postId: string): Promise<void> {
+  await getDb()
+    .update(postBoostAds)
+    .set({ status: 'paused', stopReason: 'reported', endedAt: new Date() })
+    .where(and(eq(postBoostAds.postId, postId), eq(postBoostAds.status, 'active')));
+}
+
+export async function settleBoostAds(): Promise<void> {
+  await getDb().execute(sql`
+    update post_boost_ads ad set
+      status = case when ad.ends_at <= now() then 'completed' else 'paused' end,
+      ended_at = least(now(), ad.ends_at),
+      stop_reason = case when ad.ends_at <= now() then 'delivery-period-ended' else 'post-ineligible' end
+    where ad.status = 'active' and (ad.ends_at <= now() or ad.payer_oxy_user_id is null or not exists (
+      select 1 from posts where posts.id = ad.post_id and posts.oxy_user_id = ad.author_oxy_user_id
+        and ${activePost} and ${payerPermitted(sql`ad.payer_oxy_user_id`)}
+    ))
+  `);
+  await getDb().execute(sql`
+    with expired as (
+      delete from post_boost_ads where ended_at <= now() - interval '1 year'
+        and coalesce(withdrawal_state, '') not in ('pending', 'manual_review') returning id
+    )
+    delete from post_boost_contributions where id in (select id from expired)
+  `);
+  await getDb().execute(sql`
+    delete from post_boost_decisions where created_at <= now() - interval '1 year'
+  `);
+  await getDb().execute(sql`
+    delete from post_boost_impressions i using (
+      select post_id, viewer_oxy_user_id, day from post_boost_impressions
+      where day < (now() at time zone 'UTC')::date - 30 limit 1000
+    ) old where (i.post_id, i.viewer_oxy_user_id, i.day) =
+      (old.post_id, old.viewer_oxy_user_id, old.day)
+  `);
+}
+
+export async function recordBoostDecision(
+  postId: string,
+  requesterOxyUserId: string,
+  reasons: string[],
+) {
+  const [decision] = await getDb()
+    .insert(postBoostDecisions)
+    .values({ postId, requesterOxyUserId, reasons })
+    .returning({ id: postBoostDecisions.id });
+  return decision.id;
+}
+
+/** Serializes removal with confirmation, and with an impression on any affected top-up. */
+export async function removeBoostByAuthor(postId: string, authorId: string): Promise<boolean> {
+  return getDb().transaction(async (tx) => {
+    const [post] = await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(and(eq(posts.id, postId), eq(posts.oxyUserId, authorId)))
+      .for('update');
+    if (!post) return false;
+    await tx
+      .update(postBoostAds)
+      .set({
+        status: 'removed_by_author',
+        stopReason: 'removed_by_author',
+        endedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(postBoostAds.postId, postId),
+          inArray(postBoostAds.status, ['active', 'paused']),
+          sql`${postBoostAds.endsAt} > now()`,
+        ),
+      );
+    return true;
+  });
+}
+
+function withdrawableFor(payer: string) {
+  return and(
+    eq(postBoostAds.payerOxyUserId, payer),
+    sql`${postBoostAds.withdrawalDeadline} > now() and ${postBoostAds.withdrawalId} is null`,
+    sql`${postBoostAds.amountMinor} * 10000 - ${postBoostAds.impressions} * ${impressionPriceMicros} >= ${impressionPriceMicros}`,
+  );
+}
+
+export async function listWithdrawablePostIds(postIds: string[], payer: string) {
+  if (!postIds.length) return [];
+  const rows = await getDb()
+    .selectDistinct({ postId: postBoostAds.postId })
+    .from(postBoostAds)
+    .where(and(inArray(postBoostAds.postId, postIds), withdrawableFor(payer)));
+  return rows.map(({ postId }) => postId);
+}
+
+export async function listWithdrawableContributions(
+  postId: string | undefined,
+  payer: string,
+  cursor: { createdAt: Date; id: string } | undefined,
+) {
+  const size = 25;
+  const rows = await getDb()
+    .select({
+      id: postBoostAds.id,
+      postId: postBoostAds.postId,
+      amountMinor: postBoostAds.amountMinor,
+      contributedAt: postBoostAds.startsAt,
+    })
+    .from(postBoostAds)
+    .where(
+      and(
+        postId ? eq(postBoostAds.postId, postId) : undefined,
+        withdrawableFor(payer),
+        cursor
+          ? sql`(${postBoostAds.startsAt}, ${postBoostAds.id}) <
+      (${cursor.createdAt.toISOString()}::timestamptz, ${cursor.id})`
+          : undefined,
+      ),
+    )
+    .orderBy(sql`${postBoostAds.startsAt} desc`, sql`${postBoostAds.id} desc`)
+    .limit(size + 1);
+  const items = rows.slice(0, size).map(({ amountMinor, ...row }) => ({
+    ...row,
+    amount: amountMinor / 100,
+    currency: 'EUR' as const,
+  }));
+  return { items, hasMore: rows.length > size };
+}
+
+export interface BoostWithdrawal {
+  operationKey: string;
+  withdrawalId: string;
+  undeliveredAmountMicros: number;
+  requestedAt: string;
+}
+
+/** Freeze the balance exactly once before we call billing. Retries reuse the frozen request. */
+export async function reserveWithdrawal(
+  id: string,
+  payer: string,
+  withdrawalId: string,
+): Promise<BoostWithdrawal | null> {
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .select({
+        ad: postBoostAds,
+        operationKey: postBoostContributions.operationKey,
+      })
+      .from(postBoostAds)
+      .innerJoin(postBoostContributions, eq(postBoostAds.id, postBoostContributions.id))
+      .where(and(eq(postBoostAds.id, id), eq(postBoostAds.payerOxyUserId, payer)))
+      .for('update', { of: postBoostAds });
+    if (!row?.operationKey) return null;
+    const { ad, operationKey } = row;
+    if (ad.withdrawalId && ad.withdrawalAmountMicros !== null && ad.withdrawalRequestedAt) {
+      return {
+        operationKey,
+        withdrawalId: ad.withdrawalId,
+        undeliveredAmountMicros: ad.withdrawalAmountMicros,
+        requestedAt: ad.withdrawalRequestedAt.toISOString(),
+      };
+    }
+    const now = new Date();
+    const remaining = remainingMicros(ad.amountMinor, ad.impressions);
+    if (
+      !ad.withdrawalDeadline ||
+      ad.withdrawalDeadline <= now ||
+      remaining < impressionPriceMicros
+    ) {
+      return null;
+    }
+    await tx
+      .update(postBoostAds)
+      .set({
+        status: 'withdrawn',
+        stopReason: 'withdrawn',
+        endedAt: ad.endedAt ?? now,
+        withdrawalRequestedAt: now,
+        withdrawalState: 'pending',
+        withdrawalAmountMicros: remaining,
+        withdrawalId,
+      })
+      .where(eq(postBoostAds.id, id));
+    return {
+      operationKey,
+      withdrawalId,
+      undeliveredAmountMicros: remaining,
+      requestedAt: now.toISOString(),
+    };
+  });
+}
+
+export async function saveWithdrawalState(
+  id: string,
+  state: 'pending' | 'refunded' | 'manual_review',
+) {
+  await getDb()
+    .update(postBoostAds)
+    .set({ withdrawalState: state })
+    .where(and(eq(postBoostAds.id, id), sql`${postBoostAds.withdrawalState} = 'pending'`));
+}
+
+export function listPendingPayments() {
+  return getDb()
+    .select()
+    .from(postBoostContributions)
+    .where(
+      and(
+        eq(postBoostContributions.status, 'pending_payment'),
+        sql`${postBoostContributions.checkoutKey} is not null`,
+      ),
+    )
+    .orderBy(postBoostContributions.updatedAt, postBoostContributions.id)
+    .limit(25);
+}
+
+export async function listPendingWithdrawals() {
+  return getDb()
+    .select({
+      id: postBoostAds.id,
+      payer: postBoostAds.payerOxyUserId,
+      operationKey: postBoostContributions.operationKey,
+      withdrawalId: postBoostAds.withdrawalId,
+      undeliveredAmountMicros: postBoostAds.withdrawalAmountMicros,
+      requestedAt: postBoostAds.withdrawalRequestedAt,
+    })
+    .from(postBoostAds)
+    .innerJoin(postBoostContributions, eq(postBoostAds.id, postBoostContributions.id))
+    .where(eq(postBoostAds.withdrawalState, 'pending'))
+    .orderBy(postBoostAds.withdrawalRequestedAt)
+    .limit(25);
+}
+
+export async function notePaymentPoll(id: string) {
+  await getDb()
+    .update(postBoostContributions)
+    .set({ updatedAt: new Date() })
+    .where(
+      and(eq(postBoostContributions.id, id), eq(postBoostContributions.status, 'pending_payment')),
+    );
+}
+
+export async function hasRemovableBoost(postId: string) {
+  const [row] = await getDb()
+    .select({ id: postBoostAds.id })
+    .from(postBoostAds)
+    .where(
+      and(
+        eq(postBoostAds.postId, postId),
+        inArray(postBoostAds.status, ['active', 'paused']),
+        sql`${postBoostAds.endsAt} > now()`,
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
 }

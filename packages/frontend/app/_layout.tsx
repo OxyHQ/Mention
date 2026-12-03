@@ -26,7 +26,7 @@ import { PwaHead } from '@/components/PwaHead';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MentionAskProvider, useMentionAskBridge } from '@/context/MentionAskProvider';
 import { MentionSettingsProvider } from '@/components/settings/MentionSettingsProvider';
-import { AuthRouter } from '@/components/providers/AuthRouter';
+import { AuthRouter } from '@/components/providers/AuthRouter.bloom';
 import { OverlayInertBoundary, PortalOutlet, PortalProvider } from '@oxy.so/bloom/portal';
 import { MediaFlightLayer } from '@oxy.so/bloom/media-flight';
 
@@ -49,10 +49,12 @@ import {
 import { registerSocketBfcacheRelease } from '@/lib/socketBfcache';
 import { initializeWebTelemetry } from '@/lib/webTelemetry';
 import { registerPendingDocuments } from '@/stores/pendingDocuments';
+import { installTrafficTransport } from '@/lib/trafficTransport';
 import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
 
 // Styles
 import '../global.css';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Install the app's level + scrubbing sink on the shared SDK logger before any
 // route can emit a line.
@@ -67,6 +69,10 @@ startHomeFeedBootRead();
 // and register web chunk recovery before the first route can lazy-load.
 enableFreeze(true);
 registerChunkErrorRecovery();
+
+// Anonymous traffic reports (#2371) reach the API through this; each one still
+// waits on the device's analytics consent (`lib/analyticsConsent.ts`).
+installTrafficTransport();
 
 // NATIVE ONLY: hold the OS splash until the route tree has laid out — released by
 // <NativeSplashRelease> below, its only owner — making the held OS splash the single
@@ -220,9 +226,7 @@ export default function RootLayout() {
                       sits beside the inert boundary, not in it, and portals into
                       the outlet below. */}
                     <MentionAskProvider askRef={aliaRef}>
-                      <OverlayInertBoundary>
-                        <AuthRouter />
-                      </OverlayInertBoundary>
+                      <OverlayInertBoundary>{toElement(AuthRouter())}</OverlayInertBoundary>
                     </MentionAskProvider>
                     <PortalOutlet />
                     {/* The shared media surface that carries a playing video across a

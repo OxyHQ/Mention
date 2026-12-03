@@ -80,6 +80,11 @@ it.each(['feed', 'pack'] as const)(
     });
     const group = () => tree.root.findByType('AvatarGroup' as unknown as React.ComponentType);
     expect(group().props.motion).toBe('always');
+    if (kind === 'pack') {
+      expect(group().props.layout).toBe('conversation');
+      expect(group().props.size).toBe(40);
+      expect(group().props.overflow).toBe('count');
+    }
     expect(group().props.items).toEqual([
       {
         id: 'bot',

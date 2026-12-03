@@ -1,0 +1,169 @@
+import { InputGroup, InputGroupAddon } from "@/components/common/LazyInputGroup"
+import { DEFAULT_POLL_DURATION_DAYS, POLL_DURATION_CHOICES_DAYS } from "@/utils/composeContent"
+import { Card } from "@oxy.so/bloom/card"
+import { Textarea } from "@oxy.so/bloom/textarea"
+import { setTimeout } from "js"
+import { StyleSheet, type StyleProp, type ViewStyle, type TextInputInstance } from "react-native"
+
+private let styles = StyleSheet.create(pollCreator: { padding: 12, marginTop: 12, marginRight: 12 })
+
+// Absent means the default length.
+
+public struct PollCreator: View {
+  let pollTitle: String
+  let pollOptions: [String]
+  let onTitleChange: (String) -> Unit
+  var durationDays: Float? = none
+  let onDurationChange: (Float) -> Unit
+  let onOptionChange: (Float, String) -> Unit
+  let onAddOption: () -> Unit
+  let onRemoveOption: (Float) -> Unit
+  let onRemove: () -> Unit
+  var style: StyleProp<ViewStyle>? = none
+  var autoFocus: Bool = false
+  let durationDaysOrDefault = durationDays ?? DEFAULT_POLL_DURATION_DAYS
+  @State private var pollTitleInputRef: Ref<TextInputInstance?> = Ref(none)
+
+  // A length that came from a compose link stays selectable beside the offered ones.
+  let durations = POLL_DURATION_CHOICES_DAYS.contains(
+    durationDaysOrDefault,
+  ) ? POLL_DURATION_CHOICES_DAYS : [..POLL_DURATION_CHOICES_DAYS, durationDaysOrDefault].sorted {
+    a, b in
+    a < b
+  }
+
+  var body: some View {
+    Card(border: "thin", radius: "radius-12", style: [styles.pollCreator, style]) {
+      HStack {
+        HStack(alignment: .center) {
+          Icon(.barChartHorizontal).size("18").foreground(.primary)
+          RawText(String(localized: "compose.poll.create"))
+          .font(.md)
+          .weight(.bold)
+          .foreground(.foreground)
+        }
+        .spacing("6")
+        VStack { Icon(.close).size("18").foregroundStyle(.muted) }
+        .padding(.all, .xs)
+        .onPress(onRemove)
+        .hitSlop(.md)
+        .pressFade()
+      }
+      .justify(.between)
+      .align(.center)
+      .margin(.bottom, "10")
+      Textarea(
+        inputRef: pollTitleInputRef.value,
+        accessibilityLabel: String(localized: "compose.poll.question"),
+        placeholder: String(localized: "compose.poll.question"),
+        value: pollTitle,
+        onChangeText: onTitleChange,
+        maxLength: 200,
+        showCount: true,
+        rows: 1,
+        autoResize: true,
+        maxRows: 4,
+        style: { marginBottom: 10 },
+      )
+      VStack {
+        for (index, option) in pollOptions.enumerated() {
+          InputGroup() {
+            InputGroupAddon() {
+              VStack {
+                RawText(index + 1).font(.xs).leading("16px").weight(.bold).foregroundStyle(.muted)
+              }
+              .frame(width: .xxl, height: .xxl)
+              .background(.mutedFill)
+              .corner(.infinite)
+              .align(.center)
+              .justify(.center)
+            }
+            TextField(
+              Binding(get: option, set: { value in onOptionChange(index, value) }),
+              String(localized: "Option \(index + 1)"),
+            )
+            .maxLength(50)
+            if pollOptions.count > 2 {
+              InputGroupAddon() {
+                VStack { Icon(.close).size(.sm).foregroundStyle(.muted) }
+                .padding(.all, .xs)
+                .onPress { onRemoveOption(index) }
+                .hitSlop(.md)
+                .role(.button)
+                .label(String(localized: "common.remove", defaultValue: "Remove"))
+                .pressFade()
+              }
+            }
+          }
+          .id(index)
+        }
+      }
+      .margin(.bottom, .sm)
+      .spacing(.sm)
+      if pollOptions.count < 4 {
+        HStack {
+          VStack { Icon(.add).size(.sm).foregroundStyle(.primary) }
+          .frame(width: .xxl, height: .xxl)
+          .background(.mutedFill)
+          .corner(.infinite)
+          .align(.center)
+          .justify(.center)
+          RawText(String(localized: "compose.poll.addOption"))
+          .font("14")
+          .leading("20px")
+          .weight(.semibold)
+          .foregroundStyle(.primary)
+        }
+        .padding(.vertical, "10")
+        .padding(.horizontal, .md)
+        .borderStyle(.dashed)
+        .border(.border, "1.5")
+        .corner("10")
+        .align(.center)
+        .spacing(.sm)
+        .margin(.bottom, "6")
+        .onPress(onAddOption)
+        .pressFade("70")
+      }
+      VStack {
+        RawText(String(localized: "compose.poll.duration"))
+        .font(.xs)
+        .leading("16px")
+        .weight(.semibold)
+        .foregroundStyle(.muted)
+        Segmented(
+          Binding(
+            get: "\(durationDaysOrDefault)",
+            set: {
+              value: String in
+              onDurationChange((value.trimmed().isEmpty ? 0.0 : (Float(value) ?? Double.nan)))
+            },
+          ),
+        ) {
+          for days in durations {
+            Option("\(days)", String(localized: "compose.poll.days", count: days))
+          }
+        }
+        .label(String(localized: "compose.poll.duration"))
+        .size(.sm)
+      }
+      .margin(.vertical, .sm)
+      .spacing("6")
+      RawText(
+        pollOptions.count == 2 ? String(localized: "compose.poll.addMoreOptions") : String(
+          localized: "compose.poll.minOptions",
+        ),
+      )
+      .margin(.top, .xxs)
+      .margin(.left, .xxs)
+      .font("11")
+      .foregroundStyle(.textTertiary)
+    }
+    .task(id: autoFocus) {
+      // A plain timer, as the .tsx had: `sleep` would make the language's Concurrency module
+      // shared by two lazy chunks (this composer and the settings dialog), which hoists it into
+      // the boot chunk.
+      if autoFocus { setTimeout({ pollTitleInputRef.value?.focus() }, 50) }
+    }
+  }
+}

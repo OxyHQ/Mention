@@ -1,13 +1,15 @@
 import { getRedisClient } from '../../utils/redis';
 import { logger } from '../../utils/logger';
+import { config } from '../../config';
+import { MENTION_MOVE_DESTINATION, MENTION_MOVE_SOURCE } from './federationMoveFollow';
 
 /**
  * Redis key format for a cached WebFinger JRD response — the single source of
  * truth shared by `the engine webfinger router (routes/engine.routes.ts)` (which reads/writes it) and
  * {@link invalidateWebfingerCache} (which evicts it).
  */
-export function webfingerCacheKey(username: string): string {
-  return `webfinger:${username.toLowerCase()}`;
+export function webfingerCacheKey(username: string, domain = config.federation.domain): string {
+  return `webfinger:${domain}:${username.toLowerCase()}`;
 }
 
 /**
@@ -24,7 +26,12 @@ export async function invalidateWebfingerCache(username: string): Promise<void> 
   const redis = getRedisClient();
   if (!redis?.isReady) return;
   try {
-    await redis.del(webfingerCacheKey(username));
+    const domains = new Set([
+      config.federation.domain,
+      MENTION_MOVE_SOURCE,
+      MENTION_MOVE_DESTINATION,
+    ]);
+    await redis.del([...domains].map((domain) => webfingerCacheKey(username, domain)));
   } catch (err) {
     logger.warn('Failed to invalidate webfinger cache:', err);
   }

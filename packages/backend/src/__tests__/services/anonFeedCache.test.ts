@@ -4,15 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  * Unit coverage for {@link anonFeedCache} — the fail-soft Redis cache for the
  * anonymous main-feed page.
  *
- * Redis is stubbed with a driveable get/setEx so key derivation, read hits/
+ * Redis is stubbed with a driveable mGet/get/setEx so key derivation, read hits/
  * misses, TTL, and the fail-soft error paths are exercised without a real
  * server. Only anonymous pages are ever cached; the controller gates that.
  */
 
 const mocks = vi.hoisted(() => ({
   redisGet: vi.fn(),
-  /** The stale mark (`anonfeed:v4:stale-before`); every other key reads `redisGet`. */
-  markerGet: vi.fn(),
+  redisMGet: vi.fn(),
   revalidate: vi.fn(async (entry) => entry.page),
   redisSetEx: vi.fn(),
 }));
@@ -25,24 +24,22 @@ vi.mock('../../utils/redis', () => ({
   getRedisClient: () => ({
     isReady: true,
     get: mocks.redisGet,
-    mGet: (keys: string[]) =>
-      Promise.all(
-        keys.map((key) =>
-          key === 'anonfeed:v4:stale-before' ? mocks.markerGet(key) : mocks.redisGet(key),
-        ),
-      ),
+    mGet: mocks.redisMGet,
     setEx: mocks.redisSetEx,
   }),
 }));
 
 import { anonFeedCache } from '../../services/feed/anonFeedCache';
-import { markAnonymousFeedsStale } from '../../services/feed/anonFeedStaleMarker';
+import {
+  ANON_FEED_STALE_MARKER_KEY,
+  markAnonymousFeedsStale,
+} from '../../services/feed/anonFeedStaleMarker';
 import { ANON_CONTINUATION_LIFETIME_MS } from '../../services/feed/anonFeedFreshness';
 import { RANKED_SESSION_TTL_MS } from '../../mtn/feed/RankedFeedSession';
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.markerGet.mockResolvedValue(null);
+  mocks.redisMGet.mockResolvedValue([null, null]);
 });
 
 describe('anonFeedCache.buildKey', () => {
@@ -97,19 +94,23 @@ describe('anonFeedCache.read', () => {
   it('returns the revalidated page on a hit', async () => {
     const payload = { items: [{ id: 'p1' }], hasMore: false, totalCount: 1 };
     const entry = { page: payload, revisions: { p1: 'r1' }, unratedMaterialAllowed: true };
-    mocks.redisGet.mockResolvedValue(JSON.stringify({ cachedAt: Date.now(), entry }));
+    mocks.redisMGet.mockResolvedValue([JSON.stringify({ cachedAt: Date.now(), entry }), null]);
 
     const result = await anonFeedCache.read('k');
     expect(mocks.revalidate).toHaveBeenCalledWith(entry, undefined);
-    expect(result).toEqual(payload);
+    expect(result).toEqual({ freshness: 'fresh', page: payload });
   });
 
-  it('does not serve a page older than the freshness window from read, but readStale does', async () => {
+  it('reads and re-authorizes a page past the freshness window with one Redis command', async () => {
     const entry = { page: { items: [{ id: 'p1' }], hasMore: false, totalCount: 1 }, revisions: {} };
-    mocks.redisGet.mockResolvedValue(JSON.stringify({ cachedAt: Date.now() - 60_000, entry }));
+    mocks.redisMGet.mockResolvedValue([
+      JSON.stringify({ cachedAt: Date.now() - 60_000, entry }),
+      null,
+    ]);
 
-    expect(await anonFeedCache.read('k')).toBeNull();
-    expect(await anonFeedCache.readStale('k')).toEqual(entry.page);
+    expect(await anonFeedCache.read('k')).toEqual({ freshness: 'stale', page: entry.page });
+    expect(mocks.redisMGet).toHaveBeenCalledExactlyOnceWith(['k', ANON_FEED_STALE_MARKER_KEY]);
+    expect(mocks.redisGet).not.toHaveBeenCalled();
     expect(mocks.revalidate).toHaveBeenCalledTimes(1);
   });
 
@@ -117,18 +118,19 @@ describe('anonFeedCache.read', () => {
     const page = { items: [{ id: 'p1' }], hasMore: true, nextCursor: 'fs1:old', totalCount: 1 };
     const entry = { page, revisions: {} };
 
-    mocks.redisGet.mockResolvedValue(
+    mocks.redisMGet.mockResolvedValue([
       JSON.stringify({ cachedAt: Date.now() - ANON_CONTINUATION_LIFETIME_MS + 60_000, entry }),
-    );
-    expect(await anonFeedCache.readStale('k')).toEqual(page);
+      null,
+    ]);
+    expect(await anonFeedCache.read('k')).toEqual({ freshness: 'stale', page });
 
-    mocks.redisGet.mockResolvedValue(
+    mocks.redisMGet.mockResolvedValue([
       JSON.stringify({ cachedAt: Date.now() - ANON_CONTINUATION_LIFETIME_MS, entry }),
-    );
-    expect(await anonFeedCache.readStale('k')).toEqual({
-      items: [{ id: 'p1' }],
-      hasMore: false,
-      totalCount: 1,
+      null,
+    ]);
+    expect(await anonFeedCache.read('k')).toEqual({
+      freshness: 'stale',
+      page: { items: [{ id: 'p1' }], hasMore: false, totalCount: 1 },
     });
     expect(ANON_CONTINUATION_LIFETIME_MS).toBeLessThan(RANKED_SESSION_TTL_MS);
   });
@@ -149,24 +151,69 @@ describe('anonFeedCache.read', () => {
   it('does not serve a page built before the stale mark as fresh, but keeps it as the stale page', async () => {
     const entry = { page: { items: [{ id: 'p1' }], hasMore: false, totalCount: 1 }, revisions: {} };
     const builtAt = Date.now() - 10_000;
-    mocks.redisGet.mockResolvedValue(JSON.stringify({ cachedAt: builtAt, entry }));
+    const stored = JSON.stringify({ cachedAt: builtAt, entry });
+    mocks.redisMGet.mockResolvedValueOnce([stored, JSON.stringify(builtAt + 1)]);
+    expect(await anonFeedCache.read('k')).toEqual({ freshness: 'stale', page: entry.page });
 
-    mocks.markerGet.mockResolvedValue(JSON.stringify(builtAt + 1));
-    expect(await anonFeedCache.read('k')).toBeNull();
-    expect(await anonFeedCache.readStale('k')).toEqual(entry.page);
-
-    mocks.markerGet.mockResolvedValue(JSON.stringify(builtAt - 1));
-    expect(await anonFeedCache.read('k')).toEqual(entry.page);
+    mocks.redisMGet.mockResolvedValueOnce([stored, JSON.stringify(builtAt - 1)]);
+    expect(await anonFeedCache.read('k')).toEqual({ freshness: 'fresh', page: entry.page });
   });
 
-  it('returns null on a miss', async () => {
-    mocks.redisGet.mockResolvedValue(null);
+  it('returns null after one Redis command on a miss', async () => {
     expect(await anonFeedCache.read('k')).toBeNull();
+    expect(mocks.redisMGet).toHaveBeenCalledExactlyOnceWith(['k', ANON_FEED_STALE_MARKER_KEY]);
+    expect(mocks.redisGet).not.toHaveBeenCalled();
+    expect(mocks.revalidate).not.toHaveBeenCalled();
   });
 
   it('returns null (fail-soft) when Redis throws', async () => {
-    mocks.redisGet.mockRejectedValue(new Error('redis down'));
+    mocks.redisMGet.mockRejectedValueOnce(new Error('redis down'));
     expect(await anonFeedCache.read('k')).toBeNull();
+  });
+
+  it('rejects a stale page if current authorization fails', async () => {
+    const entry = { page: { items: [], hasMore: false, totalCount: 0 }, revisions: {} };
+    mocks.redisMGet.mockResolvedValueOnce([
+      JSON.stringify({ cachedAt: Date.now() - 60_000, entry }),
+      null,
+    ]);
+    mocks.revalidate.mockRejectedValueOnce(new Error('safety unavailable'));
+
+    await expect(anonFeedCache.read('k')).rejects.toThrow('safety unavailable');
+    expect(mocks.redisGet).not.toHaveBeenCalled();
+  });
+
+  it('coalesces overlapping refreshes and reads the new page on the next request', async () => {
+    const stale = {
+      page: { items: [{ id: 'old' }], hasMore: false, totalCount: 1 },
+      revisions: {},
+    };
+    const fresh = { page: { items: [], hasMore: false, totalCount: 0 }, revisions: {} };
+    const staleSnapshot = [JSON.stringify({ cachedAt: Date.now() - 60_000, entry: stale }), null];
+    mocks.redisMGet
+      .mockResolvedValueOnce(staleSnapshot)
+      .mockResolvedValueOnce(staleSnapshot)
+      .mockResolvedValueOnce([JSON.stringify({ cachedAt: Date.now(), entry: fresh }), null]);
+
+    expect(await anonFeedCache.read('racing')).toEqual({ freshness: 'stale', page: stale.page });
+    const lead = anonFeedCache.claimBuild('racing');
+    expect(lead.role).toBe('lead');
+    if (lead.role !== 'lead') throw new Error('Expected to lead the refresh');
+
+    try {
+      expect(await anonFeedCache.read('racing')).toEqual({ freshness: 'stale', page: stale.page });
+      const join = anonFeedCache.claimBuild('racing');
+      expect(join.role).toBe('join');
+      if (join.role !== 'join') throw new Error('Expected to join the refresh');
+      lead.settle(fresh);
+      await expect(join.result).resolves.toEqual(fresh);
+
+      expect(await anonFeedCache.read('racing')).toEqual({ freshness: 'fresh', page: fresh.page });
+      expect(mocks.redisMGet).toHaveBeenCalledTimes(3);
+      expect(mocks.redisGet).not.toHaveBeenCalled();
+    } finally {
+      lead.settle(null);
+    }
   });
 });
 
@@ -175,12 +222,12 @@ describe('degraded pages (an author Oxy could not resolve)', () => {
   const entry = { page, revisions: {} };
 
   it('are never served as fresh, only as the stale page of last resort', async () => {
-    mocks.redisGet.mockResolvedValue(
+    mocks.redisMGet.mockResolvedValueOnce([
       JSON.stringify({ cachedAt: Date.now(), entry, degraded: true }),
-    );
+      null,
+    ]);
 
-    expect(await anonFeedCache.read('k')).toBeNull();
-    expect(await anonFeedCache.readStale('k')).toEqual(page);
+    expect(await anonFeedCache.read('k')).toEqual({ freshness: 'stale', page });
   });
 
   it('are stored flagged, but never over a page that is already kept', async () => {

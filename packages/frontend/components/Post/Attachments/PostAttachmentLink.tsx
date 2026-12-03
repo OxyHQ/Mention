@@ -1,9 +1,10 @@
 import type React from 'react';
 import { useMemo } from 'react';
-import { type ViewStyle, Platform } from 'react-native';
+import type { ViewStyle } from 'react-native';
 import { LinkPreviewCard } from '@oxy.so/bloom/link-preview';
 import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 import { openExternalLink } from '@/utils/openExternalLink';
+import { reportLinkClick } from '@/lib/trafficReporter';
 
 interface PostAttachmentLinkProps {
   url: string;
@@ -25,12 +26,11 @@ interface PostAttachmentLinkProps {
    * height in the carousel.
    */
   style?: ViewStyle;
+  /** The post the card belongs to, for its anonymous link-click count. */
+  postId?: string;
 }
 
 const defaultWidthStyle: ViewStyle = { width: 280 };
-
-const webGrabCursorStyle: ViewStyle | null =
-  Platform.OS === 'web' ? ({ cursor: 'grab' } as unknown as ViewStyle) : null;
 
 const PostAttachmentLink: React.FC<PostAttachmentLinkProps> = ({
   url,
@@ -41,6 +41,7 @@ const PostAttachmentLink: React.FC<PostAttachmentLinkProps> = ({
   author,
   coverFill = false,
   style,
+  postId,
 }) => {
   const imageSources = useMemo(() => linkPreviewImageSources(image), [image]);
   return (
@@ -51,9 +52,12 @@ const PostAttachmentLink: React.FC<PostAttachmentLinkProps> = ({
       image={imageSources}
       siteName={siteName}
       author={author}
-      onPress={() => openExternalLink(url)}
+      onPress={() => {
+        reportLinkClick(postId);
+        void openExternalLink(url);
+      }}
       coverFill={coverFill}
-      style={[defaultWidthStyle, webGrabCursorStyle, style]}
+      style={[defaultWidthStyle, style]}
     />
   );
 };

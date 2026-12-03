@@ -1,12 +1,9 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useCheckoutConfiguration } from '@/hooks/useCheckoutConfiguration';
 import { captureCheckoutReview, type CheckoutReview } from '@/lib/payments/checkoutReview';
-import { PreparedPlusCheckout } from '@/components/payments/PreparedPlusCheckout';
 import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { toast } from '@oxy.so/bloom/toast';
 import { useLocalSearchParams, useRouter } from '@/lib/navigation/router';
-import { localProviderTestBinding } from '@/lib/payments/localProviderTest';
-import { CheckoutPreviewBadge } from '@/components/payments/CheckoutPreviewBadge.bloom';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -22,24 +19,35 @@ import { Text, Title, Subtitle } from '@oxy.so/bloom/typography';
 import { Button } from '@oxy.so/bloom/button';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { RiPaletteLine } from '@oxy.so/bloom/icons/RiPaletteLine';
+import { RiTimeLine } from '@oxy.so/bloom/icons/RiTimeLine';
+import { RiEditBoxLine } from '@oxy.so/bloom/icons/RiEditBoxLine';
+import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiChat3Line } from '@oxy.so/bloom/icons/RiChat3Line';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { isLocalCheckoutPreview } from '@/lib/payments/checkoutPreview';
 import { PlusPaymentSheet } from '@/components/payments/PlusPaymentSheet';
 import { PlusDisplayEstimate } from '@/components/payments/PlusDisplayEstimate.bloom';
 import { useTranslation } from 'react-i18next';
 import { toElement } from '@oxy.so/bloom-language/core';
 
+// The provider harness already requires a development build. Keep its payer
+// client and fixture UI out of the production graph, as on /checkout-playground.
+const providerPreview = __DEV__
+  ? (require('../../components/payments/plusProviderPreview') as typeof import('@/components/payments/plusProviderPreview'))
+  : null;
+
 /** Mention Plus is sold individually and is also included with Oxy One. */
 export default function PlusScreen() {
   const router = useRouter();
   const routeParams = useLocalSearchParams<{ '#': string }>();
-  const [checkoutBinding, setCheckoutBinding] = useState(() =>
-    localProviderTestBinding(
-      typeof window === 'undefined' ? '' : (window.location?.href ?? ''),
-      isLocalCheckoutPreview(),
-    ),
+  const [checkoutBinding, setCheckoutBinding] = useState(
+    () =>
+      providerPreview?.localProviderTestBinding(
+        typeof window === 'undefined' ? '' : (window.location?.href ?? ''),
+        isLocalCheckoutPreview(),
+      ) ?? null,
   );
   useEffect(() => {
     if (!checkoutBinding || typeof window === 'undefined' || !window.location) return;
@@ -54,8 +62,9 @@ export default function PlusScreen() {
   const { colors } = useTheme();
   const [cadence, setCadence] = useState<PlusCadence>('month');
   const { offer, hasAccess, purchaseAvailable, failed, loading } = usePlusOffer(cadence);
+  const features = useMentionPlusFeatures();
   const [paymentOpen, setPaymentOpen] = useState(false);
-  const developmentCheckout = isLocalCheckoutPreview();
+  const developmentCheckout = !!providerPreview && isLocalCheckoutPreview();
   const { user } = useAuth();
   const { activeSessionId } = useOxy();
   const scope = JSON.stringify([
@@ -117,6 +126,15 @@ export default function PlusScreen() {
           title: t('plus.freeBenefitSocial'),
           icon: <RiChat3Line size="lg" fill={colors.primary} />,
         },
+        ...(features?.enforced
+          ? [
+              {
+                id: 'edit',
+                title: t('plus.freeBenefitEdit'),
+                icon: <RiEditBoxLine size="lg" fill={colors.primary} />,
+              },
+            ]
+          : []),
       ],
     },
     {
@@ -128,7 +146,7 @@ export default function PlusScreen() {
             amount: plusPriceMajorUnits(offer.price),
             currency: offer.price.currency,
             locale: i18n.language,
-            suffix: t(`plus.payment.priceSuffix.${offer.price.interval}`),
+            suffix: t(`plus.payment.taxInclusiveSuffix.${offer.price.interval}`),
             description: offer.displayName,
           }
         : t(
@@ -150,6 +168,25 @@ export default function PlusScreen() {
           description: t('plus.benefitMonoDescription'),
           icon: <RiPaletteLine size="lg" fill={colors.primary} />,
         },
+        ...(features?.enforced
+          ? [
+              {
+                id: 'schedule',
+                title: t('plus.benefitSchedule'),
+                icon: <RiTimeLine size="lg" fill={colors.primary} />,
+              },
+              {
+                id: 'edit',
+                title: t('plus.benefitEdit'),
+                icon: <RiEditBoxLine size="lg" fill={colors.primary} />,
+              },
+              {
+                id: 'video',
+                title: t('plus.benefitVideo'),
+                icon: <RiVideoLine size="lg" fill={colors.primary} />,
+              },
+            ]
+          : []),
       ],
     },
   ];
@@ -285,12 +322,13 @@ export default function PlusScreen() {
             }),
           )}
       </ScreenScrollView>
-      {isLocalCheckoutPreview() &&
-        toElement(CheckoutPreviewBadge({ providerTest: developmentCheckout }))}
+      {developmentCheckout &&
+        providerPreview &&
+        toElement(providerPreview.CheckoutPreviewBadge({ providerTest: true }))}
       {paymentOpen &&
         (developmentCheckout ? (
-          preparation && preparation.scope === scope ? (
-            <PreparedPlusCheckout
+          providerPreview && preparation && preparation.scope === scope ? (
+            <providerPreview.PreparedPlusCheckout
               key={preparation.operationKey}
               review={preparation.review}
               configuration={configuration}

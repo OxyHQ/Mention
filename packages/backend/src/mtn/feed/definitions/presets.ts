@@ -13,6 +13,7 @@ import type { AuthorFeedFilter } from '@mention/shared-types';
 /** How a trend's posts are ordered: newest first, or ranked by engagement. */
 export type TrendSort = 'latest' | 'top';
 import { getDiscoveryGateSelection, getPhase2bSignalSelection } from '../../../config';
+import { WEIGHTED_TOPIC_AFFINITY } from '../../../services/feed/ranking/signalContext';
 import type { FeedDefinition, ModuleRef } from '../engine/types';
 
 function enabled(module: string, params?: Record<string, unknown>): ModuleRef {
@@ -38,7 +39,7 @@ const ALL_RANKING_SIGNALS: ModuleRef[] = [
  *
  * Env values:
  * - unset / `default` / `on` → the conservative default subset below
- * - `off` / `false` / `0` → no Phase 2b signals (legacy ranking)
+ * - `off` / `false` / `0` → no Phase 2b signals
  * - comma-separated ids → explicit subset (e.g. `penalizeSeen,socialProof`)
  *
  * PHASE 5 — the default subset activates the useful, conservative, bounded
@@ -112,9 +113,9 @@ export function resolvePhase2bSignals(): ModuleRef[] {
   return parsePhase2bSignalIds().map((id) => enabled(id));
 }
 
-/** Preset ranking signals = always-on catalog + env-gated Phase 2b subset. */
+/** Ranking signals shared by the personalized For You and Videos presets. */
 function buildPresetRankingSignals(): ModuleRef[] {
-  return [...ALL_RANKING_SIGNALS, ...resolvePhase2bSignals()];
+  return [...ALL_RANKING_SIGNALS, ...resolvePhase2bSignals(), enabled(WEIGHTED_TOPIC_AFFINITY)];
 }
 
 /**
@@ -263,15 +264,8 @@ export const forYouDefinition: FeedDefinition = {
     enabled('region'),
     enabled('trending'),
     enabled('globalDiscovery'),
-    // Paid promotions of the viewer's reach (docs/boost.md): empty unless the
-    // feature is switched on, so the feed is unchanged while it is off.
-    enabled('promotion'),
   ],
-  signals: [
-    ...buildPresetRankingSignals(),
-    enabled('activitySubscriptionBoost'),
-    enabled('promotion'),
-  ],
+  signals: [...buildPresetRankingSignals(), enabled('activitySubscriptionBoost')],
   filters: [enabled('safety')],
   // Phase 4: the discovery gate applies ONLY to non-trusted lanes. `filters` stays
   // `[safety]` (always-on, every lane); the gate goes here so following/affinity/

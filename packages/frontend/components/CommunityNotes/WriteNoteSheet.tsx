@@ -6,7 +6,8 @@ import { Textarea } from '@oxy.so/bloom/textarea';
 import { TextField, TextFieldHint, TextFieldInput } from '@oxy.so/bloom/text-field';
 import type { HydratedPostSummary } from '@mention/shared-types';
 import PostItem from '@/components/Feed/PostItem';
-import { NoteSheetHeader } from './NoteSheetHeader';
+import { NoteSheetHeader } from './NoteSheetHeader.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** The longest note CrowdSource accepts. */
 export const COMMUNITY_NOTE_MAX_LENGTH = 500;
@@ -38,10 +39,12 @@ export function WriteNoteSheet({ post, onSubmit, onClose }: WriteNoteSheetProps)
 
   return (
     <View className="bg-background flex-1">
-      <NoteSheetHeader
-        title={t('communityNotes.write.title', { defaultValue: 'Write community note' })}
-        onClose={onClose}
-      />
+      {toElement(
+        NoteSheetHeader({
+          title: t('communityNotes.write.title', { defaultValue: 'Write community note' }),
+          onClose,
+        }),
+      )}
       <ScrollView
         className="flex-1"
         contentContainerClassName="gap-4 px-4 pb-4"

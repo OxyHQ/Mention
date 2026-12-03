@@ -761,8 +761,8 @@ describe('homepage social preview', () => {
     const html = renderShellWithOg(SHELL, home);
     expect(home.url).toBe(`${config.web.origin}/`);
     expect(html).toContain(`property="og:image" content="${config.web.origin}/og-image.jpg"`);
-    expect(html).toContain('property="og:image:width" content="1280"');
-    expect(html).toContain('property="og:image:height" content="720"');
+    expect(html).toContain('property="og:image:width" content="1200"');
+    expect(html).toContain('property="og:image:height" content="630"');
     expect(html).toContain('property="og:image:type" content="image/jpeg"');
     expect(html).toContain('name="twitter:image:alt"');
     expect(html.slice(html.indexOf('<body'))).toBe(SHELL.slice(SHELL.indexOf('<body')));
@@ -776,7 +776,7 @@ describe('homepage social preview', () => {
     const image = readFileSync(resolve(__dirname, '../../../frontend/public/og-image.jpg'));
     expect([...image.subarray(0, 3)]).toEqual([255, 216, 255]);
     expect(createHash('sha256').update(image).digest('hex')).toBe(
-      'dd40609c5f18f558fd6ff4f50667bbc8eb7315fe6c6119f082de3c1a2720aaed',
+      '53f2916d2f7d25e4e1a5c8fab18bb9762bc97c78900d87a9ef5d2001b26e70cf',
     );
   });
 

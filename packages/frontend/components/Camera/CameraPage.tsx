@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
 
 import { CameraCapture } from '@/components/Camera/CameraCapture';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { CaptureReview } from '@/components/Camera/CaptureReview';
 import { useCaptureUpload, type LocalCapture } from '@/components/Camera/useCaptureUpload';
 import { BloomColorScope } from '@oxy.so/bloom/theme';
@@ -58,6 +59,7 @@ export default function CameraPage() {
   const { t } = useTranslation();
   const router = useRouter();
   const isFocused = useIsFocused();
+  const plus = useMentionPlusFeatures(isFocused);
   const [capture, setCapture] = useState<LocalCapture | null>(null);
   const {
     upload,
@@ -159,7 +161,11 @@ export default function CameraPage() {
             publishFailed={publishFailed}
           />
         ) : isFocused ? (
-          <CameraCapture onCaptured={setCapture} onClose={leaveToFeed} />
+          <CameraCapture
+            onCaptured={setCapture}
+            onClose={leaveToFeed}
+            videoQuality={plus?.enforced ? (plus.hasPlus ? '1080p' : '720p') : undefined}
+          />
         ) : null}
       </Screen>
     </BloomColorScope>

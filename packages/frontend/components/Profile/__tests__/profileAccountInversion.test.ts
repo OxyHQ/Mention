@@ -43,18 +43,24 @@ describe('nothing renders a profile without saying whose', () => {
   const ROUTES_DIR = join(FRONTEND, 'app', '(app)', '[username]');
 
   it('every [username] route passes the handle it read', () => {
-    const routes = readdirSync(ROUTES_DIR).filter((f) => f.endsWith('.tsx') && f !== '_layout.tsx');
+    // A route in Bloom's language is its `.bloom` file; its `.tsx` is the one-line shim
+    // Expo Router finds, so the screen it draws is read from the `.bloom`.
+    const routes = readdirSync(ROUTES_DIR).filter(
+      (f) => (f.endsWith('.tsx') || f.endsWith('.bloom')) && !f.startsWith('_layout.'),
+    );
+    const drawsProfile = routes.filter((f) =>
+      /<ProfileScreen\b|\bProfileScreen\(/.test(readFileSync(join(ROUTES_DIR, f), 'utf8')),
+    );
     // A guard on the guard: if this directory is ever restructured, an empty
     // list would make every assertion below vacuously true.
-    expect(routes.length).toBeGreaterThanOrEqual(9);
+    expect(drawsProfile.length).toBeGreaterThanOrEqual(9);
 
-    for (const file of routes) {
+    for (const file of drawsProfile) {
       const source = readFileSync(join(ROUTES_DIR, file), 'utf8');
-      if (!source.includes('<ProfileScreen')) continue;
-      expect({ file, passesUsername: /<ProfileScreen\s+username=\{/.test(source) }).toEqual({
-        file,
-        passesUsername: true,
-      });
+      const passesUsername = file.endsWith('.bloom')
+        ? /\bProfileScreen\(username: /.test(source)
+        : /<ProfileScreen\s+username=\{/.test(source);
+      expect({ file, passesUsername }).toEqual({ file, passesUsername: true });
     }
   });
 

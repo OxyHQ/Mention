@@ -5,8 +5,8 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { WhoToFollowWidget } from './WhoToFollowWidget.bloom';
 import { TrendsWidget } from './TrendsWidget';
-import { LiveRoomsWidget } from './LiveRoomsWidget';
-import { TopicRailWidgets } from '../topic/TopicWidgets';
+import { LiveRoomsWidget } from './LiveRoomsWidget.bloom';
+import { TopicRailWidgets } from '../topic/LazyTopicWidgets';
 import { createLogger } from '@oxy.so/core/logger';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -64,7 +64,7 @@ export function WidgetManager({ screenId, customWidgets = [], topicTerm }: Widge
     switch (screen) {
       case 'home':
         return [
-          <LiveRoomsWidget key="live-rooms" divider />,
+          toElement(LiveRoomsWidget({ divider: true }), 'live-rooms'),
           ...(topicTerm ? [<TopicRailWidgets key="topic" term={topicTerm} />] : []),
           <TrendsWidget key="trends" divider />,
           toElement(WhoToFollowWidget(), 'who-to-follow'),

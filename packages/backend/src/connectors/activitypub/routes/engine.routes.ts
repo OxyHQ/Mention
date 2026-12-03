@@ -16,15 +16,17 @@ import { getServiceOxyClient } from '../../../utils/oxyHelpers';
 import { getPublicKey } from '../crypto';
 import { buildLocalActorObject, loadProfileBanner } from '../actorObject';
 import { actorService } from '../actor.service';
-import { inboxProcessingService } from '../inbox.service';
+import { inboxProcessingService, processMoveDestinationFollow } from '../inbox.service';
 import { buildInboundSignaturePolicy } from '../inboundSignaturePolicy';
 import { answerRefusedDeliveries, enqueueInboxDelivery } from '../../../queue/inboxBackpressure';
 import { webfingerCacheKey } from '../webfingerCache';
 import { withWebfingerAliasDomains } from '../webfingerAliasDomains';
 import { withWebfingerHandleDomain } from '../webfingerHandleDomain';
+import { withWebfingerUrlResources } from '../webfingerUrlResources';
 import { federationHandlePolicy } from '../federationHandleDomain';
 import { config } from '../../../config';
 import {
+  ACTOR_DOMAIN,
   FEDERATION_DOMAIN,
   FEDERATION_ENABLED,
   AP_CONTENT_TYPE,
@@ -38,6 +40,9 @@ import {
 } from '../../../services/federation/fediverseSharing';
 import { isErasedActorHandle } from '../../../services/accounts/accountErasure/erasedAccounts';
 import { instanceActorPageRedirect } from './instanceActorPage';
+import { hasFederationMoveIntent } from '../../../services/federation/federationMoveIntent';
+import { MENTION_MOVE_DESTINATION, MENTION_MOVE_SOURCE } from '../federationMoveFollow';
+import { federationMoveInboxRouter } from './federationMoveInbox';
 
 /**
  * Mention's binding of the shared `@oxy.so/federation` webfinger + actor + inbox
@@ -127,51 +132,61 @@ async function resolvePublicFederatingUser(username: string) {
  * default) answers with its handle there instead, its actor id unchanged
  * (`webfingerHandleDomain.ts`). The rewrite happens after the cache below, which
  * keeps holding the engine's own answer.
+ *
+ * `https:` actor and profile URLs of local accounts answer as the `acct:` of the
+ * same account (`webfingerUrlResources.ts`).
  */
-export const webfingerRouter = withWebfingerHandleDomain(
-  withWebfingerAliasDomains(
-    createWebfingerRouter({
-      domain: FEDERATION_DOMAIN,
-      federationEnabled: FEDERATION_ENABLED,
-      httpCacheTtlSeconds: 0,
-      urls: federationUrls,
-      resolveUser: resolvePublicFederatingUser,
-      consent: {
-        isSharingEnabledFromUser: (user) => isFediverseSharingEnabledFromUser(user),
-        getSharingStateByUsername: (username) => getFediverseSharingStateByUsername(username),
-      },
-      // An account Oxy told us was deleted answers 410, which is what makes Mastodon
-      // drop its copy (`services/accountErasure`, docs/account-erasure.md).
-      isActorGone: (username) => isErasedActorHandle(username),
-      cache: {
-        get: async (username) => {
-          if (!(await resolvePublicFederatingUser(username))) return null;
-          const redis = getRedisClient();
-          if (!redis?.isReady) return null;
-          try {
-            const cached = await redis.get(webfingerCacheKey(username));
-            if (!cached) return null;
-            // Keep authority errors outside the Redis fail-soft block below.
-            return JSON.parse(cached) as WebfingerJrd;
-          } catch {
-            // Redis unavailable / malformed entry — treat as a cache miss.
-            return null;
-          }
+export const webfingerRouter = withWebfingerUrlResources(
+  withWebfingerHandleDomain(
+    withWebfingerAliasDomains(
+      createWebfingerRouter({
+        domain: FEDERATION_DOMAIN,
+        federationEnabled: FEDERATION_ENABLED,
+        httpCacheTtlSeconds: 0,
+        urls: federationUrls,
+        resolveUser: resolvePublicFederatingUser,
+        consent: {
+          isSharingEnabledFromUser: (user) => isFediverseSharingEnabledFromUser(user),
+          getSharingStateByUsername: (username) => getFediverseSharingStateByUsername(username),
         },
-        set: (username, jrd) => {
-          const redis = getRedisClient();
-          if (redis?.isReady) {
-            redis
-              .setEx(webfingerCacheKey(username), WEBFINGER_CACHE_TTL, JSON.stringify(jrd))
-              .catch(() => {});
-          }
+        // An account Oxy told us was deleted answers 410, which is what makes Mastodon
+        // drop its copy (`services/accountErasure`, docs/account-erasure.md).
+        isActorGone: (username) => isErasedActorHandle(username),
+        cache: {
+          get: async (username) => {
+            if (!(await resolvePublicFederatingUser(username))) return null;
+            const redis = getRedisClient();
+            if (!redis?.isReady) return null;
+            try {
+              const cached = await redis.get(webfingerCacheKey(username));
+              if (!cached) return null;
+              // Keep authority errors outside the Redis fail-soft block below.
+              return JSON.parse(cached) as WebfingerJrd;
+            } catch {
+              // Redis unavailable / malformed entry — treat as a cache miss.
+              return null;
+            }
+          },
+          set: (username, jrd) => {
+            const redis = getRedisClient();
+            if (redis?.isReady) {
+              redis
+                .setEx(webfingerCacheKey(username), WEBFINGER_CACHE_TTL, JSON.stringify(jrd))
+                .catch(() => {});
+            }
+          },
         },
-      },
-      logger: { error: (message, detail) => logger.error(message, detail) },
-    }),
-    { domain: FEDERATION_DOMAIN, aliasDomains: config.federation.webfingerAliasDomains },
+        logger: { error: (message, detail) => logger.error(message, detail) },
+      }),
+      { domain: FEDERATION_DOMAIN, aliasDomains: config.federation.webfingerAliasDomains },
+    ),
+    { policy: federationHandlePolicy, urls: federationUrls, webOrigin: config.web.origin },
   ),
-  { policy: federationHandlePolicy, urls: federationUrls, webOrigin: config.web.origin },
+  {
+    domain: FEDERATION_DOMAIN,
+    actorDomain: ACTOR_DOMAIN,
+    aliasDomains: config.federation.webfingerAliasDomains,
+  },
 );
 
 const engineActorRouter = createActorRouter({
@@ -235,8 +250,49 @@ const engineActorRouter = createActorRouter({
   },
 });
 
+const moveIdentity =
+  config.runtime.processRole === 'backend' &&
+  config.federation.actorDomain === MENTION_MOVE_DESTINATION &&
+  config.federation.alsoKnownAsDomain === MENTION_MOVE_SOURCE;
+
+const moveInbox = federationMoveInboxRouter({
+  enabled: FEDERATION_ENABLED,
+  fetchPublicKey: (keyId, options) => actorService.fetchPublicKey(keyId, options),
+  async resolveMovingAccount(username, target) {
+    const account = await resolvePublicFederatingUser(username);
+    if (!account || !isFediverseSharingEnabledFromUser(account)) return null;
+    const accountId = String(account._id || account.id || '');
+    return accountId && (await hasFederationMoveIntent(accountId, MENTION_MOVE_SOURCE, target))
+      ? accountId
+      : null;
+  },
+  processFollow: (...args) => processMoveDestinationFollow(...args),
+});
+
 /** Actor GET + inbox POST + followers/following router. */
 export const actorRouter = Router()
+  .use((req, _res, next) => {
+    // The source host must keep serving its actor and object IDs during the Move.
+    // A profile redirect from here crosses to the destination through the web apex.
+    if (
+      FEDERATION_DOMAIN === MENTION_MOVE_SOURCE &&
+      req.hostname === MENTION_MOVE_SOURCE &&
+      (req.method === 'GET' || req.method === 'HEAD')
+    ) {
+      req.headers.accept = AP_CONTENT_TYPE;
+    }
+    next();
+  })
+  .get('/users/:username', (req, _res, next) => {
+    // Mastodon's cull uses a bare HEAD that must remain on the old actor host.
+    // An explicit HTML GET still opens the person's profile.
+    if (
+      FEDERATION_DOMAIN === MENTION_MOVE_SOURCE &&
+      (req.method === 'HEAD' || !req.headers.accept || req.headers.accept === '*/*')
+    )
+      req.headers.accept = AP_CONTENT_TYPE;
+    next();
+  })
   .get(
     '/users/:username',
     instanceActorPageRedirect({
@@ -244,5 +300,7 @@ export const actorRouter = Router()
       wantsActivityPub: (accept) => isActivityPubAccept(accept),
       homeUrl: `${config.web.origin}/`,
     }),
-  )
-  .use(answerRefusedDeliveries, engineActorRouter);
+  );
+
+if (moveIdentity) actorRouter.use(moveInbox);
+actorRouter.use(answerRefusedDeliveries, engineActorRouter);

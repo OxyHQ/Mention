@@ -1,4 +1,5 @@
 import TestRenderer, { act } from 'react-test-renderer';
+import type { MentionPlusFeatures } from '@mention/shared-types/post';
 import { useMentionColorViewer } from '../useMentionColorViewer';
 
 const mockMe = jest.fn();
@@ -12,6 +13,8 @@ let mockAuth: {
   activeSessionId: 'session-a',
 };
 let mockQuery: { data?: unknown; isError: boolean } = { isError: false };
+let mockPlus: MentionPlusFeatures | undefined;
+jest.mock('../useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => mockPlus }));
 type QueryState = { status: 'pending' | 'error' | 'success'; data?: unknown };
 interface QueryOptions {
   queryKey: readonly unknown[];
@@ -58,10 +61,39 @@ describe('Mention capability read isolation', () => {
       activeSessionId: 'session-a',
     };
     mockQuery = { isError: false };
+    mockPlus = undefined;
   });
   afterEach(() => {
     act(() => renderer?.unmount());
     jest.useRealTimers();
+  });
+
+  it('switches from legacy personalization to the canonical Plus grant at launch', () => {
+    mockQuery = {
+      isError: false,
+      data: { id: 'a', personalization: { mentionMono: { allowed: true, expiresAt: null } } },
+    };
+    mockPlus = {
+      accountId: 'a',
+      enforced: false,
+      hasPlus: false,
+      canSchedule: true,
+      editWindowMinutes: 30,
+    };
+    act(() => {
+      renderer = TestRenderer.create(<Probe />);
+    });
+    expect(viewer.mentionMono).toBe(true);
+
+    mockPlus = { ...mockPlus, enforced: true };
+    act(() => renderer.update(<Probe />));
+    expect(viewer.mentionMono).toBe(false);
+    expect(mockOptions.enabled).toBe(false);
+
+    mockQuery = { isError: false };
+    mockPlus = { ...mockPlus, hasPlus: true };
+    act(() => renderer.update(<Probe />));
+    expect(viewer.mentionMono).toBe(true);
   });
   it('keys private reads by account and session, excludes persisted capability cache, and checks response ownership', async () => {
     act(() => {

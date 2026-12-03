@@ -18,29 +18,29 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What pacing reads of a pot. */
 export interface PotProgress {
-  /** Minor units of FAIR still in the pot. */
-  remainingFair: number;
-  /** Minor units of FAIR spent since the start of the UTC day. */
-  spentTodayFair: number;
+  /** Millionths of a euro still in the pot. */
+  remainingMicros: number;
+  /** Millionths of a euro spent since the start of the UTC day. */
+  spentTodayMicros: number;
 }
 
 const clamp01 = (value: number): number => Math.min(1, Math.max(0, value));
 
 /** What the post may spend today: what the pot held at the start of the day, over `drainDays`. */
-export function dailyBudgetFair(
+export function dailyBudgetMicros(
   progress: PotProgress,
   config: Pick<PromotionConfig, 'drainDays'>,
 ): number {
-  return (progress.remainingFair + progress.spentTodayFair) / config.drainDays;
+  return (progress.remainingMicros + progress.spentTodayMicros) / config.drainDays;
 }
 
 /** The spend the post should have reached by `now`, floored so the start of the day is not "on pace" at zero. */
-export function scheduledSpendFair(
+export function scheduledSpendMicros(
   progress: PotProgress,
   now: Date,
   config: Pick<PromotionConfig, 'drainDays' | 'pacingFloorShare'>,
 ): number {
-  const budget = dailyBudgetFair(progress, config);
+  const budget = dailyBudgetMicros(progress, config);
   const elapsed = clamp01((now.getTime() % DAY_MS) / DAY_MS);
   return Math.max(budget * elapsed, budget * config.pacingFloorShare);
 }
@@ -54,8 +54,8 @@ export function promotionMultiplier(
   now: Date,
   config: Pick<PromotionConfig, 'drainDays' | 'pacingFloorShare' | 'maxMultiplier'>,
 ): number {
-  const scheduled = scheduledSpendFair(progress, now, config);
-  const pace = scheduled > 0 ? progress.spentTodayFair / scheduled : 1;
+  const scheduled = scheduledSpendMicros(progress, now, config);
+  const pace = scheduled > 0 ? progress.spentTodayMicros / scheduled : 1;
   return 1 + (config.maxMultiplier - 1) * clamp01(1 - pace);
 }
 
@@ -65,9 +65,9 @@ export function isAheadOfSchedule(
   now: Date,
   config: Pick<PromotionConfig, 'drainDays' | 'pacingFloorShare' | 'aheadSlackShare'>,
 ): boolean {
-  const scheduled = scheduledSpendFair(progress, now, config);
+  const scheduled = scheduledSpendMicros(progress, now, config);
   return (
-    progress.spentTodayFair >=
-    scheduled + dailyBudgetFair(progress, config) * config.aheadSlackShare
+    progress.spentTodayMicros >=
+    scheduled + dailyBudgetMicros(progress, config) * config.aheadSlackShare
   );
 }

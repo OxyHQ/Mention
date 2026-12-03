@@ -1,14 +1,9 @@
-/**
- * The upkeep of pots: an abandoned checkout is cancelled.
- *
- * A pot needs no settling. It stops delivering by itself when less than one
- * impression price is left, and nothing is refunded. `settlePromotions` is one
- * pass; {@link PromotionLifecycleJob} only decides when it runs.
- */
+/** Settles expired or ineligible top-ups and reconciles deferred billing work. */
 
-import { MtnConfig } from '@mention/shared-types';
-import { expirePendingContributions } from '../../../db/promotions/potRepository';
+import { MtnConfig } from '../../../config';
+import { expirePendingContributions, settleBoostAds } from '../../../db/promotions/potRepository';
 import { logger } from '../../../utils/logger';
+import { type BoostCheckoutGateway, recoverBoostPayments } from './boostPot';
 
 /** How long a contribution may wait for its payment before it is given up. */
 export const PENDING_PAYMENT_TTL_MS = 60 * 60 * 1000;
@@ -17,7 +12,12 @@ export const PENDING_PAYMENT_TTL_MS = 60 * 60 * 1000;
 export const PROMOTION_SETTLE_INTERVAL_MS = 5 * 60 * 1000;
 
 /** One pass. Idempotent: a second pass over the same state changes nothing. */
-export async function settlePromotions(now: Date): Promise<{ expired: number }> {
+export async function settlePromotions(
+  now: Date,
+  gateway?: BoostCheckoutGateway,
+): Promise<{ expired: number }> {
+  if (gateway) await recoverBoostPayments(gateway);
+  await settleBoostAds();
   return {
     expired: await expirePendingContributions(new Date(now.getTime() - PENDING_PAYMENT_TTL_MS)),
   };
@@ -27,6 +27,8 @@ export async function settlePromotions(now: Date): Promise<{ expired: number }> 
 export class PromotionLifecycleJob {
   private interval: ReturnType<typeof setInterval> | null = null;
   private running = false;
+
+  constructor(private readonly gateway?: BoostCheckoutGateway) {}
 
   start(): void {
     if (this.interval) return;
@@ -44,7 +46,7 @@ export class PromotionLifecycleJob {
     if (!MtnConfig.promotion.enabled || this.running) return null;
     this.running = true;
     try {
-      const result = await settlePromotions(now);
+      const result = await settlePromotions(now, this.gateway);
       if (result.expired > 0) {
         logger.info('[PromotionLifecycle] settled', { expired: result.expired });
       }

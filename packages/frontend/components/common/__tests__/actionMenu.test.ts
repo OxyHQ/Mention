@@ -74,7 +74,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) {
       sourceFiles(full, out);
-    } else if (/\.tsx?$/.test(entry)) {
+    } else if (/\.tsx?$/.test(entry) && !/\.d(\.bloom)?\.ts$/.test(entry)) {
       out.push(full);
     }
   }

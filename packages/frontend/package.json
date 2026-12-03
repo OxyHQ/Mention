@@ -13,8 +13,8 @@
     "android": "RCT_METRO_PORT=8110 expo run:android",
     "ios": "RCT_METRO_PORT=8110 expo run:ios",
     "web": "RCT_METRO_PORT=8110 expo start --web",
-    "build": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export --platform web --output-dir dist && oxy-web-pwa dist && node ./scripts/web-font-preload.mjs dist && node ./scripts/web-layout-preload.mjs dist && node ./scripts/web-theme-prepaint.mjs dist",
-    "build:analyze": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export --platform web --output-dir dist --source-maps external && oxy-web-pwa dist && node ./scripts/web-font-preload.mjs dist && node ./scripts/web-layout-preload.mjs dist && node ./scripts/web-theme-prepaint.mjs dist",
+    "build": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export --platform web --output-dir dist && oxy-web-pwa dist && node ./scripts/web-font-preload.mjs dist && node ./scripts/web-layout-preload.mjs dist && node ./scripts/web-theme-prepaint.mjs dist && node ./scripts/web-chunk-guard.mjs dist",
+    "build:analyze": "EXPO_UNSTABLE_METRO_OPTIMIZE_GRAPH=1 EXPO_UNSTABLE_TREE_SHAKING=1 expo export --platform web --output-dir dist --source-maps external && oxy-web-pwa dist && node ./scripts/web-font-preload.mjs dist && node ./scripts/web-layout-preload.mjs dist && node ./scripts/web-theme-prepaint.mjs dist && node ./scripts/web-chunk-guard.mjs dist",
     "build:apk": "eas build --platform android --profile apk --local",
     "build:apk:cloud": "eas build --platform android --profile apk",
     "build:android": "eas build --platform android --profile production",
@@ -29,6 +29,7 @@
     "web-font-preload:selftest": "node ./scripts/test-web-font-preload.mjs",
     "web-layout-preload:selftest": "node ./scripts/test-web-layout-preload.mjs",
     "web-theme-prepaint:selftest": "node ./scripts/test-web-theme-prepaint.mjs",
+    "web-chunk-guard:selftest": "node ./scripts/test-web-chunk-guard.mjs",
     "typecheck": "bloom-lang-dts --root . --allow-ts-imports . && tsc --noEmit",
     "bloom-catalogs": "bun ./scripts/bloom-catalogs.ts",
     "bloom-catalogs:check": "bun ./scripts/bloom-catalogs.ts --check",
@@ -39,7 +40,7 @@
   "jest": {
     "preset": "jest-expo",
     "transform": {
-      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|emptyStateIllustrations|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|components[/\\\\](?:Fediverse|Trust)[/\\\\](?:Fediverse|Trust)InfoDialog\\.tsx|utils[/\\\\]notifications\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
+      "[/\\\\](?:lib[/\\\\](?:hlsPlayback\\.web|syraPodcasts|emptyStateIllustrations|references[/\\\\]commerceCards)\\.ts|components[/\\\\]Profile[/\\\\]openProfileMediaPicker\\.tsx|components[/\\\\]sharedRouteScreens\\.tsx|components[/\\\\](?:Fediverse|Trust)[/\\\\](?:Fediverse|Trust)InfoDialog\\.tsx|utils[/\\\\]notifications\\.ts|utils[/\\\\]videoPlaybackSessionLoader\\.web\\.ts|components[/\\\\]common[/\\\\]tagFieldLoader\\.web\\.ts|components[/\\\\]interests[/\\\\]topicPickerLoader\\.web\\.ts|components[/\\\\]common[/\\\\]inputGroupLoader\\.web\\.ts|lib[/\\\\]payments[/\\\\]loadPlusCheckoutRuntime\\.web\\.ts|components[/\\\\]Post[/\\\\]compactReplyComposerLoader\\.web\\.ts)$": "<rootDir>/test-support/hlsPlaybackTransform.js",
       "\\.bloom$": "<rootDir>/test-support/bloomTransform.js"
     },
     "moduleFileExtensions": [
@@ -146,7 +147,7 @@
     "@lottiefiles/dotlottie-web": "0.83.2",
     "@mention/shared-types": "workspace:*",
     "@oxy.so/allo-sdk": "^1.0.0",
-    "@oxy.so/app-preset": "6.9.1",
+    "@oxy.so/app-preset": "6.9.2",
     "@oxy.so/bloom": "catalog:",
     "@oxy.so/bloom-avatar-native": "0.1.2",
     "@oxy.so/bloom-data": "catalog:",

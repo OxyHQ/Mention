@@ -33,7 +33,7 @@ import { ReelMediaGate } from '@/components/videos/ReelMediaGate';
 import { useConcealedPostIds, useMediaConcealed } from '@/stores/readerStateStore';
 import { postContentWarning } from '@/utils/postWarning';
 import { VideoFeedTabs } from '@/components/videos/VideoFeedTabs.bloom';
-import { usePublishVideoSuggestions } from '@/components/videos/VideoSuggestions';
+import { usePublishVideoSuggestions } from '@/components/videos/videoContextRailState';
 import { RiHeartFill } from '@oxy.so/bloom/icons/RiHeartFill';
 import { RiPlayFill } from '@oxy.so/bloom/icons/RiPlayFill';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
@@ -43,7 +43,7 @@ import { FollowButton } from '@/components/FollowButton';
 import { useVideoPlayer, type VideoPlayer } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
 import { RiMusic2Line } from '@oxy.so/bloom/icons/RiMusic2Line';
-import { TrustBadge } from '@oxy.so/bloom/trust-badge';
+import UserName from '@/components/UserName';
 import { useRouter, useLocalSearchParams, useIsFocused } from '@/lib/navigation/router';
 import { usePostsStore, usePostSelector } from '@/stores/postsStore';
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
@@ -61,6 +61,8 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { videoSourceFor } from '@/utils/videoSource';
 import type { HydratedPost } from '@mention/shared-types';
+import type { PromotionPost } from '@/types/boost';
+import { LazyBoostAction } from '@/components/Post/Boost/LazyBoostAction';
 import {
   readMediaAspectRatio,
   readMediaDurationSec,
@@ -105,7 +107,7 @@ import {
 import { useVideoFeed, type VideoFeedTab } from '@/hooks/useVideoFeed';
 import { resolveFeedDescriptor } from '@/utils/feedTelemetry';
 import { postPermalink } from '@/utils/postPermalink';
-import { usePostInteractions } from '@/components/Feed/postInteractions';
+import { currentPost, usePostInteractions } from '@/components/Feed/postInteractions';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 // ── Tuning constants ─────────────────────────────────────────────
@@ -279,7 +281,7 @@ interface MediaRef {
 
 type ReelContentFit = 'cover' | 'contain';
 
-interface VideoPost extends HydratedPost {
+interface VideoPost extends PromotionPost {
   contentFit: ReelContentFit;
   mediaIndex: number;
   videoUrl: string;
@@ -324,11 +326,8 @@ interface VideoItemProps {
   // keep playing audio/video; gating playback on this prevents that bleed.
   screenFocused: boolean;
   theme: ReturnType<typeof useTheme>;
-  onLike: (postId: string, isLiked: boolean) => boolean | undefined;
   onComment: (postId: string) => void;
   onQuote: (postId: string) => void;
-  onRepost: (postId: string, isReposted: boolean) => void;
-  onSave: (postId: string, isSaved: boolean) => void;
   onShare: (post: VideoPost) => void;
   onSendInAllo: (postId: string) => void;
   muted: boolean;
@@ -345,6 +344,7 @@ interface VideoItemProps {
   // The signed-in viewer's id — hides the on-video follow button on the
   // author's own video.
   viewerId?: string;
+  clipPlaybackFeed?: VideoFeedTab;
   // PiP session plumbing, forwarded to the surface (see ActiveVideoSurfaceProps).
   ownsSession: boolean;
   sessionActive: boolean;
@@ -488,6 +488,7 @@ const ReelSurface: React.FC<
   onPosterError,
   onPosterShape,
   initialDurationSec,
+  clipPlayback,
   intrinsicSize,
   isActive,
   onBufferAhead,
@@ -539,6 +540,7 @@ const ReelSurface: React.FC<
     fallbackVideoUrl,
     posterUrl,
     initialDurationSec,
+    clipPlayback,
     intrinsicSize,
     isActive,
     onBufferAhead,
@@ -805,11 +807,8 @@ const VideoItem = memo<VideoItemProps>(
     onBufferAhead,
     screenFocused,
     theme,
-    onLike,
     onComment,
     onQuote,
-    onRepost,
-    onSave,
     onShare,
     onSendInAllo,
     muted,
@@ -819,6 +818,7 @@ const VideoItem = memo<VideoItemProps>(
     wideSlideWidth,
     nearBackdrop,
     viewerId,
+    clipPlaybackFeed,
     ownsSession,
     sessionActive,
     sessionSource,
@@ -828,7 +828,9 @@ const VideoItem = memo<VideoItemProps>(
   }) => {
     const router = useRouter();
     const bottomBarHeight = useVideoContentBottomInset();
-    const cachedActivePost = usePostSelector(isActive ? item.id : undefined);
+    const interactions = usePostInteractions();
+    const post = usePostSelector(item.id) ?? item;
+    const { viewerState, engagement } = post;
     const [videoError, setVideoError] = useState(false);
     // The poster can 404 (no extractable frame) or fail to load → fall back to
     // the neutral icon rather than a blank. Held HERE, by the row, because the
@@ -911,12 +913,16 @@ const VideoItem = memo<VideoItemProps>(
       }
     }, [item.user, router]);
 
-    // Like-only handler for the double-tap gesture — never unlikes.
+    const handleLike = useCallback(() => {
+      if (!interactions.requireSession()) return false;
+      void interactions.toggleLike(post, 'videos');
+      return true;
+    }, [interactions, post]);
+
+    // The gesture can fire before the row has rendered an optimistic update.
     const handleDoubleTapLike = useCallback(() => {
-      if (!item.viewerState.isLiked) {
-        onLike(item.id, false);
-      }
-    }, [item.id, item.viewerState.isLiked, onLike]);
+      if (!currentPost(post).viewerState.isLiked) handleLike();
+    }, [post, handleLike]);
 
     const canRenderPlayer = isNear && !videoError && item.videoUrl.length > 0;
     const showOnVideoFollow = Boolean(item.user?.id) && item.user?.id !== viewerId;
@@ -947,6 +953,11 @@ const VideoItem = memo<VideoItemProps>(
               onPosterError={handlePosterError}
               onPosterShape={handlePosterShape}
               initialDurationSec={item.durationSec}
+              clipPlayback={
+                viewerId && clipPlaybackFeed && item.user?.id !== viewerId
+                  ? { viewerId, feedDescriptor: clipPlaybackFeed }
+                  : undefined
+              }
               intrinsicSize={item.intrinsicSize}
               isActive={isActive}
               onBufferAhead={onBufferAhead}
@@ -958,7 +969,7 @@ const VideoItem = memo<VideoItemProps>(
               onError={handleError}
               t={t}
               theme={theme}
-              isLiked={item.viewerState.isLiked}
+              isLiked={viewerState.isLiked}
               onLikePost={handleDoubleTapLike}
               ownsSession={ownsSession}
               sessionActive={sessionActive}
@@ -1009,7 +1020,7 @@ const VideoItem = memo<VideoItemProps>(
           />
 
           <View style={styles.bottomInfo} pointerEvents="box-none">
-            {isActive && item.viewerState.isReposted && (
+            {isActive && viewerState.isReposted && (
               <VideoRepostBubble
                 visible
                 onAddThought={item.metadata.quotesDisabled ? undefined : () => onQuote(item.id)}
@@ -1025,18 +1036,13 @@ const VideoItem = memo<VideoItemProps>(
                     style={styles.userAvatar}
                   />
                   <View style={styles.userNameContainer}>
-                    <View style={styles.userNameRow}>
-                      <Text style={styles.userFullName} numberOfLines={1}>
-                        {userName}
-                      </Text>
-                      {item.user?.trustScore ? (
-                        <TrustBadge
-                          score={item.user.trustScore}
-                          size="xs"
-                          style={styles.verifiedIcon}
-                        />
-                      ) : null}
-                    </View>
+                    <UserName
+                      name={userName}
+                      trustScore={item.user?.trustScore}
+                      isFederated={item.user?.isFederated}
+                      kind={item.user?.kind}
+                      style={{ name: styles.userFullName }}
+                    />
                     <View style={styles.soundRow} pointerEvents="none">
                       <RiMusic2Line width={13} height={13} fill="#FFFFFF" />
                       <Text style={styles.soundText} numberOfLines={1}>
@@ -1077,21 +1083,31 @@ const VideoItem = memo<VideoItemProps>(
             <PostActions
               presentation="video"
               t={t}
+              promotionAction={
+                item.promotionBalance ? (
+                  <LazyBoostAction
+                    postId={item.id}
+                    authorId={item.user?.id}
+                    balance={item.promotionBalance}
+                    video
+                  />
+                ) : undefined
+              }
               engagement={{
-                ...item.engagement,
-                replies: cachedActivePost?.engagement.replies ?? item.engagement.replies,
+                ...engagement,
+                boosts: engagement.reposts,
               }}
-              isLiked={item.viewerState.isLiked}
-              isBoosted={item.viewerState.isReposted}
-              isSaved={item.viewerState.isSaved}
-              onLike={() => onLike(item.id, item.viewerState.isLiked)}
+              isLiked={viewerState.isLiked}
+              isBoosted={viewerState.isReposted}
+              isSaved={viewerState.isSaved}
+              onLike={handleLike}
               onReply={
-                postAcceptsReplies(item) || (item.engagement.replies ?? 0) > 0
+                postAcceptsReplies(post) || (engagement.replies ?? 0) > 0
                   ? () => onComment(item.id)
                   : undefined
               }
-              onRepost={() => onRepost(item.id, item.viewerState.isReposted)}
-              onSave={() => onSave(item.id, item.viewerState.isSaved)}
+              onRepost={() => void interactions.toggleRepost(post, 'videos')}
+              onSave={() => void interactions.toggleSave(post, 'videos')}
               onShare={() => onShare(item)}
               onSendInAllo={() => onSendInAllo(item.id)}
             />
@@ -1177,16 +1193,12 @@ export default function VideosScreen() {
   const { oxyServices, user, canUsePrivateApi, isAuthResolved, isAuthenticated, signIn } =
     useAuth();
   const viewerId = user?.id;
-  // Per-action selectors: a bare usePostsStore() re-renders the whole reel
-  // screen on every unrelated posts-store write.
-  const likePost = usePostsStore((s) => s.likePost);
-  const unlikePost = usePostsStore((s) => s.unlikePost);
-  const repostPost = usePostsStore((s) => s.repostPost);
-  const unrepostPost = usePostsStore((s) => s.unrepostPost);
-  const savePost = usePostsStore((s) => s.savePost);
-  const unsavePost = usePostsStore((s) => s.unsavePost);
   const getPostById = usePostsStore((s) => s.getPostById);
-  const cachePosts = usePostsStore((s) => s.cachePosts);
+  const seedPosts = useCallback((posts: VideoPost[]) => {
+    const store = usePostsStore.getState();
+    // A page already in flight may still carry the state from before a vote or save.
+    store.cachePosts(posts.filter((post) => !store.getPostFromDb(post.id)));
+  }, []);
   const openPostPanel = useOpenPostEngagement();
   const repliesPanel = useVideoRepliesPanel();
   const flatListRef = useRef<FlatList<VideoPost>>(null);
@@ -1321,7 +1333,6 @@ export default function VideosScreen() {
   const {
     posts,
     sessionId,
-    setPosts,
     isLoading,
     hasLoadError,
     hasMore,
@@ -1353,7 +1364,7 @@ export default function VideosScreen() {
       const response = await feedService.getFeed({ type, cursor, limit: FEED_PAGE_LIMIT });
       return { ...response, items: filterVideoPosts(response.items ?? []) };
     },
-    cachePosts,
+    cachePosts: seedPosts,
     resetScroll: scrollReelToTop,
   });
   const targetPostId = target?.postId;
@@ -1578,119 +1589,11 @@ export default function VideosScreen() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [prev, next, isFocused, inDeck]);
 
-  const handleLike = useCallback(
-    (postId: string, isLiked: boolean) => {
-      if (!interactions.requireSession()) return false;
-      void (async () => {
-        try {
-          if (isLiked) {
-            await unlikePost({ postId, type: 'post' });
-          } else {
-            // Surface attribution (the active Reels tab) returns when the affinity hooks land.
-            await likePost({ postId, type: 'post' });
-          }
-          setPosts((prev) =>
-            prev.map((p) =>
-              p.id === postId
-                ? {
-                    ...p,
-                    viewerState: { ...p.viewerState, isLiked: !isLiked },
-                    engagement: {
-                      ...p.engagement,
-                      likes: Math.max(0, (p.engagement.likes ?? 0) + (isLiked ? -1 : 1)),
-                    },
-                  }
-                : p,
-            ),
-          );
-        } catch {
-          toast(t('common.error'), { type: 'error' });
-        }
-      })();
-      return true;
-    },
-    [interactions, likePost, unlikePost, t, setPosts],
-  );
-
   const handleComment = useCallback(
     (postId: string) => {
       openPostPanel?.(postId, 'replies');
     },
     [openPostPanel],
-  );
-
-  const handleRepost = useCallback(
-    (postId: string, isReposted: boolean) => {
-      if (!interactions.requireSession()) return false;
-      void (async () => {
-        try {
-          if (isReposted) {
-            await unrepostPost({ postId });
-          } else {
-            // Surface attribution (the active Reels tab) returns when the affinity hooks land.
-            await repostPost({ postId });
-          }
-          setPosts((prev) =>
-            prev.map((p) =>
-              p.id === postId
-                ? {
-                    ...p,
-                    viewerState: { ...p.viewerState, isReposted: !isReposted },
-                    engagement: {
-                      ...p.engagement,
-                      reposts: Math.max(0, (p.engagement.reposts ?? 0) + (isReposted ? -1 : 1)),
-                    },
-                  }
-                : p,
-            ),
-          );
-        } catch {
-          toast(t('common.error'), { type: 'error' });
-        }
-      })();
-      return true;
-    },
-    [interactions, repostPost, unrepostPost, t, setPosts],
-  );
-
-  // Same optimistic shape as like/boost: the store's own update lands on its
-  // copy of the post, which this screen's local `posts` state never reads, so
-  // the rail's icon only flips if the screen updates itself.
-  const handleSave = useCallback(
-    (postId: string, isSaved: boolean) => {
-      if (!interactions.requireSession()) return false;
-      void (async () => {
-        try {
-          if (isSaved) {
-            await unsavePost({ postId });
-          } else {
-            // Attributed to the reel surface, not to the active tab's feed
-            // descriptor: a save made here means "more videos like this"
-            // whichever feed served it, and `following` is not classified as
-            // a video-first surface (see `isVideoSurface`).
-            await savePost({ postId }, 'videos');
-          }
-          setPosts((prev) =>
-            prev.map((p) =>
-              p.id === postId
-                ? {
-                    ...p,
-                    viewerState: { ...p.viewerState, isSaved: !isSaved },
-                    engagement: {
-                      ...p.engagement,
-                      saves: Math.max(0, (p.engagement.saves ?? 0) + (isSaved ? -1 : 1)),
-                    },
-                  }
-                : p,
-            ),
-          );
-        } catch {
-          toast(t('common.error'), { type: 'error' });
-        }
-      })();
-      return true;
-    },
-    [interactions, savePost, unsavePost, t, setPosts],
   );
 
   const handleQuote = useCallback(
@@ -1739,7 +1642,7 @@ export default function VideosScreen() {
   }, [loadMutedState]);
 
   const activeVideoPost = posts[currentVisibleIndex];
-  usePublishVideoSuggestions(activeVideoPost, Platform.OS === 'web' && isFocused && !inDeck);
+  usePublishVideoSuggestions(activeVideoPost?.id, Platform.OS === 'web' && isFocused && !inDeck);
   // Replies a viewer opened stay with the video that is playing.
   const followReplies = repliesPanel?.followReplies;
   const activeVideoPostId = activeVideoPost?.id;
@@ -1841,6 +1744,7 @@ export default function VideosScreen() {
     viewerId,
     canReportImpressions: canUsePrivateApi,
   });
+  const clipPlaybackFeed = canUsePrivateApi ? activeFeed : undefined;
 
   const renderVideoItem = useCallback(
     ({ item, index }: { item: VideoPost; index: number }) => (
@@ -1861,11 +1765,8 @@ export default function VideosScreen() {
         onBufferAhead={handleBufferAhead}
         screenFocused={isFocused}
         theme={theme}
-        onLike={handleLike}
         onComment={handleComment}
         onQuote={handleQuote}
-        onRepost={handleRepost}
-        onSave={handleSave}
         onShare={handleShare}
         onSendInAllo={interactions.sendInAllo}
         muted={globalMuted}
@@ -1875,6 +1776,7 @@ export default function VideosScreen() {
         wideSlideWidth={wideSlideWidth}
         nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
         viewerId={viewerId}
+        clipPlaybackFeed={item.id === targetPostId ? undefined : clipPlaybackFeed}
         ownsSession={item.id === pipOwnerId}
         sessionActive={pipOwnerId !== null}
         sessionSource={item.id === pipOwnerId ? sessionSource : undefined}
@@ -1889,11 +1791,8 @@ export default function VideosScreen() {
       handleBufferAhead,
       isFocused,
       theme,
-      handleLike,
       handleComment,
       handleQuote,
-      handleRepost,
-      handleSave,
       handleShare,
       interactions.sendInAllo,
       globalMuted,
@@ -1902,6 +1801,8 @@ export default function VideosScreen() {
       WINDOW_HEIGHT,
       wideSlideWidth,
       viewerId,
+      targetPostId,
+      clipPlaybackFeed,
       pipOwnerId,
       sessionSource,
       startPipSession,
@@ -2003,11 +1904,8 @@ export default function VideosScreen() {
                       onBufferAhead={handleBufferAhead}
                       screenFocused={isFocused}
                       theme={theme}
-                      onLike={handleLike}
                       onComment={handleComment}
                       onQuote={handleQuote}
-                      onRepost={handleRepost}
-                      onSave={handleSave}
                       onShare={handleShare}
                       onSendInAllo={interactions.sendInAllo}
                       muted={globalMuted}
@@ -2017,6 +1915,7 @@ export default function VideosScreen() {
                       wideSlideWidth={wideSlideWidth}
                       nearBackdrop={isNearBackdrop(index, currentVisibleIndex, wideSlideWidth)}
                       viewerId={viewerId}
+                      clipPlaybackFeed={item.id === targetPostId ? undefined : clipPlaybackFeed}
                       ownsSession={item.id === pipOwnerId}
                       sessionActive={pipOwnerId !== null}
                       sessionSource={item.id === pipOwnerId ? sessionSource : undefined}
@@ -2240,20 +2139,12 @@ const styles = StyleSheet.create({
   userNameContainer: {
     flex: 1,
   },
-  userNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
   userFullName: {
     flexShrink: 1,
     color: '#FFFFFF',
     fontSize: 13,
     fontWeight: '600',
     ...TEXT_SHADOW_STRONG,
-  },
-  verifiedIcon: {
-    marginLeft: 2,
   },
   caption: {
     marginTop: 4,

@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "تحقق من اتصالك ثم حاول مرة أخرى.",
+    "feedProfiles": {
+      "title": "لا توجد ملفات شخصية في هذه الخلاصة",
+      "body": "ستظهر الملفات الشخصية هنا عندما يضيفها منشئ الخلاصة."
+    },
+    "feedTopics": {
+      "title": "لا توجد مواضيع في هذه الخلاصة",
+      "body": "ستظهر هنا أي مواضيع يضيفها منشئ الخلاصة."
+    },
+    "feedReviews": {
+      "title": "لا توجد مراجعات بعد",
+      "body": "هل جربت هذه الخلاصة؟ شارك ما وجدته مفيدًا.",
+      "failed": "تعذّر تحميل المراجعات",
+      "write": "اكتب مراجعة"
+    },
+    "trending": {
+      "title": "لا توجد مواضيع رائجة في هذه الفترة",
+      "body": "اختر فترة أخرى أو عُد لاحقًا.",
+      "failed": "تعذّر تحميل المواضيع الرائجة"
+    },
+    "gifSearch": "جرّب كلمة أو عبارة أو رد فعل مختلفًا.",
+    "podcastSearch": "جرّب اسم البرنامج أو اسم مقدّمه أو كلمة بحث أقصر.",
+    "notesToRate": "عُد حين تتوفر ملاحظات أخرى لمراجعتها من قِبل المجتمع.",
+    "notesRated": "ستظهر هنا الملاحظات التي تقيّمها.",
+    "notesWritten": "ستظهر هنا الملاحظات التي ترسلها انطلاقًا من منشور.",
+    "accountsSearch": "جرّب اسمًا آخر أو اسم المستخدم الكامل.",
+    "noBlocked": "ستظهر هنا الحسابات التي تحظرها. يمكنك إلغاء حظرها من هذه القائمة.",
+    "noMuted": "ستظهر هنا الحسابات التي تكتمها. يمكنك إلغاء كتمها من هذه القائمة.",
+    "shopSearch": "جرّب عبارة بحث أقصر أو أزل عوامل التصفية لعرض كل ما في المتجر.",
+    "shopProducts": "ستظهر المنتجات هنا عندما يضيفها المتجر.",
+    "shopCollections": "ستظهر المجموعات هنا عندما ينشرها المتجر.",
+    "shopShelf": "ستعرض هذه المجموعة المنتجات عندما يضيفها البائع.",
+    "noReports": "ستظهر هنا بلاغات المحتوى الجديدة لمراجعتها."
+  },
   "plus": {
+    "settings": {
+      "cancel": "إلغاء الاشتراك",
+      "renews": "يتجدد في {{date}}",
+      "canceled": "تمت جدولة الإلغاء. ينتهي Plus في {{date}}.",
+      "status": "يرجى مراجعة الدفع.",
+      "noSubscription": "لا يوجد اشتراك مستقل في Plus.",
+      "loadFailed": "تعذّر تحميل اشتراك Plus.",
+      "cancelFailed": "تعذّر إلغاء الاشتراك. حاول مرة أخرى.",
+      "withdraw": "انسحب من العقد هنا",
+      "confirmWithdrawal": "تأكيد الانسحاب",
+      "withdrawalReceived": "تم استلام طلب الانسحاب. تحقق من بريدك الإلكتروني لاستلام التأكيد.",
+      "withdrawalFailed": "تعذّر إرسال طلب الانسحاب. حاول مرة أخرى.",
+      "firstRenewal": "أول تجديد إذا اشتركت اليوم: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -225,6 +274,11 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "immediateStart": "أطلب من Mention بدء Plus الآن. أفهم أنني إذا انسحبت خلال 14 يومًا فسأدفع مقابل الأيام التي استخدمت فيها الخدمة، وأنني سأفقد حقي في الانسحاب إذا قُدّمت الخدمة بالكامل خلال تلك المدة.",
+      "taxInclusiveSuffix": {
+        "month": "/ شهر، شامل الضريبة",
+        "year": "/ سنة، شامل الضريبة"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -304,6 +358,11 @@
         "title": "Installment decision"
       }
     },
+    "viewPlan": "عرض Mention Plus",
+    "benefitSchedule": "جدولة المنشورات",
+    "benefitEdit": "تعديل المنشورات خلال 24 ساعة",
+    "freeBenefitEdit": "تعديل المنشورات خلال 30 دقيقة",
+    "benefitVideo": "رفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p",
     "benefitMono": "Monochrome theme",
     "benefitMonoDescription": "Personalize Mention with the Mono theme."
   },
@@ -355,6 +414,7 @@
     "draftPreviewEdit": "متابعة الكتابة",
     "draftPreviewThread": "المنشور الأول من {{count}} أخرى في هذا الخيط",
     "schedule": {
+      "requiresPlus": "جدولة المنشورات تتطلب Mention Plus.",
       "a11y": "جدولة هذا المنشور",
       "now": "الآن",
       "chipA11y": "مجدول في {{time}}. اضغط للتغيير.",
@@ -612,6 +672,7 @@
       "title": "تعديل المنشور",
       "loading": "جارٍ تحميل المنشور...",
       "loadFailed": "فشل تحميل المنشور",
+      "plusEditingNotice": "أنت تعدّل منشورًا. احفظ تغييراتك خلال 24 ساعة من إنشائه.",
       "loadForEditFailed": "فشل تحميل المنشور للتعديل",
       "notFound": "المنشور غير موجود"
     },
@@ -692,6 +753,8 @@
     "expand": "فتح المحرر الكامل"
   },
   "post": {
+    "loadFailed": "تعذر تحميل المنشور",
+    "notFound": "المنشور غير موجود",
     "restrictedNotice": "قيّد الإشراف هذا المنشور. لا يمكن للآخرين رؤيته.",
     "threadPosition": "المنشور {{index}} من {{total}} في السلسلة",
     "viewConversation": "عرض المحادثة",
@@ -824,6 +887,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "نسخ تفاصيل الخطأ",
+      "exhausted": "يتكرر هذا الخطأ. أغلق التطبيق وافتحه مجددًا.",
       "title": "عذرًا! حدث خطأ ما",
       "message": "نعتذر عن الإزعاج. يرجى إعادة المحاولة.",
       "retry": "إعادة المحاولة"
@@ -939,9 +1004,11 @@
     "processing": "جارٍ المعالجة..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "موثّق بالسمعة · مشترك في Plus"
+    },
     "editProfile": "تعديل الملف الشخصي",
     "followsYou": "يتابعك",
-    "movedTo": "انتقل هذا الحساب إلى @{{handle}}",
     "tabs": {
       "posts": "المنشورات",
       "replies": "الردود",
@@ -1047,8 +1114,9 @@
       "subscribe": "أشعِرني بالمنشورات الجديدة من @{{handle}}",
       "unsubscribe": "أوقِف إشعاري بالمنشورات الجديدة من @{{handle}}",
       "messageInAllo": "مراسلة @{{handle}} على Allo",
-      "openOnInstance": "فتح @{{handle}} على خادمه الأصلي",
-      "share": "مشاركة الملف الشخصي لـ@{{handle}}",
+      "openOnInstance": "عرض على {{domain}}",
+      "share": "مشاركة…",
+      "copyLinkFailed": "تعذّر نسخ الرابط",
       "more": "خيارات أخرى لـ@{{handle}}",
       "askAlia": "اسأل Alia عن @{{handle}}"
     },
@@ -1061,7 +1129,8 @@
     },
     "videos": {
       "empty": {
-        "title": "لا توجد فيديوهات بعد"
+        "title": "لا توجد فيديوهات بعد",
+        "subtitle": "ستظهر هنا الفيديوهات التي يشاركها هذا الحساب."
       }
     },
     "bio": {
@@ -1073,10 +1142,12 @@
     "blockUser": "حظر @{{username}}",
     "blocked": "تم حظر @{{username}}",
     "feeds": {
-      "empty": "لا توجد خلاصات بعد"
+      "empty": "لا توجد خلاصات بعد",
+      "emptyDescription": "ستظهر هنا خلاصات هذا الحساب المنشورة."
     },
     "lists": {
-      "empty": "لا توجد قوائم بعد"
+      "empty": "لا توجد قوائم بعد",
+      "emptyDescription": "ستظهر هنا القوائم العامة التي أنشأها هذا الحساب."
     },
     "moreOptions": "خيارات @{{username}}",
     "muteFailed": "فشل كتم المستخدم",
@@ -1088,7 +1159,8 @@
     },
     "reportUser": "إبلاغ",
     "starterPacks": {
-      "empty": "لا توجد حزم بداية بعد"
+      "empty": "لا توجد حزم بداية بعد",
+      "emptyDescription": "ستظهر هنا حزم البدء التي يشاركها هذا الحساب."
     },
     "signInRequired": "سجّل الدخول لعرض ملفك الشخصي",
     "signInRequiredDesc": "ستظهر منشوراتك وردودك وعناصرك المحفوظة هنا بمجرد تسجيل الدخول.",
@@ -1098,7 +1170,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "ستظهر هنا الوظائف الشاغرة في هذه المؤسسة."
     },
     "experience": {
       "noOrganizations": "لا توجد مؤسسات مطابقة",
@@ -1109,6 +1182,7 @@
       "emptyOwner": "أضف وظائفك وشارك مسيرتك المهنية.",
       "emptyVisitor": "لم يضف هذا الشخص أي خبرة بعد.",
       "loadError": "تعذّر تحميل الخبرات. حاول مرة أخرى.",
+      "loadErrorTitle": "الخبرة غير متاحة",
       "saveError": "تعذّر حفظ الخبرة. حاول مرة أخرى.",
       "deleteError": "تعذّر حذف الخبرة. حاول مرة أخرى.",
       "present": "حتى الآن",
@@ -1218,6 +1292,7 @@
     "signOut": "تسجيل الخروج",
     "signOutMessage": "هل تريد بالتأكيد تسجيل الخروج؟",
     "aboutMention": {
+      "legal": "المعلومات القانونية",
       "version": "الإصدار {{version}}",
       "build": "رقم البناء",
       "buildVersion": "معلومات البناء غير متاحة",
@@ -1248,6 +1323,9 @@
       "inviteTitle": "انضم إلى Mention"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "الحسابات المكتومة",
         "entry": "أشخاص أخفيت منشوراتهم",
@@ -1376,6 +1454,11 @@
       "tagsMentions": {
         "signInRequired": "سجّل الدخول لإدارة الإشارات وذكر الاسم",
         "signInRequiredDesc": "تحكّم في من يمكنه الإشارة إليك أو ذكر اسمك في المنشورات."
+      },
+      "analytics": {
+        "section": "إحصاءات الاستخدام",
+        "title": "مشاركة إحصاءات استخدام مجهولة الهوية",
+        "description": "احتساب زيارات الملفات الشخصية والنقرات على الروابط من هذا الجهاز دون الكشف عن هويتك. تُحفظ المجاميع اليومية فقط، ولا يُحفظ من أنت أبدًا. معطّل ما لم تفعّله."
       }
     },
     "livePresence": {
@@ -1403,6 +1486,10 @@
       "title": "وضع الألوان"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "علامة التحقق الذهبية",
+        "description": "اعرض علامة التحقق بالسمعة باللون الذهبي ما دام اشتراكك في Mention Plus نشطًا."
+      },
       "postTextLength": {
         "default": "افتراضي",
         "more": "أطول",
@@ -1584,6 +1671,11 @@
     "liveBadge": "مباشر"
   },
   "common": {
+    "copied": "تم النسخ",
+    "legal": {
+      "terms": "شروط الخدمة",
+      "privacy": "سياسة الخصوصية"
+    },
     "remove": "إزالة",
     "tryAgain": "إعادة المحاولة",
     "loadMore": "تحميل المزيد",
@@ -1757,8 +1849,7 @@
   },
   "rightBar": {
     "about": "حول",
-    "privacy": "الخصوصية",
-    "terms": "الشروط",
+    "oxyTerms": "شروط Oxy",
     "cookies": "ملفات تعريف الارتباط"
   },
   "agora": {
@@ -2463,6 +2554,8 @@
     "title": "الإشعارات"
   },
   "poke": {
+    "action": "نكز",
+    "undoAction": "إلغاء النكز",
     "error": "فشلت النكزة",
     "undoError": "فشل التراجع عن النكزة",
     "sent": "تمت النكزة!",
@@ -2793,6 +2886,7 @@
     "collections": "المجموعات",
     "search": "البحث عن منتجات Mercaria",
     "empty": "لم يتم العثور على منتجات",
+    "profileEmptyDescription": "ستظهر هنا المنتجات والمجموعات التي يضيفها هذا المتجر.",
     "more": "تحميل المزيد",
     "visitStore": "زيارة المتجر على Mercaria",
     "shopUnavailable": "هذا المتجر غير متاح",
@@ -2917,6 +3011,8 @@
     "openClips": "فتح المقاطع القصيرة",
     "reel": "فيديو",
     "upload": "رفع فيديو",
+    "freeUploadLimits": "ارفع فيديوهات تصل مدتها إلى 3 دقائق وبدقة 720p.",
+    "plusUploadLimits": "ارفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p.",
     "uploadTitle": "عنوان الفيديو",
     "uploadDescription": "الوصف",
     "chooseFile": "اختر ملف فيديو",
@@ -3075,6 +3171,7 @@
     "dayCount_many": "{{count}} يومًا"
   },
   "search": {
+    "seeAll": "عرض الكل",
     "filters": {
       "label": "تصفية المنشورات",
       "media": "تحتوي على وسائط",
@@ -3686,6 +3783,9 @@
     "placeholder": "ابحث في Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "بالتسجيل، فإنك توافق على وثيقتي Mention: {{terms}} و{{privacy}}."
+    },
     "signIn": {
       "createAccount": "إنشاء حساب",
       "valueProp": "تابِع الأشخاص على Mention وعبر الفيديفيرس كله بحساب واحد.",
@@ -3694,6 +3794,7 @@
       "withOxy": "تسجيل الدخول عبر Oxy"
     },
     "banner": {
+      "continueWithOxy": "المتابعة باستخدام Oxy",
       "createAccount": "إنشاء حساب",
       "signIn": "تسجيل الدخول",
       "title": "لا تفوّت ما يحدث",
@@ -3763,5 +3864,56 @@
       "earnTitle": "ما الذي يكسب السمعة",
       "done": "حسنًا"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "أوافق على {{terms}} وأريد أن يبدأ التعزيز الآن؛ وأعلم أنني بمجرد تطبيقه أفقد حق الانسحاب.",
+    "termsLink": "الشروط",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
   }
 }

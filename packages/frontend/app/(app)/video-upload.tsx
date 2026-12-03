@@ -9,6 +9,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { MAX_POST_TEXT_LENGTH, PostVisibility } from '@mention/shared-types/post';
 import { COMMUNITY_POST_TITLE_MAX_LENGTH } from '@mention/shared-types/community';
 import { useMediaPicker } from '@/hooks/useMediaPicker';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { useSupervisionState } from '@/hooks/useSupervisionState';
 import { useRouter } from '@/lib/navigation/router';
 import { usePostsStore } from '@/stores/postsStore';
@@ -20,6 +21,7 @@ export default function VideoUploadRoute() {
   const router = useRouter();
   const { user, canUsePrivateApi, showBottomSheet, signIn } = useAuth();
   const supervision = useSupervisionState();
+  const plus = useMentionPlusFeatures();
   const { openMediaPicker } = useMediaPicker({ showBottomSheet });
   const createPost = usePostsStore((state) => state.createPost);
   const [draft, setDraft] = useState({ title: '', description: '' });
@@ -97,6 +99,11 @@ export default function VideoUploadRoute() {
                 ? t('videos.replaceFile', { defaultValue: 'Change video file' })
                 : t('videos.chooseFile', { defaultValue: 'Choose video file' })}
             </Button>
+            {plus?.enforced && (
+              <Text className="text-muted-foreground">
+                {plus.hasPlus ? t('videos.plusUploadLimits') : t('videos.freeUploadLimits')}
+              </Text>
+            )}
             <Button
               tone="action"
               loading={publishing}

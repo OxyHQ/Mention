@@ -250,8 +250,8 @@ moves accounts onto local ones. Before forwarding the Move to Oxy,
 makes. The engine has already verified that the old actor signed the Move, and
 the target, fetched fresh, must list the old actor in `alsoKnownAs`. If both
 hold, it writes `federated_actors.moved_to`. The profile-design DTO carries it
-as `remote.movedTo { handle, actorUri }`, and the profile shows "This account
-has moved to @handle" (`ProfileMovedNotice`). The actor resolver cannot see
+as `remote.movedTo { handle, actorUri }`, and the profile route redirects to the
+new account (`movedProfileHref`, used by `app/(app)/[username]/_layout.tsx`). The actor resolver cannot see
 `movedTo`, so a profile refresh leaves the recorded move in place. Local follows
 are not moved; that is OxyHQ/oxy#1502.
 
@@ -1277,7 +1277,8 @@ Always on:
   trimmed.
 - **Metrics**: `queue_pending_jobs`, `queue_delayed_jobs`, `queue_failed_jobs`,
   `queue_pending_data_bytes`, `queue_pending_large_bytes`,
-  `queue_failed_data_bytes` and `queue_fill_percent_max`.
+  `queue_failed_data_bytes` and `queue_fill_percent_max`. One worker measures
+  these shared queues each minute, coordinated through the queue's Redis.
 
 `QUEUE_ADMISSION_MODE` decides what each queue's capacity does
 (`queue/capacity.ts`): a ceiling on its unfinished jobs, and for inbox and

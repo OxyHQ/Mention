@@ -3,6 +3,7 @@ import { mediaRateLimiter, postWriteRateLimiter } from './middleware/security';
 import { createServicePublishingRouter } from './routes/servicePublishing';
 import { createPost } from './controllers/posts/createPost';
 import deckRoutes from './routes/deck.routes';
+import { getMentionPlusFeatures } from './controllers/mentionPlusFeatures.controller';
 import { config } from './config';
 import { createDeploymentAdmission } from './middleware/deployment-admission';
 import express, { type RequestHandler } from 'express';
@@ -25,8 +26,10 @@ import jobMetricsRoutes from './routes/jobMetrics';
 import customFeedsRoutes from './routes/customFeeds.routes';
 import labelerRoutes from './routes/labeler.routes';
 import statisticsRoutes, { publicStatisticsRouter } from './routes/statistics.routes';
+import { trafficEventsRouter, trafficInsightsRouter } from './routes/trafficStatistics.routes';
 import profileSettingsRoutes from './routes/profileSettings';
 import profileDesignRoutes from './routes/profileDesign';
+import profileBadgeRoutes from './routes/profileBadge';
 import profileByHandleRoutes from './routes/profileByHandle.routes';
 import profileConnectionsRoutes from './routes/profileConnections';
 import profileMediaRoutes from './routes/profileMedia';
@@ -49,7 +52,7 @@ import communitiesRoutes from './routes/communities.routes';
 import { membershipRoutes, publicMembershipRoutes } from './routes/memberships';
 import { requireCommunitiesPreview } from './services/communities/communityPreview';
 import reportsRoutes from './routes/reports.routes';
-import postBoostRoutes from './routes/postBoost.routes';
+import postBoostRoutes, { transparencyBoostRoutes } from './routes/postBoost.routes';
 import communityNotesRoutes from './routes/communityNotes.routes';
 import { createCrowdSourceWebhookRoutes } from './routes/crowdSourceWebhook.routes';
 import { createOxyAccountEventsRoutes } from './routes/oxyAccountEvents.routes';
@@ -134,6 +137,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   publicApi.use(createMentionCapabilityEffectIdempotency());
   const mcpEffectIdempotency = createMcpEffectIdempotency();
   publicApi.use(mcpEffectIdempotency);
+  publicApi.get('/plus/features', getMentionPlusFeatures);
   publicApi.use('/hashtags', hashtagsRoutes);
   publicApi.use('/apple-podcasts', applePodcastRateLimiter, applePodcastRoutes);
   // `/search/overview` on the PUBLIC api, one mount before the authenticated
@@ -147,8 +151,11 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // and the lanes that need identity report their own status.
   publicApi.use('/search', optionalAuth, searchOverviewRoutes);
   publicApi.use('/feed', optionalAuth, feedRoutes);
+  publicApi.use('/posts', postBoostRoutes);
+  publicApi.use('/transparency', transparencyBoostRoutes);
   publicApi.use('/posts', optionalAuth, publicPostsRouter);
   publicApi.use('/profile/design', profileDesignRoutes);
+  publicApi.use('/profile/badge', profileBadgeRoutes);
   // A profile by handle, federated ones included: the web app asks here, never
   // Oxy, so remote discovery starts server-side under Mention's instance policy.
   publicApi.use('/profile/by-handle', optionalAuth, profileByHandleRoutes);
@@ -174,12 +181,14 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // at all. The disclosure gate itself is inside the route.
   publicApi.use('/channels', optionalAuth, channelWritersRoutes);
   publicApi.use('/membership-communities', optionalAuth, publicMembershipRoutes);
+  // Anonymous traffic counters (#2371). Ahead of the public statistics router so
+  // an event spends only its own limiter, not that router's as well.
+  publicApi.use('/statistics', optionalAuth, trafficEventsRouter);
   publicApi.use('/statistics', optionalAuth, publicStatisticsRouter);
 
   const authenticatedApi = express.Router();
   if (config.deployment) authenticatedApi.use(createDeploymentAdmission(config.deployment, false));
   authenticatedApi.use('/posts/intent-media', intentMediaRoutes);
-  authenticatedApi.use('/posts', postBoostRoutes);
   authenticatedApi.use('/posts', postsRouter);
   authenticatedApi.use(
     '/publishing/v1',
@@ -188,6 +197,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   );
   authenticatedApi.use('/lists', listsRoutes);
   authenticatedApi.use('/notifications', notificationsRouter);
+  authenticatedApi.use('/statistics', trafficInsightsRouter);
   authenticatedApi.use('/statistics', statisticsRoutes);
   authenticatedApi.use('/search', searchRoutes);
   authenticatedApi.use('/labelers', labelerRoutes);

@@ -4,6 +4,7 @@ import WatchRoute from '../[id]';
 import WatchHomeRoute from '../index';
 
 let mockPending = true;
+let mockPost: { id: string; metadata: Record<string, unknown> } | undefined;
 let mockAccessFailed = false;
 const mockVideos = {
   hasNextPage: true,
@@ -15,7 +16,7 @@ let mockEndReached: (() => void) | undefined;
 let mockSelectClips: (() => void) | undefined;
 
 jest.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: undefined, isPending: mockPending }),
+  useQuery: () => ({ data: mockPost, isPending: mockPending }),
   useInfiniteQuery: () => mockVideos,
 }));
 jest.mock('@oxy.so/services/ui/client', () => ({
@@ -66,9 +67,26 @@ jest.mock('@/components/videos/VideoPreviewCard', () => ({
   VideoPreviewGrid: () => null,
   VideoPreviewSkeleton: () => null,
 }));
-jest.mock('@/components/videos/VideoSuggestions', () => ({ VideoRecommendations: () => null }));
-jest.mock('@/components/videos/WatchVideoDetails', () => ({
+jest.mock('@/components/videos/watchVideo', () => ({
+  watchVideo: (post: unknown) => (post ? { post, mediaIndex: 0 } : null),
+}));
+jest.mock('@/components/videos/WatchPlayerSurface', () => ({
+  WatchPlayerSurface: () => {
+    const { View } = require('react-native');
+    return <View testID="watch-player" />;
+  },
+}));
+jest.mock('@/components/videos/videoWarning', () => ({
+  useRevealedVideos: (select: (state: { ids: Set<string> }) => boolean) =>
+    select({ ids: new Set() }),
+  concealVideo: () => undefined,
+  revealVideo: () => undefined,
+}));
+jest.mock('@/components/videos/lazyVideoContext', () => ({
+  VideoRecommendations: () => null,
   WatchVideoDetails: () => null,
+}));
+jest.mock('@/components/videos/videoContextRailState', () => ({
   usePublishWatchDetails: () => undefined,
 }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({
@@ -121,4 +139,23 @@ it('loads the next catalog page from the scroll boundary and pauses while fetchi
   expect(mockEndReached).toBeUndefined();
 
   act(() => tree.unmount());
+});
+
+it("sizes the player's column to the player, so the details below it never draw over it on native", () => {
+  mockPending = false;
+  mockAccessFailed = false;
+  mockPost = { id: 'video-1', metadata: {} };
+  let tree!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    tree = TestRenderer.create(<WatchRoute />);
+  });
+  // A flex: 1 column inside the scroll content has a zero flex basis: Yoga gave it no
+  // height, and the aspect-ratio player overflowed onto the title and description.
+  const column = tree.root.findByProps({ testID: 'watch-player' }).parent?.parent;
+  expect(JSON.stringify(column?.props.className ?? column?.props.style)).not.toMatch(
+    /flex-1|"flex":1/,
+  );
+  act(() => tree.unmount());
+  mockPost = undefined;
+  mockPending = true;
 });

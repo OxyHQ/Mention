@@ -1,0 +1,27 @@
+import { Text, View } from "react-native"
+
+/// The close-and-title row every community-note sheet opens with.
+public struct NoteSheetHeader: View {
+  var title: String? = none
+  let onClose: () -> Unit
+
+  var body: some View {
+    View(className: "min-h-[52px] flex-row items-center px-3 py-2") {
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(String(localized: "common.close", defaultValue: "Close"))
+      .onPress(onClose)
+      .zIndex(.floating)
+      if let title = title {
+        if !title.isEmpty {
+          Text(
+            className: "text-foreground pointer-events-none absolute inset-x-0 text-center text-[17px] font-bold",
+            numberOfLines: 1,
+          ) { title }
+        }
+      }
+    }
+  }
+}

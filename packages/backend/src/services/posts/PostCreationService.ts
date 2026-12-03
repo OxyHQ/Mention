@@ -11,6 +11,7 @@ import {
   insertPostRecord,
   loadPostRecord,
   loadPostRecords,
+  lockPostContent,
   updatePostRecord,
 } from '../../db/posts/postRepository';
 import {
@@ -46,6 +47,7 @@ import { getRuntimeSocketServer } from '../../runtime/socketServer';
 import { trackBackgroundWork } from '../../runtime/backgroundWork';
 import { getPostFederator, registerPostCreator } from '../serviceRegistry';
 import { baselineContentClassifier } from '../moderation/BaselineContentClassifier';
+import { carriesOnlyText } from '../moderation/contentClassification/linkOnly';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { postCollaborationService } from './PostCollaborationService';
 import {
@@ -55,6 +57,7 @@ import {
   normalizeAuthorship,
 } from '../../utils/postAuthorship';
 import { mediaMetadataService } from '../media/MediaMetadataService';
+import { invalidate as invalidatePostDetailCache } from './postDetailCache';
 import { enrichIngestedPosts } from './postEnrichment';
 import { authorVariants, declaredBaseLanguages, toStoredContent } from './postVariants';
 import { recordRecentReplierForPost } from './PostRecentReplierService';
@@ -223,6 +226,12 @@ export interface CreatePostParams {
   // the federation ingest paths so the deterministic classifier can flag RSS/bot
   // mirrors. Absent for native posts (neutral).
   actorType?: string;
+  /**
+   * The source post carries something `content` does not show (a poll stored
+   * after the post, a file this server dropped, a quote it could not resolve),
+   * so the classifier must not read the body as the whole post.
+   */
+  carriesMoreThanBody?: boolean;
   // Caller-supplied username enables outbound ActivityPub federation delivery.
   // When omitted, federation delivery is skipped.
   senderUsername?: string;
@@ -341,6 +350,13 @@ export async function classifyPostBaseline(
       isFederated,
       instanceDomain: params.instanceDomain,
       actorType: params.actorType,
+      bodyOnly:
+        !params.carriesMoreThanBody &&
+        !params.quoteOf &&
+        !params.boostOf &&
+        !params.federation?.spoilerText &&
+        params.status !== 'incomplete' &&
+        carriesOnlyText(params.content),
     });
 
     // Populate the Stage-A deterministic fields but LEAVE status 'pending' so
@@ -770,17 +786,23 @@ class PostCreationService {
     postId: string;
     ownerId?: string;
     from?: ClaimablePostStatus;
+    validateDraft?: (draft: PostRecord) => Promise<void>;
+    dueBy?: Date;
   }): Promise<PostRecord | null> {
     const [pending] = await getDb()
       .select({
         parentPostId: posts.parentPostId,
         status: posts.status,
         oxyUserId: posts.oxyUserId,
+        scheduledFor: posts.scheduledFor,
       })
       .from(posts)
       .where(eq(posts.id, params.postId))
       .limit(1);
-    if (!pending) {
+    if (
+      !pending ||
+      (params.dueBy && (!pending.scheduledFor || pending.scheduledFor > params.dueBy))
+    ) {
       return null;
     }
     if ((params.from ?? 'scheduled') === 'scheduled' && pending.status === 'scheduled') {
@@ -801,10 +823,28 @@ class PostCreationService {
     if (!candidate) return null;
     await assertStoredPostCanPublish(candidate);
 
-    const claimed = await claimUnpublishedPost(params.postId, params.ownerId, params.from);
+    const validateDraft = params.from === 'draft' ? params.validateDraft : undefined;
+    const claimed = validateDraft
+      ? await getDb().transaction(async (tx) => {
+          // A concurrent draft edit must not change the attachments between
+          // the video check and the publication claim.
+          await lockPostContent(tx, params.postId);
+          const draft = await loadPostRecord(params.postId, tx);
+          if (
+            !draft ||
+            draft.status !== 'draft' ||
+            (params.ownerId && draft.oxyUserId !== params.ownerId)
+          ) {
+            return null;
+          }
+          await validateDraft(draft);
+          return claimUnpublishedPost(params.postId, params.ownerId, 'draft', params.dueBy, tx);
+        })
+      : await claimUnpublishedPost(params.postId, params.ownerId, params.from, params.dueBy);
     if (!claimed) {
       return null;
     }
+    if (validateDraft) await invalidatePostDetailCache(claimed.id);
     return this.publishScheduledPost(claimed);
   }
 

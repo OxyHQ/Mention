@@ -1,3 +1,5 @@
+import { preloadInputGroup } from '@/components/common/inputGroupLoader';
+import { preloadTagField } from '@/components/common/tagFieldLoader';
 import { DetailSkeleton, FormSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { lazy, Suspense, type ComponentProps } from 'react';
 import type { ProfileShopProps } from './Commerce/ProfileShop';
@@ -35,10 +37,11 @@ const AccountInfoScreen = lazy(() =>
   })),
 );
 const ConnectionsScreen = lazy(() => import('./Profile/ConnectionsScreen'));
+// The handle field's input group is its own chunk, fetched alongside.
 const OperatedAccountsScreen = lazy(() =>
-  import('./OperatedAccounts/OperatedAccountsScreen').then((module) => ({
-    default: module.OperatedAccountsScreen,
-  })),
+  Promise.all([import('./OperatedAccounts/OperatedAccountsScreen'), preloadInputGroup()]).then(
+    ([module]) => ({ default: module.OperatedAccountsScreen }),
+  ),
 );
 const OperatedAccountSettingsScreen = lazy(() =>
   import('./OperatedAccounts/OperatedAccountSettingsScreen').then((module) => ({
@@ -48,8 +51,9 @@ const OperatedAccountSettingsScreen = lazy(() =>
 const ProfileShop = lazy(() =>
   import('./Commerce/ProfileShop').then((module) => ({ default: module.ProfileShop })),
 );
+// The tag field the job form draws is its own chunk, fetched alongside.
 const JobFormFields = lazy(() =>
-  import('./Jobs/JobFormFields.bloom').then((module) => ({
+  Promise.all([import('./Jobs/JobFormFields.bloom'), preloadTagField()]).then(([module]) => ({
     default: (
       props: Parameters<typeof module.JobFormFields> extends []
         ? Record<string, never>

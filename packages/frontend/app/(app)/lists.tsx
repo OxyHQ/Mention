@@ -1,4 +1,4 @@
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import { useCallback, useEffect } from 'react';
 import { View, Text } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -195,9 +195,5 @@ function ListsScreen() {
 }
 
 export default function AvailableListsScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <ListsScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<ListsScreen />) }));
 }

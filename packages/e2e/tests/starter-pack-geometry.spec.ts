@@ -13,7 +13,7 @@ const packs = Array.from({ length: 3 }, (_, index) => ({
 }));
 
 for (const width of [390, 1440]) {
-  test(`starter pack cards preserve the column inset at ${width}px`, async ({
+  test(`starter pack rows match the column width at ${width}px`, async ({
     page,
     context,
     candidate,
@@ -39,15 +39,13 @@ for (const width of [390, 1440]) {
     const left = (cardBox?.x ?? 0) - (columnBox?.x ?? 0);
     const right =
       (columnBox?.x ?? 0) + (columnBox?.width ?? 0) - (cardBox?.x ?? 0) - (cardBox?.width ?? 0);
-    expect(left).toBeGreaterThanOrEqual(15);
-    expect(right).toBeGreaterThanOrEqual(15);
-    expect(left).toBeLessThanOrEqual(17);
-    expect(right).toBeLessThanOrEqual(17);
+    expect(Math.abs(left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(right)).toBeLessThanOrEqual(1);
     expect(candidate.scriptErrors).toEqual([]);
   });
 }
 
-test('search starter-pack skeleton cards retain their inset while results load', async ({
+test('search starter-pack skeletons match the result row width', async ({
   page,
   context,
   candidate,
@@ -81,25 +79,16 @@ test('search starter-pack skeleton cards retain their inset while results load',
     await page.goto('/search?q=uniquegeometrytest');
     await page.getByRole('tab', { name: 'Starter Packs', exact: true }).click();
     await requested;
-    const skeleton = page.locator('[data-bloom-skeleton-motion]').first();
-    await expect(skeleton).toBeAttached();
-    const card = await skeleton.evaluate((node) => {
-      let element: HTMLElement | null = node as HTMLElement;
-      while (element) {
-        const style = getComputedStyle(element);
-        if (parseFloat(style.borderTopWidth) > 0 && parseFloat(style.borderTopLeftRadius) > 0) {
-          const box = element.getBoundingClientRect();
-          return { left: box.left, right: window.innerWidth - box.right };
-        }
-        element = element.parentElement;
-      }
-      return null;
-    });
-    expect(card).not.toBeNull();
-    expect(card?.left).toBeGreaterThanOrEqual(11);
-    expect(card?.right).toBeGreaterThanOrEqual(11);
-    expect(card?.left).toBeLessThanOrEqual(13);
-    expect(card?.right).toBeLessThanOrEqual(13);
+    const skeleton = page.getByTestId('starter-pack-skeleton').first();
+    await expect(skeleton).toBeVisible();
+    const panel = page.getByTestId('mention-shell-panels-main');
+    const [skeletonBox, panelBox] = await Promise.all([
+      skeleton.boundingBox(),
+      panel.boundingBox(),
+    ]);
+    if (!skeletonBox || !panelBox) throw new Error('The skeleton or its panel has no bounds');
+    expect(Math.abs(skeletonBox.x - panelBox.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(skeletonBox.width - panelBox.width)).toBeLessThanOrEqual(1);
   } finally {
     release();
   }

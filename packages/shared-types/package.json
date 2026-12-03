@@ -43,6 +43,11 @@
       "import": "./dist/profileUrls.js",
       "require": "./dist/profileUrls.js"
     },
+    "./search": {
+      "types": "./dist/search.d.ts",
+      "import": "./dist/search.js",
+      "require": "./dist/search.js"
+    },
     "./seo": {
       "types": "./dist/seo.d.ts",
       "import": "./dist/seo.js",
@@ -143,6 +148,11 @@
       "types": "./dist/lane.d.ts",
       "import": "./dist/lane.js",
       "require": "./dist/lane.js"
+    },
+    "./trafficInsights": {
+      "types": "./dist/trafficInsights.d.ts",
+      "import": "./dist/trafficInsights.js",
+      "require": "./dist/trafficInsights.js"
     },
     "./community": {
       "types": "./dist/community.d.ts",

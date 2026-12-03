@@ -597,7 +597,10 @@ export class FeedRankingService {
 
     // Pre-compute Sets for O(1) lookups in scoring loop
     const followingIdsSet = new Set(followingIds || []);
-    const behaviorSets: BehaviorSets | undefined = buildBehaviorSets(userBehavior);
+    const behaviorSets: BehaviorSets | undefined = buildBehaviorSets(
+      userBehavior,
+      context.enabledSignals,
+    );
 
     // Resolve author summaries ONCE for the authority signal (follower counts) and,
     // in the same pass, the verified flags the opt-in `verifiedBoost` reads plus the

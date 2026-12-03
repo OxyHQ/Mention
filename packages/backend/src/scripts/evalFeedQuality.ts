@@ -357,7 +357,7 @@ export async function runFeedQualityEval(deps: FeedQualityEvalDeps): Promise<Eva
   };
 
   // Built once (not per post) — the negative-penalty + personalization signals read it.
-  const behaviorSets = buildBehaviorSets(context.userBehavior);
+  const behaviorSets = buildBehaviorSets(context.userBehavior, context.enabledSignals);
   // The language-match METRIC mirrors the `languageMismatchPenalty` signal.
   // `context.viewerBaseLanguages` is the READABILITY set and already arrives as ISO
   // 639-1 base subtags, so only the POST side needs reducing — a federated
@@ -801,7 +801,7 @@ async function main(): Promise<void> {
   const { feedRankingService } = await import('../services/feed/FeedRankingService.js');
   const { registerAllModules } = await import('../mtn/feed/engine/index.js');
   const { feedModuleRegistry } = await import('../mtn/feed/engine/FeedModuleRegistry.js');
-  const { resolveDiscoveryGate, resolvePhase2bSignals } = await import(
+  const { forYouDefinition, resolveDiscoveryGate } = await import(
     '../mtn/feed/definitions/presets.js'
   );
   const { loadViewerFeedContext, resolveViewerBaseLanguages } = await import(
@@ -940,7 +940,9 @@ async function main(): Promise<void> {
       viewerContext?.viewerBaseLanguages ?? [],
     );
 
-    const enabledSignals = new Set(resolvePhase2bSignals().map((ref) => ref.module));
+    const enabledSignals = new Set(
+      forYouDefinition.signals.filter((ref) => ref.enabled).map((ref) => ref.module),
+    );
 
     const report = await runFeedQualityEval({
       candidates,
