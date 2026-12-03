@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { createTopicContext, pickLocalized } from '../topicContext';
-import { exampleTopic, snapshotsOf } from './exampleTopic';
+import { exampleTopic, snapshotsOf } from '../../../__tests__/fixtures/exampleTopic';
 
 const topicContext = (enabled = true) =>
   createTopicContext({

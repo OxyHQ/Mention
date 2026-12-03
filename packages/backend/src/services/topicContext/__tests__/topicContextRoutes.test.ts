@@ -3,7 +3,7 @@ import express from 'express';
 import request from 'supertest';
 import { createTopicContextRouter } from '../../../routes/topicContext.routes';
 import { createTopicContext } from '../topicContext';
-import { exampleTopic, snapshotsOf } from './exampleTopic';
+import { exampleTopic, snapshotsOf } from '../../../__tests__/fixtures/exampleTopic';
 
 const reports = {
   read: async () => [

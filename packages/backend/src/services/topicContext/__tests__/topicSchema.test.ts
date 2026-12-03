@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { parseTopicConfigs, topicConfigSchema } from '../topicSchema';
-import { exampleTopicInput } from './exampleTopic';
+import { exampleTopicInput } from '../../../__tests__/fixtures/exampleTopic';
 
 const parse = (overrides: Record<string, unknown>) =>
   topicConfigSchema.safeParse({ ...exampleTopicInput, ...overrides });

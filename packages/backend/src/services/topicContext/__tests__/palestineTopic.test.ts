@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { createTopicContext } from '../topicContext';
 import { publishedTopics } from '../topics';
 import type { TopicConfig } from '../topicSchema';
-import { exampleSnapshot, snapshotsOf } from './exampleTopic';
+import { exampleSnapshot, snapshotsOf } from '../../../__tests__/fixtures/exampleTopic';
 
 const palestine = publishedTopics.find((topic) => topic.id === 'palestine') as TopicConfig;
 

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'bun:test';
 import { createTopicContext } from '../topicContext';
-import { exampleLiveTopic, exampleSnapshot, snapshotsOf } from './exampleTopic';
+import {
+  exampleLiveTopic,
+  exampleSnapshot,
+  snapshotsOf,
+} from '../../../__tests__/fixtures/exampleTopic';
 
 const context = (snapshot: typeof exampleSnapshot | null) =>
   createTopicContext({

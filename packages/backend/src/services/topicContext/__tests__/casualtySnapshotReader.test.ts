@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { createSnapshotReader } from '../casualtySnapshotReader';
-import { exampleSnapshot } from './exampleTopic';
+import { exampleSnapshot } from '../../../__tests__/fixtures/exampleTopic';
 
 describe('the snapshot reader', () => {
   it('reads the store once for a minute of requests, then again', async () => {
