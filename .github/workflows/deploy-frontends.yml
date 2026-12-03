@@ -61,6 +61,8 @@ env:
   # pinned to the version the Worker migration was verified against rather than
   # floating on `@4`. The preview leg used to run 4.81.0 inside
   # cloudflare/wrangler-action; it moved here when the action was dropped.
+  # packages/e2e pins the same version as a devDependency for CI's browser
+  # gate (`wrangler pages dev`); a bump changes both.
   WRANGLER_VERSION: '4.130.0'
 
 jobs:
