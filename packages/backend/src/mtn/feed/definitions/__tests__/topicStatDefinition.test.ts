@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { isValidFeedDescriptor } from '@mention/shared-types';
-import {
-  exampleTopic,
-  snapshotsOf,
-} from '../../../../services/topicContext/__tests__/exampleTopic';
+import { exampleTopic, snapshotsOf } from '../../../../__tests__/helpers/topicContextFixtures';
 import { createTopicContext } from '../../../../services/topicContext/topicContext';
 import { createTopicStatDefinitionLoader } from '../topicStatDefinition';
 

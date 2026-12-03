@@ -1,5 +1,5 @@
-import type { CasualtySnapshot } from '../../../db/topicContext/casualtySnapshotRepository';
-import { parseTopicConfigs, type TopicConfig } from '../topicSchema';
+import type { CasualtySnapshot } from '../../db/topicContext/casualtySnapshotRepository';
+import { parseTopicConfigs, type TopicConfig } from '../../services/topicContext/topicSchema';
 
 /** A neutral placeholder topic. Tests never use real content. */
 export const exampleTopicInput = {
