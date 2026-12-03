@@ -363,8 +363,7 @@
     "benefitEdit": "在 24 小时内编辑帖子",
     "freeBenefitEdit": "在 30 分钟内编辑帖子",
     "benefitVideo": "上传最长 20 分钟、最高 1080p 的视频",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "高级帖子和受众分析"
   },
   "compose": {
     "hashtagSuggestions": "话题标签建议",
@@ -3780,5 +3779,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Mention 背景说明",
+    "dismiss": "关闭",
+    "sources": "来源",
+    "asOf": "截至 {{date}}",
+    "donate": {
+      "heading": "直接向该组织捐款",
+      "note": "Mention 不处理也不保管捐款。此链接将打开该组织自己的捐款页面。"
+    },
+    "stat": {
+      "source": "来源",
+      "accounts": "来源的官方账号",
+      "posts": "来源账号的帖子",
+      "noPosts": "此处暂时无法显示来源账号的帖子。",
+      "reports": "最新报告",
+      "reportsEmpty": "目前没有可显示的报告。",
+      "reportsError": "目前无法加载报告。",
+      "unavailable": "此信息不可用。"
+    }
   }
 }

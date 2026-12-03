@@ -40,6 +40,7 @@ import { affinityEventService } from '../services/feed/AffinityEventService';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
+import { requestLanguageCandidates, type RequestLanguages } from '../utils/viewerLanguage';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { loadUserSettings } from '../db/userProfile/userSettingsRepository';
 import {
@@ -171,6 +172,7 @@ class FeedController {
     // decides whether that reader is ever actually asked anything.
     options: {
       safetyRequester?: SafetyRequester;
+      requestLanguages?: RequestLanguages;
       includeQuoteCounts?: boolean;
       originTotalsPriority?: boolean;
       operatedAccountReader?: OperatedAccountReader;
@@ -197,6 +199,7 @@ class FeedController {
       const hydrated = await postHydrationService.hydratePosts(posts, {
         viewerId: currentUserId,
         safetyRequester: options.safetyRequester,
+        requestLanguages: options.requestLanguages,
         oxyClient,
         maxDepth: 0,
         includeLinkMetadata: true,
@@ -1291,6 +1294,7 @@ class FeedController {
         oxyClient,
         {
           safetyRequester: safetyRequesterFor(req),
+          requestLanguages: requestLanguageCandidates(req),
           includeQuoteCounts: true,
           originTotalsPriority: true,
           operatedAccountReader: callerOxyUser(req),

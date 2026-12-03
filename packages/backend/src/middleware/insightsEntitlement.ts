@@ -13,7 +13,6 @@ export const requireInsightsEntitlement: RequestHandler = async (request, _respo
   if (!accountId) return next(new ApiError(401, 'Sign in required'));
   const subject = declaredActingFor(req) ?? personActingFor(req, accountId);
   if (subject.accountId !== accountId) return next(new ApiError(403, 'Account access denied'));
-  if (config.insights.officialAccountIds.has(accountId)) return next();
 
   try {
     if (await hasMentionPlus(subject)) return next();

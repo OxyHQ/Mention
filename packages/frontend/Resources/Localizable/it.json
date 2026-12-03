@@ -296,8 +296,7 @@
   "plus.benefitEdit": "Modifica i post entro 24 ore",
   "plus.freeBenefitEdit": "Modifica i post entro 30 minuti",
   "plus.benefitVideo": "Carica video fino a 20 minuti e 1080p",
-  "plus.benefitMono": "Monochrome theme",
-  "plus.benefitMonoDescription": "Personalize Mention with the Mono theme.",
+  "plus.benefitInsights": "Statistiche avanzate su post e pubblico",
   "compose.hashtagSuggestions": "Hashtag suggeriti",
   "compose.hashtagPosts": {
     "one": "{count} post",

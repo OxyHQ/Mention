@@ -296,8 +296,7 @@
   "plus.benefitEdit": "Редактировать публикации в течение 24 часов",
   "plus.freeBenefitEdit": "Редактировать публикации в течение 30 минут",
   "plus.benefitVideo": "Загружать видео длительностью до 20 минут в 1080p",
-  "plus.benefitMono": "Monochrome theme",
-  "plus.benefitMonoDescription": "Personalize Mention with the Mono theme.",
+  "plus.benefitInsights": "Расширенная статистика публикаций и аудитории",
   "compose.hashtagSuggestions": "Подсказки хештегов",
   "compose.hashtagPosts": {
     "one": "{count} пост",

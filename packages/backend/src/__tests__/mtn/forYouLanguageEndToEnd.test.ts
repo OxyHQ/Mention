@@ -63,6 +63,7 @@ import { clearServiceScope, seedPost, serviceScope } from '../helpers/serviceFix
 import { getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { storeMachineVariant } from '../../db/posts/postRepository';
+import { postHydrationService } from '../../services/posts/PostHydrationService';
 import { eq } from 'drizzle-orm';
 
 const scope = serviceScope('for-you-language-e2e');
@@ -149,6 +150,13 @@ describe('anonymous For You — the reader language reaches the query', () => {
     const mine = [spanish, german];
 
     expect(await feedIds(anonRequest(['es-ES', 'es', 'en']), mine)).toEqual([spanish]);
+    expect(postHydrationService.hydratePosts).toHaveBeenCalledWith(
+      expect.any(Array),
+      expect.objectContaining({
+        requestLanguages: { accepted: ['es-ES', 'es', 'en'] },
+        viewerLanguages: [],
+      }),
+    );
   });
 
   it('admits an off-language post someone already translated into the reader language', async () => {

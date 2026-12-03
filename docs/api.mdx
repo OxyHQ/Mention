@@ -327,17 +327,10 @@ Authenticated statistics routes:
 The public activity route is
 `GET /statistics/user/:userId/activity`.
 
-Advanced insights are free by default. `MENTION_INSIGHTS_PLUS_REQUIRED=true`
-enforces Mention Plus on private analytics reads, including MCP, and activates
-the feature limits below. Keep it unset or `false` until the updated Plus terms
-are published, checkout is ready, and Mention can read Plus grants from Oxy.
-Before enabling it, configure the comma-separated
-`MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS` with the official account IDs used by
-Soshie for the insights and scheduling exceptions. Public post counters and
-public posting activity remain free.
+Private analytics reads require an active Mention Plus grant from Oxy. Public
+post counters and public posting activity remain free.
 
-`GET /plus/features` reports the enforcement state and the current viewer's
-feature access. With enforcement enabled:
+`GET /plus/features` reports the current viewer's feature access:
 
 - Plus subscribers and configured official accounts can create and edit
   scheduled posts. Existing queue entries still go out on time, and their
@@ -348,8 +341,9 @@ feature access. With enforcement enabled:
 - Free can publish videos up to 3 minutes and 720p. Plus can publish videos up
   to 20 minutes and 1080p. The publishing API checks the uploaded asset's
   duration and dimensions from Oxy, including assets in language variants.
-- Premium presets require Plus in Mention. Free presets, custom hex profile
-  colors, and light, dark and system modes stay free.
+- The optional gold styling applies to an existing reputation check when the
+  account has Plus. Free presets, custom hex profile colors, and light, dark
+  and system modes are available without Plus.
 
 `GET /statistics/user` reports the lifetime counters of the posts created in a
 window. `GET /statistics/user/activity?days=` (1-400, default 30) reports what

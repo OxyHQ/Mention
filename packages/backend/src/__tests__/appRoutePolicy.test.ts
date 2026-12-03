@@ -63,6 +63,7 @@ describe('apex app route policy', () => {
       '/jobs/1/apply',
       '/p/1/quotes',
       '/c/news/settings',
+      '/topic-context/example-topic/example-stat',
     ]) {
       expect(appRoutePolicy(path)).toEqual({ status: 200, noindex: true });
     }

@@ -30,14 +30,12 @@ export { DECK_SOURCES } from './deckSettings';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
 import { toElement } from '@oxy.so/bloom-language/core';
 import { canUseDeckColor } from '@/lib/colorEntitlement';
-import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 
 /** Column actions compose into the current screen header through Bloom. */
 export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
   const { t } = useTranslation();
   const navigation = usePanelNavigation();
   const { canUsePrivateApi } = useAuth();
-  const plus = useMentionPlusFeatures();
   const settings = useDeckSettings(
     (state) => state.panels[panelId] ?? DEFAULT_DECK_SETTINGS[panelId],
   );
@@ -120,14 +118,14 @@ export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
                 <SettingsSelect
                   label={t('deck.color')}
                   value={
-                    settings.colorPreset && canUseDeckColor(settings.colorPreset, plus)
+                    settings.colorPreset && canUseDeckColor(settings.colorPreset)
                       ? settings.colorPreset
                       : 'inherit'
                   }
                   items={[
                     { value: 'inherit', label: t('deck.inherit') },
                     ...(Object.keys(APP_COLOR_PRESETS) as AppColorName[])
-                      .filter((value) => canUseDeckColor(value, plus))
+                      .filter(canUseDeckColor)
                       .map((value) => ({
                         value,
                         label: value.charAt(0).toUpperCase() + value.slice(1),

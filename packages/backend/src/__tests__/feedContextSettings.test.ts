@@ -120,12 +120,15 @@ describe('loadViewerFeedContext — the viewer feed settings reach the context',
     expect(normal.userBehavior).toBeDefined();
 
     metrics.reset();
-    const profile = await loadViewerFeedContext(reader, undefined, undefined, [], {
+    const requestLanguages = { explicit: 'ca-ES', accepted: ['es-ES'] };
+    const profile = await loadViewerFeedContext(reader, undefined, undefined, requestLanguages, {
       personalization: false,
     });
 
     expect(profile.userBehavior).toBeUndefined();
     expect(profile.showSensitiveContent).toBe(true);
+    expect(profile.requestLanguages).toEqual(requestLanguages);
+    expect(profile.viewerBaseLanguages).toEqual(['ca', 'es']);
     // One list expansion and the behavior row plus its three child tables.
     expect(normalCount - statementCount()).toBe(5);
   });

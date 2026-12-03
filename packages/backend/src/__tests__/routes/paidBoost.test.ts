@@ -4,13 +4,6 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HydratedPost } from '@mention/shared-types';
 
-vi.mock('../../config', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../config')>();
-  return {
-    ...actual,
-    MtnConfig: { ...actual.MtnConfig, promotion: { ...actual.MtnConfig.promotion, enabled: true } },
-  };
-});
 vi.mock('../../services/posts/access/postReadAccess', () => ({
   canRequestReadPost: vi.fn(async () => true),
 }));
@@ -55,9 +48,16 @@ import { posts } from '../../db/schema/posts';
 import { userSettings } from '../../db/schema/userProfile';
 import { createPostBoostRouter, transparencyBoostRoutes } from '../../routes/postBoost.routes';
 import {
-  attachPromotionBalances,
+  acceptBoostCheckoutEvent,
+  acceptBoostRefundEvent,
+  retryBoostWithdrawalRequests,
+} from '../../services/monetization/promotion/boostPayments';
+import { clearRuntimeSocketServer, setRuntimeSocketServer } from '../../runtime/socketServer';
+import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
+import {
+  BoostCheckoutError,
   type BoostCheckoutGateway,
-} from '../../services/monetization/promotion/boostPot';
+} from '../../services/monetization/promotion/checkoutGateway';
 import { listTransparencyBoosts } from '../../services/monetization/promotion/transparency';
 import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
@@ -74,12 +74,17 @@ const gateway: BoostCheckoutGateway = {
     minAmountMinorUnits: 500,
     maxAmountMinorUnits: 50_000,
   })),
-  start: vi.fn(async (input) => ({
+  start: vi.fn(async (accountId, input) => ({
     state: 'pending',
     operationKey: input.idempotencyKey,
     intentId: `test-${input.idempotencyKey}`,
-    checkoutUrl: 'https://checkout.invalid/session',
-    accountId: input.accountId,
+    checkout: {
+      clientSecret: 'cs_test_secret_fixture',
+      checkoutAmountMinorUnits: input.review.amountMinorUnits,
+      currency: input.currency,
+      livemode: false,
+    },
+    accountId,
     postId: input.postId,
     amount: input.amount,
     currency: input.currency,
@@ -87,7 +92,18 @@ const gateway: BoostCheckoutGateway = {
   read: vi.fn(async () => {
     throw new Error('test gateway has no network');
   }),
-  withdraw: vi.fn(async (_account, input) => ({ ...input, state: 'pending' })),
+  withdraw: vi.fn(async (_account, input) => ({
+    ...input,
+    refundAmountMinorUnits: Math.floor((input.undeliveredAmountMicros + 5_000) / 10_000),
+    currency: 'EUR',
+    state: 'pending',
+  })),
+};
+const unavailableGateway: BoostCheckoutGateway = {
+  ...gateway,
+  async readReview() {
+    throw new BoostCheckoutError();
+  },
 };
 const anonymousCheckout = { currency: 'EUR', amount: 5, immediateStartAcknowledged: true };
 const checkout = { ...anonymousCheckout, political: false, termsVersion: 'test-terms' };
@@ -95,11 +111,17 @@ const checkout = { ...anonymousCheckout, political: false, termsVersion: 'test-t
 function client(
   account = payer,
   ageBand: 'adult' | 'teen' | 'under13' | 'unknown' = 'adult',
-  payments?: BoostCheckoutGateway,
+  payments: BoostCheckoutGateway = unavailableGateway,
+  personalSession = true,
 ) {
   const app = express();
   app.use(express.json(), (req, _res, next) => {
-    Object.assign(req, { user: { id: account, ...(ageBand === 'unknown' ? {} : { ageBand }) } });
+    Object.assign(req, {
+      user: { id: account, ...(ageBand === 'unknown' ? {} : { ageBand }) },
+      ...(personalSession
+        ? { accessToken: 'fixture-session' }
+        : { mcp: { activeUserId: account } }),
+    });
     next();
   });
   app.use('/posts', createPostBoostRouter(payments));
@@ -112,7 +134,10 @@ async function startPaidContribution(postId: string) {
     .post(`/posts/${postId}/boost/contributions`)
     .send(checkout);
   expect(response.status, JSON.stringify(response.body)).toBe(201);
-  expect(response.body.checkoutUrl).toBe('https://checkout.invalid/session');
+  expect(response.body.checkout).toMatchObject({
+    clientSecret: 'cs_test_secret_fixture',
+    checkoutAmountMinorUnits: 500,
+  });
   const id = response.body.contribution.id as string;
   const [contribution] = await getDb()
     .select()
@@ -160,6 +185,11 @@ afterAll(async () => {
 });
 
 describe('Paid Boost enabled', () => {
+  it('enables paid Boost and keeps disclosure disabled in the backend defaults', () => {
+    expect(MtnConfig.promotion).toMatchObject({ enabled: true, labelEnabled: false });
+    expect(Reflect.set(MtnConfig.promotion, 'enabled', false)).toBe(false);
+  });
+
   it('requires explicit consent and rejects political content, minors, and unknown age', async () => {
     const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
     const purchase = `/posts/${post.id}/boost/contributions`;
@@ -189,6 +219,101 @@ describe('Paid Boost enabled', () => {
     const unavailable = await client().post(purchase).send(checkout);
     expect(unavailable.status, JSON.stringify(unavailable.body)).toBe(503);
     expect(unavailable.body.code).toBe('payment_unavailable');
+  });
+
+  it('returns the unified Boost terms and admits only the payer’s direct session to checkout', async () => {
+    const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
+    const direct = client(payer, 'adult', gateway);
+    const delegated = client(payer, 'adult', gateway, false);
+    const path = `/posts/${post.id}/boost`;
+    expect((await direct.get(`${path}/checkout`)).body.termsUrl).toBe(
+      'https://oxy.so/transparency/legal/terms/#section-24-heading-6',
+    );
+    expect((await delegated.get(`${path}/checkout`)).status).toBe(401);
+    expect((await delegated.post(`${path}/contributions`).send(checkout)).status).toBe(401);
+    expect((await delegated.get('/posts/boost/contributions/withdrawable')).status).toBe(401);
+    expect((await delegated.post('/posts/boost/contributions/unknown-id/withdrawal')).status).toBe(
+      401,
+    );
+  });
+
+  it('replays a fully funded request without opening or consuming another checkout', async () => {
+    const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
+    const path = `/posts/${post.id}/boost/contributions`;
+    const request = {
+      ...checkout,
+      requestId: '0399f1e8-55ea-4c7f-9f62-02b9be0ddc55',
+    };
+    const paidAt = Date.now();
+    vi.mocked(gateway.start).mockImplementationOnce(async (accountId, input) => ({
+      state: 'fulfilled',
+      operationKey: input.idempotencyKey,
+      intentId: `boost-credit:${input.idempotencyKey}`,
+      accountId,
+      postId: input.postId,
+      amount: input.amount,
+      currency: input.currency,
+      paidAt: new Date(paidAt).toISOString(),
+      withdrawalDeadline: new Date(paidAt + 14 * 86_400_000).toISOString(),
+    }));
+    const first = await client(payer, 'adult', gateway).post(path).send(request);
+    expect(first.status).toBe(201);
+    expect(first.body.contribution.status).toBe('paid');
+    const starts = vi.mocked(gateway.start).mock.calls.length;
+    const retry = await client(payer, 'adult', gateway).post(path).send(request);
+    expect(retry.status).toBe(201);
+    expect(retry.body).toEqual(first.body);
+    expect(gateway.start).toHaveBeenCalledTimes(starts);
+  });
+
+  it('settles a replayed Peable event once and pushes only to the payer', async () => {
+    const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
+    vi.mocked(gateway.start).mockRejectedValueOnce(new BoostCheckoutError());
+    const response = await client(payer, 'adult', gateway)
+      .post(`/posts/${post.id}/boost/contributions`)
+      .send(checkout);
+    expect(response.status).toBe(503);
+    const [contribution] = await getDb()
+      .select()
+      .from(postBoostContributions)
+      .where(eq(postBoostContributions.postId, post.id));
+    if (!contribution.checkoutKey) throw new Error('Pending checkout did not save its key');
+    expect(contribution.operationKey).toBeNull();
+    const now = Date.now();
+    vi.mocked(gateway.read).mockResolvedValueOnce({
+      state: 'fulfilled',
+      intentId: `test-${contribution.checkoutKey}`,
+      operationKey: contribution.checkoutKey,
+      accountId: payer,
+      postId: post.id,
+      amount: 5,
+      currency: 'EUR',
+      paidAt: new Date(now).toISOString(),
+      withdrawalDeadline: new Date(now + 14 * 86_400_000).toISOString(),
+    });
+    const dispatches = vi.mocked(gateway.start).mock.calls.length;
+    const emit = vi.fn();
+    const to = vi.fn(() => ({ emit }));
+    const of = vi.fn(() => ({ to }));
+    const socket = { of } as unknown as Parameters<typeof setRuntimeSocketServer>[0];
+    setRuntimeSocketServer(socket);
+    try {
+      await acceptBoostCheckoutEvent(gateway, contribution.checkoutKey, 'cs_test', true);
+      await acceptBoostCheckoutEvent(gateway, contribution.checkoutKey, 'cs_test', true);
+    } finally {
+      clearRuntimeSocketServer(socket);
+    }
+    expect(gateway.read).toHaveBeenLastCalledWith(payer, contribution.checkoutKey, 'cs_test');
+    expect(of).toHaveBeenCalledWith('/notifications');
+    expect(to).toHaveBeenCalledWith(`user:${payer}`);
+    expect(emit).toHaveBeenCalledExactlyOnceWith('boost:checkout', {
+      postId: post.id,
+      contributionId: contribution.id,
+      status: 'paid',
+    });
+    expect(gateway.start).toHaveBeenCalledTimes(dispatches);
+    const ads = await getDb().select().from(postBoostAds).where(eq(postBoostAds.postId, post.id));
+    expect(ads).toMatchObject([{ id: contribution.id, amountMinor: 500, payerOxyUserId: payer }]);
   });
 
   it('credits a third-party top-up once and counts only eligible non-author views', async () => {
@@ -242,6 +367,18 @@ describe('Paid Boost enabled', () => {
       (await client().get('/posts/boost/contributions/withdrawable')).body
         .withdrawableContributions,
     ).toContainEqual(expect.objectContaining({ id }));
+    const makeReceipt = (
+      input: Parameters<BoostCheckoutGateway['withdraw']>[1],
+      state: 'manual_review' | 'refunded',
+    ) => ({
+      ...input,
+      currency: 'EUR' as const,
+      refundAmountMinorUnits: 500,
+      state,
+    });
+    vi.mocked(gateway.withdraw).mockImplementationOnce(async (_account, input) =>
+      makeReceipt(input, 'manual_review'),
+    );
     const withdrawal = await client(payer, 'adult', gateway).post(
       `/posts/boost/contributions/${id}/withdrawal`,
     );
@@ -252,7 +389,18 @@ describe('Paid Boost enabled', () => {
         undeliveredAmountMicros: 4_998_000,
         withdrawalId: withdrawal.body.withdrawalId,
       }),
+      undefined,
     );
+    const request = vi.mocked(gateway.withdraw).mock.lastCall?.[1];
+    vi.mocked(gateway.withdraw).mockImplementationOnce(async (_account, input) =>
+      makeReceipt(input, 'refunded'),
+    );
+    await retryBoostWithdrawalRequests(gateway);
+    expect(gateway.withdraw).toHaveBeenLastCalledWith(payer, request, undefined);
+    await acceptBoostRefundEvent(gateway, withdrawal.body.withdrawalId, 're_test');
+    expect(gateway.withdraw).toHaveBeenLastCalledWith(payer, request, 're_test');
+    const [refunded] = await getDb().select().from(postBoostAds).where(eq(postBoostAds.id, id));
+    expect(refunded.withdrawalState).toBe('refunded');
   });
 
   it('honors the viewer preference and requires a paid delivery receipt for impressions', async () => {
@@ -347,6 +495,5 @@ describe('Paid Boost enabled', () => {
       .where(eq(posts.id, post.id));
     expect(await listDeliverablePots([post], viewer, now)).toEqual([]);
     expect(await recordBoostImpression({ adId: id, postId: post.id, viewer, now })).toBe(false);
-    expect(MtnConfig.promotion.enabled).toBe(true);
   });
 });

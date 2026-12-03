@@ -363,8 +363,7 @@
     "benefitEdit": "Edit posts for up to 24 hours",
     "freeBenefitEdit": "Edit posts for up to 30 minutes",
     "benefitVideo": "Upload videos up to 20 minutes and 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Advanced post and audience insights"
   },
   "compose": {
     "hashtagSuggestions": "Hashtag suggestions",
@@ -3780,5 +3779,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Context from Mention",
+    "dismiss": "Dismiss",
+    "sources": "Sources",
+    "asOf": "As of {{date}}",
+    "donate": {
+      "heading": "Donate directly to the organization",
+      "note": "Mention does not process or hold donations. This link opens the organization's own donation page."
+    },
+    "stat": {
+      "source": "Source",
+      "accounts": "Official source accounts",
+      "posts": "Posts from the source accounts",
+      "noPosts": "No posts from the source accounts are available here yet.",
+      "reports": "Latest reports",
+      "reportsEmpty": "No reports to show right now.",
+      "reportsError": "Reports could not be loaded right now.",
+      "unavailable": "This information is not available."
+    }
   }
 }

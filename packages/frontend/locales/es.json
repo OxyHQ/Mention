@@ -363,8 +363,7 @@
     "benefitEdit": "Edita publicaciones durante 24 horas",
     "freeBenefitEdit": "Edita publicaciones durante 30 minutos",
     "benefitVideo": "Sube vídeos de hasta 20 minutos y 1080p",
-    "benefitMono": "Tema monocromático",
-    "benefitMonoDescription": "Personaliza Mention con el tema Mono."
+    "benefitInsights": "Estadísticas avanzadas de publicaciones y audiencia"
   },
   "compose": {
     "hashtagSuggestions": "Sugerencias de hashtags",
@@ -3814,5 +3813,25 @@
     "withdrawalsLoadFailed": "No se pudieron cargar más Boosts con derecho de desistimiento.",
     "moreWithdrawals": "Mostrar más Boosts",
     "totalWithTax": "Total con IVA y demás impuestos aplicables · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Contexto de Mention",
+    "dismiss": "Descartar",
+    "sources": "Fuentes",
+    "asOf": "A fecha de {{date}}",
+    "donate": {
+      "heading": "Dona directamente a la organización",
+      "note": "Mention no procesa ni gestiona donaciones. Este enlace abre la página de donaciones de la propia organización."
+    },
+    "stat": {
+      "source": "Fuente",
+      "accounts": "Cuentas oficiales de las fuentes",
+      "posts": "Publicaciones de las cuentas de la fuente",
+      "noPosts": "Aún no hay publicaciones de las cuentas de la fuente disponibles aquí.",
+      "reports": "Últimos informes",
+      "reportsEmpty": "No hay informes que mostrar ahora.",
+      "reportsError": "No se pudieron cargar los informes ahora.",
+      "unavailable": "Esta información no está disponible."
+    }
   }
 }
