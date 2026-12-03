@@ -794,7 +794,7 @@ Suggested users / custom feeds / starter packs spliced between post slices —
 a horizontal carousel of cards on every screen size (Bloom `Carousel`: swiped
 on touch, arrows beside the title on wide screens). People are vertical tiles
 (`SuggestedProfileCard`: avatar, name, bio, Follow), not list rows
-(`packages/frontend/components/Feed/interstitials/InterstitialShell.tsx`).
+(`packages/frontend/components/Feed/interstitials/InterstitialShell.bloom`).
 
 - The server sends PLACEMENT, never content.
   `SlicedFeedResponse.interstitials?: FeedInterstitialSlot[]`
