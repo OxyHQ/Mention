@@ -29,7 +29,10 @@ import {
 
 // Hoisted above the imports by babel-jest, so `feedRows` resolves these mocks.
 jest.mock('../PostItem', () => ({ __esModule: true, default: () => null }));
-jest.mock('../PostErrorBoundary', () => ({ __esModule: true, PostErrorBoundary: () => null }));
+jest.mock('../PostErrorBoundary.bloom', () => ({
+  __esModule: true,
+  PostErrorBoundary: () => null,
+}));
 /** Mounts of the recommendation card — one per React instance, not per render. */
 let mockInterstitialMounts = 0;
 jest.mock('../interstitials/FeedInterstitial', () => {
