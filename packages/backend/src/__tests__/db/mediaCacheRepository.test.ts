@@ -150,13 +150,18 @@ describe('recording access on a remote URL', () => {
 
   it('preserves an active backoff after waiting for a concurrent insert', async () => {
     const target = url('raced.jpg');
+    const lastAccessedAt = new Date('2020-01-01T00:00:00.000Z');
     const nextAttemptAt = new Date('2999-01-01T00:00:00.000Z');
     let racer: Promise<void> = Promise.resolve();
 
     await getDb().transaction(async (tx) => {
-      await tx
-        .insert(federatedMediaCache)
-        .values({ remoteUrl: target, state: 'pending', failCount: 2, nextAttemptAt });
+      await tx.insert(federatedMediaCache).values({
+        remoteUrl: target,
+        state: 'pending',
+        failCount: 2,
+        lastAccessedAt,
+        nextAttemptAt,
+      });
 
       // A different pooled connection, so it can block while this one holds the key.
       racer = recordMediaCacheAccess(target);
@@ -173,6 +178,7 @@ describe('recording access on a remote URL', () => {
     expect(rows[0]?.state).toBe('pending');
     expect(rows[0]?.failCount).toBe(2);
     expect(rows[0]?.nextAttemptAt).toEqual(nextAttemptAt);
+    expect(rows[0]?.lastAccessedAt.getTime()).toBeGreaterThan(lastAccessedAt.getTime());
   });
 });
 
