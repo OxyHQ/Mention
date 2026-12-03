@@ -407,31 +407,50 @@ public struct ProfileScreen: View {
         ProgressView()
       }
     }
-    // No title at the top: ProfilePageHeader's floats over the banner with its buttons only.
-    // The banner starts behind the header (ProfileShell's `headerPlacement`): a drawn account always
-    // has the band; while it loads or fails the header keeps its room.
+    // ProfilePageHeader (ProfileShell's `headerPlacement`): at rest it floats over the banner with its
+    // buttons only; once the tab strip docks under it, it turns opaque with the name by Back, as RN's
+    // `titleReveal="onDock"` header does. A drawn account always has the band; while it loads or
+    // fails the header keeps its room. A Header node of the screen's own takes its own Back and
+    // toolbar (a screen's `.toolbar`/`.onBack` only compose the default header).
     .headerPlacement(user != nil ? .overlay : .inset)
-    .onBack { onBack() }
-    .toolbar {
-      // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account, then
-      // the host's own (the web's bell and Allo message, with the reader's session). Share, copy
-      // link and "View on <instance>" moved into the header's "…" menu.
-      // Neither on the reader's own profile.
-      if let account = user {
-        if !isOwn() {
-          Button(Icon(.sparkling))
-          .label(
-            String(
-              localized: "profile.actions.askAlia",
-              args: ["handle": account.username],
-              defaultValue: "Ask Alia about @{handle}",
-            ),
-          )
-          .onPress { onAsk(account.username) }
-          if let actions = headerActions { actions(account) }
-        }
-      }
-    }
+    .header(
+      // The name as RN's docked `UserName` draws it: bold, at the header's headline size, with the
+      // fediverse mark of a federated account as the summary's name has it.
+      Header(
+        HStack(alignment: .center, spacing: .xs) {
+          Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
+          .font(.headline)
+          .weight(.bold)
+          .lineLimit(1)
+          if let account = user, profileIsFederated(account) {
+            Icon(.fediverse).size(.md).foregroundStyle(.foreground)
+          }
+        },
+      )
+        .titleReveal(.onDock)
+        .onBack { onBack() }
+        .toolbar {
+          // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account, then
+          // the host's own (the web's bell and Allo message, with the reader's session). Share, copy
+          // link and "View on <instance>" moved into the header's "…" menu.
+          // Neither on the reader's own profile.
+          if let account = user {
+            if !isOwn() {
+              Button(Icon(.sparkling))
+              .label(
+                String(
+                  localized: "profile.actions.askAlia",
+                  args: ["handle": account.username],
+                  defaultValue: "Ask Alia about @{handle}",
+                ),
+              )
+              .onPress { onAsk(account.username) }
+              if let actions = headerActions { actions(account) }
+            }
+          }
+        },
+    )
+    .scrollEdge(.auto)
     .task(id: username) { await readProfile() }
   }
 }
