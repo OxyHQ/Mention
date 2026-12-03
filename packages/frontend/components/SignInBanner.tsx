@@ -2,7 +2,8 @@ import { memo } from 'react';
 import { Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { BottomPromo } from '@oxy.so/bloom/bottom-promo';
-import { SignupLegalNotice } from '@/components/auth/SignupLegalNotice';
+import { SignupLegalNotice } from '@/components/auth/SignupLegalNotice.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
 
 /**
@@ -21,7 +22,7 @@ export const SignInBanner = memo(function SignInBanner() {
       description={
         <>
           <Text>{`${t('auth.banner.subtitle')}\n`}</Text>
-          <SignupLegalNotice />
+          {toElement(SignupLegalNotice())}
         </>
       }
       actionLabel={t('auth.banner.continueWithOxy')}

@@ -23,7 +23,10 @@ const mockAuth = {
   signIn: () => mockSignIn(),
 };
 
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => mockTheme }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => mockTheme,
+}));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
 jest.mock('@oxy.so/bloom/fab', () => ({ Fab: 'Fab' }));
 jest.mock('@oxy.so/bloom/sidebar', () => ({ Sidebar: 'Sidebar' }));

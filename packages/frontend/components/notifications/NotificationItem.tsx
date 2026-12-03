@@ -39,7 +39,7 @@ import { POST_ITEM_SPACING } from '@/styles/shared';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { presentCancelableSheet } from '@/utils/sheet';
 import { showCancelableActionMenu } from '@/components/common/ActionMenu.bloom';
-import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
+import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent.bloom';
 import type { OwnNotificationSurface } from '@/hooks/useOwnedNotificationSurfaces';
 import { feedService } from '@/services/feedService';
 import { usePostsStore } from '@/stores/postsStore';
@@ -704,10 +704,11 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
     if (!intent) return;
     void ownNotificationSurface(intent, (signal, onClosed) =>
       presentCancelableSheet(
-        (surface) => (
-          <OwnedSurfaceContent signal={signal}>
-            {toElement(
-              CollabAcceptSheet({
+        (surface) =>
+          toElement(
+            OwnedSurfaceContent({
+              signal,
+              children: CollabAcceptSheet({
                 inviter,
                 onAccept: async () => {
                   if (signal.aborted) return;
@@ -721,9 +722,8 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                 },
                 onClose: () => surface.dismiss(),
               }),
-            )}
-          </OwnedSurfaceContent>
-        ),
+            }),
+          ),
         { signal, onClosed },
       ),
     );
