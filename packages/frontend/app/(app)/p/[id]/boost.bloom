@@ -5,9 +5,6 @@ public struct PostBoostRedirect: Screen {
   let id: String
 
   var body: some View {
-    Group {
-      Redirect(href: "/p/\(id)/reposts")
-    }
-    .ownScreen()
+    Group { Redirect(href: "/p/\(id)/reposts") }.ownScreen()
   }
 }

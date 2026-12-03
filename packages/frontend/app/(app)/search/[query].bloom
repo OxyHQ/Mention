@@ -7,10 +7,8 @@ public struct SearchWithQuery: Screen {
 
   var body: some View {
     VStack()
-      // Once per query, as the TS route's effect on `[query]` did.
-      .task(id: query) {
-        router.replace(pathname: "/search", params: { q: query.trimmed() })
-      }
-      .ownScreen()
+    // Once per query, as the TS route's effect on `[query]` did.
+    .task(id: query) { router.replace(pathname: "/search", params: { q: query.trimmed() }) }
+    .ownScreen()
   }
 }

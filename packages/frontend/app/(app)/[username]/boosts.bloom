@@ -5,9 +5,6 @@ public struct ProfileBoostsRedirect: Screen {
   let username: String
 
   var body: some View {
-    Group {
-      Redirect(href: "/\(username)/reposts")
-    }
-    .ownScreen()
+    Group { Redirect(href: "/\(username)/reposts") }.ownScreen()
   }
 }
