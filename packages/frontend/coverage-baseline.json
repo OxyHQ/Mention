@@ -640,7 +640,6 @@
     "components/Feed/Feed.web.tsx": [56,21,10,51],
     "components/Feed/FeedEmptyState.bloom": [29,25,0,29],
     "components/Feed/FeedFooter.bloom": [4,42,0,4],
-    "components/Feed/FeedUpdatePolicy.tsx": [49,32,10,42],
     "components/Feed/NewPostsPill.bloom": [3,9,0,3],
     "components/Feed/PostErrorBoundary.tsx": [19,13,7,18],
     "components/Feed/PostInteractionsBinder.tsx": [31,12,11,28],
