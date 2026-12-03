@@ -4,6 +4,8 @@
 // (`profileConnections`). In common and who may know are the signed-in reader's: signed out, they
 // ask to sign in.
 
+import MentionCore
+
 /// The tab's label.
 public func connectionListLabel(_ list: ConnectionList) -> String {
   switch list {
@@ -64,6 +66,7 @@ public struct ConnectionsScreen: View {
   var onBack: () -> Void = {}
 
   @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
   @State private var account: ProfileUser? = none
   @State private var missing: Bool = false
   @State private var chosen: ConnectionList? = none
@@ -75,6 +78,9 @@ public struct ConnectionsScreen: View {
 
   func active() -> ConnectionList { chosen ?? list }
 
+  /// The environment's client sending the reader's language, as React Native's screens do.
+  func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
   func readPage(fresh: Bool = false) async {
     guard let a = account else { return }
     let which = active()
@@ -82,7 +88,7 @@ public struct ConnectionsScreen: View {
     if !fresh && (ended || reading || shownList != which) { return }
     reading = true
     do {
-      let page = try await profileConnections(client, a.id, which, after: fresh ? none : next)
+      let page = try await profileConnections(reader(), a.id, which, after: fresh ? none : next)
       if active() == which {
         people = fresh ? page.users : people + page.users
         shownList = which
@@ -98,7 +104,7 @@ public struct ConnectionsScreen: View {
 
   func readAccount() async {
     do {
-      let found = try await profileByHandle(client, username)
+      let found = try await profileByHandle(reader(), username)
       account = found
       missing = found == none
       await readPage(fresh: true)

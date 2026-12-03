@@ -2,6 +2,8 @@
 // view: the same file on the web and on Android. A tap opens one, a long press shows where it goes,
 // and past two lines the rest fold behind "+N". What the pills list is `ProfileLinkData.bloom`.
 
+import MentionCore
+
 /// A pill's site icon, as Clarity serves it for the link's host; the generic link glyph where
 /// there is none or it fails to load.
 struct ProfileLinkIcon: View {
@@ -34,13 +36,17 @@ public struct ProfileLinkChips: View {
   /// Opens an address (the screen's `openURL`).
   let onOpen: (String) -> Void
   @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
   /// The pill held down: its address in the sheet, which shows while `holding`.
   @State private var held: String = ""
   @State private var holding: Bool = false
 
+  /// The environment's client sending the reader's language, as React Native's screens do.
+  func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
   func open(_ url: String) {
     Task {
-      let target = await profileLinkTarget(client, url)
+      let target = await profileLinkTarget(reader(), url)
       onOpen(target)
     }
   }

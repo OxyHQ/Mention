@@ -4,6 +4,7 @@
 // a page at a time. The screen reads the profile itself (`profileClient`). The caller gives it
 // the post row (`row:`, MentionPost's PostItem) and the presses that leave the screen.
 
+import MentionCore
 import MentionTypes
 
 /// A row of the profile's list: the tab strip, a post, or a line in place of the posts (loading,
@@ -81,6 +82,7 @@ public struct ProfileScreen: View {
   var onSelectTab: ((String) -> Void)? = none
 
   @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
   @Environment(\.openURL) private var openURL
   @State private var load: ProfileLoad = .loading
   @State private var user: ProfileUser? = none
@@ -100,6 +102,9 @@ public struct ProfileScreen: View {
   /// The Feeds, Lists or Starter Packs tab's cards, and the tab they were read for.
   @State private var cards: [ProfileCollectionCard] = []
   @State private var cardsTab: String = ""
+
+  /// The environment's client sending the reader's language, as React Native's screens do.
+  func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
 
   func active() -> String { chosen ?? tab ?? "posts" }
 
@@ -159,14 +164,14 @@ public struct ProfileScreen: View {
     do {
       let source = fresh ? filter : paging
       var page = grid ? try await profileMediaPage(
-        client,
+        reader(),
         account.id,
         source,
         after: fresh ? none : next,
-      ) : try await profileFeedPage(client, account.id, source, after: fresh ? none : next)
+      ) : try await profileFeedPage(reader(), account.id, source, after: fresh ? none : next)
       var feed = source
       if fresh && grid && page.posts.isEmpty && page.nextCursor == none {
-        page = try await profileFeedPage(client, account.id, "posts", limit: 60)
+        page = try await profileFeedPage(reader(), account.id, "posts", limit: 60)
         feed = "posts"
       }
       if (key ?? active()) == filter {
@@ -192,7 +197,7 @@ public struct ProfileScreen: View {
     guard let account = read ?? user else { return }
     let key = tab ?? active()
     if !profileCollectionTabs.contains(key) || (hidden ?? isPrivate()) { return }
-    let found = await profileCollectionCards(client, account.id, key)
+    let found = await profileCollectionCards(reader(), account.id, key)
     if (tab ?? active()) == key {
       cards = found
       cardsTab = key
@@ -211,13 +216,13 @@ public struct ProfileScreen: View {
   func readProfile() async {
     load = .loading
     do {
-      guard let found = try await profileByHandle(client, username) else {
+      guard let found = try await profileByHandle(reader(), username) else {
         load = .notFound
         return
       }
       user = found
       var read: ProfileDesign? = none
-      do { read = try await profileDesign(client, found.id) } catch { read = none }
+      do { read = try await profileDesign(reader(), found.id) } catch { read = none }
       design = read
       load = .loaded
       let hidden = read?.privacy?.profileVisibility == "private"
