@@ -33,6 +33,8 @@ export interface FeedFetchOptions {
 export interface FeedContext {
   /** The authenticated viewer is a known adult eligible for paid promotion. */
   allowsPaidPromotion?: boolean;
+  /** The requesting client draws the Boost amount; without it no paid weight applies. */
+  rendersBoostAmount?: boolean;
   hideBoostedPosts?: boolean;
   safetyRequester?: SafetyRequester;
   currentUserId?: string;

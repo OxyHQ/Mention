@@ -3778,7 +3778,16 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Info postingan",
+    "boosted": "Postingan ini memiliki Boost.",
+    "paidBy": "Boost dibayar oleh {{payer}}",
+    "donation": "Penulis postingan ini tidak membayar Boost ini.",
+    "whyRanking": "Boost adalah uang yang dibayarkan agar sebuah postingan diberi bobot lebih dalam rekomendasi berperingkat Untuk Anda; itu mungkin alasan Anda melihatnya. Postingan harus sudah layak direkomendasikan, dan bobotnya bergantung pada sisa uang serta laju penayangan.",
+    "whyTargeting": "Boost tidak memakai penargetan pribadi atau data sensitif. Bobot tambahannya hanya berlaku bagi orang dewasa dengan usia terkonfirmasi.",
+    "whyOptOut": "Anda dapat menyembunyikan rekomendasi dengan Boost di pengaturan privasi.",
+    "privacySettings": "Pengaturan privasi",
+    "transparency": "Catatan transparansi Boost"
   },
   "topicContext": {
     "label": "Konteks dari Mention",

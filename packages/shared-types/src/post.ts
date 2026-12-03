@@ -730,15 +730,24 @@ export type PostPublicationStatus =
   | 'restricted'
   | 'incomplete';
 
+/**
+ * Query parameter (`=1`) by which a client reading the feed states that it shows
+ * the money backing a post on its Boost button and offers the post's Boost info.
+ * Paid ranking weight applies only then.
+ */
+export const BOOST_AMOUNT_PARAM = 'boostAmount';
+
 export interface PaidPromotionPayer {
   oxyUserId: string;
   handle: string;
   displayName?: string;
 }
 
+/** Present on a post a Boost is funding; `promotionBalance` is the money backing it. */
 export interface PaidPromotion {
   adId: string;
-  payer: PaidPromotionPayer;
+  /** Absent only when the account cannot be named right now. */
+  payer?: PaidPromotionPayer;
   isDonation: boolean;
 }
 
@@ -1589,6 +1598,8 @@ export interface PostImportProvenance {
 }
 
 export interface HydratedPostSummary {
+  paidPromotion?: PaidPromotion;
+  promotionBalance?: PromotionBalance;
   id: string;
   content: PostContent;
   attachments: PostAttachmentBundle;
@@ -1712,8 +1723,6 @@ export interface HydratedRepostContext {
 }
 
 export interface HydratedPost extends HydratedPostSummary {
-  paidPromotion?: PaidPromotion;
-  promotionBalance?: PromotionBalance;
   originalPost?: HydratedPostSummary | null;
   quotedPost?: HydratedPostSummary | null;
   /** A quote's subject cannot be shown. Reveals no target identity or reason. */

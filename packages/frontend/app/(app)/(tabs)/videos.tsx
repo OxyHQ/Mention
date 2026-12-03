@@ -62,7 +62,8 @@ import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { videoSourceFor } from '@/utils/videoSource';
 import type { HydratedPost } from '@mention/shared-types';
 import type { PromotionPost } from '@/types/boost';
-import { LazyBoostAction } from '@/components/Post/Boost/LazyBoostAction';
+import { BoostAction } from '@/components/Post/Boost/BoostAction';
+import { openPostBoostInfo } from '@/components/Post/Boost/PostBoostInfo';
 import {
   readMediaAspectRatio,
   readMediaDurationSec,
@@ -1083,12 +1084,18 @@ const VideoItem = memo<VideoItemProps>(
             <PostActions
               presentation="video"
               t={t}
+              onPostInfo={
+                item.paidPromotion
+                  ? () => item.paidPromotion && openPostBoostInfo(item.paidPromotion)
+                  : undefined
+              }
               promotionAction={
                 item.promotionBalance ? (
-                  <LazyBoostAction
+                  <BoostAction
                     postId={item.id}
                     authorId={item.user?.id}
                     balance={item.promotionBalance}
+                    promotion={item.paidPromotion}
                     video
                   />
                 ) : undefined

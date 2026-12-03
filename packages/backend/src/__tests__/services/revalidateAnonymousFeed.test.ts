@@ -5,6 +5,9 @@ const { records, hydrate, authorize } = vi.hoisted(() => ({
   hydrate: vi.fn(),
   authorize: vi.fn(),
 }));
+vi.mock('../../services/monetization/promotion/disclosure', () => ({
+  discloseBoosts: async () => {},
+}));
 vi.mock('../../db/posts/postRepository', () => ({ loadPostRecords: records }));
 vi.mock('../../services/posts/PostHydrationService', () => ({
   isFallbackUserSummary: (user: { username?: string }) => !user.username,

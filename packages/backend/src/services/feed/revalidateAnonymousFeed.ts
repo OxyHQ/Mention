@@ -9,6 +9,7 @@ import { loadPostRecords } from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { UNRATED_MATERIAL_ITEM } from '../moderation/contentAccessBatcher';
 import { hydratePostMedia } from '../posts/hydratePostMedia';
+import { discloseBoosts } from '../monetization/promotion/disclosure';
 import { postRevision, type HydrationRevisions } from '../posts/hydrationRevisions';
 import { isFallbackUserSummary, postHydrationService } from '../posts/PostHydrationService';
 import { logger } from '../../utils/logger';
@@ -57,7 +58,8 @@ export async function revalidateAnonymousFeed<T extends FeedResponse | SlicedFee
   const records = await loadPostRecords(graphIds);
   const stale = await whyStale(snapshot, graphIds, records);
   if (!stale) {
-    await hydratePostMedia(rendered, ANONYMOUS);
+    // A Boost bought or spent since the page was kept changes what it must show.
+    await Promise.all([hydratePostMedia(rendered, ANONYMOUS), discloseBoosts(rendered)]);
     return page;
   }
   // Expected after an edit, a delete or a revocation. If it is most hits, the

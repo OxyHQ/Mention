@@ -3812,7 +3812,16 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Informació de la publicació",
+    "boosted": "Aquesta publicació té un Boost.",
+    "paidBy": "Boost pagat per {{payer}}",
+    "donation": "Qui ha escrit aquesta publicació no ha pagat aquest Boost.",
+    "whyRanking": "Un Boost són diners que es paguen per donar més pes a una publicació en les recomanacions ordenades de Per a tu; pot ser el motiu pel qual la veus. La publicació ja s’havia de poder recomanar, i el pes depèn dels diners que queden i del ritme de lliurament.",
+    "whyTargeting": "Boost no fa servir segmentació personalitzada ni dades sensibles. El seu pes extra només s’aplica a persones adultes amb l’edat confirmada.",
+    "whyOptOut": "Pots amagar les recomanacions amb Boost a la configuració de privadesa.",
+    "privacySettings": "Configuració de privadesa",
+    "transparency": "Registre de transparència de Boost"
   },
   "topicContext": {
     "label": "Context de Mention",

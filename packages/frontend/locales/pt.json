@@ -3812,7 +3812,16 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Informações da publicação",
+    "boosted": "Esta publicação tem um Boost.",
+    "paidBy": "Boost pago por {{payer}}",
+    "donation": "Quem escreveu esta publicação não pagou este Boost.",
+    "whyRanking": "Um Boost é dinheiro pago para dar mais peso a uma publicação nas recomendações ordenadas de Para você; pode ser por isso que você a vê. A publicação já precisava poder ser recomendada, e o peso depende do dinheiro restante e do ritmo de entrega.",
+    "whyTargeting": "O Boost não usa segmentação personalizada nem dados sensíveis. O peso extra só se aplica a adultos com idade confirmada.",
+    "whyOptOut": "Você pode ocultar recomendações com Boost nas configurações de privacidade.",
+    "privacySettings": "Configurações de privacidade",
+    "transparency": "Registro de transparência do Boost"
   },
   "topicContext": {
     "label": "Contexto do Mention",

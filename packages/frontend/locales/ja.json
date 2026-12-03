@@ -3778,7 +3778,16 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "投稿の情報",
+    "boosted": "この投稿には Boost があります。",
+    "paidBy": "Boost の支払者: {{payer}}",
+    "donation": "この投稿の作成者は、この Boost の料金を支払っていません。",
+    "whyRanking": "Boost は、「おすすめ」の順位付けで投稿の比重を高めるために支払われるお金です。この投稿が表示されている理由かもしれません。もともとおすすめできる投稿であることが条件で、比重は残高と配信ペースによって決まります。",
+    "whyTargeting": "Boost は、個人に合わせたターゲティングや機微なデータを使用しません。追加の比重は、年齢が確認された成人にのみ適用されます。",
+    "whyOptOut": "Boost のあるおすすめは、プライバシー設定で非表示にできます。",
+    "privacySettings": "プライバシー設定",
+    "transparency": "Boost の透明性記録"
   },
   "topicContext": {
     "label": "Mentionからの背景情報",

@@ -207,7 +207,6 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
   });
 
   router.get('/:postId/promotion/why', requireBoost, async (req: AuthRequest, res: Response) => {
-    if (!MtnConfig.promotion.labelEnabled) return notFound(res);
     const viewer = req.user?.id;
     if (!viewer || !allowsPaidPromotion(ageBandOf(req.user))) return notFound(res);
     const postId = String(req.params.postId);
@@ -224,7 +223,7 @@ export function createPostBoostRouter(gateway: BoostCheckoutGateway) {
 }
 
 export const transparencyBoostRoutes = Router().get('/boosts', async (req, res) => {
-  if (!MtnConfig.promotion.labelEnabled) return notFound(res);
+  if (!MtnConfig.promotion.enabled) return notFound(res);
   const cursor = z.string().max(100).optional().safeParse(req.query.cursor);
   if (!cursor.success) return res.sendStatus(400);
   return res.json(await listTransparencyBoosts(cursor.data));
