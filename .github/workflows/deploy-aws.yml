@@ -516,9 +516,10 @@ jobs:
       # The read-only mention.org ActivityPub identity runs the SAME image
       # (docs/mention-org-vacate-earth.md; oxy-infra `mention-org-identity`),
       # which oxy-infra has enabled. It overrides nothing: no env, no secrets, no
-      # migrations. The service keeps its own FEDERATION_DOMAIN and
-      # the deploy script only swaps the image on its live definition, so it can
-      # never inherit mention.earth's settings from the step above.
+      # migrations; it only drops the unread names listed below. The service keeps
+      # its own FEDERATION_DOMAIN and the deploy script only swaps the image on its
+      # live definition, so it can never inherit mention.earth's settings from the
+      # step above.
       - name: Deploy the read-only mention.org identity
         if: steps.current_release.outputs.current == 'true'
         env:
@@ -531,6 +532,15 @@ jobs:
           TASK_SECRET_REMOVALS: >-
             OXY_SERVICE_API_KEY
             OXY_SERVICE_API_SECRET
+          # Names the backend does not read. The render derives from the RUNNING
+          # task definition, so they ride every revision until they are listed
+          # here. Only unread names belong: this service still names its own
+          # domains and origins, unlike the step above.
+          TASK_ENV_REMOVALS: >-
+            FRONTEND_URL
+            MENTION_DID
+            MENTION_PUBLIC_KEY
+            OXY_API_URL
         run: bash .github/scripts/deploy-ecs-image.sh
 
   record-deployment:
