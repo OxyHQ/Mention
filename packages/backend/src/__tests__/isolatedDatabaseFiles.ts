@@ -91,6 +91,11 @@ export interface IsolatedDatabaseFile {
 
 export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
   {
+    path: 'src/__tests__/routes/paidBoost.test.ts',
+    jobEntryPoint: 'retryBoostWithdrawalRequests',
+    reason: 'Dispatches every requested Boost withdrawal in the test database.',
+  },
+  {
     path: 'src/__tests__/services/topicObservationReporter.test.ts',
     jobEntryPoint: 'TopicObservationReporter',
     reason:

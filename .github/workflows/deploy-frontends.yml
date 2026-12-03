@@ -508,15 +508,101 @@ jobs:
       # stylesheet (runs 38672618926, 38678276819). Nothing accumulates (N ships N
       # and N-1). Best-effort by design: with nothing live the release ships only
       # its own assets. This is protection, not a gate.
+      #
+      # Before the carry, the live release's files that this release does not
+      # ship itself (nearly all its chunks: their hashes change every build) go
+      # to the R2 bucket `mention-web-static`, which deletes each 7 days after
+      # its upload. The shell Worker serves from there only what its own assets
+      # miss, so a document up to 7 days old still finds its chunks, not just
+      # one release back (`archive-retired-static.sh`). Best-effort too: a
+      # failure is a warning.
       - name: Carry the previous release's assets forward
         if: steps.current_release.outputs.current == 'true'
         env:
           WEB_SHELL_ACCESS_KEY: ${{ secrets.MENTION_SHELL_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           previous_dir="$RUNNER_TEMP/previous-static"
           bash .github/scripts/capture-live-static.sh https://shell.mention.earth "$previous_dir"
+          bash .github/scripts/archive-retired-static.sh packages/frontend/dist "$previous_dir"
           bash .github/scripts/carry-previous-static.sh packages/frontend/dist "$previous_dir"
+
+      # TWO-STEP PROMOTION. A Worker version takes seconds to reach every
+      # Cloudflare location, and during that window one request can reach the new
+      # version and the next the old one. The carry above protects the OLD
+      # document (its chunks ship with the new version); nothing protected the NEW
+      # one: on 12-02 at 14:05:37Z, 11 s after #2325's version went live,
+      # `/feeds/new` got the new document while its own `__common` and `_layout`
+      # came back 404 from a location still on #2381 (blank page).
+      #
+      # So the new files go live BEFORE the new document. Step one deploys a
+      # bridge: this release's output (its files plus the carried live ones) with
+      # the LIVE document in place of its own, tagged with the live commit
+      # because that is the document it serves (`live-frontend-sha.sh` and the
+      # monotonic guard stay true if the job stops here). The next step waits
+      # until every chunk the new document names is served steadily, through the
+      # shell and the apex. Only then does the promotion below put the new
+      # document live, onto locations that all have its chunks, and a location
+      # still on the bridge has them too.
+      #
+      # Failure modes, all safe: no live document to read skips the bridge (the
+      # promotion then behaves exactly as before, with a warning); a failed
+      # bridge deploy or a wait that times out stops the job with the bridge (or
+      # the old version) live, which serves the previous document with a
+      # superset of its files. A rollback after a failed production smoke now
+      # lands on the bridge, the previous document with both releases' files.
+      # ROLLBACK OF THIS CHANGE: revert the commit; the steps are self-contained.
+      - name: Bridge — serve this release's files beside the live document
+        if: steps.current_release.outputs.current == 'true'
+        id: bridge
+        working-directory: packages/frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MENTION_SHELL_ACCESS_KEY: ${{ secrets.MENTION_SHELL_ACCESS_KEY }}
+          LIVE_SHA: ${{ steps.live.outputs.live }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          if [[ -z "$MENTION_SHELL_ACCESS_KEY" ]]; then
+            echo "::error::MENTION_SHELL_ACCESS_KEY is empty. The Worker would deploy without its access key and answer 503 to every backend request."
+            exit 1
+          fi
+          if [[ ! "$LIVE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The live commit '$LIVE_SHA' is not a commit SHA; the bridge cannot be tagged with what it serves."
+            exit 1
+          fi
+          live_doc="$RUNNER_TEMP/live-index.html"
+          meta="$(curl --silent --show-error --max-time 30 --retry 3 --retry-delay 2 --retry-all-errors \
+            --max-redirs 0 --header "X-Mention-Shell-Key: $MENTION_SHELL_ACCESS_KEY" \
+            --output "$live_doc" --write-out '%{http_code} %{content_type}' https://shell.mention.earth/)" || meta=""
+          if [[ "$meta" != 200*text/html* ]] || ! grep -q '_expo/static/' "$live_doc"; then
+            echo "::warning::Could not read the live document (${meta:-no answer}); promoting in one step, as before."
+            echo "bridged=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          release_doc="$RUNNER_TEMP/release-index.html"
+          cp dist/index.html "$release_doc"
+          secrets_file="$(mktemp)"
+          trap 'cp "$release_doc" dist/index.html; rm -f "$secrets_file"' EXIT
+          jq -n --arg key "$MENTION_SHELL_ACCESS_KEY" '{SHELL_ACCESS_KEY: $key}' >"$secrets_file"
+          cp "$live_doc" dist/index.html
+          bunx "wrangler@$WRANGLER_VERSION" deploy --secrets-file "$secrets_file" \
+            --tag "$LIVE_SHA" --message "Mention web bridge: $LIVE_SHA document, $DEPLOY_SHA files"
+          echo "bridged=true" >>"$GITHUB_OUTPUT"
+
+      - name: Wait until every location serves the new document's files
+        if: steps.current_release.outputs.current == 'true' && steps.bridge.outputs.bridged == 'true'
+        env:
+          WEB_SHELL_ACCESS_KEY: ${{ secrets.MENTION_SHELL_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          # The shell (this runner's location), then the apex, the path readers
+          # take (the backend's location). Both must answer steadily.
+          bash .github/scripts/wait-for-frontend-assets.sh https://shell.mention.earth packages/frontend/dist/index.html
+          WEB_SHELL_ACCESS_KEY="" bash .github/scripts/wait-for-frontend-assets.sh https://mention.org packages/frontend/dist/index.html
 
       # A WORKER, not a Pages project — and for Mention that is not a tidiness
       # change. A Pages project ALWAYS serves `<project>.pages.dev` with no way to

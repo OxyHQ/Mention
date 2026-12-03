@@ -17,6 +17,10 @@ import {
  */
 
 const mockPosts = new Map<string, HydratedPost>();
+const mockOpenBoostInfo = jest.fn();
+jest.mock('@/components/Post/Boost/PostBoostInfo', () => ({
+  openPostBoostInfo: (...args: unknown[]) => mockOpenBoostInfo(...args),
+}));
 let mockPlus: MentionPlusFeatures | undefined;
 jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => mockPlus }));
 jest.mock('@/stores/postsStore', () => ({
@@ -139,6 +143,20 @@ beforeEach(() => {
 });
 
 describe('PostMenuContent', () => {
+  it.each([false, true])(
+    'offers Post info on a boosted post, signed in or not (signed in: %s)',
+    (signedIn) => {
+      if (!signedIn) mockAuth = { user: null, canUsePrivateApi: false };
+      expect(labels(post('plain'))).not.toContain('promotion.postInfo');
+      const paidPromotion = { adId: 'ad-1', isDonation: false };
+      const info = rows({ ...post('boosted'), paidPromotion }).find(
+        (row) => row.label === 'promotion.postInfo',
+      );
+      act(() => info?.onPress());
+      expect(mockOpenBoostInfo).toHaveBeenCalledWith(paidPromotion);
+    },
+  );
+
   it('offers editing beyond the free window when the server returns the Plus window', () => {
     const item = post('owned', { isOwner: true });
     item.metadata.createdAt = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();

@@ -14,7 +14,7 @@ import { getNormalizedUserHandle, type AccountNode } from '@oxy.so/core';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { noteIdentityChanged } from '@/lib/actorCache';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { ChannelBylineSettings } from './ChannelBylineSettings';
+import { ChannelBylineSettings } from './ChannelBylineSettings.bloom';
 import { CommunityModerationSettings } from './CommunityModerationSettings.bloom';
 import { useOperatedAccountArchive } from './useOperatedAccountArchive';
 import { toElement } from '@oxy.so/bloom-language/core';
@@ -156,11 +156,9 @@ function OperatedAccountSettings({
       extraSections={
         <>
           <StorefrontSettings accountId={accountId} />
-          {kind === 'channel' ? (
-            <ChannelBylineSettings accountId={accountId} />
-          ) : (
-            toElement(CommunityModerationSettings({ accountId }))
-          )}
+          {kind === 'channel'
+            ? toElement(ChannelBylineSettings({ accountId }))
+            : toElement(CommunityModerationSettings({ accountId }))}
         </>
       }
     />

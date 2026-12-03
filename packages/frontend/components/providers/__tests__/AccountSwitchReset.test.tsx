@@ -21,7 +21,8 @@ import { markLocalAction, wasRecent } from '@/services/echoGuard';
 import { liveRoomRuntimeController } from '@/context/LiveRoomContext';
 import { claimViewerCache } from '@/db';
 import { getLiveRoomId, setLivePresence } from '@/stores/livePresenceStore';
-import { AccountSwitchReset } from '../AccountSwitchReset';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
+import { AccountSwitchReset } from '../AccountSwitchReset.bloom';
 import { useDraftManager, type ComposeDraftRefs } from '@/hooks/useDraftManager';
 import { createVariantsState } from '@/utils/composeVariants';
 
@@ -61,6 +62,7 @@ jest.mock('@oxy.so/core', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useBloomTheme: jest.fn(),
 }));
 
@@ -176,11 +178,13 @@ function BootVisual() {
   return <View testID={BOOT_VISUAL_ID} />;
 }
 
-const renderBoundary = () => (
-  <AccountSwitchReset fallback={<BootVisual />}>
-    <Probe viewerId={mockUser?.id ?? null} />
-  </AccountSwitchReset>
-);
+const renderBoundary = () =>
+  toElement(
+    AccountSwitchReset({
+      children: Embed(<Probe viewerId={mockUser?.id ?? null} />),
+      fallback: Embed(<BootVisual />),
+    }),
+  );
 
 /** Is the boot visual present in the rendered output? */
 const bootVisualShown = (renderer: TestRenderer.ReactTestRenderer) =>
@@ -276,11 +280,13 @@ describe('AccountSwitchReset identity boundary', () => {
         });
         return null;
       }
-      const boundary = () => (
-        <AccountSwitchReset fallback={<BootVisual />}>
-          <ComposerProbe viewerId={mockUser?.id ?? ''} />
-        </AccountSwitchReset>
-      );
+      const boundary = () =>
+        toElement(
+          AccountSwitchReset({
+            children: Embed(<ComposerProbe viewerId={mockUser?.id ?? ''} />),
+            fallback: Embed(<BootVisual />),
+          }),
+        );
       let renderer!: TestRenderer.ReactTestRenderer;
       act(() => {
         renderer = TestRenderer.create(boundary());
@@ -641,6 +647,65 @@ describe('AccountSwitchReset identity boundary', () => {
 
     expect(mockChildRender).not.toHaveBeenCalled();
     expect(mockQueryClientClear).not.toHaveBeenCalled();
+
+    act(() => {
+      renderer!.unmount();
+    });
+  });
+
+  it('closes an open gate when the next viewer cache cannot be trusted', () => {
+    let renderer: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(renderBoundary());
+    });
+    expect(mockChildRender).toHaveBeenLastCalledWith('viewer-a');
+    expect(bootVisualShown(renderer!)).toBe(false);
+
+    mockClaimViewerCache.mockReturnValue({
+      reset: true,
+      previousViewerId: 'viewer-a',
+      trusted: false,
+    });
+    mockUser = { id: 'viewer-b' };
+    mockChildRender.mockClear();
+    act(() => {
+      renderer!.update(renderBoundary());
+    });
+
+    expect(mockChildRender).not.toHaveBeenCalledWith('viewer-b');
+    expect(bootVisualShown(renderer!)).toBe(true);
+
+    act(() => {
+      renderer!.unmount();
+    });
+  });
+
+  it('keeps descendants gated while a signed-in account has no id yet', () => {
+    mockUser = { id: '   ' };
+    let renderer: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(renderBoundary());
+    });
+
+    expect(mockChildRender).not.toHaveBeenCalled();
+    expect(mockClaimViewerCache).not.toHaveBeenCalled();
+    expect(bootVisualShown(renderer!)).toBe(true);
+
+    act(() => {
+      renderer!.unmount();
+    });
+  });
+
+  it('draws nothing once open when it is given no children', () => {
+    let renderer: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        toElement(AccountSwitchReset({ fallback: Embed(<BootVisual />) })),
+      );
+    });
+
+    expect(bootVisualShown(renderer!)).toBe(false);
+    expect(renderer!.toJSON()).toBeNull();
 
     act(() => {
       renderer!.unmount();

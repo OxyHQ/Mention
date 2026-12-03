@@ -6,7 +6,8 @@ import { BOOST_PARAMETERS, recordBoostImpression } from '../../../db/promotions/
 import { loadUserSettings } from '../../../db/userProfile/userSettingsRepository';
 import { getRedisClient } from '../../../utils/redis';
 import { logger } from '../../../utils/logger';
-import { promotionParameters, resolvePayers } from './transparency';
+import { euroBalance } from './disclosure';
+import { promotionParameters } from './transparency';
 
 const RECEIPT_SECONDS = 30 * 60;
 const rankedDelivery = new WeakMap<HydratedPost, RankedPromotion>();
@@ -16,21 +17,27 @@ const receiptKey = (viewer: string, postId: string) =>
     .update(JSON.stringify([viewer, postId]))
     .digest('hex')}`;
 
+/**
+ * Disclose every post on the page that holds a paid weight, in the same step that
+ * ranked it. Only the post that anchors its slice is billed.
+ */
 export function markRankedPromotions(
   posts: HydratedPost[],
   promotions: ReadonlyMap<string, RankedPromotion>,
   anchors: ReadonlySet<string>,
 ): void {
   for (const post of posts) {
-    const promotion = anchors.has(post.id) ? promotions.get(post.id) : undefined;
-    if (promotion) rankedDelivery.set(post, promotion);
+    const promotion = promotions.get(post.id);
+    if (!promotion) continue;
+    post.paidPromotion = promotion.paidPromotion;
+    post.promotionBalance ??= euroBalance(promotion.remainingMicros);
+    if (anchors.has(post.id)) rankedDelivery.set(post, promotion);
   }
 }
 
 /** Authorize impressions for the final posts that survived hydration and the viewer's tuners. */
 export async function sealPromotionDelivery(posts: HydratedPost[], viewer: string): Promise<void> {
-  const config = MtnConfig.promotion;
-  if (!config.enabled) return;
+  if (!MtnConfig.promotion.enabled) return;
   const promoted = posts.flatMap((post) => {
     const ad = rankedDelivery.get(post);
     return ad ? [{ post, ad }] : [];
@@ -46,25 +53,7 @@ export async function sealPromotionDelivery(posts: HydratedPost[], viewer: strin
         expiration: { type: 'EX', value: RECEIPT_SECONDS },
       });
     }
-    const [payers] = await Promise.all([
-      config.labelEnabled ? resolvePayers(promoted.map(({ ad }) => ad.payerOxyUserId)) : undefined,
-      multi.execAsPipeline(),
-    ]);
-    if (!payers) return;
-    for (const { post, ad } of promoted) {
-      const payer = payers.get(ad.payerOxyUserId);
-      if (payer) {
-        post.paidPromotion = {
-          adId: ad.id,
-          payer: {
-            oxyUserId: payer.oxyUserId,
-            handle: payer.handle,
-            displayName: payer.displayName,
-          },
-          isDonation: ad.authorOxyUserId !== payer.oxyUserId,
-        };
-      }
-    }
+    await multi.execAsPipeline();
   } catch (error) {
     logger.warn('[Feed] Failed to seal paid promotion delivery', { error });
   }

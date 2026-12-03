@@ -21,6 +21,8 @@ import {
   type NotificationsInfiniteData,
 } from '@/utils/notificationCache';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import type { BoostCheckoutUpdate } from '@/types/boost';
+import { isRecord } from '@/utils/isRecord';
 
 const logger = createLogger('useRealtimeNotifications');
 
@@ -182,6 +184,21 @@ export const useRealtimeNotifications = () => {
           queryClient.setQueryData<number>(viewerQueryKeys.unreadNotifications(userId), 0);
         }),
       );
+
+      current.on('boost:checkout', (value: unknown) => {
+        if (
+          socket !== current ||
+          !isRecord(value) ||
+          typeof value.postId !== 'string' ||
+          typeof value.contributionId !== 'string' ||
+          (value.status !== 'paid' && value.status !== 'closed')
+        )
+          return;
+        queryClient.setQueryData<BoostCheckoutUpdate>(
+          viewerQueryKeys.boostCheckout(userId, value.postId),
+          { postId: value.postId, contributionId: value.contributionId, status: value.status },
+        );
+      });
 
       current.on('disconnect', () => {
         logger.info('Disconnected from notifications socket');

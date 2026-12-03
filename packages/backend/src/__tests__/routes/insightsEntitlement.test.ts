@@ -22,10 +22,13 @@ vi.mock('../../config', async (importOriginal) => {
   };
 });
 
-function insights(accountId = 'viewer') {
+function insights(accountId = 'viewer', requesterAccountId?: string) {
   const app = express();
   app.use((req, _res, next) => {
-    Object.assign(req, { user: { id: accountId }, mcp: { activeUserId: accountId } });
+    Object.assign(req, {
+      user: { id: accountId },
+      mcp: { activeUserId: accountId, requesterAccountId },
+    });
     next();
   });
   app.get('/', requireInsightsEntitlement, (_req, res) => res.sendStatus(200));
@@ -48,11 +51,15 @@ describe('advanced insights access', () => {
     expect(hasMentionPlus).not.toHaveBeenCalled();
   });
 
-  it('admits a configured official account without an entitlement request', async () => {
+  it('requires Plus from the official accounts that are exempt from scheduling limits', async () => {
     flags.plusRequired = true;
     flags.officialAccountIds.add('official');
-    await insights('official').expect(200);
-    expect(hasMentionPlus).not.toHaveBeenCalled();
+    vi.mocked(hasMentionPlus).mockResolvedValue(false);
+    await insights('official', 'operator').expect(403);
+    expect(hasMentionPlus).toHaveBeenCalledWith({
+      accountId: 'official',
+      requesterAccountId: 'operator',
+    });
   });
 
   it('checks the verified MCP account and admits it only with Plus', async () => {

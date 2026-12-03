@@ -2,19 +2,21 @@ import type { ReactNode } from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
-import { PeableSheetCheckout, sheetSourceFromUrl } from '@peable.to/sdk/checkout/ui';
+import { PeableSheetCheckout, sessionSource } from '@peable.to/sdk/checkout/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as peableCheckoutUi from '@/components/payments/peableCheckoutUi';
 import { BoostWithdrawalSettings } from '@/components/settings/BoostWithdrawalSettings';
 import { authenticatedClient } from '@/utils/api';
-import { presentCancelableSheet } from '@/utils/sheet';
+import { presentCancelableSheet, presentSheet } from '@/utils/sheet';
 import { confirmDialog } from '@/utils/alerts';
 import { catalogText, catalogTranslationMock } from '@/test-support/catalog';
 import { Link } from '@/lib/navigation/router';
+import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import mockSpanish from '@/locales/es.json';
 import PostActions from '../../PostActions';
 import { BoostAction } from '../BoostAction';
 import BoostSheet from '../BoostSheet';
+import { PostBoostInfo } from '../PostBoostInfo';
 import type { BoostDetails, PromotionAmount } from '@/types/boost';
 
 let mockLanguage: 'en' | 'es' = 'en';
@@ -34,20 +36,27 @@ jest.mock('react-i18next', () => {
   };
   return { useTranslation: () => ({ t, i18n: { language: mockLanguage } }) };
 });
+jest.mock('expo-crypto', () => ({
+  randomUUID: jest.requireActual<typeof import('node:crypto')>('node:crypto').randomUUID,
+}));
 jest.mock('@/hooks/useVoteStyle', () => ({ useVoteStyle: () => 'heart' }));
 jest.mock('@/utils/api', () => ({
   authenticatedClient: { get: jest.fn(), post: jest.fn() },
   isNotFoundError: (error: { status?: number }) => error.status === 404,
 }));
-jest.mock('@/utils/sheet', () => ({ presentCancelableSheet: jest.fn() }));
+jest.mock('@/utils/sheet', () => ({ presentCancelableSheet: jest.fn(), presentSheet: jest.fn() }));
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
+let mockSignedIn = true;
 jest.mock('@oxy.so/services/ui/client', () => ({
-  useAuth: () => ({ user: { id: 'viewer' }, canUsePrivateApi: true }),
+  useAuth: () => ({
+    user: mockSignedIn ? { id: 'viewer' } : null,
+    canUsePrivateApi: mockSignedIn,
+  }),
   useOxy: () => ({ activeSessionId: 'session' }),
 }));
 jest.mock('@peable.to/sdk/checkout/ui', () => ({
   PeableSheetCheckout: () => null,
-  sheetSourceFromUrl: jest.fn(),
+  sessionSource: jest.fn(),
 }));
 jest.mock('react-native-gesture-handler', () => ({
   ...jest.requireActual('react-native-gesture-handler'),
@@ -90,6 +99,7 @@ function Actions({ balance }: { balance?: PromotionAmount }) {
 }
 
 let renderer: ReactTestRenderer;
+let boostQueryClient: QueryClient;
 const actions = () =>
   renderer.root.findAll(
     (action) =>
@@ -99,6 +109,9 @@ const actions = () =>
 
 beforeEach(() => {
   mockLanguage = 'en';
+  mockSignedIn = true;
+  jest.mocked(presentSheet).mockReset();
+  boostQueryClient = new QueryClient();
   get.mockReset().mockImplementation(async (url) => {
     if (url === `${endpoint}/checkout`) return { data: review };
     throw new Error(`Unexpected GET ${url}`);
@@ -106,7 +119,7 @@ beforeEach(() => {
   post.mockReset();
   present.mockReset().mockResolvedValue(undefined);
   jest.mocked(confirmDialog).mockReset();
-  jest.mocked(sheetSourceFromUrl).mockReset();
+  jest.mocked(sessionSource).mockReset();
 });
 
 afterEach(async () => {
@@ -152,17 +165,20 @@ it('opens one sheet using a fresh read and shows the latest localized balance', 
 async function renderSheet(details = initial, ownPost = false) {
   await act(async () => {
     renderer = create(
-      <BloomThemeProvider fonts={false}>
-        <BoostSheet
-          endpoint={endpoint}
-          initial={details}
-          ownPost={ownPost}
-          signal={new AbortController().signal}
-          onBalance={jest.fn()}
-          onUnavailable={jest.fn()}
-          onClose={jest.fn()}
-        />
-      </BloomThemeProvider>,
+      <QueryClientProvider client={boostQueryClient}>
+        <BloomThemeProvider fonts={false}>
+          <BoostSheet
+            endpoint={endpoint}
+            postId="post-1"
+            initial={details}
+            ownPost={ownPost}
+            signal={new AbortController().signal}
+            onBalance={jest.fn()}
+            onUnavailable={jest.fn()}
+            onClose={jest.fn()}
+          />
+        </BloomThemeProvider>
+      </QueryClientProvider>,
     );
   });
 }
@@ -321,6 +337,7 @@ it('requires a valid amount and both unchecked declarations before initiating ch
       political: false,
       immediateStartAcknowledged: true,
       termsVersion: review.termsVersion,
+      requestId: expect.any(String),
     },
     { signal: expect.anything() },
   );
@@ -354,11 +371,34 @@ it('does not create a contribution when the checkout UI cannot load', async () =
   }
 });
 
-it('hands a valid contribution to the Plus payment sheet with the reviewed total', async () => {
+it('reuses the order request ID when its response was lost', async () => {
+  post.mockRejectedValueOnce({ status: 503 });
+  post.mockResolvedValueOnce({ data: { contribution: { id: 'contribution', status: 'paid' } } });
+  await renderSheet(initial, true);
+  get.mockResolvedValueOnce({ data: initial });
+  await enterAmount('8.75');
+  await check('promotion.declaration');
+  await check('promotion.immediateStart');
+  await act(async () => button('promotion.continue')?.props.onPress());
+  await act(async () => button('promotion.continue')?.props.onPress());
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(post.mock.calls[0]?.[1]).toMatchObject({ requestId: expect.any(String) });
+  expect(post.mock.calls[0]?.[1]).toEqual(post.mock.calls[1]?.[1]);
+});
+
+it('uses the exact Peable-paid remainder in the embedded payment sheet', async () => {
   const source = { type: 'checkout_session', id: 'cs_test', clientSecret: 'test-secret' } as const;
-  jest.mocked(sheetSourceFromUrl).mockReturnValueOnce(source);
+  jest.mocked(sessionSource).mockReturnValueOnce(source);
   post.mockResolvedValueOnce({
-    data: { contribution: { id: 'contribution' }, checkoutUrl: 'url' },
+    data: {
+      contribution: { id: 'contribution', status: 'pending_payment' },
+      checkout: {
+        clientSecret: 'test-secret',
+        checkoutAmountMinorUnits: 375,
+        currency: 'EUR',
+        livemode: false,
+      },
+    },
   });
   await renderSheet(initial, true);
   get.mockResolvedValueOnce({ data: initial });
@@ -369,9 +409,31 @@ it('hands a valid contribution to the Plus payment sheet with the reviewed total
   await act(async () => button('promotion.continue')?.props.onPress());
   const checkout = renderer.root.findByType(PeableSheetCheckout);
   expect(checkout.props.source).toEqual(source);
-  expect(checkout.props.expected).toEqual({ amount: '875', currency: 'EUR' });
+  expect(sessionSource).toHaveBeenCalledWith('test-secret');
+  expect(checkout.props.expected).toEqual({ amount: '375', currency: 'EUR', livemode: false });
   expect(checkout.props.presentation).toEqual({ merchant: 'Oxy Platforms, Inc.' });
   await act(async () => checkout.props.onSettled('complete'));
+  expect(hasCopy('promotion.paymentSubmitted')).toBe(true);
+  expect(get).not.toHaveBeenCalledWith(endpoint, expect.anything());
+  await act(async () => {
+    boostQueryClient.setQueryData(viewerQueryKeys.boostCheckout('viewer', 'post-1'), {
+      postId: 'post-1',
+      contributionId: 'contribution',
+      status: 'paid',
+    });
+  });
+  expect(get).toHaveBeenCalledWith(endpoint, expect.anything());
+});
+
+it('refreshes a fully credit-funded Boost without opening Peable', async () => {
+  post.mockResolvedValueOnce({ data: { contribution: { id: 'contribution', status: 'paid' } } });
+  await renderSheet(initial, true);
+  get.mockResolvedValueOnce({ data: initial });
+  await enterAmount('8.75');
+  await check('promotion.declaration');
+  await check('promotion.immediateStart');
+  await act(async () => button('promotion.continue')?.props.onPress());
+  expect(renderer.root.findAllByType(PeableSheetCheckout)).toHaveLength(0);
   expect(hasCopy('promotion.paymentSubmitted')).toBe(true);
   expect(get).toHaveBeenCalledWith(endpoint, expect.anything());
 });
@@ -515,4 +577,77 @@ it('lets the payer withdraw from Account settings without opening the post', asy
   expect(hasCopy('promotion.withdrawn')).toBe(true);
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(button('promotion.withdraw')).toBeUndefined();
+});
+
+const promotion = {
+  adId: 'ad-1',
+  payer: { oxyUserId: 'payer-1', handle: 'ana', displayName: 'Ana' },
+  isDonation: true,
+};
+const boosted = () => (
+  <BloomThemeProvider fonts={false}>
+    <BoostAction
+      postId="post-1"
+      authorId="author"
+      balance={{ currency: 'EUR', amount: 12.5 }}
+      promotion={promotion}
+    />
+  </BloomThemeProvider>
+);
+
+it('shows a signed-out reader the money behind a boosted post, and its info', async () => {
+  mockSignedIn = false;
+  await act(async () => {
+    renderer = create(<Actions balance={{ currency: 'EUR', amount: 12.5 }} />);
+  });
+  expect(actions()).toHaveLength(0);
+
+  await act(async () => renderer.update(boosted()));
+  expect(actions()[0].props.count).toBe(12.5);
+  expect(actions()[0].props.accessibilityLabel).toBe(
+    catalogText('promotion.balance', { balance: '€12.50' }),
+  );
+  await act(async () => actions()[0].props.onPress());
+  expect(presentSheet).toHaveBeenCalledTimes(1);
+  expect(get).not.toHaveBeenCalled();
+});
+
+it('keeps the amount on a boosted post that takes no further top-ups', async () => {
+  get.mockRejectedValueOnce({ status: 404 });
+  await act(async () => {
+    renderer = create(boosted());
+  });
+  await act(async () => actions()[0].props.onPress());
+  expect(actions()[0].props.count).toBe(12.5);
+  expect(presentSheet).toHaveBeenCalledTimes(1);
+});
+
+it('says in Post info that the post has a Boost, who paid and why it is shown', async () => {
+  await act(async () => {
+    renderer = create(
+      <BloomThemeProvider fonts={false}>
+        <PostBoostInfo promotion={promotion} onClose={jest.fn()} />
+      </BloomThemeProvider>,
+    );
+  });
+  expect(
+    renderer.root.findAll(
+      (element) =>
+        element.props.children === catalogText('promotion.paidBy', { payer: 'Ana (@ana)' }),
+    ).length,
+  ).toBeGreaterThan(0);
+  for (const key of [
+    'promotion.boosted',
+    'promotion.donation',
+    'promotion.whyRanking',
+    'promotion.whyTargeting',
+    'promotion.whyOptOut',
+  ]) {
+    expect(hasCopy(key)).toBe(true);
+  }
+  expect(renderer.root.findAllByType(Link).map((link) => link.props.href)).toEqual([
+    expect.stringMatching(/\/transparency\/boosts$/),
+    'https://oxy.so/transparency/legal/terms/#section-24-heading-6',
+  ]);
+  expect(mockSpanish.promotion.boosted).toContain('Boost');
 });

@@ -363,8 +363,7 @@
     "benefitEdit": "২৪ ঘণ্টার মধ্যে পোস্ট সম্পাদনা করুন",
     "freeBenefitEdit": "৩০ মিনিটের মধ্যে পোস্ট সম্পাদনা করুন",
     "benefitVideo": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "পোস্ট ও দর্শকের বিস্তারিত পরিসংখ্যান"
   },
   "compose": {
     "hashtagSuggestions": "হ্যাশট্যাগ পরামর্শ",
@@ -3779,6 +3778,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "পোস্টের তথ্য",
+    "boosted": "এই পোস্টে একটি Boost আছে।",
+    "paidBy": "Boost-এর অর্থ দিয়েছেন {{payer}}",
+    "donation": "এই পোস্টের লেখক এই Boost-এর অর্থ দেননি।",
+    "whyRanking": "Boost হলো আপনার জন্য-এর সাজানো সুপারিশে কোনো পোস্টকে বেশি গুরুত্ব দিতে দেওয়া অর্থ; হয়তো সেই কারণেই আপনি এটি দেখছেন। পোস্টটি আগে থেকেই সুপারিশযোগ্য হতে হয়েছে, আর গুরুত্ব নির্ভর করে অবশিষ্ট অর্থ ও বিতরণের গতির ওপর।",
+    "whyTargeting": "Boost কোনো ব্যক্তিগত টার্গেটিং বা সংবেদনশীল তথ্য ব্যবহার করে না। এর বাড়তি গুরুত্ব শুধু বয়স নিশ্চিত হওয়া প্রাপ্তবয়স্কদের ক্ষেত্রে প্রযোজ্য।",
+    "whyOptOut": "গোপনীয়তা সেটিংস থেকে আপনি Boost থাকা সুপারিশ লুকাতে পারেন।",
+    "privacySettings": "গোপনীয়তা সেটিংস",
+    "transparency": "Boost স্বচ্ছতার রেকর্ড"
+  },
+  "topicContext": {
+    "label": "Mention-এর পক্ষ থেকে প্রেক্ষাপট",
+    "asOf": "{{date}} অনুযায়ী",
+    "stat": {
+      "source": "সূত্র",
+      "accounts": "সূত্রগুলোর অফিসিয়াল অ্যাকাউন্ট",
+      "posts": "সূত্র অ্যাকাউন্টের পোস্ট",
+      "noPosts": "সূত্র অ্যাকাউন্টের পোস্ট এখনও এখানে পাওয়া যাচ্ছে না।",
+      "reports": "সর্বশেষ প্রতিবেদন",
+      "reportsEmpty": "এখন দেখানোর মতো কোনো প্রতিবেদন নেই।",
+      "reportsError": "এই মুহূর্তে প্রতিবেদন লোড করা যায়নি।",
+      "unavailable": "এই তথ্য পাওয়া যাচ্ছে না।"
+    }
   }
 }

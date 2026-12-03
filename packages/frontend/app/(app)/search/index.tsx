@@ -78,6 +78,7 @@ import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Error } from '@/components/Error.bloom';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 import { TrendsWidget } from '@/components/widgets/TrendsWidget';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { logger } from '@oxy.so/core/logger';
@@ -193,6 +194,7 @@ const MAX_OPERATOR_VALUE_SUGGESTIONS = 6;
  */
 type SearchRow =
   | { kind: 'tabs'; key: string; element: React.ReactElement }
+  | { kind: 'topicContext'; key: string; query: string }
   | {
       kind: 'sectionHeader';
       key: string;
@@ -1160,10 +1162,14 @@ function SearchIndex() {
   const rows = useMemo<SearchRow[]>(() => {
     const items: SearchRow[] = [];
     if (!IS_WEB) items.push({ kind: 'tabs', key: 'search-tabs', element: searchTabs });
+    // Above the results, scrolling with them. Not asked while there is no query.
+    if (trimmedDebounced) {
+      items.push({ kind: 'topicContext', key: 'topic-context', query: trimmedDebounced });
+    }
     items.push(...suggestionRows, ...resultRows);
     if (statusRow) items.push(statusRow);
     return items;
-  }, [searchTabs, suggestionRows, resultRows, statusRow]);
+  }, [searchTabs, suggestionRows, resultRows, statusRow, trimmedDebounced]);
 
   // Reaching the end of a results tab pulls its next page. The idle list and the
   // "all" overview report no next page, so this is a no-op there; the guard
@@ -1178,6 +1184,8 @@ function SearchIndex() {
       switch (item.kind) {
         case 'tabs':
           return item.element;
+        case 'topicContext':
+          return <TopicContextNotices surface="search" query={item.query} className="px-4" />;
         case 'sectionHeader':
           return (
             <View className="w-full flex-row items-center justify-between px-3 pt-4 pb-2">

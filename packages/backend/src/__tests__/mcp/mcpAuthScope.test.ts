@@ -24,7 +24,11 @@ vi.mock('../../utils/oxyHelpers', () => ({
   }),
 }));
 
-import { createOptionalMcpAuth, createRequireMcpOrOxyAuth } from '../../mcp/middleware/mcpAuth';
+import {
+  createOptionalMcpAuth,
+  createRequireMcpOrOxyAuth,
+  type OxyAuthRequestWithMcp,
+} from '../../mcp/middleware/mcpAuth';
 import { config } from '../../config';
 
 /** A Mention-issued token as the retired authority minted them: HS256, for the MCP resource. */
@@ -42,7 +46,11 @@ function retiredLegacyToken(): string {
   );
 }
 
-function centralToken(scopes: string[], connection?: Record<string, unknown>): string {
+function centralToken(
+  scopes: string[],
+  connection?: Record<string, unknown>,
+  activeActor?: { account_id: string; principal_account_id: string; scopes: string[] },
+): string {
   const value = jwt.sign({ aud: 'mention-api' }, 'routing-only-test-secret', {
     algorithm: 'HS256',
   });
@@ -58,6 +66,7 @@ function centralToken(scopes: string[], connection?: Record<string, unknown>): s
     exp: 4_102_444_800,
     account_id: 'account-1',
     ...(connection ? { connection } : {}),
+    ...(activeActor ? { active_account_actor: activeActor } : {}),
   });
   return value;
 }
@@ -88,6 +97,10 @@ function buildApp() {
   app.get('/resource', (_req, res) => res.json({ ok: true }));
   app.post('/resource', (_req, res) => res.status(201).json({ ok: true }));
   app.get('/notifications', (req, res) => res.json({ userId: (req as OxyAuthRequest).userId }));
+  app.get('/statistics/user', (req, res) => {
+    const mcp = (req as OxyAuthRequestWithMcp).mcp;
+    res.json({ accountId: mcp?.activeUserId, requesterAccountId: mcp?.requesterAccountId });
+  });
   app.post('/posts', (req, res) =>
     res.status(201).json({ userId: (req as OxyAuthRequest).userId }),
   );
@@ -219,6 +232,48 @@ describe('createRequireMcpOrOxyAuth MCP scope enforcement', () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ userId: 'account-2' });
+  });
+
+  it('carries the origin principal and the principal separately verified for a linked account', async () => {
+    const scopes = ['social.insights.read'];
+    await request(app)
+      .get('/statistics/user')
+      .set('Authorization', `Bearer ${centralToken(scopes)}`)
+      .expect(200, { accountId: 'account-1', requesterAccountId: 'owner-1' });
+    const linked = centralToken(scopes, connectionState('account-2'), {
+      account_id: 'account-2',
+      principal_account_id: 'owner-2',
+      scopes,
+    });
+    await request(app)
+      .get('/statistics/user')
+      .set('Authorization', `Bearer ${linked}`)
+      .set('X-Oxy-Requester-Id', 'owner-3')
+      .expect(200, { accountId: 'account-2', requesterAccountId: 'owner-2' });
+  });
+
+  it('does not use the origin or a mismatched actor for a linked account', async () => {
+    const scopes = ['social.insights.read'];
+    const linked = connectionState('account-2');
+    const mismatchedActor = { account_id: 'account-1', principal_account_id: 'owner-1', scopes };
+    for (const token of [
+      centralToken(scopes, linked),
+      centralToken(scopes, linked, mismatchedActor),
+    ]) {
+      await request(app)
+        .get('/statistics/user')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200, { accountId: 'account-2' });
+    }
+  });
+
+  it('does not use an origin capability the selected account did not approve', async () => {
+    const linked = centralToken(['social.insights.read'], connectionState('account-2'), {
+      account_id: 'account-2',
+      principal_account_id: 'owner-2',
+      scopes: ['social.notifications.read'],
+    });
+    await request(app).get('/statistics/user').set('Authorization', `Bearer ${linked}`).expect(403);
   });
 
   it('ignores a connection block that names an account it does not list', async () => {

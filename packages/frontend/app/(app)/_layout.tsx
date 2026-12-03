@@ -21,7 +21,6 @@ import { useTabPager } from '@oxy.so/bloom/tab-pager';
 import { DeckColumn, DeckColumnHeaderActions } from '@/components/deck/DeckColumn';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { canUseDeckColor } from '@/lib/colorEntitlement';
-import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { registerPanelSurface } from '@/components/shell/panelSurface';
 import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
 
@@ -65,7 +64,6 @@ export default function AppLayout() {
     },
   };
   useDeckSync();
-  const plus = useMentionPlusFeatures();
   const { selectTab } = useTabPager();
   const composeAction = {
     icon: RiQuillPenLine,
@@ -342,7 +340,7 @@ export default function AppLayout() {
                       width: panel.width,
                       appearance: panel.appearance,
                       colorPreset:
-                        panel.colorPreset && canUseDeckColor(panel.colorPreset, plus)
+                        panel.colorPreset && canUseDeckColor(panel.colorPreset)
                           ? panel.colorPreset
                           : undefined,
                       minWidth: 300,

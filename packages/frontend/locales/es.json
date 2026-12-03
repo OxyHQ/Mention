@@ -363,8 +363,7 @@
     "benefitEdit": "Edita publicaciones durante 24 horas",
     "freeBenefitEdit": "Edita publicaciones durante 30 minutos",
     "benefitVideo": "Sube vídeos de hasta 20 minutos y 1080p",
-    "benefitMono": "Tema monocromático",
-    "benefitMonoDescription": "Personaliza Mention con el tema Mono."
+    "benefitInsights": "Estadísticas avanzadas de publicaciones y audiencia"
   },
   "compose": {
     "hashtagSuggestions": "Sugerencias de hashtags",
@@ -3813,6 +3812,29 @@
     "withdrawalsTitle": "Desistimientos de Boost",
     "withdrawalsLoadFailed": "No se pudieron cargar más Boosts con derecho de desistimiento.",
     "moreWithdrawals": "Mostrar más Boosts",
-    "totalWithTax": "Total con IVA y demás impuestos aplicables · {{amount}}"
+    "totalWithTax": "Total con IVA y demás impuestos aplicables · {{amount}}",
+    "postInfo": "Información del post",
+    "boosted": "Este post tiene un Boost.",
+    "paidBy": "Boost pagado por {{payer}}",
+    "donation": "Quien escribió este post no ha pagado este Boost.",
+    "whyRanking": "Un Boost es dinero que se paga para dar más peso a un post en las recomendaciones ordenadas de Para ti; puede ser la razón por la que lo ves. El post ya tenía que poder recomendarse, y el peso depende del dinero que queda y del ritmo de entrega.",
+    "whyTargeting": "Boost no usa segmentación personalizada ni datos sensibles. Su peso extra solo se aplica a personas adultas con edad confirmada.",
+    "whyOptOut": "Puedes ocultar las recomendaciones con Boost en los ajustes de privacidad.",
+    "privacySettings": "Ajustes de privacidad",
+    "transparency": "Registro de transparencia de Boost"
+  },
+  "topicContext": {
+    "label": "Contexto de Mention",
+    "asOf": "A fecha de {{date}}",
+    "stat": {
+      "source": "Fuente",
+      "accounts": "Cuentas oficiales de las fuentes",
+      "posts": "Publicaciones de las cuentas de la fuente",
+      "noPosts": "Aún no hay publicaciones de las cuentas de la fuente disponibles aquí.",
+      "reports": "Últimos informes",
+      "reportsEmpty": "No hay informes que mostrar ahora.",
+      "reportsError": "No se pudieron cargar los informes ahora.",
+      "unavailable": "Esta información no está disponible."
+    }
   }
 }

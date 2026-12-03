@@ -1,6 +1,7 @@
 import { Button } from '@oxy.so/bloom/button';
 import TestRenderer, { act } from 'react-test-renderer';
-import PlusSettingsPage from '../plus';
+import { toElement } from '@oxy.so/bloom-language';
+import { PlusSettingsPage } from '../plus.bloom';
 
 const mockCancel = jest.fn().mockResolvedValue({ cancelAtPeriodEnd: true });
 const mockWithdraw = jest.fn().mockResolvedValue(undefined);
@@ -44,7 +45,10 @@ jest.mock('@/lib/payments/plusBilling', () => ({
 }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ SettingsSkeleton: () => null }));
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'span' }));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'span',
+}));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: (props: object) => <button {...props} /> }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'action-id' }));
 // The page reaches billing through the Plus checkout runtime, which also carries
@@ -61,7 +65,7 @@ let tree: TestRenderer.ReactTestRenderer;
 beforeEach(async () => {
   jest.clearAllMocks();
   await act(async () => {
-    tree = TestRenderer.create(<PlusSettingsPage />);
+    tree = TestRenderer.create(toElement(PlusSettingsPage()));
   });
 });
 afterEach(() => act(() => tree.unmount()));

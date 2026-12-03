@@ -363,8 +363,7 @@
     "benefitEdit": "Modifier des publications pendant 24 heures",
     "freeBenefitEdit": "Modifier des publications pendant 30 minutes",
     "benefitVideo": "Importer des vidéos de 20 minutes maximum en 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Statistiques avancées sur les publications et leur audience"
   },
   "compose": {
     "hashtagSuggestions": "Suggestions de hashtags",
@@ -3813,6 +3812,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Infos sur le post",
+    "boosted": "Ce post a un Boost.",
+    "paidBy": "Boost payé par {{payer}}",
+    "donation": "La personne qui a écrit ce post n’a pas payé ce Boost.",
+    "whyRanking": "Un Boost est une somme payée pour donner plus de poids à un post dans les recommandations classées de « Pour vous » ; c’est peut-être pour cela que vous le voyez. Le post devait déjà pouvoir être recommandé, et ce poids dépend de l’argent restant et du rythme de diffusion.",
+    "whyTargeting": "Boost n’utilise ni ciblage personnalisé ni données sensibles. Son poids supplémentaire ne s’applique qu’aux adultes dont l’âge est confirmé.",
+    "whyOptOut": "Vous pouvez masquer les recommandations avec Boost dans les paramètres de confidentialité.",
+    "privacySettings": "Paramètres de confidentialité",
+    "transparency": "Registre de transparence Boost"
+  },
+  "topicContext": {
+    "label": "Contexte de Mention",
+    "asOf": "Au {{date}}",
+    "stat": {
+      "source": "Source",
+      "accounts": "Comptes officiels des sources",
+      "posts": "Publications des comptes sources",
+      "noPosts": "Aucune publication des comptes sources n'est encore disponible ici.",
+      "reports": "Derniers rapports",
+      "reportsEmpty": "Aucun rapport à afficher pour le moment.",
+      "reportsError": "Les rapports n'ont pas pu être chargés pour le moment.",
+      "unavailable": "Cette information n'est pas disponible."
+    }
   }
 }

@@ -273,11 +273,14 @@ jobs:
           bash .github/scripts/test-smoke-mention.sh
           bash .github/scripts/test-smoke-frontend.sh
           bash .github/scripts/test-carry-previous-static.sh
+          bash .github/scripts/test-archive-retired-static.sh
           bash .github/scripts/test-gate-candidate.sh
           bash .github/scripts/test-live-frontend-sha.sh
           bash .github/scripts/test-capture-live-static.sh
+          bash .github/scripts/test-wait-for-frontend-assets.sh
           bash .github/scripts/test-check-schema-migration-parity.sh
           bun .github/scripts/test-runtime-image-audit.mjs
+          bun .github/scripts/test-shell-worker-retired-static.mjs
           bun run --cwd packages/frontend coverage:policy-selftest
           bun run --cwd packages/frontend web-font-preload:selftest
           bun run --cwd packages/frontend web-layout-preload:selftest
