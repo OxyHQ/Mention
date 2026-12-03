@@ -296,8 +296,7 @@
   "plus.benefitEdit": "Edita publicaciones durante 24 horas",
   "plus.freeBenefitEdit": "Edita publicaciones durante 30 minutos",
   "plus.benefitVideo": "Sube vídeos de hasta 20 minutos y 1080p",
-  "plus.benefitMono": "Tema monocromático",
-  "plus.benefitMonoDescription": "Personaliza Mention con el tema Mono.",
+  "plus.benefitInsights": "Estadísticas avanzadas de publicaciones y audiencia",
   "compose.hashtagSuggestions": "Sugerencias de hashtags",
   "compose.hashtagPosts": {
     "one": "{count} publicación",

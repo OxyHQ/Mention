@@ -296,8 +296,7 @@
   "plus.benefitEdit": "投稿を作成から24時間以内に編集",
   "plus.freeBenefitEdit": "投稿を作成から30分以内に編集",
   "plus.benefitVideo": "最長20分、最大1080pの動画をアップロード",
-  "plus.benefitMono": "Monochrome theme",
-  "plus.benefitMonoDescription": "Personalize Mention with the Mono theme.",
+  "plus.benefitInsights": "投稿とオーディエンスの詳細な分析",
   "compose.hashtagSuggestions": "ハッシュタグの候補",
   "compose.hashtagPosts": {
     "one": "{count}件の投稿",

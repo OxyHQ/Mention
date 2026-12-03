@@ -102,6 +102,15 @@ export function startSchedulers(): void {
     logger.warn('Failed to start application account registration job', error);
   }
 
+  // Casualty snapshots for topic context notices (leader-gated): reads the public
+  // figures API at most every six hours, and only while the feature is on.
+  try {
+    const { casualtySyncJob } = require('../services/topicContext/casualtySync');
+    casualtySyncJob.start();
+  } catch (error) {
+    logger.warn('Failed to start casualty sync job', error);
+  }
+
   // Expiry sweep (leader-gated): Postgres has no TTL index, so this deletes
   // rows past each `db/expiry.ts` registry entry's retention, in bounded
   // batches, every ten minutes (OxyHQ/Mention#1187).
@@ -272,6 +281,13 @@ export async function stopSchedulers(): Promise<void> {
     followerSnapshotJob.stop();
   } catch (error) {
     logger.warn('Failed to stop follower snapshot job', error);
+  }
+
+  try {
+    const { casualtySyncJob } = require('../services/topicContext/casualtySync');
+    casualtySyncJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop casualty sync job', error);
   }
 
   try {

@@ -363,8 +363,7 @@
     "benefitEdit": "Modifier des publications pendant 24 heures",
     "freeBenefitEdit": "Modifier des publications pendant 30 minutes",
     "benefitVideo": "Importer des vidéos de 20 minutes maximum en 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Statistiques avancées sur les publications et leur audience"
   },
   "compose": {
     "hashtagSuggestions": "Suggestions de hashtags",
@@ -3814,5 +3813,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Contexte de Mention",
+    "dismiss": "Ignorer",
+    "sources": "Sources",
+    "asOf": "Au {{date}}",
+    "donate": {
+      "heading": "Faire un don directement à l'organisation",
+      "note": "Mention ne traite ni ne détient les dons. Ce lien ouvre la page de dons de l'organisation elle-même."
+    },
+    "stat": {
+      "source": "Source",
+      "accounts": "Comptes officiels des sources",
+      "posts": "Publications des comptes sources",
+      "noPosts": "Aucune publication des comptes sources n'est encore disponible ici.",
+      "reports": "Derniers rapports",
+      "reportsEmpty": "Aucun rapport à afficher pour le moment.",
+      "reportsError": "Les rapports n'ont pas pu être chargés pour le moment.",
+      "unavailable": "Cette information n'est pas disponible."
+    }
   }
 }

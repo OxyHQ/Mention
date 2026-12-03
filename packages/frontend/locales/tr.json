@@ -363,8 +363,7 @@
     "benefitEdit": "Gönderileri 24 saat içinde düzenle",
     "freeBenefitEdit": "Gönderileri 30 dakika içinde düzenle",
     "benefitVideo": "20 dakikaya ve 1080p’ye kadar video yükle",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Gönderiler ve kitle için gelişmiş istatistikler"
   },
   "compose": {
     "hashtagSuggestions": "Etiket önerileri",
@@ -3780,5 +3779,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Mention'dan bağlam",
+    "dismiss": "Kapat",
+    "sources": "Kaynaklar",
+    "asOf": "{{date}} itibarıyla",
+    "donate": {
+      "heading": "Doğrudan kuruluşa bağış yapın",
+      "note": "Mention bağışları işlemez veya tutmaz. Bu bağlantı kuruluşun kendi bağış sayfasını açar."
+    },
+    "stat": {
+      "source": "Kaynak",
+      "accounts": "Kaynakların resmî hesapları",
+      "posts": "Kaynak hesapların gönderileri",
+      "noPosts": "Kaynak hesapların gönderileri henüz burada mevcut değil.",
+      "reports": "Son raporlar",
+      "reportsEmpty": "Şu anda gösterilecek rapor yok.",
+      "reportsError": "Raporlar şu anda yüklenemedi.",
+      "unavailable": "Bu bilgi mevcut değil."
+    }
   }
 }

@@ -108,6 +108,15 @@ describe('resolveFeedDescriptor', () => {
   // attributing it to the author feed would file every impression on that tab
   // against the wrong feed — silently, with nothing failing. The lane branch
   // therefore has to WIN over `userId`, not merely exist.
+  it("maps a topic context stat's feed to its own descriptor", () => {
+    expect(
+      resolveFeedDescriptor('posts', undefined, {
+        topicContextId: 'example-topic',
+        topicContextStatId: 'example-stat',
+      }),
+    ).toBe('topicstat|example-topic|example-stat');
+  });
+
   it('maps a lane tab to lane|<laneId>, ahead of the author feed', () => {
     expect(resolveFeedDescriptor('posts', undefined, { laneId: 'lane-1' })).toBe('lane|lane-1');
     expect(resolveFeedDescriptor('posts', 'user-123', { laneId: 'lane-1' })).toBe('lane|lane-1');

@@ -48,11 +48,12 @@ describe('advanced insights access', () => {
     expect(hasMentionPlus).not.toHaveBeenCalled();
   });
 
-  it('admits a configured official account without an entitlement request', async () => {
+  it('requires Plus from the official accounts that are exempt from scheduling limits', async () => {
     flags.plusRequired = true;
     flags.officialAccountIds.add('official');
-    await insights('official').expect(200);
-    expect(hasMentionPlus).not.toHaveBeenCalled();
+    vi.mocked(hasMentionPlus).mockResolvedValue(false);
+    await insights('official').expect(403);
+    expect(hasMentionPlus).toHaveBeenCalledWith({ accountId: 'official' });
   });
 
   it('checks the verified MCP account and admits it only with Plus', async () => {

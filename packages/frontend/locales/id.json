@@ -363,8 +363,7 @@
     "benefitEdit": "Edit postingan dalam 24 jam",
     "freeBenefitEdit": "Edit postingan dalam 30 menit",
     "benefitVideo": "Unggah video hingga 20 menit dan 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Statistik lanjutan untuk postingan dan audiens"
   },
   "compose": {
     "hashtagSuggestions": "Saran tagar",
@@ -3780,5 +3779,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Konteks dari Mention",
+    "dismiss": "Tutup",
+    "sources": "Sumber",
+    "asOf": "Per {{date}}",
+    "donate": {
+      "heading": "Donasi langsung ke organisasi",
+      "note": "Mention tidak memproses atau menyimpan donasi. Tautan ini membuka halaman donasi milik organisasi itu sendiri."
+    },
+    "stat": {
+      "source": "Sumber",
+      "accounts": "Akun resmi sumber",
+      "posts": "Kiriman dari akun sumber",
+      "noPosts": "Kiriman dari akun sumber belum tersedia di sini.",
+      "reports": "Laporan terbaru",
+      "reportsEmpty": "Tidak ada laporan untuk ditampilkan saat ini.",
+      "reportsError": "Laporan tidak dapat dimuat saat ini.",
+      "unavailable": "Informasi ini tidak tersedia."
+    }
   }
 }

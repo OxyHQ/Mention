@@ -53,6 +53,8 @@ export async function installContractApi(context: BrowserContext): Promise<strin
         if (pathname === '/') json = { status: 'ok' };
         else if (pathname === '/plus/features') json = fixturePlusFeatures();
         else if (pathname === '/trending') json = { trending: [], count: 0 };
+        // Topic context notices are off in every synthetic test: no topic applies.
+        else if (pathname === '/topic-context') json = { topics: [] };
         else if (pathname === '/recommendations')
           json = { recommendations: [], nextCursor: null, nextOffset: null, hasMore: false };
         else if (pathname === '/lanes') json = { data: [] };

@@ -296,8 +296,7 @@
   "plus.benefitEdit": "在 24 小时内编辑帖子",
   "plus.freeBenefitEdit": "在 30 分钟内编辑帖子",
   "plus.benefitVideo": "上传最长 20 分钟、最高 1080p 的视频",
-  "plus.benefitMono": "Monochrome theme",
-  "plus.benefitMonoDescription": "Personalize Mention with the Mono theme.",
+  "plus.benefitInsights": "高级帖子和受众分析",
   "compose.hashtagSuggestions": "话题标签建议",
   "compose.hashtagPosts": {
     "one": "{count} 条帖子",

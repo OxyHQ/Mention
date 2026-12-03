@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { hashKey, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
@@ -13,13 +15,19 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { authenticatedClient, isNotFoundError } from '@/utils/api';
 import { normalizeApiError } from '@/utils/apiError';
 import { isRecord } from '@/utils/isRecord';
-import { loadPeableCheckoutUi, PeableSheetCheckout } from '@/components/payments/peableCheckoutUi';
+import {
+  createCheckoutRequestId,
+  loadPeableCheckoutUi,
+  PeableSheetCheckout,
+} from '@/components/payments/peableCheckoutUi';
 import { OXY_BOOST_TERMS_URL } from '@/constants/mentionLegal';
 import { Link } from '@/lib/navigation/router';
+import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { BoostControls } from './BoostControls';
 import type {
   BoostCheckoutResponse,
   BoostCheckoutReview,
+  BoostCheckoutUpdate,
   BoostDetails,
   PromotionAmount,
 } from '@/types/boost';
@@ -41,6 +49,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
 
 interface Props {
   endpoint: string;
+  postId: string;
   initial: BoostDetails;
   ownPost: boolean;
   signal: AbortSignal;
@@ -53,6 +62,7 @@ type Checkout = {
   source: Extract<SheetCheckoutSource, { type: 'checkout_session' }>;
   amountMinor: string;
   currency: string;
+  livemode: boolean;
 };
 
 type PageList = 'boosters' | 'withdrawals';
@@ -64,6 +74,7 @@ function appendNew<T>(current: T[], next: T[], identity: (item: T) => string): T
 
 export default function BoostSheet({
   endpoint,
+  postId,
   initial,
   ownPost,
   signal,
@@ -72,6 +83,7 @@ export default function BoostSheet({
   onClose,
 }: Props) {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const [details, setDetails] = useState(initial);
   const [amount, setAmount] = useState('');
   const [politicalDeclaration, setPoliticalDeclaration] = useState(false);
@@ -84,10 +96,14 @@ export default function BoostSheet({
   const [rejection, setRejection] = useState<{ reasons: string[]; decisionId?: string }>();
   const [checkout, setCheckout] = useState<Checkout>();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const pendingContribution = useRef<string | undefined>(undefined);
+  const queryClient = useQueryClient();
+  const viewerId = user?.id;
   const [review, setReview] = useState<BoostCheckoutReview>();
   const [reviewFailed, setReviewFailed] = useState(false);
   const [reviewAttempt, setReviewAttempt] = useState(0);
   const inFlight = useRef(false);
+  const request = useRef<{ id: string; review: string } | undefined>(undefined);
   const paging = useRef(false);
   const readVersion = useRef(0);
 
@@ -206,6 +222,41 @@ export default function BoostSheet({
     onBalance(data.remaining);
   }
 
+  function finishCheckout() {
+    request.current = undefined;
+    pendingContribution.current = undefined;
+    setStatus('paymentSubmitted');
+    setAmount('');
+    setPoliticalDeclaration(false);
+    setImmediateStartAcknowledged(false);
+    if (!signal.aborted) void refreshDetails().catch(() => undefined);
+  }
+
+  function settleFromServer(status: BoostCheckoutUpdate['status']) {
+    setCheckout(undefined);
+    setCheckoutOpen(false);
+    if (status === 'paid') {
+      finishCheckout();
+    } else {
+      request.current = undefined;
+      pendingContribution.current = undefined;
+      setImmediateStartAcknowledged(false);
+      setStatus('checkoutFailed');
+    }
+  }
+
+  const applyCheckoutUpdate = useEffectEvent(settleFromServer);
+  useEffect(() => {
+    const cacheKey = viewerQueryKeys.boostCheckout(viewerId, postId);
+    const checkoutHash = hashKey(cacheKey);
+    return queryClient.getQueryCache().subscribe(({ type, query }) => {
+      if (type !== 'updated' || signal.aborted || query.queryHash !== checkoutHash) return;
+      const update = queryClient.getQueryData<BoostCheckoutUpdate>(cacheKey);
+      if (update && update.contributionId === pendingContribution.current)
+        applyCheckoutUpdate(update.status);
+    });
+  }, [postId, queryClient, viewerId, signal]);
+
   async function startCheckout() {
     if (signal.aborted || inFlight.current || !details.eligible) return;
     if (checkout) {
@@ -218,8 +269,12 @@ export default function BoostSheet({
     setRejection(undefined);
     setSubmitting(true);
     try {
-      const { sheetSourceFromUrl } = await loadPeableCheckoutUi();
+      const { sessionSource } = await loadPeableCheckoutUi();
       if (signal.aborted) return;
+      const checkoutReview = JSON.stringify([minorUnits, currency, review.termsVersion]);
+      if (request.current?.review !== checkoutReview) {
+        request.current = { id: createCheckoutRequestId(), review: checkoutReview };
+      }
       const { data } = await authenticatedClient.post<BoostCheckoutResponse>(
         `${endpoint}/contributions`,
         {
@@ -228,23 +283,58 @@ export default function BoostSheet({
           political: false,
           immediateStartAcknowledged: true,
           termsVersion: review.termsVersion,
+          requestId: request.current.id,
         },
         { signal },
       );
       if (signal.aborted) return;
-      const source = data.checkoutUrl ? sheetSourceFromUrl(data.checkoutUrl) : null;
-      if (source?.type !== 'checkout_session') {
+      if (data.contribution.status === 'paid' && !data.checkout) {
+        finishCheckout();
+        return;
+      }
+      if (data.contribution.status === 'pending_payment') {
+        const update = queryClient.getQueryData<BoostCheckoutUpdate>(
+          viewerQueryKeys.boostCheckout(viewerId, postId),
+        );
+        if (update?.contributionId === data.contribution.id) {
+          settleFromServer(update.status);
+          return;
+        }
+        pendingContribution.current = data.contribution.id;
+      }
+      const payment = data.checkout;
+      if (
+        !payment ||
+        payment.currency !== currency ||
+        !Number.isSafeInteger(payment.checkoutAmountMinorUnits) ||
+        payment.checkoutAmountMinorUnits <= 0 ||
+        payment.checkoutAmountMinorUnits > minorUnits
+      ) {
         setStatus('checkoutUnavailable');
         return;
       }
-      setCheckout({ source, amountMinor: String(minorUnits), currency });
+      const source = sessionSource(payment.clientSecret);
+      if (!source) {
+        setStatus('checkoutUnavailable');
+        return;
+      }
+      setCheckout({
+        source,
+        amountMinor: String(payment.checkoutAmountMinorUnits),
+        currency: payment.currency,
+        livemode: payment.livemode,
+      });
       setCheckoutOpen(true);
     } catch (error) {
       if (signal.aborted) return;
       const { status, code } = normalizeApiError(error);
       if (status === 404) hide();
       else if (status === 503 || code === 'payment_unavailable') setStatus('checkoutUnavailable');
-      else if (status === 409 && code === 'CHECKOUT_REVIEW_CHANGED') {
+      else if (
+        status === 409 &&
+        (code === 'CHECKOUT_REVIEW_CHANGED' || code === 'BOOST_CREDIT_PERIOD_CHANGED')
+      ) {
+        request.current = undefined;
         reloadReview();
         setStatus('reviewChanged');
       } else if (status === 422) {
@@ -445,21 +535,17 @@ export default function BoostSheet({
       {checkout && checkoutOpen && (
         <PeableSheetCheckout
           source={checkout.source}
-          expected={{ amount: checkout.amountMinor, currency: checkout.currency }}
+          expected={{
+            amount: checkout.amountMinor,
+            currency: checkout.currency,
+            livemode: checkout.livemode,
+          }}
           locale={i18n.language}
           presentation={{ merchant: 'Oxy Platforms, Inc.' }}
           onSettled={(settlement) => {
             setCheckout(undefined);
             setCheckoutOpen(false);
-            if (settlement === 'complete') {
-              setStatus('paymentSubmitted');
-              setAmount('');
-              setPoliticalDeclaration(false);
-              setImmediateStartAcknowledged(false);
-              if (!signal.aborted) void refreshDetails().catch(() => undefined);
-            } else {
-              setStatus('checkoutFailed');
-            }
+            setStatus(settlement === 'complete' ? 'paymentSubmitted' : 'checkoutFailed');
           }}
           onUnavailable={() => {
             setCheckout(undefined);

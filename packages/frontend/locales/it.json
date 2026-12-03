@@ -363,8 +363,7 @@
     "benefitEdit": "Modifica i post entro 24 ore",
     "freeBenefitEdit": "Modifica i post entro 30 minuti",
     "benefitVideo": "Carica video fino a 20 minuti e 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Statistiche avanzate su post e pubblico"
   },
   "compose": {
     "hashtagSuggestions": "Hashtag suggeriti",
@@ -3814,5 +3813,25 @@
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
     "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+  },
+  "topicContext": {
+    "label": "Contesto da Mention",
+    "dismiss": "Chiudi",
+    "sources": "Fonti",
+    "asOf": "Aggiornato al {{date}}",
+    "donate": {
+      "heading": "Dona direttamente all'organizzazione",
+      "note": "Mention non elabora né gestisce donazioni. Questo link apre la pagina delle donazioni dell'organizzazione stessa."
+    },
+    "stat": {
+      "source": "Fonte",
+      "accounts": "Account ufficiali delle fonti",
+      "posts": "Post degli account della fonte",
+      "noPosts": "Non ci sono ancora post degli account della fonte disponibili qui.",
+      "reports": "Ultimi rapporti",
+      "reportsEmpty": "Nessun rapporto da mostrare al momento.",
+      "reportsError": "Impossibile caricare i rapporti al momento.",
+      "unavailable": "Queste informazioni non sono disponibili."
+    }
   }
 }

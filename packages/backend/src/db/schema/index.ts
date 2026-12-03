@@ -28,6 +28,7 @@ export * from './federationImports';
 export * from './feeds';
 export * from './followerHistory';
 export * from './accountActivityDaily';
+export * from './casualtySnapshots';
 export * from './gates';
 export * from './imports';
 export * from './jobs';

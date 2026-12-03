@@ -22,6 +22,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { Text } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import Feed from '@/components/Feed/Feed';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 import type { FeedType } from '@mention/shared-types';
 import { SEO } from '@/components/SEO';
 import { TopicInlineWidgets } from '@/components/topic/LazyTopicWidgets';
@@ -268,6 +269,10 @@ export default function TrendScreen() {
     </StickySection>
   );
 
+  // Below the sort tabs, so the summary above them keeps the height its sticky
+  // offset is measured from.
+  const topicNotice = <TopicContextNotices surface="trend" query={term} />;
+
   return (
     <HeaderDockProvider>
       <Screen
@@ -296,6 +301,7 @@ export default function TrendScreen() {
           <>
             {topicSummary}
             {sortTabs}
+            {topicNotice}
             <Feed type={feedType} hideHeader />
           </>
         ) : (
@@ -304,6 +310,7 @@ export default function TrendScreen() {
             hideHeader
             listContentHeaderComponent={topicSummary}
             listStickyHeaderComponent={sortTabs}
+            listLeadingComponent={topicNotice}
           />
         )}
       </Screen>
