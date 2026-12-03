@@ -64,6 +64,11 @@ for path in "${changed_paths[@]}"; do
     frontend:.github/scripts/require-current-main.sh | \
     frontend:.github/scripts/release-provenance.sh | \
     frontend:.github/scripts/merge-queue-verified.sh | \
+    frontend:.github/scripts/capture-live-static.sh | \
+    frontend:.github/scripts/expo-static-names.sh | \
+    frontend:.github/scripts/archive-retired-static.sh | \
+    frontend:.github/scripts/carry-previous-static.sh | \
+    frontend:.github/scripts/wait-for-frontend-assets.sh | \
     frontend:.github/scripts/smoke-frontend.sh | \
     frontend:.github/scripts/validate-frontend-static-output.mjs)
       deploy=true
