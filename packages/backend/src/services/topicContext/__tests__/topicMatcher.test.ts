@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { compileTopicMatcher, normalizeForMatch } from '../topicMatcher';
-import { exampleTopic } from './exampleTopic';
+import { exampleTopic } from '../../../__tests__/helpers/topicContextFixtures';
 
 const matches = (input: Parameters<ReturnType<typeof compileTopicMatcher>>[0], overrides = {}) =>
   compileTopicMatcher(exampleTopic(overrides))(input);
