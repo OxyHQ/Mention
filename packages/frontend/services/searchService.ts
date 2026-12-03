@@ -14,7 +14,10 @@ import { createKeyedAsyncQueue } from '@/lib/keyedAsyncQueue';
 import type { User } from '@oxy.so/core';
 import type { HydratedPost } from '@mention/shared-types';
 import type { StarterPackSummary } from './starterPacksService';
-import type { SearchOverviewResponse } from '@mention/shared-types';
+import {
+  SEARCH_OVERVIEW_LANE_LIMIT,
+  type SearchOverviewResponse,
+} from '@mention/shared-types/search';
 import { isRecord } from '@/utils/isRecord';
 
 const logger = createLogger('SearchService');
@@ -97,13 +100,6 @@ export interface SearchResults {
 
 /** Page size for the paginated single-category search tabs. */
 export const SEARCH_PAGE_LIMIT = 20;
-
-/**
- * Hashtag rows shown in the compact "All" overview (the multi-section fan-out),
- * kept small so it stays a preview. The dedicated Hashtags tab pages at
- * {@link SEARCH_PAGE_LIMIT} instead.
- */
-const SEARCH_OVERVIEW_HASHTAG_LIMIT = 5;
 
 /** The offset-window echo every paginated Mention search endpoint returns. */
 interface SearchOffsetPagination {
@@ -426,7 +422,7 @@ class SearchService {
   async searchPosts(query: string, signal?: AbortSignal): Promise<SearchPostResult[]> {
     try {
       const res = await authenticatedClient.get<{ posts?: SearchPostResult[] }>('/search', {
-        params: { query, type: 'posts' },
+        params: { query, type: 'posts', limit: SEARCH_OVERVIEW_LANE_LIMIT },
         signal,
       });
       return res.data.posts || [];
@@ -468,9 +464,13 @@ class SearchService {
   }
 
   // Search users via Oxy services
-  async searchUsers(query: string, signal?: AbortSignal): Promise<SearchUserResult[]> {
+  async searchUsers(
+    query: string,
+    signal?: AbortSignal,
+    limit = SEARCH_PAGE_LIMIT,
+  ): Promise<SearchUserResult[]> {
     try {
-      const { data } = await searchProfilesCancellable(query, { limit: 20 }, signal);
+      const { data } = await searchProfilesCancellable(query, { limit }, signal);
       return Array.isArray(data) ? data : [];
     } catch (error) {
       if (isAbortError(error)) throw error;
@@ -604,9 +604,10 @@ class SearchService {
     query: string,
     page = 1,
     signal?: AbortSignal,
+    limit = SEARCH_PAGE_LIMIT,
   ): Promise<SearchStarterPacksPage> {
     const res = await publicClient.get<StarterPackListResponse>('/starter-packs', {
-      params: { search: query, limit: SEARCH_PAGE_LIMIT, page },
+      params: { search: query, limit, page },
       signal,
     });
     const currentPage = res.data.page ?? page;
@@ -627,7 +628,7 @@ class SearchService {
     try {
       const response = await feedService.getSavedPosts({
         page: 1,
-        limit: 20,
+        limit: SEARCH_OVERVIEW_LANE_LIMIT,
         search: query,
         signal,
       });
@@ -708,23 +709,51 @@ class SearchService {
       return (lane.items ?? []) as T[];
     };
 
+    const starterPacks = laneItems<SearchStarterPackResult>('starterPacks');
+    // Older servers omit the member preview. Fetch one matching page for
+    // those results while serving the current overview without extra requests.
+    const needsMemberPreview = (pack: SearchStarterPackResult) =>
+      !pack.avatar &&
+      (pack.memberCount ?? 0) > 0 &&
+      pack.memberProfiles === undefined &&
+      pack.memberAvatars === undefined;
+    let enrichedPacks = starterPacks;
+    if (starterPacks.some(needsMemberPreview)) {
+      try {
+        const page = await this.searchStarterPacksPage(
+          query,
+          1,
+          signal,
+          SEARCH_OVERVIEW_LANE_LIMIT,
+        );
+        const byId = new Map(page.starterPacks.map((pack) => [pack.id ?? pack._id, pack]));
+        enrichedPacks = starterPacks.map((pack) => {
+          const id = pack.id ?? pack._id;
+          const details = id && needsMemberPreview(pack) ? byId.get(id) : undefined;
+          return details
+            ? {
+                ...pack,
+                avatar: details.avatar,
+                memberProfiles: details.memberProfiles,
+                memberAvatars: details.memberAvatars,
+              }
+            : pack;
+        });
+      } catch (error) {
+        if (isAbortError(error)) throw error;
+        logger.warn('Starter pack member previews unavailable', { error });
+      }
+    }
+
     return {
       feeds: laneItems<SearchFeedResult>('feeds'),
       hashtags: laneItems<SearchHashtagResult>('hashtags'),
       lists: laneItems<SearchListResult>('lists'),
-      starterPacks: laneItems<SearchStarterPackResult>('starterPacks'),
+      starterPacks: enrichedPacks,
     };
   }
 
-  // Search all — the "All" tab's fan-out, awaited as ONE answer.
-  //
-  // The screen does not use this: it runs each of `searchAllSources` as its own
-  // query (`searchAllSource`) and renders each section as it lands, because one
-  // slow source — the posts search, typically — must not hold people and
-  // hashtags that answered seconds earlier (issue #1140). This is the same
-  // fan-out for a caller that wants the combined answer, built from the same
-  // pieces so the two cannot disagree about which sources run or what counts as
-  // a failure.
+  // Combined search for callers without the screen's per-source query cache.
   async searchAll(
     query: string,
     canUsePrivateApi: boolean,
@@ -768,7 +797,7 @@ class SearchService {
   ): Promise<SearchResults> {
     switch (source) {
       case 'users':
-        return { users: await this.searchUsers(query, signal) };
+        return { users: await this.searchUsers(query, signal, SEARCH_OVERVIEW_LANE_LIMIT) };
       case 'overview':
         return this.searchOverview(query, signal);
       case 'posts':

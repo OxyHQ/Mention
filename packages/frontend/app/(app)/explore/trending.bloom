@@ -1,0 +1,333 @@
+import { ListSkeleton } from "@/components/loading/ContentSkeleton"
+import { TrendItemRow } from "@/components/trending/TrendItemRow"
+import { useTrendItemMenu } from "@/hooks/useTrendItemMenu"
+import { useTrendNavigation } from "@/hooks/useTrendNavigation"
+import { type Trend } from "@/interfaces/Trend"
+import { publicQueryKeys } from "@/lib/viewerQueryKeys"
+import { trendingService, type TrendingTopic, type TrendingDay } from "@/services/trendingService"
+import { useTrendsStore } from "@/stores/trendsStore"
+import { FONT_SIZES } from "@/styles/typography"
+import { RiNodeTree } from "@oxy.so/bloom/icons/RiNodeTree"
+import { VirtualList } from "@oxy.so/bloom/list"
+import { ScreenScrollView, useScreenReselectHandler } from "@oxy.so/bloom/screen"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { useInfiniteQuery } from "@tanstack/react-query"
+import { View, Text, Pressable } from "react-native"
+
+#if os(web)
+private let isWeb = true
+#else
+private let isWeb = false
+#endif
+
+/// Explore › Trending (route `/explore/trending`).
+///
+/// Merges the two previous trending surfaces into one screen so nothing is lost:
+///  - "Trending now" — the LIVE current trends from the realtime trends store
+///    (the old in-Explore Trending tab), with the AI summary as a header. This is
+///    the authoritative today view, refreshed via socket + polling.
+///  - Past days — the paginated trending HISTORY (the old standalone `/trending`
+///    screen), grouped by day. Today's history day is skipped to avoid duplicating
+///    the live "Trending now" section above it.
+private struct TrendSection {
+  let key: String
+  let title: String
+  let data: [Trend]
+}
+
+/// One row of the flattened list: a section's heading, or a trend within it.
+private typealias TrendRow = Foreign<"{ kind: 'header'; section: TrendSection } | { kind: 'trend'; section: TrendSection; trend: Trend; index: number }">
+
+private let IS_WEB = isWeb
+
+private func rowKey(_ row: TrendRow) -> String {
+  row.kind ==
+    "header" ? "header-\(row.section.key)" : "\(row.section.key)-\(row.trend.id || row.trend.text)-\(row.index)"
+}
+
+/// Section key of the live "Trending now" block; every other section is a past day.
+private let LIVE_SECTION_KEY = "now"
+
+/// History page size (days per request).
+private let HISTORY_PAGE_SIZE = 5
+
+/// Trending history stays fresh for 5 minutes before a background refetch.
+private let HISTORY_STALE_TIME_MS = 5 * 60000
+
+private func formatDayLabel(_ dateStr: String) -> String {
+  let date = ((try? Date("\(dateStr)T00:00:00", strategy: .iso8601)) ??
+    Date(millisecondsSince1970: .nan))
+  let now = Date.now
+  let today = Calendar.current.startOfDay(now)
+  var yesterday = today
+  yesterday = Calendar.current.date(
+    year: yesterday.components().year,
+    month: yesterday.components().month,
+    day: yesterday.components().day - 1,
+  )
+  let target = Calendar.current.startOfDay(date)
+
+  if target.millisecondsSince1970 == today.millisecondsSince1970 { return "Today" }
+  if target.millisecondsSince1970 == yesterday.millisecondsSince1970 { return "Yesterday" }
+
+  (date.millisecondsSince1970.isNaN ? "Invalid Date" : date.formatted(
+    .dateTime.month(.abbreviated).day(),
+  ))
+}
+
+/// Local `YYYY-MM-DD` for today — used to drop the history day the live section covers.
+private func localTodayKey() -> String {
+  let now = Date.now
+  let month = "\(now.components().month)".utf16.paddingStart(to: 2, with: "0")
+  let day = "\(now.components().day)".utf16.paddingStart(to: 2, with: "0")
+  "\(now.components().year)-\(month)-\(day)"
+}
+
+private func topicToTrend(_ topic: TrendingTopic) -> Trend {
+  let momentum = topic.momentum ?? 0
+  var direction: Foreign<"Trend['direction']"> = "flat"
+  if momentum > 0.3 { direction = "up" } else if momentum < -0.1 { direction = "down" }
+
+  {
+    id: topic.name,
+    type: ((topic.type.isEmpty ? "hashtag" : topic.type) as! "hashtag" | "topic" | "entity" | "person"),
+    text: topic.name, // Same coalesce as the store's: a row from before labelling shows its term
+    // rather than nothing, and no renderer below here decides this again.
+    displayName: topic.displayName?.trimmed() || topic.name,
+    category: (topic.category != none) ? topic.category : none,
+    startedAt: (topic.startedAt != none && !topic.startedAt.isEmpty) ? topic.startedAt : none,
+    firstSeenAt: (topic.firstSeenAt != none &&
+      !topic.firstSeenAt.isEmpty) ? topic.firstSeenAt : none,
+    status: topic.status != none ? topic.status : none,
+    authorCount: topic.authorCount != none ? topic.authorCount : none,
+    actors: topic.actors?.count != none && topic.actors?.count != 0 ? topic.actors : none,
+    hashtag: topic.type == "hashtag" ? "#\(topic.name)" : topic.name,
+    description: topic.description ?? "",
+    score: topic.score ?? 0,
+    volume: topic.volume ?? 0,
+    momentum: momentum,
+    rank: topic.rank ?? 0,
+    created_at: topic.calculatedAt ?? "",
+    direction: direction,
+  }
+}
+
+public struct ExploreTrendingScreen: Screen {
+  let theme = useTheme()
+  let { navigateToTrend } = useTrendNavigation()
+  let getTrendMenuActions = useTrendItemMenu()
+
+  // Live current trends (realtime store): same single source the right-rail
+  // TrendsWidget reads. Start polling on mount (idempotent) so a direct deep-link
+  // to this tab still populates "Trending now" even when no widget is mounted.
+  let trends = useTrendsStore { state in state.trends }
+  let summary = useTrendsStore { state in state.summary }
+  let hiddenTrendIds = useTrendsStore { state in state.hiddenTrendIds }
+  let trendsLoading = useTrendsStore { state in state.isLoading }
+  let fetchTrends = useTrendsStore { state in state.fetchTrends }
+  let startPolling = useTrendsStore { state in state.startPolling }
+  let stopPolling = useTrendsStore { state in state.stopPolling }
+
+  let visibleTrends = (trends ?? []).filter { trend in !hiddenTrendIds.includes(trend.id) }
+
+  // Paginated trending history (past days).
+  let historyQuery = useInfiniteQuery(
+    queryKey: publicQueryKeys.trendingHistory(),
+    queryFn: { arg in
+      let { pageParam } = arg
+      return trendingService.getTrendingHistory(pageParam, HISTORY_PAGE_SIZE)
+    },
+    initialPageParam: 1,
+    getNextPageParam: {
+      lastPage in
+      lastPage.page < lastPage.totalPages ? lastPage.page + 1 : none
+    },
+    staleTime: HISTORY_STALE_TIME_MS,
+  )
+
+  let historyDays: [TrendingDay] = historyQuery.data?.pages?.flatMap { page in page.days } ?? []
+
+  let sections = {
+    var result: [TrendSection] = []
+    if visibleTrends.count > 0 {
+      result = [
+        ..result,
+        {
+          key: LIVE_SECTION_KEY,
+          title: String(localized: "explore.trending.title"),
+          data: visibleTrends,
+        },
+      ]
+    }
+    let todayKey = localTodayKey()
+    for day in historyDays {
+      if day.date != todayKey {
+        // "Trending now" already covers today
+        let dayTrends = day.trends.map(topicToTrend)
+        if dayTrends.count != 0 {
+          result = [
+            ..result,
+            {
+              key: day.date,
+              title: "\(formatDayLabel(day.date)) · \(dayTrends.count) trend\(dayTrends.count != 1 ? "s" : "")",
+              data: dayTrends,
+            },
+          ]
+        }
+      }
+    }
+    result
+  }()
+
+  let rows: [TrendRow] = sections.flatMap {
+    section in
+    [
+      { kind: "header", section: section },
+      ..section.data
+        .enumerated()
+        .map {
+          (index, trend) in
+          ({ kind: "trend", section: section, trend: trend, index: index })
+        },
+    ]
+  }
+
+  // Section headings stick while their trends scroll under them.
+  let headerIndices = rows
+    .enumerated()
+    .flatMap { (index, row) in (row.kind == "header" ? [index] : []) }
+
+  func handleRefresh() {
+    task { try await fetchTrends() }
+    task { try await historyQuery.refetch() }
+  }
+  let _ = useScreenReselectHandler(refresh: handleRefresh)
+
+  func handleLoadMore() {
+    if historyQuery.hasNextPage && !historyQuery.isFetchingNextPage {
+      task { try await historyQuery.fetchNextPage() }
+    }
+  }
+
+  // The live section and the archive are different surfaces, not one screen:
+  // a press on "Trending now" is a press on a recommendation, while a press on
+  // a past day is a press on history — and only the former carries a `recId`.
+  func handleTrendPress(_ trend: Trend, _ section: TrendSection, _ index: Float) {
+    navigateToTrend(trend, section.key == LIVE_SECTION_KEY ? "explore" : "history", index + 1)
+  }
+
+  func renderRow(_ row: TrendRow) -> View {
+    if row.kind == "header" {
+      View(className: "px-4 py-2", style: { backgroundColor: theme.colors.backgroundSecondary }) {
+        Text(className: "text-muted-foreground font-medium", style: { fontSize: FONT_SIZES.sm }) {
+          row.section.title
+        }
+      }
+    } else {
+      View(className: "px-4") {
+        TrendItemRow(
+          trend: row.trend, // Position within THIS section's rendered rows. `trend.rank` is the
+          // rank across the whole unfiltered batch, so it shows gaps here as
+          // soon as a reader hides one — and it means nothing at all in a
+          // history section, whose rows come from a different day's batch.
+          ordinal: row.index + 1,
+          onPress: {
+            trend in
+            handleTrendPress(trend, row.section, row.index)
+          }, // Parity with the widget: a trend could be hidden from the rail but
+          // not from the screen that exists to browse trends.
+          getMenuActions: getTrendMenuActions,
+          showBorder: true,
+          size: "large",
+        )
+      }
+    }
+  }
+
+  // The relation graph explains this list, so its way in belongs ON the list.
+  // Rendered unconditionally: an entry point that appears only when there
+  // happens to be a summary is an entry point most readers never see.
+  func renderHeader() -> View {
+    View(className: "px-4 pt-3 pb-1 gap-2") {
+      if summary {
+        Text(
+          className: "text-muted-foreground",
+          style: { fontSize: FONT_SIZES.sm, lineHeight: 18 },
+        ) { summary }
+      }
+      Pressable(
+        accessibilityRole: "button",
+        onPress: { navigate("/trend-graph")() },
+        className: "flex-row items-center gap-1 self-start",
+      ) {
+        RiNodeTree(width: 14, height: 14, fill: theme.colors.primary)
+        Text(className: "text-primary", style: { fontSize: FONT_SIZES.sm }) {
+          String(localized: "trendGraph.openLink")
+        }
+      }
+    }
+  }
+
+  func renderFooter() -> View? { if historyQuery.isFetchingNextPage { ListSkeleton(count: 2) } }
+
+  let isInitialLoading = historyQuery.isPending && visibleTrends.count == 0 && trendsLoading
+
+  var body: some View {
+    Group {
+      if isInitialLoading {
+        ListSkeleton()
+      } else {
+        let empty = historyQuery.isError ? EmptyState(
+          error: {
+            title: String(localized: "emptyStates.trending.failed"),
+            message: String(localized: "emptyStates.tryAgain"),
+            onRetry: { try await historyQuery.refetch() },
+          },
+        ) : EmptyState(
+          illustration: "discovery",
+          title: String(localized: "emptyStates.trending.title"),
+          subtitle: String(localized: "emptyStates.trending.body"),
+        )
+        // WEB: the screen scroller is the document, so the rows render in normal flow
+        // and paginate from the window's end. NATIVE: a virtualized list bound to the
+        // Explore screen.
+        if IS_WEB {
+          ScreenScrollView(onEndReached: handleLoadMore, onEndReachedThreshold: 0.5) {
+            renderHeader()
+            if rows.count == 0 {
+              empty
+            } else {
+              for row in rows { Group { renderRow(row) }.id(rowKey(row)) }
+            }
+            renderFooter()
+          }
+        } else {
+          VirtualList(
+            screen: {},
+            data: rows,
+            renderItem: { arg in
+              let { item } = arg
+              return renderRow(item)
+            },
+            getItemType: { row in row.kind },
+            keyExtractor: rowKey,
+            stickyHeaderIndices: headerIndices,
+            ListHeaderComponent: renderHeader,
+            ListFooterComponent: renderFooter,
+            onEndReached: handleLoadMore,
+            onEndReachedThreshold: 0.5,
+            onRefresh: handleRefresh,
+            refreshing: trendsLoading || historyQuery.isRefetching,
+            ListEmptyComponent: empty,
+          )
+        }
+      }
+    }
+    .ownScreen()
+    .task(id: (startPolling, stopPolling)) {
+      let subscriptionId = startPolling()
+      defer { stopPolling(subscriptionId) }
+      await Task.cancellation
+    }
+  }
+}

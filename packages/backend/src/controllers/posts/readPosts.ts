@@ -32,6 +32,9 @@ import { POST_PAGE_LIMIT } from './postPageBounds';
 import { resolveViewerPrivacyAndGraph } from '../../utils/privacyHelpers';
 import { getOrLoadPostRecord } from '../../services/posts/postDetailCache';
 import { profileViewerOf } from '../../connectors/profileViewAdmission';
+import { ageBandOf } from '../../utils/ageBand';
+import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
+import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
 import { importRemoteEngagementOnView } from '../../connectors/remoteEngagementImport';
 
 // Get all posts
@@ -121,6 +124,9 @@ export const getPostById = async (req: AuthRequest, res: Response) => {
     // a crawler's view imports nothing.
     if (!profileViewerOf(req).crawler) importRemoteEngagementOnView(post);
 
+    if (currentUserId && allowsPaidPromotion(ageBandOf(req.user))) {
+      await attachPromotionBalances([hydratedPost], currentUserId, [post]);
+    }
     res.json(hydratedPost);
   } catch (error) {
     logger.error('Error fetching post', error);

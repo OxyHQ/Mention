@@ -5,14 +5,15 @@ import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useAuth } from '@oxy.so/services/ui/client';
-import type { HydratedPost } from '@mention/shared-types';
+import type { PromotionPost } from '@/types/boost';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import Feed from '@/components/Feed/Feed';
 import { usePostInteractions } from '@/components/Feed/postInteractions';
 import { showRepostMenu } from '@/components/Feed/showRepostMenu';
 import { FollowButton } from '@/components/FollowButton';
 import PostActions from '@/components/Post/PostActions';
-import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
+import { LazyBoostAction } from '@/components/Post/Boost/LazyBoostAction';
+import { CompactReplyComposer } from '@/components/Post/LazyCompactReplyComposer';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { LinkifiedText } from '@/components/common/LinkifiedText';
 import { Link, useRouter } from '@/lib/navigation/router';
@@ -33,7 +34,7 @@ export function WatchVideoRail() {
   ) : null;
 }
 
-export function WatchVideoDetails({ post }: { post: HydratedPost }) {
+export function WatchVideoDetails({ post }: { post: PromotionPost }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
   const { user } = useAuth();
@@ -136,6 +137,15 @@ export function WatchVideoDetails({ post }: { post: HydratedPost }) {
       <View testID="watch-video-actions">
         <PostActions
           t={t}
+          promotionAction={
+            current.promotionBalance ? (
+              <LazyBoostAction
+                postId={post.id}
+                authorId={post.user.id}
+                balance={current.promotionBalance}
+              />
+            ) : undefined
+          }
           engagement={{
             likes: engagement.likes,
             replies: engagement.replies,

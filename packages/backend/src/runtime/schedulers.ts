@@ -1,3 +1,5 @@
+import { MtnConfig } from '../config';
+import { promotionLifecycleJob } from '../services/monetization/promotion/lifecycle';
 import { logger } from '../utils/logger';
 
 /**
@@ -86,6 +88,8 @@ export function startSchedulers(): void {
   } catch (error) {
     logger.warn('Failed to start account activity rollup job', error);
   }
+
+  if (MtnConfig.promotion.enabled) promotionLifecycleJob.start();
 
   // Registers this deployment's local accounts with Oxy for NodeInfo's user total
   // (#1748). Bounded batches from a Redis cursor; see the job's header.
@@ -209,6 +213,7 @@ export function startSchedulers(): void {
  * cache, not a shared cron job, so every task (leader or not) must keep it.
  */
 export async function stopSchedulers(): Promise<void> {
+  promotionLifecycleJob.stop();
   try {
     const {
       crosspostReconciliationJob,

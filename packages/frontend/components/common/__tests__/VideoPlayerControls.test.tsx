@@ -2,7 +2,12 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { PlayButton } from '@oxy.so/bloom/media-controls';
 import VideoPlayer from '../VideoPlayer';
 
-type Listener = (payload: { isPlaying: boolean } | { duration: number }) => void;
+type Listener = (
+  payload:
+    | { isPlaying: boolean }
+    | { duration: number }
+    | { currentTime: number; bufferedPosition: number },
+) => void;
 const mockListeners = new Map<string, Set<Listener>>();
 const mockPlaybackReads = jest.fn();
 const mockToggleMuted = jest.fn();
@@ -290,6 +295,84 @@ it('seeks within the video and changes actual playback speed with the watch cont
     expect(positionsBeforeSeek).toEqual([5, 0]);
     press('videos.playbackSpeed');
     expect(mockPlayer.playbackRate).toBe(1.25);
+  } finally {
+    act(() => renderer.unmount());
+  }
+});
+
+it('scrubs in both directions and ignores invalid positions and durations', () => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  mockPlayer.currentTime = 5;
+  act(() => {
+    renderer = TestRenderer.create(<VideoPlayer src={SOURCE} controlsLayout="watch" />);
+  });
+  const setDuration = (duration: number) =>
+    act(() => {
+      for (const listener of mockListeners.get('sourceLoad') ?? []) listener({ duration });
+    });
+  try {
+    const [timeline] = renderer.root.findAll(
+      (node) => node.props.accessibilityRole === 'adjustable' && node.props.onResponderMove,
+    );
+    if (!timeline) throw new Error('Playback timeline was not rendered');
+    const scrub = (handler: string, locationX?: number) =>
+      act(() => timeline.props[handler]({ nativeEvent: { locationX } }));
+    act(() => timeline.props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+    setDuration(Infinity);
+    scrub('onResponderGrant', 100);
+    expect(mockPlayer.currentTime).toBe(5);
+
+    setDuration(120);
+    scrub('onResponderGrant', 100);
+    expect(mockPlayer.currentTime).toBe(60);
+    scrub('onResponderMove', 160);
+    expect(mockPlayer.currentTime).toBe(96);
+    scrub('onResponderMove', 40);
+    expect(mockPlayer.currentTime).toBe(24);
+    scrub('onResponderMove');
+    expect(mockPlayer.currentTime).toBe(24);
+    scrub('onResponderRelease', -10);
+    expect(mockPlayer.currentTime).toBe(0);
+    scrub('onResponderRelease', 210);
+    expect(mockPlayer.currentTime).toBe(120);
+  } finally {
+    act(() => renderer.unmount());
+  }
+});
+
+it('shows the buffered portion and clears it when the video changes', () => {
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(<VideoPlayer src={SOURCE} controlsLayout="watch" />);
+  });
+  const bufferWidth = () =>
+    renderer.root.findAllByProps({ testID: 'video-buffered-progress' })[0]?.props.style[1].width;
+  const emitBufferPosition = (bufferedPosition: number) => {
+    act(() => {
+      for (const listener of mockListeners.get('timeUpdate') ?? []) {
+        listener({ currentTime: 15, bufferedPosition });
+      }
+    });
+  };
+  try {
+    act(() => {
+      for (const listener of mockListeners.get('sourceLoad') ?? []) listener({ duration: 120 });
+    });
+    emitBufferPosition(60);
+    expect(bufferWidth()).toBe('50%');
+    emitBufferPosition(150);
+    expect(bufferWidth()).toBe('100%');
+    emitBufferPosition(-1);
+    expect(bufferWidth()).toBe('0%');
+    emitBufferPosition(60);
+
+    act(() => {
+      renderer.update(<VideoPlayer src={`${SOURCE}?next`} controlsLayout="watch" />);
+    });
+    act(() => {
+      for (const listener of mockListeners.get('sourceLoad') ?? []) listener({ duration: 120 });
+    });
+    expect(bufferWidth()).toBe('0%');
   } finally {
     act(() => renderer.unmount());
   }

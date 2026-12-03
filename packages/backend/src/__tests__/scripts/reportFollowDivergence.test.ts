@@ -52,8 +52,48 @@ import {
 const oxy = new FakeFollowFeed();
 mocks.oxy.current = oxy.client;
 
-const run = (since?: string, requestGapMs = 0) =>
-  reportFollowDivergence({ since, requestGapMs, requestRetryMs: 1 });
+const run = (since?: string, requestGapMs = 0, clock: Partial<VirtualClock> = {}) =>
+  reportFollowDivergence({ since, requestGapMs, requestRetryMs: 1, ...clock });
+
+/**
+ * A clock that moves only when the pacing waits: each sleeper wakes, earliest
+ * first, with the time set to the moment it waited for. The spacing it shows is
+ * the spacing the report keeps, however busy the machine running the suite is
+ * (a late timer on a loaded runner once measured 29.2 ms for a 40 ms gap).
+ */
+interface VirtualClock {
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+}
+
+function virtualClock(): VirtualClock {
+  let time = 0;
+  const sleepers: Array<{ until: number; wake: () => void }> = [];
+  let scheduled = false;
+  const wakeEarliest = () => {
+    scheduled = false;
+    const sleeper = sleepers.shift();
+    if (!sleeper) return;
+    time = Math.max(time, sleeper.until);
+    sleeper.wake();
+    if (sleepers.length > 0) schedule();
+  };
+  // One sleeper per turn of the event loop, so whatever it starts runs first.
+  const schedule = () => {
+    if (scheduled) return;
+    scheduled = true;
+    setImmediate(wakeEarliest);
+  };
+  return {
+    now: () => time,
+    sleep: (ms) =>
+      new Promise<void>((wake) => {
+        sleepers.push({ until: time + ms, wake });
+        sleepers.sort((a, b) => a.until - b.until);
+        schedule();
+      }),
+  };
+}
 
 /** One remote account: its stored actor, linked to the Oxy account of the same name. */
 async function account(name: string, linked = true) {
@@ -267,18 +307,19 @@ describe('reportFollowDivergence', () => {
 
   it('spaces every question to Oxy, the followers’ included', async () => {
     await owedByTwoFollowers();
+    const clock = virtualClock();
     const asked: Array<{ path: string; at: number }> = [];
     oxy.failing = (path) => {
-      asked.push({ path, at: performance.now() });
+      asked.push({ path, at: clock.now() });
       return undefined;
     };
 
-    await run('watermark', 40);
+    await run('watermark', 40, clock);
 
     expect(asked.filter(({ path }) => aboutFollowers(path))).toHaveLength(4);
     const gaps = asked.slice(1).map(({ at }, index) => at - asked[index].at);
-    // A timer may fire a little early; nothing is asked back to back.
-    expect(Math.min(...gaps)).toBeGreaterThan(30);
+    // Nothing is asked back to back: every question waits its full gap.
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(40);
   });
 
   it('names why a pair could not be judged', async () => {

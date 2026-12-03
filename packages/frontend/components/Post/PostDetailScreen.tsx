@@ -18,7 +18,7 @@ import PostItem from '@/components/Feed/PostItem';
 import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
 import Feed from '@/components/Feed/Feed';
 import { PostReplyFooter } from './PostReplyFooter';
-import { CompactReplyComposer } from './CompactReplyComposer';
+import { CompactReplyComposer } from './LazyCompactReplyComposer';
 import { Screen, useScreenBack } from '@oxy.so/bloom/screen';
 import {
   useThreadPreferences,

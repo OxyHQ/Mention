@@ -1243,6 +1243,9 @@
       "inviteTitle": "Mentionに参加"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "ミュートしたアカウント",
         "entry": "投稿を非表示にしたユーザー",
@@ -3056,6 +3059,7 @@
     }
   },
   "search": {
+    "seeAll": "すべて見る",
     "filters": {
       "label": "投稿を絞り込む",
       "media": "メディアあり",
@@ -3655,6 +3659,7 @@
       "withOxy": "Oxyでログイン"
     },
     "banner": {
+      "continueWithOxy": "Oxyで続行",
       "createAccount": "アカウントを作成",
       "signIn": "ログイン",
       "title": "いま起きていることを見逃さない",
@@ -3724,5 +3729,56 @@
       "earnTitle": "評判が得られること",
       "done": "了解"
     }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "{{terms}}に同意し、ブーストを今すぐ開始することを希望します。ブーストが適用された後は、撤回する権利を失うことを理解しています。",
+    "termsLink": "利用規約",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
   }
 }

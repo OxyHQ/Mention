@@ -1,0 +1,145 @@
+import { REPORT_CATEGORIES } from "@/services/reportService"
+import { Textarea } from "@oxy.so/bloom/textarea"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { View, Text, TouchableOpacity, ScrollView } from "react-native"
+
+public struct ReportModal: View {
+  let visible: Bool
+  let onClose: () -> Unit
+  let onSubmit: ([String], String?) -> Unit
+  let theme = useTheme()
+  @State private var selectedCategories: [String] = []
+  @State private var details = ""
+
+  var body: some View {
+    if visible {
+      let toggleCategory = {
+        categoryId: String in
+        selectedCategories = selectedCategories.contains(categoryId) ? selectedCategories.filter {
+          id in
+          id != categoryId
+        } : [..selectedCategories, categoryId]
+      }
+      let handleSubmit = {
+        if selectedCategories.count == 0 { return }
+        onSubmit(selectedCategories, (!details.isEmpty ? details : none))
+        selectedCategories = []
+        details = ""
+        onClose()
+      }
+      let handleCancel = {
+        selectedCategories = []
+        details = ""
+        onClose()
+      }
+      VStack {
+        // Header
+        HStack {
+          VStack { Icon(.close).size(.md).foregroundStyle(.foreground) }
+          .padding(.all, .sm)
+          .zIndex(.floating)
+          .role(.button)
+          .label(String(localized: "common.close", defaultValue: "Close"))
+          .onPress(handleCancel)
+          .pressFade("70")
+          Text(
+            className: "text-foreground text-lg font-bold absolute left-0 right-0 text-center",
+            style: { pointerEvents: "none" },
+            children: "Report Post",
+          )
+          VStack().frame(width: "36").margin(.left, .auto)
+        }
+        .padding(.horizontal, .lg)
+        .padding(.vertical, .md)
+        .frame(minHeight: "56")
+        .align(.center)
+        Divider()
+        // Content
+        ScrollView(className: "px-4 pt-4 pb-2") {
+          RawText("Select at least one reason for reporting:")
+          .foregroundStyle(.muted)
+          .font(.md)
+          .margin(.bottom, .lg)
+          .leading("20px")
+          VStack(spacing: .sm) {
+            // Categories
+            for category in REPORT_CATEGORIES {
+              let isSelected = selectedCategories.contains(category.id)
+              View(
+                className: "py-3.5 px-4 rounded-xl \(isSelected ? "bg-primary/10" : "bg-card")",
+                style: {
+                  borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                  borderWidth: 1.5,
+                },
+              ) {
+                Checkbox(
+                  Binding(get: isSelected, set: { _ in toggleCategory(category.id) }),
+                  category.label,
+                )
+              }
+              .id(category.id)
+            }
+          }
+          .margin(.bottom, .xxl)
+          Field(
+            // Details Input
+            "Additional details (optional)",
+            Textarea(
+              placeholder: String(localized: "report.contextPlaceholder"),
+              value: details,
+              onChangeText: { next in details = next },
+              rows: 5,
+              autoResize: true,
+              maxRows: 7,
+              maxLength: 500,
+              showCount: true,
+            ),
+          )
+          .margin(.bottom, .lg)
+        }
+        // Action Buttons
+        Divider()
+        View(className: "flex-row gap-3 px-4 py-4 pb-5") {
+          TouchableOpacity(
+            className: "flex-1 items-center justify-center rounded-xl border border-border bg-card",
+            style: { paddingVertical: 14, minHeight: 50 },
+            accessibilityRole: "button",
+            onPress: handleCancel,
+            activeOpacity: 0.7,
+          ) {
+            RawText("Cancel")
+            .foregroundStyle(.foreground)
+            .font("16")
+            .leading(.normal)
+            .weight(.semibold)
+          }
+          TouchableOpacity(
+            className: "flex-1 items-center justify-center rounded-xl",
+            style: {
+              paddingVertical: 14,
+              minHeight: 50,
+              backgroundColor: selectedCategories.count
+                > 0 ? theme.colors.error : theme.colors.border,
+            },
+            accessibilityRole: "button",
+            accessibilityState: { disabled: selectedCategories.count == 0 },
+            onPress: handleSubmit,
+            disabled: selectedCategories.count == 0,
+            activeOpacity: 0.7,
+          ) {
+            Text(
+              className: "text-base font-semibold",
+              style: {
+                color: selectedCategories.count > 0 ? "#FFFFFF" : theme.colors.textSecondary,
+              },
+              children: "Submit Report",
+            )
+          }
+        }
+      }
+      .frame(maxHeight: "90%")
+      .background(.background)
+      .corner(.xxl, .top)
+    }
+  }
+}

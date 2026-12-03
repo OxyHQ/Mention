@@ -11,7 +11,7 @@
     ],
     "catalog": {
       "@oxy.so/bloom": "24.1.0",
-      "@oxy.so/bloom-data": "0.1.2",
+      "@oxy.so/bloom-data": "0.5.0",
       "@oxy.so/contracts": "7.12.0",
       "@oxy.so/core": "7.67.0",
       "@oxy.so/mcp": "1.4.3",
@@ -27,7 +27,7 @@
       "typescript": "~6.0.3",
       "zod": "^4.6.7",
       "@oxy.so/protocol": "1.11.1",
-      "@gemies/sdk": "10.0.3"
+      "@gemies/sdk": "10.1.0"
     }
   },
   "scripts": {

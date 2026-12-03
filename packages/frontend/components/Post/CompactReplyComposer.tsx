@@ -20,7 +20,7 @@ import { useMediaPicker } from '@/hooks/useMediaPicker';
 import { usePrivateMediaUrls } from '@/hooks/usePrivateMediaUrls';
 import { presentSheet } from '@/utils/sheet';
 import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
-import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
+import { AttachmentCarouselItem } from '@/components/Compose/AttachmentCarouselItem.bloom';
 import { ScrollArea } from '@oxy.so/bloom/layout';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { currentAccountId } from '@/lib/accountScope';
@@ -36,6 +36,7 @@ import { usePostsStore } from '@/stores/postsStore';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { useStore } from 'zustand';
 import { createReplyDraft, type ReplyDraft } from '@/components/Post/replyDraft';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
 
@@ -229,25 +230,26 @@ export function CompactReplyComposer({
             style={{ height: 72 }}
             contentContainerStyle={{ gap: 8, paddingBottom: 8 }}
           >
-            {mediaIds.map((item, index) => (
-              <AttachmentCarouselItem
-                key={item.id}
-                attachmentKey={item.id}
-                index={index}
-                total={mediaIds.length}
-                onMove={(id, direction) => replyDraft.store.getState().moveMedia(id, direction)}
-                onRemove={() => replyDraft.store.getState().removeMedia(item.id)}
-                wrapperStyle={{ width: 64, height: 64, borderRadius: 8, overflow: 'hidden' }}
-              >
-                {mediaUrl(item.id) ? (
-                  <ComposeMediaPreview
-                    type={item.type}
-                    uri={mediaUrl(item.id)}
-                    imageStyle={{ width: 64, height: 64 }}
-                  />
-                ) : null}
-              </AttachmentCarouselItem>
-            ))}
+            {mediaIds.map((item, index) =>
+              toElement(
+                AttachmentCarouselItem({
+                  children: mediaUrl(item.id) ? (
+                    <ComposeMediaPreview
+                      type={item.type}
+                      uri={mediaUrl(item.id)}
+                      imageStyle={{ width: 64, height: 64 }}
+                    />
+                  ) : null,
+                  attachmentKey: item.id,
+                  index,
+                  total: mediaIds.length,
+                  onMove: (id, direction) => replyDraft.store.getState().moveMedia(id, direction),
+                  onRemove: () => replyDraft.store.getState().removeMedia(item.id),
+                  wrapperStyle: { width: 64, height: 64, borderRadius: 8, overflow: 'hidden' },
+                }),
+                item.id,
+              ),
+            )}
           </ScrollArea>
         ) : null
       }

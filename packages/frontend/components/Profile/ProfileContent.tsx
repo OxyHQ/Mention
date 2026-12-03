@@ -38,7 +38,7 @@ export const ProfileContent = memo(function ProfileContent({
   reputationTotal,
   profileHandle,
   identity,
-  showReplies,
+  canOpenReplies,
   aboutHref,
   followingHref,
   followersHref,
@@ -80,16 +80,16 @@ export const ProfileContent = memo(function ProfileContent({
           followingCount={followingCount}
           followerCount={followerCount}
           accountKind={profileData.kind}
-          postsCount={profileData.postsCount ?? 0}
+          postsCount={profileData.postsCount}
           createdAt={profileData.createdAt}
           aboutHref={aboutHref}
           followingHref={followingHref}
           followersHref={followersHref}
           onPostsPress={onPostsPress}
-          boostsCount={profileData.boostsCount ?? 0}
-          repliesCount={profileData.repliesCount ?? 0}
+          boostsCount={profileData.boostsCount}
+          repliesCount={profileData.repliesCount}
           reputationTotal={reputationTotal}
-          showReplies={showReplies}
+          canOpenReplies={canOpenReplies}
           onRepostsPress={onRepostsPress}
           onRepliesPress={onRepliesPress}
         />

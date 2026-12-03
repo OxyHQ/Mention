@@ -25,7 +25,7 @@ import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 
-import { useAskGemie } from '@gemies/sdk/ask';
+import { useAskGemie } from '@gemies/sdk/ask/lean';
 import { usePostsStore } from '@/stores/postsStore';
 import { lanesService } from '@/services/lanesService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -283,8 +283,8 @@ export function usePersonProfileView({
     fetchUserCounts: refreshFollowCounts,
   } = useFollow(stableUserId);
   // A federated account's Oxy graph holds only the follows made through this
-  // server, so its stats are the origin's own totals instead — `undefined`, and
-  // hidden, when the origin did not report one (see `profileAccountFacts`).
+  // server, so its stats are the origin's own totals. An unreported total
+  // stays undefined for the unavailable value in the stats row.
   const followerCount = profileData?.isFederated
     ? profileData.followersCount
     : (rawFollowerCount ?? 0);
@@ -310,15 +310,8 @@ export function usePersonProfileView({
 
   const isOwnProfile = viewerOwnsProfile(profileData, currentUser?.id, isFederated);
   const isPrivate = useMemo(() => isProfilePrivate(profileData), [profileData]);
-  // The public reputation total rides the profile-design response, so it lands
-  // with the post counts. The stat is drawn ONLY for a positive total, so a
-  // private profile (kept from non-followers), a federated or still-loading one,
-  // and an account with no reputation yet all show nothing: none of those is a
-  // measurement, and none may read as bad standing.
-  const reputationTotal =
-    (!isPrivate || isOwnProfile) && (profileData?.reputationTotal ?? 0) > 0
-      ? profileData?.reputationTotal
-      : undefined;
+  // The profile-design response supplies the public total alongside post counts.
+  const reputationTotal = !isPrivate || isOwnProfile ? profileData?.reputationTotal : undefined;
   // The badge percentage, inert beside the name everywhere but here: this page is where
   // a reader asking "what is this?" gets the explainer.
   const profileTrustScore = trustScoreOf(profileData);
@@ -602,7 +595,7 @@ export function usePersonProfileView({
           reputationTotal={reputationTotal}
           profileHandle={handle}
           identity={identity}
-          showReplies={profileTabsForAccountKind(profileData.kind).includes('replies')}
+          canOpenReplies={profileTabsForAccountKind(profileData.kind).includes('replies')}
           aboutHref={aboutHref}
           followingHref={`/@${handle}/following`}
           followersHref={`/@${handle}/followers`}

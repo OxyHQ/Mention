@@ -2,6 +2,7 @@ import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { queryClient } from '@/lib/queryClient';
+import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
 
 import { AvailablePrivacySettingsScreen as PrivacyScreen } from '../privacy.bloom';
 import { toElement } from '@oxy.so/bloom-language';
@@ -107,6 +108,7 @@ jest.mock('@/lib/recommendationFilters', () => ({
   saveRecommendationFilters: jest.fn(async () => undefined),
 }));
 jest.mock('@/stores/safetyInvalidation', () => ({ invalidateSafetyFilters: jest.fn() }));
+jest.mock('@/stores/feedRankingInvalidation', () => ({ notifyFeedRankingChanged: jest.fn() }));
 jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiEarthLine', () => ({ RiEarthLine: () => null }));
 jest.mock('@oxy.so/bloom/icons/RiRefreshLine', () => ({ RiRefreshLine: () => null }));
@@ -173,5 +175,47 @@ describe('Settings → Privacy → appear in trends', () => {
       privacy: { showInTrends: false },
     });
     expect(toggle().props.checked).toBe(false);
+    await act(async () => renderer.unmount());
   });
+});
+
+it('defaults to showing boosted posts and reloads feeds for the account after saving', async () => {
+  queryClient.clear();
+  mockApi.get.mockResolvedValue({ data: { privacy: { profileVisibility: 'public' } } });
+  mockApi.put.mockResolvedValue({
+    data: { privacy: { profileVisibility: 'public', hideBoostedPosts: true } },
+  });
+
+  let renderer!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    renderer = TestRenderer.create(
+      <QueryClientProvider client={queryClient}>{toElement(PrivacyScreen())}</QueryClientProvider>,
+    );
+  });
+  await settle();
+
+  const toggle = () =>
+    renderer.root.findByProps({ accessibilityLabel: 'settings.privacy.hideBoostedPosts' });
+  expect(toggle().props.checked).toBe(false);
+  await act(async () => toggle().props.onCheckedChange(true));
+  await settle();
+
+  expect(mockApi.put).toHaveBeenLastCalledWith('/profile/settings', {
+    privacy: { hideBoostedPosts: true },
+  });
+  expect(toggle().props.checked).toBe(true);
+  expect(notifyFeedRankingChanged).toHaveBeenCalledWith('viewer-1');
+  const allowsOthers = () =>
+    renderer.root.findByProps({ accessibilityLabel: 'settings.privacy.allowBoostsFromOthers' });
+  expect(allowsOthers().props.checked).toBe(true);
+  mockApi.put.mockResolvedValue({
+    data: { privacy: { hideBoostedPosts: true, allowBoostsFromOthers: false } },
+  });
+  await act(async () => allowsOthers().props.onCheckedChange(false));
+  await settle();
+  expect(mockApi.put).toHaveBeenLastCalledWith('/profile/settings', {
+    privacy: { allowBoostsFromOthers: false },
+  });
+  expect(allowsOthers().props.checked).toBe(false);
+  await act(async () => renderer.unmount());
 });

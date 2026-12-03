@@ -1,4 +1,6 @@
-import { MtnConfig } from '@mention/shared-types';
+import type { HydratedPost } from '@mention/shared-types';
+import { MtnConfig, parseRuntimeEnvironment } from '../../config';
+import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
 import express, { type RequestHandler } from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,6 +36,12 @@ describe('paid Boost is disabled', () => {
       api.get(`${post}/boost?currency=EUR`),
       api.post(`${post}/boost/contributions`).send({ amount: 5, currency: 'EUR' }),
       api.delete('/posts/boost/contributions/00000000-0000-4000-8000-000000000002'),
+      api.post(`${post}/boost/remove`),
+      api.get(`${post}/boost/checkout`),
+      api.get(`${post}/promotion/why`),
+      api.get('/posts/boost/contributions/withdrawable'),
+      api.post('/posts/boost/contributions/00000000-0000-4000-8000-000000000002/withdrawal'),
+      api.get('/transparency/boosts'),
     ]);
 
     for (const response of responses) {
@@ -42,7 +50,22 @@ describe('paid Boost is disabled', () => {
     }
   });
 
-  it('has a fixed off state and no registered promotion source or ranking signal', () => {
+  it('defaults both environment switches off and omits the post fields', async () => {
+    expect(parseRuntimeEnvironment({})).toMatchObject({
+      BOOST_ENABLED: false,
+      BOOST_LABEL_ENABLED: false,
+    });
+    expect(parseRuntimeEnvironment({ BOOST_ENABLED: 'true' })).toMatchObject({
+      BOOST_ENABLED: true,
+      BOOST_LABEL_ENABLED: false,
+    });
+    const post = { id: 'plain-post' } as HydratedPost;
+    await attachPromotionBalances([post], 'viewer');
+    expect(post.promotionBalance).toBeUndefined();
+    expect(post.paidPromotion).toBeUndefined();
+  });
+
+  it('keeps the organic source registry and ranking signals unchanged', () => {
     expect(Reflect.set(MtnConfig.promotion, 'enabled', true)).toBe(false);
     expect(MtnConfig.promotion.enabled).toBe(false);
 

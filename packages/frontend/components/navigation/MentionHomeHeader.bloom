@@ -1,5 +1,5 @@
 import { useRouter } from "@/lib/navigation/router"
-import { useAskGemie } from "@gemies/sdk/ask"
+import { useAskGemie } from "@gemies/sdk/ask/lean"
 import { GemieAvatarIcon } from "@gemies/sdk/avatar"
 import { useAppShell } from "@oxy.so/bloom/app-shell/hooks"
 import { Button as TSButton } from "@oxy.so/bloom/button"

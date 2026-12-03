@@ -21,7 +21,7 @@ import AppSplashScreen from '@/components/AppSplashScreen';
 import { BootMilestone } from '@/components/BootMilestone';
 import { AccountSwitchReset } from '@/components/providers/AccountSwitchReset';
 import { AccountScopeFollower } from '@/components/providers/AccountScopeFollower';
-import { AppShellProviders } from '@/components/providers/AppShellProviders';
+import { AppShellProviders } from '@/components/providers/AppShellProviders.bloom';
 import { SurfaceHost } from '@oxy.so/bloom/surfaces';
 import { OXY_CLIENT_ID } from '@/config';
 import { resolveOxyAuthRedirectUri } from '@/utils/oxyAuthRedirectUri';
@@ -37,7 +37,7 @@ import i18n, { setLanguage } from '@/lib/i18n';
 import { DEFAULT_LANGUAGE, STORAGE_KEYS, SUPPORTED_LANGUAGES } from '@/lib/constants';
 import { handleLanguageError } from '@/components/providers/handleLanguageError';
 import { configureLottieWeb } from '@/lib/lottieWeb';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 // Before any sticker renders: the web Lottie renderer loads from this origin.
 configureLottieWeb();
@@ -156,46 +156,52 @@ export const AppProviders = memo(function AppProviders({
                    * composer's GIF picker asked for the video playback authority
                    * from inside a sheet and threw.
                    */}
-                  <AppShellProviders>
-                    {/* The feed rows' one command controller (#1103). ABOVE the
+                  {toElement(
+                    AppShellProviders({
+                      children: Embed(
+                        <>
+                          {/* The feed rows' one command controller (#1103). ABOVE the
                       surface host, so a post rendered inside a sheet still
                       reaches it; its services are bound by
                       <PostInteractionsBinder />. */}
-                    <PostInteractionsProvider>
-                      <AppRootErrorBoundary>
-                        <LiveRoomControllerProvider>
-                          {children}
-                          {/*
-                           * No <ToastOutlet /> here on purpose. Bloom's toast
-                           * stack must be mounted exactly once — every mount
-                           * subscribes to the same store and renders the same
-                           * rows, so a second outlet shows every toast twice.
-                           * OxyProvider above already mounts one at the app
-                           * root, and it carries Bloom's defaults.
-                           */}
-                          {/*
-                           * Bloom's imperative surface stack. OxyProvider mounts
-                           * the one <SurfaceProvider>, above these providers;
-                           * this host takes its stack over, so every sheet,
-                           * menu and confirm() (presentSheet, showActionMenu,
-                           * confirmDialog) renders inside the app's contexts.
-                           */}
-                          <SurfaceHost />
-                          <PostInteractionsBinder />
-                          <FediverseInfoDialogProvider />
-                          {toElement(ChannelInfoDialogProvider())}
-                          <TrustInfoDialogProvider />
-                          <LiveFeatureHost />
-                          {/*
-                           * The one live-presence poll. Inside
-                           * AccountSwitchReset so it is viewer-scoped and
-                           * torn down with the previous identity.
-                           */}
-                          <LivePresencePoller />
-                        </LiveRoomControllerProvider>
-                      </AppRootErrorBoundary>
-                    </PostInteractionsProvider>
-                  </AppShellProviders>
+                          <PostInteractionsProvider>
+                            <AppRootErrorBoundary>
+                              <LiveRoomControllerProvider>
+                                {children}
+                                {/*
+                                 * No <ToastOutlet /> here on purpose. Bloom's toast
+                                 * stack must be mounted exactly once — every mount
+                                 * subscribes to the same store and renders the same
+                                 * rows, so a second outlet shows every toast twice.
+                                 * OxyProvider above already mounts one at the app
+                                 * root, and it carries Bloom's defaults.
+                                 */}
+                                {/*
+                                 * Bloom's imperative surface stack. OxyProvider mounts
+                                 * the one <SurfaceProvider>, above these providers;
+                                 * this host takes its stack over, so every sheet,
+                                 * menu and confirm() (presentSheet, showActionMenu,
+                                 * confirmDialog) renders inside the app's contexts.
+                                 */}
+                                <SurfaceHost />
+                                <PostInteractionsBinder />
+                                <FediverseInfoDialogProvider />
+                                {toElement(ChannelInfoDialogProvider())}
+                                <TrustInfoDialogProvider />
+                                <LiveFeatureHost />
+                                {/*
+                                 * The one live-presence poll. Inside
+                                 * AccountSwitchReset so it is viewer-scoped and
+                                 * torn down with the previous identity.
+                                 */}
+                                <LivePresencePoller />
+                              </LiveRoomControllerProvider>
+                            </AppRootErrorBoundary>
+                          </PostInteractionsProvider>
+                        </>,
+                      ),
+                    }),
+                  )}
                 </I18nextProvider>
               </AccountSwitchReset>
             </StickersProvider>

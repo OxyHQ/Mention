@@ -1,5 +1,5 @@
 import { default as Feed } from "@/components/Feed/Feed"
-import { CompactReplyComposer } from "@/components/Post/CompactReplyComposer"
+import { CompactReplyComposer } from "@/components/Post/LazyCompactReplyComposer"
 import { type ReplyDraft } from "@/components/Post/replyDraft"
 import { type Href } from "@/lib/navigation/router"
 import { usePostSelector } from "@/stores/postsStore"

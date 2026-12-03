@@ -388,11 +388,15 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
           profileData={profileData}
           isOwnProfile={false}
           isPrivate={isPrivate}
-          followingCount={rawFollowingCount ?? 0}
-          followerCount={rawFollowerCount ?? 0}
+          followingCount={
+            profileData.isFederated ? profileData.followingCount : (rawFollowingCount ?? 0)
+          }
+          followerCount={
+            profileData.isFederated ? profileData.followersCount : (rawFollowerCount ?? 0)
+          }
           profileHandle={handle}
           identity={identity}
-          showReplies={false}
+          canOpenReplies={false}
           // The channel's OWN about page. `/@<handle>/about` renders
           // fine for a channel, which is exactly why this was wrong
           // and silent: it is the person family's route, and an

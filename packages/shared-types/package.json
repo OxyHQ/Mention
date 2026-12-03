@@ -43,6 +43,11 @@
       "import": "./dist/profileUrls.js",
       "require": "./dist/profileUrls.js"
     },
+    "./search": {
+      "types": "./dist/search.d.ts",
+      "import": "./dist/search.js",
+      "require": "./dist/search.js"
+    },
     "./seo": {
       "types": "./dist/seo.d.ts",
       "import": "./dist/seo.js",

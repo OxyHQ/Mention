@@ -1,6 +1,6 @@
 /**
- * Historical paid post promotion tables. Paid Boost is disabled (see
- * `docs/boost.md`). The schemas remain for existing data and deletion handling.
+ * Paid Boost storage, including historical tables retained during rollout.
+ * See `docs/boost.md` for current delivery and transparency accounting.
  */
 import { sql } from 'drizzle-orm';
 import {
@@ -10,6 +10,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -153,11 +154,20 @@ export const postBoostContributions = pgTable(
   'post_boost_contributions',
   {
     id: generatedId(),
-    postId: text()
-      .notNull()
-      .references(() => posts.id, { onDelete: 'cascade' }),
+    /** Retained across post deletion so the payer can still withdraw. */
+    postId: text().notNull(),
     contributorOxyUserId: text().notNull(),
-    amountFair: bigint({ mode: 'number' }).notNull(),
+    authorOxyUserId: text(),
+    amountFair: bigint({ mode: 'number' }),
+    amountMinor: integer(),
+    currency: text(),
+    political: boolean(),
+    /** Durable idempotency key before asking Oxy to start the checkout. */
+    checkoutKey: text(),
+    consentAt: timestamptz(),
+    immediateStartAcknowledged: boolean(),
+    termsVersion: text(),
+    operationKey: text(),
     status: text({ enum: BOOST_CONTRIBUTION_STATUSES }).notNull().default('pending_payment'),
     /** Peable's reference for the paid invoice. Set when payment confirms. */
     paymentRef: text(),
@@ -196,6 +206,7 @@ export const postBoostImpressions = pgTable(
       .notNull()
       .references(() => posts.id, { onDelete: 'cascade' }),
     viewerOxyUserId: text().notNull(),
+    adId: text(),
     day: date({ mode: 'string' }).notNull(),
     createdAt: createdAt(),
   },
@@ -208,5 +219,70 @@ export const postBoostImpressions = pgTable(
     index('post_boost_impressions_viewer_idx').on(t.viewerOxyUserId, t.day),
     // How much a post has delivered today: the pacing read.
     index('post_boost_impressions_post_day_idx').on(t.postId, t.day),
+  ],
+);
+
+export const BOOST_AD_STATUSES = [
+  'active',
+  'paused',
+  'completed',
+  'removed_by_author',
+  'withdrawn',
+] as const;
+
+/** Durable payment attribution and aggregate delivery evidence. Post deletion cannot cascade here. */
+export const postBoostAds = pgTable(
+  'post_boost_ads',
+  {
+    id: text().primaryKey(),
+    postId: text().notNull(),
+    authorOxyUserId: text(),
+    payerOxyUserId: text(),
+    amountMinor: integer().notNull(),
+    currency: text().notNull(),
+    political: boolean().notNull(),
+    parameters: text().notNull(),
+    status: text({ enum: BOOST_AD_STATUSES }).notNull(),
+    startsAt: timestamptz().notNull(),
+    endsAt: timestamptz().notNull(),
+    endedAt: timestamptz(),
+    stopReason: text(),
+    withdrawalDeadline: timestamptz(),
+    withdrawalRequestedAt: timestamptz(),
+    withdrawalAmountMicros: integer(),
+    withdrawalState: text({ enum: ['pending', 'refunded', 'manual_review'] }),
+    withdrawalId: text(),
+    impressions: integer().notNull().default(0),
+    reach: integer().notNull().default(0),
+    impressionsByDay: jsonb().$type<Record<string, number>>().notNull().default({}),
+  },
+  (t) => [
+    index('post_boost_ads_post_idx').on(t.postId, t.startsAt, t.id),
+    index('post_boost_ads_payer_idx').on(t.payerOxyUserId),
+    index('post_boost_ads_author_idx').on(t.authorOxyUserId),
+    index('post_boost_ads_ended_idx').on(t.endedAt),
+    check('post_boost_ads_amount_check', sql`${t.amountMinor} > 0 and ${t.currency} = 'EUR'`),
+    check('post_boost_ads_political_check', sql`not ${t.political}`),
+    check(
+      'post_boost_ads_status_check',
+      sql`${t.status} in ('active', 'paused', 'completed', 'removed_by_author', 'withdrawn')`,
+    ),
+    check('post_boost_ads_reach_check', sql`${t.impressions} >= ${t.reach} and ${t.reach} >= 0`),
+  ],
+);
+
+/** Statement of reasons supplied to a purchaser when Mention refuses a Boost. */
+export const postBoostDecisions = pgTable(
+  'post_boost_decisions',
+  {
+    id: generatedId(),
+    postId: text().notNull(),
+    requesterOxyUserId: text(),
+    reasons: text().array().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('post_boost_decisions_requester_idx').on(t.requesterOxyUserId),
+    index('post_boost_decisions_created_idx').on(t.createdAt),
   ],
 );

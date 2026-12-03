@@ -864,7 +864,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
     };
 
     useEffect(() => {
-      if (Platform.OS !== 'web') return;
+      if (Platform.OS !== 'web' || items.length < 2) return;
       const scrollView = scrollViewRef.current as unknown as {
         getScrollableNode?: () => unknown;
         _node?: unknown;
@@ -873,13 +873,18 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
       if (!node || typeof (node as Partial<HTMLElement>).addEventListener !== 'function') return;
       const element = node as unknown as HTMLElement;
 
+      const canDrag = () => element.scrollWidth > element.clientWidth;
+      const updateCursor = () => {
+        element.style.cursor = canDrag() ? 'grab' : '';
+      };
+
       let isDragging = false;
       let suppressPointerClick = false;
       let startXPos = 0;
       let startScrollLeft = 0;
 
       const handleMouseDown = (event: MouseEvent) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || !canDrag()) return;
         isDragging = true;
         suppressPointerClick = false;
         // Prevent text selection without cancelling the eventual click. Images
@@ -888,6 +893,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         startXPos = event.pageX;
         startScrollLeft = element.scrollLeft;
         element.style.userSelect = 'none';
+        element.style.cursor = 'grabbing';
         window.addEventListener('blur', cancelDragging);
         window.addEventListener('mouseup', stopDragging);
         window.addEventListener('mousemove', handleMouseMove);
@@ -900,6 +906,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         window.removeEventListener('mouseup', stopDragging);
         window.removeEventListener('mousemove', handleMouseMove);
         element.style.removeProperty('user-select');
+        updateCursor();
       };
 
       const cancelDragging = () => {
@@ -930,16 +937,19 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         suppressPointerClick = false;
       };
 
+      updateCursor();
+      element.addEventListener('pointerenter', updateCursor);
       element.addEventListener('mousedown', handleMouseDown);
       element.addEventListener('dragstart', preventNativeDrag);
       element.addEventListener('click', handleClickCapture, true);
 
       return () => {
+        element.removeEventListener('pointerenter', updateCursor);
         element.removeEventListener('mousedown', handleMouseDown);
         element.removeEventListener('dragstart', preventNativeDrag);
         element.removeEventListener('click', handleClickCapture, true);
         stopDragging();
-        element.style.removeProperty('user-select');
+        element.style.removeProperty('cursor');
       };
       // The carousel is remounted for every post (it is keyed by `postId`), so
       // the drag handlers rebind to the new scroll node.

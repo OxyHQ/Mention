@@ -150,6 +150,7 @@ it('retains loading, changes and hidden trends while skipping an unchanged refre
       .map((row) => row.props.trend.text),
   ).toEqual(['fixture']);
   const row = screen().root.find((node) => String(node.type) === 'trend-row');
+  expect(row.props.showAvatars).toBe(false);
   act(() => row.props.onPress(row.props.trend));
   expect(mockNavigateToTrend).toHaveBeenCalledWith(row.props.trend, 'widget', 1);
   act(() => screen().root.findByType('button').props.onPress());
@@ -185,6 +186,21 @@ it('retains loading, changes and hidden trends while skipping an unchanged refre
   act(() => useTrendsStore.getState().hideTrend('hashtag:fixture'));
   expect(screen().toJSON()).toBeNull();
 });
+
+it.each(['search', 'widget'] as const)(
+  'shows actor avatars in the inline list on %s',
+  async (surface) => {
+    jest.mocked(api.get).mockResolvedValueOnce(trendResponse('Inline trends'));
+    await act(async () => {
+      renderer = TestRenderer.create(<TrendsWidget variant="inline" surface={surface} />);
+    });
+    const row = screen().root.find((node) => String(node.type) === 'trend-row');
+    expect(row.props.showAvatars).toBe(true);
+    expect(row.props.ordinal).toBe(1);
+    act(() => row.props.onPress(row.props.trend));
+    expect(mockNavigateToTrend).toHaveBeenCalledWith(row.props.trend, surface, 1);
+  },
+);
 
 it('renders nothing after a successful fetch with no visible trends', async () => {
   jest.mocked(api.get).mockResolvedValueOnce(emptyTrendResponse());

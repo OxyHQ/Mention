@@ -42,9 +42,12 @@ const OPTIONAL_SAMPLES = {
 };
 /** A switch value that is accepted and is not the default, where it is not `off`. */
 const SWITCH_SAMPLES = {
+  BOOST_ENABLED: 'true',
+  BOOST_LABEL_ENABLED: 'true',
   FEDERATION_ORIGIN_TOTALS_DISPLAY: 'on',
   QUALITY_ACCOUNT_REVIEW: 'false',
   MENTION_INSIGHTS_PLUS_REQUIRED: 'true',
+  MENTION_GOLD_REPUTATION_CHECK_ENABLED: 'true',
 };
 
 const AWS_STUB = `#!/usr/bin/env bash
@@ -182,6 +185,7 @@ for (const workflow of ['deploy-aws.yml', 'deploy-backend-config.yml']) {
 
   for (const [label, vars] of [
     ['no repository variable set', {}],
+    ['Boost enabled without disclosure', { BOOST_ENABLED: 'true' }],
     ['every repository variable set', everything],
   ]) {
     const run = render(workflow, vars);
@@ -204,10 +208,22 @@ for (const workflow of ['deploy-aws.yml', 'deploy-backend-config.yml']) {
       vars.FEDERATION_INBOUND_GATE ?? 'shadow',
       `${context}: the live value survived`,
     );
+    for (const name of ['BOOST_ENABLED', 'BOOST_LABEL_ENABLED']) {
+      assert.equal(
+        values[name],
+        vars[name] ?? 'false',
+        `${context}: ${name} must default to false`,
+      );
+    }
     assert.equal(
       values.MENTION_INSIGHTS_PLUS_REQUIRED,
       vars.MENTION_INSIGHTS_PLUS_REQUIRED ?? 'false',
       `${context}: Plus insights enforcement must default to false`,
+    );
+    assert.equal(
+      values.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
+      vars.MENTION_GOLD_REPUTATION_CHECK_ENABLED ?? 'false',
+      `${context}: Gold reputation checks must default to false`,
     );
     for (const name of optional) {
       assert.equal(values[name], vars[name], `${context}: ${name}`);

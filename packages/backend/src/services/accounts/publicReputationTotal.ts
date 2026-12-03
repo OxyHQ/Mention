@@ -32,9 +32,9 @@ async function readTotal(oxyUserId: string): Promise<number | undefined> {
  * nothing. Carried on the same response as the post counts so the profile's
  * stats arrive together.
  *
- * `undefined` for "nothing to show": no reputation yet (zero is not a figure),
- * and also a failed or slow read. FAIL-OPEN, since the stat is descriptive and
- * must never turn a profile into an error. Only the total is read; the account's
+ * `undefined` for an unavailable total, including a failed or slow read.
+ * FAIL-OPEN, since the stat is descriptive and must never turn a profile
+ * into an error. Only the total is read; the account's
  * tier (which doubles as the sanction marker) is never passed on.
  */
 export async function loadPublicReputationTotal(oxyUserId: string): Promise<number | undefined> {
@@ -44,7 +44,7 @@ export async function loadPublicReputationTotal(oxyUserId: string): Promise<numb
       timer = setTimeout(() => resolve(null), READ_DEADLINE_MS);
     });
     const total = await Promise.race([readTotal(oxyUserId), deadline]);
-    return typeof total === 'number' && Number.isFinite(total) && total > 0 ? total : undefined;
+    return typeof total === 'number' && Number.isFinite(total) && total >= 0 ? total : undefined;
   } catch (error) {
     logger.warn('[ProfileDesign] Reputation total unavailable', { oxyUserId, error });
     return undefined;

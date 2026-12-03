@@ -1,12 +1,9 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { useCheckoutConfiguration } from '@/hooks/useCheckoutConfiguration';
 import { captureCheckoutReview, type CheckoutReview } from '@/lib/payments/checkoutReview';
-import { PreparedPlusCheckout } from '@/components/payments/PreparedPlusCheckout';
 import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { toast } from '@oxy.so/bloom/toast';
 import { useLocalSearchParams, useRouter } from '@/lib/navigation/router';
-import { localProviderTestBinding } from '@/lib/payments/localProviderTest';
-import { CheckoutPreviewBadge } from '@/components/payments/CheckoutPreviewBadge.bloom';
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -35,15 +32,22 @@ import { PlusDisplayEstimate } from '@/components/payments/PlusDisplayEstimate.b
 import { useTranslation } from 'react-i18next';
 import { toElement } from '@oxy.so/bloom-language/core';
 
+// The provider harness already requires a development build. Keep its payer
+// client and fixture UI out of the production graph, as on /checkout-playground.
+const providerPreview = __DEV__
+  ? (require('../../components/payments/plusProviderPreview') as typeof import('@/components/payments/plusProviderPreview'))
+  : null;
+
 /** Mention Plus is sold individually and is also included with Oxy One. */
 export default function PlusScreen() {
   const router = useRouter();
   const routeParams = useLocalSearchParams<{ '#': string }>();
-  const [checkoutBinding, setCheckoutBinding] = useState(() =>
-    localProviderTestBinding(
-      typeof window === 'undefined' ? '' : (window.location?.href ?? ''),
-      isLocalCheckoutPreview(),
-    ),
+  const [checkoutBinding, setCheckoutBinding] = useState(
+    () =>
+      providerPreview?.localProviderTestBinding(
+        typeof window === 'undefined' ? '' : (window.location?.href ?? ''),
+        isLocalCheckoutPreview(),
+      ) ?? null,
   );
   useEffect(() => {
     if (!checkoutBinding || typeof window === 'undefined' || !window.location) return;
@@ -60,7 +64,7 @@ export default function PlusScreen() {
   const { offer, hasAccess, purchaseAvailable, failed, loading } = usePlusOffer(cadence);
   const features = useMentionPlusFeatures();
   const [paymentOpen, setPaymentOpen] = useState(false);
-  const developmentCheckout = isLocalCheckoutPreview();
+  const developmentCheckout = !!providerPreview && isLocalCheckoutPreview();
   const { user } = useAuth();
   const { activeSessionId } = useOxy();
   const scope = JSON.stringify([
@@ -318,12 +322,13 @@ export default function PlusScreen() {
             }),
           )}
       </ScreenScrollView>
-      {isLocalCheckoutPreview() &&
-        toElement(CheckoutPreviewBadge({ providerTest: developmentCheckout }))}
+      {developmentCheckout &&
+        providerPreview &&
+        toElement(providerPreview.CheckoutPreviewBadge({ providerTest: true }))}
       {paymentOpen &&
         (developmentCheckout ? (
-          preparation && preparation.scope === scope ? (
-            <PreparedPlusCheckout
+          providerPreview && preparation && preparation.scope === scope ? (
+            <providerPreview.PreparedPlusCheckout
               key={preparation.operationKey}
               review={preparation.review}
               configuration={configuration}

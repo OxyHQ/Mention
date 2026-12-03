@@ -228,12 +228,9 @@ describe('a channel’s operator rows', () => {
     // only thing standing between a typo here and that.
     expect(targets.length).toBeGreaterThanOrEqual(2); // vacuity floor: the regex still matches
     for (const segment of new Set(targets)) {
-      // A route migrated to Bloom is its `.bloom` file.
-      expect(
-        readdirSync(CHANNEL_ROUTE_DIR).filter(
-          (f) => f === `${segment}.tsx` || f === `${segment}.bloom`,
-        ),
-      ).toHaveLength(1);
+      // A route migrated to Bloom is its `.bloom` file, with the one-line `.tsx` shim Expo
+      // Router finds beside it; either way the route's `.tsx` exists.
+      expect(readdirSync(CHANNEL_ROUTE_DIR)).toContain(`${segment}.tsx`);
     }
   });
 

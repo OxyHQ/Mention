@@ -1,0 +1,180 @@
+import { describeContentLanguage } from "@/constants/contentLanguages"
+import { Textarea } from "@oxy.so/bloom/textarea"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { Text as RNText, Image, ScrollView, TouchableOpacity } from "react-native"
+
+/// Matches the backend cap on `content.media[].alt`.
+private let ALT_MAX_LENGTH = 2000
+
+private let scrollContentStyle = { paddingBottom: 24 }
+
+private let previewStyle = { aspectRatio: 16 / 9 }
+
+private let textareaStyle = { marginHorizontal: 16 }
+
+private let tabsContentStyle = { gap: 8, paddingHorizontal: 16, paddingBottom: 12 }
+
+// Resolved, ready-to-render preview URL for the image being described.
+// The languages this image's description can be written in, in tab order.
+// A single entry renders no selector — an image that only exists in one
+// language has nothing to switch between.
+// Which language the sheet opens on — the tab the author came from.
+// The description currently stored for a language ('' when none).
+// Every description the author edited, by language tag.
+
+/// Bottom-sheet alt-text editor (Bluesky-style).
+///
+/// When a post carries several author languages, the SAME image needs a
+/// description in each of them: a blind reader in Spanish is served the Spanish
+/// body, so they must get the Spanish alt too. The selector here writes into
+/// `variant.alt[mediaId]` for the shared image set — which is why the sheet edits
+/// every language at once and reports them together on Done.
+///
+/// An image that belongs to a language's OWN media set is passed a single tag:
+/// its description lives on the image itself, not in a per-language map.
+public struct AltTextSheet: View {
+  let imageUrl: String
+  let languageTags: [String]
+  let initialTag: String
+  let getAlt: (String) -> String
+  let onSave: ([String: String]) -> Unit
+  let onClose: () -> Unit
+  let theme = useTheme()
+
+  let tags = (languageTags.contains(initialTag) ? languageTags : [initialTag, ..languageTags])
+
+  @State private var activeTag = initialTag
+  @State private var values: [String: String] = {
+    var initial: [String: String] = [:]
+    for tag in tags { initial[tag] = getAlt(tag) }
+    initial
+  }()
+
+  let value = values[activeTag] ?? ""
+
+  func handleChange(_ next: String) { values = (values.setting(activeTag, next)) }
+
+  func handleSave() {
+    var trimmed: [String: String] = [:]
+    for (tag, alt) in values.entries { trimmed[tag] = alt.trimmed() }
+    onSave(trimmed)
+    onClose()
+  }
+
+  var body: some View {
+    VStack {
+      Header(String(localized: "compose.altText.heading", defaultValue: "Alt text"))
+      .titleAlign(.center)
+      .safeArea(false)
+      .toolbarLeading(
+        Button(Icon(.close))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress(onClose)
+          .label(String(localized: "common.close", defaultValue: "Close")),
+      )
+      .inPage()
+      ScrollView(
+        contentContainerStyle: scrollContentStyle,
+        keyboardShouldPersistTaps: "handled",
+        showsVerticalScrollIndicator: false,
+      ) {
+        RawText(
+          String(
+            localized: "compose.altText.help",
+            defaultValue: "Describe this image for people who are blind or have low vision, and to add context for everyone.",
+          ),
+        )
+        .padding(.horizontal, .lg)
+        .font(.sm)
+        .foregroundStyle(.muted)
+        .margin(.top, .md)
+        .margin(.bottom, .md)
+        .leading("18px")
+        if !imageUrl.isEmpty {
+          Card(
+            Image(
+              source: { uri: imageUrl },
+              className: "w-full",
+              style: previewStyle,
+              resizeMode: "cover",
+            ),
+          )
+          .style(.outline)
+          .elevation(.none)
+          .radius(.lg)
+          .margin(.horizontal, .lg)
+          .margin(.bottom, .md)
+        }
+        if tags.count > 1 {
+          ScrollView(
+            horizontal: true,
+            showsHorizontalScrollIndicator: false,
+            keyboardShouldPersistTaps: "handled",
+            contentContainerStyle: tabsContentStyle,
+          ) {
+            for tag in tags {
+              let isActive = tag == activeTag
+              let hasAlt = (values[tag] ?? "").trimmed().utf16.count > 0
+              TouchableOpacity(
+                onPress: { activeTag = tag },
+                activeOpacity: 0.75,
+                accessibilityRole: "tab",
+                accessibilityState: {
+                  selected: isActive,
+                }, // `bg-primary/10`, not `${theme.colors.primary}1A`. Bloom
+                // resolves ACCENT tokens to `rgb(0 98 157)` (the tonal engine
+                // derives them; only the STATUS_COLORS family stays hex), so
+                // appending hex alpha yields a malformed colour that
+                // react-native-web renders as the OPAQUE token — measured here
+                // at contrast 1.00, primary text on primary, the language name
+                // fully invisible.
+                className: "flex-row items-center gap-1.5 px-3 py-1.5 rounded-full border \(isActive ? "bg-primary/10" : "")",
+                style: { borderColor: isActive ? theme.colors.primary : theme.colors.border },
+              ) {
+                RNText(
+                  className: "text-[13px] font-semibold \(isActive ? "text-primary" : "")",
+                  style: isActive ? none : { color: theme.colors.textSecondary },
+                ) { describeContentLanguage(tag).nativeName }
+                if hasAlt {
+                  VStack().frame(width: "6", height: "6").background(.primary).corner(.infinite)
+                }
+              }
+              .id(tag)
+            }
+          }
+        }
+        Textarea(
+          accessibilityLabel: String(
+            localized: "compose.altText.heading",
+            defaultValue: "Alt text",
+          ),
+          placeholder: String(
+            localized: "compose.altText.placeholder",
+            defaultValue: "Describe this image…",
+          ),
+          value: value,
+          onChangeText: handleChange,
+          maxLength: ALT_MAX_LENGTH,
+          showCount: true,
+          rows: 5,
+          autoResize: true,
+          maxRows: 12,
+          autoFocus: true,
+          autoCapitalize: "sentences",
+          autoCorrect: true,
+          style: textareaStyle,
+        )
+      }
+      Button(Text(String(localized: "common.done", defaultValue: "Done")))
+      .size(.lg)
+      .onPress(handleSave)
+      .margin(.top, .sm)
+      .margin(.horizontal, .lg)
+    }
+    .padding(.bottom, .xxl)
+    .background(.background)
+    .flex("1")
+  }
+}

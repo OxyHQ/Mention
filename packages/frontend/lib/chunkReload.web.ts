@@ -116,6 +116,10 @@ export function recoverChunkError(error: unknown): void {
 export function registerChunkErrorRecovery(): void {
   if (registered) return;
   registered = true;
+  // The document's own guard (`scripts/web-chunk-guard.mjs`) covers the boot
+  // chunks, before this module can load; from here on a failed chunk is ours,
+  // so it stands down.
+  (window as Window & { __mentionChunkRecovery?: boolean }).__mentionChunkRecovery = true;
 
   // A stable prior load means any earlier recovery succeeded: drop an expired
   // stamp so a future deploy gets a fresh single-reload budget. A stamp still
