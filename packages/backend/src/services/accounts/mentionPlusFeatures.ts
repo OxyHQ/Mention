@@ -17,6 +17,13 @@ export function mentionPlusEnforced(): boolean {
 function verifiedSubject(req: RequestSafetyContext) {
   const accountId = req.user?.id;
   if (!accountId) return undefined;
+  if (req.mcp) {
+    if (req.mcp.activeUserId !== accountId) throw new ApiError(403, 'Account access denied');
+    const requesterAccountId = req.mcp.requesterAccountId;
+    return requesterAccountId && requesterAccountId !== accountId
+      ? { accountId, requesterAccountId }
+      : { accountId };
+  }
   const subject = declaredActingFor(req) ?? personActingFor(req, accountId);
   if (subject.accountId !== accountId) throw new ApiError(403, 'Account access denied');
   return subject;
