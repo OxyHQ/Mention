@@ -15,7 +15,7 @@
       "dockerfile": "packages/mcp/Dockerfile",
       "context": ".",
       "target": null,
-      "buildInputsSha256": "9286a93dbb3ac81d6a968aff081887eb956e9c511344a4ba9952abf7a9f700c0"
+      "buildInputsSha256": "86fdc75242f50f3801342e22981ccb52b6b5ea030c741a193b05bd4c3cd231c2"
     }
   ]
 }
