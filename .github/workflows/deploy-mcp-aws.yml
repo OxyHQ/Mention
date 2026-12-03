@@ -273,6 +273,13 @@ jobs:
           #
           # workload-scopes-bound: 2026-09-20
           TASK_SECRET_REMOVALS: OXY_SERVICE_API_KEY OXY_SERVICE_API_SECRET
+          # The service's environment is NODE_ENV and its secret. Each of these says
+          # what the code (packages/mcp/lib/config.ts) or the image (Dockerfile)
+          # already decides, or nothing reads it; the render derives from the LIVE
+          # definition, so they are named here to come off it. A process that can
+          # attest its ECS task role publishes its activity without
+          # OXY_ECOSYSTEM_ACTIVITY_ENABLED, as the backend's task does.
+          TASK_ENV_REMOVALS: MCP_PORT MENTION_API_URL MENTION_MCP_PUBLIC_URL MENTION_OAUTH_AS_URL OXY_ECOSYSTEM_ACTIVITY_ENABLED
           TASK_SECRET_OVERRIDES_JSON: >-
             {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention-mcp/MENTION_MCP_JWT_SECRET"}
         # Session stickiness must be declared in oxy-infra. The deploy role has

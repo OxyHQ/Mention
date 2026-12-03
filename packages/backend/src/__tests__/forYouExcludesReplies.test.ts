@@ -582,6 +582,7 @@ describe('reply policy — every registered source has a declared intent', () =>
     explore: 'roots-only',
     popular: 'roots-only', // also backs the `trending` PRESET
     videos: 'includes-replies', // documented: replies flow through for thread slicing
+    videoAffinity: 'includes-replies', // shares video eligibility and thread slicing
     media: 'includes-replies', // same; note legacy `buildMediaQuery` DOES exclude them
     popularVideos: 'includes-replies',
     popularMedia: 'includes-replies',

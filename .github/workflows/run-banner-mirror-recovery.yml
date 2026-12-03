@@ -17,9 +17,9 @@ name: Run banner mirror recovery
 # SAFETY, in the order it is enforced:
 #   1. Only from protected `main`, and only when `main` IS the recorded backend
 #      deployment (`deployed/backend` tag).
-#   2. Only a dispatcher listed in the repository variable
-#      `BANNER_MIRROR_RECOVERY_OPERATORS` (comma-separated logins), checked in a
-#      step that FAILS with the variable's name — before any credential.
+#   2. Only a dispatcher listed in
+#      the gate step's `OPERATORS` (comma-separated logins), checked in a
+#      step that FAILS saying so — before any credential.
 #   3. `expected_image_digest` must equal the live task's image and the image
 #      ECR tags with this source sha.
 #   4. dry_run=true is the default and writes nothing. A write needs
@@ -88,7 +88,8 @@ jobs:
     steps:
       - name: Authorize operator and inputs before credentials
         env:
-          OPERATORS: ${{ vars.BANNER_MIRROR_RECOVERY_OPERATORS }}
+          # Who may dispatch this: comma-separated GitHub logins, changed by review.
+          OPERATORS: NateIsern
           ACTOR: ${{ github.actor }}
           DRY_RUN: ${{ inputs.dry_run }}
           INCLUDE_EXISTING: ${{ inputs.include_existing }}
@@ -100,10 +101,10 @@ jobs:
           set -euo pipefail
           operators="${OPERATORS//[[:space:]]/}"
           if [[ -z "$operators" ]]; then
-            echo '::error::The repository variable BANNER_MIRROR_RECOVERY_OPERATORS is unset or empty, so this workflow authorizes nobody.'
+            echo '::error::OPERATORS is empty in run-banner-mirror-recovery.yml, so this workflow authorizes nobody.'
             exit 1
           fi
-          [[ ",$operators," == *",$ACTOR,"* ]] || { echo '::error::Dispatcher must be listed in BANNER_MIRROR_RECOVERY_OPERATORS'; exit 1; }
+          [[ ",$operators," == *",$ACTOR,"* ]] || { echo '::error::Dispatcher must be listed in this workflow's OPERATORS'; exit 1; }
           [[ "$EXPECTED_IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo '::error::expected_image_digest must be sha256:<64 hex>'; exit 1; }
           for flag in "$INCLUDE_EXISTING" "$RETRY_FAILED"; do
             [[ "$flag" == true || "$flag" == false ]] || exit 1

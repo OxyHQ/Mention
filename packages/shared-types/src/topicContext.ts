@@ -63,9 +63,8 @@ export interface TopicContextResponse {
 
 export interface TopicContextSourceAccount {
   platform: TopicSourceAccountPlatform;
+  /** The account's Mention profile handle, without `@`: `name`, or `name@domain`. */
   handle: string;
-  /** The account's own page, for readers when its posts cannot be shown here. */
-  url?: string;
 }
 
 /** What the screen behind a stat shows above its feed. */

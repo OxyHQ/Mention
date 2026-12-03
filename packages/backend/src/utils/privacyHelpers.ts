@@ -487,6 +487,11 @@ export interface ViewerGraphContext {
   followerIds: string[];
 }
 
+export interface ViewerRelationsContext {
+  viewerPrivacy: ViewerPrivacyContext;
+  viewerGraph: ViewerGraphContext;
+}
+
 /**
  * Resolve a viewer's block/restrict list AND follow graph in ONE round trip
  * pair, for a caller that hydrates posts without a feed request's context to
@@ -514,13 +519,7 @@ export interface ViewerGraphContext {
 export async function resolveViewerPrivacyAndGraph(
   viewerId: string | undefined,
   client: OxyClient | undefined,
-): Promise<
-  | {
-      viewerPrivacy: ViewerPrivacyContext;
-      viewerGraph: ViewerGraphContext;
-    }
-  | undefined
-> {
+): Promise<ViewerRelationsContext | undefined> {
   if (!viewerId) return undefined;
   if (!client) {
     throw new OxyPrivacyUnavailableError('blocked', { code: 'MISSING_PRIVACY_CLIENT' });

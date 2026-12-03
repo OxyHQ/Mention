@@ -141,7 +141,9 @@ export function createWebTelemetryRouter(): Router {
           : event.name === 'INP'
             ? 'web_vital_inp_ms'
             : 'web_vital_lcp_ms';
-      metrics.recordLatency(metricName, event.value, {
+      // These timings describe the browser. Preserve the distributions without
+      // emitting a server slow-operation warning for every slow browser sample.
+      metrics.observeValue(metricName, event.value, {
         route,
         rating: event.rating,
         navigation: event.navigation,

@@ -3,12 +3,10 @@
  * browser's back/forward cache.
  *
  * An open WebSocket makes a whole document ineligible for that cache in Chrome,
- * which reports the refusal as `SupportPending:WebSocket`. Mention holds one open
- * at all times — the authenticated posts socket and the public trends socket
- * share a single Socket.IO Manager, and therefore a single WebSocket — so every
- * Back or Forward that crosses a document boundary rebuilds the app from scratch:
- * white flash, splash, session restore, every screen refetched. The most common
- * boundary is simply whatever page the reader was on before this one.
+ * which reports the refusal as `SupportPending:WebSocket`. The authenticated
+ * posts socket and the public trends socket can share a Socket.IO Manager and
+ * WebSocket. Release both so Back or Forward can restore the page, session and
+ * screen data without rebuilding the app.
  *
  * `pagehide` is early enough to fix it. The browser dispatches it BEFORE deciding
  * whether the page is storable — measured in Chrome 150, which fires

@@ -1,6 +1,6 @@
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { catalogText } from '@/test-support/catalog';
 import { exampleDetail } from '@/test-support/topicContext';
@@ -28,7 +28,12 @@ jest.mock('react-i18next', () =>
   jest.requireActual('@/test-support/catalog').catalogTranslationMock(),
 );
 jest.mock('@/lib/navigation/router', () => ({
-  Link: ({ children }: { children: ReactNode }) => children,
+  // As the real `asChild` link does, hand the destination to what it wraps.
+  Link: ({ children, href }: { children: ReactElement; href: string }) =>
+    jest.requireActual('react').cloneElement(children, { href }),
+}));
+jest.mock('@/components/ProfileHoverCard', () => ({
+  ProfileHoverCard: ({ children }: { children: ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({
   Screen: ({ children }: { children: ReactNode }) => children,
@@ -92,8 +97,13 @@ describe('TopicStatScreen', () => {
 
     await shows(renderer, catalogText('topicContext.stat.noPosts'));
     expect(mockFeed).not.toHaveBeenCalled();
-    const account = renderer.root.findAllByProps({ href: 'https://example.org/x' })[0];
-    expect(account?.props.target).toBe('_blank');
+    // The account's Mention profile: not an email address, not its page on x.com.
+    const hrefs = renderer.root
+      .findAll((node) => typeof node.props.href === 'string')
+      .map((node) => node.props.href as string);
+    expect(hrefs).toContain('/@example-source@x.com');
+    expect(hrefs.filter((href) => /^mailto:|\/\/x\.com/.test(href))).toEqual([]);
+    expect(texts(renderer)).toContain('@example-source@x.com');
   });
 
   it('lists reports as title, source and date linking out, and nothing of their text', async () => {

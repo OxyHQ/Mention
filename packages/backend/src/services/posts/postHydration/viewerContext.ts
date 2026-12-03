@@ -71,6 +71,7 @@ export async function buildViewerContext(
   );
 
   const client = options?.oxyClient;
+  const viewerRelations = viewerId && !accessDb ? options?.loadViewerRelations?.() : undefined;
   // These reads share no inputs beyond the request. Await them together so
   // languages, author settings, privacy and graph latency do not add up.
   // Privacy rejection still rejects hydration before any post is emitted.
@@ -152,7 +153,7 @@ export async function buildViewerContext(
       // Feed path: the controller resolved both lists ONCE, up front — do NOT ask
       // Oxy again. See `viewerPrivacy` on `HydrationOptions`; this is the same
       // deduplication `viewerGraph` performs immediately below.
-      const threadedPrivacy = options?.viewerPrivacy;
+      const threadedPrivacy = (await viewerRelations)?.viewerPrivacy ?? options?.viewerPrivacy;
       const [blockedIds, restrictedIds] = threadedPrivacy
         ? [threadedPrivacy.blockedIds, threadedPrivacy.restrictedIds]
         : await Promise.all([
@@ -165,7 +166,7 @@ export async function buildViewerContext(
     })(),
     (async () => {
       if (!viewerId) return;
-      const threadedGraph = options?.viewerGraph;
+      const threadedGraph = (await viewerRelations)?.viewerGraph ?? options?.viewerGraph;
       if (threadedGraph) {
         // Feed path: the viewer graph was already resolved ONCE by
         // `loadViewerFeedContext` (in parallel with the rest of the context) and

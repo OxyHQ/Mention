@@ -2146,6 +2146,24 @@ export const useViewCountSelector = (postId: string | undefined): number | null 
 };
 
 /**
+ * The view count a cell draws for a post: the shared cache's row WHENEVER it
+ * exists, including when its count is null, and `fallback` (the number fetched
+ * with the cell's page) only when there is no row.
+ *
+ * The row is never the staler of the two (the entry was itself derived from it),
+ * and `??` would quietly resurrect an old number for a post whose count is
+ * genuinely absent. The choice lives here, in TS, because it turns on `null`
+ * versus `undefined`, which the Bloom views that call it read as one `none`.
+ */
+export const useLiveViewCount = (
+  postId: string | undefined,
+  fallback: number | null | undefined,
+): number | null | undefined => {
+  const cached = useViewCountSelector(postId);
+  return cached !== undefined ? cached : fallback;
+};
+
+/**
  * A feed's rows and state from SQLite. `enabled: false` (a feed this hook
  * instance does not serve) subscribes to nothing, so no write to the feed wakes
  * it.

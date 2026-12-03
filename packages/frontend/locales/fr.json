@@ -306,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Ouvrir le paiement"
     },
-    "planFree": "Gratuit",
-    "selectorLabel": "Choisissez une offre",
-    "freeSubtitle": "Tout ce qu’il faut pour rejoindre la conversation.",
     "freeBenefitSocial": "Publiez, suivez et discutez dans tout le fédivers",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Découvrir Oxy One",
@@ -365,7 +362,6 @@
     "viewPlan": "Voir Mention Plus",
     "benefitSchedule": "Programmer des publications",
     "benefitEdit": "Modifier des publications pendant 24 heures",
-    "freeBenefitEdit": "Modifier des publications pendant 30 minutes",
     "benefitVideo": "Importer des vidéos de 20 minutes maximum en 1080p",
     "benefitInsights": "Statistiques avancées sur les publications et leur audience"
   },

@@ -214,14 +214,19 @@ describe('a blocked host', () => {
     },
   );
 
-  it('reached by a redirect is purged with the URL that led there', async () => {
-    federation.unrequestedMedia = 'enforce';
-    h.lookupCacheRow.mockResolvedValue(undefined);
-    h.safeFetch.mockImplementation(async () => upstream(BLOCKED, 'image/jpeg', 'bytes'));
+  it.each(['/media/proxy', '/media/poster'])(
+    'reached by a redirect from %s is purged with the URL that led there',
+    async (path) => {
+      federation.unrequestedMedia = 'enforce';
+      h.lookupCacheRow.mockResolvedValue(undefined);
+      h.safeFetch.mockImplementation(async () => upstream(BLOCKED, 'video/mp4', 'bytes'));
 
-    expect((await request(app).get('/media/proxy').query({ url: REMOTE })).status).toBe(403);
-    expect(h.scheduleRefused).toHaveBeenCalledWith(REMOTE, BLOCKED);
-  });
+      const result = await request(app).get(path).query({ url: REMOTE });
+      expect(result.status).toBe(403);
+      expect(result.headers['cache-control']).toBe('private, no-store');
+      expect(h.scheduleRefused).toHaveBeenCalledWith(REMOTE, BLOCKED);
+    },
+  );
 });
 
 describe('the media cache’s own eviction', () => {

@@ -1,7 +1,7 @@
 import { memo, useCallback } from 'react';
 import type { ProfileMedia as ProfileMediaData } from '@/stores/appearanceStore';
 import { ProfileSong } from './ProfileSong.bloom';
-import { PodcastCard } from '@/components/Podcast/PodcastCard';
+import { PodcastCard } from '@/components/Podcast/PodcastCard.bloom';
 import { openProfileMediaPicker } from './openProfileMediaPicker';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -38,15 +38,15 @@ export const ProfileMedia = memo(function ProfileMedia({ media, isOwnProfile }: 
     return toElement(ProfileSong({ song: media, isOwnProfile, onEdit: openPicker }));
   }
 
-  return (
-    <PodcastCard
-      variant="full"
-      title={media.title}
-      author={media.author}
-      artworkUrl={media.artworkUrl}
-      showUrl={media.showUrl}
-      isOwnProfile={isOwnProfile}
-      onEdit={openPicker}
-    />
+  return toElement(
+    PodcastCard({
+      variant: 'full',
+      title: media.title,
+      author: media.author,
+      artworkUrl: media.artworkUrl,
+      showUrl: media.showUrl,
+      isOwnProfile,
+      onEdit: openPicker,
+    }),
   );
 });

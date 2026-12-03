@@ -1,4 +1,9 @@
-import { publicQueryKeys, viewerQueryKeys, viewerStorageKey } from '@/lib/viewerQueryKeys';
+import {
+  membershipKeys,
+  publicQueryKeys,
+  viewerQueryKeys,
+  viewerStorageKey,
+} from '@/lib/viewerQueryKeys';
 
 it('scopes Boost withdrawals to the payer and session', () => {
   const key = viewerQueryKeys.boostWithdrawals('viewer-a', 'session-a');
@@ -471,5 +476,14 @@ describe('publicQueryKeys.topicRelated', () => {
   it('is per topic and public, never viewer-scoped', () => {
     expect(publicQueryKeys.topicRelated('tech')).not.toEqual(publicQueryKeys.topicRelated('art'));
     expect(publicQueryKeys.topicRelated('tech')[0]).toBe(publicQueryKeys.all()[0]);
+  });
+});
+
+describe('membershipKeys.all', () => {
+  it('is the viewer-scoped root every membership key starts with', () => {
+    expect(membershipKeys.all('viewer-a')).toEqual(['viewer', 'viewer-a', 'memberships']);
+    expect(membershipKeys.mine('viewer-a').slice(0, 3)).toEqual(membershipKeys.all('viewer-a'));
+    expect(membershipKeys.all(null)).toEqual(membershipKeys.all(undefined));
+    expect(membershipKeys.all('viewer-a')).not.toEqual(membershipKeys.all('viewer-b'));
   });
 });

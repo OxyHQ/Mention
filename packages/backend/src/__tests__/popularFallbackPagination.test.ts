@@ -292,18 +292,15 @@ describe('the ScoreCursor keyset payload', () => {
  * same pool in the same order; `db/popularEngagementBands.test.ts` compares the
  * two modes row for row.
  */
-describe.each(['off', 'on'] as const)('FEED_ENGAGEMENT_RANKS=%s', (mode) => {
-  let previous: string | undefined;
+describe.each(['single query', 'side table'] as const)('engagement scan: %s', (mode) => {
   beforeAll(() => {
-    previous = process.env.FEED_ENGAGEMENT_RANKS;
-    process.env.FEED_ENGAGEMENT_RANKS = mode;
-    // 'on' proves the banded read for every popular lane, not only those production has on.
-    setEngagementRankTableLanesForTests(['popular', 'popularMedia', 'popularVideos']);
+    // 'side table' proves the banded read for every popular lane, not only those production has on.
+    setEngagementRankTableLanesForTests(
+      mode === 'side table' ? ['popular', 'popularMedia', 'popularVideos'] : [],
+    );
   });
   afterAll(() => {
     setEngagementRankTableLanesForTests(null);
-    if (previous === undefined) delete process.env.FEED_ENGAGEMENT_RANKS;
-    else process.env.FEED_ENGAGEMENT_RANKS = previous;
   });
 
   describe.each(SOURCES)('$name pagination', ({ source, content }) => {

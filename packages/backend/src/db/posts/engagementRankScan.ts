@@ -91,7 +91,6 @@ import {
   desc,
 } from 'drizzle-orm';
 import { type AnyPgColumn, unionAll } from 'drizzle-orm/pg-core';
-import { isEngagementRankTableReadEnabled } from '../../config';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { engagementRankSql, postEngagementRanks, posts } from '../schema/posts';
 import { readableInLanguagesSql } from '../../mtn/feed/feedLanguage';
@@ -105,8 +104,8 @@ export type EngagementRankLane =
   | 'topReplies';
 
 /**
- * The lanes that read `post_engagement_ranks` when `FEED_ENGAGEMENT_RANKS` is on.
- * Every other lane keeps the single query, whatever the flag says.
+ * The lanes that read `post_engagement_ranks` (launched with #2119). Every other
+ * lane keeps the single query until it is shown to be no slower.
  */
 export const ENGAGEMENT_RANK_TABLE_LANES: ReadonlySet<EngagementRankLane> =
   new Set<EngagementRankLane>(['popular', 'popularMedia']);
@@ -124,11 +123,9 @@ export function setEngagementRankTableLanesForTests(
   laneOverride = lanes === null ? null : new Set(lanes);
 }
 
-/** Whether `lane` reads the side table right now: the flag is on AND the lane is one it is on for. */
+/** Whether `lane` reads the side table right now. */
 export function readsEngagementRankTable(lane: EngagementRankLane): boolean {
-  return (
-    isEngagementRankTableReadEnabled() && (laneOverride ?? ENGAGEMENT_RANK_TABLE_LANES).has(lane)
-  );
+  return (laneOverride ?? ENGAGEMENT_RANK_TABLE_LANES).has(lane);
 }
 
 /** A position in the `(rank desc, created_at desc, id desc)` order. */

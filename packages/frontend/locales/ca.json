@@ -306,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Obre el pagament"
     },
-    "planFree": "Gratuït",
-    "selectorLabel": "Tria un pla",
-    "freeSubtitle": "Tot el que necessites per unir-te a la conversa.",
     "freeBenefitSocial": "Publica, segueix i conversa a tot el fedivers",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Descobreix Oxy One",
@@ -365,7 +362,6 @@
     "viewPlan": "Mostra Mention Plus",
     "benefitSchedule": "Programa publicacions",
     "benefitEdit": "Edita publicacions durant 24 hores",
-    "freeBenefitEdit": "Edita publicacions durant 30 minuts",
     "benefitVideo": "Puja vídeos de fins a 20 minuts i 1080p",
     "benefitInsights": "Estadístiques avançades de publicacions i audiència"
   },

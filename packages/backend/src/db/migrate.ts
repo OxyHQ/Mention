@@ -75,10 +75,9 @@ import { logger } from '../utils/logger';
 import { REQUIRED_EXTENSIONS } from './extensions';
 import { MIGRATIONS_FOLDER } from './migrationsFolder';
 
-/** Whether `DRY_RUN` asks for a report instead of an apply. */
+/** Whether `--dry-run` asks for a report instead of an apply. */
 function isDryRun(): boolean {
-  const value = (process.env.DRY_RUN ?? '').trim().toLowerCase();
-  return value === '1' || value === 'true' || value === 'yes';
+  return process.argv.slice(2).includes('--dry-run');
 }
 
 async function main(): Promise<void> {

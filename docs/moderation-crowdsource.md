@@ -2,9 +2,9 @@
 
 Deep detail behind the rules in `AGENTS.md` § Moderation (CrowdSource).
 Reports leave Mention durably, CrowdSource decides them with a randomly
-drawn jury, and decisions come back signed. CrowdSource owns cases, reviews
-and decisions; Oxy Trust owns reputation; Mention owns only its own
-enforcement actions and never computes reputation or calls Oxy Trust.
+drawn jury, and decisions come back signed. CrowdSource owns cases, reviews,
+decisions and [reputation](#reputation); Mention owns only its own enforcement
+actions and never computes reputation.
 
 Code: `packages/backend/src/services/moderation/` plus three models
 (`ModerationOutbox`, `ModerationEvent`, `ModerationEnforcement`) and one
@@ -179,6 +179,43 @@ its first delivery attempt under this code, from durable state
 failure, a receipt, or an outbox attempt beyond the current one was attempted
 before evidence existed and stays on version `1` (the old envelope, field for
 field); every other report is `2`. Never decided from deploy time.
+
+## Reputation
+
+CrowdSource is the one reputation backend, reached only through
+`client.reputation` in `@crowdsource.you/core`. An application says which action
+happened and shows evidence, never points. It is off there (no
+`reputation_settings` row), so every write and every balance read answers `503`.
+Oxy Trust is still the live store, and Mention has never written to it directly.
+
+**Sent: the identity binding.** `packages/backend/src/middleware/reputationIdentityBinding.ts` calls
+`bindIdentity` for a signed-in person on the authenticated API, with their own
+verified bearer. No deduction can follow from an action older than that proof.
+Nothing is stored: a binding is sent again on a later request after a day, and a
+`429`, `503` or outage pauses all of them for five minutes.
+
+**Not sent yet:**
+
+- `endorsement_received`. Mention sends list and starter-pack membership to Oxy
+  (`EndorsementSignalService`), and Oxy decides eligibility and pays it in Oxy
+  Trust. Reporting it from here as well would pay twice after the cutover: Oxy
+  keys the award `endorsement:<sha256>`, which the SDK's `sourceEventId` cannot
+  carry (no `:`), and its rows name no actor, so CrowdSource's once-per-endorser
+  limit does not see them. It moves when Oxy stops awarding it and CrowdSource
+  can match those rows.
+- `content_published`, `content_commented`, `content_shared`,
+  `report_confirmed`, `report_bad_faith` and `content_breach_*`. They exist only
+  in catalog v5, which has no effective date; the catalog in force refuses them.
+  A deduction also needs a final 3-of-5 decision from at least five jurors.
+
+**Still read from Oxy** until scoring is active:
+
+| Read                                                                              | Used for                           |
+| --------------------------------------------------------------------------------- | ---------------------------------- |
+| `trustScore` in `services/accounts/goldReputationCheck.ts`                        | The Plus gold check                |
+| `reputationTotal` in `services/accounts/publicReputationTotal.ts`                 | The profile's reputation figure    |
+| `trustScore`, `reputationTier` in `services/posts/postHydration/userSummaries.ts` | Badges beside names; feed ranking  |
+| `oxyServices.reputation.rules()` in `components/Trust/TrustInfoDialog.tsx`        | The "what earns reputation" dialog |
 
 ## Known gaps (deliberate, not oversights)
 

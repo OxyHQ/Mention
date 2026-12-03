@@ -7,7 +7,7 @@ vi.mock('../../services/moderation/crowdSourceClient', () => ({
   getCrowdSourceClient: () => ({ communityNotes: { shown: async () => [] } }),
 }));
 /**
- * Oxy call budget for one `GET /search` request — the RECORDED BASELINE.
+ * Oxy call budget for one `GET /search` request.
  *
  * Search is fired from a search box as the viewer types, and every Oxy call on
  * its path is a network round trip to another service. Nothing in this
@@ -18,30 +18,9 @@ vi.mock('../../services/moderation/crowdSourceClient', () => ({
  *
  * ## What the numbers here are, and what they are not
  *
- * Four graph reads per request, each exactly once. They are NOT waste:
- * `buildViewerContext` needs the viewer's blocked, restricted, following and
- * follower sets to filter results correctly, and it resolves each one time.
- *
- * The duplication is ACROSS requests, not within one. The search screen's "All"
- * tab issues `/search` and `/posts/saved` as separate HTTP requests, and each
- * pays these four for the same answers — which no amount of threading inside
- * one handler can fix. Only one combined server-side endpoint, resolving the
- * viewer context once and handing it to every lane, collapses that; when it
- * lands, the per-request numbers below should stay the same while the
- * per-SEARCH total halves.
- *
- * Threading `viewerGraph`/`viewerPrivacy` into search's hydration was tried
- * first and reverted, because measuring it here showed the counts IDENTICAL
- * before and after: hydration already resolved each one once, so moving the
- * resolution into the handler moved it without removing it. That is the reason
- * this file exists at all rather than the change it was written to justify.
- *
- * A related finding worth knowing before touching `searchPosts.test.ts`: its
- * case named "does not pay for the follow-graph lookup when no rule needs it"
- * mocks `PostHydrationService` wholesale, so it cannot see hydration's own
- * follow-graph reads. It pins that the MUTE-WORD path adds no second call — a
- * narrower guarantee than the name suggests, and search has always paid for the
- * graph on every request regardless.
+ * A non-empty search needs the viewer's blocked, restricted, following and
+ * follower sets. The route shares one resolution with every hydration batch,
+ * including the following list an `exclude-following` mute rule needs.
  *
  * ## Why a spy on the client, and not the metrics registry
  *
@@ -64,6 +43,7 @@ import { eq } from 'drizzle-orm';
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { muteWords } from '../../db/schema/engagement';
+import type { CacheComputeRequest } from '../../utils/cache';
 import { clearFederationScope, federationScope, seedPost } from '../helpers/federationFixtures';
 
 const scope = federationScope('search-oxy-call-budget');
@@ -74,7 +54,7 @@ const calls = {
   // value directly, and a wrapped shape throws — which the fail-closed contract
   // turns into a 500 rather than an empty list, so the mock's shape is itself
   // load-bearing here.
-  getUserFollowing: vi.fn(async () => []),
+  getUserFollowing: vi.fn(async (): Promise<unknown> => []),
   getUserFollowers: vi.fn(async () => []),
   getBlockedUsers: vi.fn(async () => []),
   getRestrictedUsers: vi.fn(async () => []),
@@ -102,7 +82,10 @@ const oxyClient = {
   getClarityDocuments: calls.getClarityDocuments,
 };
 
-const { languagesStore } = vi.hoisted(() => ({ languagesStore: new Map<string, unknown>() }));
+const { languagesStore, relationBatches } = vi.hoisted(() => ({
+  languagesStore: new Map<string, unknown>(),
+  relationBatches: vi.fn(),
+}));
 
 // Only the viewer-languages cache gets a store (the suite has no Redis), so a
 // warm request is observable; every other cache stays a miss, as the graph
@@ -112,10 +95,18 @@ vi.mock('../../utils/cache', async (importOriginal) => {
   const { createMemoryCache } = await import('../helpers/memoryCache');
   return {
     ...actual,
-    createCache: (config: Parameters<typeof actual.createCache>[0]) =>
-      config.name === 'ViewerLanguagesCache'
-        ? createMemoryCache(languagesStore)
-        : actual.createCache(config),
+    createCache: (config: Parameters<typeof actual.createCache>[0]) => {
+      if (config.name === 'ViewerLanguagesCache') return createMemoryCache(languagesStore);
+      const cache = actual.createCache(config);
+      if (config.name !== 'viewerRelationsCache') return cache;
+      return {
+        ...cache,
+        getOrComputeEach<T>(requests: readonly CacheComputeRequest<T>[]) {
+          relationBatches(requests.map((request) => request.key));
+          return cache.getOrComputeEach(requests);
+        },
+      };
+    },
   };
 });
 
@@ -155,6 +146,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   for (const spy of Object.values(calls)) spy.mockClear();
+  relationBatches.mockClear();
   languagesStore.clear();
 });
 
@@ -178,42 +170,95 @@ describe('GET /search Oxy call budget', () => {
     expect(calls.getRestrictedUsers).toHaveBeenCalledTimes(1);
   });
 
-  it('asks for the following list TWICE when an exclude-following mute rule exists', async () => {
-    // A recorded inefficiency, not an endorsement.
-    //
-    // An `exclude-following` muted word needs to know who the viewer follows,
-    // so `loadFollowedAuthorIds` asks Oxy for the following list — on a request
-    // where `buildViewerContext` has already resolved exactly that. Two reads,
-    // one answer. It is uncommon (most viewers have no such rule) and it is
-    // pure waste when it happens.
-    //
-    // Pinned at 2 rather than "fixed" here because the fix requires the handler
-    // to own the viewer-context resolution so it can hand the list in, and that
-    // is the combined-endpoint change. When that lands, this expectation
-    // becomes 1 — and this test is what will require someone to notice.
+  it('shares the following read with mute filtering across hydration batches', async () => {
+    const followedAuthor = scope.user('followed');
+    calls.getUserFollowing.mockResolvedValueOnce([{ id: followedAuthor }]);
     await getDb()
       .insert(muteWords)
       .values({
         userId: VIEWER,
-        value: 'gardening',
+        value: 'spoiler',
         targets: ['content'],
         actorTarget: 'exclude-following',
       });
 
     try {
-      await seedPost(scope, {
-        oxyUserId: scope.user('author2'),
+      const visible = await seedPost(scope, {
+        oxyUserId: followedAuthor,
+        createdAt: new Date('2026-01-01'),
         content: {
-          variants: [{ source: 'author', tag: 'en', text: 'another budget probe about gardening' }],
+          variants: [{ source: 'author', tag: 'en', text: 'a fuchsias spoiler' }],
         },
       });
+      // These two rows fill the first candidate window for limit=1. The
+      // muted-word filter rejects both and must hydrate the older row next.
+      for (const createdAt of [new Date('2026-01-02'), new Date('2026-01-03')]) {
+        await seedPost(scope, {
+          oxyUserId: scope.user('stranger'),
+          createdAt,
+          content: {
+            variants: [{ source: 'author', tag: 'en', text: 'another fuchsias spoiler' }],
+          },
+        });
+      }
 
-      await request(app).get('/search').query({ query: 'gardening', type: 'posts' }).expect(200);
+      const response = await request(app)
+        .get('/search')
+        .query({ query: 'fuchsias', type: 'posts', limit: 1 })
+        .expect(200);
+      expect(response.body.posts.map((post: { id: string }) => post.id)).toEqual([visible.id]);
 
-      expect(calls.getUserFollowing).toHaveBeenCalledTimes(2);
+      expect({
+        following: calls.getUserFollowing.mock.calls.length,
+        followers: calls.getUserFollowers.mock.calls.length,
+        blocked: calls.getBlockedUsers.mock.calls.length,
+        restricted: calls.getRestrictedUsers.mock.calls.length,
+      }).toEqual({ following: 1, followers: 1, blocked: 1, restricted: 1 });
+      expect(relationBatches).toHaveBeenCalledTimes(1);
+      expect(relationBatches.mock.calls[0]?.[0]).toHaveLength(4);
     } finally {
       await getDb().delete(muteWords).where(eq(muteWords.userId, VIEWER));
     }
+  });
+
+  it('does not resolve the viewer relations for an empty search with a mute rule', async () => {
+    await getDb()
+      .insert(muteWords)
+      .values({
+        userId: VIEWER,
+        value: 'spoiler',
+        targets: ['content'],
+        actorTarget: 'exclude-following',
+      });
+    try {
+      const response = await request(app)
+        .get('/search')
+        .query({ query: 'vioxylemperfprobe', type: 'posts' })
+        .expect(200);
+      expect(response.body.posts).toEqual([]);
+      expect(calls.getUserFollowing).not.toHaveBeenCalled();
+      expect(calls.getUserFollowers).not.toHaveBeenCalled();
+      expect(calls.getBlockedUsers).not.toHaveBeenCalled();
+      expect(calls.getRestrictedUsers).not.toHaveBeenCalled();
+      expect(relationBatches).not.toHaveBeenCalled();
+    } finally {
+      await getDb().delete(muteWords).where(eq(muteWords.userId, VIEWER));
+    }
+  });
+
+  it('fails closed when the shared lookup cannot read the block list', async () => {
+    calls.getBlockedUsers.mockRejectedValueOnce(new Error('Privacy service unavailable'));
+    await seedPost(scope, {
+      oxyUserId: scope.user('privacy-check-author'),
+      content: { variants: [{ source: 'author', tag: 'en', text: 'a probe about silphiums' }] },
+    });
+
+    const response = await request(app)
+      .get('/search')
+      .query({ query: 'silphiums', type: 'posts' })
+      .expect(503);
+    expect(response.body.error.code).toBe('PRIVACY_CONTEXT_UNAVAILABLE');
+    expect(response.body.posts).toBeUndefined();
   });
 
   it("reads the viewer's languages once, then serves a warm viewer with no Oxy call", async () => {
