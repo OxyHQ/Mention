@@ -487,7 +487,7 @@ test('Watch retries a failed MP4 on request and plays its frames', async ({ page
   expect(failedRequests).toBeGreaterThan(0);
 
   failMedia = false;
-  await error.getByRole('button', { name: 'Retry' }).click();
+  await error.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(error).toHaveCount(0);
   const video = await observeFrames(page);
   await expect
