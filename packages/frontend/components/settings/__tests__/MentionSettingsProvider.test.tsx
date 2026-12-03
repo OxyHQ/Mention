@@ -35,7 +35,9 @@ jest.mock('react', () => {
   return {
     ...R,
     lazy: () => (props: object) =>
-      R.createElement(jest.requireActual('../MentionSettingsModal').default, props),
+      jest
+        .requireActual('@oxy.so/bloom-language/core')
+        .toElement(jest.requireActual('../MentionSettingsModal.bloom').MentionSettingsModal(props)),
   };
 });
 jest.mock('react-i18next', () => ({

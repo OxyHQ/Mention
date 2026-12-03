@@ -242,7 +242,7 @@ describe('one hydration reads user_settings once', () => {
 });
 
 describe('the statement budget for one cold hydration', () => {
-  it('costs six round trips for one post, and the same for twenty', async () => {
+  it('costs seven round trips for one post, and the same for twenty', async () => {
     /**
      * The budget, and what each entry is. Change a number here only together
      * with the read that moved it.
@@ -259,6 +259,9 @@ describe('the statement budget for one cold hydration', () => {
      *                             Mastodon") and an imported post's CW label,
      *                             by primary key over the batch. Native posts
      *                             only: a page of federated posts skips it.
+     *  `post_boost_ads`       1 — which posts of the batch a Boost is funding,
+     *                             and the money behind them: the paid
+     *                             disclosure every reader must get.
      *
      * Each read covers the whole batch, which is why twenty posts cost what
      * one does.
@@ -270,6 +273,7 @@ describe('the statement budget for one cold hydration', () => {
       ['post_recent_repliers', 1],
       ['starter_pack_members', 1],
       ['post_imports', 1],
+      ['post_boost_ads', 1],
     ]);
 
     const one = await seedPost(scope, { oxyUserId: AUTHOR_ID });
@@ -367,7 +371,8 @@ describe('the statement budget for an anonymous feed cache hit', () => {
     expect(statements.get('posts')).toBe(1);
     expect(statements.get('post_recent_repliers')).toBeUndefined();
     expect(statements.get('federated_actors')).toBe(1);
-    // posts, the child tables (one statement), user_settings, safety, federated_actors.
-    expect([...statements.values()].reduce((sum, count) => sum + count, 0)).toBe(5);
+    // posts, the child tables (one statement), user_settings, safety, federated_actors,
+    // and post_boost_ads: a Boost bought since the page was kept must be disclosed.
+    expect([...statements.values()].reduce((sum, count) => sum + count, 0)).toBe(6);
   });
 });

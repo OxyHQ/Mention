@@ -1,4 +1,3 @@
-import { FollowingAvatars } from "./FollowingAvatars"
 import { type VideoFeedTab } from "@/hooks/useVideoFeed"
 import { PressableScale } from "@oxy.so/bloom/pressable-scale"
 import { createTokenStyles } from "@oxy.so/bloom/theme"

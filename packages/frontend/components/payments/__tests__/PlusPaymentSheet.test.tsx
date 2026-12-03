@@ -4,7 +4,10 @@ import { Linking, Platform } from 'react-native';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
 import type { PeableSheetCheckout, SheetCheckoutDetails } from '@peable.to/sdk/checkout/ui';
 import { PlusPaymentSheet } from '../PlusPaymentSheet';
+import { Link } from '@/lib/navigation/router';
 import type { PlusOffer } from '@/lib/payments/plusCheckout';
+import mockEnglish from '@/locales/en.json';
+import mockSpanish from '@/locales/es.json';
 
 let mockProps: ComponentProps<typeof PeableSheetCheckout> | undefined;
 let mockMounts = 0;
@@ -29,6 +32,7 @@ let mockSession = 'session-a';
 let mockPrivate = true;
 let mockIncluded = false;
 let mockAvailable = true;
+let mockLanguage: 'en' | 'es' = 'en';
 const offer: PlusOffer = {
   productId: 'mention',
   offerId: 'mention_plus_monthly',
@@ -158,7 +162,17 @@ jest.mock('expo-web-browser', () => ({
   dismissBrowser: () => mockDismiss(),
 }));
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
+  useTranslation: () => ({
+    t: (key: string, values?: { terms: string }) => {
+      const { payment } = (mockLanguage === 'es' ? mockSpanish : mockEnglish).plus;
+      if (key === 'plus.payment.termsLink') return payment.termsLink;
+      if (key === 'plus.payment.immediateStart') {
+        return payment.immediateStart.replace('{{terms}}', values?.terms ?? '');
+      }
+      return key;
+    },
+    i18n: { language: mockLanguage },
+  }),
 }));
 
 const details: SheetCheckoutDetails = {
@@ -214,6 +228,7 @@ beforeEach(() => {
   mockPrivate = true;
   mockIncluded = false;
   mockAvailable = true;
+  mockLanguage = 'en';
   mockOffer = offer;
   mockBinding = binding;
   mockAccess.mockResolvedValue({
@@ -253,12 +268,49 @@ it('opens the canonical item and subscription review immediately without creatin
   });
   expect(preparation().canContinue).toBe(false);
   expect(renderer.root.findByType(Checkbox).props.checked).toBe(false);
+  expect(renderer.root.findAllByType(Link).map((link) => link.props.href)).toEqual([
+    'https://oxy.so/transparency/legal/terms/#section-12',
+    'https://oxy.so/transparency/legal/terms/#section-26',
+  ]);
   await expect(prepare()).rejects.toThrow('plus.payment.failed');
   expect(renderer.root.findAllByType('button')).toHaveLength(0);
   expect(mockAccess).not.toHaveBeenCalled();
   expect(mockCheckout).not.toHaveBeenCalled();
   expect(mockKey).not.toHaveBeenCalled();
 });
+it.each([
+  [
+    'en',
+    'Terms',
+    'I accept the Terms and want to start now; if I withdraw within 14 days I get back the unused part.',
+  ],
+  [
+    'es',
+    'Términos',
+    'Acepto los Términos y quiero empezar ya; si desisto en 14 días me devuelven la parte no usada.',
+  ],
+] as const)(
+  'renders the approved %s copy and a clickable inline Terms link',
+  async (language, word, copy) => {
+    mockLanguage = language;
+    await mount();
+    const checkbox = renderer.root.findByType(Checkbox);
+    const [termsLink] = renderer.root.findAllByType(Link);
+    const [beforeTerms, , afterTerms] = termsLink.parent?.props.children ?? [];
+
+    expect(checkbox.props.accessibilityLabel).toBe(copy);
+    expect(checkbox.findAllByType(Link)).toHaveLength(0);
+    expect(termsLink.props.children).toBe(word);
+    expect(`${beforeTerms}${word}${afterTerms}`).toBe(copy);
+    expect(termsLink.props.target).toBe('_blank');
+    expect(
+      termsLink.findAllByProps({ href: termsLink.props.href }).map((node) => ({
+        role: node.props.role ?? node.props.accessibilityRole,
+        interactive: typeof (node.props.onClick ?? node.props.onPress) === 'function',
+      })),
+    ).toContainEqual({ role: 'link', interactive: true });
+  },
+);
 it('hands the authoritative session to the same mounted SDK only after Continue', async () => {
   await mount();
   await acceptImmediateStart();
@@ -439,6 +491,10 @@ it('keeps signed-out review in the same SDK and makes sign-in an explicit prereq
   await mount();
   expect(preparation().canContinue).toBe(false);
   expect(preparation().renderAdditionalDetails).toBeDefined();
+  expect(renderer.root.findByType(Checkbox).props).toMatchObject({
+    checked: false,
+    disabled: true,
+  });
   await expect(prepare()).rejects.toThrow('plus.payment.signInRequired');
   expect(mockCheckout).not.toHaveBeenCalled();
 });

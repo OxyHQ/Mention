@@ -47,6 +47,7 @@ import { WEB_BASE_URL } from '@/config';
 import { logger } from '@oxy.so/core/logger';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 
 type FeedTab = 'recent' | 'profiles' | 'topics' | 'reviews';
 
@@ -716,7 +717,12 @@ function CustomFeedTimelineScreen() {
 
   const listHeader = useMemo(() => {
     if (!feed) return null;
-    return <View>{tabBar}</View>;
+    return (
+      <View>
+        <TopicContextNotices surface="feed" query={feed.title} className="px-4" />
+        {tabBar}
+      </View>
+    );
   }, [feed, tabBar]);
 
   // A missing route param can never resolve to a feed — surface it as the same

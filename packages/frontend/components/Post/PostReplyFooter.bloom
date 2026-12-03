@@ -1,0 +1,33 @@
+import { PostReplyNavigationContext } from "./PostReplyNavigationContext"
+import { ReplyComposerFocusContext } from "./ReplyComposerFocusContext"
+import { useAppShellPanel } from "@oxy.so/bloom/app-shell"
+import { useScreen } from "@oxy.so/bloom/screen"
+import { TabPagerBottomBar } from "@oxy.so/bloom/tab-pager"
+import { useContext } from "react"
+
+/// One editor remains mounted while Bloom coordinates its navigation and scroll motion.
+public struct PostReplyFooter: View {
+  var children: View? = none
+  @State private var focused = false
+  let focus = ({ focused: focused, setFocused: { next in focused = next } })
+  let ownsMainNavigation = useContext(PostReplyNavigationContext)
+  let panel = useAppShellPanel()
+  let { collapseProgress } = useScreen()
+
+  var body: some View {
+    ReplyComposerFocusContext
+    .Provider(value: focus) {
+      TabPagerBottomBar(
+        action: children,
+        actionBehavior: "dock",
+        horizontalInset: 8,
+        navigationVisibility: ownsMainNavigation &&
+          panel.id == "main" &&
+          !focused ? "compact" : "never",
+        routeBehavior: "contextual",
+        minimizeProgress: collapseProgress,
+        testID: "post-reply-navigation",
+      )
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import type { BoostCheckoutContext } from '../../services/monetization/promotion/checkoutGateway';
 /**
  * Paid Boost storage, including historical tables retained during rollout.
  * See `docs/boost.md` for current delivery and transparency accounting.
@@ -52,7 +53,7 @@ export const postPromotions = pgTable(
     /** Set when payment confirms. */
     startsAt: timestamptz(),
     endsAt: timestamptz(),
-    /** Peable's reference for the paid invoice. Set when payment confirms. */
+    /** Unique reference for the verified settlement. */
     paymentRef: text(),
     createdAt: createdAt(),
     updatedAt: timestamptz().notNull().defaultNow(),
@@ -146,9 +147,8 @@ export const BOOST_CONTRIBUTION_STATUSES = ['pending_payment', 'paid', 'canceled
 export type BoostContributionStatus = (typeof BOOST_CONTRIBUTION_STATUSES)[number];
 
 /**
- * One person's payment into a post's pot. Created `pending_payment` and moved to
- * `paid` only when the payment integration confirms an invoice; there is no
- * refund state because a contribution is never refunded.
+ * One person's top-up into a post's pot. Paid status requires a verified
+ * credit and payment settlement. Withdrawal state lives on the delivery record.
  */
 export const postBoostContributions = pgTable(
   'post_boost_contributions',
@@ -162,14 +162,15 @@ export const postBoostContributions = pgTable(
     amountMinor: integer(),
     currency: text(),
     political: boolean(),
-    /** Durable idempotency key before asking Oxy to start the checkout. */
+    /** Durable idempotency key shared by both funding legs. */
     checkoutKey: text(),
     consentAt: timestamptz(),
     immediateStartAcknowledged: boolean(),
     termsVersion: text(),
     operationKey: text(),
+    checkoutContext: jsonb().$type<BoostCheckoutContext>(),
     status: text({ enum: BOOST_CONTRIBUTION_STATUSES }).notNull().default('pending_payment'),
-    /** Peable's reference for the paid invoice. Set when payment confirms. */
+    /** Unique reference for the verified settlement. */
     paymentRef: text(),
     createdAt: createdAt(),
     updatedAt: timestamptz().notNull().defaultNow(),
@@ -250,7 +251,7 @@ export const postBoostAds = pgTable(
     withdrawalDeadline: timestamptz(),
     withdrawalRequestedAt: timestamptz(),
     withdrawalAmountMicros: integer(),
-    withdrawalState: text({ enum: ['pending', 'refunded', 'manual_review'] }),
+    withdrawalState: text({ enum: ['requested', 'pending', 'refunded', 'manual_review'] }),
     withdrawalId: text(),
     impressions: integer().notNull().default(0),
     reach: integer().notNull().default(0),

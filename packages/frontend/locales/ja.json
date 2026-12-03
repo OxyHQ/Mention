@@ -276,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "MentionにPlusを今すぐ開始するよう求めます。14日以内に契約を撤回した場合は利用済みの日数分を支払い、その期間内にサービスが完全に提供された場合は撤回権を失うことを理解しています。",
+      "annexD": "付属書D（Oxy One）",
+      "termsLink": "利用規約",
+      "immediateStart": "{{terms}}に同意し、今すぐ利用を開始することを希望します。14日以内に契約を撤回した場合、未使用分の返金を受けます。",
       "taxInclusiveSuffix": {
         "month": "／月（税込）",
         "year": "／年（税込）"
@@ -365,8 +367,7 @@
     "benefitEdit": "投稿を作成から24時間以内に編集",
     "freeBenefitEdit": "投稿を作成から30分以内に編集",
     "benefitVideo": "最長20分、最大1080pの動画をアップロード",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "投稿とオーディエンスの詳細な分析"
   },
   "compose": {
     "hashtagSuggestions": "ハッシュタグの候補",
@@ -3781,6 +3782,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "投稿の情報",
+    "boosted": "この投稿には Boost があります。",
+    "paidBy": "Boost の支払者: {{payer}}",
+    "donation": "この投稿の作成者は、この Boost の料金を支払っていません。",
+    "whyRanking": "Boost は、「おすすめ」の順位付けで投稿の比重を高めるために支払われるお金です。この投稿が表示されている理由かもしれません。もともとおすすめできる投稿であることが条件で、比重は残高と配信ペースによって決まります。",
+    "whyTargeting": "Boost は、個人に合わせたターゲティングや機微なデータを使用しません。追加の比重は、年齢が確認された成人にのみ適用されます。",
+    "whyOptOut": "Boost のあるおすすめは、プライバシー設定で非表示にできます。",
+    "privacySettings": "プライバシー設定",
+    "transparency": "Boost の透明性記録"
+  },
+  "topicContext": {
+    "label": "Mentionからの背景情報",
+    "asOf": "{{date}}時点",
+    "stat": {
+      "source": "出典",
+      "accounts": "情報源の公式アカウント",
+      "posts": "情報源アカウントの投稿",
+      "noPosts": "情報源アカウントの投稿はまだここでは利用できません。",
+      "reports": "最新のレポート",
+      "reportsEmpty": "現在表示できるレポートはありません。",
+      "reportsError": "現在レポートを読み込めませんでした。",
+      "unavailable": "この情報は利用できません。"
+    }
   }
 }

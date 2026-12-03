@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { environment } from '@oxy.so/bloom-data';
+import { PRODUCT_ACCESS_CHANGED_EVENT } from '@oxy.so/contracts/client';
 import { useOxyEvent } from '@oxy.so/services/ui/client';
-import { PRODUCT_ACCESS_CHANGED_EVENT } from '@/lib/payments/productAccessSignal';
 
 /**
  * Re-reads a checkout's authoritative outcome from Oxy, and never on a timer.

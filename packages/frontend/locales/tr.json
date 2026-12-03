@@ -276,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Mention’dan Plus’ı şimdi başlatmasını istiyorum. 14 gün içinde cayarsam hizmeti kullandığım günler için ödeme yapacağımı ve hizmet bu süre içinde tamamen sunulursa cayma hakkımı kaybedeceğimi anlıyorum.",
+      "annexD": "Ek D (Oxy One)",
+      "termsLink": "Koşulları",
+      "immediateStart": "{{terms}} kabul ediyorum ve hemen başlamak istiyorum; 14 gün içinde cayarsam kullanılmayan kısmın bedelini geri alırım.",
       "taxInclusiveSuffix": {
         "month": "/ ay, vergiler dahil",
         "year": "/ yıl, vergiler dahil"
@@ -365,8 +367,7 @@
     "benefitEdit": "Gönderileri 24 saat içinde düzenle",
     "freeBenefitEdit": "Gönderileri 30 dakika içinde düzenle",
     "benefitVideo": "20 dakikaya ve 1080p’ye kadar video yükle",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Gönderiler ve kitle için gelişmiş istatistikler"
   },
   "compose": {
     "hashtagSuggestions": "Etiket önerileri",
@@ -3781,6 +3782,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Gönderi bilgisi",
+    "boosted": "Bu gönderide Boost var.",
+    "paidBy": "Boost ödemesini yapan: {{payer}}",
+    "donation": "Bu gönderinin yazarı bu Boost için ödeme yapmadı.",
+    "whyRanking": "Boost, bir gönderiye Sizin İçin sıralı önerilerinde daha fazla ağırlık vermek için ödenen paradır; onu görmenizin nedeni bu olabilir. Gönderinin zaten önerilebilir olması gerekiyordu; ağırlık kalan paraya ve dağıtım hızına bağlıdır.",
+    "whyTargeting": "Boost kişisel hedefleme veya hassas veri kullanmaz. Ek ağırlığı yalnızca yaşı doğrulanmış yetişkinler için geçerlidir.",
+    "whyOptOut": "Boost bulunan önerileri gizlilik ayarlarından gizleyebilirsiniz.",
+    "privacySettings": "Gizlilik ayarları",
+    "transparency": "Boost şeffaflık kayıtları"
+  },
+  "topicContext": {
+    "label": "Mention'dan bağlam",
+    "asOf": "{{date}} itibarıyla",
+    "stat": {
+      "source": "Kaynak",
+      "accounts": "Kaynakların resmî hesapları",
+      "posts": "Kaynak hesapların gönderileri",
+      "noPosts": "Kaynak hesapların gönderileri henüz burada mevcut değil.",
+      "reports": "Son raporlar",
+      "reportsEmpty": "Şu anda gösterilecek rapor yok.",
+      "reportsError": "Raporlar şu anda yüklenemedi.",
+      "unavailable": "Bu bilgi mevcut değil."
+    }
   }
 }

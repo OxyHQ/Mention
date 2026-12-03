@@ -8,6 +8,10 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionFeedSession"]),
+    // `MentionFeedSession`: the feeds' session state (`FeedSessionStore.shared`: each native feed's
+    // last offset and the viewer's local-post revision), pure Bloom for the web and Android;
+    // `stores/feedScrollStore.ts` is its TS facade.
+    .module("MentionFeedSession"),
   ]
 )

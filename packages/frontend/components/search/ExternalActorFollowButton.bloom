@@ -1,0 +1,105 @@
+import { FollowButton, useFollowAccount } from "@/components/FollowButton"
+import { feedService, type ExternalActorResolution } from "@/services/feedService"
+import { FollowButton as BloomFollowButton } from "@oxy.so/bloom/media-header"
+import { toast } from "@oxy.so/bloom/toast"
+import { createLogger } from "@oxy.so/core/logger"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+private let logger = createLogger("ExternalActorFollow")
+
+/// The follow control of a cross-network (Mastodon / Bluesky) actor's row, which
+/// renders inline among the normal people results.
+///
+/// Every follow here is the app's canonical one: the Oxy follow edge, which the
+/// profile, the following list, the feeds and unfollow all read, with the external
+/// network bridged beside it (`POST /federation/follow` / `/unfollow`, the bridge
+/// `useFederatedFollowSync` performs on the profile screen).
+///
+///  - An account Oxy holds (`oxyUserId`) is the canonical `FollowButton`.
+///  - One nobody has resolved yet has no Oxy id to follow: pressing resolves it
+///    (which creates the account) and then follows it the same way.
+public struct ExternalActorFollowButton: View {
+  /// The cross-network actor resolved by `GET /federation/resolve`. Without
+  /// `resolveActor`, it is required.
+  var actor: ExternalActorResolution? = none
+  /// A person only listed by their network (a post's likers): nobody has resolved
+  /// them until their follow is pressed (or they are opened, which then gives
+  /// `actor`).
+  var resolveActor: (() async throws -> ExternalActorResolution?)? = none
+  var onResolved: ((ExternalActorResolution) -> Unit)? = none
+  let auth = useAuth()
+  let followAccount = useFollowAccount()
+
+  @State private var followed: ExternalActorResolution? = none
+  @State private var submitting = false
+
+  /// Mirror an Oxy follow/unfollow onto the actor's own network.
+  func bridgeToNetwork(_ externalId: String, _ isFollowing: Bool) {
+    let bridged = isFollowing ? feedService.followFederatedActor(
+      externalId,
+    ) : feedService.unfollowFederatedActor(externalId)
+    bridged
+    .catch { error in
+      // The Oxy edge already flipped; the bridge failing must not be silent — a
+      // dropped Follow means the remote server never learns about it (no posts,
+      // no accept).
+      logger
+      .warn(
+        "Failed to bridge follow to the external network",
+        { actorUri: externalId, error: error },
+      )
+    }
+  }
+
+  func lookUp() async throws -> ExternalActorResolution? {
+    if let resolveActor { return try await resolveActor() }
+    guard let actor else { return none }
+    return try await feedService.resolveExternalActor(actor.handle)
+  }
+
+  func resolveAndFollow() async {
+    if submitting { return }
+    submitting = true
+    defer { submitting = false }
+    do {
+      let found = try await lookUp()
+      guard let target = found, let oxyUserId = target.oxyUserId else {
+        logger.warn("Federated follow failed: no account answers to this person")
+        toast(String(localized: "search.external.followFailed"), { type: "error" })
+        return
+      }
+      if !(try await followAccount(oxyUserId)) { return }
+      bridgeToNetwork(target.externalId, true)
+      followed = target
+      onResolved?.(target)
+    } catch {
+      logger.warn("Federated follow failed", { error: error })
+      toast(String(localized: "search.external.followFailed"), { type: "error" })
+    }
+  }
+
+  var body: some View {
+    // Matches every other people row: no follow affordance for a viewer who cannot
+    // call private APIs (`FollowButton` renders nothing in that state either).
+    if auth.canUsePrivateApi {
+      let account = followed ?? actor
+      if let account, let oxyUserId = account.oxyUserId {
+        FollowButton(
+          userId: oxyUserId,
+          size: "sm",
+          onFollowChange: { isFollowing in bridgeToNetwork(account.externalId, isFollowing) },
+        )
+      } else {
+        BloomFollowButton(
+          following: false,
+          size: "sm",
+          onFollowChange: { Task { await resolveAndFollow() } },
+          loading: submitting,
+          disabled: submitting,
+          label: String(localized: "search.external.follow"),
+          followingLabel: String(localized: "search.external.following"),
+        )
+      }
+    }
+  }
+}

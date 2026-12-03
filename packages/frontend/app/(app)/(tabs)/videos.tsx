@@ -28,7 +28,7 @@ import {
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
 import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
-import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble';
+import { VideoRepostBubble } from '@/components/videos/VideoRepostBubble.bloom';
 import { ReelMediaGate } from '@/components/videos/ReelMediaGate';
 import { useConcealedPostIds, useMediaConcealed } from '@/stores/readerStateStore';
 import { postContentWarning } from '@/utils/postWarning';
@@ -62,7 +62,8 @@ import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { videoSourceFor } from '@/utils/videoSource';
 import type { HydratedPost } from '@mention/shared-types';
 import type { PromotionPost } from '@/types/boost';
-import { LazyBoostAction } from '@/components/Post/Boost/LazyBoostAction';
+import { BoostAction } from '@/components/Post/Boost/BoostAction';
+import { openPostBoostInfo } from '@/components/Post/Boost/PostBoostInfo';
 import {
   readMediaAspectRatio,
   readMediaDurationSec,
@@ -1020,12 +1021,14 @@ const VideoItem = memo<VideoItemProps>(
           />
 
           <View style={styles.bottomInfo} pointerEvents="box-none">
-            {isActive && viewerState.isReposted && (
-              <VideoRepostBubble
-                visible
-                onAddThought={item.metadata.quotesDisabled ? undefined : () => onQuote(item.id)}
-              />
-            )}
+            {isActive &&
+              viewerState.isReposted &&
+              toElement(
+                VideoRepostBubble({
+                  visible: true,
+                  onAddThought: item.metadata.quotesDisabled ? undefined : () => onQuote(item.id),
+                }),
+              )}
             <View style={styles.userInfo} pointerEvents="box-none">
               <View style={styles.userHeaderRow} pointerEvents="box-none">
                 <Pressable onPress={handleProfilePress} style={styles.userHeader}>
@@ -1083,12 +1086,18 @@ const VideoItem = memo<VideoItemProps>(
             <PostActions
               presentation="video"
               t={t}
+              onPostInfo={
+                item.paidPromotion
+                  ? () => item.paidPromotion && openPostBoostInfo(item.paidPromotion)
+                  : undefined
+              }
               promotionAction={
                 item.promotionBalance ? (
-                  <LazyBoostAction
+                  <BoostAction
                     postId={item.id}
                     authorId={item.user?.id}
                     balance={item.promotionBalance}
+                    promotion={item.paidPromotion}
                     video
                   />
                 ) : undefined

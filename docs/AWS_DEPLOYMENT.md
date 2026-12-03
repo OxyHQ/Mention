@@ -259,19 +259,16 @@ section of each switch's own document says what it does and what to measure.
 circuit breaker holds through, and its value comes from the breaker's log
 ([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
 
-For a Mention Plus rollout, set `MENTION_INSIGHTS_PLUS_REQUIRED` and
-`MENTION_GOLD_REPUTATION_CHECK_ENABLED` to `true` and redeploy the backend
-configuration once. Both default to `false`. The first enforces Plus access
-for insights and other Plus-only features. The second enables the gold
-reputation check for eligible accounts. Check `/plus/features` for
-`enforced: true` and `/profile/badge/:accountId` for `enabled: true` in its
-response data. `MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS` is an optional
-comma-separated list of exact Oxy account IDs for the official accounts used
-by Soshie. Confirm these accounts are configured before enabling enforcement.
+Mention's production code requires Plus for private insights and advanced
+features. `MENTION_GOLD_REPUTATION_CHECK_ENABLED` defaults to `false` and
+enables the gold styling for eligible accounts when set to `true`. Check
+`/plus/features` for `enforced: true` and `/profile/badge/:accountId` for
+`enabled: true` in its response data. `MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS`
+is an optional comma-separated list of exact Oxy account IDs for the official
+accounts exempt from the scheduling requirement.
 
-`BOOST_ENABLED` and `BOOST_LABEL_ENABLED` default to `false`. Apply any
-approved change through **Redeploy Mention Backend Configuration** and verify
-the [Boost rollout readbacks](./boost.md#production-rollout).
+The backend sets paid Boost and disclosure in code. The normal backend deploy
+applies a change. Verify the [Boost rollout readbacks](./boost.md#production-rollout).
 
 A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
 `SWITCH_ENV_<NAME>` binding, and to `switch_values` in
@@ -363,6 +360,16 @@ Three things prevent it, and none is sufficient alone:
   artifact that was never kept left the carry empty and the smoke failed on the
   old document's stylesheet. It is best-effort: with nothing live, the release
   ships only its own assets.
+- **A retired release's hashed files stay fetchable for 7 days.**
+  Before the carry, `archive-retired-static.sh` puts every file of the live
+  release that the new one does not ship (nearly all chunks: their hashes
+  change every build) into the R2 bucket `mention-web-static`, through R2's S3
+  API with the deploy token's own key pair. The bucket's lifecycle rule deletes
+  an object 7 days after its upload (oxy-infra runbook 61), and every upload
+  restarts that count. The shell Worker reads the bucket (binding
+  `RETIRED_STATIC`) only when its own assets miss a `/_expo/static/` or
+  `/assets/` path, so a document up to 7 days old still boots, not just one
+  release back. Best-effort like the carry: a failed upload is a warning.
 - **The post-deploy smoke checks the promise, not a sample of it.**
   `smoke-frontend.sh` samples the document repeatedly and requires every
   `/_expo/static/` script and stylesheet any sample names to answer 200, not

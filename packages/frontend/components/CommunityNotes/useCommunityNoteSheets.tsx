@@ -10,7 +10,7 @@ import type {
 import { openExternalLink } from '@/utils/openExternalLink';
 import { presentSheet } from '@/utils/sheet';
 import { webUrl } from '@/utils/webUrl';
-import type { CommunityNoteDraft } from './WriteNoteSheet';
+import type { CommunityNoteDraft } from './WriteNoteSheet.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
 // Loaded when a sheet first opens, never with the post row: every feed row
@@ -31,7 +31,16 @@ const WritingTipsSheet = lazy(() =>
   })),
 );
 const WriteNoteSheet = lazy(() =>
-  import('./WriteNoteSheet').then((m) => ({ default: m.WriteNoteSheet })),
+  import('./WriteNoteSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.WriteNoteSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.WriteNoteSheet>[number]>,
+    ) =>
+      toElement(
+        (m.WriteNoteSheet as (...args: unknown[]) => ReturnType<typeof m.WriteNoteSheet>)(props),
+      ),
+  })),
 );
 const NoteSubmittedSheet = lazy(() =>
   import('./NoteSubmittedSheet.bloom').then((m) => ({
@@ -60,7 +69,16 @@ const RateNoteSheet = lazy(() =>
   })),
 );
 const AboutNoteSheet = lazy(() =>
-  import('./AboutNoteSheet').then((m) => ({ default: m.AboutNoteSheet })),
+  import('./AboutNoteSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.AboutNoteSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.AboutNoteSheet>[number]>,
+    ) =>
+      toElement(
+        (m.AboutNoteSheet as (...args: unknown[]) => ReturnType<typeof m.AboutNoteSheet>)(props),
+      ),
+  })),
 );
 
 /** Where "Learn more" goes: the public explainer for how notes work. */

@@ -276,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "我请求 Mention 立即开通 Plus。我明白，如果我在 14 天内撤回合同，我需要支付已使用天数的费用；如果服务在这段时间内已全部提供，我将失去撤回权。",
+      "annexD": "附件 D（Oxy One）",
+      "termsLink": "条款",
+      "immediateStart": "我接受{{terms}}并希望立即开始使用；如果我在14天内撤回合同，将获得未使用部分的退款。",
       "taxInclusiveSuffix": {
         "month": "/ 月，含税",
         "year": "/ 年，含税"
@@ -365,8 +367,7 @@
     "benefitEdit": "在 24 小时内编辑帖子",
     "freeBenefitEdit": "在 30 分钟内编辑帖子",
     "benefitVideo": "上传最长 20 分钟、最高 1080p 的视频",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "高级帖子和受众分析"
   },
   "compose": {
     "hashtagSuggestions": "话题标签建议",
@@ -3781,6 +3782,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "帖子信息",
+    "boosted": "本帖带有 Boost。",
+    "paidBy": "Boost 付费方：{{payer}}",
+    "donation": "本帖作者并未支付此 Boost。",
+    "whyRanking": "Boost 是为提高帖子在“为你推荐”排序中的权重而支付的费用，这可能是你看到它的原因。帖子本身必须已经可以被推荐，权重取决于剩余金额和投放节奏。",
+    "whyTargeting": "Boost 不使用个人定向或敏感数据。其额外权重仅适用于已确认年龄的成年人。",
+    "whyOptOut": "你可以在隐私设置中隐藏带 Boost 的推荐。",
+    "privacySettings": "隐私设置",
+    "transparency": "Boost 透明度记录"
+  },
+  "topicContext": {
+    "label": "Mention 背景说明",
+    "asOf": "截至 {{date}}",
+    "stat": {
+      "source": "来源",
+      "accounts": "来源的官方账号",
+      "posts": "来源账号的帖子",
+      "noPosts": "此处暂时无法显示来源账号的帖子。",
+      "reports": "最新报告",
+      "reportsEmpty": "目前没有可显示的报告。",
+      "reportsError": "目前无法加载报告。",
+      "unavailable": "此信息不可用。"
+    }
   }
 }

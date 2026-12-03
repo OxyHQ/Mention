@@ -276,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Я прошу Mention активировать Plus сейчас. Я понимаю, что при отказе от договора в течение 14 дней заплачу за уже использованные дни и что потеряю право на отказ, если услуга будет полностью оказана в этот срок.",
+      "annexD": "Приложение D (Oxy One)",
+      "termsLink": "Условия",
+      "immediateStart": "Я принимаю {{terms}} и хочу начать сейчас; если я откажусь от договора в течение 14 дней, мне вернут стоимость неиспользованной части.",
       "taxInclusiveSuffix": {
         "month": "/ месяц, включая налоги",
         "year": "/ год, включая налоги"
@@ -365,8 +367,7 @@
     "benefitEdit": "Редактировать публикации в течение 24 часов",
     "freeBenefitEdit": "Редактировать публикации в течение 30 минут",
     "benefitVideo": "Загружать видео длительностью до 20 минут в 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Расширенная статистика публикаций и аудитории"
   },
   "compose": {
     "hashtagSuggestions": "Подсказки хештегов",
@@ -3849,6 +3850,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "О публикации",
+    "boosted": "У этой публикации есть Boost.",
+    "paidBy": "Boost оплатил(а): {{payer}}",
+    "donation": "Автор публикации не оплачивал этот Boost.",
+    "whyRanking": "Boost — это деньги, уплаченные, чтобы публикация получила больший вес в ранжированных рекомендациях «Для вас»; возможно, поэтому вы её видите. Публикация уже должна была подходить для рекомендаций, а вес зависит от остатка денег и темпа показа.",
+    "whyTargeting": "Boost не использует персональный таргетинг и чувствительные данные. Дополнительный вес действует только для взрослых с подтверждённым возрастом.",
+    "whyOptOut": "Скрыть рекомендации с Boost можно в настройках конфиденциальности.",
+    "privacySettings": "Настройки конфиденциальности",
+    "transparency": "Реестр прозрачности Boost"
+  },
+  "topicContext": {
+    "label": "Контекст от Mention",
+    "asOf": "По состоянию на {{date}}",
+    "stat": {
+      "source": "Источник",
+      "accounts": "Официальные аккаунты источников",
+      "posts": "Публикации аккаунтов источника",
+      "noPosts": "Публикации аккаунтов источника пока недоступны.",
+      "reports": "Последние отчёты",
+      "reportsEmpty": "Сейчас нет отчётов для показа.",
+      "reportsError": "Не удалось загрузить отчёты.",
+      "unavailable": "Эта информация недоступна."
+    }
   }
 }

@@ -3,6 +3,9 @@
 vi.mock('../../services/moderation/crowdSourceClient', () => ({
   getCrowdSourceClient: () => ({ communityNotes: { shown: async () => [] } }),
 }));
+vi.mock('../../services/monetization/promotion/disclosure', () => ({
+  discloseBoosts: async () => {},
+}));
 vi.mock('../../db/posts/postSafetyRepository', () => ({
   loadPostSafetyAssessments: vi.fn(async () => new Map()),
 }));

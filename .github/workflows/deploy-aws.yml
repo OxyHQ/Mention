@@ -392,8 +392,6 @@ jobs:
           # needs before it is turned on). A switch the running image does not
           # read yet is inert.
           SWITCH_TASK_ENV: >-
-            BOOST_ENABLED
-            BOOST_LABEL_ENABLED
             FEDERATION_DISCOVERY_ADMISSION
             FEDERATION_FOLLOWED_POLL_BACKOFF
             FEDERATION_INBOUND_GATE
@@ -412,10 +410,7 @@ jobs:
             QUALITY_SIGNALS
             QUALITY_FEEDBACK
             QUEUE_ADMISSION_MODE
-            MENTION_INSIGHTS_PLUS_REQUIRED
             MENTION_GOLD_REPUTATION_CHECK_ENABLED
-          SWITCH_ENV_BOOST_ENABLED: ${{ vars.BOOST_ENABLED }}
-          SWITCH_ENV_BOOST_LABEL_ENABLED: ${{ vars.BOOST_LABEL_ENABLED }}
           SWITCH_ENV_FEDERATION_DISCOVERY_ADMISSION: ${{ vars.FEDERATION_DISCOVERY_ADMISSION }}
           SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF: ${{ vars.FEDERATION_FOLLOWED_POLL_BACKOFF }}
           SWITCH_ENV_FEDERATION_INBOUND_GATE: ${{ vars.FEDERATION_INBOUND_GATE }}
@@ -434,7 +429,6 @@ jobs:
           SWITCH_ENV_QUALITY_SIGNALS: ${{ vars.QUALITY_SIGNALS }}
           SWITCH_ENV_QUALITY_FEEDBACK: ${{ vars.QUALITY_FEEDBACK }}
           SWITCH_ENV_QUEUE_ADMISSION_MODE: ${{ vars.QUEUE_ADMISSION_MODE }}
-          SWITCH_ENV_MENTION_INSIGHTS_PLUS_REQUIRED: ${{ vars.MENTION_INSIGHTS_PLUS_REQUIRED }}
           SWITCH_ENV_MENTION_GOLD_REPUTATION_CHECK_ENABLED: ${{ vars.MENTION_GOLD_REPUTATION_CHECK_ENABLED }}
           # A standing absence assertion: every revision is derived from the
           # live one, so merely stopping the GitHub-to-SSM sync would otherwise
@@ -507,6 +501,9 @@ jobs:
             OXY_FILE_REFERENCE_RECONCILE_MODE
             FEDERATION_HANDLE_DOMAIN
             FEDERATION_HANDLE_DOMAIN_ACCOUNTS
+            BOOST_ENABLED
+            BOOST_LABEL_ENABLED
+            MENTION_INSIGHTS_PLUS_REQUIRED
           # DELIBERATELY UNSET, and it must stay that way — this is the variable
           # that used to run `reconcile-engagement-projections.js` after every
           # rollout. `deploy-ecs-image.sh` still supports it; nothing here needs

@@ -18,7 +18,8 @@ import { plusPriceMajorUnits, type PlusCadence } from '@/lib/payments/plusChecko
 import { Text, Title, Subtitle } from '@oxy.so/bloom/typography';
 import { Button } from '@oxy.so/bloom/button';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { RiPaletteLine } from '@oxy.so/bloom/icons/RiPaletteLine';
+import { RiBarChartLine } from '@oxy.so/bloom/icons/RiBarChartLine';
+import { RiVerifiedBadgeLine } from '@oxy.so/bloom/icons/RiVerifiedBadgeLine';
 import { RiTimeLine } from '@oxy.so/bloom/icons/RiTimeLine';
 import { RiEditBoxLine } from '@oxy.so/bloom/icons/RiEditBoxLine';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
@@ -162,14 +163,13 @@ export default function PlusScreen() {
           title: t('plus.freeBenefitSocial'),
           icon: <RiChat3Line size="lg" fill={colors.primary} />,
         },
-        {
-          id: 'mono',
-          title: t('plus.benefitMono'),
-          description: t('plus.benefitMonoDescription'),
-          icon: <RiPaletteLine size="lg" fill={colors.primary} />,
-        },
         ...(features?.enforced
           ? [
+              {
+                id: 'insights',
+                title: t('plus.benefitInsights'),
+                icon: <RiBarChartLine size="lg" fill={colors.primary} />,
+              },
               {
                 id: 'schedule',
                 title: t('plus.benefitSchedule'),
@@ -184,6 +184,16 @@ export default function PlusScreen() {
                 id: 'video',
                 title: t('plus.benefitVideo'),
                 icon: <RiVideoLine size="lg" fill={colors.primary} />,
+              },
+            ]
+          : []),
+        ...(features?.goldCheckEnabled
+          ? [
+              {
+                id: 'gold',
+                title: t('settings.appearance.goldReputationCheck.title'),
+                description: t('settings.appearance.goldReputationCheck.description'),
+                icon: <RiVerifiedBadgeLine size="lg" fill={colors.primary} />,
               },
             ]
           : []),
@@ -328,15 +338,18 @@ export default function PlusScreen() {
       {paymentOpen &&
         (developmentCheckout ? (
           providerPreview && preparation && preparation.scope === scope ? (
-            <providerPreview.PreparedPlusCheckout
-              key={preparation.operationKey}
-              review={preparation.review}
-              configuration={configuration}
-              href={typeof window === 'undefined' ? '' : (window.location?.href ?? '')}
-              operationKey={preparation.operationKey}
-              initialBinding={checkoutBinding ?? undefined}
-              onClose={closePayment}
-            />
+            toElement(
+              providerPreview.PreparedPlusCheckout({
+                review: preparation.review,
+                configuration,
+                href: typeof window === 'undefined' ? '' : (window.location?.href ?? ''),
+                operationKey: preparation.operationKey,
+                initialBinding: checkoutBinding ?? undefined,
+                onClose: closePayment,
+              }),
+              // A new operation is a new checkout: its state and refs start over.
+              preparation.operationKey,
+            )
           ) : null
         ) : (
           <PlusPaymentSheet cadence={cadence} onClose={closePayment} />

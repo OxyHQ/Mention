@@ -1,0 +1,47 @@
+import { type PostSearchFilters } from "@/utils/postSearchFilters"
+import { Chip, ChipRow } from "@oxy.so/bloom/chip"
+import { View } from "react-native"
+
+private typealias FilterId = "media" | "pastWeek" | "popular"
+
+private let OPTIONS: [FilterId] = ["media", "pastWeek", "popular"]
+
+/// Toggles that narrow the Posts results.
+public struct PostSearchFilterChips: View {
+  let filters: PostSearchFilters
+  let onChange: (PostSearchFilters) -> Unit
+
+  func isOn(_ id: FilterId) -> Bool {
+    switch id {
+    case "media":
+      return filters.media
+    case "pastWeek":
+      return filters.pastWeek
+    case "popular":
+      return filters.popular
+    }
+  }
+
+  func toggle(_ id: FilterId) {
+    onChange(
+      {
+        media: id == "media" ? !filters.media : filters.media,
+        pastWeek: id == "pastWeek" ? !filters.pastWeek : filters.pastWeek,
+        popular: id == "popular" ? !filters.popular : filters.popular,
+      },
+    )
+  }
+
+  var body: some View {
+    View(className: "py-2") {
+      ChipRow(contentInset: 16, accessibilityLabel: String(localized: "search.filters.label")) {
+        for id in OPTIONS {
+          Chip(variant: "subtle", selected: isOn(id), onPress: { toggle(id) }) {
+            String(localized: "search.filters.\(id)")
+          }
+          .id(id)
+        }
+      }
+    }
+  }
+}

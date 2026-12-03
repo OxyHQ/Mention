@@ -49,6 +49,13 @@ export const publicQueryKeys = {
   profileLinkMentions: (urls: readonly string[]) =>
     [...PUBLIC_ROOT, 'profile-link-mentions', [...urls].sort().join('\n')] as const,
   marketplaceCategories: () => [...PUBLIC_ROOT, 'marketplace-categories'] as const,
+  /** Topic context notices: the same answer for every viewer, in one language. */
+  topicContext: (surface: string, query: string, hashtag: string, locale: string) =>
+    [...PUBLIC_ROOT, 'topic-context', surface, query, hashtag, locale] as const,
+  topicContextStat: (topicId: string, statId: string, locale: string) =>
+    [...PUBLIC_ROOT, 'topic-context-stat', topicId, statId, locale] as const,
+  topicContextReports: (topicId: string, statId: string) =>
+    [...PUBLIC_ROOT, 'topic-context-reports', topicId, statId] as const,
   /** What earns reputation: Oxy's public `GET /reputation/rules`, the same for everyone. */
   reputationRules: () => [...PUBLIC_ROOT, 'reputation-rules'] as const,
   reputationCheck: (id: string) => [...PUBLIC_ROOT, 'reputation-check', id] as const,
@@ -171,11 +178,6 @@ export const viewerQueryKeys = {
     ] as const,
 
   all: (viewerId: ViewerId) => ['viewer', viewerCacheId(viewerId)] as const,
-  /**
-   * The viewer's central Mention personalization permission (mono colour).
-   * Keyed by session and private-API availability too, so an account or session
-   * change never reuses a cached permission.
-   */
   mentionPlusOffer: (
     viewerId: ViewerId,
     sessionId: string | null | undefined,
@@ -218,19 +220,10 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'mention-plus-subscriptions', sessionId] as const,
   mentionPlusWithdrawals: (viewerId: ViewerId, sessionId: string) =>
     [...viewerQueryKeys.mentionPlusSubscriptions(viewerId, sessionId), 'withdrawals'] as const,
+  boostCheckout: (viewerId: ViewerId, postId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'boost-checkout', postId] as const,
   boostWithdrawals: (viewerId: ViewerId, sessionId?: string | null) =>
     [...viewerQueryKeys.all(viewerId), 'boost-withdrawals', sessionId] as const,
-  mentionPersonalization: (
-    viewerId: ViewerId,
-    sessionId: string | null | undefined,
-    canUsePrivateApi: boolean,
-  ) =>
-    [
-      ...viewerQueryKeys.all(viewerId),
-      'mention-personalization',
-      sessionId ?? null,
-      canUsePrivateApi,
-    ] as const,
   mentionPlusFeatures: (viewerId: ViewerId, sessionId: string | null | undefined) =>
     [...viewerQueryKeys.all(viewerId), 'mention-plus-features', sessionId ?? null] as const,
   postsRoot: (viewerId: ViewerId) => [...viewerQueryKeys.all(viewerId), 'posts'] as const,

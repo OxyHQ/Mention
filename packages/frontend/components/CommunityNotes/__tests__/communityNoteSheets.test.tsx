@@ -4,9 +4,9 @@ import TestRenderer, { act } from 'react-test-renderer';
 import type { CommunityNoteSummary } from '@mention/shared-types';
 import { CommunityNoteCard } from '../CommunityNoteCard';
 import { RateNoteSheet } from '../RateNoteSheet.bloom';
-import { WriteNoteSheet } from '../WriteNoteSheet';
+import { WriteNoteSheet } from '../WriteNoteSheet.bloom';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Under Bloom's theme provider: the language paints its text and glyphs from the theme, as the app's provider supplies it. */
 function themed(element: React.ReactElement): React.ReactElement {
@@ -218,7 +218,7 @@ describe('WriteNoteSheet', () => {
 
   it('refuses an empty note and a malformed source, and sends the trimmed draft', () => {
     const onSubmit = jest.fn();
-    const tree = render(<WriteNoteSheet post={post} onSubmit={onSubmit} onClose={() => {}} />);
+    const tree = render(toElement(WriteNoteSheet({ post, onSubmit, onClose: () => {} })));
     expect(submit(tree).props.disabled).toBe(true);
 
     act(() =>
@@ -239,5 +239,22 @@ describe('WriteNoteSheet', () => {
       text: 'Real context.',
       sourceUrl: 'https://example.com/source',
     });
+  });
+
+  it('takes a source as a link only with an http(s) scheme and a dotted host', () => {
+    const tree = render(toElement(WriteNoteSheet({ post, onSubmit: () => {}, onClose: () => {} })));
+    act(() => tree.root.findByProps({ testID: 'note-text' }).props.onChangeText('Context.'));
+    const accepts = (source: string) => {
+      act(() => tree.root.findByProps({ testID: 'note-source' }).props.onChangeText(source));
+      return !submit(tree).props.disabled;
+    };
+    expect(accepts('HTTPS://Example.com')).toBe(true);
+    expect(accepts('  http://a.b  ')).toBe(true);
+    expect(accepts('https://example.com/a page')).toBe(true);
+    expect(accepts('https://example')).toBe(false);
+    expect(accepts('https://.com')).toBe(false);
+    expect(accepts('https://example. com')).toBe(false);
+    expect(accepts('ftp://example.com')).toBe(false);
+    expect(accepts('example.com')).toBe(false);
   });
 });

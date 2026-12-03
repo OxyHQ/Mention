@@ -1,4 +1,5 @@
 import { isFollowingFeedSort, type FollowingFeedSort } from '@mention/shared-types/feed';
+import { BOOST_AMOUNT_PARAM } from '@mention/shared-types/post';
 import { buildFeedDescriptor, isAuthorFeedFilter } from '@mention/shared-types/mtn/feedDescriptor';
 import type { AuthorFeedFilter } from '@mention/shared-types/mtn/feedDescriptor';
 import type {
@@ -398,6 +399,18 @@ class FeedService {
             limit: request.limit || 20,
             signal: options?.signal,
           });
+        }
+
+        // A topic context stat's source-accounts feed, by its own descriptor.
+        if (request.filters?.topicContextId && request.filters.topicContextStatId) {
+          return await this.getMtnFeed(
+            buildFeedDescriptor(
+              'topicstat',
+              request.filters.topicContextId,
+              request.filters.topicContextStatId,
+            ),
+            { cursor: request.cursor, limit: request.limit || 20, signal: options?.signal },
+          );
         }
 
         // Handle hashtag feed
@@ -1104,6 +1117,9 @@ class FeedService {
     if (options?.orientation) params.orientation = options.orientation;
     const relatedTo = descriptor === 'videos' ? options?.relatedTo : undefined;
     if (relatedTo) params.relatedTo = relatedTo;
+    // For You is the one feed with paid ranking, and this app shows the money
+    // behind a boosted post on its Boost button.
+    if (descriptor === 'for_you') params[BOOST_AMOUNT_PARAM] = '1';
 
     // Dedup in-flight within one exact viewer generation. Authenticated accounts
     // must never share personalized hydration merely because both are `auth`.

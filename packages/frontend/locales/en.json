@@ -276,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "I ask Mention to start Plus now. I understand that if I withdraw within 14 days I pay for the days already used, and that I would lose my right of withdrawal if the service were fully provided within that time.",
+      "annexD": "Annex D (Oxy One)",
+      "termsLink": "Terms",
+      "immediateStart": "I accept the {{terms}} and want to start now; if I withdraw within 14 days I get back the unused part.",
       "taxInclusiveSuffix": {
         "month": "/ month, tax included",
         "year": "/ year, tax included"
@@ -365,8 +367,7 @@
     "benefitEdit": "Edit posts for up to 24 hours",
     "freeBenefitEdit": "Edit posts for up to 30 minutes",
     "benefitVideo": "Upload videos up to 20 minutes and 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Advanced post and audience insights"
   },
   "compose": {
     "hashtagSuggestions": "Hashtag suggestions",
@@ -3781,6 +3782,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Post info",
+    "boosted": "This post has a Boost.",
+    "paidBy": "Boost paid for by {{payer}}",
+    "donation": "The author of this post did not pay for this Boost.",
+    "whyRanking": "A Boost is money paid to give a post more weight in the ranked recommendations of For You, which may be why you see it. The post has to be eligible to be recommended already, and the weight depends on the money left and the pace of delivery.",
+    "whyTargeting": "Boost uses no personal targeting or sensitive data. Its extra weight only applies for confirmed adults.",
+    "whyOptOut": "You can hide boosted recommendations in your privacy settings.",
+    "privacySettings": "Privacy settings",
+    "transparency": "Boost transparency records"
+  },
+  "topicContext": {
+    "label": "Context from Mention",
+    "asOf": "As of {{date}}",
+    "stat": {
+      "source": "Source",
+      "accounts": "Official source accounts",
+      "posts": "Posts from the source accounts",
+      "noPosts": "No posts from the source accounts are available here yet.",
+      "reports": "Latest reports",
+      "reportsEmpty": "No reports to show right now.",
+      "reportsError": "Reports could not be loaded right now.",
+      "unavailable": "This information is not available."
+    }
   }
 }

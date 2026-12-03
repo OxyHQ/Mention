@@ -276,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "أطلب من Mention بدء Plus الآن. أفهم أنني إذا انسحبت خلال 14 يومًا فسأدفع مقابل الأيام التي استخدمت فيها الخدمة، وأنني سأفقد حقي في الانسحاب إذا قُدّمت الخدمة بالكامل خلال تلك المدة.",
+      "annexD": "الملحق D (Oxy One)",
+      "termsLink": "الشروط",
+      "immediateStart": "أوافق على {{terms}} وأريد البدء الآن؛ إذا انسحبت خلال 14 يومًا، فسأسترد قيمة الجزء غير المستخدم.",
       "taxInclusiveSuffix": {
         "month": "/ شهر، شامل الضريبة",
         "year": "/ سنة، شامل الضريبة"
@@ -365,8 +367,7 @@
     "benefitEdit": "تعديل المنشورات خلال 24 ساعة",
     "freeBenefitEdit": "تعديل المنشورات خلال 30 دقيقة",
     "benefitVideo": "رفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "إحصاءات متقدمة للمنشورات والجمهور"
   },
   "compose": {
     "hashtagSuggestions": "اقتراحات الوسوم",
@@ -3916,6 +3917,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "معلومات المنشور",
+    "boosted": "لهذا المنشور Boost.",
+    "paidBy": "دفع Boost: {{payer}}",
+    "donation": "كاتب هذا المنشور لم يدفع هذا الـ Boost.",
+    "whyRanking": "الـ Boost مال يُدفع لمنح منشور وزنًا أكبر في التوصيات المرتَّبة ضمن «لك»، وقد يكون هذا سبب ظهوره لك. كان يجب أن يكون المنشور مؤهلًا للتوصية من قبل، ويعتمد الوزن على المال المتبقي ووتيرة العرض.",
+    "whyTargeting": "لا يستخدم Boost أي استهداف شخصي أو بيانات حساسة. ولا ينطبق وزنه الإضافي إلا على البالغين المؤكَّدة أعمارهم.",
+    "whyOptOut": "يمكنك إخفاء التوصيات التي لها Boost من إعدادات الخصوصية.",
+    "privacySettings": "إعدادات الخصوصية",
+    "transparency": "سجل شفافية Boost"
+  },
+  "topicContext": {
+    "label": "سياق من Mention",
+    "asOf": "حتى {{date}}",
+    "stat": {
+      "source": "المصدر",
+      "accounts": "الحسابات الرسمية للمصادر",
+      "posts": "منشورات حسابات المصدر",
+      "noPosts": "منشورات حسابات المصدر غير متاحة هنا بعد.",
+      "reports": "أحدث التقارير",
+      "reportsEmpty": "لا توجد تقارير لعرضها الآن.",
+      "reportsError": "تعذّر تحميل التقارير الآن.",
+      "unavailable": "هذه المعلومات غير متاحة."
+    }
   }
 }
