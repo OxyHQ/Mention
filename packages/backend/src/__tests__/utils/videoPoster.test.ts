@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { access } from 'node:fs/promises';
 import { PassThrough } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -137,5 +138,19 @@ describe('extractPosterFrame', () => {
     const result = await promise;
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('no-frame');
+  });
+
+  it('kills ffmpeg and removes the temp input when the decode is cancelled', async () => {
+    const controller = new AbortController();
+    const promise = extractPosterFrame(Buffer.from('video prefix'), controller.signal);
+    await vi.waitFor(() => expect(spawnCalls).toHaveLength(1));
+    const args = spawnCalls[0].args;
+    const inputPath = args[args.indexOf('-i') + 1];
+
+    controller.abort();
+
+    await expect(promise).resolves.toEqual({ ok: false, reason: 'aborted' });
+    expect(nextChild.killed).toBe(true);
+    await expect(access(inputPath)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });
