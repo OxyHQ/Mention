@@ -15,12 +15,11 @@ export async function hasMentionPlus(subject: ActingFor): Promise<boolean> {
   try {
     reply = await client.request<unknown>('GET', path);
   } catch (error) {
-    // Oxy conceals product access from an unauthorized requester with this
-    // specific 404. Treat the refusal as no access; missing routes and ledger
-    // failures still surface as outages.
+    // Oxy may refuse the requester directly or conceal product access with
+    // this specific 404. Missing routes and ledger failures remain retryable.
     if (
       error instanceof OxyApiError &&
-      ((error.status === 403 && error.code === 'FORBIDDEN') ||
+      (error.status === 403 ||
         (error.status === 404 &&
           error.code === 'NOT_FOUND' &&
           error.message === 'Product access is unavailable'))

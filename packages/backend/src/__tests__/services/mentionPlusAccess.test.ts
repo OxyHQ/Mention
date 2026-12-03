@@ -35,10 +35,11 @@ describe('Mention Plus grant lookup', () => {
     );
   });
 
-  it('treats a product access refusal as denied', async () => {
-    request.mockRejectedValue(
-      new OxyApiError('Product access is unavailable', { status: 404, code: 'NOT_FOUND' }),
-    );
+  it.each([
+    new OxyApiError('Product access is unavailable', { status: 404, code: 'NOT_FOUND' }),
+    new OxyApiError('The account is not available', { status: 403, code: 'forbidden' }),
+  ])('treats a product access refusal as denied: $message', async (error) => {
+    request.mockRejectedValue(error);
     await expect(hasMentionPlus(subject)).resolves.toBe(false);
   });
 
