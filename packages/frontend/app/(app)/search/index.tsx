@@ -52,7 +52,7 @@ import {
   type ActiveOperatorToken,
 } from '@/utils/searchSuggestions';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
-import { PostSearchFilterChips } from '@/components/search/PostSearchFilterChips';
+import { PostSearchFilterChips } from '@/components/search/PostSearchFilterChips.bloom';
 import { NO_POST_SEARCH_FILTERS, type PostSearchFilters } from '@/utils/postSearchFilters';
 import PostItem from '@/components/Feed/PostItem';
 import { Search } from '@oxy.so/bloom/search';
@@ -73,7 +73,7 @@ import {
   starterPackId,
   type StarterPackCardData,
 } from '@/components/StarterPackCard';
-import { ExternalActorFollowButton } from '@/components/search/ExternalActorFollowButton';
+import { ExternalActorFollowButton } from '@/components/search/ExternalActorFollowButton.bloom';
 import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
@@ -1146,9 +1146,9 @@ function SearchIndex() {
             <TabsTrigger key={tab.id} value={tab.id} label={tab.label} />
           ))}
         </Tabs>
-        {activeTab === 'posts' ? (
-          <PostSearchFilterChips filters={postFilters} onChange={setPostFilters} />
-        ) : null}
+        {activeTab === 'posts'
+          ? toElement(PostSearchFilterChips({ filters: postFilters, onChange: setPostFilters }))
+          : null}
         <View className="h-0.5 w-full overflow-hidden" accessibilityElementsHidden>
           {refreshing ? (
             <View testID="search-refreshing" className="h-full w-full bg-primary/60" />
@@ -1400,7 +1400,7 @@ function SearchIndex() {
           return (
             <ProfileCard
               profile={item.profile}
-              accessory={<ExternalActorFollowButton actor={item.actor} />}
+              accessory={toElement(ExternalActorFollowButton({ actor: item.actor }))}
               onPress={() => handleOpenProfile(item.profile)}
             />
           );
