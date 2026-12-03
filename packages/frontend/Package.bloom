@@ -8,6 +8,10 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
   ],
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionReader"]),
+    // `MentionReader`: what the reader did to things on screen this session (`ReaderStateStore.shared`:
+    // translations, opened warnings, revealed media, expanded posts, flags, dismissed cards), pure
+    // Bloom for the web and Android; `stores/readerStateStore.ts` is its TS facade.
+    .module("MentionReader"),
   ]
 )

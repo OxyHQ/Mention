@@ -1,6 +1,19 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { create } from 'zustand';
 import type { FeedInterstitialKind } from '@mention/shared-types';
+import {
+  ReaderStateStore$$emptyEntry,
+  ReaderStateStore$$maxEntries,
+  ReaderStateStore$$noTranslation,
+  ReaderStateStore$$shared as store,
+  ReaderStateStore$dismissInterstitialItem,
+  ReaderStateStore$entry,
+  ReaderStateStore$reset,
+  ReaderStateStore$revealMedia,
+  ReaderStateStore$setFlag,
+  ReaderStateStore$setPost,
+  ReaderStateStore$toggleFlag,
+} from '@/Sources/MentionReader/ReaderStateStore.bloom';
+import { observableStore } from '@/lib/observableStore';
 import { isMediaConcealed, type WarnablePost } from '@/utils/postWarning';
 
 /**
@@ -29,8 +42,8 @@ import { isMediaConcealed, type WarnablePost } from '@/utils/postWarning';
 
 /** The reader's override of the rendition the server served for one post. */
 export interface PostTranslationState {
-  /** The language the reader picked; `null` is the server's own choice. */
-  selectedTag: string | null;
+  /** The language the reader picked; `undefined` is the server's own choice. */
+  selectedTag: string | undefined;
   /** Machine bodies fetched this session, keyed by their canonical tag. */
   fetchedBodies: Readonly<Record<string, string>>;
   isTranslating: boolean;
@@ -41,27 +54,30 @@ export interface PostReaderEntry {
   contentWarningOpen?: boolean;
   textExpanded?: boolean;
   /** Sensitive media the reader chose to see, by media id. */
-  revealedMedia?: Readonly<Record<string, true>>;
+  revealedMedia?: Readonly<Record<string, boolean>>;
 }
 
+/** The state as TS reads it: `ReaderStateStore.shared`'s fields, as plain records. */
 interface ReaderState {
-  posts: ReadonlyMap<string, PostReaderEntry>;
+  posts: Readonly<Record<string, PostReaderEntry>>;
   /** On/off answers about things that are not posts — see {@link readerKeys}. */
-  flags: ReadonlyMap<string, true>;
+  flags: Readonly<Record<string, boolean>>;
   /** Suggestion cards the reader dismissed, per interstitial band kind. */
-  dismissedInterstitialItems: ReadonlyMap<FeedInterstitialKind, ReadonlySet<string>>;
+  dismissedInterstitialItems: Readonly<Record<string, ReadonlySet<string>>>;
 }
+
+/*
+ * The rules (the cap, oldest first; the epoch that drops a previous viewer's late writes; flags
+ * held only while on) live in `Sources/MentionReader/ReaderStateStore.bloom`, the store `.bloom`
+ * readers and Android read directly. This file keeps the TS API every row already uses.
+ */
 
 /** Enough for a long session of scrolling; each entry is a few small fields. */
-export const MAX_READER_ENTRIES = 1_000;
+export const MAX_READER_ENTRIES: number = ReaderStateStore$$maxEntries;
 
-const EMPTY_ENTRY: PostReaderEntry = Object.freeze({});
+const EMPTY_ENTRY: PostReaderEntry = ReaderStateStore$$emptyEntry;
 
-export const NO_TRANSLATION: PostTranslationState = Object.freeze({
-  selectedTag: null,
-  fetchedBodies: Object.freeze({}),
-  isTranslating: false,
-});
+export const NO_TRANSLATION: PostTranslationState = ReaderStateStore$$noTranslation;
 
 /**
  * Every flag key, built in one place so no two features can collide and no
@@ -72,41 +88,29 @@ export const readerKeys = {
   communityNote: (id: string) => `community-note:${id}`,
 } as const;
 
+const NO_DISMISSED_ITEMS: ReadonlySet<string> = new Set();
+
+export const useReaderStateStore = observableStore<typeof store, ReaderState>(
+  store,
+  ['posts', 'flags', 'dismissedInterstitialItems'],
+  () => ({
+    posts: store.posts,
+    flags: store.flags,
+    dismissedInterstitialItems: store.dismissedInterstitialItems,
+  }),
+);
+
 /**
  * Bumped on every reset. An async write (a translation landing) captures it at
  * the start and is dropped if the viewer changed in between.
  */
-let readerEpoch = 0;
-
-const emptyReaderState = (): ReaderState => ({
-  posts: new Map(),
-  flags: new Map(),
-  dismissedInterstitialItems: new Map(),
-});
-
-const NO_DISMISSED_ITEMS: ReadonlySet<string> = new Set();
-
-export const useReaderStateStore = create<ReaderState>(emptyReaderState);
-
-/** Re-insert `key` as the newest entry and evict the oldest past the cap. */
-function withEntry<V>(
-  map: ReadonlyMap<string, V>,
-  key: string,
-  value: V | undefined,
-): Map<string, V> {
-  const next = new Map(map);
-  next.delete(key);
-  if (value !== undefined) next.set(key, value);
-  while (next.size > MAX_READER_ENTRIES) {
-    const oldest = next.keys().next().value;
-    if (oldest === undefined) break;
-    next.delete(oldest);
-  }
-  return next;
+export function currentReaderEpoch(): number {
+  return store.epoch;
 }
 
-export function currentReaderEpoch(): number {
-  return readerEpoch;
+/** One post's entry, read once (not subscribed to). */
+export function readPostReader(postId: string): PostReaderEntry {
+  return ReaderStateStore$entry(store, postId);
 }
 
 /**
@@ -120,10 +124,19 @@ export function patchPostReader(
   patch: (entry: PostReaderEntry) => PostReaderEntry,
   epoch?: number,
 ): void {
-  if (!postId || (epoch !== undefined && epoch !== readerEpoch)) return;
-  useReaderStateStore.setState((state) => ({
-    posts: withEntry(state.posts, postId, patch(state.posts.get(postId) ?? EMPTY_ENTRY)),
-  }));
+  if (!postId || (epoch !== undefined && epoch !== store.epoch)) return;
+  const next = patch(ReaderStateStore$entry(store, postId));
+  ReaderStateStore$setPost(
+    store,
+    postId,
+    {
+      translation: next.translation,
+      contentWarningOpen: next.contentWarningOpen,
+      textExpanded: next.textExpanded,
+      revealedMedia: next.revealedMedia,
+    },
+    epoch,
+  );
 }
 
 /** Merge into one post's translation override (see {@link patchPostReader}). */
@@ -143,14 +156,11 @@ export function patchPostTranslation(
 }
 
 export function setReaderFlag(key: string, on: boolean): void {
-  useReaderStateStore.setState((state) => ({
-    flags: withEntry(state.flags, key, on ? true : undefined),
-  }));
+  ReaderStateStore$setFlag(store, key, on);
 }
 
 export function resetReaderState(): void {
-  readerEpoch += 1;
-  useReaderStateStore.setState(emptyReaderState());
+  ReaderStateStore$reset(store);
 }
 
 /**
@@ -174,7 +184,7 @@ export function usePostReader<T>(
   select: (entry: PostReaderEntry) => T,
 ): T {
   return useReaderSelect((state) =>
-    select((postId ? state.posts.get(postId) : undefined) ?? EMPTY_ENTRY),
+    select((postId ? state.posts[postId] : undefined) ?? EMPTY_ENTRY),
   );
 }
 
@@ -190,7 +200,7 @@ export function useMediaRevealed(
 
 /** Whether a warned post's media item is still covered for this reader. */
 export function useMediaConcealed(post: WarnablePost & { id: string }, mediaKey: string): boolean {
-  return useReaderSelect((state) => isMediaConcealed(post, mediaKey, state.posts.get(post.id)));
+  return useReaderSelect((state) => isMediaConcealed(post, mediaKey, state.posts[post.id]));
 }
 
 /**
@@ -205,7 +215,7 @@ export function useConcealedPostIds<T extends WarnablePost & { id: string }>(
   const joined = useReaderSelect((state) =>
     JSON.stringify(
       posts
-        .filter((post) => isMediaConcealed(post, mediaKeyOf(post), state.posts.get(post.id)))
+        .filter((post) => isMediaConcealed(post, mediaKeyOf(post), state.posts[post.id]))
         .map((post) => post.id),
     ),
   );
@@ -213,17 +223,14 @@ export function useConcealedPostIds<T extends WarnablePost & { id: string }>(
 }
 
 export function revealMedia(postId: string | undefined, mediaKey: string): void {
-  patchPostReader(postId, (entry) => ({
-    ...entry,
-    revealedMedia: { ...entry.revealedMedia, [mediaKey]: true },
-  }));
+  if (postId) ReaderStateStore$revealMedia(store, postId, mediaKey);
 }
 
 /** One flag and its toggle. An undefined key reads off and does not write. */
 export function useReaderFlag(key: string | undefined): [boolean, () => void] {
-  const on = useReaderSelect((state) => (key ? state.flags.has(key) : false));
+  const on = useReaderSelect((state) => (key ? state.flags[key] === true : false));
   const toggle = useCallback(() => {
-    if (key) setReaderFlag(key, !useReaderStateStore.getState().flags.has(key));
+    if (key) ReaderStateStore$toggleFlag(store, key);
   }, [key]);
   return [on, toggle];
 }
@@ -235,15 +242,9 @@ export function useReaderFlag(key: string | undefined): [boolean, () => void] {
  * scrolled away and returned.
  */
 export function useDismissedInterstitialItems(kind: FeedInterstitialKind): ReadonlySet<string> {
-  return useReaderSelect(
-    (state) => state.dismissedInterstitialItems.get(kind) ?? NO_DISMISSED_ITEMS,
-  );
+  return useReaderSelect((state) => state.dismissedInterstitialItems[kind] ?? NO_DISMISSED_ITEMS);
 }
 
 export function dismissInterstitialItem(kind: FeedInterstitialKind, itemId: string): void {
-  useReaderStateStore.setState((state) => {
-    const next = new Map(state.dismissedInterstitialItems);
-    next.set(kind, new Set(next.get(kind)).add(itemId));
-    return { dismissedInterstitialItems: next };
-  });
+  ReaderStateStore$dismissInterstitialItem(store, kind, itemId);
 }
