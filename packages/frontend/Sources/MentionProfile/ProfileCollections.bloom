@@ -239,15 +239,61 @@ public func profileCollectionCards(
   return await profileStarterPackCards(client, userId)
 }
 
-/// A tab's empty line (`EmptyState`'s title).
-public func profileCollectionEmpty(_ tab: String) -> String {
+/// A tab's empty state as React's `EmptyState` draws it: the title and the line under it.
+public struct ProfileEmpty: Equatable {
+  public let title: String
+  public let subtitle: String
+}
+
+/// A collection tab's empty state (ProfileTabs' Feeds, Lists and Starter Packs `EmptyState`).
+public func profileCollectionEmpty(_ tab: String) -> ProfileEmpty {
   if tab == "feeds" {
-    return String(localized: "profile.feeds.empty", defaultValue: "No feeds yet")
+    return ProfileEmpty(
+      title: String(localized: "profile.feeds.empty", defaultValue: "No feeds yet"),
+      subtitle: String(
+        localized: "profile.feeds.emptyDescription",
+        defaultValue: "Feeds published by this account will appear here.",
+      ),
+    )
   }
   if tab == "lists" {
-    return String(localized: "profile.lists.empty", defaultValue: "No lists yet")
+    return ProfileEmpty(
+      title: String(localized: "profile.lists.empty", defaultValue: "No lists yet"),
+      subtitle: String(
+        localized: "profile.lists.emptyDescription",
+        defaultValue: "Public lists created by this account will appear here.",
+      ),
+    )
   }
-  return String(localized: "profile.starterPacks.empty", defaultValue: "No starter packs yet")
+  return ProfileEmpty(
+    title: String(localized: "profile.starterPacks.empty", defaultValue: "No starter packs yet"),
+    subtitle: String(
+      localized: "profile.starterPacks.emptyDescription",
+      defaultValue: "Starter packs shared by this account will appear here.",
+    ),
+  )
+}
+
+/// The Videos tab's empty state (VideosGrid's `EmptyState`).
+public func profileVideosEmpty() -> ProfileEmpty {
+  ProfileEmpty(
+    title: String(localized: "profile.videos.empty.title", defaultValue: "No videos yet"),
+    subtitle: String(
+      localized: "profile.videos.empty.subtitle",
+      defaultValue: "Videos shared by this account will appear here.",
+    ),
+  )
+}
+
+/// The Media tab's empty state (MediaGrid's `EmptyState`).
+public func profileMediaEmpty() -> ProfileEmpty {
+  ProfileEmpty(
+    title: String(localized: "profile.media.empty.title", defaultValue: "No media posts yet"),
+    subtitle: String(
+      localized: "profile.media.empty.subtitle",
+      defaultValue: "Photos and videos you share will appear here.",
+    ),
+  )
 }
 
 /// One card of a collection tab, in React's `p-4 gap-3` column: 16 at the sides, 12 between.

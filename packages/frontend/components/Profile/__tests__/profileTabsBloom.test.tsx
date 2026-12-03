@@ -159,6 +159,7 @@ const collections: Record<string, unknown> = {
 };
 
 let failCollections = false;
+let emptyGrid = false;
 const calls: string[] = [];
 /** Every tree a test draws, unmounted after it: a mounted screen's tasks would outlive the run
  * (CI's in-band Jest never exited and ran out of heap with them left mounted). */
@@ -175,7 +176,7 @@ function answer(url: string): [number, unknown] {
   if (path.startsWith('/profile/design/')) return [200, { data: { postsCount: 9 } }];
   if (path === '/feed/mtn') {
     const grid = /media|video/.test(searchParams.get('descriptor') ?? '');
-    return [200, { data: { items: grid ? gridPosts : [], nextCursor: null } }];
+    return [200, { data: { items: grid && !emptyGrid ? gridPosts : [], nextCursor: null } }];
   }
   if (path in collections) return failCollections ? [500, {}] : [200, collections[path]];
   return [200, {}];
@@ -191,6 +192,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   calls.length = 0;
   failCollections = false;
+  emptyGrid = false;
   globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const [status, body] = answer(String(input instanceof Request ? input.url : input));
     return new Response(JSON.stringify(body), {
@@ -274,14 +276,36 @@ it.each([
   for (const title of titles) expect(all).toContain(title);
 });
 
-it.each(['feeds', 'lists', 'starter_packs'])(
-  'draws the %s tab empty when the read fails',
-  async (tab) => {
+it.each([
+  ['feeds', 'No feeds yet', 'Feeds published by this account will appear here.'],
+  ['lists', 'No lists yet', 'Public lists created by this account will appear here.'],
+  [
+    'starter_packs',
+    'No starter packs yet',
+    'Starter packs shared by this account will appear here.',
+  ],
+])(
+  "draws the %s tab empty when the read fails, as ProfileTabs' EmptyState",
+  async (tab, title, line) => {
     failCollections = true;
     const tree = await draw(tab);
-    expect(texts(tree).join('|')).not.toContain('Rust');
+    const all = texts(tree);
+    expect(all.join('|')).not.toContain('Rust');
+    expect(all).toContain(title);
+    expect(all).toContain(line);
   },
 );
+
+it.each([
+  ['videos', 'No videos yet', 'Videos shared by this account will appear here.'],
+  ['media', 'No media posts yet', 'Photos and videos you share will appear here.'],
+])("draws an empty %s tab as its grid's EmptyState, title and line", async (tab, title, line) => {
+  emptyGrid = true;
+  const tree = await draw(tab);
+  const all = texts(tree);
+  expect(all).toContain(title);
+  expect(all).toContain(line);
+});
 
 it('formats a video card', () => {
   const v = {

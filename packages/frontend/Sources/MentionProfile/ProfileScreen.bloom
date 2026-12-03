@@ -13,6 +13,8 @@ struct ProfileRow: Identifiable, Equatable {
   let id: String
   var post: ProfilePost? = none
   var note: String? = none
+  /// A tab with nothing to show, as React's `EmptyState`.
+  var empty: ProfileEmpty? = none
   /// A row of the media grid.
   var cells: [ProfileMediaCell]? = none
   /// A row of the Videos tab's cards.
@@ -306,10 +308,13 @@ public struct ProfileScreen: View {
       out
       .append(
         ProfileRow(
-          id: "\u{0}note",
-          note: String(
-            localized: "profile.private.subtext",
-            defaultValue: "Follow this account to see their posts",
+          id: "\u{0}empty",
+          empty: ProfileEmpty(
+            title: String(localized: "profile.private.message", defaultValue: "This profile is private"),
+            subtitle: String(
+              localized: "profile.private.subtext",
+              defaultValue: "Follow this account to see their posts",
+            ),
           ),
         ),
       )
@@ -317,7 +322,7 @@ public struct ProfileScreen: View {
       if cardsTab != key {
         out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
       } else if cards.isEmpty {
-        out.append(ProfileRow(id: "\u{0}note", note: profileCollectionEmpty(key)))
+        out.append(ProfileRow(id: "\u{0}empty", empty: profileCollectionEmpty(key)))
       } else {
         for (i, card) in cards.enumerated() { out.append(ProfileRow(id: "card:\(i)", card: card)) }
       }
@@ -350,28 +355,14 @@ public struct ProfileScreen: View {
         i = end
       }
       if videos.isEmpty && (ended || !reading) {
-        out
-        .append(
-          ProfileRow(
-            id: "\u{0}note",
-            note: String(localized: "profile.videos.empty.title", defaultValue: "No videos yet"),
-          ),
-        )
+        out.append(ProfileRow(id: "\u{0}empty", empty: profileVideosEmpty()))
       }
     } else if postsTab == key && profileGridTabs.contains(key) {
       let grid = profileMediaRows(profileMediaCells(posts))
       for (i, cells) in grid.enumerated() { out.append(ProfileRow(id: "grid:\(i)", cells: cells)) }
       if grid.isEmpty && (ended || !reading) {
-        out
-        .append(
-          ProfileRow(
-            id: "\u{0}note",
-            note: key == "videos" ? String(
-              localized: "profile.videos.empty.title",
-              defaultValue: "No videos yet",
-            ) : String(localized: "profile.media.empty.title", defaultValue: "No media posts yet"),
-          ),
-        )
+        let empty = key == "videos" ? profileVideosEmpty() : profileMediaEmpty()
+        out.append(ProfileRow(id: "\u{0}empty", empty: empty))
       }
     } else if postsTab == key {
       for p in posts { out.append(ProfileRow(id: p.id, post: p)) }
@@ -524,6 +515,9 @@ struct ProfileListCell: View {
     } else if item.id == "\u{0}videos-top" {
       // The 12 above the first cards (VideosGrid's `h-3` header).
       VStack(spacing: .none) {}.frame(height: .md)
+    } else if let empty = item.empty {
+      // React's `EmptyState` (VideosGrid, MediaGrid, ProfileTabs): the title centred, the line under it.
+      EmptyState(empty.title).description(empty.subtitle)
     } else if let note = item.note {
       VStack(alignment: .leading, spacing: .md) {
         Text(note).font(.md).foregroundStyle(.muted)
