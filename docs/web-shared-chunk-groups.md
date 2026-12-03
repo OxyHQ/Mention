@@ -22,12 +22,12 @@ the same helper.
 Example, OxyHQ/Mention#2334 (the settings routes in `.bloom`): +6,964 B of startup gzip
 against main 25ad06d1e (2,034,109 B), split as:
 
-| Modules added to `__common`                                      | Why they are there                                                   | Marginal gzip |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------- | ------------- |
-| Bloom Data `query`, `query-observer`, `query-hooks`, `realtime`; `useLatest` | kept by the tree-shaken `@oxy.so/bloom-data` and `bloom-language/core` barrels, which the always-loaded layouts import | 5,721 |
-| std `Concurrency`, `JSON`, `Logger`                              | shared by `/events/[id]` (std `Data`) and the settings modal         | ~1,000 (with the next two rows) |
-| std `Regex`                                                      | shared by `/hashtag/[tag]`, `/mention` and `AccountInfoScreen`       |               |
-| `bloom-language/router/route-params`                             | kept by the router barrel, which only route chunks import            |               |
+| Modules added to `__common`                                                  | Why they are there                                                                                                     | Marginal gzip                   |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Bloom Data `query`, `query-observer`, `query-hooks`, `realtime`; `useLatest` | kept by the tree-shaken `@oxy.so/bloom-data` and `bloom-language/core` barrels, which the always-loaded layouts import | 5,721                           |
+| std `Concurrency`, `JSON`, `Logger`                                          | shared by `/events/[id]` (std `Data`) and the settings modal                                                           | ~1,000 (with the next two rows) |
+| std `Regex`                                                                  | shared by `/hashtag/[tag]`, `/mention` and `AccountInfoScreen`                                                         |                                 |
+| `bloom-language/router/route-params`                                         | kept by the router barrel, which only route chunks import                                                              |                                 |
 
 One `import()` boundary in front of the three routes was measured: 2,041,413 B, 340 B
 worse than without it, because every module above still has a second way in.
@@ -38,13 +38,13 @@ worse than without it, because every module above still has a second way in.
 instead of 1,291 and fails `web-font-preload` (the font URL leaves the startup JavaScript).
 What a cold load fetches, gzip:
 
-| Route     | Legacy (files) | Granular (files) | Change   |
-| --------- | -------------- | ---------------- | -------- |
-| `/`       | 2,083,900 (8)  | 2,118,729 (247)  | +34,829  |
-| hashtag   | 2,081,506 (7)  | 2,118,756 (248)  | +37,250  |
-| profile   | 2,091,880 (8)  | 2,248,002 (303)  | +156,122 |
-| events    | 2,083,498 (7)  | 1,962,344        | −121,154 |
-| mention   | 2,081,313 (7)  | 1,959,786        | −121,527 |
+| Route   | Legacy (files) | Granular (files) | Change   |
+| ------- | -------------- | ---------------- | -------- |
+| `/`     | 2,083,900 (8)  | 2,118,729 (247)  | +34,829  |
+| hashtag | 2,081,506 (7)  | 2,118,756 (248)  | +37,250  |
+| profile | 2,091,880 (8)  | 2,248,002 (303)  | +156,122 |
+| events  | 2,083,498 (7)  | 1,962,344        | −121,154 |
+| mention | 2,081,313 (7)  | 1,959,786        | −121,527 |
 
 It fragments for two reasons: the layouts are siblings of the routes in the entry's route
 context, so it never learns they load on every URL; and it has no minimum chunk size, so
@@ -68,9 +68,24 @@ Between legacy and granular, in the serializer:
    `__common` otherwise. That bounds the file count, which is what granular mode lacks.
 
 What it does not change: a module reached statically from an always-loaded layout is
-startup code under any strategy. The 5,721 B Bloom Data row above is such a case; it needs
-the query engine reachable through its own subpath rather than through the barrel the
-layouts import, a Bloom change.
+startup code under any strategy. The 5,721 B Bloom Data row above is such a case.
+
+## Separate, pending: the Bloom Data query subpath
+
+Pending the owner's OK, because it adds a published subpath to `@oxy.so/bloom-data`'s
+`exports` map.
+
+Export tree-shaking keeps a barrel's re-export as soon as any module in the app uses it,
+and the module it points to then loads wherever the barrel loads. The `.bloom` std
+`models.ts` imports `queryCache`, `useKeyedQuery` and `usePagedQuery` from the
+`@oxy.so/bloom-data` barrel. The always-loaded layouts already import that barrel for
+`query-client`, so the first `.bloom` screen with a `@Query` or a `Mutation` (here
+`/events/[id]`) puts the whole query engine into startup JavaScript. If bloom-data exported
+the engine as its own subpath (for example `@oxy.so/bloom-data/query`) and `models.ts`
+imported it from there, the engine would load with the screens that use it. The same
+applies, at 165 B, to `useLatest` through `@oxy.so/bloom-language/core`. Both are Bloom
+changes; no Mention import() boundary can reach them (measured: one boundary in front of
+the three routes was 340 B worse).
 
 ## Gate impact
 
