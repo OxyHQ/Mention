@@ -72,6 +72,7 @@ jest.mock('@oxy.so/bloom/icons', () => ({
   RiVolumeMuteLine: () => null,
   RiVolumeUpLine: () => null,
 }));
+jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
 jest.mock('expo-image', () => ({ Image: () => null }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -195,6 +196,48 @@ it('pausing cancels the hide timer and resuming schedules only one', () => {
     expect(jest.getTimerCount()).toBe(baselineTimers + 1);
     emitPlaying(true);
     expect(jest.getTimerCount()).toBe(baselineTimers + 1);
+  } finally {
+    act(() => renderer.unmount());
+  }
+});
+
+it('retries only after the Watch fallback fails, using the same player and preferred source', () => {
+  const stream = 'https://media.example.test/video.m3u8';
+  const playbackObserver = { render: () => null, onSeek: jest.fn() };
+  let renderer!: TestRenderer.ReactTestRenderer;
+  act(() => {
+    renderer = TestRenderer.create(
+      <VideoPlayer
+        src={stream}
+        fallbackSrc={SOURCE}
+        controlsLayout="watch"
+        playbackObserver={playbackObserver}
+      />,
+    );
+  });
+  const decoder = () =>
+    renderer.root.findAll((node) => node.props.source && node.props.onSourceError)[0];
+  const alert = () => renderer.root.findAllByProps({ testID: 'watch-media-error' })[0];
+  try {
+    expect(decoder()?.props.source).toBe(stream);
+    act(() => decoder()?.props.onSourceError());
+    expect(decoder()?.props.source).toBe(SOURCE);
+    expect(alert()).toBeUndefined();
+
+    act(() => decoder()?.props.onSourceError());
+    expect(decoder()?.props.retryAttempt).toBeUndefined();
+    const retry = alert()?.findAll(
+      (node) => node.props.children === 'common.retry' && typeof node.props.onPress === 'function',
+    )[0];
+    expect(retry).toBeDefined();
+    act(() => retry?.props.onPress());
+
+    expect(alert()).toBeUndefined();
+    expect(decoder()?.props).toMatchObject({ player: mockPlayer, source: stream, retryAttempt: 1 });
+    expect(playbackObserver.onSeek).toHaveBeenCalledTimes(1);
+    act(() => decoder()?.props.onSourceError());
+    expect(decoder()?.props).toMatchObject({ source: SOURCE, retryAttempt: 1 });
+    expect(alert()).toBeUndefined();
   } finally {
     act(() => renderer.unmount());
   }
