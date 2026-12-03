@@ -463,18 +463,13 @@ public struct ProfileScreen: View {
     // toolbar (a screen's `.toolbar`/`.onBack` only compose the default header).
     .headerPlacement(user != nil ? .overlay : .inset)
     .header(
-      // The name as RN's docked `UserName` draws it: bold, at the header's headline size, with the
-      // fediverse mark of a federated account as the summary's name has it.
+      // The name as RN's docked `UserName` draws it: 15 bold (`styles.name`), one line. The
+      // header passes no `isFederated`, so a federated account's name has no fediverse mark there.
       Header(
-        HStack(alignment: .center, spacing: .xs) {
-          Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
-          .font(.headline)
-          .weight(.bold)
-          .lineLimit(1)
-          if let account = user, profileIsFederated(account) {
-            Icon(.fediverse).size(.md).foregroundStyle(.foreground)
-          }
-        },
+        Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
+        .font(.md)
+        .weight(.bold)
+        .lineLimit(1),
       )
         .titleReveal(.onDock)
         .onBack { onBack() }

@@ -12,6 +12,7 @@ jest.setTimeout(30_000);
 // the name revealed once the tab strip docks under it (RN's `titleReveal="onDock"`), with Back and
 // the toolbar on that header.
 
+let federated = false;
 const user = {
   id: 'u1',
   username: 'nate',
@@ -21,13 +22,19 @@ const user = {
 };
 
 function answer(path: string): unknown {
-  if (path === '/profile/by-handle') return { profile: user };
+  if (path === '/profile/by-handle')
+    return {
+      profile: federated
+        ? { ...user, username: 'nate@example.social', isFederated: true, type: 'federated' }
+        : user,
+    };
   if (path.startsWith('/profile/design/')) return { data: { postsCount: 0 } };
   if (path === '/feed/mtn') return { data: { items: [], nextCursor: null } };
   return {};
 }
 
 beforeEach(() => {
+  federated = false;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
     const path = new URL(String(input instanceof Request ? input.url : input)).pathname;
@@ -73,6 +80,28 @@ describe("the profile's header", () => {
       (n) => n.props.children === 'Nate' && typeof n.type !== 'string',
     );
     expect(title.length).toBeGreaterThan(0);
+    // RN's docked UserName: 15 bold (`styles.name`), not the headline's 16.
+    const styles = headers[0]
+      .findAll((n) => n.props.children === 'Nate' && typeof n.type === 'string')
+      .map((n) => n.props.style);
+    expect(styles).toContainEqual(expect.objectContaining({ fontSize: 15, fontWeight: '700' }));
+  });
+
+  it("draws a federated account's docked name with no fediverse mark, as RN's", async () => {
+    federated = true;
+    const tree = await draw();
+    const headers = withProp(tree, 'titleReveal', 'onDock');
+    expect(headers.length).toBeGreaterThan(0);
+    // Bloom draws `.fediverse` as the remix glyph RiFediverseLine.
+    const typeName = (m: TestRenderer.ReactTestInstance) =>
+      typeof m.type === 'string'
+        ? m.type
+        : ((m.type as { displayName?: string }).displayName ?? m.type.name ?? '');
+    const fediverse = (n: TestRenderer.ReactTestInstance) =>
+      n.findAll((m) => typeName(m) === 'RiFediverseLine');
+    // The summary's name keeps its mark; the docked header's has none.
+    expect(fediverse(tree.root).length).toBeGreaterThan(0);
+    expect(fediverse(headers[0])).toHaveLength(0);
   });
 
   it("offers Back and Ask Alia on another's profile", async () => {
