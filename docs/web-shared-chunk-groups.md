@@ -7,7 +7,7 @@ owner's decision. Measurements: `build:analyze` with bun 1.4.4, Expo SDK 58
 ## The problem
 
 Expo's web export makes every route file an async chunk. The legacy chunking strategy
-(`build/serializer/chunking/createLegacyChunkingStrategy.js`, `extractCommonChunk`) moves
+(`@expo/metro-config` `createLegacyChunkingStrategy.extractCommonChunk`) moves
 every module that two or more async chunks contain into one `__common` chunk, and the entry
 requires it, so `index.html` loads it as a startup `<script>`. An `import()` maps to exactly
 one file, so the strategy has nowhere else to put shared code: a module two rarely visited
@@ -77,12 +77,12 @@ Pending the owner's OK, because it adds a published subpath to `@oxy.so/bloom-da
 
 Export tree-shaking keeps a barrel's re-export as soon as any module in the app uses it,
 and the module it points to then loads wherever the barrel loads. The `.bloom` std
-`models.ts` imports `queryCache`, `useKeyedQuery` and `usePagedQuery` from the
+`models` module (a Bloom compiler file, generated into `.bloom/std/Bloom/`) imports `queryCache`, `useKeyedQuery` and `usePagedQuery` from the
 `@oxy.so/bloom-data` barrel. The always-loaded layouts already import that barrel for
 `query-client`, so the first `.bloom` screen with a `@Query` or a `Mutation` (here
 `/events/[id]`) puts the whole query engine into startup JavaScript. If bloom-data exported
-the engine as its own subpath (for example `@oxy.so/bloom-data/query`) and `models.ts`
-imported it from there, the engine would load with the screens that use it. The same
+the engine as its own subpath (for example `@oxy.so/bloom-data/query`) and the std `models`
+module imported it from there, the engine would load with the screens that use it. The same
 applies, at 165 B, to `useLatest` through `@oxy.so/bloom-language/core`. Both are Bloom
 changes; no Mention import() boundary can reach them (measured: one boundary in front of
 the three routes was 340 B worse).
