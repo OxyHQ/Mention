@@ -14,7 +14,8 @@ import type {
   FeedSliceReason,
 } from '@mention/shared-types';
 import PostItem from './PostItem';
-import { PostErrorBoundary } from './PostErrorBoundary';
+import { PostErrorBoundary } from './PostErrorBoundary.bloom';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
 import FeedInterstitial from './interstitials/FeedInterstitialSlot';
 import { enterThreadHover, leaveThreadHover } from '@/stores/threadHoverStore';
 import { ThreadHoverOverlay } from './ThreadHoverOverlay';
@@ -539,41 +540,46 @@ export function renderFeedRow(
   const renderedPost: FeedItem = repostedOriginal ?? post;
   const renderedPostId = renderedPost.id;
 
-  const content = (
-    <PostErrorBoundary postId={renderedPostId}>
-      <PostItem
-        post={renderedPost}
-        isThreadParent={row.isThreadParent}
-        isThreadChild={row.isThreadChild}
-        isThreadLastChild={row.isThreadLastChild}
-        attachedBelow={showThreadLink || Boolean(row.replyBranch && !row.replyBranch.endsGroup)}
-        replyBranch={Boolean(row.replyBranch && row.nestingDepth > 0)}
-        style={row.replyBranch ? styles.branchPost : undefined}
-        nestingDepth={row.nestingDepth}
-        repostedBy={row.headReposter ?? (repostedOriginal ? repostCtx?.actor : undefined)}
-        repostPlacement={
-          row.headReposter ? 'headOnly' : row.repostShownAbove ? 'shownAbove' : undefined
-        }
-        socialContext={row.socialContext}
-        feedDescriptor={feedDescriptor}
-        sliceKey={row.sliceKey}
-        threadOpenId={row.threadOpenId}
-        isThread={Boolean(row.threadOpenId)}
-        openPostEngagement={openPostEngagement}
-      />
-      {showThreadLink && (
-        <ShowThreadLink
-          sliceKey={row.sliceKey}
-          onPress={() => router.push(`/p/${renderedPostId}`)}
-        />
-      )}
-      {showMoreReplies && (
-        <MoreRepliesLink
-          onPress={() => router.push(`/p/${renderedPostId}`)}
-          lineColor={row.isThreadParent ? threadLineColor : undefined}
-        />
-      )}
-    </PostErrorBoundary>
+  const content = toElement(
+    PostErrorBoundary({
+      postId: renderedPostId,
+      children: Embed(
+        <>
+          <PostItem
+            post={renderedPost}
+            isThreadParent={row.isThreadParent}
+            isThreadChild={row.isThreadChild}
+            isThreadLastChild={row.isThreadLastChild}
+            attachedBelow={showThreadLink || Boolean(row.replyBranch && !row.replyBranch.endsGroup)}
+            replyBranch={Boolean(row.replyBranch && row.nestingDepth > 0)}
+            style={row.replyBranch ? styles.branchPost : undefined}
+            nestingDepth={row.nestingDepth}
+            repostedBy={row.headReposter ?? (repostedOriginal ? repostCtx?.actor : undefined)}
+            repostPlacement={
+              row.headReposter ? 'headOnly' : row.repostShownAbove ? 'shownAbove' : undefined
+            }
+            socialContext={row.socialContext}
+            feedDescriptor={feedDescriptor}
+            sliceKey={row.sliceKey}
+            threadOpenId={row.threadOpenId}
+            isThread={Boolean(row.threadOpenId)}
+            openPostEngagement={openPostEngagement}
+          />
+          {showThreadLink && (
+            <ShowThreadLink
+              sliceKey={row.sliceKey}
+              onPress={() => router.push(`/p/${renderedPostId}`)}
+            />
+          )}
+          {showMoreReplies && (
+            <MoreRepliesLink
+              onPress={() => router.push(`/p/${renderedPostId}`)}
+              lineColor={row.isThreadParent ? threadLineColor : undefined}
+            />
+          )}
+        </>,
+      ),
+    }),
   );
 
   if (row.replyBranch) {

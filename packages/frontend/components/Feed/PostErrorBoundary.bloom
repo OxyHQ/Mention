@@ -1,0 +1,37 @@
+import { recoverChunkError } from "@/lib/chunkReload"
+import { logger } from "@oxy.so/core/logger"
+
+// The fallback keeps a row's height, so a crashed post does not collapse the list.
+private let fallbackMinHeight: Float = 60
+
+private struct PostErrorFallback: View {
+  let onRetry: () -> Unit
+  var body: some View {
+    VStack {
+      Text("This post could not be displayed.").font("14").leading("20px").foregroundStyle(.muted)
+      Button(Text("Tap to retry")).style(.plain).size(.sm).onPress(onRetry)
+    }
+    .align(.center)
+    .justify(.center)
+    .padding(.lg)
+    .frame(minHeight: fallbackMinHeight)
+    .border(.border, .hairline, .bottom)
+  }
+}
+
+/// Wraps each feed row, so one malformed post shows a fallback instead of
+/// crashing the whole feed. FlashList recycles the boundary with its row, so a
+/// new `postId` clears an error caught for the previous post.
+public struct PostErrorBoundary: View {
+  let children: View
+  var postId: String? = none
+  var body: some View {
+    ErrorBoundary { children }
+    .resetKey(postId)
+    .onError { error, info in
+      recoverChunkError(error)
+      logger.warn("[PostErrorBoundary] Post \(postId ?? "unknown") crashed: \(error.message)")
+    }
+    .fallback { context in PostErrorFallback(onRetry: context.retry) }
+  }
+}

@@ -639,7 +639,6 @@
     "components/Feed/FeedFooter.bloom": [4,42,0,4],
     "components/Feed/FeedUpdatePolicy.tsx": [49,32,10,42],
     "components/Feed/NewPostsPill.bloom": [3,9,0,3],
-    "components/Feed/PostErrorBoundary.tsx": [19,13,7,18],
     "components/Feed/PostInteractionsBinder.tsx": [31,12,11,28],
     "components/Feed/PostItem.tsx": [301,512,74,257],
     "components/Feed/PostMenuContent.tsx": [27,33,6,27],
