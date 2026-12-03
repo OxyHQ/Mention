@@ -1,0 +1,123 @@
+import { EmptyState } from "@/components/common/EmptyState.bloom"
+import { SignInEmptyState } from "@/components/common/SignInEmptyState.bloom"
+import { ListSkeleton } from "@/components/loading/ContentSkeleton"
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { muteService } from "@/services/muteService"
+import { toast } from "@oxy.so/bloom/toast"
+import { getNormalizedUserHandle, type User } from "@oxy.so/core"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Error } from "js"
+import { useTranslation } from "react-i18next"
+
+struct MutedAccount {
+  let id: String
+  // Absent when Oxy no longer resolves the account; it can still be unmuted.
+  var user: User? = none
+}
+
+/// The accounts this reader has muted, and the way back.
+public struct MutedAccountsScreen: View {
+  let { t } = useTranslation()
+  let { isAuthenticated, user, canUsePrivateApi, oxyServices } = useAuth()
+  let queryClient = useQueryClient()
+
+  let queryKey = viewerQueryKeys.mutedAccounts(user?.id)
+  let { data: mutedOrNone, isLoading, isError, refetch } = useQuery(
+    queryKey: queryKey,
+    queryFn: {
+      let mutes = await muteService.getMutedUsers()?
+      let ids = mutes.map { mute in mute.mutedId }
+      if ids.count == 0 { return [] }
+      let users = await oxyServices.users.getMany(ids)?
+      let byId = Map(users.map { entry in (entry.id, entry) })
+      return ids.map { id in ({ id: id, user: byId.get(id) }) }
+    },
+    enabled: canUsePrivateApi,
+    // A mute made from a post or a profile must show the next time this opens.
+    refetchOnMount: "always",
+  )
+  let muted = mutedOrNone ?? []
+
+  // react-query's mutation, not a `@State` Mutation: it reads this draw's
+  // account and query key (a `@State` Mutation keeps the first draw's closures).
+  let unmute = useMutation(
+    mutationFn: {
+      id: String in
+      if !(try await muteService.unmuteUser(id, user?.id)) { throw Error("Unmute failed") }
+    },
+    onSuccess: {
+      task { try await queryClient.invalidateQueries(queryKey: queryKey) }
+      toast(t("settings.privacy.mutedAccounts.unmuted"), type: "success")
+    },
+    onError: { toast(t("settings.privacy.mutedAccounts.unmuteFailed"), type: "error") },
+  )
+
+  var body: some View {
+    if !isAuthenticated {
+      VStack {
+        SignInEmptyState(
+          label: t("settings.privacy.mutedAccounts.signInRequired"),
+          description: t("settings.privacy.mutedAccounts.description"),
+        )
+      }
+      .spacing("lg")
+    } else {
+      let loadFailed = t("settings.privacy.mutedAccounts.loadFailed")
+      VStack {
+        Admonition(Text(t("settings.privacy.mutedAccounts.description"))).style("info")
+        SettingsSection(
+          t("settings.privacy.mutedAccounts.title"),
+          GroupedSection(
+            if isLoading {
+              ListSkeleton()
+            } else if isError {
+              VStack {
+                EmptyState(
+                  title: loadFailed,
+                  error: {
+                    title: loadFailed,
+                    message: t("common.tryAgain", defaultValue: "Try again"),
+                    onRetry: { try await refetch() },
+                  },
+                )
+              }
+              .padding("vertical", "lg")
+            } else if muted.count == 0 {
+              VStack {
+                EmptyState(
+                  title: t("settings.privacy.mutedAccounts.empty"),
+                  subtitle: t("emptyStates.noMuted"),
+                  illustration: "privacy",
+                )
+              }
+              .padding("vertical", "lg")
+            } else {
+              Group {
+                for entry in muted {
+                  let handle = entry.user ? getNormalizedUserHandle(entry.user) : none
+                  let name = entry.user?.name?.displayName ??
+                    t("settings.privacy.mutedAccounts.unknown")
+                  GroupedSectionItem(name)
+                  .wrapControl()
+                  .description(handle != none && !handle.isEmpty ? "@\(handle)" : none)
+                  .trailing(
+                    Button(Text(t("settings.privacy.mutedAccounts.unmute")))
+                      .size("sm")
+                      .style("subtle")
+                      .tint("neutral")
+                      .disabled(unmute.isPending)
+                      .onPress { unmute.mutate(entry.id) }
+                      .label("\(t("settings.privacy.mutedAccounts.unmute")) \(name)"),
+                  )
+                  .id(entry.id)
+                }
+              }
+            },
+          ),
+        )
+      }
+      .spacing("lg")
+    }
+  }
+}

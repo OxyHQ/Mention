@@ -3,7 +3,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PostSubscriptionListResponse } from '@mention/shared-types';
 import enMessages from '@/locales/en.json';
-import ActivitySubscriptionsScreen from '@/components/settings/pages/notifications/subscriptions';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { ActivitySubscriptionsScreen } from '@/components/settings/pages/notifications/subscriptions.bloom';
 import { useSubscription } from '@/components/Profile/hooks/useSubscription';
 import { waitUntil } from '@/test-support/waitUntil';
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
@@ -372,7 +373,7 @@ async function renderScreen(client: QueryClient) {
   await act(async () => {
     renderer = TestRenderer.create(
       <QueryClientProvider client={client}>
-        <ActivitySubscriptionsScreen />
+        {toElement(ActivitySubscriptionsScreen())}
       </QueryClientProvider>,
     );
   });
