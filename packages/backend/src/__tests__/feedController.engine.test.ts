@@ -73,8 +73,9 @@ vi.mock('../utils/oxyHelpers', () => ({
   getServiceOxyClient: () => ({ safety: adultSafetyFixture() }),
   createScopedOxyClient: oxyHelpers.createScopedOxyClient,
 }));
+const getSubscribedListMemberIds = vi.hoisted(() => vi.fn(async () => []));
 vi.mock('../services/accounts/ListSubscriptionService', () => ({
-  listSubscriptionService: { getSubscribedListMemberIds: vi.fn(async () => []) },
+  listSubscriptionService: { getSubscribedListMemberIds },
 }));
 /**
  * Whether the profile's owner has a lane that removes posts from their profile.
@@ -89,9 +90,10 @@ const laneExists = vi.hoisted(() => vi.fn(async (): Promise<boolean> => false));
 vi.mock('../services/feed/laneVisibility', () => ({
   ownerHasProfileAffectingLane: laneExists,
 }));
+const getUserBehavior = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('../services/feed/UserPreferenceService', () => ({
   userPreferenceService: {
-    getUserBehavior: vi.fn(async () => undefined),
+    getUserBehavior,
     getTopRegion: vi.fn(() => undefined),
   },
 }));
@@ -158,6 +160,31 @@ beforeEach(() => {
 });
 
 describe('MtnFeedController.getFeed → engine', () => {
+  it.each([
+    ['author|profile', 0],
+    ['author|profile|likes', 0],
+    ['author|profile|mentions', 0],
+    ['for_you', 1],
+    ['following', 1],
+  ])('bounds list and behavior reads for %s at %i each', async (descriptor, reads) => {
+    const viewerId = 'profile-read-viewer';
+    const res = makeRes();
+    await mtnFeedController.getFeed(
+      {
+        accessToken: 'test-viewer-session',
+        query: { descriptor },
+        user: { id: viewerId },
+      } as never,
+      res as never,
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(engineRun).toHaveBeenCalledOnce();
+    expect(privacy.loadPrivacyState).toHaveBeenCalledOnce();
+    expect(getSubscribedListMemberIds).toHaveBeenCalledTimes(reads);
+    expect(getUserBehavior).toHaveBeenCalledTimes(reads);
+  });
+
   it('removes real privacy mutes and Oxy blocks from bell intent before the engine', async () => {
     const contextSpy = vi.spyOn(feedContext, 'loadViewerFeedContext').mockResolvedValueOnce({
       currentUserId: 'bell-viewer',

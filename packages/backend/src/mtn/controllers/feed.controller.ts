@@ -568,7 +568,12 @@ class MtnFeedController {
         feedOxyClient,
         acceptedOutboundFollowUris,
         requestLanguageTags,
-        { activitySubscriptions: feedSource === 'for_you' },
+        {
+          activitySubscriptions: feedSource === 'for_you',
+          // Profile tabs use chronological or stored relationship order and
+          // never source posts from subscribed lists or learned behavior.
+          personalization: feedSource !== 'author',
+        },
       );
       const definitionRead = (async () => {
         const storedSort =
