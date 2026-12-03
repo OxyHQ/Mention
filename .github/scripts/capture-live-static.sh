@@ -42,13 +42,14 @@ trap 'rm -rf -- "$work"' EXIT
 rm -rf -- "$out"
 mkdir -p "$out"
 
+# Usage: fetch <url> [curl options…]
 fetch() {
   local auth=()
   if [[ -n "$key" ]]; then
     auth=(--header "X-Mention-Shell-Key: $key")
   fi
-  curl --globoff --silent --show-error --max-time 30 --retry 3 --retry-delay 2 --retry-all-errors \
-    --max-redirs 0 "${auth[@]}" --write-out '%{http_code} %{content_type}' "$@"
+  fetch_static "$origin" "$@" --silent --show-error --max-time 30 --retry 3 --retry-delay 2 \
+    --retry-all-errors "${auth[@]}"
 }
 
 names() {
@@ -60,7 +61,7 @@ names() {
   }
 }
 
-if ! meta="$(fetch --output "$work/document" "$origin/")" || [[ "$meta" != 200* ]]; then
+if ! meta="$(fetch "$origin/" --output "$work/document")" || [[ "$meta" != 200* ]]; then
   echo "::notice::Could not read the live document (${meta:-no answer}); this release ships only its own assets."
   exit 0
 fi
@@ -78,7 +79,7 @@ while :; do
   sort -u "$work/seen" -o "$work/seen"
   target="$out/$next"
   mkdir -p "$(dirname "$target")"
-  meta="$(fetch --output "$target" "$origin/$next")" || meta=""
+  meta="$(fetch "$origin/$next" --output "$target")" || meta=""
   # A name the live release itself cannot serve is not something to carry: the
   # SPA fallback answers HTML for it, and shipping that would invent a file.
   if [[ "$meta" != 200* || "$meta" == *text/html* ]]; then

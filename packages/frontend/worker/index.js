@@ -90,14 +90,16 @@ async function withRetiredStatic(request, env, response) {
   const miss = response.status === 404 || (response.ok && type.includes('text/html'));
   if (!miss) return response;
 
-  // The key is the path exactly as requested, which is how the deploy names
-  // the file it captured from the live release.
-  const key = pathname.slice(1);
   let object;
   try {
+    // The deploy names each object after its file (`[name]-….js`, `@oxy.so/…`),
+    // but the asset server redirects those to their percent-encoded form before
+    // it reports a miss, so the path is decoded to get the file's name back.
+    const key = decodeURIComponent(pathname.slice(1));
     object = request.method === 'HEAD' ? await bucket.head(key) : await bucket.get(key);
   } catch {
-    // The bucket is a convenience for old documents; its outage is a plain miss.
+    // The bucket is a convenience for old documents; its outage, like a path
+    // that does not decode, is a plain miss.
     return response;
   }
   if (!object) return response;
