@@ -1,0 +1,6 @@
+// Generated from `src/homiio.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// The only Homiio data Mention owns. Provider facts never enter a post or draft.
+public struct HomiioCaseReference: Codable {
+    public var caseId: String
+}

@@ -1,0 +1,6 @@
+// Generated from `src/profile.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+public struct RemoteProfileMove: Codable {
+    public var handle: String
+    public var actorUri: String
+}

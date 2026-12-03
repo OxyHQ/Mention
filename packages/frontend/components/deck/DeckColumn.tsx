@@ -1,7 +1,7 @@
 import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
 import { PostEngagementProvider } from '@/components/Post/PostEngagementProvider.bloom';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
-import { FeedUpdatePolicyProvider } from '@/components/Feed/FeedUpdatePolicy';
+import { FeedUpdatePolicyProvider } from '@/components/Feed/FeedUpdatePolicy.bloom';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Suspense, useState } from 'react';
 import { PanelRouterProvider, PanelRouteSlot } from '@oxy.so/bloom/panel-routing';
@@ -211,13 +211,12 @@ export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
 /** Each column uses Bloom's own viewport and route history. */
 export function DeckColumn({ panelId }: { panelId: string }) {
   const settings = useDeckSettings((state) => state.panels[panelId]);
-  return (
-    <FeedUpdatePolicyProvider
-      enabled={settings.liveUpdates ?? false}
-      pauseWhileReading={settings.pauseWhileReading ?? true}
-    >
-      <DeckColumnContent />
-    </FeedUpdatePolicyProvider>
+  return toElement(
+    FeedUpdatePolicyProvider({
+      enabled: settings.liveUpdates ?? false,
+      pauseWhileReading: settings.pauseWhileReading ?? true,
+      children: Embed(<DeckColumnContent />),
+    }),
   );
 }
 

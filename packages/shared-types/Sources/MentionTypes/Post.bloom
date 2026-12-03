@@ -1,0 +1,845 @@
+// Generated from `src/post.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// Bounded public identity carried beside legacy URL-only member facepiles.
+public struct AvatarIdentitySummary: Codable, Identifiable {
+    public var id: String
+    public var username: String? = none
+  /// Canonical structured name; render `name.displayName` directly when present.
+    public var name: UserNameResponse
+  /// Bare Oxy file id (resolved by Bloom's ImageResolver) OR an absolute remote URL.
+    public var avatar: String? = none // null on the wire
+  /// What the account IS — `personal`, `organization`, `project`, `bot`,
+  /// `channel`. Oxy's user DTO already carries it (verified live: a profile read
+  /// returns `kind: 'personal'`), and this interface is the canonical Oxy `User`
+  /// shape passed through unchanged, so omitting it was the anomaly.
+  /// 
+  /// It earns its place rather than merely fitting: a post authored by a channel
+  /// account is an ORDINARY post whose author happens to be a channel, and the
+  /// row has to link to `/c/<handle>` instead of `/@<handle>`. Without this the
+  /// renderer cannot tell, and the only alternative is to send every author link
+  /// to `/@<handle>` and let the profile screen bounce — correct, but a wasted
+  /// navigation on every channel post.
+  /// 
+  /// `AccountKind` comes from `@oxy.so/contracts`, which owns the account graph
+  /// and which this file already imports from — restating the union here would
+  /// be a second definition free to drift from the one the server validates
+  /// against.
+    public var kind: String? = none
+  /// Canonical stored 3D avatar; absent for accounts without one, including remote bots.
+    public var character: AvatarCharacter? = none
+  /// The account's colour (Oxy's `User.color`, a Bloom preset key or a hex). A bot's
+  /// `character` carries no paint: Bloom draws it in this colour.
+    public var color: String? = none // null on the wire
+    public var isFederated: Bool? = none
+    public var instance: String? = none
+    public var federation: AvatarIdentitySummaryFederation? = none
+}
+
+public struct AvatarIdentitySummaryFederation: Codable {
+    public var domain: String? = none
+    public var actorUri: String? = none
+    public var actorId: String? = none
+}
+
+public struct HydratedPost: Codable, Identifiable {
+    public var originalPost: HydratedPostSummary? = none // null on the wire
+    public var quotedPost: HydratedPostSummary? = none // null on the wire
+  /// A quote's subject cannot be shown. Reveals no target identity or reason.
+    public var quotedPostUnavailable: Bool? = none
+  /// The URLs that name the quoted post (its federation URL, AP id, our `/p/<id>`).
+  /// A body link to one is the quote embed itself, so no link card is drawn for it.
+    public var quotedPostUrls: [String]? = none
+    public var repost: HydratedRepostContext? = none // null on the wire
+    public var boost: HydratedRepostContext? = none // null on the wire
+    public var context: PostFeedContext? = none
+    public var paidPromotion: PaidPromotion? = none
+    public var promotionBalance: PromotionBalance? = none
+    public var id: String
+    public var content: PostContent
+    public var attachments: PostAttachmentBundle
+    public var documents: [Document]? = none
+    public var documentsPending: Bool? = none
+  /// Primary author (owner) — backward-compatible single-author field.
+    public var user: PostUser
+  /// Everyone the byline NAMES, for multi-author header rendering: the owner,
+  /// then each accepted collaborator, then — on a post published by a `channel`
+  /// account that sets `signPosts` — the human who wrote it (`role: 'writer'`).
+  /// 
+  /// The writer is disclosed HERE or not at all: there is deliberately no
+  /// `writtenByOxyUserId` on this DTO. Shipping the raw id whenever the column
+  /// holds one would end the anonymity of every channel that did NOT opt in,
+  /// whatever a renderer then chose to draw — so the decision is made once, on
+  /// the server, and an undisclosed writer never crosses the wire.
+  /// 
+  /// `user` stays the CHANNEL either way. The channel is the signature; the
+  /// writer is a second author, never the primary.
+    public var authors: [HydratedAuthor]
+  /// Full authorship state when the viewer is a participant.
+    public var authorship: [PostAuthorshipEntry]? = none
+    public var engagement: PostEngagementSummary
+    public var viewerState: PostViewerState
+    public var permissions: PostPermissions
+    public var metadata: PostMetadataState
+    public var crosspost: CrosspostProvenance? = none
+    public var importedFrom: PostImportProvenance? = none
+  /// The author's lane for this post, when it has one — what the name row renders
+  /// as a `› Lane name` chip after the time.
+  /// 
+  /// It rides on the DTO rather than arriving as a render prop on purpose: a
+  /// recycled row that kept the previous row's lane is a class of bug the DTO
+  /// makes unreachable.
+    public var lane: LaneSummary? = none
+  /// The community this post was published in — a federated ActivityPub `Group`
+  /// (a Lemmy, PieFed or Mbin community), resolved like any other account. `user`
+  /// stays the post's writer; the card renders this as an "in !community"
+  /// context row. ABSENT for every post written outside a community.
+    public var community: PostUser? = none
+  /// There is deliberately NO `channel` field here.
+  /// 
+  /// A channel is an Oxy account, so a channel post is authored BY it: `user` IS
+  /// the channel, with its real avatar, name and `/c/<handle>` identity. The
+  /// previous shape carried the channel alongside a DELIBERATELY DEGRADED `user`,
+  /// because Oxy owns identity and no `PostUser` could be fabricated from a
+  /// Mention-local channel row — which is exactly the workaround this replaced.
+  /// Anything re-adding a channel field is re-introducing a second identity for a
+  /// post, and the renderer would once again have to choose between them.
+    public var parentPostId: String? = none
+    public var replyContext: PostReplyContext? = none
+  /// The community note CrowdSource shows under this post, when it has one.
+  /// Absent for almost every post. See `communityNotes.ts` for who owns it.
+    public var communityNote: CommunityNoteSummary? = none
+}
+
+public struct HydratedPostSummary: Codable, Identifiable {
+    public var paidPromotion: PaidPromotion? = none
+    public var promotionBalance: PromotionBalance? = none
+    public var id: String
+    public var content: PostContent
+    public var attachments: PostAttachmentBundle
+    public var documents: [Document]? = none
+    public var documentsPending: Bool? = none
+  /// Primary author (owner) — backward-compatible single-author field.
+    public var user: PostUser
+  /// Everyone the byline NAMES, for multi-author header rendering: the owner,
+  /// then each accepted collaborator, then — on a post published by a `channel`
+  /// account that sets `signPosts` — the human who wrote it (`role: 'writer'`).
+  /// 
+  /// The writer is disclosed HERE or not at all: there is deliberately no
+  /// `writtenByOxyUserId` on this DTO. Shipping the raw id whenever the column
+  /// holds one would end the anonymity of every channel that did NOT opt in,
+  /// whatever a renderer then chose to draw — so the decision is made once, on
+  /// the server, and an undisclosed writer never crosses the wire.
+  /// 
+  /// `user` stays the CHANNEL either way. The channel is the signature; the
+  /// writer is a second author, never the primary.
+    public var authors: [HydratedAuthor]
+  /// Full authorship state when the viewer is a participant.
+    public var authorship: [PostAuthorshipEntry]? = none
+    public var engagement: PostEngagementSummary
+    public var viewerState: PostViewerState
+    public var permissions: PostPermissions
+    public var metadata: PostMetadataState
+    public var crosspost: CrosspostProvenance? = none
+    public var importedFrom: PostImportProvenance? = none
+  /// The author's lane for this post, when it has one — what the name row renders
+  /// as a `› Lane name` chip after the time.
+  /// 
+  /// It rides on the DTO rather than arriving as a render prop on purpose: a
+  /// recycled row that kept the previous row's lane is a class of bug the DTO
+  /// makes unreachable.
+    public var lane: LaneSummary? = none
+  /// The community this post was published in — a federated ActivityPub `Group`
+  /// (a Lemmy, PieFed or Mbin community), resolved like any other account. `user`
+  /// stays the post's writer; the card renders this as an "in !community"
+  /// context row. ABSENT for every post written outside a community.
+    public var community: PostUser? = none
+  /// There is deliberately NO `channel` field here.
+  /// 
+  /// A channel is an Oxy account, so a channel post is authored BY it: `user` IS
+  /// the channel, with its real avatar, name and `/c/<handle>` identity. The
+  /// previous shape carried the channel alongside a DELIBERATELY DEGRADED `user`,
+  /// because Oxy owns identity and no `PostUser` could be fabricated from a
+  /// Mention-local channel row — which is exactly the workaround this replaced.
+  /// Anything re-adding a channel field is re-introducing a second identity for a
+  /// post, and the renderer would once again have to choose between them.
+    public var parentPostId: String? = none
+    public var replyContext: PostReplyContext? = none
+  /// The community note CrowdSource shows under this post, when it has one.
+  /// Absent for almost every post. See `communityNotes.ts` for who owns it.
+    public var communityNote: CommunityNoteSummary? = none
+}
+
+public let MAX_POST_COLLABORATORS = 5
+
+/// Maximum authored text length for each post rendition.
+public let MAX_POST_TEXT_LENGTH = 25000
+
+public struct MediaItem: Codable, Identifiable {
+    public var id: String
+    public var type: MediaItemType
+  /// Accessibility description (alt text) for images, authored by the post creator
+  /// (Bluesky-style "ALT" feature). Optional passthrough — stored on the post and
+  /// returned in the DTO so the client can render the description and an "ALT"
+  /// badge. Not a URL; never resolved/rewritten.
+    public var alt: String? = none
+  /// Intrinsic pixel width when known (persisted at ingest from Oxy or AP).
+    public var width: Double? = none
+  /// Intrinsic pixel height when known (persisted at ingest from Oxy or AP).
+    public var height: Double? = none
+  /// Playback duration in seconds for video (and animated gif when detected).
+    public var durationSec: Double? = none
+  /// Byte size when known (Oxy asset or federated cache).
+    public var sizeBytes: Double? = none
+  /// Derived at ingest from width/height (Oxy canonical; AP pre-cache until Oxy wins).
+    public var orientation: MediaItemOrientation? = none
+  /// width / height, set at ingest together with orientation.
+    public var aspectRatio: Double? = none
+  /// MIME type when known at ingest.
+    public var mime: String? = none
+  /// When this video's adaptive HLS ladder finished transcoding, ISO-8601.
+  /// 
+  /// ABSENT MEANS "NO ADAPTIVE STREAM", and the resolver treats it as such: it
+  /// emits `hlsUrl` only when this is set. That is the whole point of the field.
+  /// The manifest URL is derivable from the id (`?variant=hls_master`), so the
+  /// resolver used to emit it for every video — but Oxy transcodes
+  /// asynchronously and swallows per-rendition failures, so for many videos the
+  /// ladder is simply not there. The player learned that by failing: 403 on the
+  /// manifest, a playback error, and a fallback to the progressive original,
+  /// once per video per play. Measured on a Pixel 10 Pro.
+  /// 
+  /// Filled from Oxy's own record of the transcode (`POST
+  /// /assets/service/by-ids` reports `hlsReadyAt`), never guessed here.
+    public var hlsReadyAt: String? = none
+  /// Original remote URL when federated media was cached to an Oxy file id.
+    public var remoteUrl: String? = none
+  /// True when this item's id was rewritten from a remote URL to an Oxy asset.
+    public var cachedFromFederation: Bool? = none
+  /// Why Oxy no longer serves this item's file, when it does not: the file was
+  /// `deleted`, `blocked` (a rights or privacy takedown), moved to `trashed` by
+  /// its owner, or made `private` by its owner. Set by the backend from Oxy's
+  /// file events (ADR 0043 D9/D10); the row is kept so the item comes back when
+  /// the file does. Stored bookkeeping like `remoteUrl`: a withheld item is
+  /// dropped from every DTO and every federated copy, never rendered.
+    public var withheld: MediaItemWithheld? = none
+  /// Final, ready-to-render media URL resolved server-side (CDN or our media
+  /// proxy). Backends populate this so the frontend never computes URLs from `id`.
+    public var url: String? = none
+  /// Final, ready-to-render thumbnail URL (smaller variant) when available.
+    public var thumbUrl: String? = none
+  /// Final, ready-to-render poster/still-frame URL for videos. For images this
+  /// mirrors `thumbUrl`.
+    public var posterUrl: String? = none
+  /// Final, ready-to-render LARGE display URL for the fullscreen image viewer
+  /// (lightbox), when a large variant can be derived. Sized for the on-open
+  /// upgrade, not the raw original. Only present for native Oxy images;
+  /// federated/proxied media has no variant system, so this is omitted and the
+  /// viewer falls back to `url`.
+    public var fullUrl: String? = none
+  /// Adaptive-bitrate HLS master playlist URL for native (non-federated) videos,
+  /// when the background transcode has produced one. `expo-video` (AVPlayer on
+  /// iOS, ExoPlayer on Android) plays an `.m3u8` URL natively and switches
+  /// quality automatically based on network conditions — no extra client code
+  /// needed beyond preferring this URL over `url`.
+  /// 
+  /// NOT guaranteed to be ready: variant generation is fire-and-forget on
+  /// upload (see `OxyHQServices/packages/api/src/services/assetService.ts`
+  /// `queueVariantGeneration`), so a just-uploaded video's HLS ladder may not
+  /// exist yet — requesting it can 404/500. Consumers MUST fall back to `url`
+  /// (the raw original, always playable) on a playback error; never treat
+  /// `hlsUrl` as authoritative on its own. Omitted for federated/proxied video
+  /// (no Oxy variant system exists for those).
+    public var hlsUrl: String? = none
+}
+
+public let MEDIA_VARIANT_AVATAR_LG = "thumb"
+
+public let MEDIA_VARIANT_AVATAR = "w96"
+
+public let MEDIA_VARIANT_BANNER = "w1280"
+
+/// A Syra show reference. Facts belong to Syra and are resolved only while visible.
+public struct PostPodcastContent: Codable {
+    public var syraPodcastId: String
+}
+
+/// Canonical embedded user identity on a post DTO — the SAME shape as the Oxy
+/// `User` / `PublicUserProfile` (`@oxy.so/core` / `@oxy.so/contracts`). Oxy is the
+/// single authority for user identity, so post hydration passes Oxy user fields
+/// through UNCHANGED: there is NO Mention-local reshape (no flat `displayName`,
+/// no pre-resolved `avatarUrl`, no wire `handle`).
+/// 
+/// Renderers use ONE pattern (identical to Who-to-follow / the profile header):
+/// - name:   `name.displayName`, handle fallback via `getNormalizedUserHandle`
+/// / `displayNameOrHandle` — never show a blank name.
+/// - avatar: `<Avatar account={user} variant="thumb" />` through Bloom's
+/// shared character/image owner and `ImageResolver`. `avatar` is a bare Oxy file id; for a federated
+/// actor whose image was mirrored as a raw URL it may be an absolute
+/// `http(s)` URL, which Bloom renders directly.
+/// - handle: `getNormalizedUserHandle(user)` (reads `username` + `federation`/
+/// `instance`) — never a Mention-local `handle` field on the wire.
+/// 
+/// A degraded/unresolvable author is represented with an EMPTY `username` and a
+/// neutral `name.displayName: 'Unknown user'` (see `degradedActorSummary`), which
+/// suppresses the `@handle` line and the profile link (the ghost-handle rule).
+public struct PostUser: Codable, Identifiable {
+    public var id: String
+    public var username: String? = none
+  /// Canonical structured name; render `name.displayName` directly when present.
+    public var name: UserNameResponse
+  /// Bare Oxy file id (resolved by Bloom's ImageResolver) OR an absolute remote URL.
+    public var avatar: String? = none // null on the wire
+    public var verified: Bool? = none
+  /// The account's reputation percentage (0..100), derived by Oxy from reputation
+  /// alone. 0 draws no badge, 1..100 draw Bloom's `TrustBadge`. Absent when Oxy did
+  /// not send a valid score; read it as "unknown", never as 0 or as bad standing.
+    public var trustScore: Double? = none
+  /// What the account IS — `personal`, `organization`, `project`, `bot`,
+  /// `channel`. Oxy's user DTO already carries it (verified live: a profile read
+  /// returns `kind: 'personal'`), and this interface is the canonical Oxy `User`
+  /// shape passed through unchanged, so omitting it was the anomaly.
+  /// 
+  /// It earns its place rather than merely fitting: a post authored by a channel
+  /// account is an ORDINARY post whose author happens to be a channel, and the
+  /// row has to link to `/c/<handle>` instead of `/@<handle>`. Without this the
+  /// renderer cannot tell, and the only alternative is to send every author link
+  /// to `/@<handle>` and let the profile screen bounce — correct, but a wasted
+  /// navigation on every channel post.
+  /// 
+  /// `AccountKind` comes from `@oxy.so/contracts`, which owns the account graph
+  /// and which this file already imports from — restating the union here would
+  /// be a second definition free to drift from the one the server validates
+  /// against.
+    public var kind: String? = none
+  /// Canonical stored 3D avatar; absent for accounts without one, including remote bots.
+    public var character: AvatarCharacter? = none
+  /// The account's colour (Oxy's `User.color`, a Bloom preset key or a hex). A bot's
+  /// `character` carries no paint: Bloom draws it in this colour.
+    public var color: String? = none // null on the wire
+    public var isFederated: Bool? = none
+    public var federation: PostUserFederation? = none
+    public var instance: String? = none
+}
+
+public struct PostUserFederation: Codable {
+    public var domain: String? = none
+    public var actorUri: String? = none
+    public var actorId: String? = none
+}
+
+public enum PostVisibility: String, Codable, CaseIterable {
+  case PUBLIC = "public"
+  case FOLLOWERS_ONLY = "followers_only"
+  case PRIVATE = "private"
+  case DIRECT = "direct"
+}
+
+/// One private-mention conversation in `GET /posts/private-mentions`: the direct
+/// posts the viewer wrote or was sent, grouped by thread root. Open it with the
+/// ordinary thread reads (`GET /posts/:rootId`, `GET /feed/replies/:rootId`),
+/// which admit only its participants.
+public struct PrivateMentionConversation: Codable {
+  /// The thread root — the conversation's id.
+    public var rootId: String
+  /// ISO time of the newest post in it.
+    public var lastActivityAt: String
+  /// How many of its posts the viewer takes part in.
+    public var postCount: Int
+  /// Everyone in it besides the viewer (Oxy user ids): the latest post's author and recipients.
+    public var participantIds: [String]
+  /// The newest post, hydrated for the viewer.
+    public var latestPost: HydratedPost
+}
+
+public struct HydratedRepostContext: Codable {
+  /// The boosted original. `null` ONLY when the original is genuinely gone
+  /// (deleted or never imported) — paired with `unavailable: true`. A boost has an
+  /// empty body, so the client renders an "unavailable" placeholder rather than a
+  /// blank card. When the original exists this is always populated.
+    public var originalPost: HydratedPostSummary? = none // null on the wire
+    public var actor: PostUser
+  /// True when the boosted original no longer exists (deleted/never-imported), so
+  /// `originalPost` is null. Distinct from a boost whose original is hidden from
+  /// THIS viewer by an ACL/visibility check — that yields `boost: null` (the
+  /// original's existence is not revealed), not an `unavailable` placeholder.
+    public var unavailable: Bool? = none
+    public var reason: String? = none
+}
+
+public struct PostFeedContext: Codable {
+    public var reason: String? = none
+    public var position: Int? = none
+    public var parentThreadId: String? = none
+    public var isThreadParent: Bool? = none
+}
+
+/// Present on a post a Boost is funding; `promotionBalance` is the money backing it.
+public struct PaidPromotion: Codable {
+    public var adId: String
+  /// Absent only when the account cannot be named right now.
+    public var payer: PaidPromotionPayer? = none
+    public var isDonation: Bool
+}
+
+public struct PromotionBalance: Codable {
+    public var currency: String
+    public var amount: Double
+}
+
+public struct PostContent: Codable {
+  /// The body, already resolved for this reader (or the primary body on write).
+    public var text: String? = none
+  /// The renditions the reader can actually switch to: every AUTHOR variant, plus
+  /// the machine translation for their own language when one already exists.
+  /// `source` says which is which — there is no second list.
+  /// 
+  /// Deliberately NOT a catalogue of every cached translation. Which languages
+  /// happen to sit in the machine cache is the SERVER's business: a client asks
+  /// "translate this to German" and the server decides whether that costs a
+  /// cache read or an inference call. Publishing the cache's contents would leak
+  /// an implementation detail into the API and invite clients to treat the cache
+  /// as the menu of what's possible — when in fact any language is.
+    public var variants: [PostContentVariant]? = none
+  /// The headline a post carries apart from its body: a federated `Page` or
+  /// `Article`'s (a Lemmy post's title), or a native post written in a community
+  /// (optional there, one plain-text line). It federates as the `Page`'s `name`.
+    public var title: String? = none
+  /// The link a federated `Page` or `Article` is about (a Lemmy link post). Its
+  /// preview card arrives in `documents` like a link in the body; the title links
+  /// to it.
+    public var linkUrl: String? = none
+  /// Media, with this reader's localized alt text already merged in.
+    public var media: [MediaItem]? = none
+    public var poll: PollData? = none
+    public var pollId: String? = none
+    public var location: GeoJSONPoint? = none
+    public var sources: [PostSourceLink]? = none
+    public var article: PostArticleContent? = none
+    public var event: PostEventContent? = none
+    public var room: PostRoomContent? = none
+    public var homiioCase: HomiioCaseReference? = none
+    public var vibbrEvent: VibbrEventReference? = none
+    public var podcast: PostPodcastContent? = none
+    public var job: PostJobContent? = none
+    public var attachments: [PostAttachmentDescriptor]? = none
+  /// The tag actually served in `text` — what the UI shows as "Showing in
+  /// Spanish". Absent when the post has no resolvable language.
+    public var textLang: String? = none
+  /// Stable Mercaria references, hydrated separately from social ranking.
+    public var commerce: [CommerceReference]? = none
+}
+
+public struct PostAttachmentBundle: Codable {
+    public var commerce: [CommerceReference]? = none
+    public var media: [MediaItem]? = none
+    public var poll: PollData? = none
+    public var article: PostArticleContent? = none
+    public var sources: [PostSourceLink]? = none
+    public var location: GeoJSONPoint? = none
+    public var event: PostEventContent? = none
+    public var room: PostRoomContent? = none
+    public var homiioCase: HomiioCaseReference? = none
+    public var vibbrEvent: VibbrEventReference? = none
+    public var podcast: PostPodcastContent? = none
+    public var job: PostJobContent? = none
+}
+
+public struct HydratedAuthor: Codable, Identifiable {
+    public var role: PostBylineRole
+    public var status: PostAuthorStatus
+    public var id: String
+    public var username: String? = none
+  /// Canonical structured name; render `name.displayName` directly when present.
+    public var name: UserNameResponse
+  /// Bare Oxy file id (resolved by Bloom's ImageResolver) OR an absolute remote URL.
+    public var avatar: String? = none // null on the wire
+    public var verified: Bool? = none
+  /// The account's reputation percentage (0..100), derived by Oxy from reputation
+  /// alone. 0 draws no badge, 1..100 draw Bloom's `TrustBadge`. Absent when Oxy did
+  /// not send a valid score; read it as "unknown", never as 0 or as bad standing.
+    public var trustScore: Double? = none
+  /// What the account IS — `personal`, `organization`, `project`, `bot`,
+  /// `channel`. Oxy's user DTO already carries it (verified live: a profile read
+  /// returns `kind: 'personal'`), and this interface is the canonical Oxy `User`
+  /// shape passed through unchanged, so omitting it was the anomaly.
+  /// 
+  /// It earns its place rather than merely fitting: a post authored by a channel
+  /// account is an ORDINARY post whose author happens to be a channel, and the
+  /// row has to link to `/c/<handle>` instead of `/@<handle>`. Without this the
+  /// renderer cannot tell, and the only alternative is to send every author link
+  /// to `/@<handle>` and let the profile screen bounce — correct, but a wasted
+  /// navigation on every channel post.
+  /// 
+  /// `AccountKind` comes from `@oxy.so/contracts`, which owns the account graph
+  /// and which this file already imports from — restating the union here would
+  /// be a second definition free to drift from the one the server validates
+  /// against.
+    public var kind: String? = none
+  /// Canonical stored 3D avatar; absent for accounts without one, including remote bots.
+    public var character: AvatarCharacter? = none
+  /// The account's colour (Oxy's `User.color`, a Bloom preset key or a hex). A bot's
+  /// `character` carries no paint: Bloom draws it in this colour.
+    public var color: String? = none // null on the wire
+    public var isFederated: Bool? = none
+    public var federation: HydratedAuthorFederation? = none
+    public var instance: String? = none
+}
+
+public struct HydratedAuthorFederation: Codable {
+    public var domain: String? = none
+    public var actorUri: String? = none
+    public var actorId: String? = none
+}
+
+public struct PostAuthorshipEntry: Codable {
+    public var oxyUserId: String
+    public var role: PostAuthorRole
+    public var status: PostAuthorStatus
+    public var invitedAt: String? = none
+    public var respondedAt: String? = none
+}
+
+public struct PostEngagementSummary: Codable {
+    public var likes: Double? = none // null on the wire
+    public var downvotes: Double? = none // null on the wire
+    public var reposts: Double? = none // null on the wire
+    public var boosts: Double? = none // null on the wire
+    public var replies: Double? = none // null on the wire
+    public var saves: Double? = none // null on the wire
+  /// Posts that quote this one. Unlike the other counters this is NOT denormalized
+  /// onto `stats` — it is counted on read off the `quoteOf` index, so it is only
+  /// present when the caller asked for it (`includeQuoteCounts`, the post-detail
+  /// endpoints). Absent on feed DTOs, where nothing renders it.
+    public var quotes: Double? = none // null on the wire
+    public var views: Double? = none // null on the wire
+    public var impressions: Double? = none // null on the wire
+    public var recentReplierAvatars: [String]? = none
+}
+
+public struct PostViewerState: Codable {
+    public var isOwner: Bool
+    public var isCollaborator: Bool
+    public var collabInvitePending: Bool? = none
+    public var viewerRole: PostAuthorRole? = none
+    public var isLiked: Bool
+    public var isDownvoted: Bool
+    public var isReposted: Bool
+    public var isBoosted: Bool? = none
+    public var isSaved: Bool
+}
+
+public struct PostPermissions: Codable {
+    public var canReply: Bool
+    public var canDelete: Bool
+    public var canPin: Bool
+    public var canViewSources: Bool
+    public var canEdit: Bool? = none
+    public var canStopSharing: Bool? = none
+    public var canViewInsights: Bool? = none
+}
+
+public struct PostMetadataState: Codable {
+    public var visibility: PostVisibility
+    public var replyPermission: [ReplyPermission]? = none
+    public var reviewReplies: Bool? = none
+    public var quotesDisabled: Bool? = none
+    public var isPinned: Bool? = none
+    public var isEdited: Bool? = none
+    public var isSensitive: Bool? = none
+  /// Content-warning label from a federated source (ActivityPub `summary`). Set on
+  /// federated posts carrying a CW; the frontend renders it as a spoiler header.
+    public var spoilerText: String? = none
+    public var hideEngagementCounts: Bool? = none
+    public var isThread: Bool? = none
+  /// Top-level ActivityPub primary language (`postClassification.languages[0]`).
+  /// Absent when no language could be determined.
+    public var language: String? = none
+    public var languages: [String]? = none
+    public var mentions: [String]? = none
+  /// The Oxy user ids a `direct` post is addressed to (its author excluded).
+  /// Present only on a direct post, which only its author and these recipients
+  /// can read.
+    public var recipients: [String]? = none
+    public var hashtags: [String]? = none
+    public var createdAt: String
+    public var updatedAt: String
+  /// The post's public correction trail, when it has one. Absent — not a zeroed
+  /// object — on a post that has never been corrected, so a renderer's presence
+  /// check is the whole condition for showing the marker.
+    public var corrections: PostCorrectionSummary? = none
+    public var status: PostPublicationStatus? = none
+  /// When a `scheduled` post is due to publish, ISO-8601. Present ONLY on a post
+  /// that carries one, which in practice means `status === 'scheduled'` — and
+  /// hydration drops an unpublished post for everyone except its owner and its
+  /// accepted/pending collaborators, so this never reaches a third party.
+    public var scheduledFor: String? = none
+}
+
+/// The provenance of a collapsed cross-post: every network it exists on, in a
+/// stable order.
+/// 
+/// It names the whole set rather than only the hidden half, because
+/// `Instagram · Threads` tells a reader what happened — one thing was published
+/// twice — where "also on Threads" reads as a second, different post.
+/// 
+/// Engagement is deliberately NOT aggregated anywhere in this shape. Each card
+/// renders its own variant's likes, replies and boosts, because those belong to
+/// one object on one network and summing them would present a number no platform
+/// ever reported.
+public struct CrosspostProvenance: Codable {
+  /// Every variant, the rendered one included, in a deterministic order.
+    public var variants: [CrosspostVariant]
+}
+
+/// Where an IMPORTED post was first published. Carried on the DTO; the app does
+/// not render it, so an imported post reads as an ordinary post of its account.
+/// 
+/// An imported post is an ordinary native post of its author: it has its own
+/// Mention id, replies, likes and moderation state. This only records where it
+/// came from, and `sourceUrl` is the original permalink on that platform.
+public struct PostImportProvenance: Codable {
+    public var platform: ImportPlatform
+    public var sourceUrl: String
+}
+
+/// "This post is a reply, and this is what it answers."
+/// 
+/// The SINGLE carrier of reply context. It rides on the POST, not on the feed
+/// slice that happens to contain it, because a post is a reply as a property of
+/// itself — independent of which surface renders it. Before this existed the only
+/// carrier was `FeedSliceReason.replyContext`, which the server emits solely for
+/// feeds whose definition opted in (`execution.replyContext`) and never at all on
+/// the response paths that return no slices (the popular fallback, ordered feeds,
+/// feed generators). Every other surface that renders a post — search, saved,
+/// insights, the scheduled-post preview, the thread view — had no access to it,
+/// so a reply on those surfaces was indistinguishable from a top-level post.
+/// 
+/// Present on every post that is a reply, decided by the server's one definition
+/// of the concept (`isReplyPost`), which counts a federated reply whose
+/// `inReplyTo` never resolved locally. `parentAuthor` is therefore optional and
+/// the empty object is meaningful: "this is a reply, but we cannot say to whom".
+/// 
+/// ONE exclusion: a reply to its OWN author's post — a self-thread continuation —
+/// carries no `replyContext` at all. It is a reply, but it is rendered as a
+/// THREAD (connector line, "Show this thread"), and a "Replying to
+public struct PostReplyContext: Codable {
+  /// The parent's author. Absent when the parent is not held locally (an
+  /// unresolved federated `inReplyTo`), AND when the viewer's own ACL denies the
+  /// parent — naming the author of a post this viewer was just refused would leak
+  /// both its existence and its writer, so the same gate that drops a post from a
+  /// response drops its authorship here.
+    public var parentAuthor: PostUser? = none
+}
+
+public struct PaidPromotionPayer: Codable {
+    public var oxyUserId: String
+    public var handle: String
+    public var displayName: String? = none
+}
+
+public struct PostContentVariant: Codable {
+  /// Canonical BCP-47 tag (`es-ES`).
+  /// 
+  /// ABSENT when the post has no resolvable language — a body too short to detect
+  /// ("ok", "+1", a bare URL), or a federated Note that declares none. That is a
+  /// real state and the schema says so rather than inventing a tag: minting one
+  /// from a detector's best guess would stamp a wrong language on the post and
+  /// then federate that lie in `contentMap` / `language`. At most ONE variant may
+  /// be untagged, and it is the primary.
+    public var tag: String? = none
+    public var source: PostVariantSource
+    public var text: String
+  /// Localized alt text for the SHARED media set, keyed by media id.
+    public var alt: [String: String]? = none
+  /// Replaces the media set for this language entirely.
+    public var media: [MediaItem]? = none
+  /// Localized long-form. `articleId` is NOT duplicated — it is the same entity.
+    public var article: PostContentVariantArticle? = none
+    public var createdAt: String? = none
+}
+
+/// TS: `Pick<PostArticleContent, "title" | "body" | "excerpt">`.
+public struct PostContentVariantArticle: Codable {
+    public var title: String? = none
+    public var body: String? = none
+    public var excerpt: String? = none
+}
+
+public struct PollData: Codable {
+    public var question: String
+    public var options: [String]
+    public var endTime: String
+    public var votes: [String: Double]
+    public var userVotes: [String: String]
+}
+
+public struct PostSourceLink: Codable {
+    public var url: String
+    public var title: String? = none
+}
+
+public struct PostArticleContent: Codable {
+    public var articleId: String? = none
+    public var title: String? = none
+    public var body: String? = none
+    public var excerpt: String? = none
+}
+
+public struct PostEventContent: Codable {
+    public var capacity: Double? = none // null on the wire
+    public var cancelled: Bool? = none
+    public var revision: Double? = none
+    public var eventId: String? = none
+    public var name: String
+    public var date: String
+    public var location: String? = none
+    public var description: String? = none
+}
+
+public struct PostRoomContent: Codable {
+    public var roomId: String
+    public var title: String
+    public var status: PostRoomContentStatus? = none
+    public var topic: String? = none
+    public var host: String? = none
+}
+
+public struct PostAttachmentDescriptor: Codable {
+    public var type: PostAttachmentType
+    public var id: String? = none
+    public var mediaType: PostAttachmentDescriptorMediaType? = none
+}
+
+public enum PostBylineRole: String, Codable, CaseIterable {
+  case owner
+  case collaborator
+  case writer
+}
+
+public enum PostAuthorStatus: String, Codable, CaseIterable {
+  case accepted
+  case pending
+  case declined
+  case stopped
+}
+
+public enum PostAuthorRole: String, Codable, CaseIterable {
+  case owner
+  case collaborator
+}
+
+public enum ReplyPermission: String, Codable, CaseIterable {
+  case anyone
+  case followers
+  case following
+  case mentioned
+  case nobody
+}
+
+public struct PostCorrectionSummary: Codable {
+  /// How many corrections have been MADE — never how many superseded bodies are
+  /// still readable. Retention bounds the second number; this one only grows, so
+  /// a publication cannot be made to look like it rewrote itself less often than
+  /// it did.
+    public var count: Int
+    public var lastCorrectedAt: String
+}
+
+public enum PostPublicationStatus: String, Codable, CaseIterable {
+  case draft
+  case published
+  case scheduled
+  case restricted
+  case incomplete
+}
+
+/// ONE VARIANT of a cross-posted piece of writing, as the card reads it.
+/// 
+/// A creator who publishes the same photo and caption to Instagram and to Threads
+/// produces two real objects with independent permalinks, replies, likes, edits
+/// and moderation state. Mention stores both and renders ONE — this is how the
+/// rendered card names the others, and how a reader reaches them.
+public struct CrosspostVariant: Codable {
+  /// The network's identity domain — `instagram.com`, `threads.net`.
+    public var network: String
+  /// The network's display name — `Instagram`, `Threads`.
+  /// 
+  /// Sent by the server rather than mapped in the renderer: which domains are
+  /// which networks is federation's declaration, and a second copy in the client
+  /// is a copy that goes stale the day a network is added. These are proper
+  /// nouns, so they are deliberately NOT translated.
+    public var label: String
+  /// The Mention post id of this variant — an INTERNAL `/p/<id>` route.
+    public var postId: String
+  /// True for the one variant the card is rendering. Exactly one is true.
+    public var rendered: Bool
+}
+
+public enum ImportPlatform: String, Codable, CaseIterable {
+  case mastodon
+  case bluesky
+  case threads
+  case instagram
+  case x
+  case facebook
+  case medium
+  case substack
+  case telegram
+}
+
+/// Where a localized rendition came from.
+/// 
+/// The distinction is load-bearing, not decorative: only `author` variants
+/// declare the post's languages (classification, ranking, federation) and only
+/// they are signed onto the author's MTN chain. A machine translation is DERIVED
+/// content — signing it into the author's record would attribute to them words
+/// they never wrote.
+public enum PostVariantSource: String, Codable, CaseIterable {
+  case author
+  case machine
+}
+
+public enum PostAttachmentType: String, Codable, CaseIterable {
+  case media
+  case poll
+  case article
+  case location
+  case sources
+  case event
+  case room
+  case podcast
+  case homiioCase
+  case vibbrEvent
+  case job
+  case commerce
+}
+
+public enum MediaItemType: String, Codable, CaseIterable {
+  case video
+  case image
+  case gif
+}
+
+public enum MediaItemOrientation: String, Codable, CaseIterable {
+  case portrait
+  case landscape
+  case square
+}
+
+public enum MediaItemWithheld: String, Codable, CaseIterable {
+  case privateCase = "private"
+  case blocked
+  case deleted
+  case trashed
+}
+
+public enum PostRoomContentStatus: String, Codable, CaseIterable {
+  case scheduled
+  case live
+  case ended
+}
+
+public enum PostAttachmentDescriptorMediaType: String, Codable, CaseIterable {
+  case video
+  case image
+  case gif
+}

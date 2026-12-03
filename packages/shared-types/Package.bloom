@@ -1,0 +1,8 @@
+// @mention/shared-types' wire types as a Bloom module, `MentionTypes` (`Sources/MentionTypes/`),
+// for Mention's `.bloom` code on the web and on Kotlin. `scripts/generateBloomTypes.mjs` writes it
+// from `src/` (phase A: the TS is the source; `lint` fails when it is stale).
+let package = Package(
+  name: "MentionTypes",
+  platforms: [.iOS(17), .android(26), .web],
+  targets: [.module("MentionTypes")]
+)

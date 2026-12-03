@@ -1,0 +1,160 @@
+// A profile's links as its pills list them (`utils/mergeBioAndProfileLinks.ts`, `@oxy.so/core`'s
+// `normalizeProfileLinks` and `supportProviderOf`, `ProfileLinkChips`' labels): pure functions, the
+// same file on the web and on Android. The views are `ProfileLinks.bloom`.
+
+import MentionCore
+
+/// A link of the profile as a pill draws it (`@oxy.so/core`'s `ProfileLink`).
+public struct ProfileLink: Equatable {
+  public let id: String
+  public let url: String
+  public var title: String? = none
+  public var faviconUrl: String? = none
+}
+
+/// A platform a profile points supporters to (`SupportProvider`), recognised by the link's host.
+public struct SupportProvider: Equatable {
+  public let id: String
+  public let name: String
+}
+
+/// `normalizeProfileLinks`: the resolved links when there are any (an entry without an address is
+/// dropped, an entry without an id is numbered), else the bare `links`; never both.
+public func normalizeProfileLinks(
+  _ metadata: [ProfileLinkMetadata]?,
+  _ links: [String]?,
+) -> [ProfileLink] {
+  var out: [ProfileLink] = []
+  if let entries = metadata {
+    if !entries.isEmpty {
+      for (index, entry) in entries.enumerated() {
+        let url = entry.url.trimmed()
+        if url.isEmpty { continue }
+        let given = entry.id?.trimmed() ?? ""
+        out
+        .append(
+          ProfileLink(
+            id: given.isEmpty ? "\(index)" : (entry.id ?? ""),
+            url: url,
+            title: entry.title,
+            faviconUrl: entry.faviconUrl,
+          ),
+        )
+      }
+      return out
+    }
+  }
+  for (index, value) in (links ?? []).enumerated() {
+    let url = value.trimmed()
+    if url.isEmpty { continue }
+    out.append(ProfileLink(id: "\(index)", url: url))
+  }
+  return out
+}
+
+/// `prettifyUrl`: the address without its scheme, a leading `www.` and a trailing slash.
+public func prettifyUrl(_ url: String) -> String {
+  var s = url
+  if s.hasPrefix("https://") {
+    s = s.dropFirst(8)
+  } else if s.hasPrefix("http://") {
+    s = s.dropFirst(7)
+  } else {
+    return s.hasSuffix("/") ? s.dropLast() : s
+  }
+  if s.hasPrefix("www.") { s = s.dropFirst(4) }
+  return s.hasSuffix("/") ? s.dropLast() : s
+}
+
+/// The addresses a bio writes, in order and once each (`extractUrls`): the bio's link runs, as
+/// openable addresses.
+func profileBioUrls(_ bio: String) -> [String] {
+  var out: [String] = []
+  for run in linkifyRuns(bio) {
+    if run.kind != "url" { continue }
+    if out.contains(run.href) { continue }
+    out.append(run.href)
+  }
+  return out
+}
+
+/// `mergeBioAndProfileLinks`: the explicit links, then each address of the bio no explicit link
+/// already names (compared without scheme, `www.`, trailing slash or case).
+public func profileLinks(_ user: ProfileUser) -> [ProfileLink] {
+  let explicit = normalizeProfileLinks(user.linksMetadata, user.links)
+  guard let bio = user.bio else { return explicit }
+  if bio.isEmpty { return explicit }
+  var seen: [String] = explicit.map { l in prettifyUrl(l.url).lowercased() }
+  var merged = explicit
+  var bioIndex = 0
+  for url in profileBioUrls(bio) {
+    let key = prettifyUrl(url).lowercased()
+    if seen.contains(key) { continue }
+    seen.append(key)
+    merged.append(ProfileLink(id: "bio-\(bioIndex)", url: url))
+    bioIndex += 1
+  }
+  return merged
+}
+
+/// `supportProviderOf`: the support platform a link points at, or none. GitHub Sponsors shares its
+/// host with every GitHub page, so only its `/sponsors/` path counts.
+public func supportProviderOf(_ url: String) -> SupportProvider? {
+  guard let parsed = URL.parse(url) else { return none }
+  var host = parsed.host.lowercased()
+  if host.hasPrefix("www.") { host = host.dropFirst(4) }
+  let known: [(String, String, String)] = [
+    ("patreon", "Patreon", "patreon.com"),
+    ("kofi", "Ko-fi", "ko-fi.com"),
+    ("buymeacoffee", "Buy Me a Coffee", "buymeacoffee.com"),
+    ("github-sponsors", "GitHub Sponsors", "github.com"),
+    ("liberapay", "Liberapay", "liberapay.com"),
+  ]
+  for (id, name, domain) in known {
+    if host != domain && !host.hasSuffix(".\(domain)") { continue }
+    if id == "github-sponsors" && !parsed.path.lowercased().hasPrefix("/sponsors/") { continue }
+    return SupportProvider(id: id, name: name)
+  }
+  return none
+}
+
+/// `applePodcastCollectionId`: the show id of an Apple Podcasts address (`…/id123…`), or none.
+public func applePodcastCollectionId(_ url: String) -> String? {
+  guard let parsed = URL.parse(url) else { return none }
+  if parsed.scheme != "https" || parsed.host.lowercased() != "podcasts.apple.com" { return none }
+  guard let show = try? Regex("/id(\\d{1,15})(?:/|$)") else { return none }
+  guard let found = show.firstMatch(in: parsed.path) else { return none }
+  if let id = found.groups.first { return id }
+  return none
+}
+
+/// `GET /apple-podcasts/:id`'s answer: the show's page on Syra.
+struct ApplePodcastShow: Codable, Equatable {
+  var url: String? = none
+}
+
+struct ApplePodcastShowAnswer: Codable, Equatable {
+  var data: ApplePodcastShow? = none
+}
+
+/// Where a link opens: an Apple Podcasts show opens on Syra, which Mention asks for; any other
+/// link, or a show Syra cannot give, opens as written.
+public func profileLinkTarget(_ client: HTTPClient, _ url: String) async -> String {
+  guard let id = applePodcastCollectionId(url) else { return url }
+  let answer = try? await client.get("/apple-podcasts/\(id)", as: ApplePodcastShowAnswer.self)
+  return answer?.data?.url ?? url
+}
+
+/// What a pill says: "Support on …" for a support platform, else the owner's title, else the bare
+/// address.
+public func profileLinkLabel(_ link: ProfileLink) -> String {
+  if let support = supportProviderOf(link.url) {
+    return String(
+      localized: "profile.links.supportOn",
+      args: ["provider": support.name],
+      defaultValue: "Support on {provider}",
+    )
+  }
+  let title = link.title?.trimmed() ?? ""
+  return title.isEmpty ? prettifyUrl(link.url) : title
+}

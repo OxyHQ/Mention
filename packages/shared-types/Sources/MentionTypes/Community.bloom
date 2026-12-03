@@ -1,0 +1,12 @@
+// Generated from `src/community.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// One person banned from a community.
+public struct CommunityBan: Codable {
+    public var user: PostUser
+    public var reason: String? = none // null on the wire
+  /// When the ban was made, ISO 8601.
+    public var createdAt: String
+}
+
+/// Longest title a community post may carry (Lemmy's own cap).
+public let COMMUNITY_POST_TITLE_MAX_LENGTH = 200
