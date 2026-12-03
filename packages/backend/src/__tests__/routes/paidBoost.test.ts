@@ -4,13 +4,6 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { HydratedPost } from '@mention/shared-types';
 
-vi.mock('../../config', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../config')>();
-  return {
-    ...actual,
-    MtnConfig: { ...actual.MtnConfig, promotion: { ...actual.MtnConfig.promotion, enabled: true } },
-  };
-});
 vi.mock('../../services/posts/access/postReadAccess', () => ({
   canRequestReadPost: vi.fn(async () => true),
 }));
@@ -192,6 +185,11 @@ afterAll(async () => {
 });
 
 describe('Paid Boost enabled', () => {
+  it('enables paid Boost and keeps disclosure disabled in the backend defaults', () => {
+    expect(MtnConfig.promotion).toMatchObject({ enabled: true, labelEnabled: false });
+    expect(Reflect.set(MtnConfig.promotion, 'enabled', false)).toBe(false);
+  });
+
   it('requires explicit consent and rejects political content, minors, and unknown age', async () => {
     const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
     const purchase = `/posts/${post.id}/boost/contributions`;
@@ -497,6 +495,5 @@ describe('Paid Boost enabled', () => {
       .where(eq(posts.id, post.id));
     expect(await listDeliverablePots([post], viewer, now)).toEqual([]);
     expect(await recordBoostImpression({ adId: id, postId: post.id, viewer, now })).toBe(false);
-    expect(MtnConfig.promotion.enabled).toBe(true);
   });
 });

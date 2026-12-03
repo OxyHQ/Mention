@@ -6,39 +6,34 @@ balance. The sheet lists who has paid, with one entry per payer and no contribut
 Mention calls paid reach **promotion** internally. The legacy wire name `boost` still means
 a free repost in existing fields and URLs.
 
-## Release switches
+## Production rollout
 
-| Backend environment variable | Default | Effect                                                                                                                                                            |
-| ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BOOST_ENABLED`              | `false` | Enables the Boost API, balances and paid ranking. With the switch off, the paid endpoints return 404 and the feed skips paid weighting and impression accounting. |
-| `BOOST_LABEL_ENABLED`        | `false` | Separately gates the dormant disclosure payload, why API and public transparency API. Keep this false for the approved Boost UI.                                  |
+The backend sets `MtnConfig.promotion.enabled` to `true` for the Boost API,
+balances and paid ranking. Disclosure stays off through
+`MtnConfig.promotion.labelEnabled = false`. There is no post badge, why panel
+or public transparency endpoint. Both values are set in
+`packages/backend/src/config/index.ts`.
 
-Keep `BOOST_ENABLED` off through deployment and initial smoke tests.
-Before authorizing live purchasing, verify Mention Annex A section A6 is live,
-the frontend controls are deployed, and the Peable and Oxy credit integrations
-are ready. Keep `BOOST_LABEL_ENABLED` off, including for Business accounts.
+Before deploying the enablement commit, verify the prior flags-off deployment
+is healthy, the frontend controls are deployed, and the Peable and Oxy credit
+integrations are ready. Verify the Boost terms in Annex A, section A6 are live.
 [Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24-heading-6).
 
-### Production rollout
+Deploy the enablement commit through the normal backend release and wait for
+the ECS rollout to complete. For the no-payment smoke test:
 
-After the initial smoke tests and release checks pass, wait for the owner to confirm
-the flag-flip order. When that order calls for enabling Mention Boost:
-
-1. In the Mention GitHub repository, open **Settings → Secrets and variables →
-   Actions → Variables**. Set the repository variable `BOOST_ENABLED` to
-   `true`. Leave `BOOST_LABEL_ENABLED` unset or set it to `false`.
-2. From **Actions**, run **Redeploy Mention Backend Configuration** on `main`
-   and wait for the ECS rollout to complete. The workflow reuses the running
-   backend image and renders both variables into its new task definition.
-3. Before opening checkout, sign in with a known-adult account and request
-   `GET /posts/:id/boost?currency=EUR` for a readable, eligible public post.
+1. Verify liveness and readiness, then sign in with a known-adult account and
+   request `GET /posts/:id/boost?currency=EUR` for an eligible public post.
    Expect HTTP 200 with `enabled: true`, the minimum amount and the balance.
-   Confirm that **Hide boosted recommendations** is present and defaults off on
-   an account that has never changed it. Confirm that the Boost button opens
-   the payer sheet.
+2. Confirm **Hide boosted recommendations** is present and defaults off on an
+   account that has never changed it. Confirm the Boost button opens the payer
+   sheet without a disclosure badge.
+3. Confirm `GET /posts/:id/promotion/why` and `GET /transparency/boosts` return
+   HTTP 404. Leave the payment submission untested in production.
 
-To roll back, set `BOOST_ENABLED=false`, rerun the same configuration workflow
-and verify the Boost endpoint returns HTTP 404.
+To roll back, change `MtnConfig.promotion.enabled` to `false` in the same file
+and deploy the code through the normal backend release. Verify that the Boost
+endpoint returns HTTP 404 and the feed skips paid weighting and impression accounting.
 
 ## Eligibility and delivery
 
