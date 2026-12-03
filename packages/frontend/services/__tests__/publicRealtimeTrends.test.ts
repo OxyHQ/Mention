@@ -73,11 +73,13 @@ class MockSocket {
 
 const mockIoCalls: Array<{ url: string; opts: Record<string, unknown> }> = [];
 const mockSockets: MockSocket[] = [];
+let mockManagerAutoConnect = false;
 
 jest.mock('socket.io-client', () => ({
   io: (url: string, opts: Record<string, unknown>) => {
     mockIoCalls.push({ url, opts });
     const socket = new MockSocket();
+    if (mockManagerAutoConnect) socket.connect();
     mockSockets.push(socket);
     return socket;
   },
@@ -128,6 +130,7 @@ async function settle() {
 beforeEach(() => {
   mockIoCalls.length = 0;
   mockSockets.length = 0;
+  mockManagerAutoConnect = false;
   mockApiGet.mockReset().mockResolvedValue({ data: { trending: [] } });
   useTrendsStore.getState().resetViewerState();
   useTrendsStore.getState().setReaderLanguages([]);
@@ -161,6 +164,15 @@ describe('public realtime transport', () => {
     expect(opts).toMatchObject({ reconnectionDelayMax: 30_000, randomizationFactor: 0.5 });
     expect(opts.reconnectionDelay).toBeGreaterThanOrEqual(1_000);
     expect(opts.reconnectionDelay).toBeLessThanOrEqual(5_000);
+  });
+
+  it('does not join twice when a reused manager already started the namespace', () => {
+    mockManagerAutoConnect = true;
+    useTrendsStore.getState().startPolling();
+
+    expect(mockIoCalls).toHaveLength(1);
+    expect(liveSocket().active).toBe(true);
+    expect(liveSocket().connectCalls).toBe(1);
   });
 
   it('opens one socket for multiple existing leases and releases it after the last', async () => {

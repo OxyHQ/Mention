@@ -103,7 +103,9 @@ export class PublicRealtimeService {
     this.socket.on(PUBLIC_REALTIME_EVENTS.TRENDS_UPDATED, this.handleTrendsUpdated);
     // Reconnection has exactly one owner: Socket.IO's Manager.
     this.socket.io.on('reconnect', this.handleReconnect);
-    this.socket.connect();
+    // A cached Manager may already have started the namespace using its own
+    // autoConnect setting. A second connect before its ack would join twice.
+    if (!this.socket.active) this.socket.connect();
   }
 
   private pauseSocket(): void {
