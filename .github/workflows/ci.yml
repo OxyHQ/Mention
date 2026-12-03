@@ -983,11 +983,12 @@ jobs:
   # as deploy-frontends.yml, same candidate mechanism: the browser runs at
   # https://mention.org against the LIVE API, and fixtures.ts answers every
   # same-origin request from the candidate. Only the candidate's HOST differs —
-  # the export served locally by `wrangler pages dev` (the wrangler the deploy
-  # pins) instead of an uploaded Pages preview, because a pull request, and a
-  # fork's above all, gets no Cloudflare credentials. `pages dev` is the Pages
-  # runtime itself: it applies the same `_redirects` SPA rewrite and `_headers`
-  # the preview does, so a missing chunk answers exactly as it would there.
+  # the export served locally by `wrangler pages dev` (packages/e2e pins the
+  # same wrangler the deploy does) instead of an uploaded Pages preview,
+  # because a pull request, and a fork's above all, gets no Cloudflare
+  # credentials. `pages dev` is the Pages runtime itself: it applies the same
+  # `_redirects` SPA rewrite and `_headers` the preview does, so a missing
+  # chunk answers exactly as it would there.
   #
   # The deploy KEEPS its own run. This one proves the change; that one proves
   # the uploaded artefact, on the host that is about to be promoted.
@@ -1136,13 +1137,18 @@ jobs:
         run: bun run --cwd packages/e2e install-browser
       # Readiness is polled on a real request, bounded, and a server that never
       # answers fails this step by name rather than every flow downstream.
+      # The wrangler is packages/e2e's pinned devDependency, installed above
+      # from bun.lock with the rest of the workspace. It was `bunx wrangler@…`,
+      # which resolved and downloaded wrangler from the registry here, at test
+      # time, and twice on 2026-12-03 hung at "Resolving dependencies" past
+      # the 90 s below and ejected the merge group. The local binary has no
+      # network step left to hang on.
       - name: Serve the candidate on the Pages runtime
         env:
-          WRANGLER_VERSION: '4.130.0'
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set -euo pipefail
-          nohup bunx "wrangler@$WRANGLER_VERSION" pages dev packages/frontend/dist \
+          nohup node_modules/.bin/wrangler pages dev packages/frontend/dist \
             --ip 127.0.0.1 --port 4110 >"$RUNNER_TEMP/wrangler-pages-dev.log" 2>&1 &
           for attempt in $(seq 1 90); do
             if curl --silent --fail --output /dev/null http://127.0.0.1:4110/; then
@@ -1229,14 +1235,19 @@ jobs:
         run: bun run --cwd packages/e2e install-browser
       # Readiness is polled on a real request, bounded, and a server that never
       # answers fails this step by name rather than every flow downstream.
+      # The wrangler is packages/e2e's pinned devDependency, installed above
+      # from bun.lock with the rest of the workspace. It was `bunx wrangler@…`,
+      # which resolved and downloaded wrangler from the registry here, at test
+      # time, and twice on 2026-12-03 hung at "Resolving dependencies" past
+      # the 90 s below and ejected the merge group. The local binary has no
+      # network step left to hang on.
       - name: Serve the candidate on the Pages runtime
         if: steps.scope.outputs.run == 'true'
         env:
-          WRANGLER_VERSION: '4.130.0'
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set -euo pipefail
-          nohup bunx "wrangler@$WRANGLER_VERSION" pages dev packages/frontend/dist \
+          nohup node_modules/.bin/wrangler pages dev packages/frontend/dist \
             --ip 127.0.0.1 --port 4110 >"$RUNNER_TEMP/wrangler-pages-dev.log" 2>&1 &
           for attempt in $(seq 1 90); do
             if curl --silent --fail --output /dev/null http://127.0.0.1:4110/; then
