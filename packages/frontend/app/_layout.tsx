@@ -5,7 +5,7 @@ import { registerChunkErrorRecovery } from '@/lib/chunkReload';
 import NetInfo from '@react-native-community/netinfo';
 import { focusManager, onlineManager } from '@tanstack/react-query';
 import { preventNativeSplashAutoHide } from '@oxy.so/expo-splash';
-import { useEffect, useState } from 'react';
+import { type ComponentType, useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { BloomProvider } from '@oxy.so/bloom/provider';
 import { BloomNativeWindTheme } from '@/components/BloomNativeWindTheme';
@@ -51,6 +51,7 @@ import { initializeWebTelemetry } from '@/lib/webTelemetry';
 import { registerPendingDocuments } from '@/stores/pendingDocuments';
 import { installTrafficTransport } from '@/lib/trafficTransport';
 import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
+import { SMOKE_SCREEN } from '@/config';
 
 // Styles
 import '../global.css';
@@ -73,6 +74,13 @@ registerChunkErrorRecovery();
 // Anonymous traffic reports (#2371) reach the API through this; each one still
 // waits on the device's analytics consent (`lib/analyticsConsent.ts`).
 installTrafficTransport();
+
+// A batch smoke screen (`components/bench/Batch<N>SmokeEntry`). The flag is compared inline so a
+// build without it folds each `require` away, and its screen with it.
+const SmokeEntry: ComponentType | null =
+  process.env.EXPO_PUBLIC_SMOKE === 'mc34b45'
+    ? require('../components/bench/Mc34b45SmokeEntry').Mc34b45SmokeEntry
+    : null;
 
 // NATIVE ONLY: hold the OS splash until the route tree has laid out — released by
 // <NativeSplashRelease> below, its only owner — making the held OS splash the single
@@ -202,7 +210,8 @@ export default function RootLayout() {
           <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
             {appIsReady ? (
               <>
-                {Platform.OS !== 'web' && (
+                {/* The smoke screen asks nothing of the device: no permission prompt. */}
+                {Platform.OS !== 'web' && !SMOKE_SCREEN && (
                   <NotificationPermissionGate
                     permission={notificationPermission}
                     storage={AsyncStorage}
@@ -226,7 +235,10 @@ export default function RootLayout() {
                       sits beside the inert boundary, not in it, and portals into
                       the outlet below. */}
                     <MentionAskProvider askRef={aliaRef}>
-                      <OverlayInertBoundary>{toElement(AuthRouter())}</OverlayInertBoundary>
+                      <OverlayInertBoundary>
+                        {toElement(AuthRouter())}
+                        {SmokeEntry ? <SmokeEntry /> : null}
+                      </OverlayInertBoundary>
                     </MentionAskProvider>
                     <PortalOutlet />
                     {/* The shared media surface that carries a playing video across a
