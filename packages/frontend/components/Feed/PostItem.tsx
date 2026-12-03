@@ -27,7 +27,7 @@ import { PostCrosspostRow } from '../Post/PostCrosspostRow.bloom';
 import PostCommunityRow from '../Post/PostCommunityRow';
 import ContentWarning from '../Post/ContentWarning';
 import { postContentWarning } from '@/utils/postWarning';
-import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
+import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard.bloom';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
 import { BoostAction } from '../Post/Boost/BoostAction';
@@ -1315,7 +1315,12 @@ const PostItemContent: React.FC<PostItemProps> = ({
                 // Below everything the author posted, above the actions: the
                 // note is context ABOUT the post, never part of it.
                 <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
-                  <CommunityNoteCard note={communityNote} onPressAbout={openCommunityNoteAbout} />
+                  {toElement(
+                    CommunityNoteCard({
+                      note: communityNote,
+                      onPressAbout: openCommunityNoteAbout,
+                    }),
+                  )}
                 </View>
               )}
 

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import type { AccountNode } from '@oxy.so/core';
 import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
-import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
+import { PostAttachmentEvent } from '@/components/Post/Attachments/PostAttachmentEvent.bloom';
 import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
 import { RoomCard } from '@/components/RoomCard.bloom';
 import ComposeToolbar from '@/components/ComposeToolbar';
@@ -558,13 +558,15 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                       activeOpacity={0.85}
                       onPress={handleEventPress}
                     >
-                      <PostAttachmentEvent
-                        name={item.event.name}
-                        date={item.event.date}
-                        location={item.event.location}
-                        onPress={handleEventPress}
-                        style={styles.articleAttachmentPreview}
-                      />
+                      {toElement(
+                        PostAttachmentEvent({
+                          name: item.event.name,
+                          date: item.event.date,
+                          location: item.event.location,
+                          onPress: handleEventPress,
+                          style: styles.articleAttachmentPreview,
+                        }),
+                      )}
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={handleEventRemove}

@@ -1,0 +1,73 @@
+import { Card } from "@oxy.so/bloom/card"
+import { type StyleProp, type ViewStyle } from "react-native"
+import { eventDateParts } from "./eventDateParts"
+
+/// An event attached to a post: a date block (day, short month, year) beside the name, time and place.
+///
+/// Bloom's `Card` owns the surface (border, card fill, corner, clip) and, given `onPress`, the press dip;
+/// without one it is a plain, inert view.
+public struct PostAttachmentEvent: View {
+  let name: String
+  /// An ISO date string.
+  let date: String
+  var location: String? = none
+  var onPress: (() -> Unit)? = none
+  /// Layout over the card's own size, e.g. the full row when the event is alone.
+  var style: StyleProp<ViewStyle>? = none
+  let parts = eventDateParts(date)
+
+  var body: some View {
+    Card(
+      radius: "radius-16",
+      style: [{ width: 200, minHeight: 140, flexDirection: "row" }, style],
+      onPress: onPress,
+      appearance: "outline",
+    ) {
+      VStack {
+        if let parts = parts {
+          RawText(parts.day).font("28").weight(.bold).foreground(.white).leading("32px")
+          if parts.month != "" {
+            RawText(parts.month)
+            .font("11")
+            .weight(.semibold)
+            .foreground(.white)
+            .textCase(.uppercase)
+            .margin(.top, "2xs")
+          }
+          if parts.year != 0 {
+            RawText(parts.year)
+            .font("2xs")
+            .weight(.medium)
+            .foreground(.white)
+            .opacity("90")
+            .margin(.top, "2xs")
+          }
+        }
+      }
+      .frame(width: "5xl")
+      .padding(.vertical, "md")
+      .padding(.horizontal, "sm")
+      .align(.center)
+      .justify(.center)
+      .background(.primary)
+      VStack {
+        RawText(name)
+        .foreground(.foreground)
+        .font("md")
+        .weight(.semibold)
+        .margin(.bottom, "xs")
+        .leading("20px")
+        .lineLimit(2)
+        if let parts = parts, parts.time != "" {
+          RawText(parts.time).foreground(.muted).font("xs").margin(.bottom, "xs")
+        }
+        if let location = location, location != "" {
+          RawText("\u{1F4CD} \(location)").foreground(.muted).font("11").margin(.top, "2xs").lineLimit(1)
+        }
+      }
+      .flex("1")
+      .padding(.all, "md")
+      .justify(.center)
+    }
+  }
+}
