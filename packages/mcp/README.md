@@ -447,7 +447,7 @@ Request-body and session limits and the CORS allowlist are constants in
 | `OXY_API_URL`            | Central introspection API                                                |
 | `MENTION_MCP_JWT_SECRET` | No longer signs anything; only the last fallback salt for `IP_HASH_SALT` |
 
-Secrets live only in SSM `/oxy/mention/*` and `/oxy/mention-mcp/*`, set by their owner; no workflow writes them ([docs/AWS_DEPLOYMENT.md](../../docs/AWS_DEPLOYMENT.md#runtime-secrets)).
+`mention-mcp` binds no secret. The backend's secrets live only in SSM `/oxy/mention/*`, set by their owner; no workflow writes them ([docs/AWS_DEPLOYMENT.md](../../docs/AWS_DEPLOYMENT.md#runtime-secrets)).
 
 Both own processes use the shared AWS workload provider and an active registered
 role binding. Local development uses temporary assumed-role or SSO credentials
