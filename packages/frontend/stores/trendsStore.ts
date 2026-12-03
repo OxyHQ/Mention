@@ -67,6 +67,7 @@ interface TrendsStore {
   summary: string;
   isLoading: boolean;
   hasFetched: boolean;
+  hasPollingDemand: boolean;
   error: string | null;
   hiddenTrendIds: string[];
   /**
@@ -146,6 +147,7 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
   summary: '',
   isLoading: false,
   hasFetched: false,
+  hasPollingDemand: false,
   error: null,
   hiddenTrendIds: [],
 
@@ -353,6 +355,7 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
     // Non-Node runtimes (RN/web) return a numeric handle with no unref — the
     // optional chain no-ops there; on Node it keeps the loop from staying alive.
     pollHandle.unref?.();
+    set({ hasPollingDemand: true });
     void get().fetchTrends({ silent: get().hasFetched });
     return subscriptionId;
   },
@@ -362,6 +365,7 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
     if (pollSubscriptions.size > 0 || pollHandle === null) return;
     clearInterval(pollHandle);
     pollHandle = null;
+    set({ hasPollingDemand: false });
   },
 
   hideTrend: (id: string) => {
@@ -385,6 +389,7 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
       summary: '',
       isLoading: false,
       hasFetched: false,
+      hasPollingDemand: false,
       error: null,
       hiddenTrendIds: [],
     });
