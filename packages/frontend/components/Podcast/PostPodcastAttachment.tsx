@@ -5,7 +5,7 @@ import type { PostPodcastContent } from '@mention/shared-types/post';
 import { useViewableVisible } from '@oxy.so/bloom/video-playback';
 import { useVisibleReference } from '@/hooks/useVisibleReference';
 import { syraPodcastCards } from '@/lib/references/syraPodcastCards';
-import { PodcastCard } from './PodcastCard';
+import { PodcastCard } from './PodcastCard.bloom';
 import { PodcastSaveButton } from './PodcastSaveButton.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -38,18 +38,18 @@ export function PostPodcastAttachment({
       className="rounded-2xl overflow-hidden"
     >
       {value ? (
-        <PodcastCard
-          title={value.title}
-          author={value.author}
-          artworkUrl={value.artworkUrl}
-          showUrl={value.showUrl}
-          width="100%"
-          height={height}
-          onPress={onPress}
-          saveButton={
-            showSaveButton ? toElement(PodcastSaveButton({ podcastId: value.id })) : undefined
-          }
-        />
+        toElement(
+          PodcastCard({
+            title: value.title,
+            author: value.author,
+            artworkUrl: value.artworkUrl,
+            showUrl: value.showUrl,
+            width: '100%',
+            height,
+            onPress,
+            saveButton: showSaveButton ? PodcastSaveButton({ podcastId: value.id }) : undefined,
+          }),
+        )
       ) : (
         <View className="flex-1 justify-center bg-card p-4">
           <Text accessibilityLiveRegion="polite" className="text-muted-foreground">
