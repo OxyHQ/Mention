@@ -40,3 +40,8 @@ it.each(['https://mention.earth/@alice', 'www.mention.earth/@alice'])(
     expect(mention?.label).toBe('@alice');
   },
 );
+
+it('leaves a `@user@domain` handle to the profile linkifier, never an email link', () => {
+  const source = 'Via @example@x.com, or write to someone@example.com';
+  expect(parsePostInlineMarkdown(source).nodes).toEqual([{ type: 'text', value: source }]);
+});

@@ -36,6 +36,6 @@ export const exampleDetail: TopicContextStatDetail = {
   sourceName: 'Example Org',
   sourceUrl: 'https://example.org/stat',
   asOf: '2026-01-01',
-  sourceAccounts: [{ platform: 'x', handle: '@example-source', url: 'https://example.org/x' }],
+  sourceAccounts: [{ platform: 'x', handle: 'example-source@x.com' }],
   hasReports: false,
 };
