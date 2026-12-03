@@ -1367,7 +1367,6 @@ export const MtnConfig = {
   promotion: Object.freeze({
     ...defaults.promotion,
     enabled: true,
-    labelEnabled: false,
   }),
 };
 

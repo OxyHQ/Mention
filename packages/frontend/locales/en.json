@@ -3778,7 +3778,15 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "promoted": "Promoted",
+    "whyTitle": "Why am I seeing this?",
+    "paidBy": "Paid for by {{payer}}",
+    "donation": "The author of this post did not pay for this promotion.",
+    "whyRanking": "Someone paid to give this post more weight in the ranked recommendations of For You. It had to be eligible to be recommended to you already, and how much weight it gets depends on the money left and the pace of delivery.",
+    "whyTargeting": "No personal targeting or sensitive data is used. Paid recommendations are only shown to confirmed adults.",
+    "whyOptOut": "You can hide boosted recommendations in your privacy settings.",
+    "privacySettings": "Privacy settings"
   },
   "topicContext": {
     "label": "Context from Mention",

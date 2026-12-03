@@ -16,6 +16,7 @@ import mockSpanish from '@/locales/es.json';
 import PostActions from '../../PostActions';
 import { BoostAction } from '../BoostAction';
 import BoostSheet from '../BoostSheet';
+import { PaidPromotionWhy } from '../PaidPromotionLabel';
 import type { BoostDetails, PromotionAmount } from '@/types/boost';
 
 let mockLanguage: 'en' | 'es' = 'en';
@@ -570,4 +571,40 @@ it('lets the payer withdraw from Account settings without opening the post', asy
   expect(hasCopy('promotion.withdrawn')).toBe(true);
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   expect(button('promotion.withdraw')).toBeUndefined();
+});
+
+it('says who paid and why a paid post is shown, without a request', async () => {
+  await act(async () => {
+    renderer = create(
+      <BloomThemeProvider fonts={false}>
+        <PaidPromotionWhy
+          promotion={{
+            adId: 'ad-1',
+            payer: { oxyUserId: 'payer-1', handle: 'ana', displayName: 'Ana' },
+            isDonation: true,
+          }}
+          onOpenPrivacy={jest.fn()}
+        />
+      </BloomThemeProvider>,
+    );
+  });
+  expect(
+    renderer.root.findAll(
+      (element) =>
+        element.props.children === catalogText('promotion.paidBy', { payer: 'Ana (@ana)' }),
+    ).length,
+  ).toBeGreaterThan(0);
+  for (const key of [
+    'promotion.donation',
+    'promotion.whyRanking',
+    'promotion.whyTargeting',
+    'promotion.whyOptOut',
+  ]) {
+    expect(hasCopy(key)).toBe(true);
+  }
+  expect(renderer.root.findByType(Link).props.href).toBe(
+    'https://oxy.so/transparency/legal/terms/#section-24-heading-6',
+  );
+  expect(mockSpanish.promotion.promoted).toBe('Impulsado');
+  expect(get).not.toHaveBeenCalled();
 });

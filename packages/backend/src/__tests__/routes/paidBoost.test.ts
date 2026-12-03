@@ -14,13 +14,13 @@ vi.mock('../../utils/privacyHelpers', async (importOriginal) => ({
 vi.mock('../../utils/oxyHelpers', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../utils/oxyHelpers')>()),
   createScopedOxyClient: vi.fn(),
-  getServiceOxyClient: () => ({
-    users: {
-      lookupMany: async (ids: string[]) => ({
-        found: ids.map((id) => ({ id, username: id, name: { displayName: id } })),
-      }),
-    },
-  }),
+  getServiceOxyClient: () => ({ users: { lookupMany } }),
+}));
+
+const { lookupMany } = vi.hoisted(() => ({
+  lookupMany: vi.fn(async (ids: string[]) => ({
+    found: ids.map((id) => ({ id, username: id, name: { displayName: id } })),
+  })),
 }));
 
 import { updateUserSettings } from '../../db/userProfile/userSettingsRepository';
@@ -185,8 +185,10 @@ afterAll(async () => {
 });
 
 describe('Paid Boost enabled', () => {
-  it('enables paid Boost and keeps disclosure disabled in the backend defaults', () => {
-    expect(MtnConfig.promotion).toMatchObject({ enabled: true, labelEnabled: false });
+  it('enables paid Boost under one switch that also publishes its disclosure', async () => {
+    expect(MtnConfig.promotion.enabled).toBe(true);
+    expect(MtnConfig.promotion).not.toHaveProperty('labelEnabled');
+    expect((await client().get('/transparency/boosts')).status).toBe(200);
     expect(Reflect.set(MtnConfig.promotion, 'enabled', false)).toBe(false);
   });
 
@@ -353,7 +355,11 @@ describe('Paid Boost enabled', () => {
       { oxyUserId: payer, handle: payer, displayName: payer, contributedAt: expect.any(String) },
     ]);
     expect(options.body.withdrawableContributions).toMatchObject([{ id }]);
-    expect((await client().get('/transparency/boosts')).status).toBe(404);
+    const published = await client().get('/transparency/boosts');
+    expect(published.status).toBe(200);
+    expect(published.body.boosts).toContainEqual(
+      expect.objectContaining({ adId: id, postId: post.id, payer }),
+    );
 
     const blocked = await client(viewer).post(`/posts/${post.id}/boost/remove`);
     expect(blocked.status).toBe(404);
@@ -417,7 +423,25 @@ describe('Paid Boost enabled', () => {
       typeof getRedisClient
     >);
     const candidate = { ...post, _discovery: true };
-    const context = { currentUserId: viewer, allowsPaidPromotion: true, hideBoostedPosts: false };
+    const context = {
+      currentUserId: viewer,
+      rendersPaidLabel: true,
+      allowsPaidPromotion: true,
+      hideBoostedPosts: false,
+    };
+    // A boost that cannot be labelled gets no paid weight: a client that does not
+    // draw the label, a payer Oxy cannot name, or a lookup that fails.
+    expect(
+      await gatherPromotionWeights([candidate], { ...context, rendersPaidLabel: false }),
+    ).toEqual(new Map());
+    const ready = { isReady: true } as ReturnType<typeof getRedisClient>;
+    vi.mocked(getRedisClient).mockReturnValueOnce(ready);
+    lookupMany.mockResolvedValueOnce({ found: [] });
+    expect(await gatherPromotionWeights([candidate], context)).toEqual(new Map());
+    vi.mocked(getRedisClient).mockReturnValueOnce(ready);
+    lookupMany.mockRejectedValueOnce(new Error('Oxy unavailable'));
+    expect(await gatherPromotionWeights([candidate], context)).toEqual(new Map());
+    vi.mocked(getRedisClient).mockReturnValueOnce(ready);
     const promotions = await gatherPromotionWeights([candidate], context);
     expect(promotions.get(post.id)).toMatchObject({ id: adId, multiplier: 3 });
     expect(
@@ -430,16 +454,35 @@ describe('Paid Boost enabled', () => {
     const redis = {
       isReady: true,
       mGet: async (keys: string[]) => keys.map((key) => receipts.get(key) ?? null),
+      get: async (key: string) => receipts.get(key) ?? null,
       multi: () => multi,
     } as unknown as ReturnType<typeof getRedisClient>;
     vi.mocked(getRedisClient).mockReturnValueOnce(redis);
     await recordPromotionImpressions(viewer, [post.id], new Date());
     const dto = { id: post.id } as HydratedPost;
+    const label = {
+      adId,
+      payer: { oxyUserId: payer, handle: payer, displayName: payer },
+      isDonation: post.oxyUserId !== payer,
+    };
+    // Labelled as soon as it is ranked, before and without any receipt, even
+    // where it is not the post its slice is billed for.
+    const unbilled = { id: post.id } as HydratedPost;
+    markRankedPromotions([unbilled], promotions, new Set());
+    expect(unbilled.paidPromotion).toEqual(label);
     markRankedPromotions([dto], promotions, new Set([post.id]));
+    expect(dto.paidPromotion).toEqual(label);
     vi.mocked(getRedisClient).mockReturnValueOnce(redis);
     await sealPromotionDelivery([dto], viewer);
-    expect(dto.paidPromotion).toBeUndefined();
     expect(receipts.size).toBe(1);
+    vi.mocked(getRedisClient).mockReturnValueOnce(redis);
+    const why = await client(viewer).get(`/posts/${post.id}/promotion/why`);
+    expect(why.status, JSON.stringify(why.body)).toBe(200);
+    expect(why.body).toMatchObject({
+      payer: { handle: payer },
+      parameters: { personalTargeting: false, usesSensitiveData: false },
+      policyUrl: expect.any(String),
+    });
 
     try {
       const settings = await updateUserSettings(viewer, {

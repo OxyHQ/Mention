@@ -730,6 +730,12 @@ export type PostPublicationStatus =
   | 'restricted'
   | 'incomplete';
 
+/**
+ * Query parameter (`=1`) by which a client reading the feed states that it draws
+ * the {@link PaidPromotion} label. Paid ranking weight applies only then.
+ */
+export const PAID_LABEL_PARAM = 'paidLabel';
+
 export interface PaidPromotionPayer {
   oxyUserId: string;
   handle: string;

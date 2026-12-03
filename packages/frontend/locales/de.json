@@ -3778,7 +3778,15 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "promoted": "Gesponsert",
+    "whyTitle": "Warum sehe ich das?",
+    "paidBy": "Bezahlt von {{payer}}",
+    "donation": "Die Person, die diesen Beitrag verfasst hat, hat diese Werbung nicht bezahlt.",
+    "whyRanking": "Jemand hat dafür bezahlt, diesem Beitrag in den sortierten Empfehlungen von „Für dich“ mehr Gewicht zu geben. Er musste dir bereits empfohlen werden dürfen; wie viel Gewicht er erhält, hängt vom Restguthaben und vom Auslieferungstempo ab.",
+    "whyTargeting": "Es werden keine personalisierte Ausrichtung und keine sensiblen Daten verwendet. Bezahlte Empfehlungen werden nur Erwachsenen mit bestätigtem Alter angezeigt.",
+    "whyOptOut": "Du kannst geboostete Empfehlungen in den Datenschutzeinstellungen ausblenden.",
+    "privacySettings": "Datenschutzeinstellungen"
   },
   "topicContext": {
     "label": "Kontext von Mention",

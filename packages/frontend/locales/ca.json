@@ -3812,7 +3812,15 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "promoted": "Impulsat",
+    "whyTitle": "Per què veig això?",
+    "paidBy": "Pagat per {{payer}}",
+    "donation": "Qui ha escrit aquesta publicació no ha pagat aquest impuls.",
+    "whyRanking": "Algú ha pagat per donar més pes a aquesta publicació en les recomanacions ordenades de Per a tu. Ja s’havia de poder recomanar en el teu cas, i el pes que rep depèn del saldo restant i del ritme de lliurament.",
+    "whyTargeting": "No s’utilitza segmentació personalitzada ni dades sensibles. Les recomanacions de pagament només es mostren a persones adultes amb l’edat confirmada.",
+    "whyOptOut": "Pots amagar les recomanacions impulsades a la configuració de privadesa.",
+    "privacySettings": "Configuració de privadesa"
   },
   "topicContext": {
     "label": "Context de Mention",

@@ -3778,7 +3778,15 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "promoted": "推广",
+    "whyTitle": "为什么我会看到这条内容？",
+    "paidBy": "付费方：{{payer}}",
+    "donation": "本帖作者并未为此次推广付费。",
+    "whyRanking": "有人付费，以提高本帖在“为你推荐”排序中的权重。它本身必须已经符合向你推荐的条件，权重大小取决于剩余金额和投放节奏。",
+    "whyTargeting": "不使用个人定向或敏感数据。付费推荐仅向已确认年龄的成年人展示。",
+    "whyOptOut": "你可以在隐私设置中隐藏加推内容。",
+    "privacySettings": "隐私设置"
   },
   "topicContext": {
     "label": "Mention 背景说明",

@@ -113,6 +113,8 @@ describe('feed read retry budget', () => {
     await feedService.getFeed({ type: 'for_you', limit: 20 });
 
     expect(mockPublicGet).toHaveBeenCalledTimes(2);
+    // For You says this app draws the paid label, without which it is not ranked.
+    expect(mockPublicGet.mock.calls[0][1]).toMatchObject({ params: { paidLabel: '1' } });
     expect(mockAuthenticatedGet).not.toHaveBeenCalled();
   });
 });

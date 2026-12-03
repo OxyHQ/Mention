@@ -3846,7 +3846,15 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "promoted": "Продвигается",
+    "whyTitle": "Почему я это вижу?",
+    "paidBy": "Оплатил(а): {{payer}}",
+    "donation": "Автор публикации не оплачивал это продвижение.",
+    "whyRanking": "Кто-то заплатил, чтобы эта публикация получила больший вес в ранжированных рекомендациях «Для вас». Она уже должна была подходить для рекомендации вам, а величина веса зависит от остатка средств и темпа показа.",
+    "whyTargeting": "Персональный таргетинг и чувствительные данные не используются. Платные рекомендации показываются только взрослым с подтверждённым возрастом.",
+    "whyOptOut": "Скрыть продвигаемые рекомендации можно в настройках конфиденциальности.",
+    "privacySettings": "Настройки конфиденциальности"
   },
   "topicContext": {
     "label": "Контекст от Mention",

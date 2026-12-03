@@ -3812,7 +3812,15 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "promoted": "Promosso",
+    "whyTitle": "Perché vedo questo?",
+    "paidBy": "Pagato da {{payer}}",
+    "donation": "Chi ha scritto questo post non ha pagato questa promozione.",
+    "whyRanking": "Qualcuno ha pagato per dare più peso a questo post nei suggerimenti ordinati di Per te. Doveva già poterti essere suggerito, e il peso che riceve dipende dal saldo rimanente e dal ritmo di distribuzione.",
+    "whyTargeting": "Non vengono usati targeting personalizzato né dati sensibili. I suggerimenti a pagamento sono mostrati solo ad adulti con età confermata.",
+    "whyOptOut": "Puoi nascondere i suggerimenti potenziati nelle impostazioni sulla privacy.",
+    "privacySettings": "Impostazioni privacy"
   },
   "topicContext": {
     "label": "Contesto da Mention",

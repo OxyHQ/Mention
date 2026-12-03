@@ -197,6 +197,27 @@ describe('SQLite feed batch writes', () => {
     memClearAll();
   });
 
+  it.each([
+    ['SQLite', true],
+    ['the memory tables', false],
+  ])('keeps a served paid label across a later read that has none, in %s', (_label, available) => {
+    memClearAll();
+    (isDbAvailable as jest.Mock).mockReturnValue(available);
+    const paidPromotion = {
+      adId: 'ad-1',
+      payer: { oxyUserId: 'p', handle: 'ana' },
+      isDonation: true,
+    };
+    setFeedItems('for_you', [{ ...post('a'), paidPromotion }, post('b')], metadata);
+    upsertPosts([{ ...post('a'), content: { text: 'detail read' } }, post('b')]);
+
+    const [paid, plain] = getAllFeedItems('for_you');
+    expect(paid.content.text).toBe('detail read');
+    expect(paid.paidPromotion).toEqual(paidPromotion);
+    expect(plain.paidPromotion).toBeUndefined();
+    memClearAll();
+  });
+
   it('keeps the memory path independent of SQLite statements', () => {
     memClearAll();
     (isDbAvailable as jest.Mock).mockReturnValue(false);

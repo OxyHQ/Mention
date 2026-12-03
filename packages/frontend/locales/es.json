@@ -3812,7 +3812,15 @@
     "withdrawalsTitle": "Desistimientos de Boost",
     "withdrawalsLoadFailed": "No se pudieron cargar más Boosts con derecho de desistimiento.",
     "moreWithdrawals": "Mostrar más Boosts",
-    "totalWithTax": "Total con IVA y demás impuestos aplicables · {{amount}}"
+    "totalWithTax": "Total con IVA y demás impuestos aplicables · {{amount}}",
+    "promoted": "Impulsado",
+    "whyTitle": "¿Por qué veo esto?",
+    "paidBy": "Pagado por {{payer}}",
+    "donation": "Quien escribió esta publicación no ha pagado este impulso.",
+    "whyRanking": "Alguien ha pagado para dar más peso a esta publicación en las recomendaciones ordenadas de Para ti. Ya tenía que poder recomendarse en tu caso, y el peso que recibe depende del saldo restante y del ritmo de entrega.",
+    "whyTargeting": "No se usa segmentación personalizada ni datos sensibles. Las recomendaciones de pago solo se muestran a personas adultas con edad confirmada.",
+    "whyOptOut": "Puedes ocultar las recomendaciones impulsadas en los ajustes de privacidad.",
+    "privacySettings": "Ajustes de privacidad"
   },
   "topicContext": {
     "label": "Contexto de Mention",

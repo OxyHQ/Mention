@@ -8,11 +8,28 @@ a free repost in existing fields and URLs.
 
 ## Production rollout
 
-The backend sets `MtnConfig.promotion.enabled` to `true` for the Boost API,
-balances and paid ranking. Disclosure stays off through
-`MtnConfig.promotion.labelEnabled = false`. There is no post badge, why panel
-or public transparency endpoint. Both values are set in
-`packages/backend/src/config/index.ts`.
+One switch, `MtnConfig.promotion.enabled` in
+`packages/backend/src/config/index.ts`, turns on the Boost API, balances, paid ranking
+and their disclosure together. Delivery has no separate disclosure setting and cannot
+run without it. When the switch is off, nothing is served and every Boost and
+disclosure endpoint returns 404.
+
+## Disclosure
+
+Showing paid content without an ad label breaks DSA article 26 and Directive 2005/29/EC.
+
+- A post that holds paid weight on a For You page carries `paidPromotion` (ad ID, payer
+  and whether someone other than the author paid). The payer is resolved before
+  ranking: a Boost whose payer cannot be named gets no paid weight.
+- Paid weight applies only to a request that declares it draws the label, with
+  `paidLabel=1` on `GET /feed/mtn`. An app build or open tab without the label, and any
+  other API client that does not declare it, receives the organic ranking.
+- The app draws **Promoted** (**Impulsado** in Spanish) with **Why am I seeing this?**
+  on the post. The panel names the payer, says when the author did not pay, gives the
+  main parameters, and links to the privacy settings and the Boost terms. The label
+  stays on a post in the device cache after it was served as paid.
+- `GET /posts/:id/promotion/why` answers for a viewer with a delivery receipt, and
+  `GET /transparency/boosts` publishes the repository.
 
 Before deploying the enablement commit, verify the prior flags-off deployment
 is healthy, the frontend controls are deployed, and the Peable and Oxy credit
@@ -27,13 +44,15 @@ the ECS rollout to complete. For the no-payment smoke test:
    Expect HTTP 200 with `enabled: true`, the minimum amount and the balance.
 2. Confirm **Hide boosted recommendations** is present and defaults off on an
    account that has never changed it. Confirm the Boost button opens the payer
-   sheet without a disclosure badge.
-3. Confirm `GET /posts/:id/promotion/why` and `GET /transparency/boosts` return
-   HTTP 404. Leave the payment submission untested in production.
+   sheet.
+3. Confirm `GET /transparency/boosts` returns HTTP 200. `GET /posts/:id/promotion/why`
+   returns HTTP 401 signed out, and HTTP 404 for a viewer who was not served that post
+   as paid. Leave the payment submission untested in production.
 
 To roll back, change `MtnConfig.promotion.enabled` to `false` in the same file
 and deploy the code through the normal backend release. Verify that the Boost
-endpoint returns HTTP 404 and the feed skips paid weighting and impression accounting.
+and transparency endpoints return HTTP 404 and the feed skips paid weighting and
+impression accounting.
 
 ## Eligibility and delivery
 
@@ -164,10 +183,10 @@ These paths are relative to the Mention API mount.
   `withdrawalsNextCursor`.
 - `POST /posts/boost/contributions/:id/withdrawal` records a withdrawal. The response
   returns a withdrawal ID after Mention durably stops further spend.
-- `GET /transparency/boosts?cursor=` reads the paginated disclosure dataset when both
-  switches are on. The payer is shown by handle only. The dormant
-  `GET /posts/:id/promotion/why` requires the same flags and a matching viewer delivery
-  receipt.
+- `GET /transparency/boosts?cursor=` reads the paginated disclosure dataset. The payer
+  is shown by handle only.
+- `GET /posts/:id/promotion/why` returns the payer, the parameters and the policy link
+  to a viewer with a matching delivery receipt.
 
 ## Records and retention
 

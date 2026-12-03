@@ -45,6 +45,7 @@ const PERSISTED_POST_KEYS = [
   'mediaIds',
   'metadata',
   'originalPost',
+  'paidPromotion',
   'parentPostId',
   'permissions',
   'promotionBalance',
@@ -58,7 +59,7 @@ const PERSISTED_POST_KEYS = [
 ] as const;
 
 /** The version that must ship with the key set above. */
-const VERSION_FOR_THESE_KEYS = 19;
+const VERSION_FOR_THESE_KEYS = 20;
 
 function makeFullyPopulatedPost(): PromotionPost {
   return {
@@ -136,6 +137,7 @@ function makeFullyPopulatedPost(): PromotionPost {
     quotedPostUrls: ['https://mastodon.example/@user1/2'],
     repost: null,
     promotionBalance: { currency: 'EUR', amount: 0 },
+    paidPromotion: { adId: 'ad-1', payer: { oxyUserId: 'p', handle: 'ana' }, isDonation: true },
   };
 }
 

@@ -3778,7 +3778,15 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "promoted": "Tanıtılan",
+    "whyTitle": "Bunu neden görüyorum?",
+    "paidBy": "Ödeyen: {{payer}}",
+    "donation": "Bu gönderinin yazarı bu tanıtım için ödeme yapmadı.",
+    "whyRanking": "Birisi, bu gönderiye Sizin İçin sıralı önerilerinde daha fazla ağırlık verilmesi için ödeme yaptı. Gönderinin size zaten önerilebilir olması gerekiyordu; aldığı ağırlık kalan bakiyeye ve dağıtım hızına bağlıdır.",
+    "whyTargeting": "Kişisel hedefleme veya hassas veri kullanılmaz. Ücretli öneriler yalnızca yaşı doğrulanmış yetişkinlere gösterilir.",
+    "whyOptOut": "Öne çıkarılan önerileri gizlilik ayarlarından gizleyebilirsiniz.",
+    "privacySettings": "Gizlilik ayarları"
   },
   "topicContext": {
     "label": "Mention'dan bağlam",

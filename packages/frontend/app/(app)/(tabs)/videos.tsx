@@ -63,6 +63,7 @@ import { videoSourceFor } from '@/utils/videoSource';
 import type { HydratedPost } from '@mention/shared-types';
 import type { PromotionPost } from '@/types/boost';
 import { LazyBoostAction } from '@/components/Post/Boost/LazyBoostAction';
+import { PaidPromotionLabel } from '@/components/Post/Boost/PaidPromotionLabel';
 import {
   readMediaAspectRatio,
   readMediaDurationSec,
@@ -1026,6 +1027,9 @@ const VideoItem = memo<VideoItemProps>(
                 onAddThought={item.metadata.quotesDisabled ? undefined : () => onQuote(item.id)}
               />
             )}
+            {item.paidPromotion ? (
+              <PaidPromotionLabel promotion={item.paidPromotion} placement="video" />
+            ) : null}
             <View style={styles.userInfo} pointerEvents="box-none">
               <View style={styles.userHeaderRow} pointerEvents="box-none">
                 <Pressable onPress={handleProfilePress} style={styles.userHeader}>

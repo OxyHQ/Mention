@@ -3778,7 +3778,15 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "promoted": "প্রচারিত",
+    "whyTitle": "আমি এটি কেন দেখছি?",
+    "paidBy": "অর্থ দিয়েছেন {{payer}}",
+    "donation": "এই পোস্টের লেখক এই প্রচারের জন্য অর্থ দেননি।",
+    "whyRanking": "আপনার জন্য-এর সাজানো সুপারিশে এই পোস্টকে বেশি গুরুত্ব দিতে কেউ অর্থ দিয়েছেন। পোস্টটি আগে থেকেই আপনাকে সুপারিশ করার যোগ্য হতে হয়েছে, আর কতটা গুরুত্ব পাবে তা অবশিষ্ট অর্থ ও বিতরণের গতির ওপর নির্ভর করে।",
+    "whyTargeting": "কোনো ব্যক্তিগত টার্গেটিং বা সংবেদনশীল তথ্য ব্যবহার করা হয় না। অর্থপ্রদত্ত সুপারিশ শুধু বয়স নিশ্চিত হওয়া প্রাপ্তবয়স্কদের দেখানো হয়।",
+    "whyOptOut": "গোপনীয়তা সেটিংস থেকে আপনি বুস্ট করা সুপারিশ লুকাতে পারেন।",
+    "privacySettings": "গোপনীয়তা সেটিংস"
   },
   "topicContext": {
     "label": "Mention-এর পক্ষ থেকে প্রেক্ষাপট",
