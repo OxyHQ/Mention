@@ -1,4 +1,11 @@
-import { create } from 'zustand';
+import {
+  EntityFollowStore$$shared as store,
+  EntityFollowStore$fetchStatus,
+  EntityFollowStore$reset,
+  EntityFollowStore$setStatus,
+  EntityFollowStore$toggleFollow,
+} from '@/Sources/MentionFollows/EntityFollowStore.bloom';
+import { observableStore } from '@/lib/observableStore';
 import { entityFollowService, type EntityFollowType } from '@/services/entityFollowService';
 import { logger } from '@oxy.so/core/logger';
 
@@ -12,65 +19,33 @@ interface EntityFollowState {
   reset: () => void;
 }
 
-const key = (type: EntityFollowType, id: string) => `${type}:${id}`;
-let viewerEpoch = 0;
+/*
+ * Whether the viewer follows a hashtag or a list, for TS: a facade over
+ * `Sources/MentionFollows/EntityFollowStore.bloom`'s `EntityFollowStore.shared`, the store `.bloom`
+ * readers and Android read directly. Its rules (one read per entity, an optimistic toggle put back
+ * on failure, a reset that drops the previous viewer's answers) live there; this file gives it the
+ * app's client and logger.
+ */
 
-export const useEntityFollowStore = create<EntityFollowState>((set, get) => ({
-  following: {},
-  loading: {},
+store.readStatus = (entityType, entityId) => entityFollowService.getStatus(entityType, entityId);
+store.follow = (entityType, entityId) => entityFollowService.follow(entityType, entityId);
+store.unfollow = (entityType, entityId) => entityFollowService.unfollow(entityType, entityId);
+store.failed = (message, error, entityType, entityId) => {
+  logger.warn(message, { error, entityType, entityId });
+};
 
-  fetchStatus: async (entityType, entityId) => {
-    const k = key(entityType, entityId);
-    if (get().loading[k] || k in get().following) return;
-    const operationEpoch = viewerEpoch;
-    set((s) => ({ loading: { ...s.loading, [k]: true } }));
-    try {
-      const isFollowing = await entityFollowService.getStatus(entityType, entityId);
-      if (operationEpoch !== viewerEpoch) return;
-      set((s) => ({
-        following: { ...s.following, [k]: isFollowing },
-        loading: { ...s.loading, [k]: false },
-      }));
-    } catch (error) {
-      if (operationEpoch !== viewerEpoch) return;
-      logger.warn('Failed to load entity follow status', { error, entityType, entityId });
-      set((s) => ({ loading: { ...s.loading, [k]: false } }));
-    }
-  },
+const actions = {
+  fetchStatus: (entityType: EntityFollowType, entityId: string) =>
+    EntityFollowStore$fetchStatus(store, entityType, entityId),
+  toggleFollow: (entityType: EntityFollowType, entityId: string) =>
+    EntityFollowStore$toggleFollow(store, entityType, entityId),
+  setStatus: (entityType: EntityFollowType, entityId: string, isFollowing: boolean) =>
+    EntityFollowStore$setStatus(store, entityType, entityId, isFollowing),
+  reset: () => EntityFollowStore$reset(store),
+};
 
-  toggleFollow: async (entityType, entityId) => {
-    const k = key(entityType, entityId);
-    const current = get().following[k] ?? false;
-    const operationEpoch = viewerEpoch;
-    set((s) => ({
-      following: { ...s.following, [k]: !current },
-      loading: { ...s.loading, [k]: true },
-    }));
-    try {
-      if (current) {
-        await entityFollowService.unfollow(entityType, entityId);
-      } else {
-        await entityFollowService.follow(entityType, entityId);
-      }
-      if (operationEpoch !== viewerEpoch) return;
-      set((s) => ({ loading: { ...s.loading, [k]: false } }));
-    } catch (error) {
-      if (operationEpoch !== viewerEpoch) return;
-      logger.warn('Failed to toggle entity follow', { error, entityType, entityId });
-      set((s) => ({
-        following: { ...s.following, [k]: current },
-        loading: { ...s.loading, [k]: false },
-      }));
-    }
-  },
-
-  setStatus: (entityType, entityId, isFollowing) => {
-    const k = key(entityType, entityId);
-    set((s) => ({ following: { ...s.following, [k]: isFollowing } }));
-  },
-
-  reset: () => {
-    viewerEpoch += 1;
-    set({ following: {}, loading: {} });
-  },
-}));
+export const useEntityFollowStore = observableStore<typeof store, EntityFollowState>(
+  store,
+  ['following', 'loading'],
+  () => ({ following: store.following, loading: store.loading, ...actions }),
+);
