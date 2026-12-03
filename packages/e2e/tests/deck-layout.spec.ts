@@ -110,7 +110,9 @@ test.describe('configured Deck', () => {
     }
 
     await expect(firstColumn.getByRole('heading', { name: 'Explore', exact: true })).toBeVisible();
-    await expect(firstColumn.getByRole('button', { name: 'Panel settings', exact: true })).toBeVisible();
+    await expect(
+      firstColumn.getByRole('button', { name: 'Panel settings', exact: true }),
+    ).toBeVisible();
     expect(deckRequests).toHaveLength(1);
     expect(candidate.scriptErrors).toEqual([]);
   });
