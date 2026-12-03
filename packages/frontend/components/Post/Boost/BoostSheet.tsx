@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { hashKey, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { randomUUID } from 'expo-crypto';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
@@ -16,7 +15,11 @@ import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { authenticatedClient, isNotFoundError } from '@/utils/api';
 import { normalizeApiError } from '@/utils/apiError';
 import { isRecord } from '@/utils/isRecord';
-import { loadPeableCheckoutUi, PeableSheetCheckout } from '@/components/payments/peableCheckoutUi';
+import {
+  createCheckoutRequestId,
+  loadPeableCheckoutUi,
+  PeableSheetCheckout,
+} from '@/components/payments/peableCheckoutUi';
 import { OXY_BOOST_TERMS_URL } from '@/constants/mentionLegal';
 import { Link } from '@/lib/navigation/router';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -270,7 +273,7 @@ export default function BoostSheet({
       if (signal.aborted) return;
       const checkoutReview = JSON.stringify([minorUnits, currency, review.termsVersion]);
       if (request.current?.review !== checkoutReview) {
-        request.current = { id: randomUUID(), review: checkoutReview };
+        request.current = { id: createCheckoutRequestId(), review: checkoutReview };
       }
       const { data } = await authenticatedClient.post<BoostCheckoutResponse>(
         `${endpoint}/contributions`,
