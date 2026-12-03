@@ -45,9 +45,19 @@ beforeEach(() => {
   }) as typeof fetch;
 });
 
+// Each drawn screen is unmounted after its test: a mounted one keeps its loading spinner (and with it
+// Jest's event loop) running, and Jest never exits.
+let drawn: TestRenderer.ReactTestRenderer | undefined;
+afterEach(async () => {
+  await act(async () => {
+    drawn?.unmount();
+  });
+  drawn = undefined;
+});
+
 async function draw(screen: unknown, locale?: string) {
   await act(async () => {
-    TestRenderer.create(
+    drawn = TestRenderer.create(
       <GestureHandlerRootView>
         <LocaleProvider locale={locale}>{toElement(screen as never)}</LocaleProvider>
       </GestureHandlerRootView>,
