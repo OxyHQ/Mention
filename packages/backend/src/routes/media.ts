@@ -721,6 +721,7 @@ async function tryServeFromCache(
 ): Promise<CacheFront> {
   try {
     const row = await lookupCacheRow(remoteUrl);
+    if (res.destroyed) return NOT_SERVED;
     const decision = decideProxyServe(row);
 
     if (decision.action === 'serve-from-oxy') {
@@ -748,6 +749,7 @@ async function tryServeFromCache(
         });
         return { served: false, originOnly: true };
       }
+      if (res.destroyed) return NOT_SERVED;
       void recordAccessAndMaybeEnqueue(remoteUrl).catch((error: unknown) => {
         logger.debug('[MediaProxy] Cache enqueue failed', {
           reason: error instanceof Error ? error.message : 'unknown',
@@ -891,6 +893,7 @@ router.get(
     // keeps exactly ONE DNS resolution per request, and redirect hops are still
     // resolved and re-validated individually.
     const initialGuard = await assertSafePublicUrl(rawUrl);
+    if (res.destroyed) return;
     if (!initialGuard.ok) {
       logger.warn('[MediaProxy] Rejected media URL before cache lookup', {
         reason: initialGuard.reason,
@@ -939,7 +942,7 @@ router.get(
         uncached,
         res,
       );
-      if (front.served) return;
+      if (front.served || res.destroyed) return;
       originOnly ||= front.originOnly;
     }
 
@@ -950,9 +953,13 @@ router.get(
     // those forwarded headers can make an otherwise valid upstream reply with a
     // request-specific 4xx/304/416 and must not poison or consume the URL cache.
     if (!hasRequestSpecificUpstreamHeaders && (await isNegativelyCached(rawUrl))) {
+      if (res.destroyed) return;
       res.status(HTTP_STATUS.NOT_FOUND).json({ error: 'Upstream media unavailable' });
       return;
     }
+    // The connection can close during preflight, before the upstream deadline
+    // can observe it. Don't fetch a body for a viewer who has already gone.
+    if (res.destroyed) return;
 
     const extras = {
       range: hasRange && typeof rangeHeader === 'string' ? rangeHeader : undefined,
@@ -979,9 +986,9 @@ router.get(
     try {
       upstream = await safeFetch(rawUrl, mediaFetchOptions(deadline.signal, extras, initialGuard));
     } catch (error) {
-      // The deadline timer may already have responded (it aborts the in-flight
-      // request, which surfaces here as an AbortError); don't double-send.
-      if (res.headersSent || res.writableEnded) {
+      // Our own deadline or a viewer leaving also aborts safeFetch. A cancelled
+      // request says nothing about the origin's availability for other viewers.
+      if (deadline.signal.aborted || res.destroyed || res.headersSent || res.writableEnded) {
         return;
       }
       if (error instanceof SsrfRejection) {
@@ -1002,6 +1009,10 @@ router.get(
     }
 
     const { response } = upstream;
+    if (deadline.signal.aborted || res.destroyed) {
+      response.destroy();
+      return;
+    }
     // Expose the live response to the deadline timer so it can be torn down even
     // while streaming (the signal only aborts the request object, not the body).
     deadline.setActiveResponse(response);
