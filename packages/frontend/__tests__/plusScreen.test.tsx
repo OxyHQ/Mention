@@ -19,7 +19,7 @@ let mockSessionId: string | undefined;
 jest.mock('@/lib/payments/checkoutPreview', () => ({
   isLocalCheckoutPreview: () => mockDevelopment,
 }));
-jest.mock('@/components/payments/PreparedPlusCheckout', () => ({
+jest.mock('@/components/payments/PreparedPlusCheckout.bloom', () => ({
   PreparedPlusCheckout: (props: typeof mockPreparedProps) => {
     mockPreparedProps = props;
     return null;
