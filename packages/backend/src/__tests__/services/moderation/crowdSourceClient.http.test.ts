@@ -34,7 +34,6 @@ const requests: Array<{ path: string; authorization?: string; body?: Record<stri
 let server: http.Server;
 const savedEnv: Record<string, string | undefined> = {};
 const ENV = [
-  'OXY_API_URL',
   'OXY_SERVICE_API_KEY',
   'OXY_SERVICE_API_SECRET',
   'AWS_ACCESS_KEY_ID',
@@ -68,7 +67,6 @@ beforeAll(async () => {
   const origin = `http://localhost:${(server.address() as AddressInfo).port}`;
 
   for (const name of ENV) savedEnv[name] = process.env[name];
-  process.env.OXY_API_URL = origin;
   delete process.env.OXY_SERVICE_API_KEY;
   delete process.env.OXY_SERVICE_API_SECRET;
   delete process.env.AWS_CONTAINER_CREDENTIALS_RELATIVE_URI;

@@ -49,7 +49,6 @@ for path in "${changed_paths[@]}"; do
     backend:.github/scripts/release-provenance.sh | \
     backend:.github/scripts/merge-queue-verified.sh | \
     backend:.github/scripts/smoke-mention.sh | \
-    backend:.github/scripts/optional-task-bindings.sh | \
     mcp:packages/mcp/* | \
     mcp:packages/shared-types/* | \
     mcp:.github/scripts/deploy-ecs-image.sh | \

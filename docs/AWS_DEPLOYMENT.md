@@ -83,11 +83,13 @@ including the Android App Links statement list and the iOS
 `apple-app-site-association` (`packages/backend/src/routes/appAssociation.routes.ts`),
 and answers any other well-known path with a JSON 404.
 
-Set repository variable `APPLE_TEAM_ID` (backend environment variable of the same name) to the signing team's ten-character identifier from
-Apple Developer Membership to enable the AASA document. Without it the route
-returns JSON 404. Set repository variable `ANDROID_APP_SIGNING_SHA256` to the comma-separated (no spaces),
-colon-delimited SHA-256 fingerprints from Play Console App integrity; these are
-added to the existing ecosystem release certificate used for direct APK installs.
+The AASA document needs the signing team's ten-character identifier from Apple
+Developer Membership, and the Android statement list the comma-separated,
+colon-delimited SHA-256 fingerprints from Play Console App integrity (added to
+the existing ecosystem release certificate used for direct APK installs).
+Neither is configured in production today (`appleTeamId` is absent, so the route
+returns JSON 404), and neither is an environment variable: when they are known,
+add them as constants to `fixedEnvironment` in `packages/backend/src/config/index.ts`.
 Malformed values and the public React Native template debug certificate are
 rejected at startup. Both documents are cached for one hour. Configuring these
 values still requires verification on a signed device build.
@@ -136,17 +138,16 @@ fleet). It never blocks or fails the action: a purge that is given up logs
 from the edge at `s-maxage` as before. A URL with a query string is a separate
 cache entry that purge-by-URL does not reach; it also expires at `s-maxage`.
 
-`EDGE_CACHE_PURGE_ENABLED` (default `true` in production) is the off switch:
-set the repository variable of that name to `false` and dispatch
-`deploy-backend-config.yml`. It is inert without `CLOUDFLARE_PURGE_TOKEN`, a token scoped to
+The purge is on in production (`EDGE_CACHE_PURGE_ENABLED` is a constant: on when
+`NODE_ENV` is `production`) and inert without `CLOUDFLARE_PURGE_TOKEN`, a token scoped to
 Zone > Cache Purge on mention.earth only, with an expiry (oxy-infra runbook 73
-says how it is created and rotated).
+says how it is created and rotated). Turning it off is a code change.
 
-Each web host is purged in its own zone. `CLOUDFLARE_PURGE_ZONES` names them as
-comma-separated `host=zoneId` pairs (`mention.earth=<id>,mention.org=<id>`); unset,
-only the canonical web host is purged, in `CLOUDFLARE_ZONE_ID`, as before. A web host
-without a zone (mention.org today) is skipped and logged once per task. Before a zone is
-listed, the token must be able to purge it (docs/mention-org-domain-move.md, Phase 2).
+Each web host is purged in its own zone, named in `WEB_HOST_PURGE_ZONES`
+(`packages/backend/src/config/index.ts`). Only the canonical web host is purged
+(mention.org, in its zone); a web host without a zone is skipped and logged once per
+task. Before another host is purged, the token must be able to purge its zone
+(docs/mention-org-domain-move.md, Phase 2).
 
 ## Federated media on Cloudflare's edge
 
@@ -194,46 +195,24 @@ response already carries its tags.
 
 ## Behaviour switches
 
-Each switch below is a backend environment variable that both
-`deploy-aws.yml` and `deploy-backend-config.yml` read from the repository
-variable of the same name. Both render **every** switch on every revision: the
-variable's value when it is set, the code default when it is unset or empty. A
-value outside the accepted list fails the deploy step before any task definition
-is registered. So the repository variable is the only place a switch is set: a
-value edited onto the live task definition is overwritten by the next rollout,
-and a variable that is set takes effect on the next backend rollout of either
-kind, a code release included.
+The backend's environment is its secrets, its stores and `NODE_ENV`. A rollout
+switch is **not** a variable: it is a constant in `fixedEnvironment`
+(`packages/backend/src/config/index.ts`), set at the value production runs with,
+and `packages/backend/src/__tests__/productionEnvironment.test.ts` pins every one of them. Turning one on is a
+pull request that changes the constant, so the change is reviewed, tested and
+deployed like any other; there is no repository variable to set and nothing to
+edit on the live task definition. Rolling it back is the same pull request in the
+other direction. The deploy still removes the old variables from the live
+revision (`TASK_ENV_REMOVALS` in both workflows), because the render derives from
+the running definition.
 
-Turn one on (one at a time):
+Before a change, watch what the switch measures in `shadow`; after it, watch the
+public API. Rolling a switch back changes what happens from then on. It does not
+undo what was skipped, dropped or written while it was on; the last column says
+what that is. The linked section of each switch's own document says what it does
+and what to measure.
 
-```bash
-gh variable set FEDERATION_INBOUND_GATE --repo OxyHQ/Mention --body enforce
-gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
-  -f reason="FEDERATION_INBOUND_GATE=enforce"
-```
-
-The redeploy ships the image already running with the new environment, runs no
-migration, and is refused until CI has passed on main's head (dispatch again once
-it has, or if main moved during the run). The deploy step's log prints each
-switch with the value it rendered and whether it came from the variable. Its
-smoke checks cover readiness, the anonymous feed and the federation endpoints,
-and a failure restores the previous revision (the variable stays set, so delete
-it before the next rollout). Then watch the public API.
-
-Roll it back the same way:
-
-```bash
-gh variable delete FEDERATION_INBOUND_GATE --repo OxyHQ/Mention
-gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
-  -f reason="roll back FEDERATION_INBOUND_GATE"
-```
-
-Rolling a switch back changes what happens from then on. It does not undo what
-was skipped, dropped or written while it was on; the last column says what that
-is. A switch the running image does not read yet has no effect. The linked
-section of each switch's own document says what it does and what to measure.
-
-| Variable                           | Default   | Other values        | Before turning it on, and what a rollback does not undo                                                                                                                                           |
+| Constant                           | Value     | Other values        | Before turning it on, and what a rollback does not undo                                                                                                                                           |
 | ---------------------------------- | --------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `FEDERATION_DISCOVERY_ADMISSION`   | `enforce` | `off`, `shadow`     | Already enforcing. Lowering it copies more of accounts nobody follows.                                                                                                                            |
 | `FEDERATION_FOLLOWED_POLL_BACKOFF` | `shadow`  | `off`, `enforce`    | Delays reads of followed accounts whose posts arrive by push. A post push missed that the widened read no longer reaches is not imported.                                                         |
@@ -254,26 +233,24 @@ section of each switch's own document says what it does and what to measure.
 | `QUALITY_FEEDBACK`                 | `off`     | `shadow`, `enforce` | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
 | `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                       |
 
-`FEDERATION_FOLLOW_SYNC_OVERRIDE` is not a switch but an optional variable
-(unset, it is removed from the revision): it lets one tick the follow sync's
-circuit breaker holds through, and its value comes from the breaker's log
-([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
+
+`FEDERATION_FOLLOW_SYNC_OVERRIDE` (letting one tick the follow sync's circuit breaker
+hold through) is no longer an operator variable: it is `undefined` in `fixedEnvironment`,
+and releasing a held tick is a reviewed change that names it there, bounded by the same
+ceiling ([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
 
 Mention's production code requires Plus for private insights and advanced
-features. `MENTION_GOLD_REPUTATION_CHECK_ENABLED` defaults to `false` and
-enables the gold styling for eligible accounts when set to `true`. Check
-`/plus/features` for `enforced: true` and `/profile/badge/:accountId` for
-`enabled: true` in its response data. `MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS`
-is an optional comma-separated list of exact Oxy account IDs for the official
-accounts exempt from the scheduling requirement.
+features, a constant. `MENTION_GOLD_REPUTATION_CHECK_ENABLED` is `true` in
+production and enables the gold styling for eligible accounts. `/plus/features`
+reports `enforced: true` and `/profile/badge/:accountId` `enabled: true`. The
+official accounts exempt from the scheduling requirement are
+`MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS`, exact Oxy account IDs, in the same
+constants.
 
-The backend sets paid Boost and disclosure in code. The normal backend deploy
-applies a change. Verify the [Boost rollout readbacks](./boost.md#production-rollout).
-
-A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
-`SWITCH_ENV_<NAME>` binding, and to `switch_values` in
-`.github/scripts/optional-task-bindings.sh`; the backend test
-`deploySwitchBindings.test.ts` fails while those disagree with the config schema.
+Paid Boost is enabled and its disclosure stays off, both constants
+([Boost production rollout](./boost.md#production-rollout)).
+`BOOST_PEABLE_WEBHOOK_SECRET` is the only Boost setting a task can carry; the
+rest of [Boost's Peable settings](./boost.md#billing-and-tax-setup) are constants.
 
 ## Runtime secrets
 

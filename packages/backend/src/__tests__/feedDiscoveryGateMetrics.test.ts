@@ -16,6 +16,14 @@ const rankPosts = vi.fn(async (posts: Array<Record<string, unknown>>) => {
   for (const p of posts) p.finalScore = 1;
   return posts;
 });
+// The rollout mode is a constant in production (`shadow`); these suites drive the
+// other two modes through the config's one reader of it.
+const rollout = vi.hoisted(() => ({ mode: 'shadow' as 'shadow' | 'experiment' | 'enforce' }));
+vi.mock('../config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../config')>()),
+  getDiscoveryGateRolloutMode: () => rollout.mode,
+}));
+
 vi.mock('../services/feed/FeedRankingService', () => ({
   feedRankingService: {
     rankPosts: (...args: unknown[]) => rankPosts(...(args as Parameters<typeof rankPosts>)),
@@ -107,7 +115,6 @@ function def(sources: FeedDefinition['sources']): FeedDefinition {
 
 let registry: FeedModuleRegistry;
 let engine: FeedEngine;
-let originalRollout: string | undefined;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -117,16 +124,15 @@ beforeEach(() => {
   registry.register(gateFilter);
   registry.register(source('popular', [makePost(9)]));
   engine = new FeedEngine(registry);
-  originalRollout = process.env.DISCOVERY_GATE_ROLLOUT;
+  rollout.mode = 'shadow';
 });
 
 afterEach(() => {
-  if (originalRollout === undefined) delete process.env.DISCOVERY_GATE_ROLLOUT;
-  else process.env.DISCOVERY_GATE_ROLLOUT = originalRollout;
+  rollout.mode = 'shadow';
 });
 
 function setShadow(value: boolean): void {
-  process.env.DISCOVERY_GATE_ROLLOUT = value ? 'shadow' : 'enforce';
+  rollout.mode = value ? 'shadow' : 'enforce';
 }
 
 function ctx(bucket?: DiscoveryGateBucket): FeedEngineContext {
@@ -188,7 +194,7 @@ describe('feed_discovery_gated_total', () => {
 
 describe('A/B enforcement via ctx.discoveryGateBucket', () => {
   it('keeps unbucketed discovery measure-only during the experiment', async () => {
-    process.env.DISCOVERY_GATE_ROLLOUT = 'experiment';
+    rollout.mode = 'experiment';
     registry.register(source('disc', [junkPost(1), makePost(2)]));
 
     await engine.run(def([{ module: 'disc', enabled: true }]), ctx(), { limit: 30 });
@@ -197,7 +203,7 @@ describe('A/B enforcement via ctx.discoveryGateBucket', () => {
   });
 
   it('gate-off forces measure-only (kept, shadow=true) even when config enforces', async () => {
-    process.env.DISCOVERY_GATE_ROLLOUT = 'experiment';
+    rollout.mode = 'experiment';
     registry.register(source('disc', [junkPost(1), makePost(2)]));
 
     await engine.run(def([{ module: 'disc', enabled: true }]), ctx('gate-off'), { limit: 30 });
@@ -213,7 +219,7 @@ describe('A/B enforcement via ctx.discoveryGateBucket', () => {
   });
 
   it('gate-on enforces (dropped, shadow=false)', async () => {
-    process.env.DISCOVERY_GATE_ROLLOUT = 'experiment';
+    rollout.mode = 'experiment';
     registry.register(source('disc', [junkPost(1), makePost(2)]));
 
     await engine.run(def([{ module: 'disc', enabled: true }]), ctx('gate-on'), { limit: 30 });

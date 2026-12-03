@@ -18,15 +18,6 @@ const optionalString = (minimumLength = 1) =>
 
 const trimmedOptionalString = z.preprocess(emptyAsUndefined, z.string().trim().min(1).optional());
 
-const integerFromEnv = (
-  fallback: number,
-  { minimum = 0, maximum = Number.MAX_SAFE_INTEGER }: { minimum?: number; maximum?: number } = {},
-) =>
-  z.preprocess(
-    emptyAsUndefined,
-    z.coerce.number().int().min(minimum).max(maximum).default(fallback),
-  );
-
 const booleanFromEnv = (fallback: boolean) =>
   z.preprocess(
     emptyAsUndefined,
@@ -107,72 +98,6 @@ const domain = z
 
 const optionalDomain = z.preprocess(emptyAsUndefined, domain.optional());
 
-/** A Cloudflare zone id: 32 lowercase hex characters. An id, not a secret. */
-const cloudflareZoneId = z
-  .string()
-  .trim()
-  .regex(/^[0-9a-f]{32}$/, 'must be a 32-character hex Cloudflare zone id');
-
-/** `host=zoneId` pairs, comma-separated; absent or blank is `undefined` (the default applies). */
-/**
- * The API hosts `/media/*` is served on and their Cloudflare zones: mention.earth
- * and mention.org (oxy-infra runbooks 72 and 73). Ids, not secrets.
- */
-const DEFAULT_MEDIA_PURGE_ZONES: ReadonlyArray<{ host: string; zoneId: string }> = [
-  { host: 'api.mention.earth', zoneId: '6c2a616f72102ee543329c87fa3b5e08' },
-  { host: 'api.mention.org', zoneId: 'ddc06f6e288850f424a6c06d24fbd605' },
-];
-
-const purgeZones = z.preprocess(
-  (value) => {
-    if (value === undefined || value === null) return undefined;
-    const text = String(value).trim();
-    if (text.length === 0) return undefined;
-    return text
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter(Boolean)
-      .map((entry) => {
-        const separator = entry.indexOf('=');
-        return separator === -1
-          ? { host: entry, zoneId: '' }
-          : { host: entry.slice(0, separator), zoneId: entry.slice(separator + 1) };
-      });
-  },
-  z
-    .array(z.strictObject({ host: domain, zoneId: cloudflareZoneId }))
-    .refine(
-      (zones) => new Set(zones.map((zone) => zone.host)).size === zones.length,
-      'names a host twice',
-    )
-    .optional(),
-);
-
-const host = z
-  .string()
-  .trim()
-  .max(253)
-  .refine((value) => {
-    if (/[/@?#\s]/.test(value)) return false;
-    try {
-      return new URL(`https://${value}`).hostname.length > 0;
-    } catch {
-      return false;
-    }
-  }, 'must be a hostname, optionally with a port, and must not include a URL scheme');
-
-const optionalHost = z.preprocess(emptyAsUndefined, host.optional());
-
-const commaSeparatedDomains = (fallback: readonly string[] = []) =>
-  z.preprocess((value) => {
-    if (value === undefined || value === null || value === '') return [...fallback];
-    if (Array.isArray(value)) return value;
-    return String(value)
-      .split(',')
-      .map((entry) => entry.trim())
-      .filter(Boolean);
-  }, z.array(domain));
-
 /** The value of `FEDERATION_HANDLE_DOMAIN_ACCOUNTS` that switches every local account. */
 export const ALL_HANDLE_DOMAIN_ACCOUNTS = 'all';
 
@@ -186,24 +111,6 @@ export interface FollowSyncOverride {
   maxRemovals: number;
   maxFollows: number;
 }
-
-/** `FEDERATION_FOLLOW_SYNC_OVERRIDE`: `<held cursor ms>-<removals>-<follows>`. */
-const followSyncOverride = z.preprocess(
-  emptyAsUndefined,
-  z
-    .string()
-    .regex(/^[0-9]{13}-[0-9]{1,5}-[0-9]{1,5}$/, 'must be <cursor ms>-<removals>-<follows>')
-    .transform((value): FollowSyncOverride => {
-      const [heldAtMs, maxRemovals, maxFollows] = value.split('-').map(Number);
-      return { heldAtMs, maxRemovals, maxFollows };
-    })
-    .refine(
-      ({ maxRemovals, maxFollows }) =>
-        Math.max(maxRemovals, maxFollows) <= FOLLOW_SYNC_OVERRIDE_CEILING,
-      `may name at most ${FOLLOW_SYNC_OVERRIDE_CEILING}`,
-    )
-    .optional(),
-);
 
 /** A local username as a rollout list names it: lowercase, no `@`, no separators. */
 const handleRolloutUsername = z
@@ -242,182 +149,33 @@ const handleDomainAccounts = z.preprocess(
   ]),
 );
 
-const feedToggle = z.preprocess(
-  emptyAsUndefined,
-  z
-    .enum(['on', 'off', 'true', 'false', '1', '0'])
-    .optional()
-    .transform((value) =>
-      value === undefined ? undefined : value === 'on' || value === 'true' || value === '1',
-    ),
-);
-
-const feedModuleSelection = (allowed: readonly string[]) =>
-  z.preprocess(
-    emptyAsUndefined,
-    z
-      .string()
-      .trim()
-      .min(1)
-      .optional()
-      .refine((value) => {
-        if (value === undefined) return true;
-        const normalized = value.toLowerCase();
-        if (['default', 'on', 'true', '1', 'off', 'false', '0'].includes(normalized)) {
-          return true;
-        }
-        const entries = value.split(',').map((entry) => entry.trim());
-        return (
-          entries.length > 0 &&
-          entries.every((entry) => entry.length > 0 && allowed.includes(entry))
-        );
-      }, 'contains an unknown or empty feed module id'),
-  );
-
-const phase2bSignalIds = [
-  'coldStartBoost',
-  'penalizeSeen',
-  'verifiedBoost',
-  'socialProof',
-  'noveltyBoost',
-  'localBoost',
-  'languageMismatchPenalty',
-  'starterPackBoost',
-  'mediaBoost',
-  'positivity',
-  'conversational',
-  'dwellTime',
-  'reciprocityBoost',
-] as const;
-
-/**
- * Every gate module `FOR_YOU_DISCOVERY_GATE` may name. It is the SECOND of two
- * lists that have to agree — `definitions/presets.ts` owns which modules each
- * gate profile actually runs — and it is the one that fails LOUDLY: a module
- * missing here makes the process refuse to boot when the env var names it.
- * `presetDefinitions.test.ts` asserts this list covers both profiles.
- */
-export const discoveryGateModuleIds = [
-  'minLength',
-  'lowEffortGate',
-  'nativeEngagement',
-  'minQuality',
-  'noContentWarning',
-  // Nameable so it can be MEASURED in shadow before anyone decides whether it
-  // should decide anything. Not in either default profile — see the module.
-  'authorHasAvatar',
-] as const;
-
 /**
  * The only schema allowed to read backend runtime environment variables.
- * Invalid supplied values fail fast; defaults apply only when a value is absent
- * or blank, never when it is malformed.
+ *
+ * It names ONLY what a deployment must hand the process: its secrets, its data
+ * stores, and the identity of the one deployment it is (the web and federation
+ * domains the read-only `mention.org` identity service and a managed deployment
+ * set for themselves). Everything else is a constant in
+ * {@link fixedEnvironment}: a tunable, a limit, a TTL, a model or host name, a
+ * rollout switch. Production's own origins are the defaults
+ * {@link withProductionInstance} applies, so its task environment is `NODE_ENV`
+ * and its secrets. Invalid supplied values fail fast; defaults apply only when a
+ * value is absent or blank, never when it is malformed.
  */
 const environmentSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    LOG_LEVEL: z.enum(['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent']).optional(),
-    // Local dev default only — ECS injects PORT explicitly (oxy-infra
-    // terraform-uswest2/app-services-realtime.tf). 4110 is Mention's slot in
-    // the per-app port map so several Oxy backends can run side by side.
     MENTION_PROCESS_ROLE: z.enum(['combined', 'backend', 'worker']).default('combined'),
-    PORT: integerFromEnv(4_110, { minimum: 1, maximum: 65_535 }),
-    APPLE_TEAM_ID: z.preprocess(
-      emptyAsUndefined,
-      z
-        .string()
-        .trim()
-        .regex(/^[A-Z0-9]{10}$/)
-        .optional(),
-    ),
-    ANDROID_APP_SIGNING_SHA256: z.preprocess(
-      emptyAsUndefined,
-      z
-        .string()
-        .optional()
-        .transform(
-          (value) => value?.split(',').map((fingerprint) => fingerprint.trim().toUpperCase()) ?? [],
-        )
-        .pipe(
-          z.array(
-            z
-              .string()
-              .regex(/^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/)
-              .refine(
-                (fingerprint) =>
-                  fingerprint !==
-                  'FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C',
-                'must not trust the public React Native debug certificate',
-              ),
-          ),
-        ),
-    ),
+    // Where this process listens, when that is not the default: 3000 in
+    // production (what the image exposes and health-checks), 4110 elsewhere.
+    // docker-compose.yml runs the image in development and sets 3000.
+    PORT: z.preprocess(emptyAsUndefined, z.coerce.number().int().min(1).max(65_535).optional()),
 
-    // PostgreSQL — the only store this service opens. Optional in the schema so
-    // a task that does not touch the database (and every unit test) still
-    // parses; every entry point that needs a pool asserts it for itself.
+    // Data stores. DATABASE_URL is optional in the schema so a task that does not
+    // touch the database (and every unit test) still parses; every entry point
+    // that needs a pool asserts it for itself.
     DATABASE_URL: trimmedOptionalString,
-    PG_MAX_POOL_SIZE: integerFromEnv(20, { minimum: 1, maximum: 1_000 }),
-    PG_IDLE_TIMEOUT_SECONDS: integerFromEnv(30, { minimum: 1 }),
-    PG_CONNECT_TIMEOUT_SECONDS: integerFromEnv(10, { minimum: 1 }),
-    PG_MAX_LIFETIME_SECONDS: integerFromEnv(1_800, { minimum: 1 }),
-    /**
-     * `statement_timeout` for the pool a one-shot script or gate opens
-     * (`connectPostgres`); `@oxy.so/db`'s client-side query deadline follows it.
-     * A one-shot whose statements legitimately run longer raises it on its own
-     * task; 0 lifts both.
-     */
-    PG_SCRIPT_STATEMENT_TIMEOUT_MS: integerFromEnv(300_000),
-    /**
-     * Per-statement timing, the per-request roundtrip tally, and the slow-query
-     * log (`db/queryMetrics.ts`).
-     *
-     * DEFAULT ON, because the cost is one `hrtime` pair and one histogram
-     * observation per statement — immeasurable beside the round trip it
-     * measures — and a database metric that is off in production measures
-     * nothing. The switch exists so it can be taken out of the path entirely
-     * (the client is then left completely unpatched) if it is ever implicated
-     * in an incident, not because it is expected to be.
-     *
-     * DEFAULT OFF UNDER TEST, because the slow-query line goes through the same
-     * `logger.warn` the application uses. A suite that asserts "this path warns
-     * about nothing" would then pass or fail on how fast the machine running it
-     * happens to be: `listSubscriptionVisibility` asserted exactly that, and its
-     * own multi-row fixture insert took 350 ms on a CI runner and under the
-     * 200 ms threshold here, so the failure appeared only in CI. Instrumentation
-     * is observability, not behaviour, and must not decide whether a suite is
-     * green. The two suites that exercise it set `queryMetricsEnabled` before
-     * connecting, so nothing about it goes unmeasured; an explicit
-     * `DB_QUERY_METRICS_ENABLED` still wins in every environment.
-     */
-    DB_QUERY_METRICS_ENABLED: booleanFromEnv(process.env.NODE_ENV !== 'test'),
-    /**
-     * Statements at or above this take a `warn` line carrying the SQL text.
-     *
-     * 200 ms is roughly two orders of magnitude above an indexed point lookup
-     * against this schema, so an ordinary request logs nothing and a statement
-     * that trips it is genuinely worth reading. Lower it to profile; raising it
-     * past a second makes the line redundant with the shared slow-operation
-     * warning `recordLatency` already emits.
-     */
-    DB_SLOW_QUERY_MS: integerFromEnv(200, { minimum: 1, maximum: 600_000 }),
-
-    /**
-     * Whether Oxy API calls are timed (`utils/oxyMetrics.ts`).
-     *
-     * Off in tests for the same reason `DB_QUERY_METRICS_ENABLED` is:
-     * instrumentation is observability, not behaviour, and must not decide
-     * whether a suite is green. Its own suite sets it explicitly, so nothing
-     * about it goes unmeasured, and an explicit value still wins everywhere.
-     */
-    OXY_REQUEST_METRICS_ENABLED: booleanFromEnv(process.env.NODE_ENV !== 'test'),
-
     REDIS_URL: optionalRedisUrl,
-    REDIS_URI: optionalRedisUrl,
-    REDIS_HOST: optionalHost,
-    REDIS_PORT: integerFromEnv(6_379, { minimum: 1, maximum: 65_535 }),
-    REDIS_DB: integerFromEnv(0, { maximum: 1_024 }),
-    REDIS_PASSWORD: optionalString(),
     /**
      * Where BullMQ keeps its jobs, when that is not the cache. The cache Redis
      * evicts keys carrying a TTL under memory pressure (`volatile-lru`), and
@@ -426,37 +184,11 @@ const environmentSchema = z
      * Unset, the queues use the cache connection above (local development).
      */
     QUEUE_REDIS_URL: optionalRedisUrl,
-    /**
-     * What a queue's capacity does (`queue/capacity`): `off` nothing is checked,
-     * `shadow` what would be refused is measured and every job is still added,
-     * `enforce` a full queue refuses.
-     */
-    QUEUE_ADMISSION_MODE: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
-    ),
 
-    CACHE_USER_TTL: integerFromEnv(300, { minimum: 1 }),
-    CACHE_POST_TTL: integerFromEnv(120, { minimum: 1 }),
-    CACHE_FEED_TTL: integerFromEnv(900, { minimum: 1 }),
-    CACHE_FOLLOW_TTL: integerFromEnv(600, { minimum: 1 }),
-    FEDIVERSE_SHARING_CACHE_TTL_SECONDS: integerFromEnv(600, { minimum: 1 }),
-    VIEWER_RECENT_TOPICS_TTL_SECONDS: integerFromEnv(6 * 60 * 60, { minimum: 1 }),
-    USER_SUMMARY_CACHE_TTL_SECONDS: integerFromEnv(10 * 60, { minimum: 1 }),
-    // Deliberately the shortest cache TTL here: it holds an AUTHORIZATION answer
-    // (which channels' inboxes a person may read), and its staleness window is
-    // exactly how long a removed operator keeps reading. See
-    // `services/notifications/notificationInbox.ts`.
-    NOTIFICATION_INBOX_CACHE_TTL_SECONDS: integerFromEnv(60, { minimum: 1 }),
-    DWELL_AGGREGATE_TTL_SECONDS: integerFromEnv(7 * 24 * 60 * 60, { minimum: 1 }),
-    SYRA_PODCAST_CACHE_TTL_SECONDS: integerFromEnv(300, { minimum: 1 }),
-
+    // The identity of THIS deployment. Production's values are the defaults
+    // `withProductionInstance` fills in; the mention.org identity service and a
+    // managed deployment (`MENTION_DEPLOYMENT_CONFIG`) name their own.
     MENTION_PUBLIC_API_URL: optionalHttpOrigin,
-    FRONTEND_URL: optionalHttpOrigin,
-    MENTION_FRONTEND_ORIGIN: z.preprocess(
-      emptyAsUndefined,
-      httpOrigin.default('https://mention.earth'),
-    ),
     MENTION_WEB_ORIGIN: z.preprocess(emptyAsUndefined, httpOrigin.default('https://mention.earth')),
     // More web origins served by THIS service, answered exactly like
     // MENTION_WEB_ORIGIN: the same apex web plane, CORS and well-known documents.
@@ -470,305 +202,45 @@ const environmentSchema = z
       emptyAsUndefined,
       httpOrigin.default('https://api.mention.earth'),
     ),
-    // The API's alias origins (served by this same service: any host that is not
-    // a web origin is the API). Only the CSP's `connect-src` reads them.
-    MENTION_API_ALIAS_ORIGINS: commaSeparatedOrigins(['https://api.mention.org']),
     // The static Expo export. A Cloudflare Worker on its own hostname, NOT the
-    // apex: `mention.earth` is this backend, and asking it for the shell would
-    // loop. It was `https://mention-frontend.pages.dev` until the shell moved off
-    // Cloudflare Pages, which served those bytes to anyone who found the name.
+    // apex: `mention.earth` is this backend, and asking it for the shell would loop.
     WEB_SHELL_ORIGIN: z.preprocess(
       emptyAsUndefined,
       httpOrigin.default('https://shell.mention.earth'),
     ),
-    // Presented to WEB_SHELL_ORIGIN on every request. The shell Worker serves
-    // nothing without it (`packages/frontend/worker/index.js`), which is what
-    // stops the export being a second, CORS-less copy of the app on a public
-    // hostname. Required in production — see the `missing` checks below; optional
-    // elsewhere so a local `expo export` can be served without one.
-    MENTION_SHELL_ACCESS_KEY: optionalString(32),
-    OXY_API_URL: z.preprocess(emptyAsUndefined, httpOrigin.default('https://api.oxy.so')),
-    CLARITY_API_URL: z.preprocess(emptyAsUndefined, httpOrigin.default('https://api.clarity.surf')),
-    OXY_MEDIA_CDN_ORIGIN: z.preprocess(
+    MENTION_MCP_PUBLIC_URL: z.preprocess(
       emptyAsUndefined,
-      httpOrigin.default('https://cloud.oxy.so'),
+      httpOrigin.default('https://mcp.mention.earth'),
     ),
-
     FEDERATION_DOMAIN: z.preprocess(emptyAsUndefined, domain.default('mention.earth')),
     ACTOR_DOMAIN: optionalDomain,
-    /**
-     * The domain of local accounts' fediverse handle (`acct:<user>@<this>`), when
-     * it is not FEDERATION_DOMAIN: Mastodon's LOCAL_DOMAIN/WEB_DOMAIN split. Actor
-     * and object ids stay on FEDERATION_DOMAIN / ACTOR_DOMAIN for good. Unset, it
-     * is FEDERATION_DOMAIN and nothing changes. It must be a host this service
-     * answers WebFinger on (FEDERATION_DOMAIN or a web host), or the handle could
-     * not be verified. Only the accounts in FEDERATION_HANDLE_DOMAIN_ACCOUNTS
-     * switch. `connectors/activitypub/federationHandleDomain.ts`,
-     * docs/mention-org-domain-move.md (Phase 3).
-     */
-    FEDERATION_HANDLE_DOMAIN: optionalDomain,
-    FEDERATION_HANDLE_DOMAIN_ACCOUNTS: handleDomainAccounts,
+    FEDERATION_ENABLED: booleanFromEnv(true),
     /**
      * An ActivityPub `Move` between two identities of this instance
      * (`connectors/activitypub/federationMove.ts`). On the NEW identity,
      * `FEDERATION_ALSO_KNOWN_AS_DOMAIN` is the old domain every actor lists in
      * `alsoKnownAs`. On the OLD identity, `FEDERATION_MOVED_TO_DOMAIN` is the new
      * domain the accounts in `FEDERATION_MOVED_TO_ACCOUNTS` (usernames or `all`)
-     * publish as `movedTo`. All off by default.
+     * publish as `movedTo`.
      */
     FEDERATION_ALSO_KNOWN_AS_DOMAIN: optionalDomain,
     FEDERATION_MOVED_TO_DOMAIN: optionalDomain,
     FEDERATION_MOVED_TO_ACCOUNTS: handleDomainAccounts,
-    OXY_IDENTITY_APEX: optionalDomain,
-    FEDERATION_ENABLED: booleanFromEnv(true),
-    FEDERATION_MAX_CONTENT_LENGTH: integerFromEnv(50_000, {
-      minimum: 1,
-      maximum: 2 * 1_024 * 1_024,
-    }),
-    /**
-     * How the discovery backfill treats accounts no local user follows: `off` is
-     * the old behaviour (100 posts of everyone), `shadow` only logs what the
-     * admission policy would drop or skip, `enforce` (default) applies it
-     * (`connectors/activitypub/importAdmission.ts`).
-     */
-    FEDERATION_DISCOVERY_ADMISSION: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('enforce'),
-    ),
-    /**
-     * Whether followed accounts whose posts arrive by push (Jetstream, the
-     * ActivityPub inbox) are polled less often: `off` polls everyone every 15
-     * minutes, `shadow` (default) does the same and logs what it would skip and
-     * what push missed, `enforce` backs off
-     * (`MtnConfig.federation.followedPollBackoff`).
-     */
-    FEDERATION_FOLLOWED_POLL_BACKOFF: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
-    ),
-    /**
-     * What viewing a remote profile may spend: `off` the old behaviour (every
-     * view starts the full sync), `shadow` (default) the same, counting what
-     * `enforce` would skip, `enforce` gives signed-out views a fleet-wide budget
-     * and keeps the follow-graph crawl, starter packs, feeds and history for
-     * followed accounts and signed-in requests (`MtnConfig.federation.profileView`,
-     * `connectors/profileViewAdmission.ts`).
-     */
-    FEDERATION_PROFILE_VIEW_POLICY: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
-    ),
-    /**
-     * The request header the edge sets to `1` (or `true`) for a verified bot,
-     * e.g. a Cloudflare Transform Rule on `cf.client.bot`. A crawler's profile
-     * view serves what is stored and imports nothing, in every policy mode
-     * (`utils/crawlerRequest.ts`), so the header can only ever reduce work.
-     */
-    CRAWLER_SIGNAL_HEADER: z.preprocess(
-      emptyAsUndefined,
-      z
-        .string()
-        .trim()
-        .toLowerCase()
-        .regex(/^[a-z0-9-]+$/, 'CRAWLER_SIGNAL_HEADER must be a header name')
-        .default('x-verified-bot'),
-    ),
-    /**
-     * The minimum an inbound HTTP Signature must cover at the `/ap` inboxes:
-     * `off` applies none, `report` (default) gives the same verdicts as `off`
-     * and counts what falls short, `enforce` refuses it. `enforce` needs at
-     * least 72 hours of `report` data first (docs/federation-behaviors.md).
-     * `connectors/activitypub/inboundSignaturePolicy.ts`.
-     */
-    FEDERATION_SIGNATURE_POLICY: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'report', 'enforce']).default('report'),
-    ),
-    /**
-     * Which screen judges the content of those accounts' notes: `off` the text
-     * screen alone, `shadow` (default) the text screen while the quality judge
-     * (`services/quality/judge.ts`) is measured beside it, `enforce` the judge.
-     * Nothing is dropped either way unless discovery admission is `enforce`.
-     */
-    FEDERATION_IMPORT_QUALITY: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
-    ),
-    /**
-     * The admission of every import road by who asked for it: `off` asks
-     * nothing, `shadow` (default) counts what would be dropped or left as a
-     * link, `enforce` holds what nobody asked for to a probation cap and the
-     * quality judge, and creates no account for a mention inside it
-     * (`connectors/shared/admissionPolicy.ts`).
-     */
-    FEDERATION_IMPORT_ADMISSION: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
-    ),
-    /**
-     * The totals an imported post has on its own network
-     * (`post_origin_engagement`, `connectors/originEngagement/`): `off` does
-     * nothing, `shadow` (default) counts what an import carried and which reads a
-     * view would cost, writing no row and sending no request, `enforce` stores
-     * what imports carry and re-reads viewed posts within fleet-wide budgets.
-     */
-    FEDERATION_ORIGIN_TOTALS: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
-    ),
-    /**
-     * Whether the counts shown for an imported post (post DTOs, the vote
-     * response, the live post room) include those totals
-     * (`services/engagement/shownEngagement.ts`). `off` (default) shows
-     * Mention's own counters; turn it `on` once totals are being stored. Changes
-     * no ordering and no stored counter either way.
-     */
-    FEDERATION_ORIGIN_TOTALS_DISPLAY: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'on']).default('off'),
-    ),
-    /**
-     * The people who liked or reposted an imported post, read from its own network
-     * when somebody opens the list (`connectors/originEngagement/people.ts`):
-     * `off` (default) nothing, `shadow` counts which reads a list would cost and
-     * sends no request, `enforce` reads them, within fleet-wide budgets.
-     */
-    FEDERATION_ORIGIN_PEOPLE: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('off'),
-    ),
-    /**
-     * Deletions and edits that read observes at the origin
-     * (`connectors/originEngagement/postCheck.ts`). Needs
-     * `FEDERATION_ORIGIN_PEOPLE=enforce`: `off` (default) checks nothing,
-     * `shadow` checks the post and counts what it would remove or rewrite,
-     * `enforce` applies it.
-     */
-    FEDERATION_ORIGIN_CHANGES: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('off'),
-    ),
-    /**
-     * Whether Oxy's follow changes reach the other networks
-     * (`services/federation/followSync/`, Oxy ADR 0069): `off` (default) reads
-     * nothing, `shadow` reads the follow feed and counts what it would send,
-     * writing no follow row and sending nothing, `enforce` sends Follow and
-     * Undo(Follow) and removes rows.
-     */
-    FEDERATION_FOLLOW_SYNC: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('off'),
-    ),
-    /**
-     * Lets ONE tick the follow sync's breaker holds through, named by the held
-     * cursor and bounded (`services/federation/followSync/budget.ts`). Inert once
-     * that cursor has moved.
-     */
-    FEDERATION_FOLLOW_SYNC_OVERRIDE: followSyncOverride,
-    FEDERATION_DELIVERY_RETRIES: integerFromEnv(5, { maximum: 20 }),
-    FEDERATION_BLOCKED_DOMAINS: commaSeparatedDomains(),
-    /**
-     * Whether an inbound `Announce` or `Update` nobody here asked for still costs
-     * a resolution or an import: `off` asks nothing, `shadow` (default) counts
-     * what would be dropped, `enforce` drops it
-     * (`connectors/activitypub/inboundGate.ts`).
-     */
-    FEDERATION_INBOUND_GATE: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
-    ),
-    /**
-     * The quality judge's memory (`services/quality/store/`): `off` (default)
-     * writes and reads nothing, `shadow` writes the rejected posts and the account
-     * notes while every decision is still made as before, `enforce` also answers
-     * the judge's need for an account's history from a fresh note.
-     */
-    QUALITY_STORE: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('off'),
-    ),
-    /** The quiet-hours review of account notes, while `QUALITY_STORE` is not `off`. */
-    QUALITY_ACCOUNT_REVIEW: booleanFromEnv(true),
-    /**
-     * Whether recommendations, ranking, search and import consult what the judge
-     * and outside signals hold (`services/quality/consume/`): `off` (default)
-     * reads nothing, `shadow` reads and counts what would change, `enforce`
-     * applies it. Rows exist only while `QUALITY_STORE` or another writer made
-     * them.
-     */
-    QUALITY_SIGNALS: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('off'),
-    ),
-    /**
-     * "Show less like this" (`services/quality/store/viewerSignals.ts`): `off`
-     * (default) offers nothing and reads nothing, `shadow` is not offered by the
-     * app but keeps the taps sent and counts what they would change, `enforce`
-     * offers it and applies it to that reader's recommendations. It never changes
-     * anybody else's.
-     */
-    QUALITY_FEEDBACK: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('off'),
-    ),
-    CROSSPOST_RECHECK_INTERVAL_MS: integerFromEnv(60_000, { minimum: 1_000, maximum: 86_400_000 }),
-    CROSSPOST_RECHECK_BATCH_SIZE: integerFromEnv(100, { minimum: 1, maximum: 1_000 }),
-    /**
-     * ON by default. It was closed while Oxy had no service-token upload or
-     * delete route, which is no longer true — `oxyMediaStore.ts` uses one — and
-     * production has carried it as `true` since. A default nothing runs is not a
-     * default.
-     */
-    FEDERATION_MEDIA_CACHE_WRITE_ENABLED: booleanFromEnv(true),
-    /**
-     * The eviction job alone (`services/media/mediaCache/evictionJob.ts`), ON by
-     * default: `false` stops it deleting idle cache files from Oxy while the rest
-     * of the cache keeps working. Its pace is the three values below. Oxy allows
-     * 240 cache deletes a minute per application; the default spends half of it,
-     * leaving the rest to the GIF library move and the worker's own cleanups.
-     */
-    FEDERATION_MEDIA_CACHE_EVICTION_ENABLED: booleanFromEnv(true),
-    /** Idle entries one eviction run selects (one indexed read) and evicts at most. */
-    FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE: integerFromEnv(500, { minimum: 1, maximum: 5_000 }),
-    /** How often the eviction job runs; a run also stops at 80 % of this. */
-    FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS: integerFromEnv(10 * 60_000, {
-      minimum: 60_000,
-      maximum: 86_400_000,
-    }),
-    /** The eviction job's delete pace; never above Oxy's 240 a minute. */
-    FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE: integerFromEnv(120, {
-      minimum: 1,
-      maximum: 240,
-    }),
-    /**
-     * The media of a post nobody asked for: `off` copies every remote file into
-     * Oxy at import, `shadow` (default) does the same and counts what `enforce`
-     * would leave at the origin, `enforce` leaves it there, served through the
-     * media proxy and never copied (`connectors/shared/originMedia.ts`).
-     */
-    FEDERATION_UNREQUESTED_MEDIA: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['off', 'shadow', 'enforce']).default('shadow'),
-    ),
+    MENTION_OXY_CLIENT_ID: trimmedOptionalString,
+    // Retired: the process attests its workload role. Naming either refuses boot.
+    OXY_SERVICE_API_KEY: trimmedOptionalString,
+    OXY_SERVICE_API_SECRET: optionalString(),
+    MENTION_SERVICE_APPLICATION_ID: trimmedOptionalString,
 
-    MENTION_MCP_PUBLIC_URL: z.preprocess(
-      emptyAsUndefined,
-      httpOrigin.default('https://mcp.mention.earth'),
-    ),
-    BOOST_PEABLE_MERCHANT_ID: trimmedOptionalString,
-    BOOST_PEABLE_WEBHOOK_SECRET: trimmedOptionalString,
-    BOOST_PEABLE_MODE: z.preprocess(emptyAsUndefined, z.enum(['test', 'live']).optional()),
-    BOOST_PEABLE_RETURN_URL: trimmedOptionalString,
-    BOOST_PEABLE_TAX_CODE: trimmedOptionalString,
-    BOOST_TERMS_VERSION: trimmedOptionalString,
-    MENTION_GOLD_REPUTATION_CHECK_ENABLED: booleanFromEnv(false),
-    MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS: z.preprocess(
-      emptyAsUndefined,
-      z
-        .string()
-        .regex(/^[A-Za-z0-9_-]+(?:,[A-Za-z0-9_-]+)*$/)
-        .optional(),
-    ),
+    // Secrets.
+    // Presented to WEB_SHELL_ORIGIN on every request. The shell Worker serves
+    // nothing without it (`packages/frontend/worker/index.js`), which is what
+    // stops the export being a second, CORS-less copy of the app on a public
+    // hostname. Required in production — see `validateEnvironment`; optional
+    // elsewhere so a local `expo export` can be served without one.
+    MENTION_SHELL_ACCESS_KEY: optionalString(32),
+    /** Root secret for the HMAC subkeys that sign HLS segments and GIF proxy URLs. */
+    MENTION_PRIVATE_KEY: optionalString(),
     /**
      * The former MCP token-signing secret. Nothing signs with it since the
      * Mention-issued MCP tokens were retired (2026-10-02); it stays only as the
@@ -776,55 +248,33 @@ const environmentSchema = z
      * `IP_HASH_SALT` still rely on to boot.
      */
     MENTION_MCP_JWT_SECRET: optionalString(32),
-
+    IP_HASH_SALT: optionalString(16),
+    GIF_MEDIA_PROXY_SECRET: optionalString(32),
+    KLIPY_APP_KEY: trimmedOptionalString,
     /**
-     * ON by default. The read/discovery path it gates has been rolled out and
-     * production has carried `ATPROTO_ENABLED=true` since then, so `false` was
-     * a default no deployment used and one more line in every task definition.
+     * The signing secret Oxy returned when Mention's file-events endpoint was
+     * set (`PUT /applications/:id/files-webhook`, shown once). Without it the
+     * route still answers Oxy's endpoint challenge — which is how the secret is
+     * obtained in the first place — and refuses every event with 503, which Oxy
+     * retries. `…_PREVIOUS` is accepted too, for a rotation.
      */
-    ATPROTO_ENABLED: booleanFromEnv(true),
-    ATPROTO_APPVIEW: z.preprocess(emptyAsUndefined, host.default('public.api.bsky.app')),
-    ATPROTO_PLC_DIRECTORY: z.preprocess(emptyAsUndefined, host.default('plc.directory')),
-    /**
-     * The Bluesky Jetstream consumer (`connectors/atproto/jetstream/`): live
-     * posts and deletes, read by the scheduler leader. ON with the connector;
-     * `false` closes the stream and leaves the periodic author-feed sync. The URL
-     * is one or more comma-separated Jetstream v2 origins
-     * (`network.bsky.jetstream.subscribeEvents`), tried in order and rotated on
-     * every reconnect. us-west first: the backend runs in us-west-2.
-     */
-    ATPROTO_JETSTREAM_ENABLED: booleanFromEnv(true),
-    ATPROTO_JETSTREAM_URL: z.preprocess(
+    OXY_FILES_WEBHOOK_SECRET: optionalString(16),
+    OXY_FILES_WEBHOOK_SECRET_PREVIOUS: optionalString(16),
+    /** CrowdSource signs each endpoint's webhooks with its own secret, not an identity. */
+    CROWDSOURCE_WEBHOOK_SECRET: optionalString(16),
+    CROWDSOURCE_WEBHOOK_SECRET_PREVIOUS: optionalString(16),
+    /** Meta Graph (Instagram). The connector is a constant OFF until it launches. */
+    META_GRAPH_ACCESS_TOKEN: trimmedOptionalString,
+    META_IG_BUSINESS_ACCOUNT_ID: z.preprocess(
       emptyAsUndefined,
       z
         .string()
-        .default('wss://jetstream.us-west.bsky.network,wss://jetstream.us-east.bsky.network')
-        .transform((value) =>
-          value
-            .split(',')
-            .map((url) => withoutTrailingSlash(url.trim()))
-            .filter((url) => url.length > 0),
-        )
-        .pipe(
-          z
-            .array(
-              z
-                .string()
-                .url()
-                .refine((value) => new URL(value).protocol === 'wss:', 'must use wss://'),
-            )
-            .min(1),
-        ),
+        .trim()
+        .regex(/^\d{1,32}$/, 'META_IG_BUSINESS_ACCOUNT_ID must be a numeric Instagram user id')
+        .optional(),
     ),
-
-    /**
-     * Purge a post's public page (`/p/<id>`) from Cloudflare's edge cache when
-     * it stops being public or changes (`services/webshell/postPageEdgePurge.ts`).
-     * ON by default in production, OFF elsewhere, and INERT without the token:
-     * the edge then keeps a page for the origin's `s-maxage` (5 minutes), the
-     * behaviour before this existed. The token is scoped to Zone > Cache Purge on
-     * mention.earth only (oxy-infra runbook 73).
-     */
+    /** Purges a post's public page from Cloudflare's edge; scoped to Cache Purge only. */
+    CLOUDFLARE_PURGE_TOKEN: trimmedOptionalString,
     /**
      * The IndexNow key (`services/webshell/indexNow.ts`): public by design, served
      * at `<web origin>/<key>.txt` so IndexNow can check the submissions are ours.
@@ -839,201 +289,22 @@ const environmentSchema = z
         .regex(/^[A-Za-z0-9-]{8,128}$/, 'INDEXNOW_KEY must be 8-128 characters of [A-Za-z0-9-]')
         .optional(),
     ),
-    EDGE_CACHE_PURGE_ENABLED: booleanFromEnv(process.env.NODE_ENV === 'production'),
-    CLOUDFLARE_PURGE_TOKEN: trimmedOptionalString,
-    /** The mention.earth zone (oxy-infra runbook 72). An id, not a secret. */
-    CLOUDFLARE_ZONE_ID: z.preprocess(
-      emptyAsUndefined,
-      z
-        .string()
-        .trim()
-        .regex(/^[0-9a-f]{32}$/, 'CLOUDFLARE_ZONE_ID must be a 32-character hex zone id')
-        .default('6c2a616f72102ee543329c87fa3b5e08'),
-    ),
-    /**
-     * One Cloudflare zone per web host for the post-page purge, as comma-separated
-     * `host=zoneId` pairs (`mention.earth=<id>,mention.org=<id>`). Every web host
-     * (`MENTION_WEB_ORIGIN` and `MENTION_WEB_ALIAS_ORIGINS`) is purged in its own
-     * zone; a host without one is skipped and logged once. Absent or blank, it is
-     * today's single zone: the canonical web host in `CLOUDFLARE_ZONE_ID`.
-     * docs/mention-org-domain-move.md
-     */
-    CLOUDFLARE_PURGE_ZONES: purgeZones,
-    /**
-     * The zones the federated-media proxy (`/media/proxy`, `/media/poster`) is
-     * cached in, as `host=zoneId` pairs for the API hosts. A media purge is by
-     * cache tag, which is zone-wide, so every zone listed here is purged; the host
-     * only says which API host the zone serves. Absent or blank: both API hosts,
-     * api.mention.earth (mention.earth zone) and api.mention.org (mention.org
-     * zone), which the purge token covers (oxy-infra runbook 73).
-     * `services/media/mediaEdgePurge.ts`
-     */
-    CLOUDFLARE_MEDIA_PURGE_ZONES: purgeZones,
-    /**
-     * The zones on Cloudflare's Free plan, as comma-separated zone ids. Free
-     * allows 5 tag, prefix or host purges a minute per account, so calls to these
-     * zones share one budget across the fleet
-     * (`services/webshell/freePlanPurgeBudget.ts`). Absent or blank:
-     * mention.earth, Free since 2026-11-28 (oxy-infra runbook 74).
-     */
-    CLOUDFLARE_FREE_PLAN_ZONES: z.preprocess(
-      (value) => {
-        if (value === undefined || value === null) return undefined;
-        const ids = String(value)
-          .split(',')
-          .map((entry) => entry.trim())
-          .filter(Boolean);
-        return ids.length > 0 ? ids : undefined;
-      },
-      z.array(cloudflareZoneId).default(['6c2a616f72102ee543329c87fa3b5e08']),
-    ),
-
-    /**
-     * Instagram posts through Meta's Graph API (Business Discovery). OFF by
-     * default and INERT unless the token and the business account id are both
-     * configured too: the connector reads, never writes, and every call spends a
-     * shared ~200 calls/hour budget (see `connectors/instagram/`).
-     */
-    INSTAGRAM_GRAPH_ENABLED: booleanFromEnv(false),
-    META_GRAPH_ACCESS_TOKEN: trimmedOptionalString,
-    META_IG_BUSINESS_ACCOUNT_ID: z.preprocess(
-      emptyAsUndefined,
-      z
-        .string()
-        .trim()
-        .regex(/^\d{1,32}$/, 'META_IG_BUSINESS_ACCOUNT_ID must be a numeric Instagram user id')
-        .optional(),
-    ),
-    META_GRAPH_API_VERSION: z.preprocess(
-      emptyAsUndefined,
-      z
-        .string()
-        .trim()
-        .regex(/^v\d{1,3}\.\d{1,3}$/, 'META_GRAPH_API_VERSION must look like v23.0')
-        .default('v23.0'),
-    ),
-    INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT: integerFromEnv(50, { minimum: 1, maximum: 200 }),
-
-    /**
-     * Operational kill switch for deleting re-hosted federated media from Oxy.
-     * ON by default (a deletion at the source is a privacy obligation). `false`
-     * PAUSES the drain only: deletions keep being queued and resume when it is
-     * switched back on.
-     */
-    FEDERATED_MEDIA_DELETE_ENABLED: booleanFromEnv(true),
-
-    GIF_LIBRARY_WRITE_ENABLED: booleanFromEnv(true),
-
-    /**
-     * The signing secret Oxy returned when Mention's file-events endpoint was
-     * set (`PUT /applications/:id/files-webhook`, shown once). Without it the
-     * route still answers Oxy's endpoint challenge — which is how the secret is
-     * obtained in the first place — and refuses every event with 503, which Oxy
-     * retries. `…_PREVIOUS` is accepted too, for a rotation.
-     */
-    OXY_FILES_WEBHOOK_SECRET: optionalString(16),
-    OXY_FILES_WEBHOOK_SECRET_PREVIOUS: optionalString(16),
-    KLIPY_MEDIA_HOSTS: commaSeparatedDomains(['klipy.com']),
-    GIF_MEDIA_PROXY_SECRET: optionalString(32),
-    KLIPY_APP_KEY: trimmedOptionalString,
-    FFMPEG_PATH: z.preprocess(emptyAsUndefined, z.string().trim().min(1).default('ffmpeg')),
-
-    OXY_SERVICE_API_KEY: trimmedOptionalString,
-    OXY_SERVICE_API_SECRET: optionalString(),
-    MENTION_OXY_CLIENT_ID: trimmedOptionalString,
-    MENTION_SERVICE_APPLICATION_ID: trimmedOptionalString,
-    MOVE_APPLICATION_ID: trimmedOptionalString,
-    IP_HASH_SALT: optionalString(16),
-    DEVICE_ID_SALT: optionalString(16),
+    /** The service account JSON, base64; its `project_id` is the project (`getFirebaseConfig`). */
     FIREBASE_SERVICE_ACCOUNT_BASE64: trimmedOptionalString,
-    FIREBASE_PROJECT_ID: trimmedOptionalString,
 
-    MENTION_PRIVATE_KEY: optionalString(),
-
-    SYRA_API_URL: z.preprocess(emptyAsUndefined, httpOrigin.default('https://api.syra.fm')),
-    // Mercaria (commerce, #951). Optional, and deliberately WITHOUT a default
-    // here: absent means `@mercaria.co/sdk`'s own production origins, so no
-    // Mercaria hostname is written anywhere in Mention. Set them only to point
-    // at a staging or local Mercaria. `services/monetization/commerce/mercariaClient.ts` is
-    // the one reader.
-    MERCARIA_API_URL: optionalHttpOrigin,
-    MERCARIA_WEB_URL: optionalHttpOrigin,
-    POST_CLASSIFICATION_ENABLED: booleanFromEnv(false),
-    // An account many people are mentioning may appear in the trends, unless it is a
-    // minor or private (Oxy decides) or the person switched it off. The off switch.
-    TREND_PEOPLE_ENABLED: booleanFromEnv(true),
-    // Reports which topics a published post carries to Oxy's shared topic
-    // catalogue (ADR 0060), which learns relations from it. The off switch.
-    TOPIC_OBSERVATIONS_ENABLED: booleanFromEnv(true),
-
-    DISCOVERY_GATE_ROLLOUT: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['shadow', 'experiment', 'enforce']).default('shadow'),
-    ),
-    FOR_YOU_DISCOVERY_GATE: feedModuleSelection(discoveryGateModuleIds),
-    FOR_YOU_PHASE2B_SIGNALS: feedModuleSelection(phase2bSignalIds),
-    FOR_YOU_DISCOVERY_LANGUAGE: feedToggle,
-
-    /**
-     * CrowdSource participatory moderation (§14.6).
-     *
-     * There is no `CROWDSOURCE_ENABLED` and no `CROWDSOURCE_SERVICE_KEY`, and
-     * neither is coming back. Mention is one of Oxy's own services: it presents
-     * the Oxy service token its infrastructure already issues and CrowdSource
-     * resolves the tenant from the application that token names (oxy ADR 0026).
-     * There is no key to hold, so there is nothing for a flag to mean beyond
-     * "can this process authenticate" — which is a fact about where it runs, not
-     * a variable somebody sets. `crowdSourceClient.ts` decides it.
-     *
-     * §14.6's `CROWDSOURCE_APP_ID` is absent for the same reason it always was:
-     * the application is whatever the identity resolves to, and a variable
-     * holding it could only ever disagree.
-     *
-     * What remains are the things that genuinely are configuration.
-     * `CROWDSOURCE_BASE_URL` points at a local backend;
-     * `@crowdsource.you/core/express` verifies inbound signatures with
-     * `CROWDSOURCE_WEBHOOK_SECRET` and `CROWDSOURCE_WEBHOOK_SECRET_PREVIOUS` —
-     * a signing secret CrowdSource issues per endpoint, not an identity, which
-     * is why that one stays.
-     */
-    CROWDSOURCE_BASE_URL: optionalHttpOrigin,
-    CROWDSOURCE_WEBHOOK_SECRET: optionalString(16),
-    CROWDSOURCE_WEBHOOK_SECRET_PREVIOUS: optionalString(16),
-    CROWDSOURCE_OUTBOX_BATCH_SIZE: integerFromEnv(50, { minimum: 1, maximum: 500 }),
-    CROWDSOURCE_OUTBOX_POLL_INTERVAL_MS: integerFromEnv(5_000, {
-      minimum: 250,
-      maximum: 300_000,
-    }),
-    /**
-     * `observe` is the first deployment and the default (§14.6's safe rollout):
-     * decisions are received, stored and planned, and nothing is removed.
-     */
-    CROWDSOURCE_ENFORCEMENT_MODE: z.preprocess(
-      emptyAsUndefined,
-      z.enum(['observe', 'manual', 'automatic']).default('observe'),
-    ),
+    /** Peable's signing secret for `POST /webhooks/peable/boost` (docs/boost.md). */
+    BOOST_PEABLE_WEBHOOK_SECRET: trimmedOptionalString,
   })
   .superRefine((environment, context) => {
     if (
       environment.MENTION_PROCESS_ROLE !== 'combined' &&
-      !(environment.REDIS_URL || environment.REDIS_URI || environment.REDIS_HOST)
+      !(environment.REDIS_URL || environment.QUEUE_REDIS_URL)
     ) {
       context.addIssue({
         code: 'custom',
         path: ['MENTION_PROCESS_ROLE'],
         message:
           'split backend/worker processes require Redis for queue delivery and realtime events',
-      });
-    }
-    if (
-      environment.REDIS_URL &&
-      environment.REDIS_URI &&
-      environment.REDIS_URL !== environment.REDIS_URI
-    ) {
-      context.addIssue({
-        code: 'custom',
-        path: ['REDIS_URI'],
-        message: 'must match REDIS_URL when both aliases are supplied',
       });
     }
     if (environment.OXY_SERVICE_API_KEY || environment.OXY_SERVICE_API_SECRET) {
@@ -1044,37 +315,212 @@ const environmentSchema = z
           'Oxy service keys are retired here; configure an infrastructure workload role instead',
       });
     }
-    const handleDomain = environment.FEDERATION_HANDLE_DOMAIN;
-    if (handleDomain && handleDomain !== environment.FEDERATION_DOMAIN) {
-      const servedHosts = webHostsOf(
-        environment.MENTION_WEB_ORIGIN,
-        aliasOriginsOf(environment.MENTION_WEB_ALIAS_ORIGINS, environment.MENTION_WEB_ORIGIN),
-      );
-      if (!servedHosts.includes(handleDomain)) {
-        context.addIssue({
-          code: 'custom',
-          path: ['FEDERATION_HANDLE_DOMAIN'],
-          message: `must be FEDERATION_DOMAIN or a web host this service answers WebFinger on (${servedHosts.join(', ')})`,
-        });
-      }
-    }
-    const hasFirebaseCredential = Boolean(environment.FIREBASE_SERVICE_ACCOUNT_BASE64);
-    const hasFirebaseProject = Boolean(environment.FIREBASE_PROJECT_ID);
-    if (hasFirebaseCredential !== hasFirebaseProject) {
+    if (
+      environment.FIREBASE_SERVICE_ACCOUNT_BASE64 &&
+      !firebaseProjectId(environment.FIREBASE_SERVICE_ACCOUNT_BASE64)
+    ) {
       context.addIssue({
         code: 'custom',
-        path: [hasFirebaseCredential ? 'FIREBASE_PROJECT_ID' : 'FIREBASE_SERVICE_ACCOUNT_BASE64'],
-        message: 'Firebase credential and project id must be configured together',
+        path: ['FIREBASE_SERVICE_ACCOUNT_BASE64'],
+        message: 'must be a base64 service account JSON with a project_id',
       });
     }
   });
 
-export type RuntimeEnvironment = z.output<typeof environmentSchema>;
-type EnvironmentSource = Readonly<Record<string, string | undefined>>;
+/**
+ * Every environment variable the backend reads, and no other. A test holds this
+ * list to secrets, stores, deployment identity and the Boost switches, so a
+ * tunable or rollout switch cannot come back as a variable: add a constant to
+ * {@link fixedEnvironment} instead.
+ */
+export const RUNTIME_ENVIRONMENT_KEYS: readonly string[] = Object.keys(environmentSchema.shape);
 
-/** Parse an explicit source; exported so configuration validation is unit-testable. */
-/** The alias lists whose public-instance defaults a managed deployment never inherits. */
-const ALIAS_ORIGIN_KEYS = ['MENTION_WEB_ALIAS_ORIGINS', 'MENTION_API_ALIAS_ORIGINS'] as const;
+/** Production's own instance: what an unset origin or domain means there. */
+const PRODUCTION_INSTANCE = {
+  /** mention.org is the primary web domain; mention.earth stays the federation identity. */
+  webOrigin: 'https://mention.org',
+  webAliasOrigins: 'https://mention.earth',
+  publicApiUrl: 'https://api.mention.earth',
+  /** The old identity that has Moved to the new one: only it publishes `movedTo`. */
+  movedFromDomain: 'mention.earth',
+  movedToDomain: 'mention.org',
+} as const;
+
+/** Cloudflare zone ids of the web hosts, for the post-page edge purge. Ids, not secrets. */
+const WEB_HOST_PURGE_ZONES: Readonly<Record<string, string>> = {
+  'mention.org': 'ddc06f6e288850f424a6c06d24fbd605',
+  'mention.earth': '6c2a616f72102ee543329c87fa3b5e08',
+};
+
+/** Zones on Cloudflare's Free plan: mention.earth since 2026-11-28 (oxy-infra runbook 74). */
+const FREE_PLAN_ZONES: readonly string[] = ['6c2a616f72102ee543329c87fa3b5e08'];
+
+/**
+ * Every former environment variable that is now a constant: tunables, limits,
+ * TTLs, host names and rollout switches. Where a switch is still rolling out its
+ * value is production's current one; changing it is a code change, reviewed and
+ * deployed like any other. The Oxy catalogue binding is next to its reader
+ * (`utils/oxyHelpers.ts`).
+ */
+function fixedEnvironment(nodeEnv: 'development' | 'test' | 'production') {
+  type Mode = 'off' | 'shadow' | 'enforce';
+  const mode = (value: Mode): Mode => value;
+  // A few switches have launched in production but have not been turned on in the
+  // suites written against their neutral defaults; a test run keeps those, as it
+  // does for the metrics above. Everything else is one value everywhere.
+  const launched = nodeEnv !== 'test';
+  return {
+    LOG_LEVEL: undefined as
+      | 'trace'
+      | 'debug'
+      | 'info'
+      | 'warn'
+      | 'error'
+      | 'fatal'
+      | 'silent'
+      | undefined,
+    APPLE_TEAM_ID: undefined as string | undefined,
+    ANDROID_APP_SIGNING_SHA256: [] as string[],
+
+    // A test run opens one pool per worker against one shared server: smaller there.
+    PG_MAX_POOL_SIZE: nodeEnv === 'test' ? 8 : 20,
+    PG_IDLE_TIMEOUT_SECONDS: 30,
+    PG_CONNECT_TIMEOUT_SECONDS: 10,
+    PG_MAX_LIFETIME_SECONDS: 1_800,
+    /** `statement_timeout` for the pool a one-shot script or gate opens; 0 lifts it. */
+    PG_SCRIPT_STATEMENT_TIMEOUT_MS: 300_000,
+    /** Per-statement timing and the slow-query log; off under test (observability is not behaviour). */
+    DB_QUERY_METRICS_ENABLED: nodeEnv !== 'test',
+    DB_SLOW_QUERY_MS: 200,
+    OXY_REQUEST_METRICS_ENABLED: nodeEnv !== 'test',
+
+    /** `queue/capacity`: `shadow` measures what would be refused and adds every job. */
+    QUEUE_ADMISSION_MODE: mode('shadow'),
+
+    CACHE_USER_TTL: 300,
+    CACHE_POST_TTL: 120,
+    CACHE_FEED_TTL: 900,
+    CACHE_FOLLOW_TTL: 600,
+    FEDIVERSE_SHARING_CACHE_TTL_SECONDS: 600,
+    VIEWER_RECENT_TOPICS_TTL_SECONDS: 6 * 60 * 60,
+    USER_SUMMARY_CACHE_TTL_SECONDS: 10 * 60,
+    // Deliberately the shortest cache TTL: it holds an AUTHORIZATION answer (which
+    // channels' inboxes a person may read), and its staleness window is exactly how
+    // long a removed operator keeps reading (`services/notifications/notificationInbox.ts`).
+    NOTIFICATION_INBOX_CACHE_TTL_SECONDS: 60,
+    DWELL_AGGREGATE_TTL_SECONDS: 7 * 24 * 60 * 60,
+    SYRA_PODCAST_CACHE_TTL_SECONDS: 300,
+
+    OXY_API_URL: 'https://api.oxy.so',
+    CLARITY_API_URL: 'https://api.clarity.surf',
+    OXY_MEDIA_CDN_ORIGIN: 'https://cloud.oxy.so',
+    SYRA_API_URL: 'https://api.syra.fm',
+    /** `@mercaria.co/sdk`'s own production origins apply: no Mercaria host is written here. */
+    MERCARIA_API_URL: undefined as string | undefined,
+    MERCARIA_WEB_URL: undefined as string | undefined,
+    /** The API hosts' other origin (served by this same service); only the CSP reads it. */
+    MENTION_API_ALIAS_ORIGINS: ['https://api.mention.org'],
+
+    FEDERATION_HANDLE_DOMAIN: undefined as string | undefined,
+    FEDERATION_HANDLE_DOMAIN_ACCOUNTS: [] as string[] | 'all',
+    OXY_IDENTITY_APEX: undefined as string | undefined,
+    FEDERATION_MAX_CONTENT_LENGTH: 50_000,
+    FEDERATION_DELIVERY_RETRIES: 5,
+    FEDERATION_BLOCKED_DOMAINS: [] as string[],
+    /** The request header the edge sets for a verified bot (`utils/crawlerRequest.ts`). */
+    CRAWLER_SIGNAL_HEADER: 'x-verified-bot',
+    CROSSPOST_RECHECK_INTERVAL_MS: 60_000,
+    CROSSPOST_RECHECK_BATCH_SIZE: 100,
+
+    // Federation and quality switches, at production's value. `off | shadow |
+    // enforce`: shadow measures and decides nothing; enforce applies.
+    FEDERATION_DISCOVERY_ADMISSION: mode('enforce'),
+    FEDERATION_FOLLOWED_POLL_BACKOFF: mode('shadow'),
+    FEDERATION_PROFILE_VIEW_POLICY: mode('shadow'),
+    FEDERATION_SIGNATURE_POLICY: 'report' as 'off' | 'report' | 'enforce',
+    FEDERATION_IMPORT_QUALITY: mode('shadow'),
+    FEDERATION_IMPORT_ADMISSION: mode('shadow'),
+    FEDERATION_ORIGIN_TOTALS: mode(launched ? 'enforce' : 'shadow'),
+    FEDERATION_ORIGIN_TOTALS_DISPLAY: (launched ? 'on' : 'off') as 'off' | 'on',
+    FEDERATION_ORIGIN_PEOPLE: mode('off'),
+    FEDERATION_ORIGIN_CHANGES: mode('off'),
+    FEDERATION_FOLLOW_SYNC: mode('off'),
+    FEDERATION_FOLLOW_SYNC_OVERRIDE: undefined as FollowSyncOverride | undefined,
+    FEDERATION_INBOUND_GATE: mode('shadow'),
+    FEDERATION_UNREQUESTED_MEDIA: mode('shadow'),
+    QUALITY_STORE: mode('off'),
+    QUALITY_ACCOUNT_REVIEW: true,
+    QUALITY_SIGNALS: mode('off'),
+    QUALITY_FEEDBACK: mode('off'),
+
+    FEDERATION_MEDIA_CACHE_WRITE_ENABLED: true,
+    FEDERATION_MEDIA_CACHE_EVICTION_ENABLED: true,
+    FEDERATION_MEDIA_CACHE_EVICTION_BATCH_SIZE: 500,
+    FEDERATION_MEDIA_CACHE_EVICTION_INTERVAL_MS: 10 * 60_000,
+    /** Never above Oxy's 240 cache deletes a minute per application. */
+    FEDERATION_MEDIA_CACHE_EVICTION_DELETES_PER_MINUTE: 120,
+
+    MENTION_GOLD_REPUTATION_CHECK_ENABLED: launched,
+    /** Oxy account ids of Mention's own official accounts. */
+    MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS:
+      '69b2d3df5d12f58c9800d651,6a4341961ad60df36c187337,6a30ddd30ef11d23d365b209,01a0f389-d325-77b2-876b-755cc02a408c',
+
+    ATPROTO_ENABLED: true,
+    ATPROTO_APPVIEW: 'public.api.bsky.app',
+    ATPROTO_PLC_DIRECTORY: 'plc.directory',
+    ATPROTO_JETSTREAM_ENABLED: true,
+    /** Jetstream v2 origins, tried in order and rotated on reconnect; us-west first (the backend runs in us-west-2). */
+    ATPROTO_JETSTREAM_URL: [
+      'wss://jetstream.us-west.bsky.network',
+      'wss://jetstream.us-east.bsky.network',
+    ],
+
+    EDGE_CACHE_PURGE_ENABLED: nodeEnv === 'production',
+    CLOUDFLARE_PURGE_ZONES: undefined as
+      | ReadonlyArray<{ host: string; zoneId: string }>
+      | undefined,
+    CLOUDFLARE_MEDIA_PURGE_ZONES: undefined as
+      | ReadonlyArray<{ host: string; zoneId: string }>
+      | undefined,
+    CLOUDFLARE_FREE_PLAN_ZONES: FREE_PLAN_ZONES,
+
+    /** Instagram (Business Discovery) is not launched: off, and inert without its credentials. */
+    INSTAGRAM_GRAPH_ENABLED: false,
+    META_GRAPH_API_VERSION: 'v23.0',
+    INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT: 50,
+    FEDERATED_MEDIA_DELETE_ENABLED: true,
+    GIF_LIBRARY_WRITE_ENABLED: true,
+    KLIPY_MEDIA_HOSTS: ['klipy.com'],
+    FFMPEG_PATH: 'ffmpeg',
+    POST_CLASSIFICATION_ENABLED: false,
+    TREND_PEOPLE_ENABLED: true,
+    TOPIC_OBSERVATIONS_ENABLED: true,
+
+    /** The Oxy application id of Oxy Move, the only caller the content-import API admits. */
+    MOVE_APPLICATION_ID: '4bac8f1baed68fd02d65d592' as string | undefined,
+
+    /**
+     * Paid Boost's Peable checkout (docs/boost.md). All absent until the merchant
+     * is approved, so checkout answers `payment_unavailable`; the approved values
+     * are committed here, together with the webhook secret's SSM binding.
+     */
+    BOOST_PEABLE_MERCHANT_ID: undefined as string | undefined,
+    BOOST_PEABLE_MODE: undefined as 'test' | 'live' | undefined,
+    BOOST_PEABLE_RETURN_URL: undefined as string | undefined,
+    BOOST_PEABLE_TAX_CODE: undefined as string | undefined,
+    BOOST_TERMS_VERSION: undefined as string | undefined,
+
+    CROWDSOURCE_BASE_URL: undefined as string | undefined,
+    CROWDSOURCE_OUTBOX_BATCH_SIZE: 50,
+    CROWDSOURCE_OUTBOX_POLL_INTERVAL_MS: 5_000,
+    /** `observe` stores and plans decisions and removes nothing (§14.6's safe rollout). */
+    CROWDSOURCE_ENFORCEMENT_MODE: 'observe' as 'observe' | 'manual' | 'automatic',
+  };
+}
+
+type FixedEnvironment = ReturnType<typeof fixedEnvironment>;
+export type RuntimeEnvironment = z.output<typeof environmentSchema> & FixedEnvironment;
+type EnvironmentSource = Readonly<Record<string, string | undefined>>;
 
 /**
  * A managed deployment answers on its own origin only: the public instance's
@@ -1083,21 +529,44 @@ const ALIAS_ORIGIN_KEYS = ['MENTION_WEB_ALIAS_ORIGINS', 'MENTION_API_ALIAS_ORIGI
  */
 function withoutPublicAliasDefaults(source: EnvironmentSource): EnvironmentSource {
   if (!readManagedDeployment(source)) return source;
+  if (source.MENTION_WEB_ALIAS_ORIGINS?.trim()) return source;
+  return { ...source, MENTION_WEB_ALIAS_ORIGINS: NO_ORIGINS };
+}
+
+/**
+ * Production's own origins and its Move, for whatever the task did not name.
+ * Only a production process that is not a managed deployment takes them, so
+ * development, tests and a tenant keep the neutral defaults, and the mention.org
+ * identity service (which names its own domains) is never given the old
+ * identity's `movedTo`.
+ */
+function withProductionInstance(source: EnvironmentSource): EnvironmentSource {
+  if (source.NODE_ENV !== 'production' || readManagedDeployment(source)) return source;
   const resolved: Record<string, string | undefined> = { ...source };
-  for (const key of ALIAS_ORIGIN_KEYS) {
-    if (!resolved[key]?.trim()) resolved[key] = NO_ORIGINS;
+  const fill = (key: string, value: string) => {
+    if (!resolved[key]?.trim()) resolved[key] = value;
+  };
+  fill('MENTION_WEB_ORIGIN', PRODUCTION_INSTANCE.webOrigin);
+  fill('MENTION_WEB_ALIAS_ORIGINS', PRODUCTION_INSTANCE.webAliasOrigins);
+  fill('MENTION_PUBLIC_API_URL', PRODUCTION_INSTANCE.publicApiUrl);
+  const domain = resolved.FEDERATION_DOMAIN?.trim() || undefined;
+  if (!domain || domain === PRODUCTION_INSTANCE.movedFromDomain) {
+    fill('FEDERATION_MOVED_TO_DOMAIN', PRODUCTION_INSTANCE.movedToDomain);
+    fill('FEDERATION_MOVED_TO_ACCOUNTS', ALL_HANDLE_DOMAIN_ACCOUNTS);
   }
   return resolved;
 }
 
+/** Parse an explicit source; exported so configuration validation is unit-testable. */
 export function parseRuntimeEnvironment(source: EnvironmentSource): RuntimeEnvironment {
   const parsed = environmentSchema.safeParse(
-    withManagedDeploymentEnvironment(withoutPublicAliasDefaults(source)),
+    withManagedDeploymentEnvironment(withProductionInstance(withoutPublicAliasDefaults(source))),
   );
   if (!parsed.success) {
     throw new Error(`Invalid Mention runtime configuration:\n${z.prettifyError(parsed.error)}`);
   }
-  if (readManagedDeployment(source)) {
+  const managed = Boolean(readManagedDeployment(source));
+  if (managed) {
     const requiredKeys = [
       'DATABASE_URL',
       'REDIS_URL',
@@ -1110,7 +579,14 @@ export function parseRuntimeEnvironment(source: EnvironmentSource): RuntimeEnvir
         throw new Error(`${key} is required for a dedicated Managed Mention data plane`);
     }
   }
-  return parsed.data;
+  const fixed = fixedEnvironment(parsed.data.NODE_ENV);
+  return {
+    ...parsed.data,
+    ...fixed,
+    PORT: parsed.data.PORT ?? (parsed.data.NODE_ENV === 'production' ? 3_000 : 4_110),
+    // A tenant has no mention.org aliases and no Oxy Move.
+    ...(managed ? { MENTION_API_ALIAS_ORIGINS: [], MOVE_APPLICATION_ID: undefined } : {}),
+  };
 }
 
 const environment = parseRuntimeEnvironment(process.env);
@@ -1172,14 +648,11 @@ export interface RedisConnectionConfig {
 
 function redisConfigFrom(environmentValue: RuntimeEnvironment): RedisConnectionConfig {
   return {
-    url: environmentValue.REDIS_URL ?? environmentValue.REDIS_URI,
-    host: environmentValue.REDIS_HOST ?? 'localhost',
-    port: environmentValue.REDIS_PORT,
-    password: environmentValue.REDIS_PASSWORD,
-    db: environmentValue.REDIS_DB,
-    explicitlyConfigured: Boolean(
-      environmentValue.REDIS_URL || environmentValue.REDIS_URI || environmentValue.REDIS_HOST,
-    ),
+    url: environmentValue.REDIS_URL,
+    host: 'localhost',
+    port: 6_379,
+    db: 0,
+    explicitlyConfigured: Boolean(environmentValue.REDIS_URL),
   };
 }
 
@@ -1204,25 +677,7 @@ export function getQueueRedisConnectionConfig(): RedisConnectionConfig {
  * toggle Redis after module import. Parsing still happens here, centrally.
  */
 export function isRedisRuntimeConfigured(source: EnvironmentSource = process.env): boolean {
-  const redisEnvironment = z
-    .object({
-      REDIS_URL: optionalRedisUrl,
-      REDIS_URI: optionalRedisUrl,
-      REDIS_HOST: optionalHost,
-    })
-    .superRefine((value, context) => {
-      if (value.REDIS_URL && value.REDIS_URI && value.REDIS_URL !== value.REDIS_URI) {
-        context.addIssue({
-          code: 'custom',
-          path: ['REDIS_URI'],
-          message: 'must match REDIS_URL when both aliases are supplied',
-        });
-      }
-    })
-    .parse(source);
-  return Boolean(
-    redisEnvironment.REDIS_URL || redisEnvironment.REDIS_URI || redisEnvironment.REDIS_HOST,
-  );
+  return Boolean(z.object({ REDIS_URL: optionalRedisUrl }).parse(source).REDIS_URL);
 }
 
 /** Whether BullMQ has a Redis: its own `QUEUE_REDIS_URL`, or the cache's. */
@@ -1232,74 +687,15 @@ export function isQueueRedisRuntimeConfigured(source: EnvironmentSource = proces
   );
 }
 
-/**
- * The dynamic feed flags' schema, built ONCE.
- *
- * Only the `.parse` is per-call, which is what the "read at call time" contract
- * these flags exist for actually requires — an env change has to be visible
- * without a redeploy, the schema shape does not.
- *
- * Hoisted because the readers below turned out to be a hot path.
- * `viewerLanguageSql` consults `FOR_YOU_DISCOVERY_LANGUAGE` once per discovery
- * lane, so an authenticated For You request evaluates this five or six times, and
- * rebuilding the object each time meant re-running two `feedModuleSelection`
- * chains (each a fresh `preprocess` + `refine`) before parsing 87 environment
- * keys. Measured: 43.5 us per call constructed-and-parsed against 1.07 us parsed
- * alone — 40x, or ~215 us of blocking event-loop CPU per request, spent
- * re-deriving a value that cannot change within one.
- */
-const dynamicFeedFlagsSchema = z.object({
-  DISCOVERY_GATE_ROLLOUT: z.preprocess(
-    emptyAsUndefined,
-    z.enum(['shadow', 'experiment', 'enforce']).default('shadow'),
-  ),
-  FOR_YOU_DISCOVERY_GATE: feedModuleSelection(discoveryGateModuleIds),
-  FOR_YOU_PHASE2B_SIGNALS: feedModuleSelection(phase2bSignalIds),
-  FOR_YOU_DISCOVERY_LANGUAGE: feedToggle,
-  FEED_ENGAGEMENT_RANKS: feedToggle,
-});
-
-function parseDynamicFeedFlags(source: EnvironmentSource = process.env) {
-  return dynamicFeedFlagsSchema.parse(source);
-}
-
 export type DiscoveryGateRolloutMode = 'shadow' | 'experiment' | 'enforce';
 
+/**
+ * How the For You discovery gate runs: `shadow` measures what it would drop and
+ * drops nothing; `experiment` and `enforce` apply it. A constant since it stopped
+ * being environment.
+ */
 export function getDiscoveryGateRolloutMode(): DiscoveryGateRolloutMode {
-  return parseDynamicFeedFlags().DISCOVERY_GATE_ROLLOUT;
-}
-
-export function getDiscoveryGateSelection(): string | undefined {
-  return parseDynamicFeedFlags().FOR_YOU_DISCOVERY_GATE;
-}
-
-export function getPhase2bSignalSelection(): string | undefined {
-  return parseDynamicFeedFlags().FOR_YOU_PHASE2B_SIGNALS;
-}
-
-/**
- * Whether the For You discovery LANGUAGE predicate is enabled. Read at call time
- * (not at module load) so it is a runtime rollback lever like the gate flags
- * beside it: `FOR_YOU_DISCOVERY_LANGUAGE=off` restores the pre-filter behavior
- * without a redeploy. `undefined` ⇒ fall back to
- * `MtnConfig.feed.discoveryLanguage.enabled`.
- */
-export function isDiscoveryLanguageFilterEnabled(): boolean | undefined {
-  return parseDynamicFeedFlags().FOR_YOU_DISCOVERY_LANGUAGE;
-}
-
-/**
- * Whether the popular scans may read `post_engagement_ranks` (the banded read in
- * `db/posts/engagementRankScan.ts`) instead of ordering `posts` through
- * `posts_engagement_rank_idx`. Only the lanes in `ENGAGEMENT_RANK_TABLE_LANES`
- * do; ask `readsEngagementRankTable(lane)`, not this, in a reader. Off until `scripts/backfillPostEngagementRanks.ts`
- * has copied and verified the table; read at call time, so
- * `FEED_ENGAGEMENT_RANKS=off` goes back to the expression index without a
- * redeploy for as long as that index exists. Both modes return the same rows in
- * the same order (`popularEngagementBands.test.ts`).
- */
-export function isEngagementRankTableReadEnabled(): boolean {
-  return parseDynamicFeedFlags().FEED_ENGAGEMENT_RANKS ?? false;
+  return 'shadow';
 }
 
 export function getGifMediaProxySecret(): string | undefined {
@@ -1331,26 +727,34 @@ export function getIpHashSalt(source: EnvironmentSource = process.env): string |
   const parsed = z
     .object({
       IP_HASH_SALT: optionalString(16),
-      DEVICE_ID_SALT: optionalString(16),
       MENTION_MCP_JWT_SECRET: optionalString(32),
     })
     .parse(source);
   // Prefer a dedicated salt. Existing deployments can safely fall back to the
   // former MCP signing secret, which nothing signs with any more: hashedIpKey
   // domain-separates its input with `rl|`, so no raw IP is exposed.
-  return parsed.IP_HASH_SALT ?? parsed.DEVICE_ID_SALT ?? parsed.MENTION_MCP_JWT_SECRET;
+  return parsed.IP_HASH_SALT ?? parsed.MENTION_MCP_JWT_SECRET;
+}
+
+/** The `project_id` of a base64 Firebase service account JSON, or `undefined` if it has none. */
+function firebaseProjectId(serviceAccountBase64: string): string | undefined {
+  try {
+    const account: unknown = JSON.parse(
+      Buffer.from(serviceAccountBase64, 'base64').toString('utf8'),
+    );
+    const projectId = (account as { project_id?: unknown } | null)?.project_id;
+    return typeof projectId === 'string' && projectId.length > 0 ? projectId : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function getFirebaseConfig():
   | { serviceAccountBase64: string; projectId: string }
   | undefined {
-  if (!environment.FIREBASE_SERVICE_ACCOUNT_BASE64 || !environment.FIREBASE_PROJECT_ID) {
-    return undefined;
-  }
-  return {
-    serviceAccountBase64: environment.FIREBASE_SERVICE_ACCOUNT_BASE64,
-    projectId: environment.FIREBASE_PROJECT_ID,
-  };
+  const serviceAccountBase64 = environment.FIREBASE_SERVICE_ACCOUNT_BASE64;
+  const projectId = serviceAccountBase64 ? firebaseProjectId(serviceAccountBase64) : undefined;
+  return serviceAccountBase64 && projectId ? { serviceAccountBase64, projectId } : undefined;
 }
 
 /**
@@ -1433,7 +837,8 @@ export const config = {
      */
     backgroundStatementTimeoutMs: 120_000,
   },
-  frontendUrl: environment.FRONTEND_URL,
+  /** The canonical web origin: CORS's one allowed origin and the base of links the backend writes. */
+  frontendUrl: environment.MENTION_WEB_ORIGIN,
   oxyApiUrl: environment.OXY_API_URL,
   clarityApiUrl: environment.CLARITY_API_URL,
   oxy: {
@@ -1539,18 +944,22 @@ export const config = {
      */
     enabled: environment.EDGE_CACHE_PURGE_ENABLED && Boolean(environment.CLOUDFLARE_PURGE_TOKEN),
     /**
-     * The zone each web host is purged in (`CLOUDFLARE_PURGE_ZONES`). Default:
-     * the canonical web host in `CLOUDFLARE_ZONE_ID`, the single zone purged
-     * before there were alias hosts.
+     * The zone the canonical web host is purged in: the single zone purged before
+     * there were alias hosts. A host without a known zone is skipped and logged once.
      */
-    zones: (environment.CLOUDFLARE_PURGE_ZONES ?? [
-      { host: originHost(environment.MENTION_WEB_ORIGIN), zoneId: environment.CLOUDFLARE_ZONE_ID },
-    ]) as ReadonlyArray<{ host: string; zoneId: string }>,
-    /** The zones `/media/*` is cached in (`CLOUDFLARE_MEDIA_PURGE_ZONES`). */
-    mediaZones: (environment.CLOUDFLARE_MEDIA_PURGE_ZONES ??
-      DEFAULT_MEDIA_PURGE_ZONES) as ReadonlyArray<{ host: string; zoneId: string }>,
-    /** Zones on the Free plan, whose purges share one fleet-wide budget (`CLOUDFLARE_FREE_PLAN_ZONES`). */
-    freePlanZoneIds: environment.CLOUDFLARE_FREE_PLAN_ZONES as readonly string[],
+    zones: [originHost(environment.MENTION_WEB_ORIGIN)].flatMap((host) =>
+      WEB_HOST_PURGE_ZONES[host] ? [{ host, zoneId: WEB_HOST_PURGE_ZONES[host] }] : [],
+    ) as ReadonlyArray<{ host: string; zoneId: string }>,
+    /**
+     * The API hosts `/media/*` is served on and their zones: mention.earth and
+     * mention.org (oxy-infra runbooks 72 and 73). Ids, not secrets.
+     */
+    mediaZones: [
+      { host: 'api.mention.earth', zoneId: WEB_HOST_PURGE_ZONES['mention.earth'] },
+      { host: 'api.mention.org', zoneId: WEB_HOST_PURGE_ZONES['mention.org'] },
+    ] as ReadonlyArray<{ host: string; zoneId: string }>,
+    /** Zones on the Free plan, whose purges share one fleet-wide budget. */
+    freePlanZoneIds: environment.CLOUDFLARE_FREE_PLAN_ZONES,
   },
   instagramGraph: {
     /**
@@ -1711,10 +1120,6 @@ export const config = {
  */
 export function validateEnvironment(): void {
   const missing: string[] = [];
-  if (config.runtime.isProduction && !config.frontendUrl) missing.push('FRONTEND_URL');
-  if (config.runtime.isProduction && !environment.MENTION_PUBLIC_API_URL) {
-    missing.push('MENTION_PUBLIC_API_URL');
-  }
   if (config.runtime.isProduction && !getIpHashSalt()) {
     missing.push('IP_HASH_SALT');
   }

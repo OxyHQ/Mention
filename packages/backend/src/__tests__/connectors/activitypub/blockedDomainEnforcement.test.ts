@@ -27,10 +27,6 @@ import { randomUUID } from 'node:crypto';
  */
 
 const mocks = vi.hoisted(() => {
-  // Set BEFORE any import: `config` parses `process.env` once at module load,
-  // and `constants.ts` freezes the domain policy from it at import time.
-  process.env.FEDERATION_BLOCKED_DOMAINS = 'spam.example';
-
   return {
     getPublicKey: vi.fn(),
     signViaOxy: vi.fn(),
@@ -59,6 +55,19 @@ const mocks = vi.hoisted(() => {
     loggerInfo: vi.fn(),
     loggerError: vi.fn(),
     loggerDebug: vi.fn(),
+  };
+});
+
+// The environment lane is a constant now: the domain policy `constants.ts` freezes
+// at import is built from this one config, so the blocked domain is named here.
+vi.mock('../../../config', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../config')>();
+  return {
+    ...actual,
+    config: {
+      ...actual.config,
+      federation: { ...actual.config.federation, blockedDomains: ['spam.example'] },
+    },
   };
 });
 

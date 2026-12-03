@@ -66,6 +66,7 @@ import {
   callerOxyUser,
   createScopedOxyClient,
   createForegroundOxyProfileClient,
+  FOREGROUND_CATALOG_BINDING,
   ensureProfileMediaPublic,
   MEDIA_VISIBILITY_TIMEOUT_MS,
 } from '../../utils/oxyHelpers';
@@ -326,18 +327,13 @@ describe('ensureProfileMediaPublic', () => {
 });
 
 describe('verified foreground profile client selection', () => {
-  const previous = process.env.MENTION_OXY_FOREGROUND_CATALOG_BINDING;
-  afterEach(() => {
-    if (previous === undefined)
-      Reflect.deleteProperty(process.env, 'MENTION_OXY_FOREGROUND_CATALOG_BINDING');
-    else process.env.MENTION_OXY_FOREGROUND_CATALOG_BINDING = previous;
-  });
-  it('requires an explicit exact catalogue pin and the verified actor chain', () => {
-    process.env.MENTION_OXY_FOREGROUND_CATALOG_BINDING = JSON.stringify({
-      registrationId: 'registered',
-      version: '1.0.0',
-      digest: 'a'.repeat(64),
-    });
+  it('pins an exact catalogue and requires the verified actor chain', () => {
+    expect(Object.keys(FOREGROUND_CATALOG_BINDING).sort()).toEqual([
+      'digest',
+      'registrationId',
+      'version',
+    ]);
+    expect(FOREGROUND_CATALOG_BINDING.digest).toMatch(/^[0-9a-f]{64}$/);
     expect(
       createForegroundOxyProfileClient({
         user: { id: 'subject' },
@@ -373,40 +369,5 @@ describe('verified foreground profile client selection', () => {
       }),
     ).toBeUndefined();
     expect(createForegroundOxyProfileClient({ accessToken: 'unverified' })).toBeUndefined();
-  });
-  it('fails closed for missing rollout configuration', () => {
-    Reflect.deleteProperty(process.env, 'MENTION_OXY_FOREGROUND_CATALOG_BINDING');
-    expect(() =>
-      createForegroundOxyProfileClient({
-        user: { id: 'subject' },
-        accessToken: 'requester',
-        oxyActor: {
-          schemaVersion: 1,
-          actorAccountId: 'operator',
-          effectiveAccountId: 'subject',
-          delegated: true,
-        },
-      }),
-    ).toThrow('FOREGROUND_RANKING_NOT_CONFIGURED');
-  });
-  it('rejects extra free authority fields in configuration', () => {
-    process.env.MENTION_OXY_FOREGROUND_CATALOG_BINDING = JSON.stringify({
-      registrationId: 'registered',
-      version: '1.0.0',
-      digest: 'a'.repeat(64),
-      accountId: 'free-selector',
-    });
-    expect(() =>
-      createForegroundOxyProfileClient({
-        user: { id: 'subject' },
-        accessToken: 'requester',
-        oxyActor: {
-          schemaVersion: 1,
-          actorAccountId: 'operator',
-          effectiveAccountId: 'subject',
-          delegated: true,
-        },
-      }),
-    ).toThrow();
   });
 });
