@@ -11,6 +11,7 @@ const mockAttached = jest.fn();
 const mockDetached = jest.fn();
 const mockViewHandle = { nativeRef: { current: null as HTMLVideoElement | null } };
 
+jest.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 jest.mock('@oxy.so/bloom/video-view', () => {
   const React = jest.requireActual<typeof import('react')>('react');
   return {
@@ -273,3 +274,39 @@ it.each([FILE, STREAM])(
     }
   },
 );
+
+it('keeps Watch paused when the HLS attempt falls back to a progressive source', async () => {
+  const fake = makePlayer('error');
+  const player = fake as unknown as VideoPlayer;
+  const onSourceError = jest.fn();
+  const renderer = await mount(
+    <PlaybackVideoView
+      player={player}
+      source={STREAM}
+      retryAttempt={1}
+      shouldPlay={false}
+      onSourceError={onSourceError}
+    />,
+  );
+  try {
+    await act(async () => {
+      renderer.update(
+        <PlaybackVideoView
+          player={player}
+          source={FILE}
+          retryAttempt={1}
+          shouldPlay={false}
+          onSourceError={onSourceError}
+        />,
+      );
+    });
+    expect(fake.replaceAsync).toHaveBeenCalledWith(FILE);
+    expect(fake.pause).toHaveBeenCalledTimes(1);
+    expect(fake.replaceAsync.mock.invocationCallOrder[0]).toBeLessThan(
+      fake.pause.mock.invocationCallOrder[0],
+    );
+    expect(fake.play).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => renderer.unmount());
+  }
+});

@@ -6,10 +6,12 @@ type Listener = (
   payload:
     | { isPlaying: boolean }
     | { duration: number }
+    | { status: string }
     | { currentTime: number; bufferedPosition: number },
 ) => void;
 const mockListeners = new Map<string, Set<Listener>>();
 const mockPlaybackReads = jest.fn();
+const mockPlaybackDemand = jest.fn();
 const mockToggleMuted = jest.fn();
 const mockPlayer = {
   playing: false,
@@ -63,7 +65,10 @@ jest.mock('@oxy.so/bloom/video-playback', () => ({
     mockPlaybackReads();
     return { shouldPlay: true, claimActive: jest.fn() };
   },
-  useVideoPlaybackControl: () => true,
+  useVideoPlaybackControl: (...args: unknown[]) => {
+    mockPlaybackDemand(...args);
+    return true;
+  },
 }));
 jest.mock('@oxy.so/bloom/icons', () => ({
   RiExpandDiagonalSLine: () => null,
@@ -99,6 +104,7 @@ beforeEach(() => {
   mockPlayer.play.mockClear();
   mockPlayer.pause.mockClear();
   mockPlaybackReads.mockClear();
+  mockPlaybackDemand.mockClear();
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -204,22 +210,26 @@ it('pausing cancels the hide timer and resuming schedules only one', () => {
 it('retries only after the Watch fallback fails, using the same player and preferred source', () => {
   const stream = 'https://media.example.test/video.m3u8';
   const playbackObserver = { render: () => null, onSeek: jest.fn() };
+  const watchPlayer = (concealed = false) => (
+    <VideoPlayer
+      src={stream}
+      fallbackSrc={SOURCE}
+      controlsLayout="watch"
+      autoPlay={false}
+      concealed={concealed}
+      playbackObserver={playbackObserver}
+    />
+  );
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(
-      <VideoPlayer
-        src={stream}
-        fallbackSrc={SOURCE}
-        controlsLayout="watch"
-        playbackObserver={playbackObserver}
-      />,
-    );
+    renderer = TestRenderer.create(watchPlayer());
   });
   const decoder = () =>
     renderer.root.findAll((node) => node.props.source && node.props.onSourceError)[0];
   const alert = () => renderer.root.findAllByProps({ testID: 'watch-media-error' })[0];
   try {
     expect(decoder()?.props.source).toBe(stream);
+    expect(mockPlaybackDemand).toHaveBeenLastCalledWith(mockPlayer, false, false);
     act(() => decoder()?.props.onSourceError());
     expect(decoder()?.props.source).toBe(SOURCE);
     expect(alert()).toBeUndefined();
@@ -233,11 +243,29 @@ it('retries only after the Watch fallback fails, using the same player and prefe
     act(() => retry?.props.onPress());
 
     expect(alert()).toBeUndefined();
-    expect(decoder()?.props).toMatchObject({ player: mockPlayer, source: stream, retryAttempt: 1 });
+    expect(decoder()?.props).toMatchObject({
+      player: mockPlayer,
+      source: stream,
+      retryAttempt: 1,
+      shouldPlay: false,
+    });
+    expect(mockPlaybackDemand).toHaveBeenLastCalledWith(mockPlayer, false, true);
     expect(playbackObserver.onSeek).toHaveBeenCalledTimes(1);
     act(() => decoder()?.props.onSourceError());
-    expect(decoder()?.props).toMatchObject({ source: SOURCE, retryAttempt: 1 });
+    expect(decoder()?.props).toMatchObject({ source: SOURCE, retryAttempt: 1, shouldPlay: false });
+    expect(mockPlaybackDemand).toHaveBeenLastCalledWith(mockPlayer, false, true);
     expect(alert()).toBeUndefined();
+
+    act(() => renderer.update(watchPlayer(true)));
+    expect(mockPlaybackDemand).toHaveBeenLastCalledWith(mockPlayer, false, false);
+    act(() => renderer.update(watchPlayer()));
+    expect(mockPlaybackDemand).toHaveBeenLastCalledWith(mockPlayer, false, true);
+    act(() => {
+      for (const listener of mockListeners.get('statusChange') ?? []) {
+        listener({ status: 'readyToPlay' });
+      }
+    });
+    expect(mockPlaybackDemand).toHaveBeenLastCalledWith(mockPlayer, false, false);
   } finally {
     act(() => renderer.unmount());
   }

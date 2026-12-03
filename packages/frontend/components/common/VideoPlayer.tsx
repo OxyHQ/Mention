@@ -261,6 +261,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     fallbackFor?: string;
     failedFor?: string;
     retryAttempt?: number;
+    retryPending?: boolean;
   }>({ src });
   const usedFallback = srcState.fallbackFor === src;
   const hasError = srcState.failedFor === src;
@@ -376,21 +377,29 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const handleSourceError = useCallback(() => {
     setBufferedTime(0);
     if (fallbackSrc && !usedFallback) {
-      setSrcState((previous) => ({ src, fallbackFor: src, retryAttempt: previous.retryAttempt }));
+      setSrcState((previous) => ({
+        src,
+        fallbackFor: src,
+        retryAttempt: previous.retryAttempt,
+        retryPending: previous.retryPending,
+      }));
     } else
       setSrcState((previous) =>
-        previous.failedFor === src ? previous : { ...previous, failedFor: src },
+        previous.failedFor === src
+          ? previous
+          : { ...previous, failedFor: src, retryPending: false },
       );
   }, [fallbackSrc, usedFallback, src]);
 
   const retryWatchPlayback = () => {
+    if (!mayPlay || !hasError) return;
     playbackObserver?.onSeek();
     setDuration(0);
     setCurrentTime(0);
     setBufferedTime(0);
     setSrcState((previous) =>
       previous.failedFor === src
-        ? { src, retryAttempt: (previous.retryAttempt ?? 0) + 1 }
+        ? { src, retryAttempt: (previous.retryAttempt ?? 0) + 1, retryPending: true }
         : previous,
     );
   };
@@ -401,6 +410,9 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       return;
     }
     if (status !== 'readyToPlay') return;
+    if (srcState.retryPending) {
+      setSrcState((previous) => ({ ...previous, retryPending: false }));
+    }
     if (Number.isFinite(player.duration) && player.duration > 0) {
       setDuration(player.duration);
     }
@@ -433,9 +445,13 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setPreviousMayPlay(mayPlay);
     if (!mayPlay && !watch) setManualPlayback(null);
   }
+  const shouldPlayVideo = mayPlay && !hasError && (manualPlayback ?? autoPlay);
+  // A visible manual retry can reload a paused player without starting playback.
+  const shouldLoadRetry = watch && mayPlay && !hasError && srcState.retryPending === true;
   const hasRenderedFrame = useVideoPlaybackControl(
     player,
-    mayPlay && !hasError && (manualPlayback ?? autoPlay),
+    shouldPlayVideo,
+    shouldPlayVideo || shouldLoadRetry,
   );
 
   useEffect(() => {
@@ -542,6 +558,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         registryKey={flightHostId}
         source={desiredSource}
         retryAttempt={srcState.retryAttempt}
+        shouldPlay={watch ? shouldPlayVideo : undefined}
         fallbackSource={fallbackSrc}
         onSourceError={handleSourceError}
         detached={slotPlayer === null}
@@ -568,6 +585,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       gif,
       desiredSource,
       srcState.retryAttempt,
+      watch,
+      shouldPlayVideo,
       fallbackSrc,
       handleSourceError,
     ],
@@ -583,6 +602,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
           ref={videoViewRef}
           source={desiredSource}
           retryAttempt={srcState.retryAttempt}
+          shouldPlay={watch ? shouldPlayVideo : undefined}
           fallbackSource={fallbackSrc}
           onSourceError={handleSourceError}
           player={player}
@@ -623,9 +643,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         />
       )}
 
-      {hasError && (
-        <VideoUnavailable onRetry={watch && !concealed ? retryWatchPlayback : undefined} />
-      )}
+      {hasError && <VideoUnavailable onRetry={watch && mayPlay ? retryWatchPlayback : undefined} />}
 
       {!gif &&
         (isPreviewMode ? (

@@ -48,7 +48,12 @@ const logger = createLogger('HlsPlayback');
 let hlsModulePromise: Promise<typeof HlsJs> | null = null;
 function loadHls(): Promise<typeof HlsJs> {
   if (!hlsModulePromise) {
-    hlsModulePromise = import('hls.js').then((module) => module.default);
+    hlsModulePromise = import('hls.js')
+      .then((module) => module.default)
+      .catch((error: unknown) => {
+        hlsModulePromise = null;
+        throw error;
+      });
   }
   return hlsModulePromise;
 }
@@ -171,23 +176,20 @@ export function useHlsPlayback(
   src: string,
   viewRef: React.RefObject<VideoViewHandle | null>,
   player: VideoPlayer,
-  /**
-   * The same video as a progressive file, played when the stream fails. While
-   * hls.js is attached it, not expo-video, supplies this element's bytes, so a
-   * fatal stream error never reaches expo-video's status and its fallback; the
-   * element is handed this file instead, which is all a fallback is.
-   */
+  /** Progressive fallback for surfaces that do not handle source errors. */
   fallbackSrc?: string,
+  /** Lets the presenter coordinate fallback and terminal errors. */
+  onSourceError?: () => void,
 ): HlsPlayback {
   // The decision is a pure function of the source and the browser, so it is
   // resolved during render (not in an effect): the caller needs it on the FIRST
   // render to decide what source to hand `expo-video`, and a later flip would
   // mean the element had already begun a doomed native load.
   const active = needsJsHlsDecoder(src);
-  const fallbackRef = useRef(fallbackSrc);
+  const failureOptions = useRef({ fallbackSrc, onSourceError });
   useEffect(() => {
-    fallbackRef.current = fallbackSrc;
-  }, [fallbackSrc]);
+    failureOptions.current = { fallbackSrc, onSourceError };
+  }, [fallbackSrc, onSourceError]);
 
   // Expo rebuilds its imperative handle on every render. Its transient ref
   // cleanup does not mean the HTML video element went away. Only element/source
@@ -209,11 +211,20 @@ export function useHlsPlayback(
     let cancelled = false;
     let shouldLoad = false;
     let initializing = false;
+    let failed = false;
 
     const destroyDecoder = () => {
       const decoder = hls;
       hls = null;
       decoder?.destroy();
+    };
+
+    const stopAfterFailure = () => {
+      if (failed) return false;
+      failed = true;
+      unsubscribeLoading();
+      destroyDecoder();
+      return true;
     };
 
     const startLoading = (decoder: HlsJs) => {
@@ -236,20 +247,19 @@ export function useHlsPlayback(
             details: data.details,
           });
           const resume = !element.paused;
-          unsubscribeLoading();
-          destroyDecoder();
-          const fallback = fallbackRef.current;
-          if (fallback) playProgressiveInstead(element, fallback, resume);
+          if (!stopAfterFailure()) return;
+          const { fallbackSrc, onSourceError } = failureOptions.current;
+          if (onSourceError) onSourceError();
+          else if (fallbackSrc) playProgressiveInstead(element, fallbackSrc, resume);
         });
         created.attachMedia(element);
         if (hls === created) startLoading(created);
       } catch (error: unknown) {
-        if (cancelled) return;
-        unsubscribeLoading();
-        destroyDecoder();
+        if (cancelled || !shouldLoad || !stopAfterFailure()) return;
         logger.warn('Failed to load the HLS decoder', {
           reason: error instanceof Error ? error.message : String(error),
         });
+        failureOptions.current.onSourceError?.();
       } finally {
         initializing = false;
       }
