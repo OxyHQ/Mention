@@ -218,6 +218,8 @@ export const viewerQueryKeys = {
     [...viewerQueryKeys.all(viewerId), 'mention-plus-subscriptions', sessionId] as const,
   mentionPlusWithdrawals: (viewerId: ViewerId, sessionId: string) =>
     [...viewerQueryKeys.mentionPlusSubscriptions(viewerId, sessionId), 'withdrawals'] as const,
+  boostCheckout: (viewerId: ViewerId, postId: string) =>
+    [...viewerQueryKeys.all(viewerId), 'boost-checkout', postId] as const,
   boostWithdrawals: (viewerId: ViewerId, sessionId?: string | null) =>
     [...viewerQueryKeys.all(viewerId), 'boost-withdrawals', sessionId] as const,
   mentionPersonalization: (

@@ -54,7 +54,12 @@ import { reports } from '../../db/schema/moderation';
 import { posts } from '../../db/schema/posts';
 import { userSettings } from '../../db/schema/userProfile';
 import { createPostBoostRouter, transparencyBoostRoutes } from '../../routes/postBoost.routes';
-import { recoverBoostPayments } from '../../services/monetization/promotion/boostPayments';
+import {
+  acceptBoostCheckoutEvent,
+  acceptBoostRefundEvent,
+  retryBoostWithdrawalRequests,
+} from '../../services/monetization/promotion/boostPayments';
+import { clearRuntimeSocketServer, setRuntimeSocketServer } from '../../runtime/socketServer';
 import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
 import {
   BoostCheckoutError,
@@ -263,7 +268,7 @@ describe('Paid Boost enabled', () => {
     expect(gateway.start).toHaveBeenCalledTimes(starts);
   });
 
-  it('polls the persisted operation key after losing the checkout response', async () => {
+  it('settles a replayed Peable event once and pushes only to the payer', async () => {
     const post = await seedPost(scope, { postClassification: { status: 'baseline' } });
     vi.mocked(gateway.start).mockRejectedValueOnce(new BoostCheckoutError());
     const response = await client(payer, 'adult', gateway)
@@ -289,9 +294,25 @@ describe('Paid Boost enabled', () => {
       withdrawalDeadline: new Date(now + 14 * 86_400_000).toISOString(),
     });
     const dispatches = vi.mocked(gateway.start).mock.calls.length;
-    await recoverBoostPayments(gateway);
-    await recoverBoostPayments(gateway);
-    expect(gateway.read).toHaveBeenLastCalledWith(payer, contribution.checkoutKey);
+    const emit = vi.fn();
+    const to = vi.fn(() => ({ emit }));
+    const of = vi.fn(() => ({ to }));
+    const socket = { of } as unknown as Parameters<typeof setRuntimeSocketServer>[0];
+    setRuntimeSocketServer(socket);
+    try {
+      await acceptBoostCheckoutEvent(gateway, contribution.checkoutKey, 'cs_test', true);
+      await acceptBoostCheckoutEvent(gateway, contribution.checkoutKey, 'cs_test', true);
+    } finally {
+      clearRuntimeSocketServer(socket);
+    }
+    expect(gateway.read).toHaveBeenLastCalledWith(payer, contribution.checkoutKey, 'cs_test');
+    expect(of).toHaveBeenCalledWith('/notifications');
+    expect(to).toHaveBeenCalledWith(`user:${payer}`);
+    expect(emit).toHaveBeenCalledExactlyOnceWith('boost:checkout', {
+      postId: post.id,
+      contributionId: contribution.id,
+      status: 'paid',
+    });
     expect(gateway.start).toHaveBeenCalledTimes(dispatches);
     const ads = await getDb().select().from(postBoostAds).where(eq(postBoostAds.postId, post.id));
     expect(ads).toMatchObject([{ id: contribution.id, amountMinor: 500, payerOxyUserId: payer }]);
@@ -370,13 +391,16 @@ describe('Paid Boost enabled', () => {
         undeliveredAmountMicros: 4_998_000,
         withdrawalId: withdrawal.body.withdrawalId,
       }),
+      undefined,
     );
     const request = vi.mocked(gateway.withdraw).mock.lastCall?.[1];
     vi.mocked(gateway.withdraw).mockImplementationOnce(async (_account, input) =>
       makeReceipt(input, 'refunded'),
     );
-    await recoverBoostPayments(gateway);
-    expect(gateway.withdraw).toHaveBeenLastCalledWith(payer, request);
+    await retryBoostWithdrawalRequests(gateway);
+    expect(gateway.withdraw).toHaveBeenLastCalledWith(payer, request, undefined);
+    await acceptBoostRefundEvent(gateway, withdrawal.body.withdrawalId, 're_test');
+    expect(gateway.withdraw).toHaveBeenLastCalledWith(payer, request, 're_test');
     const [refunded] = await getDb().select().from(postBoostAds).where(eq(postBoostAds.id, id));
     expect(refunded.withdrawalState).toBe('refunded');
   });

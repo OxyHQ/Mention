@@ -4,13 +4,14 @@ import {
   applyPayment,
   createPendingContribution,
   findBoostCheckout,
-  listPendingPayments,
-  listPendingWithdrawals,
-  notePaymentPoll,
-  noteWithdrawalPoll,
+  findBoostCheckoutForEvent,
+  findBoostWithdrawalForEvent,
+  listBoostWithdrawalDispatches,
+  noteWithdrawalDispatch,
   reserveWithdrawal,
   saveWithdrawalState,
 } from '../../../db/promotions/potRepository';
+import { getRuntimeSocketServer } from '../../../runtime/socketServer';
 import { logger } from '../../../utils/logger';
 import { inspectBoost } from './boostPot';
 import {
@@ -38,6 +39,22 @@ export type ContributionResult =
         | 'payment_pending';
     }
   | { ok: false; reason: 'ineligible'; reasons: BoostIneligibility[] };
+
+function emitBoostCheckout(
+  payer: string,
+  postId: string,
+  contributionId: string,
+  state: 'fulfilled' | 'closed',
+) {
+  getRuntimeSocketServer()
+    ?.of('/notifications')
+    .to(`user:${payer}`)
+    .emit('boost:checkout', {
+      postId,
+      contributionId,
+      status: state === 'fulfilled' ? 'paid' : 'closed',
+    });
+}
 
 export async function startContribution(
   input: {
@@ -123,6 +140,9 @@ export async function startContribution(
   if (!(await applyPayment(contribution.id, payment))) {
     return { ok: false, reason: 'payment_unavailable' };
   }
+  if (payment.state !== 'pending') {
+    emitBoostCheckout(input.contributorOxyUserId, input.postId, contribution.id, payment.state);
+  }
   if (payment.state === 'closed') return { ok: false, reason: 'CHECKOUT_REVIEW_CHANGED' };
   return {
     ok: true,
@@ -140,6 +160,7 @@ async function submitWithdrawal(
   payer: string,
   id: string,
   withdrawal: BoostWithdrawal,
+  refundId?: string,
 ): Promise<void> {
   const order = await findBoostCheckout(payer, withdrawal.operationKey);
   const total = order?.amountMinor;
@@ -149,7 +170,7 @@ async function submitWithdrawal(
     total,
     withdrawal.undeliveredAmountMicros,
   );
-  const response = await gateway.withdraw(payer, withdrawal);
+  const response = await gateway.withdraw(payer, withdrawal, refundId);
   if (
     response.operationKey !== withdrawal.operationKey ||
     response.withdrawalId !== withdrawal.withdrawalId ||
@@ -162,83 +183,73 @@ async function submitWithdrawal(
   await saveWithdrawalState(id, response.state);
 }
 
-export async function recoverBoostPayments(gateway: BoostCheckoutGateway): Promise<void> {
-  const [contributions, withdrawals] = await Promise.all([
-    listPendingPayments(),
-    listPendingWithdrawals(),
-  ]);
-  for (const contribution of contributions) {
-    const {
-      id,
-      contributorOxyUserId: accountId,
-      postId,
-      amountMinor,
-      termsVersion,
-      operationKey,
-      checkoutKey,
-    } = contribution;
-    if (
-      !amountMinor ||
-      !termsVersion ||
-      !checkoutKey ||
-      contribution.immediateStartAcknowledged !== true
-    )
-      continue;
-    try {
-      const key = operationKey ?? checkoutKey;
-      // The persisted idempotency key identifies both funding legs. Poll it even
-      // when the original POST response was lost. Replay only an unknown order.
-      const payment = await gateway.read(accountId, key).catch((error: unknown) => {
-        if (
-          operationKey ||
-          !(error instanceof BoostCheckoutError) ||
-          error.code !== 'CHECKOUT_NOT_FOUND'
-        ) {
-          throw error;
-        }
-        return gateway.start(accountId, {
-          postId,
-          amount: amountMinor / 100,
-          currency: 'EUR',
-          political: false,
-          idempotencyKey: key,
-          review: {
-            immediateStart: true,
-            termsVersion,
-            amountMinorUnits: amountMinor,
-            currency: 'EUR',
-          },
-        });
-      });
-      if (!(await applyPayment(id, payment))) await notePaymentPoll(id);
-    } catch (error) {
-      await notePaymentPoll(id);
-      logger.warn('Boost payment reconciliation deferred', { error });
-    }
+/** This path is called only by a verified Peable event. */
+export async function acceptBoostCheckoutEvent(
+  gateway: BoostCheckoutGateway,
+  key: string,
+  sessionId: string,
+  expectTerminal: boolean,
+) {
+  const order = await findBoostCheckoutForEvent(key);
+  if (order?.status !== 'pending_payment') return;
+  const payment = await gateway.read(order.contributorOxyUserId, key, sessionId);
+  if (payment.state === 'pending') {
+    // Let Peable retry a terminal event whose authoritative state has not
+    // caught up. A broadcast FairCoin payment will send its own later event.
+    if (expectTerminal) throw new BoostCheckoutError();
+    return;
   }
-  for (const {
-    id,
+  if (!(await applyPayment(order.id, payment))) {
+    const current = await findBoostCheckout(order.contributorOxyUserId, key);
+    if (!current || current.status === 'pending_payment') throw new BoostCheckoutError();
+    return;
+  }
+  emitBoostCheckout(order.contributorOxyUserId, order.postId, order.id, payment.state);
+}
+
+type WithdrawalRequest = Awaited<ReturnType<typeof listBoostWithdrawalDispatches>>[number];
+
+async function dispatchWithdrawal(
+  gateway: BoostCheckoutGateway,
+  request: WithdrawalRequest,
+  refundId?: string,
+) {
+  const { id, payer, operationKey, withdrawalId, undeliveredAmountMicros, requestedAt } = request;
+  if (!payer || !operationKey || !withdrawalId || !undeliveredAmountMicros || !requestedAt) return;
+  await submitWithdrawal(
+    gateway,
     payer,
-    operationKey,
-    withdrawalId,
-    undeliveredAmountMicros,
-    requestedAt,
-  } of withdrawals) {
-    if (!payer || !operationKey || !withdrawalId || !undeliveredAmountMicros || !requestedAt)
-      continue;
+    id,
+    {
+      operationKey,
+      withdrawalId,
+      undeliveredAmountMicros,
+      requestedAt: requestedAt.toISOString(),
+    },
+    refundId,
+  );
+}
+
+/** Retry undelivered refund commands, leaving in-progress refunds to signed events. */
+export async function retryBoostWithdrawalRequests(gateway: BoostCheckoutGateway) {
+  for (const request of await listBoostWithdrawalDispatches()) {
     try {
-      await submitWithdrawal(gateway, payer, id, {
-        operationKey,
-        withdrawalId,
-        undeliveredAmountMicros,
-        requestedAt: requestedAt.toISOString(),
-      });
+      await dispatchWithdrawal(gateway, request);
     } catch (error) {
-      logger.warn('Boost withdrawal reconciliation deferred', { error });
+      logger.warn('Boost withdrawal dispatch deferred', { error });
     } finally {
-      await noteWithdrawalPoll(id);
+      await noteWithdrawalDispatch(request.id);
     }
   }
+}
+
+export async function acceptBoostRefundEvent(
+  gateway: BoostCheckoutGateway,
+  withdrawalId: string,
+  refundId: string,
+) {
+  const request = await findBoostWithdrawalForEvent(withdrawalId);
+  if (request) await dispatchWithdrawal(gateway, request, refundId);
 }
 
 export async function beginWithdrawal(gateway: BoostCheckoutGateway, payer: string, id: string) {

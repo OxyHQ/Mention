@@ -84,8 +84,12 @@ export interface BoostCheckoutRequest {
 export interface BoostCheckoutGateway {
   readReview(accountId: string): Promise<BoostReview>;
   start(accountId: string, input: BoostCheckoutRequest): Promise<BoostPayment>;
-  read(accountId: string, key: string): Promise<BoostPayment>;
-  withdraw(accountId: string, input: BoostWithdrawal): Promise<BoostWithdrawalReceipt>;
+  read(accountId: string, key: string, sessionId?: string): Promise<BoostPayment>;
+  withdraw(
+    accountId: string,
+    input: BoostWithdrawal,
+    refundId?: string,
+  ): Promise<BoostWithdrawalReceipt>;
 }
 
 const billingFailures = {

@@ -54,3 +54,9 @@ export interface BoostCheckoutResponse {
     livemode: boolean;
   };
 }
+
+export interface BoostCheckoutUpdate {
+  postId: string;
+  contributionId: string;
+  status: 'paid' | 'closed';
+}

@@ -1,9 +1,9 @@
-/** Settles expired or ineligible top-ups and reconciles deferred billing work. */
+/** Settles expired delivery and retries undelivered withdrawal commands. */
 
 import { MtnConfig } from '../../../config';
 import { expirePendingContributions, settleBoostAds } from '../../../db/promotions/potRepository';
 import { logger } from '../../../utils/logger';
-import { recoverBoostPayments } from './boostPayments';
+import { retryBoostWithdrawalRequests } from './boostPayments';
 import type { BoostCheckoutGateway } from './checkoutGateway';
 import { peableBoostCheckoutGateway } from './peableBoostGateway';
 
@@ -18,7 +18,7 @@ export async function settlePromotions(
   now: Date,
   gateway: BoostCheckoutGateway,
 ): Promise<{ expired: number }> {
-  await recoverBoostPayments(gateway);
+  await retryBoostWithdrawalRequests(gateway);
   await settleBoostAds();
   return {
     expired: await expirePendingContributions(new Date(now.getTime() - PENDING_PAYMENT_TTL_MS)),

@@ -156,6 +156,16 @@ export async function findBoostCheckout(payer: string, key: string) {
   return record;
 }
 
+/** Webhook keys come from a verified Peable reference, never from a payer request. */
+export async function findBoostCheckoutForEvent(key: string) {
+  const rows = await getDb()
+    .select()
+    .from(postBoostContributions)
+    .where(eq(postBoostContributions.checkoutKey, key))
+    .limit(2);
+  return rows.length === 1 ? rows[0] : undefined;
+}
+
 export async function advanceBoostCheckout(
   order: BoostContributionRow,
   context: NonNullable<BoostContributionRow['checkoutContext']>,
@@ -571,7 +581,7 @@ export async function reserveWithdrawal(
         stopReason: 'withdrawn',
         endedAt: ad.endedAt ?? now,
         withdrawalRequestedAt: now,
-        withdrawalState: 'pending',
+        withdrawalState: 'requested',
         withdrawalAmountMicros: remaining,
         withdrawalId,
       })
@@ -594,27 +604,17 @@ export async function saveWithdrawalState(id: string, state: BoostWithdrawalStat
         eq(postBoostAds.id, id),
         inArray(
           postBoostAds.withdrawalState,
-          state === 'refunded' ? ['pending', 'manual_review'] : ['pending'],
+          state === 'refunded'
+            ? ['requested', 'pending', 'manual_review']
+            : state === 'manual_review'
+              ? ['requested', 'pending']
+              : ['requested'],
         ),
       ),
     );
 }
 
-export function listPendingPayments() {
-  return getDb()
-    .select()
-    .from(postBoostContributions)
-    .where(
-      and(
-        eq(postBoostContributions.status, 'pending_payment'),
-        sql`${postBoostContributions.checkoutKey} is not null`,
-      ),
-    )
-    .orderBy(postBoostContributions.updatedAt, postBoostContributions.id)
-    .limit(25);
-}
-
-export async function listPendingWithdrawals() {
+function withdrawalRequests() {
   return getDb()
     .select({
       id: postBoostAds.id,
@@ -625,22 +625,29 @@ export async function listPendingWithdrawals() {
       requestedAt: postBoostAds.withdrawalRequestedAt,
     })
     .from(postBoostAds)
-    .innerJoin(postBoostContributions, eq(postBoostAds.id, postBoostContributions.id))
-    .where(inArray(postBoostAds.withdrawalState, ['pending', 'manual_review']))
+    .innerJoin(postBoostContributions, eq(postBoostAds.id, postBoostContributions.id));
+}
+
+export function listBoostWithdrawalDispatches() {
+  return withdrawalRequests()
+    .where(eq(postBoostAds.withdrawalState, 'requested'))
     .orderBy(postBoostContributions.updatedAt, postBoostAds.id)
     .limit(25);
 }
 
-export async function notePaymentPoll(id: string) {
-  await getDb()
-    .update(postBoostContributions)
-    .set({ updatedAt: new Date() })
+export async function findBoostWithdrawalForEvent(withdrawalId: string) {
+  const [request] = await withdrawalRequests()
     .where(
-      and(eq(postBoostContributions.id, id), eq(postBoostContributions.status, 'pending_payment')),
-    );
+      and(
+        eq(postBoostAds.withdrawalId, withdrawalId),
+        inArray(postBoostAds.withdrawalState, ['requested', 'pending', 'manual_review']),
+      ),
+    )
+    .limit(1);
+  return request;
 }
 
-export async function noteWithdrawalPoll(id: string) {
+export async function noteWithdrawalDispatch(id: string) {
   await getDb()
     .update(postBoostContributions)
     .set({ updatedAt: new Date() })

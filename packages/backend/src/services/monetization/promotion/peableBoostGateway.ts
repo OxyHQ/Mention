@@ -146,7 +146,7 @@ export function createPeableBoostGateway(
     });
   }
 
-  async function reconcile(order: Order, key: string, allowCreate: boolean) {
+  async function reconcile(order: Order, key: string, allowCreate: boolean, sessionHint?: string) {
     const payer = order.contributorOxyUserId;
     if (order.status === 'canceled') return { ...binding(order, key), state: 'closed' as const };
     let context = order.checkoutContext;
@@ -208,7 +208,12 @@ export function createPeableBoostGateway(
       const customer = current.customerId;
       if (!customer) return { ...binding(order, key), state: 'pending' as const };
 
-      let session = await findPeableSession(client, order, current, customer);
+      if (sessionHint && current.sessionId && current.sessionId !== sessionHint)
+        throw new BoostCheckoutError();
+      let session = sessionHint
+        ? await client.checkout.sessions.retrieve(sessionHint)
+        : await findPeableSession(client, order, current, customer);
+      if (sessionHint && session?.id !== sessionHint) throw new BoostCheckoutError();
       if (!current.sessionId) {
         if (!session && canCreate) {
           session = await createPeableSession(client, order, current, customer, funding);
@@ -308,20 +313,11 @@ export function createPeableBoostGateway(
         throw new BoostCheckoutError('CHECKOUT_REVIEW_CHANGED');
       return reconcile(await prepare(order, configuration.data), key, true);
     },
-    async read(payer, key) {
+    async read(payer, key, sessionId) {
       const order = await lookup(payer, key);
-      // The service replays an uninitialized local order through start. Once
-      // initialized the gateway can safely recover the exact merchant session.
-      if (!order.checkoutContext) throw new BoostCheckoutError('CHECKOUT_NOT_FOUND');
-      return reconcile(order, key, true).then((payment) => {
-        if (payment.state === 'pending') {
-          const { checkout: _privateCheckout, ...status } = payment;
-          return status;
-        }
-        return payment;
-      });
+      return reconcile(order, key, false, sessionId);
     },
-    async withdraw(payer, input) {
+    async withdraw(payer, input, refundId) {
       const order = await lookup(payer, input.operationKey);
       const context = order.checkoutContext;
       const funding = context?.funding;
@@ -357,16 +353,19 @@ export function createPeableBoostGateway(
         if (payment.id !== order.paymentRef) throw new BoostCheckoutError();
         if (payment.rail !== 'card') return { ...result, state: 'manual_review' as const };
         const key = `mention-boost-withdrawal:${input.withdrawalId}`;
-        const refund = await client.refunds.create(
-          {
-            payment_intent: payment.id,
-            external_ref: key,
-            amount: String(refundAmountMinorUnits),
-            reason: 'requested_by_customer',
-          },
-          { idempotencyKey: key },
-        );
+        const refund = refundId
+          ? await client.refunds.retrieve(refundId)
+          : await client.refunds.create(
+              {
+                payment_intent: payment.id,
+                external_ref: key,
+                amount: String(refundAmountMinorUnits),
+                reason: 'requested_by_customer',
+              },
+              { idempotencyKey: key },
+            );
         if (
+          (refundId && refund.id !== refundId) ||
           refund.external_ref !== key ||
           refund.livemode !== context.livemode ||
           reference(refund.payment_intent) !== payment.id ||
@@ -391,5 +390,5 @@ export function createPeableBoostGateway(
 export const peableBoostCheckoutGateway = createPeableBoostGateway(
   oxyBoostCreditClient,
   (accountId) => peableForOxyService({ oxy: getServiceOxyClient(), actingFor: { accountId } }),
-  () => config.boostPayments,
+  () => (config.boostPayments.webhookSecret ? config.boostPayments : undefined),
 );

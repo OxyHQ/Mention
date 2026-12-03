@@ -251,7 +251,7 @@ export const postBoostAds = pgTable(
     withdrawalDeadline: timestamptz(),
     withdrawalRequestedAt: timestamptz(),
     withdrawalAmountMicros: integer(),
-    withdrawalState: text({ enum: ['pending', 'refunded', 'manual_review'] }),
+    withdrawalState: text({ enum: ['requested', 'pending', 'refunded', 'manual_review'] }),
     withdrawalId: text(),
     impressions: integer().notNull().default(0),
     reach: integer().notNull().default(0),

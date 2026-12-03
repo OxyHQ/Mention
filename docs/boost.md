@@ -93,19 +93,20 @@ and grants are still managed by Oxy.
 
 ### Billing and tax setup
 
-| Mention backend setting    | Requirement                                                                                   |
-| -------------------------- | --------------------------------------------------------------------------------------------- |
-| `BOOST_PEABLE_MERCHANT_ID` | Peable's Oxy first-party merchant ID bound to Mention's workload in the selected environment. |
-| `BOOST_PEABLE_MODE`        | `test` or `live`, matching the bound merchant, service workload and embedded session.         |
-| `BOOST_PEABLE_RETURN_URL`  | Approved HTTPS Mention return URL.                                                            |
-| `BOOST_PEABLE_TAX_CODE`    | Approved Peable tax code and active tax registration for tax-inclusive EUR Boost pricing.     |
-| `BOOST_TERMS_VERSION`      | Version of the published Boost terms accepted by the payer.                                   |
+| Mention backend setting       | Requirement                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------- |
+| `BOOST_PEABLE_MERCHANT_ID`    | Peable's Oxy first-party merchant ID bound to Mention's workload in the selected environment. |
+| `BOOST_PEABLE_WEBHOOK_SECRET` | Peable signing secret for `POST /webhooks/peable/boost`.                                      |
+| `BOOST_PEABLE_MODE`           | `test` or `live`, matching the bound merchant, service workload and embedded session.         |
+| `BOOST_PEABLE_RETURN_URL`     | Approved HTTPS Mention return URL.                                                            |
+| `BOOST_PEABLE_TAX_CODE`       | Approved Peable tax code and active tax registration for tax-inclusive EUR Boost pricing.     |
+| `BOOST_TERMS_VERSION`         | Version of the published Boost terms accepted by the payer.                                   |
 
 No merchant API key is configured in Mention. Oxy must declare Peable write authority
 for this workload, and Peable must bind the app and environment to the verified
 first-party merchant. Missing settings or binding return `503 payment_unavailable`.
 Validate creation, settlement, recovery, refunds and tax reporting in Peable test mode.
-Before a production enable, bind the five settings into the backend deployment and
+Before a production enable, bind the settings into the backend deployment and
 verify the credit issuer and consumer withdrawal email acknowledgement. For FairCoin,
 Treasury also needs a verified repayment and tax-reversal procedure. FairCoin refunds
 remain in manual review.
@@ -126,7 +127,11 @@ the remainder goes to Peable. A fully credit-funded Boost settles without a sess
 Mention persists the funding split and recovers Peable sessions by the checkout key.
 The provider's merchant, payer customer, post, payment and exact amount must match the
 saved order before funding. The embedded sheet shows Peable's tax-inclusive gross
-remainder and uses that amount for its expected-price check. A browser callback does
+remainder and uses that amount for its expected-price check. It requires the shared
+Peable sheet release that uses confirmation responses and socket updates.
+Mention processes signed checkout completion, async success, async failure, and
+expiration events by rereading the exact merchant order. An authenticated socket
+event tells the payer when Mention commits the result. A browser callback does
 not fund delivery. For a held split, Mention calls
 `POST /billing/mention-boost-credits/resolve` with `paid` after verified Peable
 settlement, or `never_paid` after verified terminal nonpayment. An inconclusive lookup
@@ -137,7 +142,8 @@ leaves the hold in place. A released checkout cannot open another session.
 Mention freezes the unused balance and request before calling Peable. The refund is the
 proportional unused part of the Peable-paid amount, rounded half up in EUR cents.
 A fully credit-funded withdrawal has a zero cash refund. Withdrawal never restores
-grant credit. Card refunds use a durable Peable refund reference. A payer-only
+grant credit. Card refunds use a durable Peable refund reference and receive signed refund
+events. The lifecycle retries undelivered refund commands. A payer-only
 account endpoint retains the withdrawal path when the originating post is deleted or
 inaccessible. Author removal stops delivery without initiating a refund.
 

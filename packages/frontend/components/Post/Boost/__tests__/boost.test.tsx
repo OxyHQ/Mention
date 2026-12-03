@@ -11,6 +11,7 @@ import { presentCancelableSheet } from '@/utils/sheet';
 import { confirmDialog } from '@/utils/alerts';
 import { catalogText, catalogTranslationMock } from '@/test-support/catalog';
 import { Link } from '@/lib/navigation/router';
+import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import mockSpanish from '@/locales/es.json';
 import PostActions from '../../PostActions';
 import { BoostAction } from '../BoostAction';
@@ -93,6 +94,7 @@ function Actions({ balance }: { balance?: PromotionAmount }) {
 }
 
 let renderer: ReactTestRenderer;
+let boostQueryClient: QueryClient;
 const actions = () =>
   renderer.root.findAll(
     (action) =>
@@ -102,6 +104,7 @@ const actions = () =>
 
 beforeEach(() => {
   mockLanguage = 'en';
+  boostQueryClient = new QueryClient();
   get.mockReset().mockImplementation(async (url) => {
     if (url === `${endpoint}/checkout`) return { data: review };
     throw new Error(`Unexpected GET ${url}`);
@@ -155,17 +158,20 @@ it('opens one sheet using a fresh read and shows the latest localized balance', 
 async function renderSheet(details = initial, ownPost = false) {
   await act(async () => {
     renderer = create(
-      <BloomThemeProvider fonts={false}>
-        <BoostSheet
-          endpoint={endpoint}
-          initial={details}
-          ownPost={ownPost}
-          signal={new AbortController().signal}
-          onBalance={jest.fn()}
-          onUnavailable={jest.fn()}
-          onClose={jest.fn()}
-        />
-      </BloomThemeProvider>,
+      <QueryClientProvider client={boostQueryClient}>
+        <BloomThemeProvider fonts={false}>
+          <BoostSheet
+            endpoint={endpoint}
+            postId="post-1"
+            initial={details}
+            ownPost={ownPost}
+            signal={new AbortController().signal}
+            onBalance={jest.fn()}
+            onUnavailable={jest.fn()}
+            onClose={jest.fn()}
+          />
+        </BloomThemeProvider>
+      </QueryClientProvider>,
     );
   });
 }
@@ -401,6 +407,14 @@ it('uses the exact Peable-paid remainder in the embedded payment sheet', async (
   expect(checkout.props.presentation).toEqual({ merchant: 'Oxy Platforms, Inc.' });
   await act(async () => checkout.props.onSettled('complete'));
   expect(hasCopy('promotion.paymentSubmitted')).toBe(true);
+  expect(get).not.toHaveBeenCalledWith(endpoint, expect.anything());
+  await act(async () => {
+    boostQueryClient.setQueryData(viewerQueryKeys.boostCheckout('viewer', 'post-1'), {
+      postId: 'post-1',
+      contributionId: 'contribution',
+      status: 'paid',
+    });
+  });
   expect(get).toHaveBeenCalledWith(endpoint, expect.anything());
 });
 

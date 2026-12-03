@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { View } from 'react-native';
+import { hashKey, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { randomUUID } from 'expo-crypto';
 import { Avatar } from '@oxy.so/bloom/avatar';
 import { Button } from '@oxy.so/bloom/button';
@@ -17,10 +19,12 @@ import { isRecord } from '@/utils/isRecord';
 import { loadPeableCheckoutUi, PeableSheetCheckout } from '@/components/payments/peableCheckoutUi';
 import { OXY_BOOST_TERMS_URL } from '@/constants/mentionLegal';
 import { Link } from '@/lib/navigation/router';
+import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { BoostControls } from './BoostControls';
 import type {
   BoostCheckoutResponse,
   BoostCheckoutReview,
+  BoostCheckoutUpdate,
   BoostDetails,
   PromotionAmount,
 } from '@/types/boost';
@@ -42,6 +46,7 @@ const REASON_KEYS: Readonly<Record<string, string>> = {
 
 interface Props {
   endpoint: string;
+  postId: string;
   initial: BoostDetails;
   ownPost: boolean;
   signal: AbortSignal;
@@ -66,6 +71,7 @@ function appendNew<T>(current: T[], next: T[], identity: (item: T) => string): T
 
 export default function BoostSheet({
   endpoint,
+  postId,
   initial,
   ownPost,
   signal,
@@ -74,6 +80,7 @@ export default function BoostSheet({
   onClose,
 }: Props) {
   const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const [details, setDetails] = useState(initial);
   const [amount, setAmount] = useState('');
   const [politicalDeclaration, setPoliticalDeclaration] = useState(false);
@@ -86,6 +93,9 @@ export default function BoostSheet({
   const [rejection, setRejection] = useState<{ reasons: string[]; decisionId?: string }>();
   const [checkout, setCheckout] = useState<Checkout>();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const pendingContribution = useRef<string | undefined>(undefined);
+  const queryClient = useQueryClient();
+  const viewerId = user?.id;
   const [review, setReview] = useState<BoostCheckoutReview>();
   const [reviewFailed, setReviewFailed] = useState(false);
   const [reviewAttempt, setReviewAttempt] = useState(0);
@@ -211,12 +221,38 @@ export default function BoostSheet({
 
   function finishCheckout() {
     request.current = undefined;
+    pendingContribution.current = undefined;
     setStatus('paymentSubmitted');
     setAmount('');
     setPoliticalDeclaration(false);
     setImmediateStartAcknowledged(false);
     if (!signal.aborted) void refreshDetails().catch(() => undefined);
   }
+
+  function settleFromServer(status: BoostCheckoutUpdate['status']) {
+    setCheckout(undefined);
+    setCheckoutOpen(false);
+    if (status === 'paid') {
+      finishCheckout();
+    } else {
+      request.current = undefined;
+      pendingContribution.current = undefined;
+      setImmediateStartAcknowledged(false);
+      setStatus('checkoutFailed');
+    }
+  }
+
+  const applyCheckoutUpdate = useEffectEvent(settleFromServer);
+  useEffect(() => {
+    const cacheKey = viewerQueryKeys.boostCheckout(viewerId, postId);
+    const checkoutHash = hashKey(cacheKey);
+    return queryClient.getQueryCache().subscribe(({ type, query }) => {
+      if (type !== 'updated' || signal.aborted || query.queryHash !== checkoutHash) return;
+      const update = queryClient.getQueryData<BoostCheckoutUpdate>(cacheKey);
+      if (update && update.contributionId === pendingContribution.current)
+        applyCheckoutUpdate(update.status);
+    });
+  }, [postId, queryClient, viewerId, signal]);
 
   async function startCheckout() {
     if (signal.aborted || inFlight.current || !details.eligible) return;
@@ -252,6 +288,16 @@ export default function BoostSheet({
       if (data.contribution.status === 'paid' && !data.checkout) {
         finishCheckout();
         return;
+      }
+      if (data.contribution.status === 'pending_payment') {
+        const update = queryClient.getQueryData<BoostCheckoutUpdate>(
+          viewerQueryKeys.boostCheckout(viewerId, postId),
+        );
+        if (update?.contributionId === data.contribution.id) {
+          settleFromServer(update.status);
+          return;
+        }
+        pendingContribution.current = data.contribution.id;
       }
       const payment = data.checkout;
       if (
@@ -496,11 +542,7 @@ export default function BoostSheet({
           onSettled={(settlement) => {
             setCheckout(undefined);
             setCheckoutOpen(false);
-            if (settlement === 'complete') {
-              finishCheckout();
-            } else {
-              setStatus('checkoutFailed');
-            }
+            setStatus(settlement === 'complete' ? 'paymentSubmitted' : 'checkoutFailed');
           }}
           onUnavailable={() => {
             setCheckout(undefined);

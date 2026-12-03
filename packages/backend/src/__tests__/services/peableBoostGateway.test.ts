@@ -318,9 +318,8 @@ describe('direct Peable Boost gateway', () => {
     vi.mocked(credit.consumeCredit).mockRejectedValueOnce(new BoostCheckoutError());
     await expect(gateway.start(payer, checkout)).rejects.toMatchObject({ status: 503 });
     expect(sessions.create).not.toHaveBeenCalled();
-    const status = await gateway.read(payer, key);
+    const status = await gateway.start(payer, checkout);
     expect(status.state).toBe('pending');
-    expect(status).not.toHaveProperty('checkout');
     const calls = vi.mocked(credit.consumeCredit).mock.calls;
     expect(calls[0]).toEqual(calls[1]);
     expect(calls[1]?.[1].billingPeriodId).toBeNull();

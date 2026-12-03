@@ -76,6 +76,7 @@ function BoostActionForViewer({
           <Suspense fallback={null}>
             <BoostSheet
               endpoint={endpoint}
+              postId={postId}
               initial={data}
               ownPost={ownPost}
               signal={signal}

@@ -759,6 +759,7 @@ const environmentSchema = z
     BOOST_ENABLED: booleanFromEnv(false),
     BOOST_LABEL_ENABLED: booleanFromEnv(false),
     BOOST_PEABLE_MERCHANT_ID: trimmedOptionalString,
+    BOOST_PEABLE_WEBHOOK_SECRET: trimmedOptionalString,
     BOOST_PEABLE_MODE: z.preprocess(emptyAsUndefined, z.enum(['test', 'live']).optional()),
     BOOST_PEABLE_RETURN_URL: trimmedOptionalString,
     BOOST_PEABLE_TAX_CODE: trimmedOptionalString,
@@ -1379,6 +1380,7 @@ export const config = {
   goldReputationCheckEnabled: environment.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
   boostPayments: Object.freeze({
     merchantId: environment.BOOST_PEABLE_MERCHANT_ID,
+    webhookSecret: environment.BOOST_PEABLE_WEBHOOK_SECRET,
     mode: environment.BOOST_PEABLE_MODE,
     returnUrl: environment.BOOST_PEABLE_RETURN_URL,
     taxCode: environment.BOOST_PEABLE_TAX_CODE,

@@ -55,6 +55,7 @@ import reportsRoutes from './routes/reports.routes';
 import postBoostRoutes, { transparencyBoostRoutes } from './routes/postBoost.routes';
 import communityNotesRoutes from './routes/communityNotes.routes';
 import { createCrowdSourceWebhookRoutes } from './routes/crowdSourceWebhook.routes';
+import { createPeableBoostWebhookRoutes } from './routes/peableBoostWebhook.routes';
 import { createOxyAccountEventsRoutes } from './routes/oxyAccountEvents.routes';
 import { createOxyFileEventsRoutes } from './routes/oxyFileEvents.routes';
 import trendingRoutes from './routes/trending.routes';
@@ -99,6 +100,8 @@ export interface AppRoutes {
    * signature covers the bytes that arrived, and a body parser destroys them.
    */
   crowdSourceWebhook: RequestHandler;
+  /** Peable Boost events are authenticated over the raw request body. */
+  peableBoostWebhook: RequestHandler;
   /**
    * `POST /webhooks/oxy/account-events`. Mounted beside the CrowdSource webhook,
    * ahead of the JSON parser and every auth layer: the signed token in the body
@@ -249,6 +252,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
       .Router()
       .use(mediaRateLimiter, createOptionalMcpAuth(), optionalAuth, mediaRoutes),
     crowdSourceWebhook: createCrowdSourceWebhookRoutes(),
+    peableBoostWebhook: createPeableBoostWebhookRoutes(),
     oxyAccountEvents: createOxyAccountEventsRoutes(),
     oxyFileEvents: createOxyFileEventsRoutes(),
     mcpOAuth: createMcpOAuthRoutes(),
