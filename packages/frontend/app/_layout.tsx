@@ -21,8 +21,8 @@ import { NotificationPermissionGate } from '@oxy.so/bloom/notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { notificationPermission } from '@/utils/notifications';
 import { STORAGE_KEYS } from '@/lib/constants';
-import { SEOHandoff } from '@/components/SEOHandoff';
-import { PwaHead } from '@/components/PwaHead';
+import { SEOHandoff } from '@/components/SEOHandoff.bloom';
+import { PwaHead } from '@/components/PwaHead.bloom';
 import { AppProviders } from '@/components/providers/AppProviders';
 import { MentionAskProvider, useMentionAskBridge } from '@/context/MentionAskProvider';
 import { MentionSettingsProvider } from '@/components/settings/MentionSettingsProvider';
@@ -167,8 +167,8 @@ export default function RootLayout() {
           the root so it is present on every page; renders nothing. No-op on native.
           Sits OUTSIDE <BloomProvider> on purpose: the theme provider gates its
           children while fonts load, and the manifest must not wait for that. */}
-      <PwaHead />
-      <SEOHandoff />
+      {toElement(PwaHead())}
+      {toElement(SEOHandoff())}
       {/* The single Bloom root — theme + haptics + image resolution + scroll
           restoration + tab-bar minimize progress. Everything Bloom renders must be
           under it: on web `useScrollRestoration()` throws outside its provider, so

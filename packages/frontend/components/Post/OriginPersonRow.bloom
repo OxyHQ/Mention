@@ -1,5 +1,4 @@
 import { ProfileCard } from "@/components/ProfileCard"
-import { ExternalActorFollowButton } from "@/components/search/ExternalActorFollowButton"
 import { feedService, type ExternalActorResolution } from "@/services/feedService"
 import { type PostOriginPerson } from "@mention/shared-types"
 import { toast } from "@oxy.so/bloom/toast"

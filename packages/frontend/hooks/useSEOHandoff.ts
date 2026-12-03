@@ -6,7 +6,7 @@ import { initialSEODocumentPath, releaseServerSEOForNavigation, samePath } from 
 import { armPrerenderRelease, releasePrerender } from '@/lib/prerender';
 
 /** Routes without an SEO component must also retire the previous server page. */
-export function SEOHandoff(): null {
+export function useSEOHandoff(): void {
   const pathname = usePathname();
   const [initialTitle] = useState(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return undefined;
@@ -22,5 +22,4 @@ export function SEOHandoff(): null {
   }, [pathname, initialTitle]);
   // However the route fares, the first frame never outlives the app's boot.
   useEffect(() => (Platform.OS === 'web' ? armPrerenderRelease() : undefined), []);
-  return null;
 }

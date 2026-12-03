@@ -1,4 +1,3 @@
-import { ReplySettingsMenu } from "./ReplySettingsMenu"
 import { type ReplyPermission } from "./replyPermission"
 import { RiAlertFill } from "@oxy.so/bloom/icons/RiAlertFill"
 import { RiAlertLine } from "@oxy.so/bloom/icons/RiAlertLine"

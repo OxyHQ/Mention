@@ -338,15 +338,18 @@ export default function PlusScreen() {
       {paymentOpen &&
         (developmentCheckout ? (
           providerPreview && preparation && preparation.scope === scope ? (
-            <providerPreview.PreparedPlusCheckout
-              key={preparation.operationKey}
-              review={preparation.review}
-              configuration={configuration}
-              href={typeof window === 'undefined' ? '' : (window.location?.href ?? '')}
-              operationKey={preparation.operationKey}
-              initialBinding={checkoutBinding ?? undefined}
-              onClose={closePayment}
-            />
+            toElement(
+              providerPreview.PreparedPlusCheckout({
+                review: preparation.review,
+                configuration,
+                href: typeof window === 'undefined' ? '' : (window.location?.href ?? ''),
+                operationKey: preparation.operationKey,
+                initialBinding: checkoutBinding ?? undefined,
+                onClose: closePayment,
+              }),
+              // A new operation is a new checkout: its state and refs start over.
+              preparation.operationKey,
+            )
           ) : null
         ) : (
           <PlusPaymentSheet cadence={cadence} onClose={closePayment} />

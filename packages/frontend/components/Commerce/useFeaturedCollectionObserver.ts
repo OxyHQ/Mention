@@ -16,20 +16,26 @@ export interface FeaturedCollectionSnapshot {
   fetchNextPage: () => Promise<unknown>;
 }
 
-/** Observe independent infinite pages without adding a second scroll/list owner. */
-export function FeaturedCollectionObserver({
-  viewerId,
-  accountId,
-  storeId,
-  collectionId,
-  onChange,
-}: {
+export interface FeaturedCollectionObserverProps {
   viewerId: ViewerId;
   accountId: string;
   storeId: string;
   collectionId: string;
   onChange: (identity: string, state: FeaturedCollectionSnapshot | undefined) => void;
-}) {
+}
+
+/**
+ * Observe independent infinite pages without adding a second scroll/list owner:
+ * reports each collection's query state to `onChange`, and `undefined` when the
+ * collection goes away. `FeaturedCollectionObserver.bloom` mounts one per shelf.
+ */
+export function useFeaturedCollectionObserver({
+  viewerId,
+  accountId,
+  storeId,
+  collectionId,
+  onChange,
+}: FeaturedCollectionObserverProps): void {
   const visible = useScreenVisible();
   const queryKey = viewerQueryKeys.commerceFeaturedProducts(
     viewerId,
@@ -59,5 +65,4 @@ export function FeaturedCollectionObserver({
     onChange(identity, snapshot);
   }, [identity, snapshot, onChange]);
   useEffect(() => () => onChange(identity, undefined), [identity, onChange]);
-  return null;
 }
