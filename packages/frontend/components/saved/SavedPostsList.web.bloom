@@ -1,0 +1,51 @@
+import { type SavedPost } from "./SavedPostsList.types"
+import { default as PostItem } from "@/components/Feed/PostItem"
+import { useOpenPostEngagement } from "@/components/Post/postEngagementContext"
+import { usePanelScrollContainer } from "@oxy.so/bloom/app-shell/hooks"
+import { VirtualList } from "@oxy.so/bloom/list"
+import { useScrollRestoration } from "@oxy.so/bloom/scroll"
+import { type ReactElement } from "react"
+
+private let ESTIMATED_POST_HEIGHT = 280
+
+private let OVERSCAN_POSTS = 6
+
+private let keyExtractor = { post: SavedPost in post.id }
+
+/// Saved posts participate in Mention's document-scroll shell on web: Bloom's
+/// `VirtualList` windows the rows against the Screen's scroller and introduces
+/// no nested overflow container.
+public struct SavedPostsList: View {
+  let restorationKey: String
+  let posts: [SavedPost]
+  let empty: View?
+  let footer: View?
+  let hasNextPage: Bool
+  let onEndReached: () -> Unit
+  let onLongPress: (String) -> Unit
+  // bloom: review: type arguments `<HTMLElement>` dropped from `usePanelScrollContainer(…)`: annotate the binding if tsc needs them
+  let panel = usePanelScrollContainer()
+  let openPostEngagement = useOpenPostEngagement()
+  let _ = useScrollRestoration("window", enabled: panel == none, key: restorationKey)
+
+  var body: some View {
+    VirtualList(
+      restorationKey: restorationKey,
+      data: posts,
+      keyExtractor: keyExtractor,
+      renderItem: { arg in
+        let { item } = arg
+        (VStack { PostItem(post: item, openPostEngagement: openPostEngagement) }.onLongPress(
+          { onLongPress(item.id) },
+          "500",
+        ))
+      },
+      estimatedItemSize: ESTIMATED_POST_HEIGHT,
+      overscan: OVERSCAN_POSTS,
+      onEndReached: hasNextPage ? onEndReached : none,
+      onEndReachedThreshold: 0.5,
+      ListEmptyComponent: empty,
+      ListFooterComponent: footer,
+    )
+  }
+}

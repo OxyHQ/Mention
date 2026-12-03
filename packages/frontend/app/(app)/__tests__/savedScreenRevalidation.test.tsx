@@ -237,9 +237,13 @@ jest.mock('@oxy.so/bloom/page-header', () => {
 // renders exactly the post ids it was handed.
 jest.mock('@/components/saved/SavedPostsList', () => {
   const { Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const { Embed } = jest.requireActual<typeof import('@oxy.so/bloom-language/core')>(
+    '@oxy.so/bloom-language/core',
+  );
+  // A Bloom view is a node factory: the screen draws it with `toElement`.
   return {
     __esModule: true,
-    default: ({
+    SavedPostsList: ({
       posts,
       empty,
       restorationKey,
@@ -247,14 +251,15 @@ jest.mock('@/components/saved/SavedPostsList', () => {
       posts: { id: string }[];
       empty: React.ReactNode;
       restorationKey?: string;
-    }) => (
-      <View testID="saved-list" accessibilityLabel={restorationKey}>
-        {posts.length === 0 ? empty : null}
-        {posts.map((post) => (
-          <Text key={post.id}>{`saved:${post.id}`}</Text>
-        ))}
-      </View>
-    ),
+    }) =>
+      Embed(
+        <View testID="saved-list" accessibilityLabel={restorationKey}>
+          {posts.length === 0 ? empty : null}
+          {posts.map((post) => (
+            <Text key={post.id}>{`saved:${post.id}`}</Text>
+          ))}
+        </View>,
+      ),
   };
 });
 
