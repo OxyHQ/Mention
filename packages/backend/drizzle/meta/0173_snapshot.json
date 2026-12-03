@@ -1,5 +1,5 @@
 {
-  "id": "26fa7463-a327-4b96-8a2b-9e498e348c6d",
+  "id": "231b244d-9a98-4813-9dd4-8ba501fb8660",
   "prevId": "e5cc2109-6458-4ce5-9378-52c8e8de5889",
   "version": "7",
   "dialect": "postgresql",
@@ -7190,113 +7190,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.casualty_snapshots": {
-      "name": "casualty_snapshots",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "series": {
-          "name": "series",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "killed": {
-          "name": "killed",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "children": {
-          "name": "children",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "injured": {
-          "name": "injured",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_update": {
-          "name": "last_update",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "children_last_update": {
-          "name": "children_last_update",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fetched_at": {
-          "name": "fetched_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "payload_hash": {
-          "name": "payload_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "casualty_snapshots_series_latest_idx": {
-          "name": "casualty_snapshots_series_latest_idx",
-          "columns": [
-            {
-              "expression": "series",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_update",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            },
-            {
-              "expression": "fetched_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "casualty_snapshots_nonnegative": {
-          "name": "casualty_snapshots_nonnegative",
-          "value": "\"casualty_snapshots\".\"killed\" >= 0 and \"casualty_snapshots\".\"children\" >= 0 and \"casualty_snapshots\".\"injured\" >= 0"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.postgates": {
@@ -16203,6 +16096,12 @@
         "operation_key": {
           "name": "operation_key",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checkout_context": {
+          "name": "checkout_context",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

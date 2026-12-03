@@ -13,19 +13,16 @@ a free repost in existing fields and URLs.
 | `BOOST_ENABLED`              | `false` | Enables the Boost API, balances and paid ranking. With the switch off, the paid endpoints return 404 and the feed skips paid weighting and impression accounting. |
 | `BOOST_LABEL_ENABLED`        | `false` | Separately gates the dormant disclosure payload, why API and public transparency API. Keep this false for the approved Boost UI.                                  |
 
-Keep both switches off in production until Legal has published the applicable Terms and
-approved the release, the frontend controls are deployed, and the Oxy billing gateway has
-been wired and verified. Mention currently returns `503 payment_unavailable` for otherwise
-valid purchases and withdrawals. It does not create a checkout or charge. Oxy owns the
-separate `BILLING_MENTION_BOOST_CHECKOUT_ENABLED` switch for new purchases and
-`BILLING_MENTION_BOOST_TERMS_VERSION` for the published terms. The Oxy workload
-declaration, checkout contract and prerequisites are tracked in the billing PR.
-[Oxy one-time Boost billing](https://github.com/OxyHQ/oxy/pull/2496).
+Keep `BOOST_ENABLED` off through deployment and initial smoke tests.
+Before authorizing live purchasing, verify Mention Annex A section A6 is live,
+the frontend controls are deployed, and the Peable and Oxy credit integrations
+are ready. Keep `BOOST_LABEL_ENABLED` off, including for Business accounts.
+[Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24-heading-6).
 
 ### Production rollout
 
-Once the backend and frontend changes are deployed and the release prerequisites
-above are met:
+After the initial smoke tests and release checks pass, wait for the owner to confirm
+the flag-flip order. When that order calls for enabling Mention Boost:
 
 1. In the Mention GitHub repository, open **Settings → Secrets and variables →
    Actions → Variables**. Set the repository variable `BOOST_ENABLED` to
@@ -84,25 +81,71 @@ and verify the Boost endpoint returns HTTP 404.
 Mention validates the post and the payer before issuing a contribution. The purchase
 requires `political: false`, `immediateStartAcknowledged: true`, the reviewed
 `termsVersion` and an exact EUR amount. The contribution persists the consent time,
-acknowledgement, reviewed terms and checkout idempotency key before asking Oxy to start
-checkout. A pending session cannot fund a top-up. An authenticated Oxy settlement must
-match the saved payer, post, amount and currency.
+acknowledgement, terms version and checkout key before making provider calls.
+The embedded sheet reuses its request ID when retrying the same reviewed order.
 
-The Oxy gateway must use the same Oxy merchant and billing transport as Plus, with a
-one-time intake endpoint and status lookup bound to the payer through first-party
-`actingFor`. Oxy and its checkout need to show the gross total and applicable taxes
-before payment and on the order summary. Mention persists the confirmation only after
-the required checkbox is checked. Approval of the Oxy checkout, tax and refund path is a
-release prerequisite. Oxy's FairCoin path also needs the approved Treasury
-repayment and tax reversal procedure.
+Boost is Oxy Platforms, Inc.'s own sale. Mention uses `peableForOxyService` with
+its registered workload acting for the payer. It creates an embedded, one-time
+payment session without a seller or connected account. Peable treats this as a
+platform charge without an application fee or transfer. Mention Plus subscriptions
+and grants are still managed by Oxy.
+[Peable ADR 0015](https://github.com/OxyHQ/Peable/blob/main/docs/adr/0015-orbit-funds-flow.md)
 
-The withdrawal endpoint records the consumer's request, freezes further delivery of that
-top-up and records the unused amount. It uses the Oxy billing operation and a durable
-withdrawal ID for idempotent refund and email acknowledgement. The original verified
-payment timestamp sets a 14-day withdrawal deadline. Delivery stops on author removal
-without initiating a refund, and the payer retains the withdrawal path for any eligible
-unused balance. A payer-only account endpoint retains that path when the originating
-post is deleted or inaccessible.
+### Billing and tax setup
+
+| Mention backend setting       | Requirement                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------- |
+| `BOOST_PEABLE_MERCHANT_ID`    | Peable's Oxy first-party merchant ID bound to Mention's workload in the selected environment. |
+| `BOOST_PEABLE_WEBHOOK_SECRET` | Peable signing secret for `POST /webhooks/peable/boost`.                                      |
+| `BOOST_PEABLE_MODE`           | `test` or `live`, matching the bound merchant, service workload and embedded session.         |
+| `BOOST_PEABLE_RETURN_URL`     | Approved HTTPS Mention return URL.                                                            |
+| `BOOST_PEABLE_TAX_CODE`       | Approved Peable tax code and active tax registration for tax-inclusive EUR Boost pricing.     |
+| `BOOST_TERMS_VERSION`         | Version of the published Boost terms accepted by the payer.                                   |
+
+No merchant API key is configured in Mention. Oxy must declare Peable write authority
+for this workload, and Peable must bind the app and environment to the verified
+first-party merchant. Missing settings or binding return `503 payment_unavailable`.
+Validate creation, settlement, recovery, refunds and tax reporting in Peable test mode.
+Before a production enable, bind the settings into the backend deployment and
+verify the credit issuer and consumer withdrawal email acknowledgement. For FairCoin,
+Treasury also needs a verified repayment and tax-reversal procedure. FairCoin refunds
+remain in manual review.
+
+### Business credit and settlement
+
+Oxy owns the monthly Business grant and its fixed configured equivalents. Plus and
+Creator do not receive this grant. The credit is Boost-only, expires at the billing
+period end and has no rollover, refund or cash-out.
+
+Mention reads `GET /billing/mention-boost-credits?currency=EUR` as the payer. It
+freezes the period (including null), reviewed total and checkout key before calling
+`POST /billing/mention-boost-credits/consume`. It replays the same request after a
+lost reply. The receipt binds the period, key, currency, consumption ID, credit and
+Peable-paid remainder. A currency mismatch stops checkout before payment. Only
+the remainder goes to Peable. A fully credit-funded Boost settles without a session.
+
+Mention persists the funding split and recovers Peable sessions by the checkout key.
+The provider's merchant, payer customer, post, payment and exact amount must match the
+saved order before funding. The embedded sheet shows Peable's tax-inclusive gross
+remainder and uses that amount for its expected-price check. It requires the shared
+Peable sheet release that uses confirmation responses and socket updates.
+Mention processes signed checkout completion, async success, async failure, and
+expiration events by rereading the exact merchant order. An authenticated socket
+event tells the payer when Mention commits the result. A browser callback does
+not fund delivery. For a held split, Mention calls
+`POST /billing/mention-boost-credits/resolve` with `paid` after verified Peable
+settlement, or `never_paid` after verified terminal nonpayment. An inconclusive lookup
+leaves the hold in place. A released checkout cannot open another session.
+
+### Withdrawal
+
+Mention freezes the unused balance and request before calling Peable. The refund is the
+proportional unused part of the Peable-paid amount, rounded half up in EUR cents.
+A fully credit-funded withdrawal has a zero cash refund. Withdrawal never restores
+grant credit. Card refunds use a durable Peable refund reference and receive signed refund
+events. The lifecycle retries undelivered refund commands. A payer-only
+account endpoint retains the withdrawal path when the originating post is deleted or
+inaccessible. Author removal stops delivery without initiating a refund.
 
 ## API
 
@@ -113,7 +156,8 @@ These paths are relative to the Mention API mount.
   Pass `cursor` for the payer list or `withdrawalsCursor` for top-ups. The response exposes
   `boostersNextCursor` and `withdrawalsNextCursor` when more rows exist. Payers blocked or
   muted by the viewer and identities Oxy no longer resolves are omitted.
-- `GET /posts/:id/boost/checkout` returns the checkout review when billing is available.
+- `GET /posts/:id/boost/checkout` returns the checkout review and `termsUrl` when billing
+  is available.
 - `POST /posts/:id/boost/contributions` validates the purchase and returns the pending
   contribution and checkout handoff when billing is available. Policy rejections return
   `422` and include `details.reasons` and `details.decisionId`.
@@ -142,7 +186,7 @@ minutes. Neither datastore exposes viewer identities publicly.
 Mention retains delivery records for one year after delivery stopped and keeps
 unresolved withdrawal records until billing resolves them. Account and channel erasure
 clear author, payer and decision-requester identity references while retaining aggregate
-counts. Oxy billing owns fiscal records. The repository retains the post identifier
+counts. Peable holds the merchant’s fiscal payment records. The repository retains the post identifier
 after deletion and does not archive deleted text or media. It implements Mention's
 retention policy informed by the DSA repository period. Legal owns the determination of
 which disclosure obligations apply to the release. [Digital Services Act, Articles 26,

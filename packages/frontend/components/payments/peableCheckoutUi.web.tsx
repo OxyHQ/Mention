@@ -9,6 +9,10 @@ export function loadPeableCheckoutUi(): Promise<typeof import('@peable.to/sdk/ch
   return import('@peable.to/sdk/checkout/ui');
 }
 
+export function createCheckoutRequestId(): string {
+  return globalThis.crypto.randomUUID();
+}
+
 const CheckoutSheet = lazy(async () => ({
   default: (await loadPeableCheckoutUi()).PeableSheetCheckout,
 }));
