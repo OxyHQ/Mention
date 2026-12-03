@@ -245,8 +245,8 @@ export async function buildLaneMap(nodes: HydratedGraphNode[]): Promise<Map<stri
 
 /**
  * Resolve, for every post in the graph, the ONE localized rendition this viewer
- * is served — walking the ladder (explicit `?lang` → `Accept-Language` → the
- * viewer's Oxy account locales → the post's primary) and applying variant
+ * is served — walking the ladder (explicit `?lang` → the viewer's Oxy account locales
+ * → `Accept-Language` → the post's primary) and applying variant
  * inheritance. Pure and synchronous: {@link resolveViewerTag} and
  * {@link resolveVariant} read only the post's own content.
  */

@@ -36,7 +36,7 @@ afterAll(async () => {
 
 async function context() {
   return {
-    ...(await loadViewerFeedContext(viewer, undefined, undefined, [], {
+    ...(await loadViewerFeedContext(viewer, undefined, undefined, undefined, {
       activitySubscriptions: true,
     })),
     paginationSession: true,
