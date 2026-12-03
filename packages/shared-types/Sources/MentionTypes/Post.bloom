@@ -42,6 +42,8 @@ public struct AvatarIdentitySummaryFederation: Codable {
 }
 
 public struct HydratedPost: Codable, Identifiable {
+    public var paidPromotion: PaidPromotion? = none
+    public var promotionBalance: PromotionBalance? = none
     public var originalPost: HydratedPostSummary? = none // null on the wire
     public var quotedPost: HydratedPostSummary? = none // null on the wire
   /// A quote's subject cannot be shown. Reveals no target identity or reason.
@@ -346,6 +348,17 @@ public struct PrivateMentionConversation: Codable {
     public var latestPost: HydratedPost
 }
 
+public struct PaidPromotion: Codable {
+    public var adId: String
+    public var payer: PaidPromotionPayer
+    public var isDonation: Bool
+}
+
+public struct PromotionBalance: Codable {
+    public var currency: String
+    public var amount: Double
+}
+
 public struct HydratedRepostContext: Codable {
   /// The boosted original. `null` ONLY when the original is genuinely gone
   /// (deleted or never imported) — paired with `unavailable: true`. A boost has an
@@ -611,6 +624,12 @@ public struct PostReplyContext: Codable {
   /// both its existence and its writer, so the same gate that drops a post from a
   /// response drops its authorship here.
     public var parentAuthor: PostUser? = none
+}
+
+public struct PaidPromotionPayer: Codable {
+    public var oxyUserId: String
+    public var handle: String
+    public var displayName: String? = none
 }
 
 public struct PostContentVariant: Codable {
