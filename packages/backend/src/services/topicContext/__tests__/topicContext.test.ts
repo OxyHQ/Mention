@@ -2,54 +2,43 @@ import { describe, expect, it } from 'bun:test';
 import { createTopicContext, pickLocalized } from '../topicContext';
 import { exampleTopic, snapshotsOf } from './exampleTopic';
 
-const topicContext = (enabled: boolean, topicEnabled = true) =>
+const topicContext = (enabled = true) =>
   createTopicContext({
-    topics: [exampleTopic({ enabled: topicEnabled })],
+    topics: [exampleTopic({ enabled })],
     snapshots: snapshotsOf(null),
-    enabled: () => enabled,
   });
 
 const search = { surface: 'search', query: 'example-term' } as const;
 
 describe('topic context gating', () => {
-  it('serves nothing while the master switch is off', async () => {
+  it('serves nothing while the topic is off, which is how every topic starts', async () => {
     const context = topicContext(false);
     expect(await context.match(search)).toEqual([]);
     expect(await context.statDetail('example-topic', 'example-stat')).toBeNull();
     expect(context.findStat('example-topic', 'example-stat')).toBeNull();
   });
 
-  it('serves nothing while the topic itself is off', async () => {
-    const context = topicContext(true, false);
-    expect(await context.match(search)).toEqual([]);
-    expect(await context.statDetail('example-topic', 'example-stat')).toBeNull();
-  });
-
-  it('serves the topic when both switches are on', async () => {
-    const topics = await topicContext(true).match(search);
+  it('serves a topic that is on', async () => {
+    const topics = await topicContext().match(search);
     expect(topics.map((topic) => topic.id)).toEqual(['example-topic']);
   });
 
-  it('reads the master switch on every call', async () => {
-    let on = false;
+  it('serves only the topics that are on', async () => {
     const context = createTopicContext({
-      topics: [exampleTopic()],
+      topics: [exampleTopic({ enabled: false })],
       snapshots: snapshotsOf(null),
-      enabled: () => on,
     });
     expect(await context.match(search)).toEqual([]);
-    on = true;
-    expect(await context.match(search)).toHaveLength(1);
   });
 
   it('serves nothing for a query the topic does not match', async () => {
-    expect(await topicContext(true).match({ surface: 'search', query: 'unrelated' })).toEqual([]);
+    expect(await topicContext().match({ surface: 'search', query: 'unrelated' })).toEqual([]);
   });
 });
 
 describe('topic context projection', () => {
   const projected = async (locale?: string) =>
-    (await topicContext(true).match({ ...search, locale }))[0];
+    (await topicContext().match({ ...search, locale }))[0];
 
   it('serves the localized text, stats and donations', async () => {
     expect(await projected('en')).toMatchObject({
@@ -102,13 +91,12 @@ describe('topic context projection', () => {
         }),
       ],
       snapshots: snapshotsOf(null),
-      enabled: () => true,
     });
     expect((await edited.match(search))[0]?.contentVersion).not.toBe(english?.contentVersion);
   });
 
   it('describes a stat with the feed of its readable accounts only', async () => {
-    const detail = await topicContext(true).statDetail('example-topic', 'example-stat', 'en');
+    const detail = await topicContext().statDetail('example-topic', 'example-stat', 'en');
     expect(detail).toMatchObject({
       topicId: 'example-topic',
       value: 1234,
@@ -135,7 +123,6 @@ describe('topic context projection', () => {
     const context = createTopicContext({
       topics: [exampleTopic({ stats: [stat] })],
       snapshots: snapshotsOf(null),
-      enabled: () => true,
     });
     const detail = await context.statDetail('example-topic', 'example-stat');
     expect(detail?.feedDescriptor).toBeUndefined();

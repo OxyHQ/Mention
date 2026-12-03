@@ -171,7 +171,7 @@ const matchRules = z.strictObject({
 export const topicConfigSchema = z
   .strictObject({
     id: slug,
-    /** Both this and `TOPIC_CONTEXT_ENABLED` must be true for anything to be served. */
+    /** A topic is served only while this is true. */
     enabled: z.boolean().default(false),
     /** The language used when a reader's has no entry. */
     defaultLocale: localeTag.default('en'),

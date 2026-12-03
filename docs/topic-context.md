@@ -10,36 +10,35 @@ shown.
 Everything it says is configuration. No text, figure, source or link is written
 in code.
 
-## Turning it on
+## Turning it on and off
 
-Nothing is served unless **both** switches are on:
+A topic is served while its own `enabled` field is `true`, and only then:
 
-| Switch                  | Where                                                                                                                                                                                                                                                   | Default                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| `TOPIC_CONTEXT_ENABLED` | the repository variable of that name, rendered into the backend task by the deploy (`deploy-aws.yml`, `deploy-backend-config.yml`; a behaviour switch, see [AWS deployment](./AWS_DEPLOYMENT.md#behaviour-switches)). Locally: `packages/backend/.env`. | `false`. Leave the variable unset in production until a topic is approved. |
-| `enabled`               | the topic's own field in its JSON file                                                                                                                                                                                                                  | `false`                                                                    |
+| Where                              | Default |
+| ---------------------------------- | ------- |
+| the topic's field in its JSON file | `false` |
 
-With either off, `GET /topic-context` answers `{ "topics": [] }`, every stat
-endpoint answers 404, a stat's feed does not exist, and the app renders nothing.
-The master switch is read on every request, so setting the variable and
-redeploying the configuration (`deploy-backend-config.yml`) is enough, and
-deleting it and redeploying turns everything off again.
+There is no environment variable or repository variable. A topic that is not
+listed in `topics/index.ts`, or is listed with `"enabled": false`, answers
+`{ "topics": [] }` on `GET /topic-context`, every stat endpoint answers 404, a
+stat's feed does not exist, nothing is fetched for it and the app renders
+nothing.
 
-### Turning a topic on
+### Publishing a topic
 
 1. Review the topic file (below) with whoever owns the content.
 2. Put it at `packages/backend/src/services/topicContext/topics/<id>.json` with
    `"enabled": true`, import it in `topics/index.ts` and add it to the list
    passed to `parseTopicConfigs`. This is a normal reviewed pull request, so the
-   text, figures and links each have an author and a diff. A file anywhere else
-   (a draft under `docs/`) is never read by anything.
-3. Merge and deploy. The topic is still not served.
-4. Set the repository variable `TOPIC_CONTEXT_ENABLED` to `true` and run
-   **Deploy backend config**. The topic is served from that deploy, and the
+   text, figures, links and match words each have an author and a diff. A file
+   anywhere else is never read by anything.
+3. Merge and deploy. The topic is served from that deploy, and the scheduler
    leader starts asking for its live figures (below) as it starts.
 
-To turn it off: delete the variable (or set it to `false`) and redeploy the
-configuration, or set the topic's `enabled` back to `false` in a pull request.
+### Turning a topic off
+
+Set its `enabled` back to `false` in a pull request and deploy. The edge caches
+answers for up to two minutes.
 
 ## A topic file
 
@@ -50,7 +49,7 @@ reader.
 ```jsonc
 {
   "id": "example-topic", // lower case words joined by - or _; part of the URL
-  "enabled": false, // both this and TOPIC_CONTEXT_ENABLED must be true
+  "enabled": false, // a topic is served only while this is true
   "defaultLocale": "en", // used when the reader's language has no text
   "match": {
     "terms": { "en": ["example-term"], "es": ["término-ejemplo"] },
@@ -247,8 +246,8 @@ when it was fetched and a hash of the answer.
 - **The sync.** The scheduler leader asks the API when the job starts, if no API
   snapshot is stored or the last attempt is more than six hours old, and then at
   most every six hours (it looks every half hour). It runs only while
-  `TOPIC_CONTEXT_ENABLED` is on and an enabled published topic states the series,
-  so nothing is fetched while the feature is off. It stores a snapshot only when
+  an enabled published topic states the series, so nothing is fetched while no
+  topic does. It stores a snapshot only when
   the answer has the three counts as non-negative whole numbers and a calendar
   `last_update`. After the first one the notice says Tech for Palestine and the
   API's date.
@@ -301,7 +300,9 @@ The response types are in `packages/shared-types/src/topicContext.ts`.
 
 `packages/backend/src/services/topicContext/topics/palestine.json` is the first
 topic: the text, six stats, eight sources and three donation links supplied and
-verified by Legal. It is published and `enabled: true`, so only
-`TOPIC_CONTEXT_ENABLED` decides whether it is served. See
-[its notes](./topic-context/README.md) for what it contains, what is
-deliberately missing (match terms) and Legal's internal notes.
+verified by Legal. It is published and `enabled: true`, so it is served by the
+deploy that carries it. It matches searches, hashtag pages, trends and feeds that
+name Gaza, the Gaza Strip, Palestine, the West Bank or Rafah (in Spanish or
+English) or use #Gaza, #Palestina, #Palestine or #FreePalestine, and never a
+country, people or religion on its own. See [its notes](./topic-context/README.md)
+for what it contains and Legal's internal notes.

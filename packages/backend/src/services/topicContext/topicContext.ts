@@ -8,7 +8,6 @@
 
 import { createHash } from 'node:crypto';
 import type { TopicContext, TopicContextStatDetail } from '@mention/shared-types';
-import { config } from '../../config';
 import type { CasualtySnapshot } from '../../db/topicContext/casualtySnapshotRepository';
 import type { CasualtyFigure } from './casualtyFigures';
 import { casualtySnapshotReader } from './casualtySnapshotReader';
@@ -198,19 +197,16 @@ export interface SnapshotReader {
 export interface TopicContextOptions {
   topics: readonly TopicConfig[];
   snapshots: SnapshotReader;
-  /** The master switch; read on every call so it can change without a restart. */
-  enabled: () => boolean;
 }
 
-export function createTopicContext({ topics, snapshots, enabled }: TopicContextOptions) {
+export function createTopicContext({ topics, snapshots }: TopicContextOptions) {
   const matchers = new Map(topics.map((topic) => [topic.id, compileTopicMatcher(topic)]));
-  /** Both switches: the master one and the topic's own. Nothing is served unless both are on. */
-  const active = (): readonly TopicConfig[] =>
-    enabled() ? topics.filter((topic) => topic.enabled) : [];
+  /** A topic is served only while its own `enabled` is true. */
+  const enabledTopics = topics.filter((topic) => topic.enabled);
 
   /** One stat of an enabled topic: the screen behind a tap on it. */
   const findStat = (topicId: string, statId: string) => {
-    const topic = active().find((candidate) => candidate.id === topicId);
+    const topic = enabledTopics.find((candidate) => candidate.id === topicId);
     const stat = topic?.stats.find((candidate) => candidate.id === statId);
     return topic && stat ? { topic, stat } : null;
   };
@@ -218,7 +214,7 @@ export function createTopicContext({ topics, snapshots, enabled }: TopicContextO
   return {
     /** The enabled topics that apply to `input`, in `locale`. */
     async match(input: TopicMatchInput & { locale?: string }): Promise<TopicContext[]> {
-      const matching = active().filter((topic) => matchers.get(topic.id)?.(input));
+      const matching = enabledTopics.filter((topic) => matchers.get(topic.id)?.(input));
       const projected = await Promise.all(
         matching.map((topic) => projectTopic(topic, input.locale, snapshots)),
       );
@@ -241,5 +237,4 @@ export function createTopicContext({ topics, snapshots, enabled }: TopicContextO
 export const topicContext = createTopicContext({
   topics: publishedTopics,
   snapshots: casualtySnapshotReader,
-  enabled: () => config.topicContext.enabled,
 });

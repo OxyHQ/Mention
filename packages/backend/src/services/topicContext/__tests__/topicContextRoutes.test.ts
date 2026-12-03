@@ -17,9 +17,8 @@ function app(enabled: boolean) {
     '/topic-context',
     createTopicContextRouter({
       context: createTopicContext({
-        topics: [exampleTopic()],
+        topics: [exampleTopic({ enabled })],
         snapshots: snapshotsOf(null),
-        enabled: () => enabled,
       }),
       reports,
     }),
@@ -45,7 +44,7 @@ describe('GET /topic-context', () => {
     expect(response.body.topics).toHaveLength(1);
   });
 
-  it('returns nothing, successfully, while the flag is off', async () => {
+  it('returns nothing, successfully, while the topic is off', async () => {
     const response = await request(app(false)).get(
       '/topic-context?surface=search&query=example-term',
     );
@@ -86,7 +85,7 @@ describe('GET /topic-context/:topicId/stats/:statId', () => {
     expect(response.body.feedDescriptor).toBe('topicstat|example-topic|example-stat');
   });
 
-  it('is a 404 for an unknown stat, and for every stat while the flag is off', async () => {
+  it('is a 404 for an unknown stat, and for every stat while the topic is off', async () => {
     expect((await request(app(true)).get('/topic-context/example-topic/stats/nope')).status).toBe(
       404,
     );
@@ -104,7 +103,7 @@ describe('GET /topic-context/:topicId/stats/:statId/reports', () => {
     expect(response.body.reports).toHaveLength(1);
   });
 
-  it('is a 404 while the flag is off', async () => {
+  it('is a 404 while the topic is off', async () => {
     const response = await request(app(false)).get(
       '/topic-context/example-topic/stats/example-stat/reports',
     );

@@ -7,20 +7,20 @@ import {
 import { createTopicContext } from '../../../../services/topicContext/topicContext';
 import { createTopicStatDefinitionLoader } from '../topicStatDefinition';
 
-let enabled = true;
 const resolved: Record<string, { id: string }> = { 'example-source': { id: 'oxy-1' } };
 const requested: string[] = [];
-const load = createTopicStatDefinitionLoader({
-  context: createTopicContext({
-    topics: [exampleTopic()],
-    snapshots: snapshotsOf(null),
-    enabled: () => enabled,
-  }),
-  resolveProfile: async (handle) => {
-    requested.push(handle);
-    return resolved[handle] ?? null;
-  },
-});
+const loaderFor = (enabled: boolean) =>
+  createTopicStatDefinitionLoader({
+    context: createTopicContext({
+      topics: [exampleTopic({ enabled })],
+      snapshots: snapshotsOf(null),
+    }),
+    resolveProfile: async (handle) => {
+      requested.push(handle);
+      return resolved[handle] ?? null;
+    },
+  });
+const load = loaderFor(true);
 
 describe('the topic stat feed descriptor', () => {
   it('takes exactly a topic and a stat', () => {
@@ -57,9 +57,7 @@ describe('loadTopicStatDefinition', () => {
     expect(await load(undefined, 'example-stat')).toBeNull();
   });
 
-  it('is not a feed while the master switch is off', async () => {
-    enabled = false;
-    expect(await load('example-topic', 'example-stat')).toBeNull();
-    enabled = true;
+  it('is not a feed while the topic is off', async () => {
+    expect(await loaderFor(false)('example-topic', 'example-stat')).toBeNull();
   });
 });

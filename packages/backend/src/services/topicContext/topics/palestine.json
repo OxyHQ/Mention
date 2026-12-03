@@ -4,10 +4,10 @@
   "defaultLocale": "en",
   "match": {
     "terms": {
-      "en": [],
-      "es": []
+      "es": ["Gaza", "Franja de Gaza", "Palestina", "Cisjordania", "Rafah"],
+      "en": ["Gaza", "Gaza Strip", "Palestine", "West Bank", "Rafah"]
     },
-    "hashtags": [],
+    "hashtags": ["Gaza", "Palestina", "Palestine", "FreePalestine"],
     "surfaces": ["search", "hashtag", "trend", "feed"]
   },
   "content": {
@@ -519,7 +519,7 @@
     }
   ],
   "metadata": {
-    "status": "Approved by Nate on 2026-12-03 (Comisión Palestina). Served only while TOPIC_CONTEXT_ENABLED is on.",
+    "status": "Approved by Nate on 2026-12-03 (Comisión Palestina). Served as soon as the backend runs it: there is no master switch.",
     "generated": "2026-12-02",
     "preparedBy": "Legalus",
     "updateRule": "Actualizar solo desde la fuente primaria, con fecha; si no se puede verificar una cifra, quitar la ficha. Revisar cada semana (OCHA publica sitrep semanal y snapshot cada ~2 semanas).",

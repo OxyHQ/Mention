@@ -11,7 +11,7 @@ import { queryString } from '../utils/queryParams';
  * Topic context notices.
  *
  * PUBLIC ROUTES - No authentication required. Every answer is empty or 404 while
- * `TOPIC_CONTEXT_ENABLED` is off or the topic's own `enabled` is, and nothing
+ * the topic's `enabled` is off, and nothing
  * here reads or changes a post.
  *
  * Cached briefly at the edge: short enough that switching a topic off is seen

@@ -3,13 +3,13 @@
  *
  * ## When it asks
  *
- * Only while the feature is on and a published, enabled topic states figures of
- * the series: with `TOPIC_CONTEXT_ENABLED` off nothing leaves this process. It
+ * Only while a published, enabled topic states figures of the series: with no
+ * such topic nothing leaves this process. It
  * asks at most once every {@link CASUALTY_SYNC_INTERVAL_MS}, judged by the newest
  * stored API snapshot and by this process's own last attempt (so a failing API is
  * not asked again before then either). It asks at once when the job starts and
- * no API snapshot is stored yet, which is what makes enabling the flag show the
- * API's figures rather than the seed's for half an hour.
+ * no API snapshot is stored yet, which is what makes a topic that is switched on
+ * show the API's figures rather than the seed's for half an hour.
  *
  * ## What it stores
  *
@@ -25,7 +25,6 @@
  */
 
 import { createHash } from 'node:crypto';
-import { config } from '../../config';
 import {
   insertCasualtySnapshot,
   lastFetchedAt,
@@ -58,7 +57,6 @@ export interface CasualtySyncDeps {
 }
 
 const statesGazaFigures = () =>
-  config.topicContext.enabled &&
   publishedTopics.some((topic) => topic.enabled && topic.figures?.series === GAZA_SERIES);
 
 export function createCasualtySync({

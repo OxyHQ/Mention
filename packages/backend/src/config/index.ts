@@ -755,8 +755,6 @@ const environmentSchema = z
       httpOrigin.default('https://mcp.mention.earth'),
     ),
     MENTION_INSIGHTS_PLUS_REQUIRED: booleanFromEnv(false),
-    /** Master switch of topic context notices; a topic also needs its own `enabled`. */
-    TOPIC_CONTEXT_ENABLED: booleanFromEnv(false),
     MENTION_GOLD_REPUTATION_CHECK_ENABLED: booleanFromEnv(false),
     MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS: z.preprocess(
       emptyAsUndefined,
@@ -1362,9 +1360,6 @@ export const config = {
   deployment: readManagedDeployment(process.env),
   deploymentMcp: mcpDeploymentIdentity(process.env),
   goldReputationCheckEnabled: environment.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
-  topicContext: {
-    enabled: environment.TOPIC_CONTEXT_ENABLED,
-  },
   insights: {
     plusRequired: environment.MENTION_INSIGHTS_PLUS_REQUIRED,
     officialAccountIds: new Set(environment.MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS?.split(',')),

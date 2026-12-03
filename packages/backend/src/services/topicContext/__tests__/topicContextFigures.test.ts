@@ -6,7 +6,6 @@ const context = (snapshot: typeof exampleSnapshot | null) =>
   createTopicContext({
     topics: [exampleLiveTopic()],
     snapshots: snapshotsOf(snapshot),
-    enabled: () => true,
   });
 
 const search = { surface: 'search', query: 'example-term' } as const;

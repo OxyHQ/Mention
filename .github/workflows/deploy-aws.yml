@@ -412,7 +412,6 @@ jobs:
             QUEUE_ADMISSION_MODE
             MENTION_INSIGHTS_PLUS_REQUIRED
             MENTION_GOLD_REPUTATION_CHECK_ENABLED
-            TOPIC_CONTEXT_ENABLED
           SWITCH_ENV_FEDERATION_DISCOVERY_ADMISSION: ${{ vars.FEDERATION_DISCOVERY_ADMISSION }}
           SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF: ${{ vars.FEDERATION_FOLLOWED_POLL_BACKOFF }}
           SWITCH_ENV_FEDERATION_INBOUND_GATE: ${{ vars.FEDERATION_INBOUND_GATE }}
@@ -433,7 +432,6 @@ jobs:
           SWITCH_ENV_QUEUE_ADMISSION_MODE: ${{ vars.QUEUE_ADMISSION_MODE }}
           SWITCH_ENV_MENTION_INSIGHTS_PLUS_REQUIRED: ${{ vars.MENTION_INSIGHTS_PLUS_REQUIRED }}
           SWITCH_ENV_MENTION_GOLD_REPUTATION_CHECK_ENABLED: ${{ vars.MENTION_GOLD_REPUTATION_CHECK_ENABLED }}
-          SWITCH_ENV_TOPIC_CONTEXT_ENABLED: ${{ vars.TOPIC_CONTEXT_ENABLED }}
           # A standing absence assertion: every revision is derived from the
           # live one, so merely stopping the GitHub-to-SSM sync would otherwise
           # keep injecting this retired provider credential forever.

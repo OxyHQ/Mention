@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { config } from '../../../config';
 import { createTopicContext } from '../topicContext';
 import { publishedTopics } from '../topics';
 import type { TopicConfig } from '../topicSchema';
@@ -49,7 +48,6 @@ const served = (snapshot: typeof api) =>
   createTopicContext({
     topics: [searchable],
     snapshots: snapshotsOf(snapshot),
-    enabled: () => true,
   });
 
 async function everythingServed(snapshot: typeof api, locale: string) {
@@ -62,23 +60,69 @@ async function everythingServed(snapshot: typeof api, locale: string) {
 }
 
 describe('the published Palestine topic', () => {
-  it('is published and enabled, so only TOPIC_CONTEXT_ENABLED decides whether it is served', () => {
+  it('is published and on', () => {
     expect(palestine.enabled).toBe(true);
-    expect(config.topicContext.enabled).toBe(false);
   });
 
-  it('matches nothing until Legal supplies match terms and hashtags', async () => {
-    expect(palestine.match.hashtags).toEqual([]);
-    expect(Object.values(palestine.match.terms).flat()).toEqual([]);
-    const context = createTopicContext({
-      topics: [palestine],
-      snapshots: snapshotsOf(api),
-      enabled: () => true,
-    });
-    for (const query of ['gaza', 'palestine', 'example-term']) {
+  it('matches the places it is about, in either language, and its hashtags', async () => {
+    const context = createTopicContext({ topics: [palestine], snapshots: snapshotsOf(api) });
+    for (const query of [
+      'Gaza',
+      'noticias de la Franja de Gaza',
+      'GAZA STRIP',
+      'Palestina',
+      'palestine',
+      'Cisjordania',
+      'West Bank',
+      'Rafah',
+    ]) {
+      expect(await context.match({ surface: 'search', query })).toHaveLength(1);
+    }
+    for (const hashtag of ['Gaza', '#Palestina', '#Palestine', '#FreePalestine']) {
+      expect(await context.match({ surface: 'hashtag', hashtag })).toHaveLength(1);
+    }
+    expect(await context.match({ surface: 'search', query: 'ver #FreePalestine' })).toHaveLength(1);
+  });
+
+  it('never matches a country, a people or a religion on its own', async () => {
+    const context = createTopicContext({ topics: [palestine], snapshots: snapshotsOf(api) });
+    for (const query of [
+      'Israel',
+      'israelí',
+      'Israeli',
+      'judío',
+      'judio',
+      'judíos',
+      'Jewish',
+      'Jews',
+      'jew',
+      'hebreo',
+      'Hebrew',
+      'sionista',
+      'Zionist',
+      'árabe',
+      'Arab',
+      'musulmán',
+      'Muslim',
+      'cristiano',
+      'Christian',
+      'Palestinian',
+      'Hamas',
+      'noticias de hoy',
+    ]) {
       expect(await context.match({ surface: 'search', query })).toEqual([]);
     }
-    expect(await context.match({ surface: 'hashtag', hashtag: 'gaza' })).toEqual([]);
+    for (const hashtag of ['Israel', 'Jewish', 'Muslim', 'IsraelGaza', 'Gazas']) {
+      expect(await context.match({ surface: 'hashtag', hashtag })).toEqual([]);
+    }
+  });
+
+  it('lists no term or hashtag that names an identity', () => {
+    const identity =
+      /israel|isra[eé]l[ií]|jud[ií]|jew|hebr|s[ií]onis|zionis|[aá]rab|musulm|muslim|islam|crist|christ|catol|cathol|hind[uú]|budis|buddh|ateo|atheis/i;
+    const listed = [...Object.values(palestine.match.terms).flat(), ...palestine.match.hashtags];
+    expect(listed.length).toBeGreaterThan(0);
+    for (const entry of listed) expect(entry).not.toMatch(identity);
   });
 
   it('states the live figures of the latest snapshot, in both languages', async () => {

@@ -2,11 +2,10 @@
 
 `packages/backend/src/services/topicContext/topics/palestine.json` is the first
 topic context notice. It is published (listed in `topics/index.ts`) and has
-`"enabled": true`, so the only thing between it and readers is the repository
-variable `TOPIC_CONTEXT_ENABLED`, which stays unset until Nate says it is live
-(after the website terms clause A4.3 is). Tests check that it validates, that
-nothing it serves carries a committed casualty number, and that its bridges stay
-disabled.
+`"enabled": true`, so the deploy that carries it serves it; there is no master
+switch. Tests check that it validates, what it matches and what it never does,
+that nothing it serves carries a committed casualty number, and that its bridges
+stay disabled.
 
 Content was prepared and verified by Legal (Legalus, 2 Dec 2026) and approved
 by Nate (Comisión Palestina, 3 Dec 2026). The paragraph of each language is the
@@ -45,20 +44,17 @@ schema does not model are kept in each `metadata` for audit.
   not the transparency page) and Acción contra el Hambre. No UNICEF or UNRWA
   links. The button labels ("Donar a …", "Donate to …") were written from the
   organisation names and need Legal's confirmation.
-- **No match terms or hashtags.** `match.terms` and `match.hashtags` are empty,
-  so the topic matches nothing until Legal supplies the keywords and hashtags per
-  language. No topic-level `asOf` is set either: the text carries its own dates.
+- **Match words**, approved by Nate on 3 Dec 2026. Terms: Gaza, Franja de Gaza,
+  Palestina, Cisjordania, Rafah (Spanish); Gaza, Gaza Strip, Palestine, West Bank,
+  Rafah (English). Hashtags: #Gaza, #Palestina, #Palestine, #FreePalestine. They
+  are whole-term and case- and accent-insensitive, and never include Israel, a
+  people, a religion or any other identity word; a test holds that. No
+  topic-level `asOf` is set: the text carries its own dates.
 
-## Turning it on
+## Turning it off
 
-1. Legal supplies `match.terms` (per language) and `match.hashtags`, in a
-   reviewed pull request that edits `palestine.json`.
-2. When Nate confirms it is live: set the repository variable
-   `TOPIC_CONTEXT_ENABLED` to `true` and run **Deploy backend config**. The
-   leader fetches the API's figures as it starts.
-
-To turn it off: delete the variable (or set `false`) and redeploy the
-configuration. See [Topic context notices](../topic-context.md).
+Set `"enabled": false` in `palestine.json` in a pull request and deploy. See
+[Topic context notices](../topic-context.md).
 
 ## Legal's internal notes (not shown to readers)
 

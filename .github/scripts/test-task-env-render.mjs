@@ -46,7 +46,6 @@ const SWITCH_SAMPLES = {
   QUALITY_ACCOUNT_REVIEW: 'false',
   MENTION_INSIGHTS_PLUS_REQUIRED: 'true',
   MENTION_GOLD_REPUTATION_CHECK_ENABLED: 'true',
-  TOPIC_CONTEXT_ENABLED: 'true',
 };
 
 const AWS_STUB = `#!/usr/bin/env bash
@@ -215,11 +214,6 @@ for (const workflow of ['deploy-aws.yml', 'deploy-backend-config.yml']) {
       values.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
       vars.MENTION_GOLD_REPUTATION_CHECK_ENABLED ?? 'false',
       `${context}: Gold reputation checks must default to false`,
-    );
-    assert.equal(
-      values.TOPIC_CONTEXT_ENABLED,
-      vars.TOPIC_CONTEXT_ENABLED ?? 'false',
-      `${context}: topic context notices must default to false`,
     );
     for (const name of optional) {
       assert.equal(values[name], vars[name], `${context}: ${name}`);
