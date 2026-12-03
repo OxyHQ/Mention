@@ -16,7 +16,7 @@ import { watchVideo } from './watchVideo';
 import { videoCardText, videoPublicationDate, videoViewCount } from './videoMetadata';
 import { isPostWarned } from '@/utils/postWarning';
 import { toElement } from '@oxy.so/bloom-language/core';
-import { VideoPreviewGrid } from './VideoPreviewGrid';
+import { VideoPreviewGrid } from './VideoPreviewGrid.bloom';
 import { useActiveVideo } from './videoContextRailState';
 
 const CLIP_SUGGESTION_DELAY_MS = 300;
@@ -145,7 +145,7 @@ export function VideoRecommendations({
         )
       ) : null}
       {columns ? (
-        <VideoPreviewGrid cards={cards} columns={columns} />
+        toElement(VideoPreviewGrid({ cards, columns }))
       ) : (
         <View className="gap-1">{cards}</View>
       )}

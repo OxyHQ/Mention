@@ -960,7 +960,6 @@
     "components/shell/bottomBarRoutes.ts": [12,12,3,7],
     "components/shell/panelSurface.ts": [8,6,4,7],
     "components/suggestions/SuggestedUserCard.bloom": [7,10,0,7],
-    "components/suggestions/SuggestedUsers.tsx": [47,35,9,41],
     "components/topic/TopicWidgets.tsx": [37,24,16,31],
     "components/trending/TrendItemRow.tsx": [31,91,6,31],
     "components/trending/trendBadge.ts": [21,19,1,18],

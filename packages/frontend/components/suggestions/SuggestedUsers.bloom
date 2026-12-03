@@ -1,0 +1,117 @@
+import { useRecommendations } from "@/hooks/useRecommendations"
+import { actorWriter } from "@/lib/actorCache"
+import { type ProfileData } from "@/lib/recommendations"
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { enrichMissingAvatars } from "@/utils/userEnrichment"
+import { createTokenStyles } from "@oxy.so/bloom/theme"
+import { Text } from "@oxy.so/bloom/typography"
+import { logger } from "@oxy.so/core/logger"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { useQuery } from "@tanstack/react-query"
+
+private let useTextStyles = createTokenStyles {
+  ({ heading: { fontSize: 15, fontWeight: "700", paddingHorizontal: 16, marginBottom: 4 } })
+}
+
+private let DEFAULT_MAX_CARDS = 10
+
+/// Similar-profiles stay fresh for 5 minutes (mirrors the recommendations cache).
+private let SIMILAR_PROFILES_STALE_TIME_MS = 5 * 60000
+
+public struct SuggestedUsers: View {
+  var visible: Bool? = none
+  var sourceUserId: String? = none
+  var title: String? = none
+  var maxCards: Float = DEFAULT_MAX_CARDS
+  var hideDismiss: Bool? = none
+  let visibleOrDefault = visible ?? true
+  let textStyles = useTextStyles()
+  let { oxyServices, user } = useAuth()
+
+  @State private var dismissedIds: Set<String> = Set()
+
+  let hasSource = (sourceUserId != none && !sourceUserId.isEmpty)
+
+  // Similarity path: when a `sourceUserId` is given, suggest profiles similar to
+  // it. Keyed on the source + viewer so it stays deduped/cached and reloads when
+  // the session lands. Falls back to shared recommendations on error (below).
+  let similarQuery = useQuery(
+    queryKey: viewerQueryKeys.similarProfiles(user?.id, sourceUserId),
+    queryFn: { _ in
+      let src = sourceUserId
+      if src == none || src.isEmpty { return [] }
+
+      // `getSimilarProfiles` returns the SDK `User` shape (optional id); narrow
+      // through `unknown` to the looser `ProfileData`, the same erasure the
+      // recommendations path produces.
+      let actors = actorWriter()
+      let similar: JSONValue = try await oxyServices.users.similar(src)
+      let list: [ProfileData] = similar is [Foreign] ? similar : []
+      if list.count > 0 {
+        actors.cacheActors(list)
+        task {
+          try await enrichMissingAvatars(
+            list.prefix(Int(maxCards)),
+            { ids in oxyServices.users.getMany(ids) },
+          )
+        }
+      }
+      return list
+    },
+    enabled: visibleOrDefault && hasSource,
+    staleTime: SIMILAR_PROFILES_STALE_TIME_MS,
+  )
+
+  // Shared recommendations: the default source (no `sourceUserId`) AND the
+  // fallback when the similarity lookup errors. Disabled otherwise so a
+  // successful similarity result doesn't trigger an extra recommendations fetch.
+  let { recommendations } = useRecommendations(
+    enabled: visibleOrDefault && (!hasSource || similarQuery.isError),
+  )
+
+  let sourceUsers: [ProfileData] = (hasSource && !similarQuery.isError ? (similarQuery.data ??
+    []) : recommendations)
+
+  func handleDismiss(_ userId: String) {
+    var next = dismissedIds
+    next = next.inserting(userId)
+    dismissedIds = next
+  }
+
+  let displayedUsers = {
+    var result: [SuggestedUserData] = []
+    for candidate in sourceUsers {
+      if Double(result.count) >= maxCards { break }
+      if !dismissedIds.contains(candidate.id) {
+        if !(sourceUserId != none && !sourceUserId.isEmpty && candidate.id == sourceUserId) {
+          result = [..result, candidate]
+        }
+      }
+    }
+    result
+  }()
+
+  var body: some View {
+    Group {
+      if !(!visibleOrDefault || displayedUsers.count == 0) {
+        VStack {
+          Text(style: textStyles.heading) { title || String(localized: "suggestions.title") }
+          for suggested in displayedUsers {
+            SuggestedUserCard(user: suggested, onDismiss: handleDismiss, hideDismiss: hideDismiss)
+            .id(suggested.id)
+          }
+        }
+        .padding(.top, .md)
+      }
+    }
+    .task(id: similarQuery.isError) {
+      if similarQuery.error != none {
+        logger
+        .warn(
+          "SuggestedUsers: getSimilarProfiles failed, falling back to recommendations",
+          error: similarQuery.error,
+        )
+      }
+    }
+  }
+}
