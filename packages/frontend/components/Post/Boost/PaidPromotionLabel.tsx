@@ -6,7 +6,8 @@ import { Text } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import type { PaidPromotion } from '@mention/shared-types/post';
 import { OXY_BOOST_TERMS_URL } from '@/constants/mentionLegal';
-import { Link, useRouter } from '@/lib/navigation/router';
+import { requestSettings } from '@/components/settings/settingsRoutes';
+import { Link } from '@/lib/navigation/router';
 import { presentSheet } from '@/utils/sheet';
 import { POST_CONTEXT_ROW_HEIGHT } from '../postContextRowLayout';
 
@@ -28,7 +29,6 @@ export function PaidPromotionLabel({
   placement?: 'context' | 'panel' | 'video';
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
   const tokens = useColorTokens();
   const onImage = placement === 'video';
   const label = `${t('promotion.promoted')} · ${t('promotion.whyTitle')}`;
@@ -42,7 +42,7 @@ export function PaidPromotionLabel({
           promotion={promotion}
           onOpenPrivacy={() => {
             surface.dismiss();
-            router.push('/settings/privacy');
+            requestSettings('/settings/privacy');
           }}
         />
       ),
