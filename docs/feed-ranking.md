@@ -642,7 +642,7 @@ The sample is at most half a page, uses the ranking affinity threshold, and
 matches hashtags, classification slugs and registered topic references. The
 chronological source supplies the regular pool and keeps its continuation.
 The topic source runs once per stored ranked session, with a 750 ms statement
-budget. A timeout leaves the regular pool available.
+budget. A failure or timeout in the topic source leaves the regular pool available.
 
 MCP feed tools accept an optional explicit `lang` tag. Their delegated Oxy client
 does not expose the owner-profile language read: without a warm viewer-language

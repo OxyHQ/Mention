@@ -48,6 +48,7 @@ import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
 import { logger } from '../../../../utils/logger';
 import { buildPreferredTopicWeights } from '../../../../services/feed/ranking/signalContext';
 import { ScoreCursor, chronoOrderBy, type ScoreCursorData } from '../../CursorBuilder';
+import { recordFeedSourceFailed } from '../../feedMetrics';
 import { discoverySafeSql, filterDiscoverable } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
 import {
@@ -314,7 +315,19 @@ async function selectWatchCandidates(
 
   // The media-index window bounds matching independently of topic prevalence.
   // Zero-overlap videos remain eligible to fill a shelf with few matches.
-  const where = and(boundedVideoConditions(context), excludedVideoAuthors(ctx));
+  const where = and(
+    newestVideoWindowSql(context),
+    FeedQueryBuilder.videoPostConditions(),
+    discoveryGuardsSql(context),
+    authorNotInSql([
+      ...new Set([
+        ...(ctx.excludedAuthorIds ?? []),
+        ...(ctx.userBehavior?.hiddenAuthors ?? []),
+        ...(ctx.userBehavior?.mutedAuthors ?? []),
+        ...(ctx.userBehavior?.blockedAuthors ?? []),
+      ]),
+    ]),
+  );
   const scan = (relevance?: SQL<number>) => {
     const watchRelatedness = (relevance ?? sql<null>`null`).as('watch_relatedness');
     return withStatementTimeout(relevance ? WATCH_RELATED_SCAN_MS : WATCH_RECENT_SCAN_MS, (tx) =>
@@ -379,29 +392,29 @@ export const videoAffinitySource: SourceModule = {
 
     const names = strongestVideoAffinities(topicWeights.byName);
     const ids = strongestVideoAffinities(topicWeights.byId);
-    const db = getDb();
-    const referenceMatch = exists(
-      db
-        .select({ postId: postClassificationTopicRefs.postId })
-        .from(postClassificationTopicRefs)
-        .where(
-          and(
-            eq(postClassificationTopicRefs.postId, posts.id),
-            or(
-              names.length ? inArray(postClassificationTopicRefs.name, names) : undefined,
-              ids.length ? inArray(postClassificationTopicRefs.topicId, ids) : undefined,
+    try {
+      const db = getDb();
+      const referenceMatch = exists(
+        db
+          .select({ postId: postClassificationTopicRefs.postId })
+          .from(postClassificationTopicRefs)
+          .where(
+            and(
+              eq(postClassificationTopicRefs.postId, posts.id),
+              or(
+                names.length ? inArray(postClassificationTopicRefs.name, names) : undefined,
+                ids.length ? inArray(postClassificationTopicRefs.topicId, ids) : undefined,
+              ),
             ),
           ),
-        ),
-    );
-    const interestMatch = names.length
-      ? or(
-          referenceMatch,
-          arrayOverlaps(posts.classificationTopics, names),
-          arrayOverlaps(posts.hashtags, names),
-        )
-      : referenceMatch;
-    try {
+      );
+      const interestMatch = names.length
+        ? or(
+            referenceMatch,
+            arrayOverlaps(posts.classificationTopics, names),
+            arrayOverlaps(posts.hashtags, names),
+          )
+        : referenceMatch;
       const rows = await withStatementTimeout(VIDEO_AFFINITY_STATEMENT_BUDGET_MS, (tx) =>
         tx
           .select()
@@ -410,10 +423,14 @@ export const videoAffinitySource: SourceModule = {
           .orderBy(...chronoOrderBy())
           .limit(sampleSize),
       );
-      return assemblePostRecords(rows, db);
+      return await assemblePostRecords(rows, db);
     } catch (error) {
-      if (!isStatementTimeout(error)) throw error;
-      logger.warn('[videos] topic affinity scan ran out of budget; using the chronological pool');
+      // The affinity pool is supplemental, including on the stateless path
+      // where a rejected source would otherwise fail the entire page.
+      recordFeedSourceFailed('videos', 'videoAffinity');
+      logger.warn('[videos] topic affinity retrieval failed; using the chronological pool', {
+        timedOut: isStatementTimeout(error),
+      });
       return [];
     }
   },

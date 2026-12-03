@@ -15,6 +15,7 @@ import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 
 const budget = vi.hoisted(() => ({
   exhausted: false,
+  failure: null as 'statement' | 'assembly' | null,
   runs: 0,
   timedOutBudgets: new Set<number>(),
 }));
@@ -26,12 +27,24 @@ vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
     withStatementTimeout: vi.fn(
       async (ms: number, work: Parameters<typeof actual.withStatementTimeout>[1]) => {
         budget.runs += 1;
+        if (budget.failure === 'statement') throw new Error('affinity statement failed');
         // What Postgres raises when `statement_timeout` cancels the statement.
         if (budget.exhausted || budget.timedOutBudgets.has(ms))
           throw Object.assign(new Error('canceled'), { code: '57014' });
         return actual.withStatementTimeout(ms, work);
       },
     ),
+  };
+});
+
+vi.mock('../../db/posts/postRepository', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../db/posts/postRepository')>();
+  return {
+    ...actual,
+    assemblePostRecords: async (...args: Parameters<typeof actual.assemblePostRecords>) => {
+      if (budget.failure === 'assembly') throw new Error('affinity record assembly failed');
+      return actual.assemblePostRecords(...args);
+    },
   };
 });
 
@@ -50,6 +63,7 @@ import {
 } from '../../mtn/feed/engine/sources/videoLanguageWindow';
 import { ScoreCursor } from '../../mtn/feed/CursorBuilder';
 import type { FeedEngineContext } from '../../mtn/feed/engine/types';
+import { metrics } from '../../utils/metrics';
 
 const OWNER = 'videos-language-window-owner';
 const created: string[] = [];
@@ -121,6 +135,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   budget.exhausted = false;
+  budget.failure = null;
   budget.runs = 0;
   budget.timedOutBudgets.clear();
   forgetSlowVideoScans();
@@ -325,6 +340,21 @@ describe('Videos and Clips topic candidates', () => {
     await expect(videoAffinitySource.gather(preferred, {}, 10)).resolves.toEqual([]);
     expect(budget.runs).toBe(1);
   });
+
+  it.each(['statement', 'assembly'] as const)(
+    'keeps the chronological source available when affinity %s fails',
+    async (failure) => {
+      const post = await seed('es', 1, 0, { topics: [topic] });
+      const labels = { descriptor: 'videos', source: 'videoAffinity' };
+      const previousFailures = metrics.getCounter('feed_source_failed_total', labels);
+      budget.failure = failure;
+      await expect(videoAffinitySource.gather(preferred, {}, 10)).resolves.toEqual([]);
+      expect(metrics.getCounter('feed_source_failed_total', labels)).toBe(previousFailures + 1);
+
+      budget.failure = null;
+      expect(mine(await videosSource.gather(preferred, {}, 1))).toEqual([post]);
+    },
+  );
 });
 
 describe('Watch contextual video candidates', () => {
