@@ -50,17 +50,27 @@ function handleColor(element: Parameters<typeof TestRenderer.create>[0]): unknow
   });
   mounted.push(tree);
   const handle = tree.root.findAll(
-    (n) => n.type === 'Text' && n.children.some((c) => typeof c === 'string' && c.includes('@')),
+    (n) =>
+      (n.type as unknown) === 'Text' &&
+      n.children.some((c) => typeof c === 'string' && c.includes('@')),
   );
   return handle[0]?.props.style?.color;
 }
+
+type Who = { id: string; name: string; handle: string; isFederated?: boolean; isChannel?: boolean };
 
 const remote = { id: 'u1', name: 'Fed Person', handle: 'fed@remote.example', isFederated: true };
 const channel = { id: 'u2', name: 'News Desk', handle: 'news', isChannel: true };
 const local = { id: 'u3', name: 'Local Person', handle: 'local' };
 
 describe('FeedIsland NameLine', () => {
-  const line = (author: object) => toElement(NameLine({ author, time: '5m' }));
+  const line = (a: Who) =>
+    toElement(
+      NameLine({
+        author: { trustLevel: 0, isFederated: false, isChannel: false, ...a },
+        time: '5m',
+      }),
+    );
 
   test.each([
     ['a remote account', remote, 'RiFediverseLine'],
@@ -85,7 +95,9 @@ describe('FeedIsland NameLine', () => {
 });
 
 describe('MentionPost PostNameLine', () => {
-  const author = (a: { id: string; name: string; handle: string }) => ({
+  const author = (a: Who) => ({
+    isFederated: false,
+    isChannel: false,
     ...a,
     user: { id: a.id, username: a.handle },
   });
