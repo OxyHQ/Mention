@@ -24,7 +24,13 @@ const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
   encoding: 'utf8',
 })
   .split('\n')
-  .filter((file) => file.endsWith('.bloom') && !file.includes('node_modules'));
+  // The manifests (`Package.bloom`, each module's `Module.bloom`) are not module sources.
+  .filter(
+    (file) =>
+      file.endsWith('.bloom') &&
+      !file.includes('node_modules') &&
+      !/(^|\/)(Package|Module)\.bloom$/.test(file),
+  );
 
 function compiled(file: string, platform: string): string {
   const { createTransformer } = require('@oxy.so/bloom-language-compiler/jest');
