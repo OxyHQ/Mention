@@ -2593,10 +2593,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention : un réseau social connecté au Fediverse",
-    "defaultDescription": "Mention est un réseau social pour iOS, Android et le web. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse.",
+    "defaultDescription": "Mention est un réseau social sur le web, avec des applications mobiles bientôt disponibles. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse.",
     "home": {
       "title": "Mention : un réseau social connecté au Fediverse",
-      "description": "Mention est un réseau social pour iOS, Android et le web. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse."
+      "description": "Mention est un réseau social sur le web, avec des applications mobiles bientôt disponibles. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse."
     },
     "explore": {
       "title": "Explorer - Mention",

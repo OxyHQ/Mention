@@ -79,7 +79,7 @@ export function mapHomepageOg(): OgData {
   return {
     // The English of the app's `seo.home.*`, which replaces these once it loads.
     title: `${name}: a social network connected to the Fediverse`,
-    description: `${name} is a social network for iOS, Android and the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.`,
+    description: `${name} is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.`,
     url: `${WEB_ORIGIN}/`,
     type: 'website',
     robots: 'index,follow',

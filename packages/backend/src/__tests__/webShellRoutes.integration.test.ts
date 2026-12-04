@@ -297,7 +297,7 @@ describe('webShell routes (integration)', () => {
     expect(home.headers['cache-control']).toBe('no-cache');
     expect(home.text).toContain(`rel="canonical" href="${config.web.origin}/"`);
     expect(home.text).toContain('og-image.jpg');
-    expect(home.text).toContain('"@type":"MobileApplication"');
+    expect(home.text).toContain('"@type":"WebApplication"');
     // What the page says, for a reader without JavaScript.
     expect(home.text).toContain(
       '<noscript><h1 class="mp-title">Mention: a social network connected to the Fediverse</h1>',

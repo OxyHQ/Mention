@@ -2,7 +2,7 @@ import type { AccountKind } from '@oxy.so/contracts';
 
 /**
  * The site's own structured data: who publishes it, what it is called, and the
- * app it is on every platform.
+ * web app it is. The mobile apps are in no store yet, so none is declared.
  *
  * Google reads `WebSite.name` (and `alternateName`) for the site name it shows
  * above every result, and `Organization.logo` for the logo beside it. It is the
@@ -65,9 +65,10 @@ export function siteStructuredData({
         },
       },
       {
-        '@type': 'MobileApplication',
+        '@type': 'WebApplication',
         name,
-        operatingSystem: 'iOS, Android, Web',
+        url,
+        operatingSystem: 'Web',
         applicationCategory: 'SocialNetworkingApplication',
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         publisher: { '@id': organizationId },

@@ -2593,10 +2593,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: uma rede social ligada ao Fediverse",
-    "defaultDescription": "O Mention é uma rede social para iOS, Android e a web. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse.",
+    "defaultDescription": "O Mention é uma rede social na web, com apps móveis muito em breve. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse.",
     "home": {
       "title": "Mention: uma rede social ligada ao Fediverse",
-      "description": "O Mention é uma rede social para iOS, Android e a web. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse."
+      "description": "O Mention é uma rede social na web, com apps móveis muito em breve. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse."
     },
     "explore": {
       "title": "Explorar - Mention",

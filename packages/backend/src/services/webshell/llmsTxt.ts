@@ -1,6 +1,6 @@
 /** `/llms.txt` (llmstxt.org): what Mention is, for a model reading the site. */
 export const LLMS_TXT = `# Mention
-> Mention is a social network for iOS, Android and the web, connected to the Fediverse over ActivityPub. Built by Oxy.
+> Mention is a social network on the web, with mobile apps coming soon, connected to the Fediverse over ActivityPub. Built by Oxy.
 ## Key pages
 - [Home](https://mention.org/)
 - [Explore](https://mention.org/explore)

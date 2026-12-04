@@ -13,11 +13,6 @@ import {
 } from './prerender';
 import { escapeHtml } from './webShellRenderer';
 
-/** Where the app is downloaded. iOS has no public listing to link yet. */
-const APP_DOWNLOADS = [
-  { href: 'https://github.com/OxyHQ/Mention/releases', label: 'Download Mention for Android' },
-] as const;
-
 /** The homepage, as its first frame and its `<noscript>` both say it. */
 export function homeContent(page: {
   title: string;
@@ -28,8 +23,7 @@ export function homeContent(page: {
     `<h1 class="mp-title">${escapeHtml(page.title)}</h1>` +
     `<p class="mp-lead">${escapeHtml(page.description)}</p>` +
     renderLinkList([{ href: '/explore', label: 'Explore posts and people' }], 'Start here') +
-    renderLinkList(hashtagLinks(page.hashtags), 'Popular hashtags') +
-    renderLinkList(APP_DOWNLOADS, 'Get the app')
+    renderLinkList(hashtagLinks(page.hashtags), 'Popular hashtags')
   );
 }
 

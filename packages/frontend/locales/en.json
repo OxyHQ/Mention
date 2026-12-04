@@ -2567,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: a social network connected to the Fediverse",
-    "defaultDescription": "Mention is a social network for iOS, Android and the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
+    "defaultDescription": "Mention is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
     "home": {
       "title": "Mention: a social network connected to the Fediverse",
-      "description": "Mention is a social network for iOS, Android and the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse."
+      "description": "Mention is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse."
     },
     "explore": {
       "title": "Explore - Mention",
