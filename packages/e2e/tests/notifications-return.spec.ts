@@ -10,6 +10,21 @@ import {
   user,
 } from '../notificationFixture';
 
+test('a legacy inbox link opens Activity with its selected filter', async ({
+  context,
+  page,
+  candidate,
+}) => {
+  await installNotificationFixture(context);
+  await page.goto('/notifications?filter=likes');
+  await expect(page).toHaveURL(`${APP_ORIGIN}/activity?filter=likes`);
+  await expect(page.getByRole('tab', { name: 'Likes', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
 for (const systemActor of ['populated', 'unpopulated'] as const) {
   test(`a ${systemActor} system actor renders without an Oxy lookup`, async ({
     context,
@@ -30,7 +45,7 @@ for (const systemActor of ['populated', 'unpopulated'] as const) {
       }
     });
 
-    await page.goto('/notifications');
+    await page.goto('/activity');
     await expect(page.getByText('Welcome to Mention! 👋', { exact: true })).toBeVisible();
     await realActorRead;
     await expect(page.getByText('Real notification actor', { exact: true }).first()).toBeVisible();
@@ -50,13 +65,13 @@ for (const systemActor of ['populated', 'unpopulated'] as const) {
 }
 
 for (const back of ['app', 'browser'] as const) {
-  test(`Notifications returns to its inbox after ${back} Back from a post`, async ({
+  test(`Activity returns to its inbox after ${back} Back from a post`, async ({
     context,
     page,
     candidate,
   }) => {
     await installNotificationFixture(context);
-    await page.goto('/notifications');
+    await page.goto('/activity');
     await expect(page.getByText(`${postText} 0`, { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: 'Likes', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Likes', exact: true })).toHaveAttribute(
@@ -71,7 +86,7 @@ for (const back of ['app', 'browser'] as const) {
     await expect(page.getByText(selectedText, { exact: true })).toBeVisible();
     if (back === 'browser') await page.goBack();
     else await page.getByRole('button', { name: 'Back', exact: true }).first().click();
-    await expect(page).toHaveURL(`${APP_ORIGIN}/notifications?filter=likes`);
+    await expect(page).toHaveURL(`${APP_ORIGIN}/activity?filter=likes`);
     await expect(page.getByRole('tab', { name: 'Likes', exact: true })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -134,7 +149,7 @@ test('a failed notification read is refreshed and can be retried', async ({
     readAttempts += 1;
     return route.fulfill({ headers, status: readAttempts === 1 ? 500 : 200, json: {} });
   });
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const welcome = page.getByText('Welcome to Mention! 👋', { exact: true });
   await expect(welcome).toBeVisible();
   const refreshed = page.waitForResponse(

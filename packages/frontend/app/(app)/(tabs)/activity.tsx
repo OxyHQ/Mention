@@ -753,7 +753,7 @@ const NotificationsScreen: React.FC = () => {
             borderBottomColor: theme.colors.border,
             gap: 12,
           }}
-          onPress={() => router.push('/notifications/pokes')}
+          onPress={() => router.push('/activity/pokes')}
           activeOpacity={0.7}
         >
           <View
@@ -828,7 +828,7 @@ const NotificationsScreen: React.FC = () => {
                     tone="neutral"
                     iconOnly
                     icon={<RiLockLine width={20} height={20} fill={theme.colors.text} />}
-                    onPress={() => router.push('/notifications/private-mentions')}
+                    onPress={() => router.push('/activity/private-mentions')}
                     accessibilityLabel={t('privateMentions.title', {
                       defaultValue: 'Private mentions',
                     })}

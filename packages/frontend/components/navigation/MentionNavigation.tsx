@@ -98,8 +98,8 @@ export function useMentionDestinations(): AppDestination[] {
       },
       { name: 'watch', href: '/watch', label: t('sidebar.watch'), icon: RiFilmLine },
       {
-        name: 'notifications',
-        href: '/notifications',
+        name: 'activity',
+        href: '/activity',
         bar: true,
         preload: true,
         label: t('sidebar.notifications'),

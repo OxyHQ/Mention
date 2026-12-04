@@ -1,6 +1,6 @@
 import { TabPagerLayout } from "@oxy.so/bloom/tab-pager/expo-router"
 
-/// The five root pages — camera, Home, Videos, the composer, Notifications and
+/// The root pages — camera, Home, Videos, the composer, Activity and
 /// the profile — as Bloom's tab pager: swiped between on native, routed in place
 /// on web. The pages themselves are declared in `MentionTabPager`.
 public struct TabsLayout: Layout {

@@ -81,7 +81,7 @@ components/suggestions/SuggestedUserCard.bloom
 components/widgets/BaseWidget.bloom
 
 # Batch 4 (compiler 1.18.0): migrated from main's TS (JS codemod 0.9.0, then `bloom migrate` at the corpus's g38 stack).
-app/(app)/notifications/private-mentions.bloom
+app/(app)/activity/private-mentions.bloom
 components/AccountInfoScreen.bloom
 components/common/ActionMenu.bloom
 components/common/EmptyState.bloom

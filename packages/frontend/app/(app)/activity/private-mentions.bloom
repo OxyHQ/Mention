@@ -9,7 +9,7 @@ private let ROW_HEIGHT = 72
 
 private let conversationKey = { item: PrivateMentionConversation in item.rootId }
 
-/// `/notifications/private-mentions` — the viewer's private-mention
+/// `/activity/private-mentions` — the viewer's private-mention
 /// conversations, newest activity first. Each row opens the conversation's
 /// thread (`/p/:rootId`), which only its participants can read.
 public struct PrivateMentionsScreen: Screen {

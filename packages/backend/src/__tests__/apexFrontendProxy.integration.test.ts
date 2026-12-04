@@ -207,6 +207,16 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(explore.headers['x-robots-tag']).toBeUndefined();
   });
 
+  it('serves the Activity page from the shell with noindex', async () => {
+    stubCdn();
+    const res = await request(makeApp())
+      .get('/activity?filter=likes')
+      .set('X-Forwarded-Host', APEX);
+    expect(res.status).toBe(200);
+    expect(res.headers['x-robots-tag']).toBe('noindex');
+    expect(res.text).toContain('id="root"');
+  });
+
   it('forces immutable caching for content-hashed Expo assets', async () => {
     stubCdn({
       contentType: 'application/javascript',
