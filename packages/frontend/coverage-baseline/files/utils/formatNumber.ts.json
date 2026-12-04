@@ -1,4 +1,4 @@
 {
-  "size": [14,14,2,14],
-  "pin": {"statements":[14,14],"branches":[14,14],"functions":[2,2],"lines":[14,14]}
+  "size": [3,4,1,3],
+  "pin": {"statements":[3,3],"branches":[4,4],"functions":[1,1],"lines":[3,3]}
 }
