@@ -20,11 +20,16 @@ export const MENTION_NODEINFO = {
   },
 } as const;
 
-export function nodeinfoDiscovery(federationDomain: string) {
+/**
+ * `/.well-known/nodeinfo`. The links name the canonical web origin on every host
+ * that serves it, not the federation domain: mention.earth keeps its ActivityPub
+ * ids, but the instance is mention.org.
+ */
+export function nodeinfoDiscovery(webOrigin: string) {
   return {
     links: NODEINFO_VERSIONS.map((version) => ({
       rel: `http://nodeinfo.diaspora.software/ns/schema/${version}`,
-      href: `https://${federationDomain}/nodeinfo/${version}`,
+      href: new URL(`/nodeinfo/${version}`, webOrigin).href,
     })),
   };
 }
