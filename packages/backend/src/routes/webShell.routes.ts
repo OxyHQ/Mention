@@ -718,6 +718,12 @@ function isVerifiedCrawler(req: Request): boolean {
 
 const router = Router();
 
+const LEGACY_ACTIVITY_PATHS: ReadonlyMap<string, string> = new Map([
+  ['/notifications', '/activity'],
+  ['/notifications/pokes', '/activity/pokes'],
+  ['/notifications/private-mentions', '/activity/private-mentions'],
+]);
+
 /**
  * Click-tracking parameters: they name the link someone followed, never a
  * different page. Every one of them makes the same page a new URL to a crawler
@@ -752,6 +758,16 @@ router.use((req, res, next) => {
     return;
   }
   const clean = withoutTrackingParams(req.originalUrl);
+  const activityPath = LEGACY_ACTIVITY_PATHS.get(req.path.replace(/\/$/, ''));
+  if (activityPath) {
+    const source = clean ?? req.originalUrl;
+    const queryAt = source.indexOf('?');
+    const query = queryAt < 0 ? '' : source.slice(queryAt);
+    // Keep the browser on its current host and avoid pinning the redirect in caches.
+    res.setHeader('Cache-Control', 'no-store');
+    res.redirect(307, `${activityPath}${query}`);
+    return;
+  }
   if (!clean) {
     next();
     return;
