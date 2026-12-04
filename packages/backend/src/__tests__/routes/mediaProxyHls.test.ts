@@ -55,9 +55,15 @@ vi.mock('@oxy.so/core/server', async () => {
   };
 });
 
-/** Keep the media cache front inert so the tests hit the remote-fetch path. */
+/** Exercise cache misses so a relayed HLS playlist does not schedule a copy. */
+const { enqueueCache } = vi.hoisted(() => ({ enqueueCache: vi.fn() }));
+vi.mock('../../services/media/mediaCache/cacheStore', () => ({
+  lookupCacheRow: async () => undefined,
+  bumpAccess: vi.fn(),
+  recordAccessAndMaybeEnqueue: enqueueCache,
+}));
 vi.mock('../../services/media/mediaCache/oxyMediaStore', () => ({
-  isMediaCacheEnabled: () => false,
+  isMediaCacheEnabled: () => true,
   cachedMediaCdnUrl: vi.fn(),
 }));
 
@@ -73,6 +79,8 @@ import { signHlsComponentUrl } from '../../utils/hlsSignature';
 
 const app = express();
 app.use('/media', mediaRoutes);
+
+beforeEach(() => enqueueCache.mockClear());
 
 /**
  * A fake upstream response that actually delivers a body.
@@ -175,6 +183,7 @@ describe('GET /media/proxy — HLS playlists', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain(HLS_CONTENT_TYPE);
+    expect(enqueueCache).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -352,6 +361,7 @@ describe('GET /media/proxy — HLS segments served as application/octet-stream',
       .query({ url: SEGMENT_URL, hls: signHlsComponentUrl(SEGMENT_URL) });
 
     expect(res.status).toBe(200);
+    expect(enqueueCache).not.toHaveBeenCalled();
   });
 
   it('still rejects an UNSIGNED octet-stream request — the proxy is not a binary relay', async () => {

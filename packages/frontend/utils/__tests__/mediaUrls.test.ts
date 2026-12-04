@@ -1,3 +1,4 @@
+import { OXY_CLOUD_URL } from '@oxy.so/core';
 import { proxyExternalUrl, videoPosterUrl } from '../mediaUrls';
 
 jest.mock('@/config', () => ({
@@ -9,6 +10,7 @@ jest.mock('@/config', () => ({
 const API = 'https://api.mention.test';
 const remote = 'https://video.example/clip.mp4';
 const proxied = `${API}/media/proxy?url=${encodeURIComponent(remote)}`;
+const publicVideo = `${OXY_CLOUD_URL}/file-1`;
 
 describe('proxyExternalUrl', () => {
   it('routes a remote URL through the media proxy and leaves ours and non-http alone', () => {
@@ -24,11 +26,31 @@ describe('proxyExternalUrl', () => {
     expect(proxyExternalUrl('data:image/png;base64,AA')).toBe('data:image/png;base64,AA');
     expect(proxyExternalUrl('not a url')).toBe('not a url');
   });
+
+  it('uses the Oxy CDN directly for originals, variants and signed addresses', () => {
+    expect(proxyExternalUrl(publicVideo)).toBe(publicVideo);
+    const hls = `${publicVideo}?variant=hls_master&revision=2026-12-04T07%3A00%3A00.000Z`;
+    expect(proxyExternalUrl(hls)).toBe(hls);
+    const signed = `${publicVideo}?token=abc`;
+    expect(proxyExternalUrl(signed)).toBe(signed);
+    const lookalike = 'https://cloud.oxy.so.example/file-1';
+    expect(proxyExternalUrl(lookalike)).toBe(
+      `${API}/media/proxy?url=${encodeURIComponent(lookalike)}`,
+    );
+  });
 });
 
 describe('videoPosterUrl', () => {
   const poster = `${API}/media/poster?url=${encodeURIComponent(remote)}`;
-  const oxyServices = { assets: { renderUrl: jest.fn(() => 'https://cdn.oxy.test/thumb') } };
+  const oxyServices = {
+    assets: {
+      renderUrl: jest.fn(() => 'https://cdn.oxy.test/thumb'),
+      publicUrl: jest.fn(
+        (id: string, variant?: string) =>
+          `${OXY_CLOUD_URL}/${encodeURIComponent(id)}${variant ? `?variant=${variant}` : ''}`,
+      ),
+    },
+  };
 
   it('frame-grabs a remote video, unwrapping our proxy, and asks Oxy for its own', () => {
     expect(videoPosterUrl(remote)).toBe(poster);
@@ -39,5 +61,17 @@ describe('videoPosterUrl', () => {
     expect(oxyServices.assets.renderUrl).toHaveBeenCalledWith('file-1', 'thumb');
     expect(videoPosterUrl('file-1')).toBeUndefined();
     expect(videoPosterUrl('')).toBeUndefined();
+  });
+
+  it('uses an Oxy variant for an exact public original, even from an old proxy URL', () => {
+    const publicPoster = `${publicVideo}?variant=thumb`;
+    const wrapped = `${API}/media/proxy?url=${encodeURIComponent(publicVideo)}`;
+    expect(videoPosterUrl(publicVideo, oxyServices as never)).toBe(publicPoster);
+    expect(videoPosterUrl(wrapped, oxyServices as never)).toBe(publicPoster);
+    expect(videoPosterUrl(publicVideo)).toBeUndefined();
+    expect(videoPosterUrl(`${publicVideo}?token=abc`, oxyServices as never)).toBeUndefined();
+    expect(
+      videoPosterUrl(`${OXY_CLOUD_URL}/variants/video/original.mp4`, oxyServices as never),
+    ).toBeUndefined();
   });
 });

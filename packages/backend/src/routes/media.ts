@@ -31,7 +31,7 @@ import {
   bumpAccess,
   recordAccessAndMaybeEnqueue,
 } from '../services/media/mediaCache/cacheStore';
-import { decideProxyServe } from '../services/media/mediaCache/policy';
+import { decideProxyServe, maxBytesForType } from '../services/media/mediaCache/policy';
 import {
   MEDIA_IMAGE_TYPE_PREFIX,
   contentTypeFamily,
@@ -684,25 +684,24 @@ function cdnVariantFor(
     : undefined;
 }
 
-/** What the cache front did with a proxy request. */
-interface CacheFront {
-  /** The response was sent: a redirect to the cached Oxy object. */
-  served: boolean;
-  /** The media is served from its origin only: no copy was queued. */
-  originOnly: boolean;
+/** The cache worker downloads the whole object, even after a range request. */
+function cacheUploadSize(response: IncomingMessage, contentLength: number): number {
+  const range = response.headers['content-range'];
+  if (response.statusCode !== HTTP_STATUS.PARTIAL_CONTENT || typeof range !== 'string') {
+    return contentLength;
+  }
+  return Number(/^bytes \d+-\d+\/(\d+)$/i.exec(range)?.[1] ?? contentLength);
 }
 
-const NOT_SERVED: CacheFront = { served: false, originOnly: false };
+type CacheFront = 'served' | 'origin-only' | 'stream-only' | 'stream-and-enqueue';
 
 /**
  * Consult the federated-media cache for a proxy request.
  *
- * `served` means the request was fully handled by redirecting to the cached
- * Oxy object (our CDN then serves the bytes, at `variant` size when one was
- * asked for and the object is an image). Otherwise the caller falls through to
- * the existing remote-stream behaviour; in that case this function has already
- * recorded activity (bumping `lastAccessedAt` and enqueuing a cache job when
- * appropriate) WITHOUT blocking the response.
+ * `served` means the request was redirected to the cached Oxy object, at
+ * `variant` size when requested for an image. Existing rows are refreshed in
+ * the background. A miss signals whether a copy can be queued once the caller
+ * knows the upstream status, content type and size.
  *
  * With `FEDERATION_UNREQUESTED_MEDIA=enforce`, media left at its origin
  * (`isServedFromOriginOnly`, or a component of such a playlist) is never queued.
@@ -721,7 +720,7 @@ async function tryServeFromCache(
 ): Promise<CacheFront> {
   try {
     const row = await lookupCacheRow(remoteUrl);
-    if (res.destroyed) return NOT_SERVED;
+    if (res.destroyed) return 'stream-only';
     const decision = decideProxyServe(row);
 
     if (decision.action === 'serve-from-oxy') {
@@ -733,10 +732,10 @@ async function tryServeFromCache(
       setPublicMediaCors(res);
       res.setHeader('Cache-Control', mediaCacheControl(res, MEDIA_CACHE_CONTROL));
       res.redirect(HTTP_STATUS.FOUND, oxyUrl);
-      return { served: true, originOnly: false };
+      return 'served';
     }
 
-    if (uncached) return { served: false, originOnly: true };
+    if (uncached) return 'origin-only';
 
     if (decision.action === 'stream-and-enqueue') {
       if (
@@ -746,19 +745,13 @@ async function tryServeFromCache(
         metrics.incrementCounter('media_proxy_origin_only_total', 1, {
           component: String(originComponent),
         });
-        return { served: false, originOnly: true };
+        return 'origin-only';
       }
-      if (res.destroyed) return NOT_SERVED;
-      void recordAccessAndMaybeEnqueue(remoteUrl).catch((error: unknown) => {
-        logger.debug('[MediaProxy] Cache enqueue failed', {
-          reason: error instanceof Error ? error.message : 'unknown',
-        });
-      });
     } else if (row?.accessRefreshDue) {
       // stream-only (pending/failed): keep the entry warm, no enqueue.
       void bumpAccess(remoteUrl);
     }
-    return NOT_SERVED;
+    return decision.action;
   } catch (error) {
     // Cache layer unavailable (the row lookup failed) — fall back to streaming
     // from the remote upstream, which is the existing behaviour.
@@ -771,7 +764,7 @@ async function tryServeFromCache(
     logger.warn('[MediaProxy] Cache front failed; streaming from remote', {
       reason: error instanceof Error ? error.message : 'unknown',
     });
-    return NOT_SERVED;
+    return 'stream-only';
   }
 }
 
@@ -931,19 +924,18 @@ router.get(
       req.query[HLS_ORIGIN_ONLY_PARAM] === '1' &&
       isSignedHlsComponent(rawUrl, req.query[HLS_SIGNATURE_PARAM]);
     const uncached = req.query[MEDIA_PROXY_UNCACHED.param] === MEDIA_PROXY_UNCACHED.value;
-    let originOnly = uncached;
-    if (isMediaCacheEnabled()) {
-      // Byte offsets refer to the original, never an image rendition.
-      const front = await tryServeFromCache(
-        rawUrl,
-        hasRange ? undefined : requestedVariant,
-        originComponent,
-        uncached,
-        res,
-      );
-      if (front.served || res.destroyed) return;
-      originOnly ||= front.originOnly;
-    }
+    // Byte offsets refer to the original, never an image rendition.
+    const front = isMediaCacheEnabled()
+      ? await tryServeFromCache(
+          rawUrl,
+          hasRange ? undefined : requestedVariant,
+          originComponent,
+          uncached,
+          res,
+        )
+      : 'stream-only';
+    if (front === 'served' || res.destroyed) return;
+    const originOnly = uncached || front === 'origin-only';
 
     // --- Negative cache short-circuit ---
     // Check this only after the normal cache front has had a chance to serve
@@ -1081,9 +1073,9 @@ router.get(
     // signature proves it is a component of a playlist this proxy itself rewrote,
     // the generic binary type object stores use for HLS segments.
     const isSignedPlaylistComponent = isSignedHlsComponent(rawUrl, req.query[HLS_SIGNATURE_PARAM]);
+    const cacheableType = isAllowedMediaType(family);
     const isRelayableType =
-      isAllowedMediaType(family) ||
-      (isSignedPlaylistComponent && family === GENERIC_BINARY_CONTENT_TYPE);
+      cacheableType || (isSignedPlaylistComponent && family === GENERIC_BINARY_CONTENT_TYPE);
     if (!isRelayableType) {
       response.destroy();
       logger.warn('[MediaProxy] Rejected non-media content type', {
@@ -1104,6 +1096,13 @@ router.get(
       logger.warn('[MediaProxy] Upstream body exceeds cap', { declaredLength });
       res.status(HTTP_STATUS.PAYLOAD_TOO_LARGE).json({ error: 'Upstream media too large' });
       return;
+    }
+
+    if (front === 'stream-and-enqueue' && cacheableType) {
+      const size = cacheUploadSize(response, declaredLength);
+      if (Number.isNaN(size) || size <= maxBytesForType(family)) {
+        void recordAccessAndMaybeEnqueue(rawUrl);
+      }
     }
 
     // --- Relay response headers (public, cacheable, range-aware) ---

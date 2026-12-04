@@ -6,7 +6,8 @@
  * the only file-id → URL cache; nothing here caches.
  */
 
-import type { OxyServices } from '@oxy.so/core';
+import { OXY_CLOUD_URL, type OxyServices } from '@oxy.so/core';
+import { publicAssetId } from '@mention/shared-types';
 import { API_URL, CLARITY_API_URL, OXY_BASE_URL } from '@/config';
 
 // Backend media proxy: streams remote media with CORS + cache + HTTP Range, and
@@ -22,6 +23,7 @@ const MEDIA_POSTER_PATH = '/media/poster';
 
 // Oxy generated still-frame variant for native (non-federated) video assets.
 const OXY_THUMB_VARIANT = 'thumb';
+const oxyCloudOrigin = new URL(OXY_CLOUD_URL).origin;
 
 /**
  * Origins we own — absolute URLs on these hosts must NOT be routed through the
@@ -29,7 +31,7 @@ const OXY_THUMB_VARIANT = 'thumb';
  * a wasteful double-hop). Derived from configured bases, never hardcoded hosts.
  */
 const ownOrigins = (() => {
-  const origins = new Set<string>();
+  const origins = new Set([oxyCloudOrigin]);
   // Clarity hands out its own copy of every link card image and favicon
   // (`/images/...`, `/favicons/...`); proxying those would add a Mention hop to
   // an image that already redirects to Oxy's CDN.
@@ -94,9 +96,8 @@ export function proxyExternalUrl(url: string): string {
  *  - Already a `/media/proxy?url=…` URL (we proxy federated video, so the raw
  *    reference may arrive pre-wrapped): unwrap the original `url` param and build
  *    the poster from that ORIGINAL remote URL, not the proxy hop.
- *  - Any other own-origin http(s) URL (e.g. a direct link to our CDN): skip —
- *    these resolve to assets that already carry server-side posters; return
- *    `undefined` so the caller can use the Oxy thumb path or a placeholder.
+ *  - Oxy public original URL: use its Oxy thumbnail variant when an SDK client
+ *    is available. Other own-origin URLs may already be signed or resized.
  *  - Non-http reference (an Oxy file id): the Oxy `thumb` variant through the
  *    SDK. Requires `oxyServices`; without it we cannot resolve and return
  *    `undefined`.
@@ -120,25 +121,29 @@ export function videoPosterUrl(
   }
 
   try {
-    const parsed = new URL(videoUrl);
+    let parsed = new URL(videoUrl);
+    let original = videoUrl;
 
     // If the reference already points at our own proxy, the real remote URL is
     // carried in its `url` query param. Derive the poster from THAT original so
     // the backend can fetch + frame-grab the upstream video directly.
     if (ownOrigins.has(parsed.origin) && parsed.pathname === MEDIA_PROXY_PATH) {
-      const original = parsed.searchParams.get('url');
-      if (!original) return undefined;
-      return `${API_URL}${MEDIA_POSTER_PATH}?url=${encodeURIComponent(original)}`;
+      const source = parsed.searchParams.get('url');
+      if (!source) return undefined;
+      original = source;
+      parsed = new URL(original);
     }
 
-    // Any other own-origin URL: not a federated video we need to frame-grab.
-    // Skip — server-side posters (if any) come from the Oxy id path elsewhere.
+    if (parsed.origin === oxyCloudOrigin && oxyServices) {
+      const fileId = publicAssetId(parsed, (id) => oxyServices.assets.publicUrl(id));
+      if (fileId) return oxyServices.assets.publicUrl(fileId, OXY_THUMB_VARIANT);
+    }
     if (ownOrigins.has(parsed.origin)) {
       return undefined;
     }
 
-    // Federated / remote absolute URL → poster from the backend frame extractor.
-    return `${API_URL}${MEDIA_POSTER_PATH}?url=${encodeURIComponent(videoUrl)}`;
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return undefined;
+    return `${API_URL}${MEDIA_POSTER_PATH}?url=${encodeURIComponent(original)}`;
   } catch {
     // Not a parseable absolute URL — no sensible poster.
     return undefined;
