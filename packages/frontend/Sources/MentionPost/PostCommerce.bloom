@@ -1,0 +1,87 @@
+// A post's Mercaria item (`CommerceCard`): its picture, "Mercaria", the title, the price and whether it
+// is in stock, and "Continue on Mercaria". The card is pure: the caller reads the item
+// (`commerceCards`), formats its price in the reader's language, and records the hand-off. Text
+// without a size class is React Native's 14 (Bloom's own default is 13).
+
+/// A product or a collection as the card draws it.
+public struct ItemCommerce: Equatable {
+  public let title: String
+  public var image: String? = none
+  /// The formatted price; none for a collection.
+  public var price: String? = none
+  /// `in_stock`, `sold` or `out_of_stock`.
+  public var availability: String = "in_stock"
+  /// Where "Continue on Mercaria" goes.
+  public let url: String
+}
+
+/// `CommerceCard`: `height` tall (the row's), on the card fill with a hairline and 14 corners. `item`
+/// none: still checking (`loading`) or unavailable, said under "Mercaria".
+public struct PostCommerceCard: View, Equatable {
+  let item: ItemCommerce?
+  var loading: Bool = false
+  var height: Double = 200.0
+  var onContinue: () -> Void = {}
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if let image = item?.image {
+        Image(image).contentFit(.cover).frame(width: .full, height: min(120.0, height * 0.4))
+      }
+      VStack(alignment: .leading, spacing: .xs) {
+        Text("Mercaria").font(.xs).leading("16px").foregroundStyle(.muted)
+        if let it = item {
+          Text(it.title).font("14").weight(.semibold).lineLimit(2)
+          if let price = it.price {
+            HStack(alignment: .center, spacing: .sm) {
+              Text(price).font("14").leading("20px").lineLimit(1)
+              if it.availability != "in_stock" {
+                Text(
+                  it.availability == "sold" ? String(
+                    localized: "commerce.availability.sold",
+                    defaultValue: "Sold",
+                  ) : String(
+                    localized: "commerce.availability.out_of_stock",
+                    defaultValue: "Out of stock",
+                  ),
+                )
+                .font(.xs)
+                .leading("16px")
+                .foregroundStyle(.muted)
+                .lineLimit(1)
+                .shrink(.normal)
+              }
+            }
+          }
+          Text(String(localized: "commerce.continue", defaultValue: "Continue on Mercaria"))
+          .font("14")
+          .foregroundStyle(.primary)
+          .padding(.vertical, .sm)
+          .onPress { onContinue() }
+        } else {
+          Text(
+            loading ? String(
+              localized: "commerce.loading",
+              defaultValue: "Checking current availability…",
+            ) : String(
+              localized: "commerce.unavailable",
+              defaultValue: "This item is currently unavailable",
+            ),
+          )
+          .font("14")
+          .foregroundStyle(.muted)
+        }
+      }
+      .padding(.all, .md)
+    }
+    .frame(width: .full, height: height)
+    .background(.card)
+    .border(.border, .thin)
+    .corner("14")
+    .clipped()
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.item == b.item && a.loading == b.loading && a.height == b.height
+  }
+}

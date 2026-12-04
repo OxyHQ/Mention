@@ -822,7 +822,8 @@
     },
     "inCommunity": "in !{{handle}}",
     "sources": "Sources",
-    "imageWithoutAlt": "Image"
+    "imageWithoutAlt": "Image",
+    "openPost": "Open the post"
   },
   "navigation": {
     "menu": "Navigation menu",
@@ -1748,7 +1749,7 @@
     "home": "Home",
     "profile": "Profile",
     "explore": "Explore",
-    "notifications": "Notifications",
+    "notifications": "Activity",
     "liveRooms": "Live Rooms",
     "channels": "Channels",
     "saved": "Saved",
@@ -2446,7 +2447,7 @@
       "likes": "Likes",
       "posts": "Posts"
     },
-    "title": "Notifications"
+    "title": "Activity"
   },
   "poke": {
     "action": "Poke",
@@ -2579,7 +2580,7 @@
       "description": "Share what's happening with the Mention community."
     },
     "notifications": {
-      "title": "Notifications - Mention",
+      "title": "Activity - Mention",
       "description": "Stay updated with all your mentions, likes, follows, and replies on Mention."
     },
     "saved": {
@@ -2674,7 +2675,8 @@
       "helpful": "Helpful",
       "sourcesCount": "Sources ({{count}})",
       "source": "Source",
-      "about": "About this note"
+      "about": "About this note",
+      "sources": "Sources"
     },
     "write": {
       "title": "Write community note",

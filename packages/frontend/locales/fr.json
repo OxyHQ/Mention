@@ -836,7 +836,8 @@
     },
     "inCommunity": "dans !{{handle}}",
     "sources": "Sources",
-    "imageWithoutAlt": "Image"
+    "imageWithoutAlt": "Image",
+    "openPost": "Ouvrir la publication"
   },
   "navigation": {
     "menu": "Menu de navigation",
@@ -1768,7 +1769,7 @@
     "home": "Accueil",
     "profile": "Profil",
     "explore": "Explorer",
-    "notifications": "Notifications",
+    "notifications": "Activité",
     "liveRooms": "Salons en direct",
     "channels": "Chaînes",
     "saved": "Enregistrés",
@@ -2472,7 +2473,7 @@
       "likes": "J'aime",
       "posts": "Posts"
     },
-    "title": "Notifications"
+    "title": "Activité"
   },
   "poke": {
     "action": "Faire un signe",
@@ -2605,7 +2606,7 @@
       "description": "Partage ce qui se passe avec la communauté Mention."
     },
     "notifications": {
-      "title": "Notifications - Mention",
+      "title": "Activité - Mention",
       "description": "Suis toutes tes mentions, j'aime, abonnements et réponses sur Mention."
     },
     "saved": {
@@ -2700,7 +2701,8 @@
       "helpful": "Utile",
       "sourcesCount": "Sources ({{count}})",
       "source": "Source",
-      "about": "À propos de cette note"
+      "about": "À propos de cette note",
+      "sources": "Sources"
     },
     "write": {
       "title": "Rédiger une note de la communauté",

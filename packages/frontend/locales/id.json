@@ -822,7 +822,8 @@
     },
     "inCommunity": "di !{{handle}}",
     "sources": "Sumber",
-    "imageWithoutAlt": "Gambar"
+    "imageWithoutAlt": "Gambar",
+    "openPost": "Buka postingan"
   },
   "navigation": {
     "menu": "Menu navigasi",
@@ -1748,7 +1749,7 @@
     "home": "Beranda",
     "profile": "Profil",
     "explore": "Jelajahi",
-    "notifications": "Notifikasi",
+    "notifications": "Aktivitas",
     "liveRooms": "Ruang Live",
     "channels": "Kanal",
     "saved": "Tersimpan",
@@ -2446,7 +2447,7 @@
       "likes": "Suka",
       "posts": "Postingan"
     },
-    "title": "Notifikasi"
+    "title": "Aktivitas"
   },
   "poke": {
     "action": "Colek",
@@ -2579,7 +2580,7 @@
       "description": "Bagikan apa yang sedang terjadi ke komunitas Mention."
     },
     "notifications": {
-      "title": "Notifikasi - Mention",
+      "title": "Aktivitas - Mention",
       "description": "Ikuti terus semua sebutan, suka, pengikut, dan balasanmu di Mention."
     },
     "saved": {
@@ -2674,7 +2675,8 @@
       "helpful": "Membantu",
       "sourcesCount": "Sumber ({{count}})",
       "source": "Sumber",
-      "about": "Tentang catatan ini"
+      "about": "Tentang catatan ini",
+      "sources": "Sumber"
     },
     "write": {
       "title": "Tulis catatan komunitas",

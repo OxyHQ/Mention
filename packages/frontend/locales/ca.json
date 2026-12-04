@@ -836,7 +836,8 @@
     },
     "inCommunity": "a !{{handle}}",
     "sources": "Fonts",
-    "imageWithoutAlt": "Imatge"
+    "imageWithoutAlt": "Imatge",
+    "openPost": "Obre la publicació"
   },
   "navigation": {
     "menu": "Menú de navegació",
@@ -1768,7 +1769,7 @@
     "home": "Inici",
     "profile": "Perfil",
     "explore": "Explora",
-    "notifications": "Notificacions",
+    "notifications": "Activitat",
     "liveRooms": "Sales en directe",
     "channels": "Canals",
     "saved": "Desats",
@@ -2472,7 +2473,7 @@
       "likes": "M'agrada",
       "posts": "Publicacions"
     },
-    "title": "Notificacions"
+    "title": "Activitat"
   },
   "poke": {
     "action": "Fes un toc",
@@ -2605,7 +2606,7 @@
       "description": "Comparteix què està passant amb la comunitat de Mention."
     },
     "notifications": {
-      "title": "Notificacions - Mention",
+      "title": "Activitat - Mention",
       "description": "Mantén-te al dia de totes les teves mencions, m'agrada, seguiments i respostes a Mention."
     },
     "saved": {
@@ -2700,7 +2701,8 @@
       "helpful": "Útil",
       "sourcesCount": "Fonts ({{count}})",
       "source": "Font",
-      "about": "Sobre aquesta nota"
+      "about": "Sobre aquesta nota",
+      "sources": "Fonts"
     },
     "write": {
       "title": "Escriu una nota de la comunitat",

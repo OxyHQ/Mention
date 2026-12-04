@@ -330,6 +330,7 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
     // Unbounded and signed-in URL spaces are not crawled.
     expect(res.text).toContain('Disallow: /search\n');
+    expect(res.text).toContain('Disallow: /activity\n');
     expect(res.text).toContain('Disallow: /@*/followers\n');
     expect(res.text).toContain('Disallow: /p/*/quotes\n');
     // Remote profiles are indexed: nothing keeps any crawler of the web hosts off them.
@@ -489,6 +490,51 @@ describe('webShell routes (integration)', () => {
       .get('/@nate?utm_source=x')
       .set('Host', new URL(config.web.apiOrigin).hostname);
     expect(api.status).toBe(200);
+  });
+
+  it.each([
+    [
+      '/notifications?filter=likes&actor=%40nate&tag=x&tag=y',
+      '/activity?filter=likes&actor=%40nate&tag=x&tag=y',
+    ],
+    ['/notifications/pokes?utm_source=web&ref=2&ref=3', '/activity/pokes?ref=2&ref=3'],
+    ['/notifications/private-mentions/?focus=123', '/activity/private-mentions?focus=123'],
+  ])('temporarily redirects a legacy Activity URL %s', async (legacy, target) => {
+    const app = makeApp();
+    for (const origin of [config.web.origin, ...config.web.aliasOrigins]) {
+      const host = new URL(origin).hostname;
+      for (const method of ['get', 'head'] as const) {
+        const res = await request(app)[method](legacy).set('Host', host);
+        expect(res.status).toBe(307);
+        expect(res.headers.location).toBe(target);
+        expect(res.headers['cache-control']).toBe('no-store');
+      }
+    }
+  });
+
+  it('keeps Activity redirects on browser reads of the legacy web paths', async () => {
+    const app = makeApp();
+    app.use((_req, res) => res.sendStatus(204));
+    const host = new URL(config.web.origin).hostname;
+    const client = request(app);
+    for (const req of [
+      client.get('/activity').set('Host', host),
+      client.get('/activity/pokes').set('Host', host),
+      client.get('/activity/private-mentions').set('Host', host),
+      client.get('/notifications/_viewer/inbox').set('Host', host),
+      client.get('/notifications/unknown').set('Host', host),
+      client.get('/settings/notifications').set('Host', host),
+      client.get('/notifications').set('Host', host).set('Accept', 'application/activity+json'),
+      client.get('/notifications').set('Host', host).set('Accept', 'application/ld+json'),
+      client.post('/notifications').set('Host', host),
+      ...[config.web.apiOrigin, ...config.web.apiAliasOrigins].map((origin) =>
+        client.get('/notifications').set('Host', new URL(origin).hostname),
+      ),
+    ]) {
+      const res = await req;
+      expect(res.status).toBe(204);
+      expect(res.headers.location).toBeUndefined();
+    }
   });
 
   it('retires old numeric sitemap shards without falling through to HTML', async () => {

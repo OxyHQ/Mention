@@ -822,7 +822,8 @@
     },
     "inCommunity": "in !{{handle}}",
     "sources": "Quellen",
-    "imageWithoutAlt": "Bild"
+    "imageWithoutAlt": "Bild",
+    "openPost": "Beitrag öffnen"
   },
   "navigation": {
     "menu": "Navigationsmenü",
@@ -1748,7 +1749,7 @@
     "home": "Startseite",
     "profile": "Profil",
     "explore": "Entdecken",
-    "notifications": "Benachrichtigungen",
+    "notifications": "Aktivität",
     "liveRooms": "Live-Räume",
     "channels": "Kanäle",
     "saved": "Gespeichert",
@@ -2446,7 +2447,7 @@
       "likes": "Likes",
       "posts": "Beiträge"
     },
-    "title": "Benachrichtigungen"
+    "title": "Aktivität"
   },
   "poke": {
     "action": "Anstupsen",
@@ -2579,7 +2580,7 @@
       "description": "Teile mit der Mention-Community, was gerade passiert."
     },
     "notifications": {
-      "title": "Benachrichtigungen – Mention",
+      "title": "Aktivität – Mention",
       "description": "Bleib auf dem Laufenden bei allen Erwähnungen, Likes, Follows und Antworten auf Mention."
     },
     "saved": {
@@ -2674,7 +2675,8 @@
       "helpful": "Hilfreich",
       "sourcesCount": "Quellen ({{count}})",
       "source": "Quelle",
-      "about": "Über diese Note"
+      "about": "Über diese Note",
+      "sources": "Quellen"
     },
     "write": {
       "title": "Community Note schreiben",

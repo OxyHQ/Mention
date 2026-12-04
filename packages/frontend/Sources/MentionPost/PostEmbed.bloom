@@ -1,0 +1,436 @@
+// A link a provider plays inline (`PostAttachmentExternalEmbed`): YouTube, Vimeo, Twitch, GIPHY,
+// Spotify, Apple Music, SoundCloud, Flickr and Bandcamp. The address is read as `embedPlayer.ts`'s
+// `parseEmbedPlayerFromUrl` reads it (never the network); the card is the player's frame (its
+// thumbnail, a dim scrim and the play button) over the title and the domain. A GIF draws inline
+// through Mention's media proxy, so it never calls its host.
+//
+// The player itself (an iframe on the web, a WebView in the app) and the reader's first-play consent
+// are the caller's (`embedPlayer`). Without one, the play button opens the address, never nothing.
+
+import MentionCore
+
+/// What an address plays as (`EmbedPlayerParams`).
+public struct ItemEmbed: Equatable {
+  /// `EmbedPlayerType`: `youtube_video`, `spotify_song`, ….
+  public let kind: String
+  /// The provider (`EmbedPlayerSource`): the key of the reader's choice for it.
+  public let source: String
+  /// The player's address; a GIF's picture.
+  public let player: String
+  public var isGif: Bool = false
+  /// No title and domain under the frame (a GIF, a Short).
+  public var hideDetails: Bool = false
+}
+
+/// The host Twitch's player is told it is framed in (its `parent`): the web origin's.
+let embedTwitchParent = "mention.org"
+
+/// A path's segment by index, empty past its end (a missing JS array entry, as falsy).
+func embedSegment(_ parts: [String], _ i: Int) -> String { parts.element(at: i) ?? "" }
+
+/// A YouTube `t` (`90s`, `90`) as the player's `start`.
+func embedSeek(_ url: URL) -> String {
+  let t = url.queryValue("t") ?? "0"
+  return percentEncoded(t.hasSuffix("s") ? t.dropLast() : t)
+}
+
+/// `media.giphy.com` and `media0.giphy.com` to `media4.giphy.com`.
+func embedGiphyMediaHost(_ host: String) -> Bool {
+  if !host.hasSuffix(".giphy.com") { return false }
+  let name = host.dropLast(10)
+  return name == "media" ||
+    name == "media0" ||
+    name == "media1" ||
+    name == "media2" ||
+    name == "media3" ||
+    name == "media4"
+}
+
+/// A GIF's file name: `<stem>.webp`, `.gif` or `.mp4`, its stem not empty and without spaces.
+func embedGifFile(_ name: String) -> Bool {
+  let lower = name.lowercased()
+  let ext = lower.hasSuffix(".webp") ? 5 : (lower.hasSuffix(".gif") ||
+    lower.hasSuffix(".mp4") ? 4 : 0)
+  if ext == 0 || name.characters.count <= ext { return false }
+  return !name.characters.contains(where: { $0.isWhitespace })
+}
+
+/// A Bandcamp artist's host: `<name>.bandcamp.com`, the name four or more letters, digits and
+/// dashes, not starting or ending in a dash.
+func embedBandcampHost(_ host: String) -> Bool {
+  if !host.hasSuffix(".bandcamp.com") { return false }
+  let name = host.dropLast(13).characters
+  if name.count < 4 { return false }
+  if name.contains(where: { !($0.isLetter || $0.isNumber || $0 == "-") }) { return false }
+  return name.first != "-" && name.last != "-"
+}
+
+/// A flic.kr id (base 58) in decimal, digit by digit (the ids pass JS's safe integers); none when
+/// it is not base 58.
+func embedBase58(_ text: String) -> String? {
+  let alphabet = "123456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ".characters
+  // Least significant first.
+  var digits: [Int] = [0]
+  for c in text.characters {
+    guard let value = alphabet.firstIndex(of: c) else { return none }
+    var carry = value
+    var i = 0
+    while i < digits.count {
+      let d = digits[i] * 58 + carry
+      digits[i] = d % 10
+      carry = d / 10
+      i = i + 1
+    }
+    while carry > 0 {
+      digits.append(carry % 10)
+      carry = carry / 10
+    }
+  }
+  return digits.reversed().map { "\($0)" }.joined("")
+}
+
+/// `parseEmbedPlayerFromUrl`: what the address plays as, none when no provider plays it.
+func itemEmbed(_ address: String) -> ItemEmbed? {
+  guard let url = URL.parse(address) else { return none }
+  let host = url.host.lowercased()
+  let parts = url.path.components(separatedBy: "/")
+
+  if host == "youtu.be" {
+    let video = embedSegment(parts, 1)
+    if !video.isEmpty {
+      return ItemEmbed(
+        kind: "youtube_video",
+        source: "youtube",
+        player: "https://www.youtube-nocookie.com/embed/\(video)?start=\(embedSeek(url))&autoplay=1",
+      )
+    }
+  }
+  if host == "www.youtube.com" ||
+    host == "youtube.com" ||
+    host == "m.youtube.com" ||
+    host == "music.youtube.com" {
+    let page = embedSegment(parts, 1)
+    let isShorts = page == "shorts"
+    let video = isShorts || page == "live" ? embedSegment(parts, 2) : (url.queryValue("v") ?? "")
+    if !video.isEmpty {
+      return ItemEmbed(
+        kind: isShorts ? "youtube_short" : "youtube_video",
+        source: isShorts ? "youtubeShorts" : "youtube",
+        player: "https://www.youtube-nocookie.com/embed/\(video)?start=\(embedSeek(url))&autoplay=1",
+        hideDetails: isShorts,
+      )
+    }
+  }
+
+  if host == "twitch.tv" || host == "www.twitch.tv" || host == "m.twitch.tv" {
+    let channelOrVideo = embedSegment(parts, 1)
+    let clipOrId = embedSegment(parts, 2)
+    if channelOrVideo == "videos" {
+      return ItemEmbed(
+        kind: "twitch_video",
+        source: "twitch",
+        player: "https://player.twitch.tv/?volume=0.5&!muted&autoplay&video=\(clipOrId)&parent=\(embedTwitchParent)",
+      )
+    } else if clipOrId == "clip" {
+      return ItemEmbed(
+        kind: "twitch_video",
+        source: "twitch",
+        player: "https://clips.twitch.tv/embed?volume=0.5&autoplay=true&clip=\(embedSegment(parts, 3))&parent=\(embedTwitchParent)",
+      )
+    } else if !channelOrVideo.isEmpty {
+      return ItemEmbed(
+        kind: "twitch_video",
+        source: "twitch",
+        player: "https://player.twitch.tv/?volume=0.5&!muted&autoplay&channel=\(channelOrVideo)&parent=\(embedTwitchParent)",
+      )
+    }
+  }
+
+  // The path's kind (playlist, album, track, episode, show) names the embed's, after an optional
+  // locale segment.
+  if host == "open.spotify.com" {
+    let typeOrLocale = embedSegment(parts, 1)
+    let idOrType = embedSegment(parts, 2)
+    let id = embedSegment(parts, 3)
+    if !idOrType.isEmpty {
+      let segments = ["playlist", "album", "track", "episode", "show"]
+      let kinds = [
+        "spotify_playlist",
+        "spotify_album",
+        "spotify_song",
+        "spotify_song",
+        "spotify_song",
+      ]
+      for (i, segment) in segments.enumerated() {
+        if typeOrLocale == segment || idOrType == segment {
+          return ItemEmbed(
+            kind: kinds[i],
+            source: "spotify",
+            player: "https://open.spotify.com/embed/\(segment)/\(id.isEmpty ? idOrType : id)",
+          )
+        }
+      }
+    }
+  }
+
+  if host == "soundcloud.com" || host == "www.soundcloud.com" {
+    let trackOrSets = embedSegment(parts, 2)
+    if !embedSegment(parts, 1).isEmpty && !trackOrSets.isEmpty {
+      let set = trackOrSets == "sets" && !embedSegment(parts, 3).isEmpty
+      return ItemEmbed(
+        kind: set ? "soundcloud_set" : "soundcloud_track",
+        source: "soundcloud",
+        player: "https://w.soundcloud.com/player/?url=\(address)&auto_play=true&visual=false&hide_related=true",
+      )
+    }
+  }
+
+  // `/locale/type/name/id`, and `?i=` a song of an album.
+  if host == "music.apple.com" {
+    let type = embedSegment(parts, 2)
+    let song = url.queryValue("i") ?? ""
+    if parts.count == 5 && (type == "playlist" || type == "album" || type == "song") {
+      let player = "https://embed.music.apple.com\(url.path)\(song.isEmpty ? "" : "?i=\(song)")"
+      let kind = type == "playlist" ? "apple_music_playlist" : (type == "song" ||
+        !song.isEmpty ? "apple_music_song" : "apple_music_album")
+      return ItemEmbed(kind: kind, source: "appleMusic", player: player)
+    }
+  }
+
+  if host == "vimeo.com" || host == "www.vimeo.com" {
+    let video = embedSegment(parts, 1)
+    if !video.isEmpty {
+      return ItemEmbed(
+        kind: "vimeo_video",
+        source: "vimeo",
+        player: "https://player.vimeo.com/video/\(video)?autoplay=1",
+      )
+    }
+  }
+
+  // giphy.com/gifs/<name>-<id>
+  if host == "giphy.com" || host == "www.giphy.com" {
+    let nameAndId = embedSegment(parts, 2)
+    if embedSegment(parts, 1) == "gifs" && !nameAndId.isEmpty {
+      let id = nameAndId.components(separatedBy: "-").last ?? ""
+      if !id.isEmpty {
+        return ItemEmbed(
+          kind: "giphy_gif",
+          source: "giphy",
+          player: "https://i.giphy.com/media/\(id)/200.webp",
+          isGif: true,
+          hideDetails: true,
+        )
+      }
+    }
+  }
+
+  // media[0-4].giphy.com/media/[tracking/]<id>/<file>
+  if embedGiphyMediaHost(host) && embedSegment(parts, 1) == "media" {
+    let trackingOrId = embedSegment(parts, 2)
+    let idOrFilename = embedSegment(parts, 3)
+    let id = embedGifFile(idOrFilename) ? trackingOrId : (embedGifFile(
+      embedSegment(parts, 4),
+    ) ? idOrFilename : "")
+    if embedGifFile(idOrFilename) || embedGifFile(embedSegment(parts, 4)) {
+      return ItemEmbed(
+        kind: "giphy_gif",
+        source: "giphy",
+        player: "https://i.giphy.com/media/\(id)/200.webp",
+        isGif: true,
+        hideDetails: true,
+      )
+    }
+  }
+
+  // i.giphy.com/media/<file> or i.giphy.com/<file>: the id is the file's stem.
+  if host == "i.giphy.com" || host == "www.i.giphy.com" {
+    let mediaOrFilename = embedSegment(parts, 1)
+    let filename = embedSegment(parts, 2)
+    let file = mediaOrFilename == "media" && !filename.isEmpty ? filename : mediaOrFilename
+    if !file.isEmpty {
+      return ItemEmbed(
+        kind: "giphy_gif",
+        source: "giphy",
+        player: "https://i.giphy.com/media/\(file.components(separatedBy: ".").first ?? "")/200.webp",
+        isGif: true,
+        hideDetails: true,
+      )
+    }
+  }
+
+  // Albums (`photos/<user>/albums/<id>`) and group pools (`groups/<id>/pool`); nothing else.
+  if host == "www.flickr.com" || host == "flickr.com" {
+    var path = url.path
+    while path.characters.count > 1 && path.hasSuffix("/") { path = path.dropLast() }
+    let components = path.dropFirst().components(separatedBy: "/")
+    if components.count == 4 && components[0] == "photos" && components[2] == "albums" {
+      return ItemEmbed(
+        kind: "flickr_album",
+        source: "flickr",
+        player: "https://embedr.flickr.com/photosets/\(components[3])",
+      )
+    }
+    if components.count == 3 && components[0] == "groups" && components[2] == "pool" {
+      return ItemEmbed(
+        kind: "flickr_album",
+        source: "flickr",
+        player: "https://embedr.flickr.com/groups/\(components[1])",
+      )
+    }
+    return none
+  }
+
+  // flic.kr/go/<group> and flic.kr/s/<album>, the id in base 58.
+  if host == "flic.kr" {
+    guard let id = embedBase58(embedSegment(parts, 2)) else { return none }
+    switch embedSegment(parts, 1) {
+    case "go":
+      return ItemEmbed(
+        kind: "flickr_album",
+        source: "flickr",
+        player: "https://embedr.flickr.com/groups/\(id.dropLast(2))@N\(id.suffix(2))",
+      )
+    case "s":
+      return ItemEmbed(
+        kind: "flickr_album",
+        source: "flickr",
+        player: "https://embedr.flickr.com/photosets/\(id)",
+      )
+    default:
+      return none
+    }
+  }
+
+  if embedBandcampHost(host) {
+    let page = embedSegment(parts, 1)
+    if page == "album" || page == "track" {
+      return ItemEmbed(
+        kind: page == "album" ? "bandcamp_album" : "bandcamp_track",
+        source: "bandcamp",
+        player: "https://bandcamp.com/EmbeddedPlayer/url=\(percentEncoded(url.absoluteString))/size=large/bgcol=ffffff/linkcol=0687f5/minimal=true/transparent=true/",
+      )
+    }
+    return none
+  }
+
+  return none
+}
+
+/// The player frame's width over its height (`getPlayerAspect`); none when its height is fixed.
+func itemEmbedAspect(_ kind: String, thumb: Bool) -> Double? {
+  if !thumb { return 16.0 / 9.0 }
+  switch kind {
+  case "youtube_short":
+    return 9.0 / 16.0 * 1.5
+  case "spotify_album", "apple_music_album", "apple_music_playlist", "spotify_playlist", "soundcloud_set", "spotify_song", "soundcloud_track", "apple_music_song":
+    return none
+  case "bandcamp_album", "bandcamp_track":
+    return 1.0
+  default:
+    return 16.0 / 9.0
+  }
+}
+
+/// The player frame's fixed height, for the kinds `itemEmbedAspect` has none.
+func itemEmbedHeight(_ kind: String) -> Double {
+  switch kind {
+  case "spotify_song":
+    return 232.0
+  case "soundcloud_track":
+    return 165.0
+  case "apple_music_song":
+    return 150.0
+  default:
+    return 380.0
+  }
+}
+
+/// `proxyExternalUrl`: a remote picture through Mention's media proxy.
+func itemProxied(_ address: String) -> String {
+  "\(mentionAPIBase)/media/proxy?url=\(percentEncoded(address))"
+}
+
+/// The player's frame before it plays (`ExternalEmbedPoster`): the thumbnail under a black scrim at
+/// 30%, and a 64 play button of black at 60%, its glyph 32 in white. Each layer is sized to the frame
+/// (`ratio` wide over tall, else `height` tall): a stack does not stretch one to its own height.
+struct PostEmbedPoster: View, Equatable {
+  let thumb: String?
+  let ratio: Double?
+  let height: Double
+  let onPlay: () -> Void
+
+  var body: some View {
+    ZStack {
+      if let r = ratio {
+        if let image = thumb { Image(image).contentFit(.cover).frame(width: .full).aspectRatio(r) }
+        ZStack {}.frame(width: .full).aspectRatio(r).background(.black.opacity(0.3))
+      } else {
+        if let image = thumb { Image(image).contentFit(.cover).frame(width: .full, height: height) }
+        ZStack {}.frame(width: .full, height: height).background(.black.opacity(0.3))
+      }
+      ZStack { Icon(.playFill).size(.xxl).foregroundStyle(.white) }
+      .frame(width: "64", height: "64")
+      .background(.black.opacity(0.6))
+      .corner(.full)
+    }
+    .alignment(.center)
+    .frame(width: .full)
+    .clipped()
+    .onPress { onPlay() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.thumb == b.thumb && a.ratio == b.ratio && a.height == b.height
+  }
+}
+
+/// `PostAttachmentExternalEmbed`: a GIF inline at 16:9, else the player's frame over the title (15
+/// semibold, two lines) and the domain (12 muted); a card of 16 corners on the card fill.
+struct PostEmbedCard: View, Equatable {
+  let link: ItemLink
+  let embed: ItemEmbed
+  /// The caller's player (and its consent); none: the play button opens the address.
+  var player: ((ItemEmbed) -> View)? = none
+  var onOpen: () -> Void = {}
+
+  var body: some View {
+    let host = (URL.parse(link.url)?.host ?? link.url).droppingPrefix("www.")
+    VStack(alignment: .leading, spacing: .none) {
+      if embed.isGif {
+        Image(itemProxied(embed.player))
+        .contentFit(.contain)
+        .frame(width: .full)
+        .aspectRatio(16.0 / 9.0)
+      } else {
+        if let draw = player {
+          draw(embed)
+        } else {
+          PostEmbedPoster(
+            thumb: link.image,
+            ratio: itemEmbedAspect(embed.kind, thumb: link.image != none),
+            height: itemEmbedHeight(embed.kind),
+            onPlay: onOpen,
+          )
+        }
+        if !embed.hideDetails {
+          VStack(alignment: .leading, spacing: .xs) {
+            if link.titled {
+              Text(link.title).font(.md).leading(.easy).weight(.semibold).lineLimit(2)
+            }
+            Text(host).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+          }
+          .padding(.horizontal, .md)
+          .padding(.vertical, .sm)
+        }
+      }
+    }
+    .frame(width: .full)
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.lg)
+    .clipped()
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.link == b.link && a.embed == b.embed }
+}

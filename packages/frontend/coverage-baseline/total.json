@@ -1,0 +1,5 @@
+{
+  "$comment": "Machine-recorded by `bun run --cwd packages/frontend coverage:record`, like every file under files/. Counts, never percentages: `total` here and each file's `pin` are [covered, total] per metric, and each file's `size` is its [statements, branches, functions, lines] totals at the last refresh, from which the check works out how much code was ADDED since. Added code may be uncovered at the recorded rate; nothing covered may become uncovered. Do not hand-edit: a looser number here is a looser gate, and the base-revision check refuses one that is not listed in allowedBaselineRelaxations.",
+  "schemaVersion": 2,
+  "total": {"statements":[19621,32078],"branches":[14831,26445],"functions":[4720,8493],"lines":[17611,28288]}
+}

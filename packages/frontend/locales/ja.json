@@ -822,7 +822,8 @@
     },
     "inCommunity": "!{{handle}} にて",
     "sources": "出典",
-    "imageWithoutAlt": "画像"
+    "imageWithoutAlt": "画像",
+    "openPost": "投稿を開く"
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",
@@ -1748,7 +1749,7 @@
     "home": "ホーム",
     "profile": "プロフィール",
     "explore": "見つける",
-    "notifications": "通知",
+    "notifications": "アクティビティ",
     "liveRooms": "ライブルーム",
     "channels": "チャンネル",
     "saved": "保存済み",
@@ -2446,7 +2447,7 @@
       "likes": "いいね",
       "posts": "投稿"
     },
-    "title": "通知"
+    "title": "アクティビティ"
   },
   "poke": {
     "action": "つつく",
@@ -2579,7 +2580,7 @@
       "description": "いま起きていることをMentionのコミュニティに共有しましょう。"
     },
     "notifications": {
-      "title": "通知 - Mention",
+      "title": "アクティビティ - Mention",
       "description": "Mentionでのメンション、いいね、フォロー、返信をまとめて確認できます。"
     },
     "saved": {
@@ -2674,7 +2675,8 @@
       "helpful": "役に立つ",
       "sourcesCount": "ソース（{{count}}）",
       "source": "ソース",
-      "about": "このノートについて"
+      "about": "このノートについて",
+      "sources": "出典"
     },
     "write": {
       "title": "コミュニティノートを作成",

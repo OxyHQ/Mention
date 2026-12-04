@@ -836,7 +836,8 @@
     },
     "inCommunity": "em !{{handle}}",
     "sources": "Fontes",
-    "imageWithoutAlt": "Imagem"
+    "imageWithoutAlt": "Imagem",
+    "openPost": "Abrir a publicação"
   },
   "navigation": {
     "menu": "Menu de navegação",
@@ -1768,7 +1769,7 @@
     "home": "Início",
     "profile": "Perfil",
     "explore": "Explorar",
-    "notifications": "Notificações",
+    "notifications": "Atividade",
     "liveRooms": "Salas em direto",
     "channels": "Canais",
     "saved": "Guardados",
@@ -2472,7 +2473,7 @@
       "likes": "Gostos",
       "posts": "Publicações"
     },
-    "title": "Notificações"
+    "title": "Atividade"
   },
   "poke": {
     "action": "Dar um toque",
@@ -2605,7 +2606,7 @@
       "description": "Partilha o que se passa com a comunidade do Mention."
     },
     "notifications": {
-      "title": "Notificações - Mention",
+      "title": "Atividade - Mention",
       "description": "Fica a par de todas as tuas menções, gostos, seguidores e respostas no Mention."
     },
     "saved": {
@@ -2700,7 +2701,8 @@
       "helpful": "Útil",
       "sourcesCount": "Fontes ({{count}})",
       "source": "Fonte",
-      "about": "Sobre esta nota"
+      "about": "Sobre esta nota",
+      "sources": "Fontes"
     },
     "write": {
       "title": "Escrever nota da comunidade",

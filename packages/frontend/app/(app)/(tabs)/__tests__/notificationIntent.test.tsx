@@ -269,7 +269,7 @@ jest.mock('@/components/settings/settingsRoutes', () => ({ requestSettings: jest
 jest.mock('@/utils/alerts', () => ({
   confirmDialog: (...args: unknown[]) => mockConfirm(...args),
 }));
-import NotificationsScreen from '../notifications';
+import NotificationsScreen from '../activity';
 
 function notification(id: string, read = false) {
   return {

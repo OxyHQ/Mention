@@ -822,7 +822,8 @@
     },
     "inCommunity": "发布于 !{{handle}}",
     "sources": "来源",
-    "imageWithoutAlt": "图片"
+    "imageWithoutAlt": "图片",
+    "openPost": "打开帖子"
   },
   "navigation": {
     "menu": "导航菜单",
@@ -1748,7 +1749,7 @@
     "home": "首页",
     "profile": "个人主页",
     "explore": "探索",
-    "notifications": "通知",
+    "notifications": "动态",
     "liveRooms": "直播房间",
     "channels": "频道",
     "saved": "收藏",
@@ -2446,7 +2447,7 @@
       "likes": "点赞",
       "posts": "帖子"
     },
-    "title": "通知"
+    "title": "动态"
   },
   "poke": {
     "action": "戳一下",
@@ -2579,7 +2580,7 @@
       "description": "与 Mention 社区分享正在发生的事。"
     },
     "notifications": {
-      "title": "通知 - Mention",
+      "title": "动态 - Mention",
       "description": "及时了解你在 Mention 上收到的所有提及、点赞、关注和回复。"
     },
     "saved": {
@@ -2674,7 +2675,8 @@
       "helpful": "有帮助",
       "sourcesCount": "来源（{{count}}）",
       "source": "来源",
-      "about": "关于此笔记"
+      "about": "关于此笔记",
+      "sources": "来源"
     },
     "write": {
       "title": "撰写社区笔记",
