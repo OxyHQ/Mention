@@ -14,7 +14,7 @@
       "@oxy.so/bloom-data": "0.5.0",
       "@oxy.so/contracts": "7.16.0",
       "@oxy.so/core": "7.74.0",
-      "@oxy.so/mcp": "1.4.3",
+      "@oxy.so/mcp": "1.5.1",
       "@oxy.so/services": "15.3.0",
       "@oxy.so/utils": "^1.5.2",
       "@peable.to/sdk": "8.0.0",

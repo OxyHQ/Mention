@@ -378,7 +378,7 @@
     "@oxy.so/bloom-data": "0.5.0",
     "@oxy.so/contracts": "7.16.0",
     "@oxy.so/core": "7.74.0",
-    "@oxy.so/mcp": "1.4.3",
+    "@oxy.so/mcp": "1.5.1",
     "@oxy.so/protocol": "1.11.1",
     "@oxy.so/services": "15.3.0",
     "@oxy.so/utils": "^1.5.2",
@@ -1149,7 +1149,7 @@
 
     "@oxy.so/homiio-sdk": ["@oxy.so/homiio-sdk@1.0.0", "", { "dependencies": { "@oxy.so/homiio-contracts": "0.2.2" } }, "sha512-LhiII+VSzEhK0+qHn1e5ssrW2HvFVoTcd+8bXmuD6c+n83Bw92c5xLikBSx9xH0Vmo9EX9ceIDrq9tcZS+fcvQ=="],
 
-    "@oxy.so/mcp": ["@oxy.so/mcp@1.4.3", "", { "dependencies": { "@modelcontextprotocol/sdk": "^1.32.2", "@oxy.so/contracts": "^7.0.0", "zod": "^4.6.7" } }, "sha512-/ArztBwr2vfdZ18uYZZTnBZnWLnESY0dPe/QrShZClPM/MzZjPD5onCmt1I6DSJ52oLWtZPN43yBHbMDl9vEoQ=="],
+    "@oxy.so/mcp": ["@oxy.so/mcp@1.5.1", "", { "dependencies": { "@modelcontextprotocol/sdk": "^1.32.2", "@oxy.so/contracts": "^7.20.0", "zod": "^4.6.7" } }, "sha512-yZNLl0xZI7dFe9mpXLKGoBub8KlYQHemIA8Q7Z53UyhsKtyXI1gVaIM8jktT2se+wI/0271JWzUX3VRswHGrJA=="],
 
     "@oxy.so/mention-contracts": ["@oxy.so/mention-contracts@workspace:packages/contracts"],
 
