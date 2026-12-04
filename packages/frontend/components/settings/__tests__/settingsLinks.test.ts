@@ -39,19 +39,6 @@ describe('settings links never enter the native stack', () => {
     expect(opened).toEqual([]);
   });
 
-  it.each([
-    ['mention://notifications?filter=likes#feed', '/activity?filter=likes#feed', false],
-    [
-      'https://mention.org/notifications/private-mentions?focus=123',
-      '/activity/private-mentions?focus=123',
-      true,
-    ],
-    ['/notifications/pokes/', '/activity/pokes', true],
-    ['/notifications/_viewer/inbox', '/notifications/_viewer/inbox', false],
-  ])('routes the native link %s to %s', (path, expected, initial) => {
-    expect(redirectSystemPath({ path, initial })).toBe(expected);
-  });
-
   it('holds a cold-start request until the provider mounts', () => {
     expect(requestSettings('/settings/language')).toBe(true);
     const opened: (string | undefined)[] = [];

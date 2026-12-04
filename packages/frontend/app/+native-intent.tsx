@@ -29,11 +29,7 @@ export function redirectSystemPath({
   initial: boolean;
 }): string | null {
   try {
-    const target = linkPath(path);
-    if (requestSettings(target)) return initial ? '/' : null;
-    // Old notification links enter the current tab or child screen directly.
-    const activity = /^\/?notifications(\/(?:pokes|private-mentions))?\/?([?#].*)?$/.exec(target);
-    if (activity) return `/activity${activity[1] ?? ''}${activity[2] ?? ''}`;
+    if (requestSettings(linkPath(path))) return initial ? '/' : null;
   } catch {
     // A throw here crashes the app; an unhandled link must still open normally.
   }

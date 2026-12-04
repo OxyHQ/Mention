@@ -60,7 +60,6 @@ describe('apex app route policy', () => {
       '/activity',
       '/activity/pokes',
       '/activity/private-mentions',
-      '/notifications',
       '/lists/create',
       '/feeds/1/edit',
       '/jobs/1/apply',
