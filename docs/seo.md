@@ -285,6 +285,13 @@ the first frame and every sitemap builder. The words it matches are in
 OnlyFans, explicit terms; whole words in text, whole tags or unambiguous parts in
 hashtags). It is wider than the feeds' hashtag blocklist and changes no feed.
 
+In a hashtag or handle, letters that also occur across ordinary words ("porn",
+"bdsm", "nsfw", "erotic") count only where a word begins or ends beside what
+adult content puts there: `#unixporn`, `#BDSMovement` and `#becaspornuestrofuturo`
+are not adult. In text, a refused term ("no NSFW", "anti-porn") is not one. Check
+a change to the lexicon against the live sitemaps' hashtags and handles, not only
+invented words.
+
 | Page                       | Out when                                                                                                                 |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Post                       | any sensitivity flag, a content warning, its text, titles, alt text or hashtags match, or its author is an adult account |
