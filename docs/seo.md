@@ -285,20 +285,29 @@ the first frame and every sitemap builder. The words it matches are in
 OnlyFans, explicit terms; whole words in text, whole tags or unambiguous parts in
 hashtags). It is wider than the feeds' hashtag blocklist and changes no feed.
 
-| Page    | Out when                                                                                              |
-| ------- | ----------------------------------------------------------------------------------------------------- |
-| Post    | any sensitivity flag, a content warning, or its text, titles, alt text or hashtags match              |
-| Hashtag | the tag matches, or at least 30% of its newest 20 posts are adult posts                               |
-| Profile | its name, bio or links match, or at least 30% (and at least 3) of its newest 20 posts are adult posts |
+| Page                       | Out when                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Post                       | any sensitivity flag, a content warning, its text, titles, alt text or hashtags match, or its author is an adult account |
+| Hashtag                    | the tag matches, or at least 30% of its newest 20 posts are adult posts                                                  |
+| Profile (an adult account) | its name, bio, links or handle match, or at least 30% (and at least 3) of its newest 20 posts are adult posts            |
 
 Such a page is `noindex,nofollow`, carries no JSON-LD, no first frame and none of
 the account's words or pictures, and is not in a sitemap. A reply or a listed
 post that is adult is left off every other page.
 
-Mention stores no account-level "sensitive" mark for a remote actor, so an
-account is judged by what it says and what it posts. The remote profile sitemap
-reads the actor's bio and profile fields, not its display name (Oxy holds it);
-the page reads the name too.
+An adult account's posts are adult posts: served like one, and not in a post
+sitemap. The sitemap build decides each account once and filters by that set
+(remote posts are held until the walk has sampled their author). A post page
+reads `storedAccount` (`recentPostSample.ts`, held ten minutes) and the Oxy
+profile it already asks for, so a newly adult account leaves within that time. A
+hashtag's own share counts what each post says, not who wrote it, while its page
+and `/explore` never list an adult account's posts.
+
+Mention stores no account-level "sensitive" mark for a remote actor, and no
+display name (Oxy holds it): an account is judged by its handle, preferred
+username, bio and profile fields, and by what it posts. A page reads the display
+name too; a sitemap cannot, so an account that is adult by its name alone is
+`noindex` on its pages and may still be listed.
 
 A change to these rules bumps `SITEMAP_POLICY` (`seoSitemap.ts`), which makes the
 next scheduled run rebuild every sitemap, remote ones included.

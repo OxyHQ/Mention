@@ -47,6 +47,22 @@ export function isAdultHashtag(hashtag: string): boolean {
   return ADULT_TAG_PARTS.test(tag) && !HARMLESS_TAGS.test(tag);
 }
 
+/** Parts of a handle that no ordinary name holds. */
+const ADULT_HANDLE_PARTS =
+  /nsfw|hentai|onlyfans|porn|boobs|titties|blowjob|cumshot|cumslut|bdsm|fetish|femdom|bigcock|bigdick|bigtits|camgirl|sexcam|sextape|chemsex|pussy|18plus/u;
+/** A server whose name says what its accounts post. */
+const ADULT_DOMAIN = /nsfw|porn|hentai|\.xxx$/u;
+
+/**
+ * Whether a handle (`name` or `name@server`) says its account is adult. Stricter
+ * than {@link isAdultHashtag}: people are called Dick, and write from Sussex.
+ */
+export function isAdultHandle(handle: string): boolean {
+  const [local, domain = ''] = handle.normalize('NFKC').toLowerCase().replace(/^@/, '').split('@');
+  const name = local.replace(/\.bsky\.social$/, '').replace(/[._-]/g, '');
+  return (ADULT_HANDLE_PARTS.test(name) && !HARMLESS_TAGS.test(name)) || ADULT_DOMAIN.test(domain);
+}
+
 /** Words and phrases matched as whole words in free text. */
 const ADULT_TERMS = [
   'nsfw',

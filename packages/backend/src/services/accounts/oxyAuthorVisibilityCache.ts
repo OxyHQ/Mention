@@ -1,5 +1,6 @@
 /**
- * Whether Oxy serves an author's public profile, remembered for a short while.
+ * Whether Oxy serves an author's public profile, and whether that profile says
+ * it is adult (`indexability.ts`), remembered for a short while.
  *
  * Every crawled post page asks it for each author it shows (`webShell.routes`),
  * and the answer costs one to three Oxy calls. Asked fresh on every request, a
@@ -21,19 +22,26 @@
  */
 import { createCache } from '../../utils/cache';
 
-const PREFIX = 'oxy-author-public:v1:';
+const PREFIX = 'oxy-author-public:v2:';
 const PUBLIC_TTL_SECONDS = 60;
 const HIDDEN_TTL_SECONDS = 5 * 60;
 
 const cache = createCache({ name: 'OxyAuthorVisibilityCache', ttlSeconds: PUBLIC_TTL_SECONDS });
 
+export interface OxyAuthorAnswer {
+  /** Oxy serves the author's public profile. */
+  visible: boolean;
+  /** That profile's name, bio, links or handle say it is adult. */
+  adult: boolean;
+}
+
 /** The cached answer for `oxyUserId`, computed by `ask` on a miss. `ask`'s rejection is not cached. */
 export function cachedOxyAuthorVisibility(
   oxyUserId: string,
-  ask: () => Promise<boolean>,
-): Promise<boolean> {
+  ask: () => Promise<OxyAuthorAnswer>,
+): Promise<OxyAuthorAnswer> {
   return cache.getOrCompute(PREFIX + oxyUserId, ask, {
-    ttlSecondsFor: (isPublic) => (isPublic ? PUBLIC_TTL_SECONDS : HIDDEN_TTL_SECONDS),
+    ttlSecondsFor: (answer) => (answer.visible ? PUBLIC_TTL_SECONDS : HIDDEN_TTL_SECONDS),
   });
 }
 

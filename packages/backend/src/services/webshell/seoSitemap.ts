@@ -76,7 +76,7 @@ import {
   type SearchPostRow,
 } from './indexability';
 import { loadPostTexts } from './postSearchText';
-import { recentAccountPosts } from './recentPostSample';
+import { storedAccount } from './recentPostSample';
 
 /** Safely below Google's 50,000-URL and 50 MB limits. */
 export const SITEMAP_URL_LIMIT = 40_000;
@@ -112,7 +112,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, remote pages included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 3;
+export const SITEMAP_POLICY = 4;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the remote pages and the hashtags may get before they are read again. */
@@ -576,8 +576,8 @@ interface ProfileRow {
  * Mention's own profiles and communities, from ONE grouped read of the eligible
  * LOCAL posts resolved through Oxy. A channel's page is `/c/<handle>` and is
  * listed with the communities. Returns the pages written and the local authors
- * Oxy resolved as publicly listable, which is exactly the author set the local
- * post sitemap may list.
+ * Oxy resolved as publicly listable and who are not adult accounts, which is
+ * exactly the author set the local post sitemap may list.
  */
 async function buildProfileSitemaps(listed: Map<string, string | undefined>): Promise<{
   profiles: SitemapCatalogShard[];
@@ -609,21 +609,21 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
 
   const profiles = sitemapWriter('profiles', NATIVE_SITEMAP_BUCKET, listed);
   const communities = sitemapWriter('communities', NATIVE_SITEMAP_BUCKET, listed);
+  const listable = new Set<string>();
   for (const row of rows) {
     const user = row.oxyUserId ? userById.get(row.oxyUserId) : undefined;
     if (!user || !row.oxyUserId) continue;
     // The same verdict the profile page's robots give.
-    if (
+    // The same verdict the account's pages give.
+    const adult =
       isAdultAccount({
         name: user.name?.displayName,
         bio: user.bio || user.description,
         links: user.links,
-      })
-    ) {
-      continue;
-    }
-    const recent = await recentAccountPosts(row.oxyUserId);
-    if (isAdultAccountShare(recent.adult, recent.sampled)) continue;
+        handles: [user.username],
+      }) || (await storedAccount(row.oxyUserId)).adult;
+    if (adult) continue;
+    listable.add(row.oxyUserId);
     const writer = profileRouteFamily(user) === 'channel' ? communities : profiles;
     await writer.add({
       loc: `${config.web.origin}${canonicalProfilePath(user)}`,
@@ -636,7 +636,7 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
   return {
     profiles: await profiles.finish(),
     communities: await communities.finish(),
-    listable: new Set(userById.keys()),
+    listable,
     authors: ids.length,
   };
 }
@@ -773,7 +773,8 @@ export interface RemoteProfileRow {
   handle: string | null;
   /** Its newest eligible stored post, or null when it has none. */
   lastModified: Date | string | null;
-  /** The actor's bio, and its profile fields' values joined. */
+  /** The actor's preferred username, bio, and its profile fields' values joined. */
+  username: string;
   bio: string | null;
   fields: string | null;
 }
@@ -820,6 +821,7 @@ export async function readRemoteProfilePage(
       oxyUserId: sql<string>`${actor.oxyUserId}`,
       handle: actor.networkAcct,
       lastModified: newestPost,
+      username: actor.username,
       bio: actor.summary,
       fields,
     })
@@ -845,16 +847,16 @@ interface RemoteProfile {
   oxyUserId: string;
   handle: string;
   lastModified: Date | string;
-  /** Its bio or profile fields say it is adult: never listed, its posts still may be. */
-  adultBio: boolean;
+  /** Its handle, bio or profile fields say it is adult: neither it nor its posts are listed. */
+  saysAdult: boolean;
   bio: string;
 }
 
 /**
  * Every remote account with a listable page, read page by page. One account may
  * have several actor rows (two transports of one person); it is listed once,
- * and any of its rows' bios counts. Keyed by account: the authors whose posts
- * the remote post sitemap may list.
+ * and what any of its rows says counts. Keyed by account: the authors whose
+ * posts the remote post sitemap may list, unless adult.
  */
 async function readRemoteProfiles(): Promise<Map<string, RemoteProfile>> {
   const profiles = new Map<string, RemoteProfile>();
@@ -863,10 +865,14 @@ async function readRemoteProfiles(): Promise<Map<string, RemoteProfile>> {
     const page: RemoteProfileRow[] = await readRemoteProfilePage(afterId);
     for (const row of page) {
       if (!row.lastModified || !row.handle || !REMOTE_HANDLE_RE.test(row.handle)) continue;
-      const adultBio = isAdultAccount({ bio: row.bio, links: [row.fields] });
+      const saysAdult = isAdultAccount({
+        bio: row.bio,
+        links: [row.fields],
+        handles: [row.handle, row.username],
+      });
       const held = profiles.get(row.oxyUserId);
       if (held) {
-        held.adultBio ||= adultBio;
+        held.saysAdult ||= saysAdult;
         held.bio ||= row.bio?.trim() ?? '';
         continue;
       }
@@ -874,7 +880,7 @@ async function readRemoteProfiles(): Promise<Map<string, RemoteProfile>> {
         oxyUserId: row.oxyUserId,
         handle: row.handle,
         lastModified: row.lastModified,
-        adultBio,
+        saysAdult,
         bio: row.bio?.trim() ?? '',
       });
     }
@@ -894,7 +900,7 @@ async function buildRemoteProfileSitemaps(
     // The sample holds up to its limit, past what either rule asks about.
     const posted = samples.get(profile.oxyUserId) ?? [];
     if (
-      profile.adultBio ||
+      profile.saysAdult ||
       isAdultAccountShare(adultIn(posted), posted.length) ||
       isThinRemoteProfile(profile.bio, posted.length)
     ) {
@@ -955,6 +961,15 @@ interface WalkRow extends SearchPostRow {
   modifiedAt: string;
 }
 
+/** A remote post held until the walk has seen enough of its author. */
+interface HeldPost {
+  /** Null for a thin one: its hashtags still count, its page is not listed. */
+  id: string | null;
+  author: string;
+  modified: number;
+  tags: readonly string[];
+}
+
 /**
  * Walk every public post once, by primary key, in short statements: list the
  * remote ones, count every indexable post's hashtags, and sample each hashtag's
@@ -963,10 +978,13 @@ interface WalkRow extends SearchPostRow {
  * Who may be listed was decided per ACCOUNT (`listableRemote`, `listableLocal`),
  * so a row is only tested for what is its own: public, published, not a boost,
  * not sensitive, warned or adult (`isAdultPost`), and a remote one not thin
- * (`isThinRemotePost`).
+ * (`isThinRemotePost`). One thing about a remote account is only known once the
+ * walk is over — whether it is mostly adult — so its posts are held (ids and
+ * numbers, no words) and listed afterwards, in the same id order, without that
+ * set of authors.
  */
 async function walkPosts(
-  listableRemote: ReadonlyMap<string, unknown>,
+  listableRemote: ReadonlyMap<string, RemoteProfile>,
   listableLocal: ReadonlySet<string>,
   now: number,
 ): Promise<{
@@ -978,11 +996,27 @@ async function walkPosts(
   const writer = sitemapWriter('posts', REMOTE_SITEMAP_BUCKET);
   const hashtags = new Map<string, HashtagTally>();
   const authors = new Map<string, RecentSample>();
+  const held: HeldPost[] = [];
   let listedPosts = 0;
   let afterId: string | null = null;
-  const isListable = (row: WalkRow): boolean =>
-    Boolean(row.oxyUserId) &&
-    (row.local ? listableLocal : listableRemote).has(row.oxyUserId as string);
+  const isListable = (row: WalkRow): boolean => {
+    if (!row.oxyUserId) return false;
+    if (row.local) return listableLocal.has(row.oxyUserId);
+    return listableRemote.get(row.oxyUserId)?.saysAdult === false;
+  };
+  const countTags = (tags: readonly string[], author: string, modified: number): void => {
+    const lastModified = new Date(modified).toISOString();
+    for (const tag of tags) {
+      const tally = hashtags.get(tag);
+      if (!tally) continue;
+      tally.posts += 1;
+      if (lastModified > tally.lastModified) tally.lastModified = lastModified;
+      if (now - modified < TOP_HASHTAG_WINDOW_MS) {
+        tally.recentAuthors ??= new Set();
+        tally.recentAuthors.add(author);
+      }
+    }
+  };
   for (;;) {
     const page: WalkRow[] = await getDb()
       .select({
@@ -1030,35 +1064,46 @@ async function walkPosts(
       const post = searchPostOfRow(row, texts.get(row.id));
       const adult = isAdultPost(post);
       const createdAt = new Date(row.createdAt).getTime();
-      const modified = isoDate(row.modifiedAt) ?? '';
-      if (listable && !row.local) {
-        const author = row.oxyUserId as string;
-        let sample = authors.get(author);
-        if (!sample) authors.set(author, (sample = []));
-        addToSample(sample, createdAt, adult);
-        if (!adult && !isThinRemotePost(post, row.replies)) {
-          listedPosts += 1;
-          await writer.add({ loc: postLoc(row.id), lastModified: modified, dayPrecision: true });
-        }
-      }
-      const recent = now - Date.parse(modified) < TOP_HASHTAG_WINDOW_MS;
-      for (const tag of new Set(row.hashtags ?? [])) {
-        // Only the spelling the hashtag page is served at.
-        if (normalizeHashtag(tag) !== tag) continue;
+      const modified = Date.parse(isoDate(row.modifiedAt) ?? '') || createdAt;
+      // Only the spelling the hashtag page is served at.
+      const tags = [...new Set(row.hashtags ?? [])].filter((tag) => normalizeHashtag(tag) === tag);
+      for (const tag of tags) {
         let tally = hashtags.get(tag);
         if (!tally) hashtags.set(tag, (tally = { posts: 0, lastModified: '', recent: [] }));
         addToSample(tally.recent, createdAt, adult);
-        if (!listable || adult) continue;
-        tally.posts += 1;
-        if (modified > tally.lastModified) tally.lastModified = modified;
-        if (recent) {
-          tally.recentAuthors ??= new Set();
-          tally.recentAuthors.add(row.oxyUserId as string);
-        }
       }
+      if (!listable) continue;
+      if (row.local) {
+        if (!adult) countTags(tags, row.oxyUserId as string, modified);
+        continue;
+      }
+      // The map's own string, so a million held posts share their authors'.
+      const author = listableRemote.get(row.oxyUserId as string)?.oxyUserId as string;
+      let sample = authors.get(author);
+      if (!sample) authors.set(author, (sample = []));
+      addToSample(sample, createdAt, adult);
+      if (adult) continue;
+      const id = isThinRemotePost(post, row.replies) ? null : row.id;
+      if (id || tags.length) held.push({ id, author, modified, tags });
     }
     if (page.length < POST_WALK_BATCH) break;
     afterId = page[page.length - 1].id;
+  }
+  const adultAuthors = new Set(
+    [...authors]
+      .filter(([, sample]) => isAdultAccountShare(adultIn(sample), sample.length))
+      .map(([author]) => author),
+  );
+  for (const post of held) {
+    if (adultAuthors.has(post.author)) continue;
+    countTags(post.tags, post.author, post.modified);
+    if (!post.id) continue;
+    listedPosts += 1;
+    await writer.add({
+      loc: postLoc(post.id),
+      lastModified: new Date(post.modified),
+      dayPrecision: true,
+    });
   }
   return { pages: await writer.finish(), hashtags, authors, posts: listedPosts };
 }

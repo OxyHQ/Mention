@@ -1,22 +1,54 @@
 /**
- * What a hashtag or an account posted lately: its newest posts, read the way the
- * sitemap walk samples them (`seoSitemap.ts`), flagged ones and all.
+ * What Mention's own rows say about a hashtag or an account: its newest posts,
+ * read the way the sitemap walk samples them (`seoSitemap.ts`), flagged ones and
+ * all, and for a remote account what its actor rows say.
  */
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { qualified } from '@oxy.so/db';
 import { getDb } from '../../db/postgres';
-import { CHRONO_DESC, loadPostRecords } from '../../db/posts/postRepository';
+import { CHRONO_DESC } from '../../db/posts/postRepository';
+import { federatedActorFields, federatedActors } from '../../db/schema/federation';
 import { posts } from '../../db/schema/posts';
-import { RECENT_POST_SAMPLE, isAdultHashtagShare, isAdultRecord } from './indexability';
+import { createCache } from '../../utils/cache';
+import {
+  RECENT_POST_SAMPLE,
+  isAdultAccount,
+  isAdultAccountShare,
+  isAdultHashtagShare,
+  isAdultPost,
+  searchPostOfRow,
+} from './indexability';
+import { postWordColumns } from './postSearchText';
+
+/**
+ * A crawled post page asks about every author it shows, so the answer is held a
+ * while. It only decides indexing: how long a newly adult account stays indexed.
+ */
+const ACCOUNT_TTL_SECONDS = 10 * 60;
+const accountCache = createCache({
+  name: 'seoStoredAccountCache',
+  ttlSeconds: ACCOUNT_TTL_SECONDS,
+});
 
 /** How many of the newest posts were read, and how many of those are adult. */
-export interface RecentPosts {
+interface RecentPosts {
   adult: number;
   sampled: number;
 }
 
 async function recentPosts(where: SQL): Promise<RecentPosts> {
   const rows = await getDb()
-    .select({ id: posts.id })
+    .select({
+      id: posts.id,
+      hashtags: posts.hashtags,
+      classificationSensitive: posts.classificationSensitive,
+      metadataIsSensitive: posts.metadataIsSensitive,
+      federationSensitive: posts.federationSensitive,
+      federationSpoilerText: posts.federationSpoilerText,
+      contentTitle: posts.contentTitle,
+      contentArticleTitle: posts.contentArticleTitle,
+      ...postWordColumns(),
+    })
     .from(posts)
     .where(
       and(
@@ -28,8 +60,8 @@ async function recentPosts(where: SQL): Promise<RecentPosts> {
     )
     .orderBy(...CHRONO_DESC)
     .limit(RECENT_POST_SAMPLE);
-  const records = await loadPostRecords(rows.map((row) => row.id));
-  return { adult: records.filter(isAdultRecord).length, sampled: records.length };
+  const adult = rows.filter((row) => isAdultPost(searchPostOfRow(row, row)));
+  return { adult: adult.length, sampled: rows.length };
 }
 
 /** For a (normalized) hashtag. */
@@ -38,7 +70,45 @@ export async function hashtagIsMostlyAdult(tag: string): Promise<boolean> {
   return isAdultHashtagShare(adult, sampled);
 }
 
-/** For an account's own posts. */
-export function recentAccountPosts(oxyUserId: string): Promise<RecentPosts> {
-  return recentPosts(eq(posts.oxyUserId, oxyUserId));
+/** Whether any of a remote account's actor rows says it is adult. */
+async function actorSaysAdult(oxyUserId: string): Promise<boolean> {
+  const rows = await getDb()
+    .select({
+      username: federatedActors.username,
+      handle: federatedActors.networkAcct,
+      bio: federatedActors.summary,
+      fields: sql<string | null>`(select string_agg(${qualified(federatedActorFields.value)}, ' ')
+        from ${federatedActorFields}
+        where ${qualified(federatedActorFields.actorId)} = ${qualified(federatedActors.id)})`,
+    })
+    .from(federatedActors)
+    .where(eq(federatedActors.oxyUserId, oxyUserId));
+  return rows.some((row) =>
+    isAdultAccount({ bio: row.bio, links: [row.fields], handles: [row.handle, row.username] }),
+  );
+}
+
+export interface StoredAccount {
+  /** How many of its newest posts there are, up to the sample's size. */
+  posts: number;
+  /** Adult by its actor rows or by what it posted lately. */
+  adult: boolean;
+}
+
+async function readStoredAccount(oxyUserId: string): Promise<StoredAccount> {
+  const [said, recent] = await Promise.all([
+    actorSaysAdult(oxyUserId),
+    recentPosts(eq(posts.oxyUserId, oxyUserId)),
+  ]);
+  return {
+    posts: recent.sampled,
+    adult: said || isAdultAccountShare(recent.adult, recent.sampled),
+  };
+}
+
+/** What Mention's rows say about an account. A failed read is not cached. */
+export function storedAccount(oxyUserId: string): Promise<StoredAccount> {
+  return accountCache.getOrCompute(`seo:account:v1:${oxyUserId}`, () =>
+    readStoredAccount(oxyUserId),
+  );
 }
