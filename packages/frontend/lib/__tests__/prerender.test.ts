@@ -46,6 +46,13 @@ test('a route that never draws its heading still hands over', () => {
   expect(document.getElementById('mention-prerender')).toBeNull();
 });
 
+test('a landing frame hands over at once: its screen has no heading to wait for', () => {
+  document.getElementById('mention-prerender')!.setAttribute('data-mention-prerender', 'landing');
+  releasePrerender();
+  jest.advanceTimersByTime(300);
+  expect(document.getElementById('mention-prerender')).toBeNull();
+});
+
 test('the first frame never outlives the boot, whatever the route does', () => {
   const disarm = armPrerenderRelease();
   rootHeading();

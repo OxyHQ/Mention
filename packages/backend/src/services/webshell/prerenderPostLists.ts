@@ -1,0 +1,123 @@
+/**
+ * The latest posts a list frame shows: a hashtag's, or one account's.
+ *
+ * Only posts whose own page is indexed (`indexablePost`) are listed, so a list
+ * never carries the words of a sensitive post or of an author who keeps search
+ * engines out. Like the sitemaps and the post cards, this reads nothing
+ * viewer-relative: the page is publicly cached.
+ */
+import { and, eq, sql } from 'drizzle-orm';
+import { getDb } from '../../db/postgres';
+import { posts } from '../../db/schema/posts';
+import { userSettings } from '../../db/schema/userProfile';
+import { CHRONO_DESC, loadPostRecords } from '../../db/posts/postRepository';
+import { requiresContentWarning } from '../../mtn/feed/feedSafety';
+import { logger } from '../../utils/logger';
+import { getOrLoadPostRecords } from '../posts/postDetailCache';
+import { postHydrationService } from '../posts/PostHydrationService';
+import { type PrerenderListPost, prerenderListPost } from './prerender';
+import { drawPostRender } from './postRenderBudget';
+import { indexablePost } from './seoSitemap';
+import { getShellCached, hasShellCached } from './webShellOgCache';
+
+/** The posts a list shows. */
+const LIST_LIMIT = 20;
+/** The other hashtags a hashtag page links. */
+const RELATED_TAG_LIMIT = 10;
+
+export interface PostList {
+  posts: PrerenderListPost[];
+  /** The other hashtags those posts carry, the most used first. */
+  related: string[];
+}
+
+const EMPTY: PostList = { posts: [], related: [] };
+
+async function loadList(where: ReturnType<typeof sql>, tag?: string): Promise<PostList> {
+  const rows = await getDb()
+    .select({ id: posts.id })
+    .from(posts)
+    .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
+    .where(and(indexablePost(), where))
+    .orderBy(...CHRONO_DESC)
+    .limit(LIST_LIMIT);
+  const ids = rows.map((row) => row.id);
+  const records = await getOrLoadPostRecords(ids, (missing) => loadPostRecords(missing));
+  const byId = new Map(records.map((record) => [String(record.id), record]));
+  const shown = ids.flatMap((id) => {
+    const record = byId.get(id);
+    return record && !requiresContentWarning(record) ? [record] : [];
+  });
+  if (!shown.length) return EMPTY;
+  const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
+  const uses = new Map<string, number>();
+  for (const record of shown) {
+    for (const other of record.hashtags ?? []) {
+      if (other !== tag) uses.set(other, (uses.get(other) ?? 0) + 1);
+    }
+  }
+  return {
+    posts: hydrated.flatMap((post) => {
+      const item = post ? prerenderListPost(post) : null;
+      return item ? [item] : [];
+    }),
+    related: tag
+      ? [...uses]
+          .sort(([, a], [, b]) => b - a)
+          .slice(0, RELATED_TAG_LIMIT)
+          .map(([other]) => other)
+      : [],
+  };
+}
+
+/**
+ * A list, cached with the page's other reads. A cold one asks Oxy for its
+ * authors, so it takes a token from the post pages' budget first; refused, or
+ * failing, the page is served without its list.
+ */
+async function cachedList(
+  key: string,
+  load: () => Promise<PostList>,
+  options: { verifiedCrawler?: boolean },
+): Promise<PostList> {
+  const cacheKey = `post-list:v1:${key}`;
+  if (!(await hasShellCached(cacheKey)) && !(await drawPostRender(Date.now(), options))) {
+    return EMPTY;
+  }
+  const list = await getShellCached(cacheKey, async () => {
+    try {
+      return await load();
+    } catch (error) {
+      logger.warn('[webShell] Post list failed', {
+        key,
+        reason: error instanceof Error ? error.message : 'unknown',
+      });
+      throw error;
+    }
+  });
+  return list ?? EMPTY;
+}
+
+/** The latest posts about a (normalized) hashtag. */
+export function hashtagPostList(
+  tag: string,
+  options: { verifiedCrawler?: boolean } = {},
+): Promise<PostList> {
+  return cachedList(
+    `hashtag:${tag}`,
+    () => loadList(sql`${posts.hashtags} @> array[${tag}]::text[]`, tag),
+    options,
+  );
+}
+
+/** An account's latest posts, replies left out. */
+export function accountPostList(
+  oxyUserId: string,
+  options: { verifiedCrawler?: boolean } = {},
+): Promise<PostList> {
+  return cachedList(
+    `account:${oxyUserId}`,
+    () => loadList(sql`${posts.oxyUserId} = ${oxyUserId} and ${posts.isReply} = false`),
+    options,
+  );
+}

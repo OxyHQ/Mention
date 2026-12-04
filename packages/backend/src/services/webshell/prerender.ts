@@ -1,5 +1,6 @@
 /**
- * The first frame of a public post page, server-rendered.
+ * The first frame of a public page, server-rendered: a post and its replies, and
+ * the lists of the home, hashtag, channel and profile pages.
  *
  * WHY: the document's body was `<div id="root"></div>` and nothing else, for
  * every reader and every crawler, until the 1.5 MB common chunk had run —
@@ -12,9 +13,9 @@
  * out like the app's own mobile screen and painted with the theme the document
  * already chose (`--background`, `--foreground`, … from the theme prepaint).
  *
- * Posts only, for now. A profile is painted in its OWNER's colour, with their
- * banner, neither of which the document knows before the app runs; a frame in
- * the reader's colour would change colour under them at the handover.
+ * A local profile whose design the server can reproduce is painted in its
+ * OWNER's colour with their banner (`prerenderProfile.ts`); every other page
+ * here is a plain readable one in the document's theme.
  *
  * HOW IT HANDS OVER (no flash): it is a fixed layer OVER `#root`, not inside it,
  * because React's first commit clears whatever the container holds and the app
@@ -35,7 +36,7 @@ import type { HydratedPost } from '@mention/shared-types';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { resolveMediaRef } from '../../utils/mediaResolver';
-import { canonicalProfilePath, escapeHtml } from './webShellRenderer';
+import { canonicalProfilePath, cutAtWord, escapeHtml } from './webShellRenderer';
 
 /** The element the app removes once its own route has committed. */
 export const PRERENDER_ELEMENT_ID = 'mention-prerender';
@@ -64,10 +65,47 @@ export function avatarUrl(avatar: unknown, variant = AVATAR_VARIANT): string | u
   return url.includes('variant=') ? url.replace(/variant=[^&]+/, `variant=${variant}`) : url;
 }
 
+/** A post's author as a frame names and links them. */
+function prerenderAuthor(user: HydratedPost['user']): PrerenderPost['author'] {
+  const handle = getNormalizedUserHandle(user);
+  return {
+    name: user.name?.displayName?.trim() || (handle ? `@${handle}` : 'Someone'),
+    handle,
+    profilePath: handle
+      ? canonicalProfilePath({ username: handle, kind: user.kind, isFederated: user.isFederated })
+      : null,
+    avatar: avatarUrl(user.avatar),
+  };
+}
+
+/** One post as a list on a page shows it: its words, who wrote them and when. */
+export interface PrerenderListPost {
+  path: string;
+  author: PrerenderPost['author'];
+  text: string;
+  lang?: string;
+  createdAt?: string;
+}
+
+/** How much of a post a list shows; its page has all of it. */
+const LIST_TEXT_LENGTH = 500;
+
+/** A hydrated post as a list item, or nothing when its author did not resolve. */
+export function prerenderListPost(post: HydratedPost): PrerenderListPost | null {
+  const author = prerenderAuthor(post.user);
+  if (!author.handle) return null;
+  const text = toReaderText(post.content?.text?.trim() || '').trim();
+  return {
+    path: postPath(String(post.id)),
+    author,
+    text: cutAtWord(text, LIST_TEXT_LENGTH),
+    lang: post.content?.textLang || post.metadata?.language || undefined,
+    createdAt: post.metadata?.createdAt,
+  };
+}
+
 /** The first frame's data for a post, from the hydrated post the card is built from. */
 export function prerenderPost(post: HydratedPost, originUrl?: string): PrerenderPost {
-  const user = post.user;
-  const handle = getNormalizedUserHandle(user);
   // The post's own words and media only. A boost is never prerendered, so an
   // embedded post here is a quoted one: another author's, never drawn as this
   // author's.
@@ -77,14 +115,7 @@ export function prerenderPost(post: HydratedPost, originUrl?: string): Prerender
   const count = (value: number | null | undefined) =>
     typeof value === 'number' && value >= 0 ? value : undefined;
   return {
-    author: {
-      name: user.name?.displayName?.trim() || (handle ? `@${handle}` : 'Someone'),
-      handle,
-      profilePath: handle
-        ? canonicalProfilePath({ username: handle, kind: user.kind, isFederated: user.isFederated })
-        : null,
-      avatar: avatarUrl(user.avatar),
-    },
+    author: prerenderAuthor(post.user),
     text,
     lang: post.content?.textLang || post.metadata?.language || undefined,
     media: media.flatMap((item) => {
@@ -178,8 +209,66 @@ export function originLink(originUrl: string | undefined): string {
   return ` · <a href="${escapeHtml(originUrl)}" rel="noopener" target="_blank">View on ${escapeHtml(hostname)}</a>`;
 }
 
-/** The post's first frame. */
-export function renderPrerenderPost(page: PrerenderPost, postPath: string): string {
+/** A list of posts under a heading, or nothing when there is none. */
+export function renderPostList(posts: readonly PrerenderListPost[], heading: string): string {
+  if (!posts.length) return '';
+  const items = posts
+    .map((post) => {
+      const { author } = post;
+      const name = author.profilePath
+        ? `<a href="${escapeHtml(author.profilePath)}">${escapeHtml(author.name)}</a>`
+        : escapeHtml(author.name);
+      const time = post.createdAt
+        ? `<time datetime="${escapeHtml(post.createdAt)}">${escapeHtml(postTime(post.createdAt))}</time>`
+        : 'Post';
+      return (
+        `<article class="mp-item"${post.lang ? ` lang="${escapeHtml(post.lang)}"` : ''}>` +
+        `<p class="mp-item-by"><b>${name}</b>${author.handle ? ` @${escapeHtml(author.handle)}` : ''} · <a href="${escapeHtml(post.path)}">${time}</a></p>` +
+        (post.text ? `<p class="mp-item-text">${richText(post.text)}</p>` : '') +
+        `</article>`
+      );
+    })
+    .join('');
+  return `<section class="mp-list"><h2 class="mp-heading">${escapeHtml(heading)}</h2>${items}</section>`;
+}
+
+/** A list of in-site links under a heading, or nothing when there is none. */
+export function renderLinkList(
+  links: readonly { href: string; label: string }[],
+  heading: string,
+): string {
+  if (!links.length) return '';
+  const items = links
+    .map((link) => `<li><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></li>`)
+    .join('');
+  return `<section><h2 class="mp-heading">${escapeHtml(heading)}</h2><ul class="mp-links">${items}</ul></section>`;
+}
+
+/** Links to hashtag pages. */
+export function hashtagLinks(tags: readonly string[]): { href: string; label: string }[] {
+  return tags.map((tag) => ({ href: `/hashtag/${encodeURIComponent(tag)}`, label: `#${tag}` }));
+}
+
+/**
+ * A plain page's layer: its content in the app's centre column.
+ *
+ * `landing` is a page whose app screen draws no `<h1>` of its own (home, a
+ * hashtag), so the app removes the layer as soon as its route has committed
+ * instead of waiting for a heading (`frontend/lib/prerender.ts`).
+ */
+export function renderPrerenderPage(content: string, options: { landing?: boolean } = {}): string {
+  return (
+    `<div id="${PRERENDER_ELEMENT_ID}" data-mention-prerender${options.landing ? '="landing"' : ''}>` +
+    `<main class="mp-main mp-page">${content}</main></div>`
+  );
+}
+
+/** The post's first frame, with the replies under it. */
+export function renderPrerenderPost(
+  page: PrerenderPost,
+  postPath: string,
+  replies: readonly PrerenderListPost[] = [],
+): string {
   const { author } = page;
   const authorLink = (inner: string) =>
     author.profilePath ? `<a href="${escapeHtml(author.profilePath)}">${inner}</a>` : inner;
@@ -217,7 +306,7 @@ export function renderPrerenderPost(page: PrerenderPost, postPath: string): stri
     `<div class="mp-actions" aria-hidden="true"></div>` +
     `<p class="mp-meta"><a href="${escapeHtml(postPath)}">${time || 'Post'}</a>${originLink(page.originUrl)}</p>` +
     (counts ? `<p class="mp-counts">${counts}</p>` : '') +
-    `</article></main></div>`
+    `</article>${renderPostList(replies, 'Replies')}</main></div>`
   );
 }
 
@@ -263,6 +352,16 @@ export function prerenderStyle(fontUrl?: string, extra = ''): string {
     `${L} .mp-meta,${L} .mp-counts{margin:0;padding:12px 0;border-top:1px solid var(--border,#ccc);color:var(--muted-foreground,#666);font-size:14px;line-height:16px}` +
     `${L} .mp-counts{display:flex;gap:16px;border-bottom:1px solid var(--border,#ccc)}` +
     `${L} .mp-counts b{color:var(--foreground,#111);font-weight:600}` +
+    `${L} .mp-page{padding-top:16px}` +
+    `${L} .mp-title{margin:0;font-size:24px;line-height:30px;font-weight:700}` +
+    `${L} .mp-lead{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}` +
+    `${L} .mp-heading{margin:24px 0 4px;font-size:16px;line-height:22px;font-weight:700}` +
+    `${L} .mp-links{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px 16px}` +
+    `${L} .mp-links a,${L} .mp-item-text a,${L} .mp-lead a{color:var(--primary-text,#06c)}` +
+    `${L} .mp-item{padding:12px 0;border-top:1px solid var(--border,#ccc)}` +
+    `${L} .mp-item-by{margin:0;color:var(--muted-foreground,#666);font-size:14px;line-height:18px}` +
+    `${L} .mp-item-by b{color:var(--foreground,#111)}` +
+    `${L} .mp-item-text{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}` +
     // Wide screens: the app's centre column sits ~49 px left of the page's
     // centre (its navigation rail is wider than its trends rail), measured at
     // 1440 px. The rails themselves appear with the app.
@@ -317,6 +416,13 @@ export function injectPrerender(html: string, layer: string): string {
   if (!layer) return html;
   const body = /<body\b[^>]*>/i;
   return body.test(html) ? html.replace(body, (tag) => `${tag}${layer}`) : html;
+}
+
+/** The shell's `<noscript>` says the page itself, instead of asking for JavaScript. */
+export function replaceNoscript(html: string, content: string): string {
+  const block = `<noscript>${content}</noscript>`;
+  const noscript = /<noscript\b[^>]*>[\s\S]*?<\/noscript>/i;
+  return noscript.test(html) ? html.replace(noscript, () => block) : injectPrerender(html, block);
 }
 
 /** The post's path on Mention, as the layer links it. */

@@ -39,6 +39,7 @@ import { loadPostRecord } from '../db/posts/postRepository';
 import { getOrLoadPostRecord } from '../services/posts/postDetailCache';
 import { loadNewestEligibleReplies } from '../services/posts/PostRecentReplierService';
 import type { PostRecord } from '../db/posts/postRecord';
+import type { HydratedPost } from '@mention/shared-types';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import { logger } from '../utils/logger';
 import {
@@ -66,6 +67,7 @@ import {
   postOgCacheKey,
 } from '../services/webshell/webShellOgCache';
 import { PostRenderBudgetSpentError, drawPostRender } from '../services/webshell/postRenderBudget';
+import type { PrerenderListPost } from '../services/webshell/prerender';
 import {
   type ProfileFrameSource,
   type ProfilePalettes,
@@ -81,11 +83,17 @@ import {
   frameGateHtml,
   injectPrerender,
   postPath,
+  prerenderListPost,
   prerenderPost,
   prerenderStyle,
+  renderPrerenderPage,
   renderPrerenderPost,
+  replaceNoscript,
   shellRemovesFirstFrame,
+  avatarUrl,
 } from '../services/webshell/prerender';
+import { accountContent, hashtagContent, homeContent } from '../services/webshell/prerenderPages';
+import { accountPostList, hashtagPostList } from '../services/webshell/prerenderPostLists';
 import { normalizeHashtag } from '../utils/textProcessing';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
 import { requiresContentWarning, type FeedSafetyPostShape } from '../mtn/feed/feedSafety';
@@ -118,6 +126,7 @@ import {
   sitemapIndex,
   sitemapShard,
   staticSitemap,
+  topSitemapHashtags,
 } from '../services/webshell/seoSitemap';
 import { LLMS_TXT } from '../services/webshell/llmsTxt';
 
@@ -242,43 +251,89 @@ async function finalImageUrl(url: string): Promise<string> {
   return resolved?.url ?? url;
 }
 
+/** The latest posts an indexed account page lists; none for one kept out of search engines. */
+async function accountPosts(
+  oxyUserId: string | undefined,
+  indexable: boolean,
+  verifiedCrawler: boolean,
+): Promise<PrerenderListPost[]> {
+  if (!oxyUserId || !indexable) return [];
+  return (await accountPostList(oxyUserId, { verifiedCrawler })).posts;
+}
+
 /**
- * A LOCAL public profile's first frame (`prerenderProfile.ts`), in its owner's
- * colour, with its banner — or nothing when the frame could not match the app
- * (a free colour seed, palettes unavailable) or the profile is a copy of
- * another server's. Reached only for a profile the route already decided to
- * publish (`policy.visible`). FAIL-OPEN to no frame: the frame is a first paint,
- * never the page.
+ * A LOCAL public profile's styled first frame (`prerenderProfile.ts`), in its
+ * owner's colour, with its banner — or nothing when the frame could not match
+ * the app (a free colour seed, palettes unavailable) or the profile is a copy of
+ * another server's.
+ */
+async function styledProfileFrame(
+  profile: OxyProfileData,
+  facts: ProfileSeoFacts,
+  posts: readonly PrerenderListPost[],
+): Promise<FirstFrame | null> {
+  if (!profile.id || isFederatedProfile(profile)) return null;
+  const [banner, palettes] = await Promise.all([
+    loadProfileFrameBanner(profile.id),
+    getProfilePalettes(),
+  ]);
+  const page = prerenderProfile(
+    profile as ProfileFrameSource,
+    {
+      banner,
+      posts: facts.postsCount,
+      reposts: facts.repostsCount,
+      replies: facts.repliesCount,
+    },
+    palettes as ProfilePalettes | undefined,
+  );
+  if (!page) return null;
+  if (page.banner) page.banner = await finalImageUrl(page.banner);
+  const palette = page.preset ? (palettes as ProfilePalettes)[page.preset] : undefined;
+  return {
+    html: renderPrerenderProfile(page, canonicalProfilePath(profile), posts),
+    css: profileFrameCss(palette),
+    imageFirst: Boolean(page.banner),
+  };
+}
+
+/** The plain first frame of an account: who it is, its bio and its latest posts. */
+function plainAccountFrame(
+  profile: OxyProfileData,
+  posts: readonly PrerenderListPost[],
+): FirstFrame | null {
+  if (!profile.username) return null;
+  // A remote account's own page, linked visibly: its actor URL, which its
+  // server answers a browser with the profile.
+  const actorUri = isFederatedProfile(profile) ? profile.federation?.actorUri : undefined;
+  return {
+    html: renderPrerenderPage(
+      accountContent({
+        name: profile.name?.displayName?.trim() || `@${profile.username}`,
+        handle: profile.username,
+        bio: (profile.bio || profile.description || '').trim(),
+        avatar: avatarUrl(profile.avatar, 'thumb'),
+        ...(actorUri && /^https:\/\//i.test(actorUri) ? { originUrl: actorUri } : {}),
+        posts,
+      }),
+    ),
+  };
+}
+
+/**
+ * A public profile's first frame: the styled one where the server can reproduce
+ * the app's, else the plain one. Reached only for a profile the route already
+ * decided to publish (`policy.visible`). FAIL-OPEN to no frame: the frame is a
+ * first paint, never the page.
  */
 async function profileFrame(
   profile: OxyProfileData,
   facts: ProfileSeoFacts,
+  options: { indexable: boolean; verifiedCrawler: boolean },
 ): Promise<FirstFrame | null> {
   try {
-    if (!profile.id || profile.isFederated || profile.type === 'federated') return null;
-    if (profile.username?.includes('@')) return null;
-    const [banner, palettes] = await Promise.all([
-      loadProfileFrameBanner(profile.id),
-      getProfilePalettes(),
-    ]);
-    const page = prerenderProfile(
-      profile as ProfileFrameSource,
-      {
-        banner,
-        posts: facts.postsCount,
-        reposts: facts.repostsCount,
-        replies: facts.repliesCount,
-      },
-      palettes as ProfilePalettes | undefined,
-    );
-    if (!page) return null;
-    if (page.banner) page.banner = await finalImageUrl(page.banner);
-    const palette = page.preset ? (palettes as ProfilePalettes)[page.preset] : undefined;
-    return {
-      html: renderPrerenderProfile(page, canonicalProfilePath(profile)),
-      css: profileFrameCss(palette),
-      imageFirst: Boolean(page.banner),
-    };
+    const posts = await accountPosts(profile.id, options.indexable, options.verifiedCrawler);
+    return (await styledProfileFrame(profile, facts, posts)) ?? plainAccountFrame(profile, posts);
   } catch (error) {
     logger.warn('[webShell] Profile first frame failed', describeShellFailure(error));
     return null;
@@ -404,12 +459,12 @@ async function fetchPostOg(post: PostRecord, safety: PostOgSafety): Promise<OgDa
   }
 }
 
-/** The newest replies a post page describes to search engines. */
-const SEO_REPLY_LIMIT = 5;
+/** The newest replies a post page shows and describes to search engines. */
+const SEO_REPLY_LIMIT = 20;
 
 /**
- * The newest public replies to a post, as the `Comment`s its structured data
- * lists.
+ * The newest public replies to a post: the ones its first frame lists and its
+ * structured data describes.
  *
  * Read on every request, never from the hour-long card cache: whether a reply
  * may be shown is decided the way the post's own visibility is — fresh. Each
@@ -420,18 +475,15 @@ const SEO_REPLY_LIMIT = 5;
  * FAIL-OPEN: the replies describe the page, they are not the page, so a failed
  * read renders it without them rather than turning the post into a 503.
  */
-async function postComments(
-  postId: string,
-  policyFor: AuthorPolicyReader,
-): Promise<Record<string, unknown>[]> {
-  return hydrateComments(postId, await selectComments(postId, policyFor));
+async function postReplies(postId: string, policyFor: AuthorPolicyReader): Promise<HydratedPost[]> {
+  return hydrateReplies(postId, await selectComments(postId, policyFor));
 }
 
 /** A reply {@link selectComments} chose for a page's structured data. */
 type CommentRow = Awaited<ReturnType<typeof loadNewestEligibleReplies>>[number];
 
 /**
- * The first half of {@link postComments}: the newest eligible replies whose
+ * The first half of {@link postReplies}: the newest eligible replies whose
  * authors are public and have not opted out of search engines. It reads rows and
  * asks each reply author's policy; it builds nothing. Fail-open: a failure is
  * logged and yields no replies.
@@ -454,18 +506,12 @@ async function selectComments(
   }
 }
 
-/** The second half of {@link postComments}: the chosen replies as `Comment`s. Fail-open. */
-async function hydrateComments(
-  postId: string,
-  shown: CommentRow[],
-): Promise<Record<string, unknown>[]> {
+/** The second half of {@link postReplies}: the chosen replies, hydrated. Fail-open. */
+async function hydrateReplies(postId: string, shown: CommentRow[]): Promise<HydratedPost[]> {
   if (!shown.length) return [];
   try {
     const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
-    return hydrated.flatMap((reply) => {
-      const comment = reply ? mapReplyComment(reply, String(reply.id)) : null;
-      return comment ? [comment] : [];
-    });
+    return hydrated.filter((reply): reply is HydratedPost => Boolean(reply));
   } catch (error) {
     reportCommentsFailure(postId, error);
     return [];
@@ -480,21 +526,45 @@ function reportCommentsFailure(postId: string, error: unknown): void {
 }
 
 /**
- * The card with its replies attached, when the page is one a search engine indexes.
+ * The replies of a page a search engine indexes, when its card says it can have
+ * any.
  *
  * `started` is the reply read the route began once every decision allowed the
  * page ({@link startPageComments}); it is used only when the card asks for
  * replies, and the replies are read now when it was not started.
  */
-async function withComments(
+async function pageReplies(
   og: OgData,
   postId: string,
   policyFor: AuthorPolicyReader,
-  started?: Promise<Record<string, unknown>[]>,
-): Promise<OgData> {
-  if (og.robots !== 'index,follow' || !og.jsonLd || og.jsonLd.commentCount === 0) return og;
-  const comment = await (started ?? postComments(postId, policyFor));
-  return comment.length ? { ...og, jsonLd: { ...og.jsonLd, comment } } : og;
+  started?: Promise<HydratedPost[]>,
+): Promise<HydratedPost[]> {
+  if (og.robots !== 'index,follow' || !og.jsonLd || og.jsonLd.commentCount === 0) return [];
+  return started ?? postReplies(postId, policyFor);
+}
+
+/**
+ * The card with those replies as `Comment`s, and the post's reply count as its
+ * row says it now rather than as the cached card did. A count the author hid
+ * stays unsaid.
+ */
+function withComments(og: OgData, replies: HydratedPost[], post: PostRecord): OgData {
+  if (!og.jsonLd) return og;
+  const comment = replies.flatMap((reply) => {
+    const mapped = mapReplyComment(reply, String(reply.id));
+    return mapped ? [mapped] : [];
+  });
+  const count = post.stats?.commentsCount;
+  return {
+    ...og,
+    jsonLd: {
+      ...og.jsonLd,
+      ...('commentCount' in og.jsonLd && typeof count === 'number'
+        ? { commentCount: Math.max(count, comment.length) }
+        : {}),
+      ...(comment.length ? { comment } : {}),
+    },
+  };
 }
 
 /**
@@ -504,14 +574,15 @@ async function withComments(
  *
  * In two halves, so nothing is built before the page is allowed:
  * - {@link selectComments} starts BESIDE the visibility decision. It reads reply
- *   rows and asks each reply author's policy (the decisions {@link withComments}
+ *   rows and asks each reply author's policy (the decisions {@link pageReplies}
  *   always made); it builds nothing.
- * - {@link hydrateComments} starts once every decision allowed the page and it
+ * - {@link hydrateReplies} starts once every decision allowed the page and it
  *   is indexable, beside the card.
  *
  * Only for a page that can carry replies: not a boost (its page is `noindex`),
- * not behind a content warning (`noindex` too), whose row counts replies. The answer is used only when the card asks for replies, exactly as
- * before, and dropped otherwise. Never rejects (both halves are fail-open).
+ * not behind a content warning (`noindex` too), whose row counts replies. The
+ * answer is used only when the card asks for replies, and dropped otherwise.
+ * Never rejects (both halves are fail-open).
  */
 function startCommentSelection(
   post: PostRecord,
@@ -529,9 +600,9 @@ function startPageComments(
   postId: string,
   selected: Promise<CommentRow[]> | undefined,
   verdict: { indexable: boolean },
-): Promise<Record<string, unknown>[]> | undefined {
+): Promise<HydratedPost[]> | undefined {
   if (!selected || !verdict.indexable) return undefined;
-  return selected.then((shown) => hydrateComments(postId, shown));
+  return selected.then((shown) => hydrateReplies(postId, shown));
 }
 
 /**
@@ -592,6 +663,8 @@ const HOMEPAGE_CACHE = 'no-cache';
 interface FirstFrame {
   html: string;
   css?: string;
+  /** What the document's `<noscript>` says, whether or not the layer goes out. */
+  noscript?: string;
   /** Let the frame's image go before the app's boot downloads (`deprioritizeAppBoot`). */
   imageFirst?: boolean;
 }
@@ -619,8 +692,10 @@ async function serveShell(
     (bootstrap ? buildShellBootstrapHtml(bootstrap) : '');
   // The theme prepaint and the frame's gate are inline scripts; authorize exactly their bytes.
   authorizeInlineScripts(res, [...inlineScriptHashes(shell), ...(frame ? FRAME_GATE_SOURCES : [])]);
+  const document = renderShellWithOg(injectHeadHtml(shell, head), og);
+  const noscript = status === 200 ? layer?.noscript : undefined;
   const html = injectPrerender(
-    renderShellWithOg(injectHeadHtml(shell, head), og),
+    noscript ? replaceNoscript(document, noscript) : document,
     frame?.html ?? '',
   );
   res.send(frame?.imageFirst ? deprioritizeAppBoot(html) : html);
@@ -634,6 +709,11 @@ function noindexPage(url: string, title: string, description: string): OgData {
     type: 'website',
     robots: 'noindex,nofollow',
   };
+}
+
+/** Whether the edge verified this request as a search engine's or unfurler's. */
+function isVerifiedCrawler(req: Request): boolean {
+  return isCrawlerSignal(req.get(config.federation.crawlerSignalHeader) ?? undefined);
 }
 
 const router = Router();
@@ -685,7 +765,11 @@ router.use((req, res, next) => {
  * sitemap's two. Their canonical and indexing metadata live here, never in the
  * shell every unknown path is answered with.
  */
-function serveStaticPage(path: '/' | '/explore', og: () => OgData): void {
+function serveStaticPage(
+  path: '/' | '/explore',
+  og: () => OgData,
+  frame?: (og: OgData) => Promise<FirstFrame | null>,
+): void {
   router.get(path, async (req, res, next) => {
     if (!isApexHost(req)) {
       next();
@@ -698,11 +782,23 @@ function serveStaticPage(path: '/' | '/explore', og: () => OgData): void {
       res.type('text/plain').send('Application temporarily unavailable');
       return;
     }
-    await serveShell(res, og(), 200, undefined, HOMEPAGE_CACHE);
+    const card = og();
+    await serveShell(res, card, 200, undefined, HOMEPAGE_CACHE, await frame?.(card));
   });
 }
 
-serveStaticPage('/', mapHomepageOg);
+/** The homepage's content: what Mention is, where to go, and the app. */
+async function homeFrame(og: OgData): Promise<FirstFrame> {
+  const content = homeContent({
+    title: og.title,
+    description: og.description,
+    // From the last sitemap build; none before one. Never a request-time read.
+    hashtags: await topSitemapHashtags(),
+  });
+  return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
+}
+
+serveStaticPage('/', mapHomepageOg, homeFrame);
 serveStaticPage('/explore', mapExploreOg);
 
 router.get('/llms.txt', (req, res, next) => {
@@ -1046,7 +1142,12 @@ router.get(
       200,
       { profile: { handle, data: profile } },
       ENTITY_PREVIEW_CACHE,
-      isProfileRoot ? await profileFrame(profile, facts) : null,
+      isProfileRoot
+        ? await profileFrame(profile, facts, {
+            indexable: policy.indexable,
+            verifiedCrawler: isVerifiedCrawler(req),
+          })
+        : null,
     );
   },
 );
@@ -1089,7 +1190,15 @@ router.get(
         return;
       }
       const og = mapProfileOg(profile, await profileSeoFacts(profile.id));
-      await serveShell(res, og && !policy.indexable ? withoutIndexing(og) : og);
+      const posts = await accountPosts(profile.id, policy.indexable, isVerifiedCrawler(req));
+      await serveShell(
+        res,
+        og && !policy.indexable ? withoutIndexing(og) : og,
+        200,
+        undefined,
+        ENTITY_PREVIEW_CACHE,
+        plainAccountFrame(profile, posts),
+      );
     } catch (error) {
       logger.warn('[webShell] Channel page resolution failed', {
         path: req.path,
@@ -1145,7 +1254,25 @@ router.get(
         async () => ({ listable: await hashtagHasListablePosts(tag) }),
         { rethrow: true },
       );
-      await serveShell(res, mapHashtagOg(tag, found?.listable ?? false));
+      const listable = found?.listable ?? false;
+      const list = listable
+        ? await hashtagPostList(tag, { verifiedCrawler: isVerifiedCrawler(req) })
+        : undefined;
+      await serveShell(
+        res,
+        mapHashtagOg(tag, listable),
+        200,
+        undefined,
+        ENTITY_PREVIEW_CACHE,
+        list?.posts.length
+          ? {
+              html: renderPrerenderPage(
+                hashtagContent({ tag, posts: list.posts, related: list.related }),
+                { landing: true },
+              ),
+            }
+          : null,
+      );
     } catch (error) {
       logger.warn('[webShell] Hashtag page resolution failed', {
         path: req.path,
@@ -1314,9 +1441,7 @@ router.get(
       // crawl of distinct posts cannot spend Mention's Oxy allowance. A cached
       // card's stale refresh takes its own, behind the response.
       const coldRender = !(await hasShellCached(postOgCacheKey(id)));
-      const verifiedCrawler = isCrawlerSignal(
-        req.get(config.federation.crawlerSignalHeader) ?? undefined,
-      );
+      const verifiedCrawler = isVerifiedCrawler(req);
       if (coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
         throw new PostRenderBudgetSpentError();
       }
@@ -1366,17 +1491,24 @@ router.get(
         );
         return;
       }
+      const replies = verdict.indexable
+        ? await pageReplies(og, String(post.id), policyFor, pageComments)
+        : [];
       const frame = og.prerender
-        ? { html: renderPrerenderPost(og.prerender, postPath(String(post.id))) }
+        ? {
+            html: renderPrerenderPost(
+              og.prerender,
+              postPath(String(post.id)),
+              replies.flatMap((reply) => prerenderListPost(reply) ?? []),
+            ),
+          }
         : null;
       // A remote account's post is indexed like a local one, self-canonical,
       // unless its author or their origin keeps it out of search engines
       // (inside `verdict.indexable`) — the rule the post sitemaps list by.
       await serveShell(
         res,
-        verdict.indexable
-          ? await withComments(og, String(post.id), policyFor, pageComments)
-          : withoutIndexing(og),
+        verdict.indexable ? withComments(og, replies, post) : withoutIndexing(og),
         200,
         undefined,
         ENTITY_PREVIEW_CACHE,

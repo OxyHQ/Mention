@@ -19,7 +19,13 @@
  * the link chips, the join date, the tab strip at y 436.
  */
 import { escapeHtml } from './webShellRenderer';
-import { PRERENDER_ELEMENT_ID, avatarUrl, richText } from './prerender';
+import {
+  PRERENDER_ELEMENT_ID,
+  type PrerenderListPost,
+  avatarUrl,
+  renderPostList,
+  richText,
+} from './prerender';
 
 /** One preset's tokens, per mode: what the frame paints with. */
 export type PaletteTokens = Record<string, string>;
@@ -146,13 +152,17 @@ function stat(value: number | undefined, label: string): string {
 /** The tabs the app's strip shows, in its order. */
 const TABS = ['Posts', 'Replies', 'Videos', 'Media', 'Reposts', 'Mentions', 'Feeds'];
 
-/** The profile's first frame. */
-export function renderPrerenderProfile(page: PrerenderProfile, profilePath: string): string {
+/** The profile's first frame, with its latest posts under the tab strip. */
+export function renderPrerenderProfile(
+  page: PrerenderProfile,
+  profilePath: string,
+  posts: readonly PrerenderListPost[] = [],
+): string {
   const cover = page.banner
     ? `<div class="mp-cover"><img src="${escapeHtml(page.banner)}" alt="" fetchpriority="high" loading="eager" decoding="async"></div>`
     : '<div class="mp-cover mp-cover-empty"></div>';
   const avatar = page.avatar
-    ? `<img class="mp-pf-avatar" src="${escapeHtml(page.avatar)}" width="82" height="82" alt="">`
+    ? `<img class="mp-pf-avatar" src="${escapeHtml(page.avatar)}" width="82" height="82" alt="${escapeHtml(page.name)}">`
     : '<span class="mp-pf-avatar"></span>';
   const links = page.links
     .map(
@@ -180,6 +190,7 @@ export function renderPrerenderProfile(page: PrerenderProfile, profilePath: stri
     `<p class="mp-joined">Joined ${escapeHtml(joined)}</p>` +
     `</div>` +
     `<nav class="mp-tabs" aria-label="Profile">${TABS.map((tab, index) => `<span${index === 0 ? ' class="mp-tab-on"' : ''}>${tab}</span>`).join('')}</nav>` +
+    renderPostList(posts, 'Latest posts') +
     `</main></div>`
   );
 }
@@ -210,6 +221,7 @@ export function profileFrameCss(palette: ProfilePalette | undefined): string {
     `${L} .mp-pf-bar{position:absolute;top:0;left:0;right:0;height:60px;padding:10px;box-sizing:border-box;z-index:1}` +
     `${L} .mp-pf-back{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--card,#fff);opacity:.85;font-size:20px}` +
     `${L} .mp-pf{max-width:600px;margin:0 auto}` +
+    `${L} .mp-pf .mp-list{padding:0 16px 48px}` +
     `${L} .mp-pf-hero{position:relative;height:211px}` +
     `${L} .mp-cover{position:relative;height:170px;overflow:hidden;background:var(--muted,#ddd)}` +
     `${L} .mp-cover img{position:absolute;left:0;top:-69.5px;width:100%;height:309px;object-fit:cover}` +

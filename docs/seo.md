@@ -19,7 +19,7 @@ When navigating client-side to a post without that server proof, use generic
 data. A direct request for an eligible public URL still receives indexable head
 metadata. Do not infer eligibility from `metadata.isSensitive` alone.
 
-## The first frame (public post pages)
+## The first frame (public pages)
 
 A public, ungated post page carries its content in the initial HTML: the
 author (linked), the words (with real links; someone else's link is
@@ -38,6 +38,26 @@ JavaScript keeps the layer. Measured on a local production export through the
 real renderer (Lighthouse mobile, applied Slow 4G and 4x CPU): an image post's
 LCP 2.0–2.15 s and CLS 0.005, against FCP ~10.6 s and LCP ~14.5 s without it.
 
+Home, `/hashtag/<tag>`, `/c/<handle>` and every public profile root carry
+theirs too, and a post page lists up to 20 replies under the post:
+
+- home: the `<h1>`, what Mention is, a link to `/explore`, the 12 hashtags the
+  most accounts used in the last week (from the last sitemap build, never a
+  request-time read) and the app download; the shell's `<noscript>` says the
+  same;
+- hashtag: the tag, the latest 20 indexable posts and the hashtags they share;
+- channel and profile: name, bio, avatar (`alt` = the name), the latest 20
+  posts, and for a remote account the link to its page on its own server;
+- every listed post links `/p/<id>`.
+
+A list holds only posts whose own page is indexed (`indexablePost`), is cached
+like the card, and a cold one takes a token from the post pages' render budget;
+refused or failing, the page goes out without it
+(`prerenderPostLists.ts`). A landing layer (`data-mention-prerender="landing"`:
+home and hashtag, whose app screens draw no `<h1>`) leaves as soon as the route
+is ready. A local profile whose design the server cannot reproduce, and a
+remote one, get the plain layer in the document's theme.
+
 Only a page the web shell already renders for anyone gets a frame: public,
 published, a visible author, no content warning, not a boost (whose frame would
 put the original's words under the booster's name). The frame is built from the
@@ -50,8 +70,8 @@ palette file (`profile-palettes.json` in the web export, written by the theme pr
 script), with the design's banner cropped like the app's cover, the avatar,
 name, handle, bio, both rows of counts, the link chips, the join date and the tab
 strip. A profile whose colour is a free seed (`#rrggbb`, computed at run time by
-Bloom's colour engine), or whose palette the release does not serve, gets no
-frame rather than the wrong colour; so does a federated profile. The cover is
+Bloom's colour engine), or whose palette the release does not serve, gets the
+plain layer rather than the wrong colour; so does a federated profile. The cover is
 the 640 px rendition at its CDN location (the `?variant=` 302 resolved once and
 held with the card cache), and the app's boot downloads go after it
 (`fetchpriority="low"`); the handover waits for the app's own images on screen,
@@ -84,10 +104,12 @@ labelled "Image".
 ## Profile structured data
 
 A public profile's JSON-LD is a `ProfilePage` whose `mainEntity` is a `Person`
-or an `Organization`, from the AS2 type `@oxy.so/federation` announces for the
-account's kind (`schemaOrgProfileType`): `Person` for a personal account,
-`Organization` for every other kind — schema.org has no type for a bot or an
-online community, and Google reads a profile's entity only as one of the two. A
+or an `Organization` (`schemaOrgProfileType` in `@mention/shared-types/seo`,
+read by the server and the app). `Organization` is a brand: an `organization`
+account, or a `project` Oxy verified; an unverified `project` is somebody's own
+account, a `Person`. Channels, bots and communities are `Organization` too —
+schema.org has no type for them, and Google reads a profile's entity only as one
+of the two. A
 post's author uses the same mapping. The entity carries name, `@handle`, bio,
 avatar, its URL, `sameAs` for its public links, followers as
 `interactionStatistic` and posts written and accounts followed as
@@ -108,17 +130,20 @@ A profile without a bio still gets a generated description; the JSON-LD
 A post page's title is the author then the opening of the post, cut at a word
 (`Nate on Mention: "Mention federates with…"`); a post with no words falls back
 to the author and gets a generated description. Its JSON-LD is a
-`SocialMediaPosting` read by `text` (not `articleBody`), with its dates,
-language, images, videos as `VideoObject` (poster as thumbnail; described by
+`SocialMediaPosting` read by `text` (not `articleBody`), with its `headline`
+(the first 110 characters), its dates, language, images (a video's poster
+among them), videos as `VideoObject` (poster as thumbnail; described by
 its alt text, else the post, else who posted it), the author as a `Person` (a
 channel's as an `Organization`) linked to their canonical profile, likes and
-boosts as `interactionStatistic` and replies as `commentCount`. A count the
-author hid is `null` and omitted. An indexed post also lists its newest
+boosts as `interactionStatistic` and replies as `commentCount` (the row's
+count, read on every request). A count the
+author hid is `null` and omitted. An indexed post also lists its newest 20
 public replies as `comment`s — read fresh on every request, never from the card
 cache, and only those without a content warning by authors who are public and
 indexable. An author who fails to resolve for one request makes it a 503, not
 an hour-cached "Unknown user" card with no profile to link. `og:image` is always an image — a video's poster, never its
-file — and an avatar fallback is a `summary` card.
+file. Every card is `summary_large_image`; a page with no image of its own
+(a gated post included) shares the brand image.
 
 The post page's `<h1>` is the focused post's author (with their profile link
 inside it); the screen's "Post" label is an `<h2>`.
@@ -128,8 +153,8 @@ not in the sitemap; the original is the URL to index.
 
 ## Site identity and hashtags
 
-The homepage carries `Organization` (name, logo) and `WebSite` (name,
-`alternateName`) JSON-LD — what Google reads for the site name and logo beside
+The homepage carries `Organization` (name, logo), `WebSite` (name,
+`alternateName`) and a free `MobileApplication` JSON-LD — what Google reads for the site name and logo beside
 every result. It is defined once, `siteStructuredData` in
 `@mention/shared-types/seo`, because the server's homepage and the app's head
 both emit it. A deployment's `branding.logoUrl` replaces the default logo.

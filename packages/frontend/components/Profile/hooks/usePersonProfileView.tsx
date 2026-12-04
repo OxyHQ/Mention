@@ -725,7 +725,7 @@ export function usePersonProfileView({
               '@context': 'https://schema.org',
               '@type': 'ProfilePage',
               mainEntity: {
-                '@type': schemaOrgEntityType(profileData.kind),
+                '@type': schemaOrgEntityType(profileData),
                 name: profileData.design.displayName,
                 alternateName: `@${handle}`,
                 description: profileData.bio || undefined,

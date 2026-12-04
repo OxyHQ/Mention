@@ -42,8 +42,7 @@ import { insightsService } from '@/services/insightsService';
 import { feedService } from '@/services/feedService';
 import { socketService } from '@/services/socketService';
 import { SEO } from '@/components/SEO';
-import { WEB_BASE_URL } from '@/config';
-import { readServerSEO, serverDocumentPathIs } from '@/lib/seoHandoff';
+import { matchesServerSEOPath, readServerSEO } from '@/lib/seoHandoff';
 import { isPrivateMention, postAcceptsReplies } from '@/utils/postReplies';
 import { isPostWarned } from '@/utils/postWarning';
 import { Admonition } from '@oxy.so/bloom/admonition';
@@ -434,7 +433,6 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
       ? readServerSEO(document, window.location.pathname)
       : undefined,
   );
-  const postUrl = `${WEB_BASE_URL}/p/${encodeURIComponent(String(id))}`;
   const locallyRestricted = Boolean(
     post &&
       (('visibility' in post && post.visibility !== 'public') ||
@@ -445,12 +443,10 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
           post.metadata.status !== 'published') ||
         isPostWarned(post)),
   );
-  // The server's document describes this post when its canonical is this post,
-  // or — for a federated copy, whose canonical is its origin's page — when the
-  // document was served for this post's own path.
+  // The server's document describes this post when it was served for this
+  // post's path, or its canonical names it.
   const describesThisPost =
-    initialSEO !== undefined &&
-    (initialSEO.url === postUrl || serverDocumentPathIs(initialSEO, `/p/${String(id)}`));
+    initialSEO !== undefined && matchesServerSEOPath(initialSEO, `/p/${String(id)}`);
   const authoritativeSEO = describesThisPost && !locallyRestricted ? initialSEO : undefined;
   const postAuthor = post?.user?.name?.displayName || t('common.someone');
   const postTitle =
@@ -681,9 +677,6 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         type="article"
         ready={Boolean(post)}
         robots={authoritativeSEO?.robots || 'noindex,nofollow'}
-        canonical={
-          authoritativeSEO && authoritativeSEO.url !== postUrl ? authoritativeSEO.url : undefined
-        }
         jsonLd={authoritativeSEO?.jsonLd}
         author={postAuthor}
         publishedTime={post && 'metadata' in post ? post.metadata?.createdAt : undefined}
