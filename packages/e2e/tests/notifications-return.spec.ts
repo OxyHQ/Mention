@@ -1,5 +1,5 @@
 /** Auth/API fixtures exercise the exported router without creating public interactions. */
-import { APP_ORIGIN } from '../environment';
+import { API_ORIGIN, APP_ORIGIN } from '../environment';
 import { expect, test } from '../fixtures';
 import {
   fixtureViewerMatchesRequest,
@@ -22,6 +22,24 @@ test('a legacy inbox link opens Activity with its selected filter', async ({
     'aria-selected',
     'true',
   );
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('Pokes offers the shared sign-in prompt without requesting private pokes', async ({
+  page,
+  candidate,
+}) => {
+  const privateReads: string[] = [];
+  await page.route(`${API_ORIGIN}/pokes/**`, (route) => {
+    privateReads.push(new URL(route.request().url()).pathname);
+    return route.abort();
+  });
+
+  await page.goto('/activity/pokes');
+  const prompt = page.getByTestId('auth-prompt');
+  await expect(prompt.getByRole('heading', { name: 'Sign in to see your pokes' })).toBeVisible();
+  await expect(prompt.getByRole('button', { name: 'Sign in with Oxy' })).toBeVisible();
+  expect(privateReads).toEqual([]);
   expect(candidate.scriptErrors).toEqual([]);
 });
 
