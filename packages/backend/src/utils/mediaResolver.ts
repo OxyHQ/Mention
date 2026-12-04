@@ -20,8 +20,8 @@ import { logger } from './logger';
  * A media ref can be:
  *  - falsy → resolves to an empty URL.
  *  - an absolute `http(s)` URL:
- *      - if its host is one of OUR OWN origins (the backend public URL or the
- *        Oxy API origin) → returned verbatim (already servable by us).
+ *      - an Oxy public file URL → resolved with the same variants as its file id.
+ *      - a URL on our backend or the Oxy API → returned verbatim.
  *      - otherwise (a federated/external CDN) → wrapped behind our own
  *        `/media/proxy` (and `/media/poster` for the poster), so the browser
  *        sees same-origin, cacheable, range-seekable bytes. The display URLs
@@ -191,29 +191,51 @@ function buildProxyUrl(path: string, ref: string, variant?: string): string {
   return variant ? `${base}&variant=${encodeURIComponent(variant)}` : base;
 }
 
-/**
- * Resolve a single media reference into final URL(s). Never throws.
- */
-export function resolveMediaRef(ref: string | null | undefined): ResolvedMedia {
+/** Recognize the SDK's public original URL and recover its opaque file id. */
+function publicCloudFileId(url: URL): string | undefined {
+  if (url.host !== getCloudHost() || url.pathname.indexOf('/', 1) !== -1) return undefined;
+  try {
+    const fileId = decodeURIComponent(url.pathname.slice(1));
+    // The round trip covers the origin, escaping, and absence of query/fragment.
+    // Signed, variant and storage-key URLs keep their existing resolution.
+    return fileId.trim() && oxyCdnUrlClient.assets.publicUrl(fileId) === url.href
+      ? fileId
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Resolve a reference, with the file id available to callers that choose typed variants. */
+function resolveMediaSource(
+  ref: string | null | undefined,
+  includeFileId = false,
+): ResolvedMedia & { fileId?: string } {
   if (!ref || typeof ref !== 'string') {
     return { url: '' };
   }
 
+  const absolute = isAbsoluteHttpUrl(ref);
+  let fileId = absolute ? undefined : ref;
+  let resolved: ResolvedMedia & { fileId?: string };
   try {
-    if (isAbsoluteHttpUrl(ref)) {
-      let host: string;
+    if (absolute) {
+      let parsed: URL;
       try {
-        host = new URL(ref).host.toLowerCase();
+        parsed = new URL(ref);
       } catch {
         // Malformed absolute URL — return it untouched rather than proxying garbage.
         return { url: ref };
       }
 
-      if (getOwnHosts().has(host)) {
+      if (getOwnHosts().has(parsed.host)) {
         // Already served from one of our origins; nothing to rewrite.
         return { url: ref };
       }
+      fileId = publicCloudFileId(parsed);
+    }
 
+    if (!fileId) {
       // Federated/external media: serve it through our own proxy, asking for the
       // SAME sized variants the Oxy branch below uses. `thumbUrl` must never be
       // the full-size URL: a feed card renders it directly, so pointing it at the
@@ -228,20 +250,26 @@ export function resolveMediaRef(ref: string | null | undefined): ResolvedMedia {
       };
     }
 
-    // Treat anything else as an Oxy file id. `getFileDownloadUrl` is synchronous
-    // pure URL construction (no network). Emit display-sized image variants so
+    // The SDK builds these public URLs synchronously. Emit display-sized variants so
     // thumbnails don't render the 256px crop (too small) and the lightbox can
     // upgrade to a large variant instead of reusing the thumb or pulling the raw
     // original. `url` stays the no-variant original (also the playable source for
     // videos, where these image variants are simply ignored by the player).
-    const url = oxyCdnUrlClient.assets.publicUrl(ref);
-    const thumbUrl = oxyCdnUrlClient.assets.publicUrl(ref, MEDIA_VARIANT_THUMB);
-    const fullUrl = oxyCdnUrlClient.assets.publicUrl(ref, MEDIA_VARIANT_FULL);
-    return { url, thumbUrl, posterUrl: thumbUrl, fullUrl };
+    const url = oxyCdnUrlClient.assets.publicUrl(fileId);
+    const thumbUrl = oxyCdnUrlClient.assets.publicUrl(fileId, MEDIA_VARIANT_THUMB);
+    const fullUrl = oxyCdnUrlClient.assets.publicUrl(fileId, MEDIA_VARIANT_FULL);
+    resolved = { url, thumbUrl, posterUrl: thumbUrl, fullUrl };
   } catch (error) {
     logger.warn('[mediaResolver] Failed to resolve media ref; falling back to passthrough:', error);
-    return { url: ref };
+    resolved = { url: ref };
   }
+  if (includeFileId && fileId) resolved.fileId = fileId;
+  return resolved;
+}
+
+/** Resolve a single media reference into final URL(s). Never throws. */
+export function resolveMediaRef(ref: string | null | undefined): ResolvedMedia {
+  return resolveMediaSource(ref);
 }
 
 /**
@@ -422,13 +450,14 @@ export function resolveMediaItems(items: MediaItem[] | undefined | null): MediaI
         Boolean(item) && typeof item.id === 'string' && item.id.length > 0 && !item.withheld,
     )
     .map((item) => {
-      const resolved = resolveMediaRef(item.id);
+      const resolved = resolveMediaSource(item.id, true);
+      const { fileId } = resolved;
       // Accessibility description — passthrough only (never a URL). Omitted when
       // absent so the field stays off items that have no alt text.
       const altField = item.alt ? { alt: item.alt } : {};
       const geometry = persistedGeometry(item);
 
-      if (item.type === 'video' && isAbsoluteHttpUrl(item.id)) {
+      if (item.type === 'video' && !fileId) {
         // FEDERATED video. `resolved.thumbUrl` is the proxied VIDEO asking for an
         // image variant — bytes no <Image> can render, because `/media/proxy`
         // honours a variant only for image content types. A still is what every
@@ -446,13 +475,13 @@ export function resolveMediaItems(items: MediaItem[] | undefined | null): MediaI
         };
       }
 
-      if (item.type === 'video' && !isAbsoluteHttpUrl(item.id)) {
+      if (item.type === 'video' && fileId) {
         try {
           // Two sizes, because the surfaces differ by an order of magnitude: a
           // ~130px grid cell versus a full-width player. See the MEDIA_VARIANT_*
           // block in `@mention/shared-types` for the sizing rationale.
-          const thumbUrl = oxyCdnUrlClient.assets.publicUrl(item.id, MEDIA_VARIANT_VIDEO_THUMB);
-          const posterUrl = oxyCdnUrlClient.assets.publicUrl(item.id, MEDIA_VARIANT_VIDEO_POSTER);
+          const thumbUrl = oxyCdnUrlClient.assets.publicUrl(fileId, MEDIA_VARIANT_VIDEO_THUMB);
+          const posterUrl = oxyCdnUrlClient.assets.publicUrl(fileId, MEDIA_VARIANT_VIDEO_POSTER);
           // Adaptive-bitrate HLS master playlist, EMITTED ONLY WHEN IT EXISTS.
           //
           // The URL is derivable from the id, so this used to emit it for every
@@ -471,7 +500,7 @@ export function resolveMediaItems(items: MediaItem[] | undefined | null): MediaI
           // The ready timestamp identifies the rendition generation, so a
           // repaired ladder does not reuse a browser's cached old redirect.
           const hlsUrl = item.hlsReadyAt
-            ? oxyCdnUrlClient.assets.publicUrl(item.id, 'hls_master', undefined, {
+            ? oxyCdnUrlClient.assets.publicUrl(fileId, 'hls_master', undefined, {
                 revision: item.hlsReadyAt,
               })
             : undefined;
@@ -493,7 +522,7 @@ export function resolveMediaItems(items: MediaItem[] | undefined | null): MediaI
         }
       }
 
-      if (item.type === 'gif' && !isAbsoluteHttpUrl(item.id)) {
+      if (item.type === 'gif' && fileId) {
         // GIFs must animate. The Oxy image variants are STATIC — oxy-api
         // variantService runs sharp() WITHOUT { animated:true }, so every variant is
         // the first frame. Point all display URLs at the no-variant animated original.
