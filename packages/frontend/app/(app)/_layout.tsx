@@ -29,9 +29,7 @@ import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
 
 import { stackSceneLayout } from '@oxy.so/bloom/panel-routing/expo-router';
 import { KeyboardShortcutsModal } from '@/components/KeyboardShortcutsModal.bloom';
-import RegisterPush from '@/components/RegisterPushToken';
-import { PushNotificationOpener } from '@/components/PushNotificationOpener';
-import { AppIconBadge } from '@/components/AppIconBadge';
+import { NativeNotificationEffects } from '@/components/NativeNotificationEffects';
 import { RealtimePostsBridge } from '@/components/RealtimePostsBridge.bloom';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
 import { RightBar } from '@/components/RightBar';
@@ -401,9 +399,7 @@ export default function AppLayout() {
           }}
         />
       </PostReplyNavigationContext.Provider>
-      <RegisterPush />
-      <PushNotificationOpener />
-      <AppIconBadge />
+      <NativeNotificationEffects />
       <BootMilestone name="route-mounted" />
       <WelcomeRedirectGate />
       {Platform.OS === 'web' && <KeyboardShortcutsHost />}
