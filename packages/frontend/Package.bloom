@@ -79,5 +79,9 @@ let package = Package(
     // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
     // app. Its presses are the caller's closures.
     .module("MentionPost", dependencies: ["MentionCore", "MentionTypes"]),
+    // `MentionFeed`: the feed's row model (`buildFeedRows`: slices into rows with their thread
+    // flags, repost lines and recommendation cards), pure Bloom, so Home and a profile's tabs draw
+    // threads and reposts the same way on the web and in the native app.
+    .module("MentionFeed", dependencies: ["MentionPost", "MentionTypes"]),
   ]
 )
