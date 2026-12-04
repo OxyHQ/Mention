@@ -10,18 +10,10 @@ import {
   user,
 } from '../notificationFixture';
 
-test('a legacy inbox link opens Activity with its selected filter', async ({
-  context,
-  page,
-  candidate,
-}) => {
-  await installNotificationFixture(context);
+test('a retired inbox URL shows the standard not-found page', async ({ page, candidate }) => {
   await page.goto('/notifications?filter=likes');
-  await expect(page).toHaveURL(`${APP_ORIGIN}/activity?filter=likes`);
-  await expect(page.getByRole('tab', { name: 'Likes', exact: true })).toHaveAttribute(
-    'aria-selected',
-    'true',
-  );
+  await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible();
+  await expect(page).toHaveURL(`${APP_ORIGIN}/notifications?filter=likes`);
   expect(candidate.scriptErrors).toEqual([]);
 });
 

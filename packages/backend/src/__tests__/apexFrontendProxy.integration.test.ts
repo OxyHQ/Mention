@@ -184,12 +184,18 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe('https://shell.mention.earth/feed');
   });
 
-  it('answers a path no app route starts with as a real 404, still with the app', async () => {
+  it.each([
+    '/random-garbage-xyz',
+    '/notifications?filter=likes',
+    '/notifications/pokes',
+    '/notifications/private-mentions',
+  ])('answers an unknown app path %s as a real 404, still with the app', async (pathname) => {
     stubCdn();
 
-    const res = await request(makeApp()).get('/random-garbage-xyz').set('X-Forwarded-Host', APEX);
+    const res = await request(makeApp()).get(pathname).set('X-Forwarded-Host', APEX);
 
     expect(res.status).toBe(404);
+    expect(res.headers.location).toBeUndefined();
     expect(res.headers['x-robots-tag']).toBe('noindex');
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.text).toContain('id="root"');
