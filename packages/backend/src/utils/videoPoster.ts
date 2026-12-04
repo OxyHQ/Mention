@@ -99,7 +99,7 @@ export type PosterResult =
  * and the arg-array shape, and that no network URL is ever passed to ffmpeg).
  */
 export async function extractPosterFrame(
-  videoPrefix: Buffer,
+  videoPrefix: Buffer | AsyncIterable<Buffer>,
   signal?: AbortSignal,
 ): Promise<PosterResult> {
   signal?.throwIfAborted();

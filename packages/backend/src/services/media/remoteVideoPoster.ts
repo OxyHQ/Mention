@@ -23,6 +23,8 @@ interface PosterJob {
   result: Promise<RemotePoster>;
 }
 
+class VideoPrefixReadError extends Error {}
+
 const inFlight = new Map<string, PosterJob>();
 
 /** Share an active attempt for the exact source URL. The HTTP caller owns access
@@ -109,69 +111,61 @@ async function loadPoster(url: string, signal: AbortSignal): Promise<RemotePoste
     return { status: 'unsupported', finalUrl };
   }
 
-  let prefix: Buffer;
+  const prefix = readVideoPrefix(response, signal);
   try {
-    prefix = await readVideoPrefix(response, signal);
-  } catch (error) {
-    if (!signal.aborted) {
-      logger.warn('[MediaPoster] Failed to read upstream prefix', {
-        reason: error instanceof Error ? error.message : 'unknown',
-      });
-    }
-    return { status: 'unavailable', finalUrl };
-  }
-  if (prefix.length === 0 || signal.aborted) return { status: 'unavailable', finalUrl };
+    // Start reading before opening the temp file so the stream has an error
+    // listener and an idle timeout from the moment we take ownership of it.
+    const first = await prefix.next();
+    if (first.done || signal.aborted) return { status: 'unavailable', finalUrl };
 
-  // ffmpeg only receives the local prefix. Its network and output caps still
-  // apply, and cancellation can now stop a decode with no viewers.
-  try {
-    const poster = await extractPosterFrame(prefix, signal);
+    // Keep only the stream's buffered chunks in memory. ffmpeg still sees the
+    // same seekable local file and the same capped prefix.
+    const poster = await extractPosterFrame(prependChunk(first.value, prefix), signal);
     if (signal.aborted) return { status: 'unavailable', finalUrl };
     if (poster.ok) return { status: 'ready', finalUrl, jpeg: poster.jpeg };
     logger.warn('[MediaPoster] Frame extraction failed', { reason: poster.reason });
   } catch (error) {
-    if (!signal.aborted) throw error;
+    if (!signal.aborted) {
+      if (!(error instanceof VideoPrefixReadError)) throw error;
+      logger.warn('[MediaPoster] Failed to read upstream prefix', {
+        reason: error.message,
+      });
+    }
+  } finally {
+    await prefix.return();
   }
   return { status: 'unavailable', finalUrl };
 }
 
+async function* prependChunk(first: Buffer, rest: AsyncIterable<Buffer>): AsyncGenerator<Buffer> {
+  yield first;
+  yield* rest;
+}
+
 /** Keep a leading prefix and close the body on completion, failure or cancellation. */
-function readVideoPrefix(response: IncomingMessage, signal: AbortSignal): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    let settled = false;
-
-    const finish = (buffer: Buffer): void => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener('abort', abort);
-      resolve(buffer);
-    };
-    const fail = (error: unknown): void => {
-      if (settled) return;
-      settled = true;
-      signal.removeEventListener('abort', abort);
-      if (!response.destroyed) response.destroy();
-      reject(error);
-    };
-    const abort = () => fail(signal.reason);
-
+async function* readVideoPrefix(
+  response: IncomingMessage,
+  signal: AbortSignal,
+): AsyncGenerator<Buffer, void> {
+  const abort = () => response.destroy(new Error('upstream video cancelled'));
+  signal.addEventListener('abort', abort, { once: true });
+  try {
     response.setTimeout(MEDIA_UPSTREAM_SOCKET_TIMEOUT_MS, () =>
-      fail(new Error('upstream socket idle timeout')),
+      response.destroy(new Error('upstream socket idle timeout')),
     );
-    response.on('data', (chunk: Buffer) => {
-      if (settled) return;
-      chunks.push(chunk);
-      size += chunk.length;
-      if (size >= POSTER_MAX_FETCH_BYTES) {
-        finish(Buffer.concat(chunks, POSTER_MAX_FETCH_BYTES));
-        response.destroy();
+    let remaining = POSTER_MAX_FETCH_BYTES;
+    for await (const chunk of response as AsyncIterable<Buffer>) {
+      if (chunk.length >= remaining) {
+        yield chunk.subarray(0, remaining);
+        break;
       }
-    });
-    response.once('end', () => finish(Buffer.concat(chunks, size)));
-    response.once('close', () => fail(new Error('upstream video closed before completion')));
-    response.once('error', fail);
-    signal.addEventListener('abort', abort, { once: true });
-  });
+      remaining -= chunk.length;
+      yield chunk;
+    }
+  } catch (error) {
+    throw new VideoPrefixReadError(error instanceof Error ? error.message : 'unknown');
+  } finally {
+    signal.removeEventListener('abort', abort);
+    if (!response.destroyed) response.destroy();
+  }
 }
