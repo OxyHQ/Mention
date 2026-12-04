@@ -1,5 +1,5 @@
 /**
- * The latest posts a list frame shows: a hashtag's, or one account's.
+ * The latest posts a list frame shows: a hashtag's, one account's, or explore's.
  *
  * Only posts whose own page is indexed (`indexablePost`, then `isAdultRecord`)
  * are listed, so a list never carries the words of a sensitive or adult post, or
@@ -15,7 +15,7 @@ import { logger } from '../../utils/logger';
 import { getOrLoadPostRecords } from '../posts/postDetailCache';
 import { postHydrationService } from '../posts/PostHydrationService';
 import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
-import { isAdultRecord } from './indexability';
+import { isAdultRecord, isThinRecord } from './indexability';
 import { type PrerenderListPost, prerenderListPost } from './prerender';
 import { drawPostRender } from './postRenderBudget';
 import { indexablePost } from './seoSitemap';
@@ -25,6 +25,8 @@ import { getShellCached, hasShellCached } from './webShellOgCache';
 const LIST_LIMIT = 20;
 /** Read beyond that, for the adult ones only their words give away. */
 const LIST_SPARE = 20;
+/** Explore reads further: most remote posts are too thin to link. */
+const EXPLORE_SPARE = 200;
 /** The other hashtags a hashtag page links. */
 const RELATED_TAG_LIMIT = 10;
 
@@ -36,21 +38,33 @@ export interface PostList {
 
 const EMPTY: PostList = { posts: [], related: [] };
 
-async function loadList(where: ReturnType<typeof sql>, tag?: string): Promise<PostList> {
+interface ListOptions {
+  /** The hashtag the list is of, left out of `related`. */
+  tag?: string;
+  /** Only posts whose own page is indexed: thin remote ones out too. */
+  indexedOnly?: boolean;
+}
+
+async function loadList(
+  where: ReturnType<typeof sql>,
+  { tag, indexedOnly }: ListOptions = {},
+): Promise<PostList> {
   const rows = await getDb()
     .select({ id: posts.id })
     .from(posts)
     .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
     .where(and(indexablePost(), where))
     .orderBy(...CHRONO_DESC)
-    .limit(LIST_LIMIT + LIST_SPARE);
+    .limit(LIST_LIMIT + (indexedOnly ? EXPLORE_SPARE : LIST_SPARE));
   const ids = rows.map((row) => row.id);
   const records = await getOrLoadPostRecords(ids, (missing) => loadPostRecords(missing));
   const byId = new Map(records.map((record) => [String(record.id), record]));
   const shown = ids
     .flatMap((id) => {
       const record = byId.get(id);
-      return record && !isAdultRecord(record) ? [record] : [];
+      return record && !isAdultRecord(record) && !(indexedOnly && isThinRecord(record))
+        ? [record]
+        : [];
     })
     .slice(0, LIST_LIMIT);
   if (!shown.length) return EMPTY;
@@ -110,7 +124,16 @@ export function hashtagPostList(
 ): Promise<PostList> {
   return cachedList(
     `hashtag:${tag}`,
-    () => loadList(sql`${posts.hashtags} @> array[${tag}]::text[]`, tag),
+    () => loadList(sql`${posts.hashtags} @> array[${tag}]::text[]`, { tag }),
+    options,
+  );
+}
+
+/** The newest indexed posts on Mention, replies left out. */
+export function explorePostList(options: { verifiedCrawler?: boolean } = {}): Promise<PostList> {
+  return cachedList(
+    'explore',
+    () => loadList(sql`${posts.isReply} = false`, { indexedOnly: true }),
     options,
   );
 }

@@ -8,6 +8,13 @@ import { schemaOrgProfileType } from '@mention/shared-types/seo';
 export function schemaOrgEntityType(profile: {
   kind?: AccountKind;
   verified?: unknown;
+  username?: string;
+  isFederated?: unknown;
 }): 'Person' | 'Organization' {
-  return schemaOrgProfileType({ kind: profile.kind, verified: profile.verified === true });
+  return schemaOrgProfileType({
+    kind: profile.kind,
+    verified: profile.verified === true,
+    username: profile.username,
+    isFederated: profile.isFederated === true,
+  });
 }

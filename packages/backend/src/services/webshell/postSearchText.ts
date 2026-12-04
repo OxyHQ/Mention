@@ -6,14 +6,15 @@
 import { and, inArray, isNotNull } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { postContentVariants, postMedia } from '../../db/schema/postContent';
+import type { PostWords } from './indexability';
 
-export async function loadPostTexts(postIds: readonly string[]): Promise<Map<string, string[]>> {
-  const texts = new Map<string, string[]>();
+export async function loadPostTexts(postIds: readonly string[]): Promise<Map<string, PostWords>> {
+  const texts = new Map<string, PostWords>();
   if (postIds.length === 0) return texts;
-  const add = (postId: string, ...values: (string | null)[]): void => {
-    const held = texts.get(postId) ?? [];
-    for (const value of values) if (value) held.push(value);
-    texts.set(postId, held);
+  const wordsOf = (postId: string): PostWords => {
+    let words = texts.get(postId);
+    if (!words) texts.set(postId, (words = { bodies: [], titles: [], alts: [] }));
+    return words;
   };
   const [variants, media] = await Promise.all([
     getDb()
@@ -29,7 +30,11 @@ export async function loadPostTexts(postIds: readonly string[]): Promise<Map<str
       .from(postMedia)
       .where(and(inArray(postMedia.postId, [...postIds]), isNotNull(postMedia.alt))),
   ]);
-  for (const row of variants) add(row.postId, row.body, row.articleTitle);
-  for (const row of media) add(row.postId, row.alt);
+  for (const row of variants) {
+    const words = wordsOf(row.postId);
+    words.bodies.push(row.body);
+    words.titles.push(row.articleTitle);
+  }
+  for (const row of media) wordsOf(row.postId).alts.push(row.alt);
   return texts;
 }

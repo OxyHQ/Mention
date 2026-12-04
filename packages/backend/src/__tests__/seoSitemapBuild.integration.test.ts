@@ -75,7 +75,7 @@ import {
   buildSitemapsIfDue,
   sitemapsAreDue,
 } from '../services/webshell/seoSitemap';
-import { clearPostScope, postScope, seedPost } from './helpers/postFixtures';
+import { SUBSTANTIAL_TEXT, clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
 const scope = postScope('seo-sitemap-build');
 const AUTHOR = scope.user('author');
@@ -340,6 +340,7 @@ describe('SEO sitemaps', () => {
           url: `${origin}/@${local}/1`,
           actorUri: `${origin}/users/${local}`,
         },
+        content: { variants: [{ source: 'author', text: SUBSTANTIAL_TEXT, tag: 'en' }] },
         ...values,
       });
     }
@@ -362,9 +363,9 @@ describe('SEO sitemaps', () => {
     });
 
     it('lists indexable remote profiles and posts apart from Mention’s own', async () => {
-      await seedActor('listed', {});
+      await seedActor('listed', { summary: 'Writes about bicycles' });
       // Read, discoverable, and silent about `indexable`: indexable.
-      await seedActor('silent', { indexable: null });
+      await seedActor('silent', { indexable: null, summary: 'Writes about trains' });
       const listed = await seedRemotePost('listed', {
         createdAt: new Date('2026-09-01T10:00:00.000Z'),
       });
@@ -405,7 +406,7 @@ describe('SEO sitemaps', () => {
     });
 
     it('reads them again only once a day, keeping their pages listed meanwhile', async () => {
-      await seedActor('daily', {});
+      await seedActor('daily', { summary: 'Writes every day' });
       const first = await seedRemotePost('daily');
       const start = Date.now();
       expect((await buildAllSitemaps(start)).remote).toBeDefined();
@@ -433,8 +434,31 @@ describe('SEO sitemaps', () => {
       expect(hashtags).not.toContain(short);
     });
 
+    it('leaves out a thin remote post and an empty remote profile', async () => {
+      await seedActor('terse', {});
+      await seedActor('described', { summary: 'Photos of the harbour' });
+      const short = { variants: [{ source: 'author' as const, text: 'good morning' }] };
+      const thin = await seedRemotePost('terse', { content: short });
+      const answered = await seedRemotePost('described', { content: short });
+      await getDb().update(posts).set({ statsCommentsCount: 1 }).where(eq(posts.id, answered.id));
+      const pictured = await seedRemotePost('described', {
+        content: { media: [{ id: 'harbour', type: 'image', alt: SUBSTANTIAL_TEXT }] },
+      });
+
+      await buildAllSitemaps();
+
+      const remotePosts = await sitemapsOf('posts-01');
+      expect(remotePosts).toContain(answered.id);
+      expect(remotePosts).toContain(pictured.id);
+      expect(remotePosts).not.toContain(thin.id);
+      // One post and no bio; two posts, but a bio.
+      const profiles = await sitemapsOf('profiles-01');
+      expect(profiles).toContain(`/@${handleOf('described')}<`);
+      expect(profiles).not.toContain(handleOf('terse'));
+    });
+
     it('leaves out what is adult by its words, its tags or its newest posts', async () => {
-      await seedActor('clean', {});
+      await seedActor('clean', { summary: 'Draws birds' });
       await seedActor('promo', { summary: 'My OnlyFans is open' });
       await seedActor('mostly', {});
       const mixed = `${scope.name.replace(/[^a-z0-9]/g, '')}mixed`;

@@ -681,6 +681,17 @@ describe('mapPostOg for search', () => {
     const og = mapPostOg(post({ user: { ...author, kind } }), 'p1', SAFE);
     expect((og.jsonLd?.author as Record<string, unknown>)['@type']).toBe(type);
   });
+
+  it('types a bridged account and its posts as a Person, and an Oxy brand as itself', () => {
+    const bridged = { username: 'unicef@x.com', kind: 'bot', isFederated: true } as const;
+    const profile = mapProfileOg(bridged);
+    const authored = mapPostOg(post({ user: { ...author, ...bridged } }), 'p1', SAFE);
+    // Unverified at Oxy, a brand all the same.
+    const brand = mapProfileOg({ username: 'oxyos', kind: 'project' });
+    expect((profile?.jsonLd?.mainEntity as Record<string, unknown>)['@type']).toBe('Person');
+    expect((authored.jsonLd?.author as Record<string, unknown>)['@type']).toBe('Person');
+    expect((brand?.jsonLd?.mainEntity as Record<string, unknown>)['@type']).toBe('Organization');
+  });
 });
 
 describe('structured data for brands and posts', () => {

@@ -8,5 +8,9 @@ describe('schemaOrgEntityType', () => {
     expect(schemaOrgEntityType({ kind: 'project', verified: true })).toBe('Organization');
     expect(schemaOrgEntityType({ kind: 'organization' })).toBe('Organization');
     expect(schemaOrgEntityType({ kind: 'channel' })).toBe('Organization');
+    expect(schemaOrgEntityType({ kind: 'project', username: 'oxyos' })).toBe('Organization');
+    // A bridge declares everyone it mirrors a bot.
+    expect(schemaOrgEntityType({ kind: 'bot', username: 'someone@x.com' })).toBe('Person');
+    expect(schemaOrgEntityType({ kind: 'organization', isFederated: true })).toBe('Person');
   });
 });

@@ -93,12 +93,28 @@ import {
   shellRemovesFirstFrame,
   avatarUrl,
 } from '../services/webshell/prerender';
-import { accountContent, hashtagContent, homeContent } from '../services/webshell/prerenderPages';
-import { accountPostList, hashtagPostList } from '../services/webshell/prerenderPostLists';
+import {
+  accountContent,
+  exploreContent,
+  hashtagContent,
+  homeContent,
+} from '../services/webshell/prerenderPages';
+import {
+  accountPostList,
+  explorePostList,
+  hashtagPostList,
+} from '../services/webshell/prerenderPostLists';
 import { normalizeHashtag } from '../utils/textProcessing';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
-import { isAdultAccount, isAdultRecord } from '../services/webshell/indexability';
-import { accountIsMostlyAdult, hashtagIsMostlyAdult } from '../services/webshell/recentPostSample';
+import {
+  isAdultAccount,
+  isAdultAccountShare,
+  isAdultRecord,
+  isFederatedPost,
+  isThinRecord,
+  isThinRemoteProfile,
+} from '../services/webshell/indexability';
+import { hashtagIsMostlyAdult, recentAccountPosts } from '../services/webshell/recentPostSample';
 import { isAdultHashtag } from '../services/moderation/contentClassification/adultLexicon';
 import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuthorPolicy';
 import { webShellRateLimiter } from '../middleware/security';
@@ -255,24 +271,25 @@ async function finalImageUrl(url: string): Promise<string> {
 }
 
 /**
- * Whether the account's page is an adult one: by what it says about itself, or
- * by what it posted lately (the rule the profile sitemaps list by). Its card
- * then carries none of its words or pictures.
+ * What the account's own content says about indexing its page, by the rules the
+ * profile sitemaps list by (`indexability.ts`): `adult`, by what it says about
+ * itself or posted lately, whose card then carries none of its words or
+ * pictures; `thin`, a remote account with no bio and hardly a post.
  */
-async function profileIsAdult(profile: OxyProfileData): Promise<boolean> {
-  const said = isAdultAccount({
-    name: profile.name?.displayName,
-    bio: profile.bio || profile.description,
-    links: profile.links,
-  });
+async function profileContent(profile: OxyProfileData): Promise<{ adult: boolean; thin: boolean }> {
+  const bio = profile.bio || profile.description;
+  const said = isAdultAccount({ name: profile.name?.displayName, bio, links: profile.links });
   const id = profile.id;
-  if (said || !id) return said;
-  const sampled = await getShellCached(
-    `account-adult:v1:${id}`,
-    async () => ({ adult: await accountIsMostlyAdult(id) }),
-    { rethrow: true },
-  );
-  return sampled?.adult ?? false;
+  if (said || !id) return { adult: said, thin: false };
+  const recent = await getShellCached(`account-posts:v1:${id}`, () => recentAccountPosts(id), {
+    rethrow: true,
+  });
+  return {
+    adult: Boolean(recent && isAdultAccountShare(recent.adult, recent.sampled)),
+    thin: Boolean(
+      recent && isFederatedProfile(profile) && isThinRemoteProfile(bio, recent.sampled),
+    ),
+  };
 }
 
 /** Whether search engines may show a hashtag's page. */
@@ -376,15 +393,6 @@ async function profileFrame(
     logger.warn('[webShell] Profile first frame failed', describeShellFailure(error));
     return null;
   }
-}
-
-/**
- * Whether a post row is another server's: it carries an activity id or an actor
- * URI — the boundary nodeinfo and the sitemaps count by (a local post's own
- * content warning also lives on the federation columns).
- */
-function isFederatedPost(post: Pick<PostRecord, 'federation'>): boolean {
-  return Boolean(post.federation?.activityId || post.federation?.actorUri);
 }
 
 /** The author of one post row, as {@link authorSeoPolicy} asks about them. */
@@ -820,7 +828,7 @@ router.use((req, res, next) => {
 function serveStaticPage(
   path: '/' | '/explore',
   og: () => OgData,
-  frame?: (og: OgData) => Promise<FirstFrame | null>,
+  frame: (og: OgData, req: Request) => Promise<FirstFrame>,
 ): void {
   router.get(path, async (req, res, next) => {
     if (!isApexHost(req)) {
@@ -835,9 +843,12 @@ function serveStaticPage(
       return;
     }
     const card = og();
-    await serveShell(res, card, 200, undefined, HOMEPAGE_CACHE, await frame?.(card));
+    await serveShell(res, card, 200, undefined, HOMEPAGE_CACHE, await frame(card, req));
   });
 }
+
+/** The popular hashtags the homepage links; explore links all of them. */
+const HOME_HASHTAG_COUNT = 12;
 
 /** The homepage's content: what Mention is, where to go, and the app. */
 async function homeFrame(og: OgData): Promise<FirstFrame> {
@@ -845,13 +856,28 @@ async function homeFrame(og: OgData): Promise<FirstFrame> {
     title: og.title,
     description: og.description,
     // From the last sitemap build; none before one. Never a request-time read.
-    hashtags: await topSitemapHashtags(),
+    hashtags: (await topSitemapHashtags()).slice(0, HOME_HASHTAG_COUNT),
+  });
+  return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
+}
+
+/** Explore's content: the newest indexed posts and the hashtags in use. */
+async function exploreFrame(og: OgData, req: Request): Promise<FirstFrame> {
+  const [list, hashtags] = await Promise.all([
+    explorePostList({ verifiedCrawler: isVerifiedCrawler(req) }),
+    topSitemapHashtags(),
+  ]);
+  const content = exploreContent({
+    title: `Explore ${config.deployment?.branding.name ?? 'Mention'}`,
+    description: og.description,
+    posts: list.posts,
+    hashtags,
   });
   return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
 }
 
 serveStaticPage('/', mapHomepageOg, homeFrame);
-serveStaticPage('/explore', mapExploreOg);
+serveStaticPage('/explore', mapExploreOg, exploreFrame);
 
 router.get('/llms.txt', (req, res, next) => {
   if (!isApexHost(req)) {
@@ -873,8 +899,8 @@ router.get('/llms.txt', (req, res, next) => {
  * budget fetching them. No search engine, and no agent that fetches a page
  * because a person asked (docs/seo.md), has a group of its own.
  *
- * The file is self-contained: it states the content signal and blocks the
- * AI-training crawlers itself, so Cloudflare's managed robots.txt is off (on, it
+ * The file is self-contained: it states the content signal and blocks
+ * {@link BLOCKED_CRAWLERS} itself, so Cloudflare's managed robots.txt is off (on, it
  * prepends a second `User-agent: *` group).
  */
 const UNBOUNDED_PATHS = [
@@ -900,8 +926,12 @@ const UNBOUNDED_PATHS = [
 /** Search and reference use are welcome; training on what people posted is not. */
 const CONTENT_SIGNAL = 'search=yes,ai-train=no,use=reference';
 
-/** Crawlers that collect training data. Agents fetching on a person's request are not these. */
-const TRAINING_CRAWLERS = [
+/**
+ * Crawlers blocked outright: the ones that collect training data, and ones that
+ * send no reader (Baidu's, Huawei's PetalBot, Awario's monitoring). Agents
+ * fetching on a person's request are not these.
+ */
+const BLOCKED_CRAWLERS = [
   'Amazonbot',
   'Applebot-Extended',
   'Bytespider',
@@ -930,6 +960,10 @@ const TRAINING_CRAWLERS = [
   'WARDBot',
   'magpie-crawler',
   'CitibotSiteCrawler',
+  'Baiduspider',
+  'PetalBot',
+  'AwarioSmartBot',
+  'AwarioRssBot',
 ] as const;
 
 const disallow = (paths: readonly string[]) => paths.map((path) => `Disallow: ${path}`).join('\n');
@@ -941,7 +975,7 @@ const robotsTxt = (extraGroups: readonly string[] = []) =>
   [
     robotsGroup(['*'], `Content-Signal: ${CONTENT_SIGNAL}\nAllow: /\n${disallow(UNBOUNDED_PATHS)}`),
     ...extraGroups,
-    robotsGroup(TRAINING_CRAWLERS, 'Disallow: /'),
+    robotsGroup(BLOCKED_CRAWLERS, 'Disallow: /'),
     `Sitemap: ${config.web.origin}/sitemap.xml\n`,
   ].join('\n\n');
 
@@ -1136,14 +1170,14 @@ router.get(
     }
 
     let policy: MentionProfileSeoPolicy = { visible: true, indexable: true };
-    let adult = false;
+    let content = { adult: false, thin: false };
     try {
       if (profile) {
         policy = await mentionProfileSeoPolicy(profile.id, {
           federated: isFederatedProfile(profile),
         });
         if (!policy.visible) profile = null;
-        else adult = await profileIsAdult(profile);
+        else content = await profileContent(profile);
       }
     } catch (error) {
       logger.warn('[webShell] Profile visibility read failed', {
@@ -1182,13 +1216,16 @@ router.get(
     }
 
     const facts = await profileSeoFacts(profile.id);
+    const { adult, thin } = content;
     const mapped = mapProfileOg(profile, facts, { adult });
     // A sub-tab repeats the profile, so only the root is indexed. A federated
     // profile's root is indexed like a local one, self-canonical, unless its
     // origin keeps it out of search engines (`originAllowsIndexing`, inside
-    // `policy.indexable`): the same rule the profile sitemap lists it by. An
-    // adult account's card is already `noindex,nofollow`, with no first frame.
-    const og = mapped && (!isProfileRoot || !policy.indexable) ? withoutIndexing(mapped) : mapped;
+    // `policy.indexable`) or it is thin: the same rules the profile sitemap
+    // lists it by. An adult account's card is already `noindex,nofollow`, with no
+    // first frame.
+    const og =
+      mapped && (!isProfileRoot || !policy.indexable || thin) ? withoutIndexing(mapped) : mapped;
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.
@@ -1245,7 +1282,7 @@ router.get(
         res.redirect(301, canonicalProfilePath(profile));
         return;
       }
-      const adult = await profileIsAdult(profile);
+      const { adult } = await profileContent(profile);
       const og = mapProfileOg(profile, await profileSeoFacts(profile.id), { adult });
       const posts = adult
         ? []
@@ -1560,10 +1597,13 @@ router.get(
         : null;
       // A remote account's post is indexed like a local one, self-canonical,
       // unless its author or their origin keeps it out of search engines
-      // (inside `verdict.indexable`) — the rule the post sitemaps list by.
+      // (inside `verdict.indexable`) or it is thin — the rules the post
+      // sitemaps list by.
       await serveShell(
         res,
-        verdict.indexable ? withComments(og, replies, post) : withoutIndexing(og),
+        verdict.indexable && !isThinRecord(post)
+          ? withComments(og, replies, post)
+          : withoutIndexing(og),
         200,
         undefined,
         ENTITY_PREVIEW_CACHE,
