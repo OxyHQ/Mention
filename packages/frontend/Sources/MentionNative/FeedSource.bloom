@@ -1,0 +1,76 @@
+import FeedIsland
+import MentionCore
+import PostDetailIsland
+
+/// A page of the home feed, as the screen draws it.
+public struct FeedPage: Equatable {
+  /// The fixture's rows.
+  public var posts: [FeedPost] = []
+  /// The API's items (the screen maps them, as the reader opens what they hide).
+  public var items: [ApiPost] = []
+  /// The next page's cursor; none at the end.
+  public var next: String? = none
+}
+
+/// The fixture's page: its rows and the next page's number.
+public struct FixturePage: Codable, Equatable {
+  public let posts: [FeedPost]
+  public var next: Int? = none
+}
+
+/// A post's page: the focused post and the replies under it.
+public struct PostPage: Codable, Equatable {
+  public let focal: FocalPost
+  public var replies: [ThreadRow] = []
+}
+
+/// Where the screens read their rows.
+public enum FeedMode: Equatable {
+  /// Mention's API, signed out (`/feed/mtn`, `/posts/:id`), the rows mapped in Bloom (`feedRow`).
+  case api
+  /// The feed bench's fixture: the bench's 150 posts as the islands' own mappers draw them, answered
+  /// by the host before any network at an address no network has (`.invalid`).
+  case fixture
+}
+
+
+public enum FeedSource {
+  static let fixture: HTTPClient = HTTPClient(baseURL: URL.parse("https://fixture.mention.invalid") ?? fatal("fixture URL"))
+  /// Mention's API (`mentionAPIBase`, `API_URL`), with the reader's language as React Native sends it.
+  static let api: HTTPClient = mentionPublicClient(language: Locale.current.identifier)
+
+  /// The home feed's page after `cursor` (none: the first).
+  public static func page(_ mode: FeedMode, after cursor: String?) async throws -> FeedPage {
+    switch mode {
+    case .fixture:
+      let n = cursor ?? "0"
+      let got = try await fixture.get("/feed/\(n).json", as: FixturePage.self)
+      return FeedPage(posts: got.posts, next: got.next.map { "\($0)" })
+    case .api:
+      var query: [String: String] = ["descriptor": "for_you", "limit": "20"]
+      if let c = cursor { query = query.setting("cursor", c) }
+      let answer = try await api.get("/feed/mtn", as: ApiFeedAnswer.self, query: query)
+      let got = answer.data
+      return FeedPage(items: got.items, next: got.hasMore ? got.nextCursor : none)
+    }
+  }
+
+  public static func post(_ mode: FeedMode, _ id: String) async throws -> PostPage {
+    switch mode {
+    case .fixture:
+      return try await fixture.get("/post/\(id).json", as: PostPage.self)
+    case .api:
+      let got = try await api.get("/posts/\(id)", as: ApiPost.self)
+      let row = feedRow(got, now: Date.now, full: true)
+      let stats = [
+        FocalStat(key: "likes", count: row.likes, label: row.likes == 1 ? "like" : "likes"),
+        FocalStat(key: "reposts", count: row.reposts, label: row.reposts == 1 ? "repost" : "reposts"),
+        FocalStat(key: "saves", count: row.saves, label: row.saves == 1 ? "save" : "saves"),
+      ]
+      let when = Date.parse(iso8601: got.metadata?.createdAt ?? "").map {
+        $0.formatted(DateFormat.dateTime.hour().minute().month(.abbreviated).day().year())
+      } ?? ""
+      return PostPage(focal: FocalPost(post: row, timestamp: when, stats: stats))
+    }
+  }
+}
