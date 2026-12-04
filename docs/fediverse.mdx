@@ -24,7 +24,7 @@ These routes are mounted before authentication and before the apex web proxy:
 | GET | `/.well-known/host-meta` | XRD host metadata |
 | GET | `/.well-known/host-meta.json` | JSON host metadata |
 | GET | `/.well-known/nodeinfo` | NodeInfo discovery |
-| GET | `/nodeinfo/2.0` | NodeInfo document |
+| GET | `/nodeinfo/2.0`, `/nodeinfo/2.1` | NodeInfo document |
 | GET | `/ap/users/:username` | Actor document |
 | POST | `/ap/users/:username/inbox` | Per-actor inbox |
 | POST | `/ap/inbox` | Shared inbox |
@@ -991,8 +991,11 @@ reach the backend without a zone-level redirect.
 
 ## NodeInfo statistics
 
-`GET /nodeinfo/2.0` follows the NodeInfo 2.0 schema (`services` and `metadata` always
-present). The standard `usage` fields are **local only**: accounts and public content hosted
+`GET /nodeinfo/2.0` and `GET /nodeinfo/2.1` follow their NodeInfo schemas (`services` and
+`metadata` always present), and `/.well-known/nodeinfo` advertises both. They are the same
+document, except that 2.1 adds `software.repository` and `software.homepage`.
+`metadata.nodeName` and `nodeDescription` are Mention's, or the managed deployment's branding.
+Those fixed values live in `packages/backend/src/services/federation/nodeinfoDocument.ts`. The standard `usage` fields are **local only**: accounts and public content hosted
 on this instance, which is what the schema describes. Remote actors and federated posts stay
 in the namespaced extension, which says so (`standardFields: "local"`).
 

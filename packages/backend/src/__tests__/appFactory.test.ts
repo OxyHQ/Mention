@@ -42,6 +42,15 @@ const nodeInfo20 = z
   })
   .strict();
 
+/** 2.1 is 2.0 plus where the software lives. */
+const nodeInfo21 = nodeInfo20.extend({
+  version: z.literal('2.1'),
+  software: nodeInfo20.shape.software.extend({
+    repository: z.url(),
+    homepage: z.url(),
+  }),
+});
+
 const passThrough: RequestHandler = (_req, _res, next) => next();
 const errorHandler: ErrorRequestHandler = (_error, _req, res, _next) => {
   res.status(500).json({ error: 'test error' });
@@ -448,7 +457,12 @@ describe('createApp', () => {
       .set('Host', 'api.mention.earth')
       .expect(200)
       .expect(({ body }) => {
-        expect(body.links[0].href).toBe('https://mention.earth/nodeinfo/2.0');
+        expect(body.links).toEqual(
+          ['2.0', '2.1'].map((version) => ({
+            rel: `http://nodeinfo.diaspora.software/ns/schema/${version}`,
+            href: `https://mention.earth/nodeinfo/${version}`,
+          })),
+        );
       });
 
     const stats = {
@@ -525,6 +539,21 @@ describe('createApp', () => {
         name: 'mention',
         version: '0123456789abcdef0123456789abcdef01234567',
       });
+      const latest = await request(createApp(createDependencies()))
+        .get('/nodeinfo/2.1')
+        .set('Host', 'mention.earth')
+        .expect(200);
+      expect(nodeInfo21.parse(latest.body).software).toEqual({
+        ...response.body.software,
+        repository: 'https://github.com/OxyHQ/Mention',
+        homepage: 'https://mention.org',
+      });
+      for (const body of [response.body, latest.body]) {
+        expect(body.metadata).toEqual({
+          nodeName: 'Mention',
+          nodeDescription: 'Mention: a social network for the web, connected to the Fediverse',
+        });
+      }
     } finally {
       if (previous === undefined) delete process.env.MENTION_RELEASE_VERSION;
       else process.env.MENTION_RELEASE_VERSION = previous;
@@ -782,6 +811,8 @@ describe('managed instance discovery and branding', () => {
     expect(nodeinfo.body.software.version).toBe(deployment.release.version);
     expect(nodeInfo20.parse(nodeinfo.body)).toBeTruthy();
     expect(nodeinfo.body.metadata.sourceUrl).toBe(deployment.release.sourceUrl);
+    // A managed deployment is its own node, not Mention's.
+    expect(nodeinfo.body.metadata.nodeName).toBe(deployment.branding.name);
     const pointer = await request(app).get('/.well-known/nodeinfo').expect(200);
     expect(pointer.body.links[0].href).toBe('https://social.alpha.example/nodeinfo/2.0');
   });
