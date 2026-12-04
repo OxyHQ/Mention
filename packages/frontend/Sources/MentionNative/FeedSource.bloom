@@ -1,4 +1,5 @@
 import FeedIsland
+import MentionCore
 import PostDetailIsland
 
 /// A page of the home feed, as the screen draws it.
@@ -35,8 +36,8 @@ public enum FeedMode: Equatable {
 
 public enum FeedSource {
   static let fixture: HTTPClient = HTTPClient(baseURL: URL.parse("https://fixture.mention.invalid") ?? fatal("fixture URL"))
-  /// Mention's API (`API_URL` in production).
-  static let api: HTTPClient = HTTPClient(baseURL: URL.parse("https://api.mention.earth") ?? fatal("API URL"))
+  /// Mention's API (`mentionAPIBase`, `API_URL`), with the reader's language as React Native sends it.
+  static let api: HTTPClient = mentionPublicClient(language: Locale.current.identifier)
 
   /// The home feed's page after `cursor` (none: the first).
   public static func page(_ mode: FeedMode, after cursor: String?) async throws -> FeedPage {

@@ -74,6 +74,6 @@ let package = Package(
     // host's routes and screens, on the islands' views. Built only by the native host
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
-    .module("MentionNative", dependencies: ["FeedIsland", "PostDetailIsland", "VideosIsland"]),
+    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "PostDetailIsland", "VideosIsland"]),
   ]
 )
