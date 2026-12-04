@@ -1,5 +1,5 @@
 /**
- * The server-rendered first frame of a public post or profile page
+ * The server-rendered first frame of a public page
  * (`backend/src/services/webshell/prerender.ts`): a fixed layer over `#root`
  * that shows the page while the app boots underneath it.
  *
@@ -12,6 +12,11 @@
  */
 
 const LAYER_ID = 'mention-prerender';
+/**
+ * The layer's `data-mention-prerender` value on a page whose app screen draws no
+ * `<h1>` of its own (home, a hashtag): there is no heading to wait for.
+ */
+const LANDING_FRAME = 'landing';
 /** The layer's own fade (`.mp-leaving`, 160 ms) plus a margin. */
 const FADE_MS = 200;
 /**
@@ -69,9 +74,10 @@ export function releasePrerender(): void {
   // Wait for the route's own heading and the images on screen (a profile's
   // banner is a larger rendition than the frame's), then two frames so they
   // have been painted.
+  const headed = node.getAttribute('data-mention-prerender') !== LANDING_FRAME;
   const whenPainted = () => {
     if (
-      (document.querySelector('#root h1') && visibleImagesLoaded()) ||
+      ((!headed || document.querySelector('#root h1')) && visibleImagesLoaded()) ||
       Date.now() - startedAt > CONTENT_WAIT_MS
     ) {
       raf(() => raf(fade));

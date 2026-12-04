@@ -1,5 +1,8 @@
+import type { AccountKind } from '@oxy.so/contracts';
+
 /**
- * The site's own structured data: who publishes it and what it is called.
+ * The site's own structured data: who publishes it, what it is called, and the
+ * app it is on every platform.
  *
  * Google reads `WebSite.name` (and `alternateName`) for the site name it shows
  * above every result, and `Organization.logo` for the logo beside it. It is the
@@ -61,6 +64,43 @@ export function siteStructuredData({
           'query-input': 'required name=search_term_string',
         },
       },
+      {
+        '@type': 'MobileApplication',
+        name,
+        operatingSystem: 'iOS, Android, Web',
+        applicationCategory: 'SocialNetworkingApplication',
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        publisher: { '@id': organizationId },
+      },
     ],
   };
+}
+
+/**
+ * Kinds that are not an individual. schema.org has no type for a bot or an
+ * online community, and Google reads a profile's entity only as a `Person` or an
+ * `Organization` — "a school, NGO, corporation, club, etc.", and a community is
+ * the club.
+ */
+const ORGANIZATION_KINDS: ReadonlySet<AccountKind> = new Set([
+  'organization',
+  'bot',
+  'channel',
+  'community',
+]);
+
+/**
+ * The schema.org type of an account, as a profile page and a post's author name
+ * it. The server's initial HTML and the app's head both read it.
+ *
+ * `Organization` is a brand. A `project` is one only when Oxy verified it as
+ * such; otherwise it is somebody's own account, and a `Person` to a reader, as
+ * is a personal account and a kind nobody stated.
+ */
+export function schemaOrgProfileType(account: {
+  kind?: AccountKind;
+  verified?: boolean;
+}): 'Person' | 'Organization' {
+  if (account.kind === 'project') return account.verified ? 'Organization' : 'Person';
+  return account.kind && ORGANIZATION_KINDS.has(account.kind) ? 'Organization' : 'Person';
 }

@@ -139,6 +139,15 @@ function profileJsonLd(html: string): Record<string, unknown> {
   return JSON.parse(match[1]) as Record<string, unknown>;
 }
 
+/** A gated post's card carries the brand image and nothing of the post's own. */
+function expectOnlyBrandImage(html: string): void {
+  const images = [...html.matchAll(/(?:og|twitter):image" content="([^"]+)"/g)].map(
+    (match) => match[1],
+  );
+  expect(images.length).toBeGreaterThan(0);
+  expect(new Set(images)).toEqual(new Set([`${config.web.origin}/og-image.jpg`]));
+}
+
 /** The document with the server's first-frame layer taken out. */
 function withoutFirstFrame(html: string): string {
   return html.replace(
@@ -288,7 +297,12 @@ describe('webShell routes (integration)', () => {
     expect(home.headers['cache-control']).toBe('no-cache');
     expect(home.text).toContain(`rel="canonical" href="${config.web.origin}/"`);
     expect(home.text).toContain('og-image.jpg');
-    expect(home.text.slice(home.text.indexOf('<body'))).toBe(SHELL.slice(SHELL.indexOf('<body')));
+    expect(home.text).toContain('"@type":"MobileApplication"');
+    // What the page says, for a reader without JavaScript.
+    expect(home.text).toContain(
+      '<noscript><h1 class="mp-title">Mention: a social network connected to the Fediverse</h1>',
+    );
+    expect(home.text).toContain('<a href="/explore">');
     for (const path of ['/missing-seo-route']) {
       const response = await request(app).get(path).set('Host', host);
       expect(response.text).toBe(SHELL);
@@ -784,8 +798,9 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
     );
-    // A copy of another server's account gets no first frame.
-    expect(res.text).not.toContain('mention-prerender');
+    // Its plain first frame: kept out of search engines, so no posts listed.
+    expect(res.text).toContain('<h1 class="mp-title">');
+    expect(res.text).not.toContain('Latest posts');
   });
 
   // 2026-12-01: a crawl of ~12,700 federated profiles filled the process's one
@@ -847,7 +862,7 @@ describe('webShell routes (integration)', () => {
     );
   });
 
-  it("serves a local profile's first frame, and none for a colour it cannot paint", async () => {
+  it("serves a local profile's styled first frame, and a plain one for a colour it cannot paint", async () => {
     stubFetch({
       ok: true,
       body: { data: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' }, bio: 'Hola' } },
@@ -858,7 +873,7 @@ describe('webShell routes (integration)', () => {
     expect(plain.text).toContain('<h1 class="mp-pf-name"><a href="/@nate">Nate</a></h1>');
     expect(plain.text).toContain('Hola</p>');
 
-    // A colour whose palette the release does not serve: no frame at all.
+    // A colour whose palette the release does not serve: the plain frame.
     stubFetch({
       ok: true,
       body: {
@@ -867,7 +882,8 @@ describe('webShell routes (integration)', () => {
     });
     const seeded = await request(makeApp()).get('/@nate2');
     expect(seeded.status).toBe(200);
-    expect(seeded.text).not.toContain('mention-prerender');
+    expect(seeded.text).not.toContain('mp-pf-name');
+    expect(seeded.text).toContain('<h1 class="mp-title">Nate</h1>');
   });
 
   it("tells search engines a local profile's public post count", async () => {
@@ -1097,6 +1113,32 @@ describe('webShell routes (integration)', () => {
 
   describe('hashtag pages', () => {
     const apex = new URL(config.web.origin).hostname;
+
+    it('lists the latest indexable posts and their other hashtags, never a gated post', async () => {
+      stubFetch({ ok: true });
+      const tag = `seolist${Date.now()}`;
+      const shown = await seedOgPost({ hashtags: [tag, `${tag}beside`] });
+      const gated = await seedOgPost({ hashtags: [tag], metadata: { isSensitive: true } });
+      vi.mocked(postHydrationService.hydratePosts).mockImplementation(async (rows) =>
+        (rows as { id: string }[]).map(
+          (row) =>
+            ({
+              id: row.id,
+              user: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } },
+              content: { text: `words of ${row.id}` },
+            }) as unknown as HydratedPost,
+        ),
+      );
+
+      const res = await request(makeApp()).get(`/hashtag/${tag}`).set('Host', apex);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(`<h1 class="mp-title">#${tag}</h1>`);
+      expect(res.text).toContain(`<a href="/p/${shown}">`);
+      expect(res.text).toContain(`words of ${shown}`);
+      expect(res.text).toContain(`<a href="/hashtag/${tag}beside">#${tag}beside</a>`);
+      expect(res.text).not.toContain(gated);
+    });
 
     it('gives every spelling of a hashtag one canonical page, indexed while posts carry it', async () => {
       stubFetch({ ok: true });
@@ -1448,13 +1490,8 @@ describe('webShell post OG sensitivity gate', () => {
 
     const res = await crawl(postId);
 
-    expect(res.text).not.toContain('og:image');
-    expect(res.text).not.toContain('twitter:image');
+    expectOnlyBrandImage(res.text);
     expect(res.text).not.toContain('https://cdn/sensitive.jpg');
-    // The card must not promise a large image it is no longer sending.
-    expect(res.text).toContain(
-      '<meta data-mention-seo="true" name="twitter:card" content="summary">',
-    );
     // Attribution and the link still go out — neither reveals what the warning covers.
     expect(res.text).toContain(
       '<meta data-mention-seo="true" property="og:title" content="Nate on Mention">',
@@ -1472,7 +1509,7 @@ describe('webShell post OG sensitivity gate', () => {
 
     const res = await crawl(postId);
 
-    expect(res.text).not.toContain('og:image');
+    expectOnlyBrandImage(res.text);
     expect(res.text).not.toContain('https://cdn/sensitive.jpg');
   });
 
@@ -1481,7 +1518,7 @@ describe('webShell post OG sensitivity gate', () => {
       federation: { activityId: `https://${scope.name}.test/a/1`, sensitive: true },
     });
 
-    expect((await crawl(postId)).text).not.toContain('og:image');
+    expectOnlyBrandImage((await crawl(postId)).text);
   });
 
   describe("a federated post's indexing", () => {
@@ -1603,7 +1640,7 @@ describe('webShell post OG sensitivity gate', () => {
   it('emits NO og:image for a post tagged with an NSFW hashtag', async () => {
     const postId = await seedGatedPost({ hashtags: ['nsfw'] });
 
-    expect((await crawl(postId)).text).not.toContain('og:image');
+    expectOnlyBrandImage((await crawl(postId)).text);
   });
 
   it('never unfurls the body text of a gated post', async () => {
@@ -1626,7 +1663,7 @@ describe('webShell post OG sensitivity gate', () => {
       '<meta data-mention-seo="true" property="og:description" content="CW: eye contact">',
     );
     expect(res.text).not.toContain(SENSITIVE_BODY);
-    expect(res.text).not.toContain('og:image');
+    expectOnlyBrandImage(res.text);
   });
 
   it('gates a boost whose ORIGINAL is sensitive, even though the boost row is clean', async () => {
@@ -1651,7 +1688,7 @@ describe('webShell post OG sensitivity gate', () => {
     const res = await crawl(repostId);
 
     expect(res.text).not.toContain(SENSITIVE_BODY);
-    expect(res.text).not.toContain('og:image');
+    expectOnlyBrandImage(res.text);
   });
 
   it('still unfurls a boost whose original is CLEAN', async () => {
@@ -1797,6 +1834,9 @@ describe('webShell post OG sensitivity gate', () => {
       const comment = (profileJsonLd(res.text).comment ?? []) as Record<string, unknown>[];
       expect(comment.map((c) => c.url)).toEqual([`https://mention.earth/p/${shown}`]);
       expect(comment[0]).toMatchObject({ '@type': 'Comment', text: `words of ${shown}` });
+      // The same replies, readable in the first frame and linked to their pages.
+      expect(res.text).toContain('<h2 class="mp-heading">Replies</h2>');
+      expect(res.text).toContain(`<a href="/p/${shown}">`);
       expect(res.text).not.toContain(gated);
       expect(res.text).not.toContain(quiet);
     });

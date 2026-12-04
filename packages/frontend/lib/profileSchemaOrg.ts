@@ -1,17 +1,13 @@
-/**
- * The schema.org type of a profile's entity. Mirrors the server's rule
- * (`schemaOrgProfileType` in the backend renderer): a personal account is a
- * `Person`, and every other kind is an `Organization`, since schema.org has no
- * type for a bot or a community. An unknown kind is a `Person`, as there.
- */
-const ORGANIZATION_ACCOUNT_KINDS: ReadonlySet<string> = new Set([
-  'organization',
-  'project',
-  'bot',
-  'channel',
-  'community',
-]);
+import type { AccountKind } from '@oxy.so/contracts';
+import { schemaOrgProfileType } from '@mention/shared-types/seo';
 
-export function schemaOrgEntityType(kind: string | undefined): 'Person' | 'Organization' {
-  return kind && ORGANIZATION_ACCOUNT_KINDS.has(kind) ? 'Organization' : 'Person';
+/**
+ * The schema.org type of a profile's entity, by the server's own rule
+ * (`schemaOrgProfileType`), from the profile as the app holds it.
+ */
+export function schemaOrgEntityType(profile: {
+  kind?: AccountKind;
+  verified?: unknown;
+}): 'Person' | 'Organization' {
+  return schemaOrgProfileType({ kind: profile.kind, verified: profile.verified === true });
 }
