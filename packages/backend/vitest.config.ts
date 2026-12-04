@@ -1,5 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { splitTestFiles } from './testRunnerSplit';
 
@@ -58,11 +59,21 @@ export default defineConfig({
   root: backendRoot,
   test: {
     globals: true,
-    // 10 workers x a pool of 8 is 80 connections against a `max_connections`
-    // of 100 — under the ceiling with room for the migrator and a psql. Left
-    // unbounded it is one worker per core (32 here) and the run asks for far
-    // more than the server has.
-    maxWorkers: 10,
+    // Two ceilings, and the lower one wins.
+    //
+    // Connections: 10 workers x a pool of 8 is 80 connections against a
+    // `max_connections` of 100 — under the ceiling with room for the migrator
+    // and a psql. Left unbounded it is one worker per core (32 here) and the
+    // run asks for far more than the server has.
+    //
+    // CPUs: never more workers than the machine has cores. A hosted CI runner
+    // has 4 vCPUs and runs Postgres on them too, so a fixed 10 put 2.5 workers
+    // on every core and only stretched each test: on 12-03 three merge groups
+    // failed with "Test timed out in 5000ms" in tests that take 0.25 s alone
+    // (postClassification ran at 2-4.5 s a test). Measured on shard 3/6 pinned
+    // to 2 cores: 10 workers took 111 s with a p99 test of 1532 ms; 2 workers
+    // took 117 s with a p99 of 372 ms. Same wall time, a quarter of the latency.
+    maxWorkers: Math.min(10, availableParallelism()),
     minWorkers: 1,
     environment: 'node',
     setupFiles: [path.resolve(backendRoot, 'src/__tests__/setup.ts')],
