@@ -58,6 +58,14 @@ export interface MentionToolRegistrar {
   ): void;
 }
 
+function inputJsonSchema(definition: MentionToolDefinition) {
+  const { '~standard': _standard, ...schema } = toJSONSchema(z.object(definition.inputShape), {
+    target: 'draft-7',
+    io: 'input',
+  });
+  return schema;
+}
+
 export class MentionToolRegistry implements MentionToolRegistrar {
   readonly #definitions: MentionToolDefinition[] = [];
   readonly #names = new Set<string>();
@@ -104,26 +112,39 @@ export class MentionToolRegistry implements MentionToolRegistrar {
     }
   }
 
+  /** How `tools/list` describes a tool, beside its name and input schema. */
+  #listing(definition: MentionToolDefinition) {
+    return {
+      description: definition.description,
+      annotations: {
+        readOnlyHint: definition.policy.effect === 'read',
+        destructiveHint:
+          definition.policy.effect !== 'read' && definition.policy.rollback === 'none',
+        idempotentHint: definition.policy.idempotency !== 'none',
+      },
+      _meta: {
+        'oxy/appId': this.deployment.appId,
+        'oxy/toolVersion': '1.0.0',
+        'oxy/requiredCapabilities': definition.policy.requiredCapabilities,
+        'oxy/resourceTypes': definition.policy.resourceTypes,
+      },
+    };
+  }
+
+  /** Every tool this registry lists over MCP, as data. */
+  listedTools() {
+    return this.#definitions.map((definition) => ({
+      name: definition.name,
+      inputSchema: inputJsonSchema(definition),
+      ...this.#listing(definition),
+    }));
+  }
+
   registerWithMcp(server: McpServer): void {
     for (const definition of this.#definitions) {
       server.registerTool(
         definition.name,
-        {
-          description: definition.description,
-          inputSchema: definition.inputShape,
-          annotations: {
-            readOnlyHint: definition.policy.effect === 'read',
-            destructiveHint:
-              definition.policy.effect !== 'read' && definition.policy.rollback === 'none',
-            idempotentHint: definition.policy.idempotency !== 'none',
-          },
-          _meta: {
-            'oxy/appId': this.deployment.appId,
-            'oxy/toolVersion': '1.0.0',
-            'oxy/requiredCapabilities': definition.policy.requiredCapabilities,
-            'oxy/resourceTypes': definition.policy.resourceTypes,
-          },
-        },
+        { ...this.#listing(definition), inputSchema: definition.inputShape },
         async (args, extra) => {
           const context = requestContext.getStore();
           if (
@@ -189,29 +210,20 @@ export class MentionToolRegistry implements MentionToolRegistrar {
   }
 
   capabilityCatalog(): AppCapabilityCatalog {
-    const tools: CatalogTool[] = this.#definitions.map((definition) => {
-      const { '~standard': _standard, ...inputSchema } = toJSONSchema(
-        z.object(definition.inputShape),
-        {
-          target: 'draft-7',
-          io: 'input',
-        },
-      );
-      return {
-        name: definition.name,
-        version: '1.0.0',
-        description: definition.description,
-        inputSchema,
-        ...definition.policy,
-        // The catalogue contract requires an invocation on every tool. Mention's
-        // transport is `internalTransport: 'mcp'`, so nothing serves this path:
-        // it is a template, not an address. Changing it changes the digest.
-        invocation: {
-          method: 'POST',
-          path: `/_oxy/capabilities/${definition.name}`,
-        },
-      };
-    });
+    const tools: CatalogTool[] = this.#definitions.map((definition) => ({
+      name: definition.name,
+      version: '1.0.0',
+      description: definition.description,
+      inputSchema: inputJsonSchema(definition),
+      ...definition.policy,
+      // The catalogue contract requires an invocation on every tool. Mention's
+      // transport is `internalTransport: 'mcp'`, so nothing serves this path:
+      // it is a template, not an address. Changing it changes the digest.
+      invocation: {
+        method: 'POST',
+        path: `/_oxy/capabilities/${definition.name}`,
+      },
+    }));
 
     return appCapabilityCatalogSchema.parse({
       schemaVersion: '1',
