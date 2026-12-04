@@ -75,5 +75,9 @@ let package = Package(
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
     .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "PostDetailIsland", "VideosIsland"]),
+    // `MentionPost`: the post row every list shares (feed, profile, search, explore, Post detail's
+    // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
+    // app. Its presses are the caller's closures.
+    .module("MentionPost", dependencies: ["MentionCore", "MentionTypes"]),
   ]
 )

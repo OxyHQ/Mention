@@ -822,7 +822,8 @@
     },
     "inCommunity": "!{{handle}}-এ",
     "sources": "সূত্র",
-    "imageWithoutAlt": "ছবি"
+    "imageWithoutAlt": "ছবি",
+    "openPost": "পোস্টটি খুলুন"
   },
   "navigation": {
     "menu": "নেভিগেশন মেনু",
@@ -2674,7 +2675,8 @@
       "helpful": "সহায়ক",
       "sourcesCount": "উৎস ({{count}})",
       "source": "উৎস",
-      "about": "এই নোট সম্পর্কে"
+      "about": "এই নোট সম্পর্কে",
+      "sources": "সূত্র"
     },
     "write": {
       "title": "কমিউনিটি নোট লিখুন",

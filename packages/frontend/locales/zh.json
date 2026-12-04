@@ -822,7 +822,8 @@
     },
     "inCommunity": "发布于 !{{handle}}",
     "sources": "来源",
-    "imageWithoutAlt": "图片"
+    "imageWithoutAlt": "图片",
+    "openPost": "打开帖子"
   },
   "navigation": {
     "menu": "导航菜单",
@@ -2674,7 +2675,8 @@
       "helpful": "有帮助",
       "sourcesCount": "来源（{{count}}）",
       "source": "来源",
-      "about": "关于此笔记"
+      "about": "关于此笔记",
+      "sources": "来源"
     },
     "write": {
       "title": "撰写社区笔记",

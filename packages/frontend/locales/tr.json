@@ -822,7 +822,8 @@
     },
     "inCommunity": "!{{handle}} topluluğunda",
     "sources": "Kaynaklar",
-    "imageWithoutAlt": "Görsel"
+    "imageWithoutAlt": "Görsel",
+    "openPost": "Gönderiyi aç"
   },
   "navigation": {
     "menu": "Gezinme menüsü",
@@ -2674,7 +2675,8 @@
       "helpful": "Faydalı",
       "sourcesCount": "Kaynaklar ({{count}})",
       "source": "Kaynak",
-      "about": "Bu not hakkında"
+      "about": "Bu not hakkında",
+      "sources": "Kaynaklar"
     },
     "write": {
       "title": "Topluluk notu yaz",

@@ -822,7 +822,8 @@
     },
     "inCommunity": "di !{{handle}}",
     "sources": "Sumber",
-    "imageWithoutAlt": "Gambar"
+    "imageWithoutAlt": "Gambar",
+    "openPost": "Buka postingan"
   },
   "navigation": {
     "menu": "Menu navigasi",
@@ -2674,7 +2675,8 @@
       "helpful": "Membantu",
       "sourcesCount": "Sumber ({{count}})",
       "source": "Sumber",
-      "about": "Tentang catatan ini"
+      "about": "Tentang catatan ini",
+      "sources": "Sumber"
     },
     "write": {
       "title": "Tulis catatan komunitas",

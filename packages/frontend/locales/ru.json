@@ -850,7 +850,8 @@
     },
     "inCommunity": "в !{{handle}}",
     "sources": "Источники",
-    "imageWithoutAlt": "Изображение"
+    "imageWithoutAlt": "Изображение",
+    "openPost": "Открыть публикацию"
   },
   "navigation": {
     "menu": "Меню навигации",
@@ -2726,7 +2727,8 @@
       "helpful": "Полезно",
       "sourcesCount": "Источники ({{count}})",
       "source": "Источник",
-      "about": "Об этом примечании"
+      "about": "Об этом примечании",
+      "sources": "Источники"
     },
     "write": {
       "title": "Написать примечание сообщества",

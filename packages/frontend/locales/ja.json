@@ -822,7 +822,8 @@
     },
     "inCommunity": "!{{handle}} にて",
     "sources": "出典",
-    "imageWithoutAlt": "画像"
+    "imageWithoutAlt": "画像",
+    "openPost": "投稿を開く"
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",
@@ -2674,7 +2675,8 @@
       "helpful": "役に立つ",
       "sourcesCount": "ソース（{{count}}）",
       "source": "ソース",
-      "about": "このノートについて"
+      "about": "このノートについて",
+      "sources": "出典"
     },
     "write": {
       "title": "コミュニティノートを作成",
