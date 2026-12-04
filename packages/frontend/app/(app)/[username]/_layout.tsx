@@ -1,9 +1,8 @@
 import { Redirect, useLocalSearchParams, Slot } from '@/lib/navigation/router';
-import { NotFoundScreen } from '@/components/NotFoundScreen.bloom';
+import { NotFoundPage } from '@/components/NotFoundPage';
 import ProfileChromeFrame from '@/components/Profile/ProfileChromeFrame';
 import { useProfileAccount } from '@/components/Profile/hooks/useProfileAccount';
 import { movedProfileHref } from '@/components/Profile/profileRoute';
-import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The `[username]` segment's navigator, and — on web — the profile chrome above
@@ -47,7 +46,7 @@ const UsernameLayout = () => {
   const { username } = useLocalSearchParams<{ username: string }>();
 
   if (typeof username !== 'string' || !username.startsWith('@')) {
-    return toElement(NotFoundScreen());
+    return <NotFoundPage />;
   }
 
   return (

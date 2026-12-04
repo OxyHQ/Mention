@@ -26,9 +26,7 @@ jest.mock('@/components/common/EmptyState.bloom', () => {
   return { EmptyState };
 });
 
-import { NotFoundScreen } from '../NotFoundScreen.bloom';
 import PlusNotFound from '../../app/(app)/+not-found';
-import { toElement } from '@oxy.so/bloom-language';
 
 function emptyStateOf(renderer: TestRenderer.ReactTestRenderer) {
   return renderer.root.findByType('EmptyState' as unknown as React.ElementType);
@@ -36,10 +34,10 @@ function emptyStateOf(renderer: TestRenderer.ReactTestRenderer) {
 
 beforeEach(() => mockReplace.mockClear());
 
-it('draws the notFound illustration with the 404 copy, and its one action goes home', () => {
+it('renders the not-found route with the 404 copy and a way home', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(toElement(NotFoundScreen()));
+    renderer = TestRenderer.create(<PlusNotFound />);
   });
   const empty = emptyStateOf(renderer);
   expect(empty.props).toMatchObject({
@@ -51,8 +49,4 @@ it('draws the notFound illustration with the 404 copy, and its one action goes h
 
   act(() => empty.props.action.onPress());
   expect(mockReplace).toHaveBeenCalledWith('/');
-});
-
-it('is the same screen the +not-found route renders', () => {
-  expect(PlusNotFound).toBe(NotFoundScreen);
 });

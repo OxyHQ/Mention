@@ -13,8 +13,7 @@ public struct NotFoundScreen: View {
   var body: some View {
     Group {
       SEO(
-        // The server answers an unknown path with the app and a 200, so this
-        //          screen is what says "not a page": indexed, it is a soft 404.
+        // Keep client-side navigation and static previews out of search indexes too.
         title: String(localized: "seo.notFound.title"),
         description: String(localized: "seo.notFound.description"),
         robots: "noindex,follow",

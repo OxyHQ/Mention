@@ -10,12 +10,18 @@ import {
   user,
 } from '../notificationFixture';
 
-test('a retired inbox URL shows the standard not-found page', async ({ page, candidate }) => {
-  await page.goto('/notifications?filter=likes');
-  await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible();
-  await expect(page).toHaveURL(`${APP_ORIGIN}/notifications?filter=likes`);
-  expect(candidate.scriptErrors).toEqual([]);
-});
+for (const path of [
+  '/notifications?filter=likes',
+  '/notifications/pokes',
+  '/notifications/private-mentions',
+]) {
+  test(`retired path ${path} shows the standard not-found page`, async ({ page, candidate }) => {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible();
+    await expect(page).toHaveURL(`${APP_ORIGIN}${path}`);
+    expect(candidate.scriptErrors).toEqual([]);
+  });
+}
 
 test('Pokes offers the shared sign-in prompt without requesting private pokes', async ({
   page,
