@@ -1,0 +1,3 @@
+// `MentionCore`: what every Mention module shares (the servers' base URLs and public clients,
+// compact numbers, a profile colour's hex), pure Bloom for the web and for Android.
+let module = Module()

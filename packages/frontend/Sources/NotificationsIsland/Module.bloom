@@ -1,0 +1,2 @@
+// `NotificationsIsland`: the Notifications tab's rows (`NotificationItem`), on the feed's intents.
+let module = Module(dependencies: ["FeedIsland"], native: .island)

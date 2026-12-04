@@ -1,0 +1,2 @@
+// `ProfileIsland`: a person's Profile (posts tab), on the feed's rows.
+let module = Module(dependencies: ["FeedIsland"], native: .island)

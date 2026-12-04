@@ -1,0 +1,3 @@
+// `FeedIsland`: the feed drawn as a Compose island (Bloom ADR 0003), compiled to Kotlin by the
+// native backend into the build's `:bloom-islands` library. Its sources are pure Bloom.
+let module = Module(native: .island)

@@ -1,0 +1,2 @@
+// `VideosIsland`: the Videos tab's reels as full-screen pages (`VideoItem`), on the feed's intents.
+let module = Module(dependencies: ["FeedIsland"], native: .island)

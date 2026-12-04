@@ -1,0 +1,3 @@
+// `MentionFollows`: what the viewer follows besides people (`EntityFollowStore.shared`: hashtags
+// and lists), pure Bloom for the web and Android; `stores/entityFollowStore.ts` is its TS facade.
+let module = Module()

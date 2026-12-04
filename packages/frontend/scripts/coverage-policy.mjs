@@ -187,8 +187,8 @@ function matchesAny(path, patterns) {
  * Every source file under the package, as paths relative to the package root:
  * TypeScript and Bloom's own language (`.bloom`), as Jest's `collectCoverageFrom`
  * reports them. Like that list, it leaves out the language's build cache
- * (`.bloom/`) and the package manifest (`Package.bloom`), which are not code a
- * test runs.
+ * (`.bloom/`) and the manifests (`Package.bloom`, each module's `Module.bloom`),
+ * which are not code a test runs.
  */
 function collectSourceFiles(directory, collected) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -204,7 +204,11 @@ function collectSourceFiles(directory, collected) {
     }
     if (entry.isDirectory()) collectSourceFiles(full, collected);
     else if (/\.tsx?$/.test(entry.name)) collected.push(relativePath);
-    else if (/\.bloom$/.test(entry.name) && relativePath !== 'Package.bloom') {
+    else if (
+      /\.bloom$/.test(entry.name) &&
+      relativePath !== 'Package.bloom' &&
+      entry.name !== 'Module.bloom'
+    ) {
       collected.push(relativePath);
     }
   }

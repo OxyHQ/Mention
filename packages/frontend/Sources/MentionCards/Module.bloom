@@ -1,0 +1,4 @@
+// `MentionCards`: the rows that list people, feeds, lists and starter packs (search, explore,
+// who to follow, a profile's tabs), pure Bloom for the web and for Android. The TSX cards stay
+// the TS callers' until their adapters land.
+let module = Module(dependencies: ["MentionCore"])

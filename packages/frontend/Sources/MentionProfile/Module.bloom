@@ -1,0 +1,4 @@
+// `MentionProfile`: a person's profile (its source and its screens), pure Bloom, compiled
+// for the web and for Android; the app and the native host both depend on it. Its posts are
+// MentionTypes' `HydratedPost`; its feeds, lists and starter packs are MentionCards' cards.
+let module = Module(dependencies: ["MentionCards", "MentionCore", "MentionTypes"])

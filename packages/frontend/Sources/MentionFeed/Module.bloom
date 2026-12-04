@@ -1,0 +1,4 @@
+// `MentionFeed`: the feed's row model (`buildFeedRows`: slices into rows with their thread
+// flags, repost lines and recommendation cards), pure Bloom, so Home and a profile's tabs draw
+// threads and reposts the same way on the web and in the native app.
+let module = Module(dependencies: ["MentionPost", "MentionTypes"])

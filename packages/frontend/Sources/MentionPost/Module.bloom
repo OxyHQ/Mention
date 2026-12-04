@@ -1,0 +1,4 @@
+// `MentionPost`: the post row every list shares (feed, profile, search, explore, Post detail's
+// replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
+// app. Its presses are the caller's closures.
+let module = Module(dependencies: ["MentionCore", "MentionTypes"])

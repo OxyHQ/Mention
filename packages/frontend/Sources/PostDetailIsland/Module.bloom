@@ -1,0 +1,3 @@
+// `PostDetailIsland`: Post detail's thread (the focused post in the list's header slot, its
+// replies as rows), on FeedIsland's rows.
+let module = Module(dependencies: ["FeedIsland"], native: .island)
