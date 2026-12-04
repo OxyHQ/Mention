@@ -35,12 +35,6 @@ export interface OgData {
   imageType?: string;
   imageAlt?: string;
   url: string;
-  /**
-   * The `rel=canonical` target when it is not {@link url}: a federated post's
-   * page on its origin server, the page this one copies. `og:url` stays
-   * {@link url}, because a shared link must still open on Mention.
-   */
-  canonical?: string;
   /** OpenGraph object type (`profile` | `article`). */
   type: string;
   /**
@@ -97,6 +91,27 @@ export function mapHomepageOg(): OgData {
     imageType: 'image/jpeg',
     imageAlt:
       'Two people lean toward a blue Mention mark surrounded by green leaves and speech bubbles.',
+  };
+}
+
+/** `/explore`: the English of the app's `seo.explore.*`, which replaces these once it loads. */
+export function mapExploreOg(): OgData {
+  const name = config.deployment?.branding.name ?? 'Mention';
+  const url = `${WEB_ORIGIN}/explore`;
+  return {
+    title: `Explore - ${name}`,
+    description: `Discover trending topics, popular posts, and interesting people on ${name}.`,
+    url,
+    type: 'website',
+    robots: 'index,follow',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Explore',
+      url,
+      breadcrumb: breadcrumbList([homeCrumb(), { name: 'Explore', url }]),
+      isPartOf: { '@id': `${WEB_ORIGIN}/#website` },
+    },
   };
 }
 
@@ -253,7 +268,7 @@ export function buildOgMetaHtml(og: OgData): string {
     `<meta name="twitter:description" content="${description}">` +
     `<meta name="description" content="${description}">` +
     `<meta name="robots" content="${robots}">` +
-    `<link rel="canonical" href="${og.canonical ? escapeHtml(og.canonical) : url}">`;
+    `<link rel="canonical" href="${url}">`;
 
   if (og.image) {
     const image = escapeHtml(og.image);

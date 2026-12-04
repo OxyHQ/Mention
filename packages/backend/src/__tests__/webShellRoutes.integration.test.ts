@@ -289,7 +289,7 @@ describe('webShell routes (integration)', () => {
     expect(home.text).toContain(`rel="canonical" href="${config.web.origin}/"`);
     expect(home.text).toContain('og-image.jpg');
     expect(home.text.slice(home.text.indexOf('<body'))).toBe(SHELL.slice(SHELL.indexOf('<body')));
-    for (const path of ['/explore', '/missing-seo-route']) {
+    for (const path of ['/missing-seo-route']) {
       const response = await request(app).get(path).set('Host', host);
       expect(response.text).toBe(SHELL);
       expect(response.text).not.toContain('rel="canonical"');
@@ -297,6 +297,10 @@ describe('webShell routes (integration)', () => {
     }
     const api = await request(app).get('/').set('Host', new URL(config.web.apiOrigin).hostname);
     expect(api.text).toBe(SHELL);
+
+    const explore = await request(app).get('/explore').set('Host', host);
+    expect(explore.text).toContain(`rel="canonical" href="${config.web.origin}/explore"`);
+    expect(explore.text).toContain('content="index,follow"');
   });
 
   it('serves explicit crawler policy with the canonical sitemap', async () => {
@@ -304,36 +308,53 @@ describe('webShell routes (integration)', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toContain('text/plain');
-    expect(res.text).toContain('User-agent: *');
-    // The account's Content-Signal comes once, from Cloudflare's managed block.
-    expect(res.text).not.toContain('Content-Signal');
-    expect(res.text).toContain('User-agent: GPTBot\nDisallow: /');
-    expect(res.text).toContain('Allow: /');
+    // Self-contained: one `*` group, stating the content signal itself.
+    expect(res.text.match(/^User-agent: \*$/gm)).toHaveLength(1);
+    expect(res.text).toContain(
+      'User-agent: *\nContent-Signal: search=yes,ai-train=no,use=reference\nAllow: /',
+    );
     expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
     // Unbounded and signed-in URL spaces are not crawled.
     expect(res.text).toContain('Disallow: /search\n');
     expect(res.text).toContain('Disallow: /@*/followers\n');
     expect(res.text).toContain('Disallow: /p/*/quotes\n');
-    // Federated profiles are indexed, and federated posts must stay crawlable
-    // for their `noindex` to be seen.
-    const everyone = robotsGroup(res.text, '*');
-    expect(everyone).not.toMatch(/Disallow: \/@\*@/);
-    expect(robotsGroup(res.text, 'Googlebot')).toBeUndefined();
+    // Remote profiles are indexed: nothing keeps any crawler of the web hosts off them.
+    expect(res.text).not.toMatch(/Disallow: \/@\*@/);
+
+    // Training crawlers are kept out; agents fetching on a person's request and
+    // search engines have no group, so they read `*`.
+    for (const agent of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'meta-externalagent']) {
+      expect(robotsGroup(res.text, agent)).toBe('Disallow: /\n');
+    }
+    for (const agent of [
+      'ChatGPT-User',
+      'Claude-User',
+      'Perplexity-User',
+      'Google-Agent',
+      'Amzn-User',
+      'MistralAI-User',
+      'Kimi-User',
+      'OAI-SearchBot',
+      'PerplexityBot',
+      'Claude-SearchBot',
+      'Googlebot',
+      'Bingbot',
+      'Applebot',
+      'AhrefsBot',
+    ]) {
+      expect(robotsGroup(res.text, agent)).toBeUndefined();
+    }
   });
 
-  it('keeps the SEO tools off federated profiles, with every rule of the `*` group', async () => {
+  it('serves /llms.txt as plain text on the web host', async () => {
     const res = await request(makeApp())
-      .get('/robots.txt')
+      .get('/llms.txt')
       .set('Host', new URL(config.web.origin).hostname);
 
-    const everyone = robotsGroup(res.text, '*') ?? '';
-    const ahrefs = robotsGroup(res.text, 'AhrefsBot') ?? '';
-    expect(ahrefs).toContain('Disallow: /@*@*\n');
-    expect(ahrefs).not.toMatch(/^Disallow: \/$/m);
-    // A crawler obeys only the group naming it, so nothing of `*` may be lost.
-    for (const rule of everyone.split('\n').filter((line) => line.startsWith('Disallow: '))) {
-      expect(ahrefs.split('\n')).toContain(rule);
-    }
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('text/plain; charset=utf-8');
+    expect(res.text.startsWith('# Mention\n> Mention is a social network')).toBe(true);
+    expect(res.text).toContain('- [Sitemap](https://mention.org/sitemap.xml)');
   });
 
   it('keeps the SEO tools off the API host and nobody else', async () => {
@@ -1010,8 +1031,22 @@ describe('webShell routes (integration)', () => {
       });
     });
 
+    it('is indexed when its origin states no `indexable` and it is discoverable', async () => {
+      const res = await serveRemoteProfile({ indexable: null });
+
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="index,follow">',
+      );
+    });
+
     it('stays noindex when its origin keeps it out of search engines', async () => {
-      for (const optOut of [{ indexable: null }, { indexable: false }, { discoverable: false }]) {
+      for (const optOut of [
+        // Never read since Mention records `indexable`: nothing is known yet.
+        { indexable: null, lastFetchedAt: new Date('2026-10-01T00:00:00.000Z') },
+        { indexable: null, discoverable: false },
+        { indexable: false },
+        { discoverable: false },
+      ]) {
         const res = await serveRemoteProfile(optOut);
         expect(res.status).toBe(200);
         expect(res.text).toContain(
@@ -1449,40 +1484,83 @@ describe('webShell post OG sensitivity gate', () => {
     expect((await crawl(postId)).text).not.toContain('og:image');
   });
 
-  it("serves a federated post noindex,follow, canonical on its origin's page", async () => {
+  describe("a federated post's indexing", () => {
     const origin = 'https://origin.example/@someone/110000000000000001';
-    const postId = await seedOgPost({
-      federation: { activityId: `https://origin.example/activities/${scope.name}-1`, url: origin },
+    const actorUri = `https://origin.example/users/${AUTHOR}`;
+
+    async function serveRemotePost(
+      actor: Partial<typeof federatedActors.$inferInsert> | null,
+      post: Partial<PostRecordInput> = {},
+    ) {
+      if (actor) {
+        await getDb()
+          .insert(federatedActors)
+          .values({
+            uri: actorUri,
+            username: AUTHOR,
+            domain: 'origin.example',
+            acct: `${AUTHOR}@origin.example`,
+            oxyUserId: AUTHOR,
+            discoverable: true,
+            indexable: true,
+            lastFetchedAt: new Date(),
+            ...actor,
+          });
+      }
+      const postId = await seedOgPost({
+        federation: {
+          activityId: `https://origin.example/activities/${scope.name}-1`,
+          url: origin,
+        },
+        ...post,
+      });
+      mockHydrated(postId);
+      return { postId, res: await crawl(postId) };
+    }
+
+    afterEach(async () => {
+      await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
     });
-    mockHydrated(postId);
 
-    const res = await crawl(postId);
+    it('is indexed with a self-canonical, linking its origin visibly', async () => {
+      const { postId, res } = await serveRemotePost({});
 
-    expect(res.status).toBe(200);
-    expect(res.text).toContain(
-      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
-    );
-    expect(res.text).toContain(`<link data-mention-seo="true" rel="canonical" href="${origin}">`);
-    // A shared link still opens on Mention.
-    expect(res.text).toContain(
-      `<meta data-mention-seo="true" property="og:url" content="https://mention.earth/p/${postId}">`,
-    );
-  });
-
-  it('keeps a federated post without an origin page canonical on Mention', async () => {
-    const postId = await seedOgPost({
-      federation: { activityId: `https://origin.example/activities/${scope.name}-2` },
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="index,follow">',
+      );
+      const self = `https://mention.earth/p/${postId}`;
+      expect(res.text).toContain(`<link data-mention-seo="true" rel="canonical" href="${self}">`);
+      expect(res.text).not.toContain(`rel="canonical" href="${origin}"`);
     });
-    mockHydrated(postId);
 
-    const res = await crawl(postId);
+    it.each([
+      ['its author opted out at the origin', { indexable: false }],
+      ['its author is not discoverable', { discoverable: false }],
+      ['Mention holds no actor for its author', null],
+    ])('stays noindex when %s', async (_label, actor) => {
+      const { res } = await serveRemotePost(actor);
 
-    expect(res.text).toContain(
-      '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
-    );
-    expect(res.text).toContain(
-      `<link data-mention-seo="true" rel="canonical" href="https://mention.earth/p/${postId}">`,
-    );
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+      );
+    });
+
+    it('stays noindex behind a content warning', async () => {
+      const { res } = await serveRemotePost(
+        {},
+        {
+          federation: {
+            activityId: `https://origin.example/activities/${scope.name}-cw`,
+            spoilerText: 'spoilers',
+          },
+        },
+      );
+
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="noindex,nofollow">',
+      );
+    });
   });
 
   it("still indexes Mention's own post", async () => {

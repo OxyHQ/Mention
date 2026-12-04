@@ -246,6 +246,22 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(res.text).toBe('');
   });
 
+  it.each(['/humans.txt', '/llms-full.txt', '/sitemap_index.xml'])(
+    'answers a file that does not exist (%s) with a plain 404, never the app',
+    async (path) => {
+      const invalidate = spyOn(shellDocument, 'invalidateShellDocument');
+      stubCdn({ contentType: 'text/html; charset=utf-8' });
+
+      const res = await request(makeApp()).get(path).set('X-Forwarded-Host', APEX);
+
+      expect(res.status).toBe(404);
+      expect(res.headers['content-type']).toContain('text/plain');
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).toBe('Not found');
+      expect(invalidate).not.toHaveBeenCalled();
+    },
+  );
+
   it('drops the held shell document when a hashed chunk it named is gone', async () => {
     const invalidate = spyOn(shellDocument, 'invalidateShellDocument');
     stubCdn({ contentType: 'text/html; charset=utf-8' });

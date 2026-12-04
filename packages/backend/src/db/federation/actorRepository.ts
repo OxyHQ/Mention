@@ -839,15 +839,23 @@ export async function upsertActor(
 }
 
 /**
+ * When Mention began storing an actor's `indexable` (migration 0111, deployed
+ * 2026-11-04). A NULL on a row not read since says nothing about the origin.
+ */
+export const INDEXABLE_RECORDED_SINCE = '2026-11-05T00:00:00.000Z';
+
+/**
  * The ONE definition of a federated actor row whose origin keeps it out of
  * search engines:
  *
  * - it hides from signed-out readers (`requires_sign_in`), and a crawler is one;
  * - it is not `discoverable`;
- * - it is an ActivityPub actor that did not opt IN with `indexable: true`.
- *   Mastodon reads a remote account's `false` and its absence alike as "not
- *   indexable", so a NULL here is out too. atproto and Instagram make no such
- *   statement, so their NULL decides nothing.
+ * - it states `indexable: false`;
+ * - it is an ActivityPub actor whose `indexable` Mention has never read: NULL on
+ *   a row last fetched before {@link INDEXABLE_RECORDED_SINCE}, until a refresh.
+ *
+ * An actor that was read and states no `indexable` at all is indexable when it
+ * is `discoverable`. atproto and Instagram make no `indexable` statement.
  *
  * Every reference is `qualified()`, because this runs inside a correlated
  * subquery (see {@link federatedSearchOptOutExists}).
@@ -855,8 +863,11 @@ export async function upsertActor(
 function federatedSearchOptOutSql(): SQL {
   return sql`(${qualified(federatedActors.requiresSignIn)}
     or not ${qualified(federatedActors.discoverable)}
+    or ${qualified(federatedActors.indexable)} is false
     or (${qualified(federatedActors.protocol)} = 'activitypub'
-      and ${qualified(federatedActors.indexable)} is not true))`;
+      and ${qualified(federatedActors.indexable)} is null
+      and (${qualified(federatedActors.lastFetchedAt)} is null
+        or ${qualified(federatedActors.lastFetchedAt)} < ${INDEXABLE_RECORDED_SINCE}::timestamptz)))`;
 }
 
 /**
