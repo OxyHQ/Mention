@@ -44,6 +44,7 @@ import { postHydrationService } from '../services/posts/PostHydrationService';
 import { logger } from '../utils/logger';
 import {
   type OgData,
+  type HashtagVerdict,
   type OxyProfileData,
   type PostOgSafety,
   type ProfileSeoFacts,
@@ -96,7 +97,9 @@ import { accountContent, hashtagContent, homeContent } from '../services/webshel
 import { accountPostList, hashtagPostList } from '../services/webshell/prerenderPostLists';
 import { normalizeHashtag } from '../utils/textProcessing';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
-import { requiresContentWarning, type FeedSafetyPostShape } from '../mtn/feed/feedSafety';
+import { isAdultAccount, isAdultRecord } from '../services/webshell/indexability';
+import { accountIsMostlyAdult, hashtagIsMostlyAdult } from '../services/webshell/recentPostSample';
+import { isAdultHashtag } from '../services/moderation/contentClassification/adultLexicon';
 import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuthorPolicy';
 import { webShellRateLimiter } from '../middleware/security';
 import { isCrawlerSignal } from '../utils/crawlerRequest';
@@ -251,6 +254,41 @@ async function finalImageUrl(url: string): Promise<string> {
   return resolved?.url ?? url;
 }
 
+/**
+ * Whether the account's page is an adult one: by what it says about itself, or
+ * by what it posted lately (the rule the profile sitemaps list by). Its card
+ * then carries none of its words or pictures.
+ */
+async function profileIsAdult(profile: OxyProfileData): Promise<boolean> {
+  const said = isAdultAccount({
+    name: profile.name?.displayName,
+    bio: profile.bio || profile.description,
+    links: profile.links,
+  });
+  const id = profile.id;
+  if (said || !id) return said;
+  const sampled = await getShellCached(
+    `account-adult:v1:${id}`,
+    async () => ({ adult: await accountIsMostlyAdult(id) }),
+    { rethrow: true },
+  );
+  return sampled?.adult ?? false;
+}
+
+/** Whether search engines may show a hashtag's page. */
+async function hashtagVerdict(tag: string): Promise<HashtagVerdict> {
+  if (isAdultHashtag(tag)) return 'adult';
+  const found = await getShellCached<{ verdict: HashtagVerdict }>(
+    `hashtag:v2:${tag}`,
+    async () => {
+      if (!(await hashtagHasListablePosts(tag))) return { verdict: 'empty' };
+      return { verdict: (await hashtagIsMostlyAdult(tag)) ? 'adult' : 'indexed' };
+    },
+    { rethrow: true },
+  );
+  return found?.verdict ?? 'empty';
+}
+
 /** The latest posts an indexed account page lists; none for one kept out of search engines. */
 async function accountPosts(
   oxyUserId: string | undefined,
@@ -403,22 +441,20 @@ function warmShell(): void {
   void getShell();
 }
 
-/** The raw post fields the OG safety verdict reads. */
-type PostSafetyRow = FeedSafetyPostShape & { boostOf?: unknown };
-
 /**
  * The safety verdict for a post's OG card, read from the RAW rows (the hydrated DTO
- * exposes only a subset of the sensitivity signals).
+ * exposes only a subset of the sensitivity signals). A post that is adult by its
+ * words or hashtags (`isAdultPost`) is gated like a flagged one.
  *
  * A BOOST is checked against its original as well as itself: a boost's own body is
  * empty, so `mapPostOg` draws its description from the boosted original — which means
  * a boost of a sensitive post would otherwise unfurl that post's text while carrying
  * no signal of its own.
  */
-function resolvePostOgSafety(post: PostSafetyRow, original: PostSafetyRow | null): PostOgSafety {
-  const rows: (PostSafetyRow | null)[] = post.boostOf ? [post, original] : [post];
+function resolvePostOgSafety(post: PostRecord, original: PostRecord | null): PostOgSafety {
+  const rows = post.boostOf && original ? [post, original] : [post];
 
-  const gated = rows.find((row) => requiresContentWarning(row));
+  const gated = rows.find(isAdultRecord);
   if (!gated) return { requiresWarning: false };
 
   const spoiler = gated.federation?.spoilerText;
@@ -494,7 +530,7 @@ async function selectComments(
 ): Promise<CommentRow[]> {
   try {
     const rows = (await loadNewestEligibleReplies(postId, SEO_REPLY_LIMIT)).filter(
-      (row) => !requiresContentWarning(row),
+      (row) => !isAdultRecord(row),
     );
     if (!rows.length) return [];
 
@@ -591,7 +627,7 @@ function startCommentSelection(
   if (post.boostOf) return undefined;
   const replies = post.stats?.commentsCount;
   if (typeof replies !== 'number' || replies <= 0) return undefined;
-  if (requiresContentWarning(post)) return undefined;
+  if (isAdultRecord(post)) return undefined;
   return selectComments(String(post.id), policyFor);
 }
 
@@ -1084,12 +1120,14 @@ router.get(
     }
 
     let policy: MentionProfileSeoPolicy = { visible: true, indexable: true };
+    let adult = false;
     try {
       if (profile) {
         policy = await mentionProfileSeoPolicy(profile.id, {
           federated: isFederatedProfile(profile),
         });
         if (!policy.visible) profile = null;
+        else adult = await profileIsAdult(profile);
       }
     } catch (error) {
       logger.warn('[webShell] Profile visibility read failed', {
@@ -1128,11 +1166,12 @@ router.get(
     }
 
     const facts = await profileSeoFacts(profile.id);
-    const mapped = mapProfileOg(profile, facts);
+    const mapped = mapProfileOg(profile, facts, { adult });
     // A sub-tab repeats the profile, so only the root is indexed. A federated
     // profile's root is indexed like a local one, self-canonical, unless its
     // origin keeps it out of search engines (`originAllowsIndexing`, inside
-    // `policy.indexable`): the same rule the profile sitemap lists it by.
+    // `policy.indexable`): the same rule the profile sitemap lists it by. An
+    // adult account's card is already `noindex,nofollow`, with no first frame.
     const og = mapped && (!isProfileRoot || !policy.indexable) ? withoutIndexing(mapped) : mapped;
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
@@ -1143,7 +1182,7 @@ router.get(
       200,
       { profile: { handle, data: profile } },
       ENTITY_PREVIEW_CACHE,
-      isProfileRoot
+      isProfileRoot && !adult
         ? await profileFrame(profile, facts, {
             indexable: policy.indexable,
             verifiedCrawler: isVerifiedCrawler(req),
@@ -1190,15 +1229,18 @@ router.get(
         res.redirect(301, canonicalProfilePath(profile));
         return;
       }
-      const og = mapProfileOg(profile, await profileSeoFacts(profile.id));
-      const posts = await accountPosts(profile.id, policy.indexable, isVerifiedCrawler(req));
+      const adult = await profileIsAdult(profile);
+      const og = mapProfileOg(profile, await profileSeoFacts(profile.id), { adult });
+      const posts = adult
+        ? []
+        : await accountPosts(profile.id, policy.indexable, isVerifiedCrawler(req));
       await serveShell(
         res,
         og && !policy.indexable ? withoutIndexing(og) : og,
         200,
         undefined,
         ENTITY_PREVIEW_CACHE,
-        plainAccountFrame(profile, posts),
+        adult ? null : plainAccountFrame(profile, posts),
       );
     } catch (error) {
       logger.warn('[webShell] Channel page resolution failed', {
@@ -1250,18 +1292,14 @@ router.get(
       return;
     }
     try {
-      const found = await getShellCached(
-        `hashtag:v1:${tag}`,
-        async () => ({ listable: await hashtagHasListablePosts(tag) }),
-        { rethrow: true },
-      );
-      const listable = found?.listable ?? false;
-      const list = listable
-        ? await hashtagPostList(tag, { verifiedCrawler: isVerifiedCrawler(req) })
-        : undefined;
+      const verdict = await hashtagVerdict(tag);
+      const list =
+        verdict === 'indexed'
+          ? await hashtagPostList(tag, { verifiedCrawler: isVerifiedCrawler(req) })
+          : undefined;
       await serveShell(
         res,
-        mapHashtagOg(tag, listable),
+        mapHashtagOg(tag, verdict),
         200,
         undefined,
         ENTITY_PREVIEW_CACHE,

@@ -431,6 +431,7 @@ function interactionCounter(action: 'FollowAction' | 'WriteAction', count: numbe
 export function mapProfileOg(
   data: OxyProfileData | null | undefined,
   facts: ProfileSeoFacts = {},
+  options: { adult?: boolean } = {},
 ): OgData | null {
   if (!data?.username) return null;
 
@@ -439,8 +440,23 @@ export function mapProfileOg(
   const avatar = data.avatar;
   const url = `${WEB_ORIGIN}${canonicalProfilePath(data)}`;
   const name = displayName || `@${username}`;
-  const bio = (data.bio || data.description || '').trim();
   const brand = config.deployment?.branding.name ?? 'Mention';
+  const title = displayName
+    ? `${displayName} (@${username}) on ${brand}`
+    : `@${username} on ${brand}`;
+  // An adult account (`indexability.ts`): who it is and where, nothing it wrote
+  // or uploaded.
+  if (options.adult) {
+    return {
+      title,
+      description: `@${username} on ${brand}.`,
+      url,
+      type: 'profile',
+      profileUsername: username,
+      robots: 'noindex,nofollow',
+    };
+  }
+  const bio = (data.bio || data.description || '').trim();
   // A profile with no bio still gets a real description: an empty one leaves
   // the search snippet to whatever the crawler scrapes from the app chrome.
   const description =
@@ -478,7 +494,7 @@ export function mapProfileOg(
   ];
 
   return {
-    title: displayName ? `${displayName} (@${username}) on ${brand}` : `@${username} on ${brand}`,
+    title,
     description,
     image,
     url,
@@ -509,11 +525,18 @@ export function mapProfileOg(
 }
 
 /**
+ * What a hashtag's page is to a search engine: listable posts carry it, none
+ * does, or the tag or its newest posts are adult (`indexability.ts`).
+ */
+export type HashtagVerdict = 'indexed' | 'empty' | 'adult';
+
+/**
  * A hashtag's page. `tag` is normalized (`normalizeHashtag`), so every spelling
  * of it — `#Gaza`, `/hashtag/GAZA` — names one canonical URL. Indexed only while
- * some post Mention would list carries it: an empty tag page is a soft 404.
+ * some post Mention would list carries it: an empty tag page is a soft 404. An
+ * adult one is not described at all.
  */
-export function mapHashtagOg(tag: string, hasListablePosts: boolean): OgData {
+export function mapHashtagOg(tag: string, verdict: HashtagVerdict): OgData {
   const brand = config.deployment?.branding.name ?? 'Mention';
   const url = `${WEB_ORIGIN}/hashtag/${encodeURIComponent(tag)}`;
   return {
@@ -521,15 +544,24 @@ export function mapHashtagOg(tag: string, hasListablePosts: boolean): OgData {
     description: `The latest posts about #${tag} on ${brand}.`,
     url,
     type: 'website',
-    robots: hasListablePosts ? 'index,follow' : 'noindex,follow',
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: `#${tag}`,
-      url,
-      breadcrumb: breadcrumbList([homeCrumb(), { name: `#${tag}`, url }]),
-      isPartOf: { '@id': `${WEB_ORIGIN}/#website` },
-    },
+    robots:
+      verdict === 'indexed'
+        ? 'index,follow'
+        : verdict === 'empty'
+          ? 'noindex,follow'
+          : 'noindex,nofollow',
+    ...(verdict === 'adult'
+      ? {}
+      : {
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: `#${tag}`,
+            url,
+            breadcrumb: breadcrumbList([homeCrumb(), { name: `#${tag}`, url }]),
+            isPartOf: { '@id': `${WEB_ORIGIN}/#website` },
+          },
+        }),
   };
 }
 

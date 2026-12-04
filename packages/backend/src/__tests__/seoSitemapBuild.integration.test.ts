@@ -432,6 +432,38 @@ describe('SEO sitemaps', () => {
       expect(hashtags).toContain(`<loc>https://mention.earth/hashtag/${enough}</loc>`);
       expect(hashtags).not.toContain(short);
     });
+
+    it('leaves out what is adult by its words, its tags or its newest posts', async () => {
+      await seedActor('clean', {});
+      await seedActor('promo', { summary: 'My OnlyFans is open' });
+      await seedActor('mostly', {});
+      const mixed = `${scope.name.replace(/[^a-z0-9]/g, '')}mixed`;
+      const clean: string[] = [];
+      for (let index = 0; index < 5; index += 1) {
+        clean.push((await seedRemotePost('clean', { hashtags: [mixed] })).id);
+      }
+      const said = await seedRemotePost('clean', {
+        content: { variants: [{ source: 'author', text: 'an NSFW drawing' }] },
+      });
+      const promo = await seedRemotePost('promo');
+      // Three of the tag's eight newest posts, and all of this account's, are adult.
+      for (let index = 0; index < 3; index += 1) {
+        await seedRemotePost('mostly', { hashtags: [mixed], metadata: { isSensitive: true } });
+      }
+
+      await buildAllSitemaps();
+
+      const remotePosts = await sitemapsOf('posts-01');
+      expect(remotePosts).toContain(clean[0]);
+      expect(remotePosts).toContain(promo.id);
+      expect(remotePosts).not.toContain(said.id);
+      const profiles = await sitemapsOf('profiles-01');
+      expect(profiles).toContain(`/@${handleOf('clean')}<`);
+      expect(profiles).not.toContain(handleOf('promo'));
+      expect(profiles).not.toContain(handleOf('mostly'));
+      const hashtags = await sitemapsOf('hashtags');
+      expect(hashtags).not.toContain(mixed);
+    });
   });
 
   it('lists a channel with the communities, and the static pages', async () => {
@@ -530,6 +562,16 @@ describe('SEO sitemaps', () => {
     expect(warnedShard.text).not.toContain(warned.id);
     const plainShard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(plainShard.text).toContain(`https://mention.earth/p/${plain.id}`);
+  });
+
+  it('is due again at once when what may be listed has changed', async () => {
+    await buildAllSitemaps();
+    expect(await sitemapsAreDue()).toBe(false);
+    const key = 'seo:sitemap:v5:catalog';
+    const { policy, ...earlier } = store.get(key) as { policy: number };
+    store.set(key, earlier);
+    expect(await sitemapsAreDue()).toBe(true);
+    expect((await buildAllSitemaps()).remote).toBeDefined();
   });
 
   it('still lists the profile of an author whose every post is behind a content warning', async () => {

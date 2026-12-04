@@ -227,8 +227,8 @@ web origin (never the origin server's page), and listed in the sitemaps. The
 server HTML links the original visibly. It is `noindex` and not listed only
 when:
 
-- the post is sensitive (any sensitivity flag or an adult hashtag), carries a
-  content warning, is a boost, or is not public and published;
+- the post is sensitive or adult ([below](#sensitive-and-adult-content)), is a
+  boost, or is not public and published;
 - one of the account's actor rows keeps it out of search engines
   (`federatedSearchOptOutSql`): not `discoverable`, `indexable: false`, hidden
   from signed-out readers (Bluesky's `!no-unauthenticated`, which also makes
@@ -266,10 +266,38 @@ told apart here.
   its `federated_actors` rows. Any one row opting out is enough.
 - Posts must be published, public, safe for discovery, and authored by a public
   profile.
-- Sensitive posts may still produce privacy-safe link previews, but are marked
-  `noindex,nofollow` and never expose their body or image in the initial HTML.
+- Sensitive and adult posts may still produce privacy-safe link previews, but are
+  marked `noindex,nofollow` and never expose their body or image in the initial
+  HTML.
 - Missing public entities return `404`; dependency outages return `503` with
   `Retry-After`, preventing soft-404 indexing.
+
+## Sensitive and adult content
+
+One module answers what content keeps a page out of search engines,
+`packages/backend/src/services/webshell/indexability.ts`, read by the page head,
+the first frame and every sitemap builder. The words it matches are in
+`services/moderation/contentClassification/adultLexicon.ts` (NSFW, 18+, porn,
+OnlyFans, explicit terms; whole words in text, whole tags or unambiguous parts in
+hashtags). It is wider than the feeds' hashtag blocklist and changes no feed.
+
+| Page    | Out when                                                                                              |
+| ------- | ----------------------------------------------------------------------------------------------------- |
+| Post    | any sensitivity flag, a content warning, or its text, titles, alt text or hashtags match              |
+| Hashtag | the tag matches, or at least 30% of its newest 20 posts are adult posts                               |
+| Profile | its name, bio or links match, or at least 30% (and at least 3) of its newest 20 posts are adult posts |
+
+Such a page is `noindex,nofollow`, carries no JSON-LD, no first frame and none of
+the account's words or pictures, and is not in a sitemap. A reply or a listed
+post that is adult is left off every other page.
+
+Mention stores no account-level "sensitive" mark for a remote actor, so an
+account is judged by what it says and what it posts. The remote profile sitemap
+reads the actor's bio and profile fields, not its display name (Oxy holds it);
+the page reads the name too.
+
+A change to these rules bumps `SITEMAP_POLICY` (`seoSitemap.ts`), which makes the
+next scheduled run rebuild every sitemap, remote ones included.
 
 ## App routes, soft 404s and crawl budget
 
