@@ -822,7 +822,8 @@
     },
     "inCommunity": "!{{handle}} में",
     "sources": "स्रोत",
-    "imageWithoutAlt": "छवि"
+    "imageWithoutAlt": "छवि",
+    "openPost": "पोस्ट खोलें"
   },
   "navigation": {
     "menu": "नेविगेशन मेन्यू",
@@ -2674,7 +2675,8 @@
       "helpful": "मददगार",
       "sourcesCount": "स्रोत ({{count}})",
       "source": "स्रोत",
-      "about": "इस नोट के बारे में"
+      "about": "इस नोट के बारे में",
+      "sources": "स्रोत"
     },
     "write": {
       "title": "कम्युनिटी नोट लिखें",

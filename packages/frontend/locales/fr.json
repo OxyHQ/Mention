@@ -836,7 +836,8 @@
     },
     "inCommunity": "dans !{{handle}}",
     "sources": "Sources",
-    "imageWithoutAlt": "Image"
+    "imageWithoutAlt": "Image",
+    "openPost": "Ouvrir la publication"
   },
   "navigation": {
     "menu": "Menu de navigation",
@@ -2700,7 +2701,8 @@
       "helpful": "Utile",
       "sourcesCount": "Sources ({{count}})",
       "source": "Source",
-      "about": "À propos de cette note"
+      "about": "À propos de cette note",
+      "sources": "Sources"
     },
     "write": {
       "title": "Rédiger une note de la communauté",

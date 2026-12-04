@@ -878,7 +878,8 @@
     },
     "inCommunity": "في !{{handle}}",
     "sources": "المصادر",
-    "imageWithoutAlt": "صورة"
+    "imageWithoutAlt": "صورة",
+    "openPost": "افتح المنشور"
   },
   "navigation": {
     "menu": "قائمة التنقل",
@@ -2778,7 +2779,8 @@
       "helpful": "مفيدة",
       "sourcesCount": "المصادر ({{count}})",
       "source": "المصدر",
-      "about": "حول هذه الملاحظة"
+      "about": "حول هذه الملاحظة",
+      "sources": "المصادر"
     },
     "write": {
       "title": "كتابة ملاحظة مجتمع",

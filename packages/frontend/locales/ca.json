@@ -836,7 +836,8 @@
     },
     "inCommunity": "a !{{handle}}",
     "sources": "Fonts",
-    "imageWithoutAlt": "Imatge"
+    "imageWithoutAlt": "Imatge",
+    "openPost": "Obre la publicació"
   },
   "navigation": {
     "menu": "Menú de navegació",
@@ -2700,7 +2701,8 @@
       "helpful": "Útil",
       "sourcesCount": "Fonts ({{count}})",
       "source": "Font",
-      "about": "Sobre aquesta nota"
+      "about": "Sobre aquesta nota",
+      "sources": "Fonts"
     },
     "write": {
       "title": "Escriu una nota de la comunitat",

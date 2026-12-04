@@ -836,7 +836,8 @@
     },
     "inCommunity": "in !{{handle}}",
     "sources": "Fonti",
-    "imageWithoutAlt": "Immagine"
+    "imageWithoutAlt": "Immagine",
+    "openPost": "Apri il post"
   },
   "navigation": {
     "menu": "Menu di navigazione",
@@ -2700,7 +2701,8 @@
       "helpful": "Utile",
       "sourcesCount": "Fonti ({{count}})",
       "source": "Fonte",
-      "about": "Informazioni su questa nota"
+      "about": "Informazioni su questa nota",
+      "sources": "Fonti"
     },
     "write": {
       "title": "Scrivi una nota della community",
