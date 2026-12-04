@@ -3,7 +3,7 @@
 /// One person banned from a community.
 public struct CommunityBan: Codable {
     public var user: PostUser
-    public var reason: String? = none // null on the wire
+    @jsNull public var reason: String?
   /// When the ban was made, ISO 8601.
     public var createdAt: String
 }

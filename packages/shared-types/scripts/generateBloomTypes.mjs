@@ -39,6 +39,8 @@ const ROOTS = [
   'CustomFeedListResponse',
   'externalEmbedLabels',
   'EXTERNAL_EMBED_SOURCES',
+  'FeedInterstitialSlot',
+  'FeedPostSlice',
   'FeedType',
   'getEventUrl',
   'getHomiioCaseUrl',
@@ -65,6 +67,8 @@ const ROOTS = [
   'MentionJobPosting',
   'MentionJobStatus',
   'MutedLane',
+  'PollDetail',
+  'PollResults',
   'PostJobContent',
   'PostPodcastContent',
   'PostUser',
@@ -268,18 +272,14 @@ function inner(type, ctx) {
   if (f & ts.TypeFlags.Number) return INT_FIELD.test(ctx.field) ? 'Int' : 'Double';
   if (f & ts.TypeFlags.Boolean || f & ts.TypeFlags.BooleanLiteral) return 'Bool';
   if (f & (ts.TypeFlags.Unknown | ts.TypeFlags.Any)) return 'JSONValue';
-  if (type.isStringLiteral()) return 'String';
   if (type.isNumberLiteral()) return 'Double';
   const named = aliasName(type);
   const cases = literalCases(type);
-  // A union of strings an external package owns (clarity's evidence `source`, document types):
-  // its values grow without us, and a closed enum would fail a whole post on a new one (live
-  // `source: "readability"`). It stays an open `String`.
-  const foreignAlias = type.aliasSymbol?.declarations?.[0]?.getSourceFile();
-  if (
-    cases &&
-    (ctx.file === path.join(src, 'external.ts') || (foreignAlias && !ours(foreignAlias)))
-  ) {
+  // A union of strings in a type an external package owns (clarity's evidence `source`, document
+  // type and status): its values grow without us, and a closed enum would fail a whole post on a new
+  // one (live `source: "readability"`). It stays an open `String`. (Mention's own enums and a shared
+  // alias such as Oxy's AccountKind stay enums, so a Bloom value is still a TS one: `@unknownCase`.)
+  if (cases && ctx.file === path.join(src, 'external.ts')) {
     todo.push(`${ctx.owner}.${ctx.field}: an external union of strings, an open String`);
     return 'String';
   }
@@ -300,6 +300,26 @@ function inner(type, ctx) {
     }
     inlineEnums.set(n, { cases, file: ctx.file });
     return n;
+  }
+  // A fixed tuple of 2 to 4 required elements (`[number, number]`): Bloom's Codable tuple, a JSON
+  // array of that length (Bloom #1441); TS's labels (`[lng: number, lat: number]`) stay its labels.
+  if (checker.isTupleType(type)) {
+    const target = type.target ?? type;
+    const elements = checker.getTypeArguments(type);
+    const flags = target.elementFlags ?? [];
+    if (
+      elements.length >= 2 &&
+      elements.length <= 4 &&
+      flags.every((f) => f & ts.ElementFlags.Required)
+    ) {
+      const labels = target.labeledElementDeclarations;
+      const parts = elements.map((e, i) => {
+        const text = bloomType(e, { ...ctx, field: `${ctx.field}${i}` }).text;
+        const label = labels?.[i]?.name?.getText();
+        return label ? `${label}: ${text}` : text;
+      });
+      return `(${parts.join(', ')})`;
+    }
   }
   if (checker.isArrayType(type) || checker.isTupleType(type)) {
     const arg = checker.getTypeArguments(type)[0];
@@ -404,11 +424,10 @@ function structText(name, type, file, docText) {
     }
     if (fname !== prop.getName())
       todo.push(`${name}.${prop.getName()}: renamed ${fname} (a keyword; needs a coding key)`);
-    // `null` on the wire (TS `T | null`): marked until core27's nullable spelling.
-    // core27 ruling 11: `@jsNull` (JSNULL=1 once core-emit-1 lands it on Codable fields).
-    // `null` on the wire: `@jsNull` once bloomc takes it on a Codable field.
-    const jsNull = false;
-    const mark = nullable ? ' // null on the wire' : '';
+    // `null` on the wire (TS `T | null`) is `@jsNull` (core27 ruling 11, Bloom #1385): `none` reads
+    // and writes `null`, and its TS reading is `T | null`. JSNULL=0 writes the old comment mark.
+    const jsNull = nullable && process.env.JSNULL !== '0';
+    const mark = nullable && !jsNull ? ' // null on the wire' : '';
     if (/\bJSONValue\b/.test(text)) {
       // No codec for an untyped value yet: left out until `JSONValue` is Codable.
       lines.push(
@@ -416,8 +435,31 @@ function structText(name, type, file, docText) {
       );
       continue;
     }
+    // TS `x: T | null` (required, never undefined) is a required `T?` with no default: its TS
+    // reading is `x: T | null`, not `x?: T | null`.
+    const canBeUndefined =
+      prop.flags & ts.SymbolFlags.Optional ||
+      (pt.isUnion() && pt.types.some((t) => t.flags & ts.TypeFlags.Undefined));
+    const opt$ = !opt ? '' : jsNull && !canBeUndefined ? '?' : '? = none';
+    // A required field whose type is one boolean literal (`paidSubscriptionsAvailable: false`): a
+    // fixed `let` with that literal (Bloom #1446), whose TS type is the literal and which no caller
+    // sets.
+    if (!opt && pt.flags & ts.TypeFlags.BooleanLiteral) {
+      lines.push(`${fdoc}  public let ${fname} = ${checker.typeToString(pt)}`);
+      continue;
+    }
+    lines.push(`${fdoc}  ${jsNull ? '@jsNull ' : ''}public var ${fname}: ${text}${opt$}${mark}`);
+  }
+  // A string index signature beside the fields (`[key: string]: unknown`): the other keys, kept as
+  // they came (Bloom #1444's `@rest`), so a TS value of the type passes as the struct.
+  const index = checker
+    .getIndexInfosOfType(type)
+    .find((i) => i.keyType.flags & ts.TypeFlags.String);
+  if (index && index.type.flags & (ts.TypeFlags.Unknown | ts.TypeFlags.Any)) {
+    const taken = new Set(checker.getPropertiesOfType(type).map((p) => p.getName()));
+    const rest = ['extra', 'otherKeys', 'restKeys'].find((n) => !taken.has(n));
     lines.push(
-      `${fdoc}  ${jsNull ? '@jsNull ' : ''}public var ${fname}: ${text}${opt ? '? = none' : ''}${mark}`,
+      `  /// The object's other keys, as they came.\n  @rest public let ${rest}: [String: JSONValue] = [:]`,
     );
   }
   return `${docText}public struct ${name}: ${conformances(lines)} {\n${lines.join('\n')}\n}\n`;
@@ -469,11 +511,35 @@ function conformances(lines) {
     : 'Codable';
 }
 
+// A wire enum is open (core28's ruling A, Bloom's `@unknownCase(other)`): a value an older build
+// does not list decodes as `.other` instead of failing the whole object (Bloom #1461).
+// UNKNOWN_CASE=0 leaves every enum closed.
+function openEnum(name, body, raws, docText) {
+  if (process.env.UNKNOWN_CASE === '0') {
+    return `${docText}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`;
+  }
+  // The unknown case is the enum's own (core31's ruling A: its TS union and allCases leave it
+  // out), so it never takes a raw value or a name a real case has: `other` when free, else
+  // `unknown` (FeedCategory and MentionJobEmploymentType list a real "other").
+  const names = body
+    .split('\n')
+    .map((l) => l.match(/^\s*case (\w+)/)?.[1])
+    .filter(Boolean);
+  const unknown = ['other', 'unknown', 'unknownValue'].find(
+    (n) => !raws.includes(n) && !names.includes(n),
+  );
+  if (!unknown) {
+    todo.push(`${name}: no free name for its unknown case (left closed)`);
+    return `${docText}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`;
+  }
+  return `${docText}@unknownCase(${unknown}) public enum ${name}: String, Codable, CaseIterable {\n${body}\n  case ${unknown}\n}\n`;
+}
+
 function enumText(name, cases, docText) {
   const body = cases
     .map((c) => (caseName(c) === c ? `  case ${c}` : `  case ${caseName(c)} = "${c}"`))
     .join('\n');
-  return `${docText}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`;
+  return openEnum(name, body, cases, docText);
 }
 
 function constText(name, decl) {
@@ -523,7 +589,10 @@ for (let i = 0; i < wanted.length; i++) {
         return n === raw ? `  case ${n}` : `  case ${KEYWORDS.has(n) ? `${n}Case` : n} = "${raw}"`;
       })
       .join('\n');
-    emit(file, `${d}public enum ${name}: String, Codable, CaseIterable {\n${body}\n}\n`);
+    const raws = decl.members.map((m) =>
+      m.initializer && ts.isStringLiteral(m.initializer) ? m.initializer.text : m.name.getText(),
+    );
+    emit(file, openEnum(name, body, raws, d));
     continue;
   }
   const type = checker.getTypeAtLocation(decl.name);

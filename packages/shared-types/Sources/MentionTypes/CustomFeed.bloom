@@ -50,7 +50,7 @@ public struct FeedDefinitionInput: Codable {
     public var filters: [FeedModuleRef]
 }
 
-public enum FeedCategory: String, Codable, CaseIterable {
+@unknownCase(unknown) public enum FeedCategory: String, Codable, CaseIterable {
   case other
   case news
   case tech
@@ -59,12 +59,14 @@ public enum FeedCategory: String, Codable, CaseIterable {
   case health
   case sports
   case entertainment
+  case unknown
 }
 
 /// The two execution modes a composable feed definition can run in.
-public enum FeedDefinitionMode: String, Codable, CaseIterable {
+@unknownCase(other) public enum FeedDefinitionMode: String, Codable, CaseIterable {
   case ranked
   case chronological
+  case other
 }
 
 /// A single toggleable, parameterized module reference inside a stored feed
