@@ -28,7 +28,7 @@
   },
   "dependencies": {
     "@gemies/sdk": "catalog:",
-    "@aws-sdk/credential-provider-node": "3.972.99",
+    "@aws-sdk/credential-provider-node": "3.972.100",
     "@clarity.surf/sdk": "0.12.0",
     "@crowdsource.you/contracts": "1.3.0",
     "@crowdsource.you/core": "5.2.0",
