@@ -11,6 +11,7 @@ import {
   findBlueskyVideoRepairTarget,
   replaceBlueskyVideoWithDurableFile,
 } from '../../db/posts/blueskyVideoRepairRepository';
+import { trackBackgroundWork } from '../../runtime/backgroundWork';
 import { logger } from '../../utils/logger';
 import { createRedisLock } from '../../utils/redisLock';
 import { enqueueMediaMetadataEnrich } from '../../services/media/mediaMetadataEnrichJob';
@@ -123,7 +124,7 @@ export function repairBlueskyVideoOnView(
   }
 
   viewRepairInFlight = true;
-  void (async () => {
+  const repair = (async () => {
     const lease = await claimSource(video.id);
     if (lease.status !== 'acquired') return;
     const budget = await repairLock.tryAcquire(
@@ -147,6 +148,7 @@ export function repairBlueskyVideoOnView(
     .finally(() => {
       viewRepairInFlight = false;
     });
+  trackBackgroundWork(repair);
 }
 
 async function repairVideo(remoteUrl: string, cachedId?: string, postId?: string): Promise<void> {
@@ -199,7 +201,7 @@ async function repairVideo(remoteUrl: string, cachedId?: string, postId?: string
   }
   if (!replaced) return;
 
-  logger.info('[MediaCache] Repaired cached Bluesky video', { postId: target.postId });
+  logger.info('[Atproto] Synchronized Bluesky video with Oxy', { postId: target.postId });
   await enqueueMediaMetadataEnrich(target.postId).catch((error: unknown) => {
     logger.warn('[MediaCache] Could not queue repaired video metadata', {
       postId: target.postId,

@@ -940,11 +940,11 @@ their URLs, and there is no Oxy file to delete.
 
 Public native Bluesky posts that fell back to a PDS video URL can recover
 through the same durable upload as other federated media. The cache worker
-prioritizes a recently viewed eligible copy on each tick. Viewing one of these
-posts can also start a rate-limited repair from its PDS when the temporary copy
-is absent. Both paths replace the post's references only after upload as the
-verified Oxy author. Oxy serves the video and generates its sized posters from
-the durable file ID. Older clients and failed repairs can use the proxy URL.
+prioritizes a recently viewed eligible copy on each tick. Opening the post
+detail or Watch can start a rate-limited repair from its PDS when the temporary
+copy is absent. Both paths replace the post's references only after upload as
+the verified Oxy author. Oxy serves the video and generates its sized posters
+from the durable file ID. Older clients and failed repairs can use the proxy URL.
 
 **Measuring** (CloudWatch EMF, `Mention/Backend`):
 

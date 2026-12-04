@@ -3,8 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   loadPost: vi.fn(),
+  repairVideoOnView: vi.fn(),
 }));
 
+vi.mock('../../connectors/atproto/AtprotoConnector', () => ({
+  atprotoConnector: { repairVideoOnView: hoisted.repairVideoOnView },
+}));
 vi.mock('../../runtime/socketServer', () => ({ getRuntimeSocketServer: () => undefined }));
 vi.mock('../../services/posts/postDetailCache', () => ({
   getOrLoadPostRecord: (id: string) => hoisted.loadPost(id),
@@ -52,17 +56,27 @@ function response() {
 }
 
 describe('GET /feed/item/:id visibility', () => {
+  const videoPost = {
+    id: 'p-1',
+    status: 'published',
+    federation: {
+      activityId: 'at://did:plc:abcdefghijklmnopqrstuvwx/app.bsky.feed.post/record',
+    },
+  };
+
   beforeEach(() => {
     hoisted.loadPost.mockReset();
+    hoisted.repairVideoOnView.mockClear();
   });
 
   it('answers 404, never an empty 200, for a post the viewer may not read', async () => {
-    hoisted.loadPost.mockResolvedValue({ id: 'draft-1', status: 'draft' });
+    hoisted.loadPost.mockResolvedValue({ ...videoPost, id: 'draft-1', status: 'draft' });
     vi.spyOn(feedController, 'transformPostsWithProfiles' as never).mockResolvedValue([] as never);
     const res = response();
     await feedController.getFeedItemById(request('draft-1') as never, res as never);
     expect(res.statusCode).toBe(404);
     expect(res.body).toEqual({ error: 'Post not found' });
+    expect(hoisted.repairVideoOnView).not.toHaveBeenCalled();
   });
 
   it('answers the same 404 for a post that does not exist, so the two cannot be told apart', async () => {
@@ -73,8 +87,8 @@ describe('GET /feed/item/:id visibility', () => {
     expect(res.body).toEqual({ error: 'Post not found' });
   });
 
-  it('still answers the hydrated post when the viewer may read it', async () => {
-    hoisted.loadPost.mockResolvedValue({ id: 'p-1', status: 'published' });
+  it('answers the hydrated post and offers a readable Bluesky post for repair', async () => {
+    hoisted.loadPost.mockResolvedValue(videoPost);
     vi.spyOn(feedController, 'transformPostsWithProfiles' as never).mockResolvedValue([
       { id: 'p-1' },
     ] as never);
@@ -82,6 +96,19 @@ describe('GET /feed/item/:id visibility', () => {
     await feedController.getFeedItemById(request('p-1') as never, res as never);
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({ id: 'p-1' });
+    expect(hoisted.repairVideoOnView).toHaveBeenCalledExactlyOnceWith(videoPost);
+  });
+
+  it('answers a crawler without offering its view for repair', async () => {
+    hoisted.loadPost.mockResolvedValue(videoPost);
+    vi.spyOn(feedController, 'transformPostsWithProfiles' as never).mockResolvedValue([
+      { id: 'p-1' },
+    ] as never);
+    const req = { ...request('p-1'), headers: { 'user-agent': 'Googlebot/2.1' } };
+    const res = response();
+    await feedController.getFeedItemById(req as never, res as never);
+    expect(res.statusCode).toBe(200);
+    expect(hoisted.repairVideoOnView).not.toHaveBeenCalled();
   });
 
   it('passes the guest language through to hydration on the feed item route', async () => {
