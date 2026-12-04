@@ -1748,7 +1748,7 @@
     "home": "Ana sayfa",
     "profile": "Profil",
     "explore": "Keşfet",
-    "notifications": "Bildirimler",
+    "notifications": "Etkinlik",
     "liveRooms": "Canlı odalar",
     "channels": "Kanallar",
     "saved": "Kaydedilenler",
@@ -2446,7 +2446,7 @@
       "likes": "Beğeniler",
       "posts": "Gönderiler"
     },
-    "title": "Bildirimler"
+    "title": "Etkinlik"
   },
   "poke": {
     "action": "Dürt",
@@ -2579,7 +2579,7 @@
       "description": "Neler olup bittiğini Mention topluluğuyla paylaş."
     },
     "notifications": {
-      "title": "Bildirimler - Mention",
+      "title": "Etkinlik - Mention",
       "description": "Mention'daki tüm bahsetmelerden, beğenilerden, takiplerden ve yanıtlardan haberdar ol."
     },
     "saved": {

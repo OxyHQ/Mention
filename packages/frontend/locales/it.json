@@ -1768,7 +1768,7 @@
     "home": "Pagina Iniziale",
     "profile": "Profilo",
     "explore": "Esplora",
-    "notifications": "Notifiche",
+    "notifications": "Attività",
     "liveRooms": "Stanze live",
     "channels": "Canali",
     "saved": "Salvati",
@@ -2472,7 +2472,7 @@
       "likes": "Mi piace",
       "posts": "Post"
     },
-    "title": "Notifiche"
+    "title": "Attività"
   },
   "poke": {
     "action": "Dai un colpetto",
@@ -2605,7 +2605,7 @@
       "description": "Condividi cosa sta succedendo con la comunità di Mention."
     },
     "notifications": {
-      "title": "Notifiche - Mention",
+      "title": "Attività - Mention",
       "description": "Resta aggiornato con tutte le tue menzioni, mi piace, seguaci e risposte su Mention."
     },
     "saved": {

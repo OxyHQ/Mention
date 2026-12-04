@@ -1748,7 +1748,7 @@
     "home": "হোম",
     "profile": "প্রোফাইল",
     "explore": "এক্সপ্লোর",
-    "notifications": "বিজ্ঞপ্তি",
+    "notifications": "কার্যকলাপ",
     "liveRooms": "লাইভ রুম",
     "channels": "চ্যানেল",
     "saved": "সংরক্ষিত",
@@ -2446,7 +2446,7 @@
       "likes": "লাইক",
       "posts": "পোস্ট"
     },
-    "title": "বিজ্ঞপ্তি"
+    "title": "কার্যকলাপ"
   },
   "poke": {
     "action": "খোঁচা দিন",
@@ -2579,7 +2579,7 @@
       "description": "Mention কমিউনিটির সাথে যা ঘটছে তা শেয়ার করুন।"
     },
     "notifications": {
-      "title": "বিজ্ঞপ্তি - Mention",
+      "title": "কার্যকলাপ - Mention",
       "description": "Mention-এ আপনার সব উল্লেখ, লাইক, ফলো ও উত্তরের খবর জানুন।"
     },
     "saved": {

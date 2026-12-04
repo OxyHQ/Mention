@@ -1788,7 +1788,7 @@
     "home": "Главная",
     "profile": "Профиль",
     "explore": "Обзор",
-    "notifications": "Уведомления",
+    "notifications": "Активность",
     "liveRooms": "Эфиры",
     "channels": "Каналы",
     "saved": "Сохранённое",
@@ -2498,7 +2498,7 @@
       "likes": "Лайки",
       "posts": "Посты"
     },
-    "title": "Уведомления"
+    "title": "Активность"
   },
   "poke": {
     "action": "Толкнуть",
@@ -2631,7 +2631,7 @@
       "description": "Расскажите сообществу Mention, что происходит."
     },
     "notifications": {
-      "title": "Уведомления — Mention",
+      "title": "Активность — Mention",
       "description": "Следите за упоминаниями, лайками, подписками и ответами в Mention."
     },
     "saved": {

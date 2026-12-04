@@ -1748,7 +1748,7 @@
     "home": "होम",
     "profile": "प्रोफ़ाइल",
     "explore": "एक्सप्लोर",
-    "notifications": "सूचनाएँ",
+    "notifications": "गतिविधि",
     "liveRooms": "लाइव रूम",
     "channels": "चैनल",
     "saved": "सहेजे गए",
@@ -2446,7 +2446,7 @@
       "likes": "पसंद",
       "posts": "पोस्ट"
     },
-    "title": "सूचनाएँ"
+    "title": "गतिविधि"
   },
   "poke": {
     "action": "पोक करें",
@@ -2579,7 +2579,7 @@
       "description": "जो हो रहा है उसे Mention समुदाय के साथ साझा करें।"
     },
     "notifications": {
-      "title": "सूचनाएँ - Mention",
+      "title": "गतिविधि - Mention",
       "description": "Mention पर अपने सभी ज़िक्र, पसंद, फ़ॉलो और जवाबों से अपडेट रहें।"
     },
     "saved": {
