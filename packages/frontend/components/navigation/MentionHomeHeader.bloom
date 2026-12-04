@@ -60,7 +60,7 @@ public struct MentionHomeHeader: View {
         Button(Icon(.notification3))
         .shape(.circle)
         .label(String(localized: "notifications.title"))
-        .onPress { router.push("/notifications") }
+        .onPress { router.push("/activity") }
       },
     )
     .inPage()

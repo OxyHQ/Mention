@@ -185,7 +185,7 @@ for (const scenario of ['switch', 'aba', 'logout', 'relogin'] as const) {
       )
         writes.push(path);
     });
-    await page.goto('/notifications');
+    await page.goto('/activity');
     await expect(page).toHaveTitle('Activity - Mention');
     await expect(page.getByText(selectedText, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Mark all as read', exact: true }).click();
@@ -221,7 +221,7 @@ for (const scenario of ['switch', 'aba', 'logout', 'relogin'] as const) {
       if (['PATCH', 'DELETE'].includes(request.method()) && path.includes('/notifications/'))
         writes.push(path);
     });
-    await page.goto('/notifications');
+    await page.goto('/activity');
     const preview = page.getByText(selectedText, { exact: true });
     const row = page.locator('.group').filter({ has: preview });
     await expect(row).toHaveCount(1);
@@ -243,7 +243,7 @@ for (const scenario of ['switch', 'aba', 'logout', 'relogin'] as const) {
     const mark = page.getByText('Mark as read', { exact: true });
     await expect(mark).toBeVisible();
     await page.mouse.up();
-    await expect(page).toHaveURL(`${APP_ORIGIN}/notifications`);
+    await expect(page).toHaveURL(`${APP_ORIGIN}/activity`);
     await fixture.changeTo(scenario === 'logout' || scenario === 'relogin' ? null : userB);
     await expect(mark).toHaveCount(0);
     if (scenario === 'aba' || scenario === 'relogin') await fixture.changeTo(userA);
@@ -280,7 +280,7 @@ test('a retained failure does not toast under the new viewer', async ({ page, ca
       .catch(() => {});
   });
   try {
-    await page.goto('/notifications');
+    await page.goto('/activity');
     await page.getByText(selectedText, { exact: true }).click();
     await seen;
     await fixture.changeTo(userB);
@@ -398,9 +398,9 @@ for (const scenario of ['switch', 'aba', 'logout', 'relogin'] as const) {
       if (request.method() === 'POST' && path.includes('/collaborators/')) writes.push(path);
     });
     await installCollaborationFixture(page, fixture);
-    await page.goto('/notifications');
+    await page.goto('/activity');
     await page.getByRole('button', { name: 'Accept', exact: true }).first().click();
-    await expect(page).toHaveURL(`${APP_ORIGIN}/notifications`);
+    await expect(page).toHaveURL(`${APP_ORIGIN}/activity`);
     const question = page.getByText('Accept invite?', { exact: true });
     await expect(question).toBeVisible();
     await fixture.changeTo(scenario === 'logout' || scenario === 'relogin' ? null : userB);
@@ -427,7 +427,7 @@ test('pressing and holding the collaboration button does not open the row menu',
 }, testInfo) => {
   const fixture = await installSwitchingFixture(page);
   await installCollaborationFixture(page, fixture);
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const accept = page.getByRole('button', { name: 'Accept', exact: true }).first();
   await expect(accept).toBeVisible();
   const box = await accept.boundingBox();
@@ -449,7 +449,7 @@ test('pressing and holding the collaboration button does not open the row menu',
   await page.waitForTimeout(800);
   await expect(page.getByText('Mark as read', { exact: true })).toHaveCount(0);
   await page.mouse.up();
-  await expect(page).toHaveURL(`${APP_ORIGIN}/notifications`);
+  await expect(page).toHaveURL(`${APP_ORIGIN}/activity`);
   await expect(page.getByText('Accept invite?', { exact: true })).toBeVisible();
   expect(candidate.scriptErrors).toEqual([]);
 });
@@ -460,11 +460,11 @@ test('keyboard activation of collaboration does not navigate the row', async ({
 }) => {
   const fixture = await installSwitchingFixture(page);
   await installCollaborationFixture(page, fixture);
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const accept = page.getByRole('button', { name: 'Accept', exact: true }).first();
   await accept.focus();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(`${APP_ORIGIN}/notifications`);
+  await expect(page).toHaveURL(`${APP_ORIGIN}/activity`);
   await expect(page.getByText('Accept invite?', { exact: true })).toBeVisible();
   expect(candidate.scriptErrors).toEqual([]);
 });
@@ -491,7 +491,7 @@ test('clicking a disabled collaboration button does not navigate the row', async
     return route.fulfill({ headers: fixture.headers, json: { success: true } });
   });
   try {
-    await page.goto('/notifications');
+    await page.goto('/activity');
     await page.getByRole('button', { name: 'Decline', exact: true }).first().click();
     await sent;
     const accept = page.getByRole('button', { name: 'Accept', exact: true }).first();
@@ -504,7 +504,7 @@ test('clicking a disabled collaboration button does not navigate the row', async
       () => false,
     );
     expect(unexpected).toBe(false);
-    await expect(page).toHaveURL(`${APP_ORIGIN}/notifications`);
+    await expect(page).toHaveURL(`${APP_ORIGIN}/activity`);
     expect(candidate.scriptErrors).toEqual([]);
   } finally {
     release();
@@ -514,7 +514,7 @@ test('clicking a disabled collaboration button does not navigate the row', async
 test('the row background preserves padding hit testing', async ({ page, candidate }) => {
   const fixture = await installSwitchingFixture(page);
   await installCollaborationFixture(page, fixture);
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const accept = page.getByRole('button', { name: 'Accept', exact: true }).first();
   await expect(accept).toBeVisible();
   const row = page.locator('.group').filter({ has: accept });
@@ -531,7 +531,7 @@ test('an ordinary notification preserves its accessible name and padding hit tar
   candidate,
 }, testInfo) => {
   await installSwitchingFixture(page);
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const preview = page.getByText(selectedText, { exact: true });
   await preview.scrollIntoViewIfNeeded();
   const row = page.locator('.group').filter({ has: preview });
@@ -583,7 +583,7 @@ test('an expandable notification group keeps its control and row gesture indepen
       json: { notifications, unreadCount: 2, hasMore: false, limit: 20 },
     });
   });
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const toggle = page.getByRole('button', { name: 'Show all', exact: true });
   await expect(toggle).toHaveCount(1);
   const row = page
@@ -603,7 +603,7 @@ test('an expandable notification group keeps its control and row gesture indepen
   await expect(page.getByText('Mark as read', { exact: true })).toHaveCount(0);
   await page.mouse.up();
   await expect(page.getByRole('button', { name: 'Show less', exact: true })).toBeVisible();
-  await expect(page).toHaveURL(`${APP_ORIGIN}/notifications`);
+  await expect(page).toHaveURL(`${APP_ORIGIN}/activity`);
   await page.getByRole('button', { name: 'Show less', exact: true }).click();
   const keyboardToggle = page.getByRole('button', { name: 'Show all', exact: true });
   await keyboardToggle.focus();
@@ -628,7 +628,7 @@ test.describe('touch emulation', () => {
   test('holding an invitation control does not activate the row', async ({ page, candidate }) => {
     const fixture = await installSwitchingFixture(page);
     await installCollaborationFixture(page, fixture);
-    await page.goto('/notifications');
+    await page.goto('/activity');
     const accept = page.getByRole('button', { name: 'Accept', exact: true }).first();
     await expect(accept).toBeVisible();
     const box = await accept.boundingBox();
@@ -656,7 +656,7 @@ test.describe('touch emulation', () => {
     ).toBe(true);
     await expect(page.getByText('Mark as read', { exact: true })).toHaveCount(0);
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(page).toHaveURL(`${APP_ORIGIN}/notifications`);
+    await expect(page).toHaveURL(`${APP_ORIGIN}/activity`);
     await expect(page.getByText('Accept invite?', { exact: true })).toBeVisible();
     expect(candidate.scriptErrors).toEqual([]);
   });
@@ -683,7 +683,7 @@ test('a focused invitation keeps focus when its pending controls load', async ({
     return route.fallback();
   });
   try {
-    await page.goto('/notifications');
+    await page.goto('/activity');
     await sent;
     const action = page.getByRole('button', {
       name: `${userA} invited you to collaborate on a post`,
@@ -723,7 +723,7 @@ test('a focused ordinary row keeps focus when a realtime notification creates a 
       connected();
     });
   });
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const preview = page.getByText(selectedText, { exact: true });
   await preview.scrollIntoViewIfNeeded();
   const row = page.locator('.group').filter({ has: preview });
@@ -762,7 +762,7 @@ test('the row background and collaboration buttons have distinct keyboard focus'
 }) => {
   const fixture = await installSwitchingFixture(page);
   await installCollaborationFixture(page, fixture);
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const accept = page.getByRole('button', { name: 'Accept', exact: true }).first();
   await expect(accept).toBeVisible();
   const row = page.locator('.group').filter({ has: accept });
@@ -775,7 +775,7 @@ test('the row background and collaboration buttons have distinct keyboard focus'
   await page.keyboard.press('Tab');
   await expect(accept).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(`${APP_ORIGIN}/notifications`);
+  await expect(page).toHaveURL(`${APP_ORIGIN}/activity`);
   await expect(page.getByText('Accept invite?', { exact: true })).toBeVisible();
   expect(candidate.scriptErrors).toEqual([]);
 });
@@ -783,7 +783,7 @@ test('the row background and collaboration buttons have distinct keyboard focus'
 test('keyboard activation of the accessible row opens its post', async ({ page, candidate }) => {
   const fixture = await installSwitchingFixture(page);
   await installCollaborationFixture(page, fixture);
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const accept = page.getByRole('button', { name: 'Accept', exact: true }).first();
   await expect(accept).toBeVisible();
   const row = page.locator('.group').filter({ has: accept });
@@ -804,7 +804,7 @@ test('the profile hover target remains interactive above the row background', as
 }) => {
   const fixture = await installSwitchingFixture(page);
   await installCollaborationFixture(page, fixture);
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const accept = page.getByRole('button', { name: 'Accept', exact: true }).first();
   await expect(accept).toBeVisible();
   const row = page.locator('.group').filter({ has: accept });
@@ -827,7 +827,7 @@ test('a 404 from an older server fails without retrying an old write route', asy
   await page.route('**/notifications/_viewer/*/read', (route) =>
     route.fulfill({ status: 404, headers: fixture.headers, json: { message: 'not found' } }),
   );
-  await page.goto('/notifications');
+  await page.goto('/activity');
   await page.getByText(selectedText, { exact: true }).click();
   await expect(
     page.getByText('Failed to mark notification as read', { exact: true }),

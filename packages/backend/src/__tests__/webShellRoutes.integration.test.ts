@@ -330,6 +330,7 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('Sitemap: https://mention.earth/sitemap.xml');
     // Unbounded and signed-in URL spaces are not crawled.
     expect(res.text).toContain('Disallow: /search\n');
+    expect(res.text).toContain('Disallow: /activity\n');
     expect(res.text).toContain('Disallow: /@*/followers\n');
     expect(res.text).toContain('Disallow: /p/*/quotes\n');
     // Remote profiles are indexed: nothing keeps any crawler of the web hosts off them.

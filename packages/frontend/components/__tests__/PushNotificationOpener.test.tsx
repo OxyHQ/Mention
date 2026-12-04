@@ -76,7 +76,7 @@ it('marks the push for its intended viewer and opens the post or inbox', async (
   expect(mockInvalidate).toHaveBeenCalled();
   expect(mockPush).toHaveBeenLastCalledWith('/p/p1');
   mockOnOpen?.({ entityType: 'profile', entityId: 'u1' });
-  expect(mockPush).toHaveBeenLastCalledWith('/notifications');
+  expect(mockPush).toHaveBeenLastCalledWith('/activity');
 });
 
 it('waits for a restored viewer before consuming a cold-start push', async () => {

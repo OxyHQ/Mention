@@ -836,6 +836,7 @@ const UNBOUNDED_PATHS = [
   '/@*/in-common',
   '/@*/who-may-know',
   '/@*/connections',
+  '/activity',
   '/compose',
   '/settings',
   '/notifications',

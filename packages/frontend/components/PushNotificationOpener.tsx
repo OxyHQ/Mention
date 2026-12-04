@@ -46,7 +46,7 @@ export function PushNotificationOpener() {
           })
           .catch(() => undefined);
       }
-      router.push(notificationSubjectHref(data) ?? '/notifications');
+      router.push(notificationSubjectHref(data) ?? '/activity');
     }).then((stop) => {
       if (cancelled) stop();
       else unsubscribe = stop;

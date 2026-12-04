@@ -78,7 +78,7 @@ export function useKeyboardShortcuts(): KeyboardShortcutsState {
             router.push('/');
             return;
           case 'n':
-            router.push('/notifications');
+            router.push('/activity');
             return;
           case 'e':
             router.push('/explore');
