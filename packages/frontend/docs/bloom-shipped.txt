@@ -60,7 +60,6 @@ app/(app)/feeds/view.bloom
 app/(app)/insights.bloom
 app/(app)/live-rooms/live/[id].bloom
 app/(app)/p/[id]/quotes.bloom
-app/(app)/signup.bloom
 app/(app)/starter-packs/index.bloom
 app/(auth)/_layout.bloom
 components/Compose/ComposeLanguageSheet.bloom
