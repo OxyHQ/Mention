@@ -35,9 +35,9 @@ struct ItemAuthor: Equatable {
   let handle: String
   /// The avatar at the row's rendition; none for Bloom's default avatar.
   var avatar: String? = none
-  /// A fediverse account: its mark after the handle.
+  /// A fediverse account: its mark after the name.
   var isFederated: Bool = false
-  /// A channel: its megaphone after the handle.
+  /// A channel: its megaphone after the name.
   var isChannel: Bool = false
 }
 

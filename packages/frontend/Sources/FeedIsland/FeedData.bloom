@@ -13,9 +13,9 @@ public struct FeedAuthor: Codable, Equatable {
   public var avatar: String? = none
   /// Oxy's reputation level, 0 to 4 (`TrustBadge`, #2217): none at 0.
   public var trustLevel: Int = 0
-  /// A fediverse account: its mark after the handle.
+  /// A fediverse account: its mark after the name.
   public var isFederated: Bool = false
-  /// A local channel: its megaphone after the handle.
+  /// A local channel: its megaphone after the name.
   public var isChannel: Bool = false
 }
 

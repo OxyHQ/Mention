@@ -60,7 +60,7 @@ func tenths(_ n: Int, _ unit: Int, _ suffix: String) -> String {
   return "\(whole).\(tenth)\(suffix)"
 }
 
-/// The name line (PostItem's): the name and its badge, the handle and its account mark, the
+/// The name line (PostItem's): the name and its account mark, the handle, the
 /// time, and the edited and repost marks. The handle gives way first, then the name; the time
 /// and the marks never do.
 public struct NameLine: View, Equatable {
@@ -75,19 +75,29 @@ public struct NameLine: View, Equatable {
 
   var body: some View {
     HStack(alignment: .bottom, spacing: .none) {
-      if nameOpens {
-        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal).onPress { onName() }
-      } else {
-        Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+      // UserName's name row (`gap-1`, centred): the name, then its account mark (AccountBadge) at
+      // the name's size (15) in its ink, before the handle.
+      HStack(alignment: .center, spacing: .xs) {
+        if nameOpens {
+          Text(author.name)
+          .font(.md)
+          .weight(.bold)
+          .lineLimit(1)
+          .shrink(.normal)
+          .onPress { onName() }
+        } else {
+          Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+        }
+        if author.isFederated {
+          Icon(.fediverse).size("15").foregroundStyle(.foreground)
+        } else if author.isChannel {
+          Icon(.megaphone).size("15").foregroundStyle(.foreground)
+        }
       }
+      .shrink(.normal)
       // The handle and the time at PostItem's `row.leading.tight` (1.25); the name is UserName's,
       // with no line height of its own.
       Text(" @\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).shrink(.first)
-      if author.isFederated {
-        Icon(.fediverse).size("13").foregroundStyle(.muted).padding(.leading, .xs)
-      } else if author.isChannel {
-        Icon(.megaphone).size("13").foregroundStyle(.muted).padding(.leading, .xs)
-      }
       Text("· \(time)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).padding(.leading, .sm)
       if edited {
         Icon(.pencil).size("14").foregroundStyle(.muted).padding(.leading, .sm)
