@@ -1,29 +1,38 @@
+import { createHash } from 'node:crypto';
 import { isBlockedMediaOrigin } from '../shared/blockedMediaHost';
-import { ATPROTO_BLOB_PATH, ATPROTO_ENABLED, isDid } from './constants';
-import { claimCachedBlueskyVideo } from '../../db/federation/mediaCacheRepository';
+import { ATPROTO_BLOB_PATH, ATPROTO_ENABLED, isDid, POST_COLLECTION } from './constants';
+import {
+  claimCachedBlueskyVideo,
+  lookupMediaCacheRow,
+} from '../../db/federation/mediaCacheRepository';
 import { enqueueFederatedMediaDeletions } from '../../db/federation/mediaDeletionRepository';
+import type { PostRecord } from '../../db/posts/postRecord';
 import {
   findBlueskyVideoRepairTarget,
   replaceBlueskyVideoWithDurableFile,
 } from '../../db/posts/blueskyVideoRepairRepository';
+import { trackBackgroundWork } from '../../runtime/backgroundWork';
 import { logger } from '../../utils/logger';
+import { createRedisLock } from '../../utils/redisLock';
 import { enqueueMediaMetadataEnrich } from '../../services/media/mediaMetadataEnrichJob';
 import { persistRemoteMediaForFederatedOwnerDetailed } from '../../services/media/mediaCache/cacheWorker';
-import {
-  MEDIA_REPAIR_MAX_VIDEO_BYTES,
-  MS_PER_DAY,
-} from '../../services/media/mediaCache/constants';
+import { MEDIA_CACHE_MAX_VIDEO_BYTES, MS_PER_DAY } from '../../services/media/mediaCache/constants';
 import {
   cachedMediaCdnUrl,
   isMediaCacheEnabled,
 } from '../../services/media/mediaCache/oxyMediaStore';
 
-const RECENT_ACCESS_MS = 3 * MS_PER_DAY;
-const REPAIR_COOLDOWN_MS = MS_PER_DAY;
+const RECENT_ACCESS_MS = 10 * MS_PER_DAY;
+const REPAIR_COOLDOWN_MS = 60 * 60 * 1000;
+const VIEW_COPY_SPACING_MS = 30 * 1000;
+const SOURCE_LEASE_PREFIX = 'bluesky-video-repair:v2';
 const MP4_DOWNLOAD_POLICY = {
   allowedContentTypePrefixes: ['video/mp4'],
-  maxBytes: MEDIA_REPAIR_MAX_VIDEO_BYTES,
+  maxBytes: MEDIA_CACHE_MAX_VIDEO_BYTES,
 };
+
+const repairLock = createRedisLock();
+let viewRepairInFlight = false;
 
 /** The native connector's public, content-addressed PDS URL for a video. */
 function blueskyVideoSource(raw: string): { did: string; hostname: string } | null {
@@ -67,32 +76,121 @@ export async function runBlueskyVideoRepairOnce(): Promise<void> {
     viewedSince: new Date(now.getTime() - RECENT_ACCESS_MS),
     now,
     retryAfter: new Date(now.getTime() + REPAIR_COOLDOWN_MS),
-    maxBytes: MEDIA_REPAIR_MAX_VIDEO_BYTES,
+    maxBytes: MEDIA_CACHE_MAX_VIDEO_BYTES,
   });
   if (!cached) return;
-  const source = blueskyVideoSource(cached.remoteUrl);
-  if (!source || isBlockedMediaOrigin(cached.remoteUrl)) return;
+  const lease = await claimSource(cached.remoteUrl);
+  // The cache claim provides a database cooldown when Redis is unavailable.
+  if (lease.status !== 'held') await repairVideo(cached.remoteUrl, cached.oxyFileId);
+}
 
-  const target = await findBlueskyVideoRepairTarget(cached.remoteUrl, source.did);
-  if (!target) return;
-  const result = await persistRemoteMediaForFederatedOwnerDetailed(
-    cachedMediaCdnUrl(cached.oxyFileId),
-    target.ownerOxyUserId,
-    {
-      remoteHost: source.hostname,
-      activityId: target.activityId,
-      actorUri: source.did,
-      mediaType: 'video',
-    },
-    MP4_DOWNLOAD_POLICY,
+function claimSource(remoteUrl: string) {
+  const digest = createHash('sha256').update(remoteUrl).digest('hex');
+  return repairLock.tryAcquire(`${SOURCE_LEASE_PREFIX}:${digest}`, REPAIR_COOLDOWN_MS);
+}
+
+/**
+ * A requested legacy post can recover even if no temporary cache row exists.
+ * The response never waits for media I/O.
+ */
+export function repairBlueskyVideoOnView(
+  post: Pick<PostRecord, 'id' | 'status' | 'visibility' | 'federation' | 'content'>,
+): void {
+  if (
+    !ATPROTO_ENABLED ||
+    !isMediaCacheEnabled() ||
+    viewRepairInFlight ||
+    post.status !== 'published' ||
+    post.visibility !== 'public' ||
+    !post.federation?.activityId?.startsWith('at://')
+  ) {
+    return;
+  }
+  const video = post.content.media?.find(
+    (item) =>
+      item.type === 'video' &&
+      !item.withheld &&
+      item.cachedFromFederation === undefined &&
+      item.id.startsWith('https://'),
   );
-  if (!result.ok) return;
+  if (!video) return;
+  const source = blueskyVideoSource(video.id);
+  if (
+    !source ||
+    post.federation.actorUri !== source.did ||
+    !post.federation.activityId.startsWith(`at://${source.did}/${POST_COLLECTION}/`)
+  ) {
+    return;
+  }
+
+  viewRepairInFlight = true;
+  const repair = (async () => {
+    const lease = await claimSource(video.id);
+    if (lease.status !== 'acquired') return;
+    const budget = await repairLock.tryAcquire(
+      `${SOURCE_LEASE_PREFIX}:view-budget`,
+      VIEW_COPY_SPACING_MS,
+    );
+    if (budget.status !== 'acquired') {
+      await lease.release();
+      return;
+    }
+    const cached = await lookupMediaCacheRow(video.id);
+    const cachedId =
+      cached?.state === 'cached' && cached.contentType === 'video/mp4'
+        ? cached.oxyFileId
+        : undefined;
+    await repairVideo(video.id, cachedId, post.id);
+  })()
+    .catch((error: unknown) => {
+      logger.warn('[Atproto] Requested video repair failed', { postId: post.id, error });
+    })
+    .finally(() => {
+      viewRepairInFlight = false;
+    });
+  trackBackgroundWork(repair);
+}
+
+async function repairVideo(remoteUrl: string, cachedId?: string, postId?: string): Promise<void> {
+  const source = blueskyVideoSource(remoteUrl);
+  if (!source || isBlockedMediaOrigin(remoteUrl)) return;
+  const target = await findBlueskyVideoRepairTarget(remoteUrl, source.did, postId);
+  if (!target) return;
+  const metadata = {
+    remoteHost: source.hostname,
+    activityId: target.activityId,
+    actorUri: source.did,
+    mediaType: 'video',
+  };
+  const persist = (url: string) =>
+    persistRemoteMediaForFederatedOwnerDetailed(
+      url,
+      target.ownerOxyUserId,
+      metadata,
+      MP4_DOWNLOAD_POLICY,
+    );
+  let result = await persist(cachedId ? cachedMediaCdnUrl(cachedId) : remoteUrl);
+  if (
+    cachedId &&
+    !result.ok &&
+    result.reason === 'upstream-error' &&
+    (result.status === undefined || result.status >= 500)
+  ) {
+    result = await persist(remoteUrl);
+  }
+  if (!result.ok) {
+    logger.info('[Atproto] Video repair deferred', {
+      postId: target.postId,
+      reason: result.reason,
+    });
+    return;
+  }
 
   let replaced = false;
   try {
     replaced = await replaceBlueskyVideoWithDurableFile(
       target,
-      cached.remoteUrl,
+      remoteUrl,
       source.did,
       result.media,
     );
@@ -103,7 +201,7 @@ export async function runBlueskyVideoRepairOnce(): Promise<void> {
   }
   if (!replaced) return;
 
-  logger.info('[MediaCache] Repaired cached Bluesky video', { postId: target.postId });
+  logger.info('[Atproto] Synchronized Bluesky video with Oxy', { postId: target.postId });
   await enqueueMediaMetadataEnrich(target.postId).catch((error: unknown) => {
     logger.warn('[MediaCache] Could not queue repaired video metadata', {
       postId: target.postId,

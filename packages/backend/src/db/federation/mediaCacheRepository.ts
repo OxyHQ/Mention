@@ -32,9 +32,15 @@ import {
   lte,
   or,
   sql,
+  type SQL,
+  type SQLWrapper,
 } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
-import { type FEDERATED_MEDIA_CACHE_STATES, federatedMediaCache } from '../schema/federation';
+import {
+  type FEDERATED_MEDIA_CACHE_STATES,
+  federatedActors,
+  federatedMediaCache,
+} from '../schema/federation';
 import { postMedia } from '../schema/postContent';
 import { posts } from '../schema/posts';
 
@@ -294,66 +300,86 @@ export async function findDueMediaCacheEntries(
   return rows.map((row) => row.remoteUrl);
 }
 
-const REPAIR_INSPECTION_LIMIT = 512;
+/** The public native post and owner policy shared by cache claims and durable replacements. */
+export function eligibleBlueskyVideoHolders(
+  db: DatabaseOrTransaction,
+  remoteUrl: string | SQLWrapper,
+  target?: SQL,
+) {
+  return db
+    .select({
+      postId: posts.id,
+      ownerOxyUserId: federatedActors.oxyUserId,
+      activityId: posts.federationActivityId,
+    })
+    .from(postMedia)
+    .innerJoin(posts, eq(posts.id, postMedia.postId))
+    .innerJoin(
+      federatedActors,
+      and(
+        eq(federatedActors.uri, posts.federationActorUri),
+        eq(federatedActors.oxyUserId, posts.oxyUserId),
+      ),
+    )
+    .where(
+      and(
+        eq(postMedia.mediaId, remoteUrl),
+        eq(postMedia.type, 'video'),
+        isNull(postMedia.cachedFromFederation),
+        isNull(postMedia.withheld),
+        eq(posts.status, 'published'),
+        eq(posts.visibility, 'public'),
+        sql`starts_with(${posts.federationActivityId}, 'at://' || ${posts.federationActorUri} || '/app.bsky.feed.post/')`,
+        eq(federatedActors.protocol, 'atproto'),
+        eq(federatedActors.suspended, false),
+        eq(federatedActors.requiresSignIn, false),
+        target,
+      ),
+    );
+}
 
 /**
- * Reserve at most one recently viewed cached MP4 for durable repair. Only the
- * indexed recent window is inspected, and an atomic update makes simultaneous
- * workers leave the same copy alone. On cached rows the retry time is only a
- * repair cooldown; the existing pending worker still owns its own backoff.
+ * Reserve at most one recently viewed cached MP4 for durable repair. Filter
+ * the indexed recent window before taking a candidate, so newer unrelated
+ * entries cannot hide an eligible video. The atomic update sets a per-copy
+ * repair cooldown while the pending worker keeps its own backoff.
  */
 export async function claimCachedBlueskyVideo(
   options: { blobPath: string; viewedSince: Date; now: Date; retryAfter: Date; maxBytes: number },
   db: DatabaseOrTransaction = getDb(),
 ): Promise<{ remoteUrl: string; oxyFileId: string } | null> {
   const { blobPath, viewedSince, now, retryAfter, maxBytes } = options;
-  const recent = db
+  // A cooldown set by the former one-day sweep can outlive this shorter
+  // schedule. Pending downloads use their own backoff and never enter here.
+  const retryDue = or(
+    isNull(federatedMediaCache.nextAttemptAt),
+    lte(federatedMediaCache.nextAttemptAt, now),
+    gt(
+      federatedMediaCache.nextAttemptAt,
+      new Date(retryAfter.getTime() + (retryAfter.getTime() - now.getTime())),
+    ),
+  );
+  const [row] = await db
     .select({
       id: federatedMediaCache.id,
       remoteUrl: federatedMediaCache.remoteUrl,
       oxyFileId: federatedMediaCache.oxyFileId,
-      contentType: federatedMediaCache.contentType,
-      sizeBytes: federatedMediaCache.sizeBytes,
-      nextAttemptAt: federatedMediaCache.nextAttemptAt,
-      lastAccessedAt: federatedMediaCache.lastAccessedAt,
     })
     .from(federatedMediaCache)
     .where(
       and(
         eq(federatedMediaCache.state, 'cached'),
         gt(federatedMediaCache.lastAccessedAt, viewedSince),
+        eq(federatedMediaCache.contentType, 'video/mp4'),
+        gt(federatedMediaCache.sizeBytes, 0),
+        lte(federatedMediaCache.sizeBytes, maxBytes),
+        like(federatedMediaCache.remoteUrl, `%${blobPath}?did=%`),
+        isNotNull(federatedMediaCache.oxyFileId),
+        retryDue,
+        exists(eligibleBlueskyVideoHolders(db, federatedMediaCache.remoteUrl)),
       ),
     )
     .orderBy(desc(federatedMediaCache.lastAccessedAt))
-    .limit(REPAIR_INSPECTION_LIMIT)
-    .as('recent_cached_media');
-  const [row] = await db
-    .select({ id: recent.id, remoteUrl: recent.remoteUrl, oxyFileId: recent.oxyFileId })
-    .from(recent)
-    .where(
-      and(
-        eq(recent.contentType, 'video/mp4'),
-        gt(recent.sizeBytes, 0),
-        lte(recent.sizeBytes, maxBytes),
-        like(recent.remoteUrl, `%${blobPath}?did=%`),
-        isNotNull(recent.oxyFileId),
-        or(isNull(recent.nextAttemptAt), lte(recent.nextAttemptAt, now)),
-        exists(
-          db
-            .select({ id: postMedia.id })
-            .from(postMedia)
-            .where(
-              and(
-                eq(postMedia.mediaId, recent.remoteUrl),
-                eq(postMedia.type, 'video'),
-                isNull(postMedia.cachedFromFederation),
-                isNull(postMedia.withheld),
-              ),
-            ),
-        ),
-      ),
-    )
-    .orderBy(desc(recent.lastAccessedAt))
     .limit(1);
   if (!row?.oxyFileId) return null;
 
@@ -365,7 +391,7 @@ export async function claimCachedBlueskyVideo(
         eq(federatedMediaCache.id, row.id),
         eq(federatedMediaCache.state, 'cached'),
         eq(federatedMediaCache.oxyFileId, row.oxyFileId),
-        or(isNull(federatedMediaCache.nextAttemptAt), lte(federatedMediaCache.nextAttemptAt, now)),
+        retryDue,
       ),
     )
     .returning({ id: federatedMediaCache.id });

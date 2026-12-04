@@ -938,11 +938,13 @@ its author is followed.
 A domain purge needs nothing new: it removes the posts and any cache rows for
 their URLs, and there is no Oxy file to delete.
 
-Public native Bluesky posts that fell back to a PDS video URL can recover once
-the temporary cache holds their MP4. The cache maintenance job attempts one
-recently viewed copy up to 16 MiB per sweep. It uploads the copy as the verified
-Oxy author and then replaces the video references in one post transaction.
-The original proxy URL remains usable for older clients and failed repairs.
+Public native Bluesky posts that fell back to a PDS video URL can recover
+through the same durable upload as other federated media. The cache worker
+prioritizes a recently viewed eligible copy on each tick. Opening the post
+detail or Watch can start a rate-limited repair from its PDS when the temporary
+copy is absent. Both paths replace the post's references only after upload as
+the verified Oxy author. Oxy serves the video and generates its sized posters
+from the durable file ID. Older clients and failed repairs can use the proxy URL.
 
 **Measuring** (CloudWatch EMF, `Mention/Backend`):
 

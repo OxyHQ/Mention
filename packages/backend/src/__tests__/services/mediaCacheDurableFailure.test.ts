@@ -5,6 +5,8 @@ const mocks = vi.hoisted(() => ({
   uploadFederatedMedia: vi.fn(),
   uploadCachedMedia: vi.fn(),
   deleteCachedMedia: vi.fn(),
+  extractPosterFrame: vi.fn(async () => ({ ok: true, jpeg: Buffer.from('poster') })),
+  databaseNow: vi.fn(async () => new Date()),
   reviveFederatedFiles: vi.fn(async () => []),
   OwnedElsewhere: class OxyMediaOwnedElsewhereError extends Error {},
   Throttled: class OxyMediaStoreThrottledError extends Error {
@@ -18,6 +20,7 @@ const mocks = vi.hoisted(() => ({
 // ffmpeg is the re-encoder's only dependency; its argument array and sandbox are
 // asserted in `utils/imageReencode.test.ts`. Here it is the boundary.
 vi.mock('../../utils/imageReencode', () => ({ reencodeFirstFrame: mocks.reencodeFirstFrame }));
+vi.mock('../../utils/videoPoster', () => ({ extractPosterFrame: mocks.extractPosterFrame }));
 
 vi.mock('@oxy.so/core/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@oxy.so/core/server')>()),
@@ -25,9 +28,8 @@ vi.mock('@oxy.so/core/server', async (importOriginal) => ({
 }));
 
 vi.mock('../../db/federation/mediaDeletionRepository', () => ({
-  recordFederatedPoster: vi.fn(async () => undefined),
   reviveFederatedFiles: mocks.reviveFederatedFiles,
-  databaseNow: vi.fn(async () => new Date()),
+  databaseNow: mocks.databaseNow,
 }));
 
 vi.mock('../../services/media/mediaCache/oxyMediaStore', () => ({
@@ -66,6 +68,17 @@ function upstreamResponse(statusCode: number, headers: Record<string, unknown>) 
       destroy: vi.fn(),
       setTimeout: vi.fn(),
     },
+  };
+}
+
+async function bodyResponse(bytes: Buffer, headers: Record<string, string>) {
+  const { Readable } = await import('node:stream');
+  return {
+    response: Object.assign(Readable.from([bytes]), {
+      statusCode: 200,
+      headers,
+      setTimeout: vi.fn(),
+    }),
   };
 }
 
@@ -154,6 +167,32 @@ describe('durable federated media failure classification', () => {
       persistRemoteMediaForFederatedOwnerDetailed('https://remote.example/gone.jpg', 'oxy_user'),
     ).resolves.toMatchObject({ ok: false, reason: 'upstream-error', status: 410, permanent: true });
   });
+
+  it('returns the durable video ID after a single upload, leaving the poster to Oxy', async () => {
+    const video = Buffer.from('video');
+    mocks.safeFetch.mockResolvedValue(
+      await bodyResponse(video, {
+        'content-type': 'video/mp4',
+        'content-length': String(video.length),
+      }),
+    );
+    mocks.uploadFederatedMedia
+      .mockResolvedValueOnce({ oxyFileId: 'video-file' })
+      .mockRejectedValue(new mocks.Throttled(42_000));
+    const { persistRemoteMediaForFederatedOwnerDetailed } = await import(
+      '../../services/media/mediaCache/cacheWorker'
+    );
+
+    await expect(
+      persistRemoteMediaForFederatedOwnerDetailed('https://remote.example/clip.mp4', 'oxy_user'),
+    ).resolves.toEqual({
+      ok: true,
+      media: { oxyFileId: 'video-file', contentType: 'video/mp4', sizeBytes: video.length },
+    });
+    expect(mocks.uploadFederatedMedia).toHaveBeenCalledOnce();
+    expect(mocks.databaseNow).toHaveBeenCalledOnce();
+    expect(mocks.extractPosterFrame).not.toHaveBeenCalled();
+  });
 });
 
 /**
@@ -201,17 +240,6 @@ describe('federated banner download policy', () => {
     Buffer.from('ftypisom'),
     Buffer.alloc(40, 0),
   ]);
-
-  async function bodyResponse(bytes: Buffer, headers: Record<string, string>) {
-    const { Readable } = await import('node:stream');
-    return {
-      response: Object.assign(Readable.from([bytes]), {
-        statusCode: 200,
-        headers,
-        setTimeout: vi.fn(),
-      }),
-    };
-  }
 
   async function mirror(url = 'https://files.example/header.png') {
     const [{ persistRemoteMediaForFederatedOwnerDetailed }, { FEDERATED_BANNER_DOWNLOAD_POLICY }] =

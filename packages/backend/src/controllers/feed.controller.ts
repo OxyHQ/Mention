@@ -85,6 +85,8 @@ import { postCreationService } from '../services/posts/PostCreationService';
 import { trackBackgroundWork } from '../runtime/backgroundWork';
 import { UserPrivacyManager } from '../mtn/UserPrivacyManager';
 import { purgePostPages } from '../services/webshell/postPageEdgePurge';
+import { atprotoConnector } from '../connectors/atproto/AtprotoConnector';
+import { profileViewerOf } from '../connectors/profileViewAdmission';
 
 /**
  * The one message both "already boosted" answers use.
@@ -1311,6 +1313,10 @@ class FeedController {
       // automation took a draft for published on the strength of it.
       if (!transformed) {
         return res.status(404).json({ error: 'Post not found' });
+      }
+
+      if (post.federation && !profileViewerOf(req).crawler) {
+        atprotoConnector.repairVideoOnView(post);
       }
 
       return res.json(transformed);

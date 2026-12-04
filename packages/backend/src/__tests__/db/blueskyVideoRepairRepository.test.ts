@@ -92,6 +92,7 @@ it('selects an exact video reference from the matching native AT author', async 
   });
   expect(await findBlueskyVideoRepairTarget(`${remoteUrl}x`, did)).toBeNull();
   expect(await findBlueskyVideoRepairTarget(remoteUrl, 'did:plc:wrong')).toBeNull();
+  expect(await findBlueskyVideoRepairTarget(remoteUrl, did, 'another-post')).toBeNull();
 });
 
 it('claims a held cached video once and skips newer unheld and over-cap rows', async () => {
@@ -100,7 +101,7 @@ it('claims a held cached video once and skips newer unheld and over-cap rows', a
   const maxBytes = 8192;
   const oxyFileId = randomUUID();
   const now = new Date('2042-02-02T12:00:00Z');
-  const retryAfter = new Date('2042-02-03T12:00:00Z');
+  const retryAfter = new Date('2042-02-02T13:00:00Z');
   const viewedSince = new Date('2042-02-01T12:00:00Z');
   const cached = { state: 'cached' as const, contentType: 'video/mp4' };
   await post({ content: { media: [video, { ...video, id: overCapUrl }] } });
@@ -112,6 +113,7 @@ it('claims a held cached video once and skips newer unheld and over-cap rows', a
       oxyFileId,
       sizeBytes: maxBytes,
       lastAccessedAt: new Date('2042-02-02T11:00:00Z'),
+      nextAttemptAt: new Date('2042-02-03T10:00:00Z'),
     },
     {
       ...cached,
@@ -140,6 +142,52 @@ it('claims a held cached video once and skips newer unheld and over-cap rows', a
     await db
       .delete(federatedMediaCache)
       .where(inArray(federatedMediaCache.remoteUrl, [remoteUrl, overCapUrl, unheldUrl]));
+  }
+});
+
+it('claims an eligible video behind more than 512 newer unrelated cache rows', async () => {
+  const now = new Date('2042-02-04T12:00:00Z');
+  const older = new Date('2042-02-04T11:00:00Z');
+  const wrongOwner = 'oxy-bluesky-video-repair-unrelated-owner';
+  const wrongOwnerUrl = `${remoteUrl}wrongowner`;
+  await post();
+  await post({
+    oxyUserId: wrongOwner,
+    authorship: [{ oxyUserId: wrongOwner, role: 'owner', status: 'accepted' }],
+    content: { media: [{ ...video, id: wrongOwnerUrl }] },
+  });
+
+  const cached = { state: 'cached' as const, sizeBytes: 1024, lastAccessedAt: now };
+  const rows = Array.from({ length: 513 }, (_, i) => ({
+    ...cached,
+    remoteUrl: `https://video-repair-window.example/image-${i}.webp`,
+    oxyFileId: randomUUID(),
+    contentType: 'image/webp',
+  }));
+  const oxyFileId = randomUUID();
+  rows.push(
+    { ...cached, remoteUrl, oxyFileId, contentType: 'video/mp4', lastAccessedAt: older },
+    { ...cached, remoteUrl: wrongOwnerUrl, oxyFileId: randomUUID(), contentType: 'video/mp4' },
+  );
+  const db = getDb();
+  await db.insert(federatedMediaCache).values(rows);
+  try {
+    const options = {
+      blobPath: ATPROTO_BLOB_PATH,
+      viewedSince: new Date('2042-02-04T10:00:00Z'),
+      now,
+      retryAfter: new Date('2042-02-05T12:00:00Z'),
+      maxBytes: 8192,
+    };
+    expect(await claimCachedBlueskyVideo(options)).toEqual({ remoteUrl, oxyFileId });
+    expect(await claimCachedBlueskyVideo(options)).toBeNull();
+  } finally {
+    await db.delete(federatedMediaCache).where(
+      inArray(
+        federatedMediaCache.remoteUrl,
+        rows.map((row) => row.remoteUrl),
+      ),
+    );
   }
 });
 

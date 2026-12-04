@@ -1,9 +1,5 @@
 import { createWriteStream } from 'node:fs';
-import {
-  databaseNow,
-  recordFederatedPoster,
-  reviveFederatedFiles,
-} from '../../../db/federation/mediaDeletionRepository';
+import { databaseNow, reviveFederatedFiles } from '../../../db/federation/mediaDeletionRepository';
 import { mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -47,8 +43,6 @@ import {
   isMediaCacheEnabled,
   uploadCachedMedia,
   uploadFederatedMedia,
-  type CachedMediaSource,
-  type UploadedAsset,
   isMediaStoreThrottled,
   OxyMediaOwnedElsewhereError,
 } from './oxyMediaStore';
@@ -75,8 +69,6 @@ interface DownloadResult {
 type DownloadOutcome =
   | { ok: true; download: DownloadResult }
   | { ok: false; reason: 'not-media' | 'too-large' | 'upstream-error' | 'ssrf'; status?: number };
-
-type MediaUploader = (source: CachedMediaSource) => Promise<UploadedAsset>;
 
 type SniffedImageOutcome =
   | { ok: true; download: DownloadResult; reencoded: boolean }
@@ -298,7 +290,7 @@ async function processEntry(remoteUrl: string): Promise<'done' | 'budget-spent'>
 
     let posterFileId: string | undefined;
     if (isVideoType(contentType)) {
-      posterFileId = await extractAndUploadPoster(filePath, dir, uploadCachedMedia);
+      posterFileId = await extractAndUploadCachePoster(filePath, dir);
     }
 
     // Under the files' locks, and only if Oxy still has them (`cacheFileGuard.ts`).
@@ -373,14 +365,13 @@ async function releaseUnheldUpload(oxyFileId: string, remoteUrl: string): Promis
 }
 
 /**
- * Extract a poster frame from the local video file and upload it to Oxy. The
+ * Extract a poster frame for a temporary cache entry and upload it to Oxy. The
  * (small, bounded) JPEG is written to a temp file inside the worker's `dir` and
  * streamed to Oxy, keeping the upload boundary uniformly file-stream based.
  */
-async function extractAndUploadPoster(
+async function extractAndUploadCachePoster(
   filePath: string,
   dir: string,
-  upload: MediaUploader,
 ): Promise<string | undefined> {
   const prefix = await readFilePrefix(filePath, MEDIA_CACHE_POSTER_PREFIX_BYTES);
   if (prefix.length === 0) return undefined;
@@ -393,7 +384,7 @@ async function extractAndUploadPoster(
 
   const posterPath = join(dir, `${randomBytes(TEMP_NAME_RANDOM_BYTES).toString('hex')}.jpg`);
   await writeFile(posterPath, poster.jpeg);
-  const uploaded = await upload({
+  const uploaded = await uploadCachedMedia({
     filePath: posterPath,
     contentType: POSTER_CONTENT_TYPE,
     originalName: POSTER_FILENAME,
@@ -404,7 +395,6 @@ async function extractAndUploadPoster(
 
 export interface PersistedFederatedMedia {
   oxyFileId: string;
-  posterFileId?: string;
   contentType: string;
   sizeBytes: number;
 }
@@ -547,40 +537,11 @@ export async function persistRemoteMediaForFederatedOwnerDetailed(
     if (uploadStartedAt)
       await reviveFederatedFiles([media.oxyFileId], uploadStartedAt).catch(reviveFailed);
 
-    let posterFileId: string | undefined;
-    const posterUploadStartedAt = await uploadClock();
-    if (isVideoType(contentType)) {
-      posterFileId = await extractAndUploadPoster(filePath, dir, (source) =>
-        uploadFederatedMedia({
-          ...source,
-          ownerUserId,
-          metadata: {
-            ...(metadata || {}),
-            role: 'poster',
-          },
-        }),
-      );
-    }
-
-    if (posterFileId) {
-      // Best-effort: a revive that fails only leaves the tombstone, so the post
-      // insert refuses the id and the import retries — never a dangling reference.
-      if (posterUploadStartedAt)
-        await reviveFederatedFiles([posterFileId], posterUploadStartedAt).catch(reviveFailed);
-      // The poster is a durable Oxy file too, and nothing else records it: without
-      // this row it could never be deleted along with its video.
-      await recordFederatedPoster(media.oxyFileId, posterFileId).catch((error: unknown) => {
-        logger.warn('[MediaCache] Failed to record a federated video poster', {
-          reason: error instanceof Error ? error.message : 'unknown',
-        });
-      });
-    }
-
+    // Oxy serves sized poster variants from the durable video's own file ID.
     return {
       ok: true,
       media: {
         oxyFileId: media.oxyFileId,
-        posterFileId,
         contentType,
         sizeBytes,
       },

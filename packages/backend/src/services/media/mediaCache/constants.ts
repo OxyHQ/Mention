@@ -27,9 +27,6 @@ export const MEDIA_CACHE_TTL_MS = 30 * MS_PER_DAY;
  */
 export const MEDIA_CACHE_MAX_VIDEO_BYTES = 200 * BYTES_PER_MIB;
 
-/** Bound the bytes spent promoting one existing Bluesky copy per maintenance tick. */
-export const MEDIA_REPAIR_MAX_VIDEO_BYTES = 16 * BYTES_PER_MIB;
-
 /**
  * Maximum size of an IMAGE (or audio) we will copy into the cache. Smaller than
  * the video cap; over-cap images stay proxy-only.
