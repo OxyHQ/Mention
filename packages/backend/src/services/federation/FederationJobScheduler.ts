@@ -40,6 +40,7 @@ import {
   isPermanentlyUnavailableOutboxReason,
 } from '../../connectors/activitypub/ActivityPubConnector';
 import { runCacheWorkerOnce } from '../media/mediaCache/cacheWorker';
+import { runBlueskyVideoRepairOnce } from '../media/mediaCache/blueskyVideoRepair';
 import { runEvictionOnce } from '../media/mediaCache/evictionJob';
 import { drainFederatedMediaDeletions } from '../media/mediaCache/federatedMediaDeletion';
 import { drainFileReferenceSync } from '../media/oxyFiles/fileReferenceSync';
@@ -1247,6 +1248,7 @@ class FederationJobScheduler {
     this.isMediaCacheEvictionRunning = true;
     try {
       await runEvictionOnce();
+      await runBlueskyVideoRepairOnce();
     } finally {
       this.isMediaCacheEvictionRunning = false;
     }
