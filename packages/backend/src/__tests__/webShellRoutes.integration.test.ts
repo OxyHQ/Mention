@@ -908,6 +908,32 @@ describe('webShell routes (integration)', () => {
     );
   });
 
+  it('serves an adult account with none of its words or pictures, and no index', async () => {
+    stubFetch({
+      ok: true,
+      body: {
+        data: {
+          id: AUTHOR,
+          username: 'nate',
+          name: { displayName: 'Kit' },
+          bio: 'Find my onlyfans',
+          avatar: 'https://cdn/adult.jpg',
+        },
+      },
+    });
+
+    const res = await request(makeApp()).get('/@nate');
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,nofollow">',
+    );
+    expect(res.text).toContain('content="@nate on Mention."');
+    expect(res.text).not.toContain('application/ld+json');
+    expect(res.text).not.toContain('id="mention-prerender"');
+    expect(res.text).toContain(`property="og:image" content="${config.web.origin}/og-image.jpg"`);
+  });
+
   it("serves a local profile's styled first frame, and a plain one for a colour it cannot paint", async () => {
     stubFetch({
       ok: true,
@@ -1164,6 +1190,9 @@ describe('webShell routes (integration)', () => {
       stubFetch({ ok: true });
       const tag = `seolist${Date.now()}`;
       const shown = await seedOgPost({ hashtags: [tag, `${tag}beside`] });
+      // Enough clean posts that one gated post is not what the tag is about.
+      await seedOgPost({ hashtags: [tag] });
+      await seedOgPost({ hashtags: [tag] });
       const gated = await seedOgPost({ hashtags: [tag], metadata: { isSensitive: true } });
       vi.mocked(postHydrationService.hydratePosts).mockImplementation(async (rows) =>
         (rows as { id: string }[]).map(
@@ -1215,6 +1244,24 @@ describe('webShell routes (integration)', () => {
       expect(res.text).toContain(
         '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
       );
+    });
+
+    it('does not index or describe an adult hashtag, by its name or its newest posts', async () => {
+      stubFetch({ ok: true });
+      const mixed = `seomixed${Date.now()}`;
+      await seedOgPost({ hashtags: [mixed] });
+      await seedOgPost({ hashtags: [mixed], metadata: { isSensitive: true } });
+
+      for (const tag of [mixed, 'bigboobs']) {
+        const res = await request(makeApp()).get(`/hashtag/${tag}`).set('Host', apex);
+
+        expect(res.status).toBe(200);
+        expect(res.text).toContain(
+          '<meta data-mention-seo="true" name="robots" content="noindex,nofollow">',
+        );
+        expect(res.text).not.toContain('application/ld+json');
+        expect(res.text).not.toContain('id="mention-prerender"');
+      }
     });
 
     it('is a real 404 for something that is not a hashtag', async () => {
@@ -1548,6 +1595,21 @@ describe('webShell post OG sensitivity gate', () => {
     expect(res.text).toContain(
       '<meta data-mention-seo="true" name="robots" content="noindex,nofollow">',
     );
+  });
+
+  it('gates a post nobody flagged whose own words say it is adult', async () => {
+    const postId = await seedGatedPost({
+      content: { variants: [{ source: 'author', text: 'an NSFW animation' }] },
+    });
+
+    const res = await crawl(postId);
+
+    expectOnlyBrandImage(res.text);
+    expect(res.text).toContain(
+      '<meta data-mention-seo="true" name="robots" content="noindex,nofollow">',
+    );
+    expect(res.text).not.toContain('application/ld+json');
+    expect(res.text).not.toContain(SENSITIVE_BODY);
   });
 
   it('emits NO og:image for the legacy metadata.isSensitive flag', async () => {

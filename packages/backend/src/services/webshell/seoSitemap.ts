@@ -45,7 +45,7 @@ import {
   federatedSearchOptOutExists,
   findFederatedVisibilityOptOuts,
 } from '../../db/federation/actorRepository';
-import { federatedActors } from '../../db/schema/federation';
+import { federatedActorFields, federatedActors } from '../../db/schema/federation';
 import { posts } from '../../db/schema/posts';
 import { userSettings } from '../../db/schema/userProfile';
 import { discoverySafeSql } from '../../mtn/feed/feedSafety';
@@ -63,6 +63,18 @@ import {
   submitToIndexNow,
 } from './indexNow';
 import { canonicalProfilePath, isFederatedProfile } from './webShellRenderer';
+import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
+import {
+  RECENT_POST_SAMPLE,
+  isAdultAccount,
+  isAdultAccountShare,
+  isAdultHashtagShare,
+  isAdultPost,
+  searchPostOfRow,
+  type SearchPostRow,
+} from './indexability';
+import { loadPostTexts } from './postSearchText';
+import { accountIsMostlyAdult } from './recentPostSample';
 
 /** Safely below Google's 50,000-URL and 50 MB limits. */
 export const SITEMAP_URL_LIMIT = 40_000;
@@ -94,6 +106,11 @@ const OXY_BULK_CONCURRENCY = 2;
  */
 const SITEMAP_CACHE_PREFIX = 'seo:sitemap:v5:';
 const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
+/**
+ * Bumped when what may be listed changes: a catalog built under another one is
+ * due at once, remote pages included, while it keeps serving until then.
+ */
+export const SITEMAP_POLICY = 2;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the remote pages and the hashtags may get before they are read again. */
@@ -171,6 +188,8 @@ export interface SitemapCatalog {
   builtAt?: string;
   /** When the remote pages and hashtags were last read. */
   remoteBuiltAt?: string;
+  /** The {@link SITEMAP_POLICY} it was built under. */
+  policy?: number;
 }
 
 /**
@@ -244,7 +263,8 @@ export function originAllowsIndexing(
 
 /**
  * Whether any post Mention would list in its sitemap carries this hashtag —
- * the difference between a hashtag page worth indexing and an empty one.
+ * the difference between a hashtag page worth indexing and an empty one. Not
+ * whether the tag or its posts are adult: `indexability.ts` answers that.
  * `tag` is already normalized (`normalizeHashtag`), the form posts store.
  */
 export async function hashtagHasListablePosts(tag: string): Promise<boolean> {
@@ -589,7 +609,15 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
   const communities = sitemapWriter('communities', NATIVE_SITEMAP_BUCKET, listed);
   for (const row of rows) {
     const user = row.oxyUserId ? userById.get(row.oxyUserId) : undefined;
-    if (!user) continue;
+    if (!user || !row.oxyUserId) continue;
+    // The same verdict the profile page's robots give.
+    const adult =
+      isAdultAccount({
+        name: user.name?.displayName,
+        bio: user.bio || user.description,
+        links: user.links,
+      }) || (await accountIsMostlyAdult(row.oxyUserId));
+    if (adult) continue;
     const writer = profileRouteFamily(user) === 'channel' ? communities : profiles;
     await writer.add({
       loc: `${config.web.origin}${canonicalProfilePath(user)}`,
@@ -614,6 +642,9 @@ interface PostStreamRow {
   modified_at: Date | string | null;
   /** The post's image media ids, in order (withheld ones excluded). */
   image_refs: string[] | null;
+  hashtags: string[] | null;
+  content_title: string | null;
+  content_article_title: string | null;
 }
 
 /**
@@ -663,6 +694,9 @@ async function buildPostSitemaps(
       >`(select array_agg(pm.media_id order by pm.position) from post_media pm where pm.post_id = ${posts.id} and pm.type = 'image' and pm.withheld is null)`.as(
         'image_refs',
       ),
+      hashtags: posts.hashtags,
+      contentTitle: posts.contentTitle,
+      contentArticleTitle: posts.contentArticleTitle,
     })
     .from(posts)
     .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
@@ -672,18 +706,12 @@ async function buildPostSitemaps(
     .orderBy(asc(posts.id))
     .toSQL();
 
-  const urls: SitemapUrl[] = [];
+  const candidates: PostStreamRow[] = [];
   let rows = 0;
   const consume = (batch: PostStreamRow[]): void => {
     for (const row of batch) {
       rows += 1;
-      if (!row.oxy_user_id || !listable.has(row.oxy_user_id)) continue;
-      const images = sitemapImageUrls(row.image_refs);
-      urls.push({
-        loc: postLoc(row.id),
-        lastModified: row.modified_at ?? undefined,
-        ...(images ? { images } : {}),
-      });
+      if (row.oxy_user_id && listable.has(row.oxy_user_id)) candidates.push(row);
     }
   };
 
@@ -702,7 +730,28 @@ async function buildPostSitemaps(
   });
 
   const writer = sitemapWriter('posts', NATIVE_SITEMAP_BUCKET, listed);
-  for (const url of urls) await writer.add(url);
+  for (let start = 0; start < candidates.length; start += POST_STREAM_BATCH) {
+    const batch = candidates.slice(start, start + POST_STREAM_BATCH);
+    const texts = await loadPostTexts(batch.map((row) => row.id));
+    for (const row of batch) {
+      // The flags are the query's; what the post says is read here.
+      const post = searchPostOfRow(
+        {
+          hashtags: row.hashtags,
+          contentTitle: row.content_title,
+          contentArticleTitle: row.content_article_title,
+        },
+        texts.get(row.id),
+      );
+      if (isAdultPost(post)) continue;
+      const images = sitemapImageUrls(row.image_refs);
+      await writer.add({
+        loc: postLoc(row.id),
+        lastModified: row.modified_at ?? undefined,
+        ...(images ? { images } : {}),
+      });
+    }
+  }
   return { pages: await writer.finish(), rows };
 }
 
@@ -718,6 +767,9 @@ export interface RemoteProfileRow {
   handle: string | null;
   /** Its newest eligible stored post, or null when it has none. */
   lastModified: Date | string | null;
+  /** The actor's bio, and its profile fields' values joined. */
+  bio: string | null;
+  fields: string | null;
 }
 
 /**
@@ -751,12 +803,19 @@ export async function readRemoteProfilePage(
       and ${qualified(posts.visibility)} = 'public' and ${qualified(posts.status)} = 'published'
       and ${discoverySafeSql()}
     order by ${qualified(posts.createdAt)} desc nulls last limit 1)`;
+  const fields = sql<
+    string | null
+  >`(select string_agg(${qualified(federatedActorFields.value)}, ' ')
+    from ${federatedActorFields}
+    where ${qualified(federatedActorFields.actorId)} = ${qualified(actor.id)})`;
   return getDb()
     .select({
       id: actor.id,
       oxyUserId: sql<string>`${actor.oxyUserId}`,
       handle: actor.networkAcct,
       lastModified: newestPost,
+      bio: actor.summary,
+      fields,
     })
     .from(actor)
     .where(
@@ -775,75 +834,154 @@ export async function readRemoteProfilePage(
     .limit(limit);
 }
 
+/** A remote profile that may be listed, before its recent posts are sampled. */
+interface RemoteProfile {
+  oxyUserId: string;
+  handle: string;
+  lastModified: Date | string;
+  /** Its bio or profile fields say it is adult: never listed, its posts still may be. */
+  adultBio: boolean;
+}
+
 /**
- * Every listable remote profile, read page by page. One account may have several
- * actor rows (two transports of one person); it is listed once. Returns the
- * accounts listed: the authors whose posts the remote post sitemap may list.
+ * Every remote account with a listable page, read page by page. One account may
+ * have several actor rows (two transports of one person); it is listed once,
+ * and any of its rows' bios counts. Keyed by account: the authors whose posts
+ * the remote post sitemap may list.
  */
-async function buildRemoteProfileSitemaps(): Promise<{
-  pages: SitemapCatalogShard[];
-  listable: Set<string>;
-}> {
-  const writer = sitemapWriter('profiles', REMOTE_SITEMAP_BUCKET);
-  const listable = new Set<string>();
+async function readRemoteProfiles(): Promise<Map<string, RemoteProfile>> {
+  const profiles = new Map<string, RemoteProfile>();
   let afterId: string | null = null;
   for (;;) {
     const page: RemoteProfileRow[] = await readRemoteProfilePage(afterId);
     for (const row of page) {
       if (!row.lastModified || !row.handle || !REMOTE_HANDLE_RE.test(row.handle)) continue;
-      if (listable.has(row.oxyUserId)) continue;
-      listable.add(row.oxyUserId);
-      await writer.add({
-        loc: `${config.web.origin}${canonicalProfilePath({ username: row.handle, isFederated: true })}`,
+      const adultBio = isAdultAccount({ bio: row.bio, links: [row.fields] });
+      const held = profiles.get(row.oxyUserId);
+      if (held) {
+        held.adultBio ||= adultBio;
+        continue;
+      }
+      profiles.set(row.oxyUserId, {
+        oxyUserId: row.oxyUserId,
+        handle: row.handle,
         lastModified: row.lastModified,
-        dayPrecision: true,
+        adultBio,
       });
     }
     if (page.length < REMOTE_PROFILE_PAGE_SIZE) break;
     afterId = page[page.length - 1].id;
   }
-  return { pages: await writer.finish(), listable };
+  return profiles;
+}
+
+/** The remote profile sitemap, once the walk has sampled each account's posts. */
+async function buildRemoteProfileSitemaps(
+  profiles: ReadonlyMap<string, RemoteProfile>,
+  samples: ReadonlyMap<string, RecentSample>,
+): Promise<SitemapCatalogShard[]> {
+  const writer = sitemapWriter('profiles', REMOTE_SITEMAP_BUCKET);
+  for (const profile of profiles.values()) {
+    const posted = samples.get(profile.oxyUserId);
+    if (profile.adultBio || (posted && isAdultAccountShare(adultIn(posted), posted.length))) {
+      continue;
+    }
+    await writer.add({
+      loc: `${config.web.origin}${canonicalProfilePath({ username: profile.handle, isFederated: true })}`,
+      lastModified: profile.lastModified,
+      dayPrecision: true,
+    });
+  }
+  return writer.finish();
+}
+
+/**
+ * The newest {@link RECENT_POST_SAMPLE} posts of a hashtag or an account, in one
+ * number each — `createdAt * 2`, plus 1 when adult — since the walk holds
+ * millions of them.
+ */
+type RecentSample = number[];
+
+function addToSample(sample: RecentSample, createdAt: number, adult: boolean): void {
+  const entry = createdAt * 2 + Number(adult);
+  if (sample.length < RECENT_POST_SAMPLE) {
+    sample.push(entry);
+    return;
+  }
+  let oldest = 0;
+  for (let index = 1; index < sample.length; index += 1) {
+    if (sample[index] < sample[oldest]) oldest = index;
+  }
+  if (entry > sample[oldest]) sample[oldest] = entry;
+}
+
+/** How many of a sample's posts are adult. */
+function adultIn(sample: RecentSample): number {
+  return sample.filter((entry) => entry % 2 === 1).length;
 }
 
 /** What the walk learns about one hashtag. */
 interface HashtagTally {
+  /** The indexable posts carrying it. */
   posts: number;
   lastModified: string;
   /** The accounts that used it lately: what ranks the homepage's list. */
   recentAuthors?: Set<string>;
+  /** Its newest posts, indexable or not. */
+  recent: RecentSample;
+}
+
+/** One `posts` row as the walk reads it. */
+interface WalkRow extends SearchPostRow {
+  id: string;
+  oxyUserId: string | null;
+  local: boolean;
+  createdAt: Date | string;
+  modifiedAt: string;
 }
 
 /**
  * Walk every public post once, by primary key, in short statements: list the
- * remote ones and count every indexable post's hashtags.
+ * remote ones, count every indexable post's hashtags, and sample each hashtag's
+ * and remote account's newest posts for how many are adult.
  *
  * Who may be listed was decided per ACCOUNT (`listableRemote`, `listableLocal`),
  * so a row is only tested for what is its own: public, published, not a boost,
- * not sensitive, no content warning.
+ * not sensitive, warned or adult (`isAdultPost`).
  */
 async function walkPosts(
-  listableRemote: ReadonlySet<string>,
+  listableRemote: ReadonlyMap<string, unknown>,
   listableLocal: ReadonlySet<string>,
   now: number,
-): Promise<{ pages: SitemapCatalogShard[]; hashtags: Map<string, HashtagTally>; posts: number }> {
+): Promise<{
+  pages: SitemapCatalogShard[];
+  hashtags: Map<string, HashtagTally>;
+  authors: Map<string, RecentSample>;
+  posts: number;
+}> {
   const writer = sitemapWriter('posts', REMOTE_SITEMAP_BUCKET);
   const hashtags = new Map<string, HashtagTally>();
+  const authors = new Map<string, RecentSample>();
   let listedPosts = 0;
   let afterId: string | null = null;
+  const isListable = (row: WalkRow): boolean =>
+    Boolean(row.oxyUserId) &&
+    (row.local ? listableLocal : listableRemote).has(row.oxyUserId as string);
   for (;;) {
-    const page: {
-      id: string;
-      oxyUserId: string | null;
-      local: boolean;
-      modifiedAt: string;
-      hashtags: string[] | null;
-    }[] = await getDb()
+    const page: WalkRow[] = await getDb()
       .select({
         id: posts.id,
         oxyUserId: posts.oxyUserId,
         local: sql<boolean>`${posts.federationActorUri} is null and ${posts.federationActivityId} is null`,
+        createdAt: posts.createdAt,
         modifiedAt: postModifiedAt(),
         hashtags: posts.hashtags,
+        classificationSensitive: posts.classificationSensitive,
+        metadataIsSensitive: posts.metadataIsSensitive,
+        federationSensitive: posts.federationSensitive,
+        federationSpoilerText: posts.federationSpoilerText,
+        contentTitle: posts.contentTitle,
+        contentArticleTitle: posts.contentArticleTitle,
       })
       .from(posts)
       .where(
@@ -852,39 +990,59 @@ async function walkPosts(
           eq(posts.visibility, 'public'),
           eq(posts.status, 'published'),
           isNull(posts.repostOf),
-          discoverySafeSql(),
-          noContentWarning(),
         ),
       )
       .orderBy(asc(posts.id))
       .limit(POST_WALK_BATCH);
 
+    // The words are read only where the row has not already settled the answer
+    // and the answer is used: a listable author's post, or a tagged one.
+    const texts = await loadPostTexts(
+      page
+        .filter(
+          (row) =>
+            (isListable(row) || Boolean(row.hashtags?.length)) &&
+            !isAdultPost(searchPostOfRow(row)),
+        )
+        .map((row) => row.id),
+    );
+
     for (const row of page) {
-      const listable = row.local ? listableLocal : listableRemote;
-      if (!row.oxyUserId || !listable.has(row.oxyUserId)) continue;
+      const listable = isListable(row);
+      if (!listable && !row.hashtags?.length) continue;
+      const adult = isAdultPost(searchPostOfRow(row, texts.get(row.id)));
+      const createdAt = new Date(row.createdAt).getTime();
       const modified = isoDate(row.modifiedAt) ?? '';
-      if (!row.local) {
-        listedPosts += 1;
-        await writer.add({ loc: postLoc(row.id), lastModified: modified, dayPrecision: true });
+      if (listable && !row.local) {
+        const author = row.oxyUserId as string;
+        let sample = authors.get(author);
+        if (!sample) authors.set(author, (sample = []));
+        addToSample(sample, createdAt, adult);
+        if (!adult) {
+          listedPosts += 1;
+          await writer.add({ loc: postLoc(row.id), lastModified: modified, dayPrecision: true });
+        }
       }
       const recent = now - Date.parse(modified) < TOP_HASHTAG_WINDOW_MS;
       for (const tag of new Set(row.hashtags ?? [])) {
         // Only the spelling the hashtag page is served at.
         if (normalizeHashtag(tag) !== tag) continue;
-        const tally = hashtags.get(tag) ?? { posts: 0, lastModified: modified };
+        let tally = hashtags.get(tag);
+        if (!tally) hashtags.set(tag, (tally = { posts: 0, lastModified: '', recent: [] }));
+        addToSample(tally.recent, createdAt, adult);
+        if (!listable || adult) continue;
         tally.posts += 1;
         if (modified > tally.lastModified) tally.lastModified = modified;
         if (recent) {
           tally.recentAuthors ??= new Set();
-          tally.recentAuthors.add(row.oxyUserId);
+          tally.recentAuthors.add(row.oxyUserId as string);
         }
-        hashtags.set(tag, tally);
       }
     }
     if (page.length < POST_WALK_BATCH) break;
     afterId = page[page.length - 1].id;
   }
-  return { pages: await writer.finish(), hashtags, posts: listedPosts };
+  return { pages: await writer.finish(), hashtags, authors, posts: listedPosts };
 }
 
 /** The hashtag sitemap, and the tags the homepage links. */
@@ -892,7 +1050,12 @@ async function buildHashtagSitemaps(
   hashtags: ReadonlyMap<string, HashtagTally>,
 ): Promise<{ pages: SitemapCatalogShard[]; top: string[]; listed: number }> {
   const eligible = [...hashtags]
-    .filter(([, tally]) => tally.posts >= SITEMAP_HASHTAG_MIN_POSTS)
+    .filter(
+      ([tag, tally]) =>
+        tally.posts >= SITEMAP_HASHTAG_MIN_POSTS &&
+        !isAdultHashtag(tag) &&
+        !isAdultHashtagShare(adultIn(tally.recent), tally.recent.length),
+    )
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const writer = sitemapWriter('hashtags', NATIVE_SITEMAP_BUCKET);
   for (const [tag, tally] of eligible) {
@@ -1017,6 +1180,7 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
   const listed = new Map<string, string | undefined>();
   const profiles = await buildProfileSitemaps(listed);
   const postSitemaps = await buildPostSitemaps(profiles.listable, listed);
+  const remoteBuiltAt = published?.policy === SITEMAP_POLICY ? published.remoteBuiltAt : undefined;
   let catalog: SitemapCatalog = {
     profiles: [...profiles.profiles, ...remoteShards(published?.profiles)],
     communities: profiles.communities,
@@ -1024,20 +1188,22 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
     hashtags: published?.hashtags ?? [],
     topHashtags: published?.topHashtags ?? [],
     builtAt: new Date(now).toISOString(),
-    ...(published?.remoteBuiltAt ? { remoteBuiltAt: published.remoteBuiltAt } : {}),
+    ...(remoteBuiltAt ? { remoteBuiltAt } : {}),
+    policy: SITEMAP_POLICY,
   };
   await sitemapCache.set(CATALOG_KEY, catalog);
   const indexNow =
     indexNowKey && previous ? await submitChangedUrls(indexNowKey, previous, listed) : undefined;
 
   let remote: SitemapBuildReport['remote'];
-  if (isStale(published?.remoteBuiltAt, REMOTE_SITEMAP_REFRESH_MS, now)) {
-    const remoteProfiles = await buildRemoteProfileSitemaps();
-    const walk = await walkPosts(remoteProfiles.listable, profiles.listable, now);
+  if (isStale(remoteBuiltAt, REMOTE_SITEMAP_REFRESH_MS, now)) {
+    const remoteProfiles = await readRemoteProfiles();
+    const walk = await walkPosts(remoteProfiles, profiles.listable, now);
+    const remoteProfilePages = await buildRemoteProfileSitemaps(remoteProfiles, walk.authors);
     const tags = await buildHashtagSitemaps(walk.hashtags);
     catalog = {
       ...catalog,
-      profiles: [...profiles.profiles, ...remoteProfiles.pages],
+      profiles: [...profiles.profiles, ...remoteProfilePages],
       posts: [...postSitemaps.pages, ...walk.pages],
       hashtags: tags.pages,
       topHashtags: tags.top,
@@ -1045,7 +1211,7 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
     };
     await sitemapCache.set(CATALOG_KEY, catalog);
     remote = {
-      profilePages: remoteProfiles.pages.length,
+      profilePages: remoteProfilePages.length,
       postPages: walk.pages.length,
       posts: walk.posts,
       hashtags: tags.listed,
@@ -1065,15 +1231,17 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
 
 /** The hashtags the homepage links, from the last build; none before one. */
 export async function topSitemapHashtags(): Promise<string[]> {
-  return (await readSitemapCatalog())?.topHashtags ?? [];
+  const tags = (await readSitemapCatalog())?.topHashtags ?? [];
+  return tags.filter((tag) => !isAdultHashtag(tag));
 }
 
 /** Whether the cached sitemaps are missing or due for either refresh. */
 export async function sitemapsAreDue(now: number = Date.now()): Promise<boolean> {
   const catalog = await readSitemapCatalog();
   return (
-    isStale(catalog?.builtAt, SITEMAP_REFRESH_MS, now) ||
-    isStale(catalog?.remoteBuiltAt, REMOTE_SITEMAP_REFRESH_MS, now)
+    catalog?.policy !== SITEMAP_POLICY ||
+    isStale(catalog.builtAt, SITEMAP_REFRESH_MS, now) ||
+    isStale(catalog.remoteBuiltAt, REMOTE_SITEMAP_REFRESH_MS, now)
   );
 }
 

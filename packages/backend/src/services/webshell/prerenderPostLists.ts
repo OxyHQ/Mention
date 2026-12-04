@@ -1,9 +1,9 @@
 /**
  * The latest posts a list frame shows: a hashtag's, or one account's.
  *
- * Only posts whose own page is indexed (`indexablePost`) are listed, so a list
- * never carries the words of a sensitive post or of an author who keeps search
- * engines out. Like the sitemaps and the post cards, this reads nothing
+ * Only posts whose own page is indexed (`indexablePost`, then `isAdultRecord`)
+ * are listed, so a list never carries the words of a sensitive or adult post, or
+ * of an author who keeps search engines out. Like the sitemaps and the post cards, this reads nothing
  * viewer-relative: the page is publicly cached.
  */
 import { and, eq, sql } from 'drizzle-orm';
@@ -11,10 +11,11 @@ import { getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { userSettings } from '../../db/schema/userProfile';
 import { CHRONO_DESC, loadPostRecords } from '../../db/posts/postRepository';
-import { requiresContentWarning } from '../../mtn/feed/feedSafety';
 import { logger } from '../../utils/logger';
 import { getOrLoadPostRecords } from '../posts/postDetailCache';
 import { postHydrationService } from '../posts/PostHydrationService';
+import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
+import { isAdultRecord } from './indexability';
 import { type PrerenderListPost, prerenderListPost } from './prerender';
 import { drawPostRender } from './postRenderBudget';
 import { indexablePost } from './seoSitemap';
@@ -22,6 +23,8 @@ import { getShellCached, hasShellCached } from './webShellOgCache';
 
 /** The posts a list shows. */
 const LIST_LIMIT = 20;
+/** Read beyond that, for the adult ones only their words give away. */
+const LIST_SPARE = 20;
 /** The other hashtags a hashtag page links. */
 const RELATED_TAG_LIMIT = 10;
 
@@ -40,20 +43,22 @@ async function loadList(where: ReturnType<typeof sql>, tag?: string): Promise<Po
     .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
     .where(and(indexablePost(), where))
     .orderBy(...CHRONO_DESC)
-    .limit(LIST_LIMIT);
+    .limit(LIST_LIMIT + LIST_SPARE);
   const ids = rows.map((row) => row.id);
   const records = await getOrLoadPostRecords(ids, (missing) => loadPostRecords(missing));
   const byId = new Map(records.map((record) => [String(record.id), record]));
-  const shown = ids.flatMap((id) => {
-    const record = byId.get(id);
-    return record && !requiresContentWarning(record) ? [record] : [];
-  });
+  const shown = ids
+    .flatMap((id) => {
+      const record = byId.get(id);
+      return record && !isAdultRecord(record) ? [record] : [];
+    })
+    .slice(0, LIST_LIMIT);
   if (!shown.length) return EMPTY;
   const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
   const uses = new Map<string, number>();
   for (const record of shown) {
     for (const other of record.hashtags ?? []) {
-      if (other !== tag) uses.set(other, (uses.get(other) ?? 0) + 1);
+      if (other !== tag && !isAdultHashtag(other)) uses.set(other, (uses.get(other) ?? 0) + 1);
     }
   }
   return {
@@ -80,7 +85,7 @@ async function cachedList(
   load: () => Promise<PostList>,
   options: { verifiedCrawler?: boolean },
 ): Promise<PostList> {
-  const cacheKey = `post-list:v1:${key}`;
+  const cacheKey = `post-list:v2:${key}`;
   if (!(await hasShellCached(cacheKey)) && !(await drawPostRender(Date.now(), options))) {
     return EMPTY;
   }
