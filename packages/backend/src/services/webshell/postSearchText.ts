@@ -1,12 +1,34 @@
 /**
  * The words of posts that live in child tables, read for search eligibility
  * (`indexability.ts`) where whole records would be too much: every rendition's
- * body and article title, and the media's alt text.
+ * body and article title, and the media's alt text. For many posts at once
+ * ({@link loadPostTexts}), or beside the rows of a few ({@link postWordColumns}).
  */
-import { and, inArray, isNotNull } from 'drizzle-orm';
+import { and, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { qualified } from '@oxy.so/db';
 import { getDb } from '../../db/postgres';
 import { postContentVariants, postMedia } from '../../db/schema/postContent';
+import { posts } from '../../db/schema/posts';
 import type { PostWords } from './indexability';
+
+/**
+ * {@link PostWords} as columns of a query over `posts`, so a short read is one
+ * statement. Every column is `qualified()`: in a single-table query drizzle
+ * prints a field's columns bare, and they would bind to the subquery's table.
+ */
+export function postWordColumns(): Record<keyof PostWords, SQL<string[]>> {
+  const ofVariants = (
+    column: typeof postContentVariants.body | typeof postContentVariants.articleTitle,
+  ) =>
+    sql<string[]>`array(select ${qualified(column)} from ${postContentVariants}
+      where ${qualified(postContentVariants.postId)} = ${qualified(posts.id)})`;
+  return {
+    bodies: ofVariants(postContentVariants.body),
+    titles: ofVariants(postContentVariants.articleTitle),
+    alts: sql<string[]>`array(select ${qualified(postMedia.alt)} from ${postMedia}
+      where ${qualified(postMedia.postId)} = ${qualified(posts.id)})`,
+  };
+}
 
 export async function loadPostTexts(postIds: readonly string[]): Promise<Map<string, PostWords>> {
   const texts = new Map<string, PostWords>();

@@ -166,9 +166,14 @@ describe('/p/:id statements, cold', () => {
     // just filled it. Each set is now `posts` + one child statement (labelled
     // `post_authorships`, its first table); it was `posts` + ten.
     expect(counts.get('posts')).toBe(4);
+    // Two per author shown (the post's and each replier's, three here), for
+    // whether it is an adult account (`storedAccount`, held ten minutes): its
+    // newest posts with their words in ONE statement, and its actor rows. Each
+    // is labelled by the first table its SQL names, a subquery's.
+    expect(counts.get('post_content_variants')).toBe(3);
+    expect(counts.get('federated_actor_fields')).toBe(3);
     expect(counts.get('post_authorships')).toBe(3);
     for (const table of [
-      'post_content_variants',
       'post_media',
       'post_attachments',
       'post_sources',
@@ -181,6 +186,6 @@ describe('/p/:id statements, cold', () => {
       expect(counts.get(table)).toBeUndefined();
     }
     expect(counts.get('post_boost_ads')).toBe(2);
-    expect(total(counts)).toBe(27);
+    expect(total(counts)).toBe(33);
   });
 });

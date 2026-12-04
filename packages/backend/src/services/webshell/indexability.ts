@@ -9,7 +9,11 @@
 
 import type { PostRecord } from '../../db/posts/postRecord';
 import { type FeedSafetyPostShape, requiresContentWarning } from '../../mtn/feed/feedSafety';
-import { isAdultHashtag, isAdultText } from '../moderation/contentClassification/adultLexicon';
+import {
+  isAdultHandle,
+  isAdultHashtag,
+  isAdultText,
+} from '../moderation/contentClassification/adultLexicon';
 
 /** How many of a hashtag's or an account's newest posts say what it is about. */
 export const RECENT_POST_SAMPLE = 20;
@@ -160,13 +164,22 @@ export function isAdultAccountShare(adult: number, sampled: number): boolean {
   return adult >= ADULT_ACCOUNT_MIN_POSTS && isAdultHashtagShare(adult, sampled);
 }
 
-/** Whether an account says it is adult: its name, its bio or what it links. */
+/**
+ * Whether an account says it is adult: its name, its bio, what it links, or its
+ * handles. Each caller hands over the ones it holds — the sitemap builder has no
+ * display name for a remote account, only what its actor row stores.
+ */
 export function isAdultAccount(account: {
-  name?: string | null;
-  bio?: string | null;
-  links?: readonly (string | null | undefined)[] | null;
+  name?: Text;
+  bio?: Text;
+  links?: readonly Text[] | null;
+  /** `name` or `name@server`: the handle, and the actor's preferred username. */
+  handles?: readonly Text[];
 }): boolean {
-  return [account.name, account.bio, ...(account.links ?? [])].some(
-    (text) => Boolean(text) && isAdultText(text as string),
+  return (
+    [account.name, account.bio, ...(account.links ?? [])].some(
+      (text) => Boolean(text) && isAdultText(text as string),
+    ) ||
+    (account.handles ?? []).some((handle) => Boolean(handle) && isAdultHandle(handle as string))
   );
 }

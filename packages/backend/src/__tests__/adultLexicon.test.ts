@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  isAdultHandle,
   isAdultHashtag,
   isAdultText,
 } from '../services/moderation/contentClassification/adultLexicon';
@@ -51,5 +52,27 @@ describe('adult text', () => {
     'Big dick energy in the analysis class',
   ])('leaves %j alone', (text) => {
     expect(isAdultText(text)).toBe(false);
+  });
+});
+
+describe('adult handles', () => {
+  it.each([
+    'nsfwdrawings@bsky.social',
+    'my.onlyfans.page@bsky.social',
+    'kit@mastodon.porn',
+    '@big_boobs@example.social',
+  ])('%s is adult', (handle) => {
+    expect(isAdultHandle(handle)).toBe(true);
+  });
+
+  it.each([
+    'dick@example.social',
+    'sussexyouth@bsky.social',
+    'cocktails.bsky.social@bsky.social',
+    'foodporn.bsky.social@bsky.social',
+    'pussycatlover@example.social',
+    'cumbria_news@x.com',
+  ])('%s is not', (handle) => {
+    expect(isAdultHandle(handle)).toBe(false);
   });
 });

@@ -1,9 +1,10 @@
 /**
  * The latest posts a list frame shows: a hashtag's, one account's, or explore's.
  *
- * Only posts whose own page is indexed (`indexablePost`, then `isAdultRecord`)
- * are listed, so a list never carries the words of a sensitive or adult post, or
- * of an author who keeps search engines out. Like the sitemaps and the post cards, this reads nothing
+ * Only posts whose own page is indexed (`indexablePost`, then `isAdultRecord`
+ * and the author's `storedAccount`) are listed, so a list never carries the
+ * words of a sensitive or adult post or account, or of an author who keeps
+ * search engines out. Like the sitemaps and the post cards, this reads nothing
  * viewer-relative: the page is publicly cached.
  */
 import { and, eq, sql } from 'drizzle-orm';
@@ -14,10 +15,12 @@ import { CHRONO_DESC, loadPostRecords } from '../../db/posts/postRepository';
 import { logger } from '../../utils/logger';
 import { getOrLoadPostRecords } from '../posts/postDetailCache';
 import { postHydrationService } from '../posts/PostHydrationService';
+import type { PostRecord } from '../../db/posts/postRecord';
 import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
-import { isAdultRecord, isThinRecord } from './indexability';
+import { isAdultAccount, isAdultRecord, isThinRecord } from './indexability';
 import { type PrerenderListPost, prerenderListPost } from './prerender';
 import { drawPostRender } from './postRenderBudget';
+import { storedAccount } from './recentPostSample';
 import { indexablePost } from './seoSitemap';
 import { getShellCached, hasShellCached } from './webShellOgCache';
 
@@ -45,6 +48,21 @@ interface ListOptions {
   indexedOnly?: boolean;
 }
 
+/** The first {@link LIST_LIMIT} of these whose author is not an adult account. */
+async function byOtherThanAdults(records: PostRecord[]): Promise<PostRecord[]> {
+  const shown: PostRecord[] = [];
+  for (let start = 0; start < records.length && shown.length < LIST_LIMIT; start += LIST_LIMIT) {
+    const batch = records.slice(start, start + LIST_LIMIT);
+    const adult = await Promise.all(
+      batch.map(async (record) =>
+        record.oxyUserId ? (await storedAccount(String(record.oxyUserId))).adult : false,
+      ),
+    );
+    shown.push(...batch.filter((_record, index) => !adult[index]));
+  }
+  return shown.slice(0, LIST_LIMIT);
+}
+
 async function loadList(
   where: ReturnType<typeof sql>,
   { tag, indexedOnly }: ListOptions = {},
@@ -59,14 +77,14 @@ async function loadList(
   const ids = rows.map((row) => row.id);
   const records = await getOrLoadPostRecords(ids, (missing) => loadPostRecords(missing));
   const byId = new Map(records.map((record) => [String(record.id), record]));
-  const shown = ids
-    .flatMap((id) => {
+  const shown = await byOtherThanAdults(
+    ids.flatMap((id) => {
       const record = byId.get(id);
       return record && !isAdultRecord(record) && !(indexedOnly && isThinRecord(record))
         ? [record]
         : [];
-    })
-    .slice(0, LIST_LIMIT);
+    }),
+  );
   if (!shown.length) return EMPTY;
   const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
   const uses = new Map<string, number>();
@@ -77,7 +95,11 @@ async function loadList(
   }
   return {
     posts: hydrated.flatMap((post) => {
-      const item = post ? prerenderListPost(post) : null;
+      // The one thing the rows do not hold: the name the author goes by.
+      const item =
+        post && !isAdultAccount({ name: post.user.name?.displayName })
+          ? prerenderListPost(post)
+          : null;
       return item ? [item] : [];
     }),
     related: tag
@@ -99,7 +121,7 @@ async function cachedList(
   load: () => Promise<PostList>,
   options: { verifiedCrawler?: boolean },
 ): Promise<PostList> {
-  const cacheKey = `post-list:v2:${key}`;
+  const cacheKey = `post-list:v3:${key}`;
   if (!(await hasShellCached(cacheKey)) && !(await drawPostRender(Date.now(), options))) {
     return EMPTY;
   }

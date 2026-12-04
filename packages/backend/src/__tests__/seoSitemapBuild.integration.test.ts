@@ -460,7 +460,9 @@ describe('SEO sitemaps', () => {
     it('leaves out what is adult by its words, its tags or its newest posts', async () => {
       await seedActor('clean', { summary: 'Draws birds' });
       await seedActor('promo', { summary: 'My OnlyFans is open' });
-      await seedActor('mostly', {});
+      await seedActor('mostly', { summary: 'Draws at night' });
+      // Nothing but the handle says it.
+      await seedActor('nsfwdrawings', { summary: 'Draws' });
       const mixed = `${scope.name.replace(/[^a-z0-9]/g, '')}mixed`;
       const clean: string[] = [];
       for (let index = 0; index < 5; index += 1) {
@@ -470,6 +472,9 @@ describe('SEO sitemaps', () => {
         content: { variants: [{ source: 'author', text: 'an NSFW drawing' }] },
       });
       const promo = await seedRemotePost('promo');
+      const handled = await seedRemotePost('nsfwdrawings');
+      // A clean post of an account that is mostly adult.
+      const inherited = await seedRemotePost('mostly');
       // Three of the tag's eight newest posts, and all of this account's, are adult.
       for (let index = 0; index < 3; index += 1) {
         await seedRemotePost('mostly', { hashtags: [mixed], metadata: { isSensitive: true } });
@@ -479,12 +484,16 @@ describe('SEO sitemaps', () => {
 
       const remotePosts = await sitemapsOf('posts-01');
       expect(remotePosts).toContain(clean[0]);
-      expect(remotePosts).toContain(promo.id);
+      // An adult account's post is out too, whatever it says itself.
+      expect(remotePosts).not.toContain(promo.id);
       expect(remotePosts).not.toContain(said.id);
       const profiles = await sitemapsOf('profiles-01');
       expect(profiles).toContain(`/@${handleOf('clean')}<`);
       expect(profiles).not.toContain(handleOf('promo'));
       expect(profiles).not.toContain(handleOf('mostly'));
+      expect(profiles).not.toContain(handleOf('nsfwdrawings'));
+      expect(remotePosts).not.toContain(handled.id);
+      expect(remotePosts).not.toContain(inherited.id);
       const hashtags = await sitemapsOf('hashtags');
       expect(hashtags).not.toContain(mixed);
     });

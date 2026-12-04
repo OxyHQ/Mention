@@ -107,16 +107,19 @@ import {
 import { normalizeHashtag } from '../utils/textProcessing';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
 import {
-  isAdultAccount,
-  isAdultAccountShare,
   isAdultRecord,
   isFederatedPost,
   isThinRecord,
   isThinRemoteProfile,
 } from '../services/webshell/indexability';
-import { hashtagIsMostlyAdult, recentAccountPosts } from '../services/webshell/recentPostSample';
+import { hashtagIsMostlyAdult, storedAccount } from '../services/webshell/recentPostSample';
 import { isAdultHashtag } from '../services/moderation/contentClassification/adultLexicon';
-import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuthorPolicy';
+import {
+  type AuthorSeoPolicy,
+  authorSeoPolicy,
+  fetchProfile,
+  profileSaysAdult,
+} from '../services/webshell/postPageAuthorPolicy';
 import { webShellRateLimiter } from '../middleware/security';
 import { isCrawlerSignal } from '../utils/crawlerRequest';
 import { namedRoutePattern } from '../middleware/requestObservability';
@@ -277,18 +280,14 @@ async function finalImageUrl(url: string): Promise<string> {
  * pictures; `thin`, a remote account with no bio and hardly a post.
  */
 async function profileContent(profile: OxyProfileData): Promise<{ adult: boolean; thin: boolean }> {
-  const bio = profile.bio || profile.description;
-  const said = isAdultAccount({ name: profile.name?.displayName, bio, links: profile.links });
-  const id = profile.id;
-  if (said || !id) return { adult: said, thin: false };
-  const recent = await getShellCached(`account-posts:v1:${id}`, () => recentAccountPosts(id), {
-    rethrow: true,
-  });
+  const said = profileSaysAdult(profile);
+  if (said || !profile.id) return { adult: said, thin: false };
+  const stored = await storedAccount(profile.id);
   return {
-    adult: Boolean(recent && isAdultAccountShare(recent.adult, recent.sampled)),
-    thin: Boolean(
-      recent && isFederatedProfile(profile) && isThinRemoteProfile(bio, recent.sampled),
-    ),
+    adult: stored.adult,
+    thin:
+      isFederatedProfile(profile) &&
+      isThinRemoteProfile(profile.bio || profile.description, stored.posts),
   };
 }
 
@@ -399,7 +398,7 @@ async function profileFrame(
 type AuthoredRow = Pick<PostRecord, 'oxyUserId' | 'federation'>;
 
 /** Reads the {@link authorSeoPolicy} of a post's author. */
-type AuthorPolicyReader = (post: AuthoredRow) => Promise<MentionProfileSeoPolicy>;
+type AuthorPolicyReader = (post: AuthoredRow) => Promise<AuthorSeoPolicy>;
 
 /**
  * {@link authorSeoPolicy} for ONE request: an author it asks about twice — a
@@ -407,7 +406,7 @@ type AuthorPolicyReader = (post: AuthoredRow) => Promise<MentionProfileSeoPolicy
  * the request.
  */
 function requestAuthorPolicies(): AuthorPolicyReader {
-  const reads = new Map<string, Promise<MentionProfileSeoPolicy>>();
+  const reads = new Map<string, Promise<AuthorSeoPolicy>>();
   return (post) => {
     const oxyUserId = post.oxyUserId ? String(post.oxyUserId) : '';
     const federated = isFederatedPost(post);
@@ -459,11 +458,15 @@ function warmShell(): void {
  * a boost of a sensitive post would otherwise unfurl that post's text while carrying
  * no signal of its own.
  */
-function resolvePostOgSafety(post: PostRecord, original: PostRecord | null): PostOgSafety {
+function resolvePostOgSafety(
+  post: PostRecord,
+  original: PostRecord | null,
+  adultAuthor: boolean,
+): PostOgSafety {
   const rows = post.boostOf && original ? [post, original] : [post];
 
   const gated = rows.find(isAdultRecord);
-  if (!gated) return { requiresWarning: false };
+  if (!gated) return { requiresWarning: adultAuthor };
 
   const spoiler = gated.federation?.spoilerText;
   return {
@@ -1392,7 +1395,7 @@ function unavailablePostPage(path: string, description: string): OgData {
 
 /** Whether a public, published post's page may be shown, and indexed. */
 type PostPageVisibility =
-  | { visible: true; indexable: boolean }
+  | { visible: true; indexable: boolean; adultAuthor: boolean }
   | { visible: false; description: string };
 
 /**
@@ -1408,7 +1411,9 @@ async function postPageVisibility(
   // Independent reads run together; the original row is read once and handed on.
   const [author, original] = await Promise.all([policyFor(post), originalRead]);
   if (!author.visible) return { visible: false, description: SIGN_IN_FOR_POST };
-  if (!post.boostOf) return { visible: true, indexable: author.indexable };
+  if (!post.boostOf) {
+    return { visible: true, indexable: author.indexable, adultAuthor: author.adult };
+  }
 
   const originalPolicy =
     original && original.visibility === 'public' && original.status === 'published'
@@ -1417,7 +1422,11 @@ async function postPageVisibility(
   if (!originalPolicy?.visible) {
     return { visible: false, description: 'This post is unavailable on Mention.' };
   }
-  return { visible: true, indexable: author.indexable && originalPolicy.indexable };
+  return {
+    visible: true,
+    indexable: author.indexable && originalPolicy.indexable,
+    adultAuthor: author.adult || originalPolicy.adult,
+  };
 }
 
 /**
@@ -1555,7 +1564,7 @@ router.get(
       }
 
       const pageComments = startPageComments(String(post.id), selectedComments, verdict);
-      const safety = resolvePostOgSafety(post, await original);
+      const safety = resolvePostOgSafety(post, await original, verdict.adultAuthor);
       // Never serve a previously cached safe body after a sensitivity change.
       // A gated post is re-rendered from the current row on every request.
       const og = safety.requiresWarning
