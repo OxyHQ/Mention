@@ -509,7 +509,7 @@ export function mapProfileOg(
       ...(createdAt ? { dateCreated: createdAt } : {}),
       ...(data.updatedAt ? { dateModified: data.updatedAt } : {}),
       mainEntity: {
-        '@type': schemaOrgProfileType(data),
+        '@type': schemaOrgProfileType({ ...data, isFederated: isFederatedProfile(data) }),
         ...(data.id ? { identifier: data.id } : {}),
         name,
         alternateName: `@${username}`,
@@ -782,7 +782,12 @@ function authorJsonLd(
   image: string | undefined,
 ): Record<string, unknown> {
   return {
-    '@type': schemaOrgProfileType(user),
+    '@type': schemaOrgProfileType({
+      kind: user.kind,
+      verified: user.verified,
+      username: handle,
+      isFederated: user.isFederated,
+    }),
     name,
     alternateName: handle ? `@${handle}` : name,
     ...(handle

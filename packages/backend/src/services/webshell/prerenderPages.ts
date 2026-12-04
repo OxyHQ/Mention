@@ -1,6 +1,6 @@
 /**
- * The content of the plain first frames: home, a hashtag, and an account (a
- * channel, or a profile whose design the server does not reproduce). Pure: the
+ * The content of the plain first frames: home, explore, a hashtag, and an account
+ * (a channel, or a profile whose design the server does not reproduce). Pure: the
  * route hands each what it read.
  */
 import {
@@ -30,6 +30,21 @@ export function homeContent(page: {
     renderLinkList([{ href: '/explore', label: 'Explore posts and people' }], 'Start here') +
     renderLinkList(hashtagLinks(page.hashtags), 'Popular hashtags') +
     renderLinkList(APP_DOWNLOADS, 'Get the app')
+  );
+}
+
+/** Explore: the newest posts and the hashtags in use, as its frame and `<noscript>` say them. */
+export function exploreContent(page: {
+  title: string;
+  description: string;
+  posts: readonly PrerenderListPost[];
+  hashtags: readonly string[];
+}): string {
+  return (
+    `<h1 class="mp-title">${escapeHtml(page.title)}</h1>` +
+    `<p class="mp-lead">${escapeHtml(page.description)}</p>` +
+    renderPostList(page.posts, 'Recent posts') +
+    renderLinkList(hashtagLinks(page.hashtags), 'Trending hashtags')
   );
 }
 

@@ -90,17 +90,38 @@ const ORGANIZATION_KINDS: ReadonlySet<AccountKind> = new Set([
 ]);
 
 /**
+ * The brands Oxy runs, by handle: not every one is a verified project there
+ * (`@oxyos` is unverified, `@faircoin` an unverified organization).
+ */
+const BRAND_HANDLES: ReadonlySet<string> = new Set([
+  'oxy',
+  'mention',
+  'faircoin',
+  'oxyos',
+  'syra',
+  'peable',
+  'homiio',
+]);
+
+/**
  * The schema.org type of an account, as a profile page and a post's author name
  * it. The server's initial HTML and the app's head both read it.
  *
- * `Organization` is a brand. A `project` is one only when Oxy verified it as
- * such; otherwise it is somebody's own account, and a `Person` to a reader, as
- * is a personal account and a kind nobody stated.
+ * `Organization` is a brand ({@link BRAND_HANDLES}, or a `project` Oxy
+ * verified), or a local organization, bot, channel or community. An account
+ * from another server is a `Person` whatever kind Oxy holds for it: a bridge
+ * declares everyone it mirrors a bot. So is an unverified `project` (somebody's
+ * own account), a personal account and a kind nobody stated.
  */
 export function schemaOrgProfileType(account: {
   kind?: AccountKind;
   verified?: boolean;
+  /** The handle; a remote account's carries its domain (`user@host`). */
+  username?: string | null;
+  isFederated?: boolean;
 }): 'Person' | 'Organization' {
-  if (account.kind === 'project') return account.verified ? 'Organization' : 'Person';
+  if (account.kind === 'project' && account.verified) return 'Organization';
+  if (account.isFederated || account.username?.includes('@')) return 'Person';
+  if (account.username && BRAND_HANDLES.has(account.username.toLowerCase())) return 'Organization';
   return account.kind && ORGANIZATION_KINDS.has(account.kind) ? 'Organization' : 'Person';
 }

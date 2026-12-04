@@ -21,11 +21,24 @@ const ADULT_SHARE_LIMIT = 0.3;
  */
 const ADULT_ACCOUNT_MIN_POSTS = 3;
 
-/** A post as search eligibility reads it: its flags, its tags and its words. */
-export interface SearchPost extends FeedSafetyPostShape {
-  /** Every rendition's body and titles, and the media's alt text. */
-  texts: readonly (string | null | undefined)[];
+/** A remote post saying less than this, that nobody answered, is not worth listing. */
+const THIN_POST_WORDS = 40;
+/** A remote account with no bio needs this many posts to be worth listing. */
+const THIN_PROFILE_POSTS = 3;
+
+type Text = string | null | undefined;
+
+/** A post's words, by what they are. */
+export interface PostWords {
+  /** One body per rendition. */
+  bodies: Text[];
+  titles: Text[];
+  /** The media's alt text. */
+  alts: Text[];
 }
+
+/** A post as search eligibility reads it: its flags, its tags and its words. */
+export interface SearchPost extends FeedSafetyPostShape, PostWords {}
 
 /** A stored post as {@link SearchPost}. */
 export function searchPostOf(record: PostRecord): SearchPost {
@@ -35,12 +48,13 @@ export function searchPostOf(record: PostRecord): SearchPost {
     postClassification: record.postClassification,
     metadata: record.metadata,
     federation: record.federation,
-    texts: [
+    bodies: (content.variants ?? []).map((variant) => variant.text),
+    titles: [
       content.title,
       content.article?.title,
-      ...(content.variants ?? []).flatMap((variant) => [variant.text, variant.article?.title]),
-      ...(content.media ?? []).map((item) => item.alt),
+      ...(content.variants ?? []).map((variant) => variant.article?.title),
     ],
+    alts: (content.media ?? []).map((item) => item.alt),
   };
 }
 
@@ -56,13 +70,15 @@ export interface SearchPostRow {
 }
 
 /** {@link searchPostOf} from the columns of a row and the words read beside it. */
-export function searchPostOfRow(row: SearchPostRow, texts: readonly string[] = []): SearchPost {
+export function searchPostOfRow(row: SearchPostRow, words?: PostWords): SearchPost {
   return {
     hashtags: row.hashtags ?? [],
     postClassification: { sensitive: row.classificationSensitive },
     metadata: { isSensitive: row.metadataIsSensitive },
     federation: { sensitive: row.federationSensitive, spoilerText: row.federationSpoilerText },
-    texts: [row.contentTitle, row.contentArticleTitle, ...texts],
+    bodies: words?.bodies ?? [],
+    titles: [row.contentTitle, row.contentArticleTitle, ...(words?.titles ?? [])],
+    alts: words?.alts ?? [],
   };
 }
 
@@ -75,13 +91,63 @@ export function isAdultPost(post: SearchPost): boolean {
   return (
     requiresContentWarning(post) ||
     (post.hashtags ?? []).some(isAdultHashtag) ||
-    post.texts.some((text) => Boolean(text) && isAdultText(text as string))
+    [post.bodies, post.titles, post.alts].some((texts) =>
+      texts.some((text) => Boolean(text) && isAdultText(text as string)),
+    )
   );
 }
 
 /** {@link isAdultPost} of a stored post. */
 export function isAdultRecord(record: PostRecord): boolean {
   return isAdultPost(searchPostOf(record));
+}
+
+/** Scripts written without spaces: two characters read as about one word. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/gu;
+/** Links and mention placeholders say nothing a search could use. */
+const NOT_WORDS = /https?:\/\/\S+|\[mention:[^\]]*\]/g;
+
+function wordCount(text: Text): number {
+  if (!text) return 0;
+  const prose = text.replace(NOT_WORDS, ' ');
+  const unspaced = prose.match(UNSPACED)?.length ?? 0;
+  const spaced =
+    prose.replace(UNSPACED, ' ').match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’]*/gu)?.length ?? 0;
+  return spaced + Math.floor(unspaced / 2);
+}
+
+/**
+ * Whether a REMOTE post is too thin to be a search result: nobody replied, and
+ * neither its words (the longest rendition with its title) nor its media's alt
+ * text reach {@link THIN_POST_WORDS}. Mention's own posts are never thin.
+ */
+export function isThinRemotePost(post: SearchPost, replies: number): boolean {
+  if (replies > 0) return false;
+  const longest = (texts: readonly Text[]) => Math.max(0, ...texts.map(wordCount));
+  if (longest(post.bodies) + longest(post.titles) >= THIN_POST_WORDS) return false;
+  return post.alts.reduce((total, alt) => total + wordCount(alt), 0) < THIN_POST_WORDS;
+}
+
+/**
+ * Whether a post row is another server's: it carries an activity id or an actor
+ * URI — the boundary nodeinfo and the sitemaps count by (a local post's own
+ * content warning also lives on the federation columns).
+ */
+export function isFederatedPost(post: Pick<PostRecord, 'federation'>): boolean {
+  return Boolean(post.federation?.activityId || post.federation?.actorUri);
+}
+
+/** {@link isThinRemotePost} of a stored post; false for Mention's own. */
+export function isThinRecord(record: PostRecord): boolean {
+  return (
+    isFederatedPost(record) &&
+    isThinRemotePost(searchPostOf(record), record.stats?.commentsCount ?? 0)
+  );
+}
+
+/** Whether a REMOTE account's page says too little: no bio and hardly a post. */
+export function isThinRemoteProfile(bio: Text, posts: number): boolean {
+  return !bio?.trim() && posts < THIN_PROFILE_POSTS;
 }
 
 /** Whether `adult` of a hashtag's `sampled` newest posts keep it out. */

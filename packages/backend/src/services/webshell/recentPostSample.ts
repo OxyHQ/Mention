@@ -1,19 +1,20 @@
 /**
- * Whether a hashtag or an account is mostly adult lately: its newest posts, read
- * the way the sitemap walk samples them (`seoSitemap.ts`), flagged ones and all.
+ * What a hashtag or an account posted lately: its newest posts, read the way the
+ * sitemap walk samples them (`seoSitemap.ts`), flagged ones and all.
  */
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { CHRONO_DESC, loadPostRecords } from '../../db/posts/postRepository';
 import { posts } from '../../db/schema/posts';
-import {
-  RECENT_POST_SAMPLE,
-  isAdultAccountShare,
-  isAdultHashtagShare,
-  isAdultRecord,
-} from './indexability';
+import { RECENT_POST_SAMPLE, isAdultHashtagShare, isAdultRecord } from './indexability';
 
-async function recentPosts(where: SQL): Promise<{ adult: number; sampled: number }> {
+/** How many of the newest posts were read, and how many of those are adult. */
+export interface RecentPosts {
+  adult: number;
+  sampled: number;
+}
+
+async function recentPosts(where: SQL): Promise<RecentPosts> {
   const rows = await getDb()
     .select({ id: posts.id })
     .from(posts)
@@ -38,7 +39,6 @@ export async function hashtagIsMostlyAdult(tag: string): Promise<boolean> {
 }
 
 /** For an account's own posts. */
-export async function accountIsMostlyAdult(oxyUserId: string): Promise<boolean> {
-  const { adult, sampled } = await recentPosts(eq(posts.oxyUserId, oxyUserId));
-  return isAdultAccountShare(adult, sampled);
+export function recentAccountPosts(oxyUserId: string): Promise<RecentPosts> {
+  return recentPosts(eq(posts.oxyUserId, oxyUserId));
 }

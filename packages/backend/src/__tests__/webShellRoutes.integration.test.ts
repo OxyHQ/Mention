@@ -119,7 +119,7 @@ import { federatedActors, userSettings } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { PostVisibility } from '@mention/shared-types';
 import type { PostRecordInput } from '../db/posts/postRecord';
-import { clearPostScope, postScope, seedPost } from './helpers/postFixtures';
+import { SUBSTANTIAL_TEXT, clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
 const scope = postScope('web-shell');
 const AUTHOR = scope.user('author');
@@ -315,6 +315,8 @@ describe('webShell routes (integration)', () => {
     const explore = await request(app).get('/explore').set('Host', host);
     expect(explore.text).toContain(`rel="canonical" href="${config.web.origin}/explore"`);
     expect(explore.text).toContain('content="index,follow"');
+    expect(explore.text).toContain('<h1 class="mp-title">Explore Mention</h1>');
+    expect(explore.text).toContain('<noscript><h1 class="mp-title">Explore Mention</h1>');
   });
 
   it('serves explicit crawler policy with the canonical sitemap', async () => {
@@ -339,6 +341,9 @@ describe('webShell routes (integration)', () => {
     // Training crawlers are kept out; agents fetching on a person's request and
     // search engines have no group, so they read `*`.
     for (const agent of ['GPTBot', 'ClaudeBot', 'CCBot', 'Google-Extended', 'meta-externalagent']) {
+      expect(robotsGroup(res.text, agent)).toBe('Disallow: /\n');
+    }
+    for (const agent of ['Baiduspider', 'PetalBot', 'AwarioSmartBot', 'AwarioRssBot']) {
       expect(robotsGroup(res.text, agent)).toBe('Disallow: /\n');
     }
     for (const agent of [
@@ -1657,6 +1662,7 @@ describe('webShell post OG sensitivity gate', () => {
           activityId: `https://origin.example/activities/${scope.name}-1`,
           url: origin,
         },
+        content: { variants: [{ source: 'author', text: SUBSTANTIAL_TEXT, tag: 'en' }] },
         ...post,
       });
       mockHydrated(postId);
@@ -1677,6 +1683,14 @@ describe('webShell post OG sensitivity gate', () => {
       const self = `https://mention.earth/p/${postId}`;
       expect(res.text).toContain(`<link data-mention-seo="true" rel="canonical" href="${self}">`);
       expect(res.text).not.toContain(`rel="canonical" href="${origin}"`);
+    });
+
+    it('stays noindex when it is thin', async () => {
+      const { res } = await serveRemotePost({}, { content: { variants: [] } });
+
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
+      );
     });
 
     it.each([

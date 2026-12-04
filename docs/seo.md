@@ -38,13 +38,15 @@ JavaScript keeps the layer. Measured on a local production export through the
 real renderer (Lighthouse mobile, applied Slow 4G and 4x CPU): an image post's
 LCP 2.0–2.15 s and CLS 0.005, against FCP ~10.6 s and LCP ~14.5 s without it.
 
-Home, `/hashtag/<tag>`, `/c/<handle>` and every public profile root carry
-theirs too, and a post page lists up to 20 replies under the post:
+Home, `/explore`, `/hashtag/<tag>`, `/c/<handle>` and every public profile root
+carry theirs too, and a post page lists up to 20 replies under the post:
 
 - home: the `<h1>`, what Mention is, a link to `/explore`, the 12 hashtags the
   most accounts used in the last week (from the last sitemap build, never a
   request-time read) and the app download; the shell's `<noscript>` says the
   same;
+- explore: `<h1>Explore Mention</h1>`, the newest 20 indexed posts (replies left
+  out) and 20 hashtags in use, in the shell's `<noscript>` too;
 - hashtag: the tag, the latest 20 indexable posts and the hashtags they share;
 - channel and profile: name, bio, avatar (`alt` = the name), the latest 20
   posts, and for a remote account the link to its page on its own server;
@@ -54,7 +56,7 @@ A list holds only posts whose own page is indexed (`indexablePost`), is cached
 like the card, and a cold one takes a token from the post pages' render budget;
 refused or failing, the page goes out without it
 (`prerenderPostLists.ts`). A landing layer (`data-mention-prerender="landing"`:
-home and hashtag, whose app screens draw no `<h1>`) leaves as soon as the route
+home, explore and hashtag, whose app screens draw no `<h1>`) leaves as soon as the route
 is ready. A local profile whose design the server cannot reproduce, and a
 remote one, get the plain layer in the document's theme.
 
@@ -105,11 +107,13 @@ labelled "Image".
 
 A public profile's JSON-LD is a `ProfilePage` whose `mainEntity` is a `Person`
 or an `Organization` (`schemaOrgProfileType` in `@mention/shared-types/seo`,
-read by the server and the app). `Organization` is a brand: an `organization`
-account, or a `project` Oxy verified; an unverified `project` is somebody's own
-account, a `Person`. Channels, bots and communities are `Organization` too —
+read by the server and the app). `Organization` is a brand: a `project` Oxy
+verified, one of Oxy's brand handles (`BRAND_HANDLES`), or a local
+`organization` account; any other unverified `project` is somebody's own account,
+a `Person`. Local channels, bots and communities are `Organization` too —
 schema.org has no type for them, and Google reads a profile's entity only as one
-of the two. A
+of the two. An account from another server is a `Person` whatever kind Oxy holds:
+a bridge declares everyone it mirrors a bot. A
 post's author uses the same mapping. The entity carries name, `@handle`, bio,
 avatar, its URL, `sameAs` for its public links, followers as
 `interactionStatistic` and posts written and accounts followed as
@@ -227,8 +231,8 @@ web origin (never the origin server's page), and listed in the sitemaps. The
 server HTML links the original visibly. It is `noindex` and not listed only
 when:
 
-- the post is sensitive or adult ([below](#sensitive-and-adult-content)), is a
-  boost, or is not public and published;
+- the post is sensitive or adult ([below](#sensitive-and-adult-content)), is
+  [thin](#thin-remote-pages), is a boost, or is not public and published;
 - one of the account's actor rows keeps it out of search engines
   (`federatedSearchOptOutSql`): not `discoverable`, `indexable: false`, hidden
   from signed-out readers (Bluesky's `!no-unauthenticated`, which also makes
@@ -299,6 +303,19 @@ the page reads the name too.
 A change to these rules bumps `SITEMAP_POLICY` (`seoSitemap.ts`), which makes the
 next scheduled run rebuild every sitemap, remote ones included.
 
+## Thin remote pages
+
+Another server's page is `noindex,follow` and not listed when it says too little
+(`indexability.ts`); Mention's own pages never are.
+
+- **Post:** nobody replied, and neither its words (the longest rendition and its
+  title) nor its media's alt text reach 40 words. Links do not count; two
+  characters of a script written without spaces count as a word.
+- **Profile:** no bio and fewer than three stored posts.
+
+A hashtag's or an account's list still shows short posts, and a hashtag still
+counts them; `/explore` links only indexed pages.
+
 ## App routes, soft 404s and crawl budget
 
 Every apex path the web shell does not render itself is answered with the
@@ -324,7 +341,8 @@ other parameters kept.
 
 `robots.txt` is self-contained: the `*` group states the content signal
 (`search=yes,ai-train=no,use=reference`) and the unbounded paths, and the
-AI-training crawlers (`TRAINING_CRAWLERS`) are blocked. Agents that fetch a page
+AI-training crawlers, Baiduspider, PetalBot and Awario's bots
+(`BLOCKED_CRAWLERS`) are blocked. Agents that fetch a page
 because a person asked (ChatGPT-User, Claude-User, Perplexity-User and the
 like) and AI search crawlers (OAI-SearchBot, PerplexityBot, Claude-SearchBot)
 have no group, so they read `*`. Cloudflare's managed `robots.txt` is off: on,
@@ -340,7 +358,8 @@ names no file is a plain `404`.
 - `communities-*`: channels, `/c/<handle>`;
 - `posts-*`: indexable posts, Mention's own (`posts-00-*`, with their images,
   `image:image`) and remote ones (`posts-01-*`);
-- `hashtags-*`: `/hashtag/<tag>` carried by at least five indexable posts.
+- `hashtags-*`: `/hashtag/<tag>` carried by at least five posts of listable
+  accounts that are not adult.
 
 A page holds at most 40,000 URLs, below the protocol's 50,000. Rows are in id
 order and post ids are UUIDv7, so new posts land on later pages. A post's
