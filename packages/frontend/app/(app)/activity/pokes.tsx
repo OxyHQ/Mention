@@ -13,6 +13,7 @@ import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { Text } from '@oxy.so/bloom/typography';
 
 import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { Error as ErrorComponent } from '@/components/Error.bloom';
 import { SuggestedUsers } from '@/components/suggestions/LazySuggestedUsers';
 import { SEO } from '@/components/SEO';
@@ -24,7 +25,6 @@ import { toElement } from '@oxy.so/bloom-language/core';
 
 const useTextStyles = createTokenStyles((t) => ({
   sectionCount: { color: t.mutedForeground },
-  signedOut: { fontSize: 16, lineHeight: 24, textAlign: 'center', color: t.mutedForeground },
 }));
 
 const SENT_PREVIEW_COUNT = 3;
@@ -32,7 +32,7 @@ const SUGGESTED_PREVIEW_COUNT = 5;
 
 export default function PokesScreen() {
   const textStyles = useTextStyles();
-  const { user, isAuthenticated, canUsePrivateApi } = useAuth();
+  const { user, isAuthResolved, isPrivateApiPending, canUsePrivateApi } = useAuth();
   const queryClient = useQueryClient();
   const { t } = useTranslation();
   const locale = useBloomLocale();
@@ -191,11 +191,16 @@ export default function PokesScreen() {
   );
 
   const renderContent = () => {
-    if (!isAuthenticated) {
-      return (
-        <View className="flex-1 justify-center items-center px-5">
-          <Text style={textStyles.signedOut}>{t('state.no_session')}</Text>
-        </View>
+    if (!isAuthResolved || isPrivateApiPending) {
+      return <ListSkeleton />;
+    }
+
+    if (!canUsePrivateApi) {
+      return toElement(
+        SignInEmptyState({
+          illustration: 'activity',
+          label: t('pokes.signIn', { defaultValue: 'Sign in to see your pokes' }),
+        }),
       );
     }
 
@@ -325,7 +330,7 @@ export default function PokesScreen() {
         <ScreenScrollView
           contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}
           refreshControl={
-            isAuthenticated ? (
+            canUsePrivateApi ? (
               <RefreshControl
                 refreshing={refreshing}
                 onRefresh={handleRefresh}
