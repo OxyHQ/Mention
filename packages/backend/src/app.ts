@@ -371,7 +371,7 @@ export function createApp(deps: CreateAppDependencies): express.Express {
     res.type('text/plain').send('fedidb-verify=h5jrgk3yh6a5fttrucjovdmb6nynkbqbkruir8nh\n');
   });
   app.get('/.well-known/nodeinfo', (_req, res) => {
-    res.json(nodeinfoDiscovery(deps.federationDomain));
+    res.json(nodeinfoDiscovery(deps.frontendUrl ?? `https://${deps.federationDomain}`));
   });
   const serveNodeinfo =
     (version: NodeinfoVersion): RequestHandler =>

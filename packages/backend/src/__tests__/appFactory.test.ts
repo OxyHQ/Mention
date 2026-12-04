@@ -452,7 +452,8 @@ describe('createApp', () => {
     });
     expect(filters.body.untouched).toBe('yes');
 
-    await request(app)
+    // The canonical web origin, not the federation domain this process serves.
+    await request(createApp({ ...deps, frontendUrl: 'https://mention.org' }))
       .get('/.well-known/nodeinfo')
       .set('Host', 'api.mention.earth')
       .expect(200)
@@ -460,7 +461,7 @@ describe('createApp', () => {
         expect(body.links).toEqual(
           ['2.0', '2.1'].map((version) => ({
             rel: `http://nodeinfo.diaspora.software/ns/schema/${version}`,
-            href: `https://mention.earth/nodeinfo/${version}`,
+            href: `https://mention.org/nodeinfo/${version}`,
           })),
         );
       });
