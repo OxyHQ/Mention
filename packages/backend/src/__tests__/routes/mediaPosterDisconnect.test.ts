@@ -1,6 +1,6 @@
 import express from 'express';
 import http from 'node:http';
-import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
@@ -46,42 +46,26 @@ const REDIRECT = 'https://cdn.remote.example/video.mp4';
 const POSTER_PATH = `/media/poster?url=${encodeURIComponent(REMOTE)}`;
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
 
-type FakeVideoResponse = EventEmitter & {
-  statusCode: number;
-  headers: Record<string, string>;
-  destroyed: boolean;
-  resume: () => void;
-  destroy: () => void;
-  setTimeout: () => void;
-  /**
-   * Resolves once the route has started reading this body — the point from which
-   * a client disconnect is supposed to tear the upstream down.
-   *
-   * `readBoundedPrefix` arms the upstream idle timeout as its very first act, and
-   * the response is already connected to the shared attempt by that point.
-   */
-  readingStarted: Promise<void>;
-};
-
-function fakeVideoResponse(): FakeVideoResponse {
+function fakeVideoResponse() {
   let signalReadingStarted: () => void = () => undefined;
   const readingStarted = new Promise<void>((resolve) => {
     signalReadingStarted = resolve;
   });
 
-  const response = new EventEmitter() as FakeVideoResponse;
-  response.statusCode = 200;
-  response.headers = { 'content-type': 'video/mp4' };
-  response.destroyed = false;
-  response.resume = vi.fn();
-  response.setTimeout = vi.fn(() => signalReadingStarted());
-  response.destroy = vi.fn(() => {
-    if (response.destroyed) return;
-    response.destroyed = true;
-    queueMicrotask(() => response.emit('error', new Error('upstream aborted')));
+  const response = Object.assign(new PassThrough(), {
+    statusCode: 200,
+    headers: { 'content-type': 'video/mp4' },
+    setTimeout: vi.fn(() => signalReadingStarted()),
+    readingStarted,
   });
-  response.readingStarted = readingStarted;
+  vi.spyOn(response, 'destroy');
   return response;
+}
+
+async function readPosterInput(prefix: AsyncIterable<Buffer>): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of prefix) chunks.push(chunk);
+  return Buffer.concat(chunks);
 }
 
 describe('GET /media/poster — client disconnect cleanup', () => {
@@ -89,7 +73,10 @@ describe('GET /media/poster — client disconnect cleanup', () => {
 
   beforeEach(() => {
     safeFetch.mockReset();
-    extractPosterFrame.mockReset();
+    extractPosterFrame.mockReset().mockImplementation(async (input: AsyncIterable<Buffer>) => {
+      await readPosterInput(input);
+      return { ok: true, jpeg: JPEG };
+    });
     rateLimitHit.mockClear();
   });
 
@@ -152,8 +139,6 @@ describe('GET /media/poster — client disconnect cleanup', () => {
       response: upstreamResponses[opened++],
       finalUrl: REDIRECT,
     }));
-    extractPosterFrame.mockResolvedValue({ ok: true, jpeg: JPEG });
-
     const { server } = await listen();
     const viewers = Array.from({ length: burstSize }, () =>
       request(server).get(POSTER_PATH).then(),
@@ -161,8 +146,7 @@ describe('GET /media/poster — client disconnect cleanup', () => {
     await upstreamResponses[0].readingStarted;
     await vi.waitFor(() => expect(rateLimitHit).toHaveBeenCalledTimes(viewers.length));
     for (const response of upstreamResponses.slice(0, opened)) {
-      response.emit('data', Buffer.from('video bytes'));
-      response.emit('end');
+      response.end(Buffer.from('video bytes'));
     }
 
     for (const response of await Promise.all(viewers)) {
@@ -179,8 +163,7 @@ describe('GET /media/poster — client disconnect cleanup', () => {
     safeFetch.mockResolvedValueOnce({ response: fresh, finalUrl: REDIRECT });
     const later = request(server).get(POSTER_PATH).then();
     await fresh.readingStarted;
-    fresh.emit('data', Buffer.from('new video bytes'));
-    fresh.emit('end');
+    fresh.end(Buffer.from('new video bytes'));
     expect((await later).status).toBe(200);
     expect(safeFetch).toHaveBeenCalledTimes(2);
   });
@@ -192,8 +175,6 @@ describe('GET /media/poster — client disconnect cleanup', () => {
       capturedSignal = options.signal;
       return { response: upstreamResponse, finalUrl: REMOTE };
     });
-    extractPosterFrame.mockResolvedValue({ ok: true, jpeg: JPEG });
-
     const { port, server } = await listen();
     const first = openPoster(port);
     await upstreamResponse.readingStarted;
@@ -205,10 +186,46 @@ describe('GET /media/poster — client disconnect cleanup', () => {
 
     expect(capturedSignal?.aborted).toBe(false);
     expect(upstreamResponse.destroy).not.toHaveBeenCalled();
-    upstreamResponse.emit('data', Buffer.from('video bytes'));
-    upstreamResponse.emit('end');
+    upstreamResponse.end(Buffer.from('video bytes'));
     expect((await second).status).toBe(200);
     expect(safeFetch).toHaveBeenCalledTimes(1);
     expect(extractPosterFrame).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the decoder exactly the bounded prefix and closes the remaining upstream body', async () => {
+    const upstreamResponse = fakeVideoResponse();
+    safeFetch.mockResolvedValue({ response: upstreamResponse, finalUrl: REMOTE });
+    const prefixLimit = 24 * 1024 * 1024;
+    let input: Buffer | undefined;
+    extractPosterFrame.mockImplementation(async (prefix: AsyncIterable<Buffer>) => {
+      input = await readPosterInput(prefix);
+      return { ok: true, jpeg: JPEG };
+    });
+
+    const { server } = await listen();
+    const result = request(server).get(POSTER_PATH).then();
+    await upstreamResponse.readingStarted;
+    upstreamResponse.write(Buffer.from('head'));
+    upstreamResponse.write(Buffer.alloc(prefixLimit, 7));
+
+    expect((await result).status).toBe(200);
+    expect(input?.length).toBe(prefixLimit);
+    expect(input?.subarray(0, 5)).toEqual(Buffer.from([104, 101, 97, 100, 7]));
+    expect(input?.at(-1)).toBe(7);
+    expect(upstreamResponse.destroyed).toBe(true);
+  });
+
+  it('returns poster unavailable when the upstream closes during the prefix write', async () => {
+    const upstreamResponse = fakeVideoResponse();
+    safeFetch.mockResolvedValue({ response: upstreamResponse, finalUrl: REMOTE });
+
+    const { server } = await listen();
+    const result = request(server).get(POSTER_PATH).then();
+    await upstreamResponse.readingStarted;
+    upstreamResponse.write(Buffer.from('first chunk'));
+    await vi.waitFor(() => expect(extractPosterFrame).toHaveBeenCalledTimes(1));
+    upstreamResponse.destroy(new Error('upstream failed'));
+
+    expect((await result).status).toBe(404);
   });
 });
