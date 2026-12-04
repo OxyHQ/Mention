@@ -52,14 +52,6 @@ func itemAuthor(_ user: PostUser) -> ItemAuthor {
   )
 }
 
-/// A run of the body: plain (`kind` empty), an address opened outside the app (`url`), a route of
-/// the app (`route`: a mention, a tag, a cashtag) or the "Read more" that opens the post (`more`).
-struct ItemRun: Equatable {
-  let text: String
-  var kind: String = ""
-  var href: String = ""
-}
-
 /// A link's preview card (Bloom's `LinkPreviewCard`).
 struct ItemLink: Equatable {
   let url: String
@@ -99,7 +91,7 @@ struct ItemQuote: Equatable {
   let user: PostUser
   let author: ItemAuthor
   /// The quoted body as runs, cut where the feed cuts it.
-  let runs: [ItemRun]
+  let runs: [LinkRun]
   let time: String
   var media: [ItemMedia] = []
   /// When it was posted, which `time` is read from.
@@ -172,89 +164,20 @@ func itemSummaryParts(_ p: HydratedPostSummary) -> ItemParts {
   )
 }
 
-/// The age as Mention's clock writes it (`formatTimeAgo`, short; Bluesky's `dateDiff`): now under 5
-/// seconds, then 12s, 5m, 2h, 20d (under 30 days), 3mo (months of 30 days, under 12), then the date
-/// as `toLocaleDateString()` writes it (6/11/2025). Each value rounds down.
-func itemAge(_ iso: String, now: Date) -> String {
-  guard let date = Date.parse(iso8601: iso) else { return "now" }
-  let seconds = Int(now.timeIntervalSince(date))
-  if seconds < 5 { return "now" }
-  if seconds < 60 { return "\(seconds)s" }
-  if seconds < 3600 { return "\(seconds / 60)m" }
-  if seconds < 86400 { return "\(seconds / 3600)h" }
-  if seconds < 2592000 { return "\(seconds / 86400)d" }
-  let months = seconds / 2592000
-  if months < 12 { return "\(months)mo" }
-  return date.formatted(DateFormat.dateTime.year().month(.defaultDigits).day())
-}
-
 /// Mention's body cut (`PostContentText`'s default): the first 280 characters.
 let itemBodyLimit = 280
 
-/// A character a handle runs on (`@name`, `@name@host.social`), a tag's, or a cashtag's.
-func itemRunsOn(_ c: Character, _ sigil: Character) -> Bool {
-  if c.isLetter || c.isNumber || c == "_" { return true }
-  if sigil == "@" { return c == "." || c == "-" || c == "@" }
-  return false
-}
-
-/// The body's runs as `LinkifiedText` segments it: addresses (`url`, opened outside), mentions,
-/// tags and cashtags (`route`, the app's paths), the rest plain.
-func itemLinkify(_ text: String) -> [ItemRun] {
-  var out: [ItemRun] = []
-  var plain = ""
-  let chars = text.characters
-  let n = chars.count
-  var i = 0
-  while i < n {
-    let c = chars[i]
-    let starts = i == 0 || chars[i - 1].isWhitespace || chars[i - 1] == "("
-    if starts && (c == "@" || c == "#" || c == "$") {
-      var j = i + 1
-      var word = ""
-      while j < n && itemRunsOn(chars[j], c) {
-        word = word + chars[j]
-        j = j + 1
-      }
-      while word.count > 0 && itemTrailing(word.characters.last ?? "") { word = word.dropLast() }
-      let lettered = (word.characters.first ?? "").isLetter
-      if word.count > 0 && (c != "$" || lettered) {
-        if !plain.isEmpty { out.append(ItemRun(text: plain)) }
-        plain = ""
-        let href = c == "@" ? "/@\(word)" : (c == "#" ? "/hashtag/\(word)" : "/search/$\(word)")
-        out.append(ItemRun(text: "\(c)\(word)", kind: "route", href: href))
-        i = i + 1 + word.characters.count
-        continue
-      }
-    }
-    // An address, anywhere (`textEntities`' url has no boundary): the link as trimmed, opened as
-    // `toOpenableUrl` makes it; the punctuation after it stays the sentence's.
-    if let run = itemURLRunAt(chars, i) {
-      let url = itemTrimURL(run)
-      if !url.isEmpty {
-        if !plain.isEmpty { out.append(ItemRun(text: plain)) }
-        plain = ""
-        out.append(ItemRun(text: url, kind: "url", href: itemOpenable(url)))
-        plain = run.dropFirst(url.characters.count)
-      } else {
-        plain = plain + run
-      }
-      i = i + run.characters.count
-      continue
-    }
-    plain = plain + c
-    i = i + 1
+/// The body cut where the feed cuts it (MentionCore's `linkifyRuns(post:)` and `linkRunsCut`, as
+/// PostContentText cuts it), with "Read more" when cut (`full`: the whole body, as Post detail
+/// draws it).
+func itemBodyRuns(_ text: String, full: Bool, more: String) -> [LinkRun] {
+  let runs = linkifyRuns(text, post: true)
+  if full { return runs }
+  if let cut = linkRunsCut(runs, limit: itemBodyLimit) {
+    var out = cut
+    out.append(LinkRun(text: " \(more)", kind: "more"))
+    return out
   }
-  if !plain.isEmpty { out.append(ItemRun(text: plain)) }
-  return out
-}
-
-/// The body cut where the feed cuts it, as runs, with "Read more" when cut (`full`: the whole
-/// body, as Post detail draws it).
-func itemBodyRuns(_ text: String, full: Bool, more: String) -> [ItemRun] {
-  if full || text.characters.count <= itemBodyLimit { return itemLinkify(text) }
-  var runs = itemLinkify(text.prefix(itemBodyLimit) + "…")
-  runs.append(ItemRun(text: " \(more)", kind: "more"))
   return runs
 }
 
@@ -440,7 +363,7 @@ struct ItemData: Equatable {
   var title: String = ""
   /// The address the title opens (`content.linkUrl`, a link post's), none: the title is plain.
   var titleLink: String? = none
-  var runs: [ItemRun] = []
+  var runs: [LinkRun] = []
   var media: [ItemMedia] = []
   /// The link cards (`itemLinkCards`), one cell each.
   var links: [ItemLink] = []
@@ -641,7 +564,7 @@ func itemData(
     id: shown.id,
     user: shown.user,
     author: itemAuthor(shown.user),
-    time: itemAge(shown.metadata.createdAt, now: now),
+    time: timeAgo(shown.metadata.createdAt, now: now),
   )
   row.runs = runs
   row.title = shown.content.title ?? ""
@@ -714,7 +637,7 @@ func itemData(
       user: quoted.user,
       author: itemAuthor(quoted.user),
       runs: itemBodyRuns(quoted.content.text ?? "", full: false, more: more),
-      time: itemAge(quoted.metadata.createdAt, now: now),
+      time: timeAgo(quoted.metadata.createdAt, now: now),
       media: itemMedia(quoted.attachments.media ?? quoted.content.media ?? []),
       createdAt: quoted.metadata.createdAt,
       title: quoted.content.title ?? "",
@@ -768,9 +691,9 @@ public func postItemRow(_ post: HydratedPost, now: Date? = none) -> PostItemRow 
 
 /// The row still says the ages it would say at `now` (an age moves on while the row is kept).
 func itemFresh(_ row: ItemData, now: Date) -> Bool {
-  if row.time != itemAge(row.createdAt, now: now) { return false }
+  if row.time != timeAgo(row.createdAt, now: now) { return false }
   guard let quote = row.quote else { return true }
-  return quote.time == itemAge(quote.createdAt, now: now)
+  return quote.time == timeAgo(quote.createdAt, now: now)
 }
 
 /// The compact count the action bar writes ("1.5K"): Mention's `formatCompactNumber`.

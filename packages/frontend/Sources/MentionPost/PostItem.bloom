@@ -11,6 +11,7 @@
 // Geometry is PostItem's: 12 around, a 36 avatar, the text at 60, and the blocks under the text
 // (media, quote, actions) at 64, PostItem's `AVATAR_OFFSET` gutter.
 
+import MentionCore
 import MentionTypes
 
 /// The repost line's height, and how far its glyph hangs into the avatar's column.
@@ -333,8 +334,8 @@ struct PostTitle: View, Equatable {
 
 /// The body, as runs: links, mentions and tags in the primary ink, each opening its own place.
 struct PostBody: View, Equatable {
-  let runs: [ItemRun]
-  let onRun: (ItemRun) -> Void
+  let runs: [LinkRun]
+  let onRun: (LinkRun) -> Void
   /// Post detail's focal post (PostContentText's `detail`): 17/22.
   var large: Bool = false
   /// The post's place in its author's thread: after the runs, a no-break space and the chip
@@ -352,8 +353,8 @@ struct PostBody: View, Equatable {
       p in
       runs +
         [
-          ItemRun(text: "\u{00A0}"),
-          ItemRun(text: itemThreadChip(p), kind: "position", href: itemThreadLabel(p, label)),
+          LinkRun(text: "\u{00A0}"),
+          LinkRun(text: itemThreadChip(p), kind: "position", href: itemThreadLabel(p, label)),
         ]
     } ??
       runs
@@ -1579,7 +1580,7 @@ public struct PostItem: View, Equatable {
     _ socialLabel: String?,
     _ chip: LaneSummary?,
     _ closed: Bool,
-    _ shownRuns: [ItemRun],
+    _ shownRuns: [LinkRun],
   ) -> View {
     HStack(alignment: .top, spacing: .none) {
       VStack(alignment: .leading, spacing: .xs) {
@@ -1796,7 +1797,7 @@ public struct PostItem: View, Equatable {
         record: detail,
       )
     // The reader's translation, in place of the post's own body.
-    let translated: [ItemRun]? = isTranslated ? translation.map {
+    let translated: [LinkRun]? = isTranslated ? translation.map {
       t in
       itemBodyRuns(
         t,

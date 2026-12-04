@@ -19,20 +19,6 @@ struct ItemLinkPlan: Equatable {
   var sources: [String] = []
 }
 
-/// The punctuation a link or a handle does not end on (`trimUrlTrailingPunctuation`).
-func itemTrailing(_ c: Character) -> Bool {
-  c == "." ||
-    c == "," ||
-    c == "!" ||
-    c == "?" ||
-    c == ":" ||
-    c == ";" ||
-    c == ")" ||
-    c == "'" ||
-    c == "\"" ||
-    c == "-"
-}
-
 /// The address that starts at `i` (`textEntities`' url: `https?://` or a bare `www.`, then every
 /// character up to a space), untrimmed; none when none starts there. Anywhere in a word, as the
 /// pattern has no boundary; case as written (`HTTP://` and `WWW.` are not addresses).
