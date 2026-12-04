@@ -67,6 +67,7 @@ import {
   hasShellCached,
   postOgCacheKey,
 } from '../services/webshell/webShellOgCache';
+import { loadJobPageOg } from '../services/webshell/jobPage';
 import { PostRenderBudgetSpentError, drawPostRender } from '../services/webshell/postRenderBudget';
 import type { PrerenderListPost } from '../services/webshell/prerender';
 import {
@@ -1603,6 +1604,43 @@ router.get(
       );
     } catch (error) {
       logger.warn('[webShell] Post page resolution failed', {
+        path: req.path,
+        ...describeShellFailure(error),
+      });
+      res.setHeader('Retry-After', '60');
+      await serveShell(
+        res,
+        noindexPage(
+          `${config.web.origin}${req.path}`,
+          'Mention is temporarily unavailable',
+          'Please try again shortly.',
+        ),
+        503,
+      );
+    }
+  },
+);
+
+// Job: `/jobs/<slug or id>`. The page carries the job's `JobPosting`
+// (`services/webshell/jobPage.ts`); every other `/jobs/…` path is the app's own.
+router.get(
+  namedRoutePattern(/^\/jobs\/([^/]+)\/?$/, '/jobs/:idOrSlug'),
+  webShellRateLimiter,
+  async (req: Request, res: Response, next) => {
+    if (!isApexHost(req)) {
+      next();
+      return;
+    }
+    warmShell();
+    try {
+      const og = await loadJobPageOg(req.params[0]);
+      if (!og) {
+        next();
+        return;
+      }
+      await serveShell(res, og);
+    } catch (error) {
+      logger.warn('[webShell] Job page resolution failed', {
         path: req.path,
         ...describeShellFailure(error),
       });
