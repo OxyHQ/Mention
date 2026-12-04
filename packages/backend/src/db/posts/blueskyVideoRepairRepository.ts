@@ -1,5 +1,6 @@
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, type SQL } from 'drizzle-orm';
 import { invalidate as invalidatePostDetailCache } from '../../services/posts/postDetailCache';
+import { eligibleBlueskyVideoHolders } from '../federation/mediaCacheRepository';
 import { findGoneFederatedMedia } from '../federation/mediaDeletionRepository';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
 import { federatedActors } from '../schema/federation';
@@ -24,53 +25,27 @@ function repairTargetQuery(
   db: DatabaseOrTransaction,
   remoteUrl: string,
   actorDid: string,
-  expected?: BlueskyVideoRepairTarget,
+  target?: SQL,
 ) {
-  return db
-    .select({
-      postId: posts.id,
-      ownerOxyUserId: federatedActors.oxyUserId,
-      activityId: posts.federationActivityId,
-    })
-    .from(postMedia)
-    .innerJoin(posts, eq(posts.id, postMedia.postId))
-    .innerJoin(
-      federatedActors,
-      and(
-        eq(federatedActors.uri, posts.federationActorUri),
-        eq(federatedActors.oxyUserId, posts.oxyUserId),
-      ),
-    )
-    .where(
-      and(
-        eq(postMedia.mediaId, remoteUrl),
-        eq(postMedia.type, 'video'),
-        isNull(postMedia.cachedFromFederation),
-        isNull(postMedia.withheld),
-        eq(posts.federationActorUri, actorDid),
-        eq(posts.status, 'published'),
-        eq(posts.visibility, 'public'),
-        sql`starts_with(${posts.federationActivityId}, ${`at://${actorDid}/app.bsky.feed.post/`})`,
-        eq(federatedActors.protocol, 'atproto'),
-        eq(federatedActors.suspended, false),
-        eq(federatedActors.requiresSignIn, false),
-        expected &&
-          and(
-            eq(posts.id, expected.postId),
-            eq(posts.federationActivityId, expected.activityId),
-            eq(federatedActors.oxyUserId, expected.ownerOxyUserId),
-          ),
-      ),
-    )
-    .limit(1);
+  return eligibleBlueskyVideoHolders(
+    db,
+    remoteUrl,
+    and(eq(posts.federationActorUri, actorDid), target),
+  ).limit(1);
 }
 
 /** Find a holder of an exact PDS blob reference through the `post_media.media_id` index. */
 export async function findBlueskyVideoRepairTarget(
   remoteUrl: string,
   actorDid: string,
+  postId?: string,
 ): Promise<BlueskyVideoRepairTarget | null> {
-  const [row] = await repairTargetQuery(getDb(), remoteUrl, actorDid);
+  const [row] = await repairTargetQuery(
+    getDb(),
+    remoteUrl,
+    actorDid,
+    postId !== undefined ? eq(posts.id, postId) : undefined,
+  );
   return row?.ownerOxyUserId && row.activityId
     ? { postId: row.postId, ownerOxyUserId: row.ownerOxyUserId, activityId: row.activityId }
     : null;
@@ -87,9 +62,16 @@ export async function replaceBlueskyVideoWithDurableFile(
   const { oxyFileId, contentType, sizeBytes } = file;
   const replaced = await getDb().transaction(async (tx) => {
     await lockPostContent(tx, postId);
-    const [eligible] = await repairTargetQuery(tx, remoteUrl, actorDid, target).for('update', {
-      of: [posts, postMedia, federatedActors],
-    });
+    const [eligible] = await repairTargetQuery(
+      tx,
+      remoteUrl,
+      actorDid,
+      and(
+        eq(posts.id, postId),
+        eq(posts.federationActivityId, target.activityId),
+        eq(federatedActors.oxyUserId, target.ownerOxyUserId),
+      ),
+    ).for('update', { of: [posts, postMedia, federatedActors] });
     if (!eligible) return false;
 
     const post = await loadPostRecord(postId, tx);

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PostVisibility } from '@mention/shared-types';
 
 const deps = vi.hoisted(() => ({
   claim: vi.fn(),
@@ -9,6 +10,9 @@ const deps = vi.hoisted(() => ({
   replace: vi.fn(),
   discard: vi.fn(),
   enrich: vi.fn(),
+  cacheRow: vi.fn(),
+  acquire: vi.fn(),
+  release: vi.fn(),
 }));
 
 vi.mock('../../config', async (importOriginal) => {
@@ -18,7 +22,9 @@ vi.mock('../../config', async (importOriginal) => {
 vi.mock('../../connectors/shared/blockedMediaHost', () => ({ isBlockedMediaOrigin: deps.blocked }));
 vi.mock('../../db/federation/mediaCacheRepository', () => ({
   claimCachedBlueskyVideo: deps.claim,
+  lookupMediaCacheRow: deps.cacheRow,
 }));
+vi.mock('../../utils/redisLock', () => ({ createRedisLock: () => ({ tryAcquire: deps.acquire }) }));
 vi.mock('../../db/federation/mediaDeletionRepository', () => ({
   enqueueFederatedMediaDeletions: deps.discard,
 }));
@@ -37,7 +43,11 @@ vi.mock('../../services/media/mediaCache/oxyMediaStore', () => ({
   cachedMediaCdnUrl: (fileId: string) => `https://cloud.oxy.test/${fileId}`,
 }));
 
-import { runBlueskyVideoRepairOnce } from '../../connectors/atproto/blueskyVideoRepair';
+import {
+  repairBlueskyVideoOnView,
+  runBlueskyVideoRepairOnce,
+} from '../../connectors/atproto/blueskyVideoRepair';
+import { MEDIA_CACHE_MAX_VIDEO_BYTES } from '../../services/media/mediaCache/constants';
 
 const did = 'did:plc:abcdefghijklmnopqrstuvwx';
 const remoteUrl =
@@ -48,6 +58,13 @@ const target = {
   activityId: `at://${did}/app.bsky.feed.post/video`,
 };
 const media = { oxyFileId: 'durable-file', contentType: 'video/mp4', sizeBytes: 500 };
+const legacyPost = {
+  id: target.postId,
+  status: 'published',
+  visibility: PostVisibility.PUBLIC,
+  federation: { activityId: target.activityId, actorUri: did },
+  content: { media: [{ id: remoteUrl, type: 'video' }] },
+} satisfies Parameters<typeof repairBlueskyVideoOnView>[0];
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -57,13 +74,15 @@ beforeEach(() => {
   deps.persist.mockResolvedValue({ ok: true, media });
   deps.replace.mockResolvedValue(true);
   deps.enrich.mockResolvedValue(true);
+  deps.cacheRow.mockResolvedValue(undefined);
+  deps.acquire.mockResolvedValue({ status: 'acquired', release: deps.release });
 });
 
 describe('Bluesky durable video repair', () => {
   it('copies the exact existing Oxy asset to the authoritative owner before updating the post', async () => {
     await runBlueskyVideoRepairOnce();
 
-    expect(deps.findTarget).toHaveBeenCalledWith(remoteUrl, did);
+    expect(deps.findTarget).toHaveBeenCalledWith(remoteUrl, did, undefined);
     expect(deps.persist).toHaveBeenCalledWith(
       'https://cloud.oxy.test/temporary-file',
       target.ownerOxyUserId,
@@ -73,7 +92,7 @@ describe('Bluesky durable video repair', () => {
         actorUri: did,
         mediaType: 'video',
       },
-      { allowedContentTypePrefixes: ['video/mp4'], maxBytes: 16 * 1024 * 1024 },
+      { allowedContentTypePrefixes: ['video/mp4'], maxBytes: MEDIA_CACHE_MAX_VIDEO_BYTES },
     );
     expect(deps.replace).toHaveBeenCalledWith(target, remoteUrl, did, media);
     expect(deps.enrich).toHaveBeenCalledWith(target.postId);
@@ -104,5 +123,50 @@ describe('Bluesky durable video repair', () => {
     await runBlueskyVideoRepairOnce();
     expect(deps.discard).toHaveBeenCalledWith([media.oxyFileId]);
     expect(deps.enrich).not.toHaveBeenCalled();
+  });
+
+  it('synchronizes a requested legacy video from its verified PDS when there is no cache copy', async () => {
+    expect(repairBlueskyVideoOnView(legacyPost)).toBeUndefined();
+    expect(deps.persist).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => expect(deps.enrich).toHaveBeenCalledWith(target.postId));
+    expect(deps.findTarget).toHaveBeenCalledWith(remoteUrl, did, target.postId);
+    expect(deps.persist).toHaveBeenCalledExactlyOnceWith(
+      remoteUrl,
+      target.ownerOxyUserId,
+      expect.objectContaining({ activityId: target.activityId }),
+      expect.objectContaining({ maxBytes: MEDIA_CACHE_MAX_VIDEO_BYTES }),
+    );
+    expect(deps.replace).toHaveBeenCalledWith(target, remoteUrl, did, media);
+  });
+
+  it('retries the verified PDS when an Oxy cache copy cannot be retrieved', async () => {
+    deps.persist.mockResolvedValueOnce({ ok: false, reason: 'upstream-error', status: 503 });
+    await runBlueskyVideoRepairOnce();
+
+    expect(deps.persist.mock.calls.map(([url]) => url)).toEqual([
+      'https://cloud.oxy.test/temporary-file',
+      remoteUrl,
+    ]);
+    expect(deps.replace).toHaveBeenCalledWith(target, remoteUrl, did, media);
+  });
+
+  it('does not re-import a cached copy Oxy has stopped serving', async () => {
+    deps.persist.mockResolvedValueOnce({ ok: false, reason: 'upstream-error', status: 404 });
+    await runBlueskyVideoRepairOnce();
+    expect(deps.persist).toHaveBeenCalledOnce();
+    expect(deps.replace).not.toHaveBeenCalled();
+  });
+
+  it('spends nothing on a private view or when a public view cannot claim the copy budget', async () => {
+    repairBlueskyVideoOnView({ ...legacyPost, visibility: PostVisibility.PRIVATE });
+    expect(deps.acquire).not.toHaveBeenCalled();
+
+    deps.acquire.mockResolvedValueOnce({ status: 'acquired', release: deps.release });
+    deps.acquire.mockResolvedValueOnce({ status: 'held' });
+    repairBlueskyVideoOnView(legacyPost);
+    await vi.waitFor(() => expect(deps.release).toHaveBeenCalledOnce());
+    expect(deps.cacheRow).not.toHaveBeenCalled();
+    expect(deps.persist).not.toHaveBeenCalled();
   });
 });
