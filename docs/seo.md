@@ -43,8 +43,8 @@ carry theirs too, and a post page lists up to 20 replies under the post:
 
 - home: the `<h1>`, what Mention is, a link to `/explore`, the 12 hashtags the
   most accounts used in the last week (from the last sitemap build, never a
-  request-time read) and the app download; the shell's `<noscript>` says the
-  same;
+  request-time read); the shell's `<noscript>` says the same. No app download:
+  the mobile apps are in no store yet;
 - explore: `<h1>Explore Mention</h1>`, the newest 20 indexed posts (replies left
   out) and 20 hashtags in use, in the shell's `<noscript>` too;
 - hashtag: the tag, the latest 20 indexable posts and the hashtags they share;
@@ -158,7 +158,7 @@ not in the sitemap; the original is the URL to index.
 ## Site identity and hashtags
 
 The homepage carries `Organization` (name, logo), `WebSite` (name,
-`alternateName`) and a free `MobileApplication` JSON-LD — what Google reads for the site name and logo beside
+`alternateName`) and a free `WebApplication` JSON-LD — what Google reads for the site name and logo beside
 every result. It is defined once, `siteStructuredData` in
 `@mention/shared-types/seo`, because the server's homepage and the app's head
 both emit it. A deployment's `branding.logoUrl` replaces the default logo.

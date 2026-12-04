@@ -168,7 +168,7 @@ export const SEO: React.FC<SEOProps> = ({
   const pageDescription =
     description ||
     t('seo.defaultDescription', {
-      defaultValue: `${finalSiteName} is a social network for iOS, Android and the web.`,
+      defaultValue: `${finalSiteName} is a social network on the web, with mobile apps coming soon.`,
       siteName: finalSiteName,
     });
 
