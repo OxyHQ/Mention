@@ -6,6 +6,7 @@ import {
   MEDIA_VARIANT_VIDEO_THUMB,
   MEDIA_VARIANT_VIDEO_POSTER,
   MEDIA_VARIANT_BANNER,
+  publicAssetId,
 } from '@mention/shared-types';
 import { config } from '../config';
 import { oxyCdnUrlClient } from './oxyCdnUrlClient';
@@ -191,19 +192,8 @@ function buildProxyUrl(path: string, ref: string, variant?: string): string {
   return variant ? `${base}&variant=${encodeURIComponent(variant)}` : base;
 }
 
-/** Recognize the SDK's public original URL and recover its opaque file id. */
-function publicCloudFileId(url: URL): string | undefined {
-  if (url.host !== getCloudHost() || url.pathname.indexOf('/', 1) !== -1) return undefined;
-  try {
-    const fileId = decodeURIComponent(url.pathname.slice(1));
-    // The round trip covers the origin, escaping, and absence of query/fragment.
-    // Signed, variant and storage-key URLs keep their existing resolution.
-    return fileId.trim() && oxyCdnUrlClient.assets.publicUrl(fileId) === url.href
-      ? fileId
-      : undefined;
-  } catch {
-    return undefined;
-  }
+function oxyPublicUrl(fileId: string): string {
+  return oxyCdnUrlClient.assets.publicUrl(fileId);
 }
 
 /** Resolve a reference, with the file id available to callers that choose typed variants. */
@@ -232,7 +222,7 @@ function resolveMediaSource(
         // Already served from one of our origins; nothing to rewrite.
         return { url: ref };
       }
-      fileId = publicCloudFileId(parsed);
+      if (parsed.host === getCloudHost()) fileId = publicAssetId(parsed, oxyPublicUrl);
     }
 
     if (!fileId) {
@@ -255,7 +245,7 @@ function resolveMediaSource(
     // upgrade to a large variant instead of reusing the thumb or pulling the raw
     // original. `url` stays the no-variant original (also the playable source for
     // videos, where these image variants are simply ignored by the player).
-    const url = oxyCdnUrlClient.assets.publicUrl(fileId);
+    const url = oxyPublicUrl(fileId);
     const thumbUrl = oxyCdnUrlClient.assets.publicUrl(fileId, MEDIA_VARIANT_THUMB);
     const fullUrl = oxyCdnUrlClient.assets.publicUrl(fileId, MEDIA_VARIANT_FULL);
     resolved = { url, thumbUrl, posterUrl: thumbUrl, fullUrl };

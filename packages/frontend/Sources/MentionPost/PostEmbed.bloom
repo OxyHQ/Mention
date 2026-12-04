@@ -8,6 +8,7 @@
 // are the caller's (`embedPlayer`). Without one, the play button opens the address, never nothing.
 
 import MentionCore
+import { proxyExternalUrl } from "@/utils/mediaUrls"
 
 /// What an address plays as (`EmbedPlayerParams`).
 public struct ItemEmbed: Equatable {
@@ -346,11 +347,6 @@ func itemEmbedHeight(_ kind: String) -> Double {
   }
 }
 
-/// `proxyExternalUrl`: a remote picture through Mention's media proxy.
-func itemProxied(_ address: String) -> String {
-  "\(mentionAPIBase)/media/proxy?url=\(percentEncoded(address))"
-}
-
 /// The player's frame before it plays (`ExternalEmbedPoster`): the thumbnail under a black scrim at
 /// 30%, and a 64 play button of black at 60%, its glyph 32 in white. Each layer is sized to the frame
 /// (`ratio` wide over tall, else `height` tall): a stack does not stretch one to its own height.
@@ -398,7 +394,7 @@ struct PostEmbedCard: View, Equatable {
     let host = (URL.parse(link.url)?.host ?? link.url).droppingPrefix("www.")
     VStack(alignment: .leading, spacing: .none) {
       if embed.isGif {
-        Image(itemProxied(embed.player))
+        Image(proxyExternalUrl(embed.player))
         .contentFit(.contain)
         .frame(width: .full)
         .aspectRatio(16.0 / 9.0)

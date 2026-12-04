@@ -100,6 +100,7 @@ vi.mock('../../services/media/mediaCache/negativeCache', () => ({
 }));
 
 import mediaRoutes from '../../routes/media';
+import { MEDIA_CACHE_MAX_VIDEO_BYTES } from '../../services/media/mediaCache/constants';
 import { logger } from '../../utils/logger';
 
 const app = express();
@@ -302,6 +303,7 @@ describe('GET /media/proxy — upstream status mapping', () => {
   });
 
   it('maps an upstream 404 to our 404 and negative-caches it', async () => {
+    mediaCacheEnabled.value = true;
     safeFetch.mockResolvedValue({
       response: fakeResponse(404),
       finalUrl: REMOTE,
@@ -311,6 +313,7 @@ describe('GET /media/proxy — upstream status mapping', () => {
 
     expect(res.status).toBe(404);
     expect(markNegativelyCached).toHaveBeenCalledWith(REMOTE, 'client-error');
+    expect(cacheStore.recordAccessAndMaybeEnqueue).not.toHaveBeenCalled();
   });
 
   it('maps an upstream 410 (gone) to our 404', async () => {
@@ -822,6 +825,28 @@ describe('GET /media/proxy — cached byte ranges', () => {
       }),
     );
     expect(cacheStore.recordAccessAndMaybeEnqueue).toHaveBeenCalledWith(REMOTE);
+  });
+
+  it('streams a small range without scheduling a copy of an over-limit video', async () => {
+    const contentRange = `bytes 2-5/${MEDIA_CACHE_MAX_VIDEO_BYTES + 1}`;
+    safeFetch.mockResolvedValue({
+      response: streamingResponse(
+        206,
+        { 'content-type': 'video/mp4', 'content-range': contentRange, 'content-length': '4' },
+        Buffer.from('2345'),
+      ),
+      finalUrl: REMOTE,
+    });
+
+    const response = await request(app)
+      .get('/media/proxy')
+      .query({ url: REMOTE })
+      .set('Range', 'bytes=2-5');
+
+    expect(response.status).toBe(206);
+    expect(response.headers['content-range']).toBe(contentRange);
+    expect(response.body).toEqual(Buffer.from('2345'));
+    expect(cacheStore.recordAccessAndMaybeEnqueue).not.toHaveBeenCalled();
   });
 
   it('falls through to the origin if the cache lookup fails', async () => {
