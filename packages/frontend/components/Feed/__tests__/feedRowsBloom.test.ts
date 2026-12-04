@@ -696,3 +696,53 @@ describe('random feeds', () => {
     }
   });
 });
+
+describe('keys named like an object member', () => {
+  // A `[String: V]` table once read through to JS's object prototype on TS, so an id such as
+  // "constructor" found a value in an empty table. Every table the model keeps is read here.
+  const ids = ['constructor', 'toString', '__proto__', 'hasOwnProperty'];
+
+  it('anchors cards, labels evidence and nests replies by those ids as TS does', () => {
+    const rows = build({
+      slices: ids.map((id) => slice(id)),
+      interstitials: [slot('suggestedUsers', 'toString')],
+      socialContexts: [
+        { type: 'likedBy', postId: 'constructor', actors: [{ id: 'liker' } as PostUser], total: 1 },
+      ],
+    });
+    expect(layout(rows)).toEqual([
+      'constructor',
+      'toString',
+      'card:suggestedUsers',
+      '__proto__',
+      'hasOwnProperty',
+    ]);
+    expect(rows.filter((row) => row.kind === 'post' && row.row.socialContext)).toHaveLength(0);
+    const flat = build({
+      items: ids.map((id) => post(id)),
+      socialContexts: [
+        { type: 'likedBy', postId: 'toString', actors: [{ id: 'liker' } as PostUser], total: 1 },
+      ],
+    }).map(asPost);
+    expect(flat.map((row) => Boolean(row.socialContext))).toEqual([false, true, false, false]);
+    const replies = both({
+      items: [
+        {
+          ...post('constructor'),
+          parentPostId: 'focus',
+          engagement: { replies: 0 },
+        } as HydratedPost,
+        {
+          ...post('toString'),
+          parentPostId: 'valueOf',
+          engagement: { replies: 0 },
+        } as HydratedPost,
+      ],
+      type: 'replies',
+      blockedSet: NO_BLOCKS,
+      threaded: true,
+      threadPostId: 'focus',
+    }).map(asPost);
+    expect(replies.map((row) => row.nestingDepth)).toEqual([0, 0]);
+  });
+});

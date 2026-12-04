@@ -86,11 +86,6 @@ public struct FeedRowsInput {
   public var now: Double = 0.0
 }
 
-/// A table's key for a post id or a slice key. A `[String: V]` reads through to JS's object
-/// prototype on TS (`"constructor"` is found in an empty one), so every key carries a mark no
-/// prototype member starts with.
-func feedTableKey(_ key: String) -> String { "#\(key)" }
-
 /// A post's key in the feed: its id.
 public func feedItemKey(_ post: HydratedPost) -> String { post.id }
 
@@ -159,19 +154,19 @@ func feedSpliceInterstitials(_ rows: [FeedPostRow], _ slots: [FeedInterstitialSl
   if all.isEmpty || rows.isEmpty { return rows.map { FeedRow.post(row: $0) } }
   var byAnchor: [String: [FeedInterstitialSlot]] = [:]
   for slot in all {
-    let anchor = feedTableKey(slot.afterSliceKey)
+    let anchor = slot.afterSliceKey
     byAnchor[anchor] = (byAnchor[anchor] ?? []) + [slot]
   }
   var lastRow: [String: Int] = [:]
   for (i, row) in rows.enumerated() {
-    let anchor = feedTableKey(row.sliceKey)
+    let anchor = row.sliceKey
     if byAnchor[anchor] != none { lastRow[anchor] = i }
   }
   var out: [FeedRow] = []
   var ordinal = 0
   for (i, row) in rows.enumerated() {
     out.append(FeedRow.post(row: row))
-    let anchor = feedTableKey(row.sliceKey)
+    let anchor = row.sliceKey
     if lastRow[anchor] != i { continue }
     for slot in byAnchor[anchor] ?? [] {
       out.append(FeedRow.interstitial(slot: slot, ordinal: ordinal))
@@ -259,7 +254,7 @@ func feedReplyTree(_ replies: [HydratedPost], _ postId: String) -> FeedReplyTree
   for (i, reply) in replies.enumerated() {
     let parent = reply.parentPostId ?? ""
     if parent != postId && present.contains(parent) {
-      let key = feedTableKey(parent)
+      let key = parent
       children[key] = (children[key] ?? []) + [i]
     } else {
       roots.append(i)
@@ -278,7 +273,7 @@ func feedFlattenReply(
   _ continuing: [Int],
 ) -> [FeedPostRow] {
   let item = replies[index]
-  let kids = tree.children[feedTableKey(feedItemKey(item))] ?? []
+  let kids = tree.children[feedItemKey(item)] ?? []
   let truncated = depth >= FEED_MAX_THREAD_NESTING_DEPTH && !kids.isEmpty
   let replyCount = Int(item.engagement.replies ?? 0.0)
   var rows: [FeedPostRow] = [
@@ -388,14 +383,14 @@ func feedFlatRows(_ input: FeedRowsInput) -> [FeedPostRow] {
   var evidence: [String: FeedPostSliceSocialContext] = [:]
   for context in input.socialContexts ?? [] {
     if context.actors.contains(where: { blocked.contains($0.id) }) { continue }
-    evidence[feedTableKey(context.postId)] = context
+    evidence[context.postId] = context
   }
   return feedFreshFirst(drawn, input).map {
     item in
     FeedPostRow(
       item: item,
       sliceKey: feedItemKey(item),
-      socialContext: evidence[feedTableKey(feedDisplayedPostId(item))],
+      socialContext: evidence[feedDisplayedPostId(item)],
     )
   }
 }
