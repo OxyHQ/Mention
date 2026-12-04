@@ -74,4 +74,10 @@ describe('videoPosterUrl', () => {
       videoPosterUrl(`${OXY_CLOUD_URL}/variants/video/original.mp4`, oxyServices as never),
     ).toBeUndefined();
   });
+
+  it('ignores malformed video URLs and proxy entries for non-HTTP sources', () => {
+    expect(videoPosterUrl('https://')).toBeUndefined();
+    const nonHttp = `${API}/media/proxy?url=${encodeURIComponent('data:video/mp4;base64,AA')}`;
+    expect(videoPosterUrl(nonHttp)).toBeUndefined();
+  });
 });

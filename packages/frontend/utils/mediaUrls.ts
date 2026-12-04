@@ -7,7 +7,7 @@
  */
 
 import { OXY_CLOUD_URL, type OxyServices } from '@oxy.so/core';
-import { publicAssetId } from '@mention/shared-types';
+import { publicAssetId } from '@mention/shared-types/media';
 import { API_URL, CLARITY_API_URL, OXY_BASE_URL } from '@/config';
 
 // Backend media proxy: streams remote media with CORS + cache + HTTP Range, and
