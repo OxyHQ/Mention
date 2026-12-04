@@ -104,10 +104,13 @@ async function askOxyIfAuthorPublic(oxyUserId: string): Promise<boolean> {
  * The two reads are independent, so they run together rather than one
  * round-trip after the other.
  */
-export async function authorSeoPolicy(oxyUserId: string): Promise<MentionProfileSeoPolicy> {
+export async function authorSeoPolicy(
+  oxyUserId: string,
+  options: { federated?: boolean } = {},
+): Promise<MentionProfileSeoPolicy> {
   if (!oxyUserId) return { visible: false, indexable: false };
   const [onMention, onOxy] = await Promise.all([
-    mentionProfileSeoPolicy(oxyUserId),
+    mentionProfileSeoPolicy(oxyUserId, options),
     isOxyAuthorPublic(oxyUserId),
   ]);
   return { visible: onMention.visible && onOxy, indexable: onMention.indexable && onOxy };

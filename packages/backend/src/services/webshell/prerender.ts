@@ -48,6 +48,8 @@ export interface PrerenderPost {
   media: { url: string; alt?: string; width?: number; height?: number; video?: boolean }[];
   createdAt?: string;
   counts: { likes?: number; reposts?: number; quotes?: number; saves?: number };
+  /** A remote account's post: its page on the origin server, linked visibly. */
+  originUrl?: string;
 }
 
 const AVATAR_VARIANT = 'w96';
@@ -63,7 +65,7 @@ export function avatarUrl(avatar: unknown, variant = AVATAR_VARIANT): string | u
 }
 
 /** The first frame's data for a post, from the hydrated post the card is built from. */
-export function prerenderPost(post: HydratedPost): PrerenderPost {
+export function prerenderPost(post: HydratedPost, originUrl?: string): PrerenderPost {
   const user = post.user;
   const handle = getNormalizedUserHandle(user);
   // The post's own words and media only. A boost is never prerendered, so an
@@ -105,6 +107,7 @@ export function prerenderPost(post: HydratedPost): PrerenderPost {
       ];
     }),
     createdAt: post.metadata?.createdAt,
+    ...(originUrl ? { originUrl } : {}),
     counts: {
       likes: count(engagement?.likes),
       reposts: count(engagement?.reposts),
@@ -168,6 +171,13 @@ function avatarHtml(src: string | undefined, size: number): string {
     : `<span class="mp-avatar" style="width:${size}px;height:${size}px"></span>`;
 }
 
+/** The link to a remote post or profile on its own server. */
+export function originLink(originUrl: string | undefined): string {
+  if (!originUrl || !URL.canParse(originUrl)) return '';
+  const { hostname } = new URL(originUrl);
+  return ` · <a href="${escapeHtml(originUrl)}" rel="noopener" target="_blank">View on ${escapeHtml(hostname)}</a>`;
+}
+
 /** The post's first frame. */
 export function renderPrerenderPost(page: PrerenderPost, postPath: string): string {
   const { author } = page;
@@ -205,7 +215,7 @@ export function renderPrerenderPost(page: PrerenderPost, postPath: string): stri
     (media ? `<div class="mp-gallery">${media}</div>` : '') +
     // The app's like/reply/repost row: its space, so nothing below moves.
     `<div class="mp-actions" aria-hidden="true"></div>` +
-    `<p class="mp-meta"><a href="${escapeHtml(postPath)}">${time || 'Post'}</a></p>` +
+    `<p class="mp-meta"><a href="${escapeHtml(postPath)}">${time || 'Post'}</a>${originLink(page.originUrl)}</p>` +
     (counts ? `<p class="mp-counts">${counts}</p>` : '') +
     `</article></main></div>`
   );

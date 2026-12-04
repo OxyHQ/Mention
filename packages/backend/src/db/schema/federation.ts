@@ -208,8 +208,8 @@ export const federatedActors = pgTable(
      * protocol that has no such flag (atproto, Instagram).
      *
      * Stored as said, never as decided: `federatedSearchOptOutSql` in
-     * `actorRepository.ts` is where it is read, and where an ActivityPub actor's
-     * NULL counts as "not indexable" (Mastodon's own rule for a remote account).
+     * `actorRepository.ts` is where it is read, and where what a NULL means is
+     * decided.
      */
     indexable: boolean(),
     /**

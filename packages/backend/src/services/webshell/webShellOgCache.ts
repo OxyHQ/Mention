@@ -90,7 +90,7 @@ export async function hasShellCached(cacheKey: string): Promise<boolean> {
  * edge purge that evicts it. Bump the version when the card's shape changes.
  */
 export function postOgCacheKey(postId: string): string {
-  return `post:semantic-v3:${postId}`;
+  return `post:semantic-v4:${postId}`;
 }
 
 /**

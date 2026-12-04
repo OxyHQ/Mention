@@ -50,6 +50,7 @@ import {
   injectHeadHtml,
   isFederatedProfile,
   lcpPreloadHtml,
+  mapExploreOg,
   mapHashtagOg,
   mapHomepageOg,
   mapPostOg,
@@ -108,13 +109,17 @@ import {
   inlineScriptHashes,
 } from '../services/webshell/webShellDocument';
 import {
+  SITEMAP_KINDS,
   SitemapNotReadyError,
+  type SitemapKind,
   hashtagHasListablePosts,
   mentionProfileSeoPolicy,
   type MentionProfileSeoPolicy,
   sitemapIndex,
   sitemapShard,
+  staticSitemap,
 } from '../services/webshell/seoSitemap';
+import { LLMS_TXT } from '../services/webshell/llmsTxt';
 
 /** Backend origin that serves the canonical ActivityPub actor. */
 const API_ORIGIN = config.web.apiOrigin;
@@ -280,8 +285,20 @@ async function profileFrame(
   }
 }
 
-/** Reads an author's {@link authorSeoPolicy}. */
-type AuthorPolicyReader = (oxyUserId: string) => Promise<MentionProfileSeoPolicy>;
+/**
+ * Whether a post row is another server's: it carries an activity id or an actor
+ * URI — the boundary nodeinfo and the sitemaps count by (a local post's own
+ * content warning also lives on the federation columns).
+ */
+function isFederatedPost(post: Pick<PostRecord, 'federation'>): boolean {
+  return Boolean(post.federation?.activityId || post.federation?.actorUri);
+}
+
+/** The author of one post row, as {@link authorSeoPolicy} asks about them. */
+type AuthoredRow = Pick<PostRecord, 'oxyUserId' | 'federation'>;
+
+/** Reads the {@link authorSeoPolicy} of a post's author. */
+type AuthorPolicyReader = (post: AuthoredRow) => Promise<MentionProfileSeoPolicy>;
 
 /**
  * {@link authorSeoPolicy} for ONE request: an author it asks about twice — a
@@ -290,11 +307,14 @@ type AuthorPolicyReader = (oxyUserId: string) => Promise<MentionProfileSeoPolicy
  */
 function requestAuthorPolicies(): AuthorPolicyReader {
   const reads = new Map<string, Promise<MentionProfileSeoPolicy>>();
-  return (oxyUserId) => {
-    let read = reads.get(oxyUserId);
+  return (post) => {
+    const oxyUserId = post.oxyUserId ? String(post.oxyUserId) : '';
+    const federated = isFederatedPost(post);
+    const key = `${federated}:${oxyUserId}`;
+    let read = reads.get(key);
     if (!read) {
-      read = authorSeoPolicy(oxyUserId);
-      reads.set(oxyUserId, read);
+      read = authorSeoPolicy(oxyUserId, { federated });
+      reads.set(key, read);
     }
     return read;
   };
@@ -309,17 +329,14 @@ function withoutIndexing(og: OgData): OgData {
 }
 
 /**
- * A federated post's page: `noindex,follow`, with `rel=canonical` naming the
- * post's page on its origin when the origin gave one (`federation.url`, the
- * note's HTML `url`). `og:url` stays on Mention so a shared link opens here.
- * Without an origin page the canonical stays this page: a canonical must name
- * an HTML page that exists.
+ * A federated post's page on its origin server — the note's HTML `url`, else its
+ * id — which the page links visibly. Nothing for a local post.
  */
-function federatedCopy(og: OgData, originUrl: string | undefined): OgData {
-  const unindexed = withoutIndexing(og);
-  return originUrl && /^https:\/\/[^/\s]+\/\S*$/i.test(originUrl)
-    ? { ...unindexed, canonical: originUrl }
-    : unindexed;
+function originPageUrl(post: PostRecord): string | undefined {
+  if (!isFederatedPost(post)) return undefined;
+  return [post.federation?.url, post.federation?.activityId].find(
+    (url): url is string => typeof url === 'string' && /^https:\/\/[^/\s]+\/\S*$/i.test(url),
+  );
 }
 
 /**
@@ -380,7 +397,7 @@ async function fetchPostOg(post: PostRecord, safety: PostOgSafety): Promise<OgDa
     // the booster's name, which the frame would misattribute).
     return safety.requiresWarning || post.boostOf
       ? og
-      : { ...og, prerender: prerenderPost(hydrated) };
+      : { ...og, prerender: prerenderPost(hydrated, originPageUrl(post)) };
   } catch (error) {
     logger.debug('[webShell] Post OG fetch failed', error);
     throw error;
@@ -429,11 +446,8 @@ async function selectComments(
     );
     if (!rows.length) return [];
 
-    const authorIds = [...new Set(rows.map((row) => String(row.oxyUserId)))];
-    const policies = new Map(
-      await Promise.all(authorIds.map(async (id) => [id, await policyFor(id)] as const)),
-    );
-    return rows.filter((row) => policies.get(String(row.oxyUserId))?.indexable);
+    const policies = await Promise.all(rows.map((row) => policyFor(row)));
+    return rows.filter((_row, index) => policies[index]?.indexable);
   } catch (error) {
     reportCommentsFailure(postId, error);
     return [];
@@ -495,16 +509,15 @@ async function withComments(
  * - {@link hydrateComments} starts once every decision allowed the page and it
  *   is indexable, beside the card.
  *
- * Only for a page that can carry replies: a local post, not a boost (its page is
- * `noindex`), not behind a content warning (`noindex` too), whose row counts
- * replies. The answer is used only when the card asks for replies, exactly as
+ * Only for a page that can carry replies: not a boost (its page is `noindex`),
+ * not behind a content warning (`noindex` too), whose row counts replies. The answer is used only when the card asks for replies, exactly as
  * before, and dropped otherwise. Never rejects (both halves are fail-open).
  */
 function startCommentSelection(
   post: PostRecord,
   policyFor: AuthorPolicyReader,
 ): Promise<CommentRow[]> | undefined {
-  if (post.boostOf || post.federation?.activityId || post.federation?.actorUri) return undefined;
+  if (post.boostOf) return undefined;
   const replies = post.stats?.commentsCount;
   if (typeof replies !== 'number' || replies <= 0) return undefined;
   if (requiresContentWarning(post)) return undefined;
@@ -567,9 +580,9 @@ function describeShellFailure(error: unknown): Record<string, unknown> {
 const ENTITY_PREVIEW_CACHE = 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600';
 
 /**
- * The homepage is the app's front door, so it caches like the shell the Worker
- * serves for every other SPA path (`no-cache`): revalidated on every load. It
- * names the hashed JS of ONE release, and the entity-preview policy let a browser
+ * The homepage is the app's front door (and explore a page of the app like it),
+ * so it caches like the shell the Worker serves for every other SPA path
+ * (`no-cache`): revalidated on every load. It names the hashed JS of ONE release, and the entity-preview policy let a browser
  * keep booting the previous release for up to an hour after a deploy — which the
  * post-deploy apex smoke (`.github/scripts/smoke-frontend.sh`) exists to refuse.
  */
@@ -667,43 +680,54 @@ router.use((req, res, next) => {
   res.redirect(301, clean);
 });
 
-// The single exported shell is also used by /explore and unknown paths. Keep
-// homepage canonical/indexing metadata here, never in that shared fallback.
-router.get('/', async (req, res, next) => {
+/**
+ * A page that exists whatever the database holds — home and explore, the static
+ * sitemap's two. Their canonical and indexing metadata live here, never in the
+ * shell every unknown path is answered with.
+ */
+function serveStaticPage(path: '/' | '/explore', og: () => OgData): void {
+  router.get(path, async (req, res, next) => {
+    if (!isApexHost(req)) {
+      next();
+      return;
+    }
+    // Unlike an entity preview, these must not cache an empty app as a success.
+    // getShell still returns a stale usable shell when a refresh fails.
+    if (!(await getShell())) {
+      res.status(502).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+      res.type('text/plain').send('Application temporarily unavailable');
+      return;
+    }
+    await serveShell(res, og(), 200, undefined, HOMEPAGE_CACHE);
+  });
+}
+
+serveStaticPage('/', mapHomepageOg);
+serveStaticPage('/explore', mapExploreOg);
+
+router.get('/llms.txt', (req, res, next) => {
   if (!isApexHost(req)) {
     next();
     return;
   }
-  // Unlike an entity preview, home must not cache an empty app as a success.
-  // getShell still returns a stale usable shell when a refresh fails.
-  if (!(await getShell())) {
-    res.status(502).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
-    res.type('text/plain').send('Application temporarily unavailable');
-    return;
-  }
-  await serveShell(res, mapHomepageOg(), 200, undefined, HOMEPAGE_CACHE);
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=14400');
+  res.send(LLMS_TXT);
 });
 
 /**
- * The crawl rules. Every `Disallow` is an UNBOUNDED or signed-in URL space that
- * holds nothing to index: search results (one URL per query), a post's lists of
- * reposts, quotes, boosts and corrections, a profile's follower and following
- * lists (each a crawl into thousands of federated profiles), and the signed-in
- * tools. Each of these is already `noindex` (`appRoutePolicy`, the profile
- * route); this stops crawlers spending their budget fetching them.
+ * The crawl rules. Every `Disallow` in the `*` group is an UNBOUNDED or
+ * signed-in URL space that holds nothing to index: search results (one URL per
+ * query), a post's lists of reposts, quotes, boosts and corrections, a profile's
+ * follower and following lists (each a crawl into thousands of federated
+ * profiles), and the signed-in tools. Each of these is already `noindex`
+ * (`appRoutePolicy`, the profile route); this stops crawlers spending their
+ * budget fetching them. No search engine, and no agent that fetches a page
+ * because a person asked (docs/seo.md), has a group of its own.
  *
- * Deliberately NOT disallowed: federated profiles (`/@*@*`), which are indexed
- * unless their origin opted out, and federated posts, which are `noindex`: a
- * crawler that may not fetch a page cannot see its `noindex` and keeps it
- * indexed without content. No search engine has a group of its own; every one
- * reads `*` (docs/seo.md). The SEO tools (`SEO_TOOL_AGENTS`) index nothing for
- * anyone, so their group drops `/@*@*`.
- *
- * No `Content-Signal` line here: Cloudflare's managed robots.txt (on for
- * mention.earth and mention.org) prepends the account's own signal
- * (`search=yes,ai-train=no,use=reference`) with its AI-training block, and a
- * second copy was a duplicate directive. The AI-training `Disallow`s below stay
- * as the fallback for a deployment not behind that zone setting.
+ * The file is self-contained: it states the content signal and blocks the
+ * AI-training crawlers itself, so Cloudflare's managed robots.txt is off (on, it
+ * prepends a second `User-agent: *` group).
  */
 const UNBOUNDED_PATHS = [
   '/search',
@@ -724,55 +748,62 @@ const UNBOUNDED_PATHS = [
   '/insights',
 ] as const;
 
+/** Search and reference use are welcome; training on what people posted is not. */
+const CONTENT_SIGNAL = 'search=yes,ai-train=no,use=reference';
+
+/** Crawlers that collect training data. Agents fetching on a person's request are not these. */
+const TRAINING_CRAWLERS = [
+  'Amazonbot',
+  'Applebot-Extended',
+  'Bytespider',
+  'CCBot',
+  'ClaudeBot',
+  'Google-Extended',
+  'GPTBot',
+  'meta-externalagent',
+  'Google-CloudVertexBot',
+  'Diffbot',
+  'omgili',
+  'anthropic-ai',
+  'Claude-Web',
+  'cohere-ai',
+  'MistralAI-Training',
+  'GoogleOther',
+  'KimiBot',
+  'Cotoyogi',
+  'ICC-Crawler',
+  'atlassian-bot',
+  'QualifiedBot',
+  'FishBot',
+  'BorderxBot',
+  'NavuBot',
+  'SemrushBot-SWA',
+  'WARDBot',
+  'magpie-crawler',
+  'CitibotSiteCrawler',
+] as const;
+
 const disallow = (paths: readonly string[]) => paths.map((path) => `Disallow: ${path}`).join('\n');
 
-/**
- * SEO tools that are not search engines. Each one rendering a federated
- * profile (`/@*@*`) used to make Mention read that account from its server: on
- * 2026-11-30 AhrefsBot moved from posts onto those profiles at 01:40 UTC and the
- * profile syncs went from ~15 to ~350 per 20 minutes, doubling the load on the
- * shared database. Those pages are already `noindex`, so nothing is lost. A
- * crawler obeys only the most specific group naming it, so the group repeats
- * every `*` rule. Search engines keep the `*` group and the stored pages.
- */
-const SEO_TOOL_AGENTS = ['AhrefsBot', 'AhrefsSiteAudit'] as const;
+const robotsGroup = (agents: readonly string[], rules: string) =>
+  `${agents.map((agent) => `User-agent: ${agent}`).join('\n')}\n${rules}`;
 
-const seoToolGroup = (rules: string) =>
-  `${SEO_TOOL_AGENTS.map((agent) => `User-agent: ${agent}`).join('\n')}\n${rules}`;
+const robotsTxt = (extraGroups: readonly string[] = []) =>
+  [
+    robotsGroup(['*'], `Content-Signal: ${CONTENT_SIGNAL}\nAllow: /\n${disallow(UNBOUNDED_PATHS)}`),
+    ...extraGroups,
+    robotsGroup(TRAINING_CRAWLERS, 'Disallow: /'),
+    `Sitemap: ${config.web.origin}/sitemap.xml\n`,
+  ].join('\n\n');
 
-const robotsTxt = (seoToolRules: string) => `User-agent: *
-Allow: /
-${disallow(UNBOUNDED_PATHS)}
-
-${seoToolGroup(seoToolRules)}
-
-User-agent: Amazonbot
-Disallow: /
-User-agent: Applebot-Extended
-Disallow: /
-User-agent: Bytespider
-Disallow: /
-User-agent: CCBot
-Disallow: /
-User-agent: ClaudeBot
-Disallow: /
-User-agent: Google-Extended
-Disallow: /
-User-agent: GPTBot
-Disallow: /
-User-agent: meta-externalagent
-Disallow: /
-
-Sitemap: ${config.web.origin}/sitemap.xml
-`;
-
-const ROBOTS_TXT = robotsTxt(`Allow: /\n${disallow([...UNBOUNDED_PATHS, '/@*@*'])}`);
+const ROBOTS_TXT = robotsTxt();
 
 /**
  * The API hosts answer the app, not readers: nothing on them is a page. Search
- * engines keep them, since rendering a page calls them; the SEO tools do not.
+ * engines keep them, since rendering a page calls them; SEO tools, which index
+ * nothing for anyone, do not.
  */
-const API_ROBOTS_TXT = robotsTxt('Disallow: /');
+const API_ROBOTS_TXT = robotsTxt([robotsGroup(['AhrefsBot', 'AhrefsSiteAudit'], 'Disallow: /')]);
 
 const API_HOSTS: ReadonlySet<string> = new Set(
   [config.web.apiOrigin, ...config.web.apiAliasOrigins].flatMap((origin) => {
@@ -865,6 +896,8 @@ function sitemapGone(res: Response): void {
   );
 }
 
+router.get('/sitemaps/static.xml', (_req, res) => sendXml(res, staticSitemap(), undefined));
+
 // The former numeric shards.
 router.get(
   namedRoutePattern(/^\/sitemaps\/(profiles|posts)-(\d+)\.xml$/, '/sitemaps/:kind-:page.xml'),
@@ -873,11 +906,12 @@ router.get(
 
 router.get(
   namedRoutePattern(
-    /^\/sitemaps\/(profiles|posts)-([0-9a-f]{2})-(\d+)\.xml$/,
+    new RegExp(`^/sitemaps/(${SITEMAP_KINDS.join('|')})-([0-9a-f]{2})-(\\d+)\\.xml$`),
     '/sitemaps/:kind-:bucket-:page.xml',
   ),
   async (req, res) => {
-    const kind = req.params[0] === 'profiles' ? 'profiles' : 'posts';
+    // The pattern admits only {@link SITEMAP_KINDS}.
+    const kind = req.params[0] as SitemapKind;
     const bucket = Number.parseInt(req.params[1], 16);
     const page = Number(req.params[2]);
     if (!Number.isSafeInteger(bucket) || !Number.isSafeInteger(page) || page < 0) {
@@ -887,8 +921,7 @@ router.get(
     try {
       // A cache read and nothing else: no request builds a sitemap (#1160).
       // A shard the current catalog does not list is retired: an earlier
-      // build's bucket (the 64-bucket names) or page (the remote profiles'
-      // pages, no longer listed).
+      // build's bucket (the 64-bucket names) or page.
       const shard = await sitemapShard(kind, { bucket, page });
       if (shard.status === 'absent') {
         sitemapGone(res);
@@ -1154,16 +1187,13 @@ async function postPageVisibility(
   policyFor: AuthorPolicyReader,
 ): Promise<PostPageVisibility> {
   // Independent reads run together; the original row is read once and handed on.
-  const [author, original] = await Promise.all([
-    policyFor(post.oxyUserId ? String(post.oxyUserId) : ''),
-    originalRead,
-  ]);
+  const [author, original] = await Promise.all([policyFor(post), originalRead]);
   if (!author.visible) return { visible: false, description: SIGN_IN_FOR_POST };
   if (!post.boostOf) return { visible: true, indexable: author.indexable };
 
   const originalPolicy =
     original && original.visibility === 'public' && original.status === 'published'
-      ? await policyFor(original.oxyUserId ? String(original.oxyUserId) : '')
+      ? await policyFor(original)
       : undefined;
   if (!originalPolicy?.visible) {
     return { visible: false, description: 'This post is unavailable on Mention.' };
@@ -1213,8 +1243,8 @@ async function postActivityPubObject(id: string): Promise<string | null> {
   if (!verdict.visible) return null;
 
   const object = (await original) ?? post;
-  if (object.federation?.activityId || object.federation?.actorUri) {
-    const remote = object.federation.activityId;
+  if (isFederatedPost(object)) {
+    const remote = object.federation?.activityId;
     return remote && /^https:\/\/[^/\s]+\/\S*$/i.test(remote) ? remote : null;
   }
   if (!object.oxyUserId) return null;
@@ -1336,25 +1366,12 @@ router.get(
         );
         return;
       }
-      // A federated post is a copy of a post on another server: it is served,
-      // but not indexed, and it names its origin's page as the canonical one.
-      // The same boundary as the sitemaps and nodeinfo: a row is another
-      // server's when it carries an activity id or an actor URI (a local
-      // post's own content warning also lives on the federation columns).
       const frame = og.prerender
         ? { html: renderPrerenderPost(og.prerender, postPath(String(post.id))) }
         : null;
-      if (post.federation?.activityId || post.federation?.actorUri) {
-        await serveShell(
-          res,
-          federatedCopy(og, post.federation.url),
-          200,
-          undefined,
-          ENTITY_PREVIEW_CACHE,
-          frame,
-        );
-        return;
-      }
+      // A remote account's post is indexed like a local one, self-canonical,
+      // unless its author or their origin keeps it out of search engines
+      // (inside `verdict.indexable`) — the rule the post sitemaps list by.
       await serveShell(
         res,
         verdict.indexable
