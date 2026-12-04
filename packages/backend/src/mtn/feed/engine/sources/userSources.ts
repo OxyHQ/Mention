@@ -512,61 +512,56 @@ function buildViewerVisiblePostSql(ctx: FeedEngineContext): SQL {
  * `created_at` presorted — it streams and only ever sorts one tie group, and the
  * LIMIT stops it after 32 rows instead of reading the viewer's whole history.
  */
-function relationshipPage(
-  table: { createdAt: PgColumn; postId: PgColumn },
-  anchor: ReturnType<typeof decodeChronoCursor>,
-): { keyset: SQL | undefined; order: SQL[] } {
-  return {
-    keyset: anchor
-      ? chronoKeyset({ createdAt: table.createdAt, id: table.postId }, anchor)
-      : undefined,
-    order: [sql`${table.createdAt} desc nulls last`, sql`${table.postId} desc nulls last`],
-  };
+function relationshipOrderBy({
+  createdAt,
+  postId,
+}: {
+  createdAt: PgColumn;
+  postId: PgColumn;
+}): SQL[] {
+  return [sql`${createdAt} desc nulls last`, sql`${postId} desc nulls last`];
 }
 
-/** The viewer's liked posts, in like order, for the ORDERED Author-likes feed. */
-async function gatherAuthorLikes(
-  authorId: string,
+async function gatherRelationshipPosts(
+  table: typeof likes | typeof bookmarks,
+  ownerId: string,
   ctx: FeedEngineContext,
+  { relationshipFilter, postVisibility }: { relationshipFilter?: SQL; postVisibility?: SQL } = {},
 ): Promise<CandidatePost[]> {
   const pageLimit = ctx.pageLimit ?? 30;
   const db = getDb();
-
   const anchor = decodeChronoCursor(ctx.cursor);
-  const { keyset, order } = relationshipPage(likes, anchor);
-  const likeRows = await db
-    .select({ postId: likes.postId, createdAt: likes.createdAt })
-    .from(likes)
-    .where(and(...[eq(likes.userId, authorId), eq(likes.value, 1), ...(keyset ? [keyset] : [])]))
-    .orderBy(...order)
-    .limit(pageLimit + 1);
+  const keyset = anchor
+    ? chronoKeyset({ createdAt: table.createdAt, id: table.postId }, anchor)
+    : undefined;
+  const relationshipPage = db
+    .select({ postId: table.postId, createdAt: table.createdAt })
+    .from(table)
+    .where(and(eq(table.userId, ownerId), relationshipFilter, keyset))
+    .orderBy(...relationshipOrderBy(table))
+    .limit(pageLimit + 1)
+    .as('relationship_page');
 
-  if (likeRows.length === 0) return [];
-
-  const hasMore = likeRows.length > pageLimit;
-  const page = hasMore ? likeRows.slice(0, pageLimit) : likeRows;
-  const likedPostIds = page.map((row) => row.postId);
-
+  // Take the relationship window first and retain its filtered slots for the cursor.
   const rows = await db
-    .select()
-    .from(posts)
-    .where(
-      and(
-        inArray(posts.id, likedPostIds),
-        eq(posts.status, 'published'),
-        buildViewerVisiblePostSql(ctx),
-      ),
-    );
-  const loaded: CandidatePost[] = await assemblePostRecords(rows, db);
+    .select({ postId: relationshipPage.postId, createdAt: relationshipPage.createdAt, post: posts })
+    .from(relationshipPage)
+    .leftJoin(
+      posts,
+      and(eq(posts.id, relationshipPage.postId), eq(posts.status, 'published'), postVisibility),
+    )
+    .orderBy(...relationshipOrderBy(relationshipPage));
 
-  const postMap = new Map(loaded.map((post) => [post.id, post]));
-  const ordered = likedPostIds
-    .map((id) => postMap.get(id))
-    .filter((post): post is CandidatePost => Boolean(post));
+  const page = rows.slice(0, pageLimit);
+  const ordered: CandidatePost[] = await assemblePostRecords(
+    page.flatMap(({ post }) => (post ? [post] : [])),
+    db,
+  );
 
-  if (hasMore && ordered.length > 0) {
-    const anchor = page[page.length - 1];
-    ordered[ordered.length - 1]._feedCursor = encodeChronoCursor(anchor.createdAt, anchor.postId);
+  const lastSlot = page.at(-1);
+  const lastPost = ordered.at(-1);
+  if (rows.length > pageLimit && lastSlot && lastPost) {
+    lastPost._feedCursor = encodeChronoCursor(lastSlot.createdAt, lastSlot.postId);
   }
   return ordered;
 }
@@ -630,7 +625,12 @@ export const authoredSource: SourceModule = {
     ]);
     if (!canView) return [];
 
-    if (filter === 'likes') return gatherAuthorLikes(authorId, ctx);
+    if (filter === 'likes') {
+      return gatherRelationshipPosts(likes, authorId, ctx, {
+        relationshipFilter: eq(likes.value, 1),
+        postVisibility: buildViewerVisiblePostSql(ctx),
+      });
+    }
     if (filter === 'mentions') return gatherAuthorMentions(authorId, ctx, cap);
     // Sorted by `created_at` — never by id — to match the chronological keyset.
     // A federated post's import-time id bears no relation to its remote
@@ -727,40 +727,7 @@ export const savedSource: SourceModule = {
   userComposable: false,
   gather: async (ctx) => {
     if (!ctx.currentUserId) return [];
-    const pageLimit = ctx.pageLimit ?? 30;
-    const db = getDb();
-
-    const anchor = decodeChronoCursor(ctx.cursor);
-    const { keyset, order } = relationshipPage(bookmarks, anchor);
-    const bookmarkRows = await db
-      .select({ postId: bookmarks.postId, createdAt: bookmarks.createdAt })
-      .from(bookmarks)
-      .where(and(...[eq(bookmarks.userId, ctx.currentUserId), ...(keyset ? [keyset] : [])]))
-      .orderBy(...order)
-      .limit(pageLimit + 1);
-
-    if (bookmarkRows.length === 0) return [];
-
-    const hasMore = bookmarkRows.length > pageLimit;
-    const page = hasMore ? bookmarkRows.slice(0, pageLimit) : bookmarkRows;
-    const postIds = page.map((row) => row.postId);
-
-    const rows = await db
-      .select()
-      .from(posts)
-      .where(and(inArray(posts.id, postIds), eq(posts.status, 'published')));
-    const loaded: CandidatePost[] = await assemblePostRecords(rows, db);
-
-    const postMap = new Map(loaded.map((post) => [post.id, post]));
-    const ordered = postIds
-      .map((id) => postMap.get(id))
-      .filter((post): post is CandidatePost => Boolean(post));
-
-    if (hasMore && ordered.length > 0) {
-      const anchor = page[page.length - 1];
-      ordered[ordered.length - 1]._feedCursor = encodeChronoCursor(anchor.createdAt, anchor.postId);
-    }
-    return ordered;
+    return gatherRelationshipPosts(bookmarks, ctx.currentUserId, ctx);
   },
 };
 
