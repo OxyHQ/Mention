@@ -570,6 +570,16 @@ describe('createApp', () => {
       .expect('fedidb-verify=h5jrgk3yh6a5fttrucjovdmb6nynkbqbkruir8nh\n');
   });
 
+  it('serves the Oxy domain proof as the bare token on mention.org', async () => {
+    const { createApp } = await import('../app');
+    await request(createApp(createDependencies()))
+      .get('/.well-known/oxy-domain')
+      .set('Host', 'mention.org')
+      .expect(200)
+      .expect('Content-Type', /^text\/plain/)
+      .expect('29a04fe994c0ad9bf6938cd9f7d1676a');
+  });
+
   it('compresses ordinary large responses but honors both opt-out paths', async () => {
     const { createApp } = await import('../app');
     const deps = createDependencies();

@@ -370,6 +370,14 @@ export function createApp(deps: CreateAppDependencies): express.Express {
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.type('text/plain').send('fedidb-verify=h5jrgk3yh6a5fttrucjovdmb6nynkbqbkruir8nh\n');
   });
+  // Oxy verified-domain proof for mention.org on the `oxy` account: the token
+  // alone, served directly. Clarity registers the job site against that domain,
+  // and without the site it refuses every job Mention publishes. Public by
+  // construction, like the line above.
+  app.get('/.well-known/oxy-domain', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.type('text/plain').send('29a04fe994c0ad9bf6938cd9f7d1676a');
+  });
   app.get('/.well-known/nodeinfo', (_req, res) => {
     res.json(nodeinfoDiscovery(deps.federationDomain));
   });
