@@ -186,6 +186,7 @@ for (const scenario of ['switch', 'aba', 'logout', 'relogin'] as const) {
         writes.push(path);
     });
     await page.goto('/notifications');
+    await expect(page).toHaveTitle('Activity - Mention');
     await expect(page.getByText(selectedText, { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Mark all as read', exact: true }).click();
     const question = page.getByText('Are you sure you want to mark all notifications as read?', {

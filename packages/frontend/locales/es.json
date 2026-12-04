@@ -1768,7 +1768,7 @@
     "home": "Inicio",
     "profile": "Perfil",
     "explore": "Explorar",
-    "notifications": "Notificaciones",
+    "notifications": "Actividad",
     "liveRooms": "Salas en directo",
     "channels": "Canales",
     "saved": "Guardados",
@@ -2472,7 +2472,7 @@
       "likes": "Me gusta",
       "posts": "Publicaciones"
     },
-    "title": "Notificaciones"
+    "title": "Actividad"
   },
   "poke": {
     "action": "Dar un toque",
@@ -2605,7 +2605,7 @@
       "description": "Comparte lo que está pasando con la comunidad de Mention."
     },
     "notifications": {
-      "title": "Notificaciones - Mention",
+      "title": "Actividad - Mention",
       "description": "Mantente actualizado con todas tus menciones, me gusta, seguidores y respuestas en Mention."
     },
     "saved": {

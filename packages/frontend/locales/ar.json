@@ -1828,7 +1828,7 @@
     "home": "الرئيسية",
     "profile": "الملف الشخصي",
     "explore": "استكشاف",
-    "notifications": "الإشعارات",
+    "notifications": "النشاط",
     "liveRooms": "الغرف المباشرة",
     "channels": "القنوات",
     "saved": "المحفوظات",
@@ -2550,7 +2550,7 @@
       "likes": "الإعجابات",
       "posts": "المنشورات"
     },
-    "title": "الإشعارات"
+    "title": "النشاط"
   },
   "poke": {
     "action": "نكز",
@@ -2683,7 +2683,7 @@
       "description": "شارك ما يحدث مع مجتمع Mention."
     },
     "notifications": {
-      "title": "الإشعارات - Mention",
+      "title": "النشاط - Mention",
       "description": "ابقَ على اطّلاع بجميع الإشارات والإعجابات والمتابعات والردود على Mention."
     },
     "saved": {

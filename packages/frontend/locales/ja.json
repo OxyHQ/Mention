@@ -1748,7 +1748,7 @@
     "home": "ホーム",
     "profile": "プロフィール",
     "explore": "見つける",
-    "notifications": "通知",
+    "notifications": "アクティビティ",
     "liveRooms": "ライブルーム",
     "channels": "チャンネル",
     "saved": "保存済み",
@@ -2446,7 +2446,7 @@
       "likes": "いいね",
       "posts": "投稿"
     },
-    "title": "通知"
+    "title": "アクティビティ"
   },
   "poke": {
     "action": "つつく",
@@ -2579,7 +2579,7 @@
       "description": "いま起きていることをMentionのコミュニティに共有しましょう。"
     },
     "notifications": {
-      "title": "通知 - Mention",
+      "title": "アクティビティ - Mention",
       "description": "Mentionでのメンション、いいね、フォロー、返信をまとめて確認できます。"
     },
     "saved": {

@@ -1748,7 +1748,7 @@
     "home": "Beranda",
     "profile": "Profil",
     "explore": "Jelajahi",
-    "notifications": "Notifikasi",
+    "notifications": "Aktivitas",
     "liveRooms": "Ruang Live",
     "channels": "Kanal",
     "saved": "Tersimpan",
@@ -2446,7 +2446,7 @@
       "likes": "Suka",
       "posts": "Postingan"
     },
-    "title": "Notifikasi"
+    "title": "Aktivitas"
   },
   "poke": {
     "action": "Colek",
@@ -2579,7 +2579,7 @@
       "description": "Bagikan apa yang sedang terjadi ke komunitas Mention."
     },
     "notifications": {
-      "title": "Notifikasi - Mention",
+      "title": "Aktivitas - Mention",
       "description": "Ikuti terus semua sebutan, suka, pengikut, dan balasanmu di Mention."
     },
     "saved": {

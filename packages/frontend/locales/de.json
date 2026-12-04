@@ -1748,7 +1748,7 @@
     "home": "Startseite",
     "profile": "Profil",
     "explore": "Entdecken",
-    "notifications": "Benachrichtigungen",
+    "notifications": "Aktivität",
     "liveRooms": "Live-Räume",
     "channels": "Kanäle",
     "saved": "Gespeichert",
@@ -2446,7 +2446,7 @@
       "likes": "Likes",
       "posts": "Beiträge"
     },
-    "title": "Benachrichtigungen"
+    "title": "Aktivität"
   },
   "poke": {
     "action": "Anstupsen",
@@ -2579,7 +2579,7 @@
       "description": "Teile mit der Mention-Community, was gerade passiert."
     },
     "notifications": {
-      "title": "Benachrichtigungen – Mention",
+      "title": "Aktivität – Mention",
       "description": "Bleib auf dem Laufenden bei allen Erwähnungen, Likes, Follows und Antworten auf Mention."
     },
     "saved": {
