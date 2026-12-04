@@ -13,7 +13,7 @@ const MS_PER_SECOND = 1000;
 const SECONDS_PER_MINUTE = 60;
 const MINUTES_PER_HOUR = 60;
 const HOURS_PER_DAY = 24;
-const MS_PER_DAY = MS_PER_SECOND * SECONDS_PER_MINUTE * MINUTES_PER_HOUR * HOURS_PER_DAY;
+export const MS_PER_DAY = MS_PER_SECOND * SECONDS_PER_MINUTE * MINUTES_PER_HOUR * HOURS_PER_DAY;
 
 /**
  * Idle TTL: a `cached` entry whose `lastAccessedAt` is older than this is
@@ -26,6 +26,9 @@ export const MEDIA_CACHE_TTL_MS = 30 * MS_PER_DAY;
  * proxy-only (the entry is marked `failed`). Kept generous for fediverse video.
  */
 export const MEDIA_CACHE_MAX_VIDEO_BYTES = 200 * BYTES_PER_MIB;
+
+/** Bound the bytes spent promoting one existing Bluesky copy per maintenance tick. */
+export const MEDIA_REPAIR_MAX_VIDEO_BYTES = 16 * BYTES_PER_MIB;
 
 /**
  * Maximum size of an IMAGE (or audio) we will copy into the cache. Smaller than

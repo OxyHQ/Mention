@@ -1247,6 +1247,7 @@ class FederationJobScheduler {
     this.isMediaCacheEvictionRunning = true;
     try {
       await runEvictionOnce();
+      await atprotoConnector.repairCachedVideo();
     } finally {
       this.isMediaCacheEvictionRunning = false;
     }

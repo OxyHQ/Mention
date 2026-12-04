@@ -16,6 +16,7 @@ import { ATPROTO_ENABLED, isAtUri, isAtprotoHandle, isDid } from './constants';
 import { fetchAndUpsertAtprotoProfile } from './profile.mapper';
 import { startJetstreamIngestion, stopJetstreamIngestion } from './jetstream';
 import { importAuthorFeed } from './post.mapper';
+import { runBlueskyVideoRepairOnce } from './blueskyVideoRepair';
 import {
   advanceAtprotoHistoryBackfills,
   importAccountPosts,
@@ -63,6 +64,10 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
    */
   fetchPosts(externalId: string, opts: FetchPostsOptions = {}): Promise<FetchPostsResult> {
     return importAccountPosts(externalId, opts);
+  }
+
+  repairCachedVideo(): Promise<void> {
+    return runBlueskyVideoRepairOnce();
   }
 
   /** The periodic job body: the newest page of each followed account that is due. */
