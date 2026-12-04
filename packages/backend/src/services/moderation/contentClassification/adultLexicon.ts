@@ -21,6 +21,7 @@ const ADULT_TAGS: ReadonlySet<string> = new Set(
     'cock cocks cocksucker cocksucking cum cumcum cumdump cumlover cumming cumtribute ' +
     'dick dickpic dickpics dicks fatass fuck fucked fucking fuckme fucktoy gaycock gaydick ' +
     'gaysex gilf gooner gooning hardcock horny hotass hotmilf hotsex hugecock hugedick ' +
+    'sextape sextapes sexvideo sexvideos ' +
     'hugetits kink kinktober kinky lewdart lewds lewdtwt milfs niceass nudeart nudegirl ' +
     'nudemale nudemodel nudephotography oralsex orgasm penis precum pussy r18 r18g sexcam ' +
     'sexting sextoy sextoys sissy slut sluts thickcock wetpussy whore whores xxxvideo ' +
@@ -28,13 +29,31 @@ const ADULT_TAGS: ReadonlySet<string> = new Set(
   ).split(' '),
 );
 
-/** Parts that make any hashtag holding them an adult one (`bigboobs`, `fetishgear`). */
-const ADULT_TAG_PARTS =
-  /nsfw|hentai|fetish|onlyfans|boobs|titties|blowjob|handjob|footjob|cumshot|cumslut|bdsm|dildo|buttplug|masturbat|gangbang|deepthroat|bukkake|futanari|femdom|chemsex|sextape|sexvideo|camgirl|erotic|porn|pussy/u;
+/**
+ * What makes a run-together word — a hashtag, or a token of a handle — an adult
+ * one. Letters that also occur across ordinary words are matched only where a
+ * word begins or ends, and next to what only adult content puts beside them:
+ * "bds movement" is not "bdsm", "unixporn" and "becaspornuestrofuturo" are not
+ * pornography, "aeroticket" is not erotic.
+ */
+const ADULT_PARTS: readonly RegExp[] = [
+  // No ordinary word holds these.
+  /onlyfans|pornhub|pornograph|pornstar|blowjob|handjob|footjob|cumshot|cumslut|gangbang|deepthroat|bukkake|futanari|femdom|chemsex|titties|masturbat|buttplug|dildo(?!g$)|camgirl|boobs/u,
+  /(?<!commodity)fetish/u,
+  /pussy(?!cat|willow|r+iot)/u,
+  // "shentai" is Chinese.
+  /(?<!s)hentai/u,
+  // "stevensfwart" is Steven's safe art; "nonsfw" asks for none.
+  /^nsfw|(?<!^no)nsfw$/u,
+  /^erotic|erotica$|erotic(?:art|writ|stor|hypno|fiction|photo|roman|author|audio|book)|(?:gay|soft|male|female|audio|queer|furry)erotic/u,
+  /^bdsm(?:$|art|bondage|community|couple|daily|dom|education|gear|kink|life|model|photo|play|porn|relationship|scene|slave|stor|sub|toy)|bdsm$/u,
+  // "…porn" is a whole genre of admiring things: only these make it pornography.
+  /^porn(?:$|o$|os$|ograf|ograph|star|hub|art(?:ist)?s?$|vid|pics?$|gifs?$|addict)/u,
+  /(?:amateur|bdsm|cartoon|ebony|femboy|fetish|furry|gay|hardcore|hentai|latina|lesbian|milf|nsfw|softcore|teen|yiff)porn(?:o|os|s|art|vid|videos?|gifs?|pics?|stars?)?$/u,
+  /^(?:adult|ai|anime|asian|bi|free|gif|hot|my|real|sex|solo|trans|video|vr)porn(?:o|os|s|art|videos?)?$/u,
+];
 
-/** Hashtags that hold one of those parts and mean something else. */
-const HARMLESS_TAGS =
-  /^(?:abandoned|animal|architecture|art|astro|autumn|beer|bike|bird|book|bookshelf|cabin|camera|car|cat|city|coffee|data|design|desk|dog|earth|engineering|flower|food|font|garden|gear|guitar|history|house|infrastructure|interior|knife|lego|library|machine|map|moss|moto|mountain|mushroom|nature|plane|plant|room|rural|setup|ship|shelf|sky|snow|space|stationery|sunset|synth|tool|train|travel|type|urban|village|vinyl|watch|water|weather|winter|word|yarn)porn$|heterotic|^pussy(?:cat|willow|riot)/u;
+const hasAdultPart = (word: string): boolean => ADULT_PARTS.some((part) => part.test(word));
 
 /**
  * Whether a hashtag names adult content. Any case, with or without its `#`;
@@ -43,30 +62,35 @@ const HARMLESS_TAGS =
 export function isAdultHashtag(hashtag: string): boolean {
   const tag = hashtag.normalize('NFKC').toLowerCase().replace(/^#+/, '').replace(/_/g, '');
   if (!tag) return false;
-  if (isNsfwHashtag(tag) || ADULT_TAGS.has(tag)) return true;
-  return ADULT_TAG_PARTS.test(tag) && !HARMLESS_TAGS.test(tag);
+  return isNsfwHashtag(tag) || ADULT_TAGS.has(tag) || hasAdultPart(tag);
 }
 
-/** Parts of a handle that no ordinary name holds. */
-const ADULT_HANDLE_PARTS =
-  /nsfw|hentai|onlyfans|porn|boobs|titties|blowjob|cumshot|cumslut|bdsm|fetish|femdom|bigcock|bigdick|bigtits|camgirl|sexcam|sextape|chemsex|pussy|18plus/u;
+/** What a handle may say that a hashtag says as a whole word. */
+const ADULT_HANDLE_PARTS = /big(?:cock(?!tail)|dick(?!ens|inson)|tits)|18plus/u;
 /** A server whose name says what its accounts post. */
-const ADULT_DOMAIN = /nsfw|porn|hentai|\.xxx$/u;
+const ADULT_DOMAIN = /nsfw|hentai|pornograph|(?:^|\.)porn\.|\.porn$|\.xxx$/u;
 
 /**
- * Whether a handle (`name` or `name@server`) says its account is adult. Stricter
- * than {@link isAdultHashtag}: people are called Dick, and write from Sussex.
+ * Whether a handle (`name` or `name@server`) says its account is adult. Read
+ * word by word (`celuniamoon_sfw` holds no "nsfw"), and without the whole-tag
+ * list: people are called Dick, and write from Sussex.
  */
 export function isAdultHandle(handle: string): boolean {
   const [local, domain = ''] = handle.normalize('NFKC').toLowerCase().replace(/^@/, '').split('@');
-  const name = local.replace(/\.bsky\.social$/, '').replace(/[._-]/g, '');
-  return (ADULT_HANDLE_PARTS.test(name) && !HARMLESS_TAGS.test(name)) || ADULT_DOMAIN.test(domain);
+  return (
+    local
+      .replace(/\.bsky\.social$/, '')
+      .split(/[._-]+/)
+      .some((word) => hasAdultPart(word) || ADULT_HANDLE_PARTS.test(word)) ||
+    ADULT_DOMAIN.test(domain)
+  );
 }
 
 /** Words and phrases matched as whole words in free text. */
 const ADULT_TERMS = [
   'nsfw',
-  'porn(?:o|os|ography|ographic|hub|stars?)?',
+  // "Food porn" is a good dinner.
+  '(?<!(?:book|car|cloud|desk|earth|food|map|nature|sky|word) )porn(?:o|os|ography|ographic|hub|stars?)?',
   'порно',
   'onlyfans',
   'fansly',
@@ -74,8 +98,9 @@ const ADULT_TERMS = [
   'rule ?34',
   'milfs?',
   'blow ?jobs?',
-  'hand ?jobs?',
-  'foot ?jobs?',
+  // One word: "second hand jobs" are not these.
+  'handjobs?',
+  'footjobs?',
   'rimjobs?',
   'cum ?shots?',
   'cum ?sluts?',
@@ -110,9 +135,16 @@ const ADULT_TERMS = [
   'r-18g?',
 ];
 
-/** A letter, mark or digit on either side means the term is part of another word. */
+/** "No NSFW", "anti-porn", "DNI porn bots": said to keep it away. */
+const REFUSED =
+  '(?<!(?<![\\p{L}])(?:no|not|non|anti|without|zero|never|dni|block|blocks|sin|kein|keine|pas de|nada de)[\\s:-]{1,3})';
+
+/**
+ * A letter, mark or digit on either side means the term is part of another word;
+ * a refusal before it (or "-free" after) means the opposite.
+ */
 const ADULT_WORDS = new RegExp(
-  `(?<![\\p{L}\\p{M}\\p{N}])(?:${ADULT_TERMS.join('|')})(?![\\p{L}\\p{M}\\p{N}])`,
+  `(?<![\\p{L}\\p{M}\\p{N}])${REFUSED}(?:${ADULT_TERMS.join('|')})(?![\\p{L}\\p{M}\\p{N}]|-free)`,
   'u',
 );
 
