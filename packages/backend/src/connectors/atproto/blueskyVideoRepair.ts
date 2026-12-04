@@ -1,17 +1,22 @@
-import { isModerationBlockedUrl } from '../../../connectors/activitypub/constants';
-import { ATPROTO_BLOB_PATH, isDid } from '../../../connectors/atproto/constants';
-import { config } from '../../../config';
-import { claimCachedBlueskyVideo } from '../../../db/federation/mediaCacheRepository';
-import { enqueueFederatedMediaDeletions } from '../../../db/federation/mediaDeletionRepository';
+import { isBlockedMediaOrigin } from '../shared/blockedMediaHost';
+import { ATPROTO_BLOB_PATH, ATPROTO_ENABLED, isDid } from './constants';
+import { claimCachedBlueskyVideo } from '../../db/federation/mediaCacheRepository';
+import { enqueueFederatedMediaDeletions } from '../../db/federation/mediaDeletionRepository';
 import {
   findBlueskyVideoRepairTarget,
   replaceBlueskyVideoWithDurableFile,
-} from '../../../db/posts/blueskyVideoRepairRepository';
-import { logger } from '../../../utils/logger';
-import { enqueueMediaMetadataEnrich } from '../mediaMetadataEnrichJob';
-import { persistRemoteMediaForFederatedOwnerDetailed } from './cacheWorker';
-import { MEDIA_REPAIR_MAX_VIDEO_BYTES, MS_PER_DAY } from './constants';
-import { cachedMediaCdnUrl, isMediaCacheEnabled } from './oxyMediaStore';
+} from '../../db/posts/blueskyVideoRepairRepository';
+import { logger } from '../../utils/logger';
+import { enqueueMediaMetadataEnrich } from '../../services/media/mediaMetadataEnrichJob';
+import { persistRemoteMediaForFederatedOwnerDetailed } from '../../services/media/mediaCache/cacheWorker';
+import {
+  MEDIA_REPAIR_MAX_VIDEO_BYTES,
+  MS_PER_DAY,
+} from '../../services/media/mediaCache/constants';
+import {
+  cachedMediaCdnUrl,
+  isMediaCacheEnabled,
+} from '../../services/media/mediaCache/oxyMediaStore';
 
 const RECENT_ACCESS_MS = 3 * MS_PER_DAY;
 const REPAIR_COOLDOWN_MS = MS_PER_DAY;
@@ -55,7 +60,7 @@ function blueskyVideoSource(raw: string): { did: string; hostname: string } | nu
  * or reaches back to the author's PDS.
  */
 export async function runBlueskyVideoRepairOnce(): Promise<void> {
-  if (!config.atproto.enabled || !isMediaCacheEnabled()) return;
+  if (!ATPROTO_ENABLED || !isMediaCacheEnabled()) return;
   const now = new Date();
   const cached = await claimCachedBlueskyVideo({
     blobPath: ATPROTO_BLOB_PATH,
@@ -66,7 +71,7 @@ export async function runBlueskyVideoRepairOnce(): Promise<void> {
   });
   if (!cached) return;
   const source = blueskyVideoSource(cached.remoteUrl);
-  if (!source || isModerationBlockedUrl(cached.remoteUrl)) return;
+  if (!source || isBlockedMediaOrigin(cached.remoteUrl)) return;
 
   const target = await findBlueskyVideoRepairTarget(cached.remoteUrl, source.did);
   if (!target) return;

@@ -15,7 +15,7 @@ vi.mock('../../config', async (importOriginal) => {
   const { config } = await importOriginal<typeof import('../../config')>();
   return { config: { ...config, atproto: { ...config.atproto, enabled: true } } };
 });
-vi.mock('../../connectors/activitypub/constants', () => ({ isModerationBlockedUrl: deps.blocked }));
+vi.mock('../../connectors/shared/blockedMediaHost', () => ({ isBlockedMediaOrigin: deps.blocked }));
 vi.mock('../../db/federation/mediaCacheRepository', () => ({
   claimCachedBlueskyVideo: deps.claim,
 }));
@@ -37,7 +37,7 @@ vi.mock('../../services/media/mediaCache/oxyMediaStore', () => ({
   cachedMediaCdnUrl: (fileId: string) => `https://cloud.oxy.test/${fileId}`,
 }));
 
-import { runBlueskyVideoRepairOnce } from '../../services/media/mediaCache/blueskyVideoRepair';
+import { runBlueskyVideoRepairOnce } from '../../connectors/atproto/blueskyVideoRepair';
 
 const did = 'did:plc:abcdefghijklmnopqrstuvwx';
 const remoteUrl =
