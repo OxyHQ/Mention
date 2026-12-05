@@ -2,7 +2,6 @@ import { savePostSettings, type PostSettingsPatch } from "./postSettings"
 import { usePublisherLanes } from "@/hooks/usePublisherLanes"
 import { useRouter } from "@/lib/navigation/router"
 import { lanesService } from "@/services/lanesService"
-import { noteLaneListsChanged } from "@/stores/laneInvalidation"
 import { usePostsStore } from "@/stores/postsStore"
 import { type HydratedPost, type PostSourceLink } from "@mention/shared-types"
 import {
@@ -15,6 +14,7 @@ import { RiLinkM } from "@oxy.so/bloom/icons/RiLinkM"
 import { useTheme } from "@oxy.so/bloom/theme"
 import { toast } from "@oxy.so/bloom/toast"
 import { createLogger } from "@oxy.so/core/logger"
+import MentionFeedRules
 import { useTranslation } from "react-i18next"
 
 private let logger = createLogger("PostMenuSubmenus")
@@ -108,7 +108,7 @@ public struct PostLaneSubmenu: View {
       // The chip flips instantly through the store above; WHICH profile tab the
       // post now sits on is server-ordered and paged, so both post-list caches
       // have to be told.
-      noteLaneListsChanged("assignment")
+      LaneEdits.shared.changed(.assignment)
     } catch {
       logger.error("Failed to move post to lane", error)
       toast(
