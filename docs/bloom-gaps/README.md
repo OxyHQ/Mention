@@ -15,6 +15,8 @@ numbering is the one in `docs/bloom-migration-plan.md`, section 4.
 | G8 | no file: `Date.toLocaleString()` has no exact twin (`formatted(date: .numeric, time: .standard)` matches in `en-US`; other locales unchecked) | parity unverified |
 | G9 | no file: stdlib lacks WebSocket, Permissions, Camera, Audio (new line has them), Notifications, SQLite, SecureStore, ShareIntent, Location, Haptics, WebView, Lottie, LiveKit, reachability | missing stdlib |
 | G10 | no file: pinned `bloomc migrate` is `--from 0.x` only | tooling |
+| G11 | `g11-kotlin-backend-nodes.md` and `g11-native-profile-and-connections.patch` | Kotlin backend lacks seven nodes; blocks the native profile, connections, Search and Explore |
+| G12 | no file: `bloomc migrate` of Bloom `main` turns `useQuery` into `@Query` and keeps `queryClient.invalidateQueries` (a list would not refresh) | tool hazard |
 
 ## Running a repro
 

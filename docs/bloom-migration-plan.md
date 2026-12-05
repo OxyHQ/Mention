@@ -22,6 +22,20 @@ test.
 | Stopgap: the React target | `app/`, `components/`, `lib/`, `hooks/` (the `Mention` app target) | 306 | 24,731 | `.bloom` syntax over React Native: 261 of the 306 import TS by path (`allowTsImports`), 63 import `react-native`, 48 still pass `className:`. Metro compiles each to a React component; the app still ships Hermes, the JS bundle and Expo. |
 | Pure | `Sources/<Module>` (`MentionCore`, `MentionTypes`, `MentionPost`, `MentionFeed`, `MentionProfile`, `MentionCards`, the islands, `MentionNative`, the stores) | 61 | 13,327 | No TS imports. The same source compiles to Kotlin (the islands and `MentionNative`, Android without React Native) and to the web target. |
 
+The measures that count (coordinator, 2026-12-05), with their value on this branch:
+
+| Measure | `origin/main` | this branch |
+|---|---:|---:|
+| Provisional `.bloom` (`app/`, `components/`, `lib/`, `hooks/`) | 299 | 306 |
+| Non-test `.tsx` | 365 | 358 |
+| Pure `Sources/` `.bloom` files | 61 (1 with a TS import) | 62 (0 with a TS import) |
+| Pure screens and islands (`FeedIsland`, `PostDetailIsland`, `VideosIsland`/`VideosReel`, `ProfileIsland`, `NotificationsIsland`, `ProfileScreen`, `ConnectionsScreen`) | 8 | 8 |
+| Real native routes of `MentionNative` (of 21) | 3 | 3 |
+
+Batches 46 to 48 moved 7 `.tsx` to 7 provisional `.bloom` (net: `.tsx` -7, provisional +7): they were
+made before this rule and are the last provisional ones without a stated reason. Section 5 says why
+the rest of the provisional lane is mostly closed, and what opens the native routes.
+
 So "files moved to `.bloom`" is not the measure of the goal. A converted `components/X.bloom` is
 React until the screen that draws it is replaced by a pure module and the native host reaches it.
 Today `MentionNative` (`Sources/MentionNative/App.bloom`) declares 21 routes: 3 are real native
@@ -123,6 +137,53 @@ Toolchain limits found while doing this (they matter for who runs batches next):
   Jest collects it and reports "must contain at least one test". Gitignored, so CI never sees it;
   delete it before a full local run.
 
+### 3.1 The TSX to `.bloom` tools from Bloom `main`, and their limits
+
+Allowed as tools (their output is `.bloom` that stays in Mention; nothing of them enters the repo).
+Built from a separate worktree of `OxyHQ/Bloom` at `origin/main` (ce354145c), outside the Bloom
+checkout, with Bloom's cargo and Node 24:
+
+```bash
+B=/Users/nate/Developer/OxyHQ/.android-build/bloom-toolchain
+git -C /Users/nate/Developer/OxyHQ/Bloom worktree add --detach $B/mention-codemod-src origin/main
+cp -Rc $B/origin-main-target $B/mention-codemod-target        # same commit: only bloomc itself rebuilds
+export CARGO_HOME=$B/cargo RUSTUP_HOME=$B/rustup PATH=$B/cargo/bin:$B/node24/bin:$PATH \
+       CARGO_TARGET_DIR=$B/mention-codemod-target
+(cd $B/mention-codemod-src/packages/bloom-language-compiler && cargo build -p bloomc --bin bloomc)  # 20 s
+# 1. NativeWind/JSX to language chains (writes converted files under --out; add --write for in place)
+NODE_PATH=<dir with recast, ast-types, tiny-invariant>:<worktree>/node_modules \
+  bun $B/mention-codemod-src/packages/bloom-language-codemod/src/cli.ts packages/frontend --out /tmp/out
+# 2. embedded-language .tsx to .bloom, importers and tests rewritten to toElement
+cp /tmp/out/files/<file>.tsx packages/frontend/<file>.tsx
+$B/mention-codemod-target/debug/bloomc migrate --report|--write <file>.tsx
+# 3. the native backend, to check a pure module draws on Kotlin without Gradle
+$B/mention-codemod-target/debug/bloom-native emit --target kotlin-compose packages/frontend \
+  --module MentionNative --std JSON,Core,HTTP --android-project /tmp/kt --app-id org.mention.app.dev
+```
+
+(`recast`, `ast-types` and `tiny-invariant` are read from the bun cache through a `NODE_PATH`
+directory of symlinks; nothing is installed. The target directory and the worktree are deleted at
+the end of a stretch.)
+
+What it did on this tree (167 files the codemod changed; `bloomc migrate --report` against the
+project): 47 migrated, 36 need review, 84 refused. The refusals: a `.d.ts` type it cannot resolve
+(`B0201`/`B0205`, 22 files), `QueryOptions` and `TanStackQuery` bindings (react-query has no Bloom
+binding), `screen()` inside a route wrapper, statements in a view body, `export … from`, `typeof`,
+dynamic `import()`, props typed by `Required`/intersections, `<div>` hosts. Hazards in what it
+accepts, found by running five files through it and reading the result:
+
+- it turns `useQuery`/`useMutation` into BloomData's `@Query`/`Mutation` (a cache of its own) while the
+  `.bloom` still calls react-query's `invalidateQueries` (G12): a list would not refresh;
+- it turns `Platform.OS === 'android'` into `#if os(Android)`: right for a per-platform build, wrong
+  for a Jest suite that flips `Platform.OS` (the test must compile for that platform instead);
+- it writes tokens that the pinned language lacks (`.flex(.one)`, B0502) and `.slice`/`.length` on a
+  `Foreign` value (G6);
+- a route file stays a 4-line `.tsx` wrapper, so the `.tsx` count does not fall for a route.
+
+So it is a scaffold, not a migration. It is worth running for a file with no query, no platform
+switch and no importer in an open PR, and every result is read, compiled with the pinned compiler,
+type-checked and tested.
+
 ## 4. Gaps in Bloom (pinned 24.4.0 / compiler 1.22.0), with a minimal repro
 
 None of these blocks a batch (each has the workaround used); each keeps a `.tsx` or an RN primitive
@@ -133,15 +194,40 @@ alive until it is closed in Bloom.
 | G1 | A hyphenated prop is not a labeled argument. | `Text(role: "heading", "aria-level": 1) { x }` is B0104 | `..["aria-level": 1]` spread (one value type per dictionary). codemod refusals: `aria-level` 4, `aria-hidden` 2, `aria-invalid` 2 |
 | G2 | The language has no heading level or `region` role on `Text`/stacks. | `RawText(x).role(.header)` draws `role="heading"` with no `aria-level`; no `.role(.region)` | Keep RN `Text`/`View` (TopicStatHeader, TopicContextCard). `prop:role` 5, `role` 4 |
 | G3 | `Button` has no `href` + `target` and no `textStyle`. | `Button(Text("x")).link(url)` opens a new tab on web, but the JSX `Button` pair is what tests and wrapping labels use | Bloom JSX `Button(href:, target:, textStyle:)`. `button:href` 3, `button:target` 3 |
-| G4 | `if let x = <TS-typed ternary>` compiles to `if (true)` with no diagnostic. | `let value = state.status == "ready" ? state.value : none` then `if let value = value { value.title }` throws on `undefined` | `if value { … }` (truthiness) as `PostPodcastAttachment` does. Silent miscompile: should be B0xxx |
+| G4 | `if let x = <TS-typed ternary>` compiles to a condition of `true` with no diagnostic. | `let value = state.status == "ready" ? state.value : none` then `if let value = value { value.title }` throws on `undefined` | `if value { … }` (truthiness) as `PostPodcastAttachment` does. Silent miscompile: should be B0xxx |
 | G5 | A TS-typed value as a child draws nothing. | `Text(className: "x") { value.title }` renders `children: null` | `"\(value.title)"` |
 | G6 | On a `Foreign` value `.count` compiles to `.count`, not `.length`. | `useQuery(...)` data then `data != none && data.count > 0` is always false | Annotate the type first: `let blocks: [PublishedFederationBlock]? = q.data`. Silent |
 | G7 | `body` that is only a `for` is B0504, with no fragment form. | `var body: some View { for x in xs { Row(x) } }` | `Group { for … }` (draws nothing when empty, no extra box) |
 | G8 | `Date.toLocaleString()` has no exact twin; parity checked in `en-US` only. | Homiio's date | `Date(iso, strategy: .iso8601).formatted(date: .numeric, time: .standard)`; other locales unverified |
 | G9 | Missing stdlib for the native integrations (section 5, wave 5). | No `WebSocket`, `Permissions`, `Camera`, `Audio`, `Notifications`, `SQLite`, `SecureStore`, `ShareIntent`, `Location`, `Haptics`, `WebView`, `Lottie`, `LiveKit`, reachability in the pinned stdlib (it has Core, Math, Time, URL, JSON, HTTP, Storage, Pasteboard, Image, Video, Splash, Island, Concurrency, Regex, Logger, Localization, Navigation, Dialogs, Data, Documents) | `Bloom`'s new line (`claude/toolbar-rename`, PR #1692) already adds `Audio`, `Camera`, `Permissions`, `WebSocket`, `Media`, `Viewport`; not used here. Notifications, SQLite, SecureStore, ShareIntent, Location, WebView, Lottie and LiveKit are in neither |
-| G10 | No TSX to `.bloom` step in the pinned toolchain (section 3). | `bloomc migrate --from 0.x x.tsx` is B0103 on the first `import` | Hand port; the coordinator should decide whether a batch may use Bloom's `main` codemod |
+| G10 | No TSX to `.bloom` step in the pinned toolchain (section 3). | `bloomc migrate --from 0.x x.tsx` is B0103 on the first `import` | The coordinator allowed Bloom `main`'s codemod as a tool (section 3.1); its output needs review |
+| G11 | The Kotlin backend does not draw `Skeleton`, `SkeletonGroup`, `EmptyState`, `Sparkline`, `StatBar`, `Chip`, `CappedChipRow`. | `bloom-native emit … --module MentionNative` with the profile wired: 16 constructs not covered; on #2309's `MentionSearch`: 30 | The profile, its connections, Search and Explore stay web fallbacks in `MentionNative`. `docs/bloom-gaps/g11-kotlin-backend-nodes.md`, with the patch |
+| G12 | `bloom migrate` (Bloom `main`) rewrites a react-query `useQuery`/`useMutation` into BloomData's `@Query`/`Mutation` and keeps calling `queryClient.invalidateQueries`. | `hidden-words.tsx`: the list would not refresh after adding a word (a different cache) | Never accept its output for a file that reads a query; port by hand with `useQuery({…})`, as `transparency` does |
 
 ## 5. The plan: files, class, what each needs, batch, risk
+
+Rule (coordinator, 2026-12-05): put pure first. A batch that deletes TSX says how many provisional
+`.bloom` and `.tsx` it removes; a provisional `.bloom` is written only where no pure path exists, and
+its reason is here.
+
+### 5.0 What already has a pure twin, and what each swap waits for
+
+| Provisional or TSX (today) | Pure twin | Callers | Waits for |
+|---|---|---|---|
+| `components/ListCard.bloom`, `FeedCard.bloom`, `ProfileCard.tsx`, `StarterPackCard.tsx`, `SuggestedProfileCard.bloom` (988 lines) | `Sources/MentionCards` | ~30 files: the Profile tabs (#2358), Search (#2309), `lists.tsx`, `feeds/marketplace`, interstitials, WhoToFollow | #2358 and #2309 merging (three of the five callers' files go with them). Then an adapter: the pure cards take an `onPress` closure where the TSX pushes `/lists/<id>` by default, and lack two things the TSX has (press scale, the web's hover card on the byline) |
+| `components/Feed/PostItem.tsx` (1,519), `feedRows.tsx` (687), `Feed.{native,web}.tsx`, `postMenuActions` | `MentionPost/PostItem`, `MentionFeed` (`FeedList`, `FeedRows`) | every feed, search, saved, post detail | A feed-wide adapter (likes, reposts, menu, translation, reader state, row-cost budget): its own series of PRs, H risk. Not a batch |
+| `components/Post/Attachments/*` (Article, Link, Nested, Room, Poll, ExternalEmbed), `PostCommunityRow`, `ContentWarning` | `MentionPost/PostEmbed`, `PostReferenceCard`, `PostPollLive`, `PostCommerce`, `PostItem` | `PostAttachmentsRow` | The PostItem swap above: converting them to provisional `.bloom` first would be wasted work, so **batch 50 as first drafted is dropped** |
+| `components/Profile/*`, `ProfileScreen*`, `ConnectionsScreen` | `MentionProfile` | the `[username]` routes | #2358 (W6) |
+| Search, Explore, the rail's trends | `MentionSearch`, `MentionTrends` | `app/(app)/search`, `explore`, `RightBar` | #2309, #2307 |
+| the content skeletons | `ContentSkeleton` TS-free | 128 importers | #2337 |
+| Settings pages, `connected-ai`, `hidden-words`, `settingsPages.tsx` | none: no pure settings module | the settings modal | Provisional is the only path now. They read react-query, so by hand with `useQuery({…})` (G12), as `transparency` and `muted-lanes` were. Reason on file: no pure settings screen exists and BloomData is not wired to the app's `QueryClient` |
+
+Real native routes (`MentionNative`, 3 of 21: home, videos, post): what opens each of the other
+placeholders. Profile and connections: pure screens exist (`ProfileScreen`, `ConnectionsScreen`) and
+the wiring is written (`docs/bloom-gaps/g11-native-profile-and-connections.patch`) but the Kotlin
+backend lacks five nodes (G11). Search and Explore: #2309 plus the same nodes. Notifications, profile
+tab, compose, saved, sign in: a native Oxy session client. Explore, watch, live rooms, channels,
+feeds, lists, settings, trends, hashtag: no pure screen yet.
 
 Risk is for a batch of its size: L (leaf, tests pin the copy), M (state, queries, platform forks),
 H (hot path with a perf budget, or a contract other Oxy apps rely on).
@@ -149,7 +235,7 @@ H (hot path with a perf budget, or a contract other Oxy apps rely on).
 | Area | Left | Class | Needs | Batch | Risk |
 |---|---|---|---|---|---|
 | `components/` leaves: TopicStatReports, StatsRow, PresenceIndicator, NotFoundPage, `common/AccountPickerSearchFeedback`, `ui/AccountAvatar{,Group}`, `Profile/ProfileUnavailable`, `videos/WatchPlayerSurface{,.web}` | ~20 `.tsx` | 1a | Link `asChild` + hover state; `.web` pairs share types with the base, so migrate both; Profile ones wait for #2358 | 49 | L-M |
-| `components/Post/Attachments` (Article, Link, Nested, Room, Poll, CommerceCard) and `Post/PostCommunityRow`, `ContentWarning` (#2415) | 8 | 1a | feed row-cost harness (`test:perf`, "no headroom" in the poll fallback); `PostReferenceCard.bloom` is the pure twin | 50 | H |
+| `components/Post/Attachments` (Article, Link, Nested, Room, Poll, CommerceCard) and `Post/PostCommunityRow`, `ContentWarning` (#2415) | 8 | 1a | feed row-cost harness (`test:perf`, "no headroom" in the poll fallback); `PostReferenceCard.bloom` is the pure twin | dropped (5.0) | H |
 | `components/settings` rest: `connected-ai`, `hidden-words`, `BoostWithdrawalSettings` (after #2493), `MentionSettingsProvider`, then `settingsPages.tsx` (323) | 5 | 1a | react-query queries and mutations (`useQuery({…})` works); `@oxy.so/services` `useAuth` | 51 | M |
 | `components/Feed/interstitials` (5), `FeedInterstitialSlot{,.web}`, `Feed/*` | 19 | 1a | web `VirtualList` vs FlashList fork (`Feed.native`, `Feed.web`), `useFeedCore` is TS | 52 (interstitials), later the Feed core with `MentionFeed` | M-H |
 | `components/Profile` (24 tsx, 22 ts) | 46 | 1a/2 | #2358 replaces the TSX with `MentionProfile`; do not touch before it merges | none; verify after #2358 | H |
@@ -208,8 +294,13 @@ instead. No public API of another Oxy app changes in this plan.
 | 47: reference cards | `HomiioCaseCard`, `VibbrEventCard` | 209 to 207 |
 | 48: settings pages | `transparency`, `muted-lanes` | 207 to 205 |
 
-Frontend `.tsx`: 365 to 358 non-test files; `.bloom` in the app target 299 to 306. Typecheck 0 errors,
-`bloomc check` unchanged, validate gates pass, perf 15/15.
+| 49: the media proxy in pure Bloom | `MentionCore/MediaURLs.bloom`; `PostEmbed` and `utils/mediaUrls.ts` call it | pure Sources with a TS import 1 to 0; `.tsx` and provisional unchanged |
+
+Frontend `.tsx`: 365 to 358 non-test files; provisional `.bloom` 299 to 306 (batches 46 to 48: -7 `.tsx`,
++7 provisional, made before the pure-first rule); pure `Sources/` files 61 to 62. Typecheck 0 errors,
+`bloomc check` unchanged, validate gates pass, perf 15/15, `bloom-native emit` of `MentionNative` passes
+(29 files). Tried and not kept: five files through Bloom `main`'s `migrate` (section 3.1) and the native
+profile wiring (G11).
 
 ## 8. Open pull requests that touch the same files
 
