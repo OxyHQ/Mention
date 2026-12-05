@@ -400,8 +400,19 @@ function homeCrumb(): Crumb {
   return { name: config.deployment?.branding.name ?? 'Mention', url: `${WEB_ORIGIN}/` };
 }
 
-/** A schema.org `InteractionCounter` for one action type, or nothing when the count is unknown. */
-function interactionCounter(action: 'FollowAction' | 'WriteAction', count: number | undefined) {
+/** The schema.org actions an `InteractionCounter` here counts. */
+export type InteractionAction =
+  | 'FollowAction'
+  | 'WriteAction'
+  | 'LikeAction'
+  | 'ShareAction'
+  | 'CommentAction';
+
+/**
+ * A schema.org `InteractionCounter` for one action type, or nothing when the
+ * count is unknown or the author hid it (`null`).
+ */
+export function interactionCounter(action: InteractionAction, count: number | null | undefined) {
   return typeof count === 'number' && Number.isFinite(count) && count >= 0
     ? [
         {
@@ -693,8 +704,9 @@ export function mapPostOg(
   // What the author chose to hide is `null` and stays unsaid.
   const engagement = post.engagement;
   const interactionStatistic = [
-    ...countOf('LikeAction', engagement?.likes),
-    ...countOf('ShareAction', engagement?.reposts),
+    ...interactionCounter('LikeAction', engagement?.likes),
+    ...interactionCounter('ShareAction', engagement?.reposts),
+    ...interactionCounter('CommentAction', engagement?.replies),
   ];
   const replies = engagement?.replies;
 
@@ -805,29 +817,29 @@ function authorJsonLd(
 
 /**
  * A public reply as a `Comment` on the post it answers — the `comment` a
- * discussion page is read by. Null for a reply with no author to name or
- * nothing to say: Google needs both.
+ * discussion page is read by: its permalink, who wrote it, when, and what it
+ * says. Null for a reply with no author to name or nothing to say: Google needs
+ * both.
  *
- * The caller decides WHICH replies are shown here (public, ungated, by an
- * author who is visible and indexable); this only describes one.
+ * `text` is the words the page shows for the reply (`prerenderListPost`), so the
+ * structured data says exactly what a reader sees; it defaults to the reply's own.
+ * The caller decides WHICH replies are shown here (`selectIndexableReplies`); this
+ * only describes one.
  */
-export function mapReplyComment(reply: HydratedPost, id: string): Record<string, unknown> | null {
+export function mapReplyComment(
+  reply: HydratedPost,
+  id: string,
+  text: string = cardText(reply.content?.text),
+): Record<string, unknown> | null {
   const handle = getNormalizedUserHandle(reply.user);
-  if (!handle) return null;
-  const text = cardText(reply.content?.text);
-  const images = (reply.content?.media ?? [])
-    .filter((item) => item.type !== 'video')
-    .map((item) => item.url || item.thumbUrl)
-    .filter((value): value is string => Boolean(value));
-  if (!text && !images.length) return null;
+  if (!handle || !text) return null;
 
   const name = reply.user.name?.displayName?.trim() || `@${handle}`;
   const createdAt = reply.metadata?.createdAt;
   return {
     '@type': 'Comment',
     url: `${WEB_ORIGIN}/p/${encodeURIComponent(id)}`,
-    ...(text ? { text } : {}),
-    ...(images.length ? { image: images } : {}),
+    text,
     ...(createdAt ? { datePublished: createdAt } : {}),
     author: authorJsonLd(reply.user, name, handle, ogImageForAvatar(reply.user.avatar)),
   };
@@ -859,17 +871,4 @@ export function cutAtWord(text: string, max: number): string {
   const cut = codePointPrefix(text, room);
   const lastSpace = cut.lastIndexOf(' ');
   return `${(lastSpace > room * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
-}
-
-/** A schema.org `InteractionCounter`, or nothing when the count is unknown or hidden. */
-function countOf(action: 'LikeAction' | 'ShareAction', count: number | null | undefined) {
-  return typeof count === 'number' && Number.isFinite(count) && count >= 0
-    ? [
-        {
-          '@type': 'InteractionCounter',
-          interactionType: `https://schema.org/${action}`,
-          userInteractionCount: count,
-        },
-      ]
-    : [];
 }

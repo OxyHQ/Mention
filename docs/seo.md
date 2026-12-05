@@ -139,12 +139,21 @@ to the author and gets a generated description. Its JSON-LD is a
 among them), videos as `VideoObject` (poster as thumbnail; described by
 its alt text, else the post, else who posted it), the author as a `Person` (a
 channel's as an `Organization`) linked to their canonical profile, likes and
-boosts as `interactionStatistic` and replies as `commentCount` (the row's
-count, read on every request). A count the
-author hid is `null` and omitted. An indexed post also lists its newest 20
-public replies as `comment`s — read fresh on every request, never from the card
-cache, and only those without a content warning by authors who are public and
-indexable. An author who fails to resolve for one request makes it a 503, not
+boosts and replies as `interactionStatistic` (`LikeAction`, `ShareAction`,
+`CommentAction`) and `commentCount`: the row's reply count, read on every
+request, never below the replies listed. A count the author hid is `null` and
+omitted. An indexed post also lists its first 10 public replies, in thread
+order (oldest first), as `comment`s — each a `Comment` with its permalink, author
+(`Person`, linked to their profile), `datePublished` and `text`. They are read
+fresh on every request, never from the card cache, and a reply is listed only
+by the post page's own indexing rule (`postMayBeIndexed`): public and published,
+no content warning or sensitive flag, by an author who is public and indexable
+(not opted out, not hidden or `discoverable` / `indexable: false` at their
+origin, not an adult account). The same list is the first frame's `Replies`
+section and its counts row prints the same reply count, so the JSON-LD says what
+a crawler without JavaScript reads (`postPageReplies.ts`). A post nobody
+answered has no `comment` and a `CommentAction` of 0; a comment is never made
+up. An author who fails to resolve for one request makes it a 503, not
 an hour-cached "Unknown user" card with no profile to link. `og:image` is always an image — a video's poster, never its
 file. Every card is `summary_large_image`; a page with no image of its own
 (a gated post included) shares the brand image.

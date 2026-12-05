@@ -1917,6 +1917,77 @@ describe('webShell post OG sensitivity gate', () => {
       expect(res.text).not.toContain(gated);
       expect(res.text).not.toContain(quiet);
     });
+
+    /** Every row hydrates to a reply with words of its own. */
+    function hydrateRepliesAsWords() {
+      vi.mocked(postHydrationService.hydratePosts).mockImplementation(async (rows) =>
+        (rows as { id: string }[]).map(
+          (row) =>
+            ({
+              id: row.id,
+              user: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } },
+              content: { text: `words of ${row.id}` },
+              metadata: { createdAt: '2026-12-01T10:00:00.000Z' },
+              engagement: { likes: 1, downvotes: 0, reposts: 0, replies: 12 },
+            }) as unknown as HydratedPost,
+        ),
+      );
+    }
+
+    /** The CommentAction counter of a card's JSON-LD. */
+    function commentActionCount(jsonLd: Record<string, unknown>): unknown {
+      const stats = (jsonLd.interactionStatistic ?? []) as Record<string, unknown>[];
+      return stats.find((counter) => String(counter.interactionType).endsWith('/CommentAction'))
+        ?.userInteractionCount;
+    }
+
+    it('lists the first ten replies in thread order and counts all of them, as the page shows them', async () => {
+      const postId = await seedOgPost();
+      // Seeded newest first: the order on the page is the thread's, not the table's.
+      const replies: string[] = [];
+      for (let index = 11; index >= 0; index -= 1) {
+        replies[index] = await seedOgPost({
+          parentPostId: postId,
+          createdAt: new Date(Date.UTC(2026, 11, 1, 10, 0, index)),
+        });
+      }
+      hydrateRepliesAsWords();
+
+      const res = await crawl(postId);
+
+      const jsonLd = profileJsonLd(res.text);
+      const comment = (jsonLd.comment ?? []) as Record<string, unknown>[];
+      expect(comment.map((c) => c.url)).toEqual(
+        replies.slice(0, 10).map((id) => `https://mention.earth/p/${id}`),
+      );
+      expect(jsonLd.commentCount).toBe(12);
+      expect(commentActionCount(jsonLd)).toBe(12);
+      // Server-rendered: the same ten, in the same order, in the HTML a crawler without JS reads.
+      const listed = [
+        ...res.text.matchAll(
+          /<article class="mp-item"[^>]*><p class="mp-item-by">.*?<a href="(\/p\/[^"]+)"/g,
+        ),
+      ].map((match) => match[1]);
+      expect(listed).toEqual(replies.slice(0, 10).map((id) => `/p/${id}`));
+      expect(res.text).not.toContain(`/p/${replies[10]}`);
+      expect(res.text).toContain('<b>12</b> replies');
+    });
+
+    it('invents nothing for a post nobody answered: no comment, and a CommentAction of 0', async () => {
+      const postId = await seedOgPost();
+      mockHydrated(postId, {
+        engagement: { likes: 1, downvotes: 0, reposts: 0, replies: 0 },
+      } as Partial<HydratedPost>);
+
+      const res = await crawl(postId);
+
+      const jsonLd = profileJsonLd(res.text);
+      expect(jsonLd).not.toHaveProperty('comment');
+      expect(jsonLd.commentCount).toBe(0);
+      expect(commentActionCount(jsonLd)).toBe(0);
+      expect(res.text).not.toContain('<h2 class="mp-heading">Replies</h2>');
+      expect(res.text).toContain('<b>0</b> replies');
+    });
   });
 
   it('never caches a card whose author failed to resolve for this request', async () => {
