@@ -3659,7 +3659,10 @@
       "valueProp": "Tek hesapla Mention'daki ve tüm fediverse'teki kişileri takip edin.",
       "subtitle": "Dünyada şu anda neler olduğunu gör.",
       "title": "Mention'a giriş yap",
-      "withOxy": "Oxy ile giriş yap"
+      "withOxy": "Oxy ile giriş yap",
+      "commonsMissing": "Commons yok mu? Oxy kimliğinizle giriş yapmak için uygulamayı edinin.",
+      "failed": "Giriş yapamadık. Tekrar deneyin.",
+      "signOutFailed": "Çıkış yapamadık. Tekrar deneyin."
     },
     "banner": {
       "continueWithOxy": "Oxy ile devam et",

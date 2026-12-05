@@ -3693,7 +3693,10 @@
       "valueProp": "Suivez des personnes sur Mention et dans tout le fédivers avec un seul compte.",
       "subtitle": "Vois ce qui se passe dans le monde en ce moment.",
       "title": "Se connecter à Mention",
-      "withOxy": "Se connecter avec Oxy"
+      "withOxy": "Se connecter avec Oxy",
+      "commonsMissing": "Vous n'avez pas Commons ? Installez l'app pour vous connecter avec votre Oxy ID.",
+      "failed": "Nous n'avons pas pu vous connecter. Réessayez.",
+      "signOutFailed": "Nous n'avons pas pu vous déconnecter. Réessayez."
     },
     "banner": {
       "continueWithOxy": "Continuer avec Oxy",

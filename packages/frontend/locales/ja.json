@@ -3659,7 +3659,10 @@
       "valueProp": "ひとつのアカウントで、Mentionとフェディバース全体の人をフォローできます。",
       "subtitle": "いま世界で起きていることをのぞいてみましょう。",
       "title": "Mentionにログイン",
-      "withOxy": "Oxyでログイン"
+      "withOxy": "Oxyでログイン",
+      "commonsMissing": "Commons をお持ちでないですか？アプリを入手して Oxy ID でサインインしてください。",
+      "failed": "サインインできませんでした。もう一度お試しください。",
+      "signOutFailed": "サインアウトできませんでした。もう一度お試しください。"
     },
     "banner": {
       "continueWithOxy": "Oxyで続行",

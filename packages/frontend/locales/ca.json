@@ -3693,7 +3693,10 @@
       "valueProp": "Segueix gent a Mention i a tot el fedivers amb un sol compte.",
       "subtitle": "Mira què està passant al món ara mateix.",
       "title": "Inicia la sessió a Mention",
-      "withOxy": "Inicia la sessió amb Oxy"
+      "withOxy": "Inicia la sessió amb Oxy",
+      "commonsMissing": "No tens Commons? Aconsegueix l'app per iniciar sessió amb el teu Oxy ID.",
+      "failed": "No hem pogut iniciar la teva sessió. Torna-ho a provar.",
+      "signOutFailed": "No hem pogut tancar la teva sessió. Torna-ho a provar."
     },
     "banner": {
       "continueWithOxy": "Continua amb Oxy",

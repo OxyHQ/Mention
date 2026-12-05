@@ -3693,7 +3693,10 @@
       "valueProp": "Siga pessoas no Mention e em todo o fediverso com uma única conta.",
       "subtitle": "Vê o que se passa no mundo neste momento.",
       "title": "Entrar no Mention",
-      "withOxy": "Iniciar sessão com Oxy"
+      "withOxy": "Iniciar sessão com Oxy",
+      "commonsMissing": "Não tem o Commons? Obtenha o app para entrar com o seu Oxy ID.",
+      "failed": "Não conseguimos iniciar a sua sessão. Tente novamente.",
+      "signOutFailed": "Não conseguimos terminar a sua sessão. Tente novamente."
     },
     "banner": {
       "continueWithOxy": "Continuar com a Oxy",

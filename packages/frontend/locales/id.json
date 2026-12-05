@@ -3659,7 +3659,10 @@
       "valueProp": "Ikuti orang di Mention dan di seluruh fediverse dengan satu akun.",
       "subtitle": "Lihat apa yang sedang terjadi di dunia sekarang.",
       "title": "Masuk ke Mention",
-      "withOxy": "Masuk dengan Oxy"
+      "withOxy": "Masuk dengan Oxy",
+      "commonsMissing": "Belum punya Commons? Dapatkan aplikasinya untuk masuk dengan Oxy ID Anda.",
+      "failed": "Kami tidak bisa memasukkan Anda. Coba lagi.",
+      "signOutFailed": "Kami tidak bisa mengeluarkan Anda. Coba lagi."
     },
     "banner": {
       "continueWithOxy": "Lanjutkan dengan Oxy",
