@@ -15,7 +15,8 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { NewPostsPill } from '@/components/Feed/NewPostsPill';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { NewPostsPill } from '@/components/Feed/NewPostsPill.bloom';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { benchTrends } from './feedFixture';
 
@@ -38,7 +39,9 @@ export function FeedBenchEntry() {
       pointerEvents="box-none"
       style={{ position: 'absolute', left: 0, right: 0, top: insets.top + PILL_TOP }}
     >
-      <NewPostsPill count={pillCount} overflow={false} onPress={() => setPillCount(0)} />
+      {toElement(
+        NewPostsPill({ count: pillCount, overflow: false, onPress: () => setPillCount(0) }),
+      )}
     </View>
   );
 }
