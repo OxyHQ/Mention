@@ -74,7 +74,10 @@ public struct MentionWebApp: View {
   var body: some View {
     MentionShell(
       main: AppStack(clips: clips),
-      deckScreen: { kind in DeckScreen(kind: kind) },
+      deckScreen: {
+        panel in
+        NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
+      },
       onGo: { id in go(id) },
       onCompose: { push(Route.compose) },
       onSignIn: { push(Route.signIn) },

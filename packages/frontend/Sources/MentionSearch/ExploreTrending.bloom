@@ -267,7 +267,7 @@ public struct ExploreTrending: View {
             if loadingMore {
               VStack {
                 TrendItemRowSkeleton(showBorder: true)
-                TrendItemRowSkeleton()
+                TrendItemRowSkeleton(showBorder: false)
               }
               .padding(.horizontal, .lg)
             } else {

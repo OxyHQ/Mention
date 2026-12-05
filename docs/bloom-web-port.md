@@ -166,3 +166,18 @@ What differs and is not yet rebuilt (original | new):
   stat boxes (up to 17 px over), ExploreTrending and ExploreTrendsStrip rows (588 in 576, 640 in 608), Search's field and rows (624 in 608).
 - `mparity.mjs`: 8 of 18 anchors beyond 16 px, mean 15.6 px; the sidebar rows and buttons at 1280 are within 2 to 9 px; what is left is 1024 (the original
   draws another layout there) and the rail's heading boxes.
+
+### 6d. Deck, Bloom's (claude/dom-gaps-mention a5f57262f, ADR 0008)
+
+`MentionShell.deckShell` is `AppShell(style: .docked, presentation: .framed, sidebar:, main:, deck: Deck(state:, title:, screen:, add:))`: the state is
+`DeckState(key: "mention.deck", defaults: [main "/" (resizable false, flexible false, controls false), "/explore", "/explore/trending"])`, a panel's screen is the app's
+`NavigationStack(root: Route.home) { RouteScreen }` (MentionWeb), the title is `deckTitleOf(source)`, `add` is `AddPanelButton` (one button per source,
+ending in `deck.add(source)`). Deleted on our side: `ShellPanel`/`deck:` as a list, `DeckPanelState` and `DECK_MAX_PANELS` in MentionCore, the hand-made `/deck`
+route, `DeckEntry` and `DeckScreen`. The switch is the sidebar's Deck button (`ShellState.deck`). The original saves under localStorage `mention:deck:workspace`
+(zustand persist, a record per viewer, plus server sync by `deckSync`); Bloom saves `{panels, active, next}` under its key in `KeyValueStore("bloom.deck")`: the key
+should carry the viewer (`mention.deck.<id>`) when the session is in.
+Measured at 1280, 1920 and 2560 (`/tmp/deck.mjs`, no page errors): sidebar 260, first panel x 260, 390 wide, panels 8 apart, radius 28, top 8; at 1920 and 2560 the
+flexible panels grow to 620. Open: the cards are 770 high at every window height (770 in 1080 and in 1300; the ADR's own harness fills the window): not reproduced in
+Bloom's harness, so likely the shell's root height with this `main`; to look at with a599. `bloom dev web` dies on this build with `Unexpected token '!'` (a TypeScript
+non-null assertion in a module the dev eraser does not handle); the static build (`dev-mention-web.sh` without `--dev`) is fine. Not checked here: reorder by drag,
+resize, close, add, per-panel history (a599's `shell-deck.mjs` checks them in Bloom's own harness).
