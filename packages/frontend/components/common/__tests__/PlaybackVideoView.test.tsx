@@ -11,6 +11,7 @@ const mockAttached = jest.fn();
 const mockDetached = jest.fn();
 const mockViewHandle = { nativeRef: { current: null as HTMLVideoElement | null } };
 
+jest.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 jest.mock('@oxy.so/bloom/video-view', () => {
   const React = jest.requireActual<typeof import('react')>('react');
   return {
@@ -239,4 +240,73 @@ it('keeps a registry player alive while the persistent view outlives its present
   expect(fake.release).not.toHaveBeenCalled();
   await act(async () => renderer.unmount());
   expect(fake.release).toHaveBeenCalledTimes(1);
+});
+
+it.each([FILE, STREAM])(
+  'reloads the same source only when the retry attempt changes: %s',
+  async (source) => {
+    const fake = makePlayer('error');
+    const player = fake as unknown as VideoPlayer;
+    const viewRef = React.createRef<VideoViewHandle>();
+    const onSourceError = jest.fn();
+    const props = { player, source, ref: viewRef, onSourceError };
+    const renderer = await mount(<PlaybackVideoView {...props} />);
+    try {
+      await act(async () => renderer.update(<PlaybackVideoView {...props} />));
+      expect(fake.replaceAsync).not.toHaveBeenCalled();
+      fake.replaceAsync.mockRejectedValueOnce(new Error('The retry still failed'));
+      await act(async () => renderer.update(<PlaybackVideoView {...props} retryAttempt={1} />));
+      expect(onSourceError).toHaveBeenCalledTimes(1);
+      expect(fake.replaceAsync).toHaveBeenCalledTimes(1);
+      expect(fake.replaceAsync).toHaveBeenCalledWith(source === STREAM ? null : FILE);
+      await act(async () => renderer.update(<PlaybackVideoView {...props} retryAttempt={2} />));
+      expect(fake.replaceAsync).toHaveBeenCalledTimes(2);
+      expect(onSourceError).toHaveBeenCalledTimes(1);
+      if (source === STREAM) {
+        expect(mockDetached).toHaveBeenCalledTimes(1);
+        expect(mockAttached).toHaveBeenCalledTimes(2);
+        expect(fake.replaceAsync.mock.invocationCallOrder[1]).toBeLessThan(
+          mockAttached.mock.invocationCallOrder[1],
+        );
+      }
+    } finally {
+      await act(async () => renderer.unmount());
+    }
+  },
+);
+
+it('keeps Watch paused when the HLS attempt falls back to a progressive source', async () => {
+  const fake = makePlayer('error');
+  const player = fake as unknown as VideoPlayer;
+  const onSourceError = jest.fn();
+  const renderer = await mount(
+    <PlaybackVideoView
+      player={player}
+      source={STREAM}
+      retryAttempt={1}
+      shouldPlay={false}
+      onSourceError={onSourceError}
+    />,
+  );
+  try {
+    await act(async () => {
+      renderer.update(
+        <PlaybackVideoView
+          player={player}
+          source={FILE}
+          retryAttempt={1}
+          shouldPlay={false}
+          onSourceError={onSourceError}
+        />,
+      );
+    });
+    expect(fake.replaceAsync).toHaveBeenCalledWith(FILE);
+    expect(fake.pause).toHaveBeenCalledTimes(1);
+    expect(fake.replaceAsync.mock.invocationCallOrder[0]).toBeLessThan(
+      fake.pause.mock.invocationCallOrder[0],
+    );
+    expect(fake.play).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => renderer.unmount());
+  }
 });

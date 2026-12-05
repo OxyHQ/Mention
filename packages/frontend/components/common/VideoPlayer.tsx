@@ -1,3 +1,4 @@
+import { Button } from '@oxy.so/bloom/button';
 import { tokens } from '@oxy.so/bloom/styles';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
@@ -266,6 +267,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     src: string;
     fallbackFor?: string;
     failedFor?: string;
+    retryAttempt?: number;
+    retryPending?: boolean;
   }>({ src });
   const usedFallback = srcState.fallbackFor === src;
   const hasError = srcState.failedFor === src;
@@ -382,12 +385,33 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const handleSourceError = useCallback(() => {
     setBufferedTime(0);
-    if (fallbackSrc && !usedFallback) setSrcState({ src, fallbackFor: src });
-    else
+    if (fallbackSrc && !usedFallback) {
+      setSrcState((previous) => ({
+        src,
+        fallbackFor: src,
+        retryAttempt: previous.retryAttempt,
+        retryPending: previous.retryPending,
+      }));
+    } else
       setSrcState((previous) =>
-        previous.failedFor === src ? previous : { ...previous, failedFor: src },
+        previous.failedFor === src
+          ? previous
+          : { ...previous, failedFor: src, retryPending: false },
       );
   }, [fallbackSrc, usedFallback, src]);
+
+  const retryWatchPlayback = () => {
+    if (!mayPlay || !hasError) return;
+    playbackObserver?.onSeek();
+    setDuration(0);
+    setCurrentTime(0);
+    setBufferedTime(0);
+    setSrcState((previous) =>
+      previous.failedFor === src
+        ? { src, retryAttempt: (previous.retryAttempt ?? 0) + 1, retryPending: true }
+        : previous,
+    );
+  };
 
   useEventListener(player, 'statusChange', ({ status }) => {
     if (status === 'error') {
@@ -395,6 +419,9 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       return;
     }
     if (status !== 'readyToPlay') return;
+    if (srcState.retryPending) {
+      setSrcState((previous) => ({ ...previous, retryPending: false }));
+    }
     if (Number.isFinite(player.duration) && player.duration > 0) {
       setDuration(player.duration);
     }
@@ -427,9 +454,13 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setPreviousMayPlay(mayPlay);
     if (!mayPlay && !watch) setManualPlayback(null);
   }
+  const shouldPlayVideo = mayPlay && !hasError && (manualPlayback ?? autoPlay);
+  // A visible manual retry can reload a paused player without starting playback.
+  const shouldLoadRetry = watch && mayPlay && !hasError && srcState.retryPending === true;
   const hasRenderedFrame = useVideoPlaybackControl(
     player,
-    mayPlay && !hasError && (manualPlayback ?? autoPlay),
+    shouldPlayVideo,
+    shouldPlayVideo || shouldLoadRetry,
   );
 
   const handleTap = useCallback(() => {
@@ -531,6 +562,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         ref={videoViewRef}
         registryKey={flightHostId}
         source={desiredSource}
+        retryAttempt={srcState.retryAttempt}
+        shouldPlay={watch ? shouldPlayVideo : undefined}
         fallbackSource={fallbackSrc}
         onSourceError={handleSourceError}
         detached={slotPlayer === null}
@@ -550,7 +583,18 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         allowsPictureInPicture={false}
       />
     ),
-    [player, flightHostId, isPreviewMode, gif, desiredSource, fallbackSrc, handleSourceError],
+    [
+      player,
+      flightHostId,
+      isPreviewMode,
+      gif,
+      desiredSource,
+      srcState.retryAttempt,
+      watch,
+      shouldPlayVideo,
+      fallbackSrc,
+      handleSourceError,
+    ],
   );
 
   const MuteIcon = isMuted ? RiVolumeMuteLine : RiVolumeUpLine;
@@ -562,6 +606,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         <PlaybackVideoView
           ref={videoViewRef}
           source={desiredSource}
+          retryAttempt={srcState.retryAttempt}
+          shouldPlay={watch ? shouldPlayVideo : undefined}
           fallbackSource={fallbackSrc}
           onSourceError={handleSourceError}
           player={player}
@@ -602,7 +648,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
         />
       )}
 
-      {hasError && <VideoUnavailable />}
+      {hasError && <VideoUnavailable onRetry={watch && mayPlay ? retryWatchPlayback : undefined} />}
 
       {!gif &&
         (isPreviewMode ? (
@@ -667,15 +713,23 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   );
 };
 
-function VideoUnavailable() {
+function VideoUnavailable({ onRetry }: { onRetry?: () => void }) {
   const { t } = useTranslation();
   return (
     <View
       className="absolute inset-0 items-center justify-center bg-black/60"
-      pointerEvents="none"
-      accessibilityRole="alert"
+      style={onRetry ? styles.retryOverlay : undefined}
+      pointerEvents={onRetry ? 'box-none' : 'none'}
+      testID={onRetry ? 'watch-media-error' : undefined}
     >
-      <Text className="text-sm text-white">{t('videos.unavailable')}</Text>
+      <Text accessibilityRole="alert" className="text-sm text-white">
+        {t('videos.unavailable')}
+      </Text>
+      {onRetry && (
+        <Button material="flat" tone="neutral" size="sm" onPress={onRetry}>
+          {t('common.retry')}
+        </Button>
+      )}
     </View>
   );
 }
@@ -857,6 +911,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     zIndex: 1,
   },
+  retryOverlay: { zIndex: 2, gap: 12 },
   tapArea: {
     ...StyleSheet.absoluteFill,
     zIndex: 1,
