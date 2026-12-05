@@ -46,10 +46,9 @@ public enum Route: Routable {
 /// them come with NavigationStack's push on Kotlin (Bloom #1287); Mention's places as one list (the
 /// drawer's rows, the compose action) with AppLayout on Kotlin (Bloom #1377).
 public struct MentionApp: View {
-  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
 
   var body: some View {
-    let session = MentionSession.shared
     NavigationStack(
       root: Route.home,
       tabs: [
@@ -87,7 +86,7 @@ public struct MentionApp: View {
       }
     }
     // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
-    .environment(profileClient, session.client(language: locale.identifier))
+    .environment(profileClient, session.client(language: ""))
     .task { await session.start() }
   }
 }
