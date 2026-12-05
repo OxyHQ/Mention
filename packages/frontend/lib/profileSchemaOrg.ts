@@ -18,3 +18,37 @@ export function schemaOrgEntityType(profile: {
     isFederated: profile.isFederated === true,
   });
 }
+
+/**
+ * A profile page's schema.org `ProfilePage`, as the server renders it: its main
+ * entity the account (`schemaOrgEntityType`), with the bio and the avatar only
+ * when it has them.
+ */
+export function profilePageJsonLd(account: {
+  kind?: string;
+  verified?: boolean;
+  isFederated?: boolean;
+  name: string;
+  handle: string;
+  bio?: string;
+  url: string;
+  image?: string;
+}): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    mainEntity: {
+      '@type': schemaOrgEntityType({
+        kind: account.kind as AccountKind | undefined,
+        verified: account.verified,
+        username: account.handle,
+        isFederated: account.isFederated,
+      }),
+      name: account.name,
+      alternateName: `@${account.handle}`,
+      description: account.bio || undefined,
+      url: account.url,
+      image: account.image || undefined,
+    },
+  };
+}

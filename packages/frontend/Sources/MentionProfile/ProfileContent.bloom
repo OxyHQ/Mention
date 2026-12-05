@@ -24,12 +24,23 @@ public struct ProfileIdentity: View, Equatable {
   let handle: String
   var isFederated: Bool = false
   var followsYou: Bool = false
+  /// An agent's account: the sparkle after the name (`UserName`'s `isAgent`).
+  var isAgent: Bool = false
+  /// The fediverse marker explains the network; none leaves it inert.
+  var onExplainNetwork: (() -> Void)? = none
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
       HStack(alignment: .center, spacing: .xs) {
         Text(name).font("24").weight(.bold).lineLimit(1).shrink(.normal)
-        if isFederated { Icon(.fediverse).size(.lg).foregroundStyle(.foreground) }
+        if isFederated {
+          Icon(.fediverse)
+          .size(.lg)
+          .foregroundStyle(.foreground)
+          .onPress { if let explain = onExplainNetwork { explain() } }
+          .disabled(onExplainNetwork == none)
+        }
+        if isAgent { Icon(.sparkling).size(.lg).foregroundStyle(.foreground) }
       }
       .padding(.top, .xs)
       .padding(.bottom, .xs)
@@ -61,7 +72,123 @@ public struct ProfileIdentity: View, Equatable {
     a.name == b.name &&
       a.handle == b.handle &&
       a.isFederated == b.isFederated &&
-      a.followsYou == b.followsYou
+      a.followsYou == b.followsYou &&
+      a.isAgent == b.isAgent
+  }
+}
+
+/// What the identity says about the account under its handle (`usePersonProfileView`'s identity):
+/// its primary category, a community's label, where a federated account moved, what its origin
+/// says (in memoriam, approves followers) and a private profile's badge.
+public struct ProfileIdentityNotes: View {
+  let user: ProfileUser
+  var design: ProfileDesign? = none
+  var isPrivate: Bool = false
+  var categoryLabel: ((String) -> String?)? = none
+  var onLink: (String) -> Void = { _ in }
+  var communityPanel: ((ProfileUser) -> View)? = none
+
+  var body: some View {
+    let remote = design?.remote
+    VStack(alignment: .leading, spacing: .none) {
+      // The primary category only, never a later one (`primaryAccountCategoryId`).
+      if let label = categoryLabel, let primary = user.accountCategories?.first {
+        if let text = label(primary) {
+          Text(text).font(.sm).foregroundStyle(.muted).lineLimit(1).margin(.bottom, .md)
+        }
+      }
+      if user.kind == "community" {
+        HStack(spacing: .none) {
+          Badge(String(localized: "profile.communityLabel", defaultValue: "Community"))
+          .size("label-small")
+          .style(.subtle)
+        }
+        .margin(.bottom, .md)
+      }
+      if user.kind == "community" { if let panel = communityPanel { panel(user) } }
+      if let moved = remote?.movedTo { ProfileMovedNote(handle: moved.handle, onLink: onLink) }
+      if (remote?.memorial ?? false) || (remote?.locked ?? false) {
+        HStack(spacing: .sm) {
+          if remote?.memorial ?? false {
+            Badge(String(localized: "profile.memorial", defaultValue: "In memoriam"))
+            .size("label-small")
+            .style(.subtle)
+          }
+          if remote?.locked ?? false {
+            Badge(String(localized: "profile.locked", defaultValue: "Approves followers"))
+            .size("label-small")
+            .style(.subtle)
+          }
+        }
+        .wrap()
+        .margin(.bottom, .md)
+      }
+      if isPrivate {
+        ProfilePrivateNote(followersOnly: design?.privacy?.profileVisibility == "followers_only")
+      }
+    }
+  }
+}
+
+/// A federated account that moved (`ProfileMovedNotice`): a press opens the new account.
+struct ProfileMovedNote: View {
+  let handle: String
+  let onLink: (String) -> Void
+
+  var body: some View {
+    let label = String(
+      localized: "profile.movedTo",
+      args: ["handle": handle],
+      defaultValue: "This account has moved to @{handle}",
+    )
+    HStack(alignment: .center, spacing: .sm) {
+      VStack(spacing: .none) {
+        Text(label)
+        .font("14")
+        .leading("20px")
+        .weight(.medium)
+        .foregroundStyle(.foreground)
+        .lineLimit(2)
+      }
+      .grow()
+      Icon(.arrowRight).size(.sm).foregroundStyle(.muted)
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .background(.mutedFill)
+    .corner(.md)
+    .margin(.top, .xs)
+    .margin(.bottom, .sm)
+    .role(.link)
+    .label(label)
+    .onPress { onLink("/@\(handle)") }
+  }
+}
+
+/// A private or followers-only profile's badge (`PrivateBadge`).
+struct ProfilePrivateNote: View {
+  let followersOnly: Bool
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      Icon(.lock).size(.xs).foregroundStyle(.muted)
+      Text(
+        followersOnly ? String(
+          localized: "settings.privacy.followersOnly",
+          defaultValue: "Followers only",
+        ) : String(localized: "settings.privacy.private", defaultValue: "Private"),
+      )
+      .font(.xs)
+      .leading("16px")
+      .weight(.medium)
+      .foregroundStyle(.muted)
+    }
+    .padding(.horizontal, "6")
+    .padding(.vertical, .xxs)
+    .background(.mutedFill)
+    .corner(.md)
+    .margin(.top, .xs)
+    .margin(.bottom, .xs)
   }
 }
 
@@ -93,6 +220,14 @@ public struct ProfileContent: View {
   var onMutualsPress: () -> Void = {}
   /// The owner's pinned-media picker (`openProfileMediaPicker`); none draws no pencil.
   var onEditMedia: (() -> Void)? = none
+  /// An account category's label in the reader's language (`useAccountCategoryLabel`; Oxy's
+  /// locales), none for an id this build can't name. None: no category line.
+  var categoryLabel: ((String) -> String?)? = none
+  /// Explain the fediverse marker (`showFediverseInfo`); none leaves it inert.
+  var onExplainNetwork: (() -> Void)? = none
+  /// A community's panel under its label (the web's CommunityPanel: where it takes posts from and who
+  /// moderates it); none draws none.
+  var communityPanel: ((ProfileUser) -> View)? = none
 
   var body: some View {
     let facts = profileAccountFacts(user, design)
@@ -102,6 +237,16 @@ public struct ProfileContent: View {
         handle: user.username,
         isFederated: profileIsFederated(user),
         followsYou: user.relationship?.followsYou ?? false,
+        isAgent: user.isAgent ?? false,
+        onExplainNetwork: onExplainNetwork,
+      )
+      ProfileIdentityNotes(
+        user: user,
+        design: design,
+        isPrivate: isPrivate,
+        categoryLabel: categoryLabel,
+        onLink: onLink,
+        communityPanel: communityPanel,
       )
       if !isPrivate || isOwnProfile {
         ProfileStats(

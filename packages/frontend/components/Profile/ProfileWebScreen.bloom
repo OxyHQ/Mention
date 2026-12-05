@@ -1,0 +1,200 @@
+import { usePersonProfileHost } from "./hooks/usePersonProfileHost"
+import { canonicalProfileHref, profileSubPath } from "./profileRoute"
+import { showFediverseInfo } from "@/components/Fediverse/FediverseInfoDialog"
+import { default as PostItem } from "@/components/Feed/PostItem"
+import { SupervisedFeatureGate } from "@/components/SupervisedFeatureGate"
+import { API_URL } from "@/config"
+import { useSupervisionState } from "@/hooks/useSupervisionState"
+import { useRouter } from "@/lib/navigation/router"
+import { useAuth } from "@oxy.so/services/ui/client"
+import MentionCore
+import MentionProfile
+
+/// The feed tabs the host draws with the app's own Feed: every one on the web (threads, reposts,
+/// the store), until feed-rows-1 moves the feed's rows into Bloom. React Native keeps the screen's
+/// own list, a post a row, as Android does: a Feed inside its list's row would be a list in a list.
+///
+/// The web's tabs are routes, pushed (Back returns to the tab the reader came from); React Native
+/// switches them in place, as its screen did.
+#if os(web)
+private let hostFeedTabs: [String] = profileWebFeedTabs
+private let tabsAreRoutes = true
+#else
+private let hostFeedTabs: [String] = []
+private let tabsAreRoutes = false
+#endif
+
+/// A person's profile on the web: MentionProfile's `ProfileScreen` (the same file Android draws),
+/// with what only the web has in its slots. The reader's follow, the top bar's bell and Allo message,
+/// the "…" menu (share, about, the poke or "View on <instance>", the curation rows) and the
+/// suggestions a follow brings up; the account's category in the reader's
+/// language; the fediverse explainer; the host's tabs (jobs, experience, writers, and the feed
+/// tabs, drawn with the app's own Feed until feed-rows-1 moves the feed's rows into Bloom); the
+/// supervision gate on the collection tabs; a community's panel; the page's head. Each tab is its
+/// own route (`/@handle/<tab>`), pushed, so Back returns to the tab the reader came from.
+///
+/// The profile is read with the reader's session (`profileClient`), so its answers carry the
+/// reader's relationship (`Follows you`) and their own private lists.
+public struct ProfileWebScreen: View {
+  /// The routed handle (`useRoutedProfileUsername`).
+  let username: String
+  var tab: String = "posts"
+  /// One of the account's lanes (`/@handle/lane/:laneId`).
+  var laneId: String? = none
+  /// The reader's own profile as the root of the "You" tab: its tabs switch in place (replacing the
+  /// route would pull the whole root tab out of the stack) and it has no back.
+  var isRootTab: Bool = false
+  /// The platform's answers (the web's by default there): its tabs are routes, and the feed tabs
+  /// it draws with its own Feed.
+  var tabsAsRoutes: Bool = tabsAreRoutes
+  var feedTabs: [String] = hostFeedTabs
+  let router = useRouter()
+  let { user } = useAuth()
+  let host = usePersonProfileHost()
+  let supervision = useSupervisionState()
+  /// The account shown, once read (what the share names).
+  @State private var shown: ProfileUser? = none
+
+  /// The account's handle as the URL spells it (`@` dropped).
+  func handle() -> String { username.hasPrefix("@") ? String(username.dropFirst()) : username }
+
+  /// A person-family sub-route of this account (`/@handle/<path>`).
+  func sub(_ path: String) -> String { "/@\(handle())/\(path)" }
+
+  /// The reader's own local account.
+  func owns(_ account: ProfileUser) -> Bool {
+    user?.id == account.id && !profileIsFederated(account)
+  }
+
+  var body: some View {
+    ProfileScreen(
+      username: username,
+      tab: tab,
+      laneId: laneId,
+      // React Native's rows (the web's post tabs are the host's Feed, `hostTabs:` below).
+      row: { post in PostItem(post: post) },
+      pinnedRow: { post in PostItem(post: post, showPinned: true) },
+      onConnections: { list in router.push(sub(list.rawValue)) },
+      onAbout: { router.push(sub("about")) },
+      onBack: { router.back() },
+      onOpen: { id in router.push("/p/\(id)") },
+      onAsk: { handle in host.askAlia(handle) },
+      onShare: { _ in if let account = shown { host.share(account) } },
+      onPlace: { path in router.push(path) },
+      viewerId: user?.id,
+      viewerUsername: user?.username,
+      controls: {
+        account in
+        ProfileViewerControls(
+          userId: account.id,
+          username: account.username,
+          kind: account.kind,
+          isFederated: profileIsFederated(account),
+          actorUri: account.federation?.actorUri,
+          initiallyFollowing: account.relationship?.isFollowing,
+        )
+      },
+      belowSummary: { account in ProfileFollowSuggestions(userId: account.id) },
+      onEditProfile: { host.openSettings("/settings/edit-profile") },
+      onInsights: { router.push("/insights") },
+      onSettings: { host.openSettings("/settings") },
+      onSelectTab: tabsAsRoutes && !isRootTab ? {
+        key in
+        // `posts` is the bare profile: every link in the wild points at `/@handle`; a lane is
+        // `/@handle/lane/<id>`.
+        if let lane = profileTabLane(key) {
+          router.push(sub("lane/\(lane)"))
+        } else {
+          router.push(key == "posts" ? "/@\(handle())" : sub(key))
+        }
+      } : none,
+      onManageLanes: { router.push("/lanes") },
+      categoryLabel: { id in host.categoryLabel(id) },
+      onExplainNetwork: { showFediverseInfo() },
+      // #2325's top bar: the bell and the Allo message after Ask Alia (never on one's own profile).
+      headerActions: {
+        account in
+        ProfileHeaderActions(
+          userId: account.id,
+          username: account.username,
+          isFederated: profileIsFederated(account),
+        )
+      },
+      // #2325's "…" menu: Share, Copy link and About, then the poke or "View on <instance>", then
+      // the curation rows; drawn on every profile, the reader's own included.
+      moreMenu: {
+        account in
+        ProfileWebMoreMenu(
+          account: account,
+          isOwnProfile: owns(account),
+          shareUrl: host.shareUrl(account.username),
+          aboutHref: sub("about"),
+          onShare: { host.share(account) },
+        )
+      },
+      hostTabs: profileWebTabs + feedTabs,
+      // Checking, failed, or a supervised reader: the gate's own view in the collection tabs.
+      collectionGate: supervision.ready &&
+        !supervision.isError &&
+        !supervision.supervised ? none : SupervisedFeatureGate() { VStack(spacing: .none) {} },
+      communityPanel: {
+        account in
+        ProfileWebCommunityPanel(
+          communityId: account.id,
+          username: account.username,
+          isFederated: profileIsFederated(account),
+        )
+      },
+      tabView: {
+        key, account in
+        // A lane's tab is its posts, by the lane's own feed.
+        if feedTabs.contains(profileTabSurface(key)) {
+          ProfileWebFeed(tab: profileTabSurface(key), profileId: account.id, laneId: profileTabLane(key))
+        } else {
+          ProfileWebTab(tab: key, profileId: account.id, isOwnProfile: owns(account))
+        }
+      },
+      seo: {
+        account, design, shown in
+        if let found = account {
+          ProfileWebSEO(
+            username: found.username,
+            displayName: profileDisplayName(found.name, found.username),
+            bio: found.bio,
+            avatarUri: profileImageURL(found.avatar, variant: "thumb"),
+            bannerUri: profileImageURL(design?.profileHeaderImage, variant: "w1280"),
+            kind: found.kind,
+            verified: found.verified ?? false,
+            isFederated: profileIsFederated(found),
+            visibility: design?.privacy?.profileVisibility,
+            searchEngineIndexing: design?.privacy?.searchEngineIndexing,
+            tab: shown,
+          )
+        } else {
+          ProfileWebSEO(tab: shown)
+        }
+      },
+      // A channel on `/@handle` belongs on `/c/handle`: the one canonicalization, shared with the
+      // channel screen.
+      isRoot: isRootTab,
+      onAccount: { account in
+        shown = account
+        if let href = host.canonical(account, handle()) { router.replace(href) }
+      },
+    )
+    .environment(profileClient, profileWebClient(host.token, host.language))
+  }
+}
+
+/// Mention's API as the web's client reaches it (`API_URL`), with the reader's language and, signed
+/// in, their bearer.
+func profileWebClient(_ token: String?, _ language: String) -> HTTPClient {
+  var client = withReaderLanguage(
+    HTTPClient(baseURL: URL.parse(API_URL) ?? fatal("Mention's API URL")),
+    language,
+  )
+  if let bearer = token {
+    client = client.adding(header: "Authorization", value: "Bearer \(bearer)")
+  }
+  return client
+}

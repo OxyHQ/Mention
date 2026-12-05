@@ -1,0 +1,53 @@
+import { ProfileExperience } from "./ProfileExperience"
+import { ProfileJobs } from "./ProfileTabs"
+import { SupervisedFeatureGate } from "@/components/SupervisedFeatureGate"
+import { LazyProfileShop } from "@/components/sharedRouteScreens"
+import { useCommunitiesPreview } from "@/hooks/useCommunitiesPreview"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+/// The profile tabs whose content the web draws itself, in MentionProfile's `ProfileScreen`
+/// (`hostTabs:` and `tabView:`): an organization's jobs, a person's experience, a channel's writers
+/// and a seller's shop, as ProfileTabs draws them.
+public let profileWebTabs: [String] = ["jobs", "experience", "writers", "shop"]
+
+/// One of `profileWebTabs` for the account `profileId`, behind the supervision gate the web keeps
+/// on it (a supervised reader sees their own experience).
+public struct ProfileWebTab: View {
+  let tab: String
+  let profileId: String
+  var isOwnProfile: Bool = false
+  let { user } = useAuth()
+
+  var body: some View {
+    if tab == "jobs" {
+      SupervisedFeatureGate() {
+        ProfileJobs(employerOxyUserId: profileId, isOwnProfile: isOwnProfile, viewerId: user?.id)
+      }
+    } else if tab == "experience" {
+      SupervisedFeatureGate(allowSupervised: isOwnProfile && user?.id == profileId) {
+        ProfileExperience(profileId: profileId, isOwnProfile: isOwnProfile)
+      }
+    } else if tab == "writers" {
+      SupervisedFeatureGate() { ProfileWriters(channelOxyUserId: profileId) }
+    } else if tab == "shop" {
+      // Its own list: on the web the window scrolls it, as the feed tabs.
+      LazyProfileShop(accountId: profileId)
+    }
+  }
+}
+
+/// A community's panel on its profile, on the web (`communityPanel:`), while communities are in
+/// preview for the reader: CommunityPanel, hosted when it is Mention's own (`isMentionCommunity`: not
+/// federated).
+public struct ProfileWebCommunityPanel: View {
+  let communityId: String
+  let username: String
+  var isFederated: Bool = false
+  let preview = useCommunitiesPreview()
+
+  var body: some View {
+    if preview {
+      CommunityPanel(communityId: communityId, username: username, hosted: !isFederated)
+    }
+  }
+}

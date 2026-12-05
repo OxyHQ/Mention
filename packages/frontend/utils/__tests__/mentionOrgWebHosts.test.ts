@@ -54,7 +54,7 @@ describe('the share-link builders read WEB_BASE_URL, not a literal host', () => 
   // A comment may still name the host; code that builds a link may not.
   const files = [
     'utils/postPermalink.ts',
-    'components/Profile/hooks/usePersonProfileView.tsx',
+    'components/Profile/hooks/usePersonProfileHost.ts',
     'components/ChannelScreen.tsx',
     'app/(app)/live-rooms/[id].tsx',
     'app/(app)/lists/[id].tsx',

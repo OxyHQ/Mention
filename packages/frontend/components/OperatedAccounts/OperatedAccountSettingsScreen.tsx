@@ -115,10 +115,6 @@ export function OperatedAccountSettingsScreen({
     body = <OperatedAccountSettings accountId={node.accountId} kind={kind} />;
   }
 
-  if (Platform.OS === 'web' && kind === 'community') {
-    return <ScreenScrollView showsVerticalScrollIndicator={false}>{body}</ScreenScrollView>;
-  }
-
   return (
     <Screen
       scroll={Platform.OS === 'web' ? 'auto' : 'content'}
