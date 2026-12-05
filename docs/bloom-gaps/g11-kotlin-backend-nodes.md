@@ -28,3 +28,21 @@ and, with it, stops with `16 construct(s) not covered`:
 
 Closing those five nodes in the Kotlin backend turns two routes of `MentionNative` from a web
 fallback into pure screens (3 of 21 real native routes today, 5 after).
+
+## The same list for Search and Explore (open PR #2309)
+
+`bloom-native emit … --module MentionSearch` on #2309's head (`Sources/MentionSearch`, `MentionTrends`,
+`MentionCards`) stops with 30 constructs not covered, all nodes:
+
+| Node | Count | Where |
+|---|---:|---|
+| `Skeleton` | 18 | `TrendItemRow` 6, `StarterPackCard` 4, `ProfileCard` 4, `FeedCard` 4, `ExploreTrendsStrip` 1 (that one with `SkeletonGroup`) |
+| `EmptyState` | 8 | `SearchScreen` 4, `ExploreWhoToFollow` 2, `ExploreTrending` 1, `ExploreStarterPacks` 1 |
+| `Sparkline` | 2 | `TrendItemRow` |
+| `SkeletonGroup` | 1 | `ExploreTrendsStrip` |
+
+Together with the profile list above, **seven nodes** (`Skeleton`, `SkeletonGroup`, `EmptyState`,
+`Sparkline`, `StatBar`, `Chip`, `CappedChipRow`) are all that keeps the profile, its connections,
+Search and Explore from being native routes of `MentionNative` (3 of 21 real native routes today, up
+to 7 with them). Notifications, compose, saved and the profile tab also wait for a native Oxy session
+client; settings has no pure screen.
