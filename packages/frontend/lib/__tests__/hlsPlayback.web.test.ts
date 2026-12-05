@@ -411,6 +411,22 @@ describe('HLS decoder lifetime and demand', () => {
     expect(probe.element.getAttribute('src')).toBeNull();
   });
 
+  it('reports a source that failed during attachment once, even when the attachment then throws', async () => {
+    const onSourceError = jest.fn();
+    mockAttachMedia.mockImplementationOnce(() => {
+      mockHlsInstances[mockHlsInstances.length - 1].emitError(true);
+      throw new Error('MediaSource attachment failed');
+    });
+    const probe = await mountDecoder(LADDER, true, undefined, onSourceError);
+    const decoder = mockHlsInstances[0];
+
+    expect(onSourceError).toHaveBeenCalledTimes(1);
+    expect(decoder.destroy).toHaveBeenCalledTimes(1);
+    expect(decoder.loadSource).not.toHaveBeenCalled();
+    await probe.unmount();
+    expect(decoder.destroy).toHaveBeenCalledTimes(1);
+  });
+
   it.each([new Error('MediaSource attachment failed'), 'MediaSource attachment failed'])(
     'cleans up when setup throws %s and stops listening for load demand',
     async (failure) => {
