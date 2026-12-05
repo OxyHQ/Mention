@@ -70,17 +70,20 @@ public struct ProfileLinkChips: View {
       .label(String(localized: "profile.links.title", defaultValue: "Links"))
       .margin(.bottom, .md)
       .sheet(
-        $holding,
+        holding,
         {
-          ProfileLinkActions(
-            url: held,
-            onOpen: { url in
-              holding = false
-              open(url)
-            },
-            onDone: { holding = false },
-          )
+          BottomSheet {
+            ProfileLinkActions(
+              url: held,
+              onOpen: { url in
+                holding = false
+                open(url)
+              },
+              onDone: { holding = false },
+            )
+          }
         },
+        { onDismiss: { holding = false } },
       )
     }
   }

@@ -1,4 +1,7 @@
 import FeedIsland
+import MentionPost
+import MentionProfile
+import MentionTypes
 import PostDetailIsland
 import VideosIsland
 
@@ -251,5 +254,88 @@ struct SignInBanner: View {
       .padding(.bottom, bottomRoom())
       .background(.surfaceFill)
     }
+  }
+}
+
+/// A person's profile by handle (MentionProfile's `ProfileScreen`, the web's own source), read signed out:
+/// its posts as MentionPost's rows, a post or a person opened as the app's routes, the account's
+/// followers and following as the connections route. A place a card names that has no native screen
+/// yet opens on mention.org.
+struct ProfileRoute: View {
+  let username: String
+  var tab: String? = none
+  @Environment(\.openURL) private var openURL
+
+  func openWeb(_ path: String) {
+    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  /// A person: a channel is `/c/<handle>` (no native screen yet), anyone else this app's profile.
+  func openPerson(_ user: PostUser) {
+    let handle = user.username ?? ""
+    if handle.isEmpty { return }
+    if user.kind == .channel {
+      openWeb("/c/\(handle)")
+    } else {
+      push(Route.profile(username: handle, tab: none))
+    }
+  }
+
+  func openPlace(_ path: String) {
+    if path.hasPrefix("/@") {
+      let handle = String(path.dropFirst(2))
+      if !handle.contains("/") && !handle.isEmpty {
+        push(Route.profile(username: handle, tab: none))
+      } else {
+        openWeb(path)
+      }
+    } else {
+      openWeb(path)
+    }
+  }
+
+  var body: some View {
+    // `/@user/followers` and the other connection lists are their own screen (the web's route).
+    if let list = tab, ConnectionList(rawValue: list) != none {
+      ConnectionsRoute(username: username, list: list)
+    } else {
+      profile()
+    }
+  }
+
+  func profile() -> View {
+    ProfileScreen(
+      username: username,
+      tab: tab,
+      row: { post in
+        PostItem(
+          post: post,
+          onOpen: { id in push(Route.p(id: id)) },
+          onProfile: { user in openPerson(user) },
+          onLink: { href in openPlace(href) },
+        )
+      },
+      onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
+      onBack: { dismiss() },
+      onOpen: { id in push(Route.p(id: id)) },
+      onShare: { handle in openWeb("/@\(handle)") },
+      onPlace: { path in openPlace(path) },
+    )
+  }
+}
+
+/// An account's followers or following (MentionProfile's `ConnectionsScreen`), a person opened as their profile.
+struct ConnectionsRoute: View {
+  let username: String
+  let list: String
+
+  var body: some View {
+    ConnectionsScreen(
+      username: username,
+      list: ConnectionList(rawValue: list) ?? .followers,
+      onProfile: { handle in push(Route.profile(username: handle, tab: none)) },
+      onBack: { dismiss() },
+    )
   }
 }

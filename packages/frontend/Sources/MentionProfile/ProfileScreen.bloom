@@ -452,11 +452,11 @@ public struct ProfileScreen: View {
     // `titleReveal="onDock"` header does. A drawn account always has the band; while it loads or
     // fails the header keeps its room. A Header node of the screen's own takes its own Back and
     // toolbar (a screen's `.toolbar`/`.onBack` only compose the default header).
-    .headerPlacement(user != nil ? .overlay : .inset)
-    .header(
+    .topToolbarPlacement(user != nil ? .overlay : .inset)
+    .topToolbar(
       // The name as RN's docked `UserName` draws it: 15 bold (`styles.name`), one line. The
       // header passes no `isFederated`, so a federated account's name has no fediverse mark there.
-      Header(
+      TopToolbar(
         Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
         .font(.md)
         .weight(.bold)

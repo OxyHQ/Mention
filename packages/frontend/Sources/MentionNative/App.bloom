@@ -30,7 +30,10 @@ public enum Route: Routable {
   case t(name: String)
   case hashtag(tag: String)
   case trendGraph
-  // A person's profile and their connections (native-screens-profile-1); `/@user` once `@path` lands.
+  // A person's profile at the web's own address (`/@user`) and their connections (native-screens-profile-1).
+  // `/@user` and `/@user/<tab>` (the web's addresses: media, replies, followers…). The tab stays in the path pattern:
+  // the Kotlin route table skips a case whose Optional last value is not named by it.
+  @route("/@:username/:tab")
   case profile(username: String, tab: String?)
   case connections(username: String, list: String)
   // The signed-out footer's account entry.
@@ -52,18 +55,18 @@ public struct MentionApp: View {
       ],
     ) { route in
       switch route {
-      case .home: HomeScreen().footer { SignInBanner() }.replacesBottomBar()
+      case .home: HomeScreen().bottomToolbar { SignInBanner() }.replacesBottomBar()
       case .videos: VideosScreen()
       case .notifications:
         SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
-          .footer { SignInBanner() }
+          .bottomToolbar { SignInBanner() }
           .replacesBottomBar()
       case .you:
         SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
-          .footer { SignInBanner() }
+          .bottomToolbar { SignInBanner() }
           .replacesBottomBar()
       case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
-      case .p(let id): PostScreen(id: id).footer { SignInBanner() }.replacesBottomBar()
+      case .p(let id): PostScreen(id: id).bottomToolbar { SignInBanner() }.replacesBottomBar()
       case .explore: ComingScreen(title: "Explore", path: "/explore")
       case .watch: ComingScreen(title: "Watch", path: "/watch")
       case .liveRooms: ComingScreen(title: "Live Rooms", path: "/live-rooms")
@@ -76,8 +79,8 @@ public struct MentionApp: View {
       case .t(let name): ComingScreen(title: name, path: "/t/\(name)")
       case .hashtag(let tag): ComingScreen(title: "#\(tag)", path: "/hashtag/\(tag)")
       case .trendGraph: ComingScreen(title: "Trends", path: "/trend-graph")
-      case .profile(let username, _): ComingScreen(title: "@\(username)", path: "/@\(username)")
-      case .connections(let username, let list): ComingScreen(title: "@\(username)", path: "/@\(username)/\(list)")
+      case .profile(let username, let tab): ProfileRoute(username: username, tab: tab)
+      case .connections(let username, let list): ConnectionsRoute(username: username, list: list)
       case .signIn: SignedOutScreen(title: "Sign in", message: "Signing in comes to this app soon.")
       }
     }

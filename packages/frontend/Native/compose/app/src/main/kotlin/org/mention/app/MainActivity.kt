@@ -13,12 +13,15 @@ import androidx.compose.ui.graphics.toArgb
 import bloom.mention.mentionnative.MentionApp
 import so.oxy.bloom.ui.BloomPresets
 import so.oxy.bloom.ui.BloomThemeProvider
+import so.oxy.bloom.ui.Navigation
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     keepAppearance(intent)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    // A deep link that started the app opens its route as the stack starts (`mention://@nate`, `mention://p/<id>`).
+    if (savedInstanceState == null) intent?.data?.let { Navigation.open(it) }
     setContent {
       val look = Appearance.read(this)
       val dark = look.dark ?: isSystemInDarkTheme()
@@ -33,6 +36,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
+    intent.data?.let { Navigation.open(it) }
     if (keepAppearance(intent)) recreate()
   }
 
