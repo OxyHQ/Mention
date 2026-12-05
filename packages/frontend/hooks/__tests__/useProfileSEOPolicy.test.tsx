@@ -5,12 +5,18 @@ import { URL as NodeURL } from 'node:url';
 import { Platform } from 'react-native';
 import { useProfileSEOPolicy } from '../useProfileSEOPolicy';
 import { releaseServerSEO } from '@/lib/seoHandoff';
-import { SEOHandoff } from '@/components/SEOHandoff';
+import { useSEOHandoff } from '../useSEOHandoff';
 
 let mockPathname = '/@alias';
 jest.mock('expo-router', () => ({ usePathname: () => mockPathname }));
 jest.mock('react-native', () => ({ Platform: { OS: 'web' } }));
 jest.mock('@/config', () => ({ INSTANCE_NAME: 'Managed Mention' }));
+
+// The root bridge (`SEOHandoff.bloom`) is this hook and nothing else.
+function SEOHandoff() {
+  useSEOHandoff();
+  return null;
+}
 
 type Visibility = Parameters<typeof useProfileSEOPolicy>[0];
 let latest: ReturnType<typeof useProfileSEOPolicy>;

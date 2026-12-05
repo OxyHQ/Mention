@@ -8,11 +8,11 @@ a free repost in existing fields and URLs.
 
 ## Production rollout
 
-The backend sets `MtnConfig.promotion.enabled` to `true` for the Boost API,
-balances and paid ranking. Disclosure stays off through
-`MtnConfig.promotion.labelEnabled = false`. There is no post badge, why panel
-or public transparency endpoint. Both values are set in
-`packages/backend/src/config/index.ts`.
+One switch, `MtnConfig.promotion.enabled` in
+`packages/backend/src/config/index.ts`, turns on the Boost API, balances, paid ranking
+and their disclosure together. Delivery has no separate disclosure setting and cannot
+run without it. When the switch is off, nothing is served and every Boost and
+disclosure endpoint returns 404.
 
 Before deploying the enablement commit, verify the prior flags-off deployment
 is healthy, the frontend controls are deployed, and the Peable and Oxy credit
@@ -27,13 +27,41 @@ the ECS rollout to complete. For the no-payment smoke test:
    Expect HTTP 200 with `enabled: true`, the minimum amount and the balance.
 2. Confirm **Hide boosted recommendations** is present and defaults off on an
    account that has never changed it. Confirm the Boost button opens the payer
-   sheet without a disclosure badge.
-3. Confirm `GET /posts/:id/promotion/why` and `GET /transparency/boosts` return
-   HTTP 404. Leave the payment submission untested in production.
+   sheet. On a post that has a Boost, confirm the button shows its amount signed in
+   and signed out, and the three-dots menu offers **Post info**.
+3. Confirm `GET /transparency/boosts` returns HTTP 200. `GET /posts/:id/promotion/why`
+   returns HTTP 401 signed out, and HTTP 404 for a viewer who was not served that post
+   as paid. Leave the payment submission untested in production.
 
 To roll back, change `MtnConfig.promotion.enabled` to `false` in the same file
 and deploy the code through the normal backend release. Verify that the Boost
-endpoint returns HTTP 404 and the feed skips paid weighting and impression accounting.
+and transparency endpoints return HTTP 404 and the feed skips paid weighting and
+impression accounting.
+
+## Disclosure
+
+The disclosure on a boosted post is its **Boost button**, in the action bar beside
+the like button, showing the money behind the post as a like count is shown. There
+is no separate ad label or badge on the post.
+
+- Hydration puts `promotionBalance` (the unspent money) and `paidPromotion` (ad ID,
+  payer, and whether someone other than the author paid) on every post a Boost is
+  funding, for every reader: feeds, post detail and permalinks, nested posts, and
+  signed-out requests, including pages served from the anonymous feed cache. A
+  failed read of the Boost rows fails the request. If Oxy cannot name the payer, the
+  amount stays and `payer` is absent.
+- Paid ranking resolves the payer first: a Boost whose payer cannot be named gets no
+  paid weight. The amount and payer are set in the same step that ranks the post.
+- Paid weight applies only to a request that declares it draws this, with
+  `boostAmount=1` on `GET /feed/mtn`. An older app build or open tab, and any other
+  API client that does not declare it, receives the organic ranking.
+- The app shows the button with its amount to signed-out readers too. They cannot
+  pay; pressing it opens **Post info**.
+- A boosted post's three-dots menu has **Post info**: the post has a Boost, who paid,
+  why it is shown and the main parameters, and links to privacy settings (signed in),
+  `GET /transparency/boosts` and the Boost terms.
+- `GET /posts/:id/promotion/why` answers for a viewer with a delivery receipt, and
+  `GET /transparency/boosts` publishes the repository.
 
 ## Eligibility and delivery
 
@@ -88,20 +116,25 @@ and grants are still managed by Oxy.
 
 ### Billing and tax setup
 
-| Mention backend setting       | Requirement                                                                                   |
-| ----------------------------- | --------------------------------------------------------------------------------------------- |
-| `BOOST_PEABLE_MERCHANT_ID`    | Peable's Oxy first-party merchant ID bound to Mention's workload in the selected environment. |
-| `BOOST_PEABLE_WEBHOOK_SECRET` | Peable signing secret for `POST /webhooks/peable/boost`.                                      |
-| `BOOST_PEABLE_MODE`           | `test` or `live`, matching the bound merchant, service workload and embedded session.         |
-| `BOOST_PEABLE_RETURN_URL`     | Approved HTTPS Mention return URL.                                                            |
-| `BOOST_PEABLE_TAX_CODE`       | Approved Peable tax code and active tax registration for tax-inclusive EUR Boost pricing.     |
-| `BOOST_TERMS_VERSION`         | Version of the published Boost terms accepted by the payer.                                   |
+The approved values are constants in `fixedEnvironment`
+(`packages/backend/src/config/index.ts`), absent until the merchant is approved.
+The webhook signing secret is the one backend variable: it comes from SSM, so its
+parameter is written first and then bound in both backend deploy workflows.
+
+| Setting                       | Where    | Requirement                                                                                   |
+| ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `BOOST_PEABLE_MERCHANT_ID`    | constant | Peable's Oxy first-party merchant ID bound to Mention's workload in the selected environment. |
+| `BOOST_PEABLE_WEBHOOK_SECRET` | secret   | Peable signing secret for `POST /webhooks/peable/boost`.                                      |
+| `BOOST_PEABLE_MODE`           | constant | `test` or `live`, matching the bound merchant, service workload and embedded session.         |
+| `BOOST_PEABLE_RETURN_URL`     | constant | Approved HTTPS Mention return URL.                                                            |
+| `BOOST_PEABLE_TAX_CODE`       | constant | Approved Peable tax code and active tax registration for tax-inclusive EUR Boost pricing.     |
+| `BOOST_TERMS_VERSION`         | constant | Version of the published Boost terms accepted by the payer.                                   |
 
 No merchant API key is configured in Mention. Oxy must declare Peable write authority
 for this workload, and Peable must bind the app and environment to the verified
 first-party merchant. Missing settings or binding return `503 payment_unavailable`.
 Validate creation, settlement, recovery, refunds and tax reporting in Peable test mode.
-Before a production enable, bind the settings into the backend deployment and
+Before a production enable, commit the settings, bind the webhook secret and
 verify the credit issuer and consumer withdrawal email acknowledgement. For FairCoin,
 Treasury also needs a verified repayment and tax-reversal procedure. FairCoin refunds
 remain in manual review.
@@ -164,10 +197,10 @@ These paths are relative to the Mention API mount.
   `withdrawalsNextCursor`.
 - `POST /posts/boost/contributions/:id/withdrawal` records a withdrawal. The response
   returns a withdrawal ID after Mention durably stops further spend.
-- `GET /transparency/boosts?cursor=` reads the paginated disclosure dataset when both
-  switches are on. The payer is shown by handle only. The dormant
-  `GET /posts/:id/promotion/why` requires the same flags and a matching viewer delivery
-  receipt.
+- `GET /transparency/boosts?cursor=` reads the paginated disclosure dataset. The payer
+  is shown by handle only.
+- `GET /posts/:id/promotion/why` returns the payer, the parameters and the policy link
+  to a viewer with a matching delivery receipt.
 
 ## Records and retention
 

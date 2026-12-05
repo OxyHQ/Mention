@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Ara mateix hi ha molta activitat als pagaments. Espera un moment i continua de nou per tornar a provar el mateix pagament.",
+      "providerUnavailable": "El proveïdor de pagaments no està disponible temporalment. Torna-ho a provar d’aquí a uns instants per continuar amb el mateix pagament.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Demano a Mention que activi Plus ara. Entenc que, si desisteixo en un termini de 14 dies, pagaré pels dies ja utilitzats, i que perdria el dret de desistiment si el servei es prestés íntegrament dins d’aquest termini.",
+      "annexD": "Annex D (Oxy One)",
+      "termsLink": "Condicions",
+      "immediateStart": "Accepto les {{terms}} i vull començar ara; si desisteixo en un termini de 14 dies, em retornaran la part no utilitzada.",
       "taxInclusiveSuffix": {
         "month": "/ mes, impostos inclosos",
         "year": "/ any, impostos inclosos"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Obre el pagament"
     },
-    "planFree": "Gratuït",
-    "selectorLabel": "Tria un pla",
-    "freeSubtitle": "Tot el que necessites per unir-te a la conversa.",
     "freeBenefitSocial": "Publica, segueix i conversa a tot el fedivers",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Descobreix Oxy One",
@@ -361,7 +362,6 @@
     "viewPlan": "Mostra Mention Plus",
     "benefitSchedule": "Programa publicacions",
     "benefitEdit": "Edita publicacions durant 24 hores",
-    "freeBenefitEdit": "Edita publicacions durant 30 minuts",
     "benefitVideo": "Puja vídeos de fins a 20 minuts i 1080p",
     "benefitInsights": "Estadístiques avançades de publicacions i audiència"
   },
@@ -836,7 +836,8 @@
     },
     "inCommunity": "a !{{handle}}",
     "sources": "Fonts",
-    "imageWithoutAlt": "Imatge"
+    "imageWithoutAlt": "Imatge",
+    "openPost": "Obre la publicació"
   },
   "navigation": {
     "menu": "Menú de navegació",
@@ -1768,7 +1769,7 @@
     "home": "Inici",
     "profile": "Perfil",
     "explore": "Explora",
-    "notifications": "Notificacions",
+    "notifications": "Activitat",
     "liveRooms": "Sales en directe",
     "channels": "Canals",
     "saved": "Desats",
@@ -2472,7 +2473,7 @@
       "likes": "M'agrada",
       "posts": "Publicacions"
     },
-    "title": "Notificacions"
+    "title": "Activitat"
   },
   "poke": {
     "action": "Fes un toc",
@@ -2503,6 +2504,7 @@
       "title": "Tocs"
     },
     "showLess": "Mostra'n menys",
+    "signIn": "Inicia la sessió per veure els teus tocs",
     "suggestedTitle": "Suggerits",
     "title": "Tocs"
   },
@@ -2591,10 +2593,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: una xarxa social connectada al Fediverse",
-    "defaultDescription": "Mention és una xarxa social per a iOS, Android i el web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse.",
+    "defaultDescription": "Mention és una xarxa social al web, amb aplicacions mòbils ben aviat. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse.",
     "home": {
       "title": "Mention: una xarxa social connectada al Fediverse",
-      "description": "Mention és una xarxa social per a iOS, Android i el web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse."
+      "description": "Mention és una xarxa social al web, amb aplicacions mòbils ben aviat. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse."
     },
     "explore": {
       "title": "Explora - Mention",
@@ -2605,7 +2607,7 @@
       "description": "Comparteix què està passant amb la comunitat de Mention."
     },
     "notifications": {
-      "title": "Notificacions - Mention",
+      "title": "Activitat - Mention",
       "description": "Mantén-te al dia de totes les teves mencions, m'agrada, seguiments i respostes a Mention."
     },
     "saved": {
@@ -2700,7 +2702,8 @@
       "helpful": "Útil",
       "sourcesCount": "Fonts ({{count}})",
       "source": "Font",
-      "about": "Sobre aquesta nota"
+      "about": "Sobre aquesta nota",
+      "sources": "Fonts"
     },
     "write": {
       "title": "Escriu una nota de la comunitat",
@@ -3812,17 +3815,20 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Informació de la publicació",
+    "boosted": "Aquesta publicació té un Boost.",
+    "paidBy": "Boost pagat per {{payer}}",
+    "donation": "Qui ha escrit aquesta publicació no ha pagat aquest Boost.",
+    "whyRanking": "Un Boost són diners que es paguen per donar més pes a una publicació en les recomanacions ordenades de Per a tu; pot ser el motiu pel qual la veus. La publicació ja s’havia de poder recomanar, i el pes depèn dels diners que queden i del ritme de lliurament.",
+    "whyTargeting": "Boost no fa servir segmentació personalitzada ni dades sensibles. El seu pes extra només s’aplica a persones adultes amb l’edat confirmada.",
+    "whyOptOut": "Pots amagar les recomanacions amb Boost a la configuració de privadesa.",
+    "privacySettings": "Configuració de privadesa",
+    "transparency": "Registre de transparència de Boost"
   },
   "topicContext": {
     "label": "Context de Mention",
-    "dismiss": "Descarta",
-    "sources": "Fonts",
     "asOf": "A data de {{date}}",
-    "donate": {
-      "heading": "Fes un donatiu directament a l'organització",
-      "note": "Mention no processa ni gestiona donacions. Aquest enllaç obre la pàgina de donacions de la mateixa organització."
-    },
     "stat": {
       "source": "Font",
       "accounts": "Comptes oficials de les fonts",

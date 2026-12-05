@@ -8,28 +8,37 @@ that nothing it serves carries a committed casualty number, and that its bridges
 stay disabled.
 
 Content was prepared and verified by Legal (Legalus, 2 Dec 2026) and approved
-by Nate (Comisión Palestina, 3 Dec 2026). The paragraph of each language is the
-"Texto final" with its casualty figure, its date and its attribution as
-placeholders, the eight sources are the "Enlaces bajo el recuadro" with their
-labels, and the six stats are `stats.json`'s tiles in its order. Fields the
-schema does not model are kept in each `metadata` for audit.
+by Nate (Comisión Palestina, 3 Dec 2026). On 3 Dec 2026 Nate asked for a compact
+notice: the long paragraph was replaced by a short text, and the notice shows
+only that text, the first three stats and the links to the two documents
+(see [what a notice shows](../topic-context.md#topic-context-notices)). The eight
+sources are the "Enlaces bajo el recuadro" with their labels, and the six stats
+are `stats.json`'s tiles in its order. Fields the schema does not model are kept
+in each `metadata` for audit.
 
 ## What is in it
 
-- **Text**: `content.es.body` and `content.en.body`. There is no `title`. The
-  first sentence reads `{citation}`, `{killed}` and `{date}`, filled from the
-  latest stored snapshot (see [Live figures](../topic-context.md#live-figures)).
+- **Text**: `content.es.body` and `content.en.body`, two sentences on the UN
+  Commission of Inquiry's conclusion and the ICC arrest warrant, drafted by
+  Legalus and approved word for word by Nate (3 Dec 2026). There is no `title`
+  and no placeholder, so the notice states no source or date for the live
+  figures; each stat's screen does.
 - **Attributed line** (`statements`), Legalus-approved (3 Dec 2026): the UN
   Independent International Commission of Inquiry's finding of September 2025,
   worded as its own, with its report `A/HRC/60/CRP.3` of 16 Sept 2025 as the
-  link. The Commission's standard of proof is **reasonable grounds** ("The
-  Commission concludes on reasonable grounds…"); Nate and Legalus decided the
-  card shows only the approved line and link, so the standard is recorded here and
-  in the line's `metadata`, with the press release and the UN mirror. This
-  wording supersedes the phrasing suggested in the internal note below.
-- **Sources**: the eight mandatory links, https only (Israel's position was
-  `http://` in Legal's file). Legal supplied the labels in Spanish only, so both
-  languages carry them as written.
+  link. The notice shows only that link, labelled «Informe de la ONU (sept.
+  2025)» / "UN report (Sept. 2025)".
+  The Commission's standard of proof is **reasonable grounds** ("The Commission
+  concludes on reasonable grounds…"); the notice does not state it, so the
+  standard is recorded here and in the line's `metadata`, with the press release
+  and the UN mirror. This wording supersedes the phrasing suggested in the
+  internal note below.
+- **Second attributed line**: the International Criminal Court's arrest warrant,
+  the body's second sentence verbatim, linked to the ICC press release of 21 Nov
+  2024 and labelled «Orden de la CPI (nov. 2024)» / "ICC order (Nov. 2024)".
+- **Sources**: eight links, served and not shown, https only (Israel's position
+  was `http://` in Legal's file). Legal supplied the labels in Spanish only, so
+  both languages carry them as written.
 - **Stats**: `killed`, `children`, `injured` are **live**: value, source, link and
   date come from the latest snapshot (the OCHA seed, then the Tech for Palestine
   API), and their headers are Legal's wording with placeholders. `displaced`,
@@ -38,20 +47,21 @@ schema does not model are kept in each `metadata` for audit.
   of identified deaths and the "published" date, because they were casualty
   numbers and dates written into text; the label and the rest are Legal's.
 - **Source accounts**: Legal verified official accounts **on X only**; no official
-  fediverse account is verified. Mention cannot read X, so each stat's screen
-  shows its header, its reports and links to those accounts' pages, with a
-  "no posts available yet" note. No X scraper or integration is built.
+  fediverse account is verified. A stat's feed does not read X accounts, so each
+  stat's screen shows its header, its reports and links to those accounts'
+  Mention profiles (`name@x.com`), with a "no posts available yet" note. No X
+  scraper or integration is built.
 - **bird.makeup replicas** are unofficial and **rejected**: they are kept only as
   disabled metadata (`metadata.fediverseBridges`), never fetched or shown.
 - **Reports** (official ReliefWeb RSS feeds): OCHA (`S1503`) for `killed`,
   `injured`, `displaced`; OCHA and UNICEF (`S1979`) for `children`; IPC (`S3495`,
   ReliefWeb organisation `ipc-0`) and WFP (`S1741`) for `food_insecurity` and
   `child_malnutrition`. All use country `PC180`.
-- **Donations**, the three approved organisations, each opening its own page:
-  Médicos Sin Fronteras (MSF España), Oxfam Intermón (the Gaza emergency page,
-  not the transparency page) and Acción contra el Hambre. No UNICEF or UNRWA
-  links. The button labels ("Donar a …", "Donate to …") were written from the
-  organisation names and need Legal's confirmation.
+- **Donations** (served, not shown), the three approved organisations, each with
+  its own page: Médicos Sin Fronteras (MSF España), Oxfam Intermón (the Gaza
+  emergency page, not the transparency page) and Acción contra el Hambre. No
+  UNICEF or UNRWA links. The button labels ("Donar a …", "Donate to …") were
+  written from the organisation names and need Legal's confirmation.
 - **Match words**, approved by Nate and Legalus on 3 Dec 2026. Terms: Gaza,
   Franja de Gaza, Palestina, Cisjordania, Rafah, Israel (Spanish); Gaza, Gaza
   Strip, Palestine, West Bank, Rafah, Israel (English). Hashtags: #Gaza,

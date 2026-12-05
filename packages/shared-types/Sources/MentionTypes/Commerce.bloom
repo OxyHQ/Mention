@@ -1,0 +1,16 @@
+// Generated from `src/commerce.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// Mercaria owns these identities; Mention stores only their canonical references.
+/// TODO(dets1): in TS a union, `CommerceReference`; merged until the tagged-union enum.
+public struct CommerceReference: Codable, Identifiable {
+  public var kind: CommerceReferenceKind
+  public var id: String
+}
+
+public let MAX_COMMERCE_ATTACHMENTS = 4
+
+@unknownCase(other) public enum CommerceReferenceKind: String, Codable, CaseIterable {
+  case product
+  case collection
+  case other
+}

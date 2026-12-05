@@ -14,6 +14,7 @@ import {
   reevaluateClusterForPost,
 } from '../services/posts/PostEquivalenceService';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { logger } from '../utils/logger';
 const SCRIPT_NAME = 'reconcileMetaIdentityAndCrossposts';
@@ -166,7 +167,8 @@ export async function reconcileMetaIdentityAndCrossposts(
   return report;
 }
 async function main() {
-  const dryRun = process.env.DRY_RUN !== 'false';
+  const args = parseScriptArgs(['dry-run']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
   await reconcileMetaIdentityAndCrossposts({ dryRun });

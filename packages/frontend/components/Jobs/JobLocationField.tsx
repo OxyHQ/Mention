@@ -15,11 +15,11 @@ import {
   SegmentedControlItemText,
 } from '@oxy.so/bloom/segmented-control';
 import type { MentionJobPlace } from '@mention/shared-types';
-import { COUNTRY_CODES } from '@mention/shared-types/job';
+import { COUNTRY_CODES, isCountryCode } from '@mention/shared-types/job';
 import { jobsService } from '@/services/jobsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useJobVocabulary } from '@/utils/jobVocabulary';
-import CodePickerDialog from './CodePickerDialog';
+import { CodePickerDialog } from './CodePickerDialog.bloom';
 import { EMPTY_JOB_LOCATION, type JobLocationDraft } from './jobForm';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -244,18 +244,21 @@ const JobLocationField = memo(function JobLocationField({
         }}
         onClose={() => setPlaceDialogOpen(false)}
       />
-      <CodePickerDialog
-        open={countryDialogOpen}
-        title={t('jobs.create.selectCountry', { defaultValue: 'Choose a country' })}
-        searchLabel={t('jobs.create.countrySearchLabel', { defaultValue: 'Search countries' })}
-        options={countryOptions}
-        selected={value.kind === 'country' ? value.countryCode : null}
-        onSelect={(countryCode) => {
-          onChange({ kind: 'country', countryCode });
-          setCountryDialogOpen(false);
-        }}
-        onClose={() => setCountryDialogOpen(false)}
-      />
+      {toElement(
+        CodePickerDialog({
+          open: countryDialogOpen,
+          title: t('jobs.create.selectCountry', { defaultValue: 'Choose a country' }),
+          searchLabel: t('jobs.create.countrySearchLabel', { defaultValue: 'Search countries' }),
+          options: countryOptions,
+          selected: value.kind === 'country' ? value.countryCode : undefined,
+          onSelect: (countryCode) => {
+            // The options are `COUNTRY_CODES`: the guard only narrows the picker's `String`.
+            if (isCountryCode(countryCode)) onChange({ kind: 'country', countryCode });
+            setCountryDialogOpen(false);
+          },
+          onClose: () => setCountryDialogOpen(false),
+        }),
+      )}
     </View>
   );
 });

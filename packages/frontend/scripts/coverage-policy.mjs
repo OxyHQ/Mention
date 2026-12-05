@@ -73,11 +73,30 @@
  * that left the domains; every other recorded number stays byte-identical, so
  * two changes that each add a file do not conflict in the merge queue.
  * `--record --refresh` re-anchors everything at the current measurement.
+ *
+ * THE BASELINE'S LAYOUT
+ *
+ * `coverage-baseline/total.json` holds the format and the totals, which only a
+ * refresh writes. `coverage-baseline/files/<source path>.json` holds what the
+ * baseline records about one source file: its `size` (item totals at the last
+ * refresh) and, for a classified file, its `pin`. One file per source file, so
+ * two changes conflict over the baseline only when they record the same source
+ * file. A single JSON file (until 2026-12) made neighbouring lines of unrelated
+ * changes conflict, and git conflicts on adjacent lines as well as on the same
+ * one: three pull requests were ejected from the merge queue in one hour.
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const packageRoot = process.env.COVERAGE_POLICY_ROOT
@@ -85,12 +104,18 @@ const packageRoot = process.env.COVERAGE_POLICY_ROOT
   : resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const POLICY_PATH = join(packageRoot, 'coverage-policy.json');
-const BASELINE_PATH = join(packageRoot, 'coverage-baseline.json');
+/** The baseline: `total.json` plus one `files/<source path>.json` per source file. */
+const BASELINE_DIR = join(packageRoot, 'coverage-baseline');
+const BASELINE_TOTAL = 'total.json';
+const BASELINE_FILES = 'files';
+/** The single-file baseline the directory replaced; read only from an older base revision. */
+const LEGACY_BASELINE_PATH = join(packageRoot, 'coverage-baseline.json');
 const METRICS = ['statements', 'branches', 'functions', 'lines'];
 /**
  * The baseline's format. 1 (no `schemaVersion` key) held floored percentages;
  * 2 holds uncovered-item counts. Bump it whenever the meaning of a number in
- * coverage-baseline.json changes, so an old file can never be read as a new one.
+ * the baseline changes, so an old file can never be read as a new one. The
+ * move from one file to a directory changed no number, so it kept 2.
  */
 const BASELINE_SCHEMA_VERSION = 2;
 
@@ -171,7 +196,7 @@ function collectSourceFiles(directory, collected) {
     const relativePath = relative(packageRoot, full);
     if (
       entry.isDirectory() &&
-      /^(?:node_modules|android|ios|dist|\.expo|\.bloom|coverage|assets|locales|public)$/.test(
+      /^(?:node_modules|android|ios|dist|\.expo|\.bloom|coverage|coverage-baseline|assets|locales|public)$/.test(
         entry.name,
       )
     ) {
@@ -242,21 +267,103 @@ function judge([covered, total], growth, uncovered) {
   };
 }
 
-/** One baseline as the JSON `--record` writes: one line per file, so a diff is per file. */
-function serialiseBaseline(baselineFile) {
-  const lines = (map) =>
-    Object.entries(map)
-      .map(([path, value]) => `    ${JSON.stringify(path)}: ${JSON.stringify(value)}`)
-      .join(',\n');
-  return (
+/** A path relative to some directory, with `/` separators whatever the platform. */
+function slashed(path) {
+  return path.split(sep).join('/');
+}
+
+/** One source file's baseline entry as written: `size` and `pin` on a line each. */
+function serialiseEntry({ size, pin }) {
+  const fields = [];
+  if (size) fields.push(`  "size": ${JSON.stringify(size)}`);
+  if (pin) fields.push(`  "pin": ${JSON.stringify(pin)}`);
+  return `{\n${fields.join(',\n')}\n}\n`;
+}
+
+/**
+ * The in-memory baseline, `{ schemaVersion, total, pins, sizes }`, from its
+ * `total.json` and its per-file entries (`[source path, { size, pin }]`).
+ */
+function assembleBaseline(totalFile, entries) {
+  const pins = {};
+  const sizes = {};
+  for (const [path, entry] of [...entries].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (entry.pin) pins[path] = entry.pin;
+    if (entry.size) sizes[path] = entry.size;
+  }
+  return { schemaVersion: totalFile.schemaVersion, total: totalFile.total, pins, sizes };
+}
+
+/** Every `.json` file under `directory`, as paths relative to it. */
+function listJsonFiles(directory, prefix = '', collected = []) {
+  if (!existsSync(directory)) return collected;
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (entry.isDirectory()) listJsonFiles(join(directory, entry.name), path, collected);
+    else if (entry.name.endsWith('.json')) collected.push(path);
+  }
+  return collected;
+}
+
+/**
+ * The working tree's baseline, or `null` when there is none. A `total.json`
+ * that is missing reads as `{}`, which the schema check refuses.
+ */
+function readBaselineDirectory() {
+  if (!existsSync(BASELINE_DIR)) return null;
+  const totalPath = join(BASELINE_DIR, BASELINE_TOTAL);
+  const totalFile = existsSync(totalPath) ? readJson(totalPath) : {};
+  const filesDir = join(BASELINE_DIR, BASELINE_FILES);
+  const entries = listJsonFiles(filesDir).map((path) => [
+    path.slice(0, -'.json'.length),
+    readJson(join(filesDir, path)),
+  ]);
+  return assembleBaseline(totalFile, entries);
+}
+
+/** Remove `directory` and its parents up to `stop` while they are empty. */
+function pruneEmptyDirectories(directory, stop) {
+  let current = directory;
+  while (current !== stop && current.startsWith(stop) && readdirSync(current).length === 0) {
+    rmdirSync(current);
+    current = dirname(current);
+  }
+}
+
+/**
+ * Write the baseline as `--record` does: `total.json`, and one file per source
+ * file that has a size or a pin. A file whose entry is unchanged is left
+ * untouched; one whose source file has no entry any more is removed.
+ */
+function writeBaselineDirectory(baselineFile) {
+  mkdirSync(BASELINE_DIR, { recursive: true });
+  writeFileSync(
+    join(BASELINE_DIR, BASELINE_TOTAL),
     '{\n' +
-    `  "$comment": ${JSON.stringify(baselineFile.$comment)},\n` +
-    `  "schemaVersion": ${baselineFile.schemaVersion},\n` +
-    `  "total": ${JSON.stringify(baselineFile.total)},\n` +
-    `  "pins": {\n${lines(baselineFile.pins)}\n  },\n` +
-    `  "sizes": {\n${lines(baselineFile.sizes)}\n  }\n` +
-    '}\n'
+      `  "$comment": ${JSON.stringify(baselineFile.$comment)},\n` +
+      `  "schemaVersion": ${baselineFile.schemaVersion},\n` +
+      `  "total": ${JSON.stringify(baselineFile.total)}\n` +
+      '}\n',
   );
+  const wanted = new Map();
+  for (const [path, size] of Object.entries(baselineFile.sizes)) wanted.set(path, { size });
+  for (const [path, pin] of Object.entries(baselineFile.pins)) {
+    wanted.set(path, { ...wanted.get(path), pin });
+  }
+  const filesDir = join(BASELINE_DIR, BASELINE_FILES);
+  for (const path of listJsonFiles(filesDir)) {
+    if (wanted.has(path.slice(0, -'.json'.length))) continue;
+    const full = join(filesDir, path);
+    rmSync(full);
+    pruneEmptyDirectories(dirname(full), filesDir);
+  }
+  for (const [path, entry] of wanted) {
+    const full = join(filesDir, `${path}.json`);
+    const contents = serialiseEntry(entry);
+    if (existsSync(full) && readFileSync(full, 'utf8') === contents) continue;
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, contents);
+  }
 }
 
 /**
@@ -287,13 +394,31 @@ function fromPercentageBaseline(old, current) {
 }
 
 const BASELINE_COMMENT =
-  'Machine-recorded by `bun run --cwd packages/frontend coverage:record`. Counts, ' +
-  'never percentages: `total` and each pin are [covered, total] per metric, and ' +
-  "`sizes` are every reported file's [statements, branches, functions, lines] totals, " +
-  'from which the check works out how much code was ADDED since. Added code may be ' +
+  'Machine-recorded by `bun run --cwd packages/frontend coverage:record`, like every ' +
+  "file under files/. Counts, never percentages: `total` here and each file's `pin` " +
+  "are [covered, total] per metric, and each file's `size` is its [statements, " +
+  'branches, functions, lines] totals at the last refresh, from which the check works ' +
+  'out how much code was ADDED since. Added code may be ' +
   'uncovered at the recorded rate; nothing covered may become uncovered. Do not ' +
   'hand-edit: a looser number here is a looser gate, and the base-revision check ' +
   'refuses one that is not listed in allowedBaselineRelaxations.';
+
+/**
+ * The single-file baseline left in the tree (a rebase that kept it, say) would
+ * be ignored while looking like the gate's numbers, so it is refused.
+ */
+function refuseLegacyBaseline(what) {
+  if (!existsSync(LEGACY_BASELINE_PATH)) return;
+  console.error(
+    `Coverage policy: ${what} — coverage-baseline.json is the old single-file baseline.\n` +
+      '  The baseline is the coverage-baseline/ directory now (one file per source file),\n' +
+      '  so this file is read by nothing. Remove it; a pin your change needs is written by\n' +
+      '  `coverage:record` into the directory:\n' +
+      '    git rm packages/frontend/coverage-baseline.json\n' +
+      '    bun run --cwd packages/frontend coverage:record',
+  );
+  process.exit(1);
+}
 
 /* ------------------------------------------------------------------ */
 /* Load                                                                */
@@ -359,7 +484,8 @@ if (options.record) {
     );
     process.exit(1);
   }
-  const previous = existsSync(BASELINE_PATH) ? readJson(BASELINE_PATH) : null;
+  refuseLegacyBaseline('cannot record');
+  const previous = readBaselineDirectory();
   const refresh = options.refresh || previous?.schemaVersion !== BASELINE_SCHEMA_VERSION;
   // Without --refresh only the SET of pins changes: a new file is anchored at its
   // measurement, a file that left the domains loses its pin, and every other
@@ -376,7 +502,7 @@ if (options.record) {
     pins,
     sizes: refresh ? sizesOf(report) : previous.sizes,
   };
-  writeFileSync(BASELINE_PATH, serialiseBaseline(next));
+  writeBaselineDirectory(next);
   const added = Object.keys(pins).filter((path) => !previous?.pins?.[path]).length;
   const dropped = Object.keys(previous?.pins ?? {}).filter((path) => !pins[path]).length;
   console.log(
@@ -396,7 +522,17 @@ if (options.record) {
 /* Check                                                               */
 /* ------------------------------------------------------------------ */
 
-const baseline = readJson(BASELINE_PATH);
+refuseLegacyBaseline('cannot check');
+const baseline = readBaselineDirectory();
+if (baseline === null) {
+  console.error(
+    'Frontend coverage policy FAILED\n\n  There is no coverage-baseline/ directory to check against.\n' +
+      '  Record one from a full run:\n' +
+      '    bun run --cwd packages/frontend test:coverage\n' +
+      '    bun run --cwd packages/frontend coverage:record',
+  );
+  process.exit(1);
+}
 const failures = [];
 const warnings = [];
 const fail = (headline, detail) => failures.push(`${headline}\n${detail}`);
@@ -409,7 +545,7 @@ const fail = (headline, detail) => failures.push(`${headline}\n${detail}`);
  */
 if (baseline.schemaVersion !== BASELINE_SCHEMA_VERSION) {
   console.error(
-    `Frontend coverage policy FAILED\n\n  coverage-baseline.json is schema ${
+    `Frontend coverage policy FAILED\n\n  coverage-baseline/total.json is schema ${
       baseline.schemaVersion ?? 1
     }; this script reads schema ${BASELINE_SCHEMA_VERSION} (uncovered counts).\n` +
       '  Re-record it from a full run:\n' +
@@ -707,6 +843,13 @@ if (webForkFailures.length > 0) {
  * when it fails re-anchors and opens an auto-merging pull request.
  */
 const staleIsWarning = process.env.COVERAGE_POLICY_STALE_BASELINE === 'warn';
+const STALE_IN_A_PULL_REQUEST =
+  '\n  A pull request does not need the refresh: CI only warns here\n' +
+  '  (COVERAGE_POLICY_STALE_BASELINE=warn), and a refresh rewrites every number,\n' +
+  '  so it conflicts with every other open change. Run plain `coverage:record`\n' +
+  '  only when a file needs a pin. Reproduce the CI verdict with\n' +
+  '    COVERAGE_POLICY_STALE_BASELINE=warn bun run --cwd packages/frontend coverage:check';
+let staleHintShown = false;
 const measuredSizes = sizesOf(report);
 for (const [index, metric] of METRICS.entries()) {
   const covered = report.total[metric].covered;
@@ -741,7 +884,10 @@ for (const [index, metric] of METRICS.entries()) {
       '    bun run --cwd packages/frontend coverage:record -- --refresh\n' +
       `  (the allowance before this fires is ${policy.uncoveredSlackAllowance[metric]} uncovered ${metric}).`;
     if (staleIsWarning) warnings.push(`${headline}\n${detail}`);
-    else fail(headline, detail);
+    else {
+      fail(headline, staleHintShown ? detail : detail + STALE_IN_A_PULL_REQUEST);
+      staleHintShown = true;
+    }
   }
 }
 
@@ -802,6 +948,47 @@ if (repositoryRoot === null) {
       return null;
     }
   };
+  /**
+   * The baseline directory as committed at the base revision, or `null` when
+   * the base has none. Read with one `ls-tree` and one `cat-file --batch`, not
+   * a `git show` per file.
+   */
+  const readBaselineDirectoryAtBase = () => {
+    const prefix = `${slashed(relative(repositoryRoot, BASELINE_DIR))}/`;
+    const listing = execFileSync('git', ['ls-tree', '-r', '-z', baseRevision, '--', prefix], {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+    });
+    const blobs = [];
+    for (const line of listing.split('\0')) {
+      const tab = line.indexOf('\t');
+      if (tab < 0) continue;
+      const [, type, oid] = line.slice(0, tab).split(' ');
+      if (type === 'blob') blobs.push({ oid, path: line.slice(tab + 1).slice(prefix.length) });
+    }
+    if (blobs.length === 0) return null;
+    const batch = execFileSync('git', ['cat-file', '--batch'], {
+      cwd: repositoryRoot,
+      input: `${blobs.map((blob) => blob.oid).join('\n')}\n`,
+      maxBuffer: 1 << 28,
+    });
+    // Each object is `<oid> blob <size>\n<content>\n`, in the order asked for.
+    let offset = 0;
+    const contents = new Map();
+    for (const blob of blobs) {
+      const headerEnd = batch.indexOf(10, offset);
+      const size = Number(batch.subarray(offset, headerEnd).toString('utf8').split(' ')[2]);
+      const start = headerEnd + 1;
+      contents.set(blob.path, JSON.parse(batch.subarray(start, start + size).toString('utf8')));
+      offset = start + size + 1;
+    }
+    const filesPrefix = `${BASELINE_FILES}/`;
+    const entries = [...contents]
+      .filter(([path]) => path.startsWith(filesPrefix) && path.endsWith('.json'))
+      .map(([path, entry]) => [path.slice(filesPrefix.length, -'.json'.length), entry]);
+    return assembleBaseline(contents.get(BASELINE_TOTAL) ?? {}, entries);
+  };
   let baseBaseline = null;
   let baseResolves = true;
   try {
@@ -820,12 +1007,18 @@ if (repositoryRoot === null) {
         '  measuring. Fetch the base branch, or pass `--base <rev>`.',
     );
   } else {
-    baseBaseline = readAtBase(BASELINE_PATH);
-    if (baseBaseline && baseBaseline.schemaVersion === undefined) {
-      baseBaseline = fromPercentageBaseline(baseBaseline, baseline);
-    } else if (baseBaseline && baseBaseline.schemaVersion !== BASELINE_SCHEMA_VERSION) {
+    // The directory when the base has one; before the split, the single file,
+    // and before schema 2, that file's percentages converted.
+    baseBaseline = readBaselineDirectoryAtBase();
+    if (baseBaseline === null) {
+      baseBaseline = readAtBase(LEGACY_BASELINE_PATH);
+      if (baseBaseline && baseBaseline.schemaVersion === undefined) {
+        baseBaseline = fromPercentageBaseline(baseBaseline, baseline);
+      }
+    }
+    if (baseBaseline && baseBaseline.schemaVersion !== BASELINE_SCHEMA_VERSION) {
       fail(
-        `\`${baseRevision}\`'s coverage-baseline.json is schema ${baseBaseline.schemaVersion}, which this script cannot read.`,
+        `\`${baseRevision}\`'s coverage baseline is schema ${baseBaseline.schemaVersion}, which this script cannot read.`,
         '  Rebase onto the base branch so both sides share a format.',
       );
       baseBaseline = null;
@@ -986,7 +1179,7 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  ${failure}\n`);
   console.error(
     `  Policy: packages/frontend/coverage-policy.json\n` +
-      `  Baseline: packages/frontend/coverage-baseline.json\n` +
+      `  Baseline: packages/frontend/coverage-baseline/\n` +
       `  Rationale: packages/frontend/docs/TESTING-POLICY.md\n`,
   );
   process.exit(1);

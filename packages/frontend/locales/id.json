@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Pembayaran sedang sibuk. Tunggu sebentar, lalu lanjutkan lagi untuk mencoba ulang pembayaran yang sama.",
+      "providerUnavailable": "Penyedia pembayaran sedang tidak tersedia untuk sementara. Coba lagi beberapa saat lagi untuk melanjutkan pembayaran yang sama.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Saya meminta Mention untuk memulai Plus sekarang. Saya memahami bahwa jika saya menarik diri dalam 14 hari, saya akan membayar untuk hari-hari penggunaan layanan, dan bahwa saya akan kehilangan hak penarikan diri jika layanan telah diberikan sepenuhnya dalam periode tersebut.",
+      "annexD": "Lampiran D (Oxy One)",
+      "termsLink": "Ketentuan",
+      "immediateStart": "Saya menerima {{terms}} dan ingin mulai sekarang; jika saya menarik diri dalam 14 hari, saya mendapat pengembalian dana untuk bagian yang belum digunakan.",
       "taxInclusiveSuffix": {
         "month": "/ bulan, termasuk pajak",
         "year": "/ tahun, termasuk pajak"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Buka pembayaran"
     },
-    "planFree": "Gratis",
-    "selectorLabel": "Pilih paket",
-    "freeSubtitle": "Semua yang kamu butuhkan untuk ikut dalam percakapan.",
     "freeBenefitSocial": "Posting, ikuti, dan mengobrol di seluruh fediverse",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Jelajahi Oxy One",
@@ -361,7 +362,6 @@
     "viewPlan": "Lihat Mention Plus",
     "benefitSchedule": "Jadwalkan postingan",
     "benefitEdit": "Edit postingan dalam 24 jam",
-    "freeBenefitEdit": "Edit postingan dalam 30 menit",
     "benefitVideo": "Unggah video hingga 20 menit dan 1080p",
     "benefitInsights": "Statistik lanjutan untuk postingan dan audiens"
   },
@@ -822,7 +822,8 @@
     },
     "inCommunity": "di !{{handle}}",
     "sources": "Sumber",
-    "imageWithoutAlt": "Gambar"
+    "imageWithoutAlt": "Gambar",
+    "openPost": "Buka postingan"
   },
   "navigation": {
     "menu": "Menu navigasi",
@@ -1748,7 +1749,7 @@
     "home": "Beranda",
     "profile": "Profil",
     "explore": "Jelajahi",
-    "notifications": "Notifikasi",
+    "notifications": "Aktivitas",
     "liveRooms": "Ruang Live",
     "channels": "Kanal",
     "saved": "Tersimpan",
@@ -2446,7 +2447,7 @@
       "likes": "Suka",
       "posts": "Postingan"
     },
-    "title": "Notifikasi"
+    "title": "Aktivitas"
   },
   "poke": {
     "action": "Colek",
@@ -2477,6 +2478,7 @@
       "title": "Colekan"
     },
     "showLess": "Tampilkan lebih sedikit",
+    "signIn": "Masuk untuk melihat colekan Anda",
     "suggestedTitle": "Disarankan",
     "title": "Colekan"
   },
@@ -2565,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: jejaring sosial yang terhubung ke Fediverse",
-    "defaultDescription": "Mention adalah jejaring sosial untuk iOS, Android, dan web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse.",
+    "defaultDescription": "Mention adalah jejaring sosial di web, dengan aplikasi seluler segera hadir. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse.",
     "home": {
       "title": "Mention: jejaring sosial yang terhubung ke Fediverse",
-      "description": "Mention adalah jejaring sosial untuk iOS, Android, dan web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse."
+      "description": "Mention adalah jejaring sosial di web, dengan aplikasi seluler segera hadir. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse."
     },
     "explore": {
       "title": "Jelajahi - Mention",
@@ -2579,7 +2581,7 @@
       "description": "Bagikan apa yang sedang terjadi ke komunitas Mention."
     },
     "notifications": {
-      "title": "Notifikasi - Mention",
+      "title": "Aktivitas - Mention",
       "description": "Ikuti terus semua sebutan, suka, pengikut, dan balasanmu di Mention."
     },
     "saved": {
@@ -2674,7 +2676,8 @@
       "helpful": "Membantu",
       "sourcesCount": "Sumber ({{count}})",
       "source": "Sumber",
-      "about": "Tentang catatan ini"
+      "about": "Tentang catatan ini",
+      "sources": "Sumber"
     },
     "write": {
       "title": "Tulis catatan komunitas",
@@ -3778,17 +3781,20 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Info postingan",
+    "boosted": "Postingan ini memiliki Boost.",
+    "paidBy": "Boost dibayar oleh {{payer}}",
+    "donation": "Penulis postingan ini tidak membayar Boost ini.",
+    "whyRanking": "Boost adalah uang yang dibayarkan agar sebuah postingan diberi bobot lebih dalam rekomendasi berperingkat Untuk Anda; itu mungkin alasan Anda melihatnya. Postingan harus sudah layak direkomendasikan, dan bobotnya bergantung pada sisa uang serta laju penayangan.",
+    "whyTargeting": "Boost tidak memakai penargetan pribadi atau data sensitif. Bobot tambahannya hanya berlaku bagi orang dewasa dengan usia terkonfirmasi.",
+    "whyOptOut": "Anda dapat menyembunyikan rekomendasi dengan Boost di pengaturan privasi.",
+    "privacySettings": "Pengaturan privasi",
+    "transparency": "Catatan transparansi Boost"
   },
   "topicContext": {
     "label": "Konteks dari Mention",
-    "dismiss": "Tutup",
-    "sources": "Sumber",
     "asOf": "Per {{date}}",
-    "donate": {
-      "heading": "Donasi langsung ke organisasi",
-      "note": "Mention tidak memproses atau menyimpan donasi. Tautan ini membuka halaman donasi milik organisasi itu sendiri."
-    },
     "stat": {
       "source": "Sumber",
       "accounts": "Akun resmi sumber",

@@ -6,9 +6,10 @@ order: 3
 
 # API
 
-The Mention backend is an Express 5 application served primarily from
-`https://api.mention.earth`. The apex host reaches the same process for
-ActivityPub, OG shells, and static web proxying.
+The Mention backend is an Express 5 application served from
+`https://api.mention.org`. The apex host, `mention.org`, reaches the same process
+for OG shells and static web proxying. ActivityPub actor and object IDs stay on
+the federation domain, `mention.earth`.
 
 This page describes route families and stable operational contracts. Individual
 controllers remain authoritative for endpoint-specific request bodies and
@@ -439,7 +440,7 @@ set while subscribed takes effect on the next subscription.
 
 The app-facing federation routes are documented in
 [Fediverse](/developers/docs/mention/fediverse). Protocol routes live under
-`/.well-known`, `/nodeinfo/2.0`, and `/ap`.
+`/.well-known`, `/nodeinfo`, and `/ap`.
 
 Public guarded media endpoints are:
 

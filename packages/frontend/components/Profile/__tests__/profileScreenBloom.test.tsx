@@ -1,0 +1,145 @@
+import 'react-native-gesture-handler/jestSetup';
+import TestRenderer, { act } from 'react-test-renderer';
+import { Text } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { toElement } from '@oxy.so/bloom-language';
+import { ProfileScreen } from '@/Sources/MentionProfile/ProfileScreen.bloom';
+
+// MentionProfile's screen (the profile on Android) drawn on the web: the account, its summary,
+// the tab strip and the tab's posts through the caller's row, read with the screen's own client.
+
+const user = {
+  id: 'u1',
+  username: 'nate',
+  name: { displayName: 'Nate' },
+  bio: 'Hello',
+  createdAt: '2020-03-01T00:00:00.000Z',
+  _count: { followers: 12, following: 3 },
+};
+const author = { id: 'u1', username: 'nate', name: { displayName: 'Nate' }, kind: 'personal' };
+// A feed item as `GET /feed/mtn` serves it, with only what the wire always carries.
+const post = (id: string) => ({
+  id,
+  user: author,
+  authors: [{ ...author, role: 'owner', status: 'accepted' }],
+  content: { text: `post ${id}` },
+  attachments: {},
+  engagement: { likes: 0, downvotes: 0, reposts: 0, boosts: 0, replies: 0, saves: 0 },
+  viewerState: {
+    isOwner: false,
+    isCollaborator: false,
+    collabInvitePending: false,
+    isLiked: false,
+    isDownvoted: false,
+    isReposted: false,
+    isBoosted: false,
+    isSaved: false,
+  },
+  permissions: {
+    canReply: false,
+    canDelete: false,
+    canPin: false,
+    canViewSources: false,
+    canEdit: false,
+    canStopSharing: false,
+    canViewInsights: false,
+  },
+  metadata: {
+    visibility: 'public',
+    replyPermission: ['anyone'],
+    reviewReplies: false,
+    quotesDisabled: false,
+    isPinned: false,
+    isEdited: false,
+    isSensitive: false,
+    isThread: false,
+    createdAt: '2024-01-01T00:00:00.000Z',
+    updatedAt: '2024-01-01T00:00:00.000Z',
+    status: 'published',
+  },
+});
+
+const calls: string[] = [];
+function answer(url: string): unknown {
+  const path = new URL(url).pathname;
+  calls.push(path);
+  if (path === '/profile/by-handle') return { profile: user };
+  if (path.startsWith('/profile/design/')) return { data: { postsCount: 2 } };
+  if (path === '/feed/mtn') return { data: { items: [post('p1'), post('p2')], nextCursor: null } };
+  return {};
+}
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  calls.length = 0;
+  globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+    const body = JSON.stringify(answer(String(input instanceof Request ? input.url : input)));
+    return new Response(body, { status: 200, headers: { 'content-type': 'application/json' } });
+  }) as typeof fetch;
+});
+
+type Props = Parameters<typeof ProfileScreen>[0];
+
+async function draw(props: Partial<Props> = {}) {
+  let tree!: TestRenderer.ReactTestRenderer;
+  await act(async () => {
+    tree = TestRenderer.create(
+      <GestureHandlerRootView>
+        {toElement(
+          ProfileScreen({
+            username: '@nate',
+            row: (p: { id: string }) => <Text testID={`row-${p.id}`}>{p.id}</Text>,
+            ...props,
+          } as Props),
+        )}
+      </GestureHandlerRootView>,
+    );
+  });
+  // The account, its design, then the tab's first page: each a fetch and a draw.
+  for (let i = 0; i < 20; i++)
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  return tree;
+}
+
+const texts = (tree: TestRenderer.ReactTestRenderer) =>
+  tree.root
+    .findAll((n) => typeof n.props.children === 'string')
+    .map((n) => n.props.children as string);
+
+it('reads the account and draws its summary, strip and posts on the web', async () => {
+  const tree = await draw();
+  // The publisher's lanes (their tabs) are read after the tab's first page.
+  expect(calls).toEqual([
+    '/profile/by-handle',
+    '/profile/design/u1',
+    '/feed/user/u1/pinned',
+    '/feed/mtn',
+    '/lanes',
+  ]);
+  expect(texts(tree)).toEqual(expect.arrayContaining(['Nate', 'Followers', 'Joined', '2020']));
+  expect(tree.root.findAllByProps({ testID: 'row-p1' }).length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ testID: 'row-p2' }).length).toBeGreaterThan(0);
+});
+
+it("draws the host's controls on another's profile, with the account they act on", async () => {
+  const controls = jest.fn((u: { id: string }) => <Text testID="controls">{u.id}</Text>);
+  const below = jest.fn((u: { id: string }) => <Text testID="below">{u.id}</Text>);
+  const tree = await draw({
+    viewerId: 'someone-else',
+    controls,
+    belowSummary: below,
+  } as Partial<Props>);
+  expect(tree.root.findAllByProps({ testID: 'controls' }).length).toBeGreaterThan(0);
+  expect(tree.root.findAllByProps({ testID: 'below' }).length).toBeGreaterThan(0);
+  expect(controls.mock.calls.at(-1)?.[0].id).toBe('u1');
+  expect(texts(tree)).not.toContain('Edit Profile');
+});
+
+it("draws the owner's actions, not the host's controls, on the reader's own profile", async () => {
+  const controls = jest.fn(() => <Text testID="controls">c</Text>);
+  const tree = await draw({ viewerId: 'u1', viewerUsername: 'nate', controls } as Partial<Props>);
+  expect(tree.root.findAllByProps({ testID: 'controls' })).toHaveLength(0);
+  expect(tree.root.findAllByProps({ testID: 'profile-owner-actions' }).length).toBeGreaterThan(0);
+});

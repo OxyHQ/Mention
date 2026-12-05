@@ -4,7 +4,7 @@
 # what the build pulls, and the tag is kept only for readers and for
 # scripts/validate-bun-pins.mjs. Bumping either (Bun release or base OS
 # security fixes) needs a new multi-arch index digest, then an owner review and
-# `python3 .github/scripts/reviewed-image.py pin`.
+# OxyHQ/oxy's `reviewed-image.py pin` (.github/actions/reviewed-image).
 
 FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS manifests
 WORKDIR /app
@@ -35,11 +35,6 @@ FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3
 WORKDIR /app
 
 ENV NODE_ENV=production
-ENV MCP_PORT=3100
-ENV MENTION_API_URL=https://api.mention.earth
-ENV MENTION_API_TIMEOUT_MS=10000
-ENV MENTION_MCP_PUBLIC_URL=https://mcp.mention.earth
-ENV OXY_API_URL=https://api.oxy.so
 
 COPY --from=manifests /app/package.json /app/bun.lock /app/bunfig.toml ./
 COPY --from=manifests /app/patches/ patches/

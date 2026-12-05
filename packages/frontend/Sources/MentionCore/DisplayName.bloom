@@ -1,0 +1,9 @@
+// A profile's name as every Mention surface shows it (`utils/displayName.ts` is the TS facade).
+
+/// Identity-resolution policy: the entity's display name when it has one (after trimming),
+/// otherwise the caller's fallback (a `username`, an `@handle`, another name). Every profile, feed,
+/// picker and notification surface applies this one rule.
+public func displayNameOrHandle(_ displayName: String?, _ fallback: String) -> String {
+  let trimmed = (displayName ?? "").trimmed()
+  return trimmed.isEmpty ? fallback : trimmed
+}

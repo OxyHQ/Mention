@@ -73,8 +73,9 @@ vi.mock('../utils/oxyHelpers', () => ({
   getServiceOxyClient: () => ({ safety: adultSafetyFixture() }),
   createScopedOxyClient: oxyHelpers.createScopedOxyClient,
 }));
+const getSubscribedListMemberIds = vi.hoisted(() => vi.fn(async () => []));
 vi.mock('../services/accounts/ListSubscriptionService', () => ({
-  listSubscriptionService: { getSubscribedListMemberIds: vi.fn(async () => []) },
+  listSubscriptionService: { getSubscribedListMemberIds },
 }));
 /**
  * Whether the profile's owner has a lane that removes posts from their profile.
@@ -89,9 +90,10 @@ const laneExists = vi.hoisted(() => vi.fn(async (): Promise<boolean> => false));
 vi.mock('../services/feed/laneVisibility', () => ({
   ownerHasProfileAffectingLane: laneExists,
 }));
+const getUserBehavior = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('../services/feed/UserPreferenceService', () => ({
   userPreferenceService: {
-    getUserBehavior: vi.fn(async () => undefined),
+    getUserBehavior,
     getTopRegion: vi.fn(() => undefined),
   },
 }));
@@ -158,6 +160,31 @@ beforeEach(() => {
 });
 
 describe('MtnFeedController.getFeed → engine', () => {
+  it.each([
+    ['author|profile', 0],
+    ['author|profile|likes', 0],
+    ['author|profile|mentions', 0],
+    ['for_you', 1],
+    ['following', 1],
+  ])('bounds list and behavior reads for %s at %i each', async (descriptor, reads) => {
+    const viewerId = 'profile-read-viewer';
+    const res = makeRes();
+    await mtnFeedController.getFeed(
+      {
+        accessToken: 'test-viewer-session',
+        query: { descriptor },
+        user: { id: viewerId },
+      } as never,
+      res as never,
+    );
+
+    expect(res.statusCode).toBe(200);
+    expect(engineRun).toHaveBeenCalledOnce();
+    expect(privacy.loadPrivacyState).toHaveBeenCalledOnce();
+    expect(getSubscribedListMemberIds).toHaveBeenCalledTimes(reads);
+    expect(getUserBehavior).toHaveBeenCalledTimes(reads);
+  });
+
   it('removes real privacy mutes and Oxy blocks from bell intent before the engine', async () => {
     const contextSpy = vi.spyOn(feedContext, 'loadViewerFeedContext').mockResolvedValueOnce({
       currentUserId: 'bell-viewer',
@@ -320,10 +347,10 @@ describe('MtnFeedController.getFeed → engine', () => {
   });
 
   it.each([
-    ['explore', 'mtn:quote-v2:explore-v4:reco-v1'],
-    ['media', 'mtn:quote-v2:media-v2:reco-v1'],
-    ['for_you', 'mtn:quote-v2:reco-v1'],
-    ['following', 'mtn:quote-v2'],
+    ['explore', 'mtn:quote-v2:locale-v1:explore-v4:reco-v1'],
+    ['media', 'mtn:quote-v2:locale-v1:media-v2:reco-v1'],
+    ['for_you', 'mtn:quote-v2:locale-v1:reco-v1'],
+    ['following', 'mtn:quote-v2:locale-v1'],
   ])(
     'versions anonymous %s quote hydration while preserving ranking cutovers',
     async (descriptor, namespace) => {
@@ -566,7 +593,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     await mtnFeedController.getFeed(req, res as never);
 
     expect(anonCache.buildKey).toHaveBeenCalledWith(
-      expect.objectContaining({ namespace: 'mtn:quote-v2:reco-v1', type: 'for_you' }),
+      expect.objectContaining({ namespace: 'mtn:quote-v2:locale-v1:reco-v1', type: 'for_you' }),
     );
     expect(anonCache.read).toHaveBeenCalledWith(
       'anon-key',
@@ -652,7 +679,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     await mtnFeedController.getFeed(withLanguages, res as never);
 
     expect(anonCache.buildKey).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'for_you', languages: ['es', 'en'] }),
+      expect.objectContaining({ type: 'for_you', languages: ['es-ES', 'en-US'] }),
     );
   });
 
@@ -752,7 +779,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       );
       anonCache.read.mockResolvedValue(null);
       anonCache.readStale.mockImplementation((async (key: string) =>
-        key === 'mtn:quote-v2:explore-v4' ? previous : null) as never);
+        key === 'mtn:quote-v2:locale-v1:explore-v4' ? previous : null) as never);
     }
 
     afterEach(() => {
@@ -769,13 +796,13 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
       expect(res.body).toEqual({ success: true, data: previous });
       expect(res.sent).toBe(1);
       expect(anonCache.readStale).toHaveBeenLastCalledWith(
-        'mtn:quote-v2:explore-v4',
+        'mtn:quote-v2:locale-v1:explore-v4',
         expect.anything(),
         { withoutContinuation: true },
       );
       expect(engineRun).toHaveBeenCalledOnce();
       expect(anonCache.write).toHaveBeenCalledWith(
-        'mtn:quote-v2:explore-v4:reco-v1',
+        'mtn:quote-v2:locale-v1:explore-v4:reco-v1',
         expect.anything(),
         expect.anything(),
       );
@@ -792,7 +819,7 @@ describe('MtnFeedController.getFeed → anonymous cache', () => {
     it('builds live when the previous page cannot be re-authorized', async () => {
       keepOnlyThePreviousPage();
       anonCache.readStale.mockImplementation((async (key: string) => {
-        if (key === 'mtn:quote-v2:explore-v4') throw new Error('safety unavailable');
+        if (key === 'mtn:quote-v2:locale-v1:explore-v4') throw new Error('safety unavailable');
         return null;
       }) as never);
       const res = makeRes();

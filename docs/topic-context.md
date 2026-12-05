@@ -1,11 +1,20 @@
 # Topic context notices
 
-A topic context notice is a card, marked **Context from Mention**, shown above
-the results of a search, a hashtag, a trend or a feed that matches a configured
-topic. It carries text, sources, optional figures (stats) and optional links to
-the donation pages of organisations. It is not a post: it has no author and no
-engagement actions, and it never changes how any post is ranked, moderated or
-shown.
+A topic context notice is a compact block shown for a search, a hashtag, a trend
+or a feed that matches a configured topic: inside the title header of a hashtag
+or trend page, above the results elsewhere. It is not a post: it has no author
+and no engagement actions, and it never changes how any post is ranked,
+moderated or shown. A reader cannot close it.
+
+It shows, and only shows:
+
+- the topic's `body`: one short sentence;
+- its first three stats, in configured order, each opening its own screen;
+- the `asOf` date, when configured;
+- a link to the document of each attributed statement, with the source's label.
+
+The title, the statement's text, `sources` and `donations` are part of a topic
+and of the API, and the app does not render them in the notice.
 
 Everything it says is configuration. No text, figure, source or link is written
 in code.
@@ -81,9 +90,9 @@ reader.
 - **Links** must be absolute `https:` URLs without credentials.
 - **Languages** are resolved exact tag (`pt-BR`), then language (`pt`), then
   `defaultLocale`.
-- The card's static strings ("Context from Mention", "Sources", "As of {date}",
-  "Dismiss", …) come from the app's catalogs (`topicContext.*` in
-  `packages/frontend/locales`), in every supported language.
+- The app's static strings ("Context from Mention", "As of {date}", …) come from
+  the app's catalogs (`topicContext.*` in `packages/frontend/locales`), in every
+  supported language.
 
 ### Attributed statements
 
@@ -102,10 +111,11 @@ reader.
 ]
 ```
 
-A claim somebody else makes is shown as theirs, under the body, with a link to
-the document. A line that does not name who says it, in every language it is
-written in, or has no `https` source link, label and date, fails validation. It
-takes the approved wording only: the app adds nothing to it.
+A claim somebody else makes is served as theirs, with a link to the document;
+the notice shows the link alone, labelled with `source.label`. A line that does
+not name who says it, in every language it is written in, or has no `https`
+source link, label and date, fails validation. It takes the approved wording
+only: the app adds nothing to it.
 
 ### Matching
 
@@ -125,10 +135,10 @@ takes the approved wording only: the app adds nothing to it.
 
 ### Stats
 
-Each stat is one figure shown in the card's row, as the profile shows its
-counts: the number and its label, nothing else. Tapping it opens a screen with
-the figure's attribution, the latest reports of its sources and the posts of its
-source accounts.
+Each stat is one figure. The notice shows the first three in a row, as the
+profile shows its counts: the number and its label, nothing else. Tapping it
+opens a screen with the figure's attribution, the latest reports of its sources
+and the posts of its source accounts.
 
 A stat is either **fixed** (a `value`, with its `sourceName`, `sourceUrl` and
 `asOf`, as below) or **live** (a `figure` of the topic's `figures`, below): a
@@ -160,15 +170,18 @@ states the figure with its source (a link) and its date every time it is opened.
 
 - `mention`: a Mention handle (`example-source`).
 - `fediverse`: a handle on another server (`user@example.org`).
-- `x`: an X handle (`@example`). **X accounts are never fetched.** Their posts
-  cannot be read here, so they are only shown as links to the account's page
-  (`url`).
+- `x`: an X handle (`@example`). **X accounts are never fetched** for a stat's
+  feed.
+
+The API serves each account as its **Mention profile handle** (an X account as
+`example@x.com`), and the screen links that profile. A configured `url`, the
+account's own page, records it for review and is never served.
 
 Only `mention` and `fediverse` accounts feed the stat's posts: the feed shows
 **only posts those accounts published**, newest first, boosts excluded, the
 usual safety filter applied, no ranking and no labelling. When a stat has no
 readable account the screen shows its header, its reports and a "no posts
-available yet" note with the links to the accounts' pages.
+available yet" note with the links to the accounts' profiles.
 
 **Reports** are official [ReliefWeb](https://reliefweb.int) RSS feeds (any
 `https` RSS feed validates; ReliefWeb's are what is configured). The server
@@ -194,10 +207,8 @@ organisations.
 ]
 ```
 
-Each entry is a button below the text that opens **the organisation's own
-donation page** in a new tab (or the in-app browser), under the heading
-"Donate directly to the organization" and a note that Mention does not process or
-hold donations. Nothing is rendered when the list is empty.
+Each entry is **the organisation's own donation page**. The API serves them; the
+notice does not show them.
 
 - **Mention handles no money.** There is no payment flow, no integration with any
   payment provider and no tracking of amounts or clicks beyond what the app's
@@ -205,13 +216,6 @@ hold donations. Nothing is rendered when the list is empty.
 - A stat is a figure from reviewed configuration. **A money stat must only show a
   total from reviewed configuration, never funds collected through Mention**,
   because Mention collects none. It is an ordinary stat with no special code.
-
-### Dismissal
-
-A reader can dismiss a card. The choice is kept on their device (per signed-in
-account, and for signed-out readers too) for that topic **and that version of its
-content**: the version changes whenever the text, a figure, a source or a link
-changes in the reader's language, so an updated notice appears again.
 
 ## Live figures
 
@@ -295,9 +299,8 @@ validated fields that are stored for review and **never served to clients**:
 
 An updater would open a pull request that sets `proposed` on the stat, with the
 fetched value, date and URL. A reviewer checks the source, then either moves
-the values into `value`, `asOf` and `sourceUrl` (which changes the content
-version, so dismissed notices reappear) or removes `proposed`. The published
-figure never changes without that review.
+the values into `value`, `asOf` and `sourceUrl` or removes `proposed`. The
+published figure never changes without that review.
 
 ## API
 
@@ -321,10 +324,11 @@ The response types are in `packages/shared-types/src/topicContext.ts`.
 ## The Palestine topic
 
 `packages/backend/src/services/topicContext/topics/palestine.json` is the first
-topic: the text, six stats, eight sources and three donation links supplied and
-verified by Legal. It is published and `enabled: true`, so it is served by the
-deploy that carries it. It matches searches, hashtag pages, trends and feeds that
-name Gaza, the Gaza Strip, Palestine, the West Bank, Rafah or Israel (in Spanish
-or English) or use #Gaza, #Palestina, #Palestine, #FreePalestine or #Israel, and
-never a religious or ethnic term on its own. See [its notes](./topic-context/README.md)
-for what it contains and Legal's internal notes.
+topic: a short text, two attributed statements, six stats, eight sources
+and three donation links supplied and verified by Legal. It is published and
+`enabled: true`, so it is served by the deploy that carries it. It matches
+searches, hashtag pages, trends and feeds that name Gaza, the Gaza Strip,
+Palestine, the West Bank, Rafah or Israel (in Spanish or English) or use #Gaza,
+#Palestina, #Palestine, #FreePalestine or #Israel, and never a religious or
+ethnic term on its own. See [its notes](./topic-context/README.md) for what it
+contains and Legal's internal notes.

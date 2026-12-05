@@ -1,0 +1,86 @@
+import { EntityFollowButton } from "@/components/EntityFollowButton.bloom"
+import { default as Feed } from "@/components/Feed/Feed"
+import { SEO } from "@/components/SEO"
+import { TopicContextNotices } from "@/components/TopicContext/TopicContextNotices"
+import { WEB_BASE_URL } from "@/config"
+import { usePathname } from "@/lib/navigation/router"
+import { matchesServerSEOPath, readServerSEO } from "@/lib/seoHandoff"
+import { PageHeader } from "@oxy.so/bloom/page-header"
+import { Screen } from "@oxy.so/bloom/screen"
+import { createTokenStyles } from "@oxy.so/bloom/theme"
+import { Text } from "@oxy.so/bloom/typography"
+import { document, window } from "js"
+import { View } from "react-native"
+
+#if os(web)
+private let isWeb = true
+#else
+private let isWeb = false
+#endif
+
+private let useTextStyles = createTokenStyles {
+  ({ title: { fontSize: 28, lineHeight: 32, fontWeight: "700", marginBottom: 4, flex: 1 } })
+}
+
+public struct HashtagScreen: Screen {
+  let textStyles = useTextStyles()
+  let tag: String
+
+  let hashtag = (tag != none ? try! Regex("^#").replacing(in: tag!, with: "") : none) ?? ""
+  let displayTag = "#\(hashtag)"
+
+  let filters = ({ hashtag: hashtag })
+
+  // The server normalizes the tag (one canonical URL for every spelling)
+  // and knows whether any listable post carries it; keep its answer.
+  let pathname = usePathname()
+  @State private var initialSEO = isWeb && document != none ? readServerSEO(
+    document,
+    window.location.pathname,
+  ) : none
+  let server = initialSEO != none && matchesServerSEOPath(initialSEO, pathname) ? initialSEO : none
+
+  let listHeader = (View(className: "pb-2") {
+    View(className: "flex-row items-center justify-between px-4") {
+      Text(style: textStyles.title) { displayTag }
+      EntityFollowButton(
+        entityType: "hashtag",
+        entityId: hashtag,
+        label: "Subscribe",
+        followingLabel: "Subscribed",
+      )
+    }
+    TopicContextNotices(surface: "hashtag", hashtag: hashtag, className: "px-4")
+  })
+
+  var body: some View {
+    Screen(
+      scroll: "auto",
+      header: PageHeader(
+        title: displayTag,
+        backLabel: String(localized: "common.back", defaultValue: "Back"),
+      ),
+    ) {
+      SEO(
+        title: server?.title ||
+          String(
+            localized: "seo.hashtag.title",
+            args: ["hashtag": "\(displayTag)"],
+            defaultValue: "{hashtag} - Mention",
+          ),
+        description: server?.description ||
+          String(
+            localized: "seo.hashtag.description",
+            args: ["hashtag": "\(displayTag)"],
+            defaultValue: "Posts tagged with {hashtag} on Mention",
+          ),
+        url: server?.url ||
+          "\(try! Regex("\\/\$").replacing(in: WEB_BASE_URL, with: ""))/hashtag/\(percentEncoded(try! Regex("^#").replacing(in: hashtag, with: "").trimmed().lowercased()))",
+        robots: server?.robots ?? (!hashtag.isEmpty ? "index,follow" : "noindex,follow"),
+        jsonLd: server?.jsonLd,
+      )
+      Feed(type: "hashtag", filters: filters, listHeaderComponent: listHeader)
+    }
+    .ownScreen()
+  }
+}

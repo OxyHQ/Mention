@@ -18,7 +18,6 @@
  *   with it too, because Bun otherwise loads the WHOLE `.env` — the very thing
  *   `vitest.config.ts` documents breaking 47 tests (`FEDERATION_DOMAIN` and the
  *   `*_ENABLED` gates going live). A value already in the environment wins.
- * - `PG_MAX_POOL_SIZE` defaults to 8, the value `vitest.config.ts` sets.
  * - `--isolate`: every file gets a fresh global and module registry, which is
  *   Vitest's per-file isolation, and is what keeps one file's `mock.module`
  *   from leaking into the next.
@@ -77,7 +76,6 @@ for (const key of POSTGRES_ENV_KEYS) {
   const value = fileEnv[key];
   if (value && !process.env[key]) process.env[key] = value;
 }
-process.env.PG_MAX_POOL_SIZE ??= '8';
 
 // `bun test` does not create the JUnit report's directory: it reports
 // `JUnitReportFailed … ENOENT` after the run and writes nothing, which CI would

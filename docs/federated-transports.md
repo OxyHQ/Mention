@@ -79,7 +79,7 @@ An `accepted` ActivityPub follow that the remote server has dropped is repaired
 by unfollowing and following again.
 
 Existing follows get their missing transports from the
-`followAccountTransports` one-shot (`DRY_RUN=true` first).
+`followAccountTransports` one-shot (dry run first).
 
 ## The upstream post key
 

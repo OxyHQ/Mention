@@ -1,4 +1,3 @@
-import { WelcomeStarterPacks } from "./WelcomeStarterPacks"
 import { TopicPicker } from "@/components/interests/LazyTopicPicker"
 import { requestSettings } from "@/components/settings/settingsRoutes"
 import { LazyWhoToFollowTab } from "@/components/sharedRouteScreens"

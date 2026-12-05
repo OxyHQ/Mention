@@ -114,94 +114,68 @@ export default function PlusScreen() {
     }
     setPaymentOpen(true);
   };
-  const [selected, setSelected] = useState('plus');
-  const plans: SubscriptionPlan[] = [
-    {
-      id: 'free',
-      label: t('plus.planFree'),
-      subtitle: t('plus.freeSubtitle'),
-      price: t('plus.planFree'),
-      benefits: [
-        {
-          id: 'social',
-          title: t('plus.freeBenefitSocial'),
-          icon: <RiChat3Line size="lg" fill={colors.primary} />,
-        },
-        ...(features?.enforced
-          ? [
-              {
-                id: 'edit',
-                title: t('plus.freeBenefitEdit'),
-                icon: <RiEditBoxLine size="lg" fill={colors.primary} />,
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      id: 'plus',
-      label: 'Plus',
-      subtitle: t('plus.plusSubtitle'),
-      price: offer?.price
-        ? {
-            amount: plusPriceMajorUnits(offer.price),
-            currency: offer.price.currency,
-            locale: i18n.language,
-            suffix: t(`plus.payment.taxInclusiveSuffix.${offer.price.interval}`),
-            description: offer.displayName,
-          }
-        : t(
-            failed
-              ? 'plus.payment.pricingUnavailable'
-              : loading
-                ? 'common.loading'
-                : 'plus.payment.comingSoon',
-          ),
-      benefits: [
-        {
-          id: 'social',
-          title: t('plus.freeBenefitSocial'),
-          icon: <RiChat3Line size="lg" fill={colors.primary} />,
-        },
-        ...(features?.enforced
-          ? [
-              {
-                id: 'insights',
-                title: t('plus.benefitInsights'),
-                icon: <RiBarChartLine size="lg" fill={colors.primary} />,
-              },
-              {
-                id: 'schedule',
-                title: t('plus.benefitSchedule'),
-                icon: <RiTimeLine size="lg" fill={colors.primary} />,
-              },
-              {
-                id: 'edit',
-                title: t('plus.benefitEdit'),
-                icon: <RiEditBoxLine size="lg" fill={colors.primary} />,
-              },
-              {
-                id: 'video',
-                title: t('plus.benefitVideo'),
-                icon: <RiVideoLine size="lg" fill={colors.primary} />,
-              },
-            ]
-          : []),
-        ...(features?.goldCheckEnabled
-          ? [
-              {
-                id: 'gold',
-                title: t('settings.appearance.goldReputationCheck.title'),
-                description: t('settings.appearance.goldReputationCheck.description'),
-                icon: <RiVerifiedBadgeLine size="lg" fill={colors.primary} />,
-              },
-            ]
-          : []),
-      ],
-    },
-  ];
-
-  const selectedPlan = plans.find((plan) => plan.id === selected);
+  // Mention Free is the default account, not something to buy: only Plus is offered here.
+  const plan: SubscriptionPlan = {
+    id: 'plus',
+    label: 'Plus',
+    subtitle: t('plus.plusSubtitle'),
+    price: offer?.price
+      ? {
+          amount: plusPriceMajorUnits(offer.price),
+          currency: offer.price.currency,
+          locale: i18n.language,
+          suffix: t(`plus.payment.taxInclusiveSuffix.${offer.price.interval}`),
+          description: offer.displayName,
+        }
+      : t(
+          failed
+            ? 'plus.payment.pricingUnavailable'
+            : loading
+              ? 'common.loading'
+              : 'plus.payment.comingSoon',
+        ),
+    benefits: [
+      {
+        id: 'social',
+        title: t('plus.freeBenefitSocial'),
+        icon: <RiChat3Line size="lg" fill={colors.primary} />,
+      },
+      ...(features?.enforced
+        ? [
+            {
+              id: 'insights',
+              title: t('plus.benefitInsights'),
+              icon: <RiBarChartLine size="lg" fill={colors.primary} />,
+            },
+            {
+              id: 'schedule',
+              title: t('plus.benefitSchedule'),
+              icon: <RiTimeLine size="lg" fill={colors.primary} />,
+            },
+            {
+              id: 'edit',
+              title: t('plus.benefitEdit'),
+              icon: <RiEditBoxLine size="lg" fill={colors.primary} />,
+            },
+            {
+              id: 'video',
+              title: t('plus.benefitVideo'),
+              icon: <RiVideoLine size="lg" fill={colors.primary} />,
+            },
+          ]
+        : []),
+      ...(features?.goldCheckEnabled
+        ? [
+            {
+              id: 'gold',
+              title: t('settings.appearance.goldReputationCheck.title'),
+              description: t('settings.appearance.goldReputationCheck.description'),
+              icon: <RiVerifiedBadgeLine size="lg" fill={colors.primary} />,
+            },
+          ]
+        : []),
+    ],
+  };
   return (
     <Screen header={<PageHeader backLabel={t('common.back', { defaultValue: 'Back' })} />}>
       <ScreenScrollView>
@@ -216,66 +190,40 @@ export default function PlusScreen() {
           }}
         >
           <Title variant="display-4-semibold" style={{ textAlign: 'center' }}>
-            Mention {selectedPlan?.label}
+            Mention {plan.label}
           </Title>
-          <Subtitle style={{ textAlign: 'center' }}>{selectedPlan?.subtitle}</Subtitle>
-          {selectedPlan?.price &&
-            (typeof selectedPlan.price === 'object' && 'amount' in selectedPlan.price ? (
-              <SubscriptionPrice {...selectedPlan.price} />
+          <Subtitle style={{ textAlign: 'center' }}>{plan.subtitle}</Subtitle>
+          {plan.price &&
+            (typeof plan.price === 'object' && 'amount' in plan.price ? (
+              <SubscriptionPrice {...plan.price} />
             ) : (
-              <Text style={{ textAlign: 'center' }}>{selectedPlan.price}</Text>
+              <Text style={{ textAlign: 'center' }}>{plan.price}</Text>
             ))}
-          <View
-            testID="plus-plan-selectors"
-            style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}
+          <SegmentedControl<PlusCadence>
+            label={t('plus.payment.cadenceLabel')}
+            type="radio"
+            size="sm"
+            value={cadence}
+            onValueChange={(value) => {
+              if (!paymentOpen) setCadence(value);
+            }}
           >
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <SegmentedControl
-                label={t('plus.selectorLabel')}
-                type="radio"
-                size="sm"
-                value={selected}
-                onValueChange={(value) => {
-                  if (!paymentOpen) setSelected(value);
-                }}
-              >
-                {plans.map((plan) => (
-                  <SegmentedControlItem key={plan.id} value={plan.id} disabled={paymentOpen}>
-                    <SegmentedControlItemText>{plan.label}</SegmentedControlItemText>
-                  </SegmentedControlItem>
-                ))}
-              </SegmentedControl>
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <SegmentedControl<PlusCadence>
-                label={t('plus.payment.cadenceLabel')}
-                type="radio"
-                size="sm"
-                value={cadence}
-                onValueChange={(value) => {
-                  if (!paymentOpen) setCadence(value);
-                }}
-              >
-                <SegmentedControlItem value="month" disabled={paymentOpen}>
-                  <SegmentedControlItemText>
-                    {t('plus.payment.cadenceMonth')}
-                  </SegmentedControlItemText>
-                </SegmentedControlItem>
-                <SegmentedControlItem value="year" disabled={paymentOpen}>
-                  <SegmentedControlItemText>
-                    {t('plus.payment.cadenceYearShort')}
-                  </SegmentedControlItemText>
-                </SegmentedControlItem>
-              </SegmentedControl>
-            </View>
-          </View>
+            <SegmentedControlItem value="month" disabled={paymentOpen}>
+              <SegmentedControlItemText>{t('plus.payment.cadenceMonth')}</SegmentedControlItemText>
+            </SegmentedControlItem>
+            <SegmentedControlItem value="year" disabled={paymentOpen}>
+              <SegmentedControlItemText>
+                {t('plus.payment.cadenceYearShort')}
+              </SegmentedControlItemText>
+            </SegmentedControlItem>
+          </SegmentedControl>
           {cadence === 'year' && (
             <Text variant="caption-1-regular" style={{ textAlign: 'center' }}>
               {t('plus.payment.annualDiscount')}
             </Text>
           )}
           <GroupedSection>
-            {selectedPlan?.benefits.map((benefit) => (
+            {plan.benefits.map((benefit) => (
               <GroupedSectionItem
                 key={benefit.id}
                 title={benefit.title}
@@ -286,26 +234,24 @@ export default function PlusScreen() {
               />
             ))}
           </GroupedSection>
-          {selected === 'plus' && (
-            <Button
-              size="lg"
-              disabled={hasAccess || loading || (!developmentCheckout && !purchaseAvailable)}
-              onPress={() => {
-                if (!hasAccess && !loading && (developmentCheckout || purchaseAvailable))
-                  openPayment();
-              }}
-            >
-              {t(
-                hasAccess
-                  ? 'plus.payment.included'
-                  : developmentCheckout || purchaseAvailable
-                    ? 'plus.subscribe'
-                    : failed
-                      ? 'plus.payment.pricingUnavailable'
-                      : 'plus.payment.comingSoon',
-              )}
-            </Button>
-          )}
+          <Button
+            size="lg"
+            disabled={hasAccess || loading || (!developmentCheckout && !purchaseAvailable)}
+            onPress={() => {
+              if (!hasAccess && !loading && (developmentCheckout || purchaseAvailable))
+                openPayment();
+            }}
+          >
+            {t(
+              hasAccess
+                ? 'plus.payment.included'
+                : developmentCheckout || purchaseAvailable
+                  ? 'plus.subscribe'
+                  : failed
+                    ? 'plus.payment.pricingUnavailable'
+                    : 'plus.payment.comingSoon',
+            )}
+          </Button>
           <Button
             appearance="plain"
             tone="neutral"
@@ -316,11 +262,8 @@ export default function PlusScreen() {
             {t('plus.exploreOxyOne')}
           </Button>
         </View>
-        {selected === 'plus' &&
-          offer?.price &&
-          toElement(PlusDisplayEstimate({ price: offer.price }))}
-        {selected === 'plus' &&
-          !hasAccess &&
+        {offer?.price && toElement(PlusDisplayEstimate({ price: offer.price }))}
+        {!hasAccess &&
           !purchaseAvailable &&
           !failed &&
           !loading &&
@@ -338,15 +281,18 @@ export default function PlusScreen() {
       {paymentOpen &&
         (developmentCheckout ? (
           providerPreview && preparation && preparation.scope === scope ? (
-            <providerPreview.PreparedPlusCheckout
-              key={preparation.operationKey}
-              review={preparation.review}
-              configuration={configuration}
-              href={typeof window === 'undefined' ? '' : (window.location?.href ?? '')}
-              operationKey={preparation.operationKey}
-              initialBinding={checkoutBinding ?? undefined}
-              onClose={closePayment}
-            />
+            toElement(
+              providerPreview.PreparedPlusCheckout({
+                review: preparation.review,
+                configuration,
+                href: typeof window === 'undefined' ? '' : (window.location?.href ?? ''),
+                operationKey: preparation.operationKey,
+                initialBinding: checkoutBinding ?? undefined,
+                onClose: closePayment,
+              }),
+              // A new operation is a new checkout: its state and refs start over.
+              preparation.operationKey,
+            )
           ) : null
         ) : (
           <PlusPaymentSheet cadence={cadence} onClose={closePayment} />

@@ -1,12 +1,12 @@
 import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
-import { ComposeCharacterCount } from './ComposeCharacterCount';
+import { ComposeCharacterCount } from './ComposeCharacterCount.bloom';
 import { createMediaAttachmentKey } from '@/utils/composeUtils';
 import { consumeReplyComposerHandoff } from '@/utils/replyComposerHandoff';
 import type { CommerceReference } from '@mention/shared-types/commerce';
 import { commerceReferenceKey, readCommerceReferences } from '@/utils/commerceReferences';
 import { CommerceCard } from '@/components/Post/Attachments/CommerceCard';
 import { FeedSkeleton, FormSkeleton } from '@/components/loading/ContentSkeleton';
-import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { homiioCaseFromText } from '@mention/shared-types/homiio';
 import { vibbrEventFromText } from '@mention/shared-types/vibbr';
@@ -46,8 +46,8 @@ import { useComposeExit, type ComposePresentation } from './useComposeExit';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
-import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
-import RoomCard from '@/components/RoomCard';
+import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
+import { RoomCard } from '@/components/RoomCard.bloom';
 import ComposeToolbar from '@/components/ComposeToolbar';
 import { formatScheduledShort } from '@/utils/dateUtils';
 import { RiDraftLine } from '@oxy.so/bloom/icons/RiDraftLine';
@@ -74,7 +74,7 @@ import {
   ComposeMentionSummary,
   useComposeRecipients,
 } from '@/components/Compose/ComposeMentionSummary.bloom';
-import { AudienceMenu, type ComposeAudience } from '@/components/Compose/AudienceMenu';
+import { AudienceMenu, type ComposeAudience } from '@/components/Compose/AudienceMenu.bloom';
 import { isPrivateMention } from '@/utils/postReplies';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { SEO } from '@/components/SEO';
@@ -96,7 +96,7 @@ import { presentSheet } from '@/utils/sheet';
 import { Dialog, useDialogControl } from '@oxy.so/bloom/dialog';
 // Import types separately (not lazy loaded)
 import type { ReplyPermission } from '@/components/Compose/replyPermission';
-import { ReplySettingsMenu } from '@/components/Compose/ReplySettingsMenu';
+import { ReplySettingsMenu } from '@/components/Compose/ReplySettingsMenu.bloom';
 import { useDrafts, type Draft } from '@/hooks/useDrafts';
 
 // New imports for refactored components and hooks
@@ -140,7 +140,7 @@ import { LinkPreviewCard } from '@oxy.so/bloom/link-preview';
 import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 // Static on purpose: none of these is a sheet (the sheets below are lazy).
 import { PollCreator } from '@/components/Compose/PollCreator.bloom';
-import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
+import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview.bloom';
 import { ArticleEditor } from '@/components/Compose/ArticleEditor.bloom';
 import { LazyEventEditor, useOpenedOnce } from '@/components/Compose/LazyEventEditor';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay.bloom';
@@ -199,7 +199,10 @@ import { contentLanguageForLocale, describeContentLanguage } from '@/constants/c
 import type { ThreadItem } from '@/hooks/useThreadManager';
 import { useQuoteManager } from '@/hooks/useQuoteManager';
 import { QuoteCard } from '@/components/Compose/QuoteCard.bloom';
-import CollaboratorPicker, { type CollaboratorUser } from '@/components/Compose/CollaboratorPicker';
+import {
+  CollaboratorPicker,
+  type CollaboratorUser,
+} from '@/components/Compose/CollaboratorPicker.bloom';
 import { ComposeScheduleIndicator } from '@/components/Compose/ComposeScheduleIndicator.bloom';
 import {
   areMentionDataEqual,
@@ -3680,20 +3683,18 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                   if (!(hasRoomContent && attachedRoom)) return null;
                                   return toElement(
                                     AttachmentCarouselItem({
-                                      children: Embed(
-                                        <RoomCard
-                                          room={{
-                                            _id: attachedRoom.roomId,
-                                            title: attachedRoom.title,
-                                            status: attachedRoom.status || 'scheduled',
-                                            topic: attachedRoom.topic,
-                                            participants: [],
-                                            host: attachedRoom.host || '',
-                                          }}
-                                          variant="compact"
-                                          style={styles.articleAttachmentPreview}
-                                        />,
-                                      ),
+                                      children: RoomCard({
+                                        room: {
+                                          _id: attachedRoom.roomId,
+                                          title: attachedRoom.title,
+                                          status: attachedRoom.status || 'scheduled',
+                                          topic: attachedRoom.topic,
+                                          participants: [],
+                                          host: attachedRoom.host || '',
+                                        },
+                                        variant: 'compact',
+                                        style: styles.articleAttachmentPreview,
+                                      }),
                                       attachmentKey: key,
                                       index,
                                       total,
@@ -3715,15 +3716,13 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                   if (!(hasPodcastContent && podcast)) return null;
                                   return toElement(
                                     AttachmentCarouselItem({
-                                      children: Embed(
-                                        <PostPodcastAttachment
-                                          podcast={podcast}
-                                          width={320}
-                                          height={120}
-                                          showSaveButton={false}
-                                          onPress={openPodcastPicker}
-                                        />,
-                                      ),
+                                      children: PostPodcastAttachment({
+                                        podcast,
+                                        width: 320,
+                                        height: 120,
+                                        showSaveButton: false,
+                                        onPress: openPodcastPicker,
+                                      }),
                                       attachmentKey: key,
                                       index,
                                       total,
@@ -3864,11 +3863,13 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                     AttachmentCarouselItem({
                                       children: Embed(
                                         <>
-                                          <ComposeMediaPreview
-                                            type={mediaItem.type}
-                                            uri={mediaUrl}
-                                            imageStyle={styles.mediaPreviewImage}
-                                          />
+                                          {toElement(
+                                            ComposeMediaPreview({
+                                              type: mediaItem.type,
+                                              uri: mediaUrl,
+                                              imageStyle: styles.mediaPreviewImage,
+                                            }),
+                                          )}
                                           {mediaItem.type === 'image'
                                             ? toElement(
                                                 ComposeAltButton({
@@ -3967,14 +3968,15 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         {/* Collaborators — chosen from the attachment row's people
                       icon, so the panel it opens sits with the other editors
                       that row spawns rather than above it. */}
-                        {collaboratorsEligible && (
-                          <CollaboratorPicker
-                            selected={collaborators}
-                            onChange={setCollaborators}
-                            expanded={collaboratorSearchOpen}
-                            onExpandedChange={setCollaboratorSearchOpen}
-                          />
-                        )}
+                        {collaboratorsEligible &&
+                          toElement(
+                            CollaboratorPicker({
+                              selected: collaborators,
+                              onChange: setCollaborators,
+                              expanded: collaboratorSearchOpen,
+                              onExpandedChange: setCollaboratorSearchOpen,
+                            }),
+                          )}
 
                         {/* Location Display */}
                         {location &&
@@ -4397,21 +4399,27 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                     A reply inside a private mention cannot choose — the server
                     keeps it inside the conversation — so it is told instead. */}
                 {audienceEligible ? (
-                  <AudienceMenu audience={audience} onAudienceChange={changeAudience}>
-                    <Chip
-                      size="xl"
-                      variant="subtle"
-                      selected={isDirect}
-                      disabled={isPosting}
-                      leadingIcon={isDirect ? RiLockLine : RiEarthLine}
-                      trailingIcon={RiArrowDownSLine}
-                      testID="compose-audience"
-                    >
-                      {isDirect
-                        ? t('privateMentions.badge', { defaultValue: 'Private mention' })
-                        : t('compose.audience.public', { defaultValue: 'Everyone' })}
-                    </Chip>
-                  </AudienceMenu>
+                  toElement(
+                    AudienceMenu({
+                      children: Embed(
+                        <Chip
+                          size="xl"
+                          variant="subtle"
+                          selected={isDirect}
+                          disabled={isPosting}
+                          leadingIcon={isDirect ? RiLockLine : RiEarthLine}
+                          trailingIcon={RiArrowDownSLine}
+                          testID="compose-audience"
+                        >
+                          {isDirect
+                            ? t('privateMentions.badge', { defaultValue: 'Private mention' })
+                            : t('compose.audience.public', { defaultValue: 'Everyone' })}
+                        </Chip>,
+                      ),
+                      audience,
+                      onAudienceChange: changeAudience,
+                    }),
+                  )
                 ) : isPrivateMention(replyToPost) ? (
                   <Chip
                     size="xl"
@@ -4429,23 +4437,26 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                   <>
                     {/* Who may reply means nothing inside a private mention:
                         only its participants can. */}
-                    {!isDirect && !isPrivateMention(replyToPost) ? (
-                      <ReplySettingsMenu
-                        replyPermission={replyPermission}
-                        onReplyPermissionChange={setReplyPermission}
-                        quotesDisabled={quotesDisabled}
-                        onQuotesDisabledChange={setQuotesDisabled}
-                      >
-                        <Chip
-                          size="xl"
-                          variant="subtle"
-                          leadingIcon={InteractionIcon}
-                          trailingIcon={RiArrowDownSLine}
-                        >
-                          {interactionLabel}
-                        </Chip>
-                      </ReplySettingsMenu>
-                    ) : null}
+                    {!isDirect && !isPrivateMention(replyToPost)
+                      ? toElement(
+                          ReplySettingsMenu({
+                            children: Embed(
+                              <Chip
+                                size="xl"
+                                variant="subtle"
+                                leadingIcon={InteractionIcon}
+                                trailingIcon={RiArrowDownSLine}
+                              >
+                                {interactionLabel}
+                              </Chip>,
+                            ),
+                            replyPermission,
+                            onReplyPermissionChange: setReplyPermission,
+                            quotesDisabled,
+                            onQuotesDisabledChange: setQuotesDisabled,
+                          }),
+                        )
+                      : null}
                     <Chip
                       size="xl"
                       variant="subtle"
@@ -4494,7 +4505,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                 </Text>
               )}
               <View style={styles.bottomBarSubmit}>
-                <ComposeCharacterCount count={focusedCharCount} />
+                {toElement(ComposeCharacterCount({ count: focusedCharCount }))}
                 {isEditMode && editingScheduledPost && scheduledAt ? (
                   <Button
                     appearance="outline"

@@ -46,11 +46,32 @@ export async function arrangeVideoPost(
             : filename,
       ),
     );
-    await route.fulfill({
-      contentType: filename.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4',
-      body,
-      headers: { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=3600' },
-    });
+    const contentType = filename.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4';
+    const headers = {
+      'access-control-allow-origin': '*',
+      'cache-control': 'public, max-age=3600',
+      'accept-ranges': 'bytes',
+    };
+    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? '');
+    if (range) {
+      const start = Number(range[1]);
+      const end = range[2] ? Math.min(Number(range[2]), body.length - 1) : body.length - 1;
+      if (start > end) {
+        await route.fulfill({
+          status: 416,
+          headers: { ...headers, 'content-range': `bytes */${body.length}` },
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 206,
+        contentType,
+        body: body.subarray(start, end + 1),
+        headers: { ...headers, 'content-range': `bytes ${start}-${end}/${body.length}` },
+      });
+      return;
+    }
+    await route.fulfill({ contentType, body, headers });
   });
   const media = [
     {

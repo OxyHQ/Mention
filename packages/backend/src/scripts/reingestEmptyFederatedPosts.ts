@@ -22,14 +22,14 @@
  * via a stable ascending `_id` cursor (forward-only: both repair and delete
  * remove a post from the matching set going forward), and logs a final summary.
  *
- * Optional `--actor <actorUri>` restricts the run to a single federated actor —
+ * Optional `--actor=<actorUri>` restricts the run to a single federated actor —
  * run it as a canary against one actor before a full sweep, e.g.:
  *   bun packages/backend/dist/src/scripts/reingestEmptyFederatedPosts.js \
- *     --dry-run --actor https://masto.es/users/alvizlo
+ *     --dry-run --actor=https://masto.es/users/alvizlo
  *
  * Runnable as a Fargate one-shot post-deploy:
- *   CONFIRM_ADMIN_MUTATION=reingestEmptyFederatedPosts \
- *     bun packages/backend/dist/src/scripts/reingestEmptyFederatedPosts.js
+ *   bun packages/backend/dist/src/scripts/reingestEmptyFederatedPosts.js \
+ *     --confirm=reingestEmptyFederatedPosts
  *
  * Dry-run keeps extracted remote media URLs unchanged and performs no media
  * persistence/cache enqueue. A live run may therefore classify an attachment
@@ -53,6 +53,7 @@ import { buildFederatedNoteContent } from '../connectors/activitypub/apPostConte
 import { signedFetch } from '../connectors/activitypub/helpers';
 import { AP_CONTENT_TYPE } from '../connectors/activitypub/constants';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 import {
   DeletionPreflightError,
   POST_DESCRIPTION_REFERENCES,
@@ -121,13 +122,12 @@ interface Flags {
 
 /** Parse the read-only preview and optional actor scope from argv. */
 function parseFlags(argv: string[]): Flags {
-  let actorUri: string | undefined;
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === '--actor') actorUri = argv[i + 1];
-    if (arg.startsWith('--actor=')) actorUri = arg.slice('--actor='.length);
+  const actorUri = scriptArg('actor', argv);
+  // Given but unusable must never widen the run to every actor.
+  if (actorUri !== undefined && !URL.canParse(actorUri)) {
+    throw new Error('--actor must be an actor URL (--actor=<uri>); omit it to walk every actor');
   }
-  return { actorUri, dryRun: argv.includes('--dry-run') };
+  return { actorUri, dryRun: booleanArg('dry-run', scriptArg('dry-run', argv), false) };
 }
 
 /**
@@ -345,6 +345,7 @@ async function reingestEmptyFederatedPosts(): Promise<void> {
 }
 
 if (require.main === module) {
+  parseScriptArgs(['dry-run', 'actor']);
   // Exit deterministically: imported singletons (BullMQ Redis connections, media
   // cache workers) can keep the event loop alive, so the process would otherwise
   // sit RUNNING after the work completes. Mirrors recomputeFederatedEngagement.

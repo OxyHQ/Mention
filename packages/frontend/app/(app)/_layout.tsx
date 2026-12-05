@@ -1,7 +1,11 @@
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
 import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry';
 import { useDeckSync } from '@/components/deck/useDeckSync';
-import { DeckAddPanel } from '@/components/deck/DeckAddPanel.bloom';
+import {
+  DeckAddPanel,
+  DeckColumn,
+  DeckColumnHeaderActions,
+} from '@/components/deck/lazyDeckPanels';
 import { useDeckSettings, deckRouteForSource } from '@/components/deck/deckSettings';
 import { isDefaultLeadingDeckPanel } from '@/components/deck/deckEntry';
 import { Suspense, useLayoutEffect } from 'react';
@@ -18,7 +22,6 @@ import {
 } from '@oxy.so/bloom/app-shell';
 import { RiQuillPenLine } from '@oxy.so/bloom/icons/RiQuillPenLine';
 import { useTabPager } from '@oxy.so/bloom/tab-pager';
-import { DeckColumn, DeckColumnHeaderActions } from '@/components/deck/DeckColumn';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { canUseDeckColor } from '@/lib/colorEntitlement';
 import { registerPanelSurface } from '@/components/shell/panelSurface';
@@ -26,12 +29,9 @@ import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
 
 import { stackSceneLayout } from '@oxy.so/bloom/panel-routing/expo-router';
 import { KeyboardShortcutsModal } from '@/components/KeyboardShortcutsModal.bloom';
-import RegisterPush from '@/components/RegisterPushToken';
-import { PushNotificationOpener } from '@/components/PushNotificationOpener';
-import { AppIconBadge } from '@/components/AppIconBadge';
+import { NativeNotificationEffects } from '@/components/NativeNotificationEffects';
 import { RealtimePostsBridge } from '@/components/RealtimePostsBridge.bloom';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
-import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
 import { RightBar } from '@/components/RightBar';
 import { VideoSuggestions, WatchVideoRail } from '@/components/videos/lazyVideoContext';
 import { WatchBrowseRail, WatchPlaybackProvider } from '@/components/videos/WatchPlayerSurface';
@@ -229,9 +229,6 @@ export default function AppLayout() {
       <ConnectionStatusToasts />
       {toElement(RealtimePostsBridge())}
       <RealtimeNotificationsBridge />
-      {/* Ungated on purpose: the public socket is what makes trending realtime
-          for signed-out visitors, who cannot connect to the two above at all. */}
-      <PublicRealtimeBridge />
       <PostReplyNavigationContext.Provider value={ownsMainReplyNavigation}>
         <AppShell
           testID="mention-shell"
@@ -265,7 +262,7 @@ export default function AppLayout() {
                 }
               : undefined,
             revealPanel: deckOpen ? deckRevealPanel : undefined,
-            trailingAction: deckOpen ? toElement(DeckAddPanel()) : undefined,
+            trailingAction: deckOpen ? <DeckAddPanel /> : undefined,
             widths: Object.fromEntries(
               Object.entries(deckPanels).map(([id, panel]) => [id, panel.width]),
             ),
@@ -402,9 +399,7 @@ export default function AppLayout() {
           }}
         />
       </PostReplyNavigationContext.Provider>
-      <RegisterPush />
-      <PushNotificationOpener />
-      <AppIconBadge />
+      <NativeNotificationEffects />
       <BootMilestone name="route-mounted" />
       <WelcomeRedirectGate />
       {Platform.OS === 'web' && <KeyboardShortcutsHost />}

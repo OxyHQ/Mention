@@ -23,17 +23,17 @@ import { HEADER_CONTENT_GAP, POST_CONTEXT_ROW_HEIGHT } from '../Post/postContext
 import { ProfileHoverCard } from '../ProfileHoverCard';
 import PostContentText from '../Post/PostContentText';
 import PostLaneChip from '../Post/PostLaneChip';
-import PostCrosspostRow from '../Post/PostCrosspostRow';
+import { PostCrosspostRow } from '../Post/PostCrosspostRow.bloom';
 import PostCommunityRow from '../Post/PostCommunityRow';
 import ContentWarning from '../Post/ContentWarning';
 import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
-import { LazyBoostAction } from '../Post/Boost/LazyBoostAction';
+import { BoostAction } from '../Post/Boost/BoostAction';
 import type { PromotionPost } from '@/types/boost';
 import PostDetailStats from '../Post/PostDetailStats';
-import PostLocation from '../Post/PostLocation';
+import { PostLocation } from '../Post/PostLocation.bloom';
 import PostAttachmentsRow from '../Post/PostAttachmentsRow';
 import type { NestedPostRenderer } from '../Post/Attachments/PostAttachmentNested';
 import { RiCornerDownRightLine } from '@oxy.so/bloom/icons/RiCornerDownRightLine';
@@ -59,7 +59,7 @@ import { POST_ITEM_SPACING, POST_AVATAR_SIZE, REPLY_BRANCH_INDENT } from '@/styl
 import { SubtleHover } from '@oxy.so/bloom/subtle-hover';
 import { enterThreadHover, leaveThreadHover } from '@/stores/threadHoverStore';
 import { patchPostReader, usePostReader } from '@/stores/readerStateStore';
-import { ThreadHoverOverlay } from './ThreadHoverOverlay';
+import { ThreadHoverOverlay } from './ThreadHoverOverlay.bloom';
 import { mergeKnownIdentity, useKnownIdentitySet } from '@/stores/identityUpdates';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
@@ -108,6 +108,16 @@ const CollaboratorsList = lazy(() =>
       ),
   })),
 );
+
+// The row's `.bloom` leaves, drawn as JSX: a plain `toElement(X({ … }))` call in the
+// row's render reads, to the React Compiler, as a function that may mutate what it is
+// handed, and the compiler would then skip PostItemContent. JSX props are frozen.
+const PostCrosspostRowView = (props: Parameters<typeof PostCrosspostRow>[0]) =>
+  toElement(PostCrosspostRow(props));
+const PostLocationView = (props: Parameters<typeof PostLocation>[0]) =>
+  toElement(PostLocation(props));
+const ThreadHoverOverlayView = (props: Parameters<typeof ThreadHoverOverlay>[0]) =>
+  toElement(ThreadHoverOverlay(props));
 
 /** Stable identity for the "no link previews" case (see `documents` below). */
 const EMPTY_LINK_PREVIEWS: ClarityDocument[] = [];
@@ -996,7 +1006,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
     );
   }
   if (viewPost.crosspost) {
-    contextRows.push(<PostCrosspostRow key="crosspost" crosspost={viewPost.crosspost} />);
+    contextRows.push(<PostCrosspostRowView key="crosspost" crosspost={viewPost.crosspost} />);
   }
   if (replyContextRow) {
     // Named when the parent author resolved; otherwise the row still states
@@ -1129,7 +1139,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
           : {})}
       >
         {isThreadUnit && sliceKey ? (
-          <ThreadHoverOverlay sliceKey={sliceKey} owner={hoverOwner} visible={isTappable} />
+          <ThreadHoverOverlayView sliceKey={sliceKey} owner={hoverOwner} visible={isTappable} />
         ) : isTappable ? (
           <SubtleHover />
         ) : null}
@@ -1250,7 +1260,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
             <View style={{ gap: SECTION_GAP }}>
               {hasValidLocation && location && (
                 <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
-                  <PostLocation location={location} paddingHorizontal={0} />
+                  <PostLocationView location={location} />
                 </View>
               )}
 
@@ -1331,10 +1341,11 @@ const PostItemContent: React.FC<PostItemProps> = ({
                     postId={viewPostId}
                     promotionAction={
                       viewPostId && viewPost.promotionBalance ? (
-                        <LazyBoostAction
+                        <BoostAction
                           postId={viewPostId}
                           authorId={author.id}
                           balance={viewPost.promotionBalance}
+                          promotion={viewPost.paidPromotion}
                         />
                       ) : undefined
                     }
@@ -1476,6 +1487,7 @@ const MemoPostItem = React.memo(PostItemContent, (prevProps, nextProps) => {
     prev?.originalPost === next?.originalPost &&
     prev?.repost === next?.repost &&
     prev?.promotionBalance === next?.promotionBalance &&
+    prev?.paidPromotion?.adId === next?.paidPromotion?.adId &&
     prev?.viewerState?.isLiked === next?.viewerState?.isLiked &&
     prev?.viewerState?.isDownvoted === next?.viewerState?.isDownvoted &&
     prev?.viewerState?.isReposted === next?.viewerState?.isReposted &&

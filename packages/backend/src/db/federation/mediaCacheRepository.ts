@@ -17,18 +17,42 @@
  * purge script has a stable paging key.
  */
 
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  lt,
+  lte,
+  or,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../postgres';
-import { type FEDERATED_MEDIA_CACHE_STATES, federatedMediaCache } from '../schema/federation';
+import {
+  type FEDERATED_MEDIA_CACHE_STATES,
+  federatedActors,
+  federatedMediaCache,
+} from '../schema/federation';
 import { postMedia } from '../schema/postContent';
 import { posts } from '../schema/posts';
 
 /** Lifecycle state of one remote media URL. See `db/schema/federation.ts`. */
 export type FederatedMediaCacheState = (typeof FEDERATED_MEDIA_CACHE_STATES)[number];
 
+const ACCESS_REFRESH_INTERVAL_MS = 60_000;
+
 /** The projection the proxy needs to decide how to serve a URL. */
 export interface MediaCacheServeRow {
   state: FederatedMediaCacheState;
+  accessRefreshDue: boolean;
   oxyFileId?: string;
   posterFileId?: string;
   contentType?: string;
@@ -69,6 +93,7 @@ export async function lookupMediaCacheRow(
   const [row] = await db
     .select({
       state: federatedMediaCache.state,
+      lastAccessedAt: federatedMediaCache.lastAccessedAt,
       oxyFileId: federatedMediaCache.oxyFileId,
       posterFileId: federatedMediaCache.posterFileId,
       contentType: federatedMediaCache.contentType,
@@ -80,6 +105,7 @@ export async function lookupMediaCacheRow(
   if (!row) return undefined;
   return {
     state: row.state,
+    accessRefreshDue: row.lastAccessedAt.getTime() <= Date.now() - ACCESS_REFRESH_INTERVAL_MS,
     oxyFileId: optional(row.oxyFileId),
     posterFileId: optional(row.posterFileId),
     contentType: optional(row.contentType),
@@ -127,74 +153,55 @@ export async function clearOriginOnlyMedia(
     .where(and(inArray(postMedia.postId, [...postIds]), eq(postMedia.cachedFromFederation, false)));
 }
 
-/** Bump `last_accessed_at` on an existing row. A missing row is a no-op. */
+/** Refresh an existing row at most once per interval across all API tasks. */
 export async function touchMediaCacheAccess(
   remoteUrl: string,
   db: DatabaseOrTransaction = getDb(),
 ): Promise<void> {
-  await db
-    .update(federatedMediaCache)
-    .set({ lastAccessedAt: new Date() })
-    .where(eq(federatedMediaCache.remoteUrl, remoteUrl));
-}
-
-/**
- * Record activity on a remote URL and ensure a cache attempt is scheduled.
- *
- * Idempotent and safe under concurrency:
- *  - `pending`/`cached` row → only bump `last_accessed_at` (no state churn, no
- *    double-enqueue of an in-flight job).
- *  - `evicted`/`failed` row → flip back to `pending` so it re-caches on access,
- *    clearing the backoff so the worker retries promptly.
- *  - No row → insert a `pending` one.
- *
- * The three branches partition the four states, so the order only reorders
- * disjoint cases — the hot path is tried first. The insert is
- * `ON CONFLICT DO UPDATE` rather than a caught duplicate-key error: a
- * concurrent insert between the second branch and the third is the only way to
- * reach a conflict, and either way the URL ends up pending with its access
- * recorded.
- *
- * @returns Whether a fresh cache attempt was (re)scheduled.
- */
-export async function recordMediaCacheAccess(
-  remoteUrl: string,
-  db: DatabaseOrTransaction = getDb(),
-): Promise<boolean> {
   const now = new Date();
-
-  const bumped = await db
+  await db
     .update(federatedMediaCache)
     .set({ lastAccessedAt: now })
     .where(
       and(
         eq(federatedMediaCache.remoteUrl, remoteUrl),
-        inArray(federatedMediaCache.state, ['pending', 'cached']),
+        lte(
+          federatedMediaCache.lastAccessedAt,
+          new Date(now.getTime() - ACCESS_REFRESH_INTERVAL_MS),
+        ),
       ),
-    )
-    .returning({ id: federatedMediaCache.id });
-  if (bumped.length > 0) return false;
+    );
+}
 
-  const reArmed = await db
-    .update(federatedMediaCache)
-    .set({ state: 'pending', lastAccessedAt: now, failCount: 0, nextAttemptAt: null })
-    .where(
-      and(
-        eq(federatedMediaCache.remoteUrl, remoteUrl),
-        inArray(federatedMediaCache.state, ['evicted', 'failed']),
-      ),
-    )
-    .returning({ id: federatedMediaCache.id });
-  if (reArmed.length > 0) return true;
-
+/**
+ * Insert a pending URL or consider the existing row under its write lock.
+ * Rearm failed or evicted URLs and preserve any active attempt's backoff.
+ */
+export async function recordMediaCacheAccess(
+  remoteUrl: string,
+  db: DatabaseOrTransaction = getDb(),
+): Promise<void> {
+  const now = new Date();
+  const rearm = inArray(federatedMediaCache.state, ['evicted', 'failed']);
   await db
     .insert(federatedMediaCache)
     .values({ remoteUrl, state: 'pending', failCount: 0, lastAccessedAt: now })
     .onConflictDoUpdate({
       target: federatedMediaCache.remoteUrl,
-      set: { lastAccessedAt: now },
+      set: {
+        state: sql`case when ${rearm} then 'pending' else ${federatedMediaCache.state} end`,
+        lastAccessedAt: sql`greatest(${federatedMediaCache.lastAccessedAt}, excluded.last_accessed_at)`,
+        failCount: sql`case when ${rearm} then 0 else ${federatedMediaCache.failCount} end`,
+        nextAttemptAt: sql`case when ${rearm} then null else ${federatedMediaCache.nextAttemptAt} end`,
+      },
+      setWhere: or(
+        rearm,
+        lte(
+          federatedMediaCache.lastAccessedAt,
+          new Date(now.getTime() - ACCESS_REFRESH_INTERVAL_MS),
+        ),
+      ),
     });
-  return true;
 }
 
 /** Mark a URL permanently un-cacheable; the proxy stays in remote-stream mode. */
@@ -293,12 +300,112 @@ export async function findDueMediaCacheEntries(
   return rows.map((row) => row.remoteUrl);
 }
 
+/** The public native post and owner policy shared by cache claims and durable replacements. */
+export function eligibleBlueskyVideoHolders(
+  db: DatabaseOrTransaction,
+  remoteUrl: string | SQLWrapper,
+  target?: SQL,
+) {
+  return db
+    .select({
+      postId: posts.id,
+      ownerOxyUserId: federatedActors.oxyUserId,
+      activityId: posts.federationActivityId,
+    })
+    .from(postMedia)
+    .innerJoin(posts, eq(posts.id, postMedia.postId))
+    .innerJoin(
+      federatedActors,
+      and(
+        eq(federatedActors.uri, posts.federationActorUri),
+        eq(federatedActors.oxyUserId, posts.oxyUserId),
+      ),
+    )
+    .where(
+      and(
+        eq(postMedia.mediaId, remoteUrl),
+        eq(postMedia.type, 'video'),
+        isNull(postMedia.cachedFromFederation),
+        isNull(postMedia.withheld),
+        eq(posts.status, 'published'),
+        eq(posts.visibility, 'public'),
+        sql`starts_with(${posts.federationActivityId}, 'at://' || ${posts.federationActorUri} || '/app.bsky.feed.post/')`,
+        eq(federatedActors.protocol, 'atproto'),
+        eq(federatedActors.suspended, false),
+        eq(federatedActors.requiresSignIn, false),
+        target,
+      ),
+    );
+}
+
+/**
+ * Reserve at most one recently viewed cached MP4 for durable repair. Filter
+ * the indexed recent window before taking a candidate, so newer unrelated
+ * entries cannot hide an eligible video. The atomic update sets a per-copy
+ * repair cooldown while the pending worker keeps its own backoff.
+ */
+export async function claimCachedBlueskyVideo(
+  options: { blobPath: string; viewedSince: Date; now: Date; retryAfter: Date; maxBytes: number },
+  db: DatabaseOrTransaction = getDb(),
+): Promise<{ remoteUrl: string; oxyFileId: string } | null> {
+  const { blobPath, viewedSince, now, retryAfter, maxBytes } = options;
+  // A cooldown set by the former one-day sweep can outlive this shorter
+  // schedule. Pending downloads use their own backoff and never enter here.
+  const retryDue = or(
+    isNull(federatedMediaCache.nextAttemptAt),
+    lte(federatedMediaCache.nextAttemptAt, now),
+    gt(
+      federatedMediaCache.nextAttemptAt,
+      new Date(retryAfter.getTime() + (retryAfter.getTime() - now.getTime())),
+    ),
+  );
+  const [row] = await db
+    .select({
+      id: federatedMediaCache.id,
+      remoteUrl: federatedMediaCache.remoteUrl,
+      oxyFileId: federatedMediaCache.oxyFileId,
+    })
+    .from(federatedMediaCache)
+    .where(
+      and(
+        eq(federatedMediaCache.state, 'cached'),
+        gt(federatedMediaCache.lastAccessedAt, viewedSince),
+        eq(federatedMediaCache.contentType, 'video/mp4'),
+        gt(federatedMediaCache.sizeBytes, 0),
+        lte(federatedMediaCache.sizeBytes, maxBytes),
+        like(federatedMediaCache.remoteUrl, `%${blobPath}?did=%`),
+        isNotNull(federatedMediaCache.oxyFileId),
+        retryDue,
+        exists(eligibleBlueskyVideoHolders(db, federatedMediaCache.remoteUrl)),
+      ),
+    )
+    .orderBy(desc(federatedMediaCache.lastAccessedAt))
+    .limit(1);
+  if (!row?.oxyFileId) return null;
+
+  const [claimed] = await db
+    .update(federatedMediaCache)
+    .set({ nextAttemptAt: retryAfter })
+    .where(
+      and(
+        eq(federatedMediaCache.id, row.id),
+        eq(federatedMediaCache.state, 'cached'),
+        eq(federatedMediaCache.oxyFileId, row.oxyFileId),
+        retryDue,
+      ),
+    )
+    .returning({ id: federatedMediaCache.id });
+  return claimed ? { remoteUrl: row.remoteUrl, oxyFileId: row.oxyFileId } : null;
+}
+
 /** `cached` entries idle since before `cutoff`, oldest access first. */
 export async function findEvictableMediaCacheEntries(
   cutoff: Date,
   limit: number,
   db: DatabaseOrTransaction = getDb(),
 ): Promise<MediaCacheEvictionCandidate[]> {
+  // The latest access can be one refresh interval ahead of the persisted time.
+  const recordedCutoff = new Date(cutoff.getTime() - ACCESS_REFRESH_INTERVAL_MS);
   const rows = await db
     .select({
       remoteUrl: federatedMediaCache.remoteUrl,
@@ -307,7 +414,10 @@ export async function findEvictableMediaCacheEntries(
     })
     .from(federatedMediaCache)
     .where(
-      and(eq(federatedMediaCache.state, 'cached'), lt(federatedMediaCache.lastAccessedAt, cutoff)),
+      and(
+        eq(federatedMediaCache.state, 'cached'),
+        lt(federatedMediaCache.lastAccessedAt, recordedCutoff),
+      ),
     )
     .orderBy(asc(federatedMediaCache.lastAccessedAt))
     .limit(limit);
@@ -340,6 +450,7 @@ export async function markMediaCacheEvicted(
       posterFileId: null,
       cachedAt: null,
       sizeBytes: null,
+      nextAttemptAt: null,
     })
     .where(
       and(eq(federatedMediaCache.remoteUrl, remoteUrl), eq(federatedMediaCache.state, 'cached')),

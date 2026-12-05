@@ -30,6 +30,9 @@
 #   WEB_SHELL_ACCESS_KEY, when set, is sent as the shell Worker's access header.
 set -uo pipefail
 
+# shellcheck source=expo-static-names.sh
+source "$(dirname "${BASH_SOURCE[0]}")/expo-static-names.sh"
+
 origin="${1:?usage: capture-live-static.sh <origin> <output-dir>}"
 out="${2:?usage: capture-live-static.sh <origin> <output-dir>}"
 key="${WEB_SHELL_ACCESS_KEY:-}"
@@ -39,25 +42,26 @@ trap 'rm -rf -- "$work"' EXIT
 rm -rf -- "$out"
 mkdir -p "$out"
 
+# Usage: fetch <url> [curl options…]
 fetch() {
   local auth=()
   if [[ -n "$key" ]]; then
     auth=(--header "X-Mention-Shell-Key: $key")
   fi
-  curl --silent --show-error --max-time 30 --retry 3 --retry-delay 2 --retry-all-errors \
-    --max-redirs 0 "${auth[@]}" --write-out '%{http_code} %{content_type}' "$@"
+  fetch_static "$origin" "$@" --silent --show-error --max-time 30 --retry 3 --retry-delay 2 \
+    --retry-all-errors "${auth[@]}"
 }
 
 names() {
   {
-    grep -oE '_expo/static/[A-Za-z0-9_./~@-]+\.(js|css)' "$1" || true
+    expo_static_names "$1"
     # Leading slash required: `.../fonts/assets/x.woff2` inside a longer path is
     # the tail of the `/assets/...` name that starts it, not a name of its own.
     grep -oE '/assets/[A-Za-z0-9_./~@%+-]+\.[A-Za-z0-9]+' "$1" | sed 's#^/##' || true
   }
 }
 
-if ! meta="$(fetch --output "$work/document" "$origin/")" || [[ "$meta" != 200* ]]; then
+if ! meta="$(fetch "$origin/" --output "$work/document")" || [[ "$meta" != 200* ]]; then
   echo "::notice::Could not read the live document (${meta:-no answer}); this release ships only its own assets."
   exit 0
 fi
@@ -75,7 +79,7 @@ while :; do
   sort -u "$work/seen" -o "$work/seen"
   target="$out/$next"
   mkdir -p "$(dirname "$target")"
-  meta="$(fetch --output "$target" "$origin/$next")" || meta=""
+  meta="$(fetch "$origin/$next" --output "$target")" || meta=""
   # A name the live release itself cannot serve is not something to carry: the
   # SPA fallback answers HTML for it, and shipping that would invent a file.
   if [[ "$meta" != 200* || "$meta" == *text/html* ]]; then

@@ -21,7 +21,7 @@
  * SAFETY
  *  - Dry run by default: prints what WOULD be erased, per category, and writes
  *    nothing. Always run it first.
- *  - A live run needs `CONFIRM_ADMIN_MUTATION=eraseOxyAccount`.
+ *  - A live run needs `--confirm=eraseOxyAccount`.
  *  - It REFUSES an account Oxy still resolves as active. A deletion is never
  *    inferred, but an operator erasing a live person's data by typo is the one
  *    mistake this script can make, so it asks Oxy first. A 404 (deleted) or an
@@ -29,16 +29,17 @@
  *    else, including Oxy being unreachable, stops.
  *
  * ENVIRONMENT
- *   ERASE_OXY_USER_ID   required  the Oxy account id
- *   ERASE_USERNAME      optional  the handle at deletion time, so the fediverse
+ *   --oxy-user-id   required  the Oxy account id
+ *   --username      optional  the handle at deletion time, so the fediverse
  *                                 can be sent Deletes (Oxy no longer knows it)
- *   ERASE_DRY_RUN       default true
+ *   --dry-run       default true
  *
  * Run in production through `.github/workflows/run-account-erasure.yml` (an ECS
  * one-shot inside the VPC), never from a workstation.
  */
 
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { connectPostgres } from '../db/postgres';
 import {
@@ -128,13 +129,14 @@ async function eventsToRun(options: EraseOptions, state: OxyAccountState): Promi
 }
 
 async function main(): Promise<void> {
-  const oxyUserId = process.env.ERASE_OXY_USER_ID?.trim() ?? '';
-  if (!oxyUserId) throw new Error(`[${SCRIPT_NAME}] ERASE_OXY_USER_ID is required`);
-  const dryRun = (process.env.ERASE_DRY_RUN ?? 'true') !== 'false';
-  const rawUsername = process.env.ERASE_USERNAME;
+  const args = parseScriptArgs(['dry-run', 'oxy-user-id', 'username']);
+  const oxyUserId = args['oxy-user-id']?.trim() ?? '';
+  if (!oxyUserId) throw new Error(`[${SCRIPT_NAME}] --oxy-user-id is required`);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const rawUsername = args.username;
   const username = normalizeUsername(rawUsername);
   if (rawUsername && rawUsername.trim() && !username) {
-    throw new Error(`[${SCRIPT_NAME}] ERASE_USERNAME is not a plain handle`);
+    throw new Error(`[${SCRIPT_NAME}] --username is not a plain handle`);
   }
 
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });

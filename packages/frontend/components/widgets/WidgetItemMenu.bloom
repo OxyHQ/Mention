@@ -1,0 +1,63 @@
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@oxy.so/bloom/dropdown-menu"
+import { RiEyeOffLine } from "@oxy.so/bloom/icons/RiEyeOffLine"
+import { RiMoreFill } from "@oxy.so/bloom/icons/RiMoreFill"
+import { RiUpload2Line } from "@oxy.so/bloom/icons/RiUpload2Line"
+import { tokens } from "@oxy.so/bloom/styles"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { TouchableOpacity } from "react-native"
+
+private let ICON_SIZE = 20
+
+/// What the ⋯ menu of a widget item does; the item owns both.
+public struct WidgetItemMenuActions {
+  // Hide the item from its widget.
+  let onNotInterested: () -> Unit
+  // Share the item's deep link.
+  let onShare: () -> Unit
+}
+
+/// The ⋯ menu on the Trends and Live Rooms items, shared so the two are
+/// identical: "Not interested" and "Share".
+public struct WidgetItemMenu: View {
+  let onNotInterested: () -> Unit
+  let onShare: () -> Unit
+  // What the menu acts on (the trend text, the room title).
+  let label: String
+  let theme = useTheme()
+
+  var body: some View {
+    DropdownMenu() {
+      DropdownMenuTrigger(asChild: true, label: label) {
+        TouchableOpacity(
+          className: "p-1 web:cursor-pointer",
+          hitSlop: tokens.hitSlop.lg,
+          accessibilityLabel: "More options",
+          accessibilityRole: "button",
+        ) { RiMoreFill(size: "sm", fill: theme.colors.textSecondary) }
+      }
+      DropdownMenuContent(label: label) {
+        DropdownMenuItem(
+          leading: RiEyeOffLine(
+            width: ICON_SIZE,
+            height: ICON_SIZE,
+            fill: theme.colors.textSecondary,
+          ),
+          onPress: onNotInterested,
+        ) { String(localized: "widgetMenu.notInterested") }
+        DropdownMenuItem(
+          leading: RiUpload2Line(
+            width: ICON_SIZE,
+            height: ICON_SIZE,
+            fill: theme.colors.textSecondary,
+          ),
+          onPress: onShare,
+        ) { String(localized: "widgetMenu.share") }
+      }
+    }
+  }
+}

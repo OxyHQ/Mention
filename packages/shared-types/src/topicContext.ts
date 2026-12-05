@@ -41,11 +41,14 @@ export interface TopicContextDonation {
 
 export interface TopicContext {
   id: string;
-  /** Changes whenever what is shown changes, so a dismissal never hides an update. */
+  /**
+   * Changes whenever what is served changes. No current client reads it; app
+   * builds that could dismiss a notice hide it when the field is missing.
+   */
   contentVersion: string;
   title?: string;
   body: string;
-  /** Attributed claims shown under the body, each with its source. */
+  /** Attributed claims, each with its source. The app shows only the source link. */
   statements?: TopicContextStatement[];
   /** ISO date (`YYYY-MM-DD`). */
   asOf?: string;
@@ -60,9 +63,8 @@ export interface TopicContextResponse {
 
 export interface TopicContextSourceAccount {
   platform: TopicSourceAccountPlatform;
+  /** The account's Mention profile handle, without `@`: `name`, or `name@domain`. */
   handle: string;
-  /** The account's own page, for readers when its posts cannot be shown here. */
-  url?: string;
 }
 
 /** What the screen behind a stat shows above its feed. */

@@ -1096,6 +1096,24 @@ export async function loadPostRecord(
   return record ?? null;
 }
 
+/** Parent links of published repost originals, for feed slice placement. */
+export async function loadPublishedReplyLinks(
+  postIds: readonly string[],
+  db: DatabaseOrTransaction = getDb(),
+): Promise<Array<Pick<PostRow, 'id' | 'parentPostId'>>> {
+  if (postIds.length === 0) return [];
+  return db
+    .select({ id: posts.id, parentPostId: posts.parentPostId })
+    .from(posts)
+    .where(
+      and(
+        inArray(posts.id, [...postIds]),
+        eq(posts.status, 'published'),
+        isNotNull(posts.parentPostId),
+      ),
+    );
+}
+
 /**
  * The ids of the posts above `postId` in its reply chain, immediate parent first,
  * at most `maxDepth` of them — ONE recursive query instead of a read per hop.

@@ -1,0 +1,255 @@
+import FeedIsland
+import PostDetailIsland
+import VideosIsland
+
+/// Where the screens read their rows; the host chooses (a bench build provides `.fixture`). Declared
+/// here, beside its readers: a key declared in another file of the module is not in scope yet.
+public let feedMode = EnvironmentKey("feedMode", default: FeedMode.api)
+
+/// Home: the feed, a page at a time, the next one read when the end is near. Mention's API rows
+/// are rebuilt from the items as the reader opens a warning or reveals a picture.
+struct HomeScreen: View {
+  @Environment(\.feedMode) private var mode
+  @Environment(\.openURL) private var openURL
+  /// The fixture's rows (a bench build).
+  @State private var posts: [FeedPost] = []
+  /// The API's items, and when they were read (their ages).
+  @State private var items: [ApiPost] = []
+  @State private var readAt: Date = Date.now
+  @State private var revealed: Revealed = Revealed()
+  /// The next page's cursor (none: the first); `ended` once the last page is read.
+  @State private var next: String? = none
+  @State private var ended: Bool = false
+  @State private var loading: Bool = false
+
+  func load() async {
+    if ended || loading { return }
+    loading = true
+    do {
+      let got = try await FeedSource.page(mode, after: next)
+      posts = posts + got.posts
+      items = items + got.items
+      readAt = Date.now
+      next = got.next
+      ended = got.next == none
+    } catch {
+      print("BLOOM_NATIVE feed error \(error.message)")
+    }
+    loading = false
+  }
+
+  func rows() -> [FeedPost] {
+    if mode == .fixture { return posts }
+    return items.map { feedRow($0, now: readAt, revealed: revealed) }
+  }
+
+  /// An address outside opens in the browser; the app's own paths (a mention, a tag) on Mention's
+  /// web until their screens are native.
+  func openLink(_ href: String) {
+    let target = href.hasPrefix("/") ? "https://mention.org\(href)" : href
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  func toggleWarning(_ id: String) {
+    var r = revealed
+    r.warnings = r.warnings.setting(id, !(r.warnings[id] ?? false))
+    revealed = r
+  }
+
+  func reveal(_ key: String) {
+    var r = revealed
+    r.media = r.media.setting(key, true)
+    revealed = r
+  }
+
+  func handle(_ intent: FeedIntent) {
+    let kind = intent.kind
+    if kind == "open" || kind == "quote" {
+      // A post opens on mention.org until NavigationStack pushes on Kotlin (Bloom #1287).
+      openLink("/p/\(intent.postId)")
+    } else if kind == "more" {
+      Task { await load() }
+    } else if kind == "warning" {
+      toggleWarning(intent.postId)
+    } else if kind == "reveal" {
+      reveal(intent.href)
+    } else if kind == "link" {
+      openLink(intent.href)
+    }
+  }
+
+  var body: some View {
+    FeedIsland(
+      posts: rows(),
+      header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For You")], active: "for_you"),
+      onIntent: { intent in handle(intent) },
+    )
+    .task { await load() }
+  }
+}
+
+/// A post: its header with Back, then the thread (the focused post and its replies).
+struct PostScreen: View {
+  let id: String
+  @Environment(\.feedMode) private var mode
+  @State private var page: PostPage? = none
+  @Environment(\.openURL) private var openURL
+
+  func handle(_ intent: FeedIntent) {
+    if intent.kind == "open" && intent.postId != id {
+      if let url = URL(string: "https://mention.org/p/\(intent.postId)") { openURL(url) }
+    }
+  }
+
+  var body: some View {
+    ZStack {
+      if let shown = page {
+        PostDetailIsland(focal: shown.focal, replies: shown.replies, onIntent: { intent in handle(intent) })
+      } else {
+        ProgressView()
+      }
+    }
+    .title("Post")
+    .onBack { dismiss() }
+    .toolbar {
+      Button(Icon(.equalizer)).label("Thread options").onPress { }
+    }
+    .task {
+      do {
+        page = try await FeedSource.post(mode, id)
+      } catch {
+        print("BLOOM_NATIVE post error \(error.message)")
+      }
+    }
+  }
+}
+
+/// A tab that needs a signed-in reader (or a source still to come): its title and why it is empty.
+struct SignedOutScreen: View {
+  let title: String
+  let message: String
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .md) {
+        Text(message).foregroundStyle(.muted)
+      }
+      .padding(.md)
+    }
+    .title(title)
+  }
+}
+
+/// Clips: `VideosIsland`'s `VideosReel` (the videos feed, read and paged by the reel itself); a
+/// reel's post opens on mention.org until NavigationStack pushes on Kotlin (Bloom #1287).
+struct VideosScreen: View {
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    VideosReel(onOpen: { id in
+      if let url = URL(string: "https://mention.org/p/\(id)") { openURL(url) }
+    })
+  }
+}
+
+/// A place whose native screen is still to come: its title, and the same place on mention.org.
+struct ComingScreen: View {
+  let title: String
+  let path: String
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .md) {
+        Text("This screen is coming to the app soon.").foregroundStyle(.muted)
+        Button("Open on mention.org")
+          .onPress {
+            if let url = URL(string: "https://mention.org\(path)") { openURL(url) }
+          }
+          .buttonStyle(.subtle)
+        .tint(.neutral)
+      }
+      .padding(.md)
+    }
+    .title(title)
+    .onBack { dismiss() }
+  }
+}
+
+/// Mention's legal pages (React Native's `MENTION_TERMS_URL`, `MENTION_PRIVACY_URL`).
+let mentionTermsURL: String = "https://oxy.so/transparency/legal/mention-terms/"
+let mentionPrivacyURL: String = "https://oxy.so/transparency/legal/mention-privacy/"
+
+/// The signed-out banner (React Native's `SignInBanner`, Bloom's `BottomPromo`): the title, the
+/// subtitle with the sign-up legal notice under it (`SignupLegalNotice`: its two links open in the
+/// browser), and Continue with Oxy, which opens Oxy sign-in (`signInAccount`, #2464).
+struct SignInBanner: View {
+  @Environment(\.safeAreaInsets) private var safeArea
+  @Environment(\.openURL) private var openURL
+
+  /// React Native's `paddingBottom: Math.max(20, safeAreaBottom)`.
+  func bottomRoom() -> Double {
+    let inset: Double = safeArea.bottom
+    return max(20.0, inset)
+  }
+
+  func openLegal(_ href: String) {
+    if let url = URL(string: href) { openURL(url) }
+  }
+
+  /// `auth.signup.legalNotice` cut at its `{terms}` and `{privacy}`: the text before, between and
+  /// after them (the English notice when a locale's caption lacks either).
+  func legalParts() -> [String] {
+    let caption = String(localized: "auth.signup.legalNotice", defaultValue: "By signing up, you agree to Mention’s {terms} and {privacy}.")
+    if let t = caption.firstIndex(of: "{terms}"), let p = caption.firstIndex(of: "{privacy}"), t < p {
+      return [caption.prefix(t), caption.prefix(p).dropFirst(t + 7), caption.dropFirst(p + 9)]
+    }
+    return ["By signing up, you agree to Mention’s ", " and ", "."]
+  }
+
+  var body: some View {
+    let parts = legalParts()
+    VStack(spacing: .none) {
+      EdgeScrim(.bottom).color(.surfaceFill).frame(width: .full, height: "96")
+      VStack(spacing: .lg) {
+        VStack(spacing: .xs) {
+          Text(String(localized: "auth.banner.title", defaultValue: "Don’t miss what’s happening"))
+            .font(.title2)
+            .weight(.bold)
+            .textAlign(.center)
+            .frame(width: .full)
+          VStack(spacing: .none) {
+            Text(String(localized: "auth.banner.subtitle", defaultValue: "People on Mention are the first to know."))
+              .font(.body)
+              .foregroundStyle(.muted)
+              .textAlign(.center)
+              .frame(width: .full)
+            Text(
+              Text(parts[0]),
+              Text(String(localized: "common.legal.terms", defaultValue: "Terms of Service")).underline().onPress { openLegal(mentionTermsURL) },
+              Text(parts[1]),
+              Text(String(localized: "common.legal.privacy", defaultValue: "Privacy Policy")).underline().onPress { openLegal(mentionPrivacyURL) },
+              Text(parts[2]),
+            )
+              .font(.xs)
+              // React Native's notice is text-xs, 12/16: on the 8a its two lines are 48 px each
+              // (native-parity-5, nh13-x29). The subtitle is .body, body-regular 14/20 as React Native's.
+              .leading("16px")
+              .foregroundStyle(.muted)
+              .textAlign(.center)
+              .frame(width: .full)
+          }
+        }
+        Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
+          .onPress { push(Route.signIn) }
+          .tint(.neutral)
+          .inverted()
+          .size(.lg)
+          .frame(width: .full)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, bottomRoom())
+      .background(.surfaceFill)
+    }
+  }
+}

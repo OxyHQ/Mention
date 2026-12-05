@@ -130,29 +130,41 @@ describe('the published Palestine topic', () => {
     for (const entry of listed) expect(entry).not.toMatch(identity);
   });
 
+  it('states the approved text, word for word', async () => {
+    for (const [locale, body] of [
+      [
+        'es',
+        'La Comisión de Investigación de la ONU concluyó en septiembre de 2025 que Israel está cometiendo genocidio contra el pueblo palestino en Gaza, y que Benjamín Netanyahu, Isaac Herzog y Yoav Gallant incitaron a cometerlo. La Corte Penal Internacional ha dictado una orden de arresto contra Netanyahu por crímenes de guerra y de lesa humanidad, entre ellos el asesinato y el uso del hambre como arma.',
+      ],
+      [
+        'en',
+        'In September 2025, the UN Commission of Inquiry concluded that Israel is committing genocide against the Palestinian people in Gaza, and that Benjamin Netanyahu, Isaac Herzog and Yoav Gallant incited it. The International Criminal Court has issued an arrest warrant for Netanyahu for war crimes and crimes against humanity, including murder and the use of starvation as a weapon.',
+      ],
+    ] as const) {
+      const { topics } = await everythingServed(api, locale);
+      expect(topics[0]?.body).toBe(body);
+    }
+  });
+
   it('states the live figures of the latest snapshot, in both languages', async () => {
     const english = await everythingServed(api, 'en');
-    expect(english.topics[0]?.body).toContain('80,001');
     expect(english.details.map((detail) => detail?.value).slice(0, 3)).toEqual([
       '80,001',
       '30,002',
       '190,003',
     ]);
     const spanish = await everythingServed(api, 'es');
-    expect(spanish.topics[0]?.body).toContain('80.001');
+    expect(spanish.details[0]?.value).toBe('80.001');
     expect(spanish.text).toContain('2 dic 2026');
   });
 
-  it('shares one figure, source and date between the body and the killed tile', async () => {
+  it('gives the killed tile the source and date of the snapshot it states', async () => {
     for (const [snapshot, source, date] of [
       [api, 'Tech for Palestine', '2 Dec 2026'],
       [seed, 'OCHA', '18 Nov 2026'],
     ] as const) {
-      const { topics, details } = await everythingServed(snapshot, 'en');
+      const { details } = await everythingServed(snapshot, 'en');
       const figure = snapshot.killed.toLocaleString('en');
-      expect(topics[0]?.body).toContain(`${figure} people have been killed`);
-      expect(topics[0]?.body).toContain(`(as of ${date})`);
-      expect(topics[0]?.body).toContain(source);
       const killed = details[0];
       expect(killed?.value).toBe(figure);
       expect(killed?.headerText).toContain(figure);
@@ -207,21 +219,49 @@ describe('the published Palestine topic', () => {
     expect(urls.every((url) => url.startsWith('https://'))).toBe(true);
   });
 
-  it('serves its attributed line only together with who says it and the source link', async () => {
-    for (const [locale, speaker] of [
-      ['es', 'Comisión Internacional Independiente de Investigación de la ONU'],
-      ['en', 'UN Independent International Commission of Inquiry'],
+  it('serves each attributed line only together with who says it and the source link', async () => {
+    const report =
+      'https://www.ohchr.org/sites/default/files/documents/hrbodies/hrcouncil/sessions-regular/session60/advance-version/a-hrc-60-crp-3.pdf';
+    const warrant =
+      'https://www.icc-cpi.int/news/situation-state-palestine-icc-pre-trial-chamber-i-rejects-state-israels-challenges';
+    for (const [locale, commission, court] of [
+      [
+        'es',
+        [
+          'Comisión Internacional Independiente de Investigación de la ONU',
+          'Informe de la ONU (sept. 2025)',
+        ],
+        ['Corte Penal Internacional', 'Orden de la CPI (nov. 2024)'],
+      ],
+      [
+        'en',
+        ['UN Independent International Commission of Inquiry', 'UN report (Sept. 2025)'],
+        ['International Criminal Court', 'ICC order (Nov. 2024)'],
+      ],
     ] as const) {
       const { topics } = await everythingServed(api, locale);
       const statements = topics[0]?.statements ?? [];
-      expect(statements).toHaveLength(1);
-      expect(statements[0]?.text).toContain(speaker);
-      expect(statements[0]?.source.url).toBe(
-        'https://www.ohchr.org/sites/default/files/documents/hrbodies/hrcouncil/sessions-regular/session60/advance-version/a-hrc-60-crp-3.pdf',
-      );
-      expect(statements[0]?.source.label).toContain('A/HRC/60/CRP.3');
+      expect(statements.map(({ source }) => source)).toEqual([
+        { label: commission[1], url: report },
+        { label: court[1], url: warrant },
+      ]);
+      expect(statements[0]?.text).toContain(commission[0]);
+      expect(statements[1]?.text).toContain(court[0]);
     }
-    expect(palestine.statements[0]?.source.date).toBe('2025-09-16');
+    expect(palestine.statements.map(({ source }) => source.date)).toEqual([
+      '2025-09-16',
+      '2024-11-21',
+    ]);
+  });
+
+  it('serves every source account as its Mention profile, never an external page', async () => {
+    const { details } = await everythingServed(api, 'es');
+    const accounts = details.flatMap((detail) => detail?.sourceAccounts ?? []);
+    expect(accounts.map((account) => account.handle)).toContain('ochaopt@x.com');
+    for (const account of accounts) {
+      expect(account.handle).toMatch(/^\w+@x\.com$/);
+      expect(Object.keys(account)).toEqual(['platform', 'handle']);
+    }
   });
 
   it('keeps the unofficial bridges disabled and out of every fetchable field', () => {

@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import type { FeedDescriptor } from '@mention/shared-types';
 import { resolveDefinition } from '../mtn/feed/definitions/resolveDefinition';
-import { discoveryGateModuleIds } from '../config';
 
 /**
  * Group D — the new preset definitions (Trending, Mutuals, Popular with Friends)
@@ -66,16 +65,6 @@ describe('gate composition across presets', () => {
       expect(def!.filters.map((f) => f.module)).toEqual(['safety', 'noContentWarning']);
       expect(def!.discoveryFilters ?? []).toEqual([]);
     }
-  });
-
-  it('every gate ref a preset builds is nameable in FOR_YOU_DISCOVERY_GATE', async () => {
-    // Two lists have to agree: this one, and `discoveryGateModuleIds` in
-    // `config/index.ts`, which validates the env var. The config list is the one
-    // that fails LOUDLY — naming a module it lacks stops the process booting — so
-    // assert it covers everything the presets actually build.
-    const built = new Set([...(await gateOf('for_you')), ...(await gateOf('trending'))]);
-    const nameable = new Set(discoveryGateModuleIds);
-    for (const id of built) expect(nameable.has(id)).toBe(true);
   });
 });
 

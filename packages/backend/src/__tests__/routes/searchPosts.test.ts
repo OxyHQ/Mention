@@ -54,7 +54,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../utils/oxyHelpers', () => ({
-  createScopedOxyClient: () => ({ follows: { following: mocks.getUserFollowing } }),
+  createScopedOxyClient: () => ({
+    follows: { following: mocks.getUserFollowing, followers: async () => [] },
+    privacy: { blocked: async () => [], restricted: async () => [] },
+  }),
   getServiceOxyClient: () => ({ safety: adultSafetyFixture() }),
 }));
 
@@ -929,7 +932,7 @@ describe('GET /search — muted words', () => {
     });
     await mute(VIEWER, { value: 'spoilers', targets: ['content'] });
 
-    const page = await search({ query: `${TERM} ordinary OR spoilers`, limit: 2 });
+    const page = await search({ query: `${TERM} ordinary OR ${TERM} spoilers`, limit: 2 });
     expect(page.posts.map((post) => post.id)).toEqual([first.id, third.id]);
     expect(page.hasMore).toBe(false);
   });

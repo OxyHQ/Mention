@@ -35,7 +35,9 @@
     "bloom-catalogs:check": "bun ./scripts/bloom-catalogs.ts --check",
     "lint": "expo lint .",
     "clean": "rm -rf dist .expo",
-    "analyze-bundle": "bun ./scripts/analyze-bundle.js"
+    "analyze-bundle": "bun ./scripts/analyze-bundle.js",
+    "generate:profile-colors": "node scripts/generateProfileColors.mjs",
+    "check:profile-colors": "node scripts/generateProfileColors.mjs --check"
   },
   "jest": {
     "preset": "jest-expo",
@@ -106,6 +108,12 @@
       "!**/*.d.bloom.ts",
       "!android/**",
       "!ios/**",
+      "!Sources/MentionNative/**",
+      "!Sources/FeedIsland/**",
+      "!Sources/PostDetailIsland/**",
+      "!Sources/ProfileIsland/**",
+      "!Sources/NotificationsIsland/**",
+      "!Sources/VideosIsland/**",
       "!dist/**",
       "!.expo/**",
       "!node_modules/**"
@@ -121,7 +129,7 @@
         "functions": 23.5,
         "lines": 28.4
       },
-      "./components/providers/AccountSwitchReset.tsx": {
+      "./components/providers/AccountSwitchReset.bloom": {
         "statements": 98.03,
         "branches": 93.18,
         "functions": 100,
@@ -151,8 +159,8 @@
     "@oxy.so/bloom": "catalog:",
     "@oxy.so/bloom-avatar-native": "0.1.2",
     "@oxy.so/bloom-data": "catalog:",
-    "@oxy.so/bloom-language": "2.10.1",
-    "@oxy.so/bloom-language-compiler": "1.18.0",
+    "@oxy.so/bloom-language": "2.14.0",
+    "@oxy.so/bloom-language-compiler": "1.22.0",
     "@oxy.so/contracts": "catalog:",
     "@oxy.so/core": "catalog:",
     "@oxy.so/expo-splash": "^1.1.0",
@@ -247,7 +255,7 @@
     "@react-native/metro-config": "0.88.1",
     "@tailwindcss/postcss": "4.3.4",
     "@types/jest": "~30.0.0",
-    "@types/react": "~19.3.0",
+    "@types/react": "~19.3.3",
     "@types/react-dom": "~19.3.0",
     "@typescript-eslint/parser": "^8.74.0",
     "eslint": "^10.15.0",

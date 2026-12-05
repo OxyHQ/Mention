@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Les paiements sont très sollicités en ce moment. Patientez un instant, puis continuez pour réessayer le même paiement.",
+      "providerUnavailable": "Le prestataire de paiement est temporairement indisponible. Réessayez dans quelques instants pour poursuivre le même paiement.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Je demande à Mention d’activer Plus maintenant. Je comprends que si je me rétracte dans les 14 jours, je paierai les jours déjà utilisés, et que je perdrais mon droit de rétractation si le service était entièrement fourni dans ce délai.",
+      "annexD": "Annexe D (Oxy One)",
+      "termsLink": "Conditions",
+      "immediateStart": "J’accepte les {{terms}} et je veux commencer maintenant ; si je me rétracte dans les 14 jours, la partie non utilisée me sera remboursée.",
       "taxInclusiveSuffix": {
         "month": "/ mois, taxes incluses",
         "year": "/ an, taxes incluses"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Ouvrir le paiement"
     },
-    "planFree": "Gratuit",
-    "selectorLabel": "Choisissez une offre",
-    "freeSubtitle": "Tout ce qu’il faut pour rejoindre la conversation.",
     "freeBenefitSocial": "Publiez, suivez et discutez dans tout le fédivers",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Découvrir Oxy One",
@@ -361,7 +362,6 @@
     "viewPlan": "Voir Mention Plus",
     "benefitSchedule": "Programmer des publications",
     "benefitEdit": "Modifier des publications pendant 24 heures",
-    "freeBenefitEdit": "Modifier des publications pendant 30 minutes",
     "benefitVideo": "Importer des vidéos de 20 minutes maximum en 1080p",
     "benefitInsights": "Statistiques avancées sur les publications et leur audience"
   },
@@ -836,7 +836,8 @@
     },
     "inCommunity": "dans !{{handle}}",
     "sources": "Sources",
-    "imageWithoutAlt": "Image"
+    "imageWithoutAlt": "Image",
+    "openPost": "Ouvrir la publication"
   },
   "navigation": {
     "menu": "Menu de navigation",
@@ -1768,7 +1769,7 @@
     "home": "Accueil",
     "profile": "Profil",
     "explore": "Explorer",
-    "notifications": "Notifications",
+    "notifications": "Activité",
     "liveRooms": "Salons en direct",
     "channels": "Chaînes",
     "saved": "Enregistrés",
@@ -2472,7 +2473,7 @@
       "likes": "J'aime",
       "posts": "Posts"
     },
-    "title": "Notifications"
+    "title": "Activité"
   },
   "poke": {
     "action": "Faire un signe",
@@ -2503,6 +2504,7 @@
       "title": "Signes"
     },
     "showLess": "Afficher moins",
+    "signIn": "Connectez-vous pour voir vos signes",
     "suggestedTitle": "Suggestions",
     "title": "Signes"
   },
@@ -2591,10 +2593,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention : un réseau social connecté au Fediverse",
-    "defaultDescription": "Mention est un réseau social pour iOS, Android et le web. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse.",
+    "defaultDescription": "Mention est un réseau social sur le web, avec des applications mobiles bientôt disponibles. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse.",
     "home": {
       "title": "Mention : un réseau social connecté au Fediverse",
-      "description": "Mention est un réseau social pour iOS, Android et le web. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse."
+      "description": "Mention est un réseau social sur le web, avec des applications mobiles bientôt disponibles. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse."
     },
     "explore": {
       "title": "Explorer - Mention",
@@ -2605,7 +2607,7 @@
       "description": "Partage ce qui se passe avec la communauté Mention."
     },
     "notifications": {
-      "title": "Notifications - Mention",
+      "title": "Activité - Mention",
       "description": "Suis toutes tes mentions, j'aime, abonnements et réponses sur Mention."
     },
     "saved": {
@@ -2700,7 +2702,8 @@
       "helpful": "Utile",
       "sourcesCount": "Sources ({{count}})",
       "source": "Source",
-      "about": "À propos de cette note"
+      "about": "À propos de cette note",
+      "sources": "Sources"
     },
     "write": {
       "title": "Rédiger une note de la communauté",
@@ -3812,17 +3815,20 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Infos sur le post",
+    "boosted": "Ce post a un Boost.",
+    "paidBy": "Boost payé par {{payer}}",
+    "donation": "La personne qui a écrit ce post n’a pas payé ce Boost.",
+    "whyRanking": "Un Boost est une somme payée pour donner plus de poids à un post dans les recommandations classées de « Pour vous » ; c’est peut-être pour cela que vous le voyez. Le post devait déjà pouvoir être recommandé, et ce poids dépend de l’argent restant et du rythme de diffusion.",
+    "whyTargeting": "Boost n’utilise ni ciblage personnalisé ni données sensibles. Son poids supplémentaire ne s’applique qu’aux adultes dont l’âge est confirmé.",
+    "whyOptOut": "Vous pouvez masquer les recommandations avec Boost dans les paramètres de confidentialité.",
+    "privacySettings": "Paramètres de confidentialité",
+    "transparency": "Registre de transparence Boost"
   },
   "topicContext": {
     "label": "Contexte de Mention",
-    "dismiss": "Ignorer",
-    "sources": "Sources",
     "asOf": "Au {{date}}",
-    "donate": {
-      "heading": "Faire un don directement à l'organisation",
-      "note": "Mention ne traite ni ne détient les dons. Ce lien ouvre la page de dons de l'organisation elle-même."
-    },
     "stat": {
       "source": "Source",
       "accounts": "Comptes officiels des sources",

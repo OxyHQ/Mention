@@ -1,0 +1,14 @@
+import { FeedUpdatePolicyContext } from "./feedUpdatePolicyContext"
+
+/// Screen policy only: transport and feed fetching keep their existing owners.
+public struct FeedUpdatePolicyProvider: View {
+  let enabled: Bool
+  let pauseWhileReading: Bool
+  let children: View
+
+  var body: some View {
+    FeedUpdatePolicyContext.Provider(value: { enabled: enabled, pauseWhileReading: pauseWhileReading }) {
+      children
+    }
+  }
+}

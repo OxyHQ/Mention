@@ -436,6 +436,8 @@ async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       'dry-run': { type: 'boolean', default: false },
+      // Read by `assertAdminMutationAllowed`; `parseArgs` refuses what it is not told.
+      confirm: { type: 'string' },
       'file-id': { type: 'string' },
       'refresh-videos': { type: 'boolean', default: false },
       'limit-files': { type: 'string' },

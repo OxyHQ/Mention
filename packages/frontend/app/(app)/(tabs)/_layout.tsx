@@ -1,6 +1,3 @@
-/**
- * The five root pages — camera, Home, Videos, the composer, Notifications and
- * the profile — as Bloom's tab pager: swiped between on native, routed in place
- * on web. The pages themselves are declared in `MentionTabPager`.
- */
-export { TabPagerLayout as default } from '@oxy.so/bloom/tab-pager/expo-router';
+// The `(tabs)` layout: it is `_layout.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './_layout.bloom';

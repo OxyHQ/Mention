@@ -297,14 +297,13 @@ for (const workflowName of workflowNames) {
             );
           }
         }
+        // Stated as an absence: the MCP server reads no signing secret, and a
+        // render carries an injected one onto every later revision.
         if (
           workflowName === 'deploy-mcp-aws.yml' &&
-          (!source.includes('TASK_SECRET_OVERRIDES_JSON') ||
-            !source.includes('parameter/oxy/mention-mcp/MENTION_MCP_JWT_SECRET'))
+          source.includes('parameter/oxy/mention-mcp/MENTION_MCP_JWT_SECRET')
         ) {
-          failures.push(
-            `${workflowName}: the immutable MCP task definition must explicitly inject its JWT signing secret`,
-          );
+          failures.push(`${workflowName}: the MCP deploy must not inject a JWT signing secret`);
         }
         if (
           source.includes('secrets.OXY_SERVICE_API_KEY') ||

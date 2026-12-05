@@ -227,7 +227,7 @@ jest.mock('@/components/Error.bloom', () => {
 });
 jest.mock('@/utils/userEnrichment', () => ({ prewarmUsersByIds: jest.fn() }));
 jest.mock('@/components/settings/settingsRoutes', () => ({ requestSettings: jest.fn() }));
-import NotificationsScreen from '@/app/(app)/(tabs)/notifications';
+import NotificationsScreen from '@/app/(app)/(tabs)/activity';
 import { prependNotification } from '@/utils/notificationCache';
 
 function notification(id: string, read = false) {

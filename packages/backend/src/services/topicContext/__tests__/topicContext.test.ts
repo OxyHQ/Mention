@@ -109,10 +109,12 @@ describe('topic context projection', () => {
       hasReports: true,
       sourceAccounts: [
         { platform: 'mention', handle: 'example-source' },
-        { platform: 'x', handle: '@example', url: 'https://example.org/x' },
+        // Its Mention profile, never the configured external page.
+        { platform: 'x', handle: 'example@x.com' },
       ],
     });
     expect(JSON.stringify(detail)).not.toContain('internal');
+    expect(JSON.stringify(detail)).not.toContain('https://example.org/x');
   });
 
   it('offers no feed when no source account can be read', async () => {

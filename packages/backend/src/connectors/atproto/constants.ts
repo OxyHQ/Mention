@@ -46,6 +46,8 @@ export const BSKY_MODERATION_LABELER = 'did:plc:ar7c4by46qjdydhdevvrndac';
 
 /** The atproto record collection that holds a feed post. */
 export const POST_COLLECTION = 'app.bsky.feed.post';
+/** The PDS route serving original bytes for a content-addressed blob. */
+export const ATPROTO_BLOB_PATH = '/xrpc/com.atproto.sync.getBlob';
 
 /** The atproto record collection that holds a starter pack. */
 export const STARTER_PACK_COLLECTION = 'app.bsky.graph.starterpack';

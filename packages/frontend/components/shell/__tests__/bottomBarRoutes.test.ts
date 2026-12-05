@@ -21,7 +21,7 @@ describe('hidesBottomBar', () => {
   it.each([
     '/',
     '/videos',
-    '/notifications',
+    '/activity',
     '/you',
     '/aid',
     '/@ai',

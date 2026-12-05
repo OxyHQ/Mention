@@ -1,0 +1,56 @@
+import { ProfileUnavailable } from "@/components/Profile/ProfileUnavailable"
+import { SEO } from "@/components/SEO"
+import { FeedSkeleton } from "@/components/loading/ContentSkeleton"
+import { Redirect } from "@/lib/navigation/router"
+import { publicQueryKeys } from "@/lib/viewerQueryKeys"
+import { resolveMention } from "@/utils/resolveMention"
+import { PageHeader } from "@oxy.so/bloom/page-header"
+import { useScreenBack } from "@oxy.so/bloom/screen"
+import { getNormalizedUserHandle } from "@oxy.so/core"
+import { useQuery } from "@tanstack/react-query"
+import { View } from "react-native"
+
+/// Imported mentions without an ID resolve on demand, never outside Mention.
+public struct MentionRoute: Screen {
+  let uri: String?
+  let source = uri != none ? uri : ""
+  let valid = Regex(pattern: "^https?:\\/\\/", flags: "i").isMatch(source!)
+  let back = useScreenBack()
+  let query = useQuery(
+    queryKey: publicQueryKeys.mentionResolve(source),
+    queryFn: { resolveMention(source!) },
+    enabled: valid,
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  )
+  let handle = query.data?.oxyUserId ? getNormalizedUserHandle(username: query.data.handle) : none
+
+  var body: some View {
+    Group {
+      if handle != none && !handle.isEmpty {
+        Redirect(href: "/@\(handle)")
+      } else {
+        View(className: "flex-1") {
+          SEO(
+            title: String(localized: "navigation.profile", defaultValue: "Profile"),
+            robots: "noindex,follow",
+          )
+          PageHeader(
+            title: String(localized: "navigation.profile", defaultValue: "Profile"),
+            onBack: back,
+            backLabel: String(localized: "common.back", defaultValue: "Back"),
+          )
+          if valid && query.isPending {
+            FeedSkeleton()
+          } else {
+            ProfileUnavailable(
+              notFound: !valid || (!query.isError && (handle == none || handle.isEmpty)),
+              onRetry: { try await query.refetch() },
+            )
+          }
+        }
+      }
+    }
+    .ownScreen()
+  }
+}

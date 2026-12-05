@@ -63,6 +63,7 @@ import {
   parseDomainPurgePass,
   purgeBlockedDomainPlatformData,
   purgeDomainOnPlatform,
+  readOptions,
   renderDomainTable,
   resolvePurgeTargets,
   totalsOf,
@@ -130,6 +131,13 @@ beforeEach(() => {
   h.recordAdminScriptCursor.mockResolvedValue(true);
   h.clearAdminScriptCursor.mockResolvedValue(undefined);
   respondWith(pass());
+});
+
+describe('the command line', () => {
+  it('previews by default and never widens an unusable --domain to every domain', () => {
+    expect(readOptions([], {})).toMatchObject({ dryRun: true, domain: undefined });
+    expect(() => readOptions(['--domain='], {})).toThrow(/not a domain/);
+  });
 });
 
 describe('the request', () => {

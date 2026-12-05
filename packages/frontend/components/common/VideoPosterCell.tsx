@@ -6,8 +6,9 @@ import { RiFilmLine } from '@oxy.so/bloom/icons/RiFilmLine';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { formatDuration } from '@/utils/formatDuration';
 import { useImageTransition } from '@/hooks/useImageTransition';
-import { PosterWithBackdrop } from './MediaBackdrop';
+import { PosterWithBackdrop } from './MediaBackdrop.bloom';
 import { SensitiveThumbnail } from './SensitiveMediaCover';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface VideoPosterCellProps {
   /**
@@ -148,13 +149,15 @@ const VideoPosterCell = React.memo<VideoPosterCellProps>(
             />
           </View>
         ) : size > height ? (
-          <PosterWithBackdrop
-            uri={posterUri}
-            boxAspectRatio={size / height}
-            aspectRatio={aspectRatio}
-            transition={imageFade}
-            onError={handlePosterError}
-          />
+          toElement(
+            PosterWithBackdrop({
+              uri: posterUri,
+              boxAspectRatio: size / height,
+              aspectRatio,
+              transition: imageFade,
+              onError: handlePosterError,
+            }),
+          )
         ) : (
           <Image
             source={{ uri: posterUri }}

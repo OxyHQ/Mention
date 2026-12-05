@@ -380,7 +380,7 @@ also binds the account and OAuth client.
 
 The deprecated `/sse` + `/messages` transport is stateful by construction —
 the SSE stream lives in the task that opened it — and still works only while a
-client's requests reach one task. It is the only thing `MCP_MAX_SESSIONS`
+client's requests reach one task. It is the only thing the legacy session limit
 counts. See [`docs/COMPATIBILITY_RETIREMENT.md`](../../docs/COMPATIBILITY_RETIREMENT.md).
 
 ## OAuth authority
@@ -427,16 +427,18 @@ tells its client to reconnect.
 
 ### MCP server (`mention-mcp` ECS)
 
-| Variable                     | Default                     | Purpose                                                                   |
-| ---------------------------- | --------------------------- | ------------------------------------------------------------------------- |
-| `MENTION_API_URL`            | `https://api.mention.earth` | Mention REST API                                                          |
-| `MENTION_API_TIMEOUT_MS`     | `10000`                     | Per-attempt Mention API timeout; GET retries once                         |
-| `MENTION_MCP_PUBLIC_URL`     | `https://mcp.mention.earth` | Exact protected resource                                                  |
-| `OXY_API_URL`                | `https://api.oxy.so`        | Central OAuth issuer and introspection API                                |
-| `MCP_PORT`                   | `3100`                      | HTTP listen port                                                          |
-| `MCP_ALLOWED_ORIGINS`        | Claude defaults             | Extra CORS origins                                                        |
-| `MCP_MAX_REQUEST_BODY_BYTES` | `1048576`                   | Maximum JSON request body retained in memory                              |
-| `MCP_MAX_SESSIONS`           | `1000`                      | Per-task cap for open legacy `/sse` sessions (Streamable HTTP keeps none) |
+The production task sets `NODE_ENV` and nothing else; every value below has the
+production default, so name one only for local development or another deployment.
+Request-body and session limits and the CORS allowlist are constants in
+`lib/config.ts`.
+
+| Variable                 | Default                     | Purpose                                           |
+| ------------------------ | --------------------------- | ------------------------------------------------- |
+| `MENTION_API_URL`        | `https://api.mention.earth` | Mention REST API                                  |
+| `MENTION_API_TIMEOUT_MS` | `10000`                     | Per-attempt Mention API timeout; GET retries once |
+| `MENTION_MCP_PUBLIC_URL` | `https://mcp.mention.earth` | Exact protected resource                          |
+| `OXY_API_URL`            | `https://api.oxy.so`        | Central OAuth issuer and introspection API        |
+| `MCP_PORT`               | `3100`                      | HTTP listen port                                  |
 
 ### Backend (`mention` ECS)
 
@@ -445,7 +447,7 @@ tells its client to reconnect.
 | `OXY_API_URL`            | Central introspection API                                                |
 | `MENTION_MCP_JWT_SECRET` | No longer signs anything; only the last fallback salt for `IP_HASH_SALT` |
 
-Secrets live only in SSM `/oxy/mention/*` and `/oxy/mention-mcp/*`, set by their owner; no workflow writes them ([docs/AWS_DEPLOYMENT.md](../../docs/AWS_DEPLOYMENT.md#runtime-secrets)).
+`mention-mcp` binds no secret. The backend's secrets live only in SSM `/oxy/mention/*`, set by their owner; no workflow writes them ([docs/AWS_DEPLOYMENT.md](../../docs/AWS_DEPLOYMENT.md#runtime-secrets)).
 
 Both own processes use the shared AWS workload provider and an active registered
 role binding. Local development uses temporary assumed-role or SSO credentials

@@ -1,4 +1,3 @@
-import { OwnedSurfaceContent } from "@/components/common/OwnedSurfaceContent"
 import { buildMenuGroups, type ActionMenuAction } from "@/components/common/actionMenuGroups"
 import { presentCancelableSheet, presentSheet } from "@/utils/sheet"
 import { GroupedSectionItem } from "@oxy.so/bloom/grouped-section"

@@ -41,7 +41,7 @@
  * that at the derivation, never here, or the two drift.
  *
  * SAFETY:
- *  1. `DRY_RUN` defaults to `true`; only `DRY_RUN=false` writes.
+ *  1. `--dry-run` defaults to `true`; only `--dry-run=false` writes.
  *  2. `assertAdminMutationAllowed` refuses a mutating run until the operator
  *     names the script back.
  *  3. Batched by id, so no single statement locks a large fraction of `posts`.
@@ -53,10 +53,10 @@
  *  6. Idempotent: a repaired row no longer disagrees, so a second run finds it
  *     in neither direction and reports zero.
  *
- * Runnable as a Fargate one-shot (DRY_RUN first):
+ * Runnable as a Fargate one-shot (--dry-run first):
  *   bun packages/backend/dist/src/scripts/backfillPostHasLinks.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=backfillPostHasLinks \
- *     bun packages/backend/dist/src/scripts/backfillPostHasLinks.js
+ *   bun packages/backend/dist/src/scripts/backfillPostHasLinks.js --dry-run=false \
+ *     --confirm=backfillPostHasLinks
  */
 
 import { and, eq, exists, inArray, isNull, not, sql } from 'drizzle-orm';
@@ -66,7 +66,9 @@ import { postContentVariants } from '../db/schema/postContent';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import {
+  BACKFILL_THROTTLE_ARGS,
   type BackfillThrottle,
   backfillExitCode,
   createBackfillThrottle,
@@ -261,7 +263,8 @@ export async function backfillPostHasLinks(
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+  const args = parseScriptArgs(['dry-run', ...BACKFILL_THROTTLE_ARGS]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   const throttle = createBackfillThrottle({ script: SCRIPT_NAME, pauseMs: PAUSE_MS, dryRun });
   await connectPostgres();

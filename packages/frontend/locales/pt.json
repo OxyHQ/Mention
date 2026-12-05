@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Os pagamentos estão muito solicitados neste momento. Aguarde um instante e continue novamente para repetir o mesmo pagamento.",
+      "providerUnavailable": "O fornecedor de pagamentos está temporariamente indisponível. Tente novamente dentro de instantes para continuar o mesmo pagamento.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Peço à Mention que ative o Plus agora. Entendo que, se desistir em até 14 dias, pagarei pelos dias já utilizados e que perderia meu direito de desistência se o serviço fosse integralmente prestado nesse prazo.",
+      "annexD": "Anexo D (Oxy One)",
+      "termsLink": "Termos",
+      "immediateStart": "Aceito os {{terms}} e quero começar agora; se eu desistir em até 14 dias, receberei de volta a parte não utilizada.",
       "taxInclusiveSuffix": {
         "month": "/ mês, impostos incluídos",
         "year": "/ ano, impostos incluídos"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Abrir pagamento"
     },
-    "planFree": "Grátis",
-    "selectorLabel": "Escolha um plano",
-    "freeSubtitle": "Tudo o que você precisa para entrar na conversa.",
     "freeBenefitSocial": "Publique, siga e converse em todo o fediverso",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Conhecer o Oxy One",
@@ -361,7 +362,6 @@
     "viewPlan": "Ver Mention Plus",
     "benefitSchedule": "Agendar publicações",
     "benefitEdit": "Editar publicações por até 24 horas",
-    "freeBenefitEdit": "Editar publicações por até 30 minutos",
     "benefitVideo": "Enviar vídeos de até 20 minutos e 1080p",
     "benefitInsights": "Estatísticas avançadas de publicações e público"
   },
@@ -836,7 +836,8 @@
     },
     "inCommunity": "em !{{handle}}",
     "sources": "Fontes",
-    "imageWithoutAlt": "Imagem"
+    "imageWithoutAlt": "Imagem",
+    "openPost": "Abrir a publicação"
   },
   "navigation": {
     "menu": "Menu de navegação",
@@ -1768,7 +1769,7 @@
     "home": "Início",
     "profile": "Perfil",
     "explore": "Explorar",
-    "notifications": "Notificações",
+    "notifications": "Atividade",
     "liveRooms": "Salas em direto",
     "channels": "Canais",
     "saved": "Guardados",
@@ -2472,7 +2473,7 @@
       "likes": "Gostos",
       "posts": "Publicações"
     },
-    "title": "Notificações"
+    "title": "Atividade"
   },
   "poke": {
     "action": "Dar um toque",
@@ -2503,6 +2504,7 @@
       "title": "Toques"
     },
     "showLess": "Mostrar menos",
+    "signIn": "Inicie sessão para ver os seus toques",
     "suggestedTitle": "Sugeridos",
     "title": "Toques"
   },
@@ -2591,10 +2593,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: uma rede social ligada ao Fediverse",
-    "defaultDescription": "O Mention é uma rede social para iOS, Android e a web. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse.",
+    "defaultDescription": "O Mention é uma rede social na web, com apps móveis muito em breve. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse.",
     "home": {
       "title": "Mention: uma rede social ligada ao Fediverse",
-      "description": "O Mention é uma rede social para iOS, Android e a web. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse."
+      "description": "O Mention é uma rede social na web, com apps móveis muito em breve. Segue pessoas, partilha publicações e junta-te à conversa, e liga-te ao Mastodon e ao resto do Fediverse."
     },
     "explore": {
       "title": "Explorar - Mention",
@@ -2605,7 +2607,7 @@
       "description": "Partilha o que se passa com a comunidade do Mention."
     },
     "notifications": {
-      "title": "Notificações - Mention",
+      "title": "Atividade - Mention",
       "description": "Fica a par de todas as tuas menções, gostos, seguidores e respostas no Mention."
     },
     "saved": {
@@ -2700,7 +2702,8 @@
       "helpful": "Útil",
       "sourcesCount": "Fontes ({{count}})",
       "source": "Fonte",
-      "about": "Sobre esta nota"
+      "about": "Sobre esta nota",
+      "sources": "Fontes"
     },
     "write": {
       "title": "Escrever nota da comunidade",
@@ -3812,17 +3815,20 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Informações da publicação",
+    "boosted": "Esta publicação tem um Boost.",
+    "paidBy": "Boost pago por {{payer}}",
+    "donation": "Quem escreveu esta publicação não pagou este Boost.",
+    "whyRanking": "Um Boost é dinheiro pago para dar mais peso a uma publicação nas recomendações ordenadas de Para você; pode ser por isso que você a vê. A publicação já precisava poder ser recomendada, e o peso depende do dinheiro restante e do ritmo de entrega.",
+    "whyTargeting": "O Boost não usa segmentação personalizada nem dados sensíveis. O peso extra só se aplica a adultos com idade confirmada.",
+    "whyOptOut": "Você pode ocultar recomendações com Boost nas configurações de privacidade.",
+    "privacySettings": "Configurações de privacidade",
+    "transparency": "Registro de transparência do Boost"
   },
   "topicContext": {
     "label": "Contexto do Mention",
-    "dismiss": "Dispensar",
-    "sources": "Fontes",
     "asOf": "Em {{date}}",
-    "donate": {
-      "heading": "Doe diretamente à organização",
-      "note": "O Mention não processa nem guarda doações. Este link abre a página de doações da própria organização."
-    },
     "stat": {
       "source": "Fonte",
       "accounts": "Contas oficiais das fontes",

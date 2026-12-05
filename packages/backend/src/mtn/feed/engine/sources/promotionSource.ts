@@ -1,3 +1,4 @@
+import type { PaidPromotion } from '@mention/shared-types';
 import { MtnConfig } from '../../../../config';
 import {
   type DeliverableBoost,
@@ -9,20 +10,37 @@ import {
   isAheadOfSchedule,
   promotionMultiplier,
 } from '../../../../services/monetization/promotion/pacing';
+import { toPaidPromotion } from '../../../../services/monetization/promotion/disclosure';
+import { resolvePayers } from '../../../../services/monetization/promotion/transparency';
 import { getRedisClient } from '../../../../utils/redis';
 import { logger } from '../../../../utils/logger';
 import type { CandidatePost, FeedEngineContext } from '../types';
 
-export type RankedPromotion = DeliverableBoost & { multiplier: number };
+export type RankedPromotion = DeliverableBoost & {
+  multiplier: number;
+  paidPromotion: PaidPromotion;
+};
 
-/** Look up paid weight only for posts that the ordinary discovery sources already admitted. */
+/**
+ * Look up paid weight only for posts that the ordinary discovery sources already admitted.
+ *
+ * A weight is never returned without what discloses it: the payer is resolved
+ * here, before ranking, so a boost whose payer cannot be named does not rank, and
+ * a reader whose client cannot draw the Boost amount gets no paid ranking.
+ */
 export async function gatherPromotionWeights(
   candidates: readonly CandidatePost[],
   ctx: FeedEngineContext,
 ): Promise<Map<string, RankedPromotion>> {
   const config = MtnConfig.promotion;
   const viewer = ctx.currentUserId;
-  if (!config.enabled || !ctx.allowsPaidPromotion || ctx.hideBoostedPosts !== false || !viewer) {
+  if (
+    !config.enabled ||
+    !ctx.rendersBoostAmount ||
+    !ctx.allowsPaidPromotion ||
+    ctx.hideBoostedPosts !== false ||
+    !viewer
+  ) {
     return new Map();
   }
   try {
@@ -49,10 +67,15 @@ export async function gatherPromotionWeights(
     const eligible = new Set(
       records.filter((post) => postRestrictions(post).length === 0).map((post) => post.id),
     );
+    const admitted = deliverable.filter(({ ad }) => eligible.has(ad.postId));
+    const payers = await resolvePayers(admitted.map(({ ad }) => ad.payerOxyUserId));
     return new Map(
-      deliverable
-        .filter(({ ad }) => eligible.has(ad.postId))
-        .map(({ ad, multiplier }) => [ad.postId, { ...ad, multiplier }]),
+      admitted.flatMap(({ ad, multiplier }) => {
+        const payer = payers.get(ad.payerOxyUserId);
+        if (!payer) return [];
+        const paidPromotion = toPaidPromotion(ad, payer);
+        return [[ad.postId, { ...ad, multiplier, paidPromotion }] as const];
+      }),
     );
   } catch (error) {
     logger.warn('[Feed] Failed to load paid ranking weights', { error });

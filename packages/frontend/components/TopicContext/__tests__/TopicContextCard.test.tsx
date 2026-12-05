@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+import { StyleSheet, type TextStyle } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { catalogText } from '@/test-support/catalog';
 import { exampleNotice } from '@/test-support/topicContext';
@@ -12,16 +13,16 @@ jest.mock('@/lib/navigation/router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
 }));
 
-function render(topic = exampleNotice, onDismiss = jest.fn()) {
+function render(topic = exampleNotice) {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
     renderer = TestRenderer.create(
       <BloomThemeProvider fonts={false}>
-        <TopicContextCard topic={topic} onDismiss={onDismiss} />
+        <TopicContextCard topic={topic} />
       </BloomThemeProvider>,
     );
   });
-  return { renderer, onDismiss };
+  return renderer;
 }
 
 const texts = (renderer: TestRenderer.ReactTestRenderer) =>
@@ -31,80 +32,75 @@ const texts = (renderer: TestRenderer.ReactTestRenderer) =>
     .filter((child): child is string => typeof child === 'string');
 
 describe('TopicContextCard', () => {
-  it('is marked as context from Mention, in a labelled region', () => {
-    const { renderer } = render();
-    expect(texts(renderer)).toContain(catalogText('topicContext.label'));
-    const region = renderer.root.findAllByProps({ role: 'region' })[0];
-    expect(region?.props['aria-label']).toBe(catalogText('topicContext.label'));
-  });
-
-  it('shows the configured title, text, stats and as-of date', () => {
-    const { renderer } = render();
+  it('shows the short text, the stats as links and the date, in a labelled region', () => {
+    const renderer = render();
     const shown = texts(renderer);
-    expect(shown).toContain('Example topic');
     expect(shown).toContain('Example body text.');
-    expect(shown).toContain('Example stat');
     expect(shown).toContain('1.2K');
     // A string value is shown exactly as configured.
     expect(shown).toContain('1,2 M');
     expect(shown).toContain(catalogText('topicContext.asOf', { date: 'January 2, 2026' }));
-  });
-
-  it('exposes each stat as a link to its own screen', () => {
-    const { renderer } = render();
     expect(renderer.root.findAllByProps({ accessibilityRole: 'link' }).length).toBeGreaterThan(0);
+    const region = renderer.root.findAllByProps({ role: 'region' })[0];
+    expect(region?.props['aria-label']).toBe(catalogText('topicContext.label'));
   });
 
-  it('lists its sources as external links under a Sources heading', () => {
-    const { renderer } = render();
-    expect(texts(renderer)).toContain(catalogText('topicContext.sources'));
-    const link = renderer.root.findAllByProps({ href: 'https://example.org/source' })[0];
-    expect(link?.props.target).toBe('_blank');
+  it('shows no more than the first three stats', () => {
+    const stats = ['one', 'two', 'three', 'four'].map((id) => ({ id, value: 1, label: id }));
+    const shown = texts(render({ ...exampleNotice, stats }));
+    expect(shown).toContain('three');
+    expect(shown).not.toContain('four');
   });
 
-  it('shows an attributed line together with its source link', () => {
-    const { renderer } = render();
-    const [statement] = renderer.root.findAllByProps({ testID: 'topic-context-statement' });
-    expect(statement).toBeDefined();
-    expect(texts(renderer)).toContain('According to the Example Panel, example claim.');
-    const link = statement?.findAllByProps({ href: 'https://example.org/report.pdf' })[0];
-    expect(link?.props.target).toBe('_blank');
-  });
-
-  it('dismisses through a labelled button', () => {
-    const { renderer, onDismiss } = render();
-    const dismiss = renderer.root.findAllByProps({
-      accessibilityLabel: catalogText('topicContext.dismiss'),
-    })[0];
-    expect(dismiss).toBeDefined();
-    act(() => dismiss?.props.onPress());
-    expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-
-  it("offers the NGO's own donation page, with the note that Mention handles no money", () => {
-    const { renderer } = render();
+  it('reduces an attributed claim to the link of its document', () => {
+    const renderer = render();
     const shown = texts(renderer);
-    expect(shown).toContain(catalogText('topicContext.donate.heading'));
-    expect(shown).toContain(catalogText('topicContext.donate.note'));
-    const donate = renderer.root.findAllByProps({ href: 'https://example.org/donate' })[0];
-    expect(donate?.props.target).toBe('_blank');
-    expect(donate?.props.accessibilityLabel).toContain('Example NGO');
+    expect(shown).toContain('Example Panel report');
+    expect(shown).not.toContain('According to the Example Panel, example claim.');
+    const link = renderer.root.findAllByProps({ href: 'https://example.org/report.pdf' })[0];
+    expect(link?.props.target).toBe('_blank');
   });
 
-  it('renders no donation section, stats or sources when none are configured', () => {
-    const { renderer } = render({
+  it('wraps long text inside the card instead of running past it', () => {
+    const label = 'An example source label far too long to fit on one line of a narrow card';
+    const renderer = render({
       ...exampleNotice,
-      stats: [],
-      donations: [],
-      sources: [],
-      statements: undefined,
-      title: undefined,
-      asOf: undefined,
+      statements: [
+        { text: 'Example claim.', source: { label, url: 'https://example.org/long' } },
+        {
+          text: 'Another claim.',
+          source: { label: 'Second source', url: 'https://example.org/second' },
+        },
+      ],
     });
-    const shown = texts(renderer);
-    expect(shown).not.toContain(catalogText('topicContext.donate.heading'));
-    expect(shown).not.toContain(catalogText('topicContext.sources'));
-    expect(renderer.root.findAllByProps({ testID: 'topic-context-donations' })).toHaveLength(0);
-    expect(shown).toEqual([catalogText('topicContext.label'), 'Example body text.']);
+    // Every attributed claim gets its own link.
+    expect(texts(renderer)).toContain('Second source');
+    const textShowing = (content: string) =>
+      renderer.root.find((node) => String(node.type) === 'Text' && node.children[0] === content);
+    const style = (content: string) =>
+      StyleSheet.flatten<TextStyle>(textShowing(content).props.style);
+
+    expect(style(label)).toMatchObject({
+      flexShrink: 1,
+      minWidth: 0,
+      whiteSpace: 'normal',
+      overflowWrap: 'anywhere',
+    });
+    const link = renderer.root.findAllByProps({ href: 'https://example.org/long' })[0];
+    expect(StyleSheet.flatten(link?.props.style)).toMatchObject({
+      maxWidth: '100%',
+      flexShrink: 1,
+      minWidth: 0,
+    });
+    expect(textShowing(exampleNotice.body).props.className).toContain('max-w-full');
+    expect(style('Example stat')).toMatchObject({ maxWidth: '100%' });
+  });
+
+  it('shows no sources, donations or control to close it', () => {
+    const renderer = render();
+    expect(renderer.root.findAllByProps({ href: 'https://example.org/source' })).toHaveLength(0);
+    expect(renderer.root.findAllByProps({ href: 'https://example.org/donate' })).toHaveLength(0);
+    // Everything that can be pressed goes somewhere; nothing closes the notice.
+    expect(renderer.root.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
   });
 });

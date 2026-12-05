@@ -18,9 +18,9 @@
  * linked to no Oxy account and matches no edge cannot be compared and are counted
  * as `unlinked`.
  *
- * `--since <cursor|watermark>` (or `SINCE`) also re-reads the feed from there and
+ * `--since=<cursor|watermark>` also re-reads the feed from there and
  * counts what each changed pair is still owed: after 24 hours of enforce,
- * `--since watermark` shows no pending action beyond the listed skip reasons.
+ * `--since=watermark` shows no pending action beyond the listed skip reasons.
  *
  * It writes nothing: no row, no cursor, nothing sent. Only counts and reasons are
  * logged. Every question it asks Oxy, the followers' included, goes through one
@@ -28,7 +28,7 @@
  * has to run as Mention's backend task, the only identity Oxy's feed answers
  * (`.github/workflows/run-follow-divergence-report.yml`).
  *
- *   bun packages/backend/dist/src/scripts/reportFollowDivergence.js [--since watermark]
+ *   bun packages/backend/dist/src/scripts/reportFollowDivergence.js [--since=watermark]
  */
 
 import {
@@ -59,6 +59,7 @@ import {
 import { logger } from '../utils/logger';
 import { sleep as realSleep } from '../utils/sleep';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
+import { parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'reportFollowDivergence';
 /** Rows read per page. */
@@ -402,14 +403,12 @@ export async function reportFollowDivergence(
   return tally.report;
 }
 
-/** `--since <value>`, else `SINCE`; empty is not asked. */
+/** `--since=<value>`; empty is not asked. */
 export function sinceArgument(
-  argv: readonly string[],
-  environment: Record<string, string | undefined>,
+  argv?: readonly string[],
+  env?: Readonly<Record<string, string | undefined>>,
 ): string | undefined {
-  const flag = argv.indexOf('--since');
-  const value = flag >= 0 ? argv[flag + 1] : environment.SINCE;
-  if (flag >= 0 && !value) throw new Error('--since needs a feed cursor or "watermark"');
+  const value = parseScriptArgs(['since'], argv, env).since;
   if (!value) return undefined;
   if (value !== 'watermark' && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value)) {
     throw new Error('--since takes a feed cursor or "watermark"');
@@ -418,7 +417,7 @@ export function sinceArgument(
 }
 
 async function main(): Promise<void> {
-  const since = sinceArgument(process.argv.slice(2), process.env);
+  const since = sinceArgument();
   await connectPostgres();
   const report = await reportFollowDivergence({ since });
   // A pair that could not be judged leaves the count of pending actions short.

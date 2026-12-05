@@ -1,16 +1,16 @@
-import { create } from 'zustand';
 import { Platform } from 'react-native';
 import { logger } from '@oxy.so/core/logger';
 import { Storage } from '../utils/storage';
+import {
+  VideoMuteStore$$shared as store,
+  VideoMuteStore$load,
+  VideoMuteStore$setMuted,
+  VideoMuteStore$toggleMuted,
+  VideoMuteStore$applyDefault,
+} from '@/Sources/MentionMedia/VideoMuteStore.bloom';
+import { observableStore } from '@/lib/observableStore';
 
 const VIDEO_MUTE_STORAGE_KEY = 'pref:global:videoMuted';
-
-// Platform-specific defaults:
-// - Web: muted (true) due to browser autoplay restrictions
-// - Native: unmuted (false) for better user experience
-const getDefaultMutedState = (): boolean => {
-  return Platform.OS === 'web';
-};
 
 /**
  * Whether the viewer has interacted with this document — the browser's "sticky
@@ -55,7 +55,7 @@ export function webMayPlayWithSound(): boolean {
   return activation?.hasBeenActive === true || sawUserGesture;
 }
 
-interface VideoMuteStore {
+interface VideoMuteState {
   isMuted: boolean;
   isLoading: boolean;
   setMuted: (muted: boolean) => Promise<void>;
@@ -63,38 +63,37 @@ interface VideoMuteStore {
   loadMutedState: () => Promise<void>;
 }
 
-export const useVideoMuteStore = create<VideoMuteStore>((set, get) => ({
-  isMuted: getDefaultMutedState(), // Platform-specific default
-  isLoading: true,
+/*
+ * Whether videos play with sound, for TS: a facade over
+ * `Sources/MentionMedia/VideoMuteStore.bloom`'s `VideoMuteStore.shared`, the store `.bloom` readers
+ * and Android read directly. Its rules (a page that may not start sound stays muted, a failed read
+ * falls back to the default) live there; this file gives it the app's storage, the platform's
+ * default (muted on web, where autoplay with sound needs a gesture; sound on native) and the
+ * browser's autoplay policy.
+ */
 
-  setMuted: async (muted: boolean) => {
-    // Unmuting without a gesture behind it would make the next autoplay a
-    // refused one (see `webMayPlayWithSound`): stay muted, and keep the saved
-    // preference as it was.
-    if (!muted && !webMayPlayWithSound()) {
-      set({ isMuted: true });
-      return;
-    }
-    set({ isMuted: muted });
-    await Storage.set(VIDEO_MUTE_STORAGE_KEY, muted);
-  },
+VideoMuteStore$applyDefault(store, Platform.OS === 'web');
+store.mayPlayWithSound = webMayPlayWithSound;
+store.reader = async () => {
+  try {
+    return (await Storage.get<boolean>(VIDEO_MUTE_STORAGE_KEY)) ?? undefined;
+  } catch (error) {
+    logger.error('Failed to load muted state', error);
+    throw error;
+  }
+};
+store.saver = async (muted: boolean) => {
+  await Storage.set(VIDEO_MUTE_STORAGE_KEY, muted);
+};
 
-  toggleMuted: async () => {
-    await get().setMuted(!get().isMuted);
-  },
+const actions = {
+  setMuted: (muted: boolean) => VideoMuteStore$setMuted(store, muted),
+  toggleMuted: () => VideoMuteStore$toggleMuted(store),
+  loadMutedState: () => VideoMuteStore$load(store),
+};
 
-  loadMutedState: async () => {
-    set({ isLoading: true });
-    try {
-      const savedMuted = await Storage.get<boolean>(VIDEO_MUTE_STORAGE_KEY);
-      // If no saved value, use platform-specific default
-      const preferred = savedMuted !== null ? savedMuted : getDefaultMutedState();
-      // A fresh web page has had no gesture yet, so it always starts muted; the
-      // viewer's unmute brings the sound back (see `webMayPlayWithSound`).
-      set({ isMuted: preferred || !webMayPlayWithSound(), isLoading: false });
-    } catch (error) {
-      logger.error('Failed to load muted state', error);
-      set({ isMuted: getDefaultMutedState(), isLoading: false });
-    }
-  },
-}));
+export const useVideoMuteStore = observableStore<typeof store, VideoMuteState>(
+  store,
+  ['isMuted', 'isLoading'],
+  () => ({ isMuted: store.isMuted, isLoading: store.isLoading, ...actions }),
+);

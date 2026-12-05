@@ -1,0 +1,298 @@
+import { LazyEventEditor } from "@/components/Compose/LazyEventEditor"
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { eventsService } from "@/services/eventsService"
+import { Button } from "@oxy.so/bloom/button"
+import { PageHeader } from "@oxy.so/bloom/page-header"
+import { Screen, ScreenScrollView } from "@oxy.so/bloom/screen"
+import { type EventState } from "@oxy.so/mention-contracts"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { nextUnvisitedCursor } from "@oxy.so/utils/paging"
+import { useQuery, useInfiniteQuery } from "@tanstack/react-query"
+import { Text, View, Switch } from "react-native"
+
+/// Viewer-scoped data stays on the detail screen and never in the feed cache.
+public struct EventScreen: Screen {
+  let id: String
+  let { user, signIn } = useAuth()
+
+  var body: some View {
+    Group {
+      // Account switching remounts the private state, including roster and editor.
+      EventDetail(id: "\(id)", viewerId: user?.id, signIn: { task { try await signIn() } })
+      .id("\(id):\(user?.id ?? "anon")")
+    }
+    .ownScreen()
+  }
+}
+
+private struct EventDetail: View {
+  let id: String
+  var viewerId: String? = none
+  let signIn: () -> Unit
+
+  let key = viewerQueryKeys.event(viewerId, id)
+  let query = useQuery(
+    queryKey: key,
+    queryFn: { eventsService.get(id, (viewerId != none && !viewerId.isEmpty)) },
+    staleTime: 0,
+    gcTime: 0,
+  )
+  let event = query.isError ? none : query.data
+  @State private var publiclyVisible: Bool? = none
+  @State private var editing: EventState? = none
+  @State private var capacity = ""
+  @State private var confirmCancel = false
+  @State private var roster = false
+  // bloom: review: `as string | undefined` dropped: annotate where the value lands if tsc needs it
+  let attendees = useInfiniteQuery(
+    queryKey: viewerQueryKeys.eventAttendees(viewerId, id, !!event?.canManage),
+    initialPageParam: none,
+    queryFn: { arg in
+      let { pageParam } = arg
+      return eventsService.attendees(
+        id,
+        !!event?.canManage,
+        (viewerId != none && !viewerId.isEmpty),
+        pageParam,
+      )
+    },
+    getNextPageParam: {
+      page, _pages, _pageParam, pageParams in
+      nextUnvisitedCursor(page.nextCursor, pageParams)
+    },
+    enabled: roster && !!event,
+    staleTime: 0,
+    gcTime: 0,
+  )
+  @State private var mutation = Mutation(
+    onSuccess: { _, _ in
+      editing = none
+      confirmCancel = false
+      await QueryCache.shared.refetch(key)
+    },
+    onError: { _, _ in await QueryCache.shared.refetch(key) },
+  ) { command: "register" | "withdraw" | "visibility" | "edit" | "cancel" in
+    if command == "withdraw" { return eventsService.withdraw(id) }
+    if command == "register" || command == "visibility" {
+      return eventsService.register(id, publiclyVisible ?? event?.viewerAttendance?.public ?? false)
+    }
+    if command == "cancel" { return eventsService.cancel(id, event!.revision) }
+    eventsService
+    .edit(
+      id,
+      name: editing!.name,
+      date: editing!.date,
+      location: editing!.location,
+      description: editing!.description,
+      capacity: !(capacity.trimmed()).isEmpty ? (capacity.trimmed().isEmpty ? 0.0 : (Float(
+        capacity,
+      ) ??
+        Double.nan)) : none,
+      revision: editing!.revision,
+    )
+  }
+  let text = {
+    key: String, defaultValue: String in
+    String(localized: "events.\(key)", defaultValue: defaultValue)
+  }
+  let busy = mutation.isPending
+  let closed = !!event &&
+    (event.cancelled ||
+      ((try? Date(event.date, strategy: .iso8601))?.millisecondsSince1970 ?? .nan) <=
+        Date.now.millisecondsSince1970)
+  func startEditing() {
+    if event {
+      editing = event
+      capacity = event.capacity == none ? "" : "\(event.capacity)"
+    }
+  }
+
+  var body: some View {
+    Screen(header: PageHeader(title: text("title", "Event"))) {
+      ScreenScrollView(
+        contentView: true,
+        contentContainerStyle: {
+          padding: 16,
+          gap: 16,
+          maxWidth: 672,
+          width: "100%",
+          alignSelf: "center",
+        },
+      ) {
+        if query.isPending {
+          Text(className: "text-muted-foreground") { text("loading", "Loading event…") }
+        }
+        if query.isError {
+          Group {
+            Text(className: "text-foreground") { text("unavailable", "This event is unavailable.") }
+            Button(onPress: { query.refetch() }) { text("retry", "Try again") }
+          }
+        }
+        if event {
+          Group {
+            Text(className: "text-foreground text-2xl font-bold") { event.name }
+            Text(className: "text-foreground") {
+              ((try? Date(event.date, strategy: .iso8601))?.formatted(
+                .dateTime.year().month(.defaultDigits).day().hour().minute().second(),
+              ) ??
+                "Invalid Date")
+            }
+            if event.location { Text(className: "text-foreground") { event.location } }
+            if event.description { Text(className: "text-foreground") { event.description } }
+            Text(className: "text-muted-foreground") {
+              RawText(
+                String(
+                  localized: "events.attendance",
+                  count: event.attendingCount,
+                  defaultValue: "{count} attending",
+                ),
+              )
+              event.capacity != none ? RawText(" / \(event.capacity)") : RawText("")
+            }
+            if event.cancelled {
+              Text(className: "text-foreground font-bold") {
+                text("cancelled", "This event has been cancelled.")
+              }
+            }
+            if (viewerId == none || viewerId.isEmpty) {
+              Button(onPress: signIn) { text("signIn", "Sign in to register") }
+            } else {
+              Group {
+                if !closed || event.viewerAttendance?.public {
+                  Group {
+                    Text(className: "text-muted-foreground") {
+                      text(
+                        "privacy",
+                        "Attendance is private by default. Organizers can see the complete attendee list.",
+                      )
+                    }
+                    View(className: "flex-row items-center gap-3") {
+                      Switch(
+                        accessibilityLabel: text("public", "Show me publicly"),
+                        value: publiclyVisible ?? event.viewerAttendance?.public ?? false,
+                        onValueChange: { value in publiclyVisible = closed ? false : value },
+                      )
+                      Text(className: "text-foreground") { text("public", "Show me publicly") }
+                    }
+                    if event.viewerAttendance {
+                      Group {
+                        Text(className: "text-foreground") {
+                          event.viewerAttendance.public ? text(
+                            "visible",
+                            "Your attendance is public.",
+                          ) : text("private", "Your attendance is private.")
+                        }
+                        Button(
+                          disabled: busy ||
+                            (closed && (publiclyVisible ?? event.viewerAttendance.public)),
+                          onPress: { mutation.start("visibility") },
+                        ) { text("saveVisibility", "Save visibility choice") }
+                      }
+                    } else {
+                      Button(
+                        disabled: busy ||
+                          (event.capacity != none && event.attendingCount >= event.capacity),
+                        onPress: { mutation.start("register") },
+                      ) { text("register", "Register") }
+                    }
+                  }
+                }
+                if event.viewerAttendance {
+                  Button(disabled: busy, onPress: { mutation.start("withdraw") }) {
+                    text("withdraw", "Cancel my attendance")
+                  }
+                }
+              }
+            }
+            Button(onPress: { roster = !roster }) {
+              event.canManage ? text("fullRoster", "View all attendees (organizers only)") : text(
+                "publicRoster",
+                "View public attendees",
+              )
+            }
+            if roster {
+              Group {
+                if attendees.isError {
+                  Text(className: "text-foreground") {
+                    text("rosterFailed", "Could not load attendees.")
+                  }
+                }
+                if !attendees.isError {
+                  for row in attendees.data?.pages
+                    ?.flatMap({ page in page.items })
+                    ?.map(
+                      {
+                        attendee in
+                        (Text(className: "text-foreground") {
+                          attendee.displayName || RawText(text("attendee", "Attendee"))
+                          !attendee.public ? RawText(
+                            " · \(text("privateLabel", "Private"))",
+                          ) : RawText("")
+                        }.id(attendee.oxyUserId))
+                      },
+                    ) ??
+                    [] { row }
+                }
+                if attendees.hasNextPage {
+                  Button(disabled: attendees.isFetching, onPress: { attendees.fetchNextPage() }) {
+                    text("more", "Load more")
+                  }
+                }
+              }
+            }
+            if event.canManage && !event.cancelled {
+              Group {
+                Button(disabled: busy, onPress: startEditing) { text("edit", "Edit event") }
+                Button(disabled: busy, onPress: { confirmCancel = true }) {
+                  text("cancel", "Cancel event")
+                }
+                if confirmCancel {
+                  Group {
+                    Text(className: "text-foreground") {
+                      text(
+                        "cancelWarning",
+                        "Cancellation is permanent. Attendees will be notified.",
+                      )
+                    }
+                    Button(disabled: busy, onPress: { mutation.start("cancel") }) {
+                      text("confirmCancel", "Confirm cancellation")
+                    }
+                    Button(onPress: { confirmCancel = false }) { text("keep", "Keep event") }
+                  }
+                }
+              }
+            }
+            if (mutation.error != none) {
+              Text(accessibilityRole: "alert", className: "text-foreground") {
+                text(
+                  "failed",
+                  "Could not save. The event may be full, closed, or changed. Refresh and try again.",
+                )
+              }
+            }
+            if let editingValue = editing {
+              LazyEventEditor(
+                visible: true,
+                name: editingValue.name,
+                date: editingValue.date,
+                location: editingValue.location ?? "",
+                description: editingValue.description ?? "",
+                onNameChange: { name in editing = { ..editingValue, name: name } },
+                onDateChange: { date in editing = { ..editingValue, date: date } },
+                onLocationChange: { location in editing = { ..editingValue, location: location } },
+                onDescriptionChange: {
+                  description in
+                  editing = { ..editingValue, description: description }
+                },
+                capacity: capacity,
+                onCapacityChange: { next in capacity = next },
+                onClose: { editing = none },
+                onSave: { if !busy { mutation.start("edit") } },
+              )
+            }
+          }
+        }
+      }
+    }
+  }
+}

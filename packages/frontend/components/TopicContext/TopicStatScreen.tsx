@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactElement } from 'react';
 import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { MentionTextLink } from '@/components/common/LinkifiedText';
 import Feed from '@/components/Feed/Feed';
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
@@ -13,27 +14,20 @@ import { topicContextService } from '@/services/topicContextService';
 import { TopicStatHeader } from './TopicStatHeader';
 import { TopicStatReports } from './TopicStatReports';
 
-/** Pages of the source accounts that can be opened where they are published. */
+/** The Mention profiles of the source accounts. */
 function SourceAccountLinks({ detail }: { detail: TopicContextStatDetail }) {
   const { t } = useTranslation();
-  const accounts = detail.sourceAccounts.filter((account) => account.url);
-  if (accounts.length === 0) return null;
+  if (detail.sourceAccounts.length === 0) return null;
   return (
     <View className="gap-1 px-4 pb-3" testID="topic-stat-accounts">
       <Text role="heading" aria-level={2} className="text-foreground text-base font-semibold">
         {t('topicContext.stat.accounts')}
       </Text>
       <View className="flex-row flex-wrap gap-x-3">
-        {accounts.map((account) => (
-          <Button
-            key={`${account.platform}:${account.handle}`}
-            href={account.url}
-            target="_blank"
-            size="sm"
-            appearance="plain"
-          >
-            {account.handle}
-          </Button>
+        {detail.sourceAccounts.map(({ platform, handle }) => (
+          <Text key={`${platform}:${handle}`} className="max-w-full text-sm">
+            <MentionTextLink destination={handle} label={`@${handle}`} />
+          </Text>
         ))}
       </View>
     </View>

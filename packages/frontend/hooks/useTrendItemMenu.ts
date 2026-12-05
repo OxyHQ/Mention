@@ -4,7 +4,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import type { Trend } from '@/interfaces/Trend';
 import { useTrendsStore } from '@/stores/trendsStore';
 import { buildTrendUrl } from '@/hooks/useTrendNavigation';
-import type { WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu';
+import type { WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu.bloom';
 import { shareLink } from '@/utils/shareLink';
 
 /**

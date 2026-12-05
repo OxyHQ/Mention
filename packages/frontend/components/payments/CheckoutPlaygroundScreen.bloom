@@ -1,4 +1,3 @@
-import { CheckoutFixtureSheet } from "@/components/payments/CheckoutFixtureSheet"
 import { CheckoutPreviewBadge } from "@/components/payments/CheckoutPreviewBadge"
 import { CheckoutPreviewControls } from "@/components/payments/CheckoutPreviewControls"
 import {

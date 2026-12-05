@@ -70,6 +70,7 @@ import {
   collectDisclosedWriterIds,
 } from './postHydration/authorMaps';
 import { attachNestedContext, buildPostSummary } from './postHydration/dto';
+import { discloseBoosts } from '../monetization/promotion/disclosure';
 import { canViewerReadPost, viewerIsRecipient, viewerOwnsPost } from './postHydration/readability';
 import { resolveMentionText } from './postHydration/mentions';
 
@@ -392,11 +393,11 @@ export class PostHydrationService {
         }),
       ),
     );
-    await hydratePostMedia(
-      summaries.filter((summary): summary is HydratedPostSummary => summary !== null),
-      safetyRequester,
-      mediaAccess,
-    );
+    const built = summaries.filter((summary): summary is HydratedPostSummary => summary !== null);
+    await Promise.all([
+      hydratePostMedia(built, safetyRequester, mediaAccess),
+      discloseBoosts(built),
+    ]);
     for (const summary of summaries) {
       if (summary) {
         if (!allowUnratedAttachments) {

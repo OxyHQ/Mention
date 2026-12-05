@@ -50,7 +50,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { eq, inArray } from 'drizzle-orm';
 import { PostType, PostVisibility } from '@mention/shared-types';
 
+import { config } from '../config';
 import { closePostgres, connectPostgres, type Database } from '../db/postgres';
+import { runWithQueryAccounting } from '../db/queryMetrics';
 import { bookmarks, lanes, likes, posts, userSettings } from '../db/schema';
 import { insertPostRecord } from '../db/posts/postRepository';
 import type { PostRecord, PostRecordInput } from '../db/posts/postRecord';
@@ -71,6 +73,7 @@ import { encodeChronoCursor } from '../utils/chronoCursor';
 import type { CandidatePost, FeedEngineContext } from '../mtn/feed/engine/types';
 
 let db: Database;
+let previousQueryMetrics: boolean;
 const created: string[] = [];
 const settingsOwners: string[] = [];
 /** Lanes the suite created, deleted after its posts in the same `afterEach`. */
@@ -141,6 +144,8 @@ function suiteIdsOf(records: readonly CandidatePost[]): string[] {
 }
 
 beforeAll(async () => {
+  previousQueryMetrics = config.postgres.queryMetricsEnabled;
+  config.postgres.queryMetricsEnabled = true;
   db = await connectPostgres();
 });
 
@@ -160,6 +165,7 @@ afterEach(async () => {
 
 afterAll(async () => {
   await closePostgres();
+  config.postgres.queryMetricsEnabled = previousQueryMetrics;
 });
 
 describe('the following source', () => {
@@ -1099,6 +1105,55 @@ describe('the saved source', () => {
     await bookmark(post.id, at(0));
     expect(await savedSource.gather({ pageLimit: 30 }, {}, 31)).toEqual([]);
   });
+});
+
+describe('relationship feed pages', () => {
+  it.each(['likes', 'saved'] as const)(
+    'continues %s after a filtered relationship slot',
+    async (kind) => {
+      const newest = await create({ oxyUserId: STRANGER });
+      const filtered = await create({
+        oxyUserId: STRANGER,
+        ...(kind === 'likes' ? { visibility: PostVisibility.PRIVATE } : { status: 'draft' }),
+      });
+      const oldest = await create({ oxyUserId: STRANGER });
+      const relationRows = [newest, filtered, oldest].map((post, index) => ({
+        userId: kind === 'likes' ? AUTHOR : VIEWER,
+        postId: post.id,
+        createdAt: at(-1_000 * (index + 1)),
+      }));
+
+      if (kind === 'likes') {
+        settingsOwners.push(AUTHOR);
+        await db.insert(userSettings).values({ oxyUserId: AUTHOR, privacyShowLikes: true });
+        await db.insert(likes).values(relationRows.map((row) => ({ ...row, value: 1 })));
+        likedPostIds.push(...relationRows.map((row) => row.postId));
+      } else {
+        await db.insert(bookmarks).values(relationRows);
+      }
+
+      const gather = (cursor?: string) => {
+        const ctx = { currentUserId: VIEWER, pageLimit: 2, cursor };
+        return kind === 'likes'
+          ? authoredSource.gather(ctx, { authorId: AUTHOR, filter: 'likes' }, 3)
+          : savedSource.gather(ctx, {}, 3);
+      };
+
+      const first = await runWithQueryAccounting(async (queries) => {
+        const page = await gather();
+        // Relationship and post rows arrive together, then child rows are loaded
+        // in one statement. Viewing someone else's likes adds the profile gate.
+        expect(queries.count).toBe(kind === 'likes' ? 3 : 2);
+        return page;
+      });
+
+      expect(idsOf(first)).toEqual([newest.id]);
+      expect(first[0]._feedCursor).toBe(encodeChronoCursor(relationRows[1].createdAt, filtered.id));
+      const second = await gather(first[0]._feedCursor);
+      expect(idsOf(second)).toEqual([oldest.id]);
+      expect(second[0]._feedCursor).toBeUndefined();
+    },
+  );
 });
 
 describe('a deleted bookmark anchor', () => {

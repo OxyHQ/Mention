@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "I pagamenti sono molto richiesti in questo momento. Attendi un attimo, poi continua per riprovare lo stesso pagamento.",
+      "providerUnavailable": "Il fornitore di pagamenti non è disponibile temporaneamente. Riprova tra qualche istante per continuare con lo stesso pagamento.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Chiedo a Mention di attivare Plus ora. Comprendo che, se recedo entro 14 giorni, pagherò per i giorni già utilizzati e che perderei il diritto di recesso se il servizio fosse interamente prestato entro tale termine.",
+      "annexD": "Allegato D (Oxy One)",
+      "termsLink": "Termini",
+      "immediateStart": "Accetto i {{terms}} e voglio iniziare subito; se recedo entro 14 giorni, ricevo il rimborso della parte non utilizzata.",
       "taxInclusiveSuffix": {
         "month": "/ mese, imposte incluse",
         "year": "/ anno, imposte incluse"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Apri il pagamento"
     },
-    "planFree": "Gratis",
-    "selectorLabel": "Scegli un piano",
-    "freeSubtitle": "Tutto ciò che ti serve per unirti alla conversazione.",
     "freeBenefitSocial": "Pubblica, segui e conversa in tutto il fediverso",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Scopri Oxy One",
@@ -361,7 +362,6 @@
     "viewPlan": "Scopri Mention Plus",
     "benefitSchedule": "Programma i post",
     "benefitEdit": "Modifica i post entro 24 ore",
-    "freeBenefitEdit": "Modifica i post entro 30 minuti",
     "benefitVideo": "Carica video fino a 20 minuti e 1080p",
     "benefitInsights": "Statistiche avanzate su post e pubblico"
   },
@@ -836,7 +836,8 @@
     },
     "inCommunity": "in !{{handle}}",
     "sources": "Fonti",
-    "imageWithoutAlt": "Immagine"
+    "imageWithoutAlt": "Immagine",
+    "openPost": "Apri il post"
   },
   "navigation": {
     "menu": "Menu di navigazione",
@@ -1768,7 +1769,7 @@
     "home": "Pagina Iniziale",
     "profile": "Profilo",
     "explore": "Esplora",
-    "notifications": "Notifiche",
+    "notifications": "Attività",
     "liveRooms": "Stanze live",
     "channels": "Canali",
     "saved": "Salvati",
@@ -2472,7 +2473,7 @@
       "likes": "Mi piace",
       "posts": "Post"
     },
-    "title": "Notifiche"
+    "title": "Attività"
   },
   "poke": {
     "action": "Dai un colpetto",
@@ -2503,6 +2504,7 @@
       "title": "Poke"
     },
     "showLess": "Mostra meno",
+    "signIn": "Accedi per vedere i tuoi poke",
     "suggestedTitle": "Suggeriti",
     "title": "Poke"
   },
@@ -2591,10 +2593,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: un social network connesso al fediverso",
-    "defaultDescription": "Mention è un social network per iOS, Android e il web. Segui le persone, condividi post e partecipa alla conversazione, e connettiti con Mastodon e il resto del fediverso.",
+    "defaultDescription": "Mention è un social network sul web, con app mobili in arrivo. Segui le persone, condividi post e partecipa alla conversazione, e connettiti con Mastodon e il resto del fediverso.",
     "home": {
       "title": "Mention: un social network connesso al fediverso",
-      "description": "Mention è un social network per iOS, Android e il web. Segui le persone, condividi post e partecipa alla conversazione, e connettiti con Mastodon e il resto del fediverso."
+      "description": "Mention è un social network sul web, con app mobili in arrivo. Segui le persone, condividi post e partecipa alla conversazione, e connettiti con Mastodon e il resto del fediverso."
     },
     "explore": {
       "title": "Esplora - Mention",
@@ -2605,7 +2607,7 @@
       "description": "Condividi cosa sta succedendo con la comunità di Mention."
     },
     "notifications": {
-      "title": "Notifiche - Mention",
+      "title": "Attività - Mention",
       "description": "Resta aggiornato con tutte le tue menzioni, mi piace, seguaci e risposte su Mention."
     },
     "saved": {
@@ -2700,7 +2702,8 @@
       "helpful": "Utile",
       "sourcesCount": "Fonti ({{count}})",
       "source": "Fonte",
-      "about": "Informazioni su questa nota"
+      "about": "Informazioni su questa nota",
+      "sources": "Fonti"
     },
     "write": {
       "title": "Scrivi una nota della community",
@@ -3812,17 +3815,20 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Info sul post",
+    "boosted": "Questo post ha un Boost.",
+    "paidBy": "Boost pagato da {{payer}}",
+    "donation": "Chi ha scritto questo post non ha pagato questo Boost.",
+    "whyRanking": "Un Boost è denaro pagato per dare più peso a un post nei suggerimenti ordinati di Per te; potrebbe essere il motivo per cui lo vedi. Il post doveva già poter essere suggerito, e il peso dipende dal denaro rimasto e dal ritmo di distribuzione.",
+    "whyTargeting": "Boost non usa targeting personalizzato né dati sensibili. Il peso aggiuntivo vale solo per adulti con età confermata.",
+    "whyOptOut": "Puoi nascondere i suggerimenti con Boost nelle impostazioni sulla privacy.",
+    "privacySettings": "Impostazioni privacy",
+    "transparency": "Registro di trasparenza Boost"
   },
   "topicContext": {
     "label": "Contesto da Mention",
-    "dismiss": "Chiudi",
-    "sources": "Fonti",
     "asOf": "Aggiornato al {{date}}",
-    "donate": {
-      "heading": "Dona direttamente all'organizzazione",
-      "note": "Mention non elabora né gestisce donazioni. Questo link apre la pagina delle donazioni dell'organizzazione stessa."
-    },
     "stat": {
       "source": "Fonte",
       "accounts": "Account ufficiali delle fonti",

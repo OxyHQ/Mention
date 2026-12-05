@@ -92,6 +92,8 @@ export class FeedGeneratorFeed implements FeedAPI {
         maxDepth: HYDRATE_MAX_DEPTH,
         includeLinkMetadata: true,
         viewerGraph: this.viewerGraph(context),
+        viewerLanguages: context.viewerLanguages,
+        requestLanguages: context.requestLanguages,
       });
 
       return {

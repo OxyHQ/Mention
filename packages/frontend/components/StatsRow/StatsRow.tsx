@@ -71,19 +71,26 @@ const styles = StyleSheet.create({
     columnGap: 20,
     rowGap: 8,
     marginBottom: 12,
+    maxWidth: '100%',
   },
+  // A stat with a long label wraps it instead of widening past the row.
   item: {
     alignItems: 'flex-start',
     gap: 2,
+    flexShrink: 1,
+    minWidth: 0,
+    maxWidth: '100%',
   },
   value: {
     fontSize: 17,
     lineHeight: 21,
     fontWeight: '700',
+    maxWidth: '100%',
   },
   label: {
     fontSize: 14,
     lineHeight: 18,
+    maxWidth: '100%',
   },
   underlined: {
     textDecorationLine: 'underline',

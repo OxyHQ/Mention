@@ -3,7 +3,8 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { PostVisibility } from '@mention/shared-types/post';
 import type { FeedItem } from '@/db';
 import { applyServerViewCounts, usePostsStore, useUserFeedSelector } from '@/stores/postsStore';
-import LiveVideoPosterCell from '../LiveVideoPosterCell';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { LiveVideoPosterCell, type LiveVideoPosterCellProps } from '../LiveVideoPosterCell.bloom';
 
 /**
  * The profile grids' play count, end to end: a real `postsStore` write must
@@ -111,6 +112,11 @@ function FeedSnapshotProbe({
 
 const CELL = { posterUri: 'https://cdn.example/poster.jpg', size: 120, placeholderColor: '#888' };
 
+/** The cell drawn from TSX, as its importers draw it. */
+function Cell(props: LiveVideoPosterCellProps) {
+  return toElement(LiveVideoPosterCell(props));
+}
+
 const makePost = (id: string, views: number | null): FeedItem => ({
   id,
   user: { id: `user-${id}`, username: `user-${id}`, name: { displayName: id } },
@@ -198,9 +204,7 @@ describe('profile grid cells repaint from a server view count', () => {
       feedProbe = TestRenderer.create(<FeedSnapshotProbe userId="author" onRender={feedRenders} />);
     });
 
-    const renderer = await mount(
-      <LiveVideoPosterCell {...CELL} viewsPostId="watched" fallbackViews={3} />,
-    );
+    const renderer = await mount(<Cell {...CELL} viewsPostId="watched" fallbackViews={3} />);
     expect(labels(renderer)).toEqual(['3']);
     feedRenders.mockClear();
 
@@ -223,9 +227,7 @@ describe('profile grid cells repaint from a server view count', () => {
     // A grid whose posts never entered the store — the store row is the fresher
     // of the two ONLY when it exists, so with no row the entry's own number must
     // survive rather than the cell going blank.
-    const renderer = await mount(
-      <LiveVideoPosterCell {...CELL} viewsPostId="uncached" fallbackViews={1234} />,
-    );
+    const renderer = await mount(<Cell {...CELL} viewsPostId="uncached" fallbackViews={1234} />);
 
     expect(labels(renderer)).toEqual(['1.2K']);
 
@@ -239,9 +241,7 @@ describe('profile grid cells repaint from a server view count', () => {
       usePostsStore.getState().cachePosts([makePost('hidden', null)]);
     });
 
-    const renderer = await mount(
-      <LiveVideoPosterCell {...CELL} viewsPostId="hidden" fallbackViews={99} />,
-    );
+    const renderer = await mount(<Cell {...CELL} viewsPostId="hidden" fallbackViews={99} />);
 
     expect(labels(renderer)).toEqual([]);
 
@@ -256,9 +256,7 @@ describe('profile grid cells repaint from a server view count', () => {
       usePostsStore.getState().cachePosts([makePost('boost', 5), makePost('original', 500)]);
     });
 
-    const renderer = await mount(
-      <LiveVideoPosterCell {...CELL} viewsPostId="original" fallbackViews={500} />,
-    );
+    const renderer = await mount(<Cell {...CELL} viewsPostId="original" fallbackViews={500} />);
     expect(labels(renderer)).toEqual(['500']);
 
     await act(async () => {
@@ -280,9 +278,7 @@ describe('profile grid cells repaint from a server view count', () => {
       usePostsStore.getState().cachePosts([makePost('mine', 3), makePost('theirs', 3)]);
     });
 
-    const renderer = await mount(
-      <LiveVideoPosterCell {...CELL} viewsPostId="mine" fallbackViews={3} />,
-    );
+    const renderer = await mount(<Cell {...CELL} viewsPostId="mine" fallbackViews={3} />);
 
     await act(async () => {
       applyServerViewCounts({ theirs: 9999 });
@@ -320,12 +316,7 @@ describe('profile grid cells repaint from a server view count', () => {
         // biome-ignore lint/complexity/noUselessFragments: create() takes one element, not an array
         <>
           {posts.map((_, index) => (
-            <LiveVideoPosterCell
-              key={index}
-              {...CELL}
-              viewsPostId={`p${index}`}
-              fallbackViews={1}
-            />
+            <Cell key={index} {...CELL} viewsPostId={`p${index}`} fallbackViews={1} />
           ))}
         </>,
       );
@@ -354,13 +345,9 @@ describe('profile grid cells repaint from a server view count', () => {
       usePostsStore.getState().cachePosts([makePost('zeroed', 0), makePost('nulled', null)]);
     });
 
-    const zero = await mount(
-      <LiveVideoPosterCell {...CELL} viewsPostId="zeroed" durationSec={42} />,
-    );
-    const nulled = await mount(
-      <LiveVideoPosterCell {...CELL} viewsPostId="nulled" durationSec={42} />,
-    );
-    const absent = await mount(<LiveVideoPosterCell {...CELL} durationSec={42} />);
+    const zero = await mount(<Cell {...CELL} viewsPostId="zeroed" durationSec={42} />);
+    const nulled = await mount(<Cell {...CELL} viewsPostId="nulled" durationSec={42} />);
+    const absent = await mount(<Cell {...CELL} durationSec={42} />);
 
     expect(labels(zero)).toEqual(labels(nulled));
     expect(labels(nulled)).toEqual(labels(absent));

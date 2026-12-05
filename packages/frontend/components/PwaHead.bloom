@@ -1,0 +1,11 @@
+import { usePwaHead } from "@/hooks/usePwaHead"
+
+/// The PWA manifest link and Apple metas, injected into `document.head` on web
+/// (`usePwaHead` says why). Mounted once at the app root; renders nothing.
+public struct PwaHead: View {
+  let _ = usePwaHead()
+
+  var body: some View {
+    none
+  }
+}

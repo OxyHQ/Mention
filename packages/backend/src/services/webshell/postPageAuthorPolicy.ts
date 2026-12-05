@@ -11,10 +11,15 @@
 import type { OxyServer } from '@oxy.so/core/server';
 import type { OxyProfileData } from './webShellRenderer';
 import { mget as mgetUserSummaries } from '../accounts/userSummaryCache';
-import { cachedOxyAuthorVisibility } from '../accounts/oxyAuthorVisibilityCache';
+import {
+  type OxyAuthorAnswer,
+  cachedOxyAuthorVisibility,
+} from '../accounts/oxyAuthorVisibilityCache';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { lookupOxyUsers } from '../../utils/oxyUserLookup';
 import { logger } from '../../utils/logger';
+import { isAdultAccount } from './indexability';
+import { storedAccount } from './recentPostSample';
 import { mentionProfileSeoPolicy, type MentionProfileSeoPolicy } from './seoSitemap';
 
 /** Wall-clock budget for the per-request profile read (sent once, never retried). */
@@ -61,13 +66,28 @@ export async function fetchProfile(
 }
 
 /**
+ * Whether an Oxy profile says it is adult: its name, bio, links or handle.
+ */
+export function profileSaysAdult(profile: OxyProfileData): boolean {
+  return isAdultAccount({
+    name: profile.name?.displayName,
+    bio: profile.bio || profile.description,
+    links: profile.links,
+    handles: [profile.username],
+  });
+}
+
+/**
  * Whether Oxy serves this author's public profile. Read through
  * {@link cachedOxyAuthorVisibility}: a public answer for a minute, a hidden one
  * for five, a failure never, and evicted the moment Oxy broadcasts a change to
  * the account — so a crawler's page views are not each an Oxy round trip.
  */
-function isOxyAuthorPublic(oxyUserId: string): Promise<boolean> {
-  return cachedOxyAuthorVisibility(oxyUserId, () => askOxyIfAuthorPublic(oxyUserId));
+function oxyAuthor(oxyUserId: string): Promise<OxyAuthorAnswer> {
+  return cachedOxyAuthorVisibility(oxyUserId, async () => {
+    const profile = await askOxyForPublicAuthor(oxyUserId);
+    return { visible: Boolean(profile), adult: Boolean(profile && profileSaysAdult(profile)) };
+  });
 }
 
 /**
@@ -82,33 +102,48 @@ function isOxyAuthorPublic(oxyUserId: string): Promise<boolean> {
  * request used to. A cached handle saves the serial `users/by-ids` round trip
  * on every crawled post page by an author seen in the last few minutes.
  */
-async function askOxyIfAuthorPublic(oxyUserId: string): Promise<boolean> {
+async function askOxyForPublicAuthor(oxyUserId: string): Promise<OxyProfileData | null> {
   const cachedHandle = (await mgetUserSummaries([oxyUserId])).get(oxyUserId)?.user?.username;
-  let asked: { handle: string; found: boolean } | undefined;
+  let asked: { handle: string; found: OxyProfileData | null } | undefined;
   if (cachedHandle) {
     const profile = await fetchProfile(cachedHandle);
-    if (profile?.id === oxyUserId) return true;
-    asked = { handle: cachedHandle, found: Boolean(profile) };
+    if (profile?.id === oxyUserId) return profile;
+    asked = { handle: cachedHandle, found: profile };
   }
   const [user] = (await lookupOxyUsers([oxyUserId], 'web_shell.profile')).found;
-  if (!user?.username) return false;
+  if (!user?.username) return null;
   // That handle was already asked about in this request; its answer stands.
   if (asked?.handle === user.username) return asked.found;
-  return Boolean(await fetchProfile(user.username));
+  return fetchProfile(user.username);
+}
+
+/** An author's policy for the posts shown under their name. */
+export interface AuthorSeoPolicy extends MentionProfileSeoPolicy {
+  /** An adult account (`indexability.ts`): its posts are treated as adult ones. */
+  adult: boolean;
 }
 
 /**
  * Whether a post's author may be shown to anyone — public on Mention AND on Oxy
- * — and whether search engines may index them. The Mention half is read fresh;
- * the Oxy half is {@link isOxyAuthorPublic}'s short, invalidated cache.
- * The two reads are independent, so they run together rather than one
- * round-trip after the other.
+ * — and whether search engines may index them: not one that opted out, and not
+ * an adult one. The Mention half is read fresh; the Oxy half is
+ * {@link oxyAuthor}'s short, invalidated cache. The reads are independent, so
+ * they run together rather than one round-trip after the other.
  */
-export async function authorSeoPolicy(oxyUserId: string): Promise<MentionProfileSeoPolicy> {
-  if (!oxyUserId) return { visible: false, indexable: false };
-  const [onMention, onOxy] = await Promise.all([
-    mentionProfileSeoPolicy(oxyUserId),
-    isOxyAuthorPublic(oxyUserId),
+export async function authorSeoPolicy(
+  oxyUserId: string,
+  options: { federated?: boolean } = {},
+): Promise<AuthorSeoPolicy> {
+  if (!oxyUserId) return { visible: false, indexable: false, adult: false };
+  const [onMention, onOxy, stored] = await Promise.all([
+    mentionProfileSeoPolicy(oxyUserId, options),
+    oxyAuthor(oxyUserId),
+    storedAccount(oxyUserId),
   ]);
-  return { visible: onMention.visible && onOxy, indexable: onMention.indexable && onOxy };
+  const adult = onOxy.adult || stored.adult;
+  return {
+    visible: onMention.visible && onOxy.visible,
+    indexable: onMention.indexable && onOxy.visible && !adult,
+    adult,
+  };
 }

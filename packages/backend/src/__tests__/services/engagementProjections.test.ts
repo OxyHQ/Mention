@@ -71,6 +71,7 @@ import {
 } from '../../services/posts/PostRecentReplierService';
 import { withDeadlockRetry } from '../helpers/serviceFixtures';
 import { logger } from '../../utils/logger';
+import { restoreScriptArgs, stubScriptArgs } from '../helpers/scriptArgv';
 
 // The recompute one-shot closes the pool when it finishes; this file keeps using it.
 vi.mock('../../scripts/lib/adminScriptLifecycle', async (importOriginal) => ({
@@ -850,11 +851,11 @@ describe('counter repairs and the origin totals', () => {
       db.select().from(postOriginEngagement).where(eq(postOriginEngagement.postId, postId));
     const before = await originRow();
 
-    vi.stubEnv('CONFIRM_ADMIN_MUTATION', 'recomputeFederatedEngagement');
+    stubScriptArgs('--confirm=recomputeFederatedEngagement');
     try {
       await recomputeFederatedEngagement();
     } finally {
-      vi.unstubAllEnvs();
+      restoreScriptArgs();
     }
     await repairPostCounters({ dryRun: false, postIds: [postId] });
     await reconcileEngagementProjections();

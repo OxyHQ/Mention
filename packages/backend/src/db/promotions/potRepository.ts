@@ -96,6 +96,47 @@ export async function getPotBalances(postIds: readonly string[]): Promise<Map<st
   return new Map(rows.map(({ postId, remaining }) => [postId, Number(remaining)]));
 }
 
+/**
+ * The posts a Boost can deliver right now, with the unspent money behind each and
+ * the earliest funded top-up, which is the one delivery draws from first.
+ */
+export async function listFundedBoosts(postIds: readonly string[]) {
+  const funded = new Map<
+    string,
+    { id: string; authorOxyUserId: string; payerOxyUserId: string; remainingMicros: number }
+  >();
+  if (postIds.length === 0) return funded;
+  const remaining = sql`${postBoostAds.amountMinor}::bigint * 10000 - ${postBoostAds.impressions}::bigint * ${impressionPriceMicros}`;
+  const rows = await getDb()
+    .select({
+      id: postBoostAds.id,
+      postId: postBoostAds.postId,
+      authorOxyUserId: sql<string>`${postBoostAds.authorOxyUserId}`,
+      payerOxyUserId: sql<string>`${postBoostAds.payerOxyUserId}`,
+      remainingMicros: sql<string>`${remaining}`,
+    })
+    .from(postBoostAds)
+    .innerJoin(posts, eq(posts.id, postBoostAds.postId))
+    .where(
+      and(
+        inArray(postBoostAds.postId, [...postIds]),
+        eq(postBoostAds.status, 'active'),
+        sql`${postBoostAds.endsAt} > now()`,
+        sql`${postBoostAds.payerOxyUserId} is not null and ${postBoostAds.authorOxyUserId} = ${posts.oxyUserId}`,
+        sql`${remaining} >= ${impressionPriceMicros}`,
+        activePost,
+        payerPermitted(sql`${postBoostAds.payerOxyUserId}`),
+      ),
+    )
+    .orderBy(postBoostAds.postId, postBoostAds.startsAt, postBoostAds.id);
+  for (const { postId, remainingMicros, ...ad } of rows) {
+    const boost = funded.get(postId);
+    if (boost) boost.remainingMicros += Number(remainingMicros);
+    else funded.set(postId, { ...ad, remainingMicros: Number(remainingMicros) });
+  }
+  return funded;
+}
+
 export async function createPendingContribution(input: {
   postId: string;
   contributorOxyUserId: string;

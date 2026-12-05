@@ -106,18 +106,18 @@ jq -e '.awsvpcConfiguration | (.subnets | length > 0) and (.securityGroups | len
 
 # A shell stays PID 1 so BusyBox timeout can stop the script at 3300 s (inside
 # the 3600 s wait below); the explicit status keeps the shell from exec-ing.
-# CONFIRM_ADMIN_MUTATION is set only on a confirmed write: withheld, a live mode
-# that somehow reached the container is refused by the script itself.
+# --confirm is passed only on a confirmed write: withheld, a live mode that
+# somehow reached the container is refused by the script itself.
 jq -n --arg name "$container" --arg dry "$DRY_RUN" --arg script "$SCRIPT" --arg depth "$repair_depth" \
   --arg inc "$include_existing" --arg retry "$retry_failed" '
   {containerOverrides:[{name:$name,
-    command: ["sh","-c","busybox timeout -s TERM -k 30 3300 bun \"$1\"; status=$?; exit \"$status\"","mention-instagram-one-shot",
-              ("packages/backend/dist/src/scripts/" + $script + ".js")],
-    environment: ([{name:"DRY_RUN",value:$dry},
-                   {name:"CONFIRM_ADMIN_MUTATION",value:(if $dry == "false" then $script else "" end)}]
-                  + (if $depth == "" then [] else [{name:"REPAIR_DEPTH",value:$depth}] end)
-                  + (if $script == "queueFederatedBannerMirrors"
-                     then [{name:"INCLUDE_EXISTING",value:$inc},{name:"RETRY_FAILED",value:$retry}] else [] end))}]}
+    command: (["sh","-c","busybox timeout -s TERM -k 30 3300 bun \"$@\"; status=$?; exit \"$status\"","mention-instagram-one-shot",
+               ("packages/backend/dist/src/scripts/" + $script + ".js"),
+               "--dry-run=\($dry)"]
+              + (if $dry == "false" then ["--confirm=\($script)"] else [] end)
+              + (if $depth == "" then [] else ["--depth=\($depth)"] end)
+              + (if $script == "queueFederatedBannerMirrors"
+                 then ["--include-existing=\($inc)", "--retry-failed=\($retry)"] else [] end))}]}
 ' > "$work_dir/overrides.json"
 
 # Re-read the live definition just before starting. Never update the service.

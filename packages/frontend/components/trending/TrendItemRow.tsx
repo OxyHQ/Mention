@@ -11,10 +11,14 @@ import type { TFunction } from 'i18next';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { formatCompactNumber } from '@/utils/formatNumber';
-import { WidgetItemMenu, type WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu';
+import {
+  WidgetItemMenu,
+  type WidgetItemMenuActions,
+} from '@/components/widgets/WidgetItemMenu.bloom';
 import type { Trend } from '@/interfaces/Trend';
 import type { BloomIcon } from '@/components/settings/RowIcon.bloom';
 import { getTrendBadge } from './trendBadge';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Faces shown beside a trend. Matches what the server stores per trend. */
 const TREND_FACE_SIZE = 18;
@@ -270,9 +274,11 @@ export const TrendItemRow = memo(function TrendItemRow({
           </View>
         ) : null}
       </View>
-      {getMenuActions ? (
-        <WidgetItemMenu label={trend.displayName || trend.text} {...getMenuActions(trend)} />
-      ) : null}
+      {getMenuActions
+        ? toElement(
+            WidgetItemMenu({ label: trend.displayName || trend.text, ...getMenuActions(trend) }),
+          )
+        : null}
     </TouchableOpacity>
   );
 });

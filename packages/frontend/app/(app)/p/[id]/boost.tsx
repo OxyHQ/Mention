@@ -1,7 +1,3 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
-
-/** The old URL of the reposts screen (`/p/:id/boost`): links already out there keep working. */
-export default function PostBoostRedirect() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <Redirect href={`/p/${id}/reposts` as never} />;
-}
+// `/p/[id]/boost`: the screen is `boost.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './boost.bloom';

@@ -38,14 +38,13 @@ aws() {
       cp "$overrides" "$TEST_ROOT/overrides.json"
       jq -e --arg dry "$DRY_RUN" --arg script "$SCRIPT" --arg depth "$REPAIR_DEPTH" \
         --arg inc "${INCLUDE_EXISTING:-false}" --arg retry "${RETRY_FAILED:-false}" '.containerOverrides[0]
-        | .command[-1] == ("packages/backend/dist/src/scripts/" + $script + ".js")
+        | (has("environment") | not)
         and .command[0:2] == ["sh","-c"]
-        and .environment[0] == {name:"DRY_RUN",value:$dry}
-        and .environment[1] == {name:"CONFIRM_ADMIN_MUTATION",value:(if $dry == "false" then $script else "" end)}
-        and (if $script == "queueFederatedBannerMirrors" then
-               .environment[2:] == [{name:"INCLUDE_EXISTING",value:$inc},{name:"RETRY_FAILED",value:$retry}]
-             elif $depth == "" then (.environment | length == 2)
-             else .environment[2] == {name:"REPAIR_DEPTH",value:$depth} end)' "$overrides" >/dev/null
+        and .command[4:] == (["packages/backend/dist/src/scripts/" + $script + ".js", "--dry-run=" + $dry]
+          + (if $dry == "false" then ["--confirm=" + $script] else [] end)
+          + (if $depth == "" then [] else ["--depth=" + $depth] end)
+          + (if $script == "queueFederatedBannerMirrors"
+             then ["--include-existing=" + $inc, "--retry-failed=" + $retry] else [] end))' "$overrides" >/dev/null
       echo '{"failures":[],"tasks":[{"taskArn":"arn:aws:ecs:us-west-2:1:task/oxy-cluster/fixturetask"}]}' ;;
     'ecs describe-tasks')
       local code=0
@@ -147,7 +146,7 @@ grep -q 'finished with work left over' "$test_directory/repairInstagramReelPoste
 
 export SCRIPT=repairInstagramReelPosters DRY_RUN=true CONFIRM_WRITE='' REPAIR_DEPTH=250
 run_case depth pass
-jq -e '.containerOverrides[0].environment[2] == {name:"REPAIR_DEPTH",value:"250"}' "$test_directory/overrides.json" >/dev/null
+jq -e '.containerOverrides[0].command | index("--depth=250") != null' "$test_directory/overrides.json" >/dev/null
 export REPAIR_DEPTH='1;rm -rf /'
 run_case invalid-depth fail
 export REPAIR_DEPTH=5000
@@ -174,7 +173,7 @@ run_case wrong-preview-script fail
 run_case apply pass
 export DRY_RUN=true CONFIRM_WRITE='' INCLUDE_EXISTING=true RETRY_FAILED=true
 run_case options pass
-jq -e '.containerOverrides[0].environment[2:] == [{name:"INCLUDE_EXISTING",value:"true"},{name:"RETRY_FAILED",value:"true"}]' "$test_directory/overrides.json" >/dev/null
+jq -e '.containerOverrides[0].command[-2:] == ["--include-existing=true","--retry-failed=true"]' "$test_directory/overrides.json" >/dev/null
 export INCLUDE_EXISTING='yes'
 run_case invalid-option fail
 export INCLUDE_EXISTING='' RETRY_FAILED='' REPAIR_DEPTH=10

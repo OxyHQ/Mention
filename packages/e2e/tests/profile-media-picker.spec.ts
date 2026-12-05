@@ -71,6 +71,7 @@ async function installSession(context: BrowserContext) {
       'POST /session/device/add',
       'GET /deck',
       'GET /users/me/graph',
+      'GET /users/me/terms-notice',
       'GET /community-notes/availability',
       'POST /apps/assertions',
       'GET /privacy/blocked',

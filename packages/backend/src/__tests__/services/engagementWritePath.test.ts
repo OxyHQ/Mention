@@ -32,7 +32,9 @@ import { randomUUID } from 'node:crypto';
 import postgres from 'postgres';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 
+import { config } from '../../config';
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
+import { runWithQueryAccounting } from '../../db/queryMetrics';
 import { sqlStateOf } from '@oxy.so/db';
 import { bookmarks, likes } from '../../db/schema/engagement';
 import { engagementOutbox } from '../../db/schema/outbox';
@@ -65,6 +67,7 @@ import {
 const ATOMICITY_PROBE_ACTOR = 'engagement-atomicity-probe';
 
 let db: Database;
+let previousInstrumentationSetting: boolean;
 const createdPostIds: string[] = [];
 
 async function seedPost(overrides: { oxyUserId?: string; federationActivityId?: string } = {}) {
@@ -161,6 +164,8 @@ async function postRow(postId: string) {
 }
 
 beforeAll(async () => {
+  previousInstrumentationSetting = config.postgres.queryMetricsEnabled;
+  config.postgres.queryMetricsEnabled = true;
   db = await connectPostgres();
   // A deterministic mid-transaction failure. `votePostCommand` writes the
   // like and the counter BEFORE the outbox row, so a refused insert here is
@@ -200,6 +205,7 @@ afterAll(async () => {
   );
   await db.execute(sql`drop function if exists engagement_outbox_atomicity_probe()`);
   await closePostgres();
+  config.postgres.queryMetricsEnabled = previousInstrumentationSetting;
 });
 
 describe('a save writes the relationship and the counter together', () => {
@@ -1067,6 +1073,24 @@ describe('claiming, leasing and releasing', () => {
 });
 
 describe('dispatching', () => {
+  it('claims and completes each first revision in two database statements', async () => {
+    const postId = await seedPost();
+    const batchSize = 10;
+    for (let index = 0; index < batchSize; index += 1) {
+      await votePostCommand({ userId: `first-revision-${index}`, postId, value: 1 });
+    }
+    const handler = vi.fn().mockResolvedValue(undefined);
+    await runWithQueryAccounting(async (tally) => {
+      expect(await dispatchEngagementOutbox({ handler, batchSize })).toEqual({
+        processed: batchSize,
+        failed: 0,
+      });
+      expect(tally.count).toBe(2 * batchSize);
+    });
+    expect(handler).toHaveBeenCalledTimes(batchSize);
+    for (const [event] of handler.mock.calls) expect(event.revision).toBe(1);
+  });
+
   it('delivers an event once and never again, however many passes run', async () => {
     /**
      * The replay guarantee end to end. If the dedup or the completion transition

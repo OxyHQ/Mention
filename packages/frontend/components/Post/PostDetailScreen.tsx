@@ -17,7 +17,7 @@ import { EmptyState } from '@/components/common/EmptyState.bloom';
 import PostItem from '@/components/Feed/PostItem';
 import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
 import Feed from '@/components/Feed/Feed';
-import { PostReplyFooter } from './PostReplyFooter';
+import { PostReplyFooter } from './PostReplyFooter.bloom';
 import { CompactReplyComposer } from './LazyCompactReplyComposer';
 import { Screen, useScreenBack } from '@oxy.so/bloom/screen';
 import {
@@ -42,15 +42,14 @@ import { insightsService } from '@/services/insightsService';
 import { feedService } from '@/services/feedService';
 import { socketService } from '@/services/socketService';
 import { SEO } from '@/components/SEO';
-import { WEB_BASE_URL } from '@/config';
-import { readServerSEO, serverDocumentPathIs } from '@/lib/seoHandoff';
+import { matchesServerSEOPath, readServerSEO } from '@/lib/seoHandoff';
 import { isPrivateMention, postAcceptsReplies } from '@/utils/postReplies';
 import { isPostWarned } from '@/utils/postWarning';
 import { Admonition } from '@oxy.so/bloom/admonition';
 import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice.bloom';
 import { createLogger } from '@oxy.so/core/logger';
 import { getFollowingCachedPost } from '@/modules/mention-widgets';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
 
 type PostDetailEntity = HydratedPost | Reply | Boost;
 
@@ -434,7 +433,6 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
       ? readServerSEO(document, window.location.pathname)
       : undefined,
   );
-  const postUrl = `${WEB_BASE_URL}/p/${encodeURIComponent(String(id))}`;
   const locallyRestricted = Boolean(
     post &&
       (('visibility' in post && post.visibility !== 'public') ||
@@ -445,12 +443,10 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
           post.metadata.status !== 'published') ||
         isPostWarned(post)),
   );
-  // The server's document describes this post when its canonical is this post,
-  // or — for a federated copy, whose canonical is its origin's page — when the
-  // document was served for this post's own path.
+  // The server's document describes this post when it was served for this
+  // post's path, or its canonical names it.
   const describesThisPost =
-    initialSEO !== undefined &&
-    (initialSEO.url === postUrl || serverDocumentPathIs(initialSEO, `/p/${String(id)}`));
+    initialSEO !== undefined && matchesServerSEOPath(initialSEO, `/p/${String(id)}`);
   const authoritativeSEO = describesThisPost && !locallyRestricted ? initialSEO : undefined;
   const postAuthor = post?.user?.name?.displayName || t('common.someone');
   const postTitle =
@@ -584,21 +580,26 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
       }
     />
   );
-  const replyFooter = user ? (
-    <PostReplyFooter>
-      {post && access.allowed && postAcceptsReplies(post) ? (
-        <CompactReplyComposer
-          key={`${user.id}:${composeReplyTargetId}`}
-          postId={composeReplyTargetId}
-          placeholder={
-            isPrivateMention(post)
-              ? t('privateMentions.replyPlaceholder', { defaultValue: 'Reply privately' })
-              : t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
-          }
-        />
-      ) : undefined}
-    </PostReplyFooter>
-  ) : undefined;
+  const replyFooter = user
+    ? toElement(
+        PostReplyFooter({
+          children:
+            post && access.allowed && postAcceptsReplies(post)
+              ? Embed(
+                  <CompactReplyComposer
+                    key={`${user.id}:${composeReplyTargetId}`}
+                    postId={composeReplyTargetId}
+                    placeholder={
+                      isPrivateMention(post)
+                        ? t('privateMentions.replyPlaceholder', { defaultValue: 'Reply privately' })
+                        : t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
+                    }
+                  />,
+                )
+              : undefined,
+        }),
+      )
+    : undefined;
   if (access.failed) {
     return (
       <Screen
@@ -676,9 +677,6 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         type="article"
         ready={Boolean(post)}
         robots={authoritativeSEO?.robots || 'noindex,nofollow'}
-        canonical={
-          authoritativeSEO && authoritativeSEO.url !== postUrl ? authoritativeSEO.url : undefined
-        }
         jsonLd={authoritativeSEO?.jsonLd}
         author={postAuthor}
         publishedTime={post && 'metadata' in post ? post.metadata?.createdAt : undefined}

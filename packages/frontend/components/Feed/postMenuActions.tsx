@@ -43,7 +43,11 @@ import { communityService } from '@/services/communityService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { invalidateProfileCounts } from '@/stores/profileCountsInvalidation';
 import { postPermalink } from '@/utils/postPermalink';
-import { PostLaneSubmenu, PostReplySettingsSubmenu, PostSourcesSubmenu } from './PostMenuSubmenus';
+import {
+  PostLaneSubmenu,
+  PostReplySettingsSubmenu,
+  PostSourcesSubmenu,
+} from './PostMenuSubmenus.bloom';
 import { savePostSettings } from './postSettings';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -319,7 +323,7 @@ export function buildPostMenuActions(
       saveActionGroup.push({
         icon: <RiNodeTree width={20} height={20} fill={theme.colors.textSecondary} />,
         label: i18n.t('lanes.postActions.moveToLane'),
-        submenu: <PostLaneSubmenu post={viewPost} />,
+        submenu: toElement(PostLaneSubmenu({ post: viewPost })),
       });
     }
 
@@ -342,7 +346,7 @@ export function buildPostMenuActions(
       saveActionGroup.push({
         icon: <RiChat3Line width={20} height={20} fill={theme.colors.textSecondary} />,
         label: i18n.t('postActions.replyOptions'),
-        submenu: <PostReplySettingsSubmenu post={viewPost} />,
+        submenu: toElement(PostReplySettingsSubmenu({ post: viewPost })),
       });
     }
 
@@ -423,7 +427,7 @@ export function buildPostMenuActions(
             {
               icon: <RiLinksLine width={20} height={20} fill={theme.colors.textSecondary} />,
               label: i18n.t('post.sources'),
-              submenu: <PostSourcesSubmenu sources={sources} />,
+              submenu: toElement(PostSourcesSubmenu({ sources })),
             },
           ]
         : [];

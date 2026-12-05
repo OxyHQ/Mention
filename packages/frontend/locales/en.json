@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Payments are busy right now. Wait a moment, then continue again to retry the same checkout.",
+      "providerUnavailable": "The payment provider is temporarily unavailable. Try again in a few moments to continue the same checkout.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "I ask Mention to start Plus now. I understand that if I withdraw within 14 days I pay for the days already used, and that I would lose my right of withdrawal if the service were fully provided within that time.",
+      "annexD": "Annex D (Oxy One)",
+      "termsLink": "Terms",
+      "immediateStart": "I accept the {{terms}} and want to start now; if I withdraw within 14 days I get back the unused part.",
       "taxInclusiveSuffix": {
         "month": "/ month, tax included",
         "year": "/ year, tax included"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Open checkout"
     },
-    "planFree": "Free",
-    "selectorLabel": "Choose a plan",
-    "freeSubtitle": "Everything you need to join the conversation.",
     "freeBenefitSocial": "Post, follow and talk across the fediverse",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Explore Oxy One",
@@ -361,7 +362,6 @@
     "viewPlan": "View Mention Plus",
     "benefitSchedule": "Schedule posts",
     "benefitEdit": "Edit posts for up to 24 hours",
-    "freeBenefitEdit": "Edit posts for up to 30 minutes",
     "benefitVideo": "Upload videos up to 20 minutes and 1080p",
     "benefitInsights": "Advanced post and audience insights"
   },
@@ -822,7 +822,8 @@
     },
     "inCommunity": "in !{{handle}}",
     "sources": "Sources",
-    "imageWithoutAlt": "Image"
+    "imageWithoutAlt": "Image",
+    "openPost": "Open the post"
   },
   "navigation": {
     "menu": "Navigation menu",
@@ -1748,7 +1749,7 @@
     "home": "Home",
     "profile": "Profile",
     "explore": "Explore",
-    "notifications": "Notifications",
+    "notifications": "Activity",
     "liveRooms": "Live Rooms",
     "channels": "Channels",
     "saved": "Saved",
@@ -2446,7 +2447,7 @@
       "likes": "Likes",
       "posts": "Posts"
     },
-    "title": "Notifications"
+    "title": "Activity"
   },
   "poke": {
     "action": "Poke",
@@ -2477,6 +2478,7 @@
       "title": "Pokes"
     },
     "showLess": "Show less",
+    "signIn": "Sign in to see your pokes",
     "suggestedTitle": "Suggested",
     "title": "Pokes"
   },
@@ -2565,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: a social network connected to the Fediverse",
-    "defaultDescription": "Mention is a social network for iOS, Android and the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
+    "defaultDescription": "Mention is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
     "home": {
       "title": "Mention: a social network connected to the Fediverse",
-      "description": "Mention is a social network for iOS, Android and the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse."
+      "description": "Mention is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse."
     },
     "explore": {
       "title": "Explore - Mention",
@@ -2579,7 +2581,7 @@
       "description": "Share what's happening with the Mention community."
     },
     "notifications": {
-      "title": "Notifications - Mention",
+      "title": "Activity - Mention",
       "description": "Stay updated with all your mentions, likes, follows, and replies on Mention."
     },
     "saved": {
@@ -2674,7 +2676,8 @@
       "helpful": "Helpful",
       "sourcesCount": "Sources ({{count}})",
       "source": "Source",
-      "about": "About this note"
+      "about": "About this note",
+      "sources": "Sources"
     },
     "write": {
       "title": "Write community note",
@@ -3778,17 +3781,20 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Post info",
+    "boosted": "This post has a Boost.",
+    "paidBy": "Boost paid for by {{payer}}",
+    "donation": "The author of this post did not pay for this Boost.",
+    "whyRanking": "A Boost is money paid to give a post more weight in the ranked recommendations of For You, which may be why you see it. The post has to be eligible to be recommended already, and the weight depends on the money left and the pace of delivery.",
+    "whyTargeting": "Boost uses no personal targeting or sensitive data. Its extra weight only applies for confirmed adults.",
+    "whyOptOut": "You can hide boosted recommendations in your privacy settings.",
+    "privacySettings": "Privacy settings",
+    "transparency": "Boost transparency records"
   },
   "topicContext": {
     "label": "Context from Mention",
-    "dismiss": "Dismiss",
-    "sources": "Sources",
     "asOf": "As of {{date}}",
-    "donate": {
-      "heading": "Donate directly to the organization",
-      "note": "Mention does not process or hold donations. This link opens the organization's own donation page."
-    },
     "stat": {
       "source": "Source",
       "accounts": "Official source accounts",

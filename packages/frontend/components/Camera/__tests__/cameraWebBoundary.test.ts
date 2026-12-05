@@ -12,7 +12,7 @@ import { join, resolve } from 'node:path';
  * route file in the graph and a platform sibling does not remove its twin.
  *
  * What does work is a MODULE fork: the route re-exports `CameraPage`, and Metro
- * resolves it to `CameraPage.web.tsx` on web, so nothing on that side names the
+ * resolves it to `CameraPage.web.bloom` on web, so nothing on that side names the
  * capture surface or the package at all.
  *
  * So the boundary is "which module imports it", and that is what this pins.
@@ -29,7 +29,7 @@ function sourceFiles(dir: string): string[] {
     if (entry === 'node_modules' || entry === '__tests__') continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...sourceFiles(full));
-    else if (/\.tsx?$/.test(entry)) out.push(full);
+    else if (/\.(tsx?|bloom)$/.test(entry) && !entry.endsWith('.d.bloom.ts')) out.push(full);
   }
   return out;
 }
@@ -54,14 +54,14 @@ describe('the camera stays out of the web bundle', () => {
       /from\s+['"](?:@\/components\/Camera|\.)\/CameraCapture['"]/.test(readFileSync(file, 'utf8')),
     );
     expect(captureImporters.map((file) => file.replace(`${FRONTEND}/`, ''))).toEqual([
-      'components/Camera/CameraPage.tsx',
+      'components/Camera/CameraPage.native.bloom',
     ]);
   });
 
   it('and the web fork of the page names neither', () => {
     // The failure this catches is a fork that re-exports the native page, or one
     // that imports a type from it — either puts the package straight back.
-    const web = readFileSync(join(FRONTEND, 'components/Camera/CameraPage.web.tsx'), 'utf8');
+    const web = readFileSync(join(FRONTEND, 'components/Camera/CameraPage.web.bloom'), 'utf8');
     expect(web).not.toMatch(/from\s+['"]expo-camera['"]|CameraCapture['"]|CameraPage['"]/);
   });
 
@@ -70,7 +70,7 @@ describe('the camera stays out of the web bundle', () => {
     // the native route file ships anyway.
     expect(existsSync(join(FRONTEND, 'app/(app)/(tabs)/camera.web.tsx'))).toBe(false);
     expect(readFileSync(join(FRONTEND, 'app/(app)/(tabs)/camera.tsx'), 'utf8')).toMatch(
-      /export \{ default \} from '@\/components\/Camera\/CameraPage';/,
+      /export \{ CameraPage as default \} from '@\/components\/Camera\/CameraPage';/,
     );
   });
 });

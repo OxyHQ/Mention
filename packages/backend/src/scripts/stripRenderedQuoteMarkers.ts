@@ -40,19 +40,20 @@
  * writes nothing. Writes are counted from what POSTGRES REPORTS MODIFYING.
  *
  * Runnable as a Fargate one-shot:
- *   STRIP_DRY_RUN=false CONFIRM_ADMIN_MUTATION=stripRenderedQuoteMarkers \
- *   bun packages/backend/dist/src/scripts/stripRenderedQuoteMarkers.js
+ *   bun packages/backend/dist/src/scripts/stripRenderedQuoteMarkers.js --dry-run=false \
+ *     --confirm=stripRenderedQuoteMarkers
  *
  * Env:
  *   DATABASE_URL       the Postgres database (injected by ECS from SSM)
- *   STRIP_DRY_RUN      defaults to `true`; only `=false` writes
- *   STRIP_MAX          candidate cap (default 50000)
- *   CONFIRM_ADMIN_MUTATION=stripRenderedQuoteMarkers  required for a real apply
+ *   --dry-run      defaults to `true`; only `=false` writes
+ *   --max          candidate cap (default 50000)
+ *   --confirm=stripRenderedQuoteMarkers  required for a real apply
  */
 
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
@@ -143,13 +144,14 @@ export async function stripRenderedQuoteMarkers(
 const SCRIPT_NAME = 'stripRenderedQuoteMarkers';
 
 async function main(): Promise<void> {
-  const dryRun = process.env.STRIP_DRY_RUN !== 'false';
+  const args = parseScriptArgs(['dry-run', 'max']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   // Refuses a mutating run until the operator names the script back, exactly as
   // its siblings do — this rewrites the body of tens of thousands of posts.
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
 
   await connectPostgres();
-  const max = Number.parseInt(process.env.STRIP_MAX ?? '', 10);
+  const max = Number.parseInt(args.max ?? '', 10);
 
   try {
     const result = await stripRenderedQuoteMarkers({

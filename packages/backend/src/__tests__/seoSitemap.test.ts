@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  SITEMAP_BUCKET_COUNT,
+  NATIVE_SITEMAP_BUCKET,
+  REMOTE_SITEMAP_BUCKET,
   SITEMAP_URL_LIMIT,
   renderSitemapIndex,
   renderUrlSet,
@@ -65,10 +66,20 @@ describe('SEO sitemap XML', () => {
     expect(renderUrlSet([{ loc: 'https://mention.earth/p/2' }])).not.toContain('xmlns:image');
   });
 
-  it('uses fixed-width stable bucket paths', () => {
-    // One bucket: only Mention's own content is listed, in id (UUIDv7, time) order.
-    expect(SITEMAP_BUCKET_COUNT).toBe(1);
-    expect(shardPath('posts', { bucket: 5, page: 0 })).toBe('/sitemaps/posts-05-0.xml');
+  it('names Mention’s own pages and remote ones with fixed-width stable paths', () => {
+    expect(shardPath('posts', { bucket: NATIVE_SITEMAP_BUCKET, page: 0 })).toBe(
+      '/sitemaps/posts-00-0.xml',
+    );
+    expect(shardPath('profiles', { bucket: REMOTE_SITEMAP_BUCKET, page: 2 })).toBe(
+      '/sitemaps/profiles-01-2.xml',
+    );
+  });
+
+  it('states a lastmod as a date alone when asked to', () => {
+    const lastModified = '2026-11-30T12:34:56.000Z';
+    expect(
+      renderUrlSet([{ loc: 'https://mention.earth/p/1', lastModified, dayPrecision: true }]),
+    ).toContain('<lastmod>2026-11-30</lastmod>');
   });
 
   it('fails closed before a child sitemap exceeds the protocol URL limit', () => {

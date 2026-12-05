@@ -27,7 +27,7 @@
  * this workflow is the channel's owner; the script refuses to run unless the
  * target id resolves to the username the operator named. Media goes to the
  * channel's files on Mention's declared authority (oxy ADR 0066), for the person
- * `IMPORT_OPERATOR_OXY_USER_ID` names: Oxy checks they run the channel now.
+ * `--operator-oxy-user-id` names: Oxy checks they run the channel now.
  *
  * IDEMPOTENT. Items already in the ledger are skipped BEFORE their media is
  * uploaded, so a re-run neither duplicates a post nor re-uploads its files.
@@ -40,6 +40,7 @@ import { stripHandlePrefix } from '@mention/shared-types/handle';
 import { z } from 'zod';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources, registerAdminScriptServices } from './lib/adminScriptLifecycle';
 import { connectPostgres } from '../db/postgres';
 import { findImportsBySourceIds } from '../db/imports/postImportRepository';
@@ -295,18 +296,24 @@ export async function importTelegramChannelExport(
 }
 
 async function main(): Promise<number> {
-  const dryRun = (process.env.IMPORT_DRY_RUN ?? 'true') !== 'false';
-  const manifestUrl = process.env.IMPORT_MANIFEST_URL ?? '';
-  const targetOxyUserId = (process.env.IMPORT_TARGET_OXY_USER_ID ?? '').trim();
-  const targetUsername = stripHandlePrefix(process.env.IMPORT_TARGET_USERNAME ?? '');
-  const batchId = (process.env.IMPORT_BATCH_ID ?? '').trim();
+  const args = parseScriptArgs([
+    'dry-run',
+    'manifest-url',
+    'target-oxy-user-id',
+    'target-username',
+    'batch-id',
+    'operator-oxy-user-id',
+  ]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const manifestUrl = args['manifest-url'] ?? '';
+  const targetOxyUserId = (args['target-oxy-user-id'] ?? '').trim();
+  const targetUsername = stripHandlePrefix(args['target-username'] ?? '');
+  const batchId = (args['batch-id'] ?? '').trim();
   // The person who runs the channel, when the target is a channel: Oxy checks
   // they hold it now. Unset when the target is the operator's own account.
-  const operatorOxyUserId = (process.env.IMPORT_OPERATOR_OXY_USER_ID ?? '').trim() || undefined;
+  const operatorOxyUserId = (args['operator-oxy-user-id'] ?? '').trim() || undefined;
   if (!targetOxyUserId || !targetUsername || !batchId) {
-    throw new Error(
-      'IMPORT_TARGET_OXY_USER_ID, IMPORT_TARGET_USERNAME and IMPORT_BATCH_ID are required',
-    );
+    throw new Error('--target-oxy-user-id, --target-username and --batch-id are required');
   }
 
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });

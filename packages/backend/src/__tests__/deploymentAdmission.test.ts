@@ -33,7 +33,7 @@ describe('managed deployment runtime', () => {
   it('uses the validated manifest in the real backend environment parser', () => {
     const parsed = parseRuntimeEnvironment(dedicatedEnvironment);
     expect(parsed.MENTION_PUBLIC_API_URL).toBe(example.apiBaseUrl);
-    expect(parsed.FRONTEND_URL).toBe(example.publicBaseUrl);
+    expect(parsed.MENTION_WEB_ORIGIN).toBe(example.publicBaseUrl);
     expect(parsed.FEDERATION_DOMAIN).toBe('social.alpha.example');
     expect(parsed.ACTOR_DOMAIN).toBe('social.alpha.example');
     expect(parsed.MENTION_MCP_PUBLIC_URL).toBe(example.mcpBaseUrl);

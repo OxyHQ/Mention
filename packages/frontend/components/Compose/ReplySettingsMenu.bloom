@@ -1,0 +1,28 @@
+import { type ReplyPermission } from "./replyPermission"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@oxy.so/bloom/dropdown-menu"
+import { useTranslation } from "react-i18next"
+
+/// The composer's who-can-reply menu: a sheet on native, an anchored menu on web.
+public struct ReplySettingsMenu: View {
+  let replyPermission: [ReplyPermission]
+  let onReplyPermissionChange: ([ReplyPermission]) -> Unit
+  let quotesDisabled: Bool
+  let onQuotesDisabledChange: (Bool) -> Unit
+  // The control that opens the menu; it receives the press handler.
+  let children: View
+  let { t } = useTranslation()
+
+  var body: some View {
+    DropdownMenu() {
+      DropdownMenuTrigger(asChild: true, label: t("compose.replySettings.title")) { children }
+      DropdownMenuContent(label: t("compose.replySettings.title")) {
+        ReplySettingsMenuItems(
+          replyPermission: replyPermission,
+          onReplyPermissionChange: onReplyPermissionChange,
+          quotesDisabled: quotesDisabled,
+          onQuotesDisabledChange: onQuotesDisabledChange,
+        )
+      }
+    }
+  }
+}

@@ -34,7 +34,7 @@ describe('apex app route policy', () => {
 
   it('serves a path no route answers as a real 404', () => {
     expect(appRoutePolicy('/random-garbage-xyz')).toEqual({ status: 404, noindex: true });
-    expect(appRoutePolicy('/nodeinfo/2.1')).toEqual({ status: 404, noindex: true });
+    expect(appRoutePolicy('/nodeinfo/9.9')).toEqual({ status: 404, noindex: true });
     expect(appRoutePolicy('/index.html')).toEqual({ status: 404, noindex: true });
   });
 
@@ -57,7 +57,9 @@ describe('apex app route policy', () => {
       '/settings/privacy',
       '/search',
       '/compose',
-      '/notifications',
+      '/activity',
+      '/activity/pokes',
+      '/activity/private-mentions',
       '/lists/create',
       '/feeds/1/edit',
       '/jobs/1/apply',

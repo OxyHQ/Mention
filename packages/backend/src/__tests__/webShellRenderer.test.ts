@@ -62,7 +62,7 @@ describe('buildOgMetaHtml', () => {
     expect(html).not.toContain('hello <world>');
   });
 
-  it('emits image tags only when an image is present', () => {
+  it("shares the page's own image, else the brand's", () => {
     const withImage = buildOgMetaHtml(og);
     expect(withImage).toContain(
       '<meta data-mention-seo="true" property="og:image" content="https://cloud.oxy.so/abc?variant=thumb">',
@@ -72,8 +72,9 @@ describe('buildOgMetaHtml', () => {
     );
 
     const noImage = buildOgMetaHtml({ ...og, image: undefined });
-    expect(noImage).not.toContain('og:image');
-    expect(noImage).not.toContain('twitter:image');
+    expect(noImage).toContain(`property="og:image" content="${config.web.origin}/og-image.jpg"`);
+    expect(noImage).toContain('property="og:image:width" content="1200"');
+    expect(noImage).toContain('name="twitter:card" content="summary_large_image"');
   });
 });
 
@@ -193,9 +194,9 @@ describe('mapProfileOg', () => {
     expect(mapProfileOg({ username: 'a/b?c#d' })?.url).toBe('https://mention.earth/@a%2Fb%3Fc%23d');
   });
 
-  it('declares a summary card with the profile username', () => {
+  it('declares a large card with the profile username', () => {
     const html = buildOgMetaHtml(mapProfileOg({ username: 'nate', avatar: 'file123' }) as OgData);
-    expect(html).toContain('name="twitter:card" content="summary"');
+    expect(html).toContain('name="twitter:card" content="summary_large_image"');
     expect(html).toContain('property="profile:username" content="nate"');
   });
 
@@ -487,6 +488,7 @@ describe('mapPostOg for search', () => {
       '@type': 'SocialMediaPosting',
       url: 'https://mention.earth/p/p1',
       identifier: 'p1',
+      headline: 'hello world',
       // The trail Google shows above the result: the site, the author, the post.
       mainEntityOfPage: {
         '@type': 'WebPage',
@@ -611,7 +613,25 @@ describe('mapPostOg for search', () => {
     expect((og.jsonLd?.author as Record<string, unknown>).url).toBe('https://mention.earth/c/news');
   });
 
-  it('sizes and describes a photo card, and keeps an avatar card small', () => {
+  it('headlines a post with its first 110 characters and pictures a video by its poster', () => {
+    const og = mapPostOg(
+      post({
+        content: {
+          text: 'word '.repeat(60),
+          media: [
+            { id: 'v', type: 'video', url: 'https://cdn/v.mp4', posterUrl: 'https://cdn/v.jpg' },
+          ],
+        },
+      }),
+      'p1',
+      SAFE,
+    );
+    expect(Array.from(String(og.jsonLd?.headline)).length).toBeLessThanOrEqual(110);
+    expect(String(og.jsonLd?.headline).startsWith('word word')).toBe(true);
+    expect(og.jsonLd?.image).toEqual(['https://cdn/v.jpg']);
+  });
+
+  it('sizes and describes a photo card', () => {
     const photo = mapPostOg(
       post({
         content: {
@@ -637,10 +657,7 @@ describe('mapPostOg for search', () => {
       imageHeight: 800,
       imageAlt: 'A cat',
     });
-    expect(photo.twitterCard).toBeUndefined();
     expect(photo.jsonLd?.image).toEqual(['https://cdn/p.jpg']);
-
-    expect(mapPostOg(post({}), 'p1', SAFE).twitterCard).toBe('summary');
   });
 
   it('leaves a boost to its original: not indexed, its links still followed', () => {
@@ -655,13 +672,34 @@ describe('mapPostOg for search', () => {
   it.each([
     ['personal', 'Person'],
     ['organization', 'Organization'],
-    ['project', 'Organization'],
+    // An unverified project is somebody's own account.
+    ['project', 'Person'],
     ['channel', 'Organization'],
     ['bot', 'Organization'],
     ['community', 'Organization'],
   ] as const)("types a %s author's post as schema.org %s", (kind, type) => {
     const og = mapPostOg(post({ user: { ...author, kind } }), 'p1', SAFE);
     expect((og.jsonLd?.author as Record<string, unknown>)['@type']).toBe(type);
+  });
+
+  it('types a bridged account and its posts as a Person, and an Oxy brand as itself', () => {
+    const bridged = { username: 'unicef@x.com', kind: 'bot', isFederated: true } as const;
+    const profile = mapProfileOg(bridged);
+    const authored = mapPostOg(post({ user: { ...author, ...bridged } }), 'p1', SAFE);
+    // Unverified at Oxy, a brand all the same.
+    const brand = mapProfileOg({ username: 'oxyos', kind: 'project' });
+    expect((profile?.jsonLd?.mainEntity as Record<string, unknown>)['@type']).toBe('Person');
+    expect((authored.jsonLd?.author as Record<string, unknown>)['@type']).toBe('Person');
+    expect((brand?.jsonLd?.mainEntity as Record<string, unknown>)['@type']).toBe('Organization');
+  });
+});
+
+describe('structured data for brands and posts', () => {
+  it('types a verified project as the brand it is', () => {
+    const verified = mapProfileOg({ username: 'homiio', kind: 'project', verified: true });
+    const own = mapProfileOg({ username: 'nate', kind: 'project' });
+    expect((verified?.jsonLd?.mainEntity as Record<string, unknown>)['@type']).toBe('Organization');
+    expect((own?.jsonLd?.mainEntity as Record<string, unknown>)['@type']).toBe('Person');
   });
 });
 
@@ -767,7 +805,10 @@ describe('homepage social preview', () => {
     expect(html).toContain('name="twitter:image:alt"');
     expect(html.slice(html.indexOf('<body'))).toBe(SHELL.slice(SHELL.indexOf('<body')));
     expect(renderShellWithOg(SHELL, null)).toBe(SHELL);
-    const entity = renderShellWithOg(html, mapProfileOg({ username: 'nate', bio: 'Profile bio' }));
+    const entity = renderShellWithOg(
+      html,
+      mapProfileOg({ username: 'nate', bio: 'Profile bio', avatar: 'file123' }),
+    );
     expect(entity).not.toContain('/og-image.jpg');
     expect(entity).not.toContain('og:image:width');
     expect(entity.match(/rel="canonical"/g)).toHaveLength(1);

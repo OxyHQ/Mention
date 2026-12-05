@@ -42,6 +42,7 @@ import { z } from 'zod';
 import { inArray } from 'drizzle-orm';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources, registerAdminScriptServices } from './lib/adminScriptLifecycle';
 import { connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
@@ -234,8 +235,9 @@ export async function importBridgedXHistory(
 }
 
 async function main(): Promise<number> {
-  const dryRun = (process.env.IMPORT_DRY_RUN ?? 'true') !== 'false';
-  const account = (process.env.IMPORT_ACCOUNT ?? '').trim();
+  const args = parseScriptArgs(['dry-run', 'account']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const account = (args.account ?? '').trim();
   const raw = X_HISTORY_FIXTURES[account];
   if (!raw) throw new Error(`[XHistory] no fixture for account "${account}"`);
   const fixture = xHistoryFixtureSchema.parse(raw);
