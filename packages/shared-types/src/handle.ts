@@ -64,3 +64,18 @@ export function stripAtprotoHandlePrefix(raw: string): string {
   const bare = query.replace(/^@/, '');
   return bare !== query && isAtprotoHandle(bare) ? bare : query;
 }
+
+/**
+ * A handle as one URL path segment, with its `@` left literal.
+ *
+ * `@` is a legal path character (RFC 3986 `pchar`), and `/@user@instance` is
+ * the URL the app routes, the address bar shows and people share. Encoding it
+ * made every federated profile's URL a SECOND spelling of the page
+ * (`/@user%40instance`), one a search engine does not treat as the same URL
+ * (the server now redirects it, see `canonicalRequestUrl`). Every link to a
+ * profile, the web shell's canonical and the sitemaps write the handle through
+ * here.
+ */
+export function handlePathSegment(handle: string): string {
+  return encodeURIComponent(handle).replace(/%40/g, '@');
+}

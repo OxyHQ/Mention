@@ -14,6 +14,7 @@
  */
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import type { AccountKind } from '@oxy.so/core';
+import { handlePathSegment } from '@mention/shared-types/handle';
 import { profileRouteFamily } from '@mention/shared-types/profileUrls';
 import type { HydratedPost } from '@mention/shared-types';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
@@ -189,19 +190,6 @@ export function isFederatedProfile(
     // A remote account's handle carries its origin's domain (`user@host`).
     Boolean(profile.username?.includes('@'))
   );
-}
-
-/**
- * A handle as one URL path segment, with its `@` left literal.
- *
- * `@` is a legal path character (RFC 3986 `pchar`), and `/@user@instance` is
- * the URL the app routes, the address bar shows and people share. Encoding it
- * made every federated profile's canonical a SECOND spelling of the page
- * (`/@user%40instance`), one that no link pointed at — and a search engine does
- * not treat a percent-encoded reserved character as the same URL.
- */
-export function handlePathSegment(handle: string): string {
-  return encodeURIComponent(handle).replace(/%40/g, '@');
 }
 
 /**

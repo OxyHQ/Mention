@@ -497,6 +497,47 @@ describe('webShell routes (integration)', () => {
     expect(api.status).toBe(200);
   });
 
+  it('sends every other spelling of a page to its canonical URL in one hop', async () => {
+    const hosts = [config.web.origin, ...config.web.aliasOrigins].map((o) => new URL(o).hostname);
+    for (const host of hosts) {
+      const cases: Array<[string, string]> = [
+        ['/@adamsteer%40mapstodon.space', '/@adamsteer@mapstodon.space'],
+        ['/%40adamsteer%40mapstodon.space?x=1', '/@adamsteer@mapstodon.space?x=1'],
+        ['/%40Adam%40Mapstodon.Space/?utm_source=x&x=1', '/@adam@mapstodon.space?x=1'],
+        ['/explore/', '/explore'],
+        ['/hashtag/Mediatek', '/hashtag/mediatek'],
+        ['/notifications', '/activity'],
+        ['/watch/abc?mediaIndex=0', '/watch/abc'],
+      ];
+      for (const [from, to] of cases) {
+        const res = await request(makeApp()).get(from).set('Host', host);
+        expect(res.status, `${host}${from}`).toBe(301);
+        expect(res.headers.location).toBe(to);
+      }
+      const head = await request(makeApp()).head('/@a%40b.example').set('Host', host);
+      expect(head.status).toBe(301);
+      expect(head.headers.location).toBe('/@a@b.example');
+    }
+  });
+
+  it('never redirects ActivityPub, the API host or a non-GET for a spelling', async () => {
+    stubPublicAuthor();
+    const host = new URL(config.web.origin).hostname;
+    const ap = await request(makeApp())
+      .get('/@nate%40remote.example')
+      .set('Host', host)
+      .set('Accept', 'application/activity+json');
+    expect(ap.status).not.toBe(301);
+
+    const api = await request(makeApp())
+      .get('/@nate%40remote.example')
+      .set('Host', new URL(config.web.apiOrigin).hostname);
+    expect(api.status).not.toBe(301);
+
+    const post = await request(makeApp()).post('/explore/').set('Host', host);
+    expect(post.status).not.toBe(301);
+  });
+
   it('retires old numeric sitemap shards without falling through to HTML', async () => {
     const res = await request(makeApp()).get('/sitemaps/posts-42.xml');
 
@@ -1180,7 +1221,11 @@ describe('webShell routes (integration)', () => {
       const tag = `seotag${Date.now()}`;
       await seedOgPost({ hashtags: [tag] });
 
-      const res = await request(makeApp()).get(`/hashtag/${tag.toUpperCase()}`).set('Host', apex);
+      const other = await request(makeApp()).get(`/hashtag/${tag.toUpperCase()}`).set('Host', apex);
+      expect(other.status).toBe(301);
+      expect(other.headers.location).toBe(`/hashtag/${tag}`);
+
+      const res = await request(makeApp()).get(`/hashtag/${tag}`).set('Host', apex);
 
       expect(res.status).toBe(200);
       expect(res.text).toContain(`<title data-mention-seo="true">#${tag} on Mention</title>`);

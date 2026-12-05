@@ -226,7 +226,7 @@ describe('avatar gallery share link', () => {
     [{ username: 'news', kind: 'channel', isFederated: false }, 'https://mention.earth/c/news'],
     [
       { username: 'news@remote.example', kind: 'channel', isFederated: true },
-      'https://mention.earth/@news%40remote.example',
+      'https://mention.earth/@news@remote.example',
     ],
     [{ username: undefined }, null],
   ])('passes the resolved profile permalink or disables sharing', (profile, expected) => {

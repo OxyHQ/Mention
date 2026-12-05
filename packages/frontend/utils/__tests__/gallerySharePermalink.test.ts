@@ -10,17 +10,18 @@ describe('gallery share permalinks', () => {
   it.each([
     ['alice', { kind: 'personal' as const }, '/@alice'],
     ['news', { kind: 'channel' as const }, '/c/news'],
-    ['alice@remote.example', { isFederated: true }, '/@alice%40remote.example'],
+    ['alice@remote.example', { isFederated: true }, '/@alice@remote.example'],
     [
       'news@remote.example',
       { kind: 'channel' as const, isFederated: true },
-      '/@news%40remote.example',
+      '/@news@remote.example',
     ],
   ])('uses the resolved account family for %s', (username, account, path) => {
     const result = galleryProfilePermalink(username, profileRouteFamily(account));
     expect(result).toBe(`${origin}${path}`);
     if (!result) throw new Error('Expected a profile permalink');
-    expect(decodeURIComponent(new URL(result).pathname)).toBe(decodeURIComponent(path));
+    expect(new URL(result).pathname).toBe(path);
+    expect(result).not.toContain('%40');
   });
 
   it('shares the validated Oxy identity rather than a bridge transport account', () => {
@@ -29,7 +30,7 @@ describe('gallery share permalinks', () => {
     const account = { isFederated: true };
     expect(isPublicProfileHandle(transport, username)).toBe(false);
     expect(galleryProfilePermalink(username, profileRouteFamily(account))).toBe(
-      `${origin}/@freshperson%40instagram.com`,
+      `${origin}/@freshperson@instagram.com`,
     );
   });
 

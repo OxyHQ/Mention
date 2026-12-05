@@ -387,3 +387,31 @@ describe('movedProfileHref', () => {
     (handle) => expect(movedProfileHref(source, source, { handle, actorUri })).toBeNull(),
   );
 });
+
+describe('profile hrefs spell `@` literally', () => {
+  const handle = 'alice@remote.example';
+
+  it('never encodes the `@` of a federated handle, on any route the app builds', () => {
+    const { profileHrefForUser, profileBasePath, profileSubPath } =
+      require('../profileRoute') as typeof import('../profileRoute');
+    const { profileTabHref } = require('../profileTabRoute') as typeof import('../profileTabRoute');
+    const { TAB_NAMES } = require('../types') as typeof import('../types');
+    const { galleryProfilePermalink } =
+      require('@/utils/gallerySharePermalink') as typeof import('@/utils/gallerySharePermalink');
+
+    const hrefs = [
+      profileHrefForUser({ username: handle, isFederated: true }),
+      profileHrefForUser({ username: handle, isFederated: true }, 'about'),
+      profileBasePath('person', handle),
+      profileSubPath('person', handle, 'followers'),
+      galleryProfilePermalink(handle, 'person'),
+      ...TAB_NAMES.map((tab) => profileTabHref(handle, { key: tab, tab } as never)),
+    ].map(String);
+
+    expect(hrefs.length).toBeGreaterThan(10);
+    for (const href of hrefs) {
+      expect(href).toContain('@alice@remote.example');
+      expect(href).not.toMatch(/%40/i);
+    }
+  });
+});

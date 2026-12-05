@@ -129,6 +129,9 @@ describe('LinkifiedText', () => {
     );
     expect(link.props.href).toBe(href);
     expect(link.props.role).toBe('link');
+    // A profile or hashtag URL spells `@` literally; `%40` is a second URL for
+    // the same page. Only the source-URL hand-off carries an encoded URL, inside its query.
+    if (!href.startsWith('/mention?uri=')) expect(link.props.href).not.toContain('%40');
   });
 
   it.each([

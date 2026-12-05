@@ -203,6 +203,20 @@ A handle's `@` stays literal in every URL Mention writes —
 and it is the URL the app routes and people share; a percent-encoded canonical
 is a second URL for the same page. `canonicalProfilePath` is the one place a
 profile URL is spelled, for the canonical, the sitemap and the channel redirect.
+`handlePathSegment` (`@mention/shared-types/handle`) writes the segment, for the
+app's links and share permalinks as well as the server's.
+
+Every other spelling of a page is answered by ONE permanent redirect to the
+canonical one (`canonicalRequestUrl`, before any page route; apex hosts, GET and
+HEAD, never an ActivityPub request, `/ap/`, `/.well-known/`, `/nodeinfo`, `/xrpc`
+or `/media`). It decodes `%40` to `@` (no other escape), drops a trailing slash
+(not the root's), lowercases a federated handle (`user@domain` is stored
+lowercase, `normalizeFederatedAcct`; a local handle keeps its stored spelling, and
+one account has capitals), puts a hashtag in its `normalizeHashtag` form,
+sends `/notifications` to `/activity`, and drops click-tracking parameters and a
+watch page's `mediaIndex`; other parameters stay, in order. All of them combine
+into a single hop, and the target is a fixed point, so there is no chain and no
+loop.
 
 ## Crawlable links
 
@@ -362,7 +376,7 @@ Bing (and so DuckDuckGo, Yahoo and Ecosia), Yandex, Naver, Seznam, Qwant, Brave
 and Applebot all read the `*` group. On the API hosts the SEO tools (AhrefsBot)
 are blocked entirely. A page request with click-tracking parameters (`utm_*`,
 `fbclid`, `gclid`, …) is sent with one `301` to the same URL without them,
-other parameters kept.
+other parameters kept (see URLs).
 
 ## Discovery and operations
 
