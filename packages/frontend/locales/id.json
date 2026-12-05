@@ -3636,7 +3636,8 @@
       "starterPacks": "Paket Awal"
     },
     "trending": {
-      "title": "Sedang tren"
+      "title": "Sedang tren",
+      "empty": "Tidak ada topik trending yang tersedia"
     }
   },
   "discovery": {

@@ -1,6 +1,7 @@
 import FeedIsland
 import MentionPost
 import MentionProfile
+import MentionSearch
 import MentionTypes
 import PostDetailIsland
 import VideosIsland
@@ -335,6 +336,57 @@ struct ConnectionsRoute: View {
       username: username,
       list: ConnectionList(rawValue: list) ?? .followers,
       onProfile: { handle in push(Route.profile(username: handle, tab: none)) },
+      onBack: { dismiss() },
+    )
+  }
+}
+
+/// Where Search and Explore send the reader (`MentionLink`), as this app's routes; a place with no native screen
+/// yet (a feed, a list, a starter pack, a channel) opens on mention.org by its web address.
+func openMentionLink(_ link: MentionLink, onWeb: (String) -> Void) {
+  switch link {
+  case let .profile(handle, isChannel):
+    if isChannel { onWeb(mentionLinkPath(link)) } else { push(Route.profile(username: handle, tab: none)) }
+  case let .topic(name): push(Route.t(name: name))
+  case let .hashtag(tag): push(Route.hashtag(tag: tag))
+  case .trendGraph: push(Route.trendGraph)
+  case let .search(query): push(Route.search(query: query))
+  case let .explore(tab): replace(Route.explore(tab: tab))
+  case .feed(_), .list(_), .starterPack(_): onWeb(mentionLinkPath(link))
+  }
+}
+
+/// Explore (MentionSearch's `ExploreScreen`): the trends, who to follow and the starter packs, read signed out.
+struct ExploreRoute: View {
+  var tab: String? = none
+  @Environment(\.openURL) private var openURL
+
+  func openWeb(_ path: String) {
+    if let url = URL(string: "https://mention.org\(path)") { openURL(url) }
+  }
+
+  var body: some View {
+    ExploreScreen(
+      tab: tab,
+      onOpen: { link in openMentionLink(link, onWeb: { path in openWeb(path) }) },
+      onBack: { dismiss() },
+    )
+  }
+}
+
+/// Search (MentionSearch's `SearchScreen`): the query the address carries, then people, feeds, hashtags and lists.
+struct SearchRoute: View {
+  var query: String? = none
+  @Environment(\.openURL) private var openURL
+
+  func openWeb(_ path: String) {
+    if let url = URL(string: "https://mention.org\(path)") { openURL(url) }
+  }
+
+  var body: some View {
+    SearchScreen(
+      initialQuery: query ?? "",
+      onOpen: { link in openMentionLink(link, onWeb: { path in openWeb(path) }) },
       onBack: { dismiss() },
     )
   }

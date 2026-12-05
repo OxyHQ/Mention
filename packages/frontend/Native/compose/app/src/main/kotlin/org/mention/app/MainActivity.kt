@@ -17,6 +17,8 @@ import so.oxy.bloom.ui.Navigation
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
+    // The strings the screens ask for by key (`Resources/Localizable`, bundled as assets), registered before the first frame.
+    so.oxy.bloom.std.registerBundledCatalogs(assets)
     keepAppearance(intent)
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)

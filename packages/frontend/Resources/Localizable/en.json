@@ -2835,6 +2835,7 @@
   "explore.tabs.media": "Media",
   "explore.tabs.starterPacks": "Starter Packs",
   "explore.trending.title": "Trending now",
+  "explore.trending.empty": "No trending topics available",
   "discovery.whoToFollow": "Who to follow",
   "discovery.trending": "Trending",
   "suggestions.title": "Suggested for you",

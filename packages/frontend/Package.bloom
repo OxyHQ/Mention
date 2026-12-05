@@ -74,7 +74,13 @@ let package = Package(
     // host's routes and screens, on the islands' views. Built only by the native host
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
-    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "MentionPost", "MentionProfile", "MentionTypes", "PostDetailIsland", "VideosIsland"]),
+    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "MentionPost", "MentionProfile", "MentionSearch", "MentionTypes", "PostDetailIsland", "VideosIsland"]),
+    // `MentionTrends`: a trend, its read (`GET /trending`), its row and badge, pure Bloom for the web and for
+    // Android (the rail, Explore, Search and the native host list trends with them).
+    .module("MentionTrends", dependencies: ["MentionCore"]),
+    // `MentionSearch`: Search and Explore, pure Bloom for the web and for Android (the native host routes
+    // `.search` and `.explore` to them).
+    .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionTrends"]),
     // `MentionPost`: the post row every list shares (feed, profile, search, explore, Post detail's
     // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
     // app. Its presses are the caller's closures.
