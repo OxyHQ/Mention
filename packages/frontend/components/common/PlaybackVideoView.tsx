@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import type { VideoPlayer, VideoViewProps } from 'expo-video';
 import { VideoView, type VideoViewHandle } from '@oxy.so/bloom/video-view';
 import { needsJsHlsDecoder, useHlsPlayback } from '@/lib/hlsPlayback';
@@ -13,6 +14,10 @@ const logger = createLogger('PlaybackVideoView');
 interface PlaybackVideoViewProps extends Omit<VideoViewProps, 'player'> {
   player: VideoPlayer;
   source: string;
+  /** Changes only when the viewer requests another load of the same media. */
+  retryAttempt?: number;
+  /** Watch coordinates playback and fallback when supplied. */
+  shouldPlay?: boolean;
   registryKey?: VideoPlayerKey;
   fallbackSource?: string;
   detached?: boolean;
@@ -29,6 +34,8 @@ export const PlaybackVideoView = forwardRef<VideoViewHandle | null, PlaybackVide
     {
       player,
       source,
+      retryAttempt = 0,
+      shouldPlay,
       registryKey,
       fallbackSource,
       detached,
@@ -54,24 +61,39 @@ export const PlaybackVideoView = forwardRef<VideoViewHandle | null, PlaybackVide
     const [sourceState, setSourceState] = useState<{
       player: VideoPlayer;
       requested: string;
+      retryAttempt: number;
       loaded: string | null;
-    }>({ player, requested: source, loaded: source });
-    if (sourceState.player !== player || sourceState.requested !== source) {
-      setSourceState({ player, requested: source, loaded: null });
+    }>({ player, requested: source, retryAttempt, loaded: source });
+    const sourceMatches =
+      sourceState.player === player &&
+      sourceState.requested === source &&
+      sourceState.retryAttempt === retryAttempt;
+    if (!sourceMatches) {
+      setSourceState({ player, requested: source, retryAttempt, loaded: null });
     }
-    const decoderSource =
-      sourceState.player === player && sourceState.loaded === source ? source : '';
-    const { ref: hlsRef } = useHlsPlayback(decoderSource, viewRef, player, fallbackSource);
-    const requestedSource = useRef({ player, source });
+    const decoderSource = sourceMatches && sourceState.loaded === source ? source : '';
+    const { ref: hlsRef } = useHlsPlayback(
+      decoderSource,
+      viewRef,
+      player,
+      fallbackSource,
+      shouldPlay === undefined ? undefined : onSourceError,
+    );
+    const requestedSource = useRef({ player, source, retryAttempt });
     const replacement = useRef<Promise<void>>(Promise.resolve());
-    const sourceErrorRef = useRef(onSourceError);
+    const owner = useRef({ onSourceError, shouldPlay });
     useEffect(() => {
-      sourceErrorRef.current = onSourceError;
-    }, [onSourceError]);
+      owner.current = { onSourceError, shouldPlay };
+    }, [onSourceError, shouldPlay]);
     useEffect(() => {
-      if (requestedSource.current.player === player && requestedSource.current.source === source)
+      if (
+        requestedSource.current.player === player &&
+        requestedSource.current.source === source &&
+        requestedSource.current.retryAttempt === retryAttempt
+      ) {
         return;
-      requestedSource.current = { player, source };
+      }
+      requestedSource.current = { player, source, retryAttempt };
       let cancelled = false;
       // Native replacements are asynchronous and cannot be cancelled once they
       // start. Serialize them so a late B cannot overwrite a newer request for A.
@@ -80,17 +102,20 @@ export const PlaybackVideoView = forwardRef<VideoViewHandle | null, PlaybackVide
           if (cancelled) return;
           setVideoHasRenderedFrame(player, false);
           await player.replaceAsync(needsJsHlsDecoder(source) ? null : videoSourceFor(source));
-          if (!cancelled) setSourceState({ player, requested: source, loaded: source });
+          if (cancelled) return;
+          // Expo's web replacement calls play even for a paused progressive source.
+          if (Platform.OS === 'web' && owner.current.shouldPlay === false) player.pause();
+          setSourceState({ player, requested: source, retryAttempt, loaded: source });
         })
         .catch((error: unknown) => {
           if (cancelled) return;
           logger.error('Video source replacement failed', error);
-          sourceErrorRef.current?.();
+          owner.current.onSourceError?.();
         });
       return () => {
         cancelled = true;
       };
-    }, [player, source]);
+    }, [player, source, retryAttempt]);
     const handleFirstFrame = useCallback(() => {
       setVideoHasRenderedFrame(player, true);
       onFirstFrameRender?.();

@@ -174,3 +174,10 @@ export const MENTION_PLUS_UI_PREVIEW =
   typeof __DEV__ !== 'undefined' &&
   __DEV__ &&
   process.env.EXPO_PUBLIC_MENTION_PLUS_UI_PREVIEW === 'true';
+
+/**
+ * The feed bench (`components/bench/benchBoot`, `feedFixture`): a seeded home feed, signed out,
+ * with no network and nothing asked of the device. A flag for runtime branches only; anything the
+ * bench `require`s compares the variable inline, so production folds the module away.
+ */
+export const BENCH_FEED = process.env.EXPO_PUBLIC_BLOOM_FIXTURE === 'feed';

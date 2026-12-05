@@ -535,3 +535,70 @@ test('manual pause stays with the previous video and the next video autoplays', 
   await expect.poll(() => first.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
   expect(candidate.scriptErrors).toEqual([]);
 });
+
+test('Watch retries a failed MP4 on request and plays its frames', async ({ page, candidate }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await arrangeVideoPost(page, 'mp4');
+  let failMedia = true;
+  let failedRequests = 0;
+  await page.route(`${MEDIA_ORIGIN}/clip.mp4`, (route) => {
+    if (!failMedia) return route.fallback();
+    failedRequests += 1;
+    return route.fulfill({
+      status: 502,
+      headers: { 'access-control-allow-origin': '*', 'cache-control': 'no-store' },
+    });
+  });
+  await page.goto(`/watch/${POST_ID}?mediaIndex=0`);
+  const inline = page.getByTestId('watch-player-inline');
+  const error = inline.getByTestId('watch-media-error');
+  await expect(error).toBeVisible();
+  expect(failedRequests).toBeGreaterThan(0);
+
+  failMedia = false;
+  await error.getByRole('button', { name: 'Try again' }).click();
+  await expect(error).toHaveCount(0);
+  const video = await observeFrames(page);
+  await expect
+    .poll(() =>
+      video.evaluate((element: HTMLVideoElement) => Number(element.dataset.presentedFrames)),
+    )
+    .toBeGreaterThan(4);
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('Watch reloads a paused HLS stream without resuming it on retry', async ({
+  page,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const requests = await arrangeVideoPost(page, 'hls', { hlsOnly: true });
+  await page.goto(`/watch/${POST_ID}?mediaIndex=0`);
+  const inline = page.getByTestId('watch-player-inline');
+  const video = await observeFrames(page);
+  await inline.hover();
+  await inline.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect.poll(() => video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+
+  // Inject a media failure after pausing, while the decoder has no load demand.
+  await video.evaluate((element) => element.dispatchEvent(new Event('error')));
+  const error = inline.getByTestId('watch-media-error');
+  await expect(error).toBeVisible();
+  const manifestRequests = () => requests.filter((filename) => filename === 'clip.m3u8');
+  expect(manifestRequests()).toHaveLength(1);
+
+  await error.getByRole('button', { name: 'Try again' }).click();
+  await expect(error).toHaveCount(0);
+  await expect.poll(() => manifestRequests().length).toBe(2);
+  await expect
+    .poll(() => video.evaluate((element: HTMLVideoElement) => element.readyState))
+    .toBeGreaterThanOrEqual(3);
+  const position = await video.evaluate((element: HTMLVideoElement) => element.currentTime);
+  expect(await video.evaluate((element: HTMLVideoElement) => element.paused)).toBe(true);
+
+  await inline.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect
+    .poll(() => video.evaluate((element: HTMLVideoElement) => element.currentTime))
+    .toBeGreaterThan(position + 0.3);
+  expect(candidate.scriptErrors).toEqual([]);
+});
