@@ -911,7 +911,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     zIndex: 1,
   },
-  retryOverlay: { zIndex: 2, gap: 12 },
+  retryOverlay: { zIndex: 3, gap: 12 },
   tapArea: {
     ...StyleSheet.absoluteFill,
     zIndex: 1,
