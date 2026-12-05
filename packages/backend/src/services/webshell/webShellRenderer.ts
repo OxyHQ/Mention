@@ -818,8 +818,8 @@ function authorJsonLd(
 /**
  * A public reply as a `Comment` on the post it answers — the `comment` a
  * discussion page is read by: its permalink, who wrote it, when, and what it
- * says. Null for a reply with no author to name or nothing to say: Google needs
- * both.
+ * says. Null for a reply with no author to name, nothing to say or no date: Google
+ * needs all three.
  *
  * `text` is the words the page shows for the reply (`prerenderListPost`), so the
  * structured data says exactly what a reader sees; it defaults to the reply's own.
@@ -832,15 +832,15 @@ export function mapReplyComment(
   text: string = cardText(reply.content?.text),
 ): Record<string, unknown> | null {
   const handle = getNormalizedUserHandle(reply.user);
-  if (!handle || !text) return null;
+  const published = new Date(reply.metadata?.createdAt ?? Number.NaN);
+  if (!handle || !text || Number.isNaN(published.getTime())) return null;
 
   const name = reply.user.name?.displayName?.trim() || `@${handle}`;
-  const createdAt = reply.metadata?.createdAt;
   return {
     '@type': 'Comment',
     url: `${WEB_ORIGIN}/p/${encodeURIComponent(id)}`,
     text,
-    ...(createdAt ? { datePublished: createdAt } : {}),
+    datePublished: published.toISOString(),
     author: authorJsonLd(reply.user, name, handle, ogImageForAvatar(reply.user.avatar)),
   };
 }

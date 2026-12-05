@@ -33,9 +33,6 @@ import {
 } from '@oxy.so/db';
 import { POST_RECENT_REPLIER_LIMIT, postRecentRepliers } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
-import { loadPostRecords } from '../../db/posts/postRepository';
-import { getOrLoadPostRecords } from './postDetailCache';
-import type { PostRecord } from '../../db/posts/postRecord';
 import { logger } from '../../utils/logger';
 
 /** Attempts before a projection repair gives up and logs. */
@@ -90,32 +87,6 @@ export const ELIGIBLE_REPLY_MATCH = and(
   isNotNull(posts.oxyUserId),
   ne(posts.oxyUserId, ''),
 );
-
-/**
- * A post's first {@link ELIGIBLE_REPLY_MATCH eligible} replies in thread order
- * (oldest first, the order a conversation reads in), as full records.
- * Eligibility is only the floor: a caller showing them still applies its own
- * safety and audience rules.
- *
- * Oldest first, so a page's replies do not change when a newer one arrives. The
- * `asc nulls first` spelling is the backward scan of the chronological indexes'
- * `desc nulls last` (see `CHRONO_DESC`), so it reads them as they are.
- */
-export async function loadThreadReplies(postId: string, limit: number): Promise<PostRecord[]> {
-  // Eligibility is decided here, fresh, over the ids; the records themselves
-  // come through the viewer-agnostic record cache every post read shares, which
-  // any write to a post invalidates.
-  const rows = await getDb()
-    .select({ id: posts.id })
-    .from(posts)
-    .where(and(eq(posts.parentPostId, postId), ELIGIBLE_REPLY_MATCH))
-    .orderBy(sql`${posts.createdAt} asc nulls first`, sql`${posts.id} asc nulls first`)
-    .limit(limit);
-  return getOrLoadPostRecords(
-    rows.map((row) => row.id),
-    (ids) => loadPostRecords(ids),
-  );
-}
 
 /**
  * The authoritative ≤3, recomputed from the replies themselves.
