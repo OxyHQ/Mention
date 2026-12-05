@@ -38,36 +38,50 @@ describe('apex app route policy', () => {
     expect(appRoutePolicy('/index.html')).toEqual({ status: 404, noindex: true });
   });
 
-  it('leaves the homepage, profiles and content routes to the app', () => {
+  it('indexes only what the web shell renders with its own content', () => {
     for (const path of [
       '/',
       '/@nate/media',
       '/explore',
-      '/t/cats',
-      '/starter-packs/1',
+      '/p/1',
+      '/c/news',
+      '/hashtag/cats',
       '/watch/1',
     ]) {
       expect(appRoutePolicy(path)).toEqual({ status: 200, noindex: false });
     }
   });
 
-  it('marks signed-in tools, forms and lists about a post noindex', () => {
+  it('marks every route without a frame, signed-in tools, forms and post lists noindex', () => {
     for (const path of [
+      '/channels',
+      '/videos',
+      '/watch',
+      '/watch/1/extra',
+      '/lists',
+      '/lists/create',
+      '/events',
+      '/feeds',
+      '/feeds/1/edit',
+      '/jobs',
+      '/jobs/1/apply',
+      '/communities',
+      '/starter-packs',
+      '/starter-packs/1',
+      '/t/cats',
+      '/topic-context/example-topic/example-stat',
       '/settings',
       '/settings/privacy',
       '/search',
       '/compose',
       '/activity',
       '/activity/pokes',
-      '/activity/private-mentions',
-      '/lists/create',
-      '/feeds/1/edit',
-      '/jobs/1/apply',
       '/p/1/quotes',
       '/c/news/settings',
-      '/topic-context/example-topic/example-stat',
+      '/c/news/about',
+      '/explore/trending',
     ]) {
-      expect(appRoutePolicy(path)).toEqual({ status: 200, noindex: true });
+      expect(appRoutePolicy(path), path).toEqual({ status: 200, noindex: true });
     }
   });
 });

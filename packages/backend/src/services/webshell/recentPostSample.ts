@@ -70,8 +70,8 @@ export async function hashtagIsMostlyAdult(tag: string): Promise<boolean> {
   return isAdultHashtagShare(adult, sampled);
 }
 
-/** Whether any of a remote account's actor rows says it is adult. */
-async function actorSaysAdult(oxyUserId: string): Promise<boolean> {
+/** What a remote account's actor rows say: whether any is adult, and the bio any of them has. */
+async function actorFacts(oxyUserId: string): Promise<{ adult: boolean; bio: string }> {
   const rows = await getDb()
     .select({
       username: federatedActors.username,
@@ -83,9 +83,12 @@ async function actorSaysAdult(oxyUserId: string): Promise<boolean> {
     })
     .from(federatedActors)
     .where(eq(federatedActors.oxyUserId, oxyUserId));
-  return rows.some((row) =>
-    isAdultAccount({ bio: row.bio, links: [row.fields], handles: [row.handle, row.username] }),
-  );
+  return {
+    adult: rows.some((row) =>
+      isAdultAccount({ bio: row.bio, links: [row.fields], handles: [row.handle, row.username] }),
+    ),
+    bio: rows.map((row) => row.bio?.trim() ?? '').find(Boolean) ?? '',
+  };
 }
 
 export interface StoredAccount {
@@ -93,22 +96,29 @@ export interface StoredAccount {
   posts: number;
   /** Adult by its actor rows or by what it posted lately. */
   adult: boolean;
+  /**
+   * The bio its actor rows hold, the one the profile sitemap judges thinness by.
+   * The page counts it beside Oxy's own, so a page the sitemap lists is never
+   * the one `noindex` for having no bio.
+   */
+  bio: string;
 }
 
 async function readStoredAccount(oxyUserId: string): Promise<StoredAccount> {
-  const [said, recent] = await Promise.all([
-    actorSaysAdult(oxyUserId),
+  const [actor, recent] = await Promise.all([
+    actorFacts(oxyUserId),
     recentPosts(eq(posts.oxyUserId, oxyUserId)),
   ]);
   return {
     posts: recent.sampled,
-    adult: said || isAdultAccountShare(recent.adult, recent.sampled),
+    adult: actor.adult || isAdultAccountShare(recent.adult, recent.sampled),
+    bio: actor.bio,
   };
 }
 
 /** What Mention's rows say about an account. A failed read is not cached. */
 export function storedAccount(oxyUserId: string): Promise<StoredAccount> {
-  return accountCache.getOrCompute(`seo:account:v1:${oxyUserId}`, () =>
+  return accountCache.getOrCompute(`seo:account:v2:${oxyUserId}`, () =>
     readStoredAccount(oxyUserId),
   );
 }
