@@ -255,6 +255,8 @@ export const userSettings = pgTable(
       .notNull()
       .default('openPost'),
     appearanceCollapseLongBio: boolean().notNull().default(true),
+    /** Null uses the default gold color when the account qualifies. */
+    appearanceGoldReputationCheck: boolean(),
 
     /** An Oxy file id for the profile banner. Mention-owned; emitted as AP `image`. */
     profileHeaderImage: text(),
@@ -285,6 +287,8 @@ export const userSettings = pgTable(
      * the person's choice and only half of the rule: Oxy decides separately that
      * a minor or a private account is never shown, whatever this says.
      */
+    privacyAllowBoostsFromOthers: boolean().notNull().default(true),
+    privacyHideBoostedPosts: boolean().notNull().default(false),
     privacyShowInTrends: boolean().notNull().default(true),
     privacyHiddenWords: text().array(),
     /** Oxy account ids who see limited content. Read whole — no junction. */

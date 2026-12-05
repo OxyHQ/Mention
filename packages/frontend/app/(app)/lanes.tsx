@@ -1,4 +1,4 @@
-import { SignInEmptyState } from '@/components/common/SignInEmptyState';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useState } from 'react';
@@ -27,7 +27,7 @@ import {
   MAX_LANE_NAME_LENGTH,
 } from '@mention/shared-types/lane';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import type { BloomIcon } from '@/components/settings/RowIcon';
+import type { BloomIcon } from '@/components/settings/RowIcon.bloom';
 import { confirmDialog } from '@/utils/alerts';
 import { showActionMenu } from '@/components/common/ActionMenu.bloom';
 import type { ActionMenuAction } from '@/components/common/actionMenuGroups';
@@ -268,14 +268,16 @@ export default function LanesScreen() {
   if (!isAuthenticated) {
     return (
       <Screen header={header}>
-        <SignInEmptyState
-          illustration="discovery"
-          label={t('lanes.signInRequired', { defaultValue: 'Sign in to manage your lanes' })}
-          description={t('lanes.signInRequiredDesc', {
-            defaultValue:
-              'Lanes let you keep separate tracks of your posts and decide which ones reach your profile.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            illustration: 'discovery',
+            label: t('lanes.signInRequired', { defaultValue: 'Sign in to manage your lanes' }),
+            description: t('lanes.signInRequiredDesc', {
+              defaultValue:
+                'Lanes let you keep separate tracks of your posts and decide which ones reach your profile.',
+            }),
+          }),
+        )}
       </Screen>
     );
   }

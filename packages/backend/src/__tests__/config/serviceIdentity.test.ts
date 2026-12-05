@@ -5,7 +5,6 @@ beforeEach(() => {
   vi.stubEnv('OXY_SERVICE_API_SECRET', '');
   vi.stubEnv('AWS_CONTAINER_CREDENTIALS_RELATIVE_URI', '');
   vi.stubEnv('AWS_CONTAINER_CREDENTIALS_FULL_URI', '');
-  vi.stubEnv('POST_CLASSIFICATION_ENABLED', 'true');
   vi.resetModules();
 });
 afterEach(() => {

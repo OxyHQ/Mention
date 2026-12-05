@@ -17,6 +17,19 @@ gives every commit to exactly one of them:
 The check is fail-closed: a push that is not merge-queue verified releases
 nothing, and an API error is a red run rather than a skip.
 
+The frontend release has a third, scheduled trigger as a safety net
+(`.github/scripts/release-reconcile.sh`, at :11, :31 and :51). Both event paths
+depend on GitHub delivering on time: the run index the push path asks can lag,
+and a `workflow_run` event is admitted only while its SHA is still main's head,
+so a late one is skipped once main has moved. When main's head is still not the
+`deployed/frontend` marker 30 minutes after it landed, no Deploy Frontends run
+is in flight, and the head passed CI in the merge queue or on push, the
+scheduled run releases it. It releases nothing unproven, and an API error is red.
+It goes through the same jobs as every release, so `OXY_1519_ROLLOUT_HOLD`, the
+`production` environment and the release concurrency lane all hold it. To switch
+off the scheduled net alone, set the repository variable
+`MENTION_RELEASE_RECONCILE_OFF` to `true`.
+
 CI answers the same question (`merge-queue-verified.sh`) on every push to main.
 A queue-verified push runs only the bundle baseline that queue entries restore
 and `CI complete`, which then accepts the tests, e2e and quality jobs (the
@@ -83,11 +96,13 @@ including the Android App Links statement list and the iOS
 `apple-app-site-association` (`packages/backend/src/routes/appAssociation.routes.ts`),
 and answers any other well-known path with a JSON 404.
 
-Set repository variable `APPLE_TEAM_ID` (backend environment variable of the same name) to the signing team's ten-character identifier from
-Apple Developer Membership to enable the AASA document. Without it the route
-returns JSON 404. Set repository variable `ANDROID_APP_SIGNING_SHA256` to the comma-separated (no spaces),
-colon-delimited SHA-256 fingerprints from Play Console App integrity; these are
-added to the existing ecosystem release certificate used for direct APK installs.
+The AASA document needs the signing team's ten-character identifier from Apple
+Developer Membership, and the Android statement list the comma-separated,
+colon-delimited SHA-256 fingerprints from Play Console App integrity (added to
+the existing ecosystem release certificate used for direct APK installs).
+Neither is configured in production today (`appleTeamId` is absent, so the route
+returns JSON 404), and neither is an environment variable: when they are known,
+add them as constants to `fixedEnvironment` in `packages/backend/src/config/index.ts`.
 Malformed values and the public React Native template debug certificate are
 rejected at startup. Both documents are cached for one hour. Configuring these
 values still requires verification on a signed device build.
@@ -136,17 +151,16 @@ fleet). It never blocks or fails the action: a purge that is given up logs
 from the edge at `s-maxage` as before. A URL with a query string is a separate
 cache entry that purge-by-URL does not reach; it also expires at `s-maxage`.
 
-`EDGE_CACHE_PURGE_ENABLED` (default `true` in production) is the off switch:
-set the repository variable of that name to `false` and dispatch
-`deploy-backend-config.yml`. It is inert without `CLOUDFLARE_PURGE_TOKEN`, a token scoped to
+The purge is on in production (`EDGE_CACHE_PURGE_ENABLED` is a constant: on when
+`NODE_ENV` is `production`) and inert without `CLOUDFLARE_PURGE_TOKEN`, a token scoped to
 Zone > Cache Purge on mention.earth only, with an expiry (oxy-infra runbook 73
-says how it is created and rotated).
+says how it is created and rotated). Turning it off is a code change.
 
-Each web host is purged in its own zone. `CLOUDFLARE_PURGE_ZONES` names them as
-comma-separated `host=zoneId` pairs (`mention.earth=<id>,mention.org=<id>`); unset,
-only the canonical web host is purged, in `CLOUDFLARE_ZONE_ID`, as before. A web host
-without a zone (mention.org today) is skipped and logged once per task. Before a zone is
-listed, the token must be able to purge it (docs/mention-org-domain-move.md, Phase 2).
+Each web host is purged in its own zone, named in `WEB_HOST_PURGE_ZONES`
+(`packages/backend/src/config/index.ts`). Only the canonical web host is purged
+(mention.org, in its zone); a web host without a zone is skipped and logged once per
+task. Before another host is purged, the token must be able to purge its zone
+(docs/mention-org-domain-move.md, Phase 2).
 
 ## Federated media on Cloudflare's edge
 
@@ -184,8 +198,8 @@ mention.org zone, which the purge token covers (oxy-infra runbook 73). The off
 switch is `EDGE_CACHE_PURGE_ENABLED`, shared with the post pages. The media
 cache's idle eviction needs no purge: it deletes an Oxy copy only after 30 days
 without an origin access, longer than the edge keeps any answer (a test pins it).
-A hand purge, plan first: `MEDIA_EDGE_PURGE_URLS=<remote url>` or
-`MEDIA_EDGE_PURGE_DOMAINS=<domain>` with `bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts`.
+A hand purge, plan first: `bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts` with
+`--urls=<remote url>` or `--domains=<domain>`.
 
 The Cache Rule must exclude requests with an `Authorization` header: the proxy
 checks a supervised viewer's access before it answers, and an edge copy would skip
@@ -194,46 +208,24 @@ response already carries its tags.
 
 ## Behaviour switches
 
-Each switch below is a backend environment variable that both
-`deploy-aws.yml` and `deploy-backend-config.yml` read from the repository
-variable of the same name. Both render **every** switch on every revision: the
-variable's value when it is set, the code default when it is unset or empty. A
-value outside the accepted list fails the deploy step before any task definition
-is registered. So the repository variable is the only place a switch is set: a
-value edited onto the live task definition is overwritten by the next rollout,
-and a variable that is set takes effect on the next backend rollout of either
-kind, a code release included.
+The backend's environment is its secrets, its stores and `NODE_ENV`. A rollout
+switch is **not** a variable: it is a constant in `fixedEnvironment`
+(`packages/backend/src/config/index.ts`), set at the value production runs with,
+and `packages/backend/src/__tests__/productionEnvironment.test.ts` pins every one of them. Turning one on is a
+pull request that changes the constant, so the change is reviewed, tested and
+deployed like any other; there is no repository variable to set and nothing to
+edit on the live task definition. Rolling it back is the same pull request in the
+other direction. The deploy still removes the old variables from the live
+revision (`TASK_ENV_REMOVALS` in both workflows), because the render derives from
+the running definition.
 
-Turn one on (one at a time):
+Before a change, watch what the switch measures in `shadow`; after it, watch the
+public API. Rolling a switch back changes what happens from then on. It does not
+undo what was skipped, dropped or written while it was on; the last column says
+what that is. The linked section of each switch's own document says what it does
+and what to measure.
 
-```bash
-gh variable set FEDERATION_INBOUND_GATE --repo OxyHQ/Mention --body enforce
-gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
-  -f reason="FEDERATION_INBOUND_GATE=enforce"
-```
-
-The redeploy ships the image already running with the new environment, runs no
-migration, and is refused until CI has passed on main's head (dispatch again once
-it has, or if main moved during the run). The deploy step's log prints each
-switch with the value it rendered and whether it came from the variable. Its
-smoke checks cover readiness, the anonymous feed and the federation endpoints,
-and a failure restores the previous revision (the variable stays set, so delete
-it before the next rollout). Then watch the public API.
-
-Roll it back the same way:
-
-```bash
-gh variable delete FEDERATION_INBOUND_GATE --repo OxyHQ/Mention
-gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
-  -f reason="roll back FEDERATION_INBOUND_GATE"
-```
-
-Rolling a switch back changes what happens from then on. It does not undo what
-was skipped, dropped or written while it was on; the last column says what that
-is. A switch the running image does not read yet has no effect. The linked
-section of each switch's own document says what it does and what to measure.
-
-| Variable                           | Default   | Other values        | Before turning it on, and what a rollback does not undo                                                                                                                                           |
+| Constant                           | Value     | Other values        | Before turning it on, and what a rollback does not undo                                                                                                                                           |
 | ---------------------------------- | --------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `FEDERATION_DISCOVERY_ADMISSION`   | `enforce` | `off`, `shadow`     | Already enforcing. Lowering it copies more of accounts nobody follows.                                                                                                                            |
 | `FEDERATION_FOLLOWED_POLL_BACKOFF` | `shadow`  | `off`, `enforce`    | Delays reads of followed accounts whose posts arrive by push. A post push missed that the widened read no longer reaches is not imported.                                                         |
@@ -254,15 +246,24 @@ section of each switch's own document says what it does and what to measure.
 | `QUALITY_FEEDBACK`                 | `off`     | `shadow`, `enforce` | The app offers the button only under `enforce`. Taps already kept stay, and a rollback stops applying them.                                                                                       |
 | `QUEUE_ADMISSION_MODE`             | `shadow`  | `off`, `enforce`    | `enforce` refuses work when a queue is full. Needs production measurements first ([federation behaviours](./federation-behaviors.md#what-the-queues-hold)).                                       |
 
-`FEDERATION_FOLLOW_SYNC_OVERRIDE` is not a switch but an optional variable
-(unset, it is removed from the revision): it lets one tick the follow sync's
-circuit breaker holds through, and its value comes from the breaker's log
-([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
 
-A new switch is added to `SWITCH_TASK_ENV` in both workflows with its
-`SWITCH_ENV_<NAME>` binding, and to `switch_values` in
-`.github/scripts/optional-task-bindings.sh`; the backend test
-`deploySwitchBindings.test.ts` fails while those disagree with the config schema.
+`FEDERATION_FOLLOW_SYNC_OVERRIDE` (letting one tick the follow sync's circuit breaker
+hold through) is no longer an operator variable: it is `undefined` in `fixedEnvironment`,
+and releasing a held tick is a reviewed change that names it there, bounded by the same
+ceiling ([follow sync](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
+
+Mention's production code requires Plus for private insights and advanced
+features, a constant. `MENTION_GOLD_REPUTATION_CHECK_ENABLED` is `true` in
+production and enables the gold styling for eligible accounts. `/plus/features`
+reports `enforced: true` and `/profile/badge/:accountId` `enabled: true`. The
+official accounts exempt from the scheduling requirement are
+`MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS`, exact Oxy account IDs, in the same
+constants.
+
+Paid Boost is enabled and its disclosure stays off, both constants
+([Boost production rollout](./boost.md#production-rollout)).
+`BOOST_PEABLE_WEBHOOK_SECRET` is the only Boost setting a task can carry; the
+rest of [Boost's Peable settings](./boost.md#billing-and-tax-setup) are constants.
 
 ## Runtime secrets
 
@@ -283,12 +284,12 @@ aws ecs update-service --profile oxy --region us-west-2 --cluster oxy-cluster \
   --service mention --force-new-deployment
 ```
 
-Two values have more than one home, and a rotation writes all of them first:
+One value has more than one home, and a rotation writes all of them first:
 
-- `MENTION_MCP_JWT_SECRET` is read from BOTH `/oxy/mention/` (backend) and
-  `/oxy/mention-mcp/` (MCP). Write both paths with the same value, then roll both
-  services.
 - `MENTION_SHELL_ACCESS_KEY` is also the shell Worker's key (above).
+
+`MENTION_MCP_JWT_SECRET` is read by the backend only, from `/oxy/mention/`; the
+MCP service binds no secret.
 
 A NEW secret is written to SSM FIRST and only then named in the deploy step's
 `TASK_SECRET_OVERRIDES_JSON` (in `deploy-aws.yml` and its copy in
@@ -342,12 +343,23 @@ Three things prevent it, and none is sufficient alone:
   Worker no longer has.
 - **The previous release's hashed files ship with the next one.**
   `capture-live-static.sh` reads the release live on the Worker (the document,
-  then every chunk name in every script, transitively) and
-  `carry-previous-static.sh` copies it in before promotion (so N ships N and
-  N-1, never N-2). The source is the live origin, not a stored artifact: an
+  then every chunk and `/assets` name in every script and stylesheet,
+  transitively) and `carry-previous-static.sh` copies its `_expo/static` and
+  `assets` files in before promotion (so N ships N and N-1, never N-2; fonts and
+  images included, since the previous document preloads its own fonts). The source is the live origin, not a stored artifact: an
   artifact that was never kept left the carry empty and the smoke failed on the
   old document's stylesheet. It is best-effort: with nothing live, the release
   ships only its own assets.
+- **A retired release's hashed files stay fetchable for 7 days.**
+  Before the carry, `archive-retired-static.sh` puts every file of the live
+  release that the new one does not ship (nearly all chunks: their hashes
+  change every build) into the R2 bucket `mention-web-static`, through R2's S3
+  API with the deploy token's own key pair. The bucket's lifecycle rule deletes
+  an object 7 days after its upload (oxy-infra runbook 61), and every upload
+  restarts that count. The shell Worker reads the bucket (binding
+  `RETIRED_STATIC`) only when its own assets miss a `/_expo/static/` or
+  `/assets/` path, so a document up to 7 days old still boots, not just one
+  release back. Best-effort like the carry: a failed upload is a warning.
 - **The post-deploy smoke checks the promise, not a sample of it.**
   `smoke-frontend.sh` samples the document repeatedly and requires every
   `/_expo/static/` script and stylesheet any sample names to answer 200, not

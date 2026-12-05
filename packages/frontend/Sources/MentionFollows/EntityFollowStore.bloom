@@ -1,0 +1,102 @@
+// Whether the viewer follows a hashtag or a list: one store for TS (stores/entityFollowStore.ts, its
+// facade), the DOM and Android. Every follow button of a hashtag or list reads it; an account switch
+// resets it.
+
+/// The kinds a viewer can follow, and the only values `/entity-follows` accepts.
+public enum EntityFollowType: String {
+  case hashtag
+  case list
+}
+
+@Observable
+public final class EntityFollowStore {
+  /// The app's one store.
+  public static let shared = EntityFollowStore()
+
+  /// Whether the viewer follows each entity, by `key(type, id)`; absent: not read yet.
+  public private(set) var following: [String: Bool] = [:]
+  /// The entities with a read or a change in flight, by `key(type, id)`.
+  public private(set) var loading: [String: Bool] = [:]
+
+  /// Moves on every `reset`: an answer for the previous viewer is dropped.
+  @ObservationIgnored private var viewerEpoch: Int = 0
+
+  // The server, set once as the app starts: the TS facade's client on the web, the host's on
+  // Android. No default, which would put an HTTP client on every web boot.
+  @ObservationIgnored public var readStatus: ((EntityFollowType, String) async throws -> Bool)? = none
+  @ObservationIgnored public var follow: ((EntityFollowType, String) async throws -> Void)? = none
+  @ObservationIgnored public var unfollow: ((EntityFollowType, String) async throws -> Void)? = none
+  /// A read or change that failed for the current viewer: what failed, why, and of which entity.
+  @ObservationIgnored public var failed: ((String, Error, EntityFollowType, String) -> Void)? = none
+
+  public static func key(_ type: EntityFollowType, _ id: String) -> String {
+    "\(type.rawValue):\(id)"
+  }
+
+  private func setFollowing(_ key: String, _ value: Bool) {
+    var next = following
+    next[key] = value
+    following = next
+  }
+
+  private func setLoading(_ key: String, _ value: Bool) {
+    var next = loading
+    next[key] = value
+    loading = next
+  }
+
+  /// Reads whether the viewer follows the entity, once: not while a read or change is in flight,
+  /// nor once it is known.
+  public func fetchStatus(_ type: EntityFollowType, _ id: String) async {
+    let k = EntityFollowStore.key(type, id)
+    if loading[k] == true || following[k] != none { return }
+    guard let read = readStatus else { return }
+    let epoch = viewerEpoch
+    setLoading(k, true)
+    do {
+      let isFollowing = try await read(type, id)
+      if epoch != viewerEpoch { return }
+      setFollowing(k, isFollowing)
+      setLoading(k, false)
+    } catch {
+      if epoch != viewerEpoch { return }
+      if let report = failed { report("Failed to load entity follow status", error, type, id) }
+      setLoading(k, false)
+    }
+  }
+
+  /// Follows or unfollows at once, and puts it back if the server refuses.
+  public func toggleFollow(_ type: EntityFollowType, _ id: String) async {
+    let k = EntityFollowStore.key(type, id)
+    let current = following[k] ?? false
+    let epoch = viewerEpoch
+    setFollowing(k, !current)
+    setLoading(k, true)
+    do {
+      if current {
+        if let send = unfollow { try await send(type, id) }
+      } else {
+        if let send = follow { try await send(type, id) }
+      }
+      if epoch != viewerEpoch { return }
+      setLoading(k, false)
+    } catch {
+      if epoch != viewerEpoch { return }
+      if let report = failed { report("Failed to toggle entity follow", error, type, id) }
+      setFollowing(k, current)
+      setLoading(k, false)
+    }
+  }
+
+  /// What another screen learned (a follow made elsewhere).
+  public func setStatus(_ type: EntityFollowType, _ id: String, _ isFollowing: Bool) {
+    setFollowing(EntityFollowStore.key(type, id), isFollowing)
+  }
+
+  /// A new viewer: forget everything, and drop the previous viewer's answers still in flight.
+  public func reset() {
+    viewerEpoch = viewerEpoch + 1
+    following = [:]
+    loading = [:]
+  }
+}

@@ -12,7 +12,6 @@ import type { AuthorFeedFilter } from '@mention/shared-types';
 
 /** How a trend's posts are ordered: newest first, or ranked by engagement. */
 export type TrendSort = 'latest' | 'top';
-import { getDiscoveryGateSelection, getPhase2bSignalSelection } from '../../../config';
 import { WEIGHTED_TOPIC_AFFINITY } from '../../../services/feed/ranking/signalContext';
 import type { FeedDefinition, ModuleRef } from '../engine/types';
 
@@ -34,13 +33,7 @@ const ALL_RANKING_SIGNALS: ModuleRef[] = [
 ].map((id) => enabled(id));
 
 /**
- * Phase 2b opt-in signals enabled on For You / Videos when the env flag is on.
- * Roll back instantly by setting `FOR_YOU_PHASE2B_SIGNALS=off` (no preset redeploy).
- *
- * Env values:
- * - unset / `default` / `on` → the conservative default subset below
- * - `off` / `false` / `0` → no Phase 2b signals
- * - comma-separated ids → explicit subset (e.g. `penalizeSeen,socialProof`)
+ * Phase 2b signals enabled on For You / Videos. A change is a change to this list.
  *
  * PHASE 5 — the default subset activates the useful, conservative, bounded
  * Phase 2b signals for For You:
@@ -55,9 +48,9 @@ const ALL_RANKING_SIGNALS: ModuleRef[] = [
  *                                 starter packs that newcomers actually used. Costs
  *                                 no extra query (the score rides the cached author
  *                                 summary) and never penalizes, so it is safe ON by
- *                                 default; `FOR_YOU_PHASE2B_SIGNALS` still disables it.
- * `mediaBoost` and `dwellTime` stay OPTIONAL (allowed via env, not default): each
- * is a strong surface-shaping nudge better reserved for deliberate tuning/A-B.
+ *                                 default.
+ * `mediaBoost` and `dwellTime` stay OUT of the default: each is a strong
+ * surface-shaping nudge better reserved for deliberate tuning/A-B.
  */
 const PHASE2B_DEFAULT_SIGNAL_IDS = [
   'penalizeSeen',
@@ -70,47 +63,9 @@ const PHASE2B_DEFAULT_SIGNAL_IDS = [
   'starterPackBoost',
 ] as const;
 
-const PHASE2B_ALLOWED_SIGNAL_IDS = new Set<string>([
-  'coldStartBoost',
-  'penalizeSeen',
-  'verifiedBoost',
-  'socialProof',
-  'noveltyBoost',
-  'localBoost',
-  'languageMismatchPenalty',
-  'starterPackBoost',
-  // OPTIONAL signals — enable-able via `FOR_YOU_PHASE2B_SIGNALS` for A/B + tuning,
-  // but deliberately NOT in the default set.
-  //
-  // `trustTierBoost` is optional for now because it is brand new and nothing has
-  // measured it yet, not because it is risky: it is a lift-only multiplier over a
-  // four-value range and it cannot push anything down. It goes default-on once the
-  // A/B says what it does to engagement per impression.
-  'trustTierBoost',
-  'mediaBoost',
-  'positivity',
-  'conversational',
-  'dwellTime',
-  'reciprocityBoost',
-]);
-
-function parsePhase2bSignalIds(): string[] {
-  const raw = getPhase2bSignalSelection();
-  if (raw === 'off' || raw === 'false' || raw === '0') {
-    return [];
-  }
-  if (!raw || raw === 'default' || raw === 'on' || raw === 'true') {
-    return [...PHASE2B_DEFAULT_SIGNAL_IDS];
-  }
-  return raw
-    .split(',')
-    .map((part) => part.trim())
-    .filter((id) => id.length > 0 && PHASE2B_ALLOWED_SIGNAL_IDS.has(id));
-}
-
-/** Phase 2b opt-in signals resolved from `FOR_YOU_PHASE2B_SIGNALS`. */
+/** The Phase 2b signals For You and Videos run: the Phase 5 default subset. */
 export function resolvePhase2bSignals(): ModuleRef[] {
-  return parsePhase2bSignalIds().map((id) => enabled(id));
+  return PHASE2B_DEFAULT_SIGNAL_IDS.map((id) => enabled(id));
 }
 
 /** Ranking signals shared by the personalized For You and Videos presets. */
@@ -182,17 +137,13 @@ function discoveryGateModule(id: string): ModuleRef {
 }
 
 /**
- * Resolve the For You discovery-gate filters from `FOR_YOU_DISCOVERY_GATE` (mirror
- * of {@link resolvePhase2bSignals}). The gate is fully bypassed when the config
+ * Resolve the For You discovery-gate filters (mirror of
+ * {@link resolvePhase2bSignals}). The gate is fully bypassed when the config
  * master switch `discoveryGate.enabled` is off.
  *
- * Env values:
- * - unset / `default` / `on` / `true` → the full gate (all modules)
- * - `off` / `false` / `0`            → no gate (empty)
- * - comma-separated ids              → explicit subset (e.g. `lowEffortGate,nativeEngagement`)
- *
- * `DISCOVERY_GATE_ROLLOUT` controls whether the engine measures, experiments,
- * or enforces the resolved gate (see `FeedEngine.gatherPool`).
+ * The gate is `getDiscoveryGateRolloutMode()` in the engine: it measures
+ * (`shadow`), experiments, or enforces the resolved gate (see
+ * `FeedEngine.gatherPool`).
  */
 export function resolveDiscoveryGate(): ModuleRef[] {
   return resolveGateProfile(DISCOVERY_GATE_MODULE_IDS);
@@ -200,41 +151,21 @@ export function resolveDiscoveryGate(): ModuleRef[] {
 
 /**
  * The Trending / Videos / Media gate — {@link RECOMMENDATION_GATE_MODULE_IDS},
- * resolved through the SAME env switch as the full gate.
- *
- * Sharing one switch is the point: `FOR_YOU_DISCOVERY_GATE=off` still turns off
- * every gate everywhere, and an explicit comma-separated subset still works on
- * both profiles, each intersected with what it is allowed to run. A second env
- * var would be a second thing to remember during an incident.
+ * resolved through the SAME config master switch as the full gate.
  */
 export function resolveRecommendationGate(): ModuleRef[] {
   return resolveGateProfile(RECOMMENDATION_GATE_MODULE_IDS);
 }
 
 /**
- * The shared body of both gate profiles: config master switch, then env selection.
- *
- * A profile is its own allowlist — an explicit `FOR_YOU_DISCOVERY_GATE` list is
- * intersected with the modules this profile may run, so naming a For You module
- * does not switch it on for Trending.
+ * The shared body of both gate profiles: the config master switch, then the
+ * profile's own modules.
  */
 function resolveGateProfile(profile: readonly string[]): ModuleRef[] {
-  const allowed = new Set<string>(profile);
   if (MtnConfig.feed.discoveryGate.enabled !== true) {
     return [];
   }
-  const raw = getDiscoveryGateSelection();
-  if (raw === 'off' || raw === 'false' || raw === '0') {
-    return [];
-  }
-  if (!raw || raw === 'default' || raw === 'on' || raw === 'true') {
-    return profile.map(discoveryGateModule);
-  }
-  return raw
-    .split(',')
-    .map((part) => part.trim())
-    .filter((id) => id.length > 0 && allowed.has(id))
-    .map(discoveryGateModule);
+  return profile.map(discoveryGateModule);
 }
 
 /**
@@ -264,15 +195,8 @@ export const forYouDefinition: FeedDefinition = {
     enabled('region'),
     enabled('trending'),
     enabled('globalDiscovery'),
-    // Paid promotions of the viewer's reach (docs/boost.md): empty unless the
-    // feature is switched on, so the feed is unchanged while it is off.
-    enabled('promotion'),
   ],
-  signals: [
-    ...buildPresetRankingSignals(),
-    enabled('activitySubscriptionBoost'),
-    enabled('promotion'),
-  ],
+  signals: [...buildPresetRankingSignals(), enabled('activitySubscriptionBoost')],
   filters: [enabled('safety')],
   // Phase 4: the discovery gate applies ONLY to non-trusted lanes. `filters` stays
   // `[safety]` (always-on, every lane); the gate goes here so following/affinity/
@@ -302,8 +226,7 @@ export const forYouDefinition: FeedDefinition = {
  * The controller uses this to decide whether to populate `ctx.mutualIds` for a For
  * You request: `socialProof` widens its network-engager set to `following ∪
  * mutuals`, so mutuals are only worth resolving when the signal is active. Reads
- * the module-load-resolved {@link forYouDefinition} signals (which honor the
- * `FOR_YOU_PHASE2B_SIGNALS` env override), so a rollback that drops `socialProof`
+ * the module-load-resolved {@link forYouDefinition} signals (so a rollback that drops `socialProof`
  * also stops the extra mutuals query.
  */
 export function forYouUsesSocialProof(): boolean {
@@ -383,7 +306,7 @@ export const videosDefinition: FeedDefinition = {
   id: 'videos',
   title: 'Videos',
   mode: 'ranked',
-  sources: [enabled('videos')],
+  sources: [enabled('videos'), enabled('videoAffinity')],
   // The preset set PLUS `portraitBoost`, which only this surface wants: the reels
   // screen is full-screen, so a portrait video is genuinely the better item on
   // it. It is a ranking SIGNAL rather than a sort key for the reason its config

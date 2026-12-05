@@ -5,7 +5,6 @@
 // `InterstitialShell`, the rows are the app-wide `TrendItemRow`, and the data
 // comes from the global trends store rather than a query of its own.
 
-import { InterstitialShell } from "./InterstitialShell"
 import {
   INTERSTITIAL_CARD_WIDTH,
   resolveInterstitialLimits,

@@ -1,0 +1,72 @@
+import { useImageTransition } from "@/hooks/useImageTransition"
+import { useProfileSongPreview } from "@/hooks/useProfileSongPreview"
+import { type ProfileSongMedia } from "@/stores/appearanceStore"
+import { RiEditLine } from "@oxy.so/bloom/icons/RiEditLine"
+import { RiMusic2Line } from "@oxy.so/bloom/icons/RiMusic2Line"
+import { tokens } from "@oxy.so/bloom/styles"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { Image } from "expo-image"
+import { Pressable, Text, View } from "react-native"
+
+/// Instagram-style profile song — the SONG branch of `ProfileMedia`. Renders a
+/// compact row (a play/pause circle, the track artwork, and "Title · Artist" on
+/// one line) that auditions a 30s preview when tapped. Owners can open the picker
+/// (long-press the row or tap the edit affordance). Placed right after the profile
+/// stats. Mirrors `ProfileLinkChips`' compact-row shape.
+public struct ProfileSong: View {
+  let song: ProfileSongMedia
+  let isOwnProfile: Bool
+  /// Opens the media picker (owner only) — wired from the `ProfileMedia` dispatcher.
+  let onEdit: () -> Unit
+  let imageFade = useImageTransition(120)
+  let { colors } = useTheme()
+  let preview = useProfileSongPreview(song.previewUrl)
+
+  var body: some View {
+    View(className: "flex-row items-center gap-2 mb-3") {
+      SongPreviewButton(
+        isPlaying: preview.isPlaying,
+        isLoading: preview.isLoading,
+        onPress: preview.toggle,
+        accessibilityLabel: preview.isPlaying ? String(
+          localized: "profile.media.song.pause",
+        ) : String(localized: "profile.media.song.play"),
+      )
+      Pressable(
+        className: "flex-row items-center gap-2 shrink",
+        onPress: preview.toggle,
+        onLongPress: isOwnProfile ? onEdit : none,
+        accessibilityRole: "button",
+        accessibilityLabel: "\(song.title) · \(song.artist)",
+      ) {
+        if song.artworkUrl != none && !song.artworkUrl.isEmpty {
+          Image(
+            source: { uri: song.artworkUrl },
+            style: { width: 32, height: 32, borderRadius: 6 },
+            contentFit: "cover",
+            transition: imageFade,
+          )
+        } else {
+          View(
+            className: "rounded-md bg-muted items-center justify-center",
+            style: { width: 32, height: 32 },
+          ) { RiMusic2Line(size: "sm", fill: colors.textSecondary) }
+        }
+        Text(className: "text-foreground text-[15px] shrink", numberOfLines: 1) {
+          Text(className: "font-semibold") { song.title }
+          RawText("  ·  ")
+          Text(className: "text-muted-foreground") { song.artist }
+        }
+      }
+      if isOwnProfile {
+        Pressable(
+          onPress: onEdit,
+          accessibilityRole: "button",
+          accessibilityLabel: String(localized: "profile.media.edit"),
+          hitSlop: tokens.hitSlop.md,
+          className: "p-1",
+        ) { RiEditLine(size: "sm", fill: colors.textSecondary) }
+      }
+    }
+  }
+}

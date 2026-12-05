@@ -1,7 +1,8 @@
-import { useLocalSearchParams, Slot } from '@/lib/navigation/router';
-import { NotFoundScreen } from '@/components/NotFoundScreen.bloom';
+import { Redirect, useLocalSearchParams, Slot } from '@/lib/navigation/router';
+import { NotFoundPage } from '@/components/NotFoundPage';
 import ProfileChromeFrame from '@/components/Profile/ProfileChromeFrame';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { useProfileAccount } from '@/components/Profile/hooks/useProfileAccount';
+import { movedProfileHref } from '@/components/Profile/profileRoute';
 
 /**
  * The `[username]` segment's navigator, and — on web — the profile chrome above
@@ -35,17 +36,26 @@ import { toElement } from '@oxy.so/bloom-language/core';
  * created a `[username]` entry with no nested state, and its child navigator
  * settled on `about`. That file carries the trace.
  */
+function ProfileMoveRedirect({ username }: { username: string }) {
+  const { handle, profileData } = useProfileAccount(username);
+  const target = movedProfileHref(username, handle, profileData?.movedTo);
+  return target ? <Redirect href={target} /> : null;
+}
+
 const UsernameLayout = () => {
   const { username } = useLocalSearchParams<{ username: string }>();
 
   if (typeof username !== 'string' || !username.startsWith('@')) {
-    return toElement(NotFoundScreen());
+    return <NotFoundPage />;
   }
 
   return (
-    <ProfileChromeFrame>
-      <Slot />
-    </ProfileChromeFrame>
+    <>
+      {username.slice(1).includes('@') ? <ProfileMoveRedirect username={username} /> : null}
+      <ProfileChromeFrame>
+        <Slot />
+      </ProfileChromeFrame>
+    </>
   );
 };
 

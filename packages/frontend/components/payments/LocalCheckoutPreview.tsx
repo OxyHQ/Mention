@@ -1,4 +1,4 @@
-import { LocalOrderPreview } from './LocalOrderPreview';
+import { LocalOrderPreview } from './LocalOrderPreview.bloom';
 import * as Clipboard from 'expo-clipboard';
 import {
   DEFAULT_MERCHANT_INSTALLMENT_PREFERENCES,
@@ -667,12 +667,8 @@ export function LocalCheckoutPreview({
               status: 'paid' as const,
             },
           ];
-    return (
-      <LocalOrderPreview
-        paidMinorUnits={request.dueTodayMinorUnits}
-        payments={payments}
-        onClose={close}
-      />
+    return toElement(
+      LocalOrderPreview({ paidMinorUnits: request.dueTodayMinorUnits, payments, onClose: close }),
     );
   }
   return (

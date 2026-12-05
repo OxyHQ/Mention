@@ -41,7 +41,9 @@ jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 
-jest.mock('../ExternalEmbedPoster', () => ({ ExternalEmbedPoster: () => null }));
+jest.mock('../ExternalEmbedPoster.bloom', () => ({ ExternalEmbedPoster: () => null }));
+// The language's core loads Reanimated's easing, which the stand-in above has not.
+jest.mock('@oxy.so/bloom-language/core', () => ({ toElement: (child: unknown) => child }));
 
 import { ExternalEmbedPlayer } from '../ExternalEmbedPlayer';
 

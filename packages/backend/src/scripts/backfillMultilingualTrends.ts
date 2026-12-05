@@ -19,6 +19,7 @@ import { logger } from '../utils/logger';
 import { rebaselineTrendTerms } from './rebaselineTrendTerms';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 
 const PAGE_SIZE = 100;
 const SCRIPT_NAME = 'backfillMultilingualTrends';
@@ -94,7 +95,7 @@ export async function backfillMultilingualTrends(
 }
 
 async function main(): Promise<void> {
-  const dryRun = process.argv.includes('--dry-run');
+  const dryRun = booleanArg('dry-run', scriptArg('dry-run'), false);
   try {
     assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
     await connectPostgres();
@@ -109,6 +110,7 @@ async function main(): Promise<void> {
 }
 
 if (require.main === module) {
+  parseScriptArgs(['dry-run']);
   main()
     .then(() => process.exit(0))
     .catch(() => process.exit(1));

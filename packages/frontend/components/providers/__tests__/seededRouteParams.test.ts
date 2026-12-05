@@ -87,7 +87,7 @@ describe('Expo Router nested default route params', () => {
 
   it.each([
     ['[username]', 'replies'],
-    ['(tabs)', 'notifications'],
+    ['(tabs)', 'activity'],
   ])('retains %s selection %s when its navigator unregisters', (routeName, selectedChild) => {
     const profile = layout(routeName, [leaf('index'), leaf(selectedChild)]);
     const rootNode = layout('', [profile]);

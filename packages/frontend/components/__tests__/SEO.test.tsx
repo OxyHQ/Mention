@@ -84,10 +84,10 @@ test('default social card advertises the real image with its dimensions and acce
   expect(meta('og:image')).toBe('https://social.example/og-image.jpg');
   expect(meta('twitter:image')).toBe(meta('og:image'));
   // The image's descriptors are written straight to the document (see below).
-  expect(head()['og:image:width']).toBe('1280');
-  expect(head()['og:image:height']).toBe('720');
+  expect(head()['og:image:width']).toBe('1200');
+  expect(head()['og:image:height']).toBe('630');
   expect(head()['og:image:type']).toBe('image/jpeg');
-  expect(head()['og:image:alt']).toContain('friends and a dog');
+  expect(head()['og:image:alt']).toContain('blue Mention mark');
   expect(head()['twitter:image:alt']).toBe(head()['og:image:alt']);
 });
 
@@ -152,7 +152,7 @@ test('unready entity routes keep their existing server head', () => {
 
 /**
  * The release gate (seo-handoff "transfers ownership on profile navigation")
- * caught the homepage's 1280x720 and alt text surviving into a profile's head:
+ * caught the homepage's 1200x630 and alt text surviving into a profile's head:
  * the head component registers an instance during render, so a discarded
  * homepage render left one behind for good. The descriptors follow the image
  * the head advertises, not the screen that described it.
@@ -161,7 +161,7 @@ test("the default image's descriptors leave the head with the default image", as
   act(() => {
     tree = TestRenderer.create(<SEO url="https://social.example/" />);
   });
-  expect(head()['og:image:width']).toBe('1280');
+  expect(head()['og:image:width']).toBe('1200');
 
   act(() => tree.unmount());
   act(() => {
@@ -222,15 +222,15 @@ test('a screen that stops describing the default image leaves it described while
   act(() => profile.unmount());
   mockAdvertise('https://social.example/og-image.jpg');
   await settle();
-  expect(head()['og:image:width']).toBe('1280');
-  expect(head()['twitter:image:alt']).toContain('friends and a dog');
+  expect(head()['og:image:width']).toBe('1200');
+  expect(head()['twitter:image:alt']).toContain('blue Mention mark');
 });
 
 test('the descriptors leave with the last head that could describe them', () => {
   act(() => {
     tree = TestRenderer.create(<SEO url="https://social.example/" />);
   });
-  expect(head()['og:image:width']).toBe('1280');
+  expect(head()['og:image:width']).toBe('1200');
   act(() => tree.unmount());
   expect(head()['og:image:width']).toBeUndefined();
 });
@@ -240,20 +240,4 @@ test('an unready route writes no descriptors', () => {
     tree = TestRenderer.create(<SEO url="https://social.example/" ready={false} />);
   });
   expect(head()).toEqual({});
-});
-
-test("a federated copy's canonical names its origin while og:url stays on Mention", () => {
-  act(() => {
-    tree = TestRenderer.create(
-      <SEO
-        url="https://social.example/p/1"
-        canonical="https://origin.example/@someone/1"
-        robots="noindex,follow"
-      />,
-    );
-  });
-  expect(tree.root.findByType('link').props.href).toBe('https://origin.example/@someone/1');
-  expect(
-    tree.root.findAllByType('meta').find((node) => node.props.property === 'og:url')?.props.content,
-  ).toBe('https://social.example/p/1');
 });

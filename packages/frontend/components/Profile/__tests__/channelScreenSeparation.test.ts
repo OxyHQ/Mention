@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { moduleSource } from '@/test-support/moduleSource';
 
@@ -24,6 +24,15 @@ const SOURCE_FILES = walk(join(FRONTEND, 'components')).concat(
   walk(join(FRONTEND, 'app')),
   walk(join(FRONTEND, 'hooks')),
 );
+
+/**
+ * A route's source: its `.bloom` once it is written in Bloom's language (the `.tsx` beside it is
+ * then only the shim Expo Router finds), else its `.tsx`.
+ */
+function routeSource(route: string): string {
+  const bloom = join(FRONTEND, `${route}.bloom`);
+  return readFileSync(existsSync(bloom) ? bloom : join(FRONTEND, `${route}.tsx`), 'utf8');
+}
 
 /** A module's source; one written in Bloom's language is read from its `.bloom` file. */
 function read(...segments: string[]): string {
@@ -74,10 +83,10 @@ describe('channel and person profiles are separate screens', () => {
     }
   });
 
-  it('keeps the poke on the person header, so the check above is not vacuous', () => {
+  it('keeps the poke on the person profile menu, so the check above is not vacuous', () => {
     // Without this, deleting the poke everywhere would satisfy the assertion
     // above while removing the feature.
-    expect(read('components', 'Profile', 'ProfileHeader.tsx')).toMatch(/usePoke/);
+    expect(read('components', 'Profile', 'PersonProfileMoreMenu.tsx')).toMatch(/usePoke/);
   });
 
   it('imports usePoke from exactly one component', () => {
@@ -87,7 +96,7 @@ describe('channel and person profiles are separate screens', () => {
       ),
     ).map((f) => f.slice(FRONTEND.length + 1));
 
-    expect(importers).toEqual([join('components', 'Profile', 'ProfileHeader.tsx')]);
+    expect(importers).toEqual([join('components', 'Profile', 'PersonProfileMoreMenu.tsx')]);
   });
 
   /**
@@ -134,8 +143,11 @@ describe('channel and person profiles are separate screens', () => {
    * which one they are on. Each takes an explicit href instead.
    */
   it('keeps the URL family out of the shared meta and stats rows', () => {
-    for (const row of ['ProfileMeta.tsx', 'ProfileStats.tsx']) {
-      const source = code(read('components', 'Profile', row));
+    for (const row of [
+      ['Sources', 'MentionProfile', 'ProfileMeta.bloom'],
+      ['components', 'Profile', 'ProfileStats.tsx'],
+    ]) {
+      const source = code(read(...row));
       expect(source).not.toMatch(/`\/@\$\{/);
       expect(source).not.toMatch(/`\/c\/\$\{/);
     }
@@ -152,16 +164,16 @@ describe('channel and person profiles are separate screens', () => {
 describe('a channel has its own about page', () => {
   it("routes the channel profile at its own about, not the person family's", () => {
     const source = code(read('components', 'ChannelScreen.tsx'));
-    // A JSX prop (`aboutHref={`…`}`), or a migrated view's field (`aboutHref: `…``) where the TS draws it.
-    expect(source).toMatch(/aboutHref(=\{|: )`\/c\/\$\{handle\}\/about`/);
-    expect(source).not.toMatch(/aboutHref(=\{|: )`\/@/);
+    expect(source).toMatch(/const aboutHref: Href = `\/c\/\$\{handle\}\/about`/);
+    expect(source).toContain('aboutHref={aboutHref}');
+    expect(source).toMatch(/ProfileMoreMenu\(\{[\s\S]*?aboutHref,/);
   });
 
   it('keeps the person profile on the person family, so the check is not vacuous', () => {
     // The person profile's summary is built in `usePersonProfileView`, which is
     // where both platforms read it from — the screen files compose it.
     const source = code(read('components', 'Profile', 'hooks', 'usePersonProfileView.tsx'));
-    expect(source).toMatch(/aboutHref(=\{|: )`\/@\$\{handle\}\/about`/);
+    expect(source).toMatch(/const aboutHref: Href = `\/@\$\{handle\}\/about`/);
   });
 
   it('serves both routes from ONE screen component', () => {
@@ -169,18 +181,19 @@ describe('a channel has its own about page', () => {
     // identity rules to drift, which is the whole reason the profile screens
     // share their primitives rather than their code being copied.
     for (const route of [
-      join('app', '(app)', '[username]', 'about.tsx'),
-      join('app', '(app)', 'c', '[username]', 'about.tsx'),
+      join('app', '(app)', '[username]', 'about'),
+      join('app', '(app)', 'c', '[username]', 'about'),
     ]) {
-      const source = readFileSync(join(FRONTEND, route), 'utf8');
-      expect(source).toMatch(/LazyAccountInfoScreen \} from '@\/components\/sharedRouteScreens'/);
+      expect(routeSource(route)).toMatch(
+        /LazyAccountInfoScreen \} from ['"]@\/components\/sharedRouteScreens['"]/,
+      );
     }
     // And each declares which family it is, rather than sniffing the pathname.
-    expect(
-      readFileSync(join(FRONTEND, 'app', '(app)', 'c', '[username]', 'about.tsx'), 'utf8'),
-    ).toMatch(/routedFamily="channel"/);
-    expect(readFileSync(join(FRONTEND, 'app', '(app)', '[username]', 'about.tsx'), 'utf8')).toMatch(
-      /routedFamily="person"/,
+    expect(routeSource(join('app', '(app)', 'c', '[username]', 'about'))).toMatch(
+      /routedFamily(?:="|: ")channel"/,
+    );
+    expect(routeSource(join('app', '(app)', '[username]', 'about'))).toMatch(
+      /routedFamily(?:="|: ")person"/,
     );
   });
 
@@ -215,12 +228,9 @@ describe('a channel’s operator rows', () => {
     // only thing standing between a typo here and that.
     expect(targets.length).toBeGreaterThanOrEqual(2); // vacuity floor: the regex still matches
     for (const segment of new Set(targets)) {
-      // A route migrated to Bloom is its `.bloom` file.
-      expect(
-        readdirSync(CHANNEL_ROUTE_DIR).filter(
-          (f) => f === `${segment}.tsx` || f === `${segment}.bloom`,
-        ),
-      ).toHaveLength(1);
+      // A route migrated to Bloom is its `.bloom` file, with the one-line `.tsx` shim Expo
+      // Router finds beside it; either way the route's `.tsx` exists.
+      expect(readdirSync(CHANNEL_ROUTE_DIR)).toContain(`${segment}.tsx`);
     }
   });
 

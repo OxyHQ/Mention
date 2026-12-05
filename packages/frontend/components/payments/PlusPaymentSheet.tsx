@@ -1,35 +1,37 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Linking, Platform } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import { Button } from '@oxy.so/bloom/button';
+import { Checkbox } from '@oxy.so/bloom/checkbox';
+import { Text } from '@oxy.so/bloom/typography';
 import { toast } from '@oxy.so/bloom/toast';
-import {
-  parseContract,
-  productPlanCheckoutRequestCheck,
-  subjectProductAccessQueryCheck,
-} from '@oxy.so/contracts/client';
+import { parseContract, subjectProductAccessQueryCheck } from '@oxy.so/contracts/client';
 import { authenticatedApiCall } from '@oxy.so/core';
 import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { useTranslation } from 'react-i18next';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as WebBrowser from 'expo-web-browser';
-import {
-  PeableSheetCheckout,
-  SheetPreparationError,
-  sheetSourceFromUrl,
-  type SheetPreparedCheckout,
-} from '@peable.to/sdk/checkout/ui';
+import type { SheetPreparedCheckout } from '@peable.to/sdk/checkout/ui';
+import { loadPeableCheckoutUi, PeableSheetCheckout } from './peableCheckoutUi';
+import { useCheckoutOutcomeRefresh } from '@/hooks/useCheckoutOutcomeRefresh';
 import { usePlusOffer } from '@/hooks/usePlusOffer';
-import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { loadPlusCheckoutRuntime } from '@/lib/payments/loadPlusCheckoutRuntime';
+import {
+  checkoutProviderFailureOf,
+  checkoutProviderMessageKey,
+} from '@/lib/payments/checkoutProviderError';
+import type { getPlusCheckoutReview } from '@/lib/payments/plusBilling';
+import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import {
   checkoutUrl,
   includesPlus,
+  plusPriceMajorUnits,
   type PlusCadence,
   type PlusOffer,
   type PlusOfferBinding,
 } from '@/lib/payments/plusCheckout';
-import { clearPlusCheckoutKey, getPlusCheckoutKey } from '@/lib/payments/plusCheckoutStorage';
+import { OXY_ANNEX_D_TERMS_URL, OXY_PAID_SERVICES_TERMS_URL } from '@/constants/mentionLegal';
+import { Link } from '@/lib/navigation/router';
 
-const OUTCOME_POLL_MS = 3000;
 type Outcome = 'pending' | 'fulfilled' | 'closed' | 'review' | null;
 
 /** Account/session changes discard the entire private controller and any late completion. */
@@ -67,9 +69,27 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
   const [operation, setOperation] = useState<{
     offer: PlusOffer;
     binding: PlusOfferBinding;
+    review: NonNullable<Awaited<ReturnType<typeof getPlusCheckoutReview>>>;
   } | null>(null);
   const offer = operation?.offer ?? currentOffer;
   const binding = operation?.binding ?? currentBinding;
+  const checkoutReview = useQuery({
+    queryKey: publicQueryKeys.mentionPlusCheckoutReview(),
+    queryFn: async () => (await loadPlusCheckoutRuntime()).getPlusCheckoutReview(),
+    enabled: purchaseAvailable && canUsePrivateApi,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+  const review = operation?.review ?? (checkoutReview.isError ? null : checkoutReview.data);
+  const [acceptedReview, setAcceptedReview] = useState<string | null>(null);
+  const reviewKey = JSON.stringify([
+    binding,
+    offer?.price,
+    review?.termsVersion,
+    review?.renewalDates[cadence],
+  ]);
+  const accepted = acceptedReview === reviewKey;
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [settled, setSettled] = useState(false);
   const scope = useRef({ active: false });
@@ -111,12 +131,16 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
     const attemptScope = scope.current;
     const isCurrent = () =>
       attemptScope.active && scope.current === attemptScope && !signal?.aborted;
-    if (!offer?.price || !binding || !user?.id || !canUsePrivateApi || !isCurrent())
+    const { SheetPreparationError, sheetSourceFromUrl } = await loadPeableCheckoutUi();
+    const price = offer?.price;
+    if (!offer || !price || !binding || !user?.id || !canUsePrivateApi || !isCurrent())
       throw new SheetPreparationError(t('plus.payment.signInRequired'), 'not_created');
+    if (!review || !accepted)
+      throw new SheetPreparationError(t('plus.payment.failed'), 'not_created');
     if (pending.current) throw new SheetPreparationError(t('plus.payment.pending'), 'unknown');
     pending.current = true;
     started.current = true;
-    setOperation({ offer, binding });
+    setOperation({ offer, binding, review });
     try {
       // Recheck bundle/standalone access on the explicit Continue, before opening any new order.
       if (prepare && !operationKey.current) {
@@ -137,20 +161,25 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
           return;
         }
       }
-      operationKey.current ??= await getPlusCheckoutKey(user.id, binding);
+      const runtime = await loadPlusCheckoutRuntime();
+      operationKey.current ??= await runtime.getPlusCheckoutKey(user.id, binding);
       if (!isCurrent()) return;
       const key = operationKey.current;
       const result = await authenticatedApiCall(oxyServices, activeSessionId, () => {
         if (!isCurrent()) throw new Error('Account changed');
-        return oxyServices.billing.startProductPlanCheckout(
-          parseContract(productPlanCheckoutRequestCheck, {
-            expectedSubjectAccountId: user.id,
-            productId: offer.productId,
-            offerId: offer.offerId,
-            offerVersion: offer.offerVersion,
-            idempotencyKey: key,
-          }),
-        );
+        return runtime.startPlusCheckout({
+          expectedSubjectAccountId: user.id,
+          offerId: offer.offerId,
+          offerVersion: offer.offerVersion,
+          idempotencyKey: key,
+          review: {
+            immediateStart: true,
+            termsVersion: review.termsVersion,
+            amountMinorUnits: price.amountMinorUnits,
+            currency: price.currency,
+            renewalDate: review.renewalDates[cadence],
+          },
+        });
       });
       if (!isCurrent()) return;
       if (result.state === 'pending') {
@@ -164,25 +193,21 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
         return {
           source,
           expected: {
-            amount: String(offer.price.amountMinorUnits),
-            currency: offer.price.currency,
+            amount: String(price.amountMinorUnits),
+            currency: price.currency,
           },
         };
       }
       if (result.state === 'closed' || result.state === 'fulfilled') {
         // Clear only this terminal key; a newer operation from another tab must survive.
-        await clearPlusCheckoutKey(user.id, binding, key).catch(() => undefined);
+        await runtime.clearPlusCheckoutKey(user.id, binding, key).catch(() => undefined);
         if (!isCurrent()) return;
       }
       if (result.state === 'fulfilled') {
         setOutcome('fulfilled');
         await queryClient
           .invalidateQueries({
-            queryKey: viewerQueryKeys.mentionPersonalization(
-              user.id,
-              activeSessionId,
-              canUsePrivateApi,
-            ),
+            queryKey: viewerQueryKeys.mentionPlusFeatures(user.id, activeSessionId),
           })
           .catch(() => undefined);
         if (isCurrent())
@@ -228,26 +253,47 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
           return;
         }
       }
+      // A provider refusal is never shown as the provider said it: the payer gets
+      // Mention's own copy, and Continue retries the same durable checkout.
+      const providerFailure = checkoutProviderFailureOf(error);
       throw new SheetPreparationError(
-        t(reviewRequired ? 'plus.payment.review' : 'plus.payment.failed'),
+        t(
+          providerFailure
+            ? checkoutProviderMessageKey(providerFailure)
+            : reviewRequired
+              ? 'plus.payment.review'
+              : 'plus.payment.failed',
+        ),
         'unknown',
       );
     } finally {
       if (scope.current === attemptScope) pending.current = false;
     }
   }
-  // The sheet finishing never grants Plus: poll Oxy's authoritative operation until it settles.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: purchase reads the current account scope and frozen offer.
-  useEffect(() => {
-    if (!settled || outcome !== 'pending') return;
-    const timer = setInterval(() => {
-      void purchase(false).catch(() => undefined);
-    }, OUTCOME_POLL_MS);
-    return () => clearInterval(timer);
-  }, [settled, outcome]);
+  // The sheet finishing never grants Plus: Oxy's authoritative operation is read once when the
+  // sheet settles, again on each `product_access_changed` signal and each return to the app, and
+  // never on a timer. A terminal outcome stops every further read.
+  useCheckoutOutcomeRefresh(
+    settled && outcome !== 'fulfilled' && outcome !== 'closed' && outcome !== 'review',
+    () => purchase(false),
+  );
 
   if (!offer?.price || !binding) return null;
   const price = offer.price;
+  const firstRenewal =
+    review &&
+    new Intl.DateTimeFormat(i18n.language, {
+      dateStyle: 'long',
+      timeZone: 'UTC',
+    }).format(new Date(review.renewalDates[cadence]));
+  const checkoutTotal = new Intl.NumberFormat(i18n.language, {
+    style: 'currency',
+    currency: price.currency,
+  }).format(plusPriceMajorUnits(price));
+  const termsLabel = t('plus.payment.termsLink');
+  const [beforeTerms, afterTerms] = t('plus.payment.immediateStart', { terms: '<terms>' }).split(
+    '<terms>',
+  );
   return (
     <PeableSheetCheckout
       preparation={{
@@ -279,23 +325,71 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
               },
             }
           : {}),
-        ...(!canUsePrivateApi
-          ? {
-              renderAdditionalDetails: () => (
-                <Button
-                  onPress={() => {
-                    void signIn();
-                  }}
+        renderAdditionalDetails: ({ disabled }) => (
+          <View className="gap-3">
+            {canUsePrivateApi && (
+              <>
+                <Text>
+                  {t(
+                    price.interval === 'month'
+                      ? 'plus.payment.monthlyPrice'
+                      : 'plus.payment.yearlyPrice',
+                    { price: checkoutTotal },
+                  )}
+                </Text>
+                {firstRenewal ? (
+                  <Text>{t('plus.settings.firstRenewal', { date: firstRenewal })}</Text>
+                ) : (
+                  <Text>
+                    {t(checkoutReview.isError ? 'plus.payment.notReady' : 'common.loading')}
+                  </Text>
+                )}
+              </>
+            )}
+            <View className="flex-row items-start gap-2">
+              <Checkbox
+                accessibilityLabel={t('plus.payment.immediateStart', { terms: termsLabel })}
+                checked={accepted}
+                disabled={disabled || operation !== null || !canUsePrivateApi || !review}
+                onCheckedChange={(checked) => setAcceptedReview(checked ? reviewKey : null)}
+              />
+              <Text className="flex-1">
+                {beforeTerms}
+                <Link
+                  href={OXY_PAID_SERVICES_TERMS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary underline"
                 >
-                  {t('plus.payment.signIn')}
-                </Button>
-              ),
-            }
-          : {}),
-        canContinue: canUsePrivateApi && (operation !== null || (purchaseAvailable && !hasAccess)),
+                  {termsLabel}
+                </Link>
+                {afterTerms}
+              </Text>
+            </View>
+            <Link
+              href={OXY_ANNEX_D_TERMS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-primary underline"
+            >
+              {t('plus.payment.annexD')}
+            </Link>
+            {!canUsePrivateApi && (
+              <Button onPress={() => void signIn()}>{t('plus.payment.signIn')}</Button>
+            )}
+          </View>
+        ),
+        canContinue:
+          canUsePrivateApi &&
+          !!review &&
+          accepted &&
+          (operation !== null || (purchaseAvailable && !hasAccess)),
         createSession: async (_details, { signal }) => {
           const result = await purchase(true, signal);
-          if (!result) throw new SheetPreparationError(t('plus.payment.pending'), 'unknown');
+          if (!result) {
+            const { SheetPreparationError } = await loadPeableCheckoutUi();
+            throw new SheetPreparationError(t('plus.payment.pending'), 'unknown');
+          }
           return result;
         },
       }}
@@ -328,10 +422,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
           ownsBrowser.current = false;
         }
       }}
-      onSettled={() => {
-        setSettled(true);
-        void purchase(false).catch(() => undefined);
-      }}
+      onSettled={() => setSettled(true)}
       outcome={outcome === 'fulfilled' ? 'succeeded' : outcome === 'closed' ? 'failed' : null}
       onUnavailable={() => {
         toast(t('plus.payment.failed'), { type: 'error' });

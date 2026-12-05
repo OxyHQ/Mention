@@ -13,7 +13,7 @@ import { Text as BloomText } from '@oxy.so/bloom/typography';
 
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { RoomsListSkeleton } from '@/components/rooms/RoomsListSkeleton.bloom';
-import RoomCard from '@/components/RoomCard';
+import { RoomCard } from '@/components/RoomCard.bloom';
 import { SEO } from '@/components/SEO';
 
 import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
@@ -160,9 +160,9 @@ const LiveRoomsScreen = () => {
             title={t('agora.liveNow')}
             subtitle="Join the conversation"
           />
-          {liveRooms.map((room) => (
-            <RoomCard key={room._id} room={room} onPress={() => joinLiveRoom(room._id)} />
-          ))}
+          {liveRooms.map((room) =>
+            toElement(RoomCard({ room, onPress: () => joinLiveRoom(room._id) }), room._id),
+          )}
         </View>
       )}
 
@@ -177,13 +177,12 @@ const LiveRoomsScreen = () => {
             title={t('agora.upcoming')}
             subtitle="Scheduled rooms"
           />
-          {scheduledRooms.map((room) => (
-            <RoomCard
-              key={room._id}
-              room={room}
-              onPress={() => router.push(`/live-rooms/${room._id}`)}
-            />
-          ))}
+          {scheduledRooms.map((room) =>
+            toElement(
+              RoomCard({ room, onPress: () => router.push(`/live-rooms/${room._id}`) }),
+              room._id,
+            ),
+          )}
         </View>
       )}
     </>

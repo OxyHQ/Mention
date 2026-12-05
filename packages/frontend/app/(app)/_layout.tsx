@@ -1,10 +1,14 @@
 import { PostReplyNavigationContext } from '@/components/Post/PostReplyNavigationContext';
 import { DeckHomeEntry } from '@/components/deck/DeckHomeEntry';
 import { useDeckSync } from '@/components/deck/useDeckSync';
-import { DeckAddPanel } from '@/components/deck/DeckAddPanel.bloom';
+import {
+  DeckAddPanel,
+  DeckColumn,
+  DeckColumnHeaderActions,
+} from '@/components/deck/lazyDeckPanels';
 import { useDeckSettings, deckRouteForSource } from '@/components/deck/deckSettings';
 import { isDefaultLeadingDeckPanel } from '@/components/deck/deckEntry';
-import { useLayoutEffect } from 'react';
+import { Suspense, useLayoutEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { ExperimentalStack, Slot, usePathname } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -18,27 +22,24 @@ import {
 } from '@oxy.so/bloom/app-shell';
 import { RiQuillPenLine } from '@oxy.so/bloom/icons/RiQuillPenLine';
 import { useTabPager } from '@oxy.so/bloom/tab-pager';
-import { DeckColumn, DeckColumnHeaderActions } from '@/components/deck/DeckColumn';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
+import { canUseDeckColor } from '@/lib/colorEntitlement';
 import { registerPanelSurface } from '@/components/shell/panelSurface';
 import { bottomBarContent } from '@/components/shell/bottomBarRoutes';
 
 import { stackSceneLayout } from '@oxy.so/bloom/panel-routing/expo-router';
-import KeyboardShortcutsModal from '@/components/KeyboardShortcutsModal';
-import RegisterPush from '@/components/RegisterPushToken';
-import { PushNotificationOpener } from '@/components/PushNotificationOpener';
-import { AppIconBadge } from '@/components/AppIconBadge';
-import { RealtimePostsBridge } from '@/components/RealtimePostsBridge';
+import { KeyboardShortcutsModal } from '@/components/KeyboardShortcutsModal.bloom';
+import { NativeNotificationEffects } from '@/components/NativeNotificationEffects';
+import { RealtimePostsBridge } from '@/components/RealtimePostsBridge.bloom';
 import { RealtimeNotificationsBridge } from '@/components/RealtimeNotificationsBridge';
-import { PublicRealtimeBridge } from '@/components/PublicRealtimeBridge';
 import { RightBar } from '@/components/RightBar';
-import { VideoSuggestions } from '@/components/videos/VideoSuggestions';
-import { WatchVideoRail } from '@/components/videos/WatchVideoDetails';
+import { VideoSuggestions, WatchVideoRail } from '@/components/videos/lazyVideoContext';
 import { WatchBrowseRail, WatchPlaybackProvider } from '@/components/videos/WatchPlayerSurface';
 import { useMentionSidebar } from '@/components/navigation/useMentionSidebar';
 import { SignInBanner } from '@/components/SignInBanner';
 import { WelcomeRedirectGate } from '@/components/WelcomeRedirectGate';
 import { BootMilestone } from '@/components/BootMilestone';
+import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
 import { usePostEngagementPanels } from '@/components/Post/postEngagementPanels';
 import { postEngagementGroup } from '@/components/Post/postEngagementGroup';
@@ -50,11 +51,19 @@ const IS_WEB = Platform.OS === 'web';
 
 function KeyboardShortcutsHost() {
   const { showHelpModal, setShowHelpModal } = useKeyboardShortcuts();
-  return <KeyboardShortcutsModal visible={showHelpModal} onClose={() => setShowHelpModal(false)} />;
+  return toElement(
+    KeyboardShortcutsModal({ visible: showHelpModal, onClose: () => setShowHelpModal(false) }),
+  );
 }
 
 export default function AppLayout() {
   const { t } = useTranslation();
+  const panelErrorBoundary = {
+    onError: reportBoundaryError,
+    emptyState: {
+      illustration: toElement(EmptyStateArt({ name: 'unavailable', compact: true })),
+    },
+  };
   useDeckSync();
   const { selectTab } = useTabPager();
   const composeAction = {
@@ -218,11 +227,8 @@ export default function AppLayout() {
       {/* Connection loss shows as a Bloom toast — see @oxy.so/bloom/connection-status.
           It replaced an app-local banner that pushed the whole screen down. */}
       <ConnectionStatusToasts />
-      <RealtimePostsBridge />
+      {toElement(RealtimePostsBridge())}
       <RealtimeNotificationsBridge />
-      {/* Ungated on purpose: the public socket is what makes trending realtime
-          for signed-out visitors, who cannot connect to the two above at all. */}
-      <PublicRealtimeBridge />
       <PostReplyNavigationContext.Provider value={ownsMainReplyNavigation}>
         <AppShell
           testID="mention-shell"
@@ -256,7 +262,7 @@ export default function AppLayout() {
                 }
               : undefined,
             revealPanel: deckOpen ? deckRevealPanel : undefined,
-            trailingAction: deckOpen ? toElement(DeckAddPanel()) : undefined,
+            trailingAction: deckOpen ? <DeckAddPanel /> : undefined,
             widths: Object.fromEntries(
               Object.entries(deckPanels).map(([id, panel]) => [id, panel.width]),
             ),
@@ -276,7 +282,7 @@ export default function AppLayout() {
                   visible: true,
                   // A screen that throws fails inside its panel, never the whole app;
                   // navigating to another route recovers it.
-                  errorBoundary: { resetKey: pathname, onError: reportBoundaryError },
+                  errorBoundary: { ...panelErrorBoundary, resetKey: pathname },
                   // The Expo child navigator keeps the same host across every layout mode,
                   // including the Deck entry link that opens the home route.
                   keepMounted: true,
@@ -304,22 +310,23 @@ export default function AppLayout() {
                 role: 'context',
                 visible: !deckOpen && !videoEngagementOpen,
                 keepMounted: onVideosRoute,
-                errorBoundary: { onError: reportBoundaryError },
+                errorBoundary: panelErrorBoundary,
                 sticky: true,
                 width: 350,
                 hideBelow: 990,
                 appearance: 'plain',
                 chrome: 'none',
                 scroll: 'content',
-                content: onWatchRoute ? (
-                  <WatchVideoRail />
-                ) : onVideosRoute ? (
-                  <VideoSuggestions />
-                ) : (
-                  <WatchBrowseRail>
-                    <RightBar />
-                  </WatchBrowseRail>
-                ),
+                content:
+                  onWatchRoute || onVideosRoute ? (
+                    <Suspense fallback={null}>
+                      {onWatchRoute ? <WatchVideoRail /> : <VideoSuggestions />}
+                    </Suspense>
+                  ) : (
+                    <WatchBrowseRail>
+                      <RightBar />
+                    </WatchBrowseRail>
+                  ),
               },
               ...deckOrder
                 .filter((id) => deckPanels[id])
@@ -330,10 +337,13 @@ export default function AppLayout() {
                       id,
                       role: 'main',
                       visible: deckOpen && !(hasDefaultLeadingPanel && id === firstDeckId),
-                      errorBoundary: { onError: reportBoundaryError },
+                      errorBoundary: panelErrorBoundary,
                       width: panel.width,
                       appearance: panel.appearance,
-                      colorPreset: panel.colorPreset,
+                      colorPreset:
+                        panel.colorPreset && canUseDeckColor(panel.colorPreset)
+                          ? panel.colorPreset
+                          : undefined,
                       minWidth: 300,
                       maxWidth: 620,
                       resizable: panel.resizable,
@@ -389,9 +399,7 @@ export default function AppLayout() {
           }}
         />
       </PostReplyNavigationContext.Provider>
-      <RegisterPush />
-      <PushNotificationOpener />
-      <AppIconBadge />
+      <NativeNotificationEffects />
       <BootMilestone name="route-mounted" />
       <WelcomeRedirectGate />
       {Platform.OS === 'web' && <KeyboardShortcutsHost />}

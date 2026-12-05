@@ -12,17 +12,17 @@
  * nightly scheduler counts it as that night's run.
  *
  * SAFETY:
- *  1. `MODE` defaults to `dry_run`: Oxy reports what each entity type WOULD
+ *  1. `--mode` defaults to `dry_run`: Oxy reports what each entity type WOULD
  *     add and remove and commits nothing.
- *  2. `MODE=apply` is refused until the operator names the script back
+ *  2. `--mode=apply` is refused until the operator names the script back
  *     (`assertAdminMutationAllowed`).
  *  3. Oxy holds one session per entity type, so a run racing the nightly one
  *     fails that entity type (409) instead of interleaving with it.
  *  4. Any entity type that did not complete fails the run (non-zero exit).
  *
  *   bun packages/backend/dist/src/scripts/reconcileOxyFileReferences.js
- *   MODE=apply CONFIRM_ADMIN_MUTATION=reconcileOxyFileReferences \
- *     bun packages/backend/dist/src/scripts/reconcileOxyFileReferences.js
+ *   bun packages/backend/dist/src/scripts/reconcileOxyFileReferences.js --mode=apply \
+ *     --confirm=reconcileOxyFileReferences
  */
 
 import { connectPostgres } from '../db/postgres';
@@ -33,18 +33,20 @@ import {
 import { logger } from '../utils/logger';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'reconcileOxyFileReferences';
 
-/** `MODE`, read positively: anything but the two names stops the run. */
+/** `--mode`, read positively: anything but the two names stops the run. */
 export function parseReconcileMode(value: string | undefined): ReconcileMode {
   const mode = (value ?? 'dry_run').trim();
   if (mode === 'dry_run' || mode === 'apply') return mode;
-  throw new Error(`[${SCRIPT_NAME}] MODE must be dry_run or apply (got '${mode}')`);
+  throw new Error(`[${SCRIPT_NAME}] --mode must be dry_run or apply (got '${mode}')`);
 }
 
 async function main(): Promise<void> {
-  const mode = parseReconcileMode(process.env.MODE);
+  const args = parseScriptArgs(['mode']);
+  const mode = parseReconcileMode(args.mode);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun: mode === 'dry_run' });
   await connectPostgres();
   logger.info(`[${SCRIPT_NAME}] starting`, { mode });

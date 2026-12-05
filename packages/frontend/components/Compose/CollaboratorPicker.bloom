@@ -1,0 +1,194 @@
+import { AccountPickerSearchFeedback } from "@/components/common/AccountPickerSearchFeedback"
+import { AccountAvatar } from "@/components/ui/AccountAvatar"
+import { useAccountPickerSearch } from "@/hooks/useAccountPickerSearch"
+import { displayNameOrHandle } from "@/utils/displayName"
+import { MAX_POST_COLLABORATORS, MEDIA_VARIANT_AVATAR } from "@mention/shared-types/post"
+import { type AccountKind, type AvatarCharacter } from "@oxy.so/contracts"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { TextInput, FlatList } from "react-native"
+
+public struct CollaboratorUser {
+  let id: String
+  let username: String
+  var displayName: String? = none
+  var avatar: String? = none
+  var kind: AccountKind? = none
+  var character: AvatarCharacter? = none
+  @jsNull var color: String? = none
+}
+
+public struct CollaboratorPicker: View {
+  let selected: [CollaboratorUser]
+  let onChange: ([CollaboratorUser]) -> Unit
+  /// Whether the search field is open. Owned by the composer, because the control
+  /// that opens it is the people icon in the attachment row — the same row every
+  /// other attachment is added from — not a link inside this component.
+  let expanded: Bool
+  let onExpandedChange: (Bool) -> Unit
+  var disabled: Bool? = none
+  let { user } = useAuth()
+  let { search: query, setSearch: setQuery, results, loading, failed, retry } = useAccountPickerSearch(
+    10,
+  )
+  let matches = results
+    .flatMap { profile: { id: String?, _id: String?, username: String?, handle: String?, name: { displayName: String? }?, avatar: String?, kind: AccountKind?, character: AvatarCharacter?, color: String? } in
+      let username = profile.username || profile.handle ?? ""
+      let id = profile.id || profile._id ?? ""
+      if username.isEmpty || id.isEmpty { return [] }
+      return [
+        {
+          id: id,
+          username: username,
+          displayName: profile.name?.displayName,
+          avatar: ((profile.avatar != none && !profile.avatar.isEmpty) ? profile.avatar : none),
+          kind: profile.kind,
+          character: profile.character,
+          color: profile.color,
+        },
+      ]
+    }
+    .filter { account in account.id != user?.id }
+
+  let selectedIds = Set(selected.map { s in s.id })
+
+  func closeSearch() {
+    onExpandedChange(false)
+    setQuery("")
+  }
+
+  func addUser(_ collaborator: CollaboratorUser) {
+    if selectedIds.contains(collaborator.id) { return }
+    if selected.count >= MAX_POST_COLLABORATORS { return }
+    onChange([..selected, collaborator])
+    setQuery("")
+
+    // The last slot just filled: the search field it would render into is gone,
+    // so leaving `expanded` true would strand the composer in a state the icon
+    // has to be pressed twice to leave.
+    if selected.count + 1 >= MAX_POST_COLLABORATORS { onExpandedChange(false) }
+  }
+
+  func removeUser(_ id: String) { onChange(selected.filter { s in s.id != id }) }
+
+  var body: some View {
+    if disabled != true {
+      // Nothing chosen and nothing open: the people icon in the attachment row is
+      // the entry point, so this block has nothing to say yet and takes no space.
+      if !(!expanded && selected.count == 0) {
+        VStack {
+          if selected.count > 0 {
+            HStack {
+              for collab in selected {
+                HStack {
+                  AccountAvatar(
+                    account: collab,
+                    source: collab.avatar,
+                    size: 24,
+                    variant: MEDIA_VARIANT_AVATAR,
+                  )
+                  RawText(displayNameOrHandle(collab.displayName, "@\(collab.username)"))
+                  .foregroundStyle(.foreground)
+                  .font("14")
+                  .leading("20px")
+                  .lineLimit(1)
+                  VStack { Icon(.closeCircle).size("18").foregroundStyle(.muted) }
+                  .onPress { removeUser(collab.id) }
+                  .hitSlop(.md)
+                  .pressFade()
+                }
+                .padding(.left, .xs)
+                .padding(.right, .sm)
+                .padding(.vertical, .xs)
+                .background(.surface)
+                .border(.border, .thin)
+                .corner(.infinite)
+                .align(.center)
+                .spacing(.xs)
+                .id(collab.id)
+              }
+            }
+            .wrap()
+            .spacing(.sm)
+            .margin(.bottom, .sm)
+          }
+          if expanded && selected.count < MAX_POST_COLLABORATORS {
+            VStack {
+              HStack {
+                Icon(.search).size("18").foregroundStyle(.muted)
+                TextInput(
+                  className: "flex-1 text-foreground text-[15px]",
+                  placeholder: String(
+                    localized: "collab.searchPlaceholder",
+                    defaultValue: "Search people to collaborate with",
+                  ),
+                  placeholderTextColor: "#888",
+                  value: query,
+                  onChangeText: setQuery,
+                  autoFocus: true,
+                )
+                VStack { Icon(.close).size(.md).foregroundStyle(.muted) }
+                .role(.button)
+                .label(
+                  String(
+                    localized: "collab.closeSearch",
+                    defaultValue: "Close collaborator search",
+                  ),
+                )
+                .onPress(closeSearch)
+                .pressFade()
+              }
+              .padding(.horizontal, .md)
+              .padding(.vertical, .sm)
+              .align(.center)
+              .spacing(.sm)
+              FlatList(
+                data: matches.filter { account in !selectedIds.contains(account.id) },
+                keyExtractor: { item in item.id },
+                keyboardShouldPersistTaps: "handled",
+                style: { maxHeight: 200 },
+                ListEmptyComponent: AccountPickerSearchFeedback(
+                  search: query,
+                  loading: loading,
+                  failed: failed,
+                  retry: retry,
+                  emptyTitle: String(localized: "collab.noResults", defaultValue: "No users found"),
+                ),
+                renderItem: { arg in
+                  let { item } = arg
+                  (HStack {
+                    AccountAvatar(
+                      account: item,
+                      source: item.avatar,
+                      size: 32,
+                      variant: MEDIA_VARIANT_AVATAR,
+                    )
+                    VStack {
+                      RawText(displayNameOrHandle(item.displayName, item.username))
+                      .foregroundStyle(.foreground)
+                      .font(.md)
+                      .weight(.medium)
+                      RawText("@", item.username).foregroundStyle(.muted).font("14").leading("20px")
+                    }
+                    .flex("1")
+                  }
+                    .padding(.horizontal, .md)
+                    .padding(.vertical, .sm)
+                    .align(.center)
+                    .spacing(.md)
+                    .onPress { addUser(item) }
+                    .pressFade())
+                },
+              )
+            }
+            .background(.card)
+            .border(.border, .thin)
+            .corner(.md)
+            .clipped()
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .sm)
+      }
+    }
+  }
+}

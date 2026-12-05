@@ -1,0 +1,181 @@
+import { ProfileCard, type ProfileCardData } from "@/components/ProfileCard"
+import { BaseWidget } from "@/components/widgets/BaseWidget.bloom"
+import { useRouter } from "@/lib/navigation/router"
+import { publicQueryKeys } from "@/lib/viewerQueryKeys"
+import { trendingService } from "@/services/trendingService"
+import { formatCompactNumber } from "@/utils/formatNumber"
+import { type PostUser, type TrendRelatedDTO, type TrendTopicResponse } from "@mention/shared-types"
+import { Sparkline } from "@oxy.so/bloom/chart-cards/sparkline"
+import { useColorTokens, useTheme } from "@oxy.so/bloom/theme"
+import { Text } from "@oxy.so/bloom/typography"
+import { useQuery } from "@tanstack/react-query"
+import { TouchableOpacity, View } from "react-native"
+
+private func toProfileCard(_ user: PostUser) -> ProfileCardData {
+  {
+    id: user.id,
+    username: user.username,
+    name: user.name,
+    avatar: user.avatar,
+    trustScore: user.trustScore,
+    isFederated: user.isFederated,
+    kind: user.kind,
+    character: user.character,
+    color: user.color,
+  }
+}
+
+/// The people posting most about the topic. Only public, open-audience accounts.
+private struct TopicPeopleWidget: View {
+  let authors: [PostUser]
+
+  var body: some View {
+    if authors.count != 0 {
+      BaseWidget(
+        children: View(className: "gap-2") {
+          for user in authors {
+            ProfileCard(profile: toProfileCard(user), size: "sm", showDivider: false).id(user.id)
+          }
+        },
+        title: String(localized: "trend.topic.people", defaultValue: "Personas relevantes"),
+        divider: true,
+      )
+    }
+  }
+}
+
+/// How the topic is moving: its curve over the window, and three honest counts.
+private struct TopicMovementWidget: View {
+  let topic: TrendTopicResponse
+  let theme = useTheme()
+  let series = topic.series ?? []
+  let momentumPercent = round((topic.momentum ?? 0) * 100)
+
+  var body: some View {
+    BaseWidget(
+      children: View(className: "gap-3") {
+        if series.count > 1 {
+          Sparkline(
+            data: series,
+            width: 240,
+            height: 48,
+            shape: "sharp",
+            color: theme.colors.primary,
+          )
+        }
+        View(className: "flex-row justify-between") {
+          Stat(
+            value: formatCompactNumber(topic.volume ?? 0),
+            label: String(localized: "trend.topic.statPosts", defaultValue: "publicaciones"),
+          )
+          Stat(
+            value: formatCompactNumber(topic.authorCount ?? 0),
+            label: String(localized: "trend.topic.statPeople", defaultValue: "personas"),
+          )
+          Stat(
+            value: "\(momentumPercent)%",
+            label: String(localized: "trend.topic.statMomentum", defaultValue: "ritmo"),
+          )
+        }
+      },
+      title: String(localized: "trend.topic.movement", defaultValue: "Cómo se mueve"),
+      divider: true,
+    )
+  }
+}
+
+private struct Stat: View {
+  let value: String
+  let label: String
+  let tokens = useColorTokens()
+
+  var body: some View {
+    View(className: "items-start") {
+      Text(style: { fontSize: 18, fontWeight: "700" }) { value }
+      Text(style: { fontSize: 12, lineHeight: 16, color: tokens.mutedForeground }) { label }
+    }
+  }
+}
+
+/// Trends that co-occur with this one in the batch's graph.
+private struct TopicRelatedWidget: View {
+  let related: [TrendRelatedDTO]
+  let tokens = useColorTokens()
+  let router = useRouter()
+
+  var body: some View {
+    if related.count != 0 {
+      BaseWidget(
+        children: View(className: "gap-2") {
+          for item in related {
+            TouchableOpacity(
+              accessibilityRole: "link",
+              onPress: { router.push("/t/\(percentEncoded(item.term))") },
+            ) {
+              Text(style: { fontSize: 15, fontWeight: "700" }, numberOfLines: 1) {
+                item.displayName ?? item.term
+              }
+              Text(style: { fontSize: 12, lineHeight: 16, color: tokens.mutedForeground }) {
+                String(
+                  localized: "trend.topic.relatedPosts",
+                  count: item.volume,
+                  defaultValue: "{count} publicaciones",
+                )
+              }
+            }
+            .id(item.term)
+          }
+        },
+        title: String(localized: "trend.topic.related", defaultValue: "Relacionados"),
+        divider: true,
+      )
+    }
+  }
+}
+
+/// The topic's widgets, stacked. Renders nothing for a term that is not in the
+/// current batch, and each widget renders nothing when it has nothing to say.
+private struct TopicWidgetStack: View {
+  let term: String
+  // The topic's live numbers, shared by every widget below.
+  let dataQuery = useQuery(
+    {
+      queryKey: publicQueryKeys.trendTopic(term),
+      queryFn: { try await trendingService.getTrendTopic(term) },
+      enabled: term.utf16.count > 0,
+      staleTime: 60_000,
+    },
+  )
+  let data = dataQuery.data
+  let topic = data
+  let hasLiveTopic = !!topic?.updatedAt
+
+  let authors = topic?.topAuthors ?? []
+  let related = topic?.related ?? []
+
+  var body: some View {
+    if !(topic == none || !hasLiveTopic) {
+      Group {
+        TopicPeopleWidget(authors: authors)
+        TopicMovementWidget(topic: topic)
+        TopicRelatedWidget(related: related)
+      }
+    }
+  }
+}
+
+/// Right rail, above the shared widgets, on web.
+public struct TopicRailWidgets: View {
+  let term: String
+  var body: some View {
+    TopicWidgetStack(term: term)
+  }
+}
+
+/// Stacked under the header, on native where there is no rail.
+public struct TopicInlineWidgets: View {
+  let term: String
+  var body: some View {
+    View(className: "px-4 pb-2") { TopicWidgetStack(term: term) }
+  }
+}

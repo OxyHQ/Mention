@@ -1,4 +1,30 @@
-import { publicQueryKeys, viewerQueryKeys, viewerStorageKey } from '@/lib/viewerQueryKeys';
+import {
+  membershipKeys,
+  publicQueryKeys,
+  viewerQueryKeys,
+  viewerStorageKey,
+} from '@/lib/viewerQueryKeys';
+
+it('scopes Boost withdrawals to the payer and session', () => {
+  const key = viewerQueryKeys.boostWithdrawals('viewer-a', 'session-a');
+  expect(key).toEqual(['viewer', 'viewer-a', 'boost-withdrawals', 'session-a']);
+  expect(key).not.toEqual(viewerQueryKeys.boostWithdrawals('viewer-b', 'session-a'));
+  expect(key).not.toEqual(viewerQueryKeys.boostWithdrawals('viewer-a', 'session-b'));
+});
+
+it('shares public Plus checkout review and scopes withdrawals to the subscription and session', () => {
+  expect(publicQueryKeys.mentionPlusCheckoutReview()).toEqual([
+    ...publicQueryKeys.all(),
+    'mention-plus-checkout-review',
+  ]);
+  const withdrawals = viewerQueryKeys.mentionPlusWithdrawals('viewer-a', 'session-a');
+  expect(withdrawals).toEqual([
+    ...viewerQueryKeys.mentionPlusSubscriptions('viewer-a', 'session-a'),
+    'withdrawals',
+  ]);
+  expect(withdrawals).not.toEqual(viewerQueryKeys.mentionPlusWithdrawals('viewer-b', 'session-a'));
+  expect(withdrawals).not.toEqual(viewerQueryKeys.mentionPlusWithdrawals('viewer-a', 'session-b'));
+});
 
 describe('viewer-scoped private cache', () => {
   function everyPrivateKey(viewerId: string) {
@@ -8,6 +34,8 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.mentionPlusOffer(viewerId, undefined, undefined, undefined, undefined),
       viewerQueryKeys.mentionPlusAccess(viewerId, 'session-a', 'mention-product', 'plus'),
       viewerQueryKeys.mentionPlusAccess(viewerId, undefined, undefined, undefined),
+      viewerQueryKeys.mentionPlusFeatures(viewerId, 'session-a'),
+      viewerQueryKeys.mentionPlusFeatures(viewerId, null),
       viewerQueryKeys.commerceStorefront(viewerId, 'account-a'),
       viewerQueryKeys.commerceStorefront(viewerId),
       viewerQueryKeys.commerceCatalog(viewerId, 'account-a', 'store-a', 'products'),
@@ -32,8 +60,6 @@ describe('viewer-scoped private cache', () => {
       viewerQueryKeys.savedPostsRoot(viewerId),
       viewerQueryKeys.savedPosts(viewerId, 'query', 'work'),
       viewerQueryKeys.bookmarkFolders(viewerId),
-      viewerQueryKeys.mentionPersonalization(viewerId, 'session-1', true),
-      viewerQueryKeys.mentionPersonalization(viewerId, undefined, false),
       viewerQueryKeys.listsRoot(viewerId),
       viewerQueryKeys.ownedLists(viewerId),
       viewerQueryKeys.followedLists(viewerId),
@@ -431,28 +457,6 @@ describe('viewer-scoped private cache', () => {
   });
 });
 
-describe('Mention personalization key', () => {
-  it('separates sessions and private-API availability, and keys a missing session as null', () => {
-    expect(viewerQueryKeys.mentionPersonalization('a', 'session-a', true)).toEqual([
-      'viewer',
-      'a',
-      'mention-personalization',
-      'session-a',
-      true,
-    ]);
-    expect(viewerQueryKeys.mentionPersonalization('a', undefined, false)).toEqual([
-      'viewer',
-      'a',
-      'mention-personalization',
-      null,
-      false,
-    ]);
-    expect(viewerQueryKeys.mentionPersonalization('a', 'session-b', true)).not.toEqual(
-      viewerQueryKeys.mentionPersonalization('a', 'session-a', true),
-    );
-  });
-});
-
 it('isolates public checkout configuration by viewer, session and reviewed offer scope', () => {
   expect(viewerQueryKeys.checkoutConfiguration(undefined, undefined, 'month')).toEqual([
     ...viewerQueryKeys.all(undefined),
@@ -472,5 +476,14 @@ describe('publicQueryKeys.topicRelated', () => {
   it('is per topic and public, never viewer-scoped', () => {
     expect(publicQueryKeys.topicRelated('tech')).not.toEqual(publicQueryKeys.topicRelated('art'));
     expect(publicQueryKeys.topicRelated('tech')[0]).toBe(publicQueryKeys.all()[0]);
+  });
+});
+
+describe('membershipKeys.all', () => {
+  it('is the viewer-scoped root every membership key starts with', () => {
+    expect(membershipKeys.all('viewer-a')).toEqual(['viewer', 'viewer-a', 'memberships']);
+    expect(membershipKeys.mine('viewer-a').slice(0, 3)).toEqual(membershipKeys.all('viewer-a'));
+    expect(membershipKeys.all(null)).toEqual(membershipKeys.all(undefined));
+    expect(membershipKeys.all('viewer-a')).not.toEqual(membershipKeys.all('viewer-b'));
   });
 });

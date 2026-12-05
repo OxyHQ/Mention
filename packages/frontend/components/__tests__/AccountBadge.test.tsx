@@ -402,7 +402,7 @@ describe('surfaces — the scan itself', () => {
     const source = sources.find((entry) => entry.rel === stem(rel));
     // Not `?.text` — a renamed file must fail loudly rather than pass by absence.
     expect(source).toBeDefined();
-    expect(source?.text).toMatch(/<AccountBadge[\s/>]|\bAccountBadge\(/);
+    expect(source?.text).toMatch(/(?:<UserName|<AccountBadge)[\s/>]|\bAccountBadge\(/);
     expect(source?.text).not.toContain('onExplainNetwork');
     expect(source?.text).not.toContain('onExplainChannel');
   });

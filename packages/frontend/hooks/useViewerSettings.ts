@@ -16,7 +16,7 @@ export function useViewerSettings() {
 }
 
 /** The sections `PUT /profile/settings` merges field by field. */
-type MergedSection = 'privacy' | 'notificationPreferences';
+type MergedSection = 'appearance' | 'privacy' | 'notificationPreferences';
 
 const EMPTY_SECTION = Object.freeze({});
 

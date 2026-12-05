@@ -36,6 +36,7 @@ import {
   getDrafts,
   getScheduledPosts,
   publishScheduledPostNow,
+  updatePostSchedule,
 } from '../controllers/posts/scheduledPosts';
 import {
   getLocationStats,
@@ -246,6 +247,7 @@ router.patch('/:id/settings', ...postWriteRateLimiters, updatePostSettings);
 router.patch('/:id/lane', ...laneWriteRateLimiters, updatePostLane);
 // Publish one of the caller's own scheduled posts ahead of its time, or a draft.
 router.post('/:id/publish', publishScheduledPostNow);
+router.patch('/:id/schedule', ...postWriteRateLimiters, updatePostSchedule);
 router.delete('/:id', deletePost);
 router.post('/:id/like', likePost);
 router.delete('/:id/like', unlikePost);

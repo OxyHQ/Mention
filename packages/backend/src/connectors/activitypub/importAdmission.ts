@@ -9,6 +9,7 @@ import { normalizePostHashtags } from '../../utils/textProcessing';
 import { PROBATION_POST_LIMIT } from '../shared/admissionPolicy';
 import { extractApPoll } from './apPoll';
 import {
+  carriesMoreThanBody,
   extractApContentHtml,
   extractApSummary,
   extractApTitle,
@@ -142,6 +143,7 @@ export function qualityPostOfNote(
     hasImage: media.some((item) => item.type === 'image'),
     hasVideo: media.some((item) => item.type !== 'image'),
     spamScore: computeDeterministicScores(body, hashtags.length, {
+      bodyOnly: !carriesMoreThanBody(note, authorUri),
       // A relayed member's type is not the community's.
       actorType: authorUri === actor.uri ? actor.type : undefined,
       instanceDomain: hostOf(authorUri),
@@ -187,9 +189,10 @@ function judgeNotes(
  * scores as empty. It keeps deciding while the judge is only measured, and goes
  * when `FEDERATION_IMPORT_QUALITY` stays at `enforce`.
  */
-function passesTextScreen(note: Record<string, unknown>, actor: ScreenedActor): boolean {
+function passesTextScreen({ note, authorUri }: ScreenedNote, actor: ScreenedActor): boolean {
   const text = htmlToPlainText(extractApContentHtml(note));
   const { spam, quality } = computeDeterministicScores(text, 0, {
+    bodyOnly: !carriesMoreThanBody(note, authorUri),
     actorType: actor.type,
     instanceDomain: hostOf(actor.uri),
     isFederated: true,
@@ -222,7 +225,7 @@ export function screenProbationNotes<T extends ScreenedNote>(
 ): NoteScreening<T> {
   const sized = notes.filter(({ note }) => !isOversizedApNote(note));
   const textKeeps =
-    mode === 'enforce' ? undefined : sized.map(({ note }) => passesTextScreen(note, actor));
+    mode === 'enforce' ? undefined : sized.map((note) => passesTextScreen(note, actor));
   const verdicts =
     mode === 'off'
       ? undefined

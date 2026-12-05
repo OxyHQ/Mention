@@ -4,6 +4,7 @@ import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { useDeckSettings } from '@/components/deck/deckSettings';
+import { SignupLegalNotice } from '@/components/auth/SignupLegalNotice.bloom';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
 import { type AppShellSidebarProps, useAppShell } from '@oxy.so/bloom/app-shell';
 import { Button } from '@oxy.so/bloom/button';
@@ -16,7 +17,8 @@ import { RiDashboardLine } from '@oxy.so/bloom/icons/RiDashboardLine';
 import { RiHome5Line } from '@oxy.so/bloom/icons/RiHome5Line';
 import { RiLoginBoxLine } from '@oxy.so/bloom/icons/RiLoginBoxLine';
 import { RiUserAddFill } from '@oxy.so/bloom/icons/RiUserAddFill';
-import { MentionNavigationLogo, useMentionNavigationColors } from './MentionNavigationLogo';
+import { MentionNavigationLogo, useMentionNavigationColors } from './MentionNavigationLogo.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Signed-out account actions. ProfileButton only offers Sign in; Create account
@@ -83,6 +85,7 @@ function SignedOutSidebarAccount({ collapsed }: { collapsed: boolean }) {
       >
         {t('auth.banner.signIn')}
       </Button>
+      {toElement(SignupLegalNotice())}
     </View>
   );
 }
@@ -206,7 +209,7 @@ export function useMentionSidebar(
     showSearch: false,
     showThemeToggle: false,
     logo: {
-      icon: <MentionNavigationLogo />,
+      icon: toElement(MentionNavigationLogo()),
       accessibilityLabel: 'Mention',
       onPress: () => selectDestination('index'),
     },

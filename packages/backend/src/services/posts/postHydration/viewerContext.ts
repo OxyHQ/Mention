@@ -1,9 +1,8 @@
 /** Who is asking: the viewer's blocks, follows, privacy, interactions, languages and operated accounts. */
-import { and, eq, inArray } from 'drizzle-orm';
+import { inArray } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../../../db/postgres';
-import { bookmarks as bookmarksTable, likes as likesTable } from '../../../db/schema/engagement';
 import { userSettings } from '../../../db/schema/userProfile';
-import { findRepostedPostIds } from '../../../db/posts/postRepository';
+import { loadViewerPostInteractions } from '../../../db/posts/postRepository';
 import { findFederatedVisibilityOptOuts } from '../../../db/federation/actorRepository';
 import { getRuntimeOxyClient } from '../../../runtime/oxyClient';
 import {
@@ -72,6 +71,7 @@ export async function buildViewerContext(
   );
 
   const client = options?.oxyClient;
+  const viewerRelations = viewerId && !accessDb ? options?.loadViewerRelations?.() : undefined;
   // These reads share no inputs beyond the request. Await them together so
   // languages, author settings, privacy and graph latency do not add up.
   // Privacy rejection still rejects hydration before any post is emitted.
@@ -153,7 +153,7 @@ export async function buildViewerContext(
       // Feed path: the controller resolved both lists ONCE, up front — do NOT ask
       // Oxy again. See `viewerPrivacy` on `HydrationOptions`; this is the same
       // deduplication `viewerGraph` performs immediately below.
-      const threadedPrivacy = options?.viewerPrivacy;
+      const threadedPrivacy = (await viewerRelations)?.viewerPrivacy ?? options?.viewerPrivacy;
       const [blockedIds, restrictedIds] = threadedPrivacy
         ? [threadedPrivacy.blockedIds, threadedPrivacy.restrictedIds]
         : await Promise.all([
@@ -166,7 +166,7 @@ export async function buildViewerContext(
     })(),
     (async () => {
       if (!viewerId) return;
-      const threadedGraph = options?.viewerGraph;
+      const threadedGraph = (await viewerRelations)?.viewerGraph ?? options?.viewerGraph;
       if (threadedGraph) {
         // Feed path: the viewer graph was already resolved ONCE by
         // `loadViewerFeedContext` (in parallel with the rest of the context) and
@@ -320,32 +320,14 @@ export async function populateViewerInteractions(
   }
 
   try {
-    const db = getDb();
-    const [likeRows, bookmarkRows, reposts] = await Promise.all([
-      db
-        .select({ postId: likesTable.postId, value: likesTable.value })
-        .from(likesTable)
-        .where(and(eq(likesTable.userId, viewerId), inArray(likesTable.postId, postIds))),
-      db
-        .select({ postId: bookmarksTable.postId })
-        .from(bookmarksTable)
-        .where(and(eq(bookmarksTable.userId, viewerId), inArray(bookmarksTable.postId, postIds))),
-      findRepostedPostIds(viewerId, postIds),
-    ]);
-
-    // `value` is `1` or `-1` and NOT NULL, so a downvote is the only way into
-    // the second bucket.
-    for (const like of likeRows) {
-      if (like.value === 1) viewerContext.likedPosts.add(like.postId);
-      else viewerContext.downvotedPosts.add(like.postId);
-    }
-
-    for (const bookmark of bookmarkRows) {
-      viewerContext.savedPosts.add(bookmark.postId);
-    }
-
-    for (const repostedId of reposts) {
-      viewerContext.boostedPosts.add(repostedId);
+    const flags = {
+      liked: viewerContext.likedPosts,
+      downvoted: viewerContext.downvotedPosts,
+      saved: viewerContext.savedPosts,
+      reposted: viewerContext.boostedPosts,
+    };
+    for (const { postId, kind } of await loadViewerPostInteractions(viewerId, postIds)) {
+      if (postId) flags[kind].add(postId);
     }
   } catch (error) {
     logger.error('[PostHydration] Failed to populate viewer interactions:', error);

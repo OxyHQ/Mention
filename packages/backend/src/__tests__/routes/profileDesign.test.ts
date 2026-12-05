@@ -231,9 +231,13 @@ describe('profile design reputation total', () => {
     expect(response.body.data.reputationTotal).toBe(420);
   });
 
-  it('omits it when there is none yet or Oxy does not answer', async () => {
-    const none = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
-    expect(none.body.data).not.toHaveProperty('reputationTotal');
+  it('serves a zero total and omits an unavailable total', async () => {
+    const zero = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(zero.body.data.reputationTotal).toBe(0);
+
+    byUsername.mockResolvedValue({});
+    const missing = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(missing.body.data).not.toHaveProperty('reputationTotal');
 
     byUsername.mockRejectedValue(new Error('oxy down'));
     const failed = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);

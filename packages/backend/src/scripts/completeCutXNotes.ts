@@ -19,21 +19,21 @@
  *
  * A candidate FxTwitter never answers (after retries) is counted as `unanswered`
  * and never mistaken for "not a note"; the run exits 75 so it is run again.
- * A run is resumable from the `cursor` it logs (`COMPLETE_AFTER`).
+ * A run is resumable from the `cursor` it logs (`--after`).
  *
  * Idempotent: a completed body is longer than any cut, and the write is guarded
  * on the body that was read, so a concurrent edit is never overwritten.
  *
  * Runnable as a Fargate one-shot:
- *   COMPLETE_DRY_RUN=false CONFIRM_ADMIN_MUTATION=completeCutXNotes \
- *   bun packages/backend/dist/src/scripts/completeCutXNotes.js
+ *   bun packages/backend/dist/src/scripts/completeCutXNotes.js --dry-run=false \
+ *     --confirm=completeCutXNotes
  *
  * Env:
  *   DATABASE_URL        the Postgres database (injected by ECS from SSM)
- *   COMPLETE_DRY_RUN    defaults to `true`; only `=false` writes
- *   COMPLETE_AFTER      resume after this key: the `cursor` a previous run logged
- *   COMPLETE_MAX        candidate cap (default: none)
- *   CONFIRM_ADMIN_MUTATION=completeCutXNotes  required for a real apply
+ *   --dry-run    defaults to `true`; only `=false` writes
+ *   --after      resume after this key: the `cursor` a previous run logged
+ *   --max        candidate cap (default: none)
+ *   --confirm=completeCutXNotes  required for a real apply
  */
 
 import { and, eq, gt, like } from 'drizzle-orm';
@@ -45,6 +45,7 @@ import { mapWithConcurrency } from '../utils/concurrency';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 /**
  * FxTwitter allows 1,000 requests a minute per IP. A request takes ~0.15 s, so two
@@ -160,17 +161,18 @@ export async function completeCutXNotes(
 const SCRIPT_NAME = 'completeCutXNotes';
 
 async function main(): Promise<void> {
-  const dryRun = process.env.COMPLETE_DRY_RUN !== 'false';
+  const args = parseScriptArgs(['dry-run', 'after', 'max']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
 
   await connectPostgres();
-  const max = Number.parseInt(process.env.COMPLETE_MAX ?? '', 10);
+  const max = Number.parseInt(args.max ?? '', 10);
 
   try {
     const result = await completeCutXNotes({
       dryRun,
       ...(Number.isFinite(max) && max > 0 ? { max } : {}),
-      ...(process.env.COMPLETE_AFTER ? { after: process.env.COMPLETE_AFTER } : {}),
+      ...(args.after ? { after: args.after } : {}),
     });
     logger.info('[CompleteCutX] complete', { dryRun, ...result });
     if (result.noOpWrites) {

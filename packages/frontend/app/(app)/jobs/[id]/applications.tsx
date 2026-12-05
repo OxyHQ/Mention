@@ -13,7 +13,7 @@ import { Screen } from '@oxy.so/bloom/screen';
 import { useAuth } from '@oxy.so/services/ui/client';
 import type { MentionJobApplication, MentionJobApplicationStatus } from '@mention/shared-types';
 import { MENTION_JOB_APPLICATION_STATUSES } from '@mention/shared-types/job';
-import { Error as ErrorState } from '@/components/Error';
+import { Error as ErrorState } from '@/components/Error.bloom';
 import { presentSheet } from '@/utils/sheet';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { getNextJobApplicationPage } from '@/lib/jobPagination';
@@ -134,26 +134,26 @@ export default function JobApplicationsScreen() {
   // the bottom bar.
   const renderEmpty = () => {
     if (forbidden) {
-      return (
-        <View className="items-center justify-center px-8 py-16">
-          <Text className="text-muted-foreground text-base text-center">
-            {t('jobs.applications.forbidden', {
-              defaultValue: "Only this job's operators can view applications",
-            })}
-          </Text>
-        </View>
+      return toElement(
+        EmptyState({
+          title: t('jobs.applications.forbidden', {
+            defaultValue: "Only this job's operators can view applications",
+          }),
+          illustration: 'access',
+          containerStyle: { paddingTop: 40 },
+        }),
       );
     }
     if (applicationsQuery.isPending) return <ListSkeleton />;
     if (applicationsQuery.isError) {
-      return (
-        <ErrorState
-          title={t('jobs.applications.errorTitle', {
+      return toElement(
+        ErrorState({
+          title: t('jobs.applications.errorTitle', {
             defaultValue: 'Could not load applications',
-          })}
-          onRetry={() => void applicationsQuery.refetch()}
-          hideBackButton
-        />
+          }),
+          onRetry: () => void applicationsQuery.refetch(),
+          hideBackButton: true,
+        }),
       );
     }
     return toElement(

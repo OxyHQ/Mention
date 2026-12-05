@@ -55,12 +55,12 @@ jest.mock('@oxy.so/bloom/textarea', () => ({
 }));
 jest.mock('@/utils/alerts', () => ({ confirmDestructive: async () => true }));
 import { Linking } from 'react-native';
-import { MembershipComposer } from '../MembershipComposer';
+import { MembershipComposer } from '../MembershipComposer.bloom';
 import { MembershipTierEditor } from '../MembershipTierEditor.bloom';
 import { MembershipContentCard } from '../MembershipContentCard.bloom';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import type React from 'react';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Under Bloom's theme provider: the language paints its text and glyphs from the theme, as the app's provider supplies it. */
 function themed(element: React.ReactElement): React.ReactElement {
@@ -126,7 +126,14 @@ it('publishes a protected poll with an explicit public teaser and tier policy', 
   act(() => {
     tree = TestRenderer.create(
       themed(
-        <MembershipComposer communityId="community" manager tiers={[tier]} onCreated={changed} />,
+        toElement(
+          MembershipComposer({
+            communityId: 'community',
+            manager: true,
+            tiers: [tier],
+            onCreated: changed,
+          }),
+        ),
       ),
     );
   });
@@ -159,13 +166,15 @@ it('keeps a member reply in its parent and never offers operator publication con
   act(() => {
     tree = TestRenderer.create(
       themed(
-        <MembershipComposer
-          communityId="community"
-          manager={false}
-          parentContentId="parent"
-          tiers={[]}
-          onCreated={changed}
-        />,
+        toElement(
+          MembershipComposer({
+            communityId: 'community',
+            manager: false,
+            parentContentId: 'parent',
+            tiers: [],
+            onCreated: changed,
+          }),
+        ),
       ),
     );
   });
@@ -199,7 +208,14 @@ it('uploads selected bytes privately, lets the author discard a draft, and does 
   act(() => {
     tree = TestRenderer.create(
       themed(
-        <MembershipComposer communityId="community" manager tiers={[tier]} onCreated={changed} />,
+        toElement(
+          MembershipComposer({
+            communityId: 'community',
+            manager: true,
+            tiers: [tier],
+            onCreated: changed,
+          }),
+        ),
       ),
     );
   });

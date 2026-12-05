@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "अपना कनेक्शन जाँचें और फिर कोशिश करें।",
+    "feedProfiles": {
+      "title": "इस फ़ीड में कोई प्रोफ़ाइल नहीं है",
+      "body": "फ़ीड बनाने वाला जब प्रोफ़ाइल जोड़ेगा, तो वे यहाँ दिखेंगी।"
+    },
+    "feedTopics": {
+      "title": "इस फ़ीड में कोई विषय नहीं है",
+      "body": "फ़ीड बनाने वाला जो विषय जोड़ेगा, वे यहाँ दिखेंगे।"
+    },
+    "feedReviews": {
+      "title": "अभी तक कोई समीक्षा नहीं है",
+      "body": "क्या आपने यह फ़ीड इस्तेमाल की है? बताएँ कि आपको क्या उपयोगी लगा।",
+      "failed": "समीक्षाएँ लोड नहीं हो सकीं",
+      "write": "समीक्षा लिखें"
+    },
+    "trending": {
+      "title": "इस अवधि में कोई विषय ट्रेंड नहीं कर रहा",
+      "body": "कोई दूसरी अवधि चुनें या बाद में फिर देखें।",
+      "failed": "ट्रेंडिंग विषय लोड नहीं हो सके"
+    },
+    "gifSearch": "कोई दूसरा शब्द, प्रतिक्रिया या वाक्यांश आज़माएँ।",
+    "podcastSearch": "शो का नाम, होस्ट का नाम या कोई छोटा कीवर्ड आज़माएँ।",
+    "notesToRate": "समुदाय की समीक्षा के लिए और नोट उपलब्ध होने पर यहाँ फिर देखें।",
+    "notesRated": "आप जिन नोट की रेटिंग करेंगे, वे यहाँ दिखेंगे।",
+    "notesWritten": "आप किसी पोस्ट से जो नोट भेजेंगे, वे यहाँ दिखेंगे।",
+    "accountsSearch": "कोई दूसरा नाम या सटीक यूज़रनेम आज़माएँ।",
+    "noBlocked": "जिन खातों को आप ब्लॉक करेंगे, वे यहाँ दिखेंगे। आप इसी सूची से उन्हें अनब्लॉक कर सकते हैं।",
+    "noMuted": "जिन खातों को आप म्यूट करेंगे, वे यहाँ दिखेंगे। आप इसी सूची से उन्हें अनम्यूट कर सकते हैं।",
+    "shopSearch": "दुकान की सभी चीज़ें देखने के लिए कम शब्दों में खोजें या फ़िल्टर हटाएँ।",
+    "shopProducts": "दुकान जब उत्पाद जोड़ेगी, तो वे यहाँ दिखेंगे।",
+    "shopCollections": "दुकान जब संग्रह प्रकाशित करेगी, तो वे यहाँ दिखेंगे।",
+    "shopShelf": "विक्रेता जब उत्पाद जोड़ेगा, तो वे इस संग्रह में दिखेंगे।",
+    "noReports": "समीक्षा के लिए सामग्री की नई रिपोर्ट यहाँ दिखेंगी।"
+  },
   "plus": {
+    "settings": {
+      "cancel": "सदस्यता रद्द करें",
+      "renews": "{{date}} को नवीनीकरण होगा",
+      "canceled": "रद्द करना तय है। Plus {{date}} को समाप्त होगा।",
+      "status": "कृपया भुगतान की जाँच करें।",
+      "noSubscription": "कोई अलग Plus सदस्यता नहीं है।",
+      "loadFailed": "आपकी Plus सदस्यता लोड नहीं हो सकी।",
+      "cancelFailed": "सदस्यता रद्द नहीं हो सकी। फिर कोशिश करें।",
+      "withdraw": "यहाँ अनुबंध से हटें",
+      "confirmWithdrawal": "अनुबंध से हटने की पुष्टि करें",
+      "withdrawalReceived": "अनुबंध से हटने का अनुरोध मिला। पावती के लिए अपना ईमेल देखें।",
+      "withdrawalFailed": "अनुरोध भेजा नहीं जा सका। फिर कोशिश करें।",
+      "firstRenewal": "आज सदस्यता लेने पर पहला नवीनीकरण: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -212,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "अभी भुगतान पर बहुत अधिक अनुरोध हैं। थोड़ा इंतज़ार करें, फिर वही चेकआउट दोबारा आज़माने के लिए जारी रखें।",
+      "providerUnavailable": "भुगतान प्रदाता अस्थायी रूप से उपलब्ध नहीं है। वही चेकआउट जारी रखने के लिए कुछ क्षण बाद फिर प्रयास करें।",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -225,6 +276,13 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "annexD": "परिशिष्ट D (Oxy One)",
+      "termsLink": "शर्तें",
+      "immediateStart": "मैं {{terms}} स्वीकार करता/करती हूँ और अभी शुरू करना चाहता/चाहती हूँ; अगर मैं 14 दिनों के भीतर अनुबंध से हटता/हटती हूँ, तो मुझे इस्तेमाल न किए गए हिस्से का पैसा वापस मिलेगा।",
+      "taxInclusiveSuffix": {
+        "month": "/ माह, कर सहित",
+        "year": "/ वर्ष, कर सहित"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -248,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "भुगतान खोलें"
     },
-    "planFree": "मुफ़्त",
-    "selectorLabel": "प्लान चुनें",
-    "freeSubtitle": "बातचीत में शामिल होने के लिए आपको जो कुछ चाहिए।",
     "freeBenefitSocial": "पूरे फ़ेडिवर्स में पोस्ट करें, फ़ॉलो करें और बात करें",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Oxy One देखें",
@@ -304,8 +359,11 @@
         "title": "Installment decision"
       }
     },
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "viewPlan": "Mention Plus देखें",
+    "benefitSchedule": "पोस्ट शेड्यूल करें",
+    "benefitEdit": "24 घंटे के भीतर पोस्ट संपादित करें",
+    "benefitVideo": "20 मिनट और 1080p तक के वीडियो अपलोड करें",
+    "benefitInsights": "पोस्ट और दर्शकों के उन्नत आँकड़े"
   },
   "compose": {
     "hashtagSuggestions": "हैशटैग सुझाव",
@@ -351,6 +409,7 @@
     "draftPreviewEdit": "लिखना जारी रखें",
     "draftPreviewThread": "इस थ्रेड में {{count}} और पोस्ट में से पहली",
     "schedule": {
+      "requiresPlus": "पोस्ट शेड्यूल करने के लिए Mention Plus चाहिए।",
       "a11y": "इस पोस्ट को शेड्यूल करें",
       "now": "अभी",
       "chipA11y": "{{time}} के लिए शेड्यूल किया गया। बदलने के लिए टैप करें।",
@@ -608,6 +667,7 @@
       "title": "पोस्ट संपादित करें",
       "loading": "पोस्ट लोड हो रही है...",
       "loadFailed": "पोस्ट लोड करने में विफल",
+      "plusEditingNotice": "आप पोस्ट संपादित कर रहे हैं। पोस्ट बनाने के 24 घंटे के भीतर बदलाव सहेजें।",
       "loadForEditFailed": "संपादन के लिए पोस्ट लोड करने में विफल",
       "notFound": "पोस्ट नहीं मिली"
     },
@@ -664,6 +724,8 @@
     "expand": "पूरा कंपोज़र खोलें"
   },
   "post": {
+    "loadFailed": "पोस्ट लोड नहीं हो सकी",
+    "notFound": "पोस्ट नहीं मिली",
     "restrictedNotice": "मॉडरेशन ने इस पोस्ट को प्रतिबंधित किया है। दूसरे लोग इसे नहीं देख सकते।",
     "threadPosition": "थ्रेड की {{total}} में से {{index}} पोस्ट",
     "viewConversation": "बातचीत देखें",
@@ -760,7 +822,8 @@
     },
     "inCommunity": "!{{handle}} में",
     "sources": "स्रोत",
-    "imageWithoutAlt": "छवि"
+    "imageWithoutAlt": "छवि",
+    "openPost": "पोस्ट खोलें"
   },
   "navigation": {
     "menu": "नेविगेशन मेन्यू",
@@ -768,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "त्रुटि का विवरण कॉपी करें",
+      "exhausted": "यह समस्या बनी हुई है। ऐप बंद करके दोबारा खोलें।",
       "title": "ओह! कुछ गड़बड़ हो गई",
       "message": "असुविधा के लिए खेद है। कृपया फिर कोशिश करें।",
       "retry": "फिर कोशिश करें"
@@ -883,9 +948,11 @@
     "processing": "प्रोसेस हो रहा है..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "प्रतिष्ठा के आधार पर सत्यापित · Plus सदस्य"
+    },
     "editProfile": "प्रोफ़ाइल संपादित करें",
     "followsYou": "आपको फ़ॉलो करते हैं",
-    "movedTo": "यह खाता @{{handle}} पर चला गया है",
     "tabs": {
       "posts": "पोस्ट",
       "replies": "जवाब",
@@ -975,8 +1042,9 @@
       "subscribe": "@{{handle}} की नई पोस्ट के बारे में मुझे सूचित करें",
       "unsubscribe": "@{{handle}} की नई पोस्ट के बारे में सूचित करना बंद करें",
       "messageInAllo": "Allo पर @{{handle}} को संदेश भेजें",
-      "openOnInstance": "@{{handle}} को उनके होम इंस्टेंस पर खोलें",
-      "share": "@{{handle}} की प्रोफ़ाइल साझा करें",
+      "openOnInstance": "{{domain}} पर देखें",
+      "share": "शेयर करें…",
+      "copyLinkFailed": "लिंक कॉपी नहीं हो सका",
       "more": "@{{handle}} के लिए और विकल्प",
       "askAlia": "@{{handle}} के बारे में Alia से पूछें"
     },
@@ -989,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "अभी कोई वीडियो नहीं"
+        "title": "अभी कोई वीडियो नहीं",
+        "subtitle": "इस खाते के शेयर किए गए वीडियो यहाँ दिखेंगे।"
       }
     },
     "bio": {
@@ -1001,10 +1070,12 @@
     "blockUser": "@{{username}} को ब्लॉक करें",
     "blocked": "@{{username}} को ब्लॉक कर दिया गया है",
     "feeds": {
-      "empty": "अभी कोई फ़ीड नहीं"
+      "empty": "अभी कोई फ़ीड नहीं",
+      "emptyDescription": "इस खाते की प्रकाशित फ़ीड यहाँ दिखेंगी।"
     },
     "lists": {
-      "empty": "अभी कोई सूची नहीं"
+      "empty": "अभी कोई सूची नहीं",
+      "emptyDescription": "इस खाते की बनाई सार्वजनिक सूचियाँ यहाँ दिखेंगी।"
     },
     "moreOptions": "@{{username}} के लिए विकल्प",
     "muteFailed": "उपयोगकर्ता को म्यूट करने में विफल",
@@ -1016,7 +1087,8 @@
     },
     "reportUser": "रिपोर्ट करें",
     "starterPacks": {
-      "empty": "अभी कोई स्टार्टर पैक नहीं"
+      "empty": "अभी कोई स्टार्टर पैक नहीं",
+      "emptyDescription": "इस खाते के शेयर किए गए स्टार्टर पैक यहाँ दिखेंगे।"
     },
     "signInRequired": "अपनी प्रोफ़ाइल देखने के लिए साइन इन करें",
     "signInRequiredDesc": "साइन इन करने पर आपकी पोस्ट, जवाब और सहेजे गए आइटम यहाँ दिखेंगे।",
@@ -1026,7 +1098,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "इस संगठन में उपलब्ध पद यहाँ दिखेंगे।"
     },
     "experience": {
       "noOrganizations": "कोई मेल खाता संगठन नहीं मिला",
@@ -1037,6 +1110,7 @@
       "emptyOwner": "अपने पद जोड़ें और अपना पेशेवर सफ़र साझा करें।",
       "emptyVisitor": "इस व्यक्ति ने अभी कोई अनुभव नहीं जोड़ा है।",
       "loadError": "अनुभव लोड नहीं हो सका। फिर से कोशिश करें।",
+      "loadErrorTitle": "अनुभव उपलब्ध नहीं है",
       "saveError": "अनुभव सहेजा नहीं जा सका। फिर से कोशिश करें।",
       "deleteError": "अनुभव हटाया नहीं जा सका। फिर से कोशिश करें।",
       "present": "वर्तमान",
@@ -1138,6 +1212,7 @@
     "signOut": "साइन आउट",
     "signOutMessage": "क्या आप वाकई साइन आउट करना चाहते हैं?",
     "aboutMention": {
+      "legal": "कानूनी जानकारी",
       "version": "वर्शन {{version}}",
       "build": "बिल्ड",
       "buildVersion": "बिल्ड जानकारी उपलब्ध नहीं",
@@ -1168,6 +1243,9 @@
       "inviteTitle": "Mention से जुड़ें"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "म्यूट किए गए खाते",
         "entry": "जिन लोगों की पोस्ट आपने छिपाई हैं",
@@ -1296,6 +1374,11 @@
       "tagsMentions": {
         "signInRequired": "टैग और ज़िक्र प्रबंधित करने के लिए साइन इन करें",
         "signInRequiredDesc": "नियंत्रित करें कि पोस्ट में आपको कौन टैग कर सकता है या आपका ज़िक्र कर सकता है।"
+      },
+      "analytics": {
+        "section": "उपयोग के आँकड़े",
+        "title": "गुमनाम उपयोग आँकड़े साझा करें",
+        "description": "इस डिवाइस से प्रोफ़ाइल विज़िट और लिंक क्लिक गुमनाम रूप से गिने जाते हैं। केवल दैनिक कुल रखे जाते हैं, आप कौन हैं यह कभी नहीं। जब तक आप इसे चालू न करें, यह बंद रहता है।"
       }
     },
     "livePresence": {
@@ -1323,6 +1406,10 @@
       "title": "कलर मोड"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "सुनहरा सत्यापन चिह्न",
+        "description": "जब तक आपका Mention Plus सक्रिय है, अपना प्रतिष्ठा सत्यापन चिह्न सुनहरे रंग में दिखाएँ।"
+      },
       "postTextLength": {
         "default": "डिफ़ॉल्ट",
         "more": "अधिक",
@@ -1504,6 +1591,11 @@
     "liveBadge": "लाइव"
   },
   "common": {
+    "copied": "कॉपी किया गया",
+    "legal": {
+      "terms": "सेवा की शर्तें",
+      "privacy": "गोपनीयता नीति"
+    },
     "remove": "हटाएँ",
     "tryAgain": "फिर कोशिश करें",
     "loadMore": "और लोड करें",
@@ -1657,7 +1749,7 @@
     "home": "होम",
     "profile": "प्रोफ़ाइल",
     "explore": "एक्सप्लोर",
-    "notifications": "सूचनाएँ",
+    "notifications": "गतिविधि",
     "liveRooms": "लाइव रूम",
     "channels": "चैनल",
     "saved": "सहेजे गए",
@@ -1677,8 +1769,7 @@
   },
   "rightBar": {
     "about": "परिचय",
-    "privacy": "गोपनीयता",
-    "terms": "शर्तें",
+    "oxyTerms": "Oxy की शर्तें",
     "cookies": "कुकीज़"
   },
   "agora": {
@@ -2356,9 +2447,11 @@
       "likes": "पसंद",
       "posts": "पोस्ट"
     },
-    "title": "सूचनाएँ"
+    "title": "गतिविधि"
   },
   "poke": {
+    "action": "पोक करें",
+    "undoAction": "पोक वापस लें",
     "error": "पोक करने में विफल",
     "undoError": "पोक वापस लेने में विफल",
     "sent": "पोक किया!",
@@ -2385,6 +2478,7 @@
       "title": "पोक"
     },
     "showLess": "कम दिखाएँ",
+    "signIn": "अपने पोक देखने के लिए साइन इन करें",
     "suggestedTitle": "सुझाए गए",
     "title": "पोक"
   },
@@ -2473,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: Fediverse से जुड़ा एक सोशल नेटवर्क",
-    "defaultDescription": "Mention iOS, Android और वेब के लिए एक सोशल नेटवर्क है। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।",
+    "defaultDescription": "Mention वेब पर एक सोशल नेटवर्क है, और मोबाइल ऐप जल्द आ रहे हैं। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।",
     "home": {
       "title": "Mention: Fediverse से जुड़ा एक सोशल नेटवर्क",
-      "description": "Mention iOS, Android और वेब के लिए एक सोशल नेटवर्क है। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।"
+      "description": "Mention वेब पर एक सोशल नेटवर्क है, और मोबाइल ऐप जल्द आ रहे हैं। लोगों को फ़ॉलो करें, पोस्ट शेयर करें, बातचीत में शामिल हों, और Mastodon व बाकी Fediverse से जुड़ें।"
     },
     "explore": {
       "title": "एक्सप्लोर - Mention",
@@ -2487,7 +2581,7 @@
       "description": "जो हो रहा है उसे Mention समुदाय के साथ साझा करें।"
     },
     "notifications": {
-      "title": "सूचनाएँ - Mention",
+      "title": "गतिविधि - Mention",
       "description": "Mention पर अपने सभी ज़िक्र, पसंद, फ़ॉलो और जवाबों से अपडेट रहें।"
     },
     "saved": {
@@ -2582,7 +2676,8 @@
       "helpful": "मददगार",
       "sourcesCount": "स्रोत ({{count}})",
       "source": "स्रोत",
-      "about": "इस नोट के बारे में"
+      "about": "इस नोट के बारे में",
+      "sources": "स्रोत"
     },
     "write": {
       "title": "कम्युनिटी नोट लिखें",
@@ -2689,6 +2784,7 @@
     "collections": "संग्रह",
     "search": "Mercaria के उत्पाद खोजें",
     "empty": "कोई वस्तु नहीं मिली",
+    "profileEmptyDescription": "इस दुकान के जोड़े गए उत्पाद और संग्रह यहाँ दिखेंगे।",
     "more": "और लोड करें",
     "visitStore": "Mercaria पर दुकान देखें",
     "shopUnavailable": "यह दुकान उपलब्ध नहीं है",
@@ -2813,6 +2909,8 @@
     "openClips": "छोटे वीडियो खोलें",
     "reel": "वीडियो",
     "upload": "वीडियो अपलोड करें",
+    "freeUploadLimits": "3 मिनट और 720p तक के वीडियो अपलोड करें।",
+    "plusUploadLimits": "20 मिनट और 1080p तक के वीडियो अपलोड करें।",
     "uploadTitle": "वीडियो का शीर्षक",
     "uploadDescription": "विवरण",
     "chooseFile": "वीडियो फ़ाइल चुनें",
@@ -2963,6 +3061,7 @@
     }
   },
   "search": {
+    "seeAll": "सभी देखें",
     "filters": {
       "label": "पोस्ट फ़िल्टर करें",
       "media": "मीडिया वाली",
@@ -3551,6 +3650,9 @@
     "placeholder": "Mention में खोजें"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "साइन अप करके आप Mention की {{terms}} और {{privacy}} से सहमत होते हैं।"
+    },
     "signIn": {
       "createAccount": "खाता बनाएँ",
       "valueProp": "एक ही खाते से Mention और पूरे फ़ेडिवर्स के लोगों को फ़ॉलो करें।",
@@ -3559,6 +3661,7 @@
       "withOxy": "Oxy से साइन इन करें"
     },
     "banner": {
+      "continueWithOxy": "Oxy के साथ जारी रखें",
       "createAccount": "खाता बनाएँ",
       "signIn": "साइन इन",
       "title": "जो हो रहा है उसे मिस न करें",
@@ -3627,6 +3730,80 @@
       "yourScore": "अपना प्रतिशत जानने के लिए प्रोफ़ाइल में अपने नाम के बगल का बैज देखें, या परिचय में भरोसा खोलें। प्रतिष्ठा कमाने पर यह बढ़ता है।",
       "earnTitle": "प्रतिष्ठा किससे मिलती है",
       "done": "समझ गया"
+    }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "मैं {{terms}} स्वीकार करता/करती हूँ और चाहता/चाहती हूँ कि बूस्ट अभी शुरू हो; मैं समझता/समझती हूँ कि एक बार लागू हो जाने के बाद मैं अनुबंध से हटने का अधिकार खो देता/देती हूँ।",
+    "termsLink": "शर्तें",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "पोस्ट की जानकारी",
+    "boosted": "इस पोस्ट पर Boost है।",
+    "paidBy": "Boost का भुगतान: {{payer}}",
+    "donation": "इस पोस्ट के लेखक ने इस Boost का भुगतान नहीं किया है।",
+    "whyRanking": "Boost वह राशि है जो आपके लिए की क्रमबद्ध सिफ़ारिशों में किसी पोस्ट को ज़्यादा महत्व देने के लिए दी जाती है; हो सकता है आप इसे इसी वजह से देख रहे हों। पोस्ट पहले से सुझाए जाने के योग्य होनी चाहिए, और महत्व बची हुई राशि और वितरण की गति पर निर्भर करता है।",
+    "whyTargeting": "Boost कोई निजी टारगेटिंग या संवेदनशील डेटा इस्तेमाल नहीं करता। इसका अतिरिक्त महत्व केवल पुष्ट उम्र वाले वयस्कों पर लागू होता है।",
+    "whyOptOut": "आप निजता सेटिंग में Boost वाली सिफ़ारिशें छिपा सकते हैं।",
+    "privacySettings": "निजता सेटिंग",
+    "transparency": "Boost पारदर्शिता रिकॉर्ड"
+  },
+  "topicContext": {
+    "label": "Mention की ओर से संदर्भ",
+    "asOf": "{{date}} तक",
+    "stat": {
+      "source": "स्रोत",
+      "accounts": "स्रोतों के आधिकारिक खाते",
+      "posts": "स्रोत खातों की पोस्ट",
+      "noPosts": "स्रोत खातों की पोस्ट अभी यहाँ उपलब्ध नहीं हैं।",
+      "reports": "नवीनतम रिपोर्ट",
+      "reportsEmpty": "अभी दिखाने के लिए कोई रिपोर्ट नहीं है।",
+      "reportsError": "अभी रिपोर्ट लोड नहीं हो सकीं।",
+      "unavailable": "यह जानकारी उपलब्ध नहीं है।"
     }
   }
 }

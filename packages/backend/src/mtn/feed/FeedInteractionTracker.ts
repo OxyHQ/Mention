@@ -31,7 +31,6 @@ const IS_FEDERATED = sql<boolean>`(
 )`;
 import { recordDedupedView } from '../../services/engagement/feedViewCounter';
 import { recordDwell } from '../../services/engagement/dwellAggregate';
-import { recordPromotionImpressions } from '../../services/monetization/promotion/impressions';
 import {
   type InteractionEntry,
   userPreferenceService,
@@ -125,16 +124,6 @@ export async function trackFeedInteractions(
   // carries: the post's new view total. The reporting client is the surface that
   // shows that number, and only the server knows whether the view counted.
   if (impressionAt.length === 0) return viewCounts;
-  // A post with a running paid promotion also counts the sight in the promotion's ledger.
-  await recordPromotionImpressions(
-    impressions.map((interaction) => ({
-      viewerOxyUserId: interaction.userId,
-      postId: interaction.postUri,
-      at: interaction.timestamp,
-    })),
-  ).catch((error) => {
-    logger.warn('[FeedInteractionTracker] Failed to count promotion impressions', error);
-  });
   const counted = await applyImpressionSignals(impressions);
   impressionAt.forEach((index, at) => {
     viewCounts[index] = counted[at] ?? null;

@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "Comprova la connexió i torna-ho a provar.",
+    "feedProfiles": {
+      "title": "Aquest feed no té cap perfil",
+      "body": "Els perfils apareixeran aquí quan la persona que ha creat el feed els afegeixi."
+    },
+    "feedTopics": {
+      "title": "Aquest feed no té cap tema",
+      "body": "Els temes que afegeixi la persona que ha creat el feed apareixeran aquí."
+    },
+    "feedReviews": {
+      "title": "Encara no hi ha ressenyes",
+      "body": "Has provat aquest feed? Explica què t'ha estat útil.",
+      "failed": "No s'han pogut carregar les ressenyes",
+      "write": "Escriu una ressenya"
+    },
+    "trending": {
+      "title": "No hi ha tendències durant aquest període",
+      "body": "Tria un altre interval o torna més tard.",
+      "failed": "No s'han pogut carregar les tendències"
+    },
+    "gifSearch": "Prova una altra paraula, reacció o frase.",
+    "podcastSearch": "Prova el nom del programa, de qui el presenta o una paraula més curta.",
+    "notesToRate": "Torna quan hi hagi més notes pendents de revisió de la comunitat.",
+    "notesRated": "Les notes que valoris apareixeran aquí.",
+    "notesWritten": "Les notes que enviïs des d'una publicació apareixeran aquí.",
+    "accountsSearch": "Prova un altre nom o el nom d'usuari exacte.",
+    "noBlocked": "Els comptes que bloquegis apareixeran aquí. Els pots desbloquejar des d'aquesta llista.",
+    "noMuted": "Els comptes que silenciïs apareixeran aquí. Pots deixar de silenciar-los des d'aquesta llista.",
+    "shopSearch": "Fes una cerca més curta o esborra els filtres per veure tota la botiga.",
+    "shopProducts": "Els productes apareixeran aquí quan la botiga els afegeixi.",
+    "shopCollections": "Les col·leccions apareixeran aquí quan la botiga les publiqui.",
+    "shopShelf": "Aquesta col·lecció mostrarà els productes quan el venedor els afegeixi.",
+    "noReports": "Les noves denúncies de contingut apareixeran aquí perquè es puguin revisar."
+  },
   "plus": {
+    "settings": {
+      "cancel": "Cancel·la la subscripció",
+      "renews": "Es renova el {{date}}",
+      "canceled": "Baixa programada. Plus acaba el {{date}}.",
+      "status": "El pagament requereix atenció.",
+      "noSubscription": "No tens cap subscripció independent a Plus.",
+      "loadFailed": "No s’ha pogut carregar la subscripció a Plus.",
+      "cancelFailed": "No s’ha pogut cancel·lar la subscripció. Torna-ho a provar.",
+      "withdraw": "Desisteix del contracte aquí",
+      "confirmWithdrawal": "Confirma el desistiment",
+      "withdrawalReceived": "Hem rebut el desistiment. Consulta el justificant al correu electrònic.",
+      "withdrawalFailed": "No s’ha pogut enviar el desistiment. Torna-ho a provar.",
+      "firstRenewal": "Primera renovació si et subscrius avui: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -212,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Ara mateix hi ha molta activitat als pagaments. Espera un moment i continua de nou per tornar a provar el mateix pagament.",
+      "providerUnavailable": "El proveïdor de pagaments no està disponible temporalment. Torna-ho a provar d’aquí a uns instants per continuar amb el mateix pagament.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -225,6 +276,13 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "annexD": "Annex D (Oxy One)",
+      "termsLink": "Condicions",
+      "immediateStart": "Accepto les {{terms}} i vull començar ara; si desisteixo en un termini de 14 dies, em retornaran la part no utilitzada.",
+      "taxInclusiveSuffix": {
+        "month": "/ mes, impostos inclosos",
+        "year": "/ any, impostos inclosos"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -248,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Obre el pagament"
     },
-    "planFree": "Gratuït",
-    "selectorLabel": "Tria un pla",
-    "freeSubtitle": "Tot el que necessites per unir-te a la conversa.",
     "freeBenefitSocial": "Publica, segueix i conversa a tot el fedivers",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Descobreix Oxy One",
@@ -304,8 +359,11 @@
         "title": "Installment decision"
       }
     },
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "viewPlan": "Mostra Mention Plus",
+    "benefitSchedule": "Programa publicacions",
+    "benefitEdit": "Edita publicacions durant 24 hores",
+    "benefitVideo": "Puja vídeos de fins a 20 minuts i 1080p",
+    "benefitInsights": "Estadístiques avançades de publicacions i audiència"
   },
   "compose": {
     "hashtagSuggestions": "Suggeriments d'etiquetes",
@@ -352,6 +410,7 @@
     "draftPreviewEdit": "Continua escrivint",
     "draftPreviewThread": "Primera publicació de {{count}} més en aquest fil",
     "schedule": {
+      "requiresPlus": "Per programar publicacions cal Mention Plus.",
       "a11y": "Programa aquesta publicació",
       "now": "Ara",
       "chipA11y": "Programada per a {{time}}. Toca-ho per canviar-ho.",
@@ -609,6 +668,7 @@
       "title": "Edita la publicació",
       "loading": "S'està carregant la publicació...",
       "loadFailed": "No s'ha pogut carregar la publicació",
+      "plusEditingNotice": "Estàs editant una publicació. Desa els canvis en les 24 hores posteriors a la seva creació.",
       "loadForEditFailed": "No s'ha pogut carregar la publicació per editar-la",
       "notFound": "No s'ha trobat la publicació"
     },
@@ -671,6 +731,8 @@
     "expand": "Obre l’editor complet"
   },
   "post": {
+    "loadFailed": "No s’ha pogut carregar la publicació",
+    "notFound": "No s’ha trobat la publicació",
     "restrictedNotice": "La moderació ha restringit aquesta publicació. Les altres persones no la poden veure.",
     "threadPosition": "Publicació {{index}} de {{total}} del fil",
     "viewConversation": "Mostra la conversa",
@@ -774,7 +836,8 @@
     },
     "inCommunity": "a !{{handle}}",
     "sources": "Fonts",
-    "imageWithoutAlt": "Imatge"
+    "imageWithoutAlt": "Imatge",
+    "openPost": "Obre la publicació"
   },
   "navigation": {
     "menu": "Menú de navegació",
@@ -782,6 +845,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copia els detalls de l’error",
+      "exhausted": "L’error persisteix. Tanca l’aplicació i torna-la a obrir.",
       "title": "Vaja! Alguna cosa ha anat malament",
       "message": "Disculpa les molèsties. Torna-ho a provar.",
       "retry": "Torna-ho a provar"
@@ -897,9 +962,11 @@
     "processing": "S'està processant..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Verificat per reputació · subscriptor de Plus"
+    },
     "editProfile": "Edita el perfil",
     "followsYou": "Et segueix",
-    "movedTo": "Aquest compte s'ha traslladat a @{{handle}}",
     "tabs": {
       "posts": "Publicacions",
       "replies": "Respostes",
@@ -993,8 +1060,9 @@
       "subscribe": "Avisa'm de les publicacions noves de @{{handle}}",
       "unsubscribe": "Deixa d'avisar-me de les publicacions noves de @{{handle}}",
       "messageInAllo": "Envia un missatge a @{{handle}} a Allo",
-      "openOnInstance": "Obre @{{handle}} a la seva instància d'origen",
-      "share": "Comparteix el perfil de @{{handle}}",
+      "openOnInstance": "Mostra a {{domain}}",
+      "share": "Comparteix…",
+      "copyLinkFailed": "No s'ha pogut copiar l'enllaç",
       "more": "Més opcions per a @{{handle}}",
       "askAlia": "Pregunta a l'Alia sobre @{{handle}}"
     },
@@ -1007,7 +1075,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Encara no hi ha vídeos"
+        "title": "Encara no hi ha vídeos",
+        "subtitle": "Els vídeos que comparteixi aquest compte apareixeran aquí."
       }
     },
     "bio": {
@@ -1019,10 +1088,12 @@
     "blockUser": "Bloqueja @{{username}}",
     "blocked": "S'ha bloquejat @{{username}}",
     "feeds": {
-      "empty": "Encara no hi ha fluxos"
+      "empty": "Encara no hi ha fluxos",
+      "emptyDescription": "Els canals que publiqui aquest compte apareixeran aquí."
     },
     "lists": {
-      "empty": "Encara no hi ha llistes"
+      "empty": "Encara no hi ha llistes",
+      "emptyDescription": "Les llistes públiques que creï aquest compte apareixeran aquí."
     },
     "moreOptions": "Opcions per a @{{username}}",
     "muteFailed": "No s'ha pogut silenciar l'usuari",
@@ -1034,7 +1105,8 @@
     },
     "reportUser": "Denuncia",
     "starterPacks": {
-      "empty": "Encara no hi ha paquets d'inici"
+      "empty": "Encara no hi ha paquets d'inici",
+      "emptyDescription": "Els paquets d’inici que comparteixi aquest compte apareixeran aquí."
     },
     "signInRequired": "Inicia la sessió per veure el teu perfil",
     "signInRequiredDesc": "Les teves publicacions, respostes i elements desats apareixen aquí quan inicies la sessió.",
@@ -1044,7 +1116,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Les ofertes de feina d’aquesta organització apareixeran aquí."
     },
     "experience": {
       "noOrganizations": "No hi ha cap organització que coincideixi",
@@ -1055,6 +1128,7 @@
       "emptyOwner": "Afegeix els teus càrrecs i comparteix la teva trajectòria professional.",
       "emptyVisitor": "Aquesta persona encara no ha afegit cap experiència.",
       "loadError": "No s’ha pogut carregar l’experiència. Torna-ho a provar.",
+      "loadErrorTitle": "Experiència no disponible",
       "saveError": "No s’han pogut desar els canvis. Torna-ho a provar.",
       "deleteError": "No s’ha pogut eliminar aquesta experiència. Torna-ho a provar.",
       "present": "Actualitat",
@@ -1158,6 +1232,7 @@
     "signOut": "Tanca la sessió",
     "signOutMessage": "Segur que vols tancar la sessió?",
     "aboutMention": {
+      "legal": "Informació legal",
       "version": "Versió {{version}}",
       "build": "Compilació",
       "buildVersion": "Informació de compilació no disponible",
@@ -1188,6 +1263,9 @@
       "inviteTitle": "Uneix-te a Mention"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "Comptes silenciats",
         "entry": "Persones de qui has amagat les publicacions",
@@ -1316,6 +1394,11 @@
       "tagsMentions": {
         "signInRequired": "Inicia la sessió per gestionar les etiquetes i les mencions",
         "signInRequiredDesc": "Controla qui et pot etiquetar o mencionar a les publicacions."
+      },
+      "analytics": {
+        "section": "Estadístiques d'ús",
+        "title": "Comparteix estadístiques d'ús anònimes",
+        "description": "Compta de manera anònima les visites a perfils i els clics en enllaços des d'aquest dispositiu. Només es desen totals diaris, mai qui ets. Desactivat tret que l'activis."
       }
     },
     "livePresence": {
@@ -1343,6 +1426,10 @@
       "title": "Mode de color"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Marca de verificació daurada",
+        "description": "Mostra la teva marca de verificació per reputació en daurat mentre tinguis Mention Plus."
+      },
       "postTextLength": {
         "default": "Per defecte",
         "more": "Més",
@@ -1524,6 +1611,11 @@
     "liveBadge": "EN DIRECTE"
   },
   "common": {
+    "copied": "Copiat",
+    "legal": {
+      "terms": "Condicions del servei",
+      "privacy": "Política de privadesa"
+    },
     "remove": "Elimina",
     "tryAgain": "Torna-ho a provar",
     "loadMore": "Carrega'n més",
@@ -1677,7 +1769,7 @@
     "home": "Inici",
     "profile": "Perfil",
     "explore": "Explora",
-    "notifications": "Notificacions",
+    "notifications": "Activitat",
     "liveRooms": "Sales en directe",
     "channels": "Canals",
     "saved": "Desats",
@@ -1697,8 +1789,7 @@
   },
   "rightBar": {
     "about": "Quant a",
-    "privacy": "Privadesa",
-    "terms": "Condicions",
+    "oxyTerms": "Condicions d’Oxy",
     "cookies": "Galetes"
   },
   "agora": {
@@ -2382,9 +2473,11 @@
       "likes": "M'agrada",
       "posts": "Publicacions"
     },
-    "title": "Notificacions"
+    "title": "Activitat"
   },
   "poke": {
+    "action": "Fes un toc",
+    "undoAction": "Desfés el toc",
     "error": "No s'ha pogut donar el toc",
     "undoError": "No s'ha pogut desfer el toc",
     "sent": "Toc enviat!",
@@ -2411,6 +2504,7 @@
       "title": "Tocs"
     },
     "showLess": "Mostra'n menys",
+    "signIn": "Inicia la sessió per veure els teus tocs",
     "suggestedTitle": "Suggerits",
     "title": "Tocs"
   },
@@ -2499,10 +2593,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: una xarxa social connectada al Fediverse",
-    "defaultDescription": "Mention és una xarxa social per a iOS, Android i el web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse.",
+    "defaultDescription": "Mention és una xarxa social al web, amb aplicacions mòbils ben aviat. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse.",
     "home": {
       "title": "Mention: una xarxa social connectada al Fediverse",
-      "description": "Mention és una xarxa social per a iOS, Android i el web. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse."
+      "description": "Mention és una xarxa social al web, amb aplicacions mòbils ben aviat. Segueix persones, comparteix publicacions i uneix-te a la conversa, i connecta amb Mastodon i la resta del Fediverse."
     },
     "explore": {
       "title": "Explora - Mention",
@@ -2513,7 +2607,7 @@
       "description": "Comparteix què està passant amb la comunitat de Mention."
     },
     "notifications": {
-      "title": "Notificacions - Mention",
+      "title": "Activitat - Mention",
       "description": "Mantén-te al dia de totes les teves mencions, m'agrada, seguiments i respostes a Mention."
     },
     "saved": {
@@ -2608,7 +2702,8 @@
       "helpful": "Útil",
       "sourcesCount": "Fonts ({{count}})",
       "source": "Font",
-      "about": "Sobre aquesta nota"
+      "about": "Sobre aquesta nota",
+      "sources": "Fonts"
     },
     "write": {
       "title": "Escriu una nota de la comunitat",
@@ -2715,6 +2810,7 @@
     "collections": "Col·leccions",
     "search": "Cercar productes a Mercaria",
     "empty": "No s’han trobat articles",
+    "profileEmptyDescription": "Els productes i les col·leccions que afegeixi aquesta botiga apareixeran aquí.",
     "more": "Carregar-ne més",
     "visitStore": "Visitar la botiga a Mercaria",
     "shopUnavailable": "Aquesta botiga no està disponible",
@@ -2839,6 +2935,8 @@
     "openClips": "Obre els clips",
     "reel": "Vídeo",
     "upload": "Puja un vídeo",
+    "freeUploadLimits": "Puja vídeos de fins a 3 minuts i 720p.",
+    "plusUploadLimits": "Puja vídeos de fins a 20 minuts i 1080p.",
     "uploadTitle": "Títol del vídeo",
     "uploadDescription": "Descripció",
     "chooseFile": "Tria un fitxer de vídeo",
@@ -2991,6 +3089,7 @@
     "dayCount_many": "{{count}} dies"
   },
   "search": {
+    "seeAll": "Mostra-ho tot",
     "filters": {
       "label": "Filtra publicacions",
       "media": "Amb multimèdia",
@@ -3585,6 +3684,9 @@
     "placeholder": "Cerca a Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "En registrar-te, acceptes les {{terms}} i la {{privacy}} de Mention."
+    },
     "signIn": {
       "createAccount": "Crea un compte",
       "valueProp": "Segueix gent a Mention i a tot el fedivers amb un sol compte.",
@@ -3593,6 +3695,7 @@
       "withOxy": "Inicia la sessió amb Oxy"
     },
     "banner": {
+      "continueWithOxy": "Continua amb Oxy",
       "createAccount": "Crea un compte",
       "signIn": "Inicia la sessió",
       "title": "No et perdis el que està passant",
@@ -3661,6 +3764,80 @@
       "yourScore": "Per veure el teu percentatge, mira la insígnia al costat del teu nom al perfil o obre Confiança a Quant a. Puja a mesura que guanyes reputació.",
       "earnTitle": "Què dona reputació",
       "done": "Entesos"
+    }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "Accepto les {{terms}} i vull que l’impuls comenci ara; sé que, un cop aplicat, perdo el dret a desistir.",
+    "termsLink": "Condicions",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Informació de la publicació",
+    "boosted": "Aquesta publicació té un Boost.",
+    "paidBy": "Boost pagat per {{payer}}",
+    "donation": "Qui ha escrit aquesta publicació no ha pagat aquest Boost.",
+    "whyRanking": "Un Boost són diners que es paguen per donar més pes a una publicació en les recomanacions ordenades de Per a tu; pot ser el motiu pel qual la veus. La publicació ja s’havia de poder recomanar, i el pes depèn dels diners que queden i del ritme de lliurament.",
+    "whyTargeting": "Boost no fa servir segmentació personalitzada ni dades sensibles. El seu pes extra només s’aplica a persones adultes amb l’edat confirmada.",
+    "whyOptOut": "Pots amagar les recomanacions amb Boost a la configuració de privadesa.",
+    "privacySettings": "Configuració de privadesa",
+    "transparency": "Registre de transparència de Boost"
+  },
+  "topicContext": {
+    "label": "Context de Mention",
+    "asOf": "A data de {{date}}",
+    "stat": {
+      "source": "Font",
+      "accounts": "Comptes oficials de les fonts",
+      "posts": "Publicacions dels comptes de la font",
+      "noPosts": "Encara no hi ha publicacions dels comptes de la font disponibles aquí.",
+      "reports": "Últims informes",
+      "reportsEmpty": "No hi ha informes per mostrar ara.",
+      "reportsError": "No s'han pogut carregar els informes ara.",
+      "unavailable": "Aquesta informació no està disponible."
     }
   }
 }

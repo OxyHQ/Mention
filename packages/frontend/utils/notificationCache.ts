@@ -6,7 +6,7 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 /**
  * The cached shape of the `['notifications', userId]` infinite query. The page
  * param is the last notification's `_id` (cursor pagination), matching the
- * `useInfiniteQuery` in `notifications.tsx`.
+ * `useInfiniteQuery` in the Activity screen.
  */
 export type NotificationsInfiniteData = InfiniteData<NotificationsResponse, string | undefined>;
 

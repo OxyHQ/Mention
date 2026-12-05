@@ -1,12 +1,14 @@
 import type { Response } from 'express';
 import type { OxyAuthRequest as AuthRequest } from '@oxy.so/core/server';
 import { getBaseLanguage, getPrimaryLanguage } from '@oxy.so/core';
-import { and, asc, desc, eq, gte, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { PostVisibility } from '@mention/shared-types';
 import { qualified } from '@oxy.so/db';
 import { getDb, type Transaction } from '../db/postgres';
 import { posts } from '../db/schema/posts';
+import { feedInteractions } from '../db/schema/feeds';
+import { ACTIVITY_RAW_MAX_DAYS } from '../services/engagement/accountActivity';
 import { postAuthorships, postContentVariants } from '../db/schema/postContent';
 import { userSettings } from '../db/schema/userProfile';
 import { logger } from '../utils/logger';
@@ -22,7 +24,24 @@ import { postManagementRefusal } from '../services/posts/access/postManagementAc
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { viewerOperatesAccount } from '../services/accounts/operatedAccountAccess';
 import { LocalTtlCache } from '../utils/localTtlCache';
+import {
+  FOLLOWER_HISTORY_MAX_DAYS,
+  type FollowerCountSample,
+  backfillFromSnapshots,
+  buildFollowerSeries,
+  countRemoteFollowersGained,
+  readFollowerHistory,
+  recordFollowerSamples,
+  sampleFromSummary,
+  shiftDay,
+  utcDay,
+} from '../services/accounts/followerHistory';
+import { resolveUserSummaries } from '../services/posts/PostHydrationService';
 import { typeIsNotRepost } from '../utils/repostType';
+import {
+  nodeinfoLocalUsersCached,
+  nodeinfoStatisticsCached,
+} from '../services/federation/nodeinfoCache';
 
 /**
  * Language the AI weekly summary is written in when the viewer's Oxy account
@@ -39,6 +58,16 @@ const STATISTICS_CACHE_MAX_ENTRIES = 500;
 
 /** How many posts the `topPosts` leaderboard returns. */
 const TOP_POSTS_LIMIT = 10;
+
+/** Characters of the primary body a `topPosts` row carries as its `snippet`. */
+const TOP_POST_SNIPPET_LENGTH = 140;
+
+/** What the `topPosts` leaderboard ranks by: `?sort=views`, else engagement. */
+type TopPostsSort = 'engagement' | 'views';
+
+function requestedTopPostsSort(value: unknown): TopPostsSort {
+  return queryString(value) === 'views' ? 'views' : 'engagement';
+}
 
 /**
  * `sum(column)` as a JS NUMBER.
@@ -143,6 +172,41 @@ async function withStatisticsTimeout<T>(run: (tx: Transaction) => Promise<T>): P
   });
 }
 
+/**
+ * The post's PRIMARY rendition body.
+ *
+ * `resolveVariant(content)` with no requested tag resolves to the primary
+ * author variant, which the schema stores as `position = 0`
+ * (`post_content_variants` — "0 is the PRIMARY"). Selecting it directly
+ * beats loading every variant to throw all but one away.
+ *
+ * `qualified(posts.id)` is defensive, and this is the shape it defends
+ * against: measured against drizzle's own output, a `sql` subquery in the
+ * SELECT list of a single-table, JOIN-FREE statement renders every column
+ * BARE — `where "post_id" = "id"` — so both names resolve against
+ * `post_content_variants` and the subquery returns NULL for every post with
+ * no error at all. Both statements that select it (the `topPosts` leaderboard
+ * and the weekly summary) carry a join, which makes drizzle qualify
+ * everything, so today the two spellings compile identically; drop the join
+ * and the bare form starts losing data silently.
+ */
+const primaryBody = sql<string | null>`(
+  select ${postContentVariants.body}
+  from ${postContentVariants}
+  where ${postContentVariants.postId} = ${qualified(posts.id)}
+    and ${postContentVariants.position} = 0
+  limit 1
+)`;
+
+/** A readable one-line excerpt of a primary body, or null for a post with no text. */
+function postSnippet(body: string | null): string | null {
+  const text = (body ?? '').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return text.length > TOP_POST_SNIPPET_LENGTH
+    ? `${text.slice(0, TOP_POST_SNIPPET_LENGTH - 1).trimEnd()}…`
+    : text;
+}
+
 interface UserStatisticsPayload {
   period: { startDate: string; endDate: string; days: number };
   overview: {
@@ -169,6 +233,8 @@ interface UserStatisticsPayload {
     boosts: number;
     engagement: number;
     createdAt: Date;
+    /** The start of the post's primary body, whitespace collapsed; null when it has none. */
+    snippet: string | null;
   }>;
   postsByType: Record<string, number>;
 }
@@ -200,8 +266,12 @@ function rounded(value: number): number {
  * The totals are never read off the `topPosts` branch: its `topRows.length` is
  * the size of the PAGE (10 for a user with 12 posts), not of the matched set.
  */
-async function queryUserStatistics(userId: string, days: number): Promise<UserStatisticsPayload> {
-  const cacheKey = `${userId}:${days}`;
+async function queryUserStatistics(
+  userId: string,
+  days: number,
+  sort: TopPostsSort = 'engagement',
+): Promise<UserStatisticsPayload> {
+  const cacheKey = `${userId}:${days}:${sort}`;
   const cached = statisticsCache.get(cacheKey);
   if (cached) return cached;
 
@@ -255,6 +325,7 @@ async function queryUserStatistics(userId: string, days: number): Promise<UserSt
         boosts: posts.statsRepostsCount,
         engagement: engagementExpr,
         createdAt: posts.createdAt,
+        primaryBody,
       })
       .from(posts)
       .innerJoin(postAuthorships, eq(postAuthorships.postId, posts.id))
@@ -262,7 +333,11 @@ async function queryUserStatistics(userId: string, days: number): Promise<UserSt
       // `id` is not pagination protection (there is no offset here — this is one
       // bounded leaderboard); it makes WHICH posts tie into the last slot
       // reproducible instead of plan-dependent.
-      .orderBy(desc(engagementExpr), desc(posts.createdAt), desc(posts.id))
+      .orderBy(
+        desc(sort === 'views' ? posts.statsViewsCount : engagementExpr),
+        desc(posts.createdAt),
+        desc(posts.id),
+      )
       .limit(TOP_POSTS_LIMIT);
 
     return {
@@ -319,6 +394,7 @@ async function queryUserStatistics(userId: string, days: number): Promise<UserSt
       boosts: row.boosts,
       engagement: row.engagement,
       createdAt: row.createdAt,
+      snippet: postSnippet(row.primaryBody),
     })),
     postsByType: Object.fromEntries(
       facets.typeRows.map(({ type, postCount }) => [type, postCount]),
@@ -383,7 +459,7 @@ type StatisticsSubject =
  * be wrong about who may read a private dashboard — so the accurate status is
  * deliberately the thing given up.
  */
-async function resolveStatisticsSubject(req: AuthRequest): Promise<StatisticsSubject> {
+export async function resolveStatisticsSubject(req: AuthRequest): Promise<StatisticsSubject> {
   const callerId = req.user?.id;
   if (!callerId) {
     return { ok: false, status: 401, message: 'Unauthorized' };
@@ -420,7 +496,8 @@ export const getUserStatistics = async (req: AuthRequest, res: Response) => {
     }
 
     const days = requestedStatsDays(req.query.days);
-    res.json(await queryUserStatistics(subject.subjectId, days));
+    const sort = requestedTopPostsSort(req.query.sort);
+    res.json(await queryUserStatistics(subject.subjectId, days, sort));
   } catch (error) {
     logger.error('Error fetching user statistics:', error);
     res.status(500).json({
@@ -524,6 +601,12 @@ export const getUserActivity = async (req: AuthRequest, res: Response) => {
  * Get post-specific insights
  * Shows views, likes, replies, reach, and engagement for a specific post
  */
+/**
+ * A post's reach (distinct signed-in feed viewers) covers this many trailing
+ * days, the same cap as an account window's reach (`ACTIVITY_RAW_MAX_DAYS`).
+ */
+const POST_REACH_WINDOW_DAYS = ACTIVITY_RAW_MAX_DAYS;
+
 export const getPostInsights = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.id;
@@ -626,6 +709,28 @@ export const getPostInsights = async (req: AuthRequest, res: Response) => {
       return row;
     });
 
+    // Distinct signed-in viewers who got the post in a feed over the last
+    // `POST_REACH_WINDOW_DAYS`, from the feed telemetry. The author's own
+    // impressions are recorded too and are excluded. One probe of
+    // `feed_interactions_post_event_idx`; only the count leaves the query.
+    const reachSince = new Date(Date.now() - POST_REACH_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+    const uniqueViewers = await withStatisticsTimeout(async (tx) => {
+      const [row] = await tx
+        .select({
+          viewers: sql<number>`count(distinct ${feedInteractions.userId})`.mapWith(Number),
+        })
+        .from(feedInteractions)
+        .where(
+          and(
+            eq(feedInteractions.postUri, post.id),
+            eq(feedInteractions.event, 'impression'),
+            gte(feedInteractions.createdAt, reachSince),
+            post.oxyUserId ? ne(feedInteractions.userId, post.oxyUserId) : undefined,
+          ),
+        );
+      return row?.viewers ?? 0;
+    });
+
     // Calculate engagement metrics. The counters are `NOT NULL DEFAULT 0`
     // columns, so no fallback for missing stats is needed.
     const totalInteractions =
@@ -646,11 +751,12 @@ export const getPostInsights = async (req: AuthRequest, res: Response) => {
       engagement: {
         totalInteractions,
         engagementRate: parseFloat(engagementRate.toFixed(2)),
-        // Reach is the measured view counter. Mention does not currently retain
-        // a durable lifetime unique-viewer set, so that metric is explicit null
-        // rather than a fabricated estimate.
-        reach: post.viewsCount,
-        uniqueViewers: null,
+        // Distinct signed-in feed viewers over the telemetry kept (the last
+        // `reachWindowDays`), excluding the author. `reach` used to mirror
+        // `views`; it now carries the same measured number as `uniqueViewers`.
+        reach: uniqueViewers,
+        uniqueViewers,
+        reachWindowDays: POST_REACH_WINDOW_DAYS,
       },
       breakdown: {
         likedBy: post.likesCount,
@@ -736,17 +842,144 @@ export const trackPostView = async (req: AuthRequest, res: Response) => {
 };
 
 /**
- * Get follower changes over time
- * Shows follower growth/loss trends
+ * Instance-wide totals: Oxy's registered-account count for this deployment and
+ * the local public post split, the same figures `GET /nodeinfo/2.0` publishes.
+ *
+ * Read from the NodeInfo caches, never measured here, so a burst of callers
+ * costs no query. `stale` and `computedAt` come through unchanged: when Oxy
+ * serves its last good total while a refresh is pending, the caller is told so
+ * rather than handed a number that looks fresh. Aggregates only, no account ids.
+ *
+ * Unknown is not zero, the rule `/nodeinfo/2.0` follows: a half that has never
+ * been measured is `null`, and with neither half known the route answers 503.
  */
-export const getFollowerChanges = async (req: AuthRequest, res: Response) => {
+export const getPlatformStatistics = async (req: AuthRequest, res: Response) => {
   if (!req.user?.id) {
     return res.status(401).json({ message: 'Unauthorized' });
   }
-  return res.status(501).json({
-    message: 'Follower history is unavailable until authoritative Oxy snapshots are enabled',
-    available: false,
+
+  const [statsResult, usersResult] = await Promise.allSettled([
+    nodeinfoStatisticsCached(),
+    nodeinfoLocalUsersCached(),
+  ]);
+  const stats = statsResult.status === 'fulfilled' ? statsResult.value : null;
+  const users = usersResult.status === 'fulfilled' ? usersResult.value : null;
+  if (statsResult.status === 'rejected') {
+    logger.warn('[statistics] platform post totals unavailable', {
+      reason: statsResult.reason instanceof Error ? statsResult.reason.message : 'unknown',
+    });
+  }
+  if (usersResult.status === 'rejected') {
+    logger.warn('[statistics] platform user total unavailable', {
+      reason: usersResult.reason instanceof Error ? usersResult.reason.message : 'unknown',
+    });
+  }
+  if (!stats && !users) {
+    return res.status(503).json({ message: 'Platform statistics are not available yet' });
+  }
+
+  res.json({
+    localUsers: users
+      ? {
+          total: users.total,
+          exact: users.exact,
+          computedAt: users.computedAt,
+          stale: users.stale,
+        }
+      : null,
+    localPosts: stats ? stats.local.posts : null,
+    localComments: stats ? stats.local.comments : null,
+    measuredAt: stats ? new Date(stats.measuredAt).toISOString() : null,
   });
+};
+
+/** Default window of `/statistics/followers` when `?days` is absent. */
+const DEFAULT_FOLLOWER_WINDOW_DAYS = 30;
+
+function requestedFollowerDays(value: unknown): number {
+  const parsed = queryInt(value);
+  return parsed === undefined
+    ? DEFAULT_FOLLOWER_WINDOW_DAYS
+    : Math.min(FOLLOWER_HISTORY_MAX_DAYS, Math.max(1, parsed));
+}
+
+/**
+ * Record the subject's own live count as today's point (which also keeps it on
+ * the sweep's tracked list) and copy its pre-history snapshots in. Best effort: a
+ * failed write costs today's point, never the read.
+ */
+async function recordOwnFollowerHistory(
+  subjectId: string,
+  live: FollowerCountSample | null,
+  now: Date,
+): Promise<void> {
+  try {
+    if (live) await recordFollowerSamples([live], now, { requested: true });
+    await backfillFromSnapshots(subjectId);
+  } catch (error) {
+    logger.warn('Could not record follower history for the insights reader', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * Daily follower history of the viewer, or of an account they operate when
+ * `?accountId` names one, over the last `?days` UTC days (1-400, default 30,
+ * today included).
+ *
+ * Oxy owns local follows and gives Mention counts only, so every figure here is
+ * a COUNT sampled once or more per day (`account_follower_daily`): a point's
+ * `change` is the NET change from the previous day's point (gains and losses are
+ * not knowable), days nobody sampled are absent rather than zero, and history
+ * starts when sampling of the account began (`history.since`). `currentFollowers`
+ * is the live count. `remoteFollowersGained` is separate: accepted fediverse
+ * follows first recorded inside the window.
+ */
+export const getFollowerChanges = async (req: AuthRequest, res: Response) => {
+  try {
+    const subject = await resolveStatisticsSubject(req);
+    if (!subject.ok) {
+      return res.status(subject.status).json({ message: subject.message });
+    }
+    const { subjectId } = subject;
+    const days = requestedFollowerDays(req.query.days);
+    const now = new Date();
+    const endDay = utcDay(now);
+    const startDay = shiftDay(endDay, -(days - 1));
+
+    const summaries = await resolveUserSummaries([subjectId]);
+    const live = sampleFromSummary(subjectId, summaries.get(subjectId));
+    await recordOwnFollowerHistory(subjectId, live, now);
+
+    const { stored, remoteFollowersGained } = await withStatisticsTimeout(async (tx) => ({
+      stored: await readFollowerHistory(tx, subjectId, startDay),
+      remoteFollowersGained: await countRemoteFollowersGained(
+        tx,
+        subjectId,
+        new Date(`${startDay}T00:00:00.000Z`),
+      ),
+    }));
+    const series = buildFollowerSeries(stored.points, startDay);
+    const first = series[0];
+    const last = series[series.length - 1];
+
+    res.json({
+      period: { startDate: startDay, endDate: endDay, days },
+      currentFollowers: live?.followers ?? null,
+      currentFollowing: live?.following ?? null,
+      history: { available: stored.since !== null, since: stored.since },
+      series,
+      netChange: first && last && first !== last ? last.followers - first.followers : null,
+      remoteFollowersGained,
+    });
+  } catch (error) {
+    logger.error('Error fetching follower history:', error);
+    res.status(500).json({
+      message: 'Error fetching follower history',
+      error: error instanceof Error ? error.message : 'Unknown error',
+    });
+  }
 };
 
 /**
@@ -867,31 +1100,6 @@ export const getWeeklySummary = async (req: AuthRequest, res: Response) => {
 
     const { startDate } = getDateRange(14);
     const now = new Date();
-
-    /**
-     * The post's PRIMARY rendition body.
-     *
-     * `resolveVariant(content)` with no requested tag resolves to the primary
-     * author variant, which the schema stores as `position = 0`
-     * (`post_content_variants` — "0 is the PRIMARY"). Selecting it directly
-     * beats loading every variant to throw all but one away.
-     *
-     * `qualified(posts.id)` is defensive, and this is the shape it defends
-     * against: measured against drizzle's own output, a `sql` subquery in the
-     * SELECT list of a single-table, JOIN-FREE statement renders every column
-     * BARE — `where "post_id" = "id"` — so both names resolve against
-     * `post_content_variants` and the subquery returns NULL for every post with
-     * no error at all. This particular statement carries a join, which makes
-     * drizzle qualify everything, so today the two spellings compile
-     * identically; drop the join and the bare form starts losing data silently.
-     */
-    const primaryBody = sql<string | null>`(
-      select ${postContentVariants.body}
-      from ${postContentVariants}
-      where ${postContentVariants.postId} = ${qualified(posts.id)}
-        and ${postContentVariants.position} = 0
-      limit 1
-    )`;
 
     const postRows = await withStatisticsTimeout((tx) =>
       tx

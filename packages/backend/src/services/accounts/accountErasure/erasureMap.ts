@@ -134,6 +134,34 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: 'A contribution names the person who paid; it goes with the account. The pot keeps its balance (a contribution is never refunded) and Peable owns the fiscal record.',
   },
   {
+    table: 'post_boost_ads',
+    column: 'authorOxyUserId',
+    disposition: 'anonymise',
+    phase: 'account',
+    why: 'Retain the public delivery totals and erase the author identity.',
+  },
+  {
+    table: 'post_boost_ads',
+    column: 'payerOxyUserId',
+    disposition: 'anonymise',
+    phase: 'account',
+    why: 'Retain the public delivery totals and erase the payer identity.',
+  },
+  {
+    table: 'post_boost_contributions',
+    column: 'authorOxyUserId',
+    disposition: 'anonymise',
+    phase: 'account',
+    why: 'Preserve the payer’s withdrawal record without the erased author identity.',
+  },
+  {
+    table: 'post_boost_decisions',
+    column: 'requesterOxyUserId',
+    disposition: 'anonymise',
+    phase: 'account',
+    why: 'Retain the reason codes without the erased requester identity.',
+  },
+  {
     table: 'post_boost_impressions',
     column: 'viewerOxyUserId',
     disposition: 'delete-row',
@@ -188,6 +216,13 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     disposition: 'delete-row',
     phase: 'account',
     why: 'Private Deck settings, navigation and scroll belong only to the erased account.',
+  },
+  {
+    table: 'profile_daily_metrics',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'Anonymous daily visit counts for the erased account’s profile; with the profile gone they describe nothing.',
   },
   {
     table: 'event_attendance',
@@ -500,6 +535,27 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     disposition: 'pull-from-array',
     phase: 'account',
     why: "The account inside someone else's blocked-authors list.",
+  },
+  {
+    table: 'account_follower_daily',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The account's own daily follower-count history (insights).",
+  },
+  {
+    table: 'account_activity_daily',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The account's own daily activity summaries (insights).",
+  },
+  {
+    table: 'account_activity_rollup_accounts',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'Marks the account for the daily activity rollup; with the account gone it rolls nothing.',
   },
   {
     table: 'author_follower_snapshots',
@@ -982,6 +1038,7 @@ export const ACCOUNT_REFERENCE_EXTRAS: ReadonlyMap<string, string> = new Map([
  * account id, each with what it does hold. Dismissed once, here, in writing.
  */
 export const NOT_AN_ACCOUNT_COLUMN: ReadonlyMap<string, string> = new Map([
+  ['post_boost_ads.impressionsByDay', 'Maps UTC dates to aggregate counts. No viewer identities.'],
   ['posts.contentPodcastAuthor', "the display name of a podcast's author from Syra's catalog"],
   [
     'federated_actors.instagramGraphUserId',

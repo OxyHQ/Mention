@@ -1,4 +1,4 @@
-import { MembershipDirectory } from '@/components/Memberships/MembershipDirectory';
+import { MembershipDirectory } from '@/components/Memberships/MembershipDirectory.bloom';
 import { MembershipTierEditor } from '@/components/Memberships/MembershipTierEditor.bloom';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
@@ -26,7 +26,7 @@ import {
   membershipQueryPolicy,
 } from '@/components/Memberships/membershipQueries';
 import { MembershipContentCard } from '@/components/Memberships/MembershipContentCard.bloom';
-import { MembershipComposer } from '@/components/Memberships/MembershipComposer';
+import { MembershipComposer } from '@/components/Memberships/MembershipComposer.bloom';
 import type { MembershipCommunity, MembershipLandingResponse } from '@mention/shared-types';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -247,9 +247,9 @@ export default function MembershipCommunityScreen() {
                 )}
               </Text>
             ) : null}
-            {['active', 'paused'].includes(landing.data.community.status) ? (
-              <MembershipDirectory communityId={id} />
-            ) : null}
+            {['active', 'paused'].includes(landing.data.community.status)
+              ? toElement(MembershipDirectory({ communityId: id }))
+              : null}
             {manage && landing.data.canManage ? (
               <MembershipManagement
                 key={`${id}:${user?.id}`}
@@ -294,16 +294,18 @@ export default function MembershipCommunityScreen() {
                       )
                     : null}
                 {landing.data.viewerBenefits.includes('discussion_write') &&
-                (!thread || (parent.data && !parent.isError && !parent.isFetching)) ? (
-                  <MembershipComposer
-                    key={`${id}:${thread ?? 'root'}:${user.id}`}
-                    communityId={id}
-                    parentContentId={thread}
-                    manager={landing.data.canManage}
-                    tiers={landing.data.tiers}
-                    onCreated={refresh}
-                  />
-                ) : null}
+                (!thread || (parent.data && !parent.isError && !parent.isFetching))
+                  ? toElement(
+                      MembershipComposer({
+                        communityId: id,
+                        parentContentId: thread,
+                        manager: landing.data.canManage,
+                        tiers: landing.data.tiers,
+                        onCreated: refresh,
+                      }),
+                      `${id}:${thread ?? 'root'}:${user.id}`,
+                    )
+                  : null}
                 {contents.isPending || (contents.isFetching && !contents.isFetchingNextPage) ? (
                   <ListSkeleton />
                 ) : contents.isError ? (
@@ -532,6 +534,7 @@ function MembershipManagement({
                 compact: true,
                 illustration: 'privacy',
                 title: t('memberships.noReports'),
+                subtitle: t('emptyStates.noReports'),
               }),
             )
           ) : (

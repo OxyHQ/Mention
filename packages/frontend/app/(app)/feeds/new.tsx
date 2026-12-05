@@ -1,14 +1,3 @@
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
-import FeedBuilder from '@/components/feeds/LazyFeedBuilder';
-
-function NewFeedScreen() {
-  return <FeedBuilder />;
-}
-
-export default function AvailableNewFeedScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <NewFeedScreen />
-    </SupervisedFeatureGate>
-  );
-}
+// `/feeds/new`: the screen is `new.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './new.bloom';

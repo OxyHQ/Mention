@@ -1,0 +1,6 @@
+/// The web address of the `privacy/muted-accounts` settings page: it opens the shared settings modal there.
+public struct SettingsPrivacyMutedAccountsRoute: Screen {
+  var body: some View {
+    SettingsRoute(page: "privacy/muted-accounts").ownScreen()
+  }
+}

@@ -55,6 +55,11 @@ const seededLaneIds = new Map<string, string[]>();
 let fixtureSeq = 0;
 
 /** Derive a per-file fixture scope. Pass the suite's own name. */
+/** A body long enough that a remote post saying it is not thin. */
+export const SUBSTANTIAL_TEXT = 'a sentence with enough words to be worth a search result '.repeat(
+  5,
+);
+
 export function postScope(name: string): PostScope {
   return {
     name,

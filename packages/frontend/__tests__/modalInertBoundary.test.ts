@@ -7,8 +7,9 @@ import type { OverlayInertBoundaryProps } from '@oxy.so/bloom/portal';
  *
  * Bloom's modal surfaces render at `<PortalOutlet />`, the app content's
  * sibling. Android's TalkBack can only be kept out of the content by a view
- * that WRAPS the content, so the root layout wraps `<AuthRouter />` — and only
- * it — in Bloom's `OverlayInertBoundary`. Wrapping the outlet (or the media
+ * that WRAPS the content, so the root layout wraps the AuthRouter view (a Bloom
+ * view, drawn as `toElement(AuthRouter())`) — and only it — in Bloom's
+ * `OverlayInertBoundary`. Wrapping the outlet (or the media
  * flight layer) would hide the very surfaces that are open.
  */
 
@@ -31,7 +32,7 @@ describe('root layout modal inert boundary', () => {
     expect(close).toBeGreaterThan(open);
 
     const inside = jsx.slice(open, close);
-    expect(inside).toContain('<AuthRouter />');
+    expect(inside).toContain('toElement(AuthRouter())');
     expect(inside).not.toContain('<PortalOutlet');
     expect(inside).not.toContain('<MediaFlightLayer');
 

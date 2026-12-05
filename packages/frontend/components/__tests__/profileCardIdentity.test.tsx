@@ -94,7 +94,8 @@ jest.mock('@oxy.so/services/ui/client', () => {
 });
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  // The rest of the module stays: the language reads `fontFamilyStyle` from it.
+  return { ...jest.requireActual('@oxy.so/bloom/typography'), Text };
 });
 jest.mock('@oxy.so/bloom/skeleton', () => ({ Box: () => null, Group: () => null }));
 jest.mock('@oxy.so/bloom/pressable-scale', () => {
@@ -116,10 +117,14 @@ jest.mock('@/utils/userPlaceholderColor', () => ({
 }));
 
 import { ProfileCard } from '@/components/ProfileCard';
-import { SuggestedProfileCard } from '@/components/SuggestedProfileCard';
+import {
+  SuggestedProfileCard,
+  type SuggestedProfileCardProps,
+} from '@/components/SuggestedProfileCard.bloom';
 import { noteIdentityChanged } from '@/lib/actorCache';
 import { resetIdentityUpdates } from '@/stores/identityUpdates';
 import { openAccountStore, signInAs, signOutForTests } from '@/test-support/accountScope';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const PERSON_ID = 'person-1';
 
@@ -246,9 +251,9 @@ describe('ProfileCard names its follow button', () => {
 });
 
 describe('SuggestedProfileCard resolves its identity the way the row does', () => {
-  function renderTile(profile: React.ComponentProps<typeof SuggestedProfileCard>['profile']) {
+  function renderTile(profile: SuggestedProfileCardProps['profile']) {
     act(() => {
-      mounted = TestRenderer.create(<SuggestedProfileCard profile={profile} />);
+      mounted = TestRenderer.create(toElement(SuggestedProfileCard({ profile })));
     });
     if (!mounted) throw new Error('the tile did not render');
     return mounted;
@@ -293,10 +298,9 @@ describe('SuggestedProfileCard resolves its identity the way the row does', () =
     const onFollowChange = jest.fn();
     act(() => {
       mounted = TestRenderer.create(
-        <SuggestedProfileCard
-          profile={{ id: PERSON_ID, username: 'ada' }}
-          onFollowChange={onFollowChange}
-        />,
+        toElement(
+          SuggestedProfileCard({ profile: { id: PERSON_ID, username: 'ada' }, onFollowChange }),
+        ),
       );
     });
     act(() => mounted!.root.findByProps({ testID: 'follow-control' }).props.onPress());
@@ -327,7 +331,7 @@ it('hands the stored agent account to Bloom on search rows and suggested cards',
     motion: 'always',
   });
   act(() => {
-    mounted!.update(<SuggestedProfileCard profile={profile} />);
+    mounted!.update(toElement(SuggestedProfileCard({ profile })));
   });
   expect(JSON.parse(probe(mounted!, 'card-character'))).toMatchObject({
     account: profile,

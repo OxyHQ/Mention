@@ -2,6 +2,17 @@
  * Media-related types for Mention social network
  */
 
+/** Recover the opaque id from the SDK's exact, unsigned public original URL. */
+export function publicAssetId(url: URL, publicUrl: (fileId: string) => string): string | undefined {
+  if (url.pathname.indexOf('/', 1) !== -1) return undefined;
+  try {
+    const fileId = decodeURIComponent(url.pathname.slice(1));
+    return fileId.trim() && publicUrl(fileId) === url.href ? fileId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export enum MediaType {
   IMAGE = 'image',
   VIDEO = 'video',

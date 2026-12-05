@@ -1,12 +1,15 @@
 import { handleKey } from '@mention/shared-types/handle';
+import { SEARCH_OVERVIEW_LANE_LIMIT } from '@mention/shared-types/search';
 import { useDebouncedCallback } from '@oxy.so/bloom/hooks';
-import { tokens } from '@oxy.so/bloom/styles';
+import { tokens, useSurfaceFill } from '@oxy.so/bloom/styles';
 import { FeedSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import type React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   View,
+  Platform,
+  StyleSheet,
   Text,
   TouchableOpacity,
   type TextInputSelectionChangeEvent,
@@ -19,13 +22,14 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { useDismissKeyboardOnBlur } from '@/hooks/useDismissKeyboardOnBlur';
 import { PageHeader } from '@oxy.so/bloom/page-header';
-import { HeaderDockProvider, StickySection } from '@oxy.so/bloom/layout';
+import { HeaderDockProvider, StickySection, useScrollOffset } from '@oxy.so/bloom/layout';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { Screen } from '@oxy.so/bloom/screen';
 import { RiArrowRightSLine } from '@oxy.so/bloom/icons/RiArrowRightSLine';
 import { RiCloseLine } from '@oxy.so/bloom/icons/RiCloseLine';
 import { RiTimeLine } from '@oxy.so/bloom/icons/RiTimeLine';
 import { RiUserLine } from '@oxy.so/bloom/icons/RiUserLine';
-import { createTokenStyles, useTheme } from '@oxy.so/bloom/theme';
+import { useTheme } from '@oxy.so/bloom/theme';
 import {
   searchService,
   captureSearchHistoryEpoch,
@@ -48,7 +52,7 @@ import {
   type ActiveOperatorToken,
 } from '@/utils/searchSuggestions';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
-import { PostSearchFilterChips } from '@/components/search/PostSearchFilterChips';
+import { PostSearchFilterChips } from '@/components/search/PostSearchFilterChips.bloom';
 import { NO_POST_SEARCH_FILTERS, type PostSearchFilters } from '@/utils/postSearchFilters';
 import PostItem from '@/components/Feed/PostItem';
 import { Search } from '@oxy.so/bloom/search';
@@ -60,8 +64,8 @@ import {
   ProfileCardSkeletonList,
   type ProfileCardData,
 } from '@/components/ProfileCard';
-import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard';
-import { ListCard, type ListCardData } from '@/components/ListCard';
+import { FeedCard, FeedCardSkeleton, type FeedCardData } from '@/components/FeedCard.bloom';
+import { ListCard, type ListCardData } from '@/components/ListCard.bloom';
 import {
   StarterPackCard,
   StarterPackCardSkeleton,
@@ -69,25 +73,55 @@ import {
   starterPackId,
   type StarterPackCardData,
 } from '@/components/StarterPackCard';
-import { ExternalActorFollowButton } from '@/components/search/ExternalActorFollowButton';
+import { ExternalActorFollowButton } from '@/components/search/ExternalActorFollowButton.bloom';
 import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { Error } from '@/components/Error';
-import { TrendItemRow } from '@/components/trending/TrendItemRow';
-import { useTrendsStore } from '@/stores/trendsStore';
-import { useTrendNavigation } from '@/hooks/useTrendNavigation';
-import type { Trend } from '@/interfaces/Trend';
+import { Error } from '@/components/Error.bloom';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
+import { TrendsWidget } from '@/components/widgets/TrendsWidget';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { logger } from '@oxy.so/core/logger';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useLatchedState } from '@/hooks/useLatchedState';
 import { useSearchAllSources } from '@/hooks/useSearchAllSources';
 import { trustScoreOf } from '@/utils/trustScore';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 type ResultTab = 'posts' | 'users' | 'feeds' | 'hashtags' | 'lists' | 'starterPacks' | 'saved';
 type SearchTab = 'all' | ResultTab;
+
+const IS_WEB = Platform.OS === 'web';
+const NATIVE_STICKY_INDICES = [0];
+const TAB_DOCK_FADE_DISTANCE = 12;
+
+function SearchTabSurface({ searchHeight }: { searchHeight?: number }) {
+  const scroll = useScrollOffset();
+  const fill = useSurfaceFill();
+  const motion = useAnimatedStyle(
+    () => ({
+      opacity: searchHeight
+        ? Math.max(
+            0,
+            Math.min(
+              1,
+              ((scroll?.value ?? 0) - searchHeight + TAB_DOCK_FADE_DISTANCE) /
+                TAB_DOCK_FADE_DISTANCE,
+            ),
+          )
+        : 0,
+    }),
+    [scroll, searchHeight],
+  );
+
+  return (
+    <Animated.View
+      testID="search-tabs-dock-fill"
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { backgroundColor: fill }, motion]}
+    />
+  );
+}
 
 type LocalSearchResults = {
   posts: SearchPostResult[];
@@ -135,9 +169,6 @@ const SEARCH_GC_TIME = 30 * 60 * 1000;
 /** Placeholder rows painted while a tab that has a skeleton fetches its first page. */
 const SKELETON_ROW_COUNT = 8;
 
-/** Trending rows offered on the idle (no query) screen. */
-const MAX_IDLE_TRENDS = 5;
-
 /**
  * Recent searches still offered once the viewer starts typing. Kept short: while
  * typing they are a shortcut alongside live results, not the main event.
@@ -162,6 +193,8 @@ const MAX_OPERATOR_VALUE_SUGGESTIONS = 6;
  * fire now that suggestions keep the list non-empty.
  */
 type SearchRow =
+  | { kind: 'tabs'; key: string; element: React.ReactElement }
+  | { kind: 'topicContext'; key: string; query: string }
   | {
       kind: 'sectionHeader';
       key: string;
@@ -169,9 +202,7 @@ type SearchRow =
       action?: { label: string; onPress: () => void };
     }
   | { kind: 'recent'; key: string; term: string }
-  | { kind: 'trend'; key: string; trend: Trend }
-  | { kind: 'trendsLoading'; key: string }
-  | { kind: 'trendsError'; key: string }
+  | { kind: 'trends'; key: string }
   | { kind: 'operators'; key: string }
   | { kind: 'operatorValues'; key: string; token: ActiveOperatorToken; values: string[] }
   | { kind: 'goToProfile'; key: string; handle: string }
@@ -224,7 +255,7 @@ function searchTabOfQueryKey(key: readonly unknown[] | undefined): string | unde
 /**
  * Fetch one page for a single-category tab — the `queryFn` behind the infinite
  * search query. The "All" tab is not here: it runs one query per source
- * (`useSearchAllSources`) so each section renders as it lands.
+ * (`useSearchAllSources`) in parallel.
  *
  * Every underlying request carries a 15s timeout — the same on every client
  * now, and no longer retried (see `utils/api.ts`) — so a hanging source REJECTS
@@ -413,7 +444,7 @@ function toFeedCardData(feed: SearchFeedResult): FeedCardData | null {
     memberAvatars: feed.memberAvatars,
     displayName: feed.title || feed.displayName || 'Untitled Feed',
     description: feed.description,
-    avatar: feed.avatar,
+    avatar: feed.avatar ?? undefined,
     creator: owner
       ? {
           username: owner.username || owner.handle || '',
@@ -454,15 +485,10 @@ function toStarterPackCardData(pack: SearchStarterPackResult): StarterPackCardDa
   return starterPackId(pack) ? starterPackCardData(pack) : null;
 }
 
-const useStickyStyles = createTokenStyles((t) => ({
-  tabs: { borderBottomWidth: 1, borderColor: t.border },
-}));
-
 function SearchIndex() {
   const router = useRouter();
   const { t } = useTranslation();
   const theme = useTheme();
-  const stickyStyles = useStickyStyles();
   // The box is autofocused; leaving by a result or a tab must not carry the
   // keyboard onto the next screen.
   useDismissKeyboardOnBlur();
@@ -489,6 +515,7 @@ function SearchIndex() {
   // explicit submit / tab press / recent tap commits it instantly.
   const [debouncedQuery, setDebouncedQuery] = useState(urlQuery);
   const [activeTab, setActiveTab] = useState<SearchTab>('all');
+  const [searchHeight, setSearchHeight] = useState<number>();
   const [postFilters, setPostFilters] = useState(NO_POST_SEARCH_FILTERS);
   // Caret offset, so an operator completion targets the token the viewer is
   // actually editing rather than always the last one. Every write below keeps it
@@ -564,29 +591,6 @@ function SearchIndex() {
     commitToHistory(latestQuery());
   }, [commitToHistory, latestQuery]);
 
-  // --- Trending (idle state) ---
-  const trends = useTrendsStore((state) => state.trends);
-  const hiddenTrendIds = useTrendsStore((state) => state.hiddenTrendIds);
-  const trendsLoading = useTrendsStore((state) => state.isLoading);
-  const trendsFetched = useTrendsStore((state) => state.hasFetched);
-  const trendsError = useTrendsStore((state) => state.error);
-  const fetchTrends = useTrendsStore((state) => state.fetchTrends);
-  const startTrendsPolling = useTrendsStore((state) => state.startPolling);
-  const stopTrendsPolling = useTrendsStore((state) => state.stopPolling);
-  const { navigateToTrend } = useTrendNavigation();
-
-  // Subscribing to the shared trends poller is external-system sync — the one
-  // thing Effects are for. The store ref-counts subscribers.
-  useEffect(() => {
-    const subscriptionId = startTrendsPolling();
-    return () => stopTrendsPolling(subscriptionId);
-  }, [startTrendsPolling, stopTrendsPolling]);
-
-  const visibleTrends = useMemo(
-    () => trends.filter((trend) => !hiddenTrendIds.includes(trend.id)).slice(0, MAX_IDLE_TRENDS),
-    [trends, hiddenTrendIds],
-  );
-
   // Cross-network resolve — when the query looks like a remote handle
   // (`@user@host`, `user.bsky.social`, `did:`, `at://`), resolve it to an
   // external actor (Mastodon / Bluesky) and merge it into the people results
@@ -597,8 +601,8 @@ function SearchIndex() {
   const trimmedDebounced = debouncedQuery.trim();
   const isAllTab = activeTab === 'all';
 
-  // The "All" tab: one query per source, each section rendered as it lands.
-  // See `useSearchAllSources` for why it is not one query any more.
+  // The "All" tab requests each source in parallel and presents the first
+  // result set together.
   const allSearch = useSearchAllSources({
     viewerId,
     query: trimmedDebounced,
@@ -704,10 +708,8 @@ function SearchIndex() {
   // spinner. Every source request times out, so all settle deterministically —
   // loading can never stick the way the old stale-guard could.
   //
-  // The "All" tab reads the same states off its per-source queries: loading
-  // until the FIRST source answers (or through the debounce wait, before any
-  // has been asked), then each section as it lands, with the hairline up while
-  // the rest are still coming. It errors only if every source failed.
+  // The "All" tab keeps one skeleton through its first response set.
+  // It errors only if every source failed.
   const results = isAllTab ? allSearch.results : tabResults;
   const loading = isAllTab ? allSearch.loading || trimmedDebounced.length === 0 : isPending;
   const refreshing = isAllTab
@@ -968,24 +970,7 @@ function SearchIndex() {
         }
       }
 
-      const showTrendsSection = visibleTrends.length > 0 || !trendsFetched || Boolean(trendsError);
-      if (showTrendsSection) {
-        rows.push({
-          kind: 'sectionHeader',
-          key: 'header-trending',
-          title: t('discovery.trending'),
-        });
-        if (visibleTrends.length > 0) {
-          for (const trend of visibleTrends) {
-            rows.push({ kind: 'trend', key: `trend-${trend.id}`, trend });
-          }
-        } else if (trendsError) {
-          rows.push({ kind: 'trendsError', key: 'trends-error' });
-        } else if (trendsLoading || !trendsFetched) {
-          rows.push({ kind: 'trendsLoading', key: 'trends-loading' });
-        }
-      }
-
+      rows.push({ kind: 'trends', key: 'search-trends' });
       rows.push({ kind: 'operators', key: 'operators' });
       return rows;
     }
@@ -1030,31 +1015,32 @@ function SearchIndex() {
     }
 
     return rows;
-  }, [
-    isIdle,
-    query,
-    trimmedQuery,
-    caret,
-    searchHistory,
-    visibleTrends,
-    trendsFetched,
-    trendsLoading,
-    trendsError,
-    t,
-    handleClearHistory,
-  ]);
+  }, [isIdle, query, trimmedQuery, caret, searchHistory, t, handleClearHistory]);
 
   // Result rows: one section per non-empty category on the "all" tab (headers
-  // included), a flat list on a single-category tab. Empty while loading so the
-  // list's empty slot can own the spinner.
+  // included), a flat list on a single-category tab. The skeleton owns the
+  // results area while loading.
   const resultRows = useMemo<SearchRow[]>(() => {
     if (isIdle || loading || searchFailed) return [];
     const rows: SearchRow[] = [];
     const isAll = activeTab === 'all';
 
-    const pushSection = (visible: boolean, title: string, sectionRows: SearchRow[]) => {
-      if (!visible || sectionRows.length === 0) return;
-      if (isAll) rows.push({ kind: 'sectionHeader', key: `header-${title}`, title });
+    const pushSection = (tab: ResultTab, title: string, sectionRows: SearchRow[]) => {
+      if ((!isAll && activeTab !== tab) || sectionRows.length === 0) return;
+      if (isAll) {
+        rows.push({
+          kind: 'sectionHeader',
+          key: `header-${tab}`,
+          title,
+          action:
+            sectionRows.length >= SEARCH_OVERVIEW_LANE_LIMIT
+              ? {
+                  label: t('search.seeAll', 'See all'),
+                  onPress: () => handleTabPress(tab),
+                }
+              : undefined,
+        });
+      }
       rows.push(...sectionRows);
     };
 
@@ -1080,35 +1066,35 @@ function SearchIndex() {
       });
     }
 
-    pushSection(isAll || activeTab === 'users', t('search.sections.users', 'People'), peopleRows);
+    pushSection('users', t('search.sections.users', 'People'), peopleRows);
     pushSection(
-      isAll || activeTab === 'posts',
+      'posts',
       t('search.sections.posts', 'Posts'),
       results.posts.map((post): SearchRow => ({ kind: 'post', key: `post-${post.id}`, post })),
     );
     pushSection(
-      isAll || activeTab === 'feeds',
+      'feeds',
       t('search.sections.feeds', 'Feeds'),
       results.feeds.map(
         (feed): SearchRow => ({ kind: 'feed', key: `feed-${feed.id || feed._id}`, feed }),
       ),
     );
     pushSection(
-      isAll || activeTab === 'hashtags',
+      'hashtags',
       t('search.sections.hashtags', 'Hashtags'),
       results.hashtags.map(
         (hashtag): SearchRow => ({ kind: 'hashtag', key: `hashtag-${hashtag.tag}`, hashtag }),
       ),
     );
     pushSection(
-      isAll || activeTab === 'lists',
+      'lists',
       t('search.sections.lists', 'Lists'),
       results.lists.map(
         (list): SearchRow => ({ kind: 'list', key: `list-${list.id || list._id}`, list }),
       ),
     );
     pushSection(
-      isAll || activeTab === 'starterPacks',
+      'starterPacks',
       t('search.sections.starterPacks', 'Starter Packs'),
       results.starterPacks.map(
         (pack): SearchRow => ({
@@ -1119,13 +1105,13 @@ function SearchIndex() {
       ),
     );
     pushSection(
-      isAll || activeTab === 'saved',
+      'saved',
       t('search.sections.saved', 'Saved'),
       results.saved.map((post): SearchRow => ({ kind: 'post', key: `saved-${post.id}`, post })),
     );
 
     return rows;
-  }, [isIdle, loading, searchFailed, activeTab, results, externalActor, t]);
+  }, [isIdle, loading, searchFailed, activeTab, results, externalActor, t, handleTabPress]);
 
   /**
    * Loading / error / no-results, as a ROW rather than `ListEmptyComponent`.
@@ -1147,13 +1133,43 @@ function SearchIndex() {
     return null;
   }, [isIdle, loading, searchFailed, resultRows.length, isAllTab, refreshing]);
 
-  const rows = useMemo<SearchRow[]>(
-    () =>
-      statusRow
-        ? [...suggestionRows, ...resultRows, statusRow]
-        : [...suggestionRows, ...resultRows],
-    [suggestionRows, resultRows, statusRow],
+  const searchTabs = useMemo(
+    () => (
+      <StickySection
+        testID="search-sticky-tabs"
+        offset={IS_WEB ? undefined : searchHeight}
+        style={{ backgroundColor: 'transparent' }}
+      >
+        <SearchTabSurface searchHeight={searchHeight} />
+        <Tabs value={activeTab} onValueChange={handleTabPress} variant="underline">
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab.id} value={tab.id} label={tab.label} />
+          ))}
+        </Tabs>
+        {activeTab === 'posts'
+          ? toElement(PostSearchFilterChips({ filters: postFilters, onChange: setPostFilters }))
+          : null}
+        <View className="h-0.5 w-full overflow-hidden" accessibilityElementsHidden>
+          {refreshing ? (
+            <View testID="search-refreshing" className="h-full w-full bg-primary/60" />
+          ) : null}
+        </View>
+      </StickySection>
+    ),
+    [activeTab, handleTabPress, postFilters, refreshing, searchHeight, tabs],
   );
+
+  const rows = useMemo<SearchRow[]>(() => {
+    const items: SearchRow[] = [];
+    if (!IS_WEB) items.push({ kind: 'tabs', key: 'search-tabs', element: searchTabs });
+    // Above the results, scrolling with them. Not asked while there is no query.
+    if (trimmedDebounced) {
+      items.push({ kind: 'topicContext', key: 'topic-context', query: trimmedDebounced });
+    }
+    items.push(...suggestionRows, ...resultRows);
+    if (statusRow) items.push(statusRow);
+    return items;
+  }, [searchTabs, suggestionRows, resultRows, statusRow, trimmedDebounced]);
 
   // Reaching the end of a results tab pulls its next page. The idle list and the
   // "all" overview report no next page, so this is a no-op there; the guard
@@ -1166,12 +1182,21 @@ function SearchIndex() {
   const renderRow = useCallback(
     ({ item }: { item: SearchRow }): React.ReactElement | null => {
       switch (item.kind) {
+        case 'tabs':
+          return item.element;
+        case 'topicContext':
+          return <TopicContextNotices surface="search" query={item.query} className="px-4" />;
         case 'sectionHeader':
           return (
             <View className="w-full flex-row items-center justify-between px-3 pt-4 pb-2">
               <Text className="text-lg font-bold text-foreground">{item.title}</Text>
               {item.action ? (
-                <TouchableOpacity onPress={item.action.onPress} hitSlop={tokens.hitSlop.md}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.action.label}: ${item.title}`}
+                  onPress={item.action.onPress}
+                  hitSlop={tokens.hitSlop.md}
+                >
                   <Text className="text-sm font-semibold text-primary">{item.action.label}</Text>
                 </TouchableOpacity>
               ) : null}
@@ -1202,32 +1227,36 @@ function SearchIndex() {
             </TouchableOpacity>
           );
 
-        case 'trend':
+        case 'trends':
           return (
-            <View className="w-full px-3 border-b border-border">
-              <TrendItemRow
-                trend={item.trend}
-                onPress={(trend) => navigateToTrend(trend, 'search')}
-                size="large"
-              />
-            </View>
-          );
-
-        case 'trendsLoading':
-          return (
-            <View className="w-full border-b border-border">
-              <ListSkeleton count={2} />
-            </View>
-          );
-
-        case 'trendsError':
-          return toElement(
-            EmptyState({
-              compact: true,
-              illustration: 'unavailable',
-              title: t('error.fetch_trends'),
-              action: { label: t('search.retry', 'Retry'), onPress: () => void fetchTrends() },
-            }),
+            <TrendsWidget
+              variant="inline"
+              surface="search"
+              empty={
+                searchHistory.length === 0
+                  ? toElement(
+                      EmptyState({
+                        title: t('search.startSearching', 'Search Mention'),
+                        subtitle: t(
+                          'search.startDescription',
+                          'Find people, posts, hashtags, and more',
+                        ),
+                        illustration: 'search',
+                      }),
+                    )
+                  : undefined
+              }
+              renderError={(retry) =>
+                toElement(
+                  EmptyState({
+                    compact: true,
+                    illustration: 'unavailable',
+                    title: t('error.fetch_trends'),
+                    action: { label: t('search.retry', 'Retry'), onPress: retry },
+                  }),
+                )
+              }
+            />
           );
 
         case 'operators':
@@ -1308,9 +1337,9 @@ function SearchIndex() {
             if (activeTab === 'feeds') {
               return (
                 <View>
-                  {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
-                    <FeedCardSkeleton key={`feed-skeleton-${index}`} />
-                  ))}
+                  {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) =>
+                    toElement(FeedCardSkeleton(), `feed-skeleton-${index}`),
+                  )}
                 </View>
               );
             }
@@ -1318,9 +1347,7 @@ function SearchIndex() {
               return (
                 <View>
                   {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
-                    <View key={`pack-skeleton-${index}`} className="w-full px-3 py-2">
-                      <StarterPackCardSkeleton />
-                    </View>
+                    <StarterPackCardSkeleton key={`pack-skeleton-${index}`} />
                   ))}
                 </View>
               );
@@ -1336,16 +1363,16 @@ function SearchIndex() {
             );
           }
           if (item.state === 'error') {
-            return (
-              <Error
-                title={t('search.error.title', 'Search failed')}
-                message={t(
+            return toElement(
+              Error({
+                title: t('search.error.title', 'Search failed'),
+                message: t(
                   'search.error.message',
                   "We couldn't complete that search. Check your connection and try again.",
-                )}
-                onRetry={retrySearch}
-                hideBackButton
-              />
+                ),
+                onRetry: retrySearch,
+                hideBackButton: true,
+              }),
             );
           }
           // A resolved cross-network actor is a normal row, so it keeps the
@@ -1373,7 +1400,7 @@ function SearchIndex() {
           return (
             <ProfileCard
               profile={item.profile}
-              accessory={<ExternalActorFollowButton actor={item.actor} />}
+              accessory={toElement(ExternalActorFollowButton({ actor: item.actor }))}
               onPress={() => handleOpenProfile(item.profile)}
             />
           );
@@ -1384,7 +1411,9 @@ function SearchIndex() {
         case 'feed': {
           const feed = toFeedCardData(item.feed);
           if (!feed) return null;
-          return <FeedCard feed={feed} variant="row" onPress={() => handleOpenFeed(feed.id)} />;
+          return toElement(
+            FeedCard({ feed, variant: 'row', onPress: () => handleOpenFeed(feed.id) }),
+          );
         }
 
         case 'hashtag':
@@ -1414,17 +1443,15 @@ function SearchIndex() {
         case 'list': {
           const list = toListCardData(item.list);
           if (!list) return null;
-          return <ListCard list={list} variant="row" onPress={() => handleOpenList(list.id)} />;
+          return toElement(
+            ListCard({ list, variant: 'row', onPress: () => handleOpenList(list.id) }),
+          );
         }
 
         case 'starterPack': {
           const pack = toStarterPackCardData(item.pack);
           if (!pack) return null;
-          return (
-            <View className="w-full px-3 py-2">
-              <StarterPackCard pack={pack} onPress={() => handleOpenStarterPack(pack.id)} />
-            </View>
-          );
+          return <StarterPackCard pack={pack} onPress={() => handleOpenStarterPack(pack.id)} />;
         }
 
         default:
@@ -1437,8 +1464,7 @@ function SearchIndex() {
       activeTab,
       handleRecentPress,
       handleRemoveRecent,
-      navigateToTrend,
-      fetchTrends,
+      searchHistory.length,
       handleOperatorPress,
       handleOperatorValuePress,
       handleGoToProfile,
@@ -1456,25 +1482,24 @@ function SearchIndex() {
   const keyExtractor = useCallback((item: SearchRow) => item.key, []);
   const getItemType = useCallback((item: SearchRow) => item.kind, []);
 
-  // Idle with nothing to show yet (no history, no trends) — introduce the screen
-  // instead of leaving the operator chips alone on an empty canvas.
-  const showIdleIntro =
-    isIdle &&
-    searchHistory.length === 0 &&
-    visibleTrends.length === 0 &&
-    trendsFetched &&
-    !trendsError;
-
-  const renderListHeader = () =>
-    showIdleIntro
-      ? toElement(
-          EmptyState({
-            title: t('search.startSearching', 'Search Mention'),
-            subtitle: t('search.startDescription', 'Find people, posts, hashtags, and more'),
-            illustration: 'search',
-          }),
-        )
-      : null;
+  const searchField = (
+    <View
+      testID="search-field-row"
+      className="px-4 py-2"
+      onLayout={(event) => setSearchHeight(event.nativeEvent.layout.height)}
+    >
+      <Search
+        ref={searchInputRef}
+        label={t('search.placeholder', 'Search...')}
+        value={query}
+        onChangeText={handleQueryChange}
+        onSelectionChange={handleSelectionChange}
+        onSubmitEditing={handleSubmit}
+        onClearText={clearSearch}
+        autoFocus
+      />
+    </View>
+  );
 
   return (
     <>
@@ -1485,51 +1510,18 @@ function SearchIndex() {
             <PageHeader
               title={t('search.title', 'Search')}
               backLabel={t('common.back', { defaultValue: 'Back' })}
+              presentation="floating"
               titleReveal="always"
               testID="search-page-header"
             />
           }
         >
-          <StickySection testID="search-sticky-tabs" style={stickyStyles.tabs}>
-            <View className="mx-4 my-2">
-              <Search
-                ref={searchInputRef}
-                label={t('search.placeholder', 'Search...')}
-                value={query}
-                onChangeText={handleQueryChange}
-                onSelectionChange={handleSelectionChange}
-                onSubmitEditing={handleSubmit}
-                onClearText={clearSearch}
-                autoFocus
-              />
-            </View>
-
-            <Tabs value={activeTab} onValueChange={handleTabPress} variant="underline">
-              {tabs.map((tab: { id: string; label: string; count?: number }) => (
-                <TabsTrigger key={tab.id} value={tab.id} label={tab.label} count={tab.count} />
-              ))}
-            </Tabs>
-
-            {activeTab === 'posts' ? (
-              <PostSearchFilterChips filters={postFilters} onChange={setPostFilters} />
-            ) : null}
-
-            {/* Refining a query keeps the previous rows on screen, so the
-                    only signal that newer ones are coming is this hairline.
-                    It sits in the layout (a fixed-height track that is empty
-                    when idle) rather than overlaying the list, so results
-                    never shift by a pixel when it appears. */}
-            <View className="h-0.5 w-full overflow-hidden" accessibilityElementsHidden>
-              {refreshing ? (
-                <View testID="search-refreshing" className="h-full w-full bg-primary/60" />
-              ) : null}
-            </View>
-          </StickySection>
-          {/* ONE scroll container for every state — suggestions, results,
-                    loading, error and empty all render through this list as ROWS,
-                    so the container never swaps (no scroll or keyboard reset on
-                    the first keystroke) and the suggestions have no focus-bound
-                    lifecycle to get wrong. */}
+          {IS_WEB && (
+            <>
+              {searchField}
+              {searchTabs}
+            </>
+          )}
           <View className="flex-1 min-h-0">
             <VirtualList
               screen={{}}
@@ -1542,7 +1534,8 @@ function SearchIndex() {
               scrollbar="never"
               onEndReached={handleEndReached}
               onEndReachedThreshold={0.5}
-              ListHeaderComponent={renderListHeader()}
+              ListHeaderComponent={IS_WEB ? undefined : searchField}
+              stickyHeaderIndices={IS_WEB ? undefined : NATIVE_STICKY_INDICES}
               ListFooterComponent={
                 isFetchingNextPage ? (
                   <View className="items-center justify-center py-4">
@@ -1559,9 +1552,5 @@ function SearchIndex() {
 }
 
 export default function AvailableSearchIndex() {
-  return (
-    <SupervisedFeatureGate>
-      <SearchIndex />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<SearchIndex />) }));
 }

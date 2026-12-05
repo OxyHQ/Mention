@@ -143,6 +143,9 @@ export function resolveFeedDescriptor(
   filters?: FeedFilters,
 ): string {
   if (filters?.laneId) return `lane|${filters.laneId}`;
+  if (filters?.topicContextId && filters.topicContextStatId) {
+    return `topicstat|${filters.topicContextId}|${filters.topicContextStatId}`;
+  }
   if (userId)
     return buildFeedDescriptor('author', userId, isAuthorFeedFilter(type) ? type : 'posts');
   if (filters?.hashtag) return `hashtag|${filters.hashtag}`;

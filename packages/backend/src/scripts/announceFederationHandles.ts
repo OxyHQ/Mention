@@ -37,22 +37,22 @@
  * cleared.
  *
  * SAFETY:
- *  1. `DRY_RUN` defaults to `true`: it counts and sends nothing.
+ *  1. `--dry-run` defaults to `true`: it counts and sends nothing.
  *  2. `assertAdminMutationAllowed` refuses a sending run until the operator names
  *     the script back.
  *  3. Idempotent: a second run with the same configuration sends nothing.
- *  4. Paced: `BATCH_SIZE` accounts (default 25) per batch, `PAUSE_MS` (default
+ *  4. Paced: `--batch-size` accounts (default 25) per batch, `--pause-ms` (default
  *     10 s) between batches, and no batch starts while the delivery queue holds
- *     more than `MAX_DELIVERY_BACKLOG` jobs (default 5000). Delivery itself runs in
+ *     more than `--max-delivery-backlog` jobs (default 5000). Delivery itself runs in
  *     the service's delivery workers at their own concurrency.
  *  5. One run at a time (a Redis lock), and a sending run without Redis is
  *     refused: without the record it could not be idempotent.
- *  6. `MAX_RUNTIME_MS` (default 50 min) stops it between batches with exit 75 (work
+ *  6. `--max-runtime-ms` (default 50 min) stops it between batches with exit 75 (work
  *     left, run it again), inside the one-shot runner's 55-minute timeout.
  *
  *   bun packages/backend/dist/src/scripts/announceFederationHandles.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=announceFederationHandles \
- *     bun packages/backend/dist/src/scripts/announceFederationHandles.js
+ *   bun packages/backend/dist/src/scripts/announceFederationHandles.js --dry-run=false \
+ *     --confirm=announceFederationHandles
  */
 
 import { once } from 'node:events';
@@ -74,6 +74,7 @@ import { getRedisClient, type RedisClientType } from '../utils/redis';
 import { sleep as realSleep } from '../utils/sleep';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, type ScriptArgs } from './lib/scriptArgs';
 import { EXIT_BACKFILL_STOPPED } from './lib/backfillThrottle';
 
 export const SCRIPT_NAME = 'announceFederationHandles';
@@ -149,7 +150,7 @@ export interface AnnounceResult {
   noRemoteFollowers: number;
   /** An announcement that threw: retried by the next run. */
   failed: number;
-  /** Stopped at MAX_RUNTIME_MS with candidates left. */
+  /** Stopped at --max-runtime-ms with candidates left. */
   stopped: boolean;
 }
 
@@ -346,7 +347,7 @@ export function redisAnnouncedHandleStore(redis: RedisClientType): AnnouncedHand
   };
 }
 
-/** An integer option from the environment, inside its bounds, or the default. */
+/** An integer option from the command line, inside its bounds, or the default. */
 export function integerOption(
   raw: string | undefined,
   fallback: number,
@@ -360,21 +361,30 @@ export function integerOption(
   return value;
 }
 
-/** The options a run reads from its environment. */
-export function announceOptionsFromEnv(
-  env: Readonly<Record<string, string | undefined>>,
+/** The arguments the options are read from. */
+export const ANNOUNCE_ARGS = [
+  'dry-run',
+  'batch-size',
+  'pause-ms',
+  'max-delivery-backlog',
+  'max-runtime-ms',
+] as const;
+
+/** The options a run's command line asks for. */
+export function announceOptionsFromArgs(
+  args: ScriptArgs<(typeof ANNOUNCE_ARGS)[number]>,
 ): AnnounceOptions {
   const defaults = DEFAULT_ANNOUNCE_OPTIONS;
   return {
-    dryRun: (env.DRY_RUN ?? 'true') !== 'false',
-    batchSize: integerOption(env.BATCH_SIZE, defaults.batchSize, { minimum: 1, maximum: 200 }),
-    pauseMs: integerOption(env.PAUSE_MS, defaults.pauseMs, { minimum: 0, maximum: 600_000 }),
-    maxDeliveryBacklog: integerOption(env.MAX_DELIVERY_BACKLOG, defaults.maxDeliveryBacklog, {
+    dryRun: booleanArg('dry-run', args['dry-run'], true),
+    batchSize: integerOption(args['batch-size'], defaults.batchSize, { minimum: 1, maximum: 200 }),
+    pauseMs: integerOption(args['pause-ms'], defaults.pauseMs, { minimum: 0, maximum: 600_000 }),
+    maxDeliveryBacklog: integerOption(args['max-delivery-backlog'], defaults.maxDeliveryBacklog, {
       minimum: 0,
       maximum: 1_000_000,
     }),
     backlogPollMs: defaults.backlogPollMs,
-    maxRuntimeMs: integerOption(env.MAX_RUNTIME_MS, defaults.maxRuntimeMs, {
+    maxRuntimeMs: integerOption(args['max-runtime-ms'], defaults.maxRuntimeMs, {
       minimum: 1_000,
       maximum: 6 * 60 * 60 * 1000,
     }),
@@ -431,7 +441,7 @@ async function productionDependencies(redis: RedisClientType): Promise<AnnounceD
 }
 
 async function main(): Promise<number> {
-  const options = announceOptionsFromEnv(process.env);
+  const options = announceOptionsFromArgs(parseScriptArgs(ANNOUNCE_ARGS));
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun: options.dryRun });
   await connectPostgres();
   const redis = getRedisClient();

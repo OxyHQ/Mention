@@ -90,7 +90,7 @@ vi.mock('../../services/posts/PostHydrationService', async () => {
 import { eq } from 'drizzle-orm';
 
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
-import { accountLists, starterPacks } from '../../db/schema/lists';
+import { accountLists, starterPackMembers, starterPacks } from '../../db/schema/lists';
 import { customFeeds } from '../../db/schema/feeds';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 import { forgetSharedLanes } from '../../services/search/searchOverviewCache';
@@ -131,6 +131,15 @@ async function seedLane(): Promise<void> {
     .values({ ownerOxyUserId: 'owner-pack', name: `A ${TERM} pack` })
     .returning({ id: starterPacks.id });
   createdIds.packs.push(pack.id);
+  await getDb()
+    .insert(starterPackMembers)
+    .values(
+      [6, 3, 0, 5, 2, 4, 1].map((position) => ({
+        packId: pack.id,
+        oxyUserId: `preview-member-${position}`,
+        position,
+      })),
+    );
 
   await seedPost(scope, {
     content: { variants: [{ source: 'author', text: `tagged #${TERM}`, tag: 'en' }] },
@@ -199,6 +208,12 @@ describe('GET /search/overview', () => {
       expect(body.lanes[lane].items.length, `lane ${lane}`).toBeGreaterThan(0);
       expect(typeof body.lanes[lane].tookMs).toBe('number');
     }
+    expect(body.lanes.starterPacks.items[0]).toMatchObject({
+      memberCount: 7,
+      memberProfiles: [0, 1, 2, 3].map((position) => ({
+        id: `preview-member-${position}`,
+      })),
+    });
   });
 
   it('marks the lanes it does not serve, distinguishing skipped from unavailable', async () => {

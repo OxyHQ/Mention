@@ -184,12 +184,18 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(String(fetchMock.mock.calls[0][0])).toBe('https://shell.mention.earth/feed');
   });
 
-  it('answers a path no app route starts with as a real 404, still with the app', async () => {
+  it.each([
+    '/random-garbage-xyz',
+    '/notifications?filter=likes',
+    '/notifications/pokes',
+    '/notifications/private-mentions',
+  ])('answers an unknown app path %s as a real 404, still with the app', async (pathname) => {
     stubCdn();
 
-    const res = await request(makeApp()).get('/random-garbage-xyz').set('X-Forwarded-Host', APEX);
+    const res = await request(makeApp()).get(pathname).set('X-Forwarded-Host', APEX);
 
     expect(res.status).toBe(404);
+    expect(res.headers.location).toBeUndefined();
     expect(res.headers['x-robots-tag']).toBe('noindex');
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.text).toContain('id="root"');
@@ -205,6 +211,16 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     const explore = await request(makeApp()).get('/explore').set('X-Forwarded-Host', APEX);
     expect(explore.status).toBe(200);
     expect(explore.headers['x-robots-tag']).toBeUndefined();
+  });
+
+  it('serves the Activity page from the shell with noindex', async () => {
+    stubCdn();
+    const res = await request(makeApp())
+      .get('/activity?filter=likes')
+      .set('X-Forwarded-Host', APEX);
+    expect(res.status).toBe(200);
+    expect(res.headers['x-robots-tag']).toBe('noindex');
+    expect(res.text).toContain('id="root"');
   });
 
   it('forces immutable caching for content-hashed Expo assets', async () => {
@@ -245,6 +261,22 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.text).toBe('');
   });
+
+  it.each(['/humans.txt', '/llms-full.txt', '/sitemap_index.xml'])(
+    'answers a file that does not exist (%s) with a plain 404, never the app',
+    async (path) => {
+      const invalidate = spyOn(shellDocument, 'invalidateShellDocument');
+      stubCdn({ contentType: 'text/html; charset=utf-8' });
+
+      const res = await request(makeApp()).get(path).set('X-Forwarded-Host', APEX);
+
+      expect(res.status).toBe(404);
+      expect(res.headers['content-type']).toContain('text/plain');
+      expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.text).toBe('Not found');
+      expect(invalidate).not.toHaveBeenCalled();
+    },
+  );
 
   it('drops the held shell document when a hashed chunk it named is gone', async () => {
     const invalidate = spyOn(shellDocument, 'invalidateShellDocument');

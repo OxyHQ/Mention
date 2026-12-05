@@ -5,20 +5,21 @@
  * `/media/*` Cache Rule end to end, and for an urgent removal that cannot wait.
  *
  * It names exactly the tags the proxy's responses carry, on every configured
- * zone (`CLOUDFLARE_MEDIA_PURGE_ZONES`, both API hosts by default), and calls
+ * zone (both API hosts, `config.edgePurge.mediaZones`), and calls
  * Cloudflare directly, in the call sizes the queue uses. It needs no database
  * and no queue: only the purge token.
  *
  * ENV
- *   MEDIA_EDGE_PURGE_URLS     comma-separated remote media URLs (the `url` the proxy is asked for)
- *   MEDIA_EDGE_PURGE_DOMAINS  comma-separated remote domains (each with its subdomains)
- *   DRY_RUN                   a plan unless exactly `0` or `false`: prints the tags and calls, sends nothing
- *   CONFIRM_ADMIN_MUTATION    must equal `purgeFederatedMediaEdge` for a live run
+ *   --urls     comma-separated remote media URLs (the `url` the proxy is asked for)
+ *   --domains  comma-separated remote domains (each with its subdomains)
+ *   --dry-run                   a plan unless exactly `0` or `false`: prints the tags and calls, sends nothing
+ *   --confirm    must equal `purgeFederatedMediaEdge` for a live run
  *   CLOUDFLARE_PURGE_TOKEN    live run only (SSM `/oxy/mention/CLOUDFLARE_PURGE_TOKEN`); never printed
- *   EDGE_CACHE_PURGE_ENABLED  `true` for a live run outside production
  *
- *   MEDIA_EDGE_PURGE_URLS='https://files.example/a.jpg' \
- *     bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts
+ * A live run needs NODE_ENV=production (the purge is off elsewhere).
+ *
+ *   bun packages/backend/src/scripts/purgeFederatedMediaEdge.ts \
+ *     --urls='https://files.example/a.jpg'
  */
 import { config } from '../config';
 import {
@@ -27,11 +28,12 @@ import {
   runMediaEdgePurge,
 } from '../services/media/mediaEdgePurge';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'purgeFederatedMediaEdge';
 
-function list(name: string): string[] {
-  return (process.env[name] ?? '')
+function list(raw: string | undefined): string[] {
+  return (raw ?? '')
     .split(',')
     .map((value) => value.trim())
     .filter(Boolean);
@@ -44,11 +46,12 @@ export function isDryRun(value: string | undefined): boolean {
 }
 
 async function main(): Promise<void> {
-  const dryRun = isDryRun(process.env.DRY_RUN);
-  const urls = list('MEDIA_EDGE_PURGE_URLS');
-  const domains = list('MEDIA_EDGE_PURGE_DOMAINS');
+  const args = parseScriptArgs(['dry-run', 'urls', 'domains']);
+  const dryRun = isDryRun(args['dry-run']);
+  const urls = list(args.urls);
+  const domains = list(args.domains);
   if (urls.length === 0 && domains.length === 0) {
-    throw new Error('Name MEDIA_EDGE_PURGE_URLS or MEDIA_EDGE_PURGE_DOMAINS.');
+    throw new Error('Name --urls or --domains.');
   }
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
 
@@ -68,7 +71,7 @@ async function main(): Promise<void> {
   if (dryRun) return;
   if (!config.edgePurge.enabled) {
     throw new Error(
-      'The purge is off: set EDGE_CACHE_PURGE_ENABLED=true and CLOUDFLARE_PURGE_TOKEN.',
+      'The purge is off: run it with NODE_ENV=production and CLOUDFLARE_PURGE_TOKEN.',
     );
   }
   // In order, one at a time: the queue's pacing exists for bulk, and a hand run is small.

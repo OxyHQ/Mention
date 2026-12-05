@@ -11,10 +11,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { AccountNode } from '@oxy.so/core';
-import PostArticlePreview from '@/components/Post/PostArticlePreview';
+import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
-import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
-import RoomCard from '@/components/RoomCard';
+import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
+import { RoomCard } from '@/components/RoomCard.bloom';
 import ComposeToolbar from '@/components/ComposeToolbar';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
 import { ComposeMentionSummary } from '@/components/Compose/ComposeMentionSummary.bloom';
@@ -27,19 +27,19 @@ import { useTranslation } from 'react-i18next';
 // eight sheets, so naming it from inside `components/Compose/` pulled all of them
 // into every graph reaching this file — and made the module depend on its own
 // index. None of the four below is a sheet.
-import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
-import { PollCreator } from '@/components/Compose/PollCreator';
-import { LocationDisplay } from '@/components/Compose/LocationDisplay';
-import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
-import ComposeIdentityHeader from '@/components/Compose/ComposeIdentityHeader';
-import InteractionSettingsPills from '@/components/Compose/InteractionSettingsPills';
+import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview.bloom';
+import { PollCreator } from '@/components/Compose/PollCreator.bloom';
+import { LocationDisplay } from '@/components/Compose/LocationDisplay.bloom';
+import { ComposeAltButton } from '@/components/Compose/ComposeAltButton.bloom';
+import { ComposeIdentityHeader } from '@/components/Compose/ComposeIdentityHeader.bloom';
+import { InteractionSettingsPills } from '@/components/Compose/InteractionSettingsPills.bloom';
 import type { ReplyPermission } from '@/components/Compose/replyPermission';
 import type { ThreadItem } from '@/hooks/useThreadManager';
 import type { ComposerMediaItem } from '@/utils/composeUtils';
 import type { MentionTextValue } from '@/utils/mentions';
 
 import { HPAD, BOTTOM_LEFT_PAD } from './composeLayout';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * The exact slice of the composer's stylesheet this row renders with. The
@@ -355,60 +355,67 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
             post will: avatar, display name and handle. In beast mode the avatar
             is also the control that changes them, and this row is the whole
             disclosure of which account the post goes out as. */}
-          <ComposeIdentityHeader
-            publishAs={publishAs}
-            onPressAvatar={handlePublishAsPress}
-            timeSlot={timeSlot}
-          >
-            <MentionTextInput
-              ref={handleTextInputRef}
-              // Same rule as the main composer's input: the colour is the theme's,
-              // never a literal. A hardcoded `#111111` here is what made a thread
-              // reply's own text invisible against the dark background.
-              className="text-foreground"
-              style={styles.threadTextInput}
-              placeholder={t('compose.thread.placeholder')}
-              value={item.text}
-              mentions={item.mentions}
-              onValueChange={handleMentionValueChange}
-              onFocus={handleFocus}
-              multiline
-            />
-            {/* Who this item will address — a thread item is its own post, so it
+          {toElement(
+            ComposeIdentityHeader({
+              children: Embed(
+                <>
+                  <MentionTextInput
+                    ref={handleTextInputRef}
+                    // Same rule as the main composer's input: the colour is the theme's,
+                    // never a literal. A hardcoded `#111111` here is what made a thread
+                    // reply's own text invisible against the dark background.
+                    className="text-foreground"
+                    style={styles.threadTextInput}
+                    placeholder={t('compose.thread.placeholder')}
+                    value={item.text}
+                    mentions={item.mentions}
+                    onValueChange={handleMentionValueChange}
+                    onFocus={handleFocus}
+                    multiline
+                  />
+                  {/* Who this item will address — a thread item is its own post, so it
               carries its own mentions and its own pasted profile links. */}
-            {toElement(
-              ComposeMentionSummary({
-                texts: [item.text, ...variantTexts],
-                mentions: item.mentions,
-              }),
-            )}
-            <View style={styles.toolbarWrapper}>
-              <ComposeToolbar
-                onMediaPress={handleMediaPress}
-                onPollPress={handlePollPress}
-                onLocationPress={handleLocationPress}
-                onGifPress={handleGifPress}
-                onEmojiPress={handleEmojiPress}
-                onSourcesPress={handleSourcesPress}
-                onArticlePress={handleArticlePress}
-                onEventPress={handleEventPress}
-                onRoomPress={handleRoomPress}
-                onCommercePress={onCommercePress ? () => onCommercePress(threadId) : undefined}
-                onPodcastPress={handlePodcastPress}
-                onLanePress={handleLanePress}
-                hasLocation={!!item.location}
-                hasPoll={item.showPollCreator}
-                hasMedia={item.mediaIds.length > 0}
-                hasSources={item.sources.length > 0}
-                hasArticle={itemHasArticle}
-                hasEvent={itemHasEvent}
-                hasRoom={itemHasRoom}
-                hasPodcast={itemHasPodcast}
-                hasLane={Boolean(item.laneId)}
-                disabled={isPosting}
-              />
-            </View>
-          </ComposeIdentityHeader>
+                  {toElement(
+                    ComposeMentionSummary({
+                      texts: [item.text, ...variantTexts],
+                      mentions: item.mentions,
+                    }),
+                  )}
+                  <View style={styles.toolbarWrapper}>
+                    <ComposeToolbar
+                      onMediaPress={handleMediaPress}
+                      onPollPress={handlePollPress}
+                      onLocationPress={handleLocationPress}
+                      onGifPress={handleGifPress}
+                      onEmojiPress={handleEmojiPress}
+                      onSourcesPress={handleSourcesPress}
+                      onArticlePress={handleArticlePress}
+                      onEventPress={handleEventPress}
+                      onRoomPress={handleRoomPress}
+                      onCommercePress={
+                        onCommercePress ? () => onCommercePress(threadId) : undefined
+                      }
+                      onPodcastPress={handlePodcastPress}
+                      onLanePress={handleLanePress}
+                      hasLocation={!!item.location}
+                      hasPoll={item.showPollCreator}
+                      hasMedia={item.mediaIds.length > 0}
+                      hasSources={item.sources.length > 0}
+                      hasArticle={itemHasArticle}
+                      hasEvent={itemHasEvent}
+                      hasRoom={itemHasRoom}
+                      hasPodcast={itemHasPodcast}
+                      hasLane={Boolean(item.laneId)}
+                      disabled={isPosting}
+                    />
+                  </View>
+                </>,
+              ),
+              publishAs,
+              onPressAvatar: handlePublishAsPress,
+              timeSlot: timeSlot ? Embed(<>{timeSlot}</>) : undefined,
+            }),
+          )}
           {/* A sibling of the header rather than a child of it: the button is
             absolutely positioned against this row's own box, and rendering it
             after the header is what puts it above the content it overlaps. */}
@@ -433,18 +440,22 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                       className="border-border bg-muted"
                       style={styles.mediaPreviewItem}
                     >
-                      <ComposeMediaPreview
-                        type={mediaItem.type}
-                        uri={mediaUrl}
-                        imageStyle={styles.mediaPreviewImage}
-                      />
-                      {mediaItem.type === 'image' ? (
-                        <ComposeAltButton
-                          hasAlt={Boolean(mediaItem.alt?.trim())}
-                          raised={mediaCount > 1}
-                          onPress={() => onMediaAltPress(threadId, mediaItem)}
-                        />
-                      ) : null}
+                      {toElement(
+                        ComposeMediaPreview({
+                          type: mediaItem.type,
+                          uri: mediaUrl,
+                          imageStyle: styles.mediaPreviewImage,
+                        }),
+                      )}
+                      {mediaItem.type === 'image'
+                        ? toElement(
+                            ComposeAltButton({
+                              hasAlt: Boolean(mediaItem.alt?.trim()),
+                              raised: mediaCount > 1,
+                              onPress: () => onMediaAltPress(threadId, mediaItem),
+                            }),
+                          )
+                        : null}
                       {mediaCount > 1 ? (
                         <View style={[styles.mediaReorderControls, pointerEventsBoxNone]}>
                           <TouchableOpacity
@@ -513,12 +524,14 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                       activeOpacity={0.85}
                       onPress={handleArticlePress}
                     >
-                      <PostArticlePreview
-                        title={item.article.title}
-                        body={item.article.body}
-                        onPress={handleArticlePress}
-                        style={styles.articleAttachmentPreview}
-                      />
+                      {toElement(
+                        PostArticlePreview({
+                          title: item.article.title,
+                          body: item.article.body,
+                          onPress: handleArticlePress,
+                          style: styles.articleAttachmentPreview,
+                        }),
+                      )}
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={handleArticleRemove}
@@ -583,13 +596,15 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                 {itemHasPodcast && item.podcast && (
                   <View style={styles.pollAttachmentWrapper}>
                     <View className="border-border bg-card" style={styles.articleAttachmentWrapper}>
-                      <PostPodcastAttachment
-                        podcast={item.podcast}
-                        width={320}
-                        height={120}
-                        showSaveButton={false}
-                        onPress={handlePodcastPress}
-                      />
+                      {toElement(
+                        PostPodcastAttachment({
+                          podcast: item.podcast,
+                          width: 320,
+                          height: 120,
+                          showSaveButton: false,
+                          onPress: handlePodcastPress,
+                        }),
+                      )}
                     </View>
                     <TouchableOpacity
                       onPress={handlePodcastRemove}
@@ -613,18 +628,20 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                         },
                       ]}
                     >
-                      <RoomCard
-                        room={{
-                          _id: item.room.roomId,
-                          title: item.room.title,
-                          status: item.room.status || 'scheduled',
-                          topic: item.room.topic,
-                          participants: [],
-                          host: item.room.host || '',
-                        }}
-                        variant="compact"
-                        style={styles.articleAttachmentPreview}
-                      />
+                      {toElement(
+                        RoomCard({
+                          room: {
+                            _id: item.room.roomId,
+                            title: item.room.title,
+                            status: item.room.status || 'scheduled',
+                            topic: item.room.topic,
+                            participants: [],
+                            host: item.room.host || '',
+                          },
+                          variant: 'compact',
+                          style: styles.articleAttachmentPreview,
+                        }),
+                      )}
                     </View>
                     <TouchableOpacity
                       onPress={handleRoomRemove}
@@ -641,41 +658,45 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
           )}
 
           {/* Thread item poll creator */}
-          {item.showPollCreator && (
-            <PollCreator
-              pollTitle={item.pollTitle || ''}
-              onTitleChange={handlePollTitleChange}
-              durationDays={item.pollDurationDays}
-              onDurationChange={handlePollDurationChange}
-              pollOptions={item.pollOptions}
-              onOptionChange={(index, value) => onPollOptionChange(threadId, index, value)}
-              onAddOption={handlePollOptionAdd}
-              onRemoveOption={(index) => onPollOptionRemove(threadId, index)}
-              onRemove={handlePollRemove}
-              style={pollMarginStyle}
-            />
-          )}
+          {item.showPollCreator &&
+            toElement(
+              PollCreator({
+                pollTitle: item.pollTitle || '',
+                onTitleChange: handlePollTitleChange,
+                durationDays: item.pollDurationDays,
+                onDurationChange: handlePollDurationChange,
+                pollOptions: item.pollOptions,
+                onOptionChange: (index, value) => onPollOptionChange(threadId, index, value),
+                onAddOption: handlePollOptionAdd,
+                onRemoveOption: (index) => onPollOptionRemove(threadId, index),
+                onRemove: handlePollRemove,
+                style: pollMarginStyle,
+              }),
+            )}
 
           {/* Thread item location display */}
-          {item.location && (
-            <LocationDisplay
-              location={item.location}
-              onRemove={handleLocationRemove}
-              style={pollMarginStyle}
-            />
-          )}
+          {item.location &&
+            toElement(
+              LocationDisplay({
+                location: item.location,
+                onRemove: handleLocationRemove,
+                style: pollMarginStyle,
+              }),
+            )}
 
           {/* Per-item interaction settings (beast mode only) */}
           {postingMode === 'beast' && (
             <View style={interactionMarginStyle}>
-              <InteractionSettingsPills
-                replyPermission={item.replyPermission}
-                quotesDisabled={item.quotesDisabled}
-                isSensitive={item.isSensitive}
-                onReplyPermissionChange={handleReplyPermissionChange}
-                onQuotesDisabledChange={handleQuotesDisabledChange}
-                onSensitiveToggle={handleSensitiveToggle}
-              />
+              {toElement(
+                InteractionSettingsPills({
+                  replyPermission: item.replyPermission,
+                  quotesDisabled: item.quotesDisabled,
+                  isSensitive: item.isSensitive,
+                  onReplyPermissionChange: handleReplyPermissionChange,
+                  onQuotesDisabledChange: handleQuotesDisabledChange,
+                  onSensitiveToggle: handleSensitiveToggle,
+                }),
+              )}
             </View>
           )}
         </View>

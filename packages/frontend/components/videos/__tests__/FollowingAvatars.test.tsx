@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
-import { FollowingAvatars } from '../FollowingAvatars';
+import { FollowingAvatars } from '../FollowingAvatars.bloom';
 import { AccountAvatarGroup } from '@/components/ui/AccountAvatarGroup';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 let mockViewer: string | null = 'viewer-a';
 let mockPrivate = true;
@@ -10,12 +11,29 @@ const mockQueries: { queryKey: unknown[]; enabled: boolean; queryFn: () => unkno
 const mockViewerGraph = jest.fn();
 const mockGetMany = jest.fn();
 
+// The session is a store the view subscribes to, as the real one is: a memoized view redraws
+// when the viewer changes, not when its parent redraws with the same props.
+const mockViewerListeners = new Set<() => void>();
+function setMockViewer(viewer: string | null) {
+  mockViewer = viewer;
+  for (const listener of mockViewerListeners) listener();
+}
 jest.mock('@oxy.so/services/ui/client', () => ({
-  useAuth: () => ({
-    user: mockViewer ? { id: mockViewer } : null,
-    canUsePrivateApi: mockPrivate,
-    oxyServices: { follows: { viewerGraph: mockViewerGraph }, users: { getMany: mockGetMany } },
-  }),
+  useAuth: () => {
+    const { useSyncExternalStore } = jest.requireActual<typeof import('react')>('react');
+    const viewer = useSyncExternalStore(
+      (listener: () => void) => {
+        mockViewerListeners.add(listener);
+        return () => mockViewerListeners.delete(listener);
+      },
+      () => mockViewer,
+    );
+    return {
+      user: viewer ? { id: viewer } : null,
+      canUsePrivateApi: mockPrivate,
+      oxyServices: { follows: { viewerGraph: mockViewerGraph }, users: { getMany: mockGetMany } },
+    };
+  },
 }));
 jest.mock('@tanstack/react-query', () => ({
   useQuery: (options: (typeof mockQueries)[number]) => {
@@ -41,7 +59,7 @@ beforeEach(() => {
 it('hydrates only three real followed identities and preserves their graph order', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<FollowingAvatars />);
+    renderer = TestRenderer.create(toElement(FollowingAvatars()));
   });
   const group = renderer.root.findByType(AccountAvatarGroup);
   expect(group.props.items.map((item: { id: string }) => item.id)).toEqual(['b', 'a']);
@@ -60,7 +78,7 @@ it.each(['anonymous', 'private-unavailable'])(
     else mockPrivate = false;
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
-      renderer = TestRenderer.create(<FollowingAvatars />);
+      renderer = TestRenderer.create(toElement(FollowingAvatars()));
     });
     expect(renderer.toJSON()).toBeNull();
     expect(mockQueries.every((query) => !query.enabled)).toBe(true);
@@ -71,12 +89,11 @@ it.each(['anonymous', 'private-unavailable'])(
 it('drops the previous viewer facepile while the next viewer graph loads', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<FollowingAvatars />);
+    renderer = TestRenderer.create(toElement(FollowingAvatars()));
   });
   const firstKey = mockQueries[0].queryKey;
-  mockViewer = 'viewer-b';
   mockGraph = undefined;
-  act(() => renderer.update(<FollowingAvatars />));
+  act(() => setMockViewer('viewer-b'));
   expect(renderer.toJSON()).toBeNull();
   expect(mockQueries[2].queryKey).not.toEqual(firstKey);
   expect(mockQueries[3].enabled).toBe(false);
@@ -88,7 +105,7 @@ it('does not invent placeholders when followed profiles cannot be resolved', () 
   mockProfiles = [];
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<FollowingAvatars />);
+    renderer = TestRenderer.create(toElement(FollowingAvatars()));
   });
   expect(renderer.toJSON()).toBeNull();
   act(() => renderer.unmount());

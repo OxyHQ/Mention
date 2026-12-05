@@ -15,12 +15,13 @@
  * once. The small tables are not sharded; shard 0 (or an unsharded run) does them.
  *
  * The CLI run goes through the backfill throttle (`lib/backfillThrottle.ts`): batches run only
- * inside the off-peak UTC window (`BACKFILL_WINDOW_UTC`, default 01-07) and back off when they slow
+ * inside the off-peak UTC window (`--throttle-window`, default 01-07) and back off when they slow
  * down. A run the throttle stops exits 75 and records its cursor in `admin_script_cursors`
  * (`throttle-stop:<table>`, or `throttle-stop:<table>/<k>of<N>` for a shard); `--table=<name> --after=<id>` resumes that one table there.
  *
  *   bun packages/backend/dist/src/scripts/backfillRepostValues.js --dry-run
- *   CONFIRM_ADMIN_MUTATION=backfillRepostValues bun packages/backend/dist/src/scripts/backfillRepostValues.js --shard=0/4
+ *   bun packages/backend/dist/src/scripts/backfillRepostValues.js --shard=0/4 \
+ *     --confirm=backfillRepostValues
  */
 
 import { type SQL, sql } from 'drizzle-orm';
@@ -28,7 +29,9 @@ import { connectPostgres, getDb } from '../db/postgres';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import {
+  BACKFILL_THROTTLE_ARGS,
   type BackfillThrottle,
   backfillExitCode,
   createBackfillThrottle,
@@ -233,22 +236,19 @@ export async function backfillRepostValues(
 }
 
 /** `--shard=k/N`: this run takes the k-th of N slices of the big tables. */
-function shardFromArgs(): { index: number; count: number } | undefined {
-  const arg = process.argv.find((value) => value.startsWith('--shard='));
-  if (!arg) return undefined;
-  const [index, count] = arg.slice('--shard='.length).split('/').map(Number);
+function shardFrom(raw: string | undefined): { index: number; count: number } | undefined {
+  if (raw === undefined) return undefined;
+  const [index, count] = raw.split('/').map(Number);
   return { index, count };
 }
 
-/** `--name=value` from the command line. */
-function argValue(name: string): string | undefined {
-  const arg = process.argv.find((value) => value.startsWith(`--${name}=`));
-  return arg?.slice(name.length + 3);
-}
-
 /** `--name=N` as a whole number >= `min`, or `fallback` when absent; anything else is an error, not a default. */
-function wholeNumberArg(name: string, fallback: number, min: number): number {
-  const raw = argValue(name);
+function wholeNumberArg(
+  name: string,
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+): number {
   if (raw === undefined) return fallback;
   const value = Number(raw);
   if (!Number.isSafeInteger(value) || value < min) {
@@ -258,31 +258,40 @@ function wholeNumberArg(name: string, fallback: number, min: number): number {
 }
 
 async function main(): Promise<void> {
-  const dryRun = process.argv.includes('--dry-run');
+  const args = parseScriptArgs([
+    'dry-run',
+    'pause-ms',
+    'batch-size',
+    'table',
+    'after',
+    'shard',
+    ...BACKFILL_THROTTLE_ARGS,
+  ]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], false);
   try {
     assertAdminMutationAllowed({ scriptName: 'backfillRepostValues', dryRun });
     // `--pause-ms` and `--batch-size` slow a run down when the database has little headroom
     // (smaller batches, longer rests); the defaults are the pace of an idle night.
-    const pauseMs = wholeNumberArg('pause-ms', DEFAULT_PAUSE_MS, 0);
-    const batchSize = wholeNumberArg('batch-size', DEFAULT_BATCH_SIZE, 1);
-    // Built before connecting, so a malformed BACKFILL_* value fails before any work.
+    const pauseMs = wholeNumberArg('pause-ms', args['pause-ms'], DEFAULT_PAUSE_MS, 0);
+    const batchSize = wholeNumberArg('batch-size', args['batch-size'], DEFAULT_BATCH_SIZE, 1);
+    // Built before connecting, so a malformed --throttle-* value fails before any work.
     const throttle = createBackfillThrottle({
       script: 'backfillRepostValues',
       pauseMs,
       dryRun,
     });
-    const table = argValue('table');
-    if (table && !REPOST_VALUE_TARGETS.some((target) => target.table === table)) {
+    const table = args.table;
+    if (table !== undefined && !REPOST_VALUE_TARGETS.some((target) => target.table === table)) {
       throw new Error(`Unknown table ${table}`);
     }
     await connectPostgres();
     const result = await backfillRepostValues({
       dryRun,
-      shard: shardFromArgs(),
+      shard: shardFrom(args.shard),
       throttle,
       batchSize,
       ...(table ? { only: [table] } : {}),
-      after: argValue('after'),
+      after: args.after,
     });
     logger.info('[backfillRepostValues] done', { dryRun, result });
   } catch (error) {

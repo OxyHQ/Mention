@@ -47,7 +47,6 @@
 import { MtnConfig, toBaseLanguages } from '@mention/shared-types';
 import { arrayOverlaps, or, type SQL } from 'drizzle-orm';
 import { posts } from '../../db/schema';
-import { isDiscoveryLanguageFilterEnabled } from '../../config';
 
 /**
  * The reader-language predicate for a DISCOVERY query, or `undefined` when no
@@ -93,7 +92,7 @@ export function viewerLanguageFilter(
   // common case on the anonymous feed, and this way they never reach the env
   // parse behind the flag.
   if (!viewerLanguages || viewerLanguages.length === 0) return undefined;
-  if (!(isDiscoveryLanguageFilterEnabled() ?? MtnConfig.feed.discoveryLanguage.enabled)) {
+  if (!MtnConfig.feed.discoveryLanguage.enabled) {
     return undefined;
   }
   return [...viewerLanguages];

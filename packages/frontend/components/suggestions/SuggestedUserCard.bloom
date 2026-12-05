@@ -1,6 +1,5 @@
 import { ProfileCard, type ProfileCardData } from "@/components/ProfileCard"
 import { useCachedUserSnapshot } from "@/hooks/useCachedUser"
-import { useTheme } from "@oxy.so/bloom/theme"
 
 public struct SuggestedUserData {
   let id: String
@@ -20,7 +19,6 @@ public struct SuggestedUserCard: View {
   let user: SuggestedUserData
   let onDismiss: (String) -> Unit
   var hideDismiss: Bool? = none
-  let theme = useTheme()
   let cachedUser = useCachedUserSnapshot(user.id)
 
   func handleDismiss() { onDismiss(user.id) }

@@ -1,8 +1,3 @@
-import React from 'react';
-import ProfileScreen from '@/components/ProfileScreen';
-import { useRoutedProfileUsername } from '@/components/Profile/hooks/useRoutedProfileUsername';
-
-export default function ProfileExperienceRoute() {
-  const username = useRoutedProfileUsername();
-  return <ProfileScreen username={username} tab="experience" />;
-}
+// /@<user>/experience: the screen is `experience.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './experience.bloom';

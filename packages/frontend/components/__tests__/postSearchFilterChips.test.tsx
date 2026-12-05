@@ -1,5 +1,6 @@
 import { act, create } from 'react-test-renderer';
-import { PostSearchFilterChips } from '@/components/search/PostSearchFilterChips';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { PostSearchFilterChips } from '@/components/search/PostSearchFilterChips.bloom';
 import { NO_POST_SEARCH_FILTERS } from '@/utils/postSearchFilters';
 
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -28,10 +29,12 @@ it('toggles one filter and leaves the others as they are', () => {
   let tree!: ReturnType<typeof create>;
   act(() => {
     tree = create(
-      <PostSearchFilterChips
-        filters={{ ...NO_POST_SEARCH_FILTERS, media: true }}
-        onChange={onChange}
-      />,
+      toElement(
+        PostSearchFilterChips({
+          filters: { ...NO_POST_SEARCH_FILTERS, media: true },
+          onChange: onChange,
+        }),
+      ),
     );
   });
   const press = (id: string) =>

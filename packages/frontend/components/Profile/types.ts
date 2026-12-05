@@ -358,11 +358,12 @@ export type FollowButtonComponent = React.ComponentType<
 
 // Component props for UserName
 export interface UserNameProps {
+  accountId?: string;
   name?: string | null;
   handle?: string | null;
   /**
    * The account's reputation percentage (0..100). 0 or absent draws no badge;
-   * 1..100 draw Bloom's `TrustBadge`. It is derived from reputation alone, so the old
+   * 1..100 draw the shared trust seal. It is derived from reputation alone, so the old
    * `verified` flag no longer decides anything here.
    */
   trustScore?: number;
@@ -484,21 +485,17 @@ export interface ProfileHeaderProps extends ProfileHeaderBaseProps {
   FollowButtonComponent: FollowButtonComponent;
   /** See {@link followVerbForAccountKind}. */
   followVerb?: FollowVerb;
-  /** Contact and notification controls rendered in the group beside Poke. */
-  interactionActions?: React.ReactNode;
+  moreAction?: React.ReactNode;
 }
 
 // Profile stats props
 export interface ProfileStatsProps {
-  /**
-   * `undefined` hides the stat: a federated account whose origin did not report
-   * a total has no honest number to show, and `0` would be a false one.
-   */
+  /** `undefined` displays an unavailable value when the origin did not report it. */
   followingCount: number | undefined;
   followerCount: number | undefined;
   /** A community's followers are its MEMBERS, and the stat says so. */
   accountKind?: AccountKind;
-  postsCount: number;
+  postsCount?: number;
   createdAt?: string;
   aboutHref: Href | null;
   /**
@@ -510,21 +507,12 @@ export interface ProfileStatsProps {
   followingHref: Href | null;
   followersHref: Href | null;
   onPostsPress: () => void;
-}
-
-export interface ProfileActivityStatsProps {
-  boostsCount: number;
-  repliesCount: number;
-  /** Public Oxy Trust total. Only a positive total draws the stat; anything else hides it. */
+  boostsCount?: number;
+  repliesCount?: number;
+  /** Public Oxy Trust total, when available. */
   reputationTotal?: number;
-  /**
-   * Whether the replies stat is shown. Follows the SAME rule as the replies TAB
-   * — an account that can never author a reply has no honest replies count to
-   * offer, and the stat is a jump link to a tab that would not be there. The
-   * caller derives it from {@link profileTabsForAccountKind} so the two cannot
-   * disagree.
-   */
-  showReplies?: boolean;
+  /** Whether the profile has a Replies tab to open from the stat. */
+  canOpenReplies?: boolean;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
 }
@@ -611,10 +599,10 @@ export interface ProfileContentProps {
   profileData: ProfileData;
   isOwnProfile: boolean;
   isPrivate: boolean;
-  /** `undefined` hides the stat — see {@link ProfileStatsProps.followingCount}. */
+  /** `undefined` displays an unavailable value — see {@link ProfileStatsProps.followingCount}. */
   followingCount: number | undefined;
   followerCount: number | undefined;
-  /** Present for people with earned reputation; channels do not carry an Oxy Trust balance. */
+  /** Public Oxy Trust total for people, when available. */
   reputationTotal?: number;
   /** The canonical handle, for surfaces that address the account by name. */
   profileHandle: string;
@@ -626,15 +614,14 @@ export interface ProfileContentProps {
    * part that genuinely does not care.
    */
   identity: React.ReactNode;
-  /** Whether the replies stat is shown; see {@link ProfileActivityStatsProps.showReplies}. */
-  showReplies: boolean;
+  /** Whether the profile has a Replies tab to open from the stat. */
+  canOpenReplies: boolean;
   aboutHref: Href | null;
   followingHref: Href | null;
   followersHref: Href | null;
   onPostsPress: () => void;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
-  onLayout?: (height: number) => void;
 }
 
 // Layout constants
@@ -642,6 +629,7 @@ export const LAYOUT = {
   HEADER_HEIGHT_EXPANDED: 120,
   HEADER_HEIGHT_NARROWED: 50,
   DEFAULT_PADDING: 16,
+  SUMMARY_PADDING_BOTTOM: 8,
   SCROLL_CHECK_THROTTLE: 180,
   LOAD_MORE_THRESHOLD: 500,
   FEED_LIMIT: 20,

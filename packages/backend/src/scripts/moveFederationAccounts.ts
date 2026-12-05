@@ -22,26 +22,28 @@
  * Move every server would refuse.
  *
  * SAFETY, the same as `announceFederationHandles.ts`:
- *  1. `DRY_RUN` defaults to `true`: it checks and counts, sends nothing.
+ *  1. `--dry-run` defaults to `true`: it checks and counts, sends nothing.
  *  2. `assertAdminMutationAllowed` refuses a sending run until the operator names
  *     the script back.
- *  3. Idempotent: the move is recorded per account (Redis) after it is queued; a
- *     second run sends nothing for it. The activity id is deterministic, so a
- *     re-send after a killed run is the same activity to a receiver.
- *  4. Paced: `BATCH_SIZE` accounts per batch, `PAUSE_MS` between batches, none
- *     while the delivery queue holds more than `MAX_DELIVERY_BACKLOG` jobs.
+ *  3. Claim each Move atomically in Redis before enqueueing. A claim without
+ *     a completion record requires reconciliation; reruns never resend it.
+ *  4. Paced: `--batch-size` accounts per batch, `--pause-ms` between batches, none
+ *     while the delivery queue holds more than `--max-delivery-backlog` jobs.
  *     Mastodon allows a move once per 30 days per account, so a wrong send cannot
- *     be repeated: use `DRY_RUN` and a QA account (`MOVE_ACCOUNTS=<name>`) first.
+ *     be repeated: use `--dry-run` and a QA account (`--accounts=<name>`) first.
  *  5. One run at a time (a Redis lock); a sending run without Redis is refused.
- *  6. `MAX_RUNTIME_MS` stops it between batches with exit 75 (run it again).
+ *  6. `--max-runtime-ms` stops it between batches with exit 75 (run it again).
+ *  7. Set `--log-path` to preserve the account decisions as JSON Lines.
  *
- *   MOVE_TARGET_DOMAIN=mention.org MOVE_ACCOUNTS=<qa-user> \
- *     bun packages/backend/dist/src/scripts/moveFederationAccounts.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=moveFederationAccounts MOVE_TARGET_DOMAIN=mention.org \
- *     MOVE_ACCOUNTS=<qa-user> bun packages/backend/dist/src/scripts/moveFederationAccounts.js
+ *   bun packages/backend/dist/src/scripts/moveFederationAccounts.js --target-domain=mention.org \
+ *     --accounts=<qa-user>
+ *   bun packages/backend/dist/src/scripts/moveFederationAccounts.js --dry-run=false \
+ *     --confirm=moveFederationAccounts --target-domain=mention.org --accounts=<qa-user>
  */
 
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { open } from 'node:fs/promises';
 import {
   INSTANCE_ACTOR_USERNAME,
   createUrlBuilders,
@@ -49,6 +51,7 @@ import {
   normalizeActorUsername,
 } from '@oxy.so/federation';
 import { ALL_HANDLE_DOMAIN_ACCOUNTS, config } from '../config';
+import { moveIntentKey } from '../services/federation/federationMoveIntent';
 import {
   hasRemoteFollowers,
   pageLocalUsersWithRemoteFollowers,
@@ -60,8 +63,13 @@ import { getRedisClient, type RedisClientType } from '../utils/redis';
 import { sleep as realSleep } from '../utils/sleep';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { parseScriptArgs, type ScriptArgs } from './lib/scriptArgs';
 import { EXIT_BACKFILL_STOPPED } from './lib/backfillThrottle';
-import { type AnnounceOptions, announceOptionsFromEnv } from './announceFederationHandles';
+import {
+  ANNOUNCE_ARGS,
+  type AnnounceOptions,
+  announceOptionsFromArgs,
+} from './announceFederationHandles';
 
 export const SCRIPT_NAME = 'moveFederationAccounts';
 
@@ -77,6 +85,8 @@ export type MoveOptions = AnnounceOptions;
 
 export interface MoveStore {
   all(): Promise<Map<string, string>>;
+  intents(): Promise<Map<string, string>>;
+  claim(oxyUserId: string, targetActorUri: string): Promise<boolean>;
   set(oxyUserId: string, targetActorUri: string): Promise<void>;
   lock(): Promise<boolean>;
   unlock(): Promise<void>;
@@ -104,6 +114,26 @@ export interface MoveDependencies {
   deliveryBacklog(): Promise<number | null>;
   sleep(ms: number): Promise<void>;
   now(): number;
+  logAccount(event: MoveAccountEvent): Promise<void>;
+}
+
+interface MoveAccountEvent {
+  status:
+    | 'unresolvable'
+    | 'noRemoteFollowers'
+    | 'alreadyMoved'
+    | 'sharingOff'
+    | 'targetNotReady'
+    | 'wouldMove'
+    | 'claimed'
+    | 'queued'
+    | 'uncertain';
+  username?: string;
+  oxyUserId?: string;
+  from?: string;
+  to?: string;
+  remoteFollowers?: number;
+  followerHosts?: Record<string, number>;
 }
 
 export interface MoveResult {
@@ -117,6 +147,7 @@ export interface MoveResult {
   unresolvable: number;
   noRemoteFollowers: number;
   failed: number;
+  uncertain: number;
   stopped: boolean;
 }
 
@@ -149,9 +180,13 @@ async function collectCandidates(deps: MoveDependencies, result: MoveResult): Pr
   } else {
     for (const username of deps.accounts) {
       const account = await deps.resolveListedAccount(username);
-      if (account === null) result.unresolvable += 1;
-      else if (!account.hasRemoteFollowers) result.noRemoteFollowers += 1;
-      else ids.add(account.oxyUserId);
+      if (account === null) {
+        result.unresolvable += 1;
+        await deps.logAccount({ status: 'unresolvable', username });
+      } else if (!account.hasRemoteFollowers) {
+        result.noRemoteFollowers += 1;
+        await deps.logAccount({ status: 'noRemoteFollowers', username, remoteFollowers: 0 });
+      } else ids.add(account.oxyUserId);
     }
   }
   return [...ids];
@@ -174,6 +209,7 @@ async function waitForDeliveryRoom(
 async function moveBatch(
   ids: readonly string[],
   recorded: Map<string, string>,
+  intents: Map<string, string>,
   deps: MoveDependencies,
   options: MoveOptions,
   result: MoveResult,
@@ -183,55 +219,80 @@ async function moveBatch(
     const username = normalizeActorUsername(usernames.get(id) ?? '');
     if (!username || username === INSTANCE_ACTOR_USERNAME) {
       result.unresolvable += 1;
+      await deps.logAccount({ status: 'unresolvable', oxyUserId: id });
       continue;
     }
     const target = targetActorUri(deps, username);
-    if (recorded.get(id) === target) {
+    const oldActor = createUrlBuilders(deps.actorDomain).actor(username);
+    const followerHosts = await deps.remoteFollowerHosts(id);
+    const account = {
+      username,
+      oxyUserId: id,
+      from: oldActor,
+      to: target,
+      remoteFollowers: Object.values(followerHosts).reduce((sum, n) => sum + n, 0),
+      followerHosts,
+    };
+    const recordedTarget = recorded.get(id);
+    if (recordedTarget && new URL(recordedTarget).host === deps.targetDomain) {
       result.alreadyMoved += 1;
+      await deps.logAccount({ ...account, status: 'alreadyMoved' });
+      continue;
+    }
+    if (intents.has(id)) {
+      result.uncertain += 1;
+      await deps.logAccount({ ...account, status: 'uncertain' });
+      continue;
+    }
+    if (!account.remoteFollowers) {
+      result.noRemoteFollowers += 1;
+      await deps.logAccount({ ...account, status: 'noRemoteFollowers' });
       continue;
     }
     if (!(await deps.isSharingEnabled(id))) {
       result.sharingOff += 1;
+      await deps.logAccount({ ...account, status: 'sharingOff' });
       continue;
     }
-    const oldActor = createUrlBuilders(deps.actorDomain).actor(username);
     if (!(await deps.targetReady(username, oldActor, target))) {
       result.targetNotReady += 1;
+      await deps.logAccount({ ...account, status: 'targetNotReady' });
       logger.warn(`[${SCRIPT_NAME}] target actor is not ready; nothing sent`, {
         username,
         target,
       });
       continue;
     }
-    const followerHosts = await deps.remoteFollowerHosts(id);
-    logger.info(`[${SCRIPT_NAME}] candidate`, {
-      username,
-      from: oldActor,
-      to: target,
-      remoteFollowers: Object.values(followerHosts).reduce((sum, n) => sum + n, 0),
-      followerHosts,
-    });
     if (options.dryRun) {
       result.wouldMove += 1;
+      await deps.logAccount({ ...account, status: 'wouldMove' });
       continue;
     }
+    if (!(await deps.store.claim(id, target))) {
+      result.uncertain += 1;
+      await deps.logAccount({ ...account, status: 'uncertain' });
+      continue;
+    }
+    await deps.logAccount({ ...account, status: 'claimed' });
     try {
       await deps.sendMove(
         id,
         username,
         buildMoveActivity(deps.actorDomain, deps.targetDomain, username),
       );
+      await deps.store.set(id, target);
     } catch (error) {
       result.failed += 1;
-      logger.warn(`[${SCRIPT_NAME}] move failed; the next run retries it`, {
+      await deps.logAccount({ ...account, status: 'uncertain' });
+      logger.warn(`[${SCRIPT_NAME}] queue outcome requires reconciliation`, {
         oxyUserId: id,
         reason: error instanceof Error ? error.message : String(error),
       });
       continue;
     }
-    await deps.store.set(id, target);
     recorded.set(id, target);
     result.moved += 1;
+    await deps.logAccount({ ...account, status: 'queued' });
   }
 }
 
@@ -255,6 +316,7 @@ export async function moveFederationAccounts(
     unresolvable: 0,
     noRemoteFollowers: 0,
     failed: 0,
+    uncertain: 0,
     stopped: false,
   };
   if (!options.dryRun && !(await deps.store.lock())) {
@@ -263,6 +325,7 @@ export async function moveFederationAccounts(
   try {
     const deadline = deps.now() + options.maxRuntimeMs;
     const recorded = await deps.store.all();
+    const intents = await deps.store.intents();
     const candidates = await collectCandidates(deps, result);
     result.candidates = candidates.length;
     for (let start = 0; start < candidates.length; start += options.batchSize) {
@@ -274,6 +337,7 @@ export async function moveFederationAccounts(
       await moveBatch(
         candidates.slice(start, start + options.batchSize),
         recorded,
+        intents,
         deps,
         options,
         result,
@@ -292,38 +356,49 @@ export async function moveFederationAccounts(
 }
 
 /** The record of sent moves in Redis. */
-export function redisMoveStore(redis: RedisClientType): MoveStore {
+export function redisMoveStore(
+  redis: RedisClientType,
+  sourceDomain: string,
+  targetDomain: string,
+): MoveStore {
+  const intentKey = moveIntentKey(sourceDomain, targetDomain);
+  const lockToken = randomUUID();
   return {
     all: async () => new Map(Object.entries(await redis.hGetAll(MOVES_SENT_KEY))),
+    intents: async () => new Map(Object.entries(await redis.hGetAll(intentKey))),
+    claim: async (id, target) => Boolean(await redis.hSetNX(intentKey, id, target)),
     set: async (oxyUserId, targetActorUri) => {
       await redis.hSet(MOVES_SENT_KEY, oxyUserId, targetActorUri);
     },
     lock: async () =>
-      (await redis.set(RUN_LOCK_KEY, String(process.pid), {
+      (await redis.set(RUN_LOCK_KEY, lockToken, {
         NX: true,
         EX: RUN_LOCK_TTL_SECONDS,
       })) === 'OK',
     unlock: async () => {
-      await redis.del(RUN_LOCK_KEY);
+      await redis.eval(
+        'if redis.call("GET", KEYS[1]) == ARGV[1] then return redis.call("DEL", KEYS[1]) end',
+        { keys: [RUN_LOCK_KEY], arguments: [lockToken] },
+      );
     },
   };
 }
 
-/** `MOVE_TARGET_DOMAIN` and `MOVE_ACCOUNTS` from the environment; both are required. */
-export function moveSelectionFromEnv(env: Readonly<Record<string, string | undefined>>): {
+/** `--target-domain` and `--accounts`; both are required. */
+export function moveSelectionFromArgs(args: ScriptArgs<'target-domain' | 'accounts'>): {
   targetDomain: string;
   accounts: typeof ALL_HANDLE_DOMAIN_ACCOUNTS | ReadonlySet<string>;
 } {
-  const targetDomain = (env.MOVE_TARGET_DOMAIN ?? '').trim().toLowerCase();
+  const targetDomain = (args['target-domain'] ?? '').trim().toLowerCase();
   if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(targetDomain)) {
     throw new Error(
-      `[${SCRIPT_NAME}] MOVE_TARGET_DOMAIN must be a domain name, got "${targetDomain}"`,
+      `[${SCRIPT_NAME}] --target-domain must be a domain name, got "${targetDomain}"`,
     );
   }
-  const raw = (env.MOVE_ACCOUNTS ?? '').trim().toLowerCase();
+  const raw = (args.accounts ?? '').trim().toLowerCase();
   if (!raw) {
     throw new Error(
-      `[${SCRIPT_NAME}] MOVE_ACCOUNTS is required: usernames, comma-separated, or "all"`,
+      `[${SCRIPT_NAME}] --accounts is required: usernames, comma-separated, or "all"`,
     );
   }
   if (raw === ALL_HANDLE_DOMAIN_ACCOUNTS)
@@ -354,7 +429,8 @@ export function actorListsAlias(
 /** The production dependencies. Imported lazily so the suites load none of them. */
 async function productionDependencies(
   redis: RedisClientType,
-  selection: ReturnType<typeof moveSelectionFromEnv>,
+  selection: ReturnType<typeof moveSelectionFromArgs>,
+  logAccount: MoveDependencies['logAccount'],
 ): Promise<MoveDependencies> {
   const [
     { deliveryService },
@@ -375,7 +451,8 @@ async function productionDependencies(
     actorDomain: config.federation.actorDomain,
     targetDomain: selection.targetDomain,
     accounts: selection.accounts,
-    store: redisMoveStore(redis),
+    store: redisMoveStore(redis, config.federation.actorDomain, selection.targetDomain),
+    logAccount,
     async *followedLocalIdPages() {
       let after = '';
       for (;;) {
@@ -445,21 +522,37 @@ async function productionDependencies(
 }
 
 async function main(): Promise<number> {
-  const options = announceOptionsFromEnv(process.env);
-  const selection = moveSelectionFromEnv(process.env);
+  const args = parseScriptArgs([...ANNOUNCE_ARGS, 'target-domain', 'accounts', 'log-path']);
+  const options = announceOptionsFromArgs(args);
+  const selection = moveSelectionFromArgs(args);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun: options.dryRun });
   await connectPostgres();
   const redis = getRedisClient();
   if (!redis.isReady) {
     await once(redis, 'ready', { signal: AbortSignal.timeout(REDIS_READY_TIMEOUT_MS) });
   }
-  logger.info(`[${SCRIPT_NAME}] starting`, { ...options, targetDomain: selection.targetDomain });
-  const result = await moveFederationAccounts(
-    options,
-    await productionDependencies(redis, selection),
-  );
-  if (result.failed > 0) return 1;
-  return result.stopped ? EXIT_BACKFILL_STOPPED : 0;
+  const path = args['log-path']?.trim() || 'move-federation-accounts.jsonl';
+  const log = await open(path, 'a', 0o600);
+  try {
+    logger.info(`[${SCRIPT_NAME}] starting`, {
+      ...options,
+      targetDomain: selection.targetDomain,
+      path,
+    });
+    const result = await moveFederationAccounts(
+      options,
+      await productionDependencies(redis, selection, async (event) => {
+        const entry = { at: new Date().toISOString(), dryRun: options.dryRun, ...event };
+        await log.appendFile(`${JSON.stringify(entry)}\n`);
+        await log.sync();
+        logger.info(`[${SCRIPT_NAME}] account`, entry);
+      }),
+    );
+    if (result.failed > 0 || result.uncertain > 0) return 1;
+    return result.stopped ? EXIT_BACKFILL_STOPPED : 0;
+  } finally {
+    await log.close();
+  }
 }
 
 if (require.main === module) {

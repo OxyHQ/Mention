@@ -26,6 +26,9 @@ export * from './engagement';
 export * from './federation';
 export * from './federationImports';
 export * from './feeds';
+export * from './followerHistory';
+export * from './accountActivityDaily';
+export * from './casualtySnapshots';
 export * from './gates';
 export * from './imports';
 export * from './jobs';
@@ -49,3 +52,5 @@ export * from './commerce';
 export * from './memberships';
 
 export * from './membershipBilling';
+
+export * from './traffic';

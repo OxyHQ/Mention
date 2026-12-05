@@ -1,9 +1,3 @@
-import { StarterPacksTab } from '@/components/StarterPacksTab';
-
-/**
- * Explore › Starter Packs (route `/explore/starter-packs`) — curated packs of
- * accounts the viewer can follow one-by-one or all at once.
- */
-export default function ExploreStarterPacksScreen() {
-  return <StarterPacksTab />;
-}
+// `/explore/starter-packs`: the screen is `starter-packs.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './starter-packs.bloom';

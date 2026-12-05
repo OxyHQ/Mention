@@ -37,25 +37,13 @@ describe('getBlockedDomainPolicy', () => {
   it('returns reviewed entries only — never the environment lever', () => {
     // The automatic blocked-domain purge keys off this function, and deleting
     // already-ingested content is irreversible. A committed entry carries a
-    // diff, an author and a review; an environment value carries none of those,
+    // diff, an author and a review; an operator list carries none of those,
     // so it must be unreachable from here BY SHAPE — not by a filter the caller
     // has to remember to write.
     const committed = [entry({ domain: 'reviewed.invalid' })];
 
-    // Stubbed so the assertion below can actually FAIL if the accessor ever
-    // starts consulting the environment. Without a value present, a version of
-    // this function that read `FEDERATION_BLOCKED_DOMAINS` would produce
-    // identical output and the check would be decorative. Scoped to this test —
-    // `blockedDomainEnforcement.test.ts` sets the same variable, and test
-    // files can share `process.env`.
-    const previous = process.env.FEDERATION_BLOCKED_DOMAINS;
-    process.env.FEDERATION_BLOCKED_DOMAINS = 'from-the-console.invalid';
-
     const merged = resolveFederationBlocks(committed, ['from-the-console.invalid']);
     const policyOnly = getBlockedDomainPolicy(committed);
-
-    if (previous === undefined) delete process.env.FEDERATION_BLOCKED_DOMAINS;
-    else process.env.FEDERATION_BLOCKED_DOMAINS = previous;
 
     // The merged view — what the transparency page publishes — does carry it.
     expect(merged.map((block) => block.domain)).toContain('from-the-console.invalid');

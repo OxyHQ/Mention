@@ -1,5 +1,10 @@
 import { adultSafetyFixture } from '../helpers/adultSafety';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { config } from '../../config';
+import { hasMentionPlus } from '../../services/accounts/mentionPlusAccess';
+import { mediaMetadataService } from '../../services/media/MediaMetadataService';
+
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({ hasMentionPlus: vi.fn() }));
 
 /**
  * What the author can do to a scheduled THREAD between scheduling it and its
@@ -67,12 +72,16 @@ import { findArticleById, insertArticle, newArticleId } from '../../db/posts/art
 import { claimUnpublishedPost } from '../../db/posts/postRepository';
 import {
   clearServiceScope,
+  readPost,
   readScopePosts,
   seedPost,
   serviceScope,
 } from '../helpers/serviceFixtures';
 import { deletePost } from '../../controllers/posts/deletePost';
-import { publishScheduledPostNow } from '../../controllers/posts/scheduledPosts';
+import {
+  publishScheduledPostNow,
+  updatePostSchedule,
+} from '../../controllers/posts/scheduledPosts';
 
 const scope = serviceScope('scheduled-thread-lifecycle');
 const AUTHOR = scope.user('author');
@@ -125,6 +134,9 @@ function buildRequest(id: string, userId: string | undefined = AUTHOR) {
 function buildResponse() {
   const payload: { status?: number; value?: Record<string, unknown> } = {};
   const res = {
+    set() {
+      return this;
+    },
     status(code: number) {
       payload.status = code;
       return this;
@@ -168,7 +180,159 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  config.insights.plusRequired = false;
+  config.insights.officialAccountIds.clear();
+  vi.restoreAllMocks();
   await clearServiceScope(scope);
+});
+
+describe('changing an existing post schedule', () => {
+  async function change(id: string, body: Record<string, unknown>, userId = AUTHOR) {
+    const { res, payload } = buildResponse();
+    await updatePostSchedule({ ...buildRequest(id, userId), body } as never, res as never);
+    return payload;
+  }
+
+  it('schedules, reschedules and cancels one draft under the same ID without publishing', async () => {
+    vi.mocked(hasMentionPlus).mockResolvedValue(true);
+    const draft = await seedPost(scope, { oxyUserId: AUTHOR, status: 'draft' });
+    const first = later();
+    const second = new Date(first.getTime() + 60 * 60 * 1000);
+
+    for (const date of [first, second]) {
+      const request = { status: 'scheduled', scheduledFor: date.toISOString() };
+      expect((await change(draft.id, request)).value).toEqual({ id: draft.id, ...request });
+      expect(await readPost(draft.id)).toMatchObject({ status: 'scheduled', scheduledFor: date });
+    }
+    expect(await claimUnpublishedPost(draft.id, undefined, 'scheduled', first)).toBeNull();
+    expect((await change(draft.id, { status: 'draft' })).value).toEqual({
+      id: draft.id,
+      status: 'draft',
+      scheduledFor: null,
+    });
+    expect(await readScopePosts(scope)).toMatchObject([
+      { id: draft.id, status: 'draft', scheduledFor: null, createdAt: draft.createdAt },
+    ]);
+    expect((await readPost(draft.id))?.content).toEqual(draft.content);
+    expect(hoisted.claim).not.toHaveBeenCalled();
+  });
+
+  it('requires Plus to schedule or reschedule and lets Free return a queued post to draft', async () => {
+    config.insights.plusRequired = true;
+    vi.mocked(hasMentionPlus).mockResolvedValue(false);
+    const draft = await seedPost(scope, { oxyUserId: AUTHOR, status: 'draft' });
+    const scheduledFor = later().toISOString();
+    const schedule = { status: 'scheduled', scheduledFor };
+
+    expect(await change(draft.id, schedule)).toMatchObject({
+      status: 403,
+      value: { error: { code: 'MENTION_PLUS_REQUIRED' } },
+    });
+    expect((await readPost(draft.id))?.status).toBe('draft');
+
+    vi.mocked(hasMentionPlus).mockResolvedValueOnce(true);
+    expect((await change(draft.id, schedule)).value).toEqual({ id: draft.id, ...schedule });
+    expect(hasMentionPlus).toHaveBeenLastCalledWith({ accountId: AUTHOR });
+
+    const laterTime = new Date(Date.parse(scheduledFor) + 60_000).toISOString();
+    expect((await change(draft.id, { ...schedule, scheduledFor: laterTime })).status).toBe(403);
+    expect((await readPost(draft.id))?.scheduledFor?.toISOString()).toBe(scheduledFor);
+
+    expect((await change(draft.id, { status: 'draft' })).value).toEqual({
+      id: draft.id,
+      status: 'draft',
+      scheduledFor: null,
+    });
+    expect(hasMentionPlus).toHaveBeenCalledTimes(3);
+  });
+
+  it('lets a configured official author schedule without an entitlement request', async () => {
+    config.insights.plusRequired = true;
+    config.insights.officialAccountIds.add(AUTHOR);
+    const draft = await seedPost(scope, { oxyUserId: AUTHOR, status: 'draft' });
+    const schedule = { status: 'scheduled', scheduledFor: later().toISOString() };
+
+    expect((await change(draft.id, schedule)).value).toEqual({ id: draft.id, ...schedule });
+    expect(hasMentionPlus).not.toHaveBeenCalled();
+  });
+
+  it('checks a draft’s video before admitting it to the queue', async () => {
+    config.insights.plusRequired = true;
+    vi.mocked(hasMentionPlus).mockResolvedValue(true);
+    const videoId = 'draft-video';
+    const draft = await seedPost(scope, {
+      oxyUserId: AUTHOR,
+      status: 'draft',
+      content: { media: [{ id: videoId, type: 'video' }] },
+    });
+    vi.spyOn(mediaMetadataService, 'resolveOxyAssets').mockResolvedValue(
+      new Map([
+        [
+          videoId,
+          {
+            id: videoId,
+            sha256: '',
+            mime: 'video/mp4',
+            size: 2_000,
+            status: 'active',
+            width: 1920,
+            height: 1080,
+            durationSec: 1201,
+          },
+        ],
+      ]),
+    );
+
+    expect(
+      await change(draft.id, { status: 'scheduled', scheduledFor: later().toISOString() }),
+    ).toMatchObject({ status: 422, value: { error: { code: 'VIDEO_LIMIT_EXCEEDED' } } });
+    expect(await readPost(draft.id)).toMatchObject({ status: 'draft', scheduledFor: null });
+  });
+
+  it('moves and cancels an already-scheduled thread together', async () => {
+    await seedThread();
+    const child = idByLabel.get('c1') as string;
+    const newTime = later();
+    const scheduled = await change(child, {
+      status: 'scheduled',
+      scheduledFor: newTime.toISOString(),
+    });
+    expect(scheduled.value?.id).toBe(child);
+    const rows = await readScopePosts(scope);
+    expect(rows).toHaveLength(3);
+    expect(rows.every((post) => post.scheduledFor?.getTime() === newTime.getTime())).toBe(true);
+
+    await change(child, { status: 'draft' });
+    expect(await remainingIds()).toEqual(['root', 'c1', 'c2']);
+    expect(
+      (await readScopePosts(scope)).every(
+        (post) => post.status === 'draft' && post.scheduledFor === null,
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    { status: 'scheduled' },
+    { status: 'scheduled', scheduledFor: '2099-12-01' },
+    { status: 'scheduled', scheduledFor: '2099-02-30T09:00:00Z' },
+    { status: 'scheduled', scheduledFor: '2000-01-01T00:00:00Z' },
+    { status: 'draft', scheduledFor: null },
+    { status: 'published' },
+  ])('refuses invalid schedule input %j', async (body) => {
+    const draft = await seedPost(scope, { oxyUserId: AUTHOR, status: 'draft' });
+    expect((await change(draft.id, body)).status).toBe(400);
+    expect((await readPost(draft.id))?.status).toBe('draft');
+  });
+
+  it('refuses a published post and hides another account’s draft', async () => {
+    const published = await seedPost(scope, { oxyUserId: AUTHOR });
+    const other = await seedPost(scope, { oxyUserId: OTHER, status: 'draft' });
+    const body = { status: 'scheduled', scheduledFor: later().toISOString() };
+    expect((await change(published.id, body)).status).toBe(409);
+    expect((await change(other.id, body)).status).toBe(404);
+    expect((await readPost(published.id))?.status).toBe('published');
+    expect((await readPost(other.id))?.status).toBe('draft');
+  });
 });
 
 describe('cancelling a scheduled thread', () => {

@@ -26,6 +26,8 @@ export interface StarterPackSummary {
   _id?: string;
   name: string;
   description?: string;
+  /** Image explicitly assigned to the pack. */
+  avatar?: string | null;
   ownerOxyUserId?: string;
   memberOxyUserIds?: string[];
   memberCount?: number;

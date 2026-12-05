@@ -61,6 +61,7 @@ export const SETTINGS_COLUMN_BY_PATH: Readonly<Record<string, WritableColumn>> =
   'appearance.postTextExpand': 'appearancePostTextExpand',
   'appearance.postReadMoreAction': 'appearancePostReadMoreAction',
   'appearance.collapseLongBio': 'appearanceCollapseLongBio',
+  'appearance.goldReputationCheck': 'appearanceGoldReputationCheck',
 
   profileHeaderImage: 'profileHeaderImage',
   fediversePreferredLanguage: 'fediversePreferredLanguage',
@@ -77,6 +78,8 @@ export const SETTINGS_COLUMN_BY_PATH: Readonly<Record<string, WritableColumn>> =
   'privacy.hideSaveCounts': 'privacyHideSaveCounts',
   'privacy.showSensitiveContent': 'privacyShowSensitiveContent',
   'privacy.searchEngineIndexing': 'privacySearchEngineIndexing',
+  'privacy.allowBoostsFromOthers': 'privacyAllowBoostsFromOthers',
+  'privacy.hideBoostedPosts': 'privacyHideBoostedPosts',
   'privacy.showInTrends': 'privacyShowInTrends',
   'privacy.hiddenWords': 'privacyHiddenWords',
   'privacy.restrictedUsers': 'privacyRestrictedUsers',
@@ -372,6 +375,7 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
       postTextExpand: row.appearancePostTextExpand,
       postReadMoreAction: row.appearancePostReadMoreAction,
       collapseLongBio: row.appearanceCollapseLongBio,
+      goldReputationCheck: row.appearanceGoldReputationCheck ?? undefined,
     },
     ...(row.profileHeaderImage ? { profileHeaderImage: row.profileHeaderImage } : {}),
     privacy: {
@@ -388,6 +392,8 @@ function assembleRecord(row: SettingsRow, labelActions: LabelAction[]): UserSett
       showSensitiveContent: row.privacyShowSensitiveContent,
       searchEngineIndexing: row.privacySearchEngineIndexing,
       showInTrends: row.privacyShowInTrends,
+      hideBoostedPosts: row.privacyHideBoostedPosts,
+      allowBoostsFromOthers: row.privacyAllowBoostsFromOthers,
       ...(row.privacyHiddenWords ? { hiddenWords: row.privacyHiddenWords } : {}),
       ...(row.privacyRestrictedUsers ? { restrictedUsers: row.privacyRestrictedUsers } : {}),
       labelPreferences: {

@@ -1,7 +1,7 @@
 {
   "$comment": [
     "The frontend coverage policy. Hand-curated; the measured numbers live in",
-    "coverage-baseline.json, which is machine-written. Rationale and the local",
+    "coverage-baseline/ (one file per source file), machine-written. Rationale and the local",
     "workflow: packages/frontend/docs/TESTING-POLICY.md. Enforced by",
     "scripts/coverage-policy.mjs, mutation-tested by scripts/test-coverage-policy.mjs."
   ],
@@ -37,7 +37,11 @@
     {
       "id": "providers",
       "why": "Boot order, auth routing and account-switch teardown — the components that are logic.",
-      "include": ["components/providers/**/*.ts", "components/providers/**/*.tsx"]
+      "include": [
+        "components/providers/**/*.ts",
+        "components/providers/**/*.tsx",
+        "components/providers/**/*.bloom"
+      ]
     },
     {
       "id": "hooks",
@@ -79,8 +83,8 @@
   },
   "criticalPaths": {
     "authentication, session and account switching": [
-      "components/providers/AccountSwitchReset.tsx",
-      "components/providers/AuthRouter.tsx",
+      "components/providers/AccountSwitchReset.bloom",
+      "components/providers/AuthRouter.bloom",
       "stores/identityUpdates.ts",
       "lib/actorCache.ts"
     ],
@@ -129,7 +133,7 @@
     "Critical-path files that do NOT clear the bar today. This list is the honest",
     "half of the policy: it says out loud which named-critical code is untested,",
     "rather than lowering the bar until everything passes. Each entry still",
-    "carries its measured pin in coverage-baseline.json, so an exempt file cannot",
+    "carries its measured pin in coverage-baseline/files/, so an exempt file cannot",
     "get worse — only stay put or improve. `expectedCounts.belowBarExemptions` is",
     "an equality, so the list cannot grow quietly, and an entry that starts",
     "clearing the bar is reported as a failure until it is deleted."
@@ -196,7 +200,7 @@
       "functions": 100,
       "lines": 100
     },
-    "./components/providers/AccountSwitchReset.tsx": {
+    "./components/providers/AccountSwitchReset.bloom": {
       "statements": 98.03,
       "branches": 93.18,
       "functions": 100,
@@ -219,7 +223,7 @@
     "before the check asks for `coverage:record -- --refresh` (about 0.75 points",
     "of each metric's total, the percentage allowance this replaced). Inside it,",
     "tests added without re-anchoring are tolerated, so a change that only adds",
-    "tests or deletes code need not touch coverage-baseline.json. Advisory outside",
+    "tests or deletes code need not touch coverage-baseline/. Advisory outside",
     "a pull request: in the merge queue several changes can bank more together."
   ],
   "uncoveredSlackAllowance": {

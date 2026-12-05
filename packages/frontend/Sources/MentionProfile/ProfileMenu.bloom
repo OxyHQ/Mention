@@ -1,0 +1,115 @@
+// A person's "…" menu (`PersonProfileMoreMenu` around `ProfileMoreMenu`, #2325), as a pure view: the
+// rows a reader with no session of its own gets, the same file on the web and on Android. The public
+// rows work signed out (Share, Copy link, About, and "View on <instance>" for a federated account);
+// the poke, mute, block and report ask to sign in instead. A reader who operates the account gets no
+// poke, mute or block, and its Report shows but is disabled (the reports API rejects it).
+//
+// A host with the reader's session (the web) passes its own menu to `ProfileScreen(moreMenu:)`.
+// The rows draw no glyphs yet: `Item.icon` takes an icon value (Bloom's `Glyph`, #1205) once Mention's
+// compiler has it, and Android's menu draws none today.
+
+/// Where a federated account lives on the web (`federationInfoOf(...).originalProfileUrl`), when it
+/// is an http(s) address: the actor's own page, the Instagram page, or bsky.app's profile.
+public func profileHomeURL(_ user: ProfileUser) -> String? {
+  if !profileIsFederated(user) { return none }
+  let actor = user.federation?.actorUri ?? ""
+  let instance = user.instance ?? ""
+  if instance.lowercased() == "instagram.com" || actor.hasPrefix("instagram-graph:") {
+    // The Instagram page, never the bridge's actor URL.
+    guard let at = user.username.firstIndex(of: "@") else { return none }
+    let name = String(user.username.prefix(at))
+    if name.isEmpty || name.count > 30 { return none }
+    return "https://www.instagram.com/\(name)/"
+  }
+  if actor.hasPrefix("https://") || actor.hasPrefix("http://") { return actor }
+  if instance == "bsky.social" || actor.hasPrefix("did:") || actor.hasPrefix("at://") {
+    var id = actor
+    if actor.hasPrefix("at://") {
+      let rest = String(actor.dropFirst(5))
+      if let slash = rest.firstIndex(of: "/") { id = String(rest.prefix(slash)) } else { id = rest }
+    }
+    return id.isEmpty ? none : "https://bsky.app/profile/\(id)"
+  }
+  return none
+}
+
+/// The host a home URL names, without `www.` ("View on mastodon.social").
+func profileHomeDomain(_ href: String) -> String? {
+  guard let url = URL(string: href) else { return none }
+  if url.scheme != "https" && url.scheme != "http" { return none }
+  if url.host.isEmpty { return none }
+  return url.host.hasPrefix("www.") ? String(url.host.dropFirst(4)) : url.host
+}
+
+/// The "…" button and its menu.
+public struct ProfileMenu: View {
+  let account: ProfileUser
+  /// The reader's own profile: no poke.
+  var isOwnProfile: Bool = false
+  /// The reader operates this account (its own profile, or one it runs).
+  var viewerOperatesAccount: Bool = false
+  /// The profile on mention.org, shared and copied.
+  let shareUrl: String
+  var onShare: (String) -> Void = { _ in }
+  /// Copy `shareUrl` (the host's clipboard); none draws no Copy link row.
+  var onCopyLink: ((String) -> Void)? = none
+  var onAbout: () -> Void = {}
+  var onSignIn: () -> Void = {}
+  var onOpenURL: (String) -> Void = { _ in }
+
+  var body: some View {
+    let handle = account.username
+    let home = profileHomeURL(account)
+    let label = String(
+      localized: "profile.actions.more",
+      args: ["handle": handle],
+      defaultValue: "More options for @{handle}",
+    )
+    Menu(Button(Icon(.more)).style(.subtle).label(label)) {
+      Item(String(localized: "profile.actions.share", defaultValue: "Share…"))
+      .onPress { onShare(shareUrl) }
+      if let copy = onCopyLink {
+        Item(String(localized: "postActions.copyLink", defaultValue: "Copy link"))
+        .onPress { copy(shareUrl) }
+      }
+      Item(String(localized: "profile.about.title", defaultValue: "About")).onPress { onAbout() }
+      if !isOwnProfile && !profileIsFederated(account) {
+        // The poke reaches a local account only; it needs the reader's session.
+        Item(String(localized: "poke.action", defaultValue: "Poke")).onPress { onSignIn() }
+      } else if let href = home, let domain = profileHomeDomain(href) {
+        Item(
+          String(
+            localized: "profile.actions.openOnInstance",
+            args: ["domain": domain],
+            defaultValue: "View on {domain}",
+          ),
+        )
+        .onPress { onOpenURL(href) }
+      }
+      Divider()
+      if !viewerOperatesAccount {
+        Item(
+          String(
+            localized: "profile.muteUser",
+            args: ["username": handle],
+            defaultValue: "Mute @{username}",
+          ),
+        )
+        .onPress { onSignIn() }
+        Item(
+          String(
+            localized: "profile.blockUser",
+            args: ["username": handle],
+            defaultValue: "Block @{username}",
+          ),
+        )
+        .destructive()
+        .onPress { onSignIn() }
+      }
+      Item(String(localized: "profile.reportUser", defaultValue: "Report"))
+      .destructive()
+      .disabled(viewerOperatesAccount)
+      .onPress { if !viewerOperatesAccount { onSignIn() } }
+    }
+  }
+}

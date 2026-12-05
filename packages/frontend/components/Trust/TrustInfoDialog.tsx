@@ -9,7 +9,7 @@ import { Dialog, useDialogControl, useDialogFrame } from '@oxy.so/bloom/dialog';
 import { Button } from '@oxy.so/bloom/button';
 import { IllustrationSlot, lazyIllustration } from '@/assets/illustrations/ThemedIllustration';
 import { Text } from '@oxy.so/bloom/typography';
-import { TrustBadge } from '@oxy.so/bloom/trust-badge';
+import { AccountTrustBadge } from '@/components/AccountBadge';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 
 export interface TrustInfoOptions {
@@ -151,7 +151,7 @@ function TrustInfoSteps({ score, onDone }: { score?: number; onDone: () => void 
             <View className="flex-row items-center gap-3">
               {SAMPLE_SCORES.map((sample) => (
                 <View key={sample} className="items-center gap-1">
-                  <TrustBadge score={sample} size="lg" />
+                  <AccountTrustBadge score={sample} size={22} />
                   <Text className="text-muted-foreground text-sm">{`${sample}%`}</Text>
                 </View>
               ))}

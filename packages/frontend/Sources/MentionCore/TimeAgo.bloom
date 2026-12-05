@@ -1,0 +1,22 @@
+// A post's age as Mention's clock writes it (`formatTimeAgo` in `utils/dateUtils.ts`, its short
+// format over `dateDiff` and `formatDateDiff`), as pure Bloom: the one age every Bloom row draws,
+// held to the TS by `utils/__tests__/timeAgoBloom.test.ts`.
+
+/// The age of `iso` at `now`: "now" under 5 seconds (and for a missing, unreadable or future time),
+/// then 12s, 5m, 2h, 3d, 2mo (a month is 30 days), and past 12 months the numeric date
+/// (`toLocaleDateString`).
+public func timeAgo(_ iso: String?, now: Date) -> String {
+  guard let text = iso else { return "now" }
+  guard let date = Date.parse(iso8601: text) else { return "now" }
+  let seconds = now.timeIntervalSince(date)
+  if seconds < 5.0 { return "now" }
+  let whole = Int(seconds)
+  if whole < 60 { return "\(whole)s" }
+  if whole < 3600 { return "\(whole / 60)m" }
+  if whole < 86400 { return "\(whole / 3600)h" }
+  let month = 86400 * 30
+  if whole < month { return "\(whole / 86400)d" }
+  let months = whole / month
+  if months < 12 { return "\(months)mo" }
+  return date.formatted(date: .numeric, time: .omitted)
+}

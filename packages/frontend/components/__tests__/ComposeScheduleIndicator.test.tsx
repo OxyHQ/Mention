@@ -1,8 +1,12 @@
 import type React from 'react';
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
-import ComposeScheduleIndicator from '@/components/Compose/ComposeScheduleIndicator';
+import {
+  ComposeScheduleIndicator,
+  type ComposeScheduleIndicatorProps,
+} from '@/components/Compose/ComposeScheduleIndicator.bloom';
 import PostHeader from '@/components/Post/PostHeader';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The publish time belongs in the author row's time slot — the spot that reads
@@ -52,6 +56,8 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  // The rest of the module stays: the language reads its paint (`readThemePaint`) from it.
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -64,7 +70,11 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/hooks', () => ({ useHaptics: () => jest.fn() }));
+jest.mock('@oxy.so/bloom/hooks', () => ({
+  // The language's press scale reads `usePrefersReducedMotion` from here.
+  ...jest.requireActual('@oxy.so/bloom/hooks'),
+  useHaptics: () => jest.fn(),
+}));
 jest.mock('@oxy.so/bloom/pressable-scale', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
   return { PressableScale: TouchableOpacity };
@@ -78,6 +88,7 @@ jest.mock('@/components/AccountBadge', () => ({ AccountBadge: () => null }));
 // `@oxy.so/core` ships ESM that jest does not transform, and only the collab
 // byline calls into it — a solo header never reaches this.
 jest.mock('@oxy.so/core', () => ({ getNormalizedUserHandle: () => '' }));
+jest.mock('@/hooks/useReputationCheck', () => ({ useReputationCheck: () => ({}) }));
 jest.mock('@/components/ui/LiveAvatar', () => ({ LiveAvatar: () => null }));
 jest.mock('@/components/ProfileHoverCard', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -113,11 +124,17 @@ describe('ComposeScheduleIndicator', () => {
     ).IS_REACT_ACT_ENVIRONMENT = true;
   });
 
-  function render(props: Partial<React.ComponentProps<typeof ComposeScheduleIndicator>> = {}) {
+  function render(props: Partial<ComposeScheduleIndicatorProps> = {}) {
     let tree: TestRenderer.ReactTestRenderer | undefined;
     act(() => {
       tree = TestRenderer.create(
-        <ComposeScheduleIndicator scheduledLabel={SCHEDULED_LABEL} onPress={() => {}} {...props} />,
+        toElement(
+          ComposeScheduleIndicator({
+            scheduledLabel: SCHEDULED_LABEL,
+            onPress: () => {},
+            ...props,
+          }),
+        ),
       );
     });
     if (!tree) throw new Error('ComposeScheduleIndicator failed to render');
@@ -223,7 +240,9 @@ describe('ComposeScheduleIndicator', () => {
    * advertising a time nothing will publish at.
    */
   it('is one node the composer can hand to every box, so they cannot diverge', () => {
-    const slot = <ComposeScheduleIndicator scheduledLabel={SCHEDULED_LABEL} onPress={() => {}} />;
+    const slot = toElement(
+      ComposeScheduleIndicator({ scheduledLabel: SCHEDULED_LABEL, onPress: () => {} }),
+    );
 
     let tree: TestRenderer.ReactTestRenderer | undefined;
     act(() => {
@@ -278,7 +297,7 @@ describe('PostHeader — the time slot the composer writes into', () => {
 
   it('REPLACES "now" with the slot, rather than rendering both', () => {
     const tree = renderHeader(
-      <ComposeScheduleIndicator scheduledLabel={SCHEDULED_LABEL} onPress={() => {}} />,
+      toElement(ComposeScheduleIndicator({ scheduledLabel: SCHEDULED_LABEL, onPress: () => {} })),
     );
 
     const text = textContent(tree);

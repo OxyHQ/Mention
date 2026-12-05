@@ -15,6 +15,12 @@ function hostOf(uri: unknown): string | undefined {
   return new URL(uri).hostname.toLowerCase();
 }
 
+/** Whether a recorded remote actor's origin or transport host is blocked. */
+export function isRefusedFederatedSource(actorUri: string, domain: string): boolean {
+  const host = hostOf(actorUri);
+  return isBlockedDomain(domain) || (host !== undefined && isBlockedDomain(host));
+}
+
 /**
  * Whether Mention's instance policy refuses this federated profile: its actor,
  * its origin domain, or any source identity Oxy lists for it (actor host and

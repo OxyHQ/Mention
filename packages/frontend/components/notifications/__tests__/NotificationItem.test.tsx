@@ -603,13 +603,14 @@ describe('NotificationItem — collaboration invite', () => {
       accept?.props.onPress();
     });
     const createSheet = mockPresentSheet.mock.calls[0][0] as (surface: { dismiss: () => void }) => {
-      props: { children: { props: { onAccept: () => Promise<void> } } };
+      // OwnedSurfaceContent's props; its child embeds the (mocked) sheet's element.
+      props: { children: { props: { content: { props: { onAccept: () => Promise<void> } } } } };
     };
     const dismiss = jest.fn();
     const sheet = createSheet({ dismiss });
     epoch = 3;
     await act(async () => {
-      await sheet.props.children.props.onAccept();
+      await sheet.props.children.props.content.props.onAccept();
     });
     expect(mockAccept).not.toHaveBeenCalled();
     expect(dismiss).toHaveBeenCalled();
@@ -697,11 +698,12 @@ describe('NotificationItem — collaboration invite', () => {
       onClosed: expect.any(Function),
     });
     const createSheet = mockPresentSheet.mock.calls[0][0] as (surface: { dismiss: () => void }) => {
-      props: { children: { props: { onAccept: () => Promise<void> } } };
+      // OwnedSurfaceContent's props; its child embeds the (mocked) sheet's element.
+      props: { children: { props: { content: { props: { onAccept: () => Promise<void> } } } } };
     };
     const sheet = createSheet({ dismiss: jest.fn() });
     controller.abort();
-    await act(async () => sheet.props.children.props.onAccept());
+    await act(async () => sheet.props.children.props.content.props.onAccept());
     expect(mockAccept).not.toHaveBeenCalled();
   });
 

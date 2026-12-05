@@ -1,0 +1,29 @@
+import { MentionNavigation } from "@/components/navigation/MentionNavigation"
+import { useAgeProtections } from "@/hooks/useAgeProtections"
+import { VideoPlaybackProvider } from "@oxy.so/bloom/video-playback"
+
+/// App-shell contexts owned by Mention. Everything Bloom owns — theme, haptics,
+/// image resolution, scroll restoration, the navigation chrome and its minimize
+/// on scroll — comes from the single `<BloomProvider>` in
+/// `app/_layout.tsx`, which sits above this whole tree.
+public struct AppShellProviders: View {
+  let children: View
+  // A minor's account never autoplays (oxy ADR 0068): video and animated media
+  // start when the person plays them. `undefined` leaves it to the person's own
+  // setting, so nobody else's choice is overridden.
+  let { autoplay } = useAgeProtections()
+
+  var body: some View {
+    // One playback authority for the whole app: only a visible, focused,
+    // foregrounded player may play, and only one may be audible.
+    VideoPlaybackProvider(autoplay: autoplay == "never" ? false : none) {
+      // Mention's destinations, declared once: Bloom's pager, bar and sidebar draw from
+      // them. Above the tabs layout, because the bar renders over pushed detail routes too.
+      MentionNavigation() {
+        // One answer for the whole shell to "can a note be written here", so a feed
+        // page's rows read it instead of each asking.
+        CommunityNoteProvider() { children }
+      }
+    }
+  }
+}

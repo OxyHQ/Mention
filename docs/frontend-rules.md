@@ -318,7 +318,12 @@ Copy shared across features lives under `common` (`common.save`,
 `common.errors.offline`). English (`en.json`) is the source. A translation holds
 only its keys, plus the extra plural forms its language needs. A key no code
 reads is deleted from every catalog. `bun run validate:i18n` checks call sites
-against the catalog, and `oxy-doctor-i18n --ci` checks the key shape. Tests read
+against the catalog, and `oxy-doctor-i18n --ci` checks the key shape.
+Bloom's catalogs (`Resources/Localizable/<lang>.json`, which bloomc checks
+`String(localized:)` keys against) are generated from `locales/`: after any
+change there, run `bun run --cwd packages/frontend bloom-catalogs` and commit
+the result. `bun run validate:bloom-catalogs` (part of `check:workspace`, so CI)
+fails when they are stale. Tests read
 copy through `test-support/catalog.ts` (`catalogText`,
 `catalogTranslationMock`), never by indexing `en.json` themselves.
 

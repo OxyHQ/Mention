@@ -1,109 +1,227 @@
-# Boost: paying to reach more people with a post
+# Paid Boost
 
-Anyone can put money behind a post so more people see it. It is not an ad system: there are no advertisers,
-campaigns or reserved slots. A funded post travels through the ordinary ranked feed, reaches people who would
-not otherwise see it, and carries a small "Boost" label.
+Boost lets a person pay Oxy Platforms, Inc. to increase the recommendation weight of their
+own post or another author's eligible post. The post's Boost button shows its available
+balance. The sheet lists who has paid, with one entry per payer and no contribution amounts.
+Mention calls paid reach **promotion** internally. The legacy wire name `boost` still means
+a free repost in existing fields and URLs.
 
-The owner's rules for it:
+## Production rollout
 
-- **A pot per post.** Money is added to the post, and delivery spends it. Whoever adds does not need the author's
-  consent (more reach harms no one), and if the post is deleted nothing is refunded.
-- **The button looks like the like button** and shows what is left in the pot, in the viewer's own currency
-  (euros, dollars, FairCoin...).
-- **The minimum is 5 EUR or its equivalent.** Oxy's base currency is FairCoin, so amounts are stored in FAIR.
-- **Never boostable:** politics, gambling and casinos, animal sales, and anything else against Oxy's ethical
-  standards (see "What can never be boosted").
+One switch, `MtnConfig.promotion.enabled` in
+`packages/backend/src/config/index.ts`, turns on the Boost API, balances, paid ranking
+and their disclosure together. Delivery has no separate disclosure setting and cannot
+run without it. When the switch is off, nothing is served and every Boost and
+disclosure endpoint returns 404.
 
-In code and storage this is called **promotion** (`MtnConfig.promotion`, `services/monetization/promotion`) and the
-tables are `post_boost_*`. "Boost" is what people read; it is not used as an identifier because `boost` still means
-_repost_ in stored values and in the deprecated wire names until that rename completes.
+Before deploying the enablement commit, verify the prior flags-off deployment
+is healthy, the frontend controls are deployed, and the Peable and Oxy credit
+integrations are ready. Verify the Boost terms in Annex A, section A6 are live.
+[Unified Oxy Terms](https://oxy.so/transparency/legal/terms/#section-24-heading-6).
 
-**Status: built behind an off switch.** `MtnConfig.promotion.enabled` is `false`. Nothing can be paid and nothing
-is delivered until the payment capability, the merchant, the rate and the price per impression exist (see "What has
-to exist outside Mention").
+Deploy the enablement commit through the normal backend release and wait for
+the ECS rollout to complete. For the no-payment smoke test:
 
-## Who may receive a boost
+1. Verify liveness and readiness, then sign in with a known-adult account and
+   request `GET /posts/:id/boost?currency=EUR` for an eligible public post.
+   Expect HTTP 200 with `enabled: true`, the minimum amount and the balance.
+2. Confirm **Hide boosted recommendations** is present and defaults off on an
+   account that has never changed it. Confirm the Boost button opens the payer
+   sheet. On a post that has a Boost, confirm the button shows its amount signed in
+   and signed out, and the three-dots menu offers **Post info**.
+3. Confirm `GET /transparency/boosts` returns HTTP 200. `GET /posts/:id/promotion/why`
+   returns HTTP 401 signed out, and HTTP 404 for a viewer who was not served that post
+   as paid. Leave the payment submission untested in production.
 
-`services/monetization/promotion/eligibility.ts` is one pure function (`boostIneligibility`); each rule is a reason
-code a client maps to copy:
+To roll back, change `MtnConfig.promotion.enabled` to `false` in the same file
+and deploy the code through the normal backend release. Verify that the Boost
+and transparency endpoints return HTTP 404 and the feed skips paid weighting and
+impression accounting.
 
-- `not-original`: not a repost, quote or reply (that would spend money on someone else's words);
-- `not-public`, `not-published`;
-- `content-restricted`: anything the feed itself keeps out of discovery (sensitive, NSFW, behind a content
-  warning). Payment never widens a gate;
-- `category-excluded`, `not-classified`: see below;
-- `audience-closed`: the author keeps posts inside an audience (non-public profile);
-- `buyer-protected`: the contributor is under the protected age profile (oxy ADR 0068), which never sees ranked
-  feeds and so never pays for them either.
+## Disclosure
 
-## Data
+The disclosure on a boosted post is its **Boost button**, in the action bar beside
+the like button, showing the money behind the post as a like count is shown. There
+is no separate ad label or badge on the post.
 
-- `post_boost_pots`: one row per funded post. `fundedFair` and `spentFair` in minor units of FairCoin (1 FAIR =
-  10^8). A CHECK keeps `spent <= funded`. `deliveryPaused` stops delivery while a report is looked at; the money
-  stays.
-- `post_boost_contributions`: one person's payment. Created `pending_payment`; the pot grows only when a confirmed
-  invoice moves it to `paid`, in one transaction (`confirmContribution`), so a repeated confirmation adds nothing.
-  There is no refund state: a contribution is never refunded. An unpaid one is cancelled after an hour.
-  **Peable stays the fiscal system of record**; `paymentRef` only names the invoice.
-- `post_boost_impressions`: the delivery ledger, one row per viewer per post per UTC day. Its primary key makes a
-  repeated report count once, and it is also the frequency cap. Each row costs the pot one impression price, in the
-  same statement (`recordBoostImpression`).
+- Hydration puts `promotionBalance` (the unspent money) and `paidPromotion` (ad ID,
+  payer, and whether someone other than the author paid) on every post a Boost is
+  funding, for every reader: feeds, post detail and permalinks, nested posts, and
+  signed-out requests, including pages served from the anonymous feed cache. A
+  failed read of the Boost rows fails the request. If Oxy cannot name the payer, the
+  amount stays and `payer` is absent.
+- Paid ranking resolves the payer first: a Boost whose payer cannot be named gets no
+  paid weight. The amount and payer are set in the same step that ranks the post.
+- Paid weight applies only to a request that declares it draws this, with
+  `boostAmount=1` on `GET /feed/mtn`. An older app build or open tab, and any other
+  API client that does not declare it, receives the organic ranking.
+- The app shows the button with its amount to signed-out readers too. They cannot
+  pay; pressing it opens **Post info**.
+- A boosted post's three-dots menu has **Post info**: the post has a Boost, who paid,
+  why it is shown and the main parameters, and links to privacy settings (signed in),
+  `GET /transparency/boosts` and the Boost terms.
+- `GET /posts/:id/promotion/why` answers for a viewer with a delivery receipt, and
+  `GET /transparency/boosts` publishes the repository.
 
-Deleting a post deletes its pot, contributions and ledger (`ON DELETE CASCADE`) without a refund; erasing an account
-deletes what the person contributed and viewed (`services/accounts/accountErasure`, `channelDeletion`).
+## Eligibility and delivery
 
-`post_promotions` and `post_promotion_impressions` (the earlier "tiers bought by the author" model) are no longer
-read or written; they are dropped in a later release, after no running pod names them.
+- Eligible posts are original, published, public, safety-eligible and classified, with an
+  author whose audience is public. Reposts, replies, quotes, posts under review and posts
+  subject to content warnings are excluded.
+- Every purchase requires an explicit `political: false`. Mention rejects the classifier's
+  `politics` topic and multilingual political, gambling and animal-sale matches. An edit
+  or reclassification can exclude an existing Boost. A report immediately stops paid
+  delivery. Policy refusals return machine-readable reasons and a private decision ID.
+  The paid record keeps stop reasons. Mention's existing CrowdSource integration
+  handles content cases, and Boost purchase decisions are stored separately.
+- Only a known adult on Oxy's standard feed profile can purchase or receive paid reach.
+  People with unknown age are excluded from both. The viewer can disable paid weight
+  through `privacy.hideBoostedPosts` in profile settings. Buttons and balances are independent
+  of that preference.
+- Authors can set `privacy.allowBoostsFromOthers` to false. This rejects new third-party
+  purchases and excludes existing third-party top-ups from delivery. Authors can also remove
+  a post's current Boost. Removal is recorded as `removed_by_author` and does not issue
+  an automatic refund.
+- A top-up only adds weight to posts that the ordinary For You discovery sources already
+  admitted. The weight depends on the campaign budget and pace, with a maximum multiplier
+  of 3. It uses no personal targeting or sensitive data. Trends and search currently apply
+  no paid weighting. The paid signal does not override organic eligibility, ACLs, mutes,
+  content safety or the discovery share limit.
+- A confirmed top-up can deliver for up to 14 days. The daily pacing budget uses one third
+  of the top-up's remaining budget at the start of the UTC day. A pace-controlled top-up
+  spends €2 per 1,000 counted impressions. Mention stores purchases in EUR cents and
+  accounts for delivery in millionths of a euro. The first release accepts EUR only, from
+  €5 to €500 in whole cents. Balances are returned in EUR, including for viewers using
+  another currency. Historic FAIR contributions are retained for existing records
+  and do not fund EUR delivery.
+- A server receipt binds paid delivery to the authenticated feed viewer and post. A later
+  For You impression report must match that receipt. The ledger admits one paid impression
+  per viewer and post per UTC day. An author's own view never counts. The budget charge,
+  deduplicated impression and aggregate counters update atomically.
 
-## How it is delivered
+## Checkout and withdrawal
 
-- **Source** (`mtn/feed/engine/sources/promotionSource.ts`): a funded, unpaused post enters the candidate pool of a
-  ranked feed. It is a discovery source, so it passes the discovery gate and `capDiscoveryShare` like any post from
-  someone the viewer does not follow, which also bounds how much of a page can be paid for.
-- **Pace** (`pacing.ts`): a pot is meant to last `drainDays`, so a post may spend about a third of what the pot held
-  when the UTC day began. Behind the day's linear schedule it is lifted in the ranking up to `maxMultiplier`; on pace
-  it is not; well ahead it sits out until the day catches up.
-- **Counting** (`impressions.ts`): the client already reports what it showed; a report for a post with money in its
-  pot is written to the ledger and charges one price. The author's own views never count.
-- **No price, no delivery.** The price per impression comes from the payment catalogue through
-  `impressionPrice.ts`. Until it is wired nothing is counted, nothing is spent and the source returns nothing.
+Mention validates the post and the payer before issuing a contribution. The purchase
+requires `political: false`, `immediateStartAcknowledged: true`, the reviewed
+`termsVersion` and an exact EUR amount. The contribution persists the consent time,
+acknowledgement, terms version and checkout key before making provider calls.
+The embedded sheet reuses its request ID when retrying the same reviewed order.
 
-## The API
+Boost is Oxy Platforms, Inc.'s own sale. Mention uses `peableForOxyService` with
+its registered workload acting for the payer. It creates an embedded, one-time
+payment session without a seller or connected account. Peable treats this as a
+platform charge without an application fee or transfer. Mention Plus subscriptions
+and grants are still managed by Oxy.
+[Peable ADR 0015](https://github.com/OxyHQ/Peable/blob/main/docs/adr/0015-orbit-funds-flow.md)
 
-All of it answers 404 while the switch is off.
+### Billing and tax setup
 
-- `GET /posts/:id/boost?currency=EUR`: what is left in FAIR and in `currency` (`remaining` is `null` when there is
-  no rate for that currency; the client then shows FAIR).
-- `POST /posts/:id/boost/contributions {amount, currency}`: records an unpaid contribution. `currency` is what the
-  person typed (`FAIR` or an ISO 4217 code). Refused below the minimum (`422`), without a rate (`503`) or for an
-  ineligible post (`422` with reasons).
-- `DELETE /posts/boost/contributions/:id`: abandon an unpaid contribution of yours.
+The approved values are constants in `fixedEnvironment`
+(`packages/backend/src/config/index.ts`), absent until the merchant is approved.
+The webhook signing secret is the one backend variable: it comes from SSM, so its
+parameter is written first and then bound in both backend deploy workflows.
 
-A report against a boosted post pauses its delivery (`pauseBoostForReportedPost`).
+| Setting                       | Where    | Requirement                                                                                   |
+| ----------------------------- | -------- | --------------------------------------------------------------------------------------------- |
+| `BOOST_PEABLE_MERCHANT_ID`    | constant | Peable's Oxy first-party merchant ID bound to Mention's workload in the selected environment. |
+| `BOOST_PEABLE_WEBHOOK_SECRET` | secret   | Peable signing secret for `POST /webhooks/peable/boost`.                                      |
+| `BOOST_PEABLE_MODE`           | constant | `test` or `live`, matching the bound merchant, service workload and embedded session.         |
+| `BOOST_PEABLE_RETURN_URL`     | constant | Approved HTTPS Mention return URL.                                                            |
+| `BOOST_PEABLE_TAX_CODE`       | constant | Approved Peable tax code and active tax registration for tax-inclusive EUR Boost pricing.     |
+| `BOOST_TERMS_VERSION`         | constant | Version of the published Boost terms accepted by the payer.                                   |
 
-## What has to exist outside Mention
+No merchant API key is configured in Mention. Oxy must declare Peable write authority
+for this workload, and Peable must bind the app and environment to the verified
+first-party merchant. Missing settings or binding return `503 payment_unavailable`.
+Validate creation, settlement, recovery, refunds and tax reporting in Peable test mode.
+Before a production enable, commit the settings, bind the webhook secret and
+verify the credit issuer and consumer withdrawal email acknowledgement. For FairCoin,
+Treasury also needs a verified repayment and tax-reversal procedure. FairCoin refunds
+remain in manual review.
 
-Not done, and not Mention's to decide alone:
+### Business credit and settlement
 
-1. a charge capability for Mention in oxy's first-party registry (`actsForPeople`, oxy ADR 0066), which is a PR in
-   the oxy repo plus the seed workflow, and a way to confirm an invoice back into `confirmContribution`;
-2. approval of Mention's merchant and offer binding in Peable;
-3. the FAIR rate source (`fairRates.ts`, `setFairRateSource`);
-4. the price per impression (`impressionPrice.ts`, `setImpressionPriceSource`).
+Oxy owns the monthly Business grant and its fixed configured equivalents. Plus and
+Creator do not receive this grant. The credit is Boost-only, expires at the billing
+period end and has no rollover, refund or cash-out.
 
-No checkout, charge or test payment is created by this code while the switch is off, and none may be made without the
-owner's explicit OK to an exact amount.
+Mention reads `GET /billing/mention-boost-credits?currency=EUR` as the payer. It
+freezes the period (including null), reviewed total and checkout key before calling
+`POST /billing/mention-boost-credits/consume`. It replays the same request after a
+lost reply. The receipt binds the period, key, currency, consumption ID, credit and
+Peable-paid remainder. A currency mismatch stops checkout before payment. Only
+the remainder goes to Peable. A fully credit-funded Boost settles without a session.
 
-## What can never be boosted
+Mention persists the funding split and recovers Peable sessions by the checkout key.
+The provider's merchant, payer customer, post, payment and exact amount must match the
+saved order before funding. The embedded sheet shows Peable's tax-inclusive gross
+remainder and uses that amount for its expected-price check. It requires the shared
+Peable sheet release that uses confirmation responses and socket updates.
+Mention processes signed checkout completion, async success, async failure, and
+expiration events by rereading the exact merchant order. An authenticated socket
+event tells the payer when Mention commits the result. A browser callback does
+not fund delivery. For a held split, Mention calls
+`POST /billing/mention-boost-credits/resolve` with `paid` after verified Peable
+settlement, or `never_paid` after verified terminal nonpayment. An inconclusive lookup
+leaves the hold in place. A released checkout cannot open another session.
 
-By the owner's rule a post about politics, gambling and casinos, or animal sales is not eligible, and neither is
-anything else against Oxy's ethical standards. Payment never widens a gate, so the refusal is Mention's, decided in
-`services/monetization/promotion/contentExclusions.ts` and applied by `boostIneligibility` (`category-excluded`).
+### Withdrawal
 
-- **Politics** comes from the Stage-A classifier's own `politics` topic.
-- **Gambling/casinos and animal sales** are not topics the classifier emits, so they are matched on the hashtags and
-  the words of the post (English, Spanish, French, German, Italian). The matchers are conservative: a wrongful
-  refusal costs the buyer a clearer post, a wrongful acceptance costs the product its standards.
-- A post whose classification is still `pending` is refused (`not-classified`) rather than guessed.
-- A matcher is a first line, not the last: a post that slips through is reportable, and a report pauses delivery.
-- Extending a category means adding words or a classifier topic; a new category is a new `ExcludedCategory`.
+Mention freezes the unused balance and request before calling Peable. The refund is the
+proportional unused part of the Peable-paid amount, rounded half up in EUR cents.
+A fully credit-funded withdrawal has a zero cash refund. Withdrawal never restores
+grant credit. Card refunds use a durable Peable refund reference and receive signed refund
+events. The lifecycle retries undelivered refund commands. A payer-only
+account endpoint retains the withdrawal path when the originating post is deleted or
+inaccessible. Author removal stops delivery without initiating a refund.
+
+## API
+
+These paths are relative to the Mention API mount.
+
+- `GET /posts/:id/boost?currency=EUR` returns the minimum, purchase eligibility and reasons,
+  remaining balance, `canRemove`, the payer list and the viewer's own withdrawable top-ups.
+  Pass `cursor` for the payer list or `withdrawalsCursor` for top-ups. The response exposes
+  `boostersNextCursor` and `withdrawalsNextCursor` when more rows exist. Payers blocked or
+  muted by the viewer and identities Oxy no longer resolves are omitted.
+- `GET /posts/:id/boost/checkout` returns the checkout review and `termsUrl` when billing
+  is available.
+- `POST /posts/:id/boost/contributions` validates the purchase and returns the pending
+  contribution and checkout handoff when billing is available. Policy rejections return
+  `422` and include `details.reasons` and `details.decisionId`.
+- `DELETE /posts/boost/contributions/:id` abandons an unpaid contribution whose provider
+  session never opened. Open sessions are reconciled with Oxy.
+- `POST /posts/:id/boost/remove` stops the current paid weight for the post's author.
+- `GET /posts/boost/contributions/withdrawable?cursor=` lists the authenticated payer's
+  eligible top-ups, including top-ups on hidden or deleted posts. The next page uses
+  `withdrawalsNextCursor`.
+- `POST /posts/boost/contributions/:id/withdrawal` records a withdrawal. The response
+  returns a withdrawal ID after Mention durably stops further spend.
+- `GET /transparency/boosts?cursor=` reads the paginated disclosure dataset. The payer
+  is shown by handle only.
+- `GET /posts/:id/promotion/why` returns the payer, the parameters and the policy link
+  to a viewer with a matching delivery receipt.
+
+## Records and retention
+
+Each settled contribution has a repository record carrying its post, author, payer,
+amount, period, status, political declaration and ranking parameters. It carries UTC
+daily impression counts, total impressions and unique reach. The ad record survives
+post deletion. Viewer IDs are held separately for deduplication for up to 30 days and
+are removed on post or viewer deletion. Redis delivery receipts expire after 30
+minutes. Neither datastore exposes viewer identities publicly.
+
+Mention retains delivery records for one year after delivery stopped and keeps
+unresolved withdrawal records until billing resolves them. Account and channel erasure
+clear author, payer and decision-requester identity references while retaining aggregate
+counts. Peable holds the merchant’s fiscal payment records. The repository retains the post identifier
+after deletion and does not archive deleted text or media. It implements Mention's
+retention policy informed by the DSA repository period. Legal owns the determination of
+which disclosure obligations apply to the release. [Digital Services Act, Articles 26,
+28 and 39](https://eur-lex.europa.eu/eli/reg/2022/2065). [Political advertising
+regulation](https://eur-lex.europa.eu/eli/reg/2024/900/oj/eng).
+
+## Follow-up
+
+Any future author payout requires the author's own Stripe connected account. The
+current payment is Oxy revenue.

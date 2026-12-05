@@ -1,65 +1,18 @@
-import { memo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, type Href } from '@/lib/navigation/router';
+import { StatItem, StatsRow } from '@/components/StatsRow';
 import { formatCompactNumber } from '@/utils/formatNumber';
-import type { ProfileActivityStatsProps, ProfileStatsProps } from './types';
+import type { ProfileStatsProps } from './types';
 
-interface ProfileStatProps {
-  label: string;
-  value: string;
-  href?: Href | null;
-  onPress?: () => void;
-  inline?: boolean;
+const UNAVAILABLE_STAT = '—';
+
+function formatCount(value?: number): string {
+  return value !== undefined && Number.isFinite(value)
+    ? formatCompactNumber(value)
+    : UNAVAILABLE_STAT;
 }
 
-function ProfileStat({ label, value, href, onPress, inline }: ProfileStatProps) {
-  const [hovered, setHovered] = useState(false);
-  const labelText = (
-    <Text className="text-muted-foreground" style={styles.label}>
-      {label}
-    </Text>
-  );
-  const valueText = (
-    <Text
-      className="text-foreground"
-      style={[styles.value, inline && styles.inlineValue, hovered && styles.underlined]}
-    >
-      {value}
-    </Text>
-  );
-  const body = (
-    <>
-      {inline ? valueText : labelText}
-      {inline ? labelText : valueText}
-    </>
-  );
-  const style = inline ? styles.inlineItem : styles.item;
-
-  if (!href && !onPress) return <View style={style}>{body}</View>;
-
-  const trigger = (
-    <Pressable
-      accessibilityRole={href ? 'link' : 'button'}
-      onPress={onPress}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      style={style}
-    >
-      {body}
-    </Pressable>
-  );
-
-  return href ? (
-    <Link href={href} asChild>
-      {trigger}
-    </Link>
-  ) : (
-    trigger
-  );
-}
-
-/** Unknown follow totals and registration dates are omitted. */
+/** Keep the categories visible even when an account has missing data. */
 export const ProfileStats = memo(function ProfileStats({
   followingCount,
   followerCount,
@@ -70,112 +23,49 @@ export const ProfileStats = memo(function ProfileStats({
   followingHref,
   followersHref,
   onPostsPress,
+  boostsCount,
+  repliesCount,
+  reputationTotal,
+  canOpenReplies = true,
+  onRepostsPress,
+  onRepliesPress,
 }: ProfileStatsProps) {
   const { t } = useTranslation();
   const joinedYear = createdAt ? new Date(createdAt).getUTCFullYear() : NaN;
 
   return (
-    <View style={styles.container} testID="profile-stats">
-      {followerCount !== undefined && (
-        <ProfileStat
-          label={t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
-          value={formatCompactNumber(followerCount)}
-          href={followersHref}
-        />
-      )}
-      {followingCount !== undefined && (
-        <ProfileStat
-          label={t('profile.following')}
-          value={formatCompactNumber(followingCount)}
-          href={followingHref}
-        />
-      )}
-      <ProfileStat
-        label={t('profile.stats.posts', { count: postsCount })}
-        value={formatCompactNumber(postsCount)}
+    <StatsRow testID="profile-stats">
+      <StatItem
+        label={t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
+        value={formatCount(followerCount)}
+        href={followersHref}
+      />
+      <StatItem
+        label={t('profile.following')}
+        value={formatCount(followingCount)}
+        href={followingHref}
+      />
+      <StatItem
+        label={t('profile.stats.posts', { count: postsCount ?? 0 })}
+        value={formatCount(postsCount)}
         onPress={onPostsPress}
       />
-      {Number.isFinite(joinedYear) && (
-        <ProfileStat label={t('profile.joined')} value={String(joinedYear)} href={aboutHref} />
-      )}
-    </View>
-  );
-});
-
-export const ProfileActivityStats = memo(function ProfileActivityStats({
-  boostsCount,
-  repliesCount,
-  reputationTotal,
-  showReplies = true,
-  onRepostsPress,
-  onRepliesPress,
-}: ProfileActivityStatsProps) {
-  const { t } = useTranslation();
-
-  return (
-    <View style={styles.activity}>
-      <ProfileStat
-        label={t('profile.stats.reposts', { count: boostsCount })}
-        value={formatCompactNumber(boostsCount)}
-        onPress={onRepostsPress}
-        inline
+      <StatItem
+        label={t('profile.stats.replies', { count: repliesCount ?? 0 })}
+        value={formatCount(repliesCount)}
+        onPress={canOpenReplies ? onRepliesPress : undefined}
       />
-      {showReplies && (
-        <ProfileStat
-          label={t('profile.stats.replies', { count: repliesCount })}
-          value={formatCompactNumber(repliesCount)}
-          onPress={onRepliesPress}
-          inline
-        />
-      )}
-      {reputationTotal !== undefined && reputationTotal > 0 && (
-        <ProfileStat
-          label={t('profile.stats.reputation')}
-          value={formatCompactNumber(reputationTotal)}
-          inline
-        />
-      )}
-    </View>
+      <StatItem
+        label={t('profile.stats.reposts', { count: boostsCount ?? 0 })}
+        value={formatCount(boostsCount)}
+        onPress={onRepostsPress}
+      />
+      <StatItem label={t('profile.stats.reputation')} value={formatCount(reputationTotal)} />
+      <StatItem
+        label={t('profile.joined')}
+        value={Number.isFinite(joinedYear) ? String(joinedYear) : UNAVAILABLE_STAT}
+        href={aboutHref}
+      />
+    </StatsRow>
   );
-});
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    columnGap: 24,
-    rowGap: 8,
-    marginBottom: 16,
-  },
-  activity: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginBottom: 12,
-  },
-  item: {
-    alignItems: 'flex-start',
-    gap: 2,
-  },
-  inlineItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  value: {
-    fontSize: 17,
-    lineHeight: 21,
-    fontWeight: '700',
-  },
-  inlineValue: {
-    fontSize: 14,
-    lineHeight: 18,
-  },
-  label: {
-    fontSize: 14,
-    lineHeight: 18,
-  },
-  underlined: {
-    textDecorationLine: 'underline',
-  },
 });

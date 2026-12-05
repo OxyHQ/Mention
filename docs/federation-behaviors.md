@@ -78,10 +78,10 @@ total) and no unexplained `other` host. A `host-unexpected` for a host of ours
 means the list above is wrong, not the sender.
 
 In `enforce`, refusals show as `outcome=rejected, compliant=false`, without a
-host. Switching is setting the repository variable `FEDERATION_SIGNATURE_POLICY`
-and redeploying the configuration; going back is deleting it (the default,
-`report`) the same way ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
-Every switch on this page is set that way.
+host. Switching is changing the `FEDERATION_SIGNATURE_POLICY` constant (`report` in
+production) in `fixedEnvironment`, in a pull request; going back is the same change
+in the other direction ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
+Every switch on this page is a constant, not a variable.
 
 ## Follows made in Oxy reach the other networks (`FEDERATION_FOLLOW_SYNC`)
 
@@ -170,19 +170,14 @@ moved on, or Oxy answers differently).
 
 When it trips, the error line `[FollowSync] circuit breaker` gives `removals`,
 `follows`, what the hour already holds, the held `cursorAt` and an `override`.
-First find out why Oxy asks for that much. To let that one held tick through:
-
-```bash
-gh variable set FEDERATION_FOLLOW_SYNC_OVERRIDE --repo OxyHQ/Mention --body '<override>'
-gh workflow run deploy-backend-config.yml --repo OxyHQ/Mention --ref main \
-  -f reason="release a held follow sync tick"
-```
-
-The value is `<held cursor in ms>-<removals>-<follows>`, each count at most
+First find out why Oxy asks for that much. To let that one held tick through, a pull
+request sets the `FEDERATION_FOLLOW_SYNC_OVERRIDE` entry of `fixedEnvironment`
+(`packages/backend/src/config/index.ts`) to the held tick: a `FollowSyncOverride` of
+`{ heldAtMs: <held cursor in ms>, maxRemovals, maxFollows }`, each count at most
 20,000; raise a count only as far as you accept. It applies only while that
 cursor is held and only within those counts, and what it admits does not use up
-the hour for what follows. Once the cursor has moved it does nothing; delete the
-variable at the next convenient deploy. If the new demand is larger than the
+the hour for what follows. Once the cursor has moved it does nothing; remove the
+entry at the next convenient change. If the new demand is larger than the
 value allows, the breaker trips again and logs a new one.
 
 **Divergence report** (`Report follow divergence` workflow,
@@ -250,8 +245,8 @@ moves accounts onto local ones. Before forwarding the Move to Oxy,
 makes. The engine has already verified that the old actor signed the Move, and
 the target, fetched fresh, must list the old actor in `alsoKnownAs`. If both
 hold, it writes `federated_actors.moved_to`. The profile-design DTO carries it
-as `remote.movedTo { handle, actorUri }`, and the profile shows "This account
-has moved to @handle" (`ProfileMovedNotice`). The actor resolver cannot see
+as `remote.movedTo { handle, actorUri }`, and the profile route redirects to the
+new account (`movedProfileHref`, used by `app/(app)/[username]/_layout.tsx`). The actor resolver cannot see
 `movedTo`, so a profile refresh leaves the recorded move in place. Local follows
 are not moved; that is OxyHQ/oxy#1502.
 
@@ -309,13 +304,13 @@ Instagram deletion, the federated cleanup scripts) goes through
 `scripts/purgeGoneActorContent.ts`
 (`connectors/activitypub/goneActorContentPurge.ts`) removes the posts of ActivityPub
 actors that are tombstoned here and gone at their origin. Irreversible, and a dry
-run unless `DRY_RUN=false` with
-`CONFIRM_ADMIN_MUTATION=purgeGoneActorContent`. Nothing schedules it.
+run unless `--dry-run=false` with
+`--confirm=purgeGoneActorContent`. Nothing schedules it.
 
 An actor is purged only when all of these hold at purge time:
 
 - its row is `suspended`, has no `moved_to`, and has been untouched for
-  `PURGE_MIN_TOMBSTONE_DAYS` (default 7);
+  `--min-tombstone-days` (default 7);
 - its origin answers the actor URI with `410 Gone` or a `Tombstone` naming it.
   `404`, `401`/`403`, `5xx`, a redirect, a timeout or a blocked domain keep
   everything;
@@ -326,11 +321,11 @@ An actor is purged only when all of these hold at purge time:
 Of that actor's posts, one stays when anyone not provably federated authors or
 co-authors it, or another transport also delivered it. No reply is swept along:
 other people's replies stay with no parent. Not reached: legacy rows with neither
-an actor URI nor an author. `PURGE_ACTOR_URI` narrows a run to one actor (set but
-empty or not a URL, the run is refused); `PURGE_ACTOR_LIMIT` (100),
-`PURGE_POST_LIMIT` (5000) and `PURGE_BATCH_SIZE` (25) bound it, the backfill
+an actor URI nor an author. `--actor-uri` narrows a run to one actor (set but
+empty or not a URL, the run is refused); `--actor-limit` (100),
+`--post-limit` (5000) and `--batch-size` (25) bound it, the backfill
 throttle paces it, and a live run resumes from its cursor. A dry run starts after
-that same cursor and writes nothing; it is not bounded by `PURGE_POST_LIMIT`, so
+that same cursor and writes nothing; it is not bounded by `--post-limit`, so
 its counts may span several live runs.
 
 ## A remote account's pinned post, live
@@ -943,6 +938,14 @@ its author is followed.
 A domain purge needs nothing new: it removes the posts and any cache rows for
 their URLs, and there is no Oxy file to delete.
 
+Public native Bluesky posts that fell back to a PDS video URL can recover
+through the same durable upload as other federated media. The cache worker
+prioritizes a recently viewed eligible copy on each tick. Opening the post
+detail or Watch can start a rate-limited repair from its PDS when the temporary
+copy is absent. Both paths replace the post's references only after upload as
+the verified Oxy author. Oxy serves the video and generates its sized posters
+from the durable file ID. Older clients and failed repairs can use the proxy URL.
+
 **Measuring** (CloudWatch EMF, `Mention/Backend`):
 
 - `federation_media_hosting_total`: one per remote item an import offered,
@@ -1277,7 +1280,8 @@ Always on:
   trimmed.
 - **Metrics**: `queue_pending_jobs`, `queue_delayed_jobs`, `queue_failed_jobs`,
   `queue_pending_data_bytes`, `queue_pending_large_bytes`,
-  `queue_failed_data_bytes` and `queue_fill_percent_max`.
+  `queue_failed_data_bytes` and `queue_fill_percent_max`. One worker measures
+  these shared queues each minute, coordinated through the queue's Redis.
 
 `QUEUE_ADMISSION_MODE` decides what each queue's capacity does
 (`queue/capacity.ts`): a ceiling on its unfinished jobs, and for inbox and

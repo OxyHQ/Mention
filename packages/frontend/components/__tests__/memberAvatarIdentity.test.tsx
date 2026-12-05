@@ -1,6 +1,7 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import type { AvatarIdentitySummary } from '@mention/shared-types';
-import { FeedCard } from '../FeedCard';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { FeedCard } from '../FeedCard.bloom';
 import { StarterPackCard } from '../StarterPackCard';
 
 jest.mock('@oxy.so/bloom/agent-avatar', () => {
@@ -21,9 +22,13 @@ jest.mock('@oxy.so/bloom/avatar', () => ({ Avatar: 'Avatar' }));
 jest.mock('@oxy.so/bloom/card', () => ({ Card: 'Card' }));
 jest.mock('@oxy.so/bloom/icon-circle', () => ({ IconCircle: 'IconCircle' }));
 jest.mock('@oxy.so/bloom/pressable-scale', () => ({ PressableScale: 'PressableScale' }));
-jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'Text' }));
+jest.mock('@oxy.so/bloom/typography', () => ({
+  ...jest.requireActual('@oxy.so/bloom/typography'),
+  Text: 'Text',
+}));
 jest.mock('@oxy.so/bloom/skeleton', () => ({ Box: 'SkeletonBox' }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { card: '#fff' } }),
 }));
@@ -55,14 +60,16 @@ it.each(['feed', 'pack'] as const)(
     let tree: TestRenderer.ReactTestRenderer;
     const render = (memberProfiles?: AvatarIdentitySummary[]) =>
       kind === 'feed' ? (
-        <FeedCard
-          feed={{
-            id: 'feed',
-            displayName: 'Feed',
-            memberProfiles,
-            memberAvatars: ['legacy-photo'],
-          }}
-        />
+        toElement(
+          FeedCard({
+            feed: {
+              id: 'feed',
+              displayName: 'Feed',
+              memberProfiles,
+              memberAvatars: ['legacy-photo'],
+            },
+          }),
+        )
       ) : (
         <StarterPackCard
           pack={{
@@ -80,6 +87,11 @@ it.each(['feed', 'pack'] as const)(
     });
     const group = () => tree.root.findByType('AvatarGroup' as unknown as React.ComponentType);
     expect(group().props.motion).toBe('always');
+    if (kind === 'pack') {
+      expect(group().props.layout).toBe('conversation');
+      expect(group().props.size).toBe(40);
+      expect(group().props.overflow).toBe('count');
+    }
     expect(group().props.items).toEqual([
       {
         id: 'bot',

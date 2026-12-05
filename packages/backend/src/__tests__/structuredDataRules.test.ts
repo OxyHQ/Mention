@@ -106,7 +106,7 @@ describe("Mention's structured data, against Google's rules", () => {
   });
 
   it('a hashtag: a trail from the site to the tag', () => {
-    const jsonLd = mapHashtagOg('cats', true).jsonLd;
+    const jsonLd = mapHashtagOg('cats', 'indexed').jsonLd;
     expect(violations(jsonLd)).toEqual([]);
     expect(entities(jsonLd).map((entity) => entity['@type'])).toContain('BreadcrumbList');
   });

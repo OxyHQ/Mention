@@ -1,0 +1,6 @@
+/// The web address of the `notifications` settings page: it opens the shared settings modal there.
+public struct SettingsNotificationsRoute: Screen {
+  var body: some View {
+    SettingsRoute(page: "notifications").ownScreen()
+  }
+}

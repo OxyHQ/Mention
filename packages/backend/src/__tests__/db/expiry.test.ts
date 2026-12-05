@@ -78,6 +78,12 @@ describe('the sweep registry', () => {
     // this file exists to prevent. The sweep is about the TABLE, never about
     // any code that happened to write it.
     expect(EXPIRY_SWEEP_TARGETS.map((target) => getTableName(target.table)).sort()).toEqual([
+      // One activity summary per tracked account per UTC day, kept 13 months.
+      'account_activity_daily',
+      // The accounts that summary is kept for, until they stop asking.
+      'account_activity_rollup_accounts',
+      // One follower count per sampled account per UTC day, kept 13 months.
+      'account_follower_daily',
       // One note per account the quality judge read; dormant ones must go.
       'account_quality',
       // One follower-count sample per author per run, so it only grows.
@@ -105,6 +111,9 @@ describe('the sweep registry', () => {
       'oxy_file_reference_sync',
       // Released file states, kept a month to order late redeliveries.
       'oxy_file_states',
+      // Anonymous daily traffic counters, kept thirteen months (#2371).
+      'post_daily_link_metrics',
+      'profile_daily_metrics',
       // A trigger-maintained 30-day read model; the triggers only ever add.
       'topic_affinity_posts',
       // The largest rows in the schema — a whole batch of nodes and edges in two

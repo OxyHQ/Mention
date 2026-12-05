@@ -3,7 +3,7 @@ import { useAccountPickerSearch } from '@/hooks/useAccountPickerSearch';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams } from '@/lib/navigation/router';
@@ -18,7 +18,6 @@ import { Search } from '@oxy.so/bloom/search';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { toast } from '@oxy.so/bloom/toast';
 import { useTheme } from '@oxy.so/bloom/theme';
-import { RiAlertLine } from '@oxy.so/bloom/icons/RiAlertLine';
 import { RiCheckboxCircleFill } from '@oxy.so/bloom/icons/RiCheckboxCircleFill';
 import { RiIndeterminateCircleFill } from '@oxy.so/bloom/icons/RiIndeterminateCircleFill';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -29,7 +28,7 @@ import { logger } from '@oxy.so/core/logger';
 import { actorWriter } from '@/lib/actorCache';
 import type { User } from '@oxy.so/core';
 import { displayNameOrHandle } from '@/utils/displayName';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 interface MemberProfile {
   id: string;
@@ -201,23 +200,15 @@ function EditListMembersScreen() {
   if (error) {
     return (
       <Screen header={header}>
-        <ScreenScrollView
-          contentView
-          contentContainerStyle={{
-            flex: 1,
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 12,
-            paddingHorizontal: 32,
-          }}
-        >
-          <RiAlertLine size="3xl" fill={theme.colors.textSecondary} />
-          <Text className="text-muted-foreground text-base text-center">{error}</Text>
-          <TouchableOpacity onPress={load}>
-            <Text className="text-primary text-sm font-semibold">
-              {t('common.retry', { defaultValue: 'Try again' })}
-            </Text>
-          </TouchableOpacity>
+        <ScreenScrollView contentView>
+          {toElement(
+            EmptyState({
+              title: error,
+              illustration: 'unavailable',
+              action: { label: t('common.retry', { defaultValue: 'Try again' }), onPress: load },
+              containerStyle: { flex: 1, paddingVertical: 32 },
+            }),
+          )}
         </ScreenScrollView>
       </Screen>
     );
@@ -343,9 +334,5 @@ function EditListMembersScreen() {
 }
 
 export default function AvailableEditListMembersScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <EditListMembersScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<EditListMembersScreen />) }));
 }

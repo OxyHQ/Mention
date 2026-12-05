@@ -1,9 +1,9 @@
-import { useOptionalPanelRouter } from '@oxy.so/bloom/panel-routing';
-import { useLocalSearchParams } from '@/lib/navigation/router';
-import PostDetailScreen from '@/components/Post/PostDetailScreen';
+// `/p/[id]`: the screen is `[id].bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+import { preloadCompactReplyComposer } from '@/components/Post/compactReplyComposerLoader';
 
-export default function PostRoute() {
-  const panel = useOptionalPanelRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <PostDetailScreen postId={id ?? ''} onBack={panel?.back} />;
-}
+// The reply footer is the compact reply composer, its own chunk on the web:
+// start it as this route loads, not when the post first renders.
+void preloadCompactReplyComposer().catch(() => undefined);
+
+export { default } from './[id].bloom';

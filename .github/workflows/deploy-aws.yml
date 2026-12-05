@@ -224,11 +224,10 @@ jobs:
       # docs/runbooks/46-app-secrets-in-ssm.md), never a repo secret. Until
       # 2026-10-10 a step here copied GitHub repo secrets into SSM on every
       # deploy; that made GitHub the source of truth for production credentials
-      # and is gone. Two values have a second home that a rotation must update
-      # too (docs/AWS_DEPLOYMENT.md, "Runtime secrets"): MENTION_MCP_JWT_SECRET
-      # is read from BOTH /oxy/mention/ and /oxy/mention-mcp/, and
-      # MENTION_SHELL_ACCESS_KEY is also the shell Worker's key, which
-      # deploy-frontends.yml uploads from the GitHub secret of that name.
+      # and is gone. One value has a second home that a rotation must update
+      # too (docs/AWS_DEPLOYMENT.md, "Runtime secrets"): MENTION_SHELL_ACCESS_KEY
+      # is also the shell Worker's key, which deploy-frontends.yml uploads from
+      # the GitHub secret of that name.
 
       - name: Re-verify current main before ECS rollout
         id: current_release
@@ -295,8 +294,8 @@ jobs:
           # run; with that sync gone nothing in a deploy can prove a parameter
           # exists, so they are fixed like the rest. Both parameters exist and
           # were already bound on the live revision when this changed
-          # (oxy-mention:505, 2026-10-10). The connector stays inert until
-          # vars.INSTAGRAM_GRAPH_ENABLED is true. A NEW secret follows the same
+          # (oxy-mention:505, 2026-10-10). The connector stays off until its
+          # switch (`config.instagramGraph`, a backend constant) is turned on in code. A NEW secret follows the same
           # order: write the parameter first, then name it here.
           #
           # CLOUDFLARE_PURGE_TOKEN: purges a post's page from Cloudflare's edge
@@ -322,108 +321,15 @@ jobs:
           # routing input: Mention asks Kaana for the `instant` power level, a
           # code constant (utils/inference.ts), and Oxy's grant decides the rest.
           #
-          # WEB_SHELL_ORIGIN is pinned here rather than left to the default in
-          # `config/index.ts`, because this revision is derived from the LIVE task
-          # definition: if that definition already carries the old
-          # `mention-frontend.pages.dev` value as an env var, the code default
-          # never applies and the backend would keep proxying to a Pages project
-          # this migration retires. Naming it makes the deploy authoritative.
-          #
-          # MOVE_APPLICATION_ID is the Oxy application id of Oxy Move, the only
-          # caller the `/imports/v1` ingest admits (docs/import.mdx). It is an
-          # id, not a secret: the gate is the service token Oxy signs for it.
-          # MENTION_OXY_FOREGROUND_CATALOG_BINDING is the Oxy catalogue this backend
-          # approves for the signed-in who-to-follow ranking: Oxy's active `oxy`
-          # registration (id, version, digest). It is pinned HERE because this is
-          # the only place an environment value reaches the running service (the
-          # revision is derived from the live one; Terraform's is never adopted).
-          # A new catalogue version is registered by Oxy's deploy (oxy ADR 0048),
-          # which prints the binding; move it here and redeploy the configuration.
-          # Until then Oxy refuses the tickets: ticket_catalog_no_longer_current.
-          TASK_ENV_OVERRIDES_JSON: >-
-            {"WEB_SHELL_ORIGIN":"https://shell.mention.earth",
-             "MENTION_WEB_ORIGIN":"https://mention.org",
-             "FRONTEND_URL":"https://mention.org",
-             "MENTION_WEB_ALIAS_ORIGINS":"https://mention.earth",
-             "FEDERATION_DOMAIN":"mention.earth",
-             "ACTOR_DOMAIN":"mention.earth",
-             "CLOUDFLARE_ZONE_ID":"ddc06f6e288850f424a6c06d24fbd605",
-             "MOVE_APPLICATION_ID":"4bac8f1baed68fd02d65d592",
-             "MENTION_OXY_FOREGROUND_CATALOG_BINDING":"{\"registrationId\":\"01a16014-f77e-7013-b414-50deb9b61c60\",\"version\":\"1.1.0\",\"digest\":\"8cb3806c6caaade2f2b7b11d7a057907eb9a0d957f75334b8cb55f5d2c7bb658\"}"}
-          # OPTIONAL environment, merged into the lists above and below by
-          # optional-task-bindings.sh (which states the rules in full). A
-          # variable here comes from the repository variable of the same name.
-          # Set: validated against the backend's config schema and rendered.
-          # Unset: REMOVED from the revision, so the code default applies —
-          # Instagram off, Graph v23.0, backfill 50, federated media deletion
-          # ON, post-page edge purge ON, popular feeds on the expression index
-          # (FEED_ENGAGEMENT_RANKS off, #2119), and no override of the follow sync's
-          # breaker (FEDERATION_FOLLOW_SYNC_OVERRIDE). The Instagram connector
-          # additionally stays inert until both credentials are present, and the
-          # edge purge until CLOUDFLARE_PURGE_TOKEN is.
-          OPTIONAL_TASK_ENV: >-
-            INSTAGRAM_GRAPH_ENABLED
-            META_GRAPH_API_VERSION
-            INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT
-            FEDERATED_MEDIA_DELETE_ENABLED
-            EDGE_CACHE_PURGE_ENABLED
-            FEED_ENGAGEMENT_RANKS
-            APPLE_TEAM_ID
-            ANDROID_APP_SIGNING_SHA256
-            FEDERATION_FOLLOW_SYNC_OVERRIDE
-          OPTIONAL_ENV_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-          OPTIONAL_ENV_ANDROID_APP_SIGNING_SHA256: ${{ vars.ANDROID_APP_SIGNING_SHA256 }}
-          OPTIONAL_ENV_INSTAGRAM_GRAPH_ENABLED: ${{ vars.INSTAGRAM_GRAPH_ENABLED }}
-          OPTIONAL_ENV_META_GRAPH_API_VERSION: ${{ vars.META_GRAPH_API_VERSION }}
-          OPTIONAL_ENV_INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT: ${{ vars.INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT }}
-          OPTIONAL_ENV_FEDERATED_MEDIA_DELETE_ENABLED: ${{ vars.FEDERATED_MEDIA_DELETE_ENABLED }}
-          OPTIONAL_ENV_FEED_ENGAGEMENT_RANKS: ${{ vars.FEED_ENGAGEMENT_RANKS }}
-          OPTIONAL_ENV_FEDERATION_FOLLOW_SYNC_OVERRIDE: ${{ vars.FEDERATION_FOLLOW_SYNC_OVERRIDE }}
-          OPTIONAL_ENV_EDGE_CACHE_PURGE_ENABLED: ${{ vars.EDGE_CACHE_PURGE_ENABLED }}
-          # BEHAVIOUR SWITCHES, each from the repository variable of the same
-          # name and ALWAYS rendered: validated when set, the code default when
-          # unset or empty, so deleting the variable and redeploying the
-          # configuration rolls a switch back (optional-task-bindings.sh;
-          # docs/AWS_DEPLOYMENT.md, "Behaviour switches", which says what each
-          # needs before it is turned on). A switch the running image does not
-          # read yet is inert.
-          SWITCH_TASK_ENV: >-
-            FEDERATION_DISCOVERY_ADMISSION
-            FEDERATION_FOLLOWED_POLL_BACKOFF
-            FEDERATION_INBOUND_GATE
-            FEDERATION_IMPORT_QUALITY
-            FEDERATION_IMPORT_ADMISSION
-            FEDERATION_PROFILE_VIEW_POLICY
-            FEDERATION_UNREQUESTED_MEDIA
-            FEDERATION_ORIGIN_TOTALS
-            FEDERATION_ORIGIN_TOTALS_DISPLAY
-            FEDERATION_ORIGIN_PEOPLE
-            FEDERATION_ORIGIN_CHANGES
-            FEDERATION_SIGNATURE_POLICY
-            FEDERATION_FOLLOW_SYNC
-            QUALITY_STORE
-            QUALITY_ACCOUNT_REVIEW
-            QUALITY_SIGNALS
-            QUALITY_FEEDBACK
-            QUEUE_ADMISSION_MODE
-          SWITCH_ENV_FEDERATION_DISCOVERY_ADMISSION: ${{ vars.FEDERATION_DISCOVERY_ADMISSION }}
-          SWITCH_ENV_FEDERATION_FOLLOWED_POLL_BACKOFF: ${{ vars.FEDERATION_FOLLOWED_POLL_BACKOFF }}
-          SWITCH_ENV_FEDERATION_INBOUND_GATE: ${{ vars.FEDERATION_INBOUND_GATE }}
-          SWITCH_ENV_FEDERATION_IMPORT_QUALITY: ${{ vars.FEDERATION_IMPORT_QUALITY }}
-          SWITCH_ENV_FEDERATION_IMPORT_ADMISSION: ${{ vars.FEDERATION_IMPORT_ADMISSION }}
-          SWITCH_ENV_FEDERATION_PROFILE_VIEW_POLICY: ${{ vars.FEDERATION_PROFILE_VIEW_POLICY }}
-          SWITCH_ENV_FEDERATION_UNREQUESTED_MEDIA: ${{ vars.FEDERATION_UNREQUESTED_MEDIA }}
-          SWITCH_ENV_FEDERATION_ORIGIN_TOTALS: ${{ vars.FEDERATION_ORIGIN_TOTALS }}
-          SWITCH_ENV_FEDERATION_ORIGIN_TOTALS_DISPLAY: ${{ vars.FEDERATION_ORIGIN_TOTALS_DISPLAY }}
-          SWITCH_ENV_FEDERATION_ORIGIN_PEOPLE: ${{ vars.FEDERATION_ORIGIN_PEOPLE }}
-          SWITCH_ENV_FEDERATION_ORIGIN_CHANGES: ${{ vars.FEDERATION_ORIGIN_CHANGES }}
-          SWITCH_ENV_FEDERATION_SIGNATURE_POLICY: ${{ vars.FEDERATION_SIGNATURE_POLICY }}
-          SWITCH_ENV_FEDERATION_FOLLOW_SYNC: ${{ vars.FEDERATION_FOLLOW_SYNC }}
-          SWITCH_ENV_QUALITY_STORE: ${{ vars.QUALITY_STORE }}
-          SWITCH_ENV_QUALITY_ACCOUNT_REVIEW: ${{ vars.QUALITY_ACCOUNT_REVIEW }}
-          SWITCH_ENV_QUALITY_SIGNALS: ${{ vars.QUALITY_SIGNALS }}
-          SWITCH_ENV_QUALITY_FEEDBACK: ${{ vars.QUALITY_FEEDBACK }}
-          SWITCH_ENV_QUEUE_ADMISSION_MODE: ${{ vars.QUEUE_ADMISSION_MODE }}
+          # THE ENVIRONMENT IS `NODE_ENV` AND THE SECRETS ABOVE. Everything else
+          # this service once had in its task definition (origins, domains, ids,
+          # tunables, rollout switches, the Oxy catalogue binding) is a constant in
+          # the backend (`packages/backend/src/config/index.ts`;
+          # `utils/oxyHelpers.ts`), so no repository variable or edit to the live
+          # definition can change it: a change is a reviewed code change. The names
+          # that used to be here are in TASK_ENV_REMOVALS below, because the render
+          # derives from the LIVE definition and would otherwise carry them forward.
+          TASK_ENV_OVERRIDES_JSON: '{"NODE_ENV":"production"}'
           # A standing absence assertion: every revision is derived from the
           # live one, so merely stopping the GitHub-to-SSM sync would otherwise
           # keep injecting this retired provider credential forever.
@@ -465,6 +371,8 @@ jobs:
             OXY_SERVICE_API_KEY
             OXY_SERVICE_API_SECRET
             INTERNAL_METRICS_TOKEN
+            LIVEKIT_API_KEY
+            LIVEKIT_API_SECRET
           # Variables that now say what the code already decides, and would
           # otherwise ride every future revision forward: the render derives from
           # the RUNNING task definition, so deleting a line here removes nothing.
@@ -495,6 +403,48 @@ jobs:
             OXY_FILE_REFERENCE_RECONCILE_MODE
             FEDERATION_HANDLE_DOMAIN
             FEDERATION_HANDLE_DOMAIN_ACCOUNTS
+            ACTOR_DOMAIN
+            FEDERATION_DOMAIN
+            FEDERATION_MOVED_TO_ACCOUNTS
+            FEDERATION_MOVED_TO_DOMAIN
+            FRONTEND_URL
+            MENTION_WEB_ORIGIN
+            MENTION_WEB_ALIAS_ORIGINS
+            MENTION_PUBLIC_API_URL
+            WEB_SHELL_ORIGIN
+            OXY_API_URL
+            PORT
+            CLOUDFLARE_ZONE_ID
+            MOVE_APPLICATION_ID
+            MENTION_OXY_FOREGROUND_CATALOG_BINDING
+            LIVEKIT_URL
+            MENTION_DID
+            MENTION_PUBLIC_KEY
+            FEDERATION_DISCOVERY_ADMISSION
+            FEDERATION_FOLLOWED_POLL_BACKOFF
+            FEDERATION_FOLLOW_SYNC
+            FEDERATION_IMPORT_ADMISSION
+            FEDERATION_IMPORT_QUALITY
+            FEDERATION_INBOUND_GATE
+            FEDERATION_ORIGIN_CHANGES
+            FEDERATION_ORIGIN_PEOPLE
+            FEDERATION_ORIGIN_TOTALS
+            FEDERATION_ORIGIN_TOTALS_DISPLAY
+            FEDERATION_PROFILE_VIEW_POLICY
+            FEDERATION_SIGNATURE_POLICY
+            FEDERATION_UNREQUESTED_MEDIA
+            FEED_ENGAGEMENT_RANKS
+            INSTAGRAM_GRAPH_ENABLED
+            MENTION_GOLD_REPUTATION_CHECK_ENABLED
+            MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS
+            MENTION_INSIGHTS_PLUS_REQUIRED
+            QUALITY_ACCOUNT_REVIEW
+            QUALITY_FEEDBACK
+            QUALITY_SIGNALS
+            QUALITY_STORE
+            QUEUE_ADMISSION_MODE
+            BOOST_ENABLED
+            BOOST_LABEL_ENABLED
           # DELIBERATELY UNSET, and it must stay that way — this is the variable
           # that used to run `reconcile-engagement-projections.js` after every
           # rollout. `deploy-ecs-image.sh` still supports it; nothing here needs
@@ -560,23 +510,17 @@ jobs:
         # in oxy-infra because the deploy role intentionally lacks ELB access.
         run: |
           set -euo pipefail
-          bindings="$(bash .github/scripts/optional-task-bindings.sh)"
-          TASK_SECRET_OVERRIDES_JSON="$(jq -c '.secrets' <<<"$bindings")"
-          TASK_ENV_OVERRIDES_JSON="$(jq -c '.environment' <<<"$bindings")"
-          TASK_ENV_REMOVALS="$(jq -r '.environmentRemovals | join(" ")' <<<"$bindings")"
-          export TASK_SECRET_OVERRIDES_JSON TASK_ENV_OVERRIDES_JSON TASK_ENV_REMOVALS
           bash .github/scripts/deploy-ecs-image.sh
 
       # The read-only mention.org ActivityPub identity runs the SAME image
-      # (docs/mention-org-vacate-earth.md; oxy-infra `mention-org-identity`). It
-      # exists only after oxy-infra enables it, so this step is off until the
-      # repository variable MENTION_ORG_IDENTITY_DEPLOY is "true" (set it in the
-      # same change that enables the service). It overrides nothing: no env, no
-      # secrets, no migrations. The service keeps its own FEDERATION_DOMAIN and
-      # the deploy script only swaps the image on its live definition, so it can
-      # never inherit mention.earth's settings from the step above.
+      # (docs/mention-org-vacate-earth.md; oxy-infra `mention-org-identity`),
+      # which oxy-infra has enabled. It overrides nothing: no env, no secrets, no
+      # migrations; it only drops the unread names listed below. The service keeps
+      # its own FEDERATION_DOMAIN and the deploy script only swaps the image on its
+      # live definition, so it can never inherit mention.earth's settings from the
+      # step above.
       - name: Deploy the read-only mention.org identity
-        if: steps.current_release.outputs.current == 'true' && vars.MENTION_ORG_IDENTITY_DEPLOY == 'true'
+        if: steps.current_release.outputs.current == 'true'
         env:
           APP: mention-org-identity
           CONTAINER_NAME: mention-org-identity
@@ -587,6 +531,15 @@ jobs:
           TASK_SECRET_REMOVALS: >-
             OXY_SERVICE_API_KEY
             OXY_SERVICE_API_SECRET
+          # Names the backend does not read. The render derives from the RUNNING
+          # task definition, so they ride every revision until they are listed
+          # here. Only unread names belong: this service still names its own
+          # domains and origins, unlike the step above.
+          TASK_ENV_REMOVALS: >-
+            FRONTEND_URL
+            MENTION_DID
+            MENTION_PUBLIC_KEY
+            OXY_API_URL
         run: bash .github/scripts/deploy-ecs-image.sh
 
   record-deployment:

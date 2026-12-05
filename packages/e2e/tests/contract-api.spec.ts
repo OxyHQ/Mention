@@ -32,9 +32,21 @@ test('synthetic chrome is owned while unknown routes and writes cannot escape', 
     return response.json();
   }, `${API_ORIGIN}/lanes?ownerId=synthetic-owner`);
   expect(read).toEqual({ data: [] });
+  const plusFeatures = await page.evaluate(async (url) => {
+    const response = await fetch(url);
+    return response.json();
+  }, `${API_ORIGIN}/plus/features`);
+  expect(plusFeatures).toEqual({
+    accountId: null,
+    enforced: false,
+    hasPlus: false,
+    canSchedule: true,
+    editWindowMinutes: 30,
+  });
   for (const input of [
     { path: '/unknown-contract', method: 'GET' },
     { path: '/lanes', method: 'POST' },
+    { path: '/plus/features', method: 'POST' },
   ]) {
     const failed = await page.evaluate(
       async ({ url, method }) => {
@@ -65,7 +77,7 @@ test('synthetic chrome is owned while unknown routes and writes cannot escape', 
   await closeContractPages(context);
   expect(page.isClosed()).toBe(true);
   await context.unrouteAll({ behavior: 'wait' });
-  expect(unexpected).toEqual(['GET /unknown-contract', 'POST /lanes']);
+  expect(unexpected).toEqual(['GET /unknown-contract', 'POST /lanes', 'POST /plus/features']);
   expect(escapedSockets).toEqual([]);
   expect(escaped).toEqual([]);
 });

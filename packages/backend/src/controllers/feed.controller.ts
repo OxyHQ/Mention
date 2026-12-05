@@ -40,6 +40,7 @@ import { affinityEventService } from '../services/feed/AffinityEventService';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
+import { requestLanguageCandidates, type RequestLanguages } from '../utils/viewerLanguage';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { loadUserSettings } from '../db/userProfile/userSettingsRepository';
 import {
@@ -71,6 +72,7 @@ import { buildAuthorship } from '../utils/postAuthorship';
 import { validatePublicShareTarget } from '../utils/postAccessControl';
 import { postIsAuthoredByChannel } from '../utils/channelReplyGate';
 import { baselineContentClassifier } from '../services/moderation/BaselineContentClassifier';
+import { carriesOnlyText } from '../services/moderation/contentClassification/linkOnly';
 import { toStoredContent } from '../services/posts/postVariants';
 import { createScopedOxyClient, callerOxyUser } from '../utils/oxyHelpers';
 import { safetyRequesterFor } from '../utils/safetyRequester';
@@ -83,6 +85,8 @@ import { postCreationService } from '../services/posts/PostCreationService';
 import { trackBackgroundWork } from '../runtime/backgroundWork';
 import { UserPrivacyManager } from '../mtn/UserPrivacyManager';
 import { purgePostPages } from '../services/webshell/postPageEdgePurge';
+import { atprotoConnector } from '../connectors/atproto/AtprotoConnector';
+import { profileViewerOf } from '../connectors/profileViewAdmission';
 
 /**
  * The one message both "already boosted" answers use.
@@ -170,6 +174,7 @@ class FeedController {
     // decides whether that reader is ever actually asked anything.
     options: {
       safetyRequester?: SafetyRequester;
+      requestLanguages?: RequestLanguages;
       includeQuoteCounts?: boolean;
       originTotalsPriority?: boolean;
       operatedAccountReader?: OperatedAccountReader;
@@ -196,6 +201,7 @@ class FeedController {
       const hydrated = await postHydrationService.hydratePosts(posts, {
         viewerId: currentUserId,
         safetyRequester: options.safetyRequester,
+        requestLanguages: options.requestLanguages,
         oxyClient,
         maxDepth: 0,
         includeLinkMetadata: true,
@@ -517,6 +523,7 @@ class FeedController {
         const signals = await baselineContentClassifier.classify({
           text: replyContent?.text,
           hashtags: mergedTags,
+          bodyOnly: carriesOnlyText(replyContent),
         });
         // The classification carries ONLY the multi-language `languages` array;
         // the primary (`languages[0]`) is written to the top-level AP
@@ -1289,6 +1296,7 @@ class FeedController {
         oxyClient,
         {
           safetyRequester: safetyRequesterFor(req),
+          requestLanguages: requestLanguageCandidates(req),
           includeQuoteCounts: true,
           originTotalsPriority: true,
           operatedAccountReader: callerOxyUser(req),
@@ -1305,6 +1313,10 @@ class FeedController {
       // automation took a draft for published on the strength of it.
       if (!transformed) {
         return res.status(404).json({ error: 'Post not found' });
+      }
+
+      if (post.federation && !profileViewerOf(req).crawler) {
+        atprotoConnector.repairVideoOnView(post);
       }
 
       return res.json(transformed);

@@ -1,0 +1,261 @@
+// An account's connections (`components/Profile/ConnectionsScreen.tsx` and `ConnectionsHeader`), as
+// pure Bloom: the same file on the web and on Android. The header names the account and the list.
+// Its tabs (followers, following, in common, who may know) sit over the people, a page at a time
+// (`profileConnections`). In common and who may know are the signed-in reader's: signed out, they
+// ask to sign in.
+
+import MentionCore
+
+/// The tab's label.
+public func connectionListLabel(_ list: ConnectionList) -> String {
+  switch list {
+  case .followers:
+    return String(localized: "profile.followers", defaultValue: "Followers")
+  case .following:
+    return String(localized: "common.following", defaultValue: "Following")
+  case .inCommon:
+    return String(localized: "connections.tabs.inCommon", defaultValue: "In common")
+  case .whoMayKnow:
+    return String(localized: "profile.connections.whoMayKnow", defaultValue: "Who May Know")
+  }
+}
+
+/// A person of the list: the account with its id (VirtualList's rows are Identifiable).
+struct ConnectionRow: Identifiable, Equatable {
+  let id: String
+  var user: ConnectionUser? = none
+  var note: String? = none
+}
+
+/// An account in a list (`ProfileCard`): the avatar, the name over the handle. A press opens it.
+public struct ProfileCardRow: View, Equatable {
+  let user: ConnectionUser
+  let onPress: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      Avatar(
+        profileImageURL(user.avatar, variant: "thumb") ?? "",
+        { name: profileDisplayName(user.name, user.username) },
+      )
+      .size(.md)
+      VStack(alignment: .leading, spacing: .none) {
+        Text(profileDisplayName(user.name, user.username)).font(.md).weight(.bold).lineLimit(1)
+        Text("@\(user.username ?? "")").font(.md).foregroundStyle(.muted).lineLimit(1)
+      }
+      .grow()
+      .shrink(.normal)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .onPress { onPress() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.user == b.user }
+}
+
+/// An account's followers or following by handle, on the `list` tab.
+public struct ConnectionsScreen: View {
+  let username: String
+  var list: ConnectionList = .followers
+  /// Open a person's profile (by handle).
+  var onProfile: (String) -> Void = { _ in }
+  /// Another tab: the caller's route (`/@handle/<list>`), or in place when none.
+  var onList: ((ConnectionList) -> Void)? = none
+  var onSignIn: () -> Void = {}
+  var onBack: () -> Void = {}
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @State private var account: ProfileUser? = none
+  @State private var missing: Bool = false
+  @State private var chosen: ConnectionList? = none
+  @State private var people: [ConnectionUser] = []
+  @State private var shownList: ConnectionList? = none
+  @State private var next: String? = none
+  @State private var ended: Bool = false
+  @State private var reading: Bool = false
+
+  func active() -> ConnectionList { chosen ?? list }
+
+  /// The environment's client sending the reader's language, as React Native's screens do.
+  func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
+  func readPage(fresh: Bool = false) async {
+    guard let a = account else { return }
+    let which = active()
+    if which != .followers && which != .following { return }
+    if !fresh && (ended || reading || shownList != which) { return }
+    reading = true
+    do {
+      let page = try await profileConnections(reader(), a.id, which, after: fresh ? none : next)
+      if active() == which {
+        people = fresh ? page.users : people + page.users
+        shownList = which
+        next = page.nextCursor
+        ended = !page.hasMore || page.nextCursor == none
+      }
+    } catch {
+      print("BLOOM_NATIVE connections page error \(error.message)")
+      ended = true
+    }
+    reading = false
+  }
+
+  func readAccount() async {
+    do {
+      let found = try await profileByHandle(reader(), username)
+      account = found
+      missing = found == none
+      await readPage(fresh: true)
+    } catch {
+      print("BLOOM_NATIVE connections error \(error.message)")
+      missing = true
+    }
+  }
+
+  func select(_ key: String) {
+    guard let which = ConnectionList(rawValue: key) else { return }
+    if which == active() { return }
+    if let go = onList {
+      go(which)
+      return
+    }
+    chosen = which
+    people = []
+    shownList = none
+    next = none
+    ended = false
+    Task { await readPage(fresh: true) }
+  }
+
+  func rows() -> [ConnectionRow] {
+    var out = [ConnectionRow(id: "\u{0}tabs")]
+    let which = active()
+    if which != .followers && which != .following {
+      out
+      .append(
+        ConnectionRow(
+          id: "\u{0}note",
+          note: String(
+            localized: "connections.emptyInCommonSubtitle",
+            defaultValue: "People you follow who also follow this account will appear here.",
+          ),
+        ),
+      )
+    } else if shownList == which {
+      for u in people { out.append(ConnectionRow(id: u.id, user: u)) }
+      if people.isEmpty && ended {
+        out
+        .append(
+          ConnectionRow(
+            id: "\u{0}note",
+            note: which == .followers ? String(
+              localized: "connections.emptyFollowers",
+              defaultValue: "No followers yet",
+            ) : String(
+              localized: "connections.emptyFollowing",
+              defaultValue: "Not following anyone yet",
+            ),
+          ),
+        )
+      }
+    } else {
+      out.append(ConnectionRow(id: "\u{0}loading"))
+    }
+    return out
+  }
+
+  func title() -> String {
+    let label = connectionListLabel(active())
+    guard let a = account else { return label }
+    if active() == .followers || active() == .following {
+      return "\(profileDisplayName(a.name, a.username)) \(label)"
+    }
+    return label
+  }
+
+  var body: some View {
+    ZStack {
+      if missing {
+        ProfileUnavailable(notFound: true)
+      } else {
+        VirtualList(
+          rows(),
+          {
+            r in
+            ConnectionCell(
+              item: r.item,
+              active: active(),
+              onSelect: { key in select(key) },
+              onProfile: onProfile,
+              onSignIn: onSignIn,
+            )
+          },
+        )
+        .stickyIndices([0])
+        .onEndReached({ Task { await readPage() } }, 2)
+      }
+    }
+    .title(title())
+    .onBack { onBack() }
+    .task(id: username) { await readAccount() }
+  }
+}
+
+/// A row: the tabs, a person, or a line.
+struct ConnectionCell: View {
+  let item: ConnectionRow
+  let active: ConnectionList
+  let onSelect: (String) -> Void
+  let onProfile: (String) -> Void
+  let onSignIn: () -> Void
+
+  var body: some View {
+    if let u = item.user {
+      ProfileCardRow(user: u, onPress: { onProfile(u.username ?? u.id) })
+    } else if let note = item.note {
+      VStack(alignment: .leading, spacing: .md) {
+        Text(note).font(.md).foregroundStyle(.muted)
+        if active == .inCommon || active == .whoMayKnow {
+          Button(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress { onSignIn() }
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .xl)
+    } else if item.id == "\u{0}loading" {
+      HStack(spacing: .none) {
+        Spacer()
+        ProgressView()
+        Spacer()
+      }
+      .padding(.vertical, .xl)
+    } else {
+      ProfileTabStrip(
+        tabs: [
+          ProfileTabItem(
+            key: ConnectionList.followers.rawValue,
+            label: connectionListLabel(.followers),
+          ),
+          ProfileTabItem(
+            key: ConnectionList.following.rawValue,
+            label: connectionListLabel(.following),
+          ),
+          ProfileTabItem(
+            key: ConnectionList.inCommon.rawValue,
+            label: connectionListLabel(.inCommon),
+          ),
+          ProfileTabItem(
+            key: ConnectionList.whoMayKnow.rawValue,
+            label: connectionListLabel(.whoMayKnow),
+          ),
+        ],
+        active: active.rawValue,
+        onSelect: onSelect,
+      )
+    }
+  }
+}

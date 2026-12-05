@@ -13,6 +13,7 @@ import { EngagementAction, EngagementBar, EngagementGroup } from '@oxy.so/bloom/
 import { RiArrowDownSLine } from '@oxy.so/bloom/icons/RiArrowDownSLine';
 import { RiArrowUpSLine } from '@oxy.so/bloom/icons/RiArrowUpSLine';
 import { RiBarChartBoxLine } from '@oxy.so/bloom/icons/RiBarChartBoxLine';
+import { RiInformationLine } from '@oxy.so/bloom/icons/RiInformationLine';
 import { BookmarkFillIcon } from '@oxy.so/bloom/icons/BookmarkFillIcon';
 import { BookmarkIcon } from '@oxy.so/bloom/icons/BookmarkIcon';
 import { ReplyIcon } from '@oxy.so/bloom/icons/ReplyIcon';
@@ -88,6 +89,9 @@ interface Props {
   isTranslated?: boolean;
   isTranslating?: boolean;
   postId?: string;
+  promotionAction?: React.ReactNode;
+  /** The video menu's "Post info" entry, offered for a boosted post. */
+  onPostInfo?: () => void;
 }
 
 const PostActions: React.FC<Props> = ({
@@ -110,6 +114,8 @@ const PostActions: React.FC<Props> = ({
   onTranslateLongPress,
   isTranslated,
   isTranslating,
+  promotionAction,
+  onPostInfo,
 }) => {
   const voteStyle = useVoteStyle();
 
@@ -142,6 +148,11 @@ const PostActions: React.FC<Props> = ({
               <DropdownMenuItem leading={<ShareIcon size="sm" />} onPress={onShare}>
                 {t('videos.share')}
               </DropdownMenuItem>
+              {onPostInfo ? (
+                <DropdownMenuItem leading={<RiInformationLine size="sm" />} onPress={onPostInfo}>
+                  {t('promotion.postInfo')}
+                </DropdownMenuItem>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
@@ -223,6 +234,7 @@ const PostActions: React.FC<Props> = ({
           onPress={onLike}
         />
       )}
+      {promotionAction}
       {onReply ? (
         <EngagementAction
           icon={ReplyIcon}

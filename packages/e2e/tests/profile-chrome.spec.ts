@@ -7,6 +7,7 @@ const author = {
   id: '019e23ee-2d68-7000-8001-000000000078',
   username: PROFILE_HANDLE,
   kind: 'personal',
+  trustScore: 42,
   name: { displayName: 'Profile geometry' },
   avatar: 'https://media.mention.earth/profile-geometry/avatar.svg',
 };
@@ -25,7 +26,18 @@ test.beforeEach(async ({ page }) => {
       json: {
         items: Array.from({ length: 30 }, (_, index) => ({
           id: `019e23ee-2d68-7000-8000-${String(index + 100).padStart(12, '0')}`,
-          user: author,
+          user:
+            index === 1
+              ? {
+                  ...author,
+                  id: '019e23ee-2d68-7000-8001-000000000079',
+                  username: 'geometry@example.social',
+                  name: { displayName: 'Remote geometry' },
+                  trustScore: undefined,
+                  isFederated: true,
+                  instance: 'example.social',
+                }
+              : author,
           authors: [],
           attachments: {},
           content: {
@@ -167,3 +179,162 @@ for (const width of [390, 1024, 1440]) {
     });
   }
 }
+
+for (const width of [390, 1440]) {
+  test(`Posts stops at the tab strip without skipping the first post (${width}px)`, async ({
+    page,
+    candidate,
+  }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto(`/@${PROFILE_HANDLE}`);
+    const firstPost = page.getByText('Profile geometry row 1', { exact: false }).first();
+    await expect(firstPost).toBeVisible();
+    await page.getByTestId('profile-stats').getByRole('button', { name: /Posts/ }).click();
+
+    const header = page.getByTestId('profile-page-header');
+    const summary = page.getByTestId('profile-hero-content');
+    const tabs = page.getByTestId('profile-sticky-tabs');
+    await expect
+      .poll(async () => {
+        const [h, s, t] = await Promise.all([
+          header.boundingBox(),
+          summary.boundingBox(),
+          tabs.boundingBox(),
+        ]);
+        if (!h || !s || !t) return Infinity;
+        return Math.max(Math.abs(h.y + h.height - t.y), Math.abs(s.y + s.height - t.y));
+      })
+      .toBeLessThan(2);
+    expect(candidate.scriptErrors).toEqual([]);
+  });
+}
+
+test('post authors share the ringless seal and align the Fediverse marker with the name', async ({
+  page,
+  candidate,
+}) => {
+  await page.goto(`/@${PROFILE_HANDLE}`);
+  const centerDifference = (name: HTMLElement, label: string) => {
+    const row = name.closest('a')?.parentElement?.parentElement;
+    const mark = row?.querySelector(`[role="img"][aria-label="${label}"]`);
+    if (!mark || mark.children.length !== 1 || mark.firstElementChild?.localName !== 'svg') {
+      return Infinity;
+    }
+    const a = name.getBoundingClientRect();
+    const b = mark.getBoundingClientRect();
+    return Math.abs(a.top + a.height / 2 - (b.top + b.height / 2));
+  };
+  const authorName = page.getByRole('link', { name: 'Profile geometry', exact: true }).first();
+  const remoteName = page.getByRole('link', { name: 'Remote geometry', exact: true }).first();
+  await expect(authorName).toBeVisible();
+  await expect(remoteName).toBeVisible();
+  expect(
+    await authorName.evaluate(centerDifference, 'This account has earned 42% trust.'),
+  ).toBeLessThan(2);
+  expect(
+    await remoteName.evaluate(centerDifference, 'This account is from another network'),
+  ).toBeLessThan(2);
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('connection tabs share their header surface and span its full width', async ({
+  page,
+  candidate,
+}) => {
+  await page.route('**/profile/connections/**', (route) => route.fulfill({ json: { users: [] } }));
+  await page.goto(`/@${PROFILE_HANDLE}/followers`);
+  const header = page.getByTestId('profile-connections-header');
+  const tabs = header.getByRole('tablist');
+  await expect(tabs).toBeVisible();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect
+      .poll(async () => {
+        const [bar, strip] = await Promise.all([header.boundingBox(), tabs.boundingBox()]);
+        return bar && strip
+          ? Math.abs(strip.x - bar.x) + Math.abs(strip.width - bar.width)
+          : Infinity;
+      })
+      .toBeLessThan(1);
+    const surface = await header.evaluate((element) => {
+      const row = element.firstElementChild;
+      return row && getComputedStyle(row).backgroundColor;
+    });
+    expect(surface).toBeTruthy();
+    expect(surface).not.toBe('rgba(0, 0, 0, 0)');
+  }
+  await tabs.getByRole('tab', { name: 'Following', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === `/@${PROFILE_HANDLE}/following`);
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('Experience and Starter Packs show illustrated states at Bloom’s default sizes', async ({
+  page,
+  candidate,
+}) => {
+  await page.route('**/starter-packs?**', (route) => route.fulfill({ json: { items: [] } }));
+  await page.route('**/api/experience/users/**', (route) =>
+    route.fulfill({ json: { items: [], nextCursor: null } }),
+  );
+  for (const [tab, title, description] of [
+    ['experience', 'No experience yet', 'This person hasn’t added any experience yet.'],
+    [
+      'starter_packs',
+      'No starter packs yet',
+      'Starter packs shared by this account will appear here.',
+    ],
+  ]) {
+    await page.goto(`/@${PROFILE_HANDLE}/${tab}`);
+    const heading = page.getByRole('heading', { name: title, exact: true });
+    const state = page.getByRole('group', { name: new RegExp(title) });
+    await expect(heading).toHaveCSS('font-size', '16px');
+    await expect(state.getByText(description, { exact: true })).toHaveCSS('font-size', '14px');
+    await expect(state.locator('svg').first()).toBeVisible();
+  }
+  expect(candidate.scriptErrors).toEqual([]);
+});
+
+test('old federated profile links open the verified move destination', async ({
+  page,
+  candidate,
+}) => {
+  const old = 'move-old@old.example';
+  const destination = 'move-new@new.example';
+  const oldId = '019e23ee-2d68-7000-8001-000000000080';
+  const destinationId = '019e23ee-2d68-7000-8001-000000000081';
+  const targetUri = 'https://new.example/users/move-new';
+  await page.route('**/profile/by-handle?**', (route) => {
+    const current = new URL(route.request().url()).searchParams.get('handle') === destination;
+    return route.fulfill({
+      json: {
+        profile: {
+          id: current ? destinationId : oldId,
+          username: current ? destination : old,
+          name: { displayName: current ? 'Current profile' : 'Retired profile' },
+          kind: 'personal',
+          type: 'federated',
+          isFederated: true,
+        },
+      },
+    });
+  });
+  // The followers tab asks for the old account's list as soon as its id is known, before the
+  // design payload that carries `movedTo` lands and the layout redirects.
+  await page.route('**/profile/connections/**', (route) => route.fulfill({ json: { users: [] } }));
+  await page.route('**/profile/design/**', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          privacy: { profileVisibility: 'public' },
+          ...(new URL(route.request().url()).pathname.endsWith(oldId) && {
+            remote: { movedTo: { handle: destination, actorUri: targetUri } },
+          }),
+        },
+      },
+    }),
+  );
+  await page.goto(`/@${old}/followers`);
+  await expect(page).toHaveURL((url) => url.pathname === `/@${destination}`);
+  await expect(page.getByRole('heading', { name: 'Current profile', exact: true })).toBeVisible();
+  expect(candidate.scriptErrors).toEqual([]);
+});

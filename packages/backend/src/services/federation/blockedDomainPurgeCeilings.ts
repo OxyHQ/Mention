@@ -9,7 +9,7 @@
  *   automation solves, so the automatic path is allowed to run unattended ONLY
  *   while the blast radius looks ordinary. Anything unusual refuses and waits
  *   for a human, exactly as the destructive script already refuses without
- *   `CONFIRM_ADMIN_MUTATION`.
+ *   `--confirm`.
  *
  * WHAT IT MEASURES, AND WHY THESE SIGNALS
  *   The useful question is not "is this a lot of content" but "does this look

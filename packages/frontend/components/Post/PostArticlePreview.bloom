@@ -1,0 +1,40 @@
+import { Card } from "@oxy.so/bloom/card"
+import { type StyleProp, type ViewStyle } from "react-native"
+
+private let cardStyle: ViewStyle = {
+  width: 200,
+  minHeight: 140,
+  padding: 16,
+  justifyContent: "space-between",
+}
+
+public struct PostArticlePreview: View {
+  var title: String? = none
+  var body: String? = none
+  var onPress: (() -> Unit)? = none
+  var style: StyleProp<ViewStyle>? = none
+  let trimmedTitle = title?.trimmed()
+  let trimmedBody = body?.trimmed()
+
+  var body: some View {
+    Card(
+      // Bloom's outlined card owns the chrome (card fill, 1px border, corner); a
+      // card with no `onPress` renders as a plain view, as the disabled touchable did.
+      radius: "radius-16",
+      style: [cardStyle, style],
+      onPress: onPress,
+      appearance: "outline",
+    ) {
+      RawText(trimmedTitle || "Untitled article")
+      .foregroundStyle(.foreground)
+      .font("18")
+      .leading("28px")
+      .weight(.bold)
+      .margin(.bottom, .md)
+      .lineLimit(2)
+      if trimmedBody != none && !trimmedBody.isEmpty {
+        RawText(trimmedBody).foregroundStyle(.muted).font(.sm).leading("18px").lineLimit(3)
+      }
+    }
+  }
+}

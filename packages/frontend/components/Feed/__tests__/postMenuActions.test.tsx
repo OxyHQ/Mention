@@ -4,6 +4,8 @@ import type { HydratedPost } from '@mention/shared-types';
 import { buildPostMenuActions, type PostMenuDeps, type PostMenuParams } from '../postMenuActions';
 import { presentSheet } from '@/utils/sheet';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import type React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
 
 /**
  * Which actions the ⋯ menu offers, and for whom. The menu is built on press
@@ -64,6 +66,27 @@ jest.mock('@/services/lanesService', () => ({
   },
 }));
 const mockReport = { reportPost: jest.fn(async () => true) };
+// Jest cannot run `import()`: each lazy sheet draws a stand-in that keeps the props it was handed.
+interface ReportModalProps {
+  onClose: () => void;
+  onSubmit: (categories: string[], details: string) => Promise<void>;
+}
+let mockReportModalProps: ReportModalProps | undefined;
+/** The props the report sheet's stand-in last drew with (read through a call, not narrowed). */
+function reportModalProps(): ReportModalProps {
+  if (!mockReportModalProps) throw new Error('the report sheet was not drawn');
+  return mockReportModalProps;
+}
+jest.mock('react', () => {
+  const R = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...R,
+    lazy: () => (props: ReportModalProps) => {
+      mockReportModalProps = props;
+      return null;
+    },
+  };
+});
 jest.mock('@/services/reportService', () => ({
   get reportService() {
     return mockReport;
@@ -80,11 +103,68 @@ jest.mock('@/services/communityService', () => ({
 }));
 jest.mock('@/stores/laneInvalidation', () => ({ noteLaneListsChanged: jest.fn() }));
 // The submenus' rows have their own suite; here only which entries are submenus.
-jest.mock('../PostMenuSubmenus', () => ({
-  PostLaneSubmenu: 'PostLaneSubmenu',
-  PostReplySettingsSubmenu: 'PostReplySettingsSubmenu',
-  PostSourcesSubmenu: 'PostSourcesSubmenu',
-}));
+jest.mock('../PostMenuSubmenus.bloom', () => {
+  // `PostSourcesSubmenu`, `PostReplySettingsSubmenu`, `PostLaneSubmenu`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({
+    PostLaneSubmenu: 'PostLaneSubmenu',
+    PostReplySettingsSubmenu: 'PostReplySettingsSubmenu',
+    PostSourcesSubmenu: 'PostSourcesSubmenu',
+  }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      // The language's core entry: the root's source pulls in every family (454 modules under
+      // jest-expo, seconds on a cold cache); these three are the core's.
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return {
+    ...mod,
+    PostSourcesSubmenu: asView(mod.PostSourcesSubmenu),
+    PostReplySettingsSubmenu: asView(mod.PostReplySettingsSubmenu),
+    PostLaneSubmenu: asView(mod.PostLaneSubmenu),
+  };
+});
 const mockInvalidateCounts = jest.fn();
 jest.mock('@/stores/profileCountsInvalidation', () => ({
   invalidateProfileCounts: (...args: unknown[]) => mockInvalidateCounts(...args),
@@ -416,6 +496,28 @@ describe('what the actions do', () => {
       expect(presentSheetMock).toHaveBeenCalledTimes(1);
       expect(presentSheetMock.mock.calls[0][0](surface)).toBeTruthy();
     }
+  });
+
+  it('reports the post from the report sheet, and says when it failed', async () => {
+    mockReportModalProps = undefined;
+    presentSheetMock.mockClear();
+    find(build({ viewPost: makePost() }), 'postActions.reportPost').onPress();
+    let renderer: TestRenderer.ReactTestRenderer | undefined;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        presentSheetMock.mock.calls[0][0](surface) as React.ReactElement,
+      );
+    });
+    const sheet = reportModalProps();
+    await sheet.onSubmit(['spam'], 'details');
+    expect(mockReport.reportPost).toHaveBeenCalledWith('p1', ['spam'], 'details');
+    expect(mockToast).toHaveBeenCalledWith('postActions.thankYouReport', { type: 'success' });
+    mockReport.reportPost.mockResolvedValueOnce(false);
+    await sheet.onSubmit(['spam'], '');
+    expect(mockToast).toHaveBeenCalledWith('postActions.failedToSubmitReport', { type: 'error' });
+    sheet.onClose();
+    expect(surface.dismiss).toHaveBeenCalledTimes(1);
+    act(() => renderer?.unmount());
   });
 
   it('routes edit to the composer', () => {

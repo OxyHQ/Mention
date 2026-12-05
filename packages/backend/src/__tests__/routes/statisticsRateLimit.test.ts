@@ -70,15 +70,22 @@ const { MemoryStore, ok } = vi.hoisted(() => {
 });
 
 vi.mock('../../middleware/rateLimitStore', () => ({ RedisStore: MemoryStore }));
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({
+  hasMentionPlus: vi.fn().mockResolvedValue(true),
+}));
 
 vi.mock('../../controllers/statistics.controller', () => ({
   getUserStatistics: ok,
   getUserActivity: ok,
   getPostInsights: ok,
+  getPlatformStatistics: ok,
   trackPostView: ok,
   getFollowerChanges: ok,
   getEngagementRatios: ok,
   getWeeklySummary: ok,
+}));
+vi.mock('../../controllers/statisticsActivity.controller', () => ({
+  getAccountActivity: ok,
 }));
 
 import statisticsRoutes, { publicStatisticsRouter } from '../../routes/statistics.routes';
@@ -127,6 +134,7 @@ async function hammer(
 const AUTHENTICATED_ROUTES: [string, string][] = [
   ['/statistics/user', 'get'],
   ['/statistics/post/abc', 'get'],
+  ['/statistics/platform', 'get'],
   ['/statistics/followers', 'get'],
   ['/statistics/engagement', 'get'],
   ['/statistics/weekly-summary', 'get'],

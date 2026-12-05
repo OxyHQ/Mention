@@ -42,11 +42,9 @@ public struct StarterPacksScreen: Screen {
   // Directory body — identical on both platforms; only the scroll host differs.
   let content = loading ? (VStack {
     for (i, _) in (0..<3).enumerated() {
-      VStack { StarterPackCardSkeleton() }.padding(.horizontal, .md).id(i)
+      StarterPackCardSkeleton().id(i)
     }
-  }
-    .padding(.horizontal, .xs)
-    .spacing(.sm)) : myPacks.count == 0 ? (EmptyState(
+  }) : myPacks.count == 0 ? (EmptyState(
     title: "No starter packs yet",
     subtitle: "Create a starter pack to help others discover great accounts",
     illustration: "collections",
@@ -58,14 +56,10 @@ public struct StarterPacksScreen: Screen {
   )) : (VStack {
     for p in myPacks {
       let cardData = starterPackCardData(p)
-      VStack {
-        StarterPackCard(pack: cardData, onPress: { router.push("/starter-packs/\(p._id || p.id)") })
-      }
-      .padding(.horizontal, .md)
-      .margin(.bottom, .sm)
+      StarterPackCard(pack: cardData, onPress: { router.push("/starter-packs/\(p._id || p.id)") })
       .id("\(p._id || p.id)")
     }
-  }.padding(.horizontal, .xs))
+  })
 
   var body: some View {
     Group {

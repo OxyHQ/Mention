@@ -1,0 +1,42 @@
+// Session state of the feeds that is neither a server read nor something drawn: where the reader
+// left each native feed, and how many posts they published this session. One store for TS
+// (stores/feedScrollStore.ts, its facade), the DOM and Android. In memory only: a full reload
+// starts from nothing, and an account switch clears the offsets.
+//
+// A feed's loaded pages are not here: they live in the query cache, which is also what a remounted
+// feed warm-starts from. Web offsets live in Bloom's route-aware scroll primitive.
+
+@Observable
+public final class FeedSessionStore {
+  /// The app's one store.
+  public static let shared = FeedSessionStore()
+
+  /// The last offset seen for each feed, by feed identity (`buildFeedScrollKey`). Not observed: it
+  /// is written on every scroll frame and read only when a feed mounts.
+  @ObservationIgnored private var offsets: [String: Double] = [:]
+
+  /// How many posts the viewer published this session. A feed compares it with the one it last saw
+  /// to know a post of theirs is new at its top and bring it into view. Advanced for every create,
+  /// whichever path the feeds read from.
+  public private(set) var localPostRevision: Int = 0
+
+  /// The last offset seen for one feed; 0 when there is none.
+  public func offset(_ key: String) -> Double {
+    offsets[key] ?? 0
+  }
+
+  /// Saves one feed's offset (never below 0) without telling anyone.
+  public func setOffset(_ key: String, _ offset: Double) {
+    offsets[key] = offset > 0 ? offset : 0
+  }
+
+  /// A new viewer: forget every offset.
+  public func clearOffsets() {
+    offsets = [:]
+  }
+
+  /// One more post published by the viewer this session.
+  public func advanceLocalPostRevision() {
+    localPostRevision = localPostRevision + 1
+  }
+}

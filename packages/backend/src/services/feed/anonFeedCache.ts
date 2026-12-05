@@ -36,6 +36,11 @@ export const ANON_JOIN_DEADLINE_MS = 3_000;
 /** The two response shapes the main feed produces; both are plain JSON. */
 type CacheableFeedResponse = FeedResponse | SlicedFeedResponse;
 
+interface CachedAnonFeed {
+  freshness: 'fresh' | 'stale';
+  page: CacheableFeedResponse;
+}
+
 /**
  * What is stored: the page plus the record revisions it was hydrated from, so a
  * read can re-authorize it without re-hydrating it (see `revalidateAnonymousFeed`).
@@ -59,21 +64,7 @@ interface AnonFeedCacheKeyInput {
   limit: number;
   /** Pagination cursor for the page. */
   cursor?: string;
-  /**
-   * The reader languages the response was built for — ISO 639-1 base subtags.
-   *
-   * Part of the cache IDENTITY, not a personalization: an anonymous feed is
-   * shared, and since `loadViewerFeedContext` now resolves an anonymous reader's
-   * languages from their request (`?lang=`, then `Accept-Language`), two readers
-   * with different locales get genuinely different pages. Without this in the key
-   * they would collapse onto whichever one warmed the entry first — a Spanish
-   * reader served the German reader's feed, which is the bug this whole change
-   * exists to fix, reintroduced one layer up.
-   *
-   * `TrendingService` keys its shared read on languages for exactly this reason.
-   * The set is normalized, deduped and capped at 3 upstream, so the cardinality
-   * this adds is bounded and `es,en` / `en,es` are ONE entry rather than two.
-   */
+  /** Canonical request locales in preference order. The cached page contains localized bodies. */
   languages?: readonly string[];
   /** Fully-resolved feed filters (authors, keywords, …). */
   filters?: Record<string, unknown>;
@@ -134,9 +125,7 @@ class AnonFeedCache {
       ? createHash('sha256').update(stableStringify(input.filters)).digest('hex').slice(0, 16)
       : 'none';
     const namespacedType = input.namespace ? `${input.namespace}:${input.type}` : input.type;
-    // SORTED, so two readers whose languages differ only in order share an entry.
-    const languageKey =
-      input.languages && input.languages.length > 0 ? [...input.languages].sort().join(',') : 'any';
+    const languageKey = input.languages?.join(',') || 'any';
     return [
       this.KEY_PREFIX + namespacedType,
       input.sort ?? 'default',
@@ -148,25 +137,31 @@ class AnonFeedCache {
   }
 
   /**
-   * Read a FRESH cached anon page, re-authorized for this read, or `null` on
-   * miss / any Redis failure. A page built before the last stale mark
-   * (`markAnonymousFeedsStale`) is not fresh, however young. A failed authorization rejects: no cached page is served
-   * without current decisions.
+   * Read the page and stale mark in one Redis snapshot. Classify the page from
+   * those values and re-authorize it once. A failed authorization rejects.
+   * A cache miss or Redis read failure returns `null`.
    */
   async read(
     key: string,
     requestLanguages?: RequestLanguages,
     freshMs: number = ANON_FRESH_MS,
-  ): Promise<CacheableFeedResponse | null> {
-    // The page and the stale mark (`anonFeedStaleMarker`) in one round trip.
+  ): Promise<CachedAnonFeed | null> {
     const [stored, staleBefore] = (await cache.getMany<unknown>([
       key,
       ANON_FEED_STALE_MARKER_KEY,
     ])) as [StoredAnonFeed | undefined, unknown];
-    if (!stored?.entry?.page || stored.degraded) return null;
-    if (Date.now() - stored.cachedAt >= freshMs) return null;
-    if (typeof staleBefore === 'number' && stored.cachedAt <= staleBefore) return null;
-    return revalidateAnonymousFeed(stored.entry, requestLanguages);
+    if (!stored?.entry?.page) return null;
+    const stale =
+      stored.degraded ||
+      Date.now() - stored.cachedAt >= freshMs ||
+      (typeof staleBefore === 'number' && stored.cachedAt <= staleBefore);
+    if (stale) {
+      return { freshness: 'stale', page: await this.revalidateStale(stored, requestLanguages) };
+    }
+    return {
+      freshness: 'fresh',
+      page: await revalidateAnonymousFeed(stored.entry, requestLanguages),
+    };
   }
 
   /**
@@ -189,9 +184,17 @@ class AnonFeedCache {
   ): Promise<CacheableFeedResponse | null> {
     const stored = await cache.get<StoredAnonFeed>(key);
     if (!stored?.entry?.page) return null;
+    return this.revalidateStale(stored, requestLanguages, options.withoutContinuation);
+  }
+
+  private async revalidateStale(
+    stored: StoredAnonFeed,
+    requestLanguages: RequestLanguages | undefined,
+    withoutContinuation = false,
+  ): Promise<CacheableFeedResponse> {
     const page = await revalidateAnonymousFeed(stored.entry, requestLanguages);
     const continues =
-      !options.withoutContinuation && Date.now() - stored.cachedAt < ANON_CONTINUATION_LIFETIME_MS;
+      !withoutContinuation && Date.now() - stored.cachedAt < ANON_CONTINUATION_LIFETIME_MS;
     if (continues) return page;
     const { nextCursor: _expired, ...rest } = page;
     return { ...rest, hasMore: false };

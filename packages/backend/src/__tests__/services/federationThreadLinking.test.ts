@@ -116,6 +116,7 @@ import backfillFederatedThreadLinks from '../../scripts/backfillFederatedThreadL
 import { insertPostRecord } from '../../db/posts/postRepository';
 import { withDeadlockRetry } from '../helpers/serviceFixtures';
 import { PostType, PostVisibility } from '@mention/shared-types';
+import { restoreScriptArgs, stubScriptArgs } from '../helpers/scriptArgv';
 
 const scope = federationScope('federation-thread-linking');
 const ACTOR_URI = `${scope.origin}/users/alice`;
@@ -281,6 +282,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
+  restoreScriptArgs();
   await connectPostgres();
   await clearScopePosts();
   await clearFederationScope(scope);
@@ -709,7 +711,7 @@ describe('outbox backfill — bounded ancestor backfill', () => {
 
 describe('reconciliation script — backfillFederatedThreadLinks', () => {
   it('links an already-imported orphan (inReplyTo set, parentPostId null)', async () => {
-    vi.stubEnv('CONFIRM_ADMIN_MUTATION', 'backfillFederatedThreadLinks');
+    stubScriptArgs('--confirm=backfillFederatedThreadLinks');
 
     const parentUri = `${ACTOR_URI}/statuses/700`;
     const base = {

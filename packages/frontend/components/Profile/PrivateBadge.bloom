@@ -1,11 +1,9 @@
 import { type ProfileData } from "@/hooks/useProfileData"
-import { useTheme } from "@oxy.so/bloom/theme"
 
 /// Private profile indicator badge
 /// Shows lock icon with privacy level text
 public struct PrivateBadge: View {
   var privacySettings: Foreign<"ProfileData['privacy']">? = none
-  let theme = useTheme()
   let isFollowersOnly = privacySettings?.profileVisibility == "followers_only"
 
   var body: some View {

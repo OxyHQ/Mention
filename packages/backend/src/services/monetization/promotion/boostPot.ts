@@ -1,104 +1,150 @@
-/**
- * The pot of a post, from a person's side (docs/boost.md): what is left to read, and adding to it.
- *
- * Anyone may add to any eligible post; the author is not asked. Starting a
- * contribution records an unpaid `pending_payment` row and nothing else: the pot
- * grows only when the payment integration confirms an invoice, so until that
- * exists no contribution can ever fund delivery.
- */
-
-import { MtnConfig } from '@mention/shared-types';
-import { loadPostRecords } from '../../../db/posts/postRepository';
+import type { HydratedPost } from '@mention/shared-types';
+import { eq } from 'drizzle-orm';
+import { getDb } from '../../../db/postgres';
+import { mutes } from '../../../db/schema/engagement';
+import { postBoostAds } from '../../../db/schema/promotions';
+import { encodeChronoCursor, type ChronoAnchor } from '../../../utils/chronoCursor';
+import { getBlockedUserIds, type OxyClient } from '../../../utils/privacyHelpers';
+import { euroBalance } from './disclosure';
+import { findPromotionReceipt, whyPromotion } from './impressions';
+import { listBoosters, resolvePayers } from './transparency';
+import { MtnConfig } from '../../../config';
+import { loadPostRecord, loadPostRecords } from '../../../db/posts/postRepository';
+import type { PostRecord } from '../../../db/posts/postRecord';
+import { logger } from '../../../utils/logger';
 import {
-  type BoostContributionRow,
-  cancelPendingContribution,
-  createPendingContribution,
-  getPotBalance,
-  pauseDelivery,
+  getPotBalances,
+  hasBoostBlockingReport,
+  hasRemovableBoost,
+  listWithdrawableContributions,
+  listPromotableRecords,
+  listWithdrawablePostIds,
 } from '../../../db/promotions/potRepository';
+import { loadUserSettings } from '../../../db/userProfile/userSettingsRepository';
 import { accountsWithClosedAudience } from '../../../db/userProfile/profileAudience';
-import { type BoostIneligibility, boostIneligibility } from './eligibility';
-import { FAIR_MINOR_UNITS, fairToFiat, fiatToFairCeil } from './fairRates';
+import { boostIneligibility, postRestrictions } from './eligibility';
 
-/** What the Boost button shows: the pot left, in FAIR and in the viewer's currency when a rate exists. */
-export interface BoostPotView {
-  postId: string;
-  remainingFair: number;
-  /** `null` when no rate is available for the viewer's currency (the client then shows FAIR). */
-  remaining: { currency: string; amount: number } | null;
+export {
+  cancelPendingContribution as cancelContribution,
+  recordBoostDecision,
+  removeBoostByAuthor,
+  pauseDelivery as pauseBoostForReportedPost,
+} from '../../../db/promotions/potRepository';
+
+export async function inspectBoost(postId: string, buyer: string, buyerIsProtected: boolean) {
+  const post = await loadPostRecord(postId);
+  if (!post) return null;
+  const [closed, reported, authorSettings] = await Promise.all([
+    accountsWithClosedAudience(post.oxyUserId ? [post.oxyUserId] : []),
+    hasBoostBlockingReport(postId),
+    post.oxyUserId && post.oxyUserId !== buyer ? loadUserSettings(post.oxyUserId) : undefined,
+  ]);
+  const reasons = boostIneligibility(post, {
+    buyerIsProtected,
+    authorAudienceClosed: closed.has(post.oxyUserId ?? ''),
+  });
+  if (reported) reasons.push('reported');
+  if (authorSettings?.privacy.allowBoostsFromOthers === false)
+    reasons.push('others-boost-disabled');
+  return { post, reasons };
 }
 
-export async function boostPotView(postId: string, currency: string): Promise<BoostPotView> {
-  const balance = await getPotBalance(postId);
-  const remainingFair = balance?.remainingFair ?? 0;
-  const amount = await fairToFiat(remainingFair, currency);
+export async function boostPotView(postId: string, buyer: string, buyerIsProtected: boolean) {
+  const inspected = await inspectBoost(postId, buyer, buyerIsProtected);
+  if (!inspected) return null;
+  const { post, reasons } = inspected;
+  const balances = await getPotBalances([postId]);
+  const remaining = euroBalance(balances.get(postId) ?? 0);
   return {
-    postId,
-    remainingFair,
-    remaining: amount === null ? null : { currency, amount },
+    enabled: true,
+    canRemove: post.oxyUserId === buyer && (await hasRemovableBoost(postId)),
+    eligible: reasons.length === 0,
+    ineligibleReasons: reasons,
+    minimum: MtnConfig.promotion.minimumContribution,
+    remaining,
+    ...(remaining.amount > 0 ? { activeBoost: { remaining } } : {}),
   };
 }
 
-export type ContributionResult =
-  | { ok: true; contribution: BoostContributionRow }
-  | { ok: false; reason: 'disabled' | 'post-not-found' | 'rates-unavailable' | 'invalid-amount' }
-  | { ok: false; reason: 'below-minimum'; minimumFair: number }
-  | { ok: false; reason: 'ineligible'; ineligibility: BoostIneligibility[] };
-
-/** An amount in `currency` as FAIR minor units (rounded up), or `null` when it cannot be priced. */
-async function toFair(amount: number, currency: string): Promise<number | null> {
-  if (currency === 'FAIR') return Math.ceil(amount * FAIR_MINOR_UNITS);
-  return fiatToFairCeil(amount, currency);
+/** One balance lookup per hydrated page, after ordinary post access has been checked. */
+export async function attachPromotionBalances(
+  posts: HydratedPost[],
+  viewer: string,
+  records?: readonly PostRecord[],
+): Promise<void> {
+  if (!MtnConfig.promotion.enabled || !posts.length) return;
+  try {
+    const ids = posts.map((post) => post.id);
+    const [current, allowed, withdrawableIds] = await Promise.all([
+      records ?? loadPostRecords(ids),
+      listPromotableRecords(ids),
+      listWithdrawablePostIds(ids, viewer),
+    ]);
+    const eligible = new Set(
+      current
+        .filter((post) => allowed.has(post.id) && postRestrictions(post).length === 0)
+        .map((post) => post.id),
+    );
+    const balances = await getPotBalances([...eligible]);
+    for (const id of withdrawableIds) eligible.add(id);
+    for (const post of posts) {
+      // A funded post already carries its amount from hydration (`discloseBoosts`).
+      if (!post.paidPromotion && eligible.has(post.id))
+        post.promotionBalance = euroBalance(balances.get(post.id) ?? 0);
+    }
+  } catch (error) {
+    logger.warn('Failed to show post boost balances', { error });
+  }
 }
 
-export async function startContribution(input: {
-  contributorOxyUserId: string;
-  /** The contributor's feed profile is `protected` (a minor). */
-  contributorIsProtected: boolean;
-  postId: string;
-  /** What the person typed, in the currency they read (`FAIR` or an ISO 4217 code). */
-  amount: number;
-  currency: string;
-}): Promise<ContributionResult> {
-  if (!MtnConfig.promotion.enabled) return { ok: false, reason: 'disabled' };
-  if (!Number.isFinite(input.amount) || input.amount <= 0) {
-    return { ok: false, reason: 'invalid-amount' };
-  }
+export async function listPayerWithdrawals(
+  payer: string,
+  cursor: ChronoAnchor | undefined,
+  postId?: string,
+) {
+  const { items, hasMore } = await listWithdrawableContributions(postId, payer, cursor);
+  const last = items.at(-1);
+  return {
+    withdrawableContributions: items,
+    withdrawalsNextCursor:
+      hasMore && last ? encodeChronoCursor(last.contributedAt, last.id) : undefined,
+  };
+}
 
-  const [post] = await loadPostRecords([input.postId]);
-  if (!post) return { ok: false, reason: 'post-not-found' };
-  const closed = await accountsWithClosedAudience([post.oxyUserId ?? '']);
-  const ineligibility = boostIneligibility(post, {
-    buyerIsProtected: input.contributorIsProtected,
-    authorAudienceClosed: closed.has(post.oxyUserId ?? ''),
-  });
-  if (ineligibility.length > 0) return { ok: false, reason: 'ineligible', ineligibility };
-
-  const minimum = MtnConfig.promotion.minimumContribution;
-  const [amountFair, minimumFair] = await Promise.all([
-    toFair(input.amount, input.currency),
-    fiatToFairCeil(minimum.amount, minimum.currency),
+export async function listVisibleBoosters(
+  postId: string,
+  viewer: string,
+  client: OxyClient | undefined,
+  cursor: ChronoAnchor | undefined,
+) {
+  const [blocked, muted] = await Promise.all([
+    getBlockedUserIds(client, viewer),
+    getDb().select({ id: mutes.mutedId }).from(mutes).where(eq(mutes.userId, viewer)),
   ]);
-  // No rate means no price: refuse rather than guess one.
-  if (amountFair === null || minimumFair === null) {
-    return { ok: false, reason: 'rates-unavailable' };
+  return listBoosters(postId, new Set([...blocked, ...muted.map(({ id }) => id)]), cursor);
+}
+
+export async function getWhyPromotion(postId: string, viewer: string) {
+  const [adId, settings] = await Promise.all([
+    findPromotionReceipt(viewer, postId),
+    loadUserSettings(viewer),
+  ]);
+  if (!adId || settings?.privacy.hideBoostedPosts) return null;
+  const [ad] = await getDb().select().from(postBoostAds).where(eq(postBoostAds.id, adId));
+  if (
+    ad?.status !== 'active' ||
+    ad.postId !== postId ||
+    ad.endsAt <= new Date() ||
+    !ad.payerOxyUserId
+  ) {
+    return null;
   }
-  if (amountFair < minimumFair) return { ok: false, reason: 'below-minimum', minimumFair };
-
-  const contribution = await createPendingContribution({
-    postId: post.id,
-    contributorOxyUserId: input.contributorOxyUserId,
-    amountFair,
-  });
-  return { ok: true, contribution };
-}
-
-/** Abandon an unpaid contribution of one's own. */
-export function cancelContribution(contributorOxyUserId: string, id: string): Promise<boolean> {
-  return cancelPendingContribution({ id, contributorOxyUserId });
-}
-
-/** A report against a boosted post stops its delivery while the report is looked at; the money stays in the pot. */
-export async function pauseBoostForReportedPost(postId: string): Promise<void> {
-  await pauseDelivery(postId);
+  const inspected = await inspectBoost(postId, ad.payerOxyUserId, false);
+  if (!inspected || inspected.reasons.length) return null;
+  const payer = (await resolvePayers([ad.payerOxyUserId])).get(ad.payerOxyUserId);
+  if (!payer) return null;
+  return {
+    ...whyPromotion,
+    payer: { oxyUserId: payer.oxyUserId, handle: payer.handle, displayName: payer.displayName },
+  };
 }

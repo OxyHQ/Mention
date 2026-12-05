@@ -13,7 +13,7 @@ import * as Clipboard from 'expo-clipboard';
 import { toast } from '@oxy.so/bloom/toast';
 import { presentSheet } from '@/utils/sheet';
 import { getNormalizedUserHandle } from '@oxy.so/core';
-import { PostVisibility } from '@mention/shared-types/post';
+import { FREE_POST_EDIT_MINUTES, PostVisibility } from '@mention/shared-types/post';
 import type { HydratedPost, RecommendationFeedSource } from '@mention/shared-types';
 import type { FeedItem } from '@/db';
 import { RiChat3Line } from '@oxy.so/bloom/icons/RiChat3Line';
@@ -43,8 +43,13 @@ import { communityService } from '@/services/communityService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { invalidateProfileCounts } from '@/stores/profileCountsInvalidation';
 import { postPermalink } from '@/utils/postPermalink';
-import { PostLaneSubmenu, PostReplySettingsSubmenu, PostSourcesSubmenu } from './PostMenuSubmenus';
+import {
+  PostLaneSubmenu,
+  PostReplySettingsSubmenu,
+  PostSourcesSubmenu,
+} from './PostMenuSubmenus.bloom';
 import { savePostSettings } from './postSettings';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The post overflow menu, built when the reader PRESSES "⋯" — never per row.
@@ -64,7 +69,14 @@ import { savePostSettings } from './postSettings';
  * and only the actions a reader picks should cost their service graphs.
  */
 const ReportModal = lazy(() =>
-  import('@/components/report/ReportModal').then((m) => ({ default: m.ReportModal })),
+  import('@/components/report/ReportModal.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ReportModal> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ReportModal>[number]>,
+    ) =>
+      toElement((m.ReportModal as (...args: unknown[]) => ReturnType<typeof m.ReportModal>)(props)),
+  })),
 );
 const AddToListSheet = lazy(() =>
   import('@/components/Lists/AddToListSheet').then((m) => ({ default: m.AddToListSheet })),
@@ -97,6 +109,7 @@ export interface PostMenuDeps {
 export interface PostMenuParams {
   viewPost: HydratedPost;
   isOwner: boolean;
+  editWindowMinutes?: number;
   /**
    * True only for the FOCUSED post on `/p/<id>` — the one surface where deleting
    * the post must also leave the screen. Passed in rather than read off the
@@ -150,6 +163,7 @@ export function buildPostMenuActions(
   {
     viewPost,
     isOwner,
+    editWindowMinutes = FREE_POST_EDIT_MINUTES,
     isPostDetail,
     canViewInsights,
     canStopSharing,
@@ -243,7 +257,7 @@ export function buildPostMenuActions(
 
     // Edit action — owner only, and the deadline depends on WHO published.
     //
-    // A personal post keeps its 30-minute window: the bargain there is that
+    // A personal post has a time limit: the bargain there is that
     // the change lands before the post has really been read, so there is
     // nothing to disclose. A CHANNEL is a publication and its posts stay
     // editable for their whole life, because every change to the body
@@ -255,7 +269,8 @@ export function buildPostMenuActions(
       const isChannelPost = viewPost?.user?.kind === 'channel';
       const createdAtRaw = viewPost?.metadata?.createdAt;
       const createdAtMs = createdAtRaw ? new Date(createdAtRaw).getTime() : 0;
-      const withinEditWindow = createdAtMs > 0 && Date.now() - createdAtMs < 30 * 60 * 1000;
+      const withinEditWindow =
+        createdAtMs > 0 && Date.now() - createdAtMs <= editWindowMinutes * 60_000;
       if (isChannelPost || withinEditWindow) {
         saveActionGroup.push({
           icon: <RiEditBoxLine width={20} height={20} fill={theme.colors.textSecondary} />,
@@ -308,7 +323,7 @@ export function buildPostMenuActions(
       saveActionGroup.push({
         icon: <RiNodeTree width={20} height={20} fill={theme.colors.textSecondary} />,
         label: i18n.t('lanes.postActions.moveToLane'),
-        submenu: <PostLaneSubmenu post={viewPost} />,
+        submenu: toElement(PostLaneSubmenu({ post: viewPost })),
       });
     }
 
@@ -331,7 +346,7 @@ export function buildPostMenuActions(
       saveActionGroup.push({
         icon: <RiChat3Line width={20} height={20} fill={theme.colors.textSecondary} />,
         label: i18n.t('postActions.replyOptions'),
-        submenu: <PostReplySettingsSubmenu post={viewPost} />,
+        submenu: toElement(PostReplySettingsSubmenu({ post: viewPost })),
       });
     }
 
@@ -412,7 +427,7 @@ export function buildPostMenuActions(
             {
               icon: <RiLinksLine width={20} height={20} fill={theme.colors.textSecondary} />,
               label: i18n.t('post.sources'),
-              submenu: <PostSourcesSubmenu sources={sources} />,
+              submenu: toElement(PostSourcesSubmenu({ sources })),
             },
           ]
         : [];

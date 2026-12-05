@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "Проверьте подключение и попробуйте ещё раз.",
+    "feedProfiles": {
+      "title": "В этой ленте нет профилей",
+      "body": "Профили появятся здесь, когда создатель ленты их добавит."
+    },
+    "feedTopics": {
+      "title": "В этой ленте нет тем",
+      "body": "Здесь появятся темы, которые добавит создатель ленты."
+    },
+    "feedReviews": {
+      "title": "Отзывов пока нет",
+      "body": "Уже пробовали эту ленту? Расскажите, что оказалось полезным.",
+      "failed": "Не удалось загрузить отзывы",
+      "write": "Написать отзыв"
+    },
+    "trending": {
+      "title": "За этот период популярных тем нет",
+      "body": "Выберите другой период или зайдите позже.",
+      "failed": "Не удалось загрузить популярные темы"
+    },
+    "gifSearch": "Попробуйте другое слово, реакцию или выражение.",
+    "podcastSearch": "Попробуйте название передачи, имя ведущего или более короткое ключевое слово.",
+    "notesToRate": "Загляните позже, когда появятся новые заметки для проверки сообществом.",
+    "notesRated": "Здесь появятся заметки, которые вы оцените.",
+    "notesWritten": "Здесь появятся заметки, которые вы отправите из публикации.",
+    "accountsSearch": "Попробуйте другое имя или точное имя пользователя.",
+    "noBlocked": "Здесь будут заблокированные вами аккаунты. Вы можете разблокировать их в этом списке.",
+    "noMuted": "Здесь будут скрытые вами аккаунты. Вы можете снова включить их публикации в этом списке.",
+    "shopSearch": "Сократите запрос или сбросьте фильтры, чтобы увидеть весь ассортимент магазина.",
+    "shopProducts": "Товары появятся здесь, когда магазин их добавит.",
+    "shopCollections": "Коллекции появятся здесь, когда магазин их опубликует.",
+    "shopShelf": "Товары появятся в этой коллекции, когда продавец их добавит.",
+    "noReports": "Здесь появятся новые жалобы на контент, которые нужно проверить."
+  },
   "plus": {
+    "settings": {
+      "cancel": "Отменить подписку",
+      "renews": "Продление {{date}}",
+      "canceled": "Отмена запланирована. Доступ к Plus до {{date}}.",
+      "status": "Проверьте платёж.",
+      "noSubscription": "Нет отдельной подписки Plus.",
+      "loadFailed": "Не удалось загрузить подписку Plus.",
+      "cancelFailed": "Не удалось отменить подписку. Попробуйте ещё раз.",
+      "withdraw": "Отказаться от договора здесь",
+      "confirmWithdrawal": "Подтвердить отказ от договора",
+      "withdrawalReceived": "Отказ получен. Подтверждение придёт по электронной почте.",
+      "withdrawalFailed": "Не удалось отправить отказ. Попробуйте ещё раз.",
+      "firstRenewal": "Первое продление при подписке сегодня: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -212,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Сейчас платежи сильно загружены. Подождите немного и продолжите снова, чтобы повторить ту же оплату.",
+      "providerUnavailable": "Платёжный провайдер временно недоступен. Повторите попытку через несколько мгновений, чтобы продолжить ту же оплату.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -225,6 +276,13 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "annexD": "Приложение D (Oxy One)",
+      "termsLink": "Условия",
+      "immediateStart": "Я принимаю {{terms}} и хочу начать сейчас; если я откажусь от договора в течение 14 дней, мне вернут стоимость неиспользованной части.",
+      "taxInclusiveSuffix": {
+        "month": "/ месяц, включая налоги",
+        "year": "/ год, включая налоги"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -248,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Открыть оплату"
     },
-    "planFree": "Бесплатно",
-    "selectorLabel": "Выберите план",
-    "freeSubtitle": "Всё, что нужно, чтобы присоединиться к разговору.",
     "freeBenefitSocial": "Публикуйте, подписывайтесь и общайтесь по всему федиверсу",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Узнать об Oxy One",
@@ -304,8 +359,11 @@
         "title": "Installment decision"
       }
     },
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "viewPlan": "Посмотреть Mention Plus",
+    "benefitSchedule": "Планировать публикации",
+    "benefitEdit": "Редактировать публикации в течение 24 часов",
+    "benefitVideo": "Загружать видео длительностью до 20 минут в 1080p",
+    "benefitInsights": "Расширенная статистика публикаций и аудитории"
   },
   "compose": {
     "hashtagSuggestions": "Подсказки хештегов",
@@ -353,6 +411,7 @@
     "draftPreviewEdit": "Продолжить писать",
     "draftPreviewThread": "Первый пост треда, дальше ещё {{count}}",
     "schedule": {
+      "requiresPlus": "Для планирования публикаций нужен Mention Plus.",
       "a11y": "Запланировать этот пост",
       "now": "Сейчас",
       "chipA11y": "Запланировано на {{time}}. Нажмите, чтобы изменить.",
@@ -610,6 +669,7 @@
       "title": "Изменить пост",
       "loading": "Загрузка поста...",
       "loadFailed": "Не удалось загрузить пост",
+      "plusEditingNotice": "Вы редактируете публикацию. Сохраните изменения в течение 24 часов с момента её создания.",
       "loadForEditFailed": "Не удалось загрузить пост для редактирования",
       "notFound": "Пост не найден"
     },
@@ -678,6 +738,8 @@
     "expand": "Открыть полный редактор"
   },
   "post": {
+    "loadFailed": "Не удалось загрузить публикацию",
+    "notFound": "Публикация не найдена",
     "restrictedNotice": "Модерация ограничила этот пост. Другие люди его не видят.",
     "threadPosition": "Публикация {{index}} из {{total}} в ветке",
     "viewConversation": "Посмотреть обсуждение",
@@ -788,7 +850,8 @@
     },
     "inCommunity": "в !{{handle}}",
     "sources": "Источники",
-    "imageWithoutAlt": "Изображение"
+    "imageWithoutAlt": "Изображение",
+    "openPost": "Открыть публикацию"
   },
   "navigation": {
     "menu": "Меню навигации",
@@ -796,6 +859,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Скопировать сведения об ошибке",
+      "exhausted": "Ошибка повторяется. Закройте приложение и откройте его снова.",
       "title": "Упс! Что-то пошло не так",
       "message": "Приносим извинения за неудобства. Попробуйте снова.",
       "retry": "Повторить"
@@ -911,9 +976,11 @@
     "processing": "Обработка..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Подтверждён по репутации · подписчик Plus"
+    },
     "editProfile": "Редактировать профиль",
     "followsYou": "Подписан(а) на вас",
-    "movedTo": "Этот аккаунт переехал на @{{handle}}",
     "tabs": {
       "posts": "Посты",
       "replies": "Ответы",
@@ -1011,8 +1078,9 @@
       "subscribe": "Уведомлять меня о новых постах @{{handle}}",
       "unsubscribe": "Не уведомлять меня о новых постах @{{handle}}",
       "messageInAllo": "Написать @{{handle}} в Allo",
-      "openOnInstance": "Открыть @{{handle}} на домашнем сервере",
-      "share": "Поделиться профилем @{{handle}}",
+      "openOnInstance": "Посмотреть на {{domain}}",
+      "share": "Поделиться…",
+      "copyLinkFailed": "Не удалось скопировать ссылку",
       "more": "Другие действия для @{{handle}}",
       "askAlia": "Спросить Алию о @{{handle}}"
     },
@@ -1025,7 +1093,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Видео пока нет"
+        "title": "Видео пока нет",
+        "subtitle": "Здесь появятся видео, которыми поделится этот аккаунт."
       }
     },
     "bio": {
@@ -1037,10 +1106,12 @@
     "blockUser": "Заблокировать @{{username}}",
     "blocked": "@{{username}} заблокирован",
     "feeds": {
-      "empty": "Лент пока нет"
+      "empty": "Лент пока нет",
+      "emptyDescription": "Здесь появятся ленты, опубликованные этим аккаунтом."
     },
     "lists": {
-      "empty": "Списков пока нет"
+      "empty": "Списков пока нет",
+      "emptyDescription": "Здесь появятся открытые списки, созданные этим аккаунтом."
     },
     "moreOptions": "Действия для @{{username}}",
     "muteFailed": "Не удалось заглушить пользователя",
@@ -1052,7 +1123,8 @@
     },
     "reportUser": "Пожаловаться",
     "starterPacks": {
-      "empty": "Стартовых наборов пока нет"
+      "empty": "Стартовых наборов пока нет",
+      "emptyDescription": "Здесь появятся стартовые наборы, которыми поделится этот аккаунт."
     },
     "signInRequired": "Войдите, чтобы увидеть свой профиль",
     "signInRequiredDesc": "Ваши публикации, ответы и сохранённое появятся здесь после входа.",
@@ -1062,7 +1134,8 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Здесь появятся вакансии этой организации."
     },
     "experience": {
       "noOrganizations": "Подходящих организаций нет",
@@ -1073,6 +1146,7 @@
       "emptyOwner": "Добавьте свои должности и расскажите о профессиональном пути.",
       "emptyVisitor": "Этот пользователь ещё не добавил опыт работы.",
       "loadError": "Не удалось загрузить опыт работы. Повторите попытку.",
+      "loadErrorTitle": "Опыт работы недоступен",
       "saveError": "Не удалось сохранить изменения. Повторите попытку.",
       "deleteError": "Не удалось удалить этот опыт работы. Повторите попытку.",
       "present": "Настоящее время",
@@ -1178,6 +1252,7 @@
     "signOut": "Выйти",
     "signOutMessage": "Вы уверены, что хотите выйти?",
     "aboutMention": {
+      "legal": "Правовая информация",
       "version": "Версия {{version}}",
       "build": "Сборка",
       "buildVersion": "Информация о сборке недоступна",
@@ -1208,6 +1283,9 @@
       "inviteTitle": "Присоединяйтесь к Mention"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "Скрытые аккаунты",
         "entry": "Люди, чьи посты вы скрыли",
@@ -1336,6 +1414,11 @@
       "tagsMentions": {
         "signInRequired": "Войдите, чтобы управлять отметками и упоминаниями",
         "signInRequiredDesc": "Управляйте тем, кто может отмечать и упоминать вас в постах."
+      },
+      "analytics": {
+        "section": "Статистика использования",
+        "title": "Делиться анонимной статистикой использования",
+        "description": "Анонимно учитывает посещения профилей и переходы по ссылкам с этого устройства. Хранятся только суммы за день, а не то, кто вы. Выключено, пока вы не включите."
       }
     },
     "livePresence": {
@@ -1363,6 +1446,10 @@
       "title": "Цветовой режим"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Золотая отметка верификации",
+        "description": "Показывать отметку репутации золотым цветом, пока действует подписка Mention Plus."
+      },
       "postTextLength": {
         "default": "По умолчанию",
         "more": "Больше",
@@ -1544,6 +1631,11 @@
     "liveBadge": "ЭФИР"
   },
   "common": {
+    "copied": "Скопировано",
+    "legal": {
+      "terms": "Условия использования",
+      "privacy": "Политика конфиденциальности"
+    },
     "remove": "Удалить",
     "tryAgain": "Попробовать снова",
     "loadMore": "Загрузить ещё",
@@ -1697,7 +1789,7 @@
     "home": "Главная",
     "profile": "Профиль",
     "explore": "Обзор",
-    "notifications": "Уведомления",
+    "notifications": "Активность",
     "liveRooms": "Эфиры",
     "channels": "Каналы",
     "saved": "Сохранённое",
@@ -1717,8 +1809,7 @@
   },
   "rightBar": {
     "about": "О нас",
-    "privacy": "Конфиденциальность",
-    "terms": "Условия",
+    "oxyTerms": "Условия Oxy",
     "cookies": "Cookie"
   },
   "agora": {
@@ -2408,9 +2499,11 @@
       "likes": "Лайки",
       "posts": "Посты"
     },
-    "title": "Уведомления"
+    "title": "Активность"
   },
   "poke": {
+    "action": "Толкнуть",
+    "undoAction": "Отменить толчок",
     "error": "Не удалось ткнуть",
     "undoError": "Не удалось отменить тычок",
     "sent": "Тычок отправлен!",
@@ -2437,6 +2530,7 @@
       "title": "Тычки"
     },
     "showLess": "Показать меньше",
+    "signIn": "Войдите, чтобы увидеть свои тычки",
     "suggestedTitle": "Рекомендации",
     "title": "Тычки"
   },
@@ -2525,10 +2619,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention — социальная сеть, связанная с Fediverse",
-    "defaultDescription": "Mention — социальная сеть для iOS, Android и веба. Подписывайтесь на людей, делитесь постами, участвуйте в обсуждениях и общайтесь с Mastodon и всем Fediverse.",
+    "defaultDescription": "Mention — социальная сеть в вебе, мобильные приложения скоро появятся. Подписывайтесь на людей, делитесь постами, участвуйте в обсуждениях и общайтесь с Mastodon и всем Fediverse.",
     "home": {
       "title": "Mention — социальная сеть, связанная с Fediverse",
-      "description": "Mention — социальная сеть для iOS, Android и веба. Подписывайтесь на людей, делитесь постами, участвуйте в обсуждениях и общайтесь с Mastodon и всем Fediverse."
+      "description": "Mention — социальная сеть в вебе, мобильные приложения скоро появятся. Подписывайтесь на людей, делитесь постами, участвуйте в обсуждениях и общайтесь с Mastodon и всем Fediverse."
     },
     "explore": {
       "title": "Обзор — Mention",
@@ -2539,7 +2633,7 @@
       "description": "Расскажите сообществу Mention, что происходит."
     },
     "notifications": {
-      "title": "Уведомления — Mention",
+      "title": "Активность — Mention",
       "description": "Следите за упоминаниями, лайками, подписками и ответами в Mention."
     },
     "saved": {
@@ -2634,7 +2728,8 @@
       "helpful": "Полезно",
       "sourcesCount": "Источники ({{count}})",
       "source": "Источник",
-      "about": "Об этом примечании"
+      "about": "Об этом примечании",
+      "sources": "Источники"
     },
     "write": {
       "title": "Написать примечание сообщества",
@@ -2741,6 +2836,7 @@
     "collections": "Коллекции",
     "search": "Поиск товаров в Mercaria",
     "empty": "Товары не найдены",
+    "profileEmptyDescription": "Здесь появятся товары и коллекции, добавленные этим магазином.",
     "more": "Загрузить ещё",
     "visitStore": "Открыть магазин в Mercaria",
     "shopUnavailable": "Этот магазин недоступен",
@@ -2865,6 +2961,8 @@
     "openClips": "Открыть клипы",
     "reel": "Видео",
     "upload": "Загрузить видео",
+    "freeUploadLimits": "Загружайте видео длительностью до 3 минут в 720p.",
+    "plusUploadLimits": "Загружайте видео длительностью до 20 минут в 1080p.",
     "uploadTitle": "Название видео",
     "uploadDescription": "Описание",
     "chooseFile": "Выбрать видеофайл",
@@ -3019,6 +3117,7 @@
     "dayCount_many": "{{count}} дней"
   },
   "search": {
+    "seeAll": "Показать все",
     "filters": {
       "label": "Фильтр постов",
       "media": "С медиа",
@@ -3619,6 +3718,9 @@
     "placeholder": "Поиск по Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "При регистрации вы принимаете документы Mention «{{terms}}» и «{{privacy}}»."
+    },
     "signIn": {
       "createAccount": "Создать аккаунт",
       "valueProp": "Подписывайтесь на людей в Mention и по всему федиверсу с одного аккаунта.",
@@ -3627,6 +3729,7 @@
       "withOxy": "Войти через Oxy"
     },
     "banner": {
+      "continueWithOxy": "Продолжить с Oxy",
       "createAccount": "Создать аккаунт",
       "signIn": "Вход",
       "title": "Не пропустите, что происходит",
@@ -3695,6 +3798,80 @@
       "yourScore": "Чтобы узнать свой процент, посмотрите на значок рядом с вашим именем в профиле или откройте «Доверие» в разделе «О профиле». Он растёт по мере того, как вы зарабатываете репутацию.",
       "earnTitle": "За что начисляется репутация",
       "done": "Понятно"
+    }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "Я принимаю {{terms}} и хочу, чтобы буст начался сейчас; я понимаю, что после его применения я теряю право на отказ.",
+    "termsLink": "Условия",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "О публикации",
+    "boosted": "У этой публикации есть Boost.",
+    "paidBy": "Boost оплатил(а): {{payer}}",
+    "donation": "Автор публикации не оплачивал этот Boost.",
+    "whyRanking": "Boost — это деньги, уплаченные, чтобы публикация получила больший вес в ранжированных рекомендациях «Для вас»; возможно, поэтому вы её видите. Публикация уже должна была подходить для рекомендаций, а вес зависит от остатка денег и темпа показа.",
+    "whyTargeting": "Boost не использует персональный таргетинг и чувствительные данные. Дополнительный вес действует только для взрослых с подтверждённым возрастом.",
+    "whyOptOut": "Скрыть рекомендации с Boost можно в настройках конфиденциальности.",
+    "privacySettings": "Настройки конфиденциальности",
+    "transparency": "Реестр прозрачности Boost"
+  },
+  "topicContext": {
+    "label": "Контекст от Mention",
+    "asOf": "По состоянию на {{date}}",
+    "stat": {
+      "source": "Источник",
+      "accounts": "Официальные аккаунты источников",
+      "posts": "Публикации аккаунтов источника",
+      "noPosts": "Публикации аккаунтов источника пока недоступны.",
+      "reports": "Последние отчёты",
+      "reportsEmpty": "Сейчас нет отчётов для показа.",
+      "reportsError": "Не удалось загрузить отчёты.",
+      "unavailable": "Эта информация недоступна."
     }
   }
 }

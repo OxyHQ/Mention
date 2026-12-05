@@ -41,7 +41,7 @@ character, then searches Oxy profiles with a limit of ten through the composer
 session's search cache (`utils/mentionSearch.ts`, provided by
 `context/MentionSearchContext.tsx`); a query the session already searched is
 answered at once, and one still pending never shows the previous query's
-accounts. `packages/frontend/components/MentionPicker.tsx` is Bloom's
+accounts. `packages/frontend/components/MentionPicker.bloom` is Bloom's
 `SuggestionList` (`kind="mention"`, from `@oxy.so/bloom/chat-composer`): Bloom
 draws the rows, the verified badge, the "Searching…" and "No people found"
 lines and the listbox semantics — there is no app-side list UI. The input owns
@@ -186,8 +186,8 @@ links whose identities still cannot resolve, and skips bodies already repaired.
 `repairFederatedMentions.ts` is the backfill: it re-fetches every federated post
 whose body still holds a handle with no `@domain` (bare `@user` text, an
 unqualified `[@@user](…)` link, or a raw `https://host/@user` URL) and re-derives
-it with the ingest rules. It supports a bounded repair with `REPAIR_POST_IDS`
-(comma-separated IDs) and `DRY_RUN=true` for reviewing the exact changes first.
+it with the ingest rules. It supports a bounded repair with `--post-ids`
+(comma-separated IDs) and `--dry-run` for reviewing the exact changes first.
 
 Only locally hosted mentioned users receive a Mention notification for an
 inbound federated post, and each recipient's fediverse-sharing consent is

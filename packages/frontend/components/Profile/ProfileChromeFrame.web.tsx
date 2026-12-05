@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { useRouter, usePathname, type Href } from '@/lib/navigation/router';
 import { RouterTabs, type RouterTabItem } from '@oxy.so/bloom/tabs/expo-router';
 
-import { profileTabsOffset } from './ProfilePageHeader';
 import { ProfileShell } from './ProfileShell';
 import { ConnectionsHeader } from './ConnectionsHeader.bloom';
 import { PageHeader } from '@oxy.so/bloom/page-header';
@@ -17,7 +16,7 @@ import {
   profileTabSelectionFromPathname,
 } from './profileTabRoute';
 import { useSupervisionState } from '@/hooks/useSupervisionState';
-import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import type { ProfileChromeFrameProps, ProfileTabDescriptor } from './types';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
@@ -156,9 +155,7 @@ export default function ProfileChromeFrame({ children }: ProfileChromeFrameProps
           // Re-tapping the tab you are on conventionally means "back to the top",
           // and here that is the top of the CONTENT rather than of the document —
           // the same place the stats row jumps to, so the two agree.
-          onReselect={() =>
-            view.chrome.scrollToContent(profileTabsOffset(view.chrome.contentHeight))
-          }
+          onReselect={() => view.chrome.scrollToTabs()}
         />,
       ),
     }),

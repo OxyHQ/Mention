@@ -1,4 +1,3 @@
-import { OriginPersonRow } from "@/components/Post/OriginPersonRow"
 import { profileHrefForUser, type ProfileLinkTarget } from "@/components/Profile/profileRoute"
 import { ProfileCard, ProfileCardSkeletonList } from "@/components/ProfileCard"
 import { ListSkeleton } from "@/components/loading/ContentSkeleton"

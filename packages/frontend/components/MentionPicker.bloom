@@ -1,0 +1,44 @@
+import { type MentionUser } from "@/utils/mentionSearch"
+import { SuggestionList, type ChatComposerSuggestion } from "@oxy.so/bloom/chat-composer"
+
+// The accounts to offer, from `useMentionSearchResults`.
+// The search for the current query has not answered yet.
+// The highlighted row. The input owns it: its arrow keys move it.
+
+/// The `@` picker: Bloom's `SuggestionList` for people, fed by the composer's
+/// mention search. Bloom owns the rows, the searching and
+/// nothing-found lines, and the listbox semantics; this only maps accounts to
+/// suggestions.
+public struct MentionPicker: View {
+  let users: [MentionUser]
+  let loading: Bool
+  let activeIndex: Float
+  let onActiveIndexChange: (Float) -> Unit
+  let onSelect: (MentionUser) -> Unit
+  var maxHeight: Float? = none
+  let suggestions: [ChatComposerSuggestion] = users.map {
+    user in
+    ({
+      id: user.id,
+      label: user.displayName || "@\(user.username)",
+      handle: user.displayName != none && !user.displayName.isEmpty ? "@\(user.username)" : none,
+      avatar: user.avatar,
+    })
+  }
+
+  var body: some View {
+    SuggestionList(
+      kind: "mention",
+      suggestions: suggestions,
+      activeIndex: activeIndex,
+      onActiveIndexChange: onActiveIndexChange,
+      onSelectSuggestion: { _suggestion, index in
+        let user = users[Int(index)]
+        if true { onSelect(user) }
+      },
+      loading: loading,
+      showEmpty: true,
+      maxHeight: maxHeight,
+    )
+  }
+}

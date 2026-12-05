@@ -76,8 +76,10 @@ describe('loadViewerFeedContext — viewer-graph resolution', () => {
         languages: ['es-ES', 'en-US', 'ca-ES', 'fr-FR'],
       })),
     };
-    const context = await loadViewerFeedContext(viewer, client, undefined, ['de-DE']);
+    const requestLanguages = { accepted: ['de-DE'] };
+    const context = await loadViewerFeedContext(viewer, client, undefined, requestLanguages);
     expect(context.viewerLanguages).toEqual(['es-ES', 'en-US', 'ca-ES', 'fr-FR']);
+    expect(context.requestLanguages).toEqual(requestLanguages);
     expect(context.viewerBaseLanguages).toEqual(['es', 'en', 'ca', 'fr']);
     expect(client.users.me).toHaveBeenCalledOnce();
   });

@@ -11,10 +11,14 @@ import type { TFunction } from 'i18next';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { formatCompactNumber } from '@/utils/formatNumber';
-import { WidgetItemMenu, type WidgetItemMenuActions } from '@/components/widgets/WidgetItemMenu';
+import {
+  WidgetItemMenu,
+  type WidgetItemMenuActions,
+} from '@/components/widgets/WidgetItemMenu.bloom';
 import type { Trend } from '@/interfaces/Trend';
-import type { BloomIcon } from '@/components/settings/RowIcon';
+import type { BloomIcon } from '@/components/settings/RowIcon.bloom';
 import { getTrendBadge } from './trendBadge';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** Faces shown beside a trend. Matches what the server stores per trend. */
 const TREND_FACE_SIZE = 18;
@@ -114,6 +118,7 @@ interface TrendItemRowProps {
   getMenuActions?: (trend: Trend) => WidgetItemMenuActions;
   showBorder?: boolean;
   size?: 'compact' | 'large';
+  showAvatars?: boolean;
   /**
    * 1-based position in the RENDERED list, not `trend.rank`.
    *
@@ -131,6 +136,7 @@ export const TrendItemRow = memo(function TrendItemRow({
   getMenuActions,
   showBorder = false,
   size = 'compact',
+  showAvatars = false,
   ordinal,
 }: TrendItemRowProps) {
   const theme = useTheme();
@@ -139,16 +145,12 @@ export const TrendItemRow = memo(function TrendItemRow({
   const series = trend.series && trend.series.length >= MIN_POLYLINE_POINTS ? trend.series : null;
   const DirectionIcon = series ? null : DIRECTION_ICON[trend.direction || 'flat'];
   const badge = getTrendBadge(trend);
-  // Faces are evidence that real accounts are behind the trend, so they only
-  // appear where there is room to read them alongside everything else.
   const isPerson = trend.type === 'person';
   const person = isPerson ? (trend.actors?.[0] ?? null) : null;
   const personHandle = person ? getNormalizedUserHandle(person) : null;
   const faces = useMemo(
     () =>
-      // A person's face is the subject of the row, so it is shown at any size;
-      // for a term the faces are evidence and need the room of a large row.
-      isLarge || isPerson
+      isPerson || isLarge || showAvatars
         ? (trend.actors ?? []).map((actor) => ({
             id: actor.id,
             uri: actor.avatar,
@@ -159,7 +161,7 @@ export const TrendItemRow = memo(function TrendItemRow({
             username: getNormalizedUserHandle(actor) ?? undefined,
           }))
         : [],
-    [isLarge, isPerson, trend.actors],
+    [isLarge, isPerson, showAvatars, trend.actors],
   );
 
   return (
@@ -272,9 +274,11 @@ export const TrendItemRow = memo(function TrendItemRow({
           </View>
         ) : null}
       </View>
-      {getMenuActions ? (
-        <WidgetItemMenu label={trend.displayName || trend.text} {...getMenuActions(trend)} />
-      ) : null}
+      {getMenuActions
+        ? toElement(
+            WidgetItemMenu({ label: trend.displayName || trend.text, ...getMenuActions(trend) }),
+          )
+        : null}
     </TouchableOpacity>
   );
 });

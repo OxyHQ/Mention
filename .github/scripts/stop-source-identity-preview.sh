@@ -35,9 +35,8 @@ jq -e --arg task "$task" --arg definition "$definition" --arg container "$contai
     (.group | startswith("family:")) and (.lastStatus | IN("RUNNING", "PENDING", "STOPPED")) and
     (.overrides.containerOverrides | length == 1 and (.[0] |
       .name == $container and
-      (.command == ["busybox","timeout","-s","TERM","-k","30","3300","bun","packages/backend/dist/src/scripts/reconcileMetaIdentityAndCrossposts.js"] or
-       .command == ["sh","-c","busybox timeout -s TERM -k 30 3300 bun \"$1\"; status=$?; exit \"$status\"","mention-source-identity","packages/backend/dist/src/scripts/reconcileMetaIdentityAndCrossposts.js"]) and
-      (.environment | sort_by(.name)) == [{name:"CONFIRM_ADMIN_MUTATION",value:""},{name:"DRY_RUN",value:"true"}]
+      .command == ["sh","-c","busybox timeout -s TERM -k 30 3300 bun \"$@\"; status=$?; exit \"$status\"","mention-source-identity","packages/backend/dist/src/scripts/reconcileMetaIdentityAndCrossposts.js","--dry-run=true"] and
+      (.environment // []) == []
     )))' "$scratch/task.json" >/dev/null
 jq '. + {operation:"stop_preview",previewCancelled:false,applyEligible:false,diagnosticsPhase:"before_stop",readOnly:false,previewReadOnly:true,stopRequested:false}' reconciliation-run.json > "$scratch/snapshot.json"
 mv "$scratch/snapshot.json" reconciliation-run.json

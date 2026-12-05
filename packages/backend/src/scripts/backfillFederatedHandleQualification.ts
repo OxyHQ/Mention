@@ -40,9 +40,9 @@
  *     are already qualified, or which has none, is not written at all.
  *
  * SAFETY:
- *  1. `BACKFILL_DRY_RUN` defaults to `'true'`. It reports what WOULD change,
+ *  1. `--dry-run` defaults to `'true'`. It reports what WOULD change,
  *     with before/after samples, and writes nothing. Only `=false` writes.
- *  2. `BACKFILL_MAX` (default 5000) caps the run; overflow is reported, never
+ *  2. `--max` (default 5000) caps the run; overflow is reported, never
  *     silently dropped.
  *  3. Every write is a targeted update of ONE variant row by its own primary key.
  *     No other column is read back and re-saved, so a concurrent edit elsewhere
@@ -50,14 +50,15 @@
  *  4. An actor with no resolvable identity domain is SKIPPED, not guessed at.
  *
  * Runnable as a Fargate one-shot:
- *   BACKFILL_DRY_RUN=false CONFIRM_ADMIN_MUTATION=backfillFederatedHandleQualification \
- *   bun packages/backend/dist/src/scripts/backfillFederatedHandleQualification.js
+ *   bun packages/backend/dist/src/scripts/backfillFederatedHandleQualification.js \
+ *     --dry-run=false --confirm=backfillFederatedHandleQualification
  */
 
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import { qualifyBareHandles } from '@mention/shared-types/textEntities';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { posts } from '../db/schema/posts';
 import { postContentVariants } from '../db/schema/postContent';
@@ -186,8 +187,9 @@ export async function backfillFederatedHandleQualification(
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.BACKFILL_DRY_RUN ?? 'true') !== 'false';
-  const max = Number(process.env.BACKFILL_MAX ?? 5000);
+  const args = parseScriptArgs(['dry-run', 'max']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const max = Number(args.max ?? 5000);
 
   // The shared guard, not a local one: a mutating run is refused in EVERY
   // environment until the operator names this script back, because a production

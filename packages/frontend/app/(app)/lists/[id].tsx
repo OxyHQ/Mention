@@ -1,5 +1,5 @@
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import type React from 'react';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { View, Text, RefreshControl, Platform, TouchableOpacity, Pressable } from 'react-native';
@@ -26,7 +26,7 @@ import { listsService } from '@/services/listsService';
 import { subscribeToListChanges } from '@/services/listMutations';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
-import { EntityFollowButton } from '@/components/EntityFollowButton';
+import { EntityFollowButton } from '@/components/EntityFollowButton.bloom';
 import { getNormalizedUserHandle, type User } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -36,7 +36,7 @@ import { webUrl } from '@/utils/webUrl';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { trustScoreOf } from '@/utils/trustScore';
-import { toElement } from '@oxy.so/bloom-language/core';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 interface ListOwner {
   _id?: string;
@@ -228,13 +228,15 @@ function ListDetailScreen() {
           </View>
           {!isOwnList ? (
             <View className="ml-auto">
-              <EntityFollowButton
-                entityType="list"
-                entityId={listId}
-                label={t('lists.followList', { defaultValue: 'Follow list' })}
-                followingLabel={t('lists.followingList', { defaultValue: 'Following' })}
-                size="sm"
-              />
+              {toElement(
+                EntityFollowButton({
+                  entityType: 'list',
+                  entityId: listId,
+                  label: t('lists.followList', { defaultValue: 'Follow list' }),
+                  followingLabel: t('lists.followingList', { defaultValue: 'Following' }),
+                  size: 'sm',
+                }),
+              )}
             </View>
           ) : null}
         </View>
@@ -539,11 +541,7 @@ function ListMembers({
 }
 
 export default function AvailableListDetailScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <ListDetailAccess />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<ListDetailAccess />) }));
 }
 
 function ListDetailAccess() {

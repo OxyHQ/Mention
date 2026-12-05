@@ -2,8 +2,8 @@
 
 What the coverage gate asserts, why it is shaped this way, and what to do when
 it stops you. The machinery is `scripts/coverage-policy.mjs`, configured by
-`coverage-policy.json` (hand-curated) and `coverage-baseline.json`
-(machine-recorded).
+`coverage-policy.json` (hand-curated) and `coverage-baseline/`
+(machine-recorded, one file per source file).
 
 ## The two commands
 
@@ -15,6 +15,15 @@ bun run --cwd packages/frontend coverage:check   # evaluates the policy against 
 CI runs exactly these, in that order, in the `Test frontend` leg. Every failure
 message ends with the pair above, so a red check is reproducible without reading
 the workflow.
+
+The native Android host's own modules (`Sources/MentionNative` and the `*Island` modules it
+draws: Feed, PostDetail, Profile, Notifications, Videos) are left out of `collectCoverageFrom`, as
+`android/` and `ios/` are. Only the Kotlin build compiles them; neither the React Native app nor
+Jest loads them, so a floor on them would be a number no test here can move. No CI job checks
+them yet: their checks are the Kotlin emit (`bloom-native emit --target kotlin-compose . --module
+MentionNative`) with the Gradle release build (`:app:assembleRelease`), and the Pixel 8a parity runs
+against React Native, all run with each native host build. Shared modules the app also uses
+(MentionTypes, MentionCore and the rest) stay measured.
 
 When the gate asks for it:
 
@@ -30,10 +39,33 @@ so two changes that each add a file do not conflict in the merge queue.
 measurement. A pull request does not need it: when the baseline has gone stale,
 the daily `coverage-reanchor` workflow re-anchors `main` and merges that through
 the queue, so pull requests never conflict over it. A change that only deletes
-code or only adds tests needs neither. Commit the
-baseline in the same change. Whatever is written is checked against the base
+code or only adds tests needs neither. Commit what it
+writes in the same change. Whatever is written is checked against the base
 revision's baseline, and a looser one fails — that is the check the ratchet
 rests on.
+
+## The baseline's layout
+
+`coverage-baseline/total.json` holds the format (`schemaVersion`) and the
+totals; only `--refresh` writes it. `coverage-baseline/files/<source path>.json`
+holds what the baseline records about one source file: its `size` (item totals
+at the last refresh, for the growth rule below) and, for a classified file, its
+`pin`. Plain `coverage:record` writes only the entry of a file it pins or
+unpins.
+
+It is one file per source file because git conflicts on adjacent lines as well
+as on the same line. When it was a single `coverage-baseline.json`, sorted by
+path, two changes that each touched a neighbouring entry conflicted. On
+2026-12-03, three pull requests were ejected from the merge queue in one hour
+that way: each had deleted the `sizes` line of a different `.tsx` file it
+replaced. Now two changes conflict over the baseline only when they record the
+same source file.
+
+Never hand-edit or prune it. The entry of a deleted source file is harmless: the
+check never reads the size of a file that is gone, `coverage:record` drops its
+pin, and the daily re-anchor drops the rest. Deleting the entry of a file that
+still exists removes its pin, and that is refused (`classified nowhere`,
+`unpinned here while the file still exists`).
 
 ## Published Bloom source in Jest
 
@@ -207,7 +239,7 @@ pin becomes the minimum covered count it required at the current size, so the
 converting change could not record a looser gate than the one it replaced.
 
 **7. The pre-existing jest thresholds stay.** `lib/viewerQueryKeys.ts` at 100%
-and `components/providers/AccountSwitchReset.tsx` remain enforced by
+and `components/providers/AccountSwitchReset.bloom` remain enforced by
 `package.json`'s own `coverageThreshold`; the policy asserts those numbers
 rather than re-implementing them, so lowering one is a failure here as well as a
 lie there.
@@ -254,6 +286,7 @@ move the reassuring way.
 | `Overall <metric>: N uncovered, K fewer than …`    | Good news, and a warning only: `coverage-reanchor.yml` re-anchors `main` daily.                                                  |
 | `looser than <base>'s`                             | The committed baseline allows more than the base revision's. If that is deliberate, add an `allowedBaselineRelaxations` entry.   |
 | `this script reads schema 2`                       | The baseline predates counts. `test:coverage`, then `coverage:record`.                                                           |
+| `the old single-file baseline`                     | A rebase kept the replaced file: `git rm packages/frontend/coverage-baseline.json`, then `coverage:record` if a pin is due.      |
 | `missing from the coverage report`                 | A file failed to parse. Search the run's output for `Failed to collect coverage from`.                                           |
 
 ## What this policy does NOT do

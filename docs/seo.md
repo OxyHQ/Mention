@@ -19,7 +19,7 @@ When navigating client-side to a post without that server proof, use generic
 data. A direct request for an eligible public URL still receives indexable head
 metadata. Do not infer eligibility from `metadata.isSensitive` alone.
 
-## The first frame (public post pages)
+## The first frame (public pages)
 
 A public, ungated post page carries its content in the initial HTML: the
 author (linked), the words (with real links; someone else's link is
@@ -38,6 +38,28 @@ JavaScript keeps the layer. Measured on a local production export through the
 real renderer (Lighthouse mobile, applied Slow 4G and 4x CPU): an image post's
 LCP 2.0–2.15 s and CLS 0.005, against FCP ~10.6 s and LCP ~14.5 s without it.
 
+Home, `/explore`, `/hashtag/<tag>`, `/c/<handle>` and every public profile root
+carry theirs too, and a post page lists up to 20 replies under the post:
+
+- home: the `<h1>`, what Mention is, a link to `/explore`, the 12 hashtags the
+  most accounts used in the last week (from the last sitemap build, never a
+  request-time read); the shell's `<noscript>` says the same. No app download:
+  the mobile apps are in no store yet;
+- explore: `<h1>Explore Mention</h1>`, the newest 20 indexed posts (replies left
+  out) and 20 hashtags in use, in the shell's `<noscript>` too;
+- hashtag: the tag, the latest 20 indexable posts and the hashtags they share;
+- channel and profile: name, bio, avatar (`alt` = the name), the latest 20
+  posts, and for a remote account the link to its page on its own server;
+- every listed post links `/p/<id>`.
+
+A list holds only posts whose own page is indexed (`indexablePost`), is cached
+like the card, and a cold one takes a token from the post pages' render budget;
+refused or failing, the page goes out without it
+(`prerenderPostLists.ts`). A landing layer (`data-mention-prerender="landing"`:
+home, explore and hashtag, whose app screens draw no `<h1>`) leaves as soon as the route
+is ready. A local profile whose design the server cannot reproduce, and a
+remote one, get the plain layer in the document's theme.
+
 Only a page the web shell already renders for anyone gets a frame: public,
 published, a visible author, no content warning, not a boost (whose frame would
 put the original's words under the booster's name). The frame is built from the
@@ -50,8 +72,8 @@ palette file (`profile-palettes.json` in the web export, written by the theme pr
 script), with the design's banner cropped like the app's cover, the avatar,
 name, handle, bio, both rows of counts, the link chips, the join date and the tab
 strip. A profile whose colour is a free seed (`#rrggbb`, computed at run time by
-Bloom's colour engine), or whose palette the release does not serve, gets no
-frame rather than the wrong colour; so does a federated profile. The cover is
+Bloom's colour engine), or whose palette the release does not serve, gets the
+plain layer rather than the wrong colour; so does a federated profile. The cover is
 the 640 px rendition at its CDN location (the `?variant=` 302 resolved once and
 held with the card cache), and the app's boot downloads go after it
 (`fetchpriority="low"`); the handover waits for the app's own images on screen,
@@ -84,10 +106,14 @@ labelled "Image".
 ## Profile structured data
 
 A public profile's JSON-LD is a `ProfilePage` whose `mainEntity` is a `Person`
-or an `Organization`, from the AS2 type `@oxy.so/federation` announces for the
-account's kind (`schemaOrgProfileType`): `Person` for a personal account,
-`Organization` for every other kind — schema.org has no type for a bot or an
-online community, and Google reads a profile's entity only as one of the two. A
+or an `Organization` (`schemaOrgProfileType` in `@mention/shared-types/seo`,
+read by the server and the app). `Organization` is a brand: a `project` Oxy
+verified, one of Oxy's brand handles (`BRAND_HANDLES`), or a local
+`organization` account; any other unverified `project` is somebody's own account,
+a `Person`. Local channels, bots and communities are `Organization` too —
+schema.org has no type for them, and Google reads a profile's entity only as one
+of the two. An account from another server is a `Person` whatever kind Oxy holds:
+a bridge declares everyone it mirrors a bot. A
 post's author uses the same mapping. The entity carries name, `@handle`, bio,
 avatar, its URL, `sameAs` for its public links, followers as
 `interactionStatistic` and posts written and accounts followed as
@@ -108,17 +134,20 @@ A profile without a bio still gets a generated description; the JSON-LD
 A post page's title is the author then the opening of the post, cut at a word
 (`Nate on Mention: "Mention federates with…"`); a post with no words falls back
 to the author and gets a generated description. Its JSON-LD is a
-`SocialMediaPosting` read by `text` (not `articleBody`), with its dates,
-language, images, videos as `VideoObject` (poster as thumbnail; described by
+`SocialMediaPosting` read by `text` (not `articleBody`), with its `headline`
+(the first 110 characters), its dates, language, images (a video's poster
+among them), videos as `VideoObject` (poster as thumbnail; described by
 its alt text, else the post, else who posted it), the author as a `Person` (a
 channel's as an `Organization`) linked to their canonical profile, likes and
-boosts as `interactionStatistic` and replies as `commentCount`. A count the
-author hid is `null` and omitted. An indexed post also lists its newest
+boosts as `interactionStatistic` and replies as `commentCount` (the row's
+count, read on every request). A count the
+author hid is `null` and omitted. An indexed post also lists its newest 20
 public replies as `comment`s — read fresh on every request, never from the card
 cache, and only those without a content warning by authors who are public and
 indexable. An author who fails to resolve for one request makes it a 503, not
 an hour-cached "Unknown user" card with no profile to link. `og:image` is always an image — a video's poster, never its
-file — and an avatar fallback is a `summary` card.
+file. Every card is `summary_large_image`; a page with no image of its own
+(a gated post included) shares the brand image.
 
 The post page's `<h1>` is the focused post's author (with their profile link
 inside it); the screen's "Post" label is an `<h2>`.
@@ -128,8 +157,8 @@ not in the sitemap; the original is the URL to index.
 
 ## Site identity and hashtags
 
-The homepage carries `Organization` (name, logo) and `WebSite` (name,
-`alternateName`) JSON-LD — what Google reads for the site name and logo beside
+The homepage carries `Organization` (name, logo), `WebSite` (name,
+`alternateName`) and a free `WebApplication` JSON-LD — what Google reads for the site name and logo beside
 every result. It is defined once, `siteStructuredData` in
 `@mention/shared-types/seo`, because the server's homepage and the app's head
 both emit it. A deployment's `branding.logoUrl` replaces the default logo.
@@ -196,28 +225,31 @@ and that a profile renders one `<h1>` and anchors to its posts
 
 ## Eligibility
 
-- A federated profile (`/@user@server`: an account on the fediverse, Bluesky
-  or a bridged network) is indexed like a local one, `index,follow` with a
-  self-canonical on the web origin, unless its origin keeps it out of search
-  engines (below) or Mention holds no actor row for it (nothing then says the
-  origin allows it). Only the profile root: its sub-tabs stay `noindex`. Every
-  search engine gets the same page and the same `robots.txt` group.
-- A federated post is a copy of a page on another server. It is served to
-  everyone, but `noindex,follow` and out of the sitemaps, and its
-  `rel=canonical` names its page on the origin (`federation.url`, the note's
-  HTML `url`) when the origin gave one; its `og:url` stays on Mention, so a
-  shared link still opens here. The boundary is the one nodeinfo counts by: a
-  post is another server's when it carries a `federation_activity_id` or a
-  `federation_actor_uri` (a local post's own content warning also lives on the
-  federation columns). Measured 2026-11-28: 3,077 local posts against 10.66M
-  external ones.
-- Do not `Disallow` federated URLs in `robots.txt`: profiles are indexed, and
-  a crawler that cannot fetch a federated post cannot see its `noindex`. The
-  exception is the SEO tools that index nothing for anyone (`SEO_TOOL_AGENTS` in
-  `webShell.routes.ts`, AhrefsBot today): their group disallows `/@*@*` on the
-  web hosts and everything on the API hosts. Each federated profile they render
-  made Mention read that account from its server (2026-11-30: ~350 profile
-  syncs per 20 minutes from one crawler).
+A public page of a remote account (the fediverse, Bluesky or a bridged
+network) is treated like a local one: `index,follow`, a self-canonical on the
+web origin (never the origin server's page), and listed in the sitemaps. The
+server HTML links the original visibly. It is `noindex` and not listed only
+when:
+
+- the post is sensitive or adult ([below](#sensitive-and-adult-content)), is
+  [thin](#thin-remote-pages), is a boost, or is not public and published;
+- one of the account's actor rows keeps it out of search engines
+  (`federatedSearchOptOutSql`): not `discoverable`, `indexable: false`, hidden
+  from signed-out readers (Bluesky's `!no-unauthenticated`, which also makes
+  the page unavailable signed out), or an ActivityPub actor Mention has not read
+  since it records `indexable` (`INDEXABLE_RECORDED_SINCE`, until its next
+  refresh);
+- Mention holds no actor row for it;
+- a profile sub-tab (`/@user@server/media`): only the profile root is indexed.
+
+**The default for an unknown `indexable`**: an actor that was read, states no
+`indexable` and is `discoverable` is indexable. An actor never read since the
+column exists is not. `discoverable` is false only when the actor said so.
+This is wider than Mastodon's own rule (absence means "not searchable") by the
+owner's decision of 2026-12-04.
+
+ActivityPub's "unlisted" (public in `cc`) is stored as `public`, so it cannot be
+told apart here.
 
 - Profiles must resolve through Oxy's public profile endpoint and have public
   Mention profile visibility.
@@ -234,21 +266,71 @@ and that a profile renders one `<h1>` and anchors to its posts
   author's post is `noindex` too: its words are theirs.
 - A federated account has no Mention settings; its choices at its origin feed
   the same policy (`mentionProfileSeoPolicy` and `originAllowsIndexing` for the
-  page, `publicSeoPost` for the post sitemaps), read from its
-  `federated_actors` rows (`federatedSearchOptOutSql`; any one row opting out
-  is enough). It is `noindex` when it is not `discoverable`, when it is an
-  ActivityPub actor that did not opt in with `indexable: true` (Mastodon's
-  rule: `false` and absent alike), or when it hides from signed-out readers (Bluesky's
-  `!no-unauthenticated` self-label). That last one also makes the page
-  unavailable signed out and withholds its posts from every signed-out
-  hydration, through the private-profile gate. A federated profile is never in
-  the sitemap, whatever its origin allows (see Discovery and operations).
+  page, `indexablePost` and `readRemoteProfilePage` for the sitemaps), read from
+  its `federated_actors` rows. Any one row opting out is enough.
 - Posts must be published, public, safe for discovery, and authored by a public
   profile.
-- Sensitive posts may still produce privacy-safe link previews, but are marked
-  `noindex,nofollow` and never expose their body or image in the initial HTML.
+- Sensitive and adult posts may still produce privacy-safe link previews, but are
+  marked `noindex,nofollow` and never expose their body or image in the initial
+  HTML.
 - Missing public entities return `404`; dependency outages return `503` with
   `Retry-After`, preventing soft-404 indexing.
+
+## Sensitive and adult content
+
+One module answers what content keeps a page out of search engines,
+`packages/backend/src/services/webshell/indexability.ts`, read by the page head,
+the first frame and every sitemap builder. The words it matches are in
+`services/moderation/contentClassification/adultLexicon.ts` (NSFW, 18+, porn,
+OnlyFans, explicit terms; whole words in text, whole tags or unambiguous parts in
+hashtags). It is wider than the feeds' hashtag blocklist and changes no feed.
+
+In a hashtag or handle, letters that also occur across ordinary words ("porn",
+"bdsm", "nsfw", "erotic") count only where a word begins or ends beside what
+adult content puts there: `#unixporn`, `#BDSMovement` and `#becaspornuestrofuturo`
+are not adult. In text, a refused term ("no NSFW", "anti-porn") is not one. Check
+a change to the lexicon against the live sitemaps' hashtags and handles, not only
+invented words.
+
+| Page                       | Out when                                                                                                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Post                       | any sensitivity flag, a content warning, its text, titles, alt text or hashtags match, or its author is an adult account |
+| Hashtag                    | the tag matches, or at least 30% of its newest 20 posts are adult posts                                                  |
+| Profile (an adult account) | its name, bio, links or handle match, or at least 30% (and at least 3) of its newest 20 posts are adult posts            |
+
+Such a page is `noindex,nofollow`, carries no JSON-LD, no first frame and none of
+the account's words or pictures, and is not in a sitemap. A reply or a listed
+post that is adult is left off every other page.
+
+An adult account's posts are adult posts: served like one, and not in a post
+sitemap. The sitemap build decides each account once and filters by that set
+(remote posts are held until the walk has sampled their author). A post page
+reads `storedAccount` (`recentPostSample.ts`, held ten minutes) and the Oxy
+profile it already asks for, so a newly adult account leaves within that time. A
+hashtag's own share counts what each post says, not who wrote it, while its page
+and `/explore` never list an adult account's posts.
+
+Mention stores no account-level "sensitive" mark for a remote actor, and no
+display name (Oxy holds it): an account is judged by its handle, preferred
+username, bio and profile fields, and by what it posts. A page reads the display
+name too; a sitemap cannot, so an account that is adult by its name alone is
+`noindex` on its pages and may still be listed.
+
+A change to these rules bumps `SITEMAP_POLICY` (`seoSitemap.ts`), which makes the
+next scheduled run rebuild every sitemap, remote ones included.
+
+## Thin remote pages
+
+Another server's page is `noindex,follow` and not listed when it says too little
+(`indexability.ts`); Mention's own pages never are.
+
+- **Post:** nobody replied, and neither its words (the longest rendition and its
+  title) nor its media's alt text reach 40 words. Links do not count; two
+  characters of a script written without spaces count as a word.
+- **Profile:** no bio and fewer than three stored posts.
+
+A hashtag's or an account's list still shows short posts, and a hashtag still
+counts them; `/explore` links only indexed pages.
 
 ## App routes, soft 404s and crawl budget
 
@@ -266,41 +348,53 @@ be added there, or its page answers 404.
 reposts, quotes, boosts and corrections, a profile's followers, following and
 suggestion lists, and the signed-in tools. It names no search engine: Google,
 Bing (and so DuckDuckGo, Yahoo and Ecosia), Yandex, Naver, Seznam, Qwant, Brave
-and Applebot all read the `*` group; only AI-training agents have their own.
-Cloudflare's managed robots.txt, prepended at the edge, is a zone setting and
-blocks some crawlers of its own (Baiduspider, PetalBot). A page request with
-click-tracking parameters (`utm_*`, `fbclid`, `gclid`, …) is sent with one
-`301` to the same URL without them, other parameters kept.
+and Applebot all read the `*` group. On the API hosts the SEO tools (AhrefsBot)
+are blocked entirely. A page request with click-tracking parameters (`utm_*`,
+`fbclid`, `gclid`, …) is sent with one `301` to the same URL without them,
+other parameters kept.
 
 ## Discovery and operations
 
-`/robots.txt` advertises `/sitemap.xml`. The sitemap index links to bounded
-profile and post sitemaps under `/sitemaps/`, each with its `<lastmod>` (the
-newest of its URLs). They list Mention's own posts, the local profiles and
-channels that wrote them, in one
-bucket (`SITEMAP_BUCKET_COUNT = 1`): rows
-are in id order and post ids are UUIDv7, so a new post lands on the last page
-and earlier pages stay as they were. A page holds at most 40,000 URLs, below
-the protocol's 50,000. A post's `lastmod` is when its page changed — its
-creation, or its last edit — never `updated_at`, which every like moves. A
-post's images are listed with Google's image extension (`image:image`). Local
-profile entries are derived from authors of eligible local posts, then resolved
-in bounded batches through Oxy's public bulk-profile gate, which excludes
-archived and restricted accounts.
+`robots.txt` is self-contained: the `*` group states the content signal
+(`search=yes,ai-train=no,use=reference`) and the unbounded paths, and the
+AI-training crawlers, Baiduspider, PetalBot and Awario's bots
+(`BLOCKED_CRAWLERS`) are blocked. Agents that fetch a page
+because a person asked (ChatGPT-User, Claude-User, Perplexity-User and the
+like) and AI search crawlers (OAI-SearchBot, PerplexityBot, Claude-SearchBot)
+have no group, so they read `*`. Cloudflare's managed `robots.txt` is off: on,
+it prepends a second `User-agent: *` group. `/llms.txt` describes the site
+(`services/webshell/llmsTxt.ts`), and any other `*.txt` or `*.xml` path that
+names no file is a plain `404`.
 
-Remote (federated) profiles are not listed (owner, 2026-12-01), the same
-boundary #2114 drew for federated posts. Listed, they were 292,511 of the
-sitemap's 292,538 profile URLs; in ~31 hours of load-balancer logs Googlebot
-read a profile shard once and bingbot seven times, while one crawler took
-12,479 of their URLs from the shards and fetched them in 2.5 minutes. Their
-pages stay indexable (`index,follow` with a self-canonical unless the origin
-opts out, `originAllowsIndexing`), and search engines find them through links.
+`/robots.txt` advertises `/sitemap.xml`, an index of:
 
-Sitemaps are built in ONE pass, off the request path and off every serving task,
+- `sitemaps/static.xml`: `/` and `/explore`;
+- `profiles-*`: accounts with at least one eligible post, Mention's own
+  (`profiles-00-*`) and remote ones (`profiles-01-*`);
+- `communities-*`: channels, `/c/<handle>`;
+- `posts-*`: indexable posts, Mention's own (`posts-00-*`, with their images,
+  `image:image`) and remote ones (`posts-01-*`);
+- `hashtags-*`: `/hashtag/<tag>` carried by at least five posts of listable
+  accounts that are not adult.
+
+A page holds at most 40,000 URLs, below the protocol's 50,000. Rows are in id
+order and post ids are UUIDv7, so new posts land on later pages. A post's
+`lastmod` is when its page changed — its creation, or its last edit — never
+`updated_at`, which every like moves; remote pages and hashtags state a date
+only. Local profile entries are derived from authors of eligible local posts,
+then resolved in bounded batches through Oxy's public bulk-profile gate, which
+excludes archived and restricted accounts. Remote profiles are read from
+`federated_actors` without an Oxy call.
+
+Mention's own pages are rebuilt every six hours. Remote pages and hashtags need
+a walk of every post (millions of URLs, measured 2026-12-04: ~15M rows) and are
+rebuilt once a day, in short keyset statements with no transaction held between
+them.
+
+Sitemaps are built off the request path and off every serving task,
 by a scheduled one-shot ECS task (`packages/backend/src/scripts/buildSitemaps.ts`, launched hourly
 from the live task definition by oxy-infra `app-mention-sitemaps.tf`) whenever
-the cached catalog is six hours old: one grouped
-read of local posts for the local profiles, one bucket-ordered, streamed read for every post shard, then the catalog. Requests only read that cache. A shard the catalog does
+the cached catalog is due. Requests only read that cache. A shard the catalog does
 not list (an earlier build's bucket or page, or a numeric name) is `410 Gone`
 with an empty `urlset`: crawlers keep child sitemap URLs after the index
 changes, and a 404 reads as possibly temporary and is retried, while a 410 says
@@ -314,12 +408,12 @@ a crawler walking the index made that ~70% of Mention's database load (#1160).
 Responses carry `Last-Modified` (the build time) and an ETag, so a revalidating
 crawler gets a `304`, and may be cached for an hour (six at the CDN).
 
-The post read's shards are compressed while its cursor streams and written to
-Redis only after its transaction ends, so the read's connection and snapshot are
-never held across Redis I/O.
+The local post read writes to Redis only after its transaction ends, so its
+connection and snapshot are never held across Redis I/O.
 
 IndexNow (`services/webshell/indexNow.ts`) tells Bing, Yandex, Naver, Seznam
-and the other IndexNow engines what changed, through
+and the other IndexNow engines what changed among Mention's own pages (not the
+millions of remote ones), through
 `https://api.indexnow.org/indexnow`. Each sitemap build reads the sitemaps it is
 about to replace, then submits the URLs that are new or whose `<lastmod>` moved,
 in POSTs of at most 10,000 for the web origin's host. The first build with a key
@@ -334,15 +428,16 @@ at `/<key>.txt`; unset, IndexNow is off.
 
 Submit only the root sitemap in Google Search Console and Bing Webmaster Tools
 and monitor Page Indexing, ProfilePage markup, crawl failures, and sitemap URL
-counts; for remote profile pages, filter on the URL regex `/@.+@` (they are
-not in the sitemap counts). Any shard URL not in the index (numeric, 64-bucket,
-or a dropped page) returns XML with `410 Gone`, never the HTML application shell.
+counts. Any shard URL not in the index (numeric, 64-bucket, or a dropped page)
+returns XML with `410 Gone`, never the HTML application shell. Search Console's
+"discovered URLs" for a sitemap index is the sum of what it last read from each
+child, so a child it has not re-read keeps its old count: the 43,707 it showed
+on 2026-12-04 was one 40,000-URL profile page read while remote profiles were
+listed (before #2317) plus the 3,707 posts of the post page.
 
-The production smoke test is `https://mention.earth/@nate`: it must return a
+The production smoke test is `https://mention.org/@nate`: it must return a
 `200`, a self-canonical URL, `index,follow` and valid `ProfilePage` JSON-LD to
-both a normal browser user agent and Googlebot. A federated profile
-(`/@aida_quilcue@x.com`) returns a `200`, a self-canonical URL and
-`ProfilePage` JSON-LD, with `index,follow` when its actor allows search
-engines and `noindex,follow` when it does not (an ActivityPub actor that never
-stated `indexable: true` does not). Visible identity text comes from the
-application after it loads.
+both a normal browser user agent and Googlebot. A federated profile returns a
+`200`, a self-canonical URL and `ProfilePage` JSON-LD, with `index,follow` when
+its actor allows search engines and `noindex,follow` when it does not. Visible
+identity text comes from the application after it loads.

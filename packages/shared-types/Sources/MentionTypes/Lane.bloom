@@ -1,0 +1,46 @@
+// Generated from `src/lane.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// Where the publisher's showcase shows a lane's posts.
+/// 
+/// - `mixed`  — the default: the posts appear on the main tab, like any other post.
+/// - `tab`    — off the main tab; reachable only through the lane's own tab.
+/// - `hidden` — off the showcase entirely, INCLUDING for the owner. The posts are
+/// still distributed to feeds and still reachable by URL: this is curation of a
+/// showcase, not privacy.
+@unknownCase(other) public enum LaneDisplayMode: String, Codable, CaseIterable {
+  case mixed
+  case tab
+  case hidden
+  case other
+}
+
+/// A lane as its owner manages it.
+public struct Lane: Codable, Identifiable {
+    public var id: String
+  /// The publisher's `oxyUserId` — a person or a channel account alike.
+    public var ownerId: String
+    public var name: String
+    public var displayMode: LaneDisplayMode
+    public var createdAt: String
+    public var updatedAt: String
+  /// How many posts currently sit in the lane. Aggregated on read by the
+  /// management endpoint (`GET /lanes/mine`) — never stored, so it cannot drift.
+  /// Absent on every other surface.
+    public var postCount: Int? = none
+}
+
+public struct MutedLane: Codable {
+    public var lane: LaneSummary
+    public var owner: PostUser
+    public var createdAt: String
+}
+
+/// What a lane looks like ON A POST's DTO — the chip in the name row.
+/// 
+/// The owner is deliberately absent: the post already carries its author, and a
+/// lane always belongs to the same publisher as the post it is on.
+public struct LaneSummary: Codable, Identifiable {
+    public var id: String
+    public var name: String
+    public var displayMode: LaneDisplayMode
+}

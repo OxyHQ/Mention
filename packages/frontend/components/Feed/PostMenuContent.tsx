@@ -12,18 +12,21 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from '@oxy.so/bloom/dropdown-menu';
+import { RiInformationLine } from '@oxy.so/bloom/icons/RiInformationLine';
 import { RiTeamLine } from '@oxy.so/bloom/icons/RiTeamLine';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { isMentionCommunity } from '@mention/shared-types/profileUrls';
 import { isRecommendationFeedSource } from '@mention/shared-types/mtn/feedDescriptor';
 import type { HydratedPost } from '@mention/shared-types';
+import { openPostBoostInfo } from '@/components/Post/Boost/PostBoostInfo';
 import { createCommunityNoteSheets } from '@/components/CommunityNotes/useCommunityNoteSheets';
 import { useOperatesAccount } from '@/components/Profile/hooks/useOperatesAccount';
 import { useCommunityNoteHandlerContext } from '@/context/CommunityNoteHandlersContext';
-import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import { useLessLikeThisAvailable } from '@/hooks/useLessLikeThisAvailable';
 import { useRouter } from '@/lib/navigation/router';
 import { buildPostMenuActions, type PostMenuEntry } from './postMenuActions';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { currentPost, usePostInteractions } from './postInteractions';
 
 interface PostMenuContentProps {
@@ -66,6 +69,7 @@ export function PostMenuContent({
   const { viewerState, community } = post;
   const permissions = post.permissions ?? {};
   const isOwner = viewerState?.isOwner ?? false;
+  const plus = useMentionPlusFeatures(isOwner && canUsePrivateApi);
 
   // A moderator of the community hosted here the post is written in gets its
   // moderation actions. Who moderates is the account graph's answer (an active
@@ -83,6 +87,7 @@ export function PostMenuContent({
     {
       viewPost: post,
       isOwner,
+      editWindowMinutes: plus?.editWindowMinutes,
       isPostDetail,
       canViewInsights: permissions.canViewInsights ?? isOwner,
       canStopSharing: permissions.canStopSharing ?? false,
@@ -118,7 +123,20 @@ export function PostMenuContent({
         ]
       : [];
 
+  // First in the menu of a boosted post: who paid for it and why it is shown.
+  const { paidPromotion } = post;
+  const postInfoAction = paidPromotion
+    ? [
+        {
+          icon: <RiInformationLine width={20} height={20} fill={theme.colors.textSecondary} />,
+          label: t('promotion.postInfo'),
+          onPress: () => openPostBoostInfo(paidPromotion),
+        },
+      ]
+    : [];
+
   const groups: PostMenuEntry[][] = [
+    postInfoAction,
     actions.insightsAction,
     actions.saveActionGroup,
     actions.stopSharingAction,

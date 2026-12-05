@@ -201,6 +201,7 @@ describe('what is left of the CrowdSource client wrapper', () => {
    * community notes — a request and its answer, no webhook in the path — go out
    * as soon as there is a client.
    */
+  let unreachable = '';
   beforeEach(async () => {
     vi.resetModules();
     vi.clearAllMocks();
@@ -213,14 +214,13 @@ describe('what is left of the CrowdSource client wrapper', () => {
     // POST to Oxy's challenge. Both services point at a closed loopback port, so
     // that attempt is refused by the kernel instead of crossing the internet,
     // and it stays refused if it outlives the test.
-    const unreachable = await closedLoopbackOrigin();
-    vi.stubEnv('OXY_API_URL', unreachable);
-    vi.stubEnv('CROWDSOURCE_BASE_URL', unreachable);
+    unreachable = await closedLoopbackOrigin();
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
+    vi.doUnmock('../../../config');
   });
 
   async function load() {
@@ -228,6 +228,17 @@ describe('what is left of the CrowdSource client wrapper', () => {
     // a second load inside one test must get a fresh module graph or it reads
     // the first load's environment.
     vi.resetModules();
+    vi.doMock('../../../config', async (importOriginal) => {
+      const actual = await importOriginal<typeof import('../../../config')>();
+      return {
+        ...actual,
+        config: {
+          ...actual.config,
+          oxyApiUrl: unreachable,
+          crowdSource: { ...actual.config.crowdSource, baseUrl: unreachable },
+        },
+      };
+    });
     vi.doUnmock('../../../services/moderation/crowdSourceClient');
     const module = await import('../../../services/moderation/crowdSourceClient');
     module.resetCrowdSourceClient();

@@ -4,10 +4,11 @@ import { api } from '@/utils/api';
 import type { Trend } from '@/interfaces/Trend';
 
 /**
- * Slow safety-net poll. Realtime freshness is driven by the `trends:updated`
- * socket signal; this interval only covers the case where the socket is down.
+ * Realtime normally delivers new batches. Poll less often while connected
+ * so a broadcast missed by a still-open socket is eventually recovered too.
  */
 const POLL_INTERVAL_MS = 300_000; // 5 minutes
+const CONNECTED_POLL_EVERY = 3; // 15 minutes
 
 interface TrendApiItem {
   // The wire carries a per-batch `_id`; it is deliberately not read. See
@@ -66,6 +67,7 @@ interface TrendsStore {
   summary: string;
   isLoading: boolean;
   hasFetched: boolean;
+  hasPollingDemand: boolean;
   error: string | null;
   hiddenTrendIds: string[];
   /**
@@ -79,6 +81,7 @@ interface TrendsStore {
   /** Set by the identity boundary; refetches when the set actually changes. */
   setReaderLanguages: (languages: readonly string[]) => void;
   fetchTrends: (opts?: { silent?: boolean }) => Promise<void>;
+  setRealtimeConnected: (connected: boolean) => void;
   refreshAfterUpdate: () => void;
   resyncAfterReconnect: () => void;
   startPolling: () => number;
@@ -121,12 +124,14 @@ function momentumToDirection(momentum: number): 'up' | 'down' | 'flat' {
 }
 
 let pollHandle: ReturnType<typeof setInterval> | null = null;
+let realtimeConnected = false;
 let viewerEpoch = 0;
 // Overlapping reads for one viewer/language can finish out of order. Preserve
 // the newest successful request without discarding an older success merely
 // because a later request started and then failed.
 let nextRequestId = 0;
 let lastSuccessfulRequestId = 0;
+let lastFailedRequestId = 0;
 let lastVisibleErrorRequestId = 0;
 let visibleRequestId: number | null = null;
 const LEGACY_STORAGE_KEY = 'trends-hidden';
@@ -136,21 +141,13 @@ const pollSubscriptions = new Set<number>();
 const inFlightRequests = new Set<symbol>();
 let nextPollSubscriptionId = 1;
 
-function hasRequestedTrends(state: Pick<TrendsStore, 'hasFetched' | 'error'>): boolean {
-  return (
-    state.hasFetched ||
-    state.error !== null ||
-    inFlightRequests.size > 0 ||
-    pollSubscriptions.size > 0
-  );
-}
-
 export const useTrendsStore = create<TrendsStore>()((set, get) => ({
   trends: [],
   readerLanguages: [],
   summary: '',
   isLoading: false,
   hasFetched: false,
+  hasPollingDemand: false,
   error: null,
   hiddenTrendIds: [],
 
@@ -161,10 +158,10 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
     // for its shared cache key, the one authority for that rule.
     const next = [...new Set(languages.map((tag) => tag.trim()).filter(Boolean))];
     if (next.join(',') === get().readerLanguages.join(',')) return;
-    const needsRefresh = hasRequestedTrends(get());
+    const needsRefresh = pollSubscriptions.size > 0 || inFlightRequests.size > 0;
     set({ readerLanguages: next });
-    // A list already requested was ordered for the previous reader. Do not
-    // fetch one just because the app's language became available at startup.
+    // A visible list or an in-flight read was ordered for the previous reader.
+    // Otherwise the next subscription reads the new language on demand.
     if (needsRefresh) void get().fetchTrends({ silent: !get().isLoading });
   },
 
@@ -302,6 +299,7 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
         requestId < lastVisibleErrorRequestId
       )
         return;
+      lastFailedRequestId = Math.max(lastFailedRequestId, requestId);
       const message = error instanceof Error ? error.message : 'Failed to fetch trends';
       if (!silent && settleVisible()) {
         lastVisibleErrorRequestId = requestId;
@@ -313,8 +311,12 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
     }
   },
 
+  setRealtimeConnected: (connected) => {
+    realtimeConnected = connected;
+  },
+
   refreshAfterUpdate: () => {
-    if (hasRequestedTrends(get())) void get().fetchTrends({ silent: true });
+    if (pollSubscriptions.size > 0) void get().fetchTrends({ silent: true });
   },
 
   /**
@@ -327,35 +329,43 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
    * rather than a line with six missing samples. There is no delta or append
    * path in this feature at all — the absence of one is the guarantee.
    *
-   * A client that has never fetched has no stale series to repair, and most
-   * clients never render a trend at all, so `hasFetched` keeps the reconnect
-   * storm off the API for everyone but the surfaces that actually show one.
+   * Without any observers, the next subscription reads the current batch.
    */
   resyncAfterReconnect: () => {
-    if (!get().hasFetched) return;
-    void get().fetchTrends({ silent: true });
+    if (pollSubscriptions.size > 0) void get().fetchTrends({ silent: true });
   },
 
   startPolling: () => {
     const subscriptionId = nextPollSubscriptionId;
     nextPollSubscriptionId += 1;
     pollSubscriptions.add(subscriptionId);
-    if (pollHandle) return subscriptionId;
-    void get().fetchTrends();
+    if (pollHandle !== null) return subscriptionId;
+    let ticks = 0;
     pollHandle = setInterval(() => {
-      void get().fetchTrends({ silent: true });
+      ticks += 1;
+      if (
+        !realtimeConnected ||
+        !get().hasFetched ||
+        lastFailedRequestId > lastSuccessfulRequestId ||
+        ticks % CONNECTED_POLL_EVERY === 0
+      ) {
+        void get().fetchTrends({ silent: true });
+      }
     }, POLL_INTERVAL_MS);
     // Non-Node runtimes (RN/web) return a numeric handle with no unref — the
     // optional chain no-ops there; on Node it keeps the loop from staying alive.
     pollHandle.unref?.();
+    set({ hasPollingDemand: true });
+    void get().fetchTrends({ silent: get().hasFetched });
     return subscriptionId;
   },
 
   stopPolling: (subscriptionId) => {
     pollSubscriptions.delete(subscriptionId);
-    if (pollSubscriptions.size > 0 || !pollHandle) return;
+    if (pollSubscriptions.size > 0 || pollHandle === null) return;
     clearInterval(pollHandle);
     pollHandle = null;
+    set({ hasPollingDemand: false });
   },
 
   hideTrend: (id: string) => {
@@ -370,7 +380,7 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
     visibleRequestId = null;
     pollSubscriptions.clear();
     inFlightRequests.clear();
-    if (pollHandle) {
+    if (pollHandle !== null) {
       clearInterval(pollHandle);
       pollHandle = null;
     }
@@ -379,6 +389,7 @@ export const useTrendsStore = create<TrendsStore>()((set, get) => ({
       summary: '',
       isLoading: false,
       hasFetched: false,
+      hasPollingDemand: false,
       error: null,
       hiddenTrendIds: [],
     });

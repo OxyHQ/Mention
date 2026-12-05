@@ -14,17 +14,17 @@
  *
  * GENTLE BY CONSTRUCTION. Clarity has one crawl queue that new posts share, and
  * a bulk enqueue once held its `active_crawls` lock for twenty minutes and
- * stalled every Mention preview. So the run is small and slow: `BATCH_POSTS`
- * posts (at most ~4 links each) per call, `PAUSE_MS` between calls, and at most
- * `MAX_POSTS` posts per run. Re-run to continue: pass `BEFORE` (the
+ * stalled every Mention preview. So the run is small and slow: `--batch-posts`
+ * posts (at most ~4 links each) per call, `--pause-ms` between calls, and at most
+ * `--max-posts` posts per run. Re-run to continue: pass `--before` (the
  * `createdAt` the previous run printed as `resumeBefore`).
  *
- * SAFETY: `DRY_RUN` defaults to true and only counts; a live run needs
- * `CONFIRM_ADMIN_MUTATION=backfillClarityLinks`.
+ * SAFETY: `--dry-run` defaults to true and only counts; a live run needs
+ * `--confirm=backfillClarityLinks`.
  *
  *   bun packages/backend/dist/src/scripts/backfillClarityLinks.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=backfillClarityLinks \
- *     bun packages/backend/dist/src/scripts/backfillClarityLinks.js
+ *   bun packages/backend/dist/src/scripts/backfillClarityLinks.js --dry-run=false \
+ *     --confirm=backfillClarityLinks
  */
 
 import { and, desc, eq, gte, lt } from 'drizzle-orm';
@@ -36,13 +36,14 @@ import { chronoKeyset } from '../utils/chronoCursor';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { sleep } from '../utils/sleep';
 
 const SCRIPT_NAME = 'backfillClarityLinks';
 
 export interface ClarityLinksBackfillResult {
   scanned: number;
-  /** `createdAt` of the oldest post reached, to resume from with `BEFORE`. */
+  /** `createdAt` of the oldest post reached, to resume from with `--before`. */
   resumeBefore: string | null;
 }
 
@@ -101,23 +102,31 @@ export async function backfillClarityLinks(
   return result;
 }
 
-function envNumber(name: string): number | undefined {
-  const value = Number.parseInt(process.env[name] ?? '', 10);
+function positiveNumber(raw: string | undefined): number | undefined {
+  const value = Number.parseInt(raw ?? '', 10);
   return Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+  const args = parseScriptArgs([
+    'dry-run',
+    'before',
+    'days',
+    'batch-posts',
+    'pause-ms',
+    'max-posts',
+  ]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
-  const before = process.env.BEFORE ? new Date(process.env.BEFORE) : undefined;
+  const before = args.before ? new Date(args.before) : undefined;
   logger.info(`[${SCRIPT_NAME}] starting`, { dryRun });
   await backfillClarityLinks({
     dryRun,
-    days: envNumber('DAYS'),
-    batchPosts: envNumber('BATCH_POSTS'),
-    pauseMs: envNumber('PAUSE_MS'),
-    maxPosts: envNumber('MAX_POSTS'),
+    days: positiveNumber(args.days),
+    batchPosts: positiveNumber(args['batch-posts']),
+    pauseMs: positiveNumber(args['pause-ms']),
+    maxPosts: positiveNumber(args['max-posts']),
     before: before && !Number.isNaN(before.getTime()) ? before : undefined,
   });
 }

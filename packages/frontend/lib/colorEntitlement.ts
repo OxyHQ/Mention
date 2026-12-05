@@ -16,14 +16,12 @@ import {
  * the answer across two call sites is the same shape as the bug that let the
  * picker give the gated presets away in the first place.
  *
- * Bloom declares WHAT is gated (`FREE_`/`HANDLE_`/`PREMIUM_COLOR_NAMES`); this
- * decides WHETHER a given viewer clears it, because only the app knows who is
- * signed in and what they pay for.
+ * Bloom declares which colors are free, handle-owned, or premium. Mention
+ * offers free and handle-owned account colors.
  */
 export interface ColorViewer {
   /** The viewer's handle, in any case. Absent for a signed-out viewer. */
   username?: string | null;
-  mentionMono: boolean;
 }
 
 /**
@@ -47,29 +45,16 @@ export const APP_DEFAULT_COLOR_PRESET: AppColorName = 'blue';
 export function entitledColorNames(viewer: ColorViewer): readonly AppColorName[] {
   const handle = viewer.username?.trim().toLowerCase();
   const supported = new Set<string>(USER_PROFILE_COLOR_PRESETS);
-  return [
-    ...FREE_COLOR_NAMES,
-    ...HANDLE_COLOR_NAMES.filter((name) => name === handle),
-    ...(viewer.mentionMono ? PREMIUM_COLOR_NAMES.filter((name) => name === 'mono') : []),
-  ].filter((name) => supported.has(name));
+  return [...FREE_COLOR_NAMES, ...HANDLE_COLOR_NAMES.filter((name) => name === handle)].filter(
+    (name) => supported.has(name),
+  );
 }
 
 export function isColorEntitled(name: AppColorName, viewer: ColorViewer): boolean {
   return entitledColorNames(viewer).includes(name);
 }
 
-/** Oxy resolves individual and configured product sources; generic premium is not authority. */
-export function colorViewerForUser(
-  user:
-    | {
-        username?: string | null;
-        personalization?: { mentionMono?: { allowed: boolean; expiresAt: string | null } };
-      }
-    | null
-    | undefined,
-  now = Date.now(),
-): ColorViewer {
-  const grant = user?.personalization?.mentionMono;
-  const expires = grant?.expiresAt === null ? Infinity : Date.parse(grant?.expiresAt ?? '');
-  return { username: user?.username, mentionMono: grant?.allowed === true && expires > now };
+/** Deck can use any non-premium panel preset independently of the account theme. */
+export function canUseDeckColor(name: AppColorName): boolean {
+  return !PREMIUM_COLOR_NAMES.includes(name);
 }

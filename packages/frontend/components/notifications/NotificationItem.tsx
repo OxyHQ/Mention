@@ -24,7 +24,6 @@ import type { PostUser } from '@mention/shared-types';
 import UserName from '../UserName';
 import { LinkifiedText } from '../common/LinkifiedText';
 import { ProfileHoverCard } from '../ProfileHoverCard';
-import { AccountBadge } from '@/components/AccountBadge';
 import { CollabAcceptSheet } from '@/components/Compose/CollabAcceptSheet.bloom';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
@@ -40,7 +39,7 @@ import { POST_ITEM_SPACING } from '@/styles/shared';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { presentCancelableSheet } from '@/utils/sheet';
 import { showCancelableActionMenu } from '@/components/common/ActionMenu.bloom';
-import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
+import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent.bloom';
 import type { OwnNotificationSurface } from '@/hooks/useOwnedNotificationSurfaces';
 import { feedService } from '@/services/feedService';
 import { usePostsStore } from '@/stores/postsStore';
@@ -705,10 +704,11 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
     if (!intent) return;
     void ownNotificationSurface(intent, (signal, onClosed) =>
       presentCancelableSheet(
-        (surface) => (
-          <OwnedSurfaceContent signal={signal}>
-            {toElement(
-              CollabAcceptSheet({
+        (surface) =>
+          toElement(
+            OwnedSurfaceContent({
+              signal,
+              children: CollabAcceptSheet({
                 inviter,
                 onAccept: async () => {
                   if (signal.aborted) return;
@@ -722,9 +722,8 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
                 },
                 onClose: () => surface.dismiss(),
               }),
-            )}
-          </OwnedSurfaceContent>
-        ),
+            }),
+          ),
         { signal, onClosed },
       ),
     );
@@ -754,6 +753,11 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
             <UserName
               name={bylineName}
               trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
+              isFederated={isSingleActor && resolvedPrimary.isFederated}
+              kind={isSingleActor ? resolvedPrimary.kind : undefined}
+              accountId={
+                isSingleActor && !resolvedPrimary.isFederated ? resolvedPrimary.id : undefined
+              }
               style={{ container: { flexShrink: 0 } }}
             />
             {showHandleLine ? (
@@ -765,14 +769,6 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
               >
                 {` @${resolvedPrimary.handle}`}
               </Text>
-            ) : null}
-            {isSingleActor ? (
-              <AccountBadge
-                isFederated={resolvedPrimary.isFederated}
-                kind={resolvedPrimary.kind}
-                size={13}
-                containerClassName="self-center ml-1"
-              />
             ) : null}
           </View>
         </ProfileHoverCard>

@@ -4,6 +4,11 @@ import { PostVisibility } from '@mention/shared-types';
 import type { HydratedPost } from '@mention/shared-types';
 
 import { PostMenuContent } from '../PostMenuContent';
+import {
+  FREE_POST_EDIT_MINUTES,
+  PLUS_POST_EDIT_MINUTES,
+  type MentionPlusFeatures,
+} from '@mention/shared-types/post';
 
 /**
  * The rows of a post's ⋯ menu: which are offered to whom. The menu is built
@@ -12,6 +17,12 @@ import { PostMenuContent } from '../PostMenuContent';
  */
 
 const mockPosts = new Map<string, HydratedPost>();
+const mockOpenBoostInfo = jest.fn();
+jest.mock('@/components/Post/Boost/PostBoostInfo', () => ({
+  openPostBoostInfo: (...args: unknown[]) => mockOpenBoostInfo(...args),
+}));
+let mockPlus: MentionPlusFeatures | undefined;
+jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => mockPlus }));
 jest.mock('@/stores/postsStore', () => ({
   usePostsStore: {
     getState: () => ({
@@ -56,7 +67,7 @@ jest.mock('@/services/communityService', () => ({ communityService: {} }));
 jest.mock('@/stores/laneInvalidation', () => ({ noteLaneListsChanged: jest.fn() }));
 jest.mock('@/utils/alerts', () => ({ confirmDialog: jest.fn() }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
-jest.mock('@/hooks/useCommunitiesPreview', () => ({ useCommunitiesPreview: () => true }));
+jest.mock('@/hooks/useCommunitiesPreview.bloom', () => ({ useCommunitiesPreview: () => true }));
 let mockOffersLess = false;
 const mockUseLessLikeThis = jest.fn((wanted: boolean) => wanted && mockOffersLess);
 jest.mock('@/hooks/useLessLikeThisAvailable', () => ({
@@ -124,6 +135,7 @@ beforeAll(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockPosts.clear();
+  mockPlus = undefined;
   mockOperates = false;
   mockOffersLess = false;
   mockNoteSheets.canWrite = false;
@@ -131,6 +143,40 @@ beforeEach(() => {
 });
 
 describe('PostMenuContent', () => {
+  it.each([false, true])(
+    'offers Post info on a boosted post, signed in or not (signed in: %s)',
+    (signedIn) => {
+      if (!signedIn) mockAuth = { user: null, canUsePrivateApi: false };
+      expect(labels(post('plain'))).not.toContain('promotion.postInfo');
+      const paidPromotion = { adId: 'ad-1', isDonation: false };
+      const info = rows({ ...post('boosted'), paidPromotion }).find(
+        (row) => row.label === 'promotion.postInfo',
+      );
+      act(() => info?.onPress());
+      expect(mockOpenBoostInfo).toHaveBeenCalledWith(paidPromotion);
+    },
+  );
+
+  it('offers editing beyond the free window when the server returns the Plus window', () => {
+    const item = post('owned', { isOwner: true });
+    item.metadata.createdAt = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+    mockPlus = {
+      accountId: 'viewer-1',
+      enforced: true,
+      hasPlus: false,
+      canSchedule: false,
+      editWindowMinutes: FREE_POST_EDIT_MINUTES,
+    };
+    expect(labels(item)).not.toContain('postActions.edit');
+    mockPlus = {
+      ...mockPlus,
+      hasPlus: true,
+      canSchedule: true,
+      editWindowMinutes: PLUS_POST_EDIT_MINUTES,
+    };
+    expect(labels(item)).toContain('postActions.edit');
+  });
+
   it.each([false, true])(
     'honors the server insight permission over ownership (allowed: %s)',
     (allowed) => {

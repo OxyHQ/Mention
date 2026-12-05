@@ -1,0 +1,10 @@
+// Lines a `.bloom` file logs, for the app logging test.
+
+import Bloom
+
+/// A warning carrying an email address, then a debug line, from the feed.
+public func logFeedLines() {
+  let log = Logger(subsystem: "@mention/frontend", category: "feed")
+  log.warning("retry for person@example.com")
+  log.debug("candidate pool")
+}

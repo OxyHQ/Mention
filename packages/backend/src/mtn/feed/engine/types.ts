@@ -61,8 +61,6 @@ export type CandidatePost = PostRecord & {
   _qualityWeight?: number;
   /** Relevance to the currently opened Watch video, available only in its suggestions. */
   _watchRelatedness?: number;
-  /** Rank multiplier of the post's paid promotion (`services/monetization/promotion/pacing`); the `promotion` signal reads it. */
-  promotionBoost?: number;
   /**
    * SHELL marker. Stamped `true` by a source (today, only For You's lanes —
    * see `assembleShellRecords` / `forYouCandidateSources.ts`) whose `posts` row

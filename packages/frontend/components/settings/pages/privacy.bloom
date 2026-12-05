@@ -1,7 +1,4 @@
-import { SupervisedFeatureGate } from "@/components/SupervisedFeatureGate"
-import { SignInEmptyState } from "@/components/common/SignInEmptyState"
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
-import { type BloomIcon } from "@/components/settings/RowIcon"
 import { useSettingsRouter } from "@/context/MentionSettingsContext"
 import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
 import { queryClient } from "@/lib/queryClient"
@@ -13,6 +10,7 @@ import {
 } from "@/lib/recommendationFilters"
 import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
 import { invalidateSafetyFilters } from "@/stores/safetyInvalidation"
+import { notifyFeedRankingChanged } from "@/stores/feedRankingInvalidation"
 import { RiEarthLine } from "@oxy.so/bloom/icons/RiEarthLine"
 import { RiRefreshLine } from "@oxy.so/bloom/icons/RiRefreshLine"
 import { RiSparklingLine } from "@oxy.so/bloom/icons/RiSparklingLine"
@@ -72,7 +70,7 @@ private struct PrivacySettingsScreen: View {
   }
 
   func updatePrivacyToggle(
-    _ field: "showSensitiveContent" | "searchEngineIndexing" | "showLikes" | "showInTrends",
+    _ field: "showSensitiveContent" | "searchEngineIndexing" | "showLikes" | "showInTrends" | "hideBoostedPosts" | "allowBoostsFromOthers",
     _ value: Bool,
   ) async {
     do {
@@ -83,6 +81,12 @@ private struct PrivacySettingsScreen: View {
       // withholding) exactly what the viewer just decided about. One
       // authority tells both read caches: `stores/safetyInvalidation`.
       if field == "showSensitiveContent" { invalidateSafetyFilters() }
+      if field == "hideBoostedPosts" {
+        notifyFeedRankingChanged(viewerId)
+        try await queryClient.invalidateQueries(
+          predicate: { query in viewerQueryKeys.isFamily(query.queryKey, "search") && query.queryKey[1] == viewerId },
+        )
+      }
     } catch { logger.error("Error updating privacy setting", error, field: field) }
   }
 
@@ -109,6 +113,7 @@ private struct PrivacySettingsScreen: View {
               defaultValue: "Control who can see your profile, mention you, and more.",
             ),
           )
+          AnalyticsConsentSection()
         }
       } else if loading {
         VStack(spacing: .lg) { SettingsSkeleton() }
@@ -319,6 +324,27 @@ private struct PrivacySettingsScreen: View {
             SettingsSection(
               String(localized: "settings.privacy.content"),
               GroupedSection(
+                GroupedSectionItem(String(localized: "settings.privacy.hideBoostedPosts"))
+                  .wrapControl()
+                  .description(String(localized: "settings.privacy.hideBoostedPostsDesc"))
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: privacySettings.hideBoostedPosts ?? false,
+                        set: { value in task { try await updatePrivacyToggle("hideBoostedPosts", value) } },
+                      ),
+                    ).label(String(localized: "settings.privacy.hideBoostedPosts")),
+                  ),
+                GroupedSectionItem(String(localized: "settings.privacy.allowBoostsFromOthers"))
+                  .wrapControl()
+                  .trailing(
+                    Toggle(
+                      Binding(
+                        get: privacySettings.allowBoostsFromOthers ?? true,
+                        set: { value in task { try await updatePrivacyToggle("allowBoostsFromOthers", value) } },
+                      ),
+                    ).label(String(localized: "settings.privacy.allowBoostsFromOthers")),
+                  ),
                 GroupedSectionItem(String(localized: "settings.privacy.showSensitiveContent"))
                   .wrapControl()
                   .description(
@@ -360,6 +386,7 @@ private struct PrivacySettingsScreen: View {
                 },
               ),
             )
+            AnalyticsConsentSection()
           }
           .spacing(.lg)
         }

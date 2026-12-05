@@ -19,6 +19,8 @@ export interface PrivacySettings {
   hideReplyCounts?: boolean;
   hideSaveCounts?: boolean;
   showSensitiveContent?: boolean;
+  hideBoostedPosts?: boolean;
+  allowBoostsFromOthers?: boolean;
   /** Search engines may index the profile and posts. Default true. */
   searchEngineIndexing?: boolean;
   /**

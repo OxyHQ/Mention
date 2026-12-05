@@ -1,15 +1,14 @@
 import { EmptyState } from '@/components/common/EmptyState.bloom';
-import { useEffect, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { create } from 'zustand';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { Button } from '@oxy.so/bloom/button';
 import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import { formatDuration } from '@/utils/formatDuration';
-import { PosterWithBackdrop } from '@/components/common/MediaBackdrop';
+import { PosterWithBackdrop } from '@/components/common/MediaBackdrop.bloom';
 import { Link } from '@/lib/navigation/router';
 import { feedService } from '@/services/feedService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -17,21 +16,10 @@ import { watchVideo } from './watchVideo';
 import { videoCardText, videoPublicationDate, videoViewCount } from './videoMetadata';
 import { isPostWarned } from '@/utils/postWarning';
 import { toElement } from '@oxy.so/bloom-language/core';
-import { VideoPreviewGrid } from './VideoPreviewCard';
+import { VideoPreviewGrid } from './VideoPreviewGrid';
+import { useActiveVideo } from './videoContextRailState';
 
-const useActiveVideo = create<{ postId?: string }>(() => ({}));
 const CLIP_SUGGESTION_DELAY_MS = 300;
-
-export function usePublishVideoSuggestions(postId: string | undefined, enabled: boolean) {
-  useEffect(() => {
-    if (!enabled || !postId) return;
-    useActiveVideo.setState({ postId });
-    return () => {
-      if (useActiveVideo.getState().postId === postId)
-        useActiveVideo.setState({ postId: undefined });
-    };
-  }, [postId, enabled]);
-}
 
 export function VideoSuggestions() {
   const postId = useActiveVideo((state) => state.postId);
@@ -104,7 +92,7 @@ export function VideoRecommendations({
             className={`aspect-video ${columns ? 'w-full' : 'w-[124px]'} items-center justify-center overflow-hidden rounded-lg bg-muted`}
           >
             {poster && !isPostWarned(post) ? (
-              <PosterWithBackdrop uri={poster} boxAspectRatio={16 / 9} aspectRatio={aspectRatio} />
+              toElement(PosterWithBackdrop({ uri: poster, boxAspectRatio: 16 / 9, aspectRatio }))
             ) : (
               <RiVideoLine size="md" color="currentColor" />
             )}

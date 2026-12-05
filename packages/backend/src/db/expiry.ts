@@ -96,6 +96,15 @@ import {
 } from './schema/discovery';
 import { FEED_INTERACTION_RETENTION_SECONDS, feedInteractions } from './schema/feeds';
 import {
+  ACCOUNT_FOLLOWER_DAILY_RETENTION_SECONDS,
+  accountFollowerDaily,
+} from './schema/followerHistory';
+import {
+  ACCOUNT_ACTIVITY_DAILY_RETENTION_SECONDS,
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from './schema/accountActivityDaily';
+import {
   MCP_AUTH_CODE_RETENTION_SECONDS,
   MCP_EFFECT_RECEIPT_RETENTION_SECONDS,
   mcpAuthCodes,
@@ -120,6 +129,11 @@ import {
   accountQuality,
   qualitySignals,
 } from './schema/quality';
+import {
+  TRAFFIC_METRICS_RETENTION_SECONDS,
+  postDailyLinkMetrics,
+  profileDailyMetrics,
+} from './schema/traffic';
 
 /**
  * Every table whose rows expire. A table with an expiry column but no
@@ -177,6 +191,33 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       'unreachable by construction.',
   },
   {
+    table: accountFollowerDaily,
+    column: accountFollowerDaily.sampledAt,
+    retentionSeconds: ACCOUNT_FOLLOWER_DAILY_RETENTION_SECONDS,
+    reason:
+      'One follower count per sampled account per UTC day, so it only grows. ' +
+      'Insights read at most the last 400 days, the owner-approved 13-month ' +
+      'rollup window, so an older day is unreachable by construction.',
+  },
+  {
+    table: accountActivityDaily,
+    column: accountActivityDaily.day,
+    retentionSeconds: ACCOUNT_ACTIVITY_DAILY_RETENTION_SECONDS,
+    reason:
+      'One activity summary per tracked account per UTC day, so it only grows. ' +
+      'The activity read bounds its window by the same 400 days (13 months, ' +
+      'owner-approved for #2371), so an older day is unreachable by construction.',
+  },
+  {
+    table: accountActivityRollupAccounts,
+    column: accountActivityRollupAccounts.requestedAt,
+    retentionSeconds: ACCOUNT_ACTIVITY_DAILY_RETENTION_SECONDS,
+    reason:
+      'Which accounts the daily rollup keeps summarised. An account that has not ' +
+      'asked for a long window in 30 days is no longer rolled, and after 400 days ' +
+      'every summary it had is gone too, so the row tracks nothing.',
+  },
+  {
     table: topicAffinityPosts,
     column: topicAffinityPosts.createdAt,
     retentionSeconds: TOPIC_AFFINITY_RETENTION_SECONDS,
@@ -192,7 +233,8 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
     retentionSeconds: FEED_INTERACTION_RETENTION_SECONDS,
     reason:
       'Ranking-feedback telemetry, kept for ninety days. ' +
-      'The only reader (`evalFeedQuality`) bounds its own `createdAt >= since`.',
+      'Its readers (`evalFeedQuality`, the statistics reach and activity ' +
+      'windows) bound their own `createdAt` range to this retention.',
   },
   {
     table: mcpAuthCodes,
@@ -281,6 +323,23 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       "A cache of what an account's recent posts look like. A note nobody has " +
       'recomputed in thirty days belongs to an account nobody asks about, and the ' +
       'next reader computes it again from the posts.',
+  },
+  {
+    table: profileDailyMetrics,
+    column: profileDailyMetrics.day,
+    retentionSeconds: TRAFFIC_METRICS_RETENTION_SECONDS,
+    reason:
+      'Anonymous daily profile-visit counts, kept thirteen months as approved for ' +
+      '#2371. The insights read bounds its own window by the same 400 days, so ' +
+      'nothing asks for a day the sweep has taken.',
+  },
+  {
+    table: postDailyLinkMetrics,
+    column: postDailyLinkMetrics.day,
+    retentionSeconds: TRAFFIC_METRICS_RETENTION_SECONDS,
+    reason:
+      'Anonymous daily link-click and post-started profile-visit counts per post, ' +
+      'kept thirteen months like the profile counts beside them.',
   },
   {
     table: engagementOutbox,
