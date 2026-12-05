@@ -265,6 +265,8 @@ public struct MentionShell: View {
     let open = shell.drawerOpen
     AppShell(
       style: .centered,
+      // `presentation: framed` (`app/(app)/_layout.tsx`): main and context are cards, the sidebar stays outside them.
+      presentation: .framed,
       sidebar: MentionSidebar(
         onGo: { id in
           shell.closeDrawer()

@@ -56,6 +56,8 @@ scrolls; 390 = main alone, the bar (or the banner), the drawer from Home's menu 
 (`claude/dom-gaps-mention` ed6d603c2 + `origin/main` + G13 + the `.environment` provider and film glyph for Kotlin).
 Android keeps its native stack with tabs (`NativeApp` in `MentionNative`, the same `RouteScreen`s): the Kotlin backend does not draw `AppShell` yet.
 
+Update: `presentation: .framed` (claude/dom-gaps-mention 63aad30bd) is adopted: main and context are cards on the page, the sidebar outside them, as `layout: feed`, `presentation: framed` in the code. Checked at 1280, 1024 and 390 (15/15 shell checks). Not done on Bloom's side: the card veil is a strip, and Android drops `pinned`.
+
 ## 2b. The shell, first declaration (`packages/frontend/Sources/MentionShell`, superseded by 2a)
 
 `MentionShell.bloom` (`Shell.bloom`) declares the shell in the API's shape: `AppLayout(navigator)` with `.shellLayout(.feed)`,
