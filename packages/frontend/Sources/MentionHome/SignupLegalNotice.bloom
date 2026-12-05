@@ -1,0 +1,45 @@
+// The sign-up legal notice (`components/auth/SignupLegalNotice.bloom`): `auth.signup.legalNotice` cut at its `{terms}` and `{privacy}`,
+// the two links underlined and opened outside the app. Under "Sign in" in the sidebar and in the sign-in invitation.
+
+/// Mention's legal pages (React Native's `MENTION_TERMS_URL`, `MENTION_PRIVACY_URL`).
+let mentionTermsURL: String = "https://oxy.so/transparency/legal/mention-terms/"
+let mentionPrivacyURL: String = "https://oxy.so/transparency/legal/mention-privacy/"
+
+public struct SignupLegalNotice: View {
+  @Environment(\.openURL) private var openURL
+
+  func openLegal(_ href: String) { if let url = URL(string: href) { openURL(url) } }
+
+  /// The caption's text before, between and after the two links (the English notice when a locale's caption lacks either).
+  func parts() -> [String] {
+    let caption = String(
+      localized: "auth.signup.legalNotice",
+      defaultValue: "By signing up, you agree to Mention’s {terms} and {privacy}.",
+    )
+    if let t = caption.firstIndex(of: "{terms}"), let p = caption.firstIndex(of: "{privacy}"), t
+      < p {
+      return [caption.prefix(t), caption.prefix(p).dropFirst(t + 7), caption.dropFirst(p + 9)]
+    }
+    return ["By signing up, you agree to Mention’s ", " and ", "."]
+  }
+
+  var body: some View {
+    let text = parts()
+    Text(
+      Text(text[0]),
+      Text(String(localized: "common.legal.terms", defaultValue: "Terms of Service"))
+        .underline()
+        .onPress { openLegal(mentionTermsURL) },
+      Text(text[1]),
+      Text(String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"))
+        .underline()
+        .onPress { openLegal(mentionPrivacyURL) },
+      Text(text[2]),
+    )
+    .font(.xs)
+    .leading("16px")
+    .foregroundStyle(.muted)
+    .textAlign(.center)
+    .frame(width: .full)
+  }
+}

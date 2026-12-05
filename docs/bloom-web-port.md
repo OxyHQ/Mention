@@ -140,3 +140,18 @@ What differs and is not yet rebuilt (original | new):
 - Tabs: the open tab bold in the accent colour | muted.
 - Right rail: a rule between the trends and who-to-follow widgets; no card | card; no rule.
 - Post action row: outline glyphs | filled, from the stand-in ActionBar the DOM drew.
+
+### 6b. After the sidebar, toolbar and Deck pass (same day)
+
+- Deck is Bloom's own now (`AppShell(deck: [ShellPanel], activePanel:)`, claude/dom-gaps-mention 615696966): `ShellState` holds the panels, `MentionShell.deckShell`
+  maps them to `ShellPanel`s, `/deck` and the sidebar's Deck button open it; three framed cards (Home, Explore, a profile), the deck scrolls across.
+  Not ported: persistence and sync, per-column navigation, the column header menu, reorder and resize.
+- `.inverted()` works: an earlier edit of the sidebar's New Post had not applied (a formatter pass had changed the lines the edit looked for), so it
+  looked like a Bloom bug. It is not one; no gap is registered for it.
+- Sidebar at 1280, new minus original: rows and buttons within 2 to 9 px (Home 2, Explore 2, Settings 2, New Post 9 and 3, Create account 3 and 2, Sign in 3 and 2).
+  Toolbar: search at the start, the name centred, Ask and Notifications at the end (the vector mark waits for a tintable vector node in Bloom: not registered
+  with a repro yet beyond the note in HomeScreen). The sign-in invitation as a card pinned at the main panel's foot needs a panel-level bottom toolbar
+  (`Panel.bottomToolbar` pinned to the card): in the document it is at the end of the page, so it is below the fold.
+- `mparity.mjs` now: 8 of 18 anchors beyond 16 px, mean deviation 16.7 px (before: 13 of 18, 20.5 px). What is left: Explore's tabs 53 px high (the
+  ZStack/ScrollView toolbar room gap), the right rail's widget headings (widths of the text boxes, positions within 8 px), and everything at 1024, where the
+  original draws a different layout (not read yet).

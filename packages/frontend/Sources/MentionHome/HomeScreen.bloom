@@ -31,6 +31,8 @@ public struct HomeScreen: View {
   var onSearch: () -> Void = {}
   /// The toolbar's Notifications.
   var onNotifications: () -> Void = {}
+  /// The toolbar's Ask (`useAskGemie`: a sheet; signed out, the sign-in).
+  var onAsk: () -> Void = {}
 
   @Environment(\.profileClient) private var client
   @State private var posts: [ProfilePost] = []
@@ -83,9 +85,12 @@ public struct HomeScreen: View {
     )
     .onEndReached { Task { await read(fresh: false) } }
     .topToolbar(
+      // `MentionHomeHeader`: the brand in the middle, Search (and the drawer's button below `lg`) at the start, Ask and
+      // Notifications at the end. The brand is a vector mark in the original (`assets/logo.tsx`): the language has no
+      // tintable vector node yet, so it is the name.
       TopToolbar("Mention")
         .presentation(.floating)
-        // The drawer's button: a window narrower than `lg` has the sidebar as a drawer (`MentionHomeHeader`'s `drawerAvailable`).
+        .titleAlign(.center)
         .toolbarLeading(
           Button(Icon(.menu))
             .shape(.circle)
@@ -94,14 +99,19 @@ public struct HomeScreen: View {
             .onPress { ShellState.shared.toggleDrawer() }
             .label(String(localized: "navigation.menu", defaultValue: "Navigation menu"))
             .when(.lg) { v in v.hidden() },
-        )
-        .toolbar(
           Button(Icon(.search))
             .shape(.circle)
             .style(.subtle)
             .tint(.neutral)
             .onPress { onSearch() }
             .label(String(localized: "common.search", defaultValue: "Search")),
+        )
+        .toolbar(
+          Button(Text(String(localized: "header.askAlia", defaultValue: "Ask Alia")))
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { onAsk() }
+            .label(String(localized: "header.askAlia", defaultValue: "Ask Alia")),
           Button(Icon(.notification3))
             .shape(.circle)
             .style(.subtle)

@@ -11,6 +11,7 @@
 
 import AppShell
 import MentionCore
+import MentionHome
 import MentionSearch
 import MentionSession
 
@@ -133,7 +134,7 @@ struct DestinationIcon: View {
 
 /// The destination the path belongs to (`.activeDestination`): Home is `/` alone, the others own their subtree.
 func destinationOf(_ path: String) -> String {
-  if path == "/" || path == "" { return "index" }
+  if path == "/" || path == "" || path.hasPrefix("/deck") { return "index" }
   if path.hasPrefix("/explore") || path.hasPrefix("/search") { return "explore" }
   if path.hasPrefix("/videos") { return "videos" }
   if path.hasPrefix("/watch") { return "watch" }
@@ -162,7 +163,7 @@ struct SidebarRow: View {
     .foregroundStyle(active ? .onPrimary : .foreground)
     .frame(width: .full)
     .padding(.horizontal, .lg)
-    .padding(.vertical, .md)
+    .padding(.vertical, "10")
     .background(active ? .primary : .transparent)
     .corner(.full)
     .role(.button)
@@ -241,18 +242,22 @@ public struct MentionSidebar: View {
     // In document mode (one main panel) a sticky column has no window height of its own, so the sidebar is a
     // plain column kept short enough to fit; a `.bounded` shell (Deck) would hold it in a `ScrollView`.
     VStack(alignment: .leading, spacing: .xs) {
+      // `modes: standard | deck`: the Deck switch at the sidebar's end, above the mark.
+      SidebarModes(shell: shell)
       Text("Mention")
-      .font(.title2)
+      .font(.title1)
       .weight(.bold)
       .padding(.horizontal, .md)
-      .padding(.vertical, .md)
+      .padding(.vertical, .lg)
       .role(.button)
       .onPress { onGo("index") }
       for row in mentionSidebarRows(session.signedIn) {
         SidebarRow(row: row, active: row.id == current, onPress: { onGo(row.id) }).id(row.id)
       }
-      Button(String(localized: "sidebar.compose", defaultValue: "New Post"))
-      .tint(.accent)
+      Button(Icon(.quillPen), Text(String(localized: "sidebar.compose", defaultValue: "New Post")))
+      .tint(.neutral)
+      .inverted()
+      .size(.lg)
       .frame(width: .full)
       .margin(.top, .md)
       .onPress { onCompose() }
@@ -267,6 +272,7 @@ public struct MentionSidebar: View {
           .tint(.neutral)
           .frame(width: .full)
           .onPress { onSignIn() }
+          SignupLegalNotice()
         }
         .margin(.top, .md)
       }
@@ -305,8 +311,8 @@ public struct MentionTabBar: View {
 /// The shell: the routed screens in `main`, the sidebar, the context panel (`RightBar`) and the compact bar around it.
 public struct MentionShell: View {
   let main: View
-  /// Deck mode's columns (the screens of `ShellState.panels`), drawn in place of `main` from `lg` while Deck is on.
-  let deckColumns: View
+  /// A Deck panel's screen, by its kind (`ShellState.panels`).
+  let deckScreen: (String) -> View
   let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
   var onSignIn: () -> Unit = {}
@@ -339,20 +345,23 @@ public struct MentionShell: View {
         onCompose: onCompose,
         onSignIn: onSignIn,
       ),
-      main: main,
+      main: VStack(spacing: .none) {
+        main.grow()
+        if !session.signedIn { signedOutBar.hidden().when(.lg) { v in v.hidden(false) } }
+      },
       context: RightBar(onOpen: onOpen, onSearch: onSearch),
       bar: session.signedIn ? MentionTabBar(onGo: onGo) : signedOutBar,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
   }
 
-  /// Deck mode (`layout: 'deck'`): the sidebar docked and the columns across the rest, each a bounded screen with its own
-  /// scroll; no context panel. A window below `lg` has no Deck (`useDeckAvailable`): the routed screen stays.
+  /// Deck mode (`layout: 'deck'`): the shell's `deck`, the sidebar docked and one card per panel across the rest, each with its
+  /// own toolbar and scroller; no context panel. A window below `lg` has no Deck (`useDeckAvailable`): `main` is the active
+  /// panel's screen, as the compact window always is.
   func deckShell(_ open: Bool) -> View {
     AppShell(
       style: .docked,
       presentation: .framed,
-      scroll: .bounded,
       sidebar: MentionSidebar(
         onGo: { id in
           shell.closeDrawer()
@@ -361,11 +370,13 @@ public struct MentionShell: View {
         onCompose: onCompose,
         onSignIn: onSignIn,
       ),
-      main: ZStack {
-        deckColumns.hidden().when(.lg) { v in v.hidden(false) }
-        main.when(.lg) { v in v.hidden() }
-      },
+      main: deckScreen(shell.panels.first?.kind ?? "home"),
       bar: session.signedIn ? MentionTabBar(onGo: onGo) : signedOutBar,
+      deck: shell.panels.map {
+        panel in
+        ShellPanel(id: panel.id, content: deckScreen(panel.kind), width: panel.width)
+      },
+      activePanel: shell.panels.first?.id,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
   }

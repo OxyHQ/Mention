@@ -89,7 +89,8 @@ public struct RightBar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
       RailSearchBar(onSearch: onSearch)
-      ExploreTrendsStrip(onOpen: onOpen, widget: true).margin(.bottom, .lg)
+      ExploreTrendsStrip(onOpen: onOpen, widget: true)
+      Divider().margin(.vertical, .lg)
       WhoToFollowWidget(onOpen: onOpen)
       if footer { RailFooter() }
     }
