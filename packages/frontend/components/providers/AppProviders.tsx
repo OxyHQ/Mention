@@ -184,36 +184,36 @@ export const AppProviders = memo(function AppProviders({
                             {toElement(
                               AppRootErrorBoundary({
                                 children: Embed(
-                                    <LiveRoomControllerProvider>
-                                      {children}
-                                      {/*
-                                       * No <ToastOutlet /> here on purpose. Bloom's toast
-                                       * stack must be mounted exactly once — every mount
-                                       * subscribes to the same store and renders the same
-                                       * rows, so a second outlet shows every toast twice.
-                                       * OxyProvider above already mounts one at the app
-                                       * root, and it carries Bloom's defaults.
-                                       */}
-                                      {/*
-                                       * Bloom's imperative surface stack. OxyProvider mounts
-                                       * the one <SurfaceProvider>, above these providers;
-                                       * this host takes its stack over, so every sheet,
-                                       * menu and confirm() (presentSheet, showActionMenu,
-                                       * confirmDialog) renders inside the app's contexts.
-                                       */}
-                                      <SurfaceHost />
-                                      <PostInteractionsBinder />
-                                      <FediverseInfoDialogProvider />
-                                      {toElement(ChannelInfoDialogProvider())}
-                                      <TrustInfoDialogProvider />
-                                      <LiveFeatureHost />
-                                      {/*
-                                       * The one live-presence poll. Inside
-                                       * AccountSwitchReset so it is viewer-scoped and
-                                       * torn down with the previous identity.
-                                       */}
-                                      <LivePresencePoller />
-                                    </LiveRoomControllerProvider>,
+                                  <LiveRoomControllerProvider>
+                                    {children}
+                                    {/*
+                                     * No <ToastOutlet /> here on purpose. Bloom's toast
+                                     * stack must be mounted exactly once — every mount
+                                     * subscribes to the same store and renders the same
+                                     * rows, so a second outlet shows every toast twice.
+                                     * OxyProvider above already mounts one at the app
+                                     * root, and it carries Bloom's defaults.
+                                     */}
+                                    {/*
+                                     * Bloom's imperative surface stack. OxyProvider mounts
+                                     * the one <SurfaceProvider>, above these providers;
+                                     * this host takes its stack over, so every sheet,
+                                     * menu and confirm() (presentSheet, showActionMenu,
+                                     * confirmDialog) renders inside the app's contexts.
+                                     */}
+                                    <SurfaceHost />
+                                    <PostInteractionsBinder />
+                                    <FediverseInfoDialogProvider />
+                                    {toElement(ChannelInfoDialogProvider())}
+                                    <TrustInfoDialogProvider />
+                                    <LiveFeatureHost />
+                                    {/*
+                                     * The one live-presence poll. Inside
+                                     * AccountSwitchReset so it is viewer-scoped and
+                                     * torn down with the previous identity.
+                                     */}
+                                    <LivePresencePoller />
+                                  </LiveRoomControllerProvider>,
                                 ),
                               }),
                             )}

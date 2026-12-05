@@ -7,7 +7,8 @@ jest.mock('../TopicPicker.bloom', () => {
   const { Embed } = require('@oxy.so/bloom-language/core');
   return {
     // A Bloom view: a node, which the lazy boundary draws as an element.
-    TopicPicker: ({ query }: { query: string }) => Embed(<Text testID="topic-picker">{query}</Text>),
+    TopicPicker: ({ query }: { query: string }) =>
+      Embed(<Text testID="topic-picker">{query}</Text>),
   };
 });
 jest.mock('@/components/loading/ContentSkeleton', () => {
