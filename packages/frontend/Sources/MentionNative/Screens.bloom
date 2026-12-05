@@ -6,9 +6,14 @@ import VideosIsland
 /// here, beside its readers: a key declared in another file of the module is not in scope yet.
 public let feedMode = EnvironmentKey("feedMode", default: FeedMode.api)
 
-/// Home: the feed, a page at a time, the next one read when the end is near. Mention's API rows
-/// are rebuilt from the items as the reader opens a warning or reveals a picture.
-struct HomeScreen: View {
+/// A feed read from MTN by its descriptor (`for_you`, Home; `explore` and `media`, Explore's All and
+/// Media), a page at a time, the next one read when the end is near. Mention's API rows are rebuilt
+/// from the items as the reader opens a warning or reveals a picture.
+struct MtnFeed: View {
+  let descriptor: String
+  var header: FeedHeader? = none
+  /// What the list scrolls with above its first row (Explore's tab bar and trends).
+  var listHeader: View? = none
   @Environment(\.feedMode) private var mode
   @Environment(\.openURL) private var openURL
   /// The fixture's rows (a bench build).
@@ -21,12 +26,21 @@ struct HomeScreen: View {
   @State private var next: String? = none
   @State private var ended: Bool = false
   @State private var loading: Bool = false
+  /// The descriptor the rows are of, once it changed under the list (Explore's All to Media).
+  @State private var shown: String? = none
 
   func load() async {
     if ended || loading { return }
     loading = true
+    let reading = shown ?? descriptor
     do {
-      let got = try await FeedSource.page(mode, after: next)
+      let got = try await FeedSource.page(mode, descriptor: reading, after: next)
+      // A page of the feed the list left meanwhile is dropped, and the new feed's first is read.
+      if reading != (shown ?? descriptor) {
+        loading = false
+        await load()
+        return
+      }
       posts = posts + got.posts
       items = items + got.items
       readAt = Date.now
@@ -36,6 +50,15 @@ struct HomeScreen: View {
       print("BLOOM_NATIVE feed error \(error.message)")
     }
     loading = false
+  }
+
+  func restart(_ now: String) {
+    shown = now
+    posts = []
+    items = []
+    next = none
+    ended = false
+    Task { await load() }
   }
 
   func rows() -> [FeedPost] {
@@ -81,10 +104,22 @@ struct HomeScreen: View {
   var body: some View {
     FeedIsland(
       posts: rows(),
-      header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For You")], active: "for_you"),
+      header: header,
+      listHeader: listHeader,
       onIntent: { intent in handle(intent) },
     )
     .task { await load() }
+    .onChange(of: descriptor) { _, now in restart(now) }
+  }
+}
+
+/// Home: the For You feed under its tab.
+struct HomeScreen: View {
+  var body: some View {
+    MtnFeed(
+      descriptor: "for_you",
+      header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For You")], active: "for_you"),
+    )
   }
 }
 

@@ -39,15 +39,20 @@ public enum FeedSource {
   /// Mention's API (`mentionAPIBase`, `API_URL`), with the reader's language as React Native sends it.
   static let api: HTTPClient = mentionPublicClient(language: Locale.current.identifier)
 
-  /// The home feed's page after `cursor` (none: the first).
-  public static func page(_ mode: FeedMode, after cursor: String?) async throws -> FeedPage {
+  /// A feed's page after `cursor` (none: the first). `descriptor` is the MTN feed React Native
+  /// reads (`for_you`, Home; `explore`, Explore's All; `media`, Explore's Media).
+  public static func page(
+    _ mode: FeedMode,
+    descriptor: String = "for_you",
+    after cursor: String?,
+  ) async throws -> FeedPage {
     switch mode {
     case .fixture:
       let n = cursor ?? "0"
       let got = try await fixture.get("/feed/\(n).json", as: FixturePage.self)
       return FeedPage(posts: got.posts, next: got.next.map { "\($0)" })
     case .api:
-      var query: [String: String] = ["descriptor": "for_you", "limit": "20"]
+      var query: [String: String] = ["descriptor": descriptor, "limit": "20"]
       if let c = cursor { query = query.setting("cursor", c) }
       let answer = try await api.get("/feed/mtn", as: ApiFeedAnswer.self, query: query)
       let got = answer.data

@@ -4,6 +4,7 @@
 // screens' own data instead of React Native's props.
 
 import FeedIsland
+import MentionSearch
 import PostDetailIsland
 import VideosIsland
 
@@ -33,6 +34,11 @@ public enum Route: Routable {
   // A person's profile and their connections (native-screens-profile-1); `/@user` once `@path` lands.
   case profile(username: String, tab: String?)
   case connections(username: String, list: String)
+  // A feed, a list or a starter pack Search or Explore opens (on mention.org until native).
+  case feed(id: String)
+  // `userList`, not `list`: the Kotlin route table would take `List` for the case.
+  case userList(id: String)
+  case starterPack(id: String)
   // The signed-out footer's account entry.
   case signIn
 }
@@ -64,7 +70,20 @@ public struct MentionApp: View {
           .replacesBottomBar()
       case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
       case .p(let id): PostScreen(id: id).footer { SignInBanner() }.replacesBottomBar()
-      case .explore: ComingScreen(title: "Explore", path: "/explore")
+      case .explore(let tab):
+        // All and Media are feeds (React Native's `<Feed type="explore" | "media">`) with the tab
+        // bar and trends at their head; the other tabs draw their own.
+        ExploreScreen(
+          tab: tab,
+          onOpen: { link in open(link) },
+          onBack: { dismiss() },
+          feed: MtnFeed(
+            descriptor: exploreFeedDescriptor(tab) ?? "explore",
+            listHeader: ExploreHeader(tab: tab, onOpen: { link in open(link) }),
+          ),
+        )
+          .footer { SignInBanner() }
+          .replacesBottomBar()
       case .watch: ComingScreen(title: "Watch", path: "/watch")
       case .liveRooms: ComingScreen(title: "Live Rooms", path: "/live-rooms")
       case .channels: ComingScreen(title: "Channels", path: "/channels")
@@ -72,14 +91,41 @@ public struct MentionApp: View {
       case .feeds: ComingScreen(title: "Feeds", path: "/feeds")
       case .lists: ComingScreen(title: "Lists", path: "/lists")
       case .settings: ComingScreen(title: "Settings", path: "/settings")
-      case .search: ComingScreen(title: "Search", path: "/search")
+      case .search(let query):
+        SearchScreen(initialQuery: query ?? "", onOpen: { link in open(link) }, onBack: { dismiss() })
+          .footer { SignInBanner() }
+          .replacesBottomBar()
       case .t(let name): ComingScreen(title: name, path: "/t/\(name)")
       case .hashtag(let tag): ComingScreen(title: "#\(tag)", path: "/hashtag/\(tag)")
       case .trendGraph: ComingScreen(title: "Trends", path: "/trend-graph")
       case .profile(let username, _): ComingScreen(title: "@\(username)", path: "/@\(username)")
       case .connections(let username, let list): ComingScreen(title: "@\(username)", path: "/@\(username)/\(list)")
+      case .feed(let id): ComingScreen(title: "Feed", path: "/feeds/\(id)")
+      case .userList(let id): ComingScreen(title: "List", path: "/lists/\(id)")
+      case .starterPack(let id): ComingScreen(title: "Starter pack", path: "/starter-packs/\(id)")
       case .signIn: SignedOutScreen(title: "Sign in", message: "Signing in comes to this app soon.")
       }
     }
+  }
+}
+
+/// Where Search and Explore send the reader (MentionSearch's `MentionLink`), as the app's route; a
+/// place with no native screen yet is its own route, which opens it on mention.org.
+func open(_ link: MentionLink) {
+  switch link {
+  case let .profile(handle, isChannel):
+    if isChannel {
+      push(Route.channels)
+    } else {
+      push(Route.profile(username: handle, tab: none))
+    }
+  case let .topic(name): push(Route.t(name: name))
+  case let .hashtag(tag): push(Route.hashtag(tag: tag))
+  case .trendGraph: push(Route.trendGraph)
+  case let .search(query): push(Route.search(query: query))
+  case let .explore(tab): replace(Route.explore(tab: tab))
+  case let .feed(id): push(Route.feed(id: id))
+  case let .list(id): push(Route.userList(id: id))
+  case let .starterPack(id): push(Route.starterPack(id: id))
   }
 }
