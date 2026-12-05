@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -96,7 +97,10 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useRouter: () => ({ push: jest.fn() }),
+}));
 const mockPush = jest.fn();
 jest.mock('@/lib/navigation/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 
@@ -107,13 +111,17 @@ jest.mock('expo-image', () => {
 
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Avatar: () => <RNView /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
+    Avatar: () => <RNView />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity: RNTouchable, Text: RNText } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: ({
       children,
       onPress,
@@ -140,19 +148,25 @@ jest.mock('@oxy.so/bloom/button', () => {
 });
 
 jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
   RiCheckboxCircleFill: () => null,
   RiCloseCircleLine: () => null,
 }));
-jest.mock('@oxy.so/bloom/subtle-hover', () => ({ SubtleHover: () => null }));
+jest.mock('@oxy.so/bloom/subtle-hover', () => ({
+  ...jest.requireActual('@oxy.so/bloom/subtle-hover'),
+  SubtleHover: () => null,
+}));
 // The row paints the surface it landed on. Bloom's `styles` subpath ships
 // untranspiled ESM, so it is stubbed here like every other Bloom subpath in
 // this file; the colour only has to be a colour.
 jest.mock('@oxy.so/bloom/styles', () => ({
+  ...jest.requireActual('@oxy.so/bloom/styles'),
   useSurfaceFill: () => '#ffffff',
-  tokens: { hitSlop: { md: 8 } },
+  tokens: { ...jest.requireActual('@oxy.so/bloom/styles').tokens, hitSlop: { md: 8 } },
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       primary: '#1d4ed8',
@@ -167,7 +181,10 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 
 jest.mock('@oxy.so/services', () => ({}));
 
@@ -189,10 +206,60 @@ jest.mock('@/components/common/LinkifiedText', () => {
 });
 
 jest.mock('@/components/AccountBadge', () => ({ AccountBadge: () => null }));
-jest.mock('@/components/Compose/CollabAcceptSheet', () => ({
-  __esModule: true,
-  default: () => null,
-}));
+jest.mock('@/components/Compose/CollabAcceptSheet.bloom', () => {
+  // `CollabAcceptSheet`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({
+    __esModule: true,
+    CollabAcceptSheet: () => null,
+  }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, CollabAcceptSheet: asView(mod.CollabAcceptSheet) };
+});
 
 jest.mock('../notificationDescriptors', () => ({
   getDescriptor: () => ({
@@ -214,7 +281,7 @@ jest.mock('@/utils/sheet', () => ({
   presentCancelableSheet: (...args: unknown[]) => mockPresentSheet(...args),
 }));
 const mockShowActionMenu = jest.fn();
-jest.mock('@/components/common/ActionMenu', () => ({
+jest.mock('@/components/common/ActionMenu.bloom', () => ({
   showActionMenu: (...args: unknown[]) => mockShowActionMenu(...args),
   showCancelableActionMenu: (...args: unknown[]) => mockShowActionMenu(...args),
 }));
@@ -536,13 +603,14 @@ describe('NotificationItem — collaboration invite', () => {
       accept?.props.onPress();
     });
     const createSheet = mockPresentSheet.mock.calls[0][0] as (surface: { dismiss: () => void }) => {
-      props: { children: { props: { onAccept: () => Promise<void> } } };
+      // OwnedSurfaceContent's props; its child embeds the (mocked) sheet's element.
+      props: { children: { props: { content: { props: { onAccept: () => Promise<void> } } } } };
     };
     const dismiss = jest.fn();
     const sheet = createSheet({ dismiss });
     epoch = 3;
     await act(async () => {
-      await sheet.props.children.props.onAccept();
+      await sheet.props.children.props.content.props.onAccept();
     });
     expect(mockAccept).not.toHaveBeenCalled();
     expect(dismiss).toHaveBeenCalled();
@@ -630,11 +698,12 @@ describe('NotificationItem — collaboration invite', () => {
       onClosed: expect.any(Function),
     });
     const createSheet = mockPresentSheet.mock.calls[0][0] as (surface: { dismiss: () => void }) => {
-      props: { children: { props: { onAccept: () => Promise<void> } } };
+      // OwnedSurfaceContent's props; its child embeds the (mocked) sheet's element.
+      props: { children: { props: { content: { props: { onAccept: () => Promise<void> } } } } };
     };
     const sheet = createSheet({ dismiss: jest.fn() });
     controller.abort();
-    await act(async () => sheet.props.children.props.onAccept());
+    await act(async () => sheet.props.children.props.content.props.onAccept());
     expect(mockAccept).not.toHaveBeenCalled();
   });
 

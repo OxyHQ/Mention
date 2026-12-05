@@ -2,8 +2,8 @@
  * One-shot cleanup for ActivityPub posts that stored remote custom-emoji
  * shortcodes as visible text. The source object is re-fetched only to prove
  * which exact names were declared as `Emoji`; unavailable sources are left
- * untouched. `DRY_RUN=true` is read-only and a live run requires
- * `CONFIRM_ADMIN_MUTATION=cleanFederatedCustomEmoji`.
+ * untouched. `--dry-run=true` is read-only and a live run requires
+ * `--confirm=cleanFederatedCustomEmoji`.
  */
 import { MtnConfig, type PostContentVariant } from '@mention/shared-types';
 import { and, asc, gt, isNotNull, or, sql, type SQL } from 'drizzle-orm';
@@ -23,6 +23,7 @@ import { getRemoteHost } from '../connectors/shared/url';
 import { logger } from '../utils/logger';
 import { DEFAULT_CONCURRENCY, mapWithConcurrency } from '../utils/concurrency';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 
 const SCRIPT_NAME = 'cleanFederatedCustomEmoji';
@@ -139,7 +140,8 @@ async function applyUpdate(
 }
 
 async function run(): Promise<void> {
-  const dryRun = process.env.DRY_RUN === 'true';
+  const args = parseScriptArgs(['dry-run']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], false);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
 

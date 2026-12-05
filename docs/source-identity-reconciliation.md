@@ -19,7 +19,7 @@ It does not filter to Instagram, recently active authors or unclustered posts.
 Run the read-only preview first:
 
 ```bash
-DRY_RUN=true bun packages/backend/src/scripts/reconcileMetaIdentityAndCrossposts.ts
+bun packages/backend/src/scripts/reconcileMetaIdentityAndCrossposts.ts --dry-run=true
 ```
 
 Preview calls Oxy **lookup only**. It never calls resolve, creates a remote user,
@@ -31,7 +31,7 @@ cross-post pass; cluster creation is intentionally not simulated.
 Apply the reviewed scan:
 
 ```bash
-DRY_RUN=false CONFIRM_ADMIN_MUTATION=reconcileMetaIdentityAndCrossposts bun packages/backend/src/scripts/reconcileMetaIdentityAndCrossposts.ts
+bun packages/backend/src/scripts/reconcileMetaIdentityAndCrossposts.ts --dry-run=false --confirm=reconcileMetaIdentityAndCrossposts
 ```
 
 Apply refetches each source through Oxy's verified resolver. Each actor projection
@@ -81,8 +81,8 @@ equivalence exists only in Oxy.
 
 After Oxy's authoritative resolver and Mention's package update are deployed,
 use **Reconcile source identity projections** (`run-source-identity-reconciliation.yml`).
-A repository admin sets `SOURCE_IDENTITY_RECONCILIATION_OPERATORS` to the allowed
-GitHub logins. Dispatch only from protected `main`; reruns by another actor are
+The allowed GitHub logins are the gate step's `OPERATORS` in that workflow,
+changed by review. Dispatch only from protected `main`; reruns by another actor are
 refused. The workflow uses the deployed backend task definition, including its
 roles, secrets and VPC configuration, without registering a replacement or
 updating the service. No input accepts code, commands, image repositories or refs.
@@ -100,7 +100,7 @@ updating the service. No input accepts code, commands, image repositories or ref
    successful preview's `preview_run_id`, and
    `confirm_write=reconcileMetaIdentityAndCrossposts`. The workflow validates the
    earlier workflow run and artifact against the exact source and image before
-   giving the script its existing `CONFIRM_ADMIN_MUTATION` confirmation. If main
+   giving the script its existing `--confirm` confirmation. If main
    or the image changed, obtain a fresh preview after the new backend deploy.
 4. Read every refusal and authorship conflict in the apply report. Exit zero
    means the scan finished, not that every source was resolved. Preserve the

@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "Vérifie ta connexion et réessaie.",
+    "feedProfiles": {
+      "title": "Aucun profil dans ce fil",
+      "body": "Les profils apparaîtront ici lorsque la personne qui a créé le fil en ajoutera."
+    },
+    "feedTopics": {
+      "title": "Aucun sujet dans ce fil",
+      "body": "Les sujets apparaîtront ici lorsque la personne qui a créé le fil en ajoutera."
+    },
+    "feedReviews": {
+      "title": "Aucun avis pour le moment",
+      "body": "Tu as testé ce fil ? Dis-nous ce qui t'a été utile.",
+      "failed": "Impossible de charger les avis",
+      "write": "Écrire un avis"
+    },
+    "trending": {
+      "title": "Aucun sujet tendance sur cette période",
+      "body": "Choisis une autre période ou reviens plus tard.",
+      "failed": "Impossible de charger les tendances"
+    },
+    "gifSearch": "Essaie un autre mot, une autre réaction ou une autre expression.",
+    "podcastSearch": "Essaie le nom de l'émission, de la personne qui l'anime ou un mot-clé plus court.",
+    "notesToRate": "Reviens quand d'autres notes seront prêtes à être examinées par la communauté.",
+    "notesRated": "Les notes que tu évalues apparaîtront ici.",
+    "notesWritten": "Les notes que tu proposes depuis une publication apparaîtront ici.",
+    "accountsSearch": "Essaie un autre nom ou le nom d'utilisateur exact.",
+    "noBlocked": "Les comptes que tu bloques apparaîtront ici. Tu peux les débloquer depuis cette liste.",
+    "noMuted": "Les comptes que tu mets en sourdine apparaîtront ici. Tu peux réactiver leurs publications depuis cette liste.",
+    "shopSearch": "Essaie une recherche plus courte ou efface les filtres pour afficher toute la boutique.",
+    "shopProducts": "Les produits apparaîtront ici quand la boutique les ajoutera.",
+    "shopCollections": "Les collections apparaîtront ici quand la boutique les publiera.",
+    "shopShelf": "Cette collection affichera les produits lorsque le vendeur les ajoutera.",
+    "noReports": "Les nouveaux signalements de contenu apparaîtront ici pour examen."
+  },
   "plus": {
+    "settings": {
+      "cancel": "Résilier l’abonnement",
+      "renews": "Renouvellement le {{date}}",
+      "canceled": "Résiliation programmée. Plus prend fin le {{date}}.",
+      "status": "Le paiement nécessite votre attention.",
+      "noSubscription": "Aucun abonnement Plus individuel.",
+      "loadFailed": "Impossible de charger votre abonnement Plus.",
+      "cancelFailed": "Impossible de résilier votre abonnement. Réessayez.",
+      "withdraw": "Se rétracter du contrat ici",
+      "confirmWithdrawal": "Confirmer la rétractation",
+      "withdrawalReceived": "Rétractation reçue. Consultez votre e-mail pour l’accusé de réception.",
+      "withdrawalFailed": "Impossible d’envoyer la rétractation. Réessayez.",
+      "firstRenewal": "Premier renouvellement si vous vous abonnez aujourd’hui : {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -212,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Les paiements sont très sollicités en ce moment. Patientez un instant, puis continuez pour réessayer le même paiement.",
+      "providerUnavailable": "Le prestataire de paiement est temporairement indisponible. Réessayez dans quelques instants pour poursuivre le même paiement.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -225,6 +276,13 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "annexD": "Annexe D (Oxy One)",
+      "termsLink": "Conditions",
+      "immediateStart": "J’accepte les {{terms}} et je veux commencer maintenant ; si je me rétracte dans les 14 jours, la partie non utilisée me sera remboursée.",
+      "taxInclusiveSuffix": {
+        "month": "/ mois, taxes incluses",
+        "year": "/ an, taxes incluses"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -248,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Ouvrir le paiement"
     },
-    "planFree": "Gratuit",
-    "selectorLabel": "Choisissez une offre",
-    "freeSubtitle": "Tout ce qu’il faut pour rejoindre la conversation.",
     "freeBenefitSocial": "Publiez, suivez et discutez dans tout le fédivers",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Découvrir Oxy One",
@@ -304,8 +359,11 @@
         "title": "Installment decision"
       }
     },
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "viewPlan": "Voir Mention Plus",
+    "benefitSchedule": "Programmer des publications",
+    "benefitEdit": "Modifier des publications pendant 24 heures",
+    "benefitVideo": "Importer des vidéos de 20 minutes maximum en 1080p",
+    "benefitInsights": "Statistiques avancées sur les publications et leur audience"
   },
   "compose": {
     "hashtagSuggestions": "Suggestions de hashtags",
@@ -352,6 +410,7 @@
     "draftPreviewEdit": "Continuer à écrire",
     "draftPreviewThread": "Premier post sur {{count}} autres dans ce fil de discussion",
     "schedule": {
+      "requiresPlus": "Mention Plus est nécessaire pour programmer des publications.",
       "a11y": "Programmer ce post",
       "now": "Maintenant",
       "chipA11y": "Programmé pour {{time}}. Appuie pour modifier.",
@@ -609,6 +668,7 @@
       "title": "Modifier le post",
       "loading": "Chargement du post…",
       "loadFailed": "Impossible de charger le post",
+      "plusEditingNotice": "Vous modifiez une publication. Enregistrez vos changements dans les 24 heures suivant sa création.",
       "loadForEditFailed": "Impossible de charger le post pour le modifier",
       "notFound": "Post introuvable"
     },
@@ -671,6 +731,8 @@
     "expand": "Ouvrir le compositeur complet"
   },
   "post": {
+    "loadFailed": "Impossible de charger la publication",
+    "notFound": "Publication introuvable",
     "restrictedNotice": "La modération a restreint ce post. Les autres personnes ne peuvent pas le voir.",
     "threadPosition": "Publication {{index}} sur {{total}} du fil",
     "viewConversation": "Voir la conversation",
@@ -774,7 +836,8 @@
     },
     "inCommunity": "dans !{{handle}}",
     "sources": "Sources",
-    "imageWithoutAlt": "Image"
+    "imageWithoutAlt": "Image",
+    "openPost": "Ouvrir la publication"
   },
   "navigation": {
     "menu": "Menu de navigation",
@@ -782,6 +845,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Copier les détails de l’erreur",
+      "exhausted": "L’erreur persiste. Fermez puis rouvrez l’application.",
       "title": "Oups ! Une erreur est survenue",
       "message": "Désolés pour la gêne occasionnée. Réessaie.",
       "retry": "Réessayer"
@@ -897,9 +962,11 @@
     "processing": "Traitement…"
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Vérifié par la réputation · abonné à Plus"
+    },
     "editProfile": "Modifier le profil",
     "followsYou": "S'abonne à toi",
-    "movedTo": "Ce compte a déménagé vers @{{handle}}",
     "tabs": {
       "posts": "Posts",
       "replies": "Réponses",
@@ -993,8 +1060,9 @@
       "subscribe": "Me notifier des nouveaux posts de @{{handle}}",
       "unsubscribe": "Ne plus me notifier des nouveaux posts de @{{handle}}",
       "messageInAllo": "Envoyer un message à @{{handle}} sur Allo",
-      "openOnInstance": "Ouvrir @{{handle}} sur son instance d'origine",
-      "share": "Partager le profil de @{{handle}}",
+      "openOnInstance": "Voir sur {{domain}}",
+      "share": "Partager…",
+      "copyLinkFailed": "Impossible de copier le lien",
       "more": "Plus d'options pour @{{handle}}",
       "askAlia": "Demander à Alia à propos de @{{handle}}"
     },
@@ -1007,7 +1075,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Aucune vidéo pour l'instant"
+        "title": "Aucune vidéo pour l'instant",
+        "subtitle": "Les vidéos partagées par ce compte apparaîtront ici."
       }
     },
     "bio": {
@@ -1019,10 +1088,12 @@
     "blockUser": "Bloquer @{{username}}",
     "blocked": "@{{username}} a été bloqué",
     "feeds": {
-      "empty": "Aucun fil pour l'instant"
+      "empty": "Aucun fil pour l'instant",
+      "emptyDescription": "Les fils publiés par ce compte apparaîtront ici."
     },
     "lists": {
-      "empty": "Aucune liste pour l'instant"
+      "empty": "Aucune liste pour l'instant",
+      "emptyDescription": "Les listes publiques créées par ce compte apparaîtront ici."
     },
     "moreOptions": "Options pour @{{username}}",
     "muteFailed": "Impossible de masquer ce compte",
@@ -1034,7 +1105,8 @@
     },
     "reportUser": "Signaler",
     "starterPacks": {
-      "empty": "Aucun pack de démarrage pour l'instant"
+      "empty": "Aucun pack de démarrage pour l'instant",
+      "emptyDescription": "Les packs de démarrage partagés par ce compte apparaîtront ici."
     },
     "signInRequired": "Connectez-vous pour voir votre profil",
     "signInRequiredDesc": "Vos publications, réponses et éléments enregistrés apparaissent ici une fois connecté.",
@@ -1044,9 +1116,11 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Les postes à pourvoir dans cette organisation apparaîtront ici."
     },
     "experience": {
+      "noOrganizations": "Aucune organisation ne correspond",
       "add": "Ajouter une expérience",
       "edit": "Modifier l’expérience",
       "editRole": "Modifier {{title}}",
@@ -1054,6 +1128,7 @@
       "emptyOwner": "Ajoutez vos postes et partagez votre parcours professionnel.",
       "emptyVisitor": "Cette personne n’a pas encore ajouté d’expérience.",
       "loadError": "Impossible de charger l’expérience. Réessayez.",
+      "loadErrorTitle": "Expérience indisponible",
       "saveError": "Impossible d’enregistrer vos modifications. Réessayez.",
       "deleteError": "Impossible de supprimer cette expérience. Réessayez.",
       "present": "Aujourd’hui",
@@ -1130,8 +1205,8 @@
       "usernameChanges": "Changements de nom d'utilisateur",
       "website": "Site web",
       "trust": "Confiance",
-      "trustLevel": "Niveau de confiance",
-      "trustLevelValue": "Niveau {{level}} sur 4"
+      "trustScore": "Pourcentage de confiance",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Tu connais peut-être"
@@ -1157,6 +1232,7 @@
     "signOut": "Se déconnecter",
     "signOutMessage": "Veux-tu vraiment te déconnecter ?",
     "aboutMention": {
+      "legal": "Informations légales",
       "version": "Version {{version}}",
       "build": "Build",
       "buildVersion": "Infos de build indisponibles",
@@ -1187,6 +1263,9 @@
       "inviteTitle": "Rejoins Mention"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "Comptes masqués",
         "entry": "Personnes dont vous avez masqué les posts",
@@ -1315,6 +1394,11 @@
       "tagsMentions": {
         "signInRequired": "Connecte-toi pour gérer les tags et mentions",
         "signInRequiredDesc": "Choisis qui peut te taguer ou te mentionner dans des posts."
+      },
+      "analytics": {
+        "section": "Statistiques d'utilisation",
+        "title": "Partager des statistiques d'utilisation anonymes",
+        "description": "Compte anonymement les visites de profils et les clics sur les liens depuis cet appareil. Seuls des totaux quotidiens sont conservés, jamais votre identité. Désactivé sauf si vous l'activez."
       }
     },
     "livePresence": {
@@ -1342,6 +1426,10 @@
       "title": "Mode de couleur"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Coche de vérification dorée",
+        "description": "Affichez votre coche de réputation en doré tant que vous avez Mention Plus."
+      },
       "postTextLength": {
         "default": "Par défaut",
         "more": "Plus",
@@ -1523,6 +1611,11 @@
     "liveBadge": "EN DIRECT"
   },
   "common": {
+    "copied": "Copié",
+    "legal": {
+      "terms": "Conditions d’utilisation",
+      "privacy": "Politique de confidentialité"
+    },
     "remove": "Retirer",
     "tryAgain": "Réessayer",
     "loadMore": "Charger plus",
@@ -1676,7 +1769,7 @@
     "home": "Accueil",
     "profile": "Profil",
     "explore": "Explorer",
-    "notifications": "Notifications",
+    "notifications": "Activité",
     "liveRooms": "Salons en direct",
     "channels": "Chaînes",
     "saved": "Enregistrés",
@@ -1696,11 +1789,11 @@
   },
   "rightBar": {
     "about": "À propos",
-    "privacy": "Confidentialité",
-    "terms": "Conditions",
+    "oxyTerms": "Conditions d’Oxy",
     "cookies": "Cookies"
   },
   "agora": {
+    "noParticipants": "Aucun participant pour le moment",
     "title": "Salons en direct",
     "createRoom": "Créer un salon",
     "signInRequired": "Connectez-vous pour rejoindre les salons en direct",
@@ -2185,6 +2278,11 @@
       "threshold": "Seuil",
       "signInRequired": "Connecte-toi pour ajuster ton fil Pour toi",
       "signInRequiredDesc": "Choisis les filtres de qualité, d'interactions et de contenu qui façonnent ton fil de découverte.",
+      "lessLikeThis": {
+        "title": "Publications que vous avez demandé à moins voir",
+        "unavailable": "Cette publication n'est plus disponible",
+        "loadFailed": "Impossible de les charger"
+      },
       "categories": {
         "quality": "Qualité",
         "engagement": "Interactions",
@@ -2247,6 +2345,8 @@
     "thankYou": "Merci de nous aider à garder la communauté sûre."
   },
   "widgets": {
+    "emptyTrends": "Aucun sujet tendance pour le moment",
+    "emptyRooms": "Aucun salon en direct pour le moment",
     "notifications": "Widget Notifications",
     "savedPosts": "Widget Posts enregistrés",
     "profileStats": "Widget Statistiques du profil",
@@ -2373,9 +2473,11 @@
       "likes": "J'aime",
       "posts": "Posts"
     },
-    "title": "Notifications"
+    "title": "Activité"
   },
   "poke": {
+    "action": "Faire un signe",
+    "undoAction": "Annuler le signe",
     "error": "Impossible d'envoyer le signe",
     "undoError": "Impossible d'annuler le signe",
     "sent": "Signe envoyé !",
@@ -2402,6 +2504,7 @@
       "title": "Signes"
     },
     "showLess": "Afficher moins",
+    "signIn": "Connectez-vous pour voir vos signes",
     "suggestedTitle": "Suggestions",
     "title": "Signes"
   },
@@ -2425,6 +2528,12 @@
     "deletePost": "Supprimer le post",
     "deleteConfirmMessage": "Veux-tu vraiment supprimer ce post ? Cette action est irréversible.",
     "cancel": "Annuler",
+    "lessLikeThis": "Voir moins de contenus de ce type",
+    "lessLikeThisDone": "C'est noté. Merci de nous l'avoir dit.",
+    "lessLikeThisUndo": "Annuler",
+    "lessLikeThisUndone": "Annulé. La publication réapparaît à l'actualisation du fil.",
+    "lessLikeThisFailed": "Impossible d'enregistrer. Réessayez.",
+    "lessLikeThisUndoFailed": "Impossible d'annuler. Réessayez.",
     "reportPost": "Signaler le post",
     "copyLink": "Copier le lien",
     "muteUser": "Masquer @{{username}}",
@@ -2484,10 +2593,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention : un réseau social connecté au Fediverse",
-    "defaultDescription": "Mention est un réseau social pour iOS, Android et le web. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse.",
+    "defaultDescription": "Mention est un réseau social sur le web, avec des applications mobiles bientôt disponibles. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse.",
     "home": {
       "title": "Mention : un réseau social connecté au Fediverse",
-      "description": "Mention est un réseau social pour iOS, Android et le web. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse."
+      "description": "Mention est un réseau social sur le web, avec des applications mobiles bientôt disponibles. Suis des personnes, partage des posts et rejoins la conversation, et connecte-toi à Mastodon et au reste du Fediverse."
     },
     "explore": {
       "title": "Explorer - Mention",
@@ -2498,7 +2607,7 @@
       "description": "Partage ce qui se passe avec la communauté Mention."
     },
     "notifications": {
-      "title": "Notifications - Mention",
+      "title": "Activité - Mention",
       "description": "Suis toutes tes mentions, j'aime, abonnements et réponses sur Mention."
     },
     "saved": {
@@ -2593,7 +2702,8 @@
       "helpful": "Utile",
       "sourcesCount": "Sources ({{count}})",
       "source": "Source",
-      "about": "À propos de cette note"
+      "about": "À propos de cette note",
+      "sources": "Sources"
     },
     "write": {
       "title": "Rédiger une note de la communauté",
@@ -2700,6 +2810,7 @@
     "collections": "Collections",
     "search": "Rechercher des produits sur Mercaria",
     "empty": "Aucun article trouvé",
+    "profileEmptyDescription": "Les produits et les collections ajoutés par cette boutique apparaîtront ici.",
     "more": "Afficher plus",
     "visitStore": "Visiter la boutique sur Mercaria",
     "shopUnavailable": "Cette boutique est indisponible",
@@ -2730,6 +2841,7 @@
     "moreCollectionProducts": "Afficher plus · {{title}}"
   },
   "memberships": {
+    "noReports": "Aucun signalement pour le moment",
     "benefitRead": "Lire le contenu réservé aux membres",
     "benefitDiscuss": "Participer aux discussions",
     "benefitVote": "Voter aux sondages",
@@ -2823,6 +2935,8 @@
     "openClips": "Ouvrir les clips",
     "reel": "Vidéo",
     "upload": "Importer une vidéo",
+    "freeUploadLimits": "Importez des vidéos de 3 minutes maximum en 720p.",
+    "plusUploadLimits": "Importez des vidéos de 20 minutes maximum en 1080p.",
     "uploadTitle": "Titre de la vidéo",
     "uploadDescription": "Description",
     "chooseFile": "Choisir un fichier vidéo",
@@ -2975,6 +3089,7 @@
     "dayCount_many": "{{count}} jours"
   },
   "search": {
+    "seeAll": "Tout voir",
     "filters": {
       "label": "Filtrer les posts",
       "media": "Avec médias",
@@ -3569,6 +3684,9 @@
     "placeholder": "Rechercher sur Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "En vous inscrivant, vous acceptez les {{terms}} et la {{privacy}} de Mention."
+    },
     "signIn": {
       "createAccount": "Créer un compte",
       "valueProp": "Suivez des personnes sur Mention et dans tout le fédivers avec un seul compte.",
@@ -3577,13 +3695,11 @@
       "withOxy": "Se connecter avec Oxy"
     },
     "banner": {
+      "continueWithOxy": "Continuer avec Oxy",
       "createAccount": "Créer un compte",
       "signIn": "Se connecter",
       "title": "Ne rate rien de ce qui se passe",
       "subtitle": "Sur Mention, on est les premiers au courant."
-    },
-    "gate": {
-      "title": "Créez un compte gratuit pour en voir plus"
     }
   },
   "welcome": {
@@ -3640,14 +3756,88 @@
   "trust": {
     "explainer": {
       "title": "Badge de confiance",
-      "thisAccount": "Ce compte est au niveau {{level}} sur 4.",
+      "thisAccount": "Ce compte a gagné {{score}} % de confiance.",
       "meaning": "Le badge montre la réputation qu'un compte a gagnée : en étant recommandé par des personnes de confiance, en étant une personne réelle vérifiée et en aidant à modérer.",
-      "levels": "Les niveaux 1 à 4 sont des nuances du même badge, du gris au bleu. Plus il est bleu, plus le compte a gagné de réputation.",
+      "scale": "Le badge affiche un pourcentage de 1 % à 100 %, gagné grâce à la réputation. Plus il est élevé, plus le badge est bleu.",
       "notForSale": "Personne ne peut acheter ce badge ni se le voir offrir. Il n'est pas à vendre et l'équipe ne peut pas l'attribuer. Il reflète uniquement la réputation gagnée.",
       "noBadge": "Pas de badge signifie pas encore de réputation. Ce n'est pas le signe d'une mauvaise situation.",
-      "yourLevel": "Pour connaître votre niveau, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de la réputation.",
+      "yourScore": "Pour connaître votre pourcentage, regardez le badge à côté de votre nom sur votre profil, ou ouvrez Confiance dans À propos. Il monte à mesure que vous gagnez de la réputation.",
       "earnTitle": "Ce qui fait gagner de la réputation",
       "done": "Compris"
+    }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "J’accepte les {{terms}} et je veux que le boost commence maintenant ; je comprends qu’une fois appliqué, je perds mon droit de rétractation.",
+    "termsLink": "Conditions",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Infos sur le post",
+    "boosted": "Ce post a un Boost.",
+    "paidBy": "Boost payé par {{payer}}",
+    "donation": "La personne qui a écrit ce post n’a pas payé ce Boost.",
+    "whyRanking": "Un Boost est une somme payée pour donner plus de poids à un post dans les recommandations classées de « Pour vous » ; c’est peut-être pour cela que vous le voyez. Le post devait déjà pouvoir être recommandé, et ce poids dépend de l’argent restant et du rythme de diffusion.",
+    "whyTargeting": "Boost n’utilise ni ciblage personnalisé ni données sensibles. Son poids supplémentaire ne s’applique qu’aux adultes dont l’âge est confirmé.",
+    "whyOptOut": "Vous pouvez masquer les recommandations avec Boost dans les paramètres de confidentialité.",
+    "privacySettings": "Paramètres de confidentialité",
+    "transparency": "Registre de transparence Boost"
+  },
+  "topicContext": {
+    "label": "Contexte de Mention",
+    "asOf": "Au {{date}}",
+    "stat": {
+      "source": "Source",
+      "accounts": "Comptes officiels des sources",
+      "posts": "Publications des comptes sources",
+      "noPosts": "Aucune publication des comptes sources n'est encore disponible ici.",
+      "reports": "Derniers rapports",
+      "reportsEmpty": "Aucun rapport à afficher pour le moment.",
+      "reportsError": "Les rapports n'ont pas pu être chargés pour le moment.",
+      "unavailable": "Cette information n'est pas disponible."
     }
   }
 }

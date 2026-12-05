@@ -1,5 +1,6 @@
 import type React from 'react';
-import TestRenderer, { type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+import { Button } from '@oxy.so/bloom/button';
+import TestRenderer, { type ReactTestRenderer } from 'react-test-renderer';
 
 /**
  * The trust badge explainer, and the one property that fails catastrophically and
@@ -15,7 +16,7 @@ import TestRenderer, { type ReactTestInstance, type ReactTestRenderer } from 're
  * to render its content unconditionally turns that assertion red.
  */
 
-const mockTranslate = jest.fn((key: string) => {
+const mockTranslate = jest.fn((key: string, values?: { score?: number }) => {
   const catalog: Record<string, unknown> = require('@/locales/en.json');
   const resolved = key
     .split('.')
@@ -24,14 +25,17 @@ const mockTranslate = jest.fn((key: string) => {
         node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined,
       catalog,
     );
-  return typeof resolved === 'string' ? resolved : `MISSING_I18N_KEY:${key}`;
+  if (typeof resolved !== 'string') return `MISSING_I18N_KEY:${key}`;
+  return values?.score === undefined
+    ? resolved
+    : resolved.replace('{{score}}', String(values.score));
 });
 
 jest.mock('@oxy.so/bloom/theme', () => ({
   useTheme: () => ({ colors: { text: '#000', textSecondary: '#666', primary: '#7c3aed' } }),
 }));
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => mockTranslate(key), i18n: { language: 'en' } }),
+  useTranslation: () => ({ t: mockTranslate, i18n: { language: 'en' } }),
 }));
 jest.mock('@tanstack/react-query', () => ({
   useQuery: () => ({
@@ -55,7 +59,7 @@ jest.mock('@oxy.so/services/ui/client', () => ({
   useAuth: () => ({ oxyServices: { reputation: { rules: jest.fn() } } }),
 }));
 jest.mock('@oxy.so/core', () => ({ reputationCategoryLabel: (_l: string, id: string) => id }));
-jest.mock('@oxy.so/bloom/trust-badge', () => ({ TrustBadge: () => null }));
+jest.mock('@/components/AccountBadge', () => ({ AccountTrustBadge: () => null }));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
   return { Text };
@@ -83,6 +87,7 @@ jest.mock('@oxy.so/bloom/dialog', () => {
 
   return {
     __esModule: true,
+    useDialogFrame: () => {},
     useDialogControl: (): MockDialogControl =>
       ReactActual.useMemo<MockDialogControl>(() => {
         const control: MockDialogControl = {
@@ -146,27 +151,44 @@ describe('the trust explainer host', () => {
     expect(mockTranslate).not.toHaveBeenCalled();
   });
 
-  it('opens with the explanation, the level asked about and the earning rules, and closes', () => {
+  it('navigates the explanation, shows the account score and earning rules, and resets on reopen', () => {
     const renderer = mount();
 
+    const press = (label: string) => {
+      const button = renderer.root
+        .findAllByType(Button)
+        .find((node) => node.props.children === label);
+      expect(button).toBeDefined();
+      TestRenderer.act(() => button?.props.onPress());
+    };
+    const content = () => JSON.stringify(renderer.toJSON());
+
     TestRenderer.act(() => {
-      showTrustInfo({ level: 3 });
+      showTrustInfo({ score: 30 });
     });
 
-    const text = JSON.stringify(renderer.toJSON());
-    expect(text).toContain(COPY.meaning);
-    expect(text).toContain(COPY.noBadge);
-    expect(text).toContain('Became a verified real person');
-    expect(text).toContain('+10');
-    // A penalty is not something that earns reputation.
-    expect(text).not.toContain('Vouched for a fake');
+    expect(content()).toContain(COPY.meaning);
+    expect(content()).not.toContain(COPY.scale);
+    press(enStrings.welcome.next);
 
-    const done = renderer.root.findAll((node) => typeof node.props?.onPress === 'function', {
-      deep: true,
-    })[0];
+    expect(content()).toContain(COPY.thisAccount.replace('{{score}}', '30'));
+    expect(content()).toContain(COPY.noBadge);
+    press(enStrings.common.back);
+    expect(content()).toContain(COPY.meaning);
+    press(enStrings.welcome.next);
+    press(enStrings.welcome.next);
+
+    expect(content()).toContain('Became a verified real person');
+    expect(content()).toContain('+10');
+    expect(content()).not.toContain('Vouched for a fake');
+    press(COPY.done);
+    expect(renderer.toJSON()).toBeNull();
+
     TestRenderer.act(() => {
-      done.props.onPress();
+      showTrustInfo();
     });
+    expect(content()).toContain(COPY.meaning);
+    press(enStrings.common.cancel);
     expect(renderer.toJSON()).toBeNull();
   });
 });

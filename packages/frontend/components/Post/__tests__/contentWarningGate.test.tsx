@@ -15,9 +15,13 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { textSecondary: '#666' } }),
 }));
-jest.mock('@oxy.so/bloom/icons', () => ({ RiAlertLine: () => null }));
+jest.mock('@oxy.so/bloom/icons', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons'),
+  RiAlertLine: () => null,
+}));
 
 const texts = (tree: TestRenderer.ReactTestRenderer) =>
   tree.root.findAllByType(Text).map((node) => [node.props.children].flat().join(''));

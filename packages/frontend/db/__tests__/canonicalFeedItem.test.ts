@@ -120,6 +120,14 @@ describe('canonical post cache contract', () => {
     expect(restored?.crosspost).toEqual(post.crosspost);
   });
 
+  it('keeps a zero paid Boost balance through the cache and omits the optional field when absent', () => {
+    const balance = { currency: 'EUR', amount: 0 };
+    const paid = toFeedItem(makePost('paid', { promotionBalance: balance }));
+
+    expect(rowToFeedItem(postToRow(paid))?.promotionBalance).toEqual(balance);
+    expect(toFeedItem(makePost('organic'))).not.toHaveProperty('promotionBalance');
+  });
+
   it('adds only local rendering fields without synthesizing identity or viewer aliases', () => {
     const post = makePost('feed');
     const item = toFeedItem(post);

@@ -1,0 +1,95 @@
+import { SEO } from "@/components/SEO"
+import { usePrivateMentionConversations } from "@/hooks/usePrivateMentionConversations"
+import { type PrivateMentionConversation } from "@mention/shared-types"
+import { List } from "@oxy.so/bloom/list"
+import { Screen } from "@oxy.so/bloom/screen"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+private let ROW_HEIGHT = 72
+
+private let conversationKey = { item: PrivateMentionConversation in item.rootId }
+
+/// `/activity/private-mentions` — the viewer's private-mention
+/// conversations, newest activity first. Each row opens the conversation's
+/// thread (`/p/:rootId`), which only its participants can read.
+public struct PrivateMentionsScreen: Screen {
+  let { user, isAuthResolved, isPrivateApiPending, canUsePrivateApi } = useAuth()
+  let { conversations, isLoading, isError, isRefetching, hasNextPage, isFetchingNextPage, loadMore, refetch } = usePrivateMentionConversations()
+
+  func renderItem(_ item: PrivateMentionConversation) -> View {
+    PrivateMentionRow(conversation: item, viewerId: user?.id)
+  }
+
+  func handleRefresh() { task { try await refetch() } }
+
+  // One list in every state, so Bloom pads each of them clear of the header.
+  func renderEmpty() -> View {
+    if (!isAuthResolved || isPrivateApiPending) || isLoading {
+      List(loading: true, loadingCount: 8)
+    } else if !canUsePrivateApi {
+      SignInEmptyState(
+        illustration: "activity",
+        label: String(
+          localized: "privateMentions.signIn",
+          defaultValue: "Sign in to see your private mentions",
+        ),
+      )
+    } else if isError {
+      EmptyState(
+        error: {
+          title: String(
+            localized: "privateMentions.error.title",
+            defaultValue: "Couldn't load private mentions",
+          ),
+          message: String(
+            localized: "privateMentions.error.message",
+            defaultValue: "Check your connection and try again.",
+          ),
+          onRetry: { try await refetch() },
+        },
+      )
+    } else {
+      EmptyState(
+        title: String(
+          localized: "privateMentions.empty.title",
+          defaultValue: "No private mentions yet",
+        ),
+        subtitle: String(
+          localized: "privateMentions.empty.subtitle",
+          defaultValue: "Posts only you and the people mentioned can see will appear here. Start one from the composer by choosing \"Private mention\".",
+        ),
+        illustration: "notifications",
+      )
+    }
+  }
+
+  var body: some View {
+    Group {
+      SEO(
+        title: String(localized: "privateMentions.title", defaultValue: "Private mentions"),
+        description: String(
+          localized: "privateMentions.onlyMentioned",
+          defaultValue: "Only visible to the people mentioned",
+        ),
+        robots: "noindex,nofollow",
+      )
+      Screen(
+        header: Header(String(localized: "privateMentions.title", defaultValue: "Private mentions"))
+          .backLabel(String(localized: "common.back", defaultValue: "Back"))
+          .inPage(),
+      ) {
+        VirtualList(canUsePrivateApi ? conversations : []) { item in renderItem(item) }
+        .screen()
+        .itemKey(conversationKey)
+        .estimatedItemSize(ROW_HEIGHT)
+        .onEndReached(hasNextPage ? loadMore : none, 0.5)
+        .refreshable(
+          { refreshing: isRefetching, onRefresh: canUsePrivateApi ? handleRefresh : none },
+        )
+        .emptyState(Embed(renderEmpty()))
+        .footerContent(isFetchingNextPage ? VStack { List(loading: true, loadingCount: 2) } : none)
+      }
+    }
+    .ownScreen()
+  }
+}

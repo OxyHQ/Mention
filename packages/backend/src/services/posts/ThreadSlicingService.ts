@@ -20,7 +20,11 @@ import {
 } from '@mention/shared-types';
 import { and, asc, eq, inArray, isNotNull, or, type SQL } from 'drizzle-orm';
 import { posts as postsTable } from '../../db/schema/posts';
-import { CHRONO_DESC, findPostRecords } from '../../db/posts/postRepository';
+import {
+  CHRONO_DESC,
+  findPostRecords,
+  loadPublishedReplyLinks,
+} from '../../db/posts/postRepository';
 import type { PostRecord } from '../../db/posts/postRecord';
 import { logger } from '../../utils/logger';
 
@@ -37,6 +41,13 @@ export interface ThreadSlicingOptions {
   enableBoostedReplyContext: boolean;
   maxSliceSize: number; // max posts per slice (default 3)
   viewerId?: string;
+  /**
+   * Posts this reader must not be given as thread context: a recommendation
+   * feed's own exclusions (`mtn/feed/recommendation/exclusions.ts`), which the
+   * posts fetched here would otherwise walk past. The posts passed in were
+   * already judged and are not asked about.
+   */
+  excludeFetched?: (post: PostRecord) => boolean;
 }
 
 interface RawPost {
@@ -106,13 +117,13 @@ class ThreadSlicingService {
     // Gather thread children and parent posts in parallel
     const [threadChildrenMap, parentPostMap, repostedReplyParents] = await Promise.all([
       opts.enableThreadGrouping
-        ? this.fetchThreadChildren(posts, opts.maxSliceSize)
+        ? this.fetchThreadChildren(posts, opts.maxSliceSize, opts.excludeFetched)
         : Promise.resolve(new Map<string, RawPost[]>()),
       opts.enableReplyContext
-        ? this.fetchParentPosts(posts, postById)
+        ? this.fetchParentPosts(posts, postById, opts.excludeFetched)
         : Promise.resolve(new Map<string, RawPost>()),
       opts.enableBoostedReplyContext
-        ? this.fetchRepostedReplyParents(posts, postById)
+        ? this.fetchRepostedReplyParents(posts, postById, opts.excludeFetched)
         : Promise.resolve(new Map<string, RawPost>()),
     ]);
 
@@ -238,6 +249,7 @@ class ThreadSlicingService {
   private async fetchThreadChildren(
     posts: RawPost[],
     maxSliceSize: number,
+    exclude: ThreadSlicingOptions['excludeFetched'],
   ): Promise<Map<string, RawPost[]>> {
     const result = new Map<string, RawPost[]>();
 
@@ -281,7 +293,7 @@ class ThreadSlicingService {
       // Group children by threadId
       for (const child of children) {
         const tid = child.threadId;
-        if (!tid) continue;
+        if (!tid || exclude?.(child)) continue;
         let arr = result.get(tid);
         if (!arr) {
           arr = [];
@@ -304,8 +316,9 @@ class ThreadSlicingService {
    * fetch the parent post.
    */
   private async fetchParentPosts(
-    posts: RawPost[],
+    posts: Iterable<Pick<RawPost, 'parentPostId'>>,
     postById: Map<string, RawPost>,
+    exclude: ThreadSlicingOptions['excludeFetched'],
   ): Promise<Map<string, RawPost>> {
     const result = new Map<string, RawPost>();
 
@@ -340,6 +353,7 @@ class ThreadSlicingService {
       );
 
       for (const parent of parents) {
+        if (exclude?.(parent)) continue;
         const raw = toRawPost(parent);
         result.set(raw.id, raw);
       }
@@ -351,14 +365,14 @@ class ThreadSlicingService {
   }
 
   /**
-   * The parent of each boosted reply, keyed by the BOOST's id. Two indexed reads
-   * when the page holds boosts and none otherwise: the boosted originals (to learn
-   * which are replies, and to what), then their parents through
+   * The parent of each boosted reply, keyed by the BOOST's id. Read just the
+   * parent links of off-page originals, then fetch the parent posts through
    * {@link fetchParentPosts}, which applies the same publication bar.
    */
   private async fetchRepostedReplyParents(
     posts: RawPost[],
     postById: Map<string, RawPost>,
+    exclude: ThreadSlicingOptions['excludeFetched'],
   ): Promise<Map<string, RawPost>> {
     const result = new Map<string, RawPost>();
     const reposts = posts.filter(isRepost);
@@ -366,23 +380,23 @@ class ThreadSlicingService {
 
     try {
       const originalIds = [...new Set(reposts.map((repost) => repost.boostOf))];
-      const originals = new Map<string, RawPost>();
+      const originals = new Map<string, Pick<RawPost, 'parentPostId'>>();
+      const missing: string[] = [];
       for (const id of originalIds) {
         const inPage = postById.get(id);
-        if (inPage) originals.set(id, inPage);
+        if (inPage) {
+          originals.set(id, inPage);
+        } else {
+          missing.push(id);
+        }
       }
-      const missing = originalIds.filter((id) => !originals.has(id));
       if (missing.length > 0) {
-        const records = await findPostRecords(
-          and(inArray(postsTable.id, missing), eq(postsTable.status, 'published')),
-          { orderBy: CHRONO_DESC },
-        );
-        for (const record of records) originals.set(record.id, toRawPost(record));
+        for (const original of await loadPublishedReplyLinks(missing)) {
+          originals.set(original.id, original);
+        }
       }
 
-      const replies = [...originals.values()].filter((original) => original.parentPostId);
-      if (replies.length === 0) return result;
-      const parents = await this.fetchParentPosts(replies, postById);
+      const parents = await this.fetchParentPosts(originals.values(), postById, exclude);
 
       for (const repost of reposts) {
         const parentId = originals.get(repost.boostOf)?.parentPostId;

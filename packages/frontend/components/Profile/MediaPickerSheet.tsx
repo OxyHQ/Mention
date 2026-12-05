@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { MediaGridSkeleton } from '@/components/loading/ContentSkeleton';
 import { memo, useCallback, useMemo, useState } from 'react';
@@ -22,8 +23,9 @@ import { useProfileSongPreview } from '@/hooks/useProfileSongPreview';
 import { useInfiniteCatalogSearch, ResultsFooter } from '@/hooks/useInfiniteCatalogSearch';
 import { createLogger } from '@oxy.so/core/logger';
 import { formatDuration } from '@/utils/formatDuration';
-import { SongPreviewButton } from './SongPreviewButton';
+import { SongPreviewButton } from './SongPreviewButton.bloom';
 import { useImageTransition } from '@/hooks/useImageTransition';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('MediaPickerSheet');
 
@@ -152,17 +154,19 @@ const SongResultRow = memo(function SongResultRow({
         )
       }
       trailing={
-        result.previewUrl ? (
-          <SongPreviewButton
-            isPlaying={preview.isPlaying}
-            isLoading={preview.isLoading}
-            onPress={handlePress}
-            size="sm"
-            accessibilityLabel={
-              preview.isPlaying ? t('profile.media.song.pause') : t('profile.media.song.play')
-            }
-          />
-        ) : undefined
+        result.previewUrl
+          ? toElement(
+              SongPreviewButton({
+                isPlaying: preview.isPlaying,
+                isLoading: preview.isLoading,
+                onPress: handlePress,
+                size: 'sm',
+                accessibilityLabel: preview.isPlaying
+                  ? t('profile.media.song.pause')
+                  : t('profile.media.song.play'),
+              }),
+            )
+          : undefined
       }
     />
   );
@@ -430,23 +434,34 @@ export const MediaPickerSheet = memo(function MediaPickerSheet({
         {activeSearch.isLoading ? (
           <MediaGridSkeleton />
         ) : activeSearch.isError ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10">
-            {isSongTab
-              ? t('profile.media.song.searchError')
-              : t('profile.media.podcast.searchError')}
-          </Text>
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'unavailable',
+              title: t(
+                isSongTab ? 'profile.media.song.searchError' : 'profile.media.podcast.searchError',
+              ),
+            }),
+          )
         ) : !activeSearch.hasQuery ? (
-          <Text className="text-muted-foreground text-[15px] text-center py-10">
-            {isSongTab ? t('profile.media.song.searchHint') : t('profile.media.podcast.searchHint')}
-          </Text>
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'media',
+              title: t(
+                isSongTab ? 'profile.media.song.searchHint' : 'profile.media.podcast.searchHint',
+              ),
+            }),
+          )
         ) : isSongTab ? (
           songSearch.results.length === 0 ? (
-            <View className="items-center justify-center py-10 gap-2">
-              <RiSearchLine size="2xl" fill={colors.textSecondary} />
-              <Text className="text-muted-foreground text-[15px]">
-                {t('profile.media.song.empty')}
-              </Text>
-            </View>
+            toElement(
+              EmptyState({
+                compact: true,
+                illustration: 'media',
+                title: t('profile.media.song.empty'),
+              }),
+            )
           ) : (
             <FlatList
               data={songSearch.results}
@@ -467,12 +482,13 @@ export const MediaPickerSheet = memo(function MediaPickerSheet({
             />
           )
         ) : podcastSearch.results.length === 0 ? (
-          <View className="items-center justify-center py-10 gap-2">
-            <RiSearchLine size="2xl" fill={colors.textSecondary} />
-            <Text className="text-muted-foreground text-[15px]">
-              {t('profile.media.podcast.empty')}
-            </Text>
-          </View>
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'media',
+              title: t('profile.media.podcast.empty'),
+            }),
+          )
         ) : (
           <FlatList
             data={podcastSearch.results}

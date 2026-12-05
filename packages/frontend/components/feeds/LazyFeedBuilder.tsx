@@ -1,3 +1,4 @@
+import { preloadTagField } from '@/components/common/tagFieldLoader';
 import { FormSkeleton } from '@/components/loading/ContentSkeleton';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
@@ -6,9 +7,13 @@ import { useTranslation } from 'react-i18next';
 import type { FeedBuilder as FeedBuilderComponent } from './FeedBuilder';
 
 // Both routes share one async boundary, so Metro does not move the editor into
-// the startup bundle just because it is used by both create and edit.
+// the startup bundle just because it is used by both create and edit. The tag
+// field it draws is its own chunk, fetched alongside, so it is in by the first
+// render.
 const FeedBuilder = lazy(() =>
-  import('./FeedBuilder').then((module) => ({ default: module.FeedBuilder })),
+  Promise.all([import('./FeedBuilder'), preloadTagField()]).then(([module]) => ({
+    default: module.FeedBuilder,
+  })),
 );
 
 function BuilderLoading({ editing }: { editing: boolean }) {

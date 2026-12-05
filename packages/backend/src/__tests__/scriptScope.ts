@@ -292,6 +292,12 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
     scope: 'caller-scoped',
     reason: 'SELECT-only aggregate counts in a READ ONLY transaction; the suite asserts deltas.',
   },
+  reportFollowDivergence: {
+    scope: 'caller-scoped',
+    reason:
+      'Reads every outbound follow row and writes nothing; its suite asserts whole-table ' +
+      'counts, so it is also listed in ISOLATED_DATABASE_FILES.',
+  },
   evalFeedQuality: {
     scope: 'caller-scoped',
     reason: 'Reads feed_interactions since a cutoff and scores them; no writes.',
@@ -329,7 +335,11 @@ export const SCRIPT_SCOPE: Readonly<Record<string, ScriptScopeDeclaration>> = {
   },
   'lib/adminScriptSafety': {
     scope: 'caller-scoped',
-    reason: 'The confirmation-token guard; reads env, writes nothing.',
+    reason: 'The confirmation guard; reads the command line, writes nothing.',
+  },
+  'lib/scriptArgs': {
+    scope: 'caller-scoped',
+    reason: 'Parses a command line and refuses retired variable names; issues no query.',
   },
   'lib/backfillThrottle': {
     scope: 'caller-scoped',

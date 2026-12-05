@@ -106,6 +106,8 @@ describe('LinkifiedText', () => {
       '@gargron@mastodon.social',
       '/@gargron@mastodon.social',
     ],
+    // A profile here, not an email address and not a page on x.com.
+    ['an X handle', 'via @example@x.com', '@example@x.com', '/@example@x.com'],
     [
       'an unresolved Group mention',
       '[@Leadership](https://flipboard.com/@forbes/leadership-bs0je34pz)',

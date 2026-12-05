@@ -1,6 +1,6 @@
 <p align="center">
-  <b>Mention is a social network for iOS, Android and the web, connected to the Fediverse.</b><br>
-  One account and one feed on every device, reaching Mastodon and the wider Fediverse.
+  <b>Mention is a social network on the web, with mobile apps coming soon, connected to the Fediverse.</b><br>
+  One account and one feed, reaching Mastodon and the wider Fediverse.
 </p>
 
 Mention's source code is publicly available under [Breathe 1.0](./LICENSE),
@@ -23,7 +23,7 @@ Oxy's own source-available license. See [License](#license) for usage terms.
 
 ### What is in this repository
 
-One Bun workspace holding the whole product: an Expo client that ships to iOS, Android and the web from a single codebase, an Express API that also serves the web shell and the federation endpoints, the shared type contracts both sides compile against, and a remote MCP server so an AI assistant can read and post with your permission.
+One Bun workspace holding the whole product: an Expo client that targets iOS, Android and the web from a single codebase, an Express API that also serves the web shell and the federation endpoints, the shared type contracts both sides compile against, and a remote MCP server so an AI assistant can read and post with your permission.
 
 Mention owns posts, feeds, engagement, notifications, its own mutes and its federation state. It does not own you.
 

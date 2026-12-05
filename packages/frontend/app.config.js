@@ -48,8 +48,10 @@ module.exports = (_config) => {
    */
   const WIDGET_API_BASE_URL =
     process.env.EXPO_PUBLIC_API_URL ??
-    (process.env.NODE_ENV === 'production' ? 'https://api.mention.earth' : 'http://localhost:4110');
-  const WIDGET_WEB_BASE_URL = process.env.EXPO_PUBLIC_WEB_BASE_URL || 'https://mention.earth';
+    (process.env.NODE_ENV === 'production' ? 'https://api.mention.org' : 'http://localhost:4110');
+  const WIDGET_WEB_BASE_URL =
+    process.env.EXPO_PUBLIC_WEB_BASE_URL ||
+    (process.env.NODE_ENV === 'production' ? 'https://mention.org' : 'https://mention.earth');
 
   /**
    * The same Oxy client id the app's OxyProvider uses (`config.ts`): the

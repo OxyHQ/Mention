@@ -1,5 +1,5 @@
 import { DetailSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate';
+import { SupervisedFeatureGate } from '@/components/SupervisedFeatureGate.bloom';
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,7 +28,7 @@ import { shareLink } from '@/utils/shareLink';
 import { Rating, RatingInput } from '@oxy.so/bloom/rating';
 import { Textarea } from '@oxy.so/bloom/textarea';
 import { Divider } from '@oxy.so/bloom/divider';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { toast } from '@oxy.so/bloom/toast';
 import { Tabs, TabsTrigger } from '@oxy.so/bloom/tabs';
 import {
@@ -38,7 +38,7 @@ import {
   type DialogControlProps,
 } from '@oxy.so/bloom/dialog';
 import { useTranslation } from 'react-i18next';
-import { FeedSubscribeButton } from '@/components/FeedSubscribeButton';
+import { FeedSubscribeButton } from '@/components/FeedSubscribeButton.bloom';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import type { PostUser } from '@mention/shared-types';
@@ -46,6 +46,8 @@ import { displayNameOrHandle } from '@/utils/displayName';
 import { WEB_BASE_URL } from '@/config';
 import { logger } from '@oxy.so/core/logger';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 
 type FeedTab = 'recent' | 'profiles' | 'topics' | 'reviews';
 
@@ -150,11 +152,9 @@ const FeedHeaderBar = React.memo(function FeedHeaderBar({
         <>
           {/* Subscribing to a feed IS liking it: one `FeedLike` row, the same
           subscription the marketplace and the saved-feeds list read. */}
-          <FeedSubscribeButton
-            isSubscribed={isSubscribed}
-            isSubscribing={isSubscribing}
-            onPress={onToggleSubscribe}
-          />
+          {toElement(
+            FeedSubscribeButton({ isSubscribed, isSubscribing, onPress: onToggleSubscribe }),
+          )}
 
           <Button
             appearance="subtle"
@@ -255,11 +255,9 @@ const FeedInfoContent = React.memo(function FeedInfoContent({
 
       {/* Action buttons */}
       <View className="flex-row gap-2.5 pt-1">
-        <FeedSubscribeButton
-          isSubscribed={isSubscribed}
-          isSubscribing={isSubscribing}
-          onPress={onToggleSubscribe}
-        />
+        {toElement(
+          FeedSubscribeButton({ isSubscribed, isSubscribing, onPress: onToggleSubscribe }),
+        )}
         <Button
           style={{ flex: 1 }}
           appearance={isPinned ? 'solid' : 'subtle'}
@@ -308,8 +306,15 @@ const FeedInfoContent = React.memo(function FeedInfoContent({
 
 // Profiles tab
 const ProfilesTab = React.memo(function ProfilesTab({ members }: { members: FeedProfile[] }) {
+  const { t } = useTranslation();
   if (members.length === 0) {
-    return <EmptyState title="No profiles yet" sticker="feedPageEmpty" />;
+    return toElement(
+      EmptyState({
+        title: t('emptyStates.feedProfiles.title'),
+        subtitle: t('emptyStates.feedProfiles.body'),
+        illustration: 'people',
+      }),
+    );
   }
 
   return (
@@ -324,9 +329,16 @@ const ProfilesTab = React.memo(function ProfilesTab({ members }: { members: Feed
 // Topics tab
 const TopicsTab = React.memo(function TopicsTab({ keywords }: { keywords: string[] }) {
   const theme = useTheme();
+  const { t } = useTranslation();
 
   if (keywords.length === 0) {
-    return <EmptyState title="No topics yet" sticker="feedPageEmpty" />;
+    return toElement(
+      EmptyState({
+        title: t('emptyStates.feedTopics.title'),
+        subtitle: t('emptyStates.feedTopics.body'),
+        illustration: 'discover',
+      }),
+    );
   }
 
   return (
@@ -406,6 +418,7 @@ const WriteReviewDialog = React.memo(function WriteReviewDialog({
 
 // Reviews tab
 const ReviewsTab = React.memo(function ReviewsTab({ feedId }: { feedId: string }) {
+  const { t } = useTranslation();
   const theme = useTheme();
   const queryClient = useQueryClient();
   const reviewDialog = useDialogControl();
@@ -471,66 +484,80 @@ const ReviewsTab = React.memo(function ReviewsTab({ feedId }: { feedId: string }
         leadingIcon={RiEditBoxLine}
         onPress={() => reviewDialog.open()}
       >
-        Write a Review
+        {t('emptyStates.feedReviews.write')}
       </Button>
 
-      {reviews.length === 0 ? (
-        <EmptyState
-          title="No reviews yet"
-          subtitle="Be the first to leave a review"
-          sticker="feedPageEmpty"
-        />
-      ) : (
-        reviews.map((review) => {
-          const reviewId = review.id || String(review._id);
-          // Oxy owns identity: the reviewer's name is `name.displayName`, and an
-          // unresolved reviewer degrades to their handle before "Anonymous".
-          const reviewerHandle = profileHandle(review.reviewer);
-          const reviewerName = displayNameOrHandle(
-            review.reviewer?.name?.displayName,
-            reviewerHandle || 'Anonymous',
-          );
-          const date = review.createdAt
-            ? new Date(review.createdAt).toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })
-            : '';
+      {reviewsQuery.isError && reviews.length === 0
+        ? toElement(
+            EmptyState({
+              error: {
+                title: t('emptyStates.feedReviews.failed'),
+                message: t('emptyStates.tryAgain'),
+                onRetry: async () => {
+                  await reviewsQuery.refetch();
+                },
+              },
+            }),
+          )
+        : reviews.length === 0
+          ? toElement(
+              EmptyState({
+                title: t('emptyStates.feedReviews.title'),
+                subtitle: t('emptyStates.feedReviews.body'),
+                illustration: 'writing',
+              }),
+            )
+          : reviews.map((review) => {
+              const reviewId = review.id || String(review._id);
+              // Oxy owns identity: the reviewer's name is `name.displayName`, and an
+              // unresolved reviewer degrades to their handle before "Anonymous".
+              const reviewerHandle = profileHandle(review.reviewer);
+              const reviewerName = displayNameOrHandle(
+                review.reviewer?.name?.displayName,
+                reviewerHandle || 'Anonymous',
+              );
+              const date = review.createdAt
+                ? new Date(review.createdAt).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })
+                : '';
 
-          return (
-            <View
-              key={reviewId}
-              style={[reviewStyles.reviewCard, { borderBottomColor: theme.colors.border }]}
-            >
-              <View className="flex-row items-start gap-2.5">
-                <Avatar
-                  source={review.reviewer?.avatar ?? undefined}
-                  size={36}
-                  variant={MEDIA_VARIANT_AVATAR}
-                />
-                <View className="flex-1 gap-[3px]">
-                  <Text className="text-[15px] font-semibold text-foreground" numberOfLines={1}>
-                    {reviewerName}
-                  </Text>
-                  <View className="flex-row items-center gap-2">
-                    <Rating
-                      variant="stars"
-                      size="sm"
-                      value={review.rating || 0}
-                      starColor={theme.colors.primary}
+              return (
+                <View
+                  key={reviewId}
+                  style={[reviewStyles.reviewCard, { borderBottomColor: theme.colors.border }]}
+                >
+                  <View className="flex-row items-start gap-2.5">
+                    <Avatar
+                      source={review.reviewer?.avatar ?? undefined}
+                      size={36}
+                      variant={MEDIA_VARIANT_AVATAR}
                     />
-                    {date ? <Text className="text-xs text-muted-foreground">{date}</Text> : null}
+                    <View className="flex-1 gap-[3px]">
+                      <Text className="text-[15px] font-semibold text-foreground" numberOfLines={1}>
+                        {reviewerName}
+                      </Text>
+                      <View className="flex-row items-center gap-2">
+                        <Rating
+                          variant="stars"
+                          size="sm"
+                          value={review.rating || 0}
+                          starColor={theme.colors.primary}
+                        />
+                        {date ? (
+                          <Text className="text-xs text-muted-foreground">{date}</Text>
+                        ) : null}
+                      </View>
+                    </View>
                   </View>
+                  {review.reviewText ? (
+                    <Text className="text-sm leading-5 text-foreground">{review.reviewText}</Text>
+                  ) : null}
                 </View>
-              </View>
-              {review.reviewText ? (
-                <Text className="text-sm leading-5 text-foreground">{review.reviewText}</Text>
-              ) : null}
-            </View>
-          );
-        })
-      )}
+              );
+            })}
 
       {hasNextPage && (
         <Button
@@ -686,7 +713,12 @@ function CustomFeedTimelineScreen() {
 
   const listHeader = useMemo(() => {
     if (!feed) return null;
-    return <View>{tabBar}</View>;
+    return (
+      <View>
+        <TopicContextNotices surface="feed" query={feed.title} className="px-4" />
+        {tabBar}
+      </View>
+    );
   }, [feed, tabBar]);
 
   // A missing route param can never resolve to a feed — surface it as the same
@@ -721,9 +753,15 @@ function CustomFeedTimelineScreen() {
     >
       {hasError ? (
         <View className="flex-1 items-center justify-center">
-          <Text style={{ color: theme.colors.error || theme.colors.textSecondary }}>
-            {t('feeds.loadError')}
-          </Text>
+          {toElement(
+            EmptyState({
+              illustration: feedId ? 'unavailable' : 'notFound',
+              title: t('feeds.loadError'),
+              action: feedId
+                ? { label: t('common.retry'), onPress: () => void feedQuery.refetch() }
+                : undefined,
+            }),
+          )}
         </View>
       ) : isLoading ? (
         <DetailSkeleton />
@@ -806,9 +844,5 @@ const reviewStyles = StyleSheet.create({
 });
 
 export default function AvailableCustomFeedTimelineScreen() {
-  return (
-    <SupervisedFeatureGate>
-      <CustomFeedTimelineScreen />
-    </SupervisedFeatureGate>
-  );
+  return toElement(SupervisedFeatureGate({ children: Embed(<CustomFeedTimelineScreen />) }));
 }

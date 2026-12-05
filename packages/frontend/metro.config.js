@@ -25,6 +25,11 @@ const config = createOxyMetroConfig(__dirname, {
   // shared `@oxy.so/core/logger`) resolves to level `silent` outside
   // development anyway, and the minifier never runs on a development build.
   dropConsole: true,
+  // `bloom-lang-dts` (the typecheck) writes `X.d.bloom.ts` beside each `X.bloom`: declarations
+  // for `tsc`, never a runtime module. Under `app/` expo-router's route discovery matches any
+  // `.ts` file, so one beside a `.bloom` route (`app/(app)/insights.bloom`) would be a route of
+  // its own (`/insights.d.bloom`) whenever the typecheck has run in the checkout.
+  extraBlockList: [/\.d\.bloom\.ts$/],
 });
 
 // Web assets are UTF-8: preserve locale text instead of expanding every
@@ -116,4 +121,10 @@ if (process.env.OXY_LOCAL_CHECKOUT_SOURCES === '1') {
 // transformer and the React Compiler still apply to the TypeScript a `.bloom` module compiles
 // to. Metro resolves `.bloom` modules, and a TS or JS module that does not import
 // `@oxy.so/bloom-language` reaches the wrapped worker unchanged.
-module.exports = require('@oxy.so/bloom-language-compiler/metro').withBloomLanguage(config);
+//
+// The migration mode (`allowTsImports`, Bloom ADR 0002 section 4): Mention is part-way through its
+// port, so its `.bloom` modules still import the TS modules not yet migrated, by path. Jest's
+// transformer and `bloom-lang-dts` (the typecheck) build in the same mode.
+module.exports = require('@oxy.so/bloom-language-compiler/metro').withBloomLanguage(config, {
+  allowTsImports: true,
+});

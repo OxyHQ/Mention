@@ -22,7 +22,11 @@
 import type { ExpirySweepResult } from '@oxy.so/db/expiry';
 import { sweepExpiredRows } from '@oxy.so/db/expiry';
 import { getTableName } from 'drizzle-orm';
-import { SCHEDULED_EXPIRY_SWEEP_TARGETS, sweepProcessedEngagementOutbox } from '../../db/expiry';
+import {
+  SCHEDULED_EXPIRY_SWEEP_TARGETS,
+  sweepExpiredViewerSignals,
+  sweepProcessedEngagementOutbox,
+} from '../../db/expiry';
 import { getDb } from '../../db/postgres';
 import { logger } from '../../utils/logger';
 
@@ -85,6 +89,7 @@ export class ExpirySweepJob {
           sweep: () => sweepExpiredRows(db, target),
         })),
         { table: 'engagement_outbox', sweep: () => sweepProcessedEngagementOutbox(db) },
+        { table: 'quality_signals', sweep: () => sweepExpiredViewerSignals(db) },
       ];
 
       for (const { table, sweep } of sweeps) {

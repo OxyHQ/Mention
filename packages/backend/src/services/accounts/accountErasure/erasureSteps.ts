@@ -1,7 +1,9 @@
 import { membershipReviewAudits } from '../../../db/schema/membershipModeration';
 import { membershipBillingReceipts } from '../../../db/schema/membershipBilling';
 import {
+  postBoostAds,
   postBoostContributions,
+  postBoostDecisions,
   postBoostImpressions,
   postPromotionImpressions,
   postPromotions,
@@ -16,6 +18,7 @@ import {
 } from '../../../db/schema/memberships';
 import { accountStorefronts } from '../../../db/schema/commerce';
 import { deckWorkspaces } from '../../../db/schema/deck';
+import { profileDailyMetrics } from '../../../db/schema/traffic';
 import { eventAttendance } from '../../../db/schema/events';
 /**
  * THE STEPS: the one place an erasure-map entry's Postgres shape is written down.
@@ -55,6 +58,11 @@ import { articles } from '../../../db/schema/articles';
 import { blocklistProposals } from '../../../db/schema/blocklist';
 import { laneMutes, lanes } from '../../../db/schema/channels';
 import { communityBans } from '../../../db/schema/communities';
+import { accountFollowerDaily } from '../../../db/schema/followerHistory';
+import {
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from '../../../db/schema/accountActivityDaily';
 import {
   authorFollowerSnapshots,
   notifications,
@@ -519,6 +527,12 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     deckWorkspaces.oxyUserId,
     accountIs(deckWorkspaces.oxyUserId),
   ),
+  'profile_daily_metrics.oxyUserId': deleteRows(
+    'account',
+    profileDailyMetrics,
+    profileDailyMetrics.oxyUserId,
+    accountIs(profileDailyMetrics.oxyUserId),
+  ),
   'membership_review_audits.operatorOxyUserId': replaceAccount(
     membershipReviewAudits,
     membershipReviewAudits.operatorOxyUserId,
@@ -548,6 +562,30 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     postBoostContributions,
     postBoostContributions.id,
     accountIs(postBoostContributions.contributorOxyUserId),
+  ),
+  'post_boost_ads.authorOxyUserId': replaceAccount(
+    postBoostAds,
+    postBoostAds.authorOxyUserId,
+    postBoostAds.id,
+    null,
+  ),
+  'post_boost_ads.payerOxyUserId': replaceAccount(
+    postBoostAds,
+    postBoostAds.payerOxyUserId,
+    postBoostAds.id,
+    null,
+  ),
+  'post_boost_contributions.authorOxyUserId': replaceAccount(
+    postBoostContributions,
+    postBoostContributions.authorOxyUserId,
+    postBoostContributions.id,
+    null,
+  ),
+  'post_boost_decisions.requesterOxyUserId': replaceAccount(
+    postBoostDecisions,
+    postBoostDecisions.requesterOxyUserId,
+    postBoostDecisions.id,
+    null,
   ),
   'post_boost_impressions.viewerOxyUserId': deleteRows(
     'account',
@@ -640,6 +678,24 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     userBehaviors,
     userBehaviors.blockedAuthors,
     userBehaviors.id,
+  ),
+  'account_follower_daily.oxyUserId': deleteRows(
+    'account',
+    accountFollowerDaily,
+    accountFollowerDaily.id,
+    accountIs(accountFollowerDaily.oxyUserId),
+  ),
+  'account_activity_daily.oxyUserId': deleteRows(
+    'account',
+    accountActivityDaily,
+    accountActivityDaily.oxyUserId,
+    accountIs(accountActivityDaily.oxyUserId),
+  ),
+  'account_activity_rollup_accounts.oxyUserId': deleteRows(
+    'account',
+    accountActivityRollupAccounts,
+    accountActivityRollupAccounts.oxyUserId,
+    accountIs(accountActivityRollupAccounts.oxyUserId),
   ),
   'author_follower_snapshots.oxyUserId': deleteRows(
     'account',

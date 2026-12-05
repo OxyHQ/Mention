@@ -70,15 +70,20 @@ const ANIMAL_SALE_TAGS = new Set([
   'gatosenventa',
 ]);
 
+const POLITICS =
+  /(?<![\p{L}\p{N}])(?:politics|political (?:party|campaign)|elections?|electoral|referendums?|legislative reform|vote for|elecciones?|refer[eé]ndum|reforma legislativa|partido pol[ií]tico|vota por|campa[ñn]a electoral|[ée]lections?|parti politique|wahlen|wahlkampf|elezioni|campagna elettorale)(?![\p{L}\p{N}])/iu;
+
 const normalizeTag = (tag: string) => tag.replace(/^#/, '').toLowerCase();
 
 /** The first category the post falls in, or null when none of the matchers fire. */
 export function excludedCategory(facts: ExclusionFacts): ExcludedCategory | null {
   if (facts.topics?.includes('politics')) return 'politics';
   const tags = (facts.hashtags ?? []).map(normalizeTag);
+  if (tags.some((tag) => POLITICS.test(tag))) return 'politics';
   if (tags.some((tag) => GAMBLING_TAGS.has(tag))) return 'gambling';
   if (tags.some((tag) => ANIMAL_SALE_TAGS.has(tag))) return 'animal-sales';
   const texts = facts.texts ?? [];
+  if (texts.some((text) => POLITICS.test(text))) return 'politics';
   if (texts.some((text) => GAMBLING.test(text))) return 'gambling';
   if (texts.some((text) => ANIMAL_SALE.test(text))) return 'animal-sales';
   return null;

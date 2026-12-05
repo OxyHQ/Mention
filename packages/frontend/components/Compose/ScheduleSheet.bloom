@@ -1,0 +1,247 @@
+import { formatTimeInput } from "@/utils/dateUtils"
+import { Card as TSCard } from "@oxy.so/bloom/card"
+import { DatePicker, TimeField } from "@oxy.so/bloom/date-picker"
+import { Field as TSField } from "@oxy.so/bloom/field"
+import { toast } from "@oxy.so/bloom/toast"
+import { StyleSheet, ScrollView } from "react-native"
+
+private let styles = StyleSheet.create(timeField: { flexShrink: 0, width: 112 })
+
+public struct ScheduleOption {
+  let key: String
+  let label: String
+  let date: Date
+}
+
+public struct ScheduleSheetProps {
+  @jsNull let scheduledAt: Date?
+  let options: [ScheduleOption]
+  let onSelect: (Date) -> Unit
+  let onClear: () -> Unit
+  let onClose: () -> Unit
+  let formatLabel: (Date) -> String
+}
+
+/// Bloom's `DatePicker` speaks local-midnight days.
+private let toLocalDay = { date: Date in Calendar.current.startOfDay(date) }
+
+/// Merges the picked day and time into one local timestamp.
+@jsNull
+public func parseDateTime(_ day: Date?, _ time: String?) -> Date? {
+  if day == none || (time == none || time.isEmpty) { return none }
+  let hoursMinutesParts = time
+    .components(separatedBy: ":")
+    .map { part in (part.trimmed().isEmpty ? 0.0 : (Float(part) ?? Double.nan)) }
+  guard let hoursValue = hoursMinutesParts.first, let hours = Int(
+    exactly: hoursValue,
+  ), let minutesValue = hoursMinutesParts.count
+    > 1 ? hoursMinutesParts[1] : none, let minutes = Int(exactly: minutesValue) else { return none }
+  let parsed = Calendar.current.date(
+    year: day.components().year,
+    month: day.components().month,
+    day: day.components().day,
+    hour: hours,
+    minute: minutes,
+  )
+  if parsed.millisecondsSince1970.isNaN { return none }
+  parsed
+}
+
+private func ensureFutureDate(_ date: Date) -> Bool {
+  let now = Date.now
+  date.millisecondsSince1970 > now.millisecondsSince1970
+}
+
+public struct ScheduleSheet: View {
+  let scheduledAt: Date?
+  let options: [ScheduleOption]
+  let onSelect: (Date) -> Unit
+  let onClear: () -> Unit
+  let onClose: () -> Unit
+  let formatLabel: (Date) -> String
+
+  let initialDate = scheduledAt ??
+    Date(millisecondsSince1970: Date.now.millisecondsSince1970 + 15 * 60000)
+  @State private var customDate: Date? = toLocalDay(initialDate)
+  @State private var customTime: String? = formatTimeInput(initialDate)
+
+  // Days before today cannot be scheduled; the time is still checked on apply.
+  @State private var today = toLocalDay(Date.now)
+
+  func handleCustomApply() {
+    let parsed = parseDateTime(customDate, customTime)
+    if parsed == none {
+      toast(
+        String(
+          localized: "compose.schedule.invalidDate",
+          defaultValue: "Enter a valid date and time",
+        ),
+        type: "error",
+      )
+      return
+    }
+
+    if !ensureFutureDate(parsed) {
+      toast(
+        String(localized: "compose.schedule.futureRequired", defaultValue: "Pick a future time"),
+        type: "error",
+      )
+      return
+    }
+
+    onSelect(parsed)
+  }
+
+  func handleOptionPress(_ option: ScheduleOption) { onSelect(option.date) }
+
+  func handleClear() { onClear() }
+
+  func handleClose() { onClose() }
+
+  var body: some View {
+    VStack {
+      ScrollView(
+        contentContainerStyle: { paddingBottom: 24 },
+        showsVerticalScrollIndicator: false,
+      ) {
+        RawText(String(localized: "compose.schedule.title", defaultValue: "Schedule post"))
+        .font(.xl)
+        .leading("28px")
+        .weight(.semibold)
+        .foregroundStyle(.foreground)
+        .margin(.bottom, .lg)
+        if let scheduledAt = scheduledAt {
+          TSCard(
+            appearance: "subtle",
+            border: "hairline",
+            radius: "radius-16",
+            style: {
+              flexDirection: "row",
+              alignItems: "center",
+              paddingVertical: 12,
+              paddingHorizontal: 14,
+              marginBottom: 18,
+            },
+          ) {
+            VStack {
+              RawText(
+                String(localized: "compose.schedule.current", defaultValue: "Currently scheduled"),
+              )
+              .font(.sm)
+              .foregroundStyle(.muted)
+              .margin(.bottom, .xs)
+              RawText(formatLabel(scheduledAt))
+              .font("16")
+              .leading(.normal)
+              .weight(.medium)
+              .foregroundStyle(.foreground)
+            }
+            .flex("1")
+            Button(Text(String(localized: "compose.schedule.clear", defaultValue: "Clear")))
+            .style(.subtle)
+            .tint(.danger)
+            .size(.sm)
+            .onPress(handleClear)
+            .testID("scheduleSheetClear")
+          }
+        }
+        RawText(String(localized: "compose.schedule.quickPick", defaultValue: "Quick picks"))
+        .font(.xs)
+        .leading("16px")
+        .textCase(.uppercase)
+        .tracking(.wide)
+        .foregroundStyle(.muted)
+        .margin(.bottom, "10")
+        HStack {
+          for option in options {
+            Card {
+              RawText(option.label)
+              .font(.md)
+              .weight(.semibold)
+              .foregroundStyle(.foreground)
+              .margin(.bottom, "6")
+              .textAlign(.left)
+              RawText(formatLabel(option.date))
+              .font("11")
+              .foregroundStyle(.muted)
+              .textAlign(.left)
+              .leading("14px")
+            }
+            .style(.outline)
+            .outline(.hairline)
+            .elevation(.none)
+            .radius(.lg)
+            .onPress { handleOptionPress(option) }
+            .label("\(option.label), \(formatLabel(option.date))")
+            .padding(.all, "10")
+            .justify(.center)
+            .align(.start)
+            .frame(width: "31%")
+            .aspectRatio(1.6)
+            .id(option.key)
+          }
+        }
+        .wrap()
+        .spacing("10")
+        .margin(.bottom, .xl)
+        RawText(String(localized: "compose.schedule.pickCustom", defaultValue: "Pick custom time"))
+        .font(.xs)
+        .leading("16px")
+        .textCase(.uppercase)
+        .tracking(.wide)
+        .foregroundStyle(.muted)
+        .margin(.bottom, "10")
+        HStack {
+          Field(
+            String(localized: "compose.schedule.dateLabel", defaultValue: "Date"),
+            DatePicker(
+              value: customDate,
+              onChange: { next in customDate = next },
+              minDate: today,
+              accessibilityLabel: String(
+                localized: "compose.schedule.dateLabel",
+                defaultValue: "Date",
+              ),
+              testID: "scheduleSheetDatePicker",
+            ),
+          )
+          .frame(minWidth: .none)
+          .grow()
+          .frame(width: .auto)
+          TSField(
+            label: String(localized: "compose.schedule.timeLabel", defaultValue: "Time"),
+            style: styles.timeField,
+          ) {
+            TimeField(
+              value: customTime,
+              onChange: { next in customTime = next },
+              testID: "scheduleSheetTimeField",
+            )
+          }
+        }
+        .margin(.bottom, .xl)
+        .spacing(.md)
+      }
+      HStack {
+        Button(Text(String(localized: "compose.schedule.cancel", defaultValue: "Close")))
+        .style(.outline)
+        .tint(.neutral)
+        .size(.lg)
+        .onPress(handleClose)
+        .testID("scheduleSheetClose")
+        .grow()
+        Button(Text(String(localized: "compose.schedule.apply", defaultValue: "Schedule")))
+        .tint(.action)
+        .size(.lg)
+        .onPress(handleCustomApply)
+        .testID("scheduleSheetApply")
+        .grow()
+      }
+      .padding(.vertical, .md)
+      .spacing(.md)
+    }
+    .padding(.horizontal, .xl)
+    .padding(.top, .md)
+    .frame(maxHeight: "90%")
+  }
+}

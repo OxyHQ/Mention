@@ -1,5 +1,5 @@
 /**
- * The app's one 404: Bloom's empty state with the `notFound` sticker, and a
+ * The app's one 404: Bloom's empty state with the `notFound` illustration, and a
  * single way out that goes home (replacing the broken entry, so Back does not
  * return to it). `+not-found` and `[username]` both render this.
  */
@@ -14,9 +14,18 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@/components/SEO', () => ({ SEO: () => null }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
+jest.mock('@/components/common/EmptyState.bloom', () => {
+  // Mention's EmptyState is a .bloom view: a .bloom importer calls it, a TS one draws it. Either way
+  // the stand-in is an element of its own type (`findByType(EmptyState)`) drawing the host `EmptyState`.
+  const React = require('react');
+  function EmptyState(props: Record<string, unknown>): unknown {
+    return props.__drawn
+      ? React.createElement('EmptyState', props)
+      : React.createElement(EmptyState, { ...props, __drawn: true });
+  }
+  return { EmptyState };
+});
 
-import NotFoundScreen from '../NotFoundScreen';
 import PlusNotFound from '../../app/(app)/+not-found';
 
 function emptyStateOf(renderer: TestRenderer.ReactTestRenderer) {
@@ -25,14 +34,14 @@ function emptyStateOf(renderer: TestRenderer.ReactTestRenderer) {
 
 beforeEach(() => mockReplace.mockClear());
 
-it('draws the notFound sticker with the 404 copy, and its one action goes home', () => {
+it('renders the not-found route with the 404 copy and a way home', () => {
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<NotFoundScreen />);
+    renderer = TestRenderer.create(<PlusNotFound />);
   });
   const empty = emptyStateOf(renderer);
   expect(empty.props).toMatchObject({
-    sticker: 'notFound',
+    illustration: 'notFound',
     title: 'This page does not exist',
     subtitle: 'The link may be broken, or the page may have moved.',
   });
@@ -40,8 +49,4 @@ it('draws the notFound sticker with the 404 copy, and its one action goes home',
 
   act(() => empty.props.action.onPress());
   expect(mockReplace).toHaveBeenCalledWith('/');
-});
-
-it('is the same screen the +not-found route renders', () => {
-  expect(PlusNotFound).toBe(NotFoundScreen);
 });

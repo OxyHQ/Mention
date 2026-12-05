@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -6,7 +7,7 @@ import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@oxy.so/bloom/toast';
 import { Field } from '@oxy.so/bloom/field';
-import { InputGroup, InputGroupAddon } from '@oxy.so/bloom/input-group';
+import { InputGroup, InputGroupAddon } from '@/components/common/LazyInputGroup';
 import { TextFieldInput } from '@oxy.so/bloom/text-field';
 import { Item } from '@oxy.so/bloom/item';
 import { useAuth } from '@oxy.so/services/ui/client';
@@ -18,9 +19,10 @@ import { Screen, ScreenScrollView } from '@oxy.so/bloom/screen';
 import { useRefreshJoinedCommunitiesAfterCreate } from '@/hooks/useCommunities';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { displayNameOrHandle } from '@/utils/displayName';
-import { SignInRequired } from '@/components/common/SignInRequired';
+import { SignInRequired } from '@/components/common/SignInRequired.bloom';
 import { profileBasePath, profileRouteFamily } from '@/components/Profile/profileRoute';
 import type { OperatedAccountKind } from './OperatedAccountSettingsScreen';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * The accounts of one member-operated kind you operate, and the one place to
@@ -140,83 +142,93 @@ export function OperatedAccountsScreen({ kind, copy }: OperatedAccountsScreenPro
         <PageHeader title={copy.title} backLabel={t('common.back', { defaultValue: 'Back' })} />
       }
     >
-      <SignInRequired label={copy.signInRequired} description={copy.signInRequiredDesc}>
-        <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 40 }}>
-          <View className="px-4 pt-4 pb-2">
-            <Text className="text-foreground text-lg font-bold">{copy.createTitle}</Text>
-            <Text className="text-muted-foreground text-[13px] mt-1">{copy.createSubtitle}</Text>
-          </View>
+      {toElement(
+        SignInRequired({
+          children: Embed(
+            <ScreenScrollView contentView contentContainerStyle={{ paddingBottom: 40 }}>
+              <View className="px-4 pt-4 pb-2">
+                <Text className="text-foreground text-lg font-bold">{copy.createTitle}</Text>
+                <Text className="text-muted-foreground text-[13px] mt-1">
+                  {copy.createSubtitle}
+                </Text>
+              </View>
 
-          <View className="px-4 gap-3">
-            <Field
-              error={
-                handleError
-                  ? t('channels.handleInvalid', {
-                      defaultValue: '3–30 characters: letters, numbers, _ or -',
-                    })
-                  : null
-              }
-            >
-              <InputGroup>
-                <InputGroupAddon>@</InputGroupAddon>
+              <View className="px-4 gap-3">
+                <Field
+                  error={
+                    handleError
+                      ? t('channels.handleInvalid', {
+                          defaultValue: '3–30 characters: letters, numbers, _ or -',
+                        })
+                      : null
+                  }
+                >
+                  <InputGroup>
+                    <InputGroupAddon>@</InputGroupAddon>
+                    <TextFieldInput
+                      label={copy.handleLabel}
+                      placeholder={t('channels.handlePlaceholder', { defaultValue: 'handle' })}
+                      value={handle}
+                      onChangeText={setHandle}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                    />
+                  </InputGroup>
+                </Field>
+
                 <TextFieldInput
-                  label={copy.handleLabel}
-                  placeholder={t('channels.handlePlaceholder', { defaultValue: 'handle' })}
-                  value={handle}
-                  onChangeText={setHandle}
-                  autoCapitalize="none"
-                  autoCorrect={false}
+                  label={copy.titleLabel}
+                  placeholder={copy.titleLabel}
+                  value={title}
+                  onChangeText={setTitle}
+                  maxLength={accountNameMaxLength(kind)}
                 />
-              </InputGroup>
-            </Field>
 
-            <TextFieldInput
-              label={copy.titleLabel}
-              placeholder={copy.titleLabel}
-              value={title}
-              onChangeText={setTitle}
-              maxLength={accountNameMaxLength(kind)}
-            />
-
-            <Item
-              onPress={canCreate && !createMutation.isPending ? createMutation.mutate : undefined}
-              disabled={!canCreate || createMutation.isPending}
-              title={
-                createMutation.isPending
-                  ? t('channels.creating', { defaultValue: 'Creating…' })
-                  : copy.create
-              }
-            />
-          </View>
-
-          <View className="px-4 pt-8 pb-2">
-            <Text className="text-foreground text-lg font-bold">{copy.yours}</Text>
-          </View>
-
-          {isLoading ? (
-            <View className="py-8">
-              <ListSkeleton />
-            </View>
-          ) : ofKind.length === 0 ? (
-            <Text className="text-muted-foreground text-[14px] px-4 py-3">{copy.none}</Text>
-          ) : (
-            ofKind.map((account) => {
-              const accountHandle = getNormalizedUserHandle(account.account) ?? '';
-              return (
                 <Item
-                  key={account.accountId}
-                  onPress={() => openAccount(account)}
-                  title={displayNameOrHandle(
-                    account.account.name?.displayName,
-                    accountHandle ? `@${accountHandle}` : '',
-                  )}
-                  subtitle={accountHandle ? `@${accountHandle}` : undefined}
+                  onPress={
+                    canCreate && !createMutation.isPending ? createMutation.mutate : undefined
+                  }
+                  disabled={!canCreate || createMutation.isPending}
+                  title={
+                    createMutation.isPending
+                      ? t('channels.creating', { defaultValue: 'Creating…' })
+                      : copy.create
+                  }
                 />
-              );
-            })
-          )}
-        </ScreenScrollView>
-      </SignInRequired>
+              </View>
+
+              <View className="px-4 pt-8 pb-2">
+                <Text className="text-foreground text-lg font-bold">{copy.yours}</Text>
+              </View>
+
+              {isLoading ? (
+                <View className="py-8">
+                  <ListSkeleton />
+                </View>
+              ) : ofKind.length === 0 ? (
+                toElement(EmptyState({ compact: true, illustration: 'people', title: copy.none }))
+              ) : (
+                ofKind.map((account) => {
+                  const accountHandle = getNormalizedUserHandle(account.account) ?? '';
+                  return (
+                    <Item
+                      key={account.accountId}
+                      onPress={() => openAccount(account)}
+                      title={displayNameOrHandle(
+                        account.account.name?.displayName,
+                        accountHandle ? `@${accountHandle}` : '',
+                      )}
+                      subtitle={accountHandle ? `@${accountHandle}` : undefined}
+                    />
+                  );
+                })
+              )}
+            </ScreenScrollView>,
+          ),
+          label: copy.signInRequired,
+          description: copy.signInRequiredDesc,
+        }),
+      )}
     </Screen>
   );
 }

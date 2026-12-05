@@ -102,8 +102,7 @@ const EQUIVALENCE_DECISION_METRIC = 'post_equivalence_decision_total';
  * "the same author posted something similar later today", which is the collision
  * this bound exists to exclude rather than to tolerate.
  */
-export const CROSSPOST_WINDOW_MS =
-  Number.parseInt(process.env.CROSSPOST_WINDOW_MS ?? '', 10) || 30 * 60 * 1000;
+export const CROSSPOST_WINDOW_MS = 30 * 60 * 1000;
 
 /**
  * The same bound for a pair with NO media, where the only evidence is that two
@@ -113,8 +112,7 @@ export const CROSSPOST_WINDOW_MS =
  * accounts every day of their life, and at half an hour the fallback would
  * cluster two of them roughly whenever the two ingests landed near each other.
  */
-export const CROSSPOST_TEXT_ONLY_WINDOW_MS =
-  Number.parseInt(process.env.CROSSPOST_TEXT_ONLY_WINDOW_MS ?? '', 10) || 5 * 60 * 1000;
+export const CROSSPOST_TEXT_ONLY_WINDOW_MS = 5 * 60 * 1000;
 
 /** What happened to one detection attempt. */
 export interface CrosspostDecision {

@@ -28,7 +28,7 @@ import type { GeoJSONPoint } from '@mention/shared-types/common';
 import { MEDIA_VARIANT_THUMB, MEDIA_VARIANT_FULL } from '@mention/shared-types/post';
 import { useRouter } from '@/lib/navigation/router';
 import JobCard from '@/components/Post/JobCard';
-import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
+import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
 import { MEDIA_CARD_RADIUS } from '@/utils/composeUtils';
 import { LazyZoomableGallery } from '@/components/common/LazyZoomableGallery';
 import { galleryPostPermalink } from '@/utils/gallerySharePermalink';
@@ -65,6 +65,7 @@ import { useExternalEmbedsStore } from '@/stores/externalEmbedsStore';
 import { useReaderStateStore } from '@/stores/readerStateStore';
 import type { NestedPostRenderer } from './Attachments/PostAttachmentNested';
 import type { OpenPostPanel } from '@/components/Post/postEngagementContext';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Runtime media reference. The server now resolves final URLs (`url`, `thumbUrl`,
 // `posterUrl`, `fullUrl`); `id` remains for the legacy fallback path (old cached
@@ -864,7 +865,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
     };
 
     useEffect(() => {
-      if (Platform.OS !== 'web') return;
+      if (Platform.OS !== 'web' || items.length < 2) return;
       const scrollView = scrollViewRef.current as unknown as {
         getScrollableNode?: () => unknown;
         _node?: unknown;
@@ -873,13 +874,18 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
       if (!node || typeof (node as Partial<HTMLElement>).addEventListener !== 'function') return;
       const element = node as unknown as HTMLElement;
 
+      const canDrag = () => element.scrollWidth > element.clientWidth;
+      const updateCursor = () => {
+        element.style.cursor = canDrag() ? 'grab' : '';
+      };
+
       let isDragging = false;
       let suppressPointerClick = false;
       let startXPos = 0;
       let startScrollLeft = 0;
 
       const handleMouseDown = (event: MouseEvent) => {
-        if (event.button !== 0) return;
+        if (event.button !== 0 || !canDrag()) return;
         isDragging = true;
         suppressPointerClick = false;
         // Prevent text selection without cancelling the eventual click. Images
@@ -888,6 +894,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         startXPos = event.pageX;
         startScrollLeft = element.scrollLeft;
         element.style.userSelect = 'none';
+        element.style.cursor = 'grabbing';
         window.addEventListener('blur', cancelDragging);
         window.addEventListener('mouseup', stopDragging);
         window.addEventListener('mousemove', handleMouseMove);
@@ -900,6 +907,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         window.removeEventListener('mouseup', stopDragging);
         window.removeEventListener('mousemove', handleMouseMove);
         element.style.removeProperty('user-select');
+        updateCursor();
       };
 
       const cancelDragging = () => {
@@ -930,16 +938,19 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         suppressPointerClick = false;
       };
 
+      updateCursor();
+      element.addEventListener('pointerenter', updateCursor);
       element.addEventListener('mousedown', handleMouseDown);
       element.addEventListener('dragstart', preventNativeDrag);
       element.addEventListener('click', handleClickCapture, true);
 
       return () => {
+        element.removeEventListener('pointerenter', updateCursor);
         element.removeEventListener('mousedown', handleMouseDown);
         element.removeEventListener('dragstart', preventNativeDrag);
         element.removeEventListener('click', handleClickCapture, true);
         stopDragging();
-        element.style.removeProperty('user-select');
+        element.style.removeProperty('cursor');
       };
       // The carousel is remounted for every post (it is keyed by `postId`), so
       // the drag handlers rebind to the new scroll node.
@@ -1026,14 +1037,14 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
 
       if (item.type === 'podcast') {
         if (!podcast) return null;
-        return (
-          <PostPodcastAttachment
-            key={`podcast-${postId ?? ''}-${idx}`}
-            podcast={podcast}
-            postId={postId}
-            width={isSingleItem ? '100%' : 340}
-            height={rowHeight}
-          />
+        return toElement(
+          PostPodcastAttachment({
+            podcast,
+            postId,
+            width: isSingleItem ? '100%' : 340,
+            height: rowHeight,
+          }),
+          `podcast-${postId ?? ''}-${idx}`,
         );
       }
       if (item.type === 'link') {
@@ -1052,6 +1063,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
               image={item.image}
               siteName={item.siteName}
               author={item.author}
+              postId={postId}
             />
           );
         }
@@ -1066,6 +1078,7 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
             author={item.author}
             coverFill={!isSingleItem}
             style={cardCellStyle(280)}
+            postId={postId}
           />
         );
       }

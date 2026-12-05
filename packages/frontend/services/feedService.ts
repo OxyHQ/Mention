@@ -1,4 +1,5 @@
 import { isFollowingFeedSort, type FollowingFeedSort } from '@mention/shared-types/feed';
+import { BOOST_AMOUNT_PARAM } from '@mention/shared-types/post';
 import { buildFeedDescriptor, isAuthorFeedFilter } from '@mention/shared-types/mtn/feedDescriptor';
 import type { AuthorFeedFilter } from '@mention/shared-types/mtn/feedDescriptor';
 import type {
@@ -133,11 +134,8 @@ function authDedupeMarker(): 'auth' | 'anon' {
  * The account this client is currently authorized as, decoded from the bearer —
  * the server's own answer rather than app state.
  *
- * Guarded like {@link readAccessToken} beside it, and for the same reason: the
- * only caller is the home-screen widget handoff, which is an ENHANCEMENT riding
- * on a feed request. A missing method on an older SDK, or a test double that
- * stubs only part of the client, must degrade to "no viewer identity" — never
- * reject the feed the reader is waiting for.
+ * Widget sync and telemetry are best effort. A missing method on an older SDK
+ * or a partial test double must degrade to "no viewer identity".
  *
  * `null` is a first-class answer downstream: it is what an anonymous read looks
  * like, and the handoff policy already refuses to attribute a personal timeline
@@ -401,6 +399,18 @@ class FeedService {
             limit: request.limit || 20,
             signal: options?.signal,
           });
+        }
+
+        // A topic context stat's source-accounts feed, by its own descriptor.
+        if (request.filters?.topicContextId && request.filters.topicContextStatId) {
+          return await this.getMtnFeed(
+            buildFeedDescriptor(
+              'topicstat',
+              request.filters.topicContextId,
+              request.filters.topicContextStatId,
+            ),
+            { cursor: request.cursor, limit: request.limit || 20, signal: options?.signal },
+          );
         }
 
         // Handle hashtag feed
@@ -1096,6 +1106,7 @@ class FeedService {
       signal?: AbortSignal;
       sort?: FollowingFeedSort;
       orientation?: 'landscape';
+      relatedTo?: string;
     },
   ): Promise<FeedServiceResponse> {
     const params: Record<string, unknown> = { descriptor };
@@ -1104,12 +1115,17 @@ class FeedService {
     const sort = descriptor === 'following' ? options?.sort : undefined;
     if (sort) params.sort = sort;
     if (options?.orientation) params.orientation = options.orientation;
+    const relatedTo = descriptor === 'videos' ? options?.relatedTo : undefined;
+    if (relatedTo) params.relatedTo = relatedTo;
+    // For You is the one feed with paid ranking, and this app shows the money
+    // behind a boosted post on its Boost button.
+    if (descriptor === 'for_you') params[BOOST_AMOUNT_PARAM] = '1';
 
     // Dedup in-flight within one exact viewer generation. Authenticated accounts
     // must never share personalized hydration merely because both are `auth`.
     // Page size remains part of the key because the profile media grid and feed
     // can request the same descriptor with different limits.
-    const cacheKey = `mtn|${requestIdentityDedupeMarker()}|${descriptor}|${options?.cursor || 'initial'}|${options?.limit ?? 'default'}|${sort ?? 'stored'}|${options?.orientation ?? 'default'}`;
+    const cacheKey = `mtn|${requestIdentityDedupeMarker()}|${descriptor}|${options?.cursor || 'initial'}|${options?.limit ?? 'default'}|${sort ?? 'stored'}|${options?.orientation ?? 'default'}|${encodeURIComponent(relatedTo ?? '')}`;
 
     // In-flight sharing is ONLY safe for signal-less requests. A request that
     // carries an AbortSignal is owned by a single caller whose lifecycle controls
@@ -1182,6 +1198,13 @@ class FeedService {
     }
   }
 
+  isViewerSessionCurrent(viewerId: string): boolean {
+    return (
+      readViewerId() === viewerId &&
+      (activeViewerRequestScope === undefined || activeViewerRequestScope === viewerId)
+    );
+  }
+
   /**
    * Send a BATCH of feed interactions.
    *
@@ -1199,6 +1222,9 @@ class FeedService {
    */
   async sendFeedInteractions(interactions: FeedInteractionInput[]): Promise<FeedPostViewCounts> {
     if (interactions.length === 0) return {};
+    const playbackViewer = interactions.some(({ event }) => event === 'video_playback')
+      ? requestIdentityDedupeMarker()
+      : undefined;
     try {
       const response = await authenticatedClient.post<FeedInteractionBatchResponse>(
         '/feed/mtn/interactions',
@@ -1206,11 +1232,23 @@ class FeedService {
       );
       return response.data?.viewCounts ?? {};
     } catch (error) {
+      const failure = normalizeApiError(error);
+      // Older API replicas reject the entire batch before writing if they see
+      // a playback summary. Keep established telemetry while they roll over.
+      if (
+        failure.status === 400 &&
+        playbackViewer !== undefined &&
+        playbackViewer === requestIdentityDedupeMarker()
+      ) {
+        return this.sendFeedInteractions(
+          interactions.filter(({ event }) => event !== 'video_playback'),
+        );
+      }
       // Telemetry write — non-critical to the user, but log so silent loss of
       // feed-ranking signal is observable in diagnostics.
       logger.debug('Failed to send feed interactions', {
         count: interactions.length,
-        ...normalizeApiError(error),
+        ...failure,
       });
       return {};
     }

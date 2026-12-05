@@ -18,8 +18,8 @@ outcomes: a hard delete, and an archive kept for financial records
 (`retained: true`). Mention erases either way.
 
 - **Push.** Oxy posts the raw token to
-  `POST https://api.mention.earth/webhooks/oxy/account-events`
-  (`Content-Type: application/secevent+jwt`). The route
+  `POST https://api.mention.earth/webhooks/oxy/account-events`, the URL
+  registered in Oxy (`Content-Type: application/secevent+jwt`). The route
   (`packages/backend/src/routes/oxyAccountEvents.routes.ts`) verifies the token
   with `@oxy.so/core`'s `verifyAccountEvent` (signature, `typ`, issuer, audience
   = Mention's application), records the event, schedules the job and answers
@@ -256,8 +256,7 @@ erasure does to it.
 For an account deleted in Oxy before the webhook existed (it never produced an
 event), run the erasure by hand through the GitHub workflow
 `.github/workflows/run-account-erasure.yml` (an ECS one-shot inside the VPC, from
-`main`, restricted to the logins in the repository variable
-`ACCOUNT_ERASURE_OPERATORS`):
+`main`, restricted to the logins in the workflow's `OPERATORS`):
 
 ```bash
 # 1. Dry run: per-category counts, writes nothing.
@@ -287,7 +286,7 @@ and runs the same job, so a re-run resumes the same row.
 
 For an account id `U`:
 
-1. `GET https://api.mention.earth/profile/design/U` answers `404` (it answered
+1. `GET https://api.mention.org/profile/design/U` answers `404` (it answered
    `200` with the account's settings before, which is what the issue saw).
 2. The ledger row is `completed`:
    `select status, attempts, completed_at, counts from account_erasures where oxy_user_id = 'U';`

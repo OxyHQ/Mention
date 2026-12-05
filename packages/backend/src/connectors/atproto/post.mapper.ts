@@ -47,6 +47,7 @@ import { fetchAndUpsertAtprotoProfile } from './profile.mapper';
 import { pdsEndpointFromDidDocument, resolveDidDocument } from './identityResolver';
 import { atprotoLabelValues, type AtprotoLabel } from './labels';
 import {
+  ATPROTO_BLOB_PATH,
   BSKY_APP_ORIGIN,
   BSKY_MODERATION_LABELER,
   POST_COLLECTION,
@@ -55,12 +56,14 @@ import {
 import { clampFutureDate } from '../../utils/ingestTimestamp';
 import { typeIsRepost } from '../../utils/repostType';
 import { computeDeterministicScores } from '../../services/moderation/contentClassification/spamQuality';
+import { normalizePostHashtags } from '../../utils/textProcessing';
 import type { QualityPost } from '../../services/quality/judge';
 import {
   admitImports,
   countImportAdmission,
   findUnrequestedAuthors,
   isImportAdmissionEnforced,
+  loadImportHistories,
   type ImportOrigin,
   resolveMentionAccount,
   type UnrequestedImport,
@@ -614,7 +617,7 @@ function videoBlobUrl(
 ): string | undefined {
   if (!pdsEndpoint || !cid) return undefined;
   try {
-    const url = new URL('/xrpc/com.atproto.sync.getBlob', pdsEndpoint);
+    const url = new URL(ATPROTO_BLOB_PATH, pdsEndpoint);
     if (url.protocol !== 'https:') return undefined;
     url.searchParams.set('did', did);
     url.searchParams.set('cid', cid);
@@ -968,6 +971,8 @@ async function createPostFromNormalized(
       language: post.language,
       languages: post.languages,
       instanceDomain,
+      // A quote that did not resolve, or media that could not be stored.
+      carriesMoreThanBody: post.quotedUri !== undefined || (post.media?.length ?? 0) > 0,
       status: 'published',
       metadata: { isSensitive: post.sensitive === true },
       skipNotifications: true,
@@ -1084,11 +1089,16 @@ async function resolvePdsEndpoints(dids: readonly string[]): Promise<Map<string,
   return map;
 }
 
-/** A post view as the quality judge reads it: the post it would be stored as. */
+/**
+ * A post view as the quality judge reads it. Closing hashtag lines are off the
+ * body, as every write leaves them (`normalizePostHashtags`, the rule
+ * `toStoredContent` applies), while the spam score still counts every tag. A
+ * mention stays the handle the author typed: no account is resolved yet.
+ */
 function qualityPostOfView(view: AtprotoPostView, did: string): QualityPost {
   const post = mapPostViewToNormalizedPost(view, did);
   if (!post) throw new Error('unreadable post view');
-  const body = post.text ?? '';
+  const { content: body, hashtags } = normalizePostHashtags(post.text, post.hashtags);
   // Without the author's PDS a video maps to its poster; it is still a video.
   const video = embedsVideo(view);
   const media = post.media ?? [];
@@ -1097,8 +1107,10 @@ function qualityPostOfView(view: AtprotoPostView, did: string): QualityPost {
     structured: false,
     hasImage: !video && media.some((item) => item.type === 'image'),
     hasVideo: video || media.some((item) => item.type !== 'image'),
-    spamScore: computeDeterministicScores(body, post.hashtags?.length ?? 0, { isFederated: true })
-      .spam,
+    spamScore: computeDeterministicScores(body, hashtags.length, {
+      isFederated: true,
+      bodyOnly: !video && media.length === 0 && !post.quotedUri && !post.linkUrl,
+    }).spam,
     // Any embed counts, including one this server cannot show.
     hasOtherContent: view.embed !== undefined || view.record?.embed !== undefined,
   };
@@ -1240,6 +1252,7 @@ async function importPostViewBatch(
     const nobodyAsked: UnrequestedImport | undefined =
       unrequested.size > 0 ? { road: 'atproto', origin } : undefined;
     unrequestedOf = ({ did }) => (unrequested.has(did) ? nobodyAsked : undefined);
+    const storedHistories = await loadImportHistories(origin, unrequested);
     candidates = admitImports(
       candidates.map((candidate) => ({
         ...candidate,
@@ -1248,7 +1261,13 @@ async function importPostViewBatch(
         isReply: candidate.view.record?.reply !== undefined,
         read: () => qualityPostOfView(candidate.view, candidate.did),
       })),
-      { road: 'atproto', origin, unrequested, alreadyRead: options.alreadyRead },
+      {
+        road: 'atproto',
+        origin,
+        unrequested,
+        alreadyRead: options.alreadyRead,
+        storedHistories,
+      },
     ).slice();
 
     const reposted = reader?.reposted ?? new Set<string>();

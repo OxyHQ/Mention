@@ -23,6 +23,7 @@ import { markLocalAction } from '../services/echoGuard';
 import {
   publishNewLocalPost,
   publishNewLocalReply,
+  publishDismissedPost,
   publishRemovedLocalPost,
 } from '@/stores/feedQueryCache';
 import { invalidateEngagementLists } from '@/stores/engagementInvalidation';
@@ -1856,6 +1857,7 @@ export const usePostsStore = create<PostsStoreState>()(
     removePostLocally: (postId: string, feedType: FeedType) => {
       const feedKey = buildFeedKey(feedType);
       dbRemoveFeedItem(feedKey, postId);
+      publishDismissedPost(postId, feedType);
       notifyFeedChanges([feedKey]);
     },
 
@@ -2141,6 +2143,24 @@ export const useViewCountSelector = (postId: string | undefined): number | null 
   );
   const revision = useSyncExternalStore(subscribe, getRevision, getRevision);
   return postId ? getViewCountSnapshot(postId, revision) : undefined;
+};
+
+/**
+ * The view count a cell draws for a post: the shared cache's row WHENEVER it
+ * exists, including when its count is null, and `fallback` (the number fetched
+ * with the cell's page) only when there is no row.
+ *
+ * The row is never the staler of the two (the entry was itself derived from it),
+ * and `??` would quietly resurrect an old number for a post whose count is
+ * genuinely absent. The choice lives here, in TS, because it turns on `null`
+ * versus `undefined`, which the Bloom views that call it read as one `none`.
+ */
+export const useLiveViewCount = (
+  postId: string | undefined,
+  fallback: number | null | undefined,
+): number | null | undefined => {
+  const cached = useViewCountSelector(postId);
+  return cached !== undefined ? cached : fallback;
 };
 
 /**

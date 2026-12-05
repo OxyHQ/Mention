@@ -8,7 +8,7 @@
  * reads or acts on a list answers to this function instead.
  */
 
-import { eq } from 'drizzle-orm';
+import { eq, or } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { accountLists } from '../../db/schema/lists';
 
@@ -38,6 +38,11 @@ export interface ListVisibility {
  */
 export function canViewList(list: ListVisibility, viewerId: string | undefined): boolean {
   return list.isPublic === true || list.ownerOxyUserId === viewerId;
+}
+
+/** {@link canViewList} for a query that joins `accountLists` and its members. */
+export function canViewListCondition(viewerId: string) {
+  return or(eq(accountLists.isPublic, true), eq(accountLists.ownerOxyUserId, viewerId));
 }
 
 /**

@@ -26,7 +26,7 @@ import { validateBody, validateObjectId, schemas } from '../middleware/validate'
 import { buildCustomFeedCreatePayload, buildCustomFeedUpdatePatch } from './customFeedWrite';
 import { buildCustomFeedDefinition } from '../mtn/feed/definitions/customFeedDefinition';
 import { loadViewerFeedContext } from '../mtn/feed/feedContext';
-import { languageLadder, requestLanguageCandidates } from '../utils/viewerLanguage';
+import { requestLanguageCandidates } from '../utils/viewerLanguage';
 import { feedEngine } from '../mtn/feed/engine/FeedEngine';
 import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveGate';
 import { resolveUserSummaries, degradedActorSummary } from '../services/posts/PostHydrationService';
@@ -921,7 +921,7 @@ router.get('/:id/timeline', validateObjectId('id'), async (req: AuthRequest, res
       // reader's languages are resolved on the same two rungs — otherwise an
       // anonymous reader of a custom feed is the one viewer left with no language
       // signal at all.
-      languageLadder(requestLanguageCandidates(req)),
+      requestLanguageCandidates(req),
     );
     context.privacyOxyClient = requestOxyClient;
     context.safetyRequester = safetyRequesterFor(req);

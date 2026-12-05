@@ -3,8 +3,9 @@ import type { FeedInterstitialSlot } from '@mention/shared-types';
 import { SimilarAccountsInterstitial } from './SimilarAccountsInterstitial';
 import { SuggestedFeedsInterstitial } from './SuggestedFeedsInterstitial';
 import { SuggestedStarterPacksInterstitial } from './SuggestedStarterPacksInterstitial';
-import { SuggestedUsersInterstitial } from './SuggestedUsersInterstitial';
-import { TrendingTopicsInterstitial } from './TrendingTopicsInterstitial';
+import { SuggestedUsersInterstitial } from './SuggestedUsersInterstitial.bloom';
+import { TrendingTopicsInterstitial } from './TrendingTopicsInterstitial.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface FeedInterstitialProps {
   /** The PLACEMENT the server planned: which kind of card, anchored where. */
@@ -39,13 +40,7 @@ export default function FeedInterstitial({
 }: FeedInterstitialProps): React.ReactElement | null {
   switch (slot.kind) {
     case 'suggestedUsers':
-      return (
-        <SuggestedUsersInterstitial
-          ordinal={ordinal}
-          slotKey={slot.key}
-          feedDescriptor={feedDescriptor}
-        />
-      );
+      return toElement(SuggestedUsersInterstitial({ ordinal, slotKey: slot.key, feedDescriptor }));
     case 'suggestedFeeds':
       return (
         <SuggestedFeedsInterstitial
@@ -72,12 +67,6 @@ export default function FeedInterstitial({
         />
       );
     case 'trendingTopics':
-      return (
-        <TrendingTopicsInterstitial
-          ordinal={ordinal}
-          slotKey={slot.key}
-          feedDescriptor={feedDescriptor}
-        />
-      );
+      return toElement(TrendingTopicsInterstitial({ ordinal, slotKey: slot.key, feedDescriptor }));
   }
 }

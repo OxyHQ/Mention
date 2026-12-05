@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AP_CONTEXT, createUrlBuilders } from '@oxy.so/federation';
+import { engineContextVersions } from './engineContextVersions';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import type { DeliveryAuthorizationContext } from '@oxy.so/federation/node';
 import { loadPostRecord } from '../../db/posts/postRepository';
@@ -16,6 +17,7 @@ import { and, eq } from 'drizzle-orm';
 import { postMatchesFederatedObjectSql } from '../../connectors/shared/upstreamPostKey';
 import { resolveMentionCommunity } from '../accounts/publishAsAccount';
 import { accountsWithClosedAudience } from '../../db/userProfile/profileAudience';
+import { hasFederationMoveIntent } from './federationMoveIntent';
 
 const AP_PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
 
@@ -54,12 +56,16 @@ export async function filterFederatablePosts(
 
 const iri = z.url();
 const addressing = z.array(iri).optional();
-// The bare AS2 namespace is the context the shared engine's `sendFollow` emits;
-// any other context could smuggle term definitions, so only these two pass.
-const ALLOWED_CONTEXTS = new Set([
-  JSON.stringify(AP_CONTEXT),
-  JSON.stringify('https://www.w3.org/ns/activitystreams'),
-]);
+// The bare AS2 namespace is the context the shared engine's `sendFollow` emits.
+// A queued activity is authorized again when it is delivered, possibly by another
+// release than the one that built it, so the engine's context is accepted in each
+// version a queue may still hold. Any other context could smuggle term
+// definitions, so nothing else passes.
+const ALLOWED_CONTEXTS = new Set(
+  [AP_CONTEXT, ...engineContextVersions(), 'https://www.w3.org/ns/activitystreams'].map((context) =>
+    JSON.stringify(context),
+  ),
+);
 const controlFields = {
   '@context': z
     .unknown()
@@ -91,6 +97,9 @@ const cleanup = z.union([
   z.object({ ...controlFields, type: z.literal('Undo'), object: narrowReference }).strict(),
 ]);
 const follow = z.object({ ...controlFields, type: z.literal('Follow'), object: iri }).strict();
+const move = z
+  .object({ ...controlFields, type: z.literal('Move'), object: iri, target: iri })
+  .strict();
 const accept = z
   .object({
     ...controlFields,
@@ -233,6 +242,24 @@ export async function authorizeFederationDelivery({
     return cleanup.safeParse(activity).success;
   if (!(await authorsMayFederate([senderAccountId]))) return false;
   if (activity.type === 'Follow') return follow.safeParse(activity).success;
+  if (activity.type === 'Move') {
+    const parsed = move.safeParse(activity);
+    if (!parsed.success) return false;
+    const { id, actor, object, target } = parsed.data;
+    const source = new URL(actor);
+    const destination = new URL(target);
+    return (
+      actor === object &&
+      source.protocol === 'https:' &&
+      source.host === config.federation.actorDomain &&
+      /^\/ap\/users\/[^/]+$/.test(source.pathname) &&
+      actor === `https://${source.host}${source.pathname}` &&
+      destination.host !== source.host &&
+      target === `https://${destination.host}${source.pathname}` &&
+      id === `${actor}#moves/${destination.host}` &&
+      (await hasFederationMoveIntent(senderAccountId, source.host, target))
+    );
+  }
   if (activity.type === 'Accept') return accept.safeParse(activity).success;
   if (activity.type === 'Block') {
     const community = await resolveMentionCommunity(senderAccountId);

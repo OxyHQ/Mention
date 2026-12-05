@@ -14,11 +14,10 @@
  */
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import type { AccountKind } from '@oxy.so/core';
-import { localActorTypeForAccountKind, type LocalActorType } from '@oxy.so/federation';
 import { profileRouteFamily } from '@mention/shared-types/profileUrls';
 import type { HydratedPost } from '@mention/shared-types';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
-import { siteStructuredData } from '@mention/shared-types/seo';
+import { schemaOrgProfileType, siteStructuredData } from '@mention/shared-types/seo';
 import { toReaderText } from '@mention/shared-types/textEntities';
 import { resolveMediaRef } from '../../utils/mediaResolver';
 import { config } from '../../config';
@@ -35,20 +34,8 @@ export interface OgData {
   imageType?: string;
   imageAlt?: string;
   url: string;
-  /**
-   * The `rel=canonical` target when it is not {@link url}: a federated post's
-   * page on its origin server, the page this one copies. `og:url` stays
-   * {@link url}, because a shared link must still open on Mention.
-   */
-  canonical?: string;
   /** OpenGraph object type (`profile` | `article`). */
   type: string;
-  /**
-   * The Twitter card layout. Defaults to `summary_large_image` when there is an
-   * image; a profile asks for `summary`, because its image is a small square
-   * avatar that a large card would stretch across the full width.
-   */
-  twitterCard?: 'summary' | 'summary_large_image';
   /** `profile:username` for an `og:type=profile` document. */
   profileUsername?: string;
   /** BCP-47 language of the public document. */
@@ -76,13 +63,23 @@ export function lcpPreloadHtml(og: OgData | null): string {
 /** Canonical web origin used for `og:url` (the apex the SPA is served from). */
 const WEB_ORIGIN = config.web.origin;
 
+/** The brand image a page without one of its own shares (`frontend/public/og-image.jpg`). */
+const BRAND_IMAGE = {
+  image: `${WEB_ORIGIN}/og-image.jpg`,
+  imageWidth: 1200,
+  imageHeight: 630,
+  imageType: 'image/jpeg',
+  imageAlt:
+    'Two people lean toward a blue Mention mark surrounded by green leaves and speech bubbles.',
+} as const;
+
 /** Homepage metadata is served ONLY by the exact apex root route, never baked into the SPA fallback. */
 export function mapHomepageOg(): OgData {
   const name = config.deployment?.branding.name ?? 'Mention';
   return {
     // The English of the app's `seo.home.*`, which replaces these once it loads.
     title: `${name}: a social network connected to the Fediverse`,
-    description: `${name} is a social network for iOS, Android and the web. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.`,
+    description: `${name} is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.`,
     url: `${WEB_ORIGIN}/`,
     type: 'website',
     robots: 'index,follow',
@@ -91,12 +88,27 @@ export function mapHomepageOg(): OgData {
       name,
       logoUrl: config.deployment?.branding.logoUrl,
     }),
-    image: `${WEB_ORIGIN}/og-image.jpg`,
-    imageWidth: 1280,
-    imageHeight: 720,
-    imageType: 'image/jpeg',
-    imageAlt:
-      'Illustration of friends and a dog gathered around the Mention logo under a blue sky.',
+  };
+}
+
+/** `/explore`: the English of the app's `seo.explore.*`, which replaces these once it loads. */
+export function mapExploreOg(): OgData {
+  const name = config.deployment?.branding.name ?? 'Mention';
+  const url = `${WEB_ORIGIN}/explore`;
+  return {
+    title: `Explore - ${name}`,
+    description: `Discover trending topics, popular posts, and interesting people on ${name}.`,
+    url,
+    type: 'website',
+    robots: 'index,follow',
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: 'Explore',
+      url,
+      breadcrumb: breadcrumbList([homeCrumb(), { name: 'Explore', url }]),
+      isPartOf: { '@id': `${WEB_ORIGIN}/#website` },
+    },
   };
 }
 
@@ -141,6 +153,8 @@ export interface OxyProfileData {
    * ({@link schemaOrgProfileType}).
    */
   kind?: AccountKind;
+  /** Oxy verified the account is who it says: what makes a `project` a brand. */
+  verified?: boolean;
 }
 
 /**
@@ -178,28 +192,6 @@ export function isFederatedProfile(
 }
 
 /**
- * The schema.org type of an account, from the AS2 type `@oxy.so/federation`
- * announces for its kind — one table for what the fediverse and search engines
- * are told an account is.
- *
- * schema.org has no counterpart for two of the AS2 types, and Google reads a
- * `ProfilePage`'s `mainEntity` only as a `Person` or an `Organization`. So a
- * `Service` (a bot) and a `Group` (a community) are `Organization`: neither is
- * an individual human, and schema.org's `Organization` is "a school, NGO,
- * corporation, club, etc." — a community is the club.
- */
-const SCHEMA_ORG_TYPE_BY_ACTOR_TYPE = {
-  Person: 'Person',
-  Organization: 'Organization',
-  Service: 'Organization',
-  Group: 'Organization',
-} as const satisfies Record<LocalActorType, 'Person' | 'Organization'>;
-
-export function schemaOrgProfileType(kind: AccountKind | undefined): 'Person' | 'Organization' {
-  return SCHEMA_ORG_TYPE_BY_ACTOR_TYPE[localActorTypeForAccountKind(kind)];
-}
-
-/**
  * A handle as one URL path segment, with its `@` left literal.
  *
  * `@` is a legal path character (RFC 3986 `pchar`), and `/@user@instance` is
@@ -226,17 +218,14 @@ export function escapeHtml(value: string): string {
 
 /**
  * Render the OG/Twitter `<meta>` block for injection into `<head>`. Every dynamic
- * value is HTML-escaped. `og:image`/`twitter:image` are emitted only when an
- * image is present (a preview card without an image is still valid), and the
- * Twitter card type follows: `summary_large_image` promises an image, so a card
- * with no image must declare the plain `summary` instead.
+ * value is HTML-escaped. Every card is `summary_large_image`, so every card has
+ * an image: the page's own, else {@link BRAND_IMAGE}.
  */
 export function buildOgMetaHtml(og: OgData): string {
   const title = escapeHtml(og.title);
   const description = escapeHtml(og.description);
   const url = escapeHtml(og.url);
   const type = escapeHtml(og.type);
-  const card = og.image ? (og.twitterCard ?? 'summary_large_image') : 'summary';
   const robots = escapeHtml(og.robots ?? 'index,follow');
 
   let html =
@@ -248,27 +237,26 @@ export function buildOgMetaHtml(og: OgData): string {
     (og.profileUsername
       ? `<meta property="profile:username" content="${escapeHtml(og.profileUsername)}">`
       : '') +
-    `<meta name="twitter:card" content="${card}">` +
+    `<meta name="twitter:card" content="summary_large_image">` +
     `<meta name="twitter:title" content="${title}">` +
     `<meta name="twitter:description" content="${description}">` +
     `<meta name="description" content="${description}">` +
     `<meta name="robots" content="${robots}">` +
-    `<link rel="canonical" href="${og.canonical ? escapeHtml(og.canonical) : url}">`;
+    `<link rel="canonical" href="${url}">`;
 
-  if (og.image) {
-    const image = escapeHtml(og.image);
+  const card = og.image ? og : BRAND_IMAGE;
+  const image = escapeHtml(card.image ?? BRAND_IMAGE.image);
+  html +=
+    `<meta property="og:image" content="${image}">` +
+    `<meta name="twitter:image" content="${image}">`;
+  if (card.imageWidth) html += `<meta property="og:image:width" content="${card.imageWidth}">`;
+  if (card.imageHeight) html += `<meta property="og:image:height" content="${card.imageHeight}">`;
+  if (card.imageType)
+    html += `<meta property="og:image:type" content="${escapeHtml(card.imageType)}">`;
+  if (card.imageAlt)
     html +=
-      `<meta property="og:image" content="${image}">` +
-      `<meta name="twitter:image" content="${image}">`;
-    if (og.imageWidth) html += `<meta property="og:image:width" content="${og.imageWidth}">`;
-    if (og.imageHeight) html += `<meta property="og:image:height" content="${og.imageHeight}">`;
-    if (og.imageType)
-      html += `<meta property="og:image:type" content="${escapeHtml(og.imageType)}">`;
-    if (og.imageAlt)
-      html +=
-        `<meta property="og:image:alt" content="${escapeHtml(og.imageAlt)}">` +
-        `<meta name="twitter:image:alt" content="${escapeHtml(og.imageAlt)}">`;
-  }
+      `<meta property="og:image:alt" content="${escapeHtml(card.imageAlt)}">` +
+      `<meta name="twitter:image:alt" content="${escapeHtml(card.imageAlt)}">`;
 
   if (og.jsonLd) {
     // `<` is validly escaped inside JSON and prevents an attacker-controlled
@@ -443,6 +431,7 @@ function interactionCounter(action: 'FollowAction' | 'WriteAction', count: numbe
 export function mapProfileOg(
   data: OxyProfileData | null | undefined,
   facts: ProfileSeoFacts = {},
+  options: { adult?: boolean } = {},
 ): OgData | null {
   if (!data?.username) return null;
 
@@ -451,8 +440,23 @@ export function mapProfileOg(
   const avatar = data.avatar;
   const url = `${WEB_ORIGIN}${canonicalProfilePath(data)}`;
   const name = displayName || `@${username}`;
-  const bio = (data.bio || data.description || '').trim();
   const brand = config.deployment?.branding.name ?? 'Mention';
+  const title = displayName
+    ? `${displayName} (@${username}) on ${brand}`
+    : `@${username} on ${brand}`;
+  // An adult account (`indexability.ts`): who it is and where, nothing it wrote
+  // or uploaded.
+  if (options.adult) {
+    return {
+      title,
+      description: `@${username} on ${brand}.`,
+      url,
+      type: 'profile',
+      profileUsername: username,
+      robots: 'noindex,nofollow',
+    };
+  }
+  const bio = (data.bio || data.description || '').trim();
   // A profile with no bio still gets a real description: an empty one leaves
   // the search snippet to whatever the crawler scrapes from the app chrome.
   const description =
@@ -490,12 +494,11 @@ export function mapProfileOg(
   ];
 
   return {
-    title: displayName ? `${displayName} (@${username}) on ${brand}` : `@${username} on ${brand}`,
+    title,
     description,
     image,
     url,
     type: 'profile',
-    twitterCard: 'summary',
     profileUsername: username,
     robots: 'index,follow',
     jsonLd: {
@@ -506,7 +509,7 @@ export function mapProfileOg(
       ...(createdAt ? { dateCreated: createdAt } : {}),
       ...(data.updatedAt ? { dateModified: data.updatedAt } : {}),
       mainEntity: {
-        '@type': schemaOrgProfileType(data.kind),
+        '@type': schemaOrgProfileType({ ...data, isFederated: isFederatedProfile(data) }),
         ...(data.id ? { identifier: data.id } : {}),
         name,
         alternateName: `@${username}`,
@@ -522,11 +525,18 @@ export function mapProfileOg(
 }
 
 /**
+ * What a hashtag's page is to a search engine: listable posts carry it, none
+ * does, or the tag or its newest posts are adult (`indexability.ts`).
+ */
+export type HashtagVerdict = 'indexed' | 'empty' | 'adult';
+
+/**
  * A hashtag's page. `tag` is normalized (`normalizeHashtag`), so every spelling
  * of it — `#Gaza`, `/hashtag/GAZA` — names one canonical URL. Indexed only while
- * some post Mention would list carries it: an empty tag page is a soft 404.
+ * some post Mention would list carries it: an empty tag page is a soft 404. An
+ * adult one is not described at all.
  */
-export function mapHashtagOg(tag: string, hasListablePosts: boolean): OgData {
+export function mapHashtagOg(tag: string, verdict: HashtagVerdict): OgData {
   const brand = config.deployment?.branding.name ?? 'Mention';
   const url = `${WEB_ORIGIN}/hashtag/${encodeURIComponent(tag)}`;
   return {
@@ -534,15 +544,24 @@ export function mapHashtagOg(tag: string, hasListablePosts: boolean): OgData {
     description: `The latest posts about #${tag} on ${brand}.`,
     url,
     type: 'website',
-    robots: hasListablePosts ? 'index,follow' : 'noindex,follow',
-    jsonLd: {
-      '@context': 'https://schema.org',
-      '@type': 'CollectionPage',
-      name: `#${tag}`,
-      url,
-      breadcrumb: breadcrumbList([homeCrumb(), { name: `#${tag}`, url }]),
-      isPartOf: { '@id': `${WEB_ORIGIN}/#website` },
-    },
+    robots:
+      verdict === 'indexed'
+        ? 'index,follow'
+        : verdict === 'empty'
+          ? 'noindex,follow'
+          : 'noindex,nofollow',
+    ...(verdict === 'adult'
+      ? {}
+      : {
+          jsonLd: {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: `#${tag}`,
+            url,
+            breadcrumb: breadcrumbList([homeCrumb(), { name: `#${tag}`, url }]),
+            isPartOf: { '@id': `${WEB_ORIGIN}/#website` },
+          },
+        }),
   };
 }
 
@@ -562,6 +581,9 @@ export interface PostOgSafety {
   /** The federated content-warning label, when the post carries one. */
   contentWarning?: string;
 }
+
+/** Google reads a headline up to this many characters. */
+const HEADLINE_LENGTH = 110;
 
 /**
  * Description used for a gated post that carries no content-warning label of its
@@ -641,9 +663,11 @@ export function mapPostOg(
   const lang = post.content?.textLang || post.metadata?.language;
   const snippet = bodyText ? cutAtWord(bodyText, 70) : '';
 
+  // The pictures of the post: an image's own file, a video's poster.
   const images = media
-    .filter((item) => item.type !== 'video')
-    .map((item) => item.url || item.thumbUrl)
+    .map((item) =>
+      item.type === 'video' ? item.posterUrl || item.thumbUrl : item.url || item.thumbUrl,
+    )
     .filter((value): value is string => Boolean(value));
   const videos = media
     .filter((item) => item.type === 'video' && item.url && (item.posterUrl || item.thumbUrl))
@@ -686,8 +710,6 @@ export function mapPostOg(
       ? { imageWidth: first.width, imageHeight: first.height }
       : {}),
     ...(imageIsMedia && first?.alt ? { imageAlt: first.alt } : {}),
-    // A small avatar is not a large image.
-    ...(image && !imageIsMedia && image === avatarImage ? { twitterCard: 'summary' as const } : {}),
     url,
     type: 'article',
     lang,
@@ -701,6 +723,7 @@ export function mapPostOg(
       url,
       identifier: id,
       ...postPage(url, author, handle, user, snippet),
+      headline: cutAtWord(bodyText || `A post by ${author} on ${brand}`, HEADLINE_LENGTH),
       ...(bodyText ? { text: bodyText } : {}),
       ...(createdAt ? { datePublished: createdAt } : {}),
       ...(updatedAt ? { dateModified: updatedAt } : {}),
@@ -759,7 +782,12 @@ function authorJsonLd(
   image: string | undefined,
 ): Record<string, unknown> {
   return {
-    '@type': schemaOrgProfileType(user.kind),
+    '@type': schemaOrgProfileType({
+      kind: user.kind,
+      verified: user.verified,
+      username: handle,
+      isFederated: user.isFederated,
+    }),
     name,
     alternateName: handle ? `@${handle}` : name,
     ...(handle

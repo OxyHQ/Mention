@@ -6,6 +6,7 @@ import {
 } from '@oxy.so/core/logger';
 
 import { appLogSink, configureAppLogging } from '..';
+import { logFeedLines } from './bloomLogLines.bloom';
 
 /**
  * The two behaviours the app-local logger had that the bare SDK logger does
@@ -66,5 +67,24 @@ describe('app logging configuration', () => {
     appLogSink(entry);
 
     expect(String(log.mock.calls[0][0])).toContain('linked [REDACTED]');
+  });
+
+  it("routes Bloom's Logger lines through the same scrubbing sink, under the file's namespace", () => {
+    configureAppLogging();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    const debug = jest.spyOn(console, 'debug').mockImplementation(() => {});
+
+    // A warning with an email address, then a `debug` line, which stays off at the app's level
+    // as it does for a TS logger.
+    logFeedLines();
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    const line = String(warn.mock.calls[0][0]);
+    expect(line).toContain('feed');
+    expect(line).toContain('[REDACTED]');
+    expect(line).not.toContain('person@example.com');
+    expect(log).not.toHaveBeenCalled();
+    expect(debug).not.toHaveBeenCalled();
   });
 });

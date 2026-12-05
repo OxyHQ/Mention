@@ -1,5 +1,6 @@
 import TestRenderer, { act } from 'react-test-renderer';
-import { NativeSplashRelease } from '../NativeSplashRelease';
+import { NativeSplashRelease } from '../NativeSplashRelease.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The splash is released by the route tree's first layout, one frame later, and
@@ -20,7 +21,7 @@ it('releases the native splash on the frame after the first layout, once', () =>
   });
   let renderer!: TestRenderer.ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<NativeSplashRelease />);
+    renderer = TestRenderer.create(toElement(NativeSplashRelease()));
   });
   const marker = renderer.root.findByType('View' as never);
   expect(mockHide).not.toHaveBeenCalled();

@@ -91,6 +91,25 @@ export interface IsolatedDatabaseFile {
 
 export const ISOLATED_DATABASE_FILES: readonly IsolatedDatabaseFile[] = [
   {
+    path: 'src/__tests__/routes/paidBoost.test.ts',
+    jobEntryPoint: 'retryBoostWithdrawalRequests',
+    reason: 'Dispatches every requested Boost withdrawal in the test database.',
+  },
+  {
+    path: 'src/__tests__/services/topicObservationReporter.test.ts',
+    jobEntryPoint: 'TopicObservationReporter',
+    reason:
+      'Reads the LATEST trend batch of the whole table, and replaces the table to seed it, so ' +
+      'a shared database would exchange batches between this file and the trending suites.',
+  },
+  {
+    path: 'src/__tests__/scripts/reportFollowDivergence.test.ts',
+    jobEntryPoint: 'reportFollowDivergence',
+    reason:
+      'Counts every outbound follow row in the database against Oxy, so another ' +
+      "file's follows would be part of the counts this file asserts.",
+  },
+  {
     path: 'src/__tests__/scripts/pruneFederatedRetention.test.ts',
     jobEntryPoint: 'pruneFederatedRetention',
     reason:

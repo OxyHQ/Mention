@@ -466,7 +466,7 @@ is one chunk fetched when one of its pages opens:
 Two more shares came from code web never runs. expo-router bundles every route
 file for every platform, so the native `(tabs)/camera.tsx` shipped beside
 its web route sibling and shared the composer's post builders with it: the page is
-now a module fork (`components/Camera/CameraPage.tsx` and `components/Camera/CameraPage.web.tsx`) and the
+now a module fork (`components/Camera/CameraPage.native.bloom` and `components/Camera/CameraPage.web.bloom`) and the
 route only re-exports it. `MembershipComposer` read a picked document through
 `expo-file-system`, shared with Alia's chat sheet; on web the picker already
 holds the browser `File` (`pickedDocumentFile.web.ts`). `/c/<handle>/shop` also
@@ -524,6 +524,38 @@ offset by modules that left. The ceilings are regression guards: the 1.6 MiB
 initial gzip target is unchanged and is missed by more than before. Issue #2132
 tracks winning the growth back. The other ceilings and the deferred-source rules
 are unchanged.
+
+### Watch off the boot path, and back under the ceiling (2026-12-02)
+
+#2324 put three Watch files in `__common` and took main 3,027 B over the
+initial gzip ceiling. Its budget jobs were skipped. #2363 moved them out
+without raising any ceiling:
+
+- `VideoPreviewGrid` has its own module, so the rail's `VideoSuggestions`
+  (in boot through the `(app)` layout) no longer pulls in `VideoPreviewCard`.
+- The playback measurement (`utils/videoPlaybackSession`) is a web async chunk
+  behind `utils/videoPlaybackSessionLoader.web`'s one `import()`. The thin
+  `useVideoPlaybackMetrics` hook stays in boot, because the Watch player and
+  the Clips pager both reach it.
+- The same PR carries #2339 (`TopicWidgets` and `SuggestedUsers` each behind
+  one lazy boundary).
+
+The `deferredSources` gate now covers the card, the session and the
+measurement.
+
+Native never loads these through `import()`. Expo's asyncRequire evaluates an
+`import()` target synchronously, inside the render that asks for it, and on
+the Pixel 8a's release build the measurement's `import()` threw "Cannot find
+module" from the first reel. Native bundles have no async chunks to save, so
+the loader and both lazy wrappers have `.native` forks that import directly.
+
+Measured `initialJavascriptGzipBytes` on CI's `build:analyze` export:
+
+| Build                        | Bytes     | vs main | Headroom to 2,044,723 |
+| ---------------------------- | --------- | ------- | --------------------- |
+| main 8193cc5a3               | 2,047,750 |         | −3,027                |
+| Watch split only             | 2,045,463 | −2,287  | −740                  |
+| #2363 (with #2339 and #2362) | 2,042,621 | −5,129  | 2,102                 |
 
 ### Reanimated's layout animations and the feed's first request (2026-10-15)
 
@@ -689,25 +721,28 @@ The matching histograms — `db_request_queries`, `db_request_duration_ms`,
 — reach CloudWatch too, but only as aggregates; **the log line is the one that
 keeps a single request's numbers together**.
 
-Read them together. `postHydrationStatementBudget.test.ts` pins one hydration
-at seven statements whether it hydrates one post or twenty, so a route that is
-slow with a small `queryCount` is slow somewhere else, and `oxyCallCount` is
-where to look first: `buildViewerContext` (`services/posts/postHydration/viewerContext.ts`) resolves the
+`postHydrationStatementBudget.test.ts` measured eight statements before combining
+likes, downvotes, bookmarks and reposts into one query. Cold authenticated
+hydration now issues six statements for either one native post or twenty in
+that fixture. Use `queryDurationMs` and `oxyDurationMs` alongside the counts
+to attribute request latency. `buildViewerContext`
+(`services/posts/postHydration/viewerContext.ts`) resolves the
 viewer's blocked, restricted, following and follower sets live for any caller
-that does not thread a pre-resolved `viewerGraph` — which the feed path does
-and post detail, notifications, profile and search do not.
+that does not supply their own relation context. The feed passes its resolved
+graph, while search supplies a shared lookup that hydration starts on demand.
 
-**Measured, because that reads like waste and mostly is not.** Threading
-`viewerGraph` into search's hydration was implemented and reverted: the Oxy call
-count was IDENTICAL before and after, because `buildViewerContext` already
-resolves each of the four exactly once per request, so moving the resolution
-moved it without removing it. `__tests__/routes/searchOxyCallBudget.test.ts`
-pins those counts and is what the reversal left behind. The duplication that IS
-real is ACROSS requests — the search screen's "All" tab issues `/search` and
-`/posts/saved` separately and each pays the four for the same answers — and only
-a combined endpoint resolving the context once can collapse that. One genuine
-per-request waste survives and is pinned at its current value: with an
-`exclude-following` muted word, `getUserFollowing` is called twice.
+Search now loads the four viewer relations with one Redis `MGET` on the first
+nonempty hydration batch and shares the result with later batches. The following
+list also serves `exclude-following` muted words. `searchOxyCallBudget.test.ts`
+covers a two-batch search with that rule: one cold Oxy call per relation, one
+cache batch, and no relation reads for a search that finds nothing. The search
+screen's "All" tab still constructs `/search` and `/posts/saved` as separate
+requests.
+
+`listSubscriptionVisibility.test.ts` measures one PostgreSQL statement to
+expand a viewer's list subscriptions into visible authors, down from three
+for a viewer with a visible subscribed list. Both list access and membership
+are checked in the same statement snapshot.
 
 **No PRODUCTION baseline numbers are recorded here yet.** The instrumentation
 exists; a number belongs in this document only once someone has read it off a

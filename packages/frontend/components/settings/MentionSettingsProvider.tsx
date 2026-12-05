@@ -1,3 +1,4 @@
+import { preloadTopicPicker } from '@/components/interests/topicPickerLoader';
 import { MentionSettingsContext } from '@/context/MentionSettingsContext';
 import { useDialogControl } from '@oxy.so/bloom/dialog';
 import { useRouter, type Href } from '@/lib/navigation/router';
@@ -17,11 +18,28 @@ import {
   SETTINGS_PAGE_IDS,
   settingsPageFromRoute,
 } from './settingsRoutes';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // The dialog and its pages load on the first open request, not at startup:
 // this provider wraps the whole app, and the dialog is never visible before
 // someone asks for it.
-const MentionSettingsModal = lazy(() => import('./MentionSettingsModal'));
+// The topic picker its interests page draws is its own chunk, fetched alongside.
+const MentionSettingsModal = lazy(() =>
+  Promise.all([import('./MentionSettingsModal.bloom'), preloadTopicPicker()]).then(([m]) => ({
+    default: (
+      props: Parameters<typeof m.MentionSettingsModal> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.MentionSettingsModal>[number]>,
+    ) =>
+      toElement(
+        (
+          m.MentionSettingsModal as (
+            ...args: unknown[]
+          ) => ReturnType<typeof m.MentionSettingsModal>
+        )(props),
+      ),
+  })),
+);
 
 export { SETTINGS_PAGE_IDS, settingsPageFromRoute };
 

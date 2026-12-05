@@ -7,18 +7,18 @@ const read = (relativePath: string) => readFileSync(join(FRONTEND, relativePath)
 describe('Edit Profile presentation', () => {
   it('opens Edit profile as a Settings page from the profile button and the direct route', () => {
     const header = read('components/Profile/ProfileHeader.tsx');
-    const route = read('app/(app)/edit-profile.tsx');
+    const route = read('app/(app)/edit-profile.bloom');
     expect(header).toMatch(/requestSettings\('\/settings\/edit-profile'\)/);
-    expect(route).toMatch(/createSettingsRoute\('edit-profile'\)/);
+    expect(route).toMatch(/SettingsRoute\(page: "edit-profile"\)/);
     expect(read('components/settings/settingsRoutes.ts')).toMatch(/'edit-profile'/);
   });
 
   it('presents the header at its real 3:1 ratio with accessible edit and remove actions', () => {
-    const banner = read('components/Profile/EditProfile/BannerSection.tsx');
+    const banner = read('components/Profile/EditProfile/BannerSection.bloom');
     expect(banner).toMatch(/aspectRatio: 3/);
-    expect(banner).toMatch(/accessibilityLabel=\{`\$\{t\('common\.edit'\)\}/);
-    expect(banner).toMatch(/accessibilityLabel=\{`\$\{t\('common\.remove'\)\}/);
-    expect(banner).toMatch(/defaultVisibility: 'public'/);
+    expect(banner).toMatch(/accessibilityLabel: "\\\(String\(localized: "common\.edit"\)\)/);
+    expect(banner).toMatch(/accessibilityLabel: "\\\(String\(localized: "common\.remove"\)\)/);
+    expect(banner).toMatch(/defaultVisibility: "public"/);
   });
 });
 

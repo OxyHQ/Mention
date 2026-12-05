@@ -1,7 +1,3 @@
-import { Redirect, useLocalSearchParams } from 'expo-router';
-
-/** The old URL of the reposts tab (`/@name/boosts`): links already out there keep working. */
-export default function ProfileBoostsRedirect() {
-  const { username } = useLocalSearchParams<{ username: string }>();
-  return <Redirect href={`/${username}/reposts` as never} />;
-}
+// `/[username]/boosts`: the screen is `boosts.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './boosts.bloom';

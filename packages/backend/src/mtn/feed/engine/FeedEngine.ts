@@ -3,7 +3,6 @@ import {
   eligibleSocialActors,
   eligibleSocialPostIds,
 } from '../../../services/feed/socialFeedEvidence';
-import { EXPLORE_RANKING_VERSION } from '../CursorBuilder';
 import { encodeChronoCursor } from '../../../utils/chronoCursor';
 import { eligibleActivitySubscriptionAuthors } from '../../../services/notifications/activitySubscriptionInterest';
 import { activitySubscriptionMatches } from '../activitySubscriptionMatches';
@@ -27,12 +26,15 @@ import {
   type SlicedFeedResponse,
 } from '@mention/shared-types';
 import { getDiscoveryGateRolloutMode } from '../../../config';
+import { gatherPromotionWeights, type RankedPromotion } from './sources/promotionSource';
+import { promotionMultiplierFor } from '../../../services/feed/ranking/signals/promotion';
+import { markRankedPromotions } from '../../../services/monetization/promotion/impressions';
 import { feedRankingService } from '../../../services/feed/FeedRankingService';
 import { feedSeenPostsService } from '../../../services/feed/FeedSeenPostsService';
 import { postHydrationService } from '../../../services/posts/PostHydrationService';
 import { threadSlicingService } from '../../../services/posts/ThreadSlicingService';
 import { FeedResponseBuilder } from '../../../utils/FeedResponseBuilder';
-import { ScoreCursor, didCursorAdvance } from '../CursorBuilder';
+import { ScoreCursor, didCursorAdvance, rankingVersionFor } from '../CursorBuilder';
 import { diversifyByAuthor } from '../diversifyByAuthor';
 import { selectRankedPage } from '../selectRankedPage';
 import { standaloneNumberIds, isStandaloneNumber } from '../recommendationEligibility';
@@ -56,10 +58,13 @@ import {
   recordRecommendationHeld,
   recordRecommendationRejected,
 } from '../feedMetrics';
+import { recommendationExclusion } from '../recommendation/exclusions';
 import { isVariedPage, screensRecommendations, varietyUnitOf } from '../recommendation/policy';
 import { PageVariety, selectVaried } from '../recommendation/pageVariety';
 import { EMPTY_SCREEN, screenRecommendations } from '../recommendation/screenRecommendations';
 import { viewerChoicePredicate } from '../recommendation/viewerChoice';
+import { viewerPreferenceFor, type ViewerPreference } from '../recommendation/viewerPreference';
+import { applyQualityWeight } from '../recommendation/weigh';
 import { resolveAuthorQuality } from '../authorQuality';
 import { feedModuleRegistry, type FeedModuleRegistry } from './FeedModuleRegistry';
 import type {
@@ -254,8 +259,7 @@ export class FeedEngine {
     const { cursor, limit } = options;
     const parsedScoreCursor = ScoreCursor.parse(cursor);
 
-    // The neutral engagement base changes the score scale. Never compare an
-    // old in-flight ranking boundary against this revision's scores.
+    // Never compare an old in-flight ranking boundary against a new formula.
     if (
       cursor &&
       definition.mode === 'ranked' &&
@@ -263,7 +267,7 @@ export class FeedEngine {
       !exec.preScored &&
       !isRankedSessionCursor(cursor) &&
       !parsedScoreCursor?.fromPopularFallback &&
-      parsedScoreCursor?.rankingVersion !== 2
+      parsedScoreCursor?.rankingVersion !== rankingVersionFor(definition)
     )
       throw expiredFeedCursor();
 
@@ -273,7 +277,7 @@ export class FeedEngine {
       cursor &&
       definition.id === 'explore' &&
       !isRankedSessionCursor(cursor) &&
-      parsedScoreCursor?.rankingVersion !== EXPLORE_RANKING_VERSION
+      parsedScoreCursor?.rankingVersion !== rankingVersionFor(definition)
     )
       throw expiredFeedCursor();
 
@@ -605,7 +609,7 @@ export class FeedEngine {
     const poolNeedsTextMedia = this.needsTextMedia(definition.filters, ctx);
     const gateNeedsTextMedia = this.needsTextMedia(definition.discoveryFilters ?? [], ctx);
     // Independent reads over the same raw window: one wave of round trips.
-    const [bellMatches, gateViews, numberIds, screen] = await Promise.all([
+    const [bellMatches, gateViews, numberIds, screen, preference] = await Promise.all([
       definition.id === 'for_you'
         ? activitySubscriptionMatches(raw, ctx)
         : new Map<string, string[]>(),
@@ -636,6 +640,7 @@ export class FeedEngine {
             definition.id,
           )
         : EMPTY_SCREEN,
+      viewerPreferenceFor(definition, ctx),
     ]);
     const chronological = definition.mode === 'chronological' && !exec.ordered;
     const scanned = chronological ? raw.sort(compareChronological).slice(0, cap - 1) : raw;
@@ -684,6 +689,7 @@ export class FeedEngine {
         if (definition.mode === 'ranked' && cursorExcluded.has(id)) continue;
         const gateView = gateViews.get(id) ?? post;
         if (poolKeeps.some((keep) => !keep(gateView))) continue;
+        if (preference.excludes(post)) continue;
         // Before the candidate takes a pool slot, so a rejection backfills.
         const rejection = screen.rejected.get(id);
         if (rejection) {
@@ -693,6 +699,8 @@ export class FeedEngine {
         }
         const body = screen.bodies.get(id);
         if (body !== undefined) post._recommendationText = body;
+        const weight = screen.weights.get(id);
+        if (weight !== undefined) post._qualityWeight = weight;
 
         if (!isTrusted) post._discovery = true;
         if (applyGate) {
@@ -878,9 +886,12 @@ export class FeedEngine {
           !firstRejection([...gates.authorFree, ...gates.authorAware], post)),
     );
     const delivered = new Set(state.deliveredIds);
+    const excluded = await recommendationExclusion(definition, ctx);
+    const preference = await viewerPreferenceFor(definition, ctx);
     candidates = candidates.filter(
       (post) =>
         !delivered.has(post.id) &&
+        !excluded?.(post) &&
         (!(definition.id === 'for_you' || definition.id === 'explore') ||
           !isStandaloneNumber(post)),
     );
@@ -963,7 +974,9 @@ export class FeedEngine {
         state.scannedIds = [
           ...new Set([...state.scannedIds, ...batch.scanned.map((post) => post.id)]),
         ];
-        candidates.push(...ranked.filter((post) => !delivered.has(post.id)));
+        candidates.push(
+          ...ranked.filter((post) => !delivered.has(post.id)).map(applyQualityWeight),
+        );
       } catch (error) {
         // A further window only refills: losing it must not lose the page a
         // recommendation surface already holds. The window is offered again.
@@ -977,9 +990,11 @@ export class FeedEngine {
         break;
       }
     }
-    candidates.sort(
-      (a, b) => (b.finalScore ?? 0) - (a.finalScore ?? 0) || b.id.localeCompare(a.id),
-    );
+    const promotions =
+      definition.id === 'for_you' && state.phase === 'ranked'
+        ? await gatherPromotionWeights(candidates, ctx)
+        : new Map<string, RankedPromotion>();
+    candidates = this.orderForReader(candidates, preference, promotions);
     candidates = [...new Map(candidates.map((post) => [post.id, post])).values()];
 
     // Slice the bounded pool, then select from the whole result. Deferred
@@ -989,6 +1004,7 @@ export class FeedEngine {
       enableReplyContext: exec.replyContext === true,
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
+      excludeFetched: excluded,
     });
     const maxConsecutive = ctx.feedSettings?.diversity?.maxConsecutiveSameAuthor ?? 1;
     let selected: FeedPostSlice[];
@@ -1049,10 +1065,17 @@ export class FeedEngine {
         viewerGraph: this.viewerGraphOption(ctx),
         viewerPrivacy: this.viewerPrivacyOption(ctx),
         viewerLanguages: ctx.viewerLanguages,
+        requestLanguages: ctx.requestLanguages,
       }),
     ]);
     if (definition.id === 'for_you' || definition.id === 'friends_popular')
       await attachSocialFeedContext(hydrated, ctx);
+    if (promotions.size)
+      markRankedPromotions(
+        FeedResponseBuilder.flattenSlicesToItems(hydrated),
+        promotions,
+        new Set(selected.flatMap((slice) => sliceCursorAnchor(slice)?.id ?? [])),
+      );
     if (exec.seenPosts && ctx.currentUserId) this.markSlicesSeen(ctx.currentUserId, hydrated);
     return {
       slices: hydrated,
@@ -1061,6 +1084,29 @@ export class FeedEngine {
       hasMore,
       nextCursor,
     };
+  }
+
+  /**
+   * A session's candidates in the order this reader is served them. Their own
+   * preference weighs the ORDER alone and never the score kept in the session, so
+   * a post they were shown less of ranks by what they say today.
+   */
+  private orderForReader(
+    candidates: CandidatePost[],
+    preference: ViewerPreference,
+    promotions: ReadonlyMap<string, RankedPromotion>,
+  ): CandidatePost[] {
+    const ranks = new Map(
+      candidates.map((post) => [
+        post,
+        (post.finalScore ?? 0) *
+          preference.weight(post) *
+          promotionMultiplierFor(promotions, post.id),
+      ]),
+    );
+    return candidates.sort(
+      (a, b) => (ranks.get(b) ?? 0) - (ranks.get(a) ?? 0) || b.id.localeCompare(a.id),
+    );
   }
 
   /**
@@ -1251,6 +1297,7 @@ export class FeedEngine {
       return this.finalizeOrdered(ctx, exec, pool, limit);
     }
 
+    let promotions: ReadonlyMap<string, RankedPromotion> = new Map();
     let deduped: RankedCandidate[];
 
     if (exec.preScored) {
@@ -1268,12 +1315,24 @@ export class FeedEngine {
         }
       }
     } else {
+      // Older videos can still answer what the viewer is watching. Use gradual
+      // decay on this bounded shelf while honoring the reader's explicit settings.
+      const feedSettings = ctx.videoFilters?.relatedTo
+        ? {
+            ...ctx.feedSettings,
+            recency: {
+              halfLifeHours: 30 * 24,
+              maxAgeHours: Number.POSITIVE_INFINITY,
+              ...ctx.feedSettings?.recency,
+            },
+          }
+        : ctx.feedSettings;
       const rankedPosts = await feedRankingService.rankPosts(pool, ctx.currentUserId, {
         activitySubscribedAuthorIds: ctx.activitySubscribedAuthorIds,
         followingIds: ctx.followingIds,
         socialEngagerIds: eligibleSocialActors(ctx),
         userBehavior: ctx.userBehavior,
-        feedSettings: ctx.feedSettings,
+        feedSettings,
         enabledSignals: this.resolveEnabledSignalKeys(definition),
         seenPostIds: ctx.seenPostIds,
         mutualIds: ctx.mutualIds,
@@ -1291,9 +1350,20 @@ export class FeedEngine {
               ref.enabled && ref.module === 'safety' && ref.params?.allowViewerPreference === true,
           ),
       });
+      // Read with the pool (`gatherPool`); this is the same answer.
+      const preference = await viewerPreferenceFor(definition, ctx);
+      if (definition.id === 'for_you') promotions = await gatherPromotionWeights(pool, ctx);
       const ranked: RankedCandidate[] = [];
       for (const post of rankedPosts) {
-        const candidate = toRankedCandidate(post);
+        const weighed = applyQualityWeight(post);
+        if (weighed.finalScore !== undefined) {
+          const watchBoost = 1 + (weighed._watchRelatedness ?? 0) / 2;
+          weighed.finalScore *=
+            preference.weight(weighed) *
+            watchBoost *
+            promotionMultiplierFor(promotions, weighed.id);
+        }
+        const candidate = toRankedCandidate(weighed);
         if (candidate) ranked.push(candidate);
       }
 
@@ -1367,6 +1437,7 @@ export class FeedEngine {
       enableReplyContext: exec.replyContext === true,
       maxSliceSize: MtnConfig.feed.maxSliceSize,
       viewerId: ctx.currentUserId,
+      excludeFetched: await recommendationExclusion(definition, ctx),
     });
 
     // EVERY ranked page — pre-scored or ranked right here — continues under a
@@ -1428,10 +1499,17 @@ export class FeedEngine {
       // context that never resolved them leaves hydration to its
       // own lookup, exactly as before.
       viewerLanguages: ctx.viewerLanguages,
+      requestLanguages: ctx.requestLanguages,
     });
 
     if (definition.id === 'for_you' || definition.id === 'friends_popular')
       await attachSocialFeedContext(hydratedSlices, ctx);
+    if (promotions.size)
+      markRankedPromotions(
+        FeedResponseBuilder.flattenSlicesToItems(hydratedSlices),
+        promotions,
+        new Set(pageSlices.flatMap((slice) => sliceCursorAnchor(slice)?.id ?? [])),
+      );
     if (exec.seenPosts && ctx.currentUserId) {
       this.markSlicesSeen(ctx.currentUserId, hydratedSlices);
     }
@@ -1461,7 +1539,7 @@ export class FeedEngine {
             ? undefined
             : {
                 asOf: ctx.rankingAsOf,
-                rankingVersion: definition.id === 'explore' ? EXPLORE_RANKING_VERSION : 2,
+                rankingVersion: rankingVersionFor(definition),
                 // Keep a bounded rolling guard rather than only the cursor row.
                 // Current-page ids come first so the most recent boundary is
                 // always protected when the 100-id cap is reached.
@@ -1578,6 +1656,7 @@ export class FeedEngine {
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       viewerLanguages: ctx.viewerLanguages,
+      requestLanguages: ctx.requestLanguages,
     });
 
     let nextCursor: string | undefined = scan?.nextCursor;
@@ -1626,6 +1705,7 @@ export class FeedEngine {
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       viewerLanguages: ctx.viewerLanguages,
+      requestLanguages: ctx.requestLanguages,
     });
 
     if (exec.markSaved) {
@@ -1706,6 +1786,7 @@ export class FeedEngine {
     // lanes have to be applied here too — `neverBlank` reaches it from an
     // authenticated ranked feed, which is exactly the reader who has mutes.
     const mutedLaneKeep = buildMutedLanePredicate(ctx);
+    const preference = await viewerPreferenceFor(definition, ctx);
     const page: CandidatePost[] = [];
     /** Over a variety cap: they fill the page only if nothing else can. */
     const deferred: CandidatePost[] = [];
@@ -1761,6 +1842,7 @@ export class FeedEngine {
         scanned += 1;
         if (numberIds.has(post.id)) continue;
         if (mutedLaneKeep && !mutedLaneKeep(post)) continue;
+        if (preference.excludes(post)) continue;
         const rejection = screen.rejected.get(post.id);
         if (rejection) {
           recordRecommendationRejected(rejection, definition.id);
@@ -1824,7 +1906,11 @@ export class FeedEngine {
         )
       : undefined;
     // Spacing only: the page is the same set, with an author's posts apart.
-    const ordered = variety ? diversifyByAuthor(page, (post) => post.oxyUserId ?? undefined) : page;
+    const spaced = variety ? diversifyByAuthor(page, (post) => post.oxyUserId ?? undefined) : page;
+    // This path pages on the source's keyset, so what the reader wants less of
+    // moves to the end of ITS page: held back, it would fall behind the cursor.
+    const lowered = new Set(spaced.filter((post) => preference.weight(post) < 1));
+    const ordered = [...spaced.filter((post) => !lowered.has(post)), ...lowered];
 
     const hydrated = await postHydrationService.hydratePosts(ordered, {
       // The authenticated never-blank path reaches here too, and hydrating it as
@@ -1846,6 +1932,7 @@ export class FeedEngine {
       viewerGraph: this.viewerGraphOption(ctx),
       viewerPrivacy: this.viewerPrivacyOption(ctx),
       viewerLanguages: ctx.viewerLanguages,
+      requestLanguages: ctx.requestLanguages,
     });
 
     // A fallback page counts as seen exactly like a ranked one. Without this the

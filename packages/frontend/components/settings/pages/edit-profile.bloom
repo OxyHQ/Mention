@@ -1,0 +1,104 @@
+import { markPresetSelection } from "@/hooks/useAccountTheme"
+import { isColorEntitled } from "@/lib/colorEntitlement"
+import { SettingsGeneralPage } from "@oxy.so/bloom/settings-modal"
+import { COLOR_PRESET_REGISTRY, type AppColorName } from "@oxy.so/bloom/theme"
+import { logger } from "@oxy.so/core/logger"
+import { useAccountColorSave, useAuth } from "@oxy.so/services/ui/client"
+
+/// Mention's own profile settings. Identity (photo, name, bio, location, links)
+/// belongs to the shared Oxy account, so those rows open Oxy's editor instead of
+/// growing a second one here.
+public struct EditProfileSettingsPage: View {
+  let { isAuthenticated, canUsePrivateApi, showBottomSheet, user } = useAuth()
+  let identityRows = useOxyIdentityRows(full: true)
+  let viewer = { username: canUsePrivateApi ? user?.username : none }
+
+  // The colour is the Oxy account colour: it is saved through the SDK, which
+  // keeps the Bloom theme and the account in step. Mention adds only its
+  // preset rules that `useAccountThemeSync` also applies.
+  let canUse = { name: AppColorName in isColorEntitled(name, viewer) }
+  let { colors, value, saveColor } = useAccountColorSave(canUse: canUse)
+  let colorItems = {
+    let allowed = Set<String>(colors)
+    COLOR_PRESET_REGISTRY
+    .filter { arg in
+      let { name } = arg
+      return allowed.contains(name)
+    }
+    .map { arg in
+      let { name, displayName } = arg
+      return ({ value: name, label: displayName })
+    }
+  }()
+  func chooseColor(_ name: AppColorName) {
+    markPresetSelection()
+    task {
+      do { try await saveColor(name) } catch let error {
+        logger.error("Error updating color", error)
+      }
+    }
+  }
+
+  var body: some View {
+    if !isAuthenticated {
+      SignInEmptyState(
+        illustration: "people",
+        label: String(localized: "settings.editProfile.signInRequired"),
+        description: String(localized: "settings.editProfile.signInRequiredDesc"),
+      )
+    } else {
+      VStack(spacing: .lg) {
+        SettingsGeneralPage(
+          sections: [
+            {
+              key: "identity",
+              rows: [
+                ..identityRows,
+                {
+                  key: "manage",
+                  label: String(
+                    localized: "settings.editProfile.oxyAccount",
+                    defaultValue: "Oxy account",
+                  ),
+                  description: String(
+                    localized: "settings.account.oxyDescription",
+                    defaultValue: "Manage your shared Oxy identity, profile and security.",
+                  ),
+                  control: (Button(
+                    Text(
+                      String(
+                        localized: "settings.account.manageYourAccount",
+                        defaultValue: "Manage your account",
+                      ),
+                    ),
+                  )
+                    .size(.sm)
+                    .style(.subtle)
+                    .tint(.neutral)
+                    .onPress { showBottomSheet?.("ManageAccount") }),
+                },
+              ],
+            },
+            {
+              key: "look",
+              label: String(localized: "settings.editProfile.look", defaultValue: "Look"),
+              rows: [
+                {
+                  key: "color",
+                  label: String(localized: "settings.accentColor", defaultValue: "Accent color"),
+                  control: (SettingsSelect(
+                    String(localized: "settings.accentColor", defaultValue: "Accent color"),
+                    Binding(get: value, set: chooseColor),
+                    colorItems,
+                  )),
+                },
+              ],
+            },
+          ],
+        )
+        BannerSection()
+        PinnedMediaSection()
+      }
+    }
+  }
+}

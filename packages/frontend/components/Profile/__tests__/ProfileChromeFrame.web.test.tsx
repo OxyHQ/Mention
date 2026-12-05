@@ -14,14 +14,14 @@ let mockPathname = '/@nate';
 let mockSupervision = { ready: true, isError: false, supervised: false };
 let mockCommunitiesPreview = true;
 jest.mock('@/hooks/useSupervisionState', () => ({ useSupervisionState: () => mockSupervision }));
-jest.mock('@/hooks/useCommunitiesPreview', () => ({
+jest.mock('@/hooks/useCommunitiesPreview.bloom', () => ({
   useCommunitiesPreview: () => mockCommunitiesPreview,
 }));
 const mockPush = jest.fn();
 const mockShell = jest.fn();
 const mockTabs = jest.fn();
 const mockViewArgs = jest.fn();
-const mockScrollToContent = jest.fn();
+const mockScrollToTabs = jest.fn();
 let mockView: Record<string, unknown>;
 
 jest.mock('expo-router', () => ({
@@ -38,7 +38,57 @@ jest.mock('@oxy.so/bloom/tabs/expo-router', () => ({
   },
 }));
 jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
-jest.mock('../ConnectionsHeader', () => ({ ConnectionsHeader: () => null }));
+jest.mock('../ConnectionsHeader.bloom', () => {
+  // `ConnectionsHeader`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({ ConnectionsHeader: () => null }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, ConnectionsHeader: asView(mod.ConnectionsHeader) };
+});
 jest.mock('../ProfileShell', () => ({
   ProfileShell: (props: { children?: React.ReactNode; tabBar?: React.ReactNode }) => {
     mockShell(props);
@@ -50,12 +100,61 @@ jest.mock('../ProfileShell', () => ({
     );
   },
 }));
-jest.mock('../ProfileTabBarRow', () => ({
-  ProfileTabBarRow: ({ children }: { children: React.ReactNode }) => children,
-}));
-jest.mock('../ProfilePageHeader', () => ({
-  profileTabsOffset: (height: number) => 125 + height,
-}));
+jest.mock('../ProfileTabBarRow.bloom', () => {
+  // `ProfileTabBarRow`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({
+    ProfileTabBarRow: ({ children }: { children: React.ReactNode }) => children,
+  }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      // The language's core entry: the root's source pulls in every family (454 modules under
+      // jest-expo, seconds on a cold cache); these three are the core's.
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, ProfileTabBarRow: asView(mod.ProfileTabBarRow) };
+});
 jest.mock('../hooks/useRoutedProfileUsername', () => ({ useRoutedProfileUsername: () => 'nate' }));
 jest.mock('../hooks/usePersonProfileView', () => ({
   usePersonProfileView: (args: object) => {
@@ -84,7 +183,7 @@ function makeView(overrides: Record<string, unknown> = {}) {
       { key: 'posts', tab: 'posts', label: 'Posts' },
       { key: 'media', tab: 'media', label: 'Media' },
     ],
-    chrome: { contentHeight: 255, scrollToContent: mockScrollToContent },
+    chrome: { scrollToTabs: mockScrollToTabs },
     ...overrides,
   };
 }
@@ -154,12 +253,12 @@ test('a wrong-family URL holds the skeleton while the screen redirects', () => {
   act(() => tree.unmount());
 });
 
-test('re-selecting the active tab jumps to where the strip starts, overlap included', () => {
+test('re-selecting the active tab jumps to the measured tab strip', () => {
   const tree = render();
   act(() => {
     mockTabs.mock.calls.at(-1)?.[0].onReselect();
   });
-  expect(mockScrollToContent).toHaveBeenCalledWith(125 + 255);
+  expect(mockScrollToTabs).toHaveBeenCalledTimes(1);
   act(() => tree.unmount());
 });
 

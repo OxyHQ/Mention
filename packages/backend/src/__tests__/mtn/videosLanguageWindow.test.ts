@@ -13,7 +13,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { eq, inArray } from 'drizzle-orm';
 import { MtnConfig, PostType, PostVisibility } from '@mention/shared-types';
 
-const budget = vi.hoisted(() => ({ exhausted: false, runs: 0 }));
+const budget = vi.hoisted(() => ({
+  exhausted: false,
+  failure: null as 'statement' | 'assembly' | null,
+  runs: 0,
+  timedOutBudgets: new Set<number>(),
+}));
 
 vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../utils/withStatementTimeout')>();
@@ -22,18 +27,35 @@ vi.mock('../../utils/withStatementTimeout', async (importOriginal) => {
     withStatementTimeout: vi.fn(
       async (ms: number, work: Parameters<typeof actual.withStatementTimeout>[1]) => {
         budget.runs += 1;
+        if (budget.failure === 'statement') throw new Error('affinity statement failed');
         // What Postgres raises when `statement_timeout` cancels the statement.
-        if (budget.exhausted) throw Object.assign(new Error('canceled'), { code: '57014' });
+        if (budget.exhausted || budget.timedOutBudgets.has(ms))
+          throw Object.assign(new Error('canceled'), { code: '57014' });
         return actual.withStatementTimeout(ms, work);
       },
     ),
   };
 });
 
+vi.mock('../../db/posts/postRepository', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../db/posts/postRepository')>();
+  return {
+    ...actual,
+    assemblePostRecords: async (...args: Parameters<typeof actual.assemblePostRecords>) => {
+      if (budget.failure === 'assembly') throw new Error('affinity record assembly failed');
+      return actual.assemblePostRecords(...args);
+    },
+  };
+});
+
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { posts } from '../../db/schema/posts';
 import { insertPostRecord } from '../../db/posts/postRepository';
-import { popularVideosSource, videosSource } from '../../mtn/feed/engine/sources/discoverySources';
+import {
+  popularVideosSource,
+  videoAffinitySource,
+  videosSource,
+} from '../../mtn/feed/engine/sources/discoverySources';
 import {
   forgetSlowVideoScans,
   scanChronologicalVideos,
@@ -41,6 +63,7 @@ import {
 } from '../../mtn/feed/engine/sources/videoLanguageWindow';
 import { ScoreCursor } from '../../mtn/feed/CursorBuilder';
 import type { FeedEngineContext } from '../../mtn/feed/engine/types';
+import { metrics } from '../../utils/metrics';
 
 const OWNER = 'videos-language-window-owner';
 const created: string[] = [];
@@ -49,24 +72,44 @@ const BASE = new Date('2097-01-01T00:00:00.000Z');
 const at = (minutes: number) => new Date(BASE.getTime() + minutes * 60_000);
 const LONG_ENOUGH = MtnConfig.videosFeed.minDurationSec + 5;
 
-async function seed(language: string, minute: number, likes = 0): Promise<string> {
+async function seed(
+  language: string,
+  minute: number,
+  likes = 0,
+  {
+    author = OWNER,
+    orientation = 'portrait',
+    topics = [],
+    tags = [],
+    topicRefs = [],
+    visibility = PostVisibility.PUBLIC,
+  }: {
+    author?: string;
+    orientation?: 'portrait' | 'landscape';
+    topics?: string[];
+    tags?: string[];
+    topicRefs?: Array<{ name: string; topicId: string }>;
+    visibility?: PostVisibility;
+  } = {},
+): Promise<string> {
   const record = await insertPostRecord({
-    oxyUserId: OWNER,
-    authorship: [{ oxyUserId: OWNER, role: 'owner', status: 'accepted' }],
+    oxyUserId: author,
+    authorship: [{ oxyUserId: author, role: 'owner', status: 'accepted' }],
     type: PostType.VIDEO,
-    visibility: PostVisibility.PUBLIC,
+    visibility,
     status: 'published',
     createdAt: at(minute),
-    postClassification: { languages: [language] },
+    hashtags: tags,
+    postClassification: { languages: [language], topics, topicRefs },
     content: {
       variants: [{ source: 'author', tag: language, text: `clip ${minute}` }],
       media: [
         {
           id: `window-${minute}`,
           type: 'video',
-          width: 720,
-          height: 1280,
-          orientation: 'portrait',
+          width: orientation === 'portrait' ? 720 : 1280,
+          height: orientation === 'portrait' ? 1280 : 720,
+          orientation,
           durationSec: LONG_ENOUGH,
         },
       ],
@@ -92,7 +135,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   budget.exhausted = false;
+  budget.failure = null;
   budget.runs = 0;
+  budget.timedOutBudgets.clear();
   forgetSlowVideoScans();
 });
 
@@ -230,5 +275,147 @@ describe('the videos sources for a reader with a language', () => {
     });
     const next = await popularVideosSource.gather(reader({ seenPostIds: [seen], cursor }), {}, 60);
     expect(mine(next)).toEqual([quiet]);
+  });
+});
+
+describe('Videos and Clips topic candidates', () => {
+  const topic = 'video-discovery-railways';
+  const topicId = 'video-discovery-railways-registry';
+  const preferred = reader({
+    currentUserId: 'video-discovery-viewer',
+    pageLimit: 6,
+    userBehavior: {
+      preferredTopics: [{ topic: ` #${topic.toUpperCase()} `, topicId, weight: 0.6 }],
+    },
+    videoFilters: { orientation: 'portrait' },
+  });
+
+  it('finds topic and hashtag matches beyond the recent cap while honoring visibility and seen state', async () => {
+    const classified = await seed('es', 1, 0, { topics: [topic] });
+    const tagged = await seed('es', 2, 0, { tags: [topic] });
+    const registry = await seed('es', 3, 0, {
+      topicRefs: [{ name: 'canonical-video-discovery-railways', topicId }],
+    });
+    const seen = await seed('es', 4, 0, { topics: [topic] });
+    await seed('de', 5, 0, { topics: [topic] });
+    await seed('es', 6, 0, { topics: [topic], orientation: 'landscape' });
+    await seed('es', 7, 0, { topics: [topic], author: 'blocked-affinity-author' });
+    await seed('es', 8, 0, { topics: [topic], visibility: PostVisibility.PRIVATE });
+    const older = await seed('es', 9);
+    const newer = await seed('es', 10);
+    const ctx = {
+      ...preferred,
+      excludedAuthorIds: ['blocked-affinity-author'],
+      seenPostIds: [seen],
+    };
+
+    expect(mine(await videosSource.gather(ctx, {}, 2))).toEqual([newer, older]);
+    expect(mine(await videoAffinitySource.gather(ctx, {}, 10))).toEqual([
+      registry,
+      tagged,
+      classified,
+    ]);
+    expect(
+      mine(await videoAffinitySource.gather({ ...ctx, seenPostIds: [seen, registry] }, {}, 10)),
+    ).toEqual([tagged, classified]);
+  });
+
+  it('skips the topic scan for anonymous viewers, weak affinities, small pages and contextual Watch', async () => {
+    for (const ctx of [
+      { ...preferred, currentUserId: undefined },
+      {
+        ...preferred,
+        userBehavior: { preferredTopics: [{ topic, weight: 0.1 }] },
+      },
+      { ...preferred, videoFilters: { orientation: 'landscape' as const, relatedTo: 'watch-id' } },
+      { ...preferred, pageLimit: 1 },
+    ]) {
+      await expect(videoAffinitySource.gather(ctx, {}, 10)).resolves.toEqual([]);
+    }
+    expect(budget.runs).toBe(0);
+  });
+
+  it('lets the regular pool serve a page when the optional topic scan times out', async () => {
+    budget.exhausted = true;
+    await expect(videoAffinitySource.gather(preferred, {}, 10)).resolves.toEqual([]);
+    expect(budget.runs).toBe(1);
+  });
+
+  it.each(['statement', 'assembly'] as const)(
+    'keeps the chronological source available when affinity %s fails',
+    async (failure) => {
+      const post = await seed('es', 1, 0, { topics: [topic] });
+      const labels = { descriptor: 'videos', source: 'videoAffinity' };
+      const previousFailures = metrics.getCounter('feed_source_failed_total', labels);
+      budget.failure = failure;
+      await expect(videoAffinitySource.gather(preferred, {}, 10)).resolves.toEqual([]);
+      expect(metrics.getCounter('feed_source_failed_total', labels)).toBe(previousFailures + 1);
+
+      budget.failure = null;
+      expect(mine(await videosSource.gather(preferred, {}, 1))).toEqual([post]);
+    },
+  );
+});
+
+describe('Watch contextual video candidates', () => {
+  const rail = { orientation: 'landscape', topics: ['railways'], tags: ['modeltrains'] } as const;
+  const railwayVideo = {
+    orientation: rail.orientation,
+    topics: [...rail.topics],
+    tags: [...rail.tags],
+  };
+
+  it('finds older related videos beyond the recent list and fills with readable landscape videos', async () => {
+    const related = await seed('es', 1, 0, { ...railwayVideo, author: 'watch-related-author' });
+    const anchor = await seed('es', 2, 0, railwayVideo);
+    const sameAuthor = await seed('es', 3, 0, { orientation: 'landscape' });
+    const recent = await seed('es', 4, 0, {
+      orientation: 'landscape',
+      author: 'watch-generic-author',
+    });
+    await seed('de', 5, 0, railwayVideo);
+    await seed('es', 6, 0, { ...railwayVideo, orientation: 'portrait' });
+    await seed('es', 7, 0, { ...railwayVideo, author: 'watch-excluded-author' });
+
+    const page = await videosSource.gather(
+      reader({
+        videoFilters: { orientation: 'landscape', relatedTo: anchor },
+        excludedAuthorIds: ['watch-excluded-author'],
+      }),
+      {},
+      3,
+    );
+
+    expect(mine(page)).toEqual([related, sameAuthor, recent]);
+    expect(page.map((post) => post._watchRelatedness)).toEqual([5, 1, 0]);
+  });
+
+  it('still ranks eligible landscape videos when the larger window times out', async () => {
+    const related = await seed('es', 0, 0, { ...railwayVideo, author: 'watch-fallback-related' });
+    const anchor = await seed('es', 1, 0, railwayVideo);
+    const recent = await seed('es', 2, 0, { orientation: 'landscape' });
+    await seed('de', 3, 0, railwayVideo);
+    await seed('es', 4);
+    const seen = await seed('es', 5, 0, railwayVideo);
+    await seed('es', 6, 0, { ...railwayVideo, author: 'watch-fallback-excluded' });
+    const newest = await seed('es', 7, 0, {
+      orientation: 'landscape',
+      author: 'watch-fallback-unrelated',
+    });
+    budget.timedOutBudgets.add(2_000);
+
+    const page = await videosSource.gather(
+      reader({
+        videoFilters: { orientation: 'landscape', relatedTo: anchor },
+        seenPostIds: [seen],
+        excludedAuthorIds: ['watch-fallback-excluded'],
+      }),
+      {},
+      4,
+    );
+
+    expect(mine(page)).toEqual([related, recent, newest]);
+    expect(page.map((post) => post._watchRelatedness)).toEqual([5, 1, 0]);
+    expect(budget.runs).toBe(2);
   });
 });

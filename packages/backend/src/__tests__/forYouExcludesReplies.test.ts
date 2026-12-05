@@ -578,11 +578,11 @@ describe('reply policy — every registered source has a declared intent', () =>
     region: 'roots-only',
     trending: 'roots-only',
     globalDiscovery: 'roots-only',
-    promotion: 'roots-only', // paid distribution of an original post; a reply is never promoted
     // Discovery.
     explore: 'roots-only',
     popular: 'roots-only', // also backs the `trending` PRESET
     videos: 'includes-replies', // documented: replies flow through for thread slicing
+    videoAffinity: 'includes-replies', // shares video eligibility and thread slicing
     media: 'includes-replies', // same; note legacy `buildMediaQuery` DOES exclude them
     popularVideos: 'includes-replies',
     popularMedia: 'includes-replies',

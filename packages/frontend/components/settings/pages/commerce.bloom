@@ -1,0 +1,10 @@
+import { StorefrontSettings } from "@/components/Commerce/StorefrontSettings"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+public struct CommerceSettingsPage: View {
+  let { user, canUsePrivateApi } = useAuth()
+
+  var body: some View {
+    if user?.id && canUsePrivateApi { StorefrontSettings(accountId: user.id) }
+  }
+}

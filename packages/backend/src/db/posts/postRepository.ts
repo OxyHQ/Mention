@@ -63,6 +63,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  lte,
   ne,
   or,
   sql,
@@ -75,7 +76,7 @@ import {
   federatedMediaIdsOfPost,
   findGoneFederatedMedia,
 } from '../federation/mediaDeletionRepository';
-import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { unionAll, type AnyPgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import { PostType, PostVisibility } from '@mention/shared-types';
 import type {
   MediaItem,
@@ -103,6 +104,7 @@ import { countPostRows, deletePostRows, inPostRemovalTransaction } from './postC
 import { mapWithConcurrencyByKey } from '../../utils/concurrency';
 import { uuidv7 } from '@oxy.so/db';
 import { posts } from '../schema/posts';
+import { bookmarks, likes } from '../schema/engagement';
 import {
   postAttachments,
   postAuthorships,
@@ -1094,6 +1096,24 @@ export async function loadPostRecord(
   return record ?? null;
 }
 
+/** Parent links of published repost originals, for feed slice placement. */
+export async function loadPublishedReplyLinks(
+  postIds: readonly string[],
+  db: DatabaseOrTransaction = getDb(),
+): Promise<Array<Pick<PostRow, 'id' | 'parentPostId'>>> {
+  if (postIds.length === 0) return [];
+  return db
+    .select({ id: posts.id, parentPostId: posts.parentPostId })
+    .from(posts)
+    .where(
+      and(
+        inArray(posts.id, [...postIds]),
+        eq(posts.status, 'published'),
+        isNotNull(posts.parentPostId),
+      ),
+    );
+}
+
 /**
  * The ids of the posts above `postId` in its reply chain, immediate parent first,
  * at most `maxDepth` of them — ONE recursive query instead of a read per hop.
@@ -1164,6 +1184,8 @@ export type ClaimablePostStatus = 'scheduled' | 'draft';
  *
  * `ownerId` narrows the claim to one author for the request path. The sweep omits
  * it, since it publishes on nobody's behalf.
+ * The caller may supply a transaction to keep draft validation and the claim
+ * under the same content lock.
  *
  * Returns the whole record so the caller can run the pipeline without a second
  * read. `RETURNING id` then assembling is deliberate — a post is nine tables and
@@ -1173,6 +1195,7 @@ export async function claimUnpublishedPost(
   postId: string,
   ownerId: string | undefined,
   from: ClaimablePostStatus = 'scheduled',
+  dueBy?: Date,
   db: DatabaseOrTransaction = getDb(),
 ): Promise<PostRecord | null> {
   const [claimed] = await db
@@ -1192,6 +1215,8 @@ export async function claimUnpublishedPost(
           ? [or(eq(posts.isReply, false), isNotNull(posts.parentPostId))]
           : []),
         ...(ownerId ? [eq(posts.oxyUserId, ownerId)] : []),
+        // A sweep may have read this row just before the author rescheduled it.
+        dueBy ? lte(posts.scheduledFor, dueBy) : undefined,
       ),
     )
     .returning({ id: posts.id });
@@ -2587,29 +2612,33 @@ export async function countQuotesOf(
   return counts;
 }
 
-/**
- * The ids, among `postIds`, that `viewerId` has boosted.
- *
- * A boost is a `type:'boost'` post owned by the booster, so "did I boost this?"
- * is a query over `posts` itself rather than a join table.
- */
-export async function findRepostedPostIds(
+type ViewerPostInteraction = 'liked' | 'downvoted' | 'saved' | 'reposted';
+
+/** Read the page's viewer flags in one statement, keeping each relationship's indexed lookup. */
+export async function loadViewerPostInteractions(
   viewerId: string,
   postIds: readonly string[],
   db: DatabaseOrTransaction = getDb(),
-): Promise<Set<string>> {
-  const reposted = new Set<string>();
-  if (postIds.length === 0) return reposted;
+): Promise<Array<{ postId: string | null; kind: ViewerPostInteraction }>> {
+  if (postIds.length === 0) return [];
 
-  const rows = await db
-    .select({ boostOf: posts.repostOf })
-    .from(posts)
-    .where(and(eq(posts.oxyUserId, viewerId), inArray(posts.repostOf, [...postIds])));
-
-  for (const row of rows) {
-    if (row.boostOf) reposted.add(row.boostOf);
-  }
-  return reposted;
+  return unionAll(
+    db
+      .select({
+        postId: sql<string | null>`${likes.postId}`,
+        kind: sql<ViewerPostInteraction>`case ${likes.value} when 1 then 'liked' else 'downvoted' end`,
+      })
+      .from(likes)
+      .where(and(eq(likes.userId, viewerId), inArray(likes.postId, postIds))),
+    db
+      .select({ postId: bookmarks.postId, kind: sql<ViewerPostInteraction>`'saved'` })
+      .from(bookmarks)
+      .where(and(eq(bookmarks.userId, viewerId), inArray(bookmarks.postId, postIds))),
+    db
+      .select({ postId: posts.repostOf, kind: sql<ViewerPostInteraction>`'reposted'` })
+      .from(posts)
+      .where(and(eq(posts.oxyUserId, viewerId), inArray(posts.repostOf, postIds))),
+  );
 }
 
 /**

@@ -6,11 +6,12 @@ jest.mock('@oxy.so/bloom/skeleton', () => require('@/test-support/bloomSkeleton'
  * red-iconed error panel in front of readers opening the app. While a retry is
  * still in flight the surface must show the loading state, and once the retries
  * are spent the failure has to read as calm and retryable — with the connection
- * icon reserved for the one case the reader can act on.
+ * illustration reserved for the one case the reader can act on.
  */
 
 import TestRenderer, { act } from 'react-test-renderer';
-import { FeedEmptyState } from '../FeedEmptyState';
+import { FeedEmptyState, type FeedEmptyStateProps } from '../FeedEmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 (globalThis as { __DEV__?: boolean }).__DEV__ = false;
 
@@ -23,6 +24,8 @@ jest.mock('react-i18next', () => ({
 jest.mock('expo-image', () => ({ Image: 'Image' }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  // The rest of the module stays: the language reads its paint (`readThemePaint`) from it.
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: {} }),
 }));
 
@@ -41,18 +44,20 @@ jest.mock('@oxy.so/bloom/button', () => ({ Button: 'Button' }));
 // glyph the factory does not list silently becomes `undefined`. The shared
 // stand-in already names each one through `displayName`.
 
-function render(props: Partial<React.ComponentProps<typeof FeedEmptyState>>) {
+function render(props: Partial<FeedEmptyStateProps>) {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
     tree = TestRenderer.create(
-      <FeedEmptyState
-        isLoading={false}
-        error={null}
-        hasItems={false}
-        type="for_you"
-        onRetry={async () => {}}
-        {...props}
-      />,
+      toElement(
+        FeedEmptyState({
+          isLoading: false,
+          error: null,
+          hasItems: false,
+          type: 'for_you',
+          onRetry: async () => {},
+          ...props,
+        }),
+      ),
     );
   });
   return tree;
@@ -81,12 +86,20 @@ function iconNames(tree: TestRenderer.ReactTestRenderer): string[] {
     .map((icon: { displayName?: string; name?: string }) => String(icon.displayName ?? icon.name));
 }
 
-/** The sticker each block draws as its illustration, by catalogue name. */
-function stickerNames(tree: TestRenderer.ReactTestRenderer): string[] {
-  return blocks(tree)
-    .map((node) => node.props.illustration as { props?: { name?: string } } | undefined)
-    .map((illustration) => illustration?.props?.name)
-    .filter((name): name is string => typeof name === 'string');
+/** The bundled illustration each block draws. */
+function illustrationNames(tree: TestRenderer.ReactTestRenderer): string[] {
+  return (
+    blocks(tree)
+      // The .bloom EmptyState hands Bloom's block the IllustrationSlot of its art: named by that art.
+      .map((node) => node.props.illustration as { props?: { art?: unknown } } | undefined)
+      .map((illustration) => {
+        const { EMPTY_STATE_ILLUSTRATIONS } = jest.requireActual('@/lib/emptyStateIllustrations');
+        return Object.keys(EMPTY_STATE_ILLUSTRATIONS).find(
+          (name) => EMPTY_STATE_ILLUSTRATIONS[name] === illustration?.props?.art,
+        );
+      })
+      .filter((name): name is string => typeof name === 'string')
+  );
 }
 
 /** The retry affordance: the block's action, leading with the refresh glyph. */
@@ -121,15 +134,15 @@ describe('FeedEmptyState', () => {
     const tree = render({ error: 'Failed to load', errorKind: 'transient' });
     // The retry affordance stays; the tinted warning disc does not.
     expect(iconNames(tree)).toEqual([]);
-    expect(stickerNames(tree)).toEqual(['loadError']);
+    expect(illustrationNames(tree)).toEqual(['unavailable']);
     expect(retryButtons(tree)).toHaveLength(1);
     expect(textContent(tree)).toContain('feed.empty.title');
   });
 
-  it('draws the no-connection sticker and copy for a device with no network', () => {
+  it('draws the no-connection illustration and copy for a device with no network', () => {
     const tree = render({ error: 'Failed to load', errorKind: 'offline' });
     expect(iconNames(tree)).toEqual([]);
-    expect(stickerNames(tree)).toEqual(['offline']);
+    expect(illustrationNames(tree)).toEqual(['offline']);
     expect(textContent(tree)).toContain('No connection. Check your network and try again.');
   });
 

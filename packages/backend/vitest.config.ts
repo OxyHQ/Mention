@@ -1,5 +1,6 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import { loadEnv } from 'vite';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { splitTestFiles } from './testRunnerSplit';
 
@@ -32,33 +33,6 @@ for (const key of POSTGRES_ENV_KEYS) {
 }
 
 /**
- * Bound the pool, because a pool is per TEST FILE and they all share one server.
- *
- * `connectPostgres()` opens `PG_MAX_POOL_SIZE` (default 20) connections and
- * vitest runs one worker per core, so the default multiplies past
- * `max_connections` and produces `CONNECT_TIMEOUT` from `postgres.js` in
- * whichever file happens to ask while the server is saturated — never the file
- * at fault.
- *
- * **Why 8 and not smaller.** Several suites run CONCURRENT operations on
- * purpose (five viewers voting at once, a dispatcher racing a replay), and a
- * pool of 1 would serialise them into a sequential test of the same code.
- *
- * **Coverage does NOT depend on this number.** It used to: the staged
- * relationship races in `engagementWritePath.test.ts` held their "winner" on an
- * APP-pool connection and released it after a fixed 50 ms sleep, so a pool of 1
- * — or merely a loaded runner — let the command read the committed winner and
- * take the ordinary no-op path instead of the race. `PostEngagementCommandService`
- * then measured lines 95.12 / functions 94.73 against a floor of 98.78 / 100,
- * and failed CI on a PR that never touched it (#1218). Those races now hold the
- * winner on their own connections and release it only once `pg_stat_activity`
- * shows the command blocked on the winner's key, so the race branch runs every
- * time: measured 98.78 / 100 at pool=1 and pool=8 alike. A per-file floor must
- * never again depend on how two requests happen to interleave.
- */
-if (!process.env.PG_MAX_POOL_SIZE) process.env.PG_MAX_POOL_SIZE = '8';
-
-/**
  * A `--shard=<i>/<n>` run covers a THIRD of the suite, so every floor below is
  * wrong for it by construction — measured: shard 1/3 alone reads 46.83%
  * statements against a 69.13% floor, and every per-file pin whose tests landed
@@ -85,11 +59,21 @@ export default defineConfig({
   root: backendRoot,
   test: {
     globals: true,
-    // 10 workers x a pool of 8 is 80 connections against a `max_connections`
-    // of 100 — under the ceiling with room for the migrator and a psql. Left
-    // unbounded it is one worker per core (32 here) and the run asks for far
-    // more than the server has.
-    maxWorkers: 10,
+    // Two ceilings, and the lower one wins.
+    //
+    // Connections: 10 workers x a pool of 8 is 80 connections against a
+    // `max_connections` of 100 — under the ceiling with room for the migrator
+    // and a psql. Left unbounded it is one worker per core (32 here) and the
+    // run asks for far more than the server has.
+    //
+    // CPUs: never more workers than the machine has cores. A hosted CI runner
+    // has 4 vCPUs and runs Postgres on them too, so a fixed 10 put 2.5 workers
+    // on every core and only stretched each test: on 12-03 three merge groups
+    // failed with "Test timed out in 5000ms" in tests that take 0.25 s alone
+    // (postClassification ran at 2-4.5 s a test). Measured on shard 3/6 pinned
+    // to 2 cores: 10 workers took 111 s with a p99 test of 1532 ms; 2 workers
+    // took 117 s with a p99 of 372 ms. Same wall time, a quarter of the latency.
+    maxWorkers: Math.min(10, availableParallelism()),
     minWorkers: 1,
     environment: 'node',
     setupFiles: [path.resolve(backendRoot, 'src/__tests__/setup.ts')],

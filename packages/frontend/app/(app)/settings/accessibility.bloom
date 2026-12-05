@@ -1,0 +1,6 @@
+/// The web address of the `accessibility` settings page: it opens the shared settings modal there.
+public struct SettingsAccessibilityRoute: Screen {
+  var body: some View {
+    SettingsRoute(page: "accessibility").ownScreen()
+  }
+}

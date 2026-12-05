@@ -11,7 +11,7 @@ import { extractBearerToken } from '@oxy.so/mcp';
 import { OxyPrivacyUnavailableError, type OxyClient } from './privacyHelpers';
 import { config } from '../config';
 import { logger } from './logger';
-import { getRuntimeOxyClient } from '../runtime/oxyClient';
+import { getRuntimeOxyClient, getWebShellProfileOxyClient } from '../runtime/oxyClient';
 
 const OXY_MCP_CONNECTION_VIEWER_GRAPH_PATH = '/auth/mcp/oauth/connections/viewer-graph';
 
@@ -88,25 +88,30 @@ export function callerAccountAccess(
   };
 }
 
+/**
+ * The Oxy catalogue this backend approves for the signed-in who-to-follow
+ * ranking: Oxy's active `oxy` registration (id, version, digest). A new
+ * catalogue version is registered by Oxy's deploy (oxy ADR 0048), which prints
+ * the binding; change it here and deploy. Until then Oxy refuses the tickets:
+ * `ticket_catalog_no_longer_current`.
+ */
+export const FOREGROUND_CATALOG_BINDING = {
+  registrationId: '01a16014-f77e-7013-b414-50deb9b61c60',
+  version: '1.1.0',
+  digest: '8cb3806c6caaade2f2b7b11d7a057907eb9a0d957f75334b8cb55f5d2c7bb658',
+} as const;
+
 /** A person's own HTTP request only; an MCP connection, ticket or service call ranks without it. */
 export function createForegroundOxyProfileClient(
   req: RequestSafetyContext,
 ): ForegroundOxyProfileClient | undefined {
   if (!req.user || req.mcp || req.capability || req.serviceApp) return undefined;
-  const configuration = process.env.MENTION_OXY_FOREGROUND_CATALOG_BINDING;
-  if (!configuration) throw new Error('FOREGROUND_RANKING_NOT_CONFIGURED');
   if (!req.oxyActor || req.oxyActor.effectiveAccountId !== req.user.id)
     throw new Error('FOREGROUND_REQUESTER_REQUIRED');
-  let binding: unknown;
-  try {
-    binding = JSON.parse(configuration);
-  } catch {
-    throw new Error('FOREGROUND_CATALOG_INVALID');
-  }
   return new ForegroundOxyProfileClient(
     getServiceOxyClient(),
     req.user.id,
-    binding,
+    FOREGROUND_CATALOG_BINDING,
     req.oxyActor.actorAccountId,
   );
 }
@@ -114,6 +119,15 @@ export function createForegroundOxyProfileClient(
 /** Own service operations share the process workload identity, never a customer key. */
 export function getServiceOxyClient(): OxyServer {
   return getRuntimeOxyClient();
+}
+
+/**
+ * The same identity on the public profile page's own request queue, so a crawl
+ * of profile pages cannot fill the queue every other Oxy call waits in
+ * (`runtime/oxyClient.ts`).
+ */
+export function getWebShellProfileClient(): OxyServer {
+  return getWebShellProfileOxyClient();
 }
 
 function unwrapDataEnvelope(value: unknown): unknown {

@@ -52,6 +52,8 @@ jest.mock('@oxy.so/bloom/grid', () => ({
   ResponsiveGrid: ({ children }: { children?: ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/typography', () => ({
+  // The language's style module reads the real typography helpers at import.
+  ...jest.requireActual('@oxy.so/bloom/typography'),
   Muted: ({ children }: { children?: ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/button', () => ({
@@ -61,12 +63,13 @@ jest.mock('@oxy.so/bloom/button', () => ({
   },
 }));
 
-import { WelcomeStarterPacks } from '../WelcomeStarterPacks';
+import { WelcomeStarterPacks } from '../WelcomeStarterPacks.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 function render(): ReactTestRenderer {
   let renderer!: ReactTestRenderer;
   act(() => {
-    renderer = TestRenderer.create(<WelcomeStarterPacks />);
+    renderer = TestRenderer.create(toElement(WelcomeStarterPacks()));
   });
   return renderer;
 }

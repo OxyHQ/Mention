@@ -50,13 +50,14 @@ import { LocalTtlCache } from '../../utils/localTtlCache';
  *    (contracts 7: a character carries no paint of its own).
  *  - `v10` — adds the account's `trustLevel` (0..4, from reputation alone), the
  *    value the apps draw as the trust badge in place of `verified`.
+ *  - `v11` — the account's `trustScore` (0..100) replaces `trustLevel` (0..4).
  *
  * `languages` (v3) is gone again without a bump: Oxy's public user projection
  * never carries an account's languages, so the field was always empty, and a
  * `v7` entry that still holds one is read back with it ignored. The viewer's own
  * languages come from `loadViewerLanguages` (`utils/viewerLanguage`).
  */
-const USER_SUMMARY_PREFIX = 'usersummary:v10:';
+const USER_SUMMARY_PREFIX = 'usersummary:v11:';
 
 /**
  * TTL for a cached summary. Display name / avatar / verification change rarely;
@@ -83,6 +84,8 @@ const SUMMARY_TTL_SECONDS = config.cache.userSummaryTtlSeconds;
 export interface CachedUserSummary {
   user: PostUser;
   followerCount?: number;
+  /** How many accounts this one follows, as Oxy's `_count` reports it. Insights only. */
+  followingCount?: number;
   /**
    * The bounded starter-pack CURATION score for this account — how strongly OTHER
    * people curated them into starter packs that newcomers actually used (see

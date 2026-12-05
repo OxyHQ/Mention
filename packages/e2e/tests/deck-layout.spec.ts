@@ -78,6 +78,45 @@ test.describe('configured Deck', () => {
     });
   });
 
+  test('the feed loads Deck on demand and keeps its columns usable on a slow connection', async ({
+    page,
+    candidate,
+  }) => {
+    let releaseDeckChunk: () => void = () => {
+      throw new Error('Deck chunk gate was not initialized');
+    };
+    const holdDeckChunk = new Promise<void>((resolve) => {
+      releaseDeckChunk = resolve;
+    });
+    const deckRequests: string[] = [];
+    await page.route(/\/DeckColumn-[0-9a-f]{32}\.js$/, async (route) => {
+      deckRequests.push(route.request().url());
+      await holdDeckChunk;
+      await route.fallback();
+    });
+
+    const toggle = page.getByRole('button', { name: 'Deck mode', exact: true });
+    const firstColumn = page.getByTestId('mention-shell-panels-deck-custom');
+    try {
+      await page.goto('/');
+      await expect(toggle).toBeVisible();
+      expect(deckRequests).toHaveLength(0);
+
+      await toggle.click();
+      await expect.poll(() => deckRequests.length).toBe(1);
+      await expect(firstColumn.getByTestId('feed-skeleton')).toBeVisible();
+    } finally {
+      releaseDeckChunk();
+    }
+
+    await expect(firstColumn.getByRole('heading', { name: 'Explore', exact: true })).toBeVisible();
+    await expect(
+      firstColumn.getByRole('button', { name: 'Panel settings', exact: true }),
+    ).toBeVisible();
+    expect(deckRequests).toHaveLength(1);
+    expect(candidate.scriptErrors).toEqual([]);
+  });
+
   test('Deck has independent feed history and survives leaving and re-entering', async ({
     page,
     candidate,

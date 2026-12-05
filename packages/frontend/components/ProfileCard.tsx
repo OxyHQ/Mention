@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { FollowButton } from '@/components/FollowButton';
 import { ListItem } from '@oxy.so/bloom/list';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
-import type { AvatarCharacter, TrustLevel } from '@oxy.so/contracts';
+import type { AvatarCharacter } from '@oxy.so/contracts';
 import { mergeKnownIdentity, useKnownIdentitySet } from '@/stores/identityUpdates';
 import * as Skeleton from '@oxy.so/bloom/skeleton';
 import { Text } from '@oxy.so/bloom/typography';
@@ -67,7 +67,7 @@ export interface ProfileCardData {
   avatar?: string | null;
   /** The account's colour: the avatar placeholder tint, and the paint of a bot's `character`. */
   color?: string | null;
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   description?: string;
   isFederated?: boolean;
   /**
@@ -212,7 +212,8 @@ export function ProfileCard({
             <UserName
               name={nameLabel}
               handle={handle || undefined}
-              trustLevel={resolved.trustLevel}
+              trustScore={resolved.trustScore}
+              accountId={resolved.id}
               isFederated={resolved.isFederated}
               kind={resolved.kind}
               style={IDENTITY_STYLE}

@@ -30,7 +30,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { randomUUID } from 'node:crypto';
 import { eq, inArray } from 'drizzle-orm';
 
+import { config } from '../../config';
 import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
+import { runWithQueryAccounting } from '../../db/queryMetrics';
 import { accountListMembers, accountLists } from '../../db/schema/lists';
 import { entityFollows } from '../../db/schema/engagement';
 import {
@@ -45,6 +47,7 @@ import type { FeedEngineContext } from '../../mtn/feed/engine/types';
 import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 
 let db: Database;
+let previousInstrumentationSetting: boolean;
 const service = new ListSubscriptionService();
 
 const run = randomUUID();
@@ -111,6 +114,8 @@ async function subscribe(listId: string, userId: string = VIEWER_ID): Promise<vo
 }
 
 beforeAll(async () => {
+  previousInstrumentationSetting = config.postgres.queryMetricsEnabled;
+  config.postgres.queryMetricsEnabled = true;
   db = await connectPostgres();
 });
 
@@ -133,6 +138,7 @@ afterEach(async () => {
 
 afterAll(async () => {
   await closePostgres();
+  config.postgres.queryMetricsEnabled = previousInstrumentationSetting;
 });
 
 describe('getSubscribedListMemberIds — subscriptions obey list visibility at read time', () => {
@@ -144,10 +150,13 @@ describe('getSubscribedListMemberIds — subscriptions obey list visibility at r
     expect(await service.getSubscribedListMemberIds(VIEWER_ID)).toEqual([]);
   });
 
-  it('still returns the members of a PUBLIC list', async () => {
+  it('returns the members of a PUBLIC list in one PostgreSQL statement', async () => {
     await subscribe(await makeList({ isPublic: true, members: ['member-a', 'member-b'] }));
 
-    expect(await service.getSubscribedListMemberIds(VIEWER_ID)).toEqual(['member-a', 'member-b']);
+    await runWithQueryAccounting(async (tally) => {
+      expect(await service.getSubscribedListMemberIds(VIEWER_ID)).toEqual(['member-a', 'member-b']);
+      expect(tally.count).toBe(1);
+    });
   });
 
   it("returns the members of the viewer's OWN private list", async () => {
@@ -263,24 +272,27 @@ describe('subscriberCount maintenance — no id-shape guard stands in front of i
 });
 
 describe('the feed caps warn rather than truncating silently', () => {
-  it('caps the number of subscribed lists and says so', async () => {
+  it('limits the oldest subscriptions before checking list access and warns', async () => {
     const overCap = MAX_SUBSCRIBED_LISTS_FOR_FEED + 1;
     // One member per list, so the author cap cannot fire and confuse the check.
-    const listIds = await makeLists(
-      overCap,
-      (index) => `capped-member-${String(index).padStart(4, '0')}`,
+    const memberFor = (index: number) => `capped-member-${String(index).padStart(4, '0')}`;
+    const listIds = await makeLists(overCap, memberFor);
+    await db.update(accountLists).set({ isPublic: false }).where(eq(accountLists.id, listIds[0]));
+    await db.insert(entityFollows).values(
+      listIds.map((entityId, index) => ({
+        userId: VIEWER_ID,
+        entityType: LIST_ENTITY_TYPE,
+        entityId,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)),
+      })),
     );
-    await db
-      .insert(entityFollows)
-      .values(
-        listIds.map((entityId) => ({ userId: VIEWER_ID, entityType: LIST_ENTITY_TYPE, entityId })),
-      );
 
     const memberIds = await service.getSubscribedListMemberIds(VIEWER_ID);
 
-    // One list was dropped, so exactly one member is missing — and the drop was
-    // ANNOUNCED.
-    expect(memberIds).toHaveLength(MAX_SUBSCRIBED_LISTS_FOR_FEED);
+    // Neither the private oldest subscription nor the newest one contributes.
+    expect(memberIds).toEqual(
+      Array.from({ length: MAX_SUBSCRIBED_LISTS_FOR_FEED - 1 }, (_, index) => memberFor(index + 1)),
+    );
     expect(logger.warn).toHaveBeenCalledWith(
       '[ListSubscriptionService] Subscribed-list count exceeds cap; truncating',
       expect.objectContaining({ userId: VIEWER_ID, cap: MAX_SUBSCRIBED_LISTS_FOR_FEED }),
@@ -304,7 +316,7 @@ describe('the feed caps warn rather than truncating silently', () => {
     );
   });
 
-  it('does not warn when a viewer sits exactly ON the author cap', async () => {
+  it('does not warn about truncation when a viewer is exactly at the author cap', async () => {
     const members = Array.from(
       { length: MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED },
       (_, index) => `exact-member-${String(index).padStart(5, '0')}`,
@@ -314,7 +326,10 @@ describe('the feed caps warn rather than truncating silently', () => {
     expect(await service.getSubscribedListMemberIds(VIEWER_ID)).toHaveLength(
       MAX_SUBSCRIBED_LIST_AUTHORS_FOR_FEED,
     );
-    expect(logger.warn).not.toHaveBeenCalled();
+    const warnings = vi.mocked(logger.warn).mock.calls.map(([message]) => message);
+    expect(warnings).not.toContain(
+      '[ListSubscriptionService] Subscribed-list author count exceeds cap; truncating',
+    );
   });
 });
 

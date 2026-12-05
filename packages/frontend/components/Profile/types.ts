@@ -1,7 +1,6 @@
 import type { ViewStyle, TextStyle, StyleProp } from 'react-native';
 import type { Href } from '@/lib/navigation/router';
 import type { AccountKind } from '@oxy.so/core';
-import type { TrustLevel } from '@oxy.so/contracts';
 import type { ProfileData } from '@/hooks/useProfileData';
 
 /**
@@ -359,14 +358,15 @@ export type FollowButtonComponent = React.ComponentType<
 
 // Component props for UserName
 export interface UserNameProps {
+  accountId?: string;
   name?: string | null;
   handle?: string | null;
   /**
-   * The account's reputation level (0..4). 0 or absent draws no badge; 1..4 draw
-   * Bloom's `TrustBadge`. It is derived from reputation alone, so the old
+   * The account's reputation percentage (0..100). 0 or absent draws no badge;
+   * 1..100 draw the shared trust seal. It is derived from reputation alone, so the old
    * `verified` flag no longer decides anything here.
    */
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   isFederated?: boolean;
   /**
    * The account's Oxy kind. Passed alongside `isFederated` so the identity
@@ -452,7 +452,7 @@ export interface ProfileHeaderBaseProps {
  */
 export interface ChannelHeaderProps extends ProfileHeaderBaseProps {
   displayName?: string;
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   UserNameComponent: UserNameComponent;
   isPrivate: boolean;
   privacySettings?: ProfileData['privacy'];
@@ -485,33 +485,19 @@ export interface ProfileHeaderProps extends ProfileHeaderBaseProps {
   FollowButtonComponent: FollowButtonComponent;
   /** See {@link followVerbForAccountKind}. */
   followVerb?: FollowVerb;
-  /** Contact and notification controls rendered in the group beside Poke. */
-  interactionActions?: React.ReactNode;
+  moreAction?: React.ReactNode;
 }
 
 // Profile stats props
 export interface ProfileStatsProps {
-  /**
-   * `undefined` hides the stat: a federated account whose origin did not report
-   * a total has no honest number to show, and `0` would be a false one.
-   */
+  /** `undefined` displays an unavailable value when the origin did not report it. */
   followingCount: number | undefined;
   followerCount: number | undefined;
   /** A community's followers are its MEMBERS, and the stat says so. */
   accountKind?: AccountKind;
-  postsCount: number;
-  boostsCount: number;
-  repliesCount: number;
-  /** Public Oxy Trust total. Only a positive total draws the stat; anything else hides it. */
-  reputationTotal?: number;
-  /**
-   * Whether the replies stat is shown. Follows the SAME rule as the replies TAB
-   * — an account that can never author a reply has no honest replies count to
-   * offer, and the stat is a jump link to a tab that would not be there. The
-   * caller derives it from {@link profileTabsForAccountKind} so the two cannot
-   * disagree.
-   */
-  showReplies?: boolean;
+  postsCount?: number;
+  createdAt?: string;
+  aboutHref: Href | null;
   /**
    * Where the follow-graph stats lead. Passed in rather than built from a handle
    * because the two URL families answer it differently, and a stat row is the
@@ -521,6 +507,12 @@ export interface ProfileStatsProps {
   followingHref: Href | null;
   followersHref: Href | null;
   onPostsPress: () => void;
+  boostsCount?: number;
+  repliesCount?: number;
+  /** Public Oxy Trust total, when available. */
+  reputationTotal?: number;
+  /** Whether the profile has a Replies tab to open from the stat. */
+  canOpenReplies?: boolean;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
 }
@@ -607,10 +599,10 @@ export interface ProfileContentProps {
   profileData: ProfileData;
   isOwnProfile: boolean;
   isPrivate: boolean;
-  /** `undefined` hides the stat — see {@link ProfileStatsProps.followingCount}. */
+  /** `undefined` displays an unavailable value — see {@link ProfileStatsProps.followingCount}. */
   followingCount: number | undefined;
   followerCount: number | undefined;
-  /** Present for people with earned reputation; channels do not carry an Oxy Trust balance. */
+  /** Public Oxy Trust total for people, when available. */
   reputationTotal?: number;
   /** The canonical handle, for surfaces that address the account by name. */
   profileHandle: string;
@@ -622,15 +614,14 @@ export interface ProfileContentProps {
    * part that genuinely does not care.
    */
   identity: React.ReactNode;
-  /** Whether the replies stat is shown; see {@link ProfileStatsProps.showReplies}. */
-  showReplies: boolean;
+  /** Whether the profile has a Replies tab to open from the stat. */
+  canOpenReplies: boolean;
   aboutHref: Href | null;
   followingHref: Href | null;
   followersHref: Href | null;
   onPostsPress: () => void;
   onRepostsPress: () => void;
   onRepliesPress: () => void;
-  onLayout?: (height: number) => void;
 }
 
 // Layout constants
@@ -638,6 +629,7 @@ export const LAYOUT = {
   HEADER_HEIGHT_EXPANDED: 120,
   HEADER_HEIGHT_NARROWED: 50,
   DEFAULT_PADDING: 16,
+  SUMMARY_PADDING_BOTTOM: 8,
   SCROLL_CHECK_THROTTLE: 180,
   LOAD_MORE_THRESHOLD: 500,
   FEED_LIMIT: 20,

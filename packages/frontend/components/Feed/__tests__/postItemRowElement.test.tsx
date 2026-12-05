@@ -53,12 +53,13 @@ jest.mock('@oxy.so/bloom/icons', () => ({
 
 jest.mock('@oxy.so/bloom/icons', () => ({ RiChat3Fill: 'RiChat3Fill', RiMoreFill: 'RiMoreFill' }));
 
+jest.mock('../../Post/Boost/BoostAction', () => ({ BoostAction: () => null }));
 jest.mock('../../Post/PostContentText', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/PostLaneChip', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/ContentWarning', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/PostActions', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/PostDetailStats', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../Post/PostLocation', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../Post/PostLocation.bloom', () => ({ __esModule: true, PostLocation: () => null }));
 jest.mock('../../Post/PostAttachmentsRow', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../ProfileHoverCard', () => ({
   ProfileHoverCard: ({ children }: { children: React.ReactNode }) => children,
@@ -92,7 +93,7 @@ jest.mock('@/hooks/usePostLanguage', () => ({
   }),
 }));
 
-jest.mock('@/components/common/ActionMenu', () => ({ showActionMenu: () => undefined }));
+jest.mock('@/components/common/ActionMenu.bloom', () => ({ showActionMenu: () => undefined }));
 jest.mock('@/utils/sheet', () => ({ presentSheet: jest.fn() }));
 jest.mock('@/utils/feedTelemetry', () => ({ reportFeedInteraction: () => undefined }));
 

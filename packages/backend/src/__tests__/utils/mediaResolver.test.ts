@@ -128,12 +128,33 @@ describe('resolveMediaRef', () => {
   it('passes through a URL already on the Oxy API origin', () => {
     // The API origin, not the CDN one: `getOwnHosts` is built from our public
     // base and the SDK's `baseURL`, so this is the case it exists for.
-    const own = `${OXY_BASE}/assets/file999/stream?variant=thumb`;
+    const own = `${OXY_BASE}/assets/file999/stream?variant=thumb&expiresIn=600&token=opaque`;
     const result = resolveMediaRef(own);
 
     expect(result.url).toBe(own);
     expect(result.thumbUrl).toBeUndefined();
     expect(result.posterUrl).toBeUndefined();
+  });
+
+  it('resolves a public Oxy original URL like its bare file id', () => {
+    const original = `${CLOUD_BASE}/mirrored%20file`;
+    expect(resolveMediaRef(original)).toEqual({
+      url: original,
+      thumbUrl: `${original}?variant=w320`,
+      posterUrl: `${original}?variant=w320`,
+      fullUrl: `${original}?variant=w2048`,
+    });
+  });
+
+  it.each([
+    `${CLOUD_BASE}/file123?variant=thumb`,
+    `${CLOUD_BASE}/file123?signature=opaque`,
+    `${CLOUD_BASE}/content/2026/06/aa/photo.png`,
+    'https://media.example.com/file123',
+  ])('keeps existing proxy routing for %s', (reference) => {
+    expect(resolveMediaRef(reference).url).toBe(
+      `${PUBLIC_BASE}/media/proxy?url=${encodeURIComponent(reference)}`,
+    );
   });
 
   it('returns an empty url for falsy refs', () => {
@@ -260,6 +281,34 @@ describe('resolveMediaItems', () => {
     expect(items[0].posterUrl).toBe(`${CLOUD_BASE}/video-file?variant=w1280`);
     expect(items[0].thumbUrl).not.toBe(items[0].posterUrl);
     expect(items[0].fullUrl).toBeUndefined();
+  });
+
+  it('uses direct Oxy video stills and keeps the animated original for an absolute GIF', () => {
+    const video = `${CLOUD_BASE}/mirrored-video`;
+    const gif = `${CLOUD_BASE}/mirrored-gif`;
+    expect(
+      resolveMediaItems([
+        { id: video, type: 'video', alt: 'Seaside' },
+        { id: gif, type: 'gif' },
+      ]),
+    ).toEqual([
+      {
+        id: video,
+        type: 'video',
+        alt: 'Seaside',
+        url: video,
+        thumbUrl: `${video}?variant=w320`,
+        posterUrl: `${video}?variant=w1280`,
+      },
+      {
+        id: gif,
+        type: 'gif',
+        url: gif,
+        thumbUrl: gif,
+        posterUrl: gif,
+        fullUrl: gif,
+      },
+    ]);
   });
 
   it('never asks for a variant name the asset service does not generate', () => {

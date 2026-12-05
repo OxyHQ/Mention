@@ -7,7 +7,7 @@ import type { VibbrEventReference } from './vibbr';
 
 import type { ImageVariantName } from '@oxy.so/utils/image';
 import type { CommunityNoteSummary } from './communityNotes';
-import type { AccountKind, AvatarCharacter, TrustLevel, UserNameResponse } from '@oxy.so/contracts';
+import type { AccountKind, AvatarCharacter, UserNameResponse } from '@oxy.so/contracts';
 import type { Document as ClarityDocument } from '@clarity.surf/sdk' with {
   'resolution-mode': 'import',
 };
@@ -730,7 +730,35 @@ export type PostPublicationStatus =
   | 'restricted'
   | 'incomplete';
 
+/**
+ * Query parameter (`=1`) by which a client reading the feed states that it shows
+ * the money backing a post on its Boost button and offers the post's Boost info.
+ * Paid ranking weight applies only then.
+ */
+export const BOOST_AMOUNT_PARAM = 'boostAmount';
+
+export interface PaidPromotionPayer {
+  oxyUserId: string;
+  handle: string;
+  displayName?: string;
+}
+
+/** Present on a post a Boost is funding; `promotionBalance` is the money backing it. */
+export interface PaidPromotion {
+  adId: string;
+  /** Absent only when the account cannot be named right now. */
+  payer?: PaidPromotionPayer;
+  isDonation: boolean;
+}
+
+export interface PromotionBalance {
+  currency: string;
+  amount: number;
+}
+
 export interface Post {
+  paidPromotion?: PaidPromotion;
+  promotionBalance?: PromotionBalance;
   id: string;
   _id?: string;
   oxyUserId: string; // Links to Oxy user (denormalized owner cache)
@@ -1057,11 +1085,11 @@ export interface PostUser {
   avatar?: string | null;
   verified?: boolean;
   /**
-   * The account's reputation level (0..4), derived by Oxy from reputation alone.
-   * 0 draws no badge, 1..4 draw Bloom's `TrustBadge`. Absent when Oxy did not send
-   * a valid level; read it as "unknown", never as 0 or as bad standing.
+   * The account's reputation percentage (0..100), derived by Oxy from reputation
+   * alone. 0 draws no badge, 1..100 draw Bloom's `TrustBadge`. Absent when Oxy did
+   * not send a valid score; read it as "unknown", never as 0 or as bad standing.
    */
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   /**
    * What the account IS — `personal`, `organization`, `project`, `bot`,
    * `channel`. Oxy's user DTO already carries it (verified live: a profile read
@@ -1108,6 +1136,19 @@ export type AvatarIdentitySummary = Pick<
   | 'federation'
 >;
 
+export const FREE_POST_EDIT_MINUTES = 30;
+export const PLUS_POST_EDIT_MINUTES = 24 * 60;
+
+/** Capabilities of the currently authenticated viewer when enforcement is active. */
+export interface MentionPlusFeatures {
+  goldCheckEnabled?: boolean;
+  accountId: string | null;
+  enforced: boolean;
+  hasPlus: boolean;
+  canSchedule: boolean;
+  editWindowMinutes: number;
+}
+
 /**
  * Owner-only source used to prefill the post editor.
  *
@@ -1133,6 +1174,8 @@ export interface PostEditSource {
   status?: PostPublicationStatus;
   /** When a `scheduled` post is due to publish, ISO-8601. */
   scheduledFor?: string;
+  /** Minutes from creation for a time-limited published post. Absent for drafts and channels. */
+  editWindowMinutes?: number;
   /**
    * The account kind that PUBLISHED this post, for the same reason
    * {@link PostEditSource.status} is here: the composer must not promise a
@@ -1555,6 +1598,8 @@ export interface PostImportProvenance {
 }
 
 export interface HydratedPostSummary {
+  paidPromotion?: PaidPromotion;
+  promotionBalance?: PromotionBalance;
   id: string;
   content: PostContent;
   attachments: PostAttachmentBundle;

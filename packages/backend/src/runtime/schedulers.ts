@@ -1,3 +1,5 @@
+import { MtnConfig } from '../config';
+import { promotionLifecycleJob } from '../services/monetization/promotion/lifecycle';
 import { logger } from '../utils/logger';
 
 /**
@@ -77,14 +79,17 @@ export function startSchedulers(): void {
     logger.warn('Failed to start follower snapshot job', error);
   }
 
-  // Paid promotions: the delivered count follows the impression ledger and a
-  // finished promotion is completed. Leader-gated; a no-op while the feature is off.
+  // Daily account activity summaries (leader-gated + env-gated on REDIS_URL): rolls
+  // the tracked accounts' activity per UTC day so insights reach past the 90 days
+  // of raw telemetry (#2371). Bounded per tick; timers are unref'd.
   try {
-    const { promotionLifecycleJob } = require('../services/monetization/promotion/lifecycle');
-    promotionLifecycleJob.start();
+    const { accountActivityRollupJob } = require('../services/engagement/accountActivityRollup');
+    accountActivityRollupJob.start();
   } catch (error) {
-    logger.warn('Failed to start promotion lifecycle job', error);
+    logger.warn('Failed to start account activity rollup job', error);
   }
+
+  if (MtnConfig.promotion.enabled) promotionLifecycleJob.start();
 
   // Registers this deployment's local accounts with Oxy for NodeInfo's user total
   // (#1748). Bounded batches from a Redis cursor; see the job's header.
@@ -95,6 +100,15 @@ export function startSchedulers(): void {
     applicationAccountRegistrationJob.start();
   } catch (error) {
     logger.warn('Failed to start application account registration job', error);
+  }
+
+  // Casualty snapshots for topic context notices (leader-gated): reads the public
+  // figures API at most every six hours, and only while the feature is on.
+  try {
+    const { casualtySyncJob } = require('../services/topicContext/casualtySync');
+    casualtySyncJob.start();
+  } catch (error) {
+    logger.warn('Failed to start casualty sync job', error);
   }
 
   // Expiry sweep (leader-gated): Postgres has no TTL index, so this deletes
@@ -148,6 +162,16 @@ export function startSchedulers(): void {
     logger.warn('Failed to start account event reconciliation job', error);
   }
 
+  // Follow sync (leader-gated): reads Oxy's follow feed and brings the remote
+  // half of each changed follow in step (Oxy ADR 0069). A no-op while
+  // `FEDERATION_FOLLOW_SYNC` is off.
+  try {
+    const { followSyncJob } = require('../services/federation/followSync/FollowSyncJob');
+    followSyncJob.start();
+  } catch (error) {
+    logger.warn('Failed to start follow sync job', error);
+  }
+
   // Blocklist proposal sweep (leader-gated): reads the blocklists other
   // instances publish and leaves newly corroborated domains in a review queue.
   // It PROPOSES only — it cannot block anything, by construction (see
@@ -198,6 +222,7 @@ export function startSchedulers(): void {
  * cache, not a shared cron job, so every task (leader or not) must keep it.
  */
 export async function stopSchedulers(): Promise<void> {
+  promotionLifecycleJob.stop();
   try {
     const {
       crosspostReconciliationJob,
@@ -259,10 +284,17 @@ export async function stopSchedulers(): Promise<void> {
   }
 
   try {
-    const { promotionLifecycleJob } = require('../services/monetization/promotion/lifecycle');
-    promotionLifecycleJob.stop();
+    const { casualtySyncJob } = require('../services/topicContext/casualtySync');
+    casualtySyncJob.stop();
   } catch (error) {
-    logger.warn('Failed to stop promotion lifecycle job', error);
+    logger.warn('Failed to stop casualty sync job', error);
+  }
+
+  try {
+    const { accountActivityRollupJob } = require('../services/engagement/accountActivityRollup');
+    accountActivityRollupJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop account activity rollup job', error);
   }
 
   try {
@@ -304,6 +336,13 @@ export async function stopSchedulers(): Promise<void> {
     accountEventReconciliationJob.stop();
   } catch (error) {
     logger.warn('Failed to stop account event reconciliation job', error);
+  }
+
+  try {
+    const { followSyncJob } = require('../services/federation/followSync/FollowSyncJob');
+    followSyncJob.stop();
+  } catch (error) {
+    logger.warn('Failed to stop follow sync job', error);
   }
 
   try {

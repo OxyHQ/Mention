@@ -1,3 +1,7 @@
+// The topic context notice has its own tests; this screen only places it.
+jest.mock('@/components/TopicContext/TopicContextNotices', () => ({
+  TopicContextNotices: () => null,
+}));
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
@@ -26,12 +30,8 @@ import { searchService, type SearchAllSource, type SearchResults } from '@/servi
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 
 /**
- * The "All" search tab renders each section as its source answers.
- *
- * Issue #1140: signed in, the screen showed nothing for 8–10s. People and
- * hashtags were ready in well under a second; the posts search took 3–7s, and
- * the tab was one query awaiting all four sources, so everything waited for it.
- * These cases hold the posts source open and check what the viewer sees.
+ * The "All" tab keeps its skeleton until the parallel requests settle.
+ * These cases hold the posts source open to check the transition.
  */
 
 // ── Module boundaries ───────────────────────────────────────────────────────
@@ -85,24 +85,6 @@ jest.mock('@/hooks/useDismissKeyboardOnBlur', () => ({
   useDismissKeyboardOnBlur: () => undefined,
 }));
 jest.mock('@/hooks/useExternalActorResolve', () => ({ useExternalActorResolve: () => null }));
-jest.mock('@/hooks/useTrendNavigation', () => ({
-  useTrendNavigation: () => ({ navigateToTrend: jest.fn() }),
-}));
-
-jest.mock('@/stores/trendsStore', () => {
-  const state = {
-    trends: [],
-    hiddenTrendIds: [],
-    isLoading: false,
-    hasFetched: true,
-    error: null,
-    fetchTrends: () => undefined,
-    startPolling: () => 'subscription',
-    stopPolling: () => undefined,
-  };
-  return { useTrendsStore: (select: (value: typeof state) => unknown) => select(state) };
-});
-
 jest.mock('@oxy.so/bloom/theme', () => ({
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: new Proxy({}, { get: () => '#000' }) }),
@@ -123,6 +105,7 @@ jest.mock('@oxy.so/bloom/page-header', () => ({
 jest.mock('@oxy.so/bloom/layout', () => ({
   HeaderDockProvider: ({ children }: { children: import('react').ReactNode }) => children,
   StickySection: ({ children }: { children: import('react').ReactNode }) => children,
+  useScrollOffset: () => null,
 }));
 jest.mock('@oxy.so/bloom/screen', () => ({
   ...jest.requireActual('@oxy.so/bloom/screen'),
@@ -177,9 +160,61 @@ jest.mock('@/components/SEO', () => ({ SEO: () => null }));
 jest.mock('@/components/search/PostSearchFilterChips', () => ({
   PostSearchFilterChips: () => null,
 }));
-jest.mock('@/components/Error', () => ({ Error: mockStub('error') }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: mockStub('empty') }));
-jest.mock('@/components/trending/TrendItemRow', () => ({ TrendItemRow: mockStub('trend') }));
+jest.mock('@/components/Error.bloom', () => {
+  // `Error`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({ Error: mockStub('error') }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      // The language's core entry: the root's source pulls in every family (454 modules under
+      // jest-expo, seconds on a cold cache); these three are the core's.
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, Error: asView(mod.Error) };
+});
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: mockStub('empty') }));
+jest.mock('@/components/widgets/TrendsWidget', () => ({ TrendsWidget: mockStub('trends-widget') }));
 jest.mock('@/components/search/ExternalActorFollowButton', () => ({
   ExternalActorFollowButton: mockStub('follow'),
 }));
@@ -320,18 +355,17 @@ function text(renderer: ReactTestRenderer): string {
 }
 
 describe('the All search tab', () => {
-  it('renders People while the posts search is still pending', async () => {
+  it('keeps the skeleton and search controls while any source is pending', async () => {
     const { renderer, client } = await renderScreen();
 
-    expect(has(renderer, 'profile-rustacean')).toBe(true);
-    expect(text(renderer)).toContain('People');
-    // Hashtags came back with the overview, which did not wait either.
-    expect(text(renderer)).toContain('Hashtags');
-    // Posts are still on their way: no section yet, no spinner in its place,
-    // and the hairline says more is coming.
+    expect(has(renderer, 'search-box')).toBe(true);
+    expect(has(renderer, 'tabs')).toBe(true);
+    expect(has(renderer, 'list-skeleton')).toBe(true);
+    expect(has(renderer, 'profile-rustacean')).toBe(false);
+    expect(text(renderer)).not.toContain('Hashtags');
     expect(has(renderer, 'post-p-1')).toBe(false);
     expect(has(renderer, 'loading')).toBe(false);
-    expect(has(renderer, 'search-refreshing')).toBe(true);
+    expect(has(renderer, 'search-refreshing')).toBe(false);
 
     await act(async () => {
       renderer.unmount();
@@ -339,7 +373,7 @@ describe('the All search tab', () => {
     client.clear();
   });
 
-  it('adds the Posts section when the posts search answers, and drops the hairline', async () => {
+  it('replaces the skeleton with all available sections together', async () => {
     const { renderer, client } = await renderScreen();
 
     await act(async () => {
@@ -349,11 +383,32 @@ describe('the All search tab', () => {
 
     expect(has(renderer, 'post-p-1')).toBe(true);
     expect(has(renderer, 'profile-rustacean')).toBe(true);
+    expect(text(renderer)).toContain('Hashtags');
+    expect(has(renderer, 'list-skeleton')).toBe(false);
     expect(has(renderer, 'search-refreshing')).toBe(false);
 
     await act(async () => {
       renderer.unmount();
     });
+    client.clear();
+  });
+
+  it('shows the available sections when one source fails', async () => {
+    const search = jest.mocked(searchService.searchAllSource);
+    const original = search.getMockImplementation();
+    search.mockImplementation((source, ...args) => {
+      if (source === 'posts') return Promise.reject(new Error('posts unavailable'));
+      if (!original) throw new Error('Missing search source fixtures');
+      return original(source, ...args);
+    });
+    const { renderer, client } = await renderScreen();
+
+    expect(has(renderer, 'list-skeleton')).toBe(false);
+    expect(has(renderer, 'profile-rustacean')).toBe(true);
+    expect(text(renderer)).toContain('Hashtags');
+    expect(has(renderer, 'error')).toBe(false);
+
+    act(() => renderer.unmount());
     client.clear();
   });
 
@@ -378,6 +433,7 @@ it('omits the redundant search row while preserving results, history suggestions
     .spyOn(searchService, 'addToSearchHistory')
     .mockResolvedValue(['rust', 'rust guide']);
   const { renderer, client } = await renderScreen();
+  await act(async () => releasePosts(POSTS));
   await settle();
 
   expect(text(renderer)).not.toContain('Search for');

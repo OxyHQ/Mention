@@ -2,24 +2,44 @@ import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Platform, Modal, ScrollView } from 'react-native';
 
-jest.mock('react-native-reanimated', () => ({
-  __esModule: true,
-  default: { View: 'AnimatedAuditView' },
-}));
+jest.mock('react-native-reanimated', () => {
+  // Reanimated's own exports stay (the language's motion reads its easings).
+  const actual = jest.requireActual('react-native-reanimated');
+  return {
+    ...actual,
+    __esModule: true,
+    default: { ...actual.default, View: 'AnimatedAuditView' },
+  };
+});
 jest.mock('@oxy.so/bloom/motion', () => ({
+  ...jest.requireActual('@oxy.so/bloom/motion'),
   ScaleAndFadeIn: 'audit-enter',
   ScaleAndFadeOut: 'audit-exit',
 }));
-jest.mock('@oxy.so/bloom/overlay', () => ({ Backdrop: 'AuditBackdrop' }));
+jest.mock('@oxy.so/bloom/overlay', () => ({
+  ...jest.requireActual('@oxy.so/bloom/overlay'),
+  Backdrop: 'AuditBackdrop',
+}));
 jest.mock('@oxy.so/bloom/portal', () => ({
+  ...jest.requireActual('@oxy.so/bloom/portal'),
   Portal: ({ children }: { children: React.ReactNode }) => children,
 }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: 'AuditButton' }));
-jest.mock('@oxy.so/bloom/icons/RiCloseLine', () => ({ RiCloseLine: 'AuditIcon' }));
+jest.mock('@oxy.so/bloom/button', () => ({
+  ...jest.requireActual('@oxy.so/bloom/button'),
+  Button: 'AuditButton',
+}));
+jest.mock('@oxy.so/bloom/icons/RiCloseLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiCloseLine'),
+  RiCloseLine: 'AuditIcon',
+}));
 jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
   useSafeAreaInsets: () => ({ top: 12, right: 0, bottom: 0, left: 0 }),
 }));
-jest.mock('react-native-gesture-handler', () => ({ GestureHandlerRootView: 'AuditGestureRoot' }));
+jest.mock('react-native-gesture-handler', () => ({
+  ...jest.requireActual('react-native-gesture-handler'),
+  GestureHandlerRootView: 'AuditGestureRoot',
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (_: string, options?: { defaultValue?: string }) => options?.defaultValue ?? '',
@@ -30,6 +50,19 @@ jest.mock('@/components/common/LinkifiedText', () => ({ LinkifiedText: 'AuditTex
 jest.mock('@/services/articleService', () => ({ articleService: { getArticle: jest.fn() } }));
 
 import PostArticleModal from '../PostArticleModal';
+import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+
+/** Under Bloom's theme provider: the language paints its text and glyphs from the theme, as the app's provider supplies it. */
+function themed(element: React.ReactElement): React.ReactElement {
+  return <BloomThemeProvider fonts={false}>{element}</BloomThemeProvider>;
+}
+
+/** What the modal drew inside Bloom's theme: `null` while it draws nothing. */
+function drawn(renderer: TestRenderer.ReactTestRenderer) {
+  const provider = renderer.toJSON();
+  if (provider === null || Array.isArray(provider)) return provider;
+  return provider.children;
+}
 
 const originalPlatform = Object.getOwnPropertyDescriptor(Platform, 'OS');
 afterEach(() => {
@@ -45,7 +78,7 @@ describe.each(['ios', 'android'] as const)('article modal candidate on %s', (os)
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
       renderer = TestRenderer.create(
-        <PostArticleModal visible title="Title" body="Body" onClose={onClose} />,
+        themed(<PostArticleModal visible title="Title" body="Body" onClose={onClose} />),
       );
     });
     const root = renderer.root;
@@ -74,10 +107,10 @@ describe.each(['ios', 'android'] as const)('article modal candidate on %s', (os)
     let renderer!: TestRenderer.ReactTestRenderer;
     act(() => {
       renderer = TestRenderer.create(
-        <PostArticleModal visible={false} body="Body" onClose={() => {}} />,
+        themed(<PostArticleModal visible={false} body="Body" onClose={() => {}} />),
       );
     });
-    expect(renderer.toJSON()).toBeNull();
+    expect(drawn(renderer)).toBeNull();
     act(() => renderer.unmount());
   });
 });

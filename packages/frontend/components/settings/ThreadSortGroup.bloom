@@ -1,0 +1,28 @@
+import { SORT_OPTIONS, useThreadPreferencesStore } from "@/hooks/useThreadPreferences"
+
+/// One reply-sorting model and Bloom row for both settings and reply preferences.
+public struct ThreadSortGroup: View {
+  let title: String
+  let sortOrder = useThreadPreferencesStore { state in state.sortOrder }
+  let setSortOrder = useThreadPreferencesStore { state in state.setSortOrder }
+
+  var body: some View {
+    GroupedSection(
+      GroupedSectionItem(title)
+        .wrapControl()
+        .trailing(
+          SettingsSelect(
+            title,
+            Binding(get: sortOrder, set: setSortOrder),
+            SORT_OPTIONS.map {
+              option in
+              ({
+                value: option.value,
+                label: String(localized: option.labelKey, defaultValue: option.defaultLabel),
+              })
+            },
+          ),
+        ),
+    )
+  }
+}

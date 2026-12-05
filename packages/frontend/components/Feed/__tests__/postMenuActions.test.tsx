@@ -3,6 +3,9 @@ import type { HydratedPost } from '@mention/shared-types';
 
 import { buildPostMenuActions, type PostMenuDeps, type PostMenuParams } from '../postMenuActions';
 import { presentSheet } from '@/utils/sheet';
+import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import type React from 'react';
+import TestRenderer, { act } from 'react-test-renderer';
 
 /**
  * Which actions the ⋯ menu offers, and for whom. The menu is built on press
@@ -14,6 +17,7 @@ import { presentSheet } from '@/utils/sheet';
 
 const mockStore = {
   removePostEverywhere: jest.fn(),
+  removePostLocally: jest.fn(),
   reinsertPost: jest.fn(),
   updatePostEverywhere: jest.fn(),
   getPostFromDb: jest.fn(() => null),
@@ -40,6 +44,15 @@ jest.mock('@/utils/alerts', () => ({ confirmDialog: () => mockConfirm() }));
 const mockToast = jest.fn();
 jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
 
+const mockLessLikeThis = {
+  say: jest.fn(async () => true),
+  takeBack: jest.fn(async () => true),
+};
+jest.mock('@/services/lessLikeThisService', () => ({
+  get lessLikeThisService() {
+    return mockLessLikeThis;
+  },
+}));
 const mockMute = { muteUser: jest.fn(async () => true) };
 jest.mock('@/services/muteService', () => ({
   get muteService() {
@@ -53,6 +66,27 @@ jest.mock('@/services/lanesService', () => ({
   },
 }));
 const mockReport = { reportPost: jest.fn(async () => true) };
+// Jest cannot run `import()`: each lazy sheet draws a stand-in that keeps the props it was handed.
+interface ReportModalProps {
+  onClose: () => void;
+  onSubmit: (categories: string[], details: string) => Promise<void>;
+}
+let mockReportModalProps: ReportModalProps | undefined;
+/** The props the report sheet's stand-in last drew with (read through a call, not narrowed). */
+function reportModalProps(): ReportModalProps {
+  if (!mockReportModalProps) throw new Error('the report sheet was not drawn');
+  return mockReportModalProps;
+}
+jest.mock('react', () => {
+  const R = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...R,
+    lazy: () => (props: ReportModalProps) => {
+      mockReportModalProps = props;
+      return null;
+    },
+  };
+});
 jest.mock('@/services/reportService', () => ({
   get reportService() {
     return mockReport;
@@ -69,11 +103,68 @@ jest.mock('@/services/communityService', () => ({
 }));
 jest.mock('@/stores/laneInvalidation', () => ({ noteLaneListsChanged: jest.fn() }));
 // The submenus' rows have their own suite; here only which entries are submenus.
-jest.mock('../PostMenuSubmenus', () => ({
-  PostLaneSubmenu: 'PostLaneSubmenu',
-  PostReplySettingsSubmenu: 'PostReplySettingsSubmenu',
-  PostSourcesSubmenu: 'PostSourcesSubmenu',
-}));
+jest.mock('../PostMenuSubmenus.bloom', () => {
+  // `PostSourcesSubmenu`, `PostReplySettingsSubmenu`, `PostLaneSubmenu`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => ({
+    PostLaneSubmenu: 'PostLaneSubmenu',
+    PostReplySettingsSubmenu: 'PostReplySettingsSubmenu',
+    PostSourcesSubmenu: 'PostSourcesSubmenu',
+  }))() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      // The language's core entry: the root's source pulls in every family (454 modules under
+      // jest-expo, seconds on a cold cache); these three are the core's.
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return {
+    ...mod,
+    PostSourcesSubmenu: asView(mod.PostSourcesSubmenu),
+    PostReplySettingsSubmenu: asView(mod.PostReplySettingsSubmenu),
+    PostLaneSubmenu: asView(mod.PostLaneSubmenu),
+  };
+});
 const mockInvalidateCounts = jest.fn();
 jest.mock('@/stores/profileCountsInvalidation', () => ({
   invalidateProfileCounts: (...args: unknown[]) => mockInvalidateCounts(...args),
@@ -205,6 +296,26 @@ describe('who gets which actions', () => {
     expect(labels(build({ viewPost: onLane, isSaved: true }, signedOut))).not.toContain(
       'postActions.unsave',
     );
+  });
+
+  it('offers "show less like this" first, only where it is asked for, on another’s public post', () => {
+    const offered = build({ viewPost: makePost(), recommendationFeed: 'for_you' });
+    expect(offered.muteReportAction.map((a) => a.label)[0]).toBe('postActions.lessLikeThis');
+
+    const hidden = makePost({
+      metadata: { visibility: PostVisibility.FOLLOWERS_ONLY } as HydratedPost['metadata'],
+    });
+    for (const actions of [
+      build({ viewPost: makePost() }),
+      build({ viewPost: makePost(), recommendationFeed: 'for_you', isOwner: true }),
+      build({ viewPost: hidden, recommendationFeed: 'for_you' }),
+      build(
+        { viewPost: makePost(), recommendationFeed: 'for_you' },
+        { viewerId: undefined, canUsePrivateApi: false },
+      ),
+    ]) {
+      expect(labels(actions)).not.toContain('postActions.lessLikeThis');
+    }
   });
 
   it('offers a lane mute first when the post sits on a lane', () => {
@@ -387,6 +498,28 @@ describe('what the actions do', () => {
     }
   });
 
+  it('reports the post from the report sheet, and says when it failed', async () => {
+    mockReportModalProps = undefined;
+    presentSheetMock.mockClear();
+    find(build({ viewPost: makePost() }), 'postActions.reportPost').onPress();
+    let renderer: TestRenderer.ReactTestRenderer | undefined;
+    await act(async () => {
+      renderer = TestRenderer.create(
+        presentSheetMock.mock.calls[0][0](surface) as React.ReactElement,
+      );
+    });
+    const sheet = reportModalProps();
+    await sheet.onSubmit(['spam'], 'details');
+    expect(mockReport.reportPost).toHaveBeenCalledWith('p1', ['spam'], 'details');
+    expect(mockToast).toHaveBeenCalledWith('postActions.thankYouReport', { type: 'success' });
+    mockReport.reportPost.mockResolvedValueOnce(false);
+    await sheet.onSubmit(['spam'], '');
+    expect(mockToast).toHaveBeenCalledWith('postActions.failedToSubmitReport', { type: 'error' });
+    sheet.onClose();
+    expect(surface.dismiss).toHaveBeenCalledTimes(1);
+    act(() => renderer?.unmount());
+  });
+
   it('routes edit to the composer', () => {
     find(build({ viewPost: makePost(), isOwner: true }), 'postActions.edit').onPress();
     expect(router.push).toHaveBeenCalledWith('/compose?editPostId=p1');
@@ -550,5 +683,69 @@ describe('what the actions do', () => {
     await find(moderated, 'communities.postActions.ban').onPress();
     expect(mockCommunities.removePost).not.toHaveBeenCalled();
     expect(mockCommunities.ban).not.toHaveBeenCalled();
+  });
+});
+
+describe('show less like this', () => {
+  const tap = async () => {
+    const actions = build({ viewPost: makePost(), recommendationFeed: 'explore' });
+    const entry = actions.muteReportAction.find((a) => a.label === 'postActions.lessLikeThis');
+    await entry?.onPress();
+  };
+
+  it('takes the post out of that feed once kept, and offers to undo', async () => {
+    await tap();
+
+    expect(mockLessLikeThis.say).toHaveBeenCalledWith('p1', 'viewer-1');
+    expect(mockStore.removePostLocally).toHaveBeenCalledWith('p1', 'explore');
+    expect(mockStore.removePostEverywhere).not.toHaveBeenCalled();
+
+    const [message, options] = mockToast.mock.calls[0] as [
+      string,
+      { action: { label: string; onClick: () => void } },
+    ];
+    expect(message).toBe('postActions.lessLikeThisDone');
+    expect(options.action.label).toBe('postActions.lessLikeThisUndo');
+    options.action.onClick();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockLessLikeThis.takeBack).toHaveBeenCalledWith('p1', 'viewer-1');
+    expect(mockToast).toHaveBeenLastCalledWith('postActions.lessLikeThisUndone', {
+      type: 'success',
+    });
+  });
+
+  it('reads the Settings list again after a tap and after its undo', async () => {
+    const list = { queryKey: viewerQueryKeys.lessLikeThisList('viewer-1') };
+    queryClient.invalidateQueries.mockClear();
+    await tap();
+    expect(queryClient.invalidateQueries.mock.calls).toEqual([[list]]);
+
+    (mockToast.mock.calls[0][1] as { action: { onClick: () => void } }).action.onClick();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(queryClient.invalidateQueries.mock.calls).toEqual([[list], [list]]);
+  });
+
+  it('says when the undo is not kept', async () => {
+    mockLessLikeThis.takeBack.mockResolvedValueOnce(false);
+    await tap();
+    (mockToast.mock.calls[0][1] as { action: { onClick: () => void } }).action.onClick();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(mockToast).toHaveBeenLastCalledWith('postActions.lessLikeThisUndoFailed', {
+      type: 'error',
+    });
+    // Only the tap changed the list.
+    expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the feed as it is when it was not kept', async () => {
+    mockLessLikeThis.say.mockResolvedValueOnce(false);
+    await tap();
+
+    expect(mockStore.removePostLocally).not.toHaveBeenCalled();
+    expect(queryClient.invalidateQueries).not.toHaveBeenCalled();
+    expect(mockToast).toHaveBeenCalledWith('postActions.lessLikeThisFailed', { type: 'error' });
   });
 });

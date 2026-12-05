@@ -15,7 +15,7 @@ export interface RequestSafetyContext {
     requesterId?: string;
   };
   headers?: { authorization?: string | readonly string[] };
-  mcp?: { activeUserId?: string };
+  mcp?: { activeUserId?: string; requesterAccountId?: string };
   capability?: {
     ticket?: string;
     claims?: { requesterAccountId?: string; resource?: { effectiveAccountId?: string } };

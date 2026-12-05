@@ -15,7 +15,6 @@ import { useTheme } from '@oxy.so/bloom/theme';
 import { RiChat3Fill } from '@oxy.so/bloom/icons/RiChat3Fill';
 import { RiMoreFill } from '@oxy.so/bloom/icons/RiMoreFill';
 import { useTranslation } from 'react-i18next';
-import { AccountBadge } from '@/components/AccountBadge';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { RiPencilLine } from '@oxy.so/bloom/icons/RiPencilLine';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
@@ -44,9 +43,10 @@ const ROW_GAP = 8;
  * orphaned "reserved text line" space. See `PostItem`'s first-content-block gap.
  */
 interface User {
+  accountId?: string;
   displayName?: string;
   handle: string;
-  trustLevel?: PostUser['trustLevel'];
+  trustScore?: PostUser['trustScore'];
   isFederated?: boolean;
   /** Account kind, so a channel's post header carries the channel marker. */
   kind?: PostUser['kind'];
@@ -448,7 +448,10 @@ const PostHeader: React.FC<PostHeaderProps> = ({
   const identityName = (
     <UserName
       name={hasDisplayName ? user.displayName : user.handle ? `@${user.handle}` : undefined}
-      trustLevel={user.trustLevel}
+      trustScore={user.trustScore}
+      isFederated={user.isFederated}
+      kind={user.kind}
+      accountId={user.accountId}
       href={userHref}
       onPress={onPressName}
       asHeading={nameAsHeading}
@@ -466,14 +469,6 @@ const PostHeader: React.FC<PostHeaderProps> = ({
         {`${detail ? '' : '\u00A0'}@${user.handle}`}
       </Text>
     ) : null;
-  const identityBadge = (
-    <AccountBadge
-      isFederated={user.isFederated}
-      kind={user.kind}
-      size={13}
-      containerClassName="self-center ml-1"
-    />
-  );
 
   return (
     <View className="flex-row items-start justify-between" style={{ paddingHorizontal }}>
@@ -546,21 +541,8 @@ const PostHeader: React.FC<PostHeaderProps> = ({
                 className={detail ? 'items-start' : 'flex-row items-end flex-shrink'}
                 style={{ minWidth: 0 }}
               >
-                {detail ? (
-                  <>
-                    <View className="flex-row items-center">
-                      {identityName}
-                      {identityBadge}
-                    </View>
-                    {identityHandle}
-                  </>
-                ) : (
-                  <>
-                    {identityName}
-                    {identityHandle}
-                    {identityBadge}
-                  </>
-                )}
+                {identityName}
+                {identityHandle}
               </View>
             </ProfileHoverCard>
           )}

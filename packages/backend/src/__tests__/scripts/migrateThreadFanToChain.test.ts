@@ -24,6 +24,7 @@
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, inArray } from 'drizzle-orm';
+import { restoreScriptArgs, stubScriptArgs } from '../helpers/scriptArgv';
 
 vi.mock('../../utils/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -120,11 +121,11 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  vi.stubEnv('CONFIRM_ADMIN_MUTATION', 'migrateThreadFanToChain');
+  stubScriptArgs('--confirm=migrateThreadFanToChain');
 });
 
 afterEach(async () => {
-  vi.unstubAllEnvs();
+  restoreScriptArgs();
   await clearPostScope(scope);
 });
 
@@ -319,12 +320,12 @@ describe('migrateThreadFanToChain', () => {
     expect(parents.get(second.id)).toBe(root.id);
   });
 
-  it('writes nothing in DRY_RUN mode', async () => {
-    // `DRY_RUN` is read once at module load, so the script is re-imported with
-    // the env set.
+  it('writes nothing in dry-run mode', async () => {
+    // `--dry-run` is read once at module load, so the script is re-imported with
+    // the argument given.
     const { rootId, continuationIds } = await seedFan({ count: 3 });
 
-    vi.stubEnv('DRY_RUN', 'true');
+    stubScriptArgs('--dry-run', '--confirm=migrateThreadFanToChain');
     vi.resetModules();
     const { default: dryRunMigrate } = await import('../../scripts/migrateThreadFanToChain');
     // The reset gives the re-imported script a FRESH `db/postgres`, whose pool
@@ -336,7 +337,7 @@ describe('migrateThreadFanToChain', () => {
       await dryRunMigrate();
     } finally {
       await freshPostgres.closePostgres();
-      vi.unstubAllEnvs();
+      restoreScriptArgs();
       vi.resetModules();
     }
 

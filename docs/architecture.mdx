@@ -317,16 +317,19 @@ at boot.
 ## Production topology
 
 ```text
-                     ┌── api.mention.earth ──┐
-Internet ── ALB/CF ──┤                       ├── ECS mention :3000
-                     └── mention.earth ──────┘        │
-                                                      └── static web origin
+                     ┌── api.mention.org ──┐
+Internet ── ALB/CF ──┤                     ├── ECS mention :3000
+                     └── mention.org ──────┘        │
+                                                    └── static web origin
 
 MCP client ── ALB ── mcp.mention.earth ── ECS mention-mcp :3100
 ```
 
 `mention-mcp` keeps no Streamable HTTP session state, so the ALB may send each
 request to any task; only the deprecated `/sse` transport is bound to one task.
+
+ActivityPub actor and object IDs stay on the federation domain,
+`mention.earth`, which reaches the same backend. MCP has no `mention.org` host.
 
 The backend handles federation and OG routes before proxying remaining apex
 GET/HEAD requests to the static Expo origin. Hashed assets receive immutable

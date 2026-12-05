@@ -1,6 +1,7 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { lanesService } from '@/services/lanesService';
 import { noteLaneListsChanged } from '@/stores/laneInvalidation';
@@ -12,10 +13,11 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { createLogger } from '@oxy.so/core/logger';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const mutedLanesLogger = createLogger('MutedLanes');
 
@@ -75,15 +77,17 @@ export default function MutedLanesScreen() {
   if (!isAuthenticated) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
-          label={t('lanes.muted.signInRequired', {
-            defaultValue: 'Sign in to manage muted lanes',
-          })}
-          description={t('lanes.muted.description', {
-            defaultValue:
-              'A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('lanes.muted.signInRequired', {
+              defaultValue: 'Sign in to manage muted lanes',
+            }),
+            description: t('lanes.muted.description', {
+              defaultValue:
+                'A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.',
+            }),
+          }),
+        )}
       </View>
     );
   }
@@ -106,31 +110,35 @@ export default function MutedLanesScreen() {
               <ListSkeleton />
             ) : isError ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('lanes.muted.loadFailed', {
-                    defaultValue: 'Failed to load muted lanes',
-                  })}
-                  error={{
+                {toElement(
+                  EmptyState({
                     title: t('lanes.muted.loadFailed', {
                       defaultValue: 'Failed to load muted lanes',
                     }),
-                    message: t('common.tryAgain', {
-                      defaultValue: 'Try again',
-                    }),
-                    onRetry: async () => {
-                      await refetch();
+                    error: {
+                      title: t('lanes.muted.loadFailed', {
+                        defaultValue: 'Failed to load muted lanes',
+                      }),
+                      message: t('common.tryAgain', {
+                        defaultValue: 'Try again',
+                      }),
+                      onRetry: async () => {
+                        await refetch();
+                      },
                     },
-                  }}
-                />
+                  }),
+                )}
               </View>
             ) : muted.length === 0 ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('lanes.muted.empty', {
-                    defaultValue: 'No muted lanes',
-                  })}
-                  sticker="mutedLanes"
-                />
+                {toElement(
+                  EmptyState({
+                    title: t('lanes.muted.empty', {
+                      defaultValue: 'No muted lanes',
+                    }),
+                    illustration: 'privacy',
+                  }),
+                )}
               </View>
             ) : (
               muted.map((entry) => {

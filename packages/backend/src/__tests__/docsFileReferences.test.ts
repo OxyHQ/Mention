@@ -93,6 +93,10 @@ const UNRESOLVABLE_BY_DESIGN: ReadonlyMap<string, string> = new Map([
     'X.web.tsx',
     "packages/frontend/docs/TESTING-POLICY.md's illustrative example name for a `.web` fork, not a real file",
   ],
+  [
+    'coverage-baseline.json',
+    'History: the single-file frontend coverage baseline that packages/frontend/coverage-baseline/ replaced; TESTING-POLICY.md names it to explain the split and how a rebase removes a leftover copy',
+  ],
 ]);
 
 /**

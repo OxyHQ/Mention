@@ -1,13 +1,87 @@
 // Mention's frontend as a Bloom package (Bloom's own language, ADR 0002): the manifest the
 // compiler reads for every `.bloom` module under this directory. It declares the app target and
 // the Bloom version the app is built on (the root `package.json` catalog pins the same).
+// `app:` is the app's identity, which the native host (Mention on Android without React Native,
+// `MentionNative`) is built with.
 let package = Package(
   name: "Mention",
   platforms: [.iOS(17), .android(26), .web],
   dependencies: [
     .package("Bloom", from: "23.13.0"),
   ],
+  app: App(
+    id: "org.mention.app",
+    version: "2.2.0",
+    build: 2002000,
+    displayName: "Mention",
+    schemes: ["mention"],
+    icon: "assets/images/mention-icon.png",
+    // Android's adaptive icon: app.config's `android.adaptiveIcon` layers, one source for every
+    // Android build (Bloom scales each to the launcher's densities).
+    adaptiveIcon: AdaptiveIcon(
+      foreground: "assets/images/mention-icon_foreground.png",
+      background: "assets/images/mention-icon_background.png",
+      monochrome: "assets/images/mention-icon_monochrome.png",
+    ),
+    splash: "#0B0B0F",
+    splashImage: "assets/images/splash-logo.png",
+    permissions: ["android.permission.SYSTEM_ALERT_WINDOW", .vibrate, .camera, .microphone, "android.permission.MODIFY_AUDIO_SETTINGS", .location, "so.oxy.permission.IDENTITY", "so.oxy.permission.DEVICE_SESSION"],
+  ),
   targets: [
-    .app("Mention", path: "."),
+    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionFeedSession", "MentionFollows", "MentionLive", "MentionMedia", "MentionProfile", "MentionTypes"]),
+    // `MentionCore`: what every Mention module shares (the servers' base URLs and public clients,
+    // compact numbers, a profile colour's hex), pure Bloom for the web and for Android.
+    .module("MentionCore"),
+    // `MentionCards`: the rows that list people, feeds, lists and starter packs (search, explore,
+    // who to follow, a profile's tabs), pure Bloom for the web and for Android. The TSX cards stay
+    // the TS callers' until their adapters land.
+    .module("MentionCards", dependencies: ["MentionCore"]),
+    // `MentionFeedSession`: the feeds' session state (`FeedSessionStore.shared`: each native feed's
+    // last offset and the viewer's local-post revision), pure Bloom for the web and Android;
+    // `stores/feedScrollStore.ts` is its TS facade.
+    .module("MentionFeedSession"),
+    // `MentionLive`: who is live in a Syra room (`LivePresenceStore.shared`: each live user's room and
+    // whether anything on screen reads it), pure Bloom for the web and Android;
+    // `stores/livePresenceStore.ts` is its TS facade.
+    .module("MentionLive"),
+    // `MentionProfile`: a person's profile (its source and its screens), pure Bloom, compiled
+    // for the web and for Android; the app and the native host both depend on it. Its posts are
+    // MentionTypes' `HydratedPost`; its feeds, lists and starter packs are MentionCards' cards.
+    .module("MentionProfile", dependencies: ["MentionCards", "MentionCore", "MentionTypes"]),
+    // `MentionTypes`: the wire types the backend and the frontend share, as Codable `.bloom`
+    // (`import MentionTypes`). A link to `packages/shared-types/Sources/MentionTypes`, which
+    // `scripts/generateBloomTypes.mjs` writes from the shared TS (phase A).
+    .module("MentionTypes"),
+    // `MentionMedia`: how the app plays media (`VideoMuteStore.shared`), pure Bloom for the web and
+    // Android; `stores/videoMuteStore.ts` is its TS facade.
+    .module("MentionMedia"),
+    // `MentionFollows`: what the viewer follows besides people (`EntityFollowStore.shared`: hashtags
+    // and lists), pure Bloom for the web and Android; `stores/entityFollowStore.ts` is its TS facade.
+    .module("MentionFollows"),
+    // `FeedIsland`: the feed drawn as a Compose island (Bloom ADR 0003), compiled to Kotlin by the
+    // native backend into the build's `:bloom-islands` library. Its sources are pure Bloom.
+    .module("FeedIsland", native: .island),
+    // `PostDetailIsland`: Post detail's thread (the focused post in the list's header slot, its
+    // replies as rows), on FeedIsland's rows.
+    .module("PostDetailIsland", dependencies: ["FeedIsland"], native: .island),
+    // `ProfileIsland`: a person's Profile (posts tab), on the feed's rows.
+    .module("ProfileIsland", dependencies: ["FeedIsland"], native: .island),
+    // `NotificationsIsland`: the Notifications tab's rows (`NotificationItem`), on the feed's intents.
+    .module("NotificationsIsland", dependencies: ["FeedIsland"], native: .island),
+    // `VideosIsland`: the Videos tab's reels as full-screen pages (`VideoItem`), on the feed's intents.
+    .module("VideosIsland", dependencies: ["FeedIsland"], native: .island),
+    // `MentionNative`: Mention on Android without React Native (Bloom ADR 0004, N-P2): the native
+    // host's routes and screens, on the islands' views. Built only by the native host
+    // (`Native/compose/`, laid over the generated Compose project); the React Native app never
+    // imports it.
+    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "PostDetailIsland", "VideosIsland"]),
+    // `MentionPost`: the post row every list shares (feed, profile, search, explore, Post detail's
+    // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
+    // app. Its presses are the caller's closures.
+    .module("MentionPost", dependencies: ["MentionCore", "MentionTypes"]),
+    // `MentionFeed`: the feed's row model (`buildFeedRows`: slices into rows with their thread
+    // flags, repost lines and recommendation cards), pure Bloom, so Home and a profile's tabs draw
+    // threads and reposts the same way on the web and in the native app.
+    .module("MentionFeed", dependencies: ["MentionPost", "MentionTypes"]),
   ]
 )

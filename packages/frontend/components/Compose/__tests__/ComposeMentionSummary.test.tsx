@@ -1,7 +1,8 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import ComposeMentionSummary from '../ComposeMentionSummary';
+import { ComposeMentionSummary } from '../ComposeMentionSummary.bloom';
 import type { MentionData } from '@/utils/mentions';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * WHAT THE AUTHOR IS TOLD, BEFORE THEY SEND.
@@ -36,6 +37,7 @@ jest.mock('react-i18next', () => ({
   }),
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: {} }),
 }));
 
@@ -101,7 +103,7 @@ async function renderSummary(texts: string[], mentions: MentionData[] = []) {
   await act(async () => {
     tree = TestRenderer.create(
       <QueryClientProvider client={client}>
-        <ComposeMentionSummary texts={texts} mentions={mentions} />
+        {toElement(ComposeMentionSummary({ texts, mentions }))}
       </QueryClientProvider>,
     );
   });
@@ -346,7 +348,9 @@ describe('the summary describes the body, and only the body', () => {
     await act(async () => {
       tree = TestRenderer.create(
         <QueryClientProvider client={client}>
-          <ComposeMentionSummary texts={['https://mention.earth/@alice']} mentions={[]} />
+          {toElement(
+            ComposeMentionSummary({ texts: ['https://mention.earth/@alice'], mentions: [] }),
+          )}
         </QueryClientProvider>,
       );
     });
@@ -388,7 +392,7 @@ describe('the summary describes the body, and only the body', () => {
     await act(async () => {
       tree = TestRenderer.create(
         <QueryClientProvider client={client}>
-          <ComposeMentionSummary texts={['https://mention.earth/@a']} mentions={[]} />
+          {toElement(ComposeMentionSummary({ texts: ['https://mention.earth/@a'], mentions: [] }))}
         </QueryClientProvider>,
       );
     });
@@ -401,7 +405,7 @@ describe('the summary describes the body, and only the body', () => {
       await act(async () => {
         (tree as TestRenderer.ReactTestRenderer).update(
           <QueryClientProvider client={client}>
-            <ComposeMentionSummary texts={[text]} mentions={[]} />
+            {toElement(ComposeMentionSummary({ texts: [text], mentions: [] }))}
           </QueryClientProvider>,
         );
         await jest.advanceTimersByTimeAsync(50);

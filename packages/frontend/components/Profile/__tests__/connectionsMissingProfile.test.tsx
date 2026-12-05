@@ -4,7 +4,10 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   useScreenBack: () => mockBack,
 }));
 jest.mock('@/utils/shareLink', () => ({ shareLink: jest.fn() }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 jest.mock('@/hooks/useSupervisionState', () => ({
   useSupervisionState: () => ({ ready: true, supervised: false, isError: false }),
 }));
@@ -44,6 +47,7 @@ const mockBack = jest.fn();
 let mockPathname = '/@qa_missing/followers';
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   useRouter: () => jest.requireMock('expo-router').router,
   useLocalSearchParams: () => ({ username: '@qa_missing' }),
   usePathname: () => mockPathname,
@@ -100,25 +104,25 @@ jest.mock('@/components/ProfileCard', () => {
     ProfileCardSkeletonList: () => <RNView testID="connections-skeletons" />,
   };
 });
-jest.mock('@/components/common/EmptyState', () => {
+jest.mock('@/components/common/EmptyState.bloom', () => {
   const {
     Pressable,
     Text: RNText,
     View: RNView,
   } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
-    // Two empty states share this component: the missing profile (sticker
-    // `profileNotFound`) and an empty list, told apart by the sticker.
+    // Two empty states share this component: the missing profile (illustration
+    // `notFound`) and an empty list, told apart by the illustration.
     EmptyState: ({
       title,
       action,
       error,
-      sticker,
+      illustration,
     }: {
       title?: string;
       action?: { label: string; onPress: () => void };
       error?: { message: string; onRetry?: () => Promise<void> };
-      sticker?: string;
+      illustration?: string;
     }) =>
       error ? (
         <Pressable
@@ -129,8 +133,8 @@ jest.mock('@/components/common/EmptyState', () => {
         >
           <RNText>{error.message}</RNText>
         </Pressable>
-      ) : sticker !== 'profileNotFound' ? (
-        <RNView testID="connections-empty" accessibilityHint={sticker}>
+      ) : illustration !== 'notFound' ? (
+        <RNView testID="connections-empty" accessibilityHint={illustration}>
           <RNText>{title}</RNText>
         </RNView>
       ) : (
@@ -145,27 +149,99 @@ jest.mock('@/components/common/EmptyState', () => {
       ),
   };
 });
-jest.mock('@/components/Error', () => {
-  const { Pressable, Text: RNText } =
-    jest.requireActual<typeof import('react-native')>('react-native');
-  return {
-    Error: ({ message, onRetry }: { message: string; onRetry: () => void }) => (
-      <Pressable testID="connections-error" onPress={onRetry}>
-        <RNText>{message}</RNText>
-      </Pressable>
-    ),
+jest.mock('@/components/Error.bloom', () => {
+  // `Error`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => {
+    const { Pressable, Text: RNText } =
+      jest.requireActual<typeof import('react-native')>('react-native');
+    return {
+      Error: ({ message, onRetry }: { message: string; onRetry: () => void }) => (
+        <Pressable testID="connections-error" onPress={onRetry}>
+          <RNText>{message}</RNText>
+        </Pressable>
+      ),
+    };
+  })() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      // The language's core entry: the root's source pulls in every family (454 modules under
+      // jest-expo, seconds on a cold cache); these three are the core's.
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
   };
+  return { ...mod, Error: asView(mod.Error) };
 });
-jest.mock('@oxy.so/bloom/page-header', () => ({ PageHeader: () => null }));
+jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
+  PageHeader: () => null,
+}));
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text: RNText } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text: RNText };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text: RNText,
+  };
 });
-jest.mock('@oxy.so/bloom/icons/RiArrowRightSLine', () => ({ RiArrowRightSLine: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiGroupFill', () => ({ RiGroupFill: () => null }));
-jest.mock('@oxy.so/bloom/icons/RiGroupLine', () => ({ RiGroupLine: () => null }));
-jest.mock('@oxy.so/bloom/tabs', () => ({ Tabs: () => null, TabsTrigger: () => null }));
+jest.mock('@oxy.so/bloom/icons/RiArrowRightSLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiArrowRightSLine'),
+  RiArrowRightSLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiGroupFill', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiGroupFill'),
+  RiGroupFill: () => null,
+}));
+jest.mock('@oxy.so/bloom/icons/RiGroupLine', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icons/RiGroupLine'),
+  RiGroupLine: () => null,
+}));
+jest.mock('@oxy.so/bloom/tabs', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs'),
+  Tabs: () => null,
+  TabsTrigger: () => null,
+}));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
   useTheme: () => ({ colors: { card: '#fff', textSecondary: '#666' } }),
@@ -174,6 +250,7 @@ jest.mock('@oxy.so/bloom/list', () => {
   const { Text: RNText, View: RNView } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/list'),
     VirtualList: ({
       data,
       renderItem,
@@ -308,9 +385,7 @@ describe.each(['followers', 'following'])('the %s route', (tab) => {
     );
     const empty = byTestId(tree, 'connections-empty');
     expect(empty).toHaveLength(1);
-    expect(empty[0].props.accessibilityHint).toBe(
-      tab === 'followers' ? 'connectionsFollowers' : 'connectionsFollowing',
-    );
+    expect(empty[0].props.accessibilityHint).toBe('people');
   });
 });
 

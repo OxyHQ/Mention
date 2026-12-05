@@ -95,7 +95,7 @@ The four external connection-management tools (`whoami`, `list-accounts`,
 `link-account`, `switch-account`) remain MCP-only; a native agent never gains
 OAuth bundle administration through a Mention content grant.
 
-## MCP tools (97 total)
+## MCP tools (106 total)
 
 ### Accounts (auth required)
 
@@ -106,6 +106,71 @@ OAuth bundle administration through a Mention content grant.
 | `link-account`   | `POST /mcp/bundles/link-token` |
 | `switch-account` | `POST /mcp/bundles/active`     |
 
+### Insights (auth required, read-only)
+
+| Tool                   | Backend                                                   | Capability             |
+| ---------------------- | --------------------------------------------------------- | ---------------------- |
+| `get-account-insights` | `GET /statistics/user?days=` (1-366, default 30)          | `social.insights.read` |
+| `get-top-posts`        | `GET /statistics/user?days=&sort=` (`topPosts`, up to 10) | `social.insights.read` |
+| `get-post-insights`    | `GET /statistics/post/:postId`                            | `social.insights.read` |
+| `get-platform-stats`   | `GET /statistics/platform`                                | `social.insights.read` |
+| `get-account-activity` | `GET /statistics/user/activity?days=` (1-400, default 30) | `social.insights.read` |
+| `get-follower-stats`   | `GET /statistics/followers?days=` (1-400, default 30)     | `social.insights.read` |
+| `get-traffic-insights` | `GET /statistics/traffic?days=` (1-400, default 30)       | `social.insights.read` |
+
+The account tools read the active account (`switch-account`); the API takes it
+from the token, so no tool accepts an account id. In `get-account-insights` and
+`get-top-posts`, impressions are feed views counted once per viewer per post per
+24 h, and a window selects posts created in it: their counts are lifetime
+totals, not events inside the window.
+
+`get-account-activity` reports by event date instead: what happened to ANY of
+the account's posts during the last `days` UTC days (today included), with a
+daily series and the previous period of the same length. Impressions, views
+(deduped per viewer, post and UTC day), reach (distinct viewers) and post opens
+are feed impressions and clicks by signed-in viewers; they exclude the author,
+and anonymous and direct-link views are not counted. Likes made on Mention (net
+of unlikes), reposts, replies and quotes are counted by the date they happened,
+excluding the account's own. Up to 30 days the figures come from the raw events.
+Longer windows (max 400 days) come from daily summaries kept 13 months: reach has
+no window total (`null`; each day keeps its own), days never summarised are left
+out of the daily series rather than shown as zero, and `coverage` says how much
+of the window is there. Summaries start with the account's first request for a
+window over 30 days, covering the ~88 days of raw telemetry still kept, and
+continue while it keeps asking at least every 30 days.
+
+Reach and unique viewers carry the same telemetry definition everywhere:
+`get-post-insights` reports the post's distinct viewers over the last 30 days
+(`reachWindowDays`), and `get-account-insights` reports the account's reach over
+its window (`null` for windows over 30 days). Only counts are returned, never
+who viewed.
+
+`get-traffic-insights` returns the active account's profile visits per UTC day
+and the link clicks and profile visits each of its posts led to. They are
+anonymous daily counters (no visitor is stored or listed), reported only by
+devices that opted in to anonymous usage statistics (off by default), so they
+undercount, and they start at the deploy that added them. History is kept 13
+months.
+
+`get-platform-stats` returns the instance-wide figures `GET /nodeinfo/2.0`
+publishes, from the same caches: Oxy's registered-account total with `computedAt`
+and `stale` (true while Oxy serves its last good count), plus the local public
+post and reply estimates. Aggregates only, no account data.
+
+`get-follower-stats` reads the active account's daily follower history. Oxy owns
+local follows and Mention only sees counts, so each UTC day holds one sampled
+count (the last sample of the day): a day's `change` is the net change from the
+previous day, days nobody sampled are absent (never zero), and history starts
+when sampling of the account began (`history.since`). Points marked
+`source: "snapshot"` were copied from the earlier rising-creators samples (up to
+30 days back). `remoteFollowersGained` counts fediverse followers first recorded
+in the window. Calling it records today's count and keeps the account sampled
+daily for 30 days.
+
+`social.insights.read` is a new capability. A connection authorized before it
+existed does not carry it and gets `This tool requires: social.insights.read.`
+until the user reconnects Mention; no broader scope stands in for it.
+
 ### Posts (auth required)
 
 | Tool                      | Backend                                                                             |
@@ -113,8 +178,9 @@ OAuth bundle administration through a Mention content grant.
 | `create-post`             | `POST /posts`                                                                       |
 | `create-thread`           | `POST /posts/thread` (no collaborators)                                             |
 | `update-post`             | `PUT /posts/:id`                                                                    |
+| `schedule-post`           | `PATCH /posts/:id/schedule`                                                         |
 | `move-post-to-lane`       | `PATCH /posts/:id/lane`                                                             |
-| `delete-post`             | `DELETE /posts/:id` (also cancels a draft or scheduled post)                        |
+| `delete-post`             | `DELETE /posts/:id`                                                                 |
 | `publish-post-now`        | `POST /posts/:id/publish`                                                           |
 | `pin-post` / `unpin-post` | `PATCH /posts/:id/settings` (`isPinned`)                                            |
 | `update-post-settings`    | `PATCH /posts/:id/settings` (reply permission, reply review, quotes, hidden counts) |
@@ -124,6 +190,15 @@ OAuth bundle administration through a Mention content grant.
 | `get-drafts`              | `GET /posts/drafts`                                                                 |
 | `get-scheduled-posts`     | `GET /posts/scheduled`                                                              |
 | `get-saved-posts`         | `GET /posts/saved`                                                                  |
+
+Use `schedule-post` with `id`, `status: "scheduled"`, and a future `scheduledFor`
+in ISO 8601 with a time zone to schedule an existing draft or move a scheduled
+post to a new time. Use `status: "draft"` and omit `scheduledFor` to return a
+scheduled post to drafts. The ID stays the same, and changes to a scheduled
+thread apply to the whole thread. The tool requires `social.posts.publish`.
+`get-scheduled-posts` shows the scheduled publish times.
+Run `.github/scripts/smoke-mcp.sh` with an Oxy-issued `MCP_SMOKE_ACCESS_TOKEN`
+in the environment to verify the authenticated tool schema on a deployment.
 
 Media for a post goes through `POST /posts/intent-media` (SSRF-safe URL fetch
 or inline base64), never Oxy `assetUpload` directly — MCP JWT callers have no
@@ -305,7 +380,7 @@ also binds the account and OAuth client.
 
 The deprecated `/sse` + `/messages` transport is stateful by construction —
 the SSE stream lives in the task that opened it — and still works only while a
-client's requests reach one task. It is the only thing `MCP_MAX_SESSIONS`
+client's requests reach one task. It is the only thing the legacy session limit
 counts. See [`docs/COMPATIBILITY_RETIREMENT.md`](../../docs/COMPATIBILITY_RETIREMENT.md).
 
 ## OAuth authority
@@ -352,16 +427,18 @@ tells its client to reconnect.
 
 ### MCP server (`mention-mcp` ECS)
 
-| Variable                     | Default                     | Purpose                                                                   |
-| ---------------------------- | --------------------------- | ------------------------------------------------------------------------- |
-| `MENTION_API_URL`            | `https://api.mention.earth` | Mention REST API                                                          |
-| `MENTION_API_TIMEOUT_MS`     | `10000`                     | Per-attempt Mention API timeout; GET retries once                         |
-| `MENTION_MCP_PUBLIC_URL`     | `https://mcp.mention.earth` | Exact protected resource                                                  |
-| `OXY_API_URL`                | `https://api.oxy.so`        | Central OAuth issuer and introspection API                                |
-| `MCP_PORT`                   | `3100`                      | HTTP listen port                                                          |
-| `MCP_ALLOWED_ORIGINS`        | Claude defaults             | Extra CORS origins                                                        |
-| `MCP_MAX_REQUEST_BODY_BYTES` | `1048576`                   | Maximum JSON request body retained in memory                              |
-| `MCP_MAX_SESSIONS`           | `1000`                      | Per-task cap for open legacy `/sse` sessions (Streamable HTTP keeps none) |
+The production task sets `NODE_ENV` and nothing else; every value below has the
+production default, so name one only for local development or another deployment.
+Request-body and session limits and the CORS allowlist are constants in
+`lib/config.ts`.
+
+| Variable                 | Default                     | Purpose                                           |
+| ------------------------ | --------------------------- | ------------------------------------------------- |
+| `MENTION_API_URL`        | `https://api.mention.earth` | Mention REST API                                  |
+| `MENTION_API_TIMEOUT_MS` | `10000`                     | Per-attempt Mention API timeout; GET retries once |
+| `MENTION_MCP_PUBLIC_URL` | `https://mcp.mention.earth` | Exact protected resource                          |
+| `OXY_API_URL`            | `https://api.oxy.so`        | Central OAuth issuer and introspection API        |
+| `MCP_PORT`               | `3100`                      | HTTP listen port                                  |
 
 ### Backend (`mention` ECS)
 
@@ -370,7 +447,7 @@ tells its client to reconnect.
 | `OXY_API_URL`            | Central introspection API                                                |
 | `MENTION_MCP_JWT_SECRET` | No longer signs anything; only the last fallback salt for `IP_HASH_SALT` |
 
-Secrets live only in SSM `/oxy/mention/*` and `/oxy/mention-mcp/*`, set by their owner; no workflow writes them ([docs/AWS_DEPLOYMENT.md](../../docs/AWS_DEPLOYMENT.md#runtime-secrets)).
+`mention-mcp` binds no secret. The backend's secrets live only in SSM `/oxy/mention/*`, set by their owner; no workflow writes them ([docs/AWS_DEPLOYMENT.md](../../docs/AWS_DEPLOYMENT.md#runtime-secrets)).
 
 Both own processes use the shared AWS workload provider and an active registered
 role binding. Local development uses temporary assumed-role or SSO credentials

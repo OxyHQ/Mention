@@ -1,9 +1,12 @@
+import { preloadInputGroup } from '@/components/common/inputGroupLoader';
+import { preloadTagField } from '@/components/common/tagFieldLoader';
 import { DetailSkeleton, FormSkeleton, ListSkeleton } from '@/components/loading/ContentSkeleton';
 import { lazy, Suspense, type ComponentProps } from 'react';
 import type { ProfileShopProps } from './Commerce/ProfileShop';
 import type { OperatedAccountSettingsScreenProps } from './OperatedAccounts/OperatedAccountSettingsScreen';
 import type { OperatedAccountsScreenProps } from './OperatedAccounts/OperatedAccountsScreen';
 import type { WhoToFollowTabProps } from './WhoToFollowTab';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Screens that more than one ROUTE renders, each behind its one async boundary.
@@ -18,13 +21,27 @@ import type { WhoToFollowTabProps } from './WhoToFollowTab';
  * a second static importer hoists the screen straight back.
  */
 const AccountInfoScreen = lazy(() =>
-  import('./AccountInfoScreen').then((module) => ({ default: module.AccountInfoScreen })),
+  import('./AccountInfoScreen.bloom').then((module) => ({
+    default: (
+      props: Parameters<typeof module.AccountInfoScreen> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof module.AccountInfoScreen>[number]>,
+    ) =>
+      toElement(
+        (
+          module.AccountInfoScreen as (
+            ...args: unknown[]
+          ) => ReturnType<typeof module.AccountInfoScreen>
+        )(props),
+      ),
+  })),
 );
 const ConnectionsScreen = lazy(() => import('./Profile/ConnectionsScreen'));
+// The handle field's input group is its own chunk, fetched alongside.
 const OperatedAccountsScreen = lazy(() =>
-  import('./OperatedAccounts/OperatedAccountsScreen').then((module) => ({
-    default: module.OperatedAccountsScreen,
-  })),
+  Promise.all([import('./OperatedAccounts/OperatedAccountsScreen'), preloadInputGroup()]).then(
+    ([module]) => ({ default: module.OperatedAccountsScreen }),
+  ),
 );
 const OperatedAccountSettingsScreen = lazy(() =>
   import('./OperatedAccounts/OperatedAccountSettingsScreen').then((module) => ({
@@ -34,8 +51,20 @@ const OperatedAccountSettingsScreen = lazy(() =>
 const ProfileShop = lazy(() =>
   import('./Commerce/ProfileShop').then((module) => ({ default: module.ProfileShop })),
 );
+// The tag field the job form draws is its own chunk, fetched alongside.
 const JobFormFields = lazy(() =>
-  import('./Jobs/JobFormFields').then((module) => ({ default: module.JobFormFields })),
+  Promise.all([import('./Jobs/JobFormFields.bloom'), preloadTagField()]).then(([module]) => ({
+    default: (
+      props: Parameters<typeof module.JobFormFields> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof module.JobFormFields>[number]>,
+    ) =>
+      toElement(
+        (module.JobFormFields as (...args: unknown[]) => ReturnType<typeof module.JobFormFields>)(
+          props,
+        ),
+      ),
+  })),
 );
 // One module, so the two tabs are one chunk.
 const loadWhoToFollow = () => import('./WhoToFollowTab');

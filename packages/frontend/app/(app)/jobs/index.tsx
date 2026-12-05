@@ -24,16 +24,18 @@ import {
   MENTION_JOB_EMPLOYMENT_TYPES,
   MENTION_JOB_WORKPLACE_TYPES,
 } from '@mention/shared-types/job';
-import { Error as ErrorState } from '@/components/Error';
+import { Error as ErrorState } from '@/components/Error.bloom';
 import { presentSheet } from '@/utils/sheet';
 import { Storage } from '@/utils/storage';
 import { viewerQueryKeys, viewerStorageKey } from '@/lib/viewerQueryKeys';
 import { getNextJobPage } from '@/lib/jobPagination';
 import { jobsService, type MentionJobDiscoveryFilters } from '@/services/jobsService';
-import JobDiscoveryResultCard, {
+import {
+  JobDiscoveryResultCard,
   ExternalJobReportSheet,
-} from '@/components/Jobs/JobDiscoveryResultCard';
-import { EmptyState } from '@/components/common/EmptyState';
+} from '@/components/Jobs/JobDiscoveryResultCard.bloom';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const WORKPLACE_LABELS: Record<MentionJobWorkplaceType, string> = {
   onsite: 'On-site',
@@ -264,9 +266,9 @@ export default function JobsDiscoveryScreen() {
   );
 
   const reportJob = useCallback((job: JobSearchResult) => {
-    void presentSheet((surface) => (
-      <ExternalJobReportSheet clarityJobId={job.id} onClose={() => surface.dismiss()} />
-    ));
+    void presentSheet((surface) =>
+      toElement(ExternalJobReportSheet({ clarityJobId: job.id, onClose: () => surface.dismiss() })),
+    );
   }, []);
 
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = discoveryQuery;
@@ -422,13 +424,13 @@ export default function JobsDiscoveryScreen() {
   const renderRow = useCallback(
     ({ item }: { item: DiscoveryRow }) => {
       if (item.kind === 'result') {
-        return (
-          <JobDiscoveryResultCard
-            job={item.job}
-            isSaved={savedIds.has(item.job.id)}
-            onToggleSave={toggleSave}
-            onReport={reportJob}
-          />
+        return toElement(
+          JobDiscoveryResultCard({
+            job: item.job,
+            isSaved: savedIds.has(item.job.id),
+            onToggleSave: toggleSave,
+            onReport: reportJob,
+          }),
         );
       }
 
@@ -437,26 +439,26 @@ export default function JobsDiscoveryScreen() {
         return <ListSkeleton />;
       }
       if (item.state === 'error') {
-        return (
-          <ErrorState
-            title={t('jobs.discovery.errorTitle', { defaultValue: 'Could not load jobs' })}
-            message={t('jobs.discovery.errorMessage', {
+        return toElement(
+          ErrorState({
+            title: t('jobs.discovery.errorTitle', { defaultValue: 'Could not load jobs' }),
+            message: t('jobs.discovery.errorMessage', {
               defaultValue: 'Check your connection and try again.',
-            })}
-            onRetry={() => void discoveryQuery.refetch()}
-            hideBackButton
-          />
+            }),
+            onRetry: () => void discoveryQuery.refetch(),
+            hideBackButton: true,
+          }),
         );
       }
-      return (
-        <EmptyState
-          title={t('jobs.discovery.emptyTitle', { defaultValue: 'No jobs found' })}
-          subtitle={t('jobs.discovery.emptySubtitle', {
+      return toElement(
+        EmptyState({
+          title: t('jobs.discovery.emptyTitle', { defaultValue: 'No jobs found' }),
+          subtitle: t('jobs.discovery.emptySubtitle', {
             defaultValue: 'Try a different search or clear a filter.',
-          })}
-          sticker="jobsSearch"
-          containerStyle={{ paddingTop: 40 }}
-        />
+          }),
+          illustration: 'search',
+          containerStyle: { paddingTop: 40 },
+        }),
       );
     },
     [t, savedIds, toggleSave, reportJob, discoveryQuery],

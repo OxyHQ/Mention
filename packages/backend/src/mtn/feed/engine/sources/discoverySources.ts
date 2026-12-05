@@ -8,20 +8,23 @@ import { HIDDEN_TOPIC_MULTIPLIER } from '../../../../services/feed/ranking/signa
  * Internal (not user-composable): they mirror bespoke preset feeds.
  */
 
-import { MtnConfig } from '@mention/shared-types';
+import { MtnConfig, PostVisibility } from '@mention/shared-types';
 import {
   and,
   arrayOverlaps,
   desc,
   eq,
+  exists,
   getTableColumns,
   gte,
+  inArray,
   lte,
+  or,
   sql,
   type SQL,
 } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../../../../db/postgres';
-import { withStatementTimeout } from '../../../../utils/withStatementTimeout';
+import { isStatementTimeout, withStatementTimeout } from '../../../../utils/withStatementTimeout';
 import { postClassificationTopicRefs, postMedia, posts } from '../../../../db/schema';
 import { assemblePostRecords, assembleShellRecords } from '../../../../db/posts/postRepository';
 import {
@@ -42,7 +45,10 @@ import {
 } from '../../../../db/posts/engagementRankScan';
 import { rankingWeight } from '../../../../utils/rankingWeight';
 import { fetchWithRecencyFallback } from '../../../../utils/feedUtils';
+import { logger } from '../../../../utils/logger';
+import { buildPreferredTopicWeights } from '../../../../services/feed/ranking/signalContext';
 import { ScoreCursor, chronoOrderBy, type ScoreCursorData } from '../../CursorBuilder';
+import { recordFeedSourceFailed } from '../../feedMetrics';
 import { discoverySafeSql, filterDiscoverable } from '../../feedSafety';
 import { viewerLanguageFilter, viewerLanguageSql } from '../../feedLanguage';
 import {
@@ -51,6 +57,7 @@ import {
   videoContinuationReadsSingle,
   scanChronologicalVideos,
   scanPopularVideos,
+  VIDEO_WINDOW_MEDIA_ROWS,
 } from './videoLanguageWindow';
 import type { CandidatePost, FeedEngineContext, SourceModule } from '../types';
 
@@ -154,6 +161,25 @@ function discoveryGuardsSql(ctx: FeedEngineContext): SQL {
   ) as SQL;
 }
 
+function boundedVideoConditions(ctx: FeedEngineContext): SQL {
+  return and(
+    newestVideoWindowSql(ctx),
+    FeedQueryBuilder.videoPostConditions(),
+    discoveryGuardsSql(ctx),
+  ) as SQL;
+}
+
+function excludedVideoAuthors(ctx: FeedEngineContext): SQL | undefined {
+  return authorNotInSql([
+    ...new Set([
+      ...(ctx.excludedAuthorIds ?? []),
+      ...(ctx.userBehavior?.hiddenAuthors ?? []),
+      ...(ctx.userBehavior?.mutedAuthors ?? []),
+      ...(ctx.userBehavior?.blockedAuthors ?? []),
+    ]),
+  ]);
+}
+
 /**
  * The Videos lane's chronological candidate scan, driven from `post_media`.
  *
@@ -232,13 +258,7 @@ async function selectVideoCandidatesByMediaChrono(
             db
               .select()
               .from(posts)
-              .where(
-                and(
-                  newestVideoWindowSql(ctx),
-                  FeedQueryBuilder.videoPostConditions(),
-                  discoveryGuardsSql(ctx),
-                ),
-              )
+              .where(boundedVideoConditions(ctx))
               .orderBy(...chronoOrderBy())
               .limit(cap),
           exact,
@@ -250,12 +270,173 @@ async function selectVideoCandidatesByMediaChrono(
   return assemblePostRecords(rows, db);
 }
 
+const WATCH_TERM_LIMIT = 16;
+const WATCH_RELATED_SCAN_MS = 2_000;
+const WATCH_RECENT_SCAN_MS = 1_000;
+const WATCH_RECENT_FALLBACK_ROWS = 500;
+
+function watchSeedTerms(terms: string[] | null): string[] {
+  return [...new Set((terms ?? []).map((term) => term.trim().toLowerCase()).filter(Boolean))].slice(
+    0,
+    WATCH_TERM_LIMIT,
+  );
+}
+
+/** Score the bounded media window, with a smaller window after a timeout. */
+async function selectWatchCandidates(
+  ctx: FeedEngineContext,
+  anchorId: string,
+  cap: number,
+): Promise<CandidatePost[]> {
+  const context = { ...ctx, seenPostIds: [...(ctx.seenPostIds ?? []), anchorId] };
+  const db = getDb();
+  // The controller authorized the anchor. Use public, published metadata only,
+  // including when a readable private anchor or a concurrent edit reaches here.
+  const [seed] = await db
+    .select({ topics: posts.classificationTopics, tags: posts.hashtags, authorId: posts.oxyUserId })
+    .from(posts)
+    .where(
+      and(
+        eq(posts.id, anchorId),
+        eq(posts.visibility, PostVisibility.PUBLIC),
+        eq(posts.status, 'published'),
+      ),
+    )
+    .limit(1);
+  const topics = watchSeedTerms(seed?.topics ?? null);
+  const tags = watchSeedTerms(seed?.tags ?? null);
+  const matches: SQL[] = [];
+  if (topics.length)
+    matches.push(
+      sql`case when ${arrayOverlaps(posts.classificationTopics, topics)} then 2 else 0 end`,
+    );
+  if (tags.length)
+    matches.push(sql`case when ${arrayOverlaps(posts.hashtags, tags)} then 3 else 0 end`);
+  if (seed?.authorId)
+    matches.push(sql`case when ${posts.oxyUserId} = ${seed.authorId} then 1 else 0 end`);
+
+  // The media-index window bounds matching independently of topic prevalence.
+  // Zero-overlap videos remain eligible to fill a shelf with few matches.
+  const where = and(
+    FeedQueryBuilder.videoPostConditions(),
+    discoveryGuardsSql(context),
+    authorNotInSql([
+      ...new Set([
+        ...(ctx.excludedAuthorIds ?? []),
+        ...(ctx.userBehavior?.hiddenAuthors ?? []),
+        ...(ctx.userBehavior?.mutedAuthors ?? []),
+        ...(ctx.userBehavior?.blockedAuthors ?? []),
+      ]),
+    ]),
+  );
+  const relevance = matches.length ? sql<number>`(${sql.join(matches, sql` + `)})` : undefined;
+  const watchRelatedness = (relevance ?? sql<null>`null`).as('watch_relatedness');
+  const scan = (windowSize: number, budgetMs: number) =>
+    withStatementTimeout(budgetMs, (tx) =>
+      tx
+        .select({ ...getTableColumns(posts), watchRelatedness })
+        .from(posts)
+        .where(and(newestVideoWindowSql(context, windowSize), where))
+        .orderBy(...(relevance ? [desc(watchRelatedness)] : []), ...chronoOrderBy())
+        .limit(cap),
+    );
+  const rows = await scan(
+    VIDEO_WINDOW_MEDIA_ROWS,
+    relevance ? WATCH_RELATED_SCAN_MS : WATCH_RECENT_SCAN_MS,
+  ).catch((error: unknown) => {
+    if (!isStatementTimeout(error)) throw error;
+    logger.warn('[videos] Watch scan ran out of budget; ranking a smaller recent window');
+    return scan(WATCH_RECENT_FALLBACK_ROWS, WATCH_RECENT_SCAN_MS);
+  });
+  const candidates: CandidatePost[] = await assemblePostRecords(rows, db);
+  candidates.forEach((post, index) => {
+    const relatedness = rows[index].watchRelatedness;
+    if (relatedness !== null) post._watchRelatedness = relatedness;
+  });
+  return candidates;
+}
+
 /** `videos`: ranked candidate query for video posts, walking the media chrono index. */
 export const videosSource: SourceModule = {
   id: 'videos',
   kind: 'source',
   userComposable: false,
-  gather: async (ctx, _params, cap) => selectVideoCandidatesByMediaChrono(ctx, cap),
+  gather: async (ctx, _params, cap) =>
+    ctx.videoFilters?.relatedTo
+      ? selectWatchCandidates(ctx, ctx.videoFilters.relatedTo, cap)
+      : selectVideoCandidatesByMediaChrono(ctx, cap),
+};
+
+const VIDEO_AFFINITY_STATEMENT_BUDGET_MS = 750;
+
+function strongestVideoAffinities(weights: ReadonlyMap<string, number>): string[] {
+  return [...weights]
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, MtnConfig.feed.candidateSources.maxPreferredTopics)
+    .map(([value]) => value);
+}
+
+/** Supplement the chronological pool with eligible videos matching established interests. */
+export const videoAffinitySource: SourceModule = {
+  id: 'videoAffinity',
+  kind: 'source',
+  userComposable: false,
+  gather: async (ctx, _params, cap) => {
+    const preferredTopics = ctx.userBehavior?.preferredTopics;
+    if (!ctx.currentUserId || ctx.videoFilters?.relatedTo || !preferredTopics?.length) return [];
+    // A small sample supplements page one. Its short result also exhausts the
+    // source in a ranked session, where the normal video source keeps paging.
+    // Stateless pages reuse the score cursor and seen state to refill the pool.
+    const sampleSize = Math.floor(Math.min(cap, ctx.pageLimit ?? cap) / 2);
+    if (sampleSize < 1) return [];
+
+    const topicWeights = buildPreferredTopicWeights(preferredTopics);
+    if (topicWeights.byName.size === 0 && topicWeights.byId.size === 0) return [];
+
+    const names = strongestVideoAffinities(topicWeights.byName);
+    const ids = strongestVideoAffinities(topicWeights.byId);
+    try {
+      const db = getDb();
+      const referenceMatch = exists(
+        db
+          .select({ postId: postClassificationTopicRefs.postId })
+          .from(postClassificationTopicRefs)
+          .where(
+            and(
+              eq(postClassificationTopicRefs.postId, posts.id),
+              or(
+                names.length ? inArray(postClassificationTopicRefs.name, names) : undefined,
+                ids.length ? inArray(postClassificationTopicRefs.topicId, ids) : undefined,
+              ),
+            ),
+          ),
+      );
+      const interestMatch = names.length
+        ? or(
+            referenceMatch,
+            arrayOverlaps(posts.classificationTopics, names),
+            arrayOverlaps(posts.hashtags, names),
+          )
+        : referenceMatch;
+      const rows = await withStatementTimeout(VIDEO_AFFINITY_STATEMENT_BUDGET_MS, (tx) =>
+        tx
+          .select()
+          .from(posts)
+          .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx), interestMatch))
+          .orderBy(...chronoOrderBy())
+          .limit(sampleSize),
+      );
+      return await assemblePostRecords(rows, db);
+    } catch (error) {
+      // The affinity pool is supplemental, including on the stateless path
+      // where a rejected source would otherwise fail the entire page.
+      recordFeedSourceFailed('videos', 'videoAffinity');
+      logger.warn('[videos] topic affinity retrieval failed; using the chronological pool', {
+        timedOut: isStatementTimeout(error),
+      });
+      return [];
+    }
+  },
 };
 
 /** `media`: ranked candidate query for media posts (wraps `buildMediaFeedQuery`). */
@@ -814,6 +995,7 @@ export const popularMediaSource: SourceModule = {
 
 export const discoverySourceModules: SourceModule[] = [
   videosSource,
+  videoAffinitySource,
   mediaSource,
   exploreSource,
   popularSource,

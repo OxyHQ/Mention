@@ -23,7 +23,7 @@ interface LocalAccountFacts {
  * A FEDERATED account's Oxy record is a mirror minted the day Mention first
  * resolved the actor, so both answers belong to its origin instead — `remote`
  * is the origin's own totals and `published` date off the profile-design DTO.
- * Whatever the origin did not tell us stays `undefined` and its row is hidden:
+ * Whatever the origin did not tell us stays `undefined` and displays as unavailable:
  * a "0 Followers" or "Joined <discovery month>" is a false statement about an
  * account that has existed for years. While `remote` is still loading the
  * answer is the same, so nothing wrong flashes before it lands.

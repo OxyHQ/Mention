@@ -36,21 +36,86 @@ import ListsRoute from '@/app/(app)/[username]/lists';
 
 let mockUsername: string | undefined = '@nate';
 let mockPathname = '/@nate';
+let mockMovedTo: { handle: string; actorUri: string } | undefined;
 
 jest.mock('expo-router', () => {
   const React2 = jest.requireActual<typeof import('react')>('react');
   return {
     Slot: () => React2.createElement('MockSlot'),
+    Redirect: ({ href }: { href: string }) => React2.createElement('MockRedirect', { href }),
     useLocalSearchParams: () => ({ username: mockUsername }),
     usePathname: () => mockPathname,
+    // A `.bloom` route's Screen reads the router (Bloom's panel-aware adapter wraps expo-router's).
+    useRouter: () => ({
+      push: jest.fn(),
+      replace: jest.fn(),
+      navigate: jest.fn(),
+      back: jest.fn(),
+      canGoBack: () => false,
+    }),
   };
 });
 
+jest.mock('@oxy.so/core', () => ({ getNormalizedUserHandle: jest.fn() }));
+jest.mock('@/components/Profile/hooks/useProfileAccount', () => ({
+  useProfileAccount: (handle: string) => ({ handle, profileData: { movedTo: mockMovedTo } }),
+}));
+
 // Stubbed to recognisable host elements so PRESENCE is asserted against the
 // real output tree rather than a spy that is never wired into the code path.
-jest.mock('@/components/NotFoundScreen', () => {
-  const React2 = jest.requireActual<typeof import('react')>('react');
-  return { __esModule: true, default: () => React2.createElement('MockNotFound') };
+jest.mock('@/components/NotFoundScreen.bloom', () => {
+  // `NotFoundScreen`: the migrated module's view(s); each mocked component is drawn as the view's node.
+  // The language is read when a view is drawn, not here: a factory runs mid-import.
+  const mod = (() => {
+    const React2 = jest.requireActual<typeof import('react')>('react');
+    return { __esModule: true, NotFoundScreen: () => React2.createElement('MockNotFound') };
+  })() as Record<string, unknown>;
+  // Each mocked view is its own element type: the view a TS importer imports is what it finds
+  // drawn (`findByType(X)`, `element.type === X`). Called by a view, it is that element; drawn
+  // by React (the marker prop), it draws the mock, whose hooks run in that draw. A node the mock
+  // gives (a mock that was a view already) is drawn as that node.
+  const drawing = '__bloomMockDrawn';
+  const asView = (c: unknown) => {
+    if (
+      !(
+        typeof c === 'function' ||
+        typeof c === 'string' ||
+        (typeof c === 'object' && c !== null && '$$typeof' in c)
+      )
+    )
+      return c;
+    const component =
+      typeof c !== 'function' ||
+      Boolean((c as { prototype?: { isReactComponent?: unknown } }).prototype?.isReactComponent);
+    const View = (props?: Record<string, unknown>): unknown => {
+      const { Embed, isNode, toElement } = jest.requireActual<
+        typeof import('@oxy.so/bloom-language/core')
+      >('@oxy.so/bloom-language/core');
+      const { createElement, isValidElement } = jest.requireActual<typeof import('react')>('react');
+      const given: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(props ?? {})) {
+        // A node handed in a prop (the view's children) is the element the TS component took.
+        if (k !== drawing)
+          given[k] = isNode(v)
+            ? toElement(v)
+            : Array.isArray(v)
+              ? v.map((x, i) => (isNode(x) ? toElement(x, i) : x))
+              : v;
+      }
+      if (props?.[drawing] !== true)
+        return Embed(createElement(View as never, { ...given, [drawing]: true }));
+      if (component) return createElement(c as never, given);
+      const out = (c as (props: object) => unknown)(given);
+      return isValidElement(out) || out == null || typeof out === 'string'
+        ? out
+        : toElement(out as never);
+    };
+    return Object.assign(View, {
+      displayName:
+        (c as { displayName?: string; name?: string }).displayName ?? (c as { name?: string }).name,
+    });
+  };
+  return { ...mod, NotFoundScreen: asView(mod.NotFoundScreen) };
 });
 jest.mock('@/components/ProfileScreen', () => {
   const React2 = jest.requireActual<typeof import('react')>('react');
@@ -108,6 +173,20 @@ describe('[username] layout', () => {
     ).toHaveLength(0);
 
     act(() => renderer.unmount());
+  });
+
+  it('redirects a moved profile without removing the segment navigator', () => {
+    mockMovedTo = { handle: 'new@new.example', actorUri: 'https://new.example/users/new' };
+    const renderer = renderLayout('/@old@old.example/about', '@old@old.example');
+
+    expect(
+      renderer.root.findByType('MockRedirect' as unknown as React.ComponentType).props.href,
+    ).toBe('/@new@new.example');
+    expect(renderer.root.findAllByType('MockSlot' as unknown as React.ComponentType)).toHaveLength(
+      1,
+    );
+    act(() => renderer.unmount());
+    mockMovedTo = undefined;
   });
 
   it('renders the same navigator element type for the profile and its sub-routes', () => {

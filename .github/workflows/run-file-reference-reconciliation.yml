@@ -17,8 +17,8 @@ name: Run Oxy file-reference reconciliation
 # `files:references:write`).
 #
 # AUTHORIZATION
-#   Dispatches are accepted only from an actor named in the repository variable
-#   `FILE_REFERENCE_RECONCILIATION_OPERATORS` (comma-separated).
+#   Dispatches are accepted only from an actor named in
+#   the gate step's `OPERATORS` (comma-separated).
 #
 # WHAT IT WRITES.
 #   mode=dry_run (the default) → Oxy commits nothing; per entity type it reports
@@ -71,17 +71,18 @@ jobs:
       # First, before the checkout and before any credential is requested.
       - name: Authorize the dispatcher
         env:
-          OPERATORS: ${{ vars.FILE_REFERENCE_RECONCILIATION_OPERATORS }}
+          # Who may dispatch this: comma-separated GitHub logins, changed by review.
+          OPERATORS: NateIsern
           ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
           OPERATORS_NORM="${OPERATORS//[[:space:]]/}"
           if [[ -z "$OPERATORS_NORM" ]]; then
-            echo "::error::The repository variable FILE_REFERENCE_RECONCILIATION_OPERATORS is unset or empty, so this workflow authorizes nobody. A repository admin sets it to a comma-separated list of GitHub logins."
+            echo "::error::OPERATORS is empty in run-file-reference-reconciliation.yml, so this workflow authorizes nobody."
             exit 1
           fi
           if [[ ",${OPERATORS_NORM}," != *",${ACTOR},"* ]]; then
-            echo "::error::${ACTOR} is not listed in FILE_REFERENCE_RECONCILIATION_OPERATORS."
+            echo "::error::${ACTOR} is not listed in this workflow's OPERATORS."
             exit 1
           fi
           echo "authorized dispatcher: ${ACTOR}"
@@ -95,7 +96,7 @@ jobs:
         run: bash .github/scripts/require-current-main.sh
 
       - name: Configure AWS credentials (OIDC, no stored keys)
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
         with:
           role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
           aws-region: ${{ env.AWS_REGION }}
@@ -235,21 +236,20 @@ jobs:
           # `ecs:StopTask`. Every entity type it committed stands; the session
           # it was in is released by Oxy when it expires.
           #
-          # `CONFIRM_ADMIN_MUTATION` is passed only on a confirmed apply: withheld,
-          # a `MODE=apply` that somehow reached the container is refused by the
+          # `--confirm` is passed only on a confirmed apply: withheld, a
+          # `--mode=apply` that somehow reached the container is refused by the
           # script rather than executed.
           OVERRIDES=$(jq -nc \
             --arg name "$CONTAINER" \
             --arg apply "$APPLY" \
             '{containerOverrides:[{
                name: $name,
-               command: ["busybox","timeout","-s","TERM","-k","30","3300",
-                         "bun","packages/backend/dist/src/scripts/reconcileOxyFileReferences.js"],
-               environment: (
-                 if $apply == "true"
-                 then [{name:"MODE", value:"apply"},
-                       {name:"CONFIRM_ADMIN_MUTATION", value:"reconcileOxyFileReferences"}]
-                 else [{name:"MODE", value:"dry_run"}] end
+               command: (
+                 ["busybox","timeout","-s","TERM","-k","30","3300",
+                  "bun","packages/backend/dist/src/scripts/reconcileOxyFileReferences.js"]
+                 + (if $apply == "true"
+                    then ["--mode=apply", "--confirm=reconcileOxyFileReferences"]
+                    else ["--mode=dry_run"] end)
                )
              }]}')
           # Where the service runs: its capacity provider strategy when it has

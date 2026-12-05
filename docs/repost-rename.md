@@ -1,8 +1,7 @@
 # The boost -> repost rename in storage
 
-"Boost" is being freed up for the paid feature (`docs/boost.md`); until now it
-meant _repost_ in code, on the wire and in the database. Code and wire names moved
-first; this is the storage half. It runs as expand / contract, so a deploy that
+"Boost" historically meant _repost_ in code, on the wire and in the database.
+Code and wire names moved first. The storage rename runs as expand / contract, so a deploy that
 rolls (old and new pods side by side) never meets a name it cannot read.
 
 ## Status
@@ -33,7 +32,7 @@ done in three releases so a rolling deploy never meets a value it rejects:
 The words people read were renamed too: the profile tab, the notification, the counters, the empty states, the
 settings and the Insights labels say "repost" in every language (they said boost, impulso, продвижение or
 ブースト in twelve of the fifteen). Where a statistics payload still calls the counter `boosts` the label alone
-is mapped. The URLs `/@name/boosts` and `/p/:id/boost` redirect to `/reposts`. "Boost" is left to the paid feature.
+is mapped. The URLs `/@name/boosts` and `/p/:id/boost` redirect to `/reposts`. Paid Boost was a separate feature and is now [disabled](./boost.md).
 
 ## Phases
 
@@ -69,23 +68,23 @@ After the deploy that carries 0126:
 
 ```
 bun packages/backend/dist/src/scripts/backfillRepostColumns.js --dry-run
-CONFIRM_ADMIN_MUTATION=backfillRepostColumns bun packages/backend/dist/src/scripts/backfillRepostColumns.js
+bun packages/backend/dist/src/scripts/backfillRepostColumns.js --confirm=backfillRepostColumns
 ```
 
 It is idempotent: a second run over a finished corpus writes nothing.
 
 ## Running the value backfill
 
-`backfillRepostValues` (`--dry-run` first, then `CONFIRM_ADMIN_MUTATION=backfillRepostValues`,
+`backfillRepostValues` (`--dry-run` first, then `--confirm=backfillRepostValues`,
 optionally `--shard=k/N`) is IO-bound on the shared instance, so its CLI run, like the other corpus
 backfills (`backfillPostHashtags`, `backfillPostHasLinks`, `repairPostCounters`,
 `backfillVariantPostCreatedAt`, `backfillUpstreamPostKeys`, and the window alone for
 `backfillPostLanguages`), goes through `scripts/lib/backfillThrottle.ts`. Batches run only inside an
-off-peak UTC window, `BACKFILL_WINDOW_UTC=01-07` by default (`HH-HH`, may wrap midnight, e.g. `22-04`;
+off-peak UTC window, `--throttle-window=01-07` by default (`HH-HH`, may wrap midnight, e.g. `22-04`;
 `always` turns the window off and logs a warning); outside it the task sleeps until the window opens.
-Each batch is timed against the median of the first five: one slower than `BACKFILL_SLOW_FACTOR`
-(default 2) times that, or than `BACKFILL_SLOW_BATCH_MS` (default 60000), backs off from 15 s,
-doubling up to `BACKFILL_BACKOFF_MAX_MS` (default 300000). After `BACKFILL_MAX_SLOW_BATCHES`
+Each batch is timed against the median of the first five: one slower than `--throttle-slow-factor`
+(default 2) times that, or than `--throttle-slow-batch-ms` (default 60000), backs off from 15 s,
+doubling up to `--throttle-backoff-max-ms` (default 300000). After `--throttle-max-slow-batches`
 (default 10) slow batches in a row the run stops with exit code 75 and records its cursor in
 `admin_script_cursors` (script `backfillRepostValues`, scope `throttle-stop:<table>`, with
 `/<k>of<N>` for a shard); `--table=<table> --after=<cursor>` (plus the same `--shard`) resumes that

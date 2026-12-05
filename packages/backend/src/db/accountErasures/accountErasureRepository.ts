@@ -405,3 +405,52 @@ export async function writeAccountEventCursor(feed: string, cursor: string): Pro
       set: { cursor, updatedAt: sql`now()` },
     });
 }
+
+/** A row's value and when it was last written; null with no row. */
+export async function readAccountEventCursorState(
+  feed: string,
+): Promise<{ cursor: string; updatedAt: Date } | null> {
+  const [row] = await getDb()
+    .select({
+      cursor: oxyAccountEventCursors.cursor,
+      updatedAt: oxyAccountEventCursors.updatedAt,
+    })
+    .from(oxyAccountEventCursors)
+    .where(eq(oxyAccountEventCursors.id, feed))
+    .limit(1);
+  return row ?? null;
+}
+
+/**
+ * Read a row and write what `update` makes of it as one step: concurrent callers
+ * of the same row wait their turn. A missing row starts at `initial`.
+ */
+export async function updateAccountEventCursor<T>(
+  feed: string,
+  initial: string,
+  update: (current: string) => { cursor: string; result: T },
+): Promise<T> {
+  return getDb().transaction(async (tx) => {
+    await tx
+      .insert(oxyAccountEventCursors)
+      .values({ id: feed, cursor: initial })
+      .onConflictDoNothing();
+    const [row] = await tx
+      .select({ cursor: oxyAccountEventCursors.cursor })
+      .from(oxyAccountEventCursors)
+      .where(eq(oxyAccountEventCursors.id, feed))
+      .for('update');
+    const next = update(row.cursor);
+    if (next.cursor !== row.cursor) {
+      await tx
+        .update(oxyAccountEventCursors)
+        .set({ cursor: next.cursor, updatedAt: sql`now()` })
+        .where(eq(oxyAccountEventCursors.id, feed));
+    }
+    return next.result;
+  });
+}
+
+export async function deleteAccountEventCursor(feed: string): Promise<void> {
+  await getDb().delete(oxyAccountEventCursors).where(eq(oxyAccountEventCursors.id, feed));
+}

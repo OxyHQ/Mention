@@ -37,6 +37,7 @@ export interface AppearanceSettings {
   postTextExpand?: PostTextExpand;
   postReadMoreAction?: PostReadMoreAction;
   collapseLongBio?: boolean;
+  goldReputationCheck?: boolean;
 }
 
 /**
@@ -90,6 +91,8 @@ export interface UserAppearance {
   postsCount?: number;
   boostsCount?: number;
   repliesCount?: number;
+  /** Oxy's public reputation total, served with the counts; absent when there is none yet. */
+  reputationTotal?: number;
   appearance: AppearanceSettings;
   profileHeaderImage?: string;
   /**

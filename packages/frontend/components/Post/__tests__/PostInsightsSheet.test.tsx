@@ -22,7 +22,17 @@ jest.mock('@oxy.so/bloom/chart-cards', () => ({
   ChartStatTiles: 'ChartStatTiles',
 }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ InsightsSkeleton: 'InsightsSkeleton' }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: 'EmptyState' }));
+jest.mock('@/components/common/EmptyState.bloom', () => {
+  // Mention's EmptyState is a .bloom view: a .bloom importer calls it, a TS one draws it. Either way
+  // the stand-in is an element of its own type (`findByType(EmptyState)`) drawing the host `EmptyState`.
+  const React = require('react');
+  function EmptyState(props: Record<string, unknown>): unknown {
+    return props.__drawn
+      ? React.createElement('EmptyState', props)
+      : React.createElement(EmptyState, { ...props, __drawn: true });
+  }
+  return { EmptyState };
+});
 
 it('keeps private analytics disabled until the session is ready and partitions cache by viewer', async () => {
   const getInsights = jest.mocked(insightsService.getPostInsights);

@@ -17,7 +17,8 @@ import { useTranslation } from 'react-i18next';
 import { labelerService, type LabelDefinition } from '@/services/labelerService';
 import { cn } from '@/lib/utils';
 import { logger } from '@oxy.so/core/logger';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /** How long typing settles before it becomes a new query key. */
 const SEARCH_DEBOUNCE_MS = 300;
@@ -257,14 +258,16 @@ const LabelersScreen: React.FC = () => {
         {isLoading ? (
           <ListSkeleton />
         ) : labelers.length === 0 ? (
-          <EmptyState
-            sticker="labelers"
-            title={t('labelers.emptyTitle', { defaultValue: 'No labelers found' })}
-            subtitle={t('labelers.emptySubtitle', {
-              defaultValue: 'Try adjusting your search or check back later.',
-            })}
-            containerStyle={{ paddingTop: 60 }}
-          />
+          toElement(
+            EmptyState({
+              illustration: 'search',
+              title: t('labelers.emptyTitle', { defaultValue: 'No labelers found' }),
+              subtitle: t('labelers.emptySubtitle', {
+                defaultValue: 'Try adjusting your search or check back later.',
+              }),
+              containerStyle: { paddingTop: 60 },
+            }),
+          )
         ) : (
           <View className="p-4 pt-2 gap-2">
             {labelers.map((item) => {

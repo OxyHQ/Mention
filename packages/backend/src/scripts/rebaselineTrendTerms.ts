@@ -45,6 +45,7 @@ import {
 } from '../services/moderation/BaselineContentClassifier';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 
 /**
  * Default window. Twice the trending window, so a batch computed moments after
@@ -138,7 +139,7 @@ export async function rebaselineTrendTerms(
 }
 
 async function main(): Promise<void> {
-  const dryRun = process.argv.includes('--dry-run');
+  const dryRun = booleanArg('dry-run', scriptArg('dry-run'), false);
   const hours = parseHours();
 
   try {
@@ -162,6 +163,7 @@ async function main(): Promise<void> {
 }
 
 if (require.main === module) {
+  parseScriptArgs(['dry-run', 'hours']);
   main()
     .then(() => process.exit(0))
     .catch((error) => {

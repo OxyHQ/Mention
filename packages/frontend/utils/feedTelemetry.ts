@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type {
+  VideoPlaybackInteractionInput,
   FeedType,
   FeedInteractionEventName,
   FeedInteractionInput,
@@ -57,14 +58,20 @@ const FLUSH_INTERVAL_MS = 1000;
  * timers — never read during render — so it is not external state a memoized
  * position could freeze.
  */
-const pendingInteractions: FeedInteractionInput[] = [];
+const pendingInteractions: Array<{ interaction: FeedInteractionInput; viewerId?: string }> = [];
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
 function sendPendingBatch(): void {
   if (pendingInteractions.length === 0) return;
   // Drain at most one batch per request; anything beyond the cap stays queued
   // and goes out on the next flush rather than as one unbounded body.
-  const batch = pendingInteractions.splice(0, FEED_INTERACTION_BATCH_LIMIT);
+  const batch = pendingInteractions
+    .splice(0, FEED_INTERACTION_BATCH_LIMIT)
+    .filter(
+      ({ viewerId }) => viewerId === undefined || feedService.isViewerSessionCurrent(viewerId),
+    )
+    .map(({ interaction }) => interaction);
+  if (batch.length === 0) return;
   feedService
     .sendFeedInteractions(batch)
     // The response is not an acknowledgement to discard: it carries the view
@@ -93,8 +100,8 @@ function scheduleFlush(): void {
 }
 
 /** Queue one interaction for the next batched write. */
-function enqueueInteraction(interaction: FeedInteractionInput): void {
-  pendingInteractions.push(interaction);
+function enqueueInteraction(interaction: FeedInteractionInput, viewerId?: string): void {
+  pendingInteractions.push({ interaction, viewerId });
   scheduleFlush();
 }
 
@@ -136,6 +143,9 @@ export function resolveFeedDescriptor(
   filters?: FeedFilters,
 ): string {
   if (filters?.laneId) return `lane|${filters.laneId}`;
+  if (filters?.topicContextId && filters.topicContextStatId) {
+    return `topicstat|${filters.topicContextId}|${filters.topicContextStatId}`;
+  }
   if (userId)
     return buildFeedDescriptor('author', userId, isAuthorFeedFilter(type) ? type : 'posts');
   if (filters?.hashtag) return `hashtag|${filters.hashtag}`;
@@ -465,6 +475,15 @@ export function reportFeedInteraction(
 ): void {
   if (!feedDescriptor || !postUri) return;
   enqueueInteraction({ feedDescriptor, postUri, event });
+}
+
+/** Queue aggregate playback for the authenticated viewer who observed it. */
+export function reportVideoPlayback(
+  interaction: VideoPlaybackInteractionInput,
+  viewerId: string,
+): void {
+  if (!feedService.isViewerSessionCurrent(viewerId)) return;
+  enqueueInteraction(interaction, viewerId);
 }
 
 /**

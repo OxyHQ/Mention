@@ -22,15 +22,20 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
  * through the real repository.
  */
 
-import { closePostgres, connectPostgres } from '../db/postgres';
+import { config } from '../config';
+import { closePostgres, connectPostgres, getDb } from '../db/postgres';
+import { userBehaviors } from '../db/schema/userProfile';
 import { loadViewerFeedContext } from '../mtn/feed/feedContext';
 import { updateUserSettings } from '../db/userProfile/userSettingsRepository';
+import { metrics } from '../utils/metrics';
 import { serviceScope } from './helpers/serviceFixtures';
 
 const scope = serviceScope('feed-context-settings');
 const VIEWER = scope.user('viewer');
+const previousInstrumentationSetting = config.postgres.queryMetricsEnabled;
 
 beforeAll(async () => {
+  config.postgres.queryMetricsEnabled = true;
   await connectPostgres();
 });
 
@@ -46,6 +51,7 @@ beforeEach(async () => {
 
 afterAll(async () => {
   await closePostgres();
+  config.postgres.queryMetricsEnabled = previousInstrumentationSetting;
 });
 
 describe('loadViewerFeedContext — the viewer feed settings reach the context', () => {
@@ -99,5 +105,31 @@ describe('loadViewerFeedContext — the viewer feed settings reach the context',
     const ctx = await loadViewerFeedContext(undefined, undefined);
 
     expect(ctx.feedSettings).toBeUndefined();
+  });
+
+  it('omits five personalization statements for a profile viewer with learned behavior', async () => {
+    const reader = scope.user('profile');
+    await getDb().insert(userBehaviors).values({ oxyUserId: reader });
+    await updateUserSettings(reader, { set: { 'privacy.showSensitiveContent': true } });
+    const statementCount = () =>
+      metrics.getSeries('db_query_duration_ms').reduce((sum, series) => sum + series.count, 0);
+
+    metrics.reset();
+    const normal = await loadViewerFeedContext(reader, undefined);
+    const normalCount = statementCount();
+    expect(normal.userBehavior).toBeDefined();
+
+    metrics.reset();
+    const requestLanguages = { explicit: 'ca-ES', accepted: ['es-ES'] };
+    const profile = await loadViewerFeedContext(reader, undefined, undefined, requestLanguages, {
+      personalization: false,
+    });
+
+    expect(profile.userBehavior).toBeUndefined();
+    expect(profile.showSensitiveContent).toBe(true);
+    expect(profile.requestLanguages).toEqual(requestLanguages);
+    expect(profile.viewerBaseLanguages).toEqual(['ca', 'es']);
+    // One list expansion and the behavior row plus its three child tables.
+    expect(normalCount - statementCount()).toBe(5);
   });
 });

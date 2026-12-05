@@ -1227,7 +1227,14 @@ class FederationJobScheduler {
     }
     this.isMediaCacheWorkerRunning = true;
     try {
-      await runCacheWorkerOnce();
+      const [cache, repair] = await Promise.allSettled([
+        runCacheWorkerOnce(),
+        atprotoConnector.repairCachedVideo(),
+      ]);
+      if (repair.status === 'rejected') {
+        logger.warn('[Atproto] Cached video repair sweep failed', repair.reason);
+      }
+      if (cache.status === 'rejected') throw cache.reason;
     } finally {
       this.isMediaCacheWorkerRunning = false;
     }

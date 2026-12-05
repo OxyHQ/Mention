@@ -13,7 +13,7 @@
  *   The body is still the shell, so a person who follows a bad link sees the
  *   app's own not-found screen as before.
  * - A route that is a signed-in tool or a utility (settings, compose,
- *   notifications, search results, an edit or create form, a post's list of
+ *   activity, search results, an edit or create form, a post's list of
  *   reposts) is `noindex` by `X-Robots-Tag`. Its in-app `<SEO>` already says
  *   `noindex` once the app has rendered; the header says it before.
  * - Every other app route is left as it was: its in-app `<SEO>` decides.
@@ -30,6 +30,7 @@
  * and is matched separately.
  */
 export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
+  'activity',
   'c',
   'camera',
   'channels',
@@ -51,15 +52,14 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
   'memberships',
   'mention',
   'moderation',
-  'notifications',
   'p',
   'plus',
   'saved',
   'search',
   'settings',
-  'signup',
   'starter-packs',
   't',
+  'topic-context',
   'trend-graph',
   'video-upload',
   'videos',
@@ -74,6 +74,7 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
  * them: nothing a signed-out reader can use, nothing to index.
  */
 const NOINDEX_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
+  'activity',
   'camera',
   'checkout-playground',
   'compose',
@@ -83,11 +84,11 @@ const NOINDEX_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
   'memberships',
   'mention',
   'moderation',
-  'notifications',
   'plus',
   'saved',
   'search',
   'settings',
+  'topic-context',
   'video-upload',
   'write',
   'you',

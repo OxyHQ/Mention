@@ -71,6 +71,21 @@ afterAll(async () => {
 });
 
 describe('private Deck workspace persistence', () => {
+  it('drops the retired panel preset from old workspaces and incoming updates', async () => {
+    const owner = user();
+    const legacy = state();
+    legacy.panels.first.colorPreset = 'mono';
+    const current = state();
+    current.panels.second = { ...current.panels.first, colorPreset: 'blue' };
+    current.order.push('second');
+    legacy.panels.second = current.panels.second;
+    legacy.order.push('second');
+
+    await getDb().insert(deckWorkspaces).values({ oxyUserId: owner, revision: 1, state: legacy });
+    expect((await read(owner).expect(200)).body.state).toEqual(current);
+    expect((await write(owner, 1, legacy).expect(200)).body.state).toEqual(current);
+  });
+
   it('round trips the optional desktop home preference and preserves it on sync opt-out', async () => {
     const owner = user();
     const value = { ...state(), homeScreen: true };

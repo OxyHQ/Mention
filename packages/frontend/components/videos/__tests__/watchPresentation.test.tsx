@@ -9,13 +9,11 @@ import { CompactReplyComposer } from '@/components/Post/CompactReplyComposer';
 import { FollowButton } from '@/components/FollowButton';
 import { Link } from '@/lib/navigation/router';
 import { VideoPreviewCard, VideoPreviewGrid, VideoPreviewSkeleton } from '../VideoPreviewCard';
-import {
-  VideoRecommendations,
-  VideoSuggestions,
-  usePublishVideoSuggestions,
-} from '../VideoSuggestions';
-import { WatchVideoDetails, WatchVideoRail, usePublishWatchDetails } from '../WatchVideoDetails';
+import { VideoRecommendations, VideoSuggestions } from '../VideoSuggestions';
+import { WatchVideoDetails, WatchVideoRail } from '../WatchVideoDetails.bloom';
+import { usePublishVideoSuggestions, usePublishWatchDetails } from '../videoContextRailState';
 import { watchVideo } from '../watchVideo';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const mockCommands = {
   requireSession: jest.fn(),
@@ -35,7 +33,11 @@ let mockCached: HydratedPost | undefined;
 let mockUser: { id: string } | undefined;
 let mockAuthResolved = true;
 let mockLanguage: string | undefined;
-let mockQueryOptions: { enabled: boolean; queryFn: (context: { signal: AbortSignal }) => unknown };
+let mockQueryOptions: {
+  enabled: boolean;
+  queryKey: readonly unknown[];
+  queryFn: (context: { signal: AbortSignal }) => unknown;
+};
 let mockQueryResult: { data?: { items: HydratedPost[] }; isPending?: boolean; isError?: boolean };
 
 jest.mock('@tanstack/react-query', () => ({
@@ -79,7 +81,8 @@ jest.mock('@/components/Post/PostActions', () => ({ __esModule: true, default: (
 jest.mock('@/components/Post/CompactReplyComposer', () => ({ CompactReplyComposer: () => null }));
 jest.mock('@/components/common/VideoPlayer', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/common/LinkifiedText', () => ({
-  LinkifiedText: ({ text }: { text: string }) => text,
+  LinkifiedText: ({ text }: { text: string }) =>
+    jest.requireActual('@mention/shared-types/textEntities').toReaderText(text),
 }));
 jest.mock('@/lib/navigation/router', () => ({
   Link: ({ children }: { children: ReactNode }) => children,
@@ -158,7 +161,7 @@ it('shows readable titles, live counts and expanded descriptions in the Watch ra
   mockCached = { ...video, engagement: { ...video.engagement, views: 89 } };
   const Scene = ({ enabled }: { enabled: boolean }) => {
     usePublishWatchDetails(video, enabled);
-    return <WatchVideoRail />;
+    return toElement(WatchVideoRail());
   };
 
   render(<Scene enabled={false} />);
@@ -185,10 +188,22 @@ it('shows readable titles, live counts and expanded descriptions in the Watch ra
   expect(tree?.toJSON()).toBeNull();
 });
 
+it('renders an untitled opening line once and retains the source description', () => {
+  const title = 'A ride through the city';
+  const body = 'With [@Alice](alice)\nhttps://example.test/video';
+  const video = post('untitled', { content: { text: `${title}\n\n${body}` } });
+  const root = render(toElement(WatchVideoDetails({ post: video })));
+
+  expect(output().split(title)).toHaveLength(2);
+  expect(
+    root.findAll((node) => node.props.inline === undefined && node.props.text === body),
+  ).not.toHaveLength(0);
+});
+
 it('connects Watch actions and opens replies only on demand', () => {
   const video = post();
   mockUser = { id: 'author' };
-  const root = render(<WatchVideoDetails post={video} />);
+  const root = render(toElement(WatchVideoDetails({ post: video })));
   const actions = root.findByType(PostActions).props;
   expect(root.findAllByType(FollowButton)).toHaveLength(0);
   expect(mockFeed).not.toHaveBeenCalled();
@@ -237,7 +252,7 @@ it('handles missing metadata and readers who can open existing replies but canno
     metadata: { createdAt: 'invalid', replyPermission: ['nobody'] } as HydratedPost['metadata'],
     engagement: { replies: 4 } as HydratedPost['engagement'],
   });
-  const root = render(<WatchVideoDetails post={video} />);
+  const root = render(toElement(WatchVideoDetails({ post: video })));
   expect(output()).toContain('Video');
   expect(output()).not.toContain('watch-video-metadata');
   expect(root.findAllByType(Link)).toHaveLength(0);
@@ -246,11 +261,11 @@ it('handles missing metadata and readers who can open existing replies but canno
   expect(root.findAllByType(CompactReplyComposer)).toHaveLength(0);
 
   const closed = { ...video, engagement: { ...video.engagement, replies: null } };
-  const closedRoot = render(<WatchVideoDetails key="closed" post={closed} />);
+  const closedRoot = render(toElement(WatchVideoDetails({ post: closed }), 'closed'));
   expect(closedRoot.findByType(PostActions).props.onReply).toBeUndefined();
 });
 
-it('requests horizontal recommendations for the current video and sorts related posts first', () => {
+it('requests horizontal recommendations for each current video and preserves the server order', () => {
   const current = post();
   mockUser = { id: 'reader' };
   const unrelated = post('unrelated', {
@@ -270,31 +285,46 @@ it('requests horizontal recommendations for the current video and sorts related 
     engagement: { ...current.engagement, views: null },
   });
   mockQueryResult = { data: { items: [current, unrelated, portrait, related, hidden] } };
-  const root = render(<VideoRecommendations current={current} columns={2} />);
+  const root = render(<VideoRecommendations postId={current.id} columns={2} />);
   expect(mockQueryOptions.enabled).toBe(true);
   const { signal } = new AbortController();
   mockQueryOptions.queryFn({ signal });
   expect(mockGetVideos).toHaveBeenCalledWith('videos', {
     limit: 16,
     orientation: 'landscape',
+    relatedTo: current.id,
     signal,
   });
+  const firstKey = mockQueryOptions.queryKey;
   expect(root.findAllByType(Link).map((item) => item.props.href.params.id)).toEqual([
-    'related',
     'unrelated',
+    'related',
     'sensitive',
   ]);
   expect(root.findAllByType(Image)).toHaveLength(2);
   expect(output()).toContain('1:05');
 
-  render(<VideoRecommendations current={current} />);
+  render(<VideoRecommendations postId={unrelated.id} />);
+  expect(mockQueryOptions.queryKey).not.toEqual(firstKey);
+  mockQueryOptions.queryFn({ signal });
+  expect(mockGetVideos).toHaveBeenLastCalledWith('videos', {
+    limit: 16,
+    orientation: 'landscape',
+    relatedTo: unrelated.id,
+    signal,
+  });
   expect(root.findAllByType(Link)).toHaveLength(3);
+
+  const secondKey = mockQueryOptions.queryKey;
+  render(<VideoRecommendations postId={unrelated.id} active={false} />);
+  expect(mockQueryOptions.enabled).toBe(false);
+  expect(mockQueryOptions.queryKey).toEqual(secondKey);
 });
 
 it('keeps the suggestions rail idle without an active post and supports empty, loading, and retry', () => {
   const current = post();
-  const Rail = ({ enabled }: { enabled: boolean }) => {
-    usePublishVideoSuggestions(current, enabled);
+  const Rail = ({ postId = current.id, enabled }: { postId?: string; enabled: boolean }) => {
+    usePublishVideoSuggestions(postId, enabled);
     return <VideoSuggestions />;
   };
   mockAuthResolved = false;
@@ -305,8 +335,14 @@ it('keeps the suggestions rail idle without an active post and supports empty, l
 
   mockAuthResolved = true;
   mockQueryResult = { data: { items: [] } };
+  render(<Rail enabled postId="skipped-clip" />);
+  expect(mockQueryOptions.enabled).toBe(false);
+  act(() => jest.advanceTimersByTime(100));
   render(<Rail enabled />);
+  expect(mockQueryOptions.enabled).toBe(false);
+  act(() => jest.advanceTimersByTime(300));
   expect(mockQueryOptions.enabled).toBe(true);
+  expect(mockQueryOptions.queryKey).toContain(current.id);
   expect(output()).toContain('No horizontal videos');
 
   mockQueryResult = { isError: true };
@@ -388,6 +424,6 @@ it('never draws a warned video behind its card, sharp or blurred', () => {
   expect(loadEverything(card)).toHaveLength(0);
 
   mockQueryResult = { data: { items: [warned] } };
-  const rail = render(<VideoRecommendations current={post('current')} />);
+  const rail = render(<VideoRecommendations postId="current" />);
   expect(loadEverything(rail)).toHaveLength(0);
 });

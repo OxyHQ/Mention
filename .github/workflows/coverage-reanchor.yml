@@ -61,7 +61,7 @@ jobs:
       - name: The bun-autoupdate App's token, when this repository has its credentials
         id: app
         if: env.HAS_APP == 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.BUN_BOT_CLIENT_ID }}
           private-key: ${{ secrets.BUN_BOT_PRIVATE_KEY }}
@@ -117,7 +117,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "$BRANCH"
-          git add packages/frontend/coverage-baseline.json
+          # The whole directory, so a deleted source file's entry goes too.
+          git add -A packages/frontend/coverage-baseline
           git commit -q -m "chore(coverage): re-anchor the frontend baseline" \
             -m "Opened by coverage-reanchor.yml: main's suite sat more than the allowance inside the recorded baseline."
           # A branch whose pull request is in the merge queue cannot be updated;
@@ -142,7 +143,7 @@ jobs:
           if [ -z "$number" ]; then
             number=$(gh pr create --head "$BRANCH" --base main \
               --title "chore(coverage): re-anchor the frontend baseline" \
-              --body "main's frontend suite covers more than coverage-baseline.json records, past the allowance. This re-anchors it (\`coverage:record -- --refresh\`) so the added tests cannot be deleted later unnoticed; the re-anchored baseline passed the policy against main, the no-relaxation check included.
+              --body "main's frontend suite covers more than coverage-baseline/ records, past the allowance. This re-anchors it (\`coverage:record -- --refresh\`) so the added tests cannot be deleted later unnoticed; the re-anchored baseline passed the policy against main, the no-relaxation check included.
 
           Opened daily by \`.github/workflows/coverage-reanchor.yml\`; auto-merges once the required checks are green.
 

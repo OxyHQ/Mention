@@ -87,3 +87,10 @@ run_worker_first = true
 [[routes]]
 pattern = "shell.mention.earth"
 custom_domain = true
+
+# Hashed files of retired releases, kept 7 days (the bucket's lifecycle rule,
+# oxy-infra runbook 61). The deploy writes them (`archive-retired-static.sh`)
+# and `worker/index.js` reads one only when this version's assets miss it.
+[[r2_buckets]]
+binding = "RETIRED_STATIC"
+bucket_name = "mention-web-static"

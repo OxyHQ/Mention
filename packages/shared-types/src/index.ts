@@ -42,6 +42,9 @@ export * from './subscription';
 // Feed types
 export * from './feed';
 
+// Topic context notices (config-driven context card above results)
+export * from './topicContext';
+
 // Language tags for multilingual post content (BCP-47 content tags, base-subtag matching)
 export * from './language';
 
@@ -89,3 +92,6 @@ export * from './deck';
 export * from './membership';
 export type { SerializedMute, MutedUsersResponse } from './mute';
 export * from './applePodcast';
+
+// Anonymous daily traffic counters (profile visits, post link clicks; #2371)
+export * from './trafficInsights';

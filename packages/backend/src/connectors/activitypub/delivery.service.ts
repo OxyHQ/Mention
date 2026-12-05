@@ -1,5 +1,9 @@
 import { authorizeFederationDelivery } from '../../services/federation/publicationPolicy';
-import { createDeliveryService, type DeliveryService } from '@oxy.so/federation/node';
+import {
+  createDeliveryService,
+  type DeliveryService,
+  type DeliveryServiceConfig,
+} from '@oxy.so/federation/node';
 import { assertSafePublicUrl, safeFetch } from '@oxy.so/core/server';
 import { logger } from '../../utils/logger';
 import { withEngineId, type EngineFederatedActorRecord } from '../../db/federation/actorRecord';
@@ -42,7 +46,7 @@ import { isFediverseSharingEnabled } from '../../services/federation/fediverseSh
  * `follow.service.ts`) keep building their Notes/boosts/likes and call
  * `deliveryService.deliverToFollowers` / `queueDelivery` / `resolveActorInbox`.
  */
-export const deliveryService: DeliveryService = createDeliveryService<EngineFederatedActorRecord>({
+const deliveryConfig: DeliveryServiceConfig<EngineFederatedActorRecord> = {
   federationEnabled: FEDERATION_ENABLED,
   authorizeDelivery: authorizeFederationDelivery,
   userAgent: USER_AGENT,
@@ -122,6 +126,8 @@ export const deliveryService: DeliveryService = createDeliveryService<EngineFede
     error: (message, detail) =>
       detail === undefined ? logger.error(message) : logger.error(message, detail),
   },
-});
+};
+
+export const deliveryService: DeliveryService = createDeliveryService(deliveryConfig);
 
 export default deliveryService;

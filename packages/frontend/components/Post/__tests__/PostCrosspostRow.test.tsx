@@ -2,7 +2,8 @@ import type React from 'react';
 import TestRenderer, { act, type ReactTestInstance } from 'react-test-renderer';
 import type { CrosspostProvenance } from '@mention/shared-types';
 
-import PostCrosspostRow from '../PostCrosspostRow';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { PostCrosspostRow } from '../PostCrosspostRow.bloom';
 
 /**
  * The row names one piece of writing that was published to two networks, on the
@@ -77,14 +78,14 @@ describe('PostCrosspostRow', () => {
   });
 
   it('names every network the writing was published to', () => {
-    const renderer = render(<PostCrosspostRow crosspost={PROVENANCE} iconColor="#888" />);
+    const renderer = render(toElement(PostCrosspostRow({ crosspost: PROVENANCE })));
 
     expect(text(renderer)).toContain('Instagram');
     expect(text(renderer)).toContain('Threads');
   });
 
   it('opens the hidden variant internally, and swallows the press', () => {
-    const renderer = render(<PostCrosspostRow crosspost={PROVENANCE} iconColor="#888" />);
+    const renderer = render(toElement(PostCrosspostRow({ crosspost: PROVENANCE })));
     const [link, ...rest] = links(renderer);
 
     // Exactly one: the rendered variant is this card, so linking it would be a
@@ -102,7 +103,7 @@ describe('PostCrosspostRow', () => {
   });
 
   it('never links off-site', () => {
-    const renderer = render(<PostCrosspostRow crosspost={PROVENANCE} iconColor="#888" />);
+    const renderer = render(toElement(PostCrosspostRow({ crosspost: PROVENANCE })));
     act(() => {
       links(renderer)[0].props.onPress({ stopPropagation: jest.fn() });
     });
@@ -123,7 +124,7 @@ describe('PostCrosspostRow', () => {
     ['no variants', { variants: [] }],
   ])('renders nothing for %s', (_label, crosspost) => {
     const renderer = render(
-      <PostCrosspostRow crosspost={crosspost as CrosspostProvenance} iconColor="#888" />,
+      toElement(PostCrosspostRow({ crosspost: crosspost as CrosspostProvenance })),
     );
 
     expect(renderer.toJSON()).toBeNull();

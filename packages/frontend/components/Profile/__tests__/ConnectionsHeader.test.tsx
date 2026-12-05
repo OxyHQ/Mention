@@ -1,6 +1,8 @@
 import TestRenderer, { act } from 'react-test-renderer';
-import { ConnectionsHeader } from '../ConnectionsHeader';
+import { ConnectionsHeader } from '../ConnectionsHeader.bloom';
 import type { ProfileData } from '@/hooks/useProfileData';
+import { toElement } from '@oxy.so/bloom-language';
+import { Tabs } from '@oxy.so/bloom/tabs';
 
 let mockPathname = '/@nate/followers';
 let mockProfile: {
@@ -15,9 +17,11 @@ let mockProfile: {
 const mockPush = jest.fn();
 
 jest.mock('@oxy.so/bloom/page-header', () => ({
+  ...jest.requireActual('@oxy.so/bloom/page-header'),
   PageHeader: (props: object) => <header {...props} />,
 }));
 jest.mock('@oxy.so/bloom/tabs', () => ({
+  ...jest.requireActual('@oxy.so/bloom/tabs'),
   Tabs: () => null,
   TabsTrigger: () => null,
 }));
@@ -41,10 +45,12 @@ function render() {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ConnectionsHeader
-        username="nate"
-        profileData={mockProfile as unknown as ProfileData | null}
-      />,
+      toElement(
+        ConnectionsHeader({
+          username: 'nate',
+          profileData: mockProfile as unknown as ProfileData | null,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('Connections header did not render');
@@ -61,7 +67,7 @@ test.each([
   mockPathname = `/@nate${path}`;
   const tree = render();
   const header = tree.root.findByType('header');
-  const tabs = header.props.accessory;
+  const tabs = tree.root.findByType(Tabs);
   expect(header.props.title).toBe(title);
   expect(tabs.props.value).toBe(selected);
   expect(
@@ -73,7 +79,7 @@ test.each([
 test('navigates between tabs using the resolved profile handle', () => {
   mockProfile = { username: 'alice', design: { displayName: 'Alice' } };
   const tree = render();
-  const tabs = tree.root.findByType('header').props.accessory;
+  const tabs = tree.root.findByType(Tabs);
   act(() => tabs.props.onValueChange('who-may-know'));
   expect(mockPush).toHaveBeenCalledWith('/@alice/who-may-know');
   act(() => tree.unmount());
@@ -84,7 +90,7 @@ test('falls back to the route handle and an unprefixed title before profile data
   const tree = render();
   const header = tree.root.findByType('header');
   expect(header.props.title).toBe('Followers');
-  act(() => header.props.accessory.props.onValueChange('following'));
+  act(() => tree.root.findByType(Tabs).props.onValueChange('following'));
   expect(mockPush).toHaveBeenCalledWith('/@nate/following');
   act(() => tree.unmount());
 });

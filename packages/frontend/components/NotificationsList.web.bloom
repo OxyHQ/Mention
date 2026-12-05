@@ -1,0 +1,78 @@
+import { type NotificationListItem } from "@/utils/groupNotifications"
+import { usePanelScrollContainer } from "@oxy.so/bloom/app-shell/hooks"
+import { VirtualList } from "@oxy.so/bloom/list"
+import { useScrollRestoration } from "@oxy.so/bloom/scroll"
+
+public struct NotificationsListProps {
+  // Viewer and tab identity for web layout and scroll restoration.
+  let restorationKey: String
+  let items: [NotificationListItem]
+  let renderRow: (NotificationListItem) -> View
+  @jsNull let header: View?
+  let emptyState: View
+  let tabKey: String
+  let refreshing: Bool
+  let onRefresh: () -> Unit
+  // Fired when the list nears its end and another page can be loaded.
+  var onEndReached: (() -> Unit)? = none
+  // Gates the load-more trigger — no next page ⇒ no trigger.
+  var hasMore: Bool? = none
+  // True while the next page is in flight (renders a footer skeleton).
+  var isFetchingMore: Bool? = none
+}
+
+// First-paint size guess before a row is measured. Single-actor rows land around
+// ~71px and grouped rows (avatar strip + "Show all" + preview) around ~158px, so
+// the mix skews toward the single row. The estimate is biased slightly ABOVE the
+// common single-row height: an estimate under a grouped row's real height would
+// position the next row against the shorter guess and overlap it for a frame,
+// whereas a slightly-high guess only yields a transient gap that measurement
+// closes. The list replaces it with the real height as each row mounts and as
+// its grouped content settles.
+private let ESTIMATED_ROW_HEIGHT = 96
+
+private let OVERSCAN_ROWS = 8
+
+private let notificationKey = { item: NotificationListItem in item.key }
+
+/// WEB notifications list: Bloom's `VirtualList`, windowed against the Screen's
+/// scroller, so the body scrolls from anywhere (no inner overflow region, no
+/// wheel bridge) and only the rows in the virtual window are mounted (bounded
+/// DOM). Window-offset scroll restoration is keyed by viewer and active tab.
+public struct NotificationsList: View {
+  let restorationKey: String
+  let items: [NotificationListItem]
+  let renderRow: (NotificationListItem) -> View
+  let header: View?
+  let emptyState: View
+  let tabKey: String
+  let refreshing: Bool
+  let onRefresh: () -> Unit
+  var onEndReached: (() -> Unit)? = none
+  var hasMore: Bool? = none
+  var isFetchingMore: Bool? = none
+  // bloom: review: type arguments `<HTMLElement>` dropped from `usePanelScrollContainer(…)`: annotate the binding if tsc needs them
+  let panel = usePanelScrollContainer()
+  let _ = useScrollRestoration("window", enabled: panel == none, key: restorationKey)
+
+  var body: some View {
+    VirtualList(
+      restorationKey: restorationKey,
+      data: items,
+      keyExtractor: notificationKey,
+      renderItem: { arg in
+        let { item } = arg
+        return renderRow(item)
+      },
+      estimatedItemSize: ESTIMATED_ROW_HEIGHT,
+      overscan: OVERSCAN_ROWS,
+      onEndReached: hasMore == true ? onEndReached : none,
+      onEndReachedThreshold: 0.5,
+      ListHeaderComponent: header,
+      ListEmptyComponent: emptyState,
+      ListFooterComponent: isFetchingMore == true ? (VStack { NotificationSkeleton(count: 2) }
+        .padding(.vertical, .lg)
+        .align(.center)) : none,
+    )
+  }
+}

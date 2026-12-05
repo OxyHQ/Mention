@@ -21,8 +21,10 @@
       // scripts/validate-i18n.mjs requires every catalog to be exactly
       // JSON.stringify(catalog, null, 2) + "\n".
       "!packages/frontend/locales",
-      // Machine-recorded by `coverage:record` (one JSON line per file).
-      "!packages/frontend/coverage-baseline.json",
+      // Generated from locales/ by `bun run bloom-catalogs` (Bloom's catalogs, the same form).
+      "!packages/frontend/Resources/Localizable",
+      // Machine-recorded by `coverage:record` (one small JSON file per source file).
+      "!packages/frontend/coverage-baseline",
       // Not a project file. Sandboxed agent runs bind-mount an EMPTY file at
       // this path (see .gitignore), which is not valid JSON and would fail
       // `biome ci` inside the sandbox.

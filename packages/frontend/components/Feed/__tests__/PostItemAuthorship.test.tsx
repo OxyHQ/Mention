@@ -26,6 +26,7 @@ interface CapturedHeaderProps {
   children?: React.ReactNode;
   contextTop?: React.ReactNode;
   boostedBy?: PostUser;
+  date?: string;
   authors?: HydratedAuthor[];
   onPressCollaborators?: () => void;
 }
@@ -92,12 +93,13 @@ jest.mock('@oxy.so/bloom/theme', () => ({
 jest.mock('@oxy.so/bloom/hooks', () => ({ useImagePreload: () => undefined }));
 jest.mock('@oxy.so/bloom/subtle-hover', () => ({ SubtleHover: () => null }));
 
+jest.mock('../../Post/Boost/BoostAction', () => ({ BoostAction: () => null }));
 jest.mock('../../Post/PostContentText', () => ({ __esModule: true, default: 'PostContentText' }));
 jest.mock('../../Post/PostLaneChip', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/ContentWarning', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../Post/PostActions', () => ({ __esModule: true, default: 'PostActions' }));
 jest.mock('../../Post/PostDetailStats', () => ({ __esModule: true, default: 'PostDetailStats' }));
-jest.mock('../../Post/PostLocation', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../Post/PostLocation.bloom', () => ({ __esModule: true, PostLocation: () => null }));
 jest.mock('../../Post/PostAttachmentsRow', () => ({
   __esModule: true,
   default: ({
@@ -142,7 +144,7 @@ jest.mock('@/hooks/usePostLanguage', () => ({
   }),
 }));
 
-jest.mock('@/components/common/ActionMenu', () => ({ showActionMenu: () => undefined }));
+jest.mock('@/components/common/ActionMenu.bloom', () => ({ showActionMenu: () => undefined }));
 jest.mock('@/utils/feedTelemetry', () => ({ reportFeedInteraction: () => undefined }));
 
 jest.mock('@oxy.so/core', () => ({
@@ -283,6 +285,26 @@ describe('PostItem author dialog heading', () => {
   });
 });
 
+it('omits the creation timestamp from the scheduled preview card', () => {
+  const post = postWith([owner]);
+  render(<PostItem post={post} />);
+  expect(lastHeader().date).toBe(post.metadata.createdAt);
+
+  render(
+    <PostItem
+      post={{
+        ...post,
+        metadata: {
+          ...post.metadata,
+          status: 'scheduled',
+          scheduledFor: '2099-01-01T12:00:00.000Z',
+        },
+      }}
+    />,
+  );
+  expect(lastHeader().date).toBeUndefined();
+});
+
 describe('PostItem boost wiring', () => {
   beforeEach(() => {
     mockHeaderProps.length = 0;
@@ -374,6 +396,32 @@ it('aligns focused actions with the full-width text and keeps them before metada
     detail?.unmount();
   });
 });
+
+it.each([false, true])(
+  'updates the paid Boost action from hydration (detail=%s)',
+  (isPostDetail) => {
+    const post = postWith([owner]);
+    const promotionBalance = { currency: 'EUR', amount: 0 };
+    let renderer: TestRenderer.ReactTestRenderer | undefined;
+    act(() => {
+      renderer = TestRenderer.create(
+        <PostItem post={{ ...post, promotionBalance }} isPostDetail={isPostDetail} />,
+      );
+    });
+    if (!renderer) throw new Error('Post render did not complete');
+    const tree = renderer;
+    const action = () =>
+      tree.root.find((node) => String(node.type) === 'PostActions').props.promotionAction;
+    expect(action().props).toMatchObject({
+      postId: post.id,
+      authorId: owner.id,
+      balance: promotionBalance,
+    });
+    act(() => tree.update(<PostItem post={post} isPostDetail={isPostDetail} />));
+    expect(action()).toBeUndefined();
+    act(() => tree.unmount());
+  },
+);
 
 it('shows only the supplied social reason, updates recycled rows and opens the liked post', () => {
   const parent = postWith([owner]);

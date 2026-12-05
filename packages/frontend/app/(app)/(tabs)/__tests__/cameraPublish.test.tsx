@@ -78,6 +78,7 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -105,6 +106,8 @@ jest.mock('@/utils/pendingShareMedia', () => ({
 }));
 
 import CameraPage from '../camera';
+
+jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => undefined }));
 import { signInAs, signOutForTests } from '@/test-support/accountScope';
 
 /**

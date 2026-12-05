@@ -21,6 +21,11 @@ jest.mock('@/lib/navigation/router', () => ({
   useLocalSearchParams: () => ({ uri: mockUri }),
   Redirect: 'Redirect',
 }));
+// The route's `uri` is its own prop, which the language reads from the URL (expo-router's params).
+jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
+  useLocalSearchParams: () => ({ uri: mockUri }),
+}));
 jest.mock('@oxy.so/core', () => ({
   getNormalizedUserHandle: ({ username }: { username: string }) => username || null,
 }));
@@ -34,7 +39,7 @@ jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) =>
 let renderer: TestRenderer.ReactTestRenderer;
 function render() {
   act(() => {
-    renderer = TestRenderer.create(<MentionRoute />);
+    renderer = TestRenderer.create(<MentionRoute uri={mockUri} />);
   });
   return renderer.root;
 }

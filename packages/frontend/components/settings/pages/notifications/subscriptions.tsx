@@ -1,3 +1,4 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 /**
@@ -17,7 +18,7 @@ import { SettingsSection } from '@oxy.so/bloom/settings-modal';
 import { toast } from '@oxy.so/bloom/toast';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { nextUnvisitedCursor } from '@oxy.so/utils/paging';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 import { currentAccountId, subscribeAccount } from '@/lib/accountScope';
 import {
   useInfiniteQuery,
@@ -29,8 +30,8 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
-import { EmptyState } from '@/components/common/EmptyState';
-import { Error as ErrorComponent } from '@/components/Error';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import { Error as ErrorComponent } from '@/components/Error.bloom';
 import { ProfileCard, ProfileCardSkeletonList } from '@/components/ProfileCard';
 import { SEO } from '@/components/SEO';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -39,6 +40,7 @@ import { notifyFeedRankingChanged } from '@/stores/feedRankingInvalidation';
 import { normalizeApiError } from '@/utils/apiError';
 import { Button } from '@oxy.so/bloom/button';
 import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const PAGE_LIMIT = 50;
 const SKELETON_ROWS = 6;
@@ -187,16 +189,18 @@ export default function ActivitySubscriptionsScreen() {
   const listEmpty = useMemo(
     () => (
       <View className="py-6">
-        <EmptyState
-          title={t('subscription.list.empty.title', {
-            defaultValue: 'No activity notifications',
-          })}
-          subtitle={t('subscription.list.empty.subtitle', {
-            defaultValue:
-              "Open someone's profile and tap the bell to get notified whenever they post.",
-          })}
-          sticker="subscriptions"
-        />
+        {toElement(
+          EmptyState({
+            title: t('subscription.list.empty.title', {
+              defaultValue: 'No activity notifications',
+            }),
+            subtitle: t('subscription.list.empty.subtitle', {
+              defaultValue:
+                "Open someone's profile and tap the bell to get notified whenever they post.",
+            }),
+            illustration: 'notifications',
+          }),
+        )}
       </View>
     ),
     [t],
@@ -215,33 +219,34 @@ export default function ActivitySubscriptionsScreen() {
     }
 
     if (!canUsePrivateApi) {
-      return (
-        <OxyAuthPrompt
-          label={t('subscription.list.signInRequired', {
+      return toElement(
+        SignInEmptyState({
+          illustration: 'activity',
+          label: t('subscription.list.signInRequired', {
             defaultValue: 'Sign in to manage activity notifications',
-          })}
-          description={t('subscription.list.signInRequiredDesc', {
+          }),
+          description: t('subscription.list.signInRequiredDesc', {
             defaultValue: 'Choose which accounts notify you when they post.',
-          })}
-        />
+          }),
+        }),
       );
     }
 
     if (error && subscriptions.length === 0) {
-      return (
-        <ErrorComponent
-          title={t('subscription.list.error.title', {
+      return toElement(
+        ErrorComponent({
+          title: t('subscription.list.error.title', {
             defaultValue: 'Failed to load your subscriptions',
-          })}
-          message={t('subscription.list.error.message', {
+          }),
+          message: t('subscription.list.error.message', {
             defaultValue: "We couldn't load the accounts you're notified about. Please try again.",
-          })}
-          onRetry={() => {
+          }),
+          onRetry: () => {
             void refetch();
-          }}
-          hideBackButton
-          style={{ flex: 1 }}
-        />
+          },
+          hideBackButton: true,
+          style: { flex: 1 },
+        }),
       );
     }
 

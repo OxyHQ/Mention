@@ -1,0 +1,102 @@
+import {
+  type CheckoutScenario,
+  type PreviewOutcome,
+  type CheckoutCustomerMode,
+} from "@/lib/payments/checkoutPreview"
+import { type InstallmentPreviewDecision } from "@/lib/payments/merchantInstallmentPreview"
+
+private let VALUES = ["available", "pending", "rejected", "unavailable"]
+
+private let AUTOMATIC_GUEST_ACCOUNT_PREVIEW = ["automatic", "guest", "account-preview"]
+
+private let SUBSCRIPTION_PHYSICAL_TRIAL = ["subscription", "physical", "trial"]
+
+private let SUCCESS_FAILURE_LOADING = ["success", "failure", "loading"]
+
+/// Explicit development controls live on the host page, never inside consumer checkout.
+public struct CheckoutPreviewControls: View {
+  let installmentDecision: InstallmentPreviewDecision
+  let onInstallmentDecision: (InstallmentPreviewDecision) -> Unit
+  let incomingFunds: Bool
+  let onIncomingFunds: (Bool) -> Unit
+  let soundEnabled: Bool
+  let onSoundEnabled: (Bool) -> Unit
+  let customerMode: CheckoutCustomerMode
+  let onCustomerMode: (CheckoutCustomerMode) -> Unit
+  let scenario: CheckoutScenario
+  let outcome: PreviewOutcome
+  let onScenario: (CheckoutScenario) -> Unit
+  let onOutcome: (PreviewOutcome) -> Unit
+
+  var body: some View {
+    VStack {
+      Text(String(localized: "plus.merchantInstallments.decision.title"))
+      HStack {
+        for value in VALUES {
+          Button(Text(String(localized: "plus.merchantInstallments.decision.\(value)")))
+          .size(.sm)
+          .style(installmentDecision == value ? .subtle : .outline)
+          .onPress { onInstallmentDecision(value) }
+          .id(value)
+        }
+      }
+      .wrap()
+      .spacing("6")
+      Button(
+        Text(
+          String(
+            localized: incomingFunds ? "plus.checkout.incomingOn" : "plus.checkout.incomingOff",
+          ),
+        ),
+      )
+      .size(.sm)
+      .style(.outline)
+      .onPress { onIncomingFunds(!incomingFunds) }
+      Button(
+        Text(String(localized: soundEnabled ? "plus.checkout.soundOn" : "plus.checkout.soundOff")),
+      )
+      .size(.sm)
+      .style(.outline)
+      .onPress { onSoundEnabled(!soundEnabled) }
+      HStack {
+        for value in AUTOMATIC_GUEST_ACCOUNT_PREVIEW {
+          Button(Text(String(localized: "plus.checkout.customerMode.\(value)")))
+          .size(.sm)
+          .style(customerMode == value ? .subtle : .outline)
+          .onPress { onCustomerMode(value) }
+          .id(value)
+        }
+      }
+      .wrap()
+      .spacing("6")
+      HStack {
+        for value in SUBSCRIPTION_PHYSICAL_TRIAL {
+          Button(Text(String(localized: "plus.checkout.scenario.\(value)")))
+          .size(.sm)
+          .style(scenario == value ? .subtle : .outline)
+          .onPress { onScenario(value) }
+          .id(value)
+        }
+      }
+      .wrap()
+      .spacing("6")
+      HStack {
+        for value in SUCCESS_FAILURE_LOADING {
+          Button(Text(String(localized: "plus.payment.preview.\(value)")))
+          .size(.sm)
+          .style(outcome == value ? .subtle : .outline)
+          .onPress { onOutcome(value) }
+          .id(value)
+        }
+      }
+      .wrap()
+      .spacing("6")
+    }
+    .padding(.all, .lg)
+    .border(none, .thin)
+    .borderColor(.border)
+    .corner(.lg)
+    .margin(.all, .xxl)
+    .spacing(.md)
+  }
+}

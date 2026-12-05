@@ -2,9 +2,9 @@
 
 Deep detail behind the rules in `AGENTS.md` § Moderation (CrowdSource).
 Reports leave Mention durably, CrowdSource decides them with a randomly
-drawn jury, and decisions come back signed. CrowdSource owns cases, reviews
-and decisions; Oxy Trust owns reputation; Mention owns only its own
-enforcement actions and never computes reputation or calls Oxy Trust.
+drawn jury, and decisions come back signed. CrowdSource owns cases, reviews,
+decisions and [reputation](#reputation); Mention owns only its own enforcement
+actions and never computes reputation.
 
 Code: `packages/backend/src/services/moderation/` plus three models
 (`ModerationOutbox`, `ModerationEvent`, `ModerationEnforcement`) and one
@@ -76,6 +76,42 @@ claimed before acting and released if the effect throws. `revision` is in
 the key so an appeal's `restore` can supersede an earlier removal rather
 than being treated as a duplicate of it.
 
+## Jury decisions as quality signals
+
+The decision worker also keeps what a decision says about quality, last, after
+the reports and enforcement
+(`packages/backend/src/services/quality/store/jurySignals.ts`): one
+`quality_signals` row per case, source `jury`. It uses the signed decision
+already delivered: no new call, scope or credential.
+
+| The applied revision                                                                                                                                                                                   | Signal                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `violation` with a finding about the author of `integrity.spam`, `integrity.scam`, `integrity.fraud`, `integrity.coordinated_manipulation` or `platform_abuse.automation_abuse` (provisional or final) | recorded, or reinstated      |
+| anything else: `no_violation` on appeal, a correction, `escalated`, no consensus, a violation of another kind                                                                                          | the case's signal is revoked |
+| older than one already on the case's reports, or delivered as `superseded`                                                                                                                             | nothing                      |
+
+- **Kept is not in force.** A consumer acts on a ruling only while it is:
+  a **provisional** one never while `CROWDSOURCE_ENFORCEMENT_MODE=observe`
+  (moderation itself takes nothing down on it), and for 14 days at most; a
+  **final** one (`final` or `corrected`) in every mode, for 180 days
+  (`MtnConfig.feed.qualitySignals.juryLapse`). Both count from when the ruling
+  was recorded or last changed, so a later revision that says the same does not
+  extend it. CrowdSource sets no deadline for an appeal, and an appeal revokes
+  whenever it lands: the bound limits how long a ruling nobody looks at again
+  keeps weighing. A provisional signal is marked in its `reason`.
+- **Only junk.** A jury judges policy, not quality. Harm findings are
+  enforcement's, and no subject or viewpoint becomes a signal.
+- **Post or account.** A ruled post is recorded with its author and goes with
+  the post. A ruled `user` names the account, only while it has a public post, so
+  a decision landing after an erasure names nobody. Other subjects are skipped.
+- **Independent of enforcement.** `CROWDSOURCE_ENFORCEMENT_MODE` governs what
+  happens to the content. Whether a signal affects anything is
+  [`QUALITY_SIGNALS`](./feed-ranking.md#consulting-the-evidence-quality_signals).
+- **Switches.** `QUALITY_STORE=off` records no ruling; a revocation is written
+  whatever it says. Decisions applied while it was off are not replayed.
+- **Failure** retries the outbox event: a lost revocation would be an appeal not
+  honoured. Metric: `quality_jury_signal_total{outcome}`.
+
 ## Child safety is referred, not judged
 
 A reporter can pick `child_safety`. CrowdSource routes that allegation to its
@@ -143,6 +179,43 @@ its first delivery attempt under this code, from durable state
 failure, a receipt, or an outbox attempt beyond the current one was attempted
 before evidence existed and stays on version `1` (the old envelope, field for
 field); every other report is `2`. Never decided from deploy time.
+
+## Reputation
+
+CrowdSource is the one reputation backend, reached only through
+`client.reputation` in `@crowdsource.you/core`. An application says which action
+happened and shows evidence, never points. It is off there (no
+`reputation_settings` row), so every write and every balance read answers `503`.
+Oxy Trust is still the live store, and Mention has never written to it directly.
+
+**Sent: the identity binding.** `packages/backend/src/middleware/reputationIdentityBinding.ts` calls
+`bindIdentity` for a signed-in person on the authenticated API, with their own
+verified bearer. No deduction can follow from an action older than that proof.
+Nothing is stored: a binding is sent again on a later request after a day, and a
+`429`, `503` or outage pauses all of them for five minutes.
+
+**Not sent yet:**
+
+- `endorsement_received`. Mention sends list and starter-pack membership to Oxy
+  (`EndorsementSignalService`), and Oxy decides eligibility and pays it in Oxy
+  Trust. Reporting it from here as well would pay twice after the cutover: Oxy
+  keys the award `endorsement:<sha256>`, which the SDK's `sourceEventId` cannot
+  carry (no `:`), and its rows name no actor, so CrowdSource's once-per-endorser
+  limit does not see them. It moves when Oxy stops awarding it and CrowdSource
+  can match those rows.
+- `content_published`, `content_commented`, `content_shared`,
+  `report_confirmed`, `report_bad_faith` and `content_breach_*`. They exist only
+  in catalog v5, which has no effective date; the catalog in force refuses them.
+  A deduction also needs a final 3-of-5 decision from at least five jurors.
+
+**Still read from Oxy** until scoring is active:
+
+| Read                                                                              | Used for                           |
+| --------------------------------------------------------------------------------- | ---------------------------------- |
+| `trustScore` in `services/accounts/goldReputationCheck.ts`                        | The Plus gold check                |
+| `reputationTotal` in `services/accounts/publicReputationTotal.ts`                 | The profile's reputation figure    |
+| `trustScore`, `reputationTier` in `services/posts/postHydration/userSummaries.ts` | Badges beside names; feed ranking  |
+| `oxyServices.reputation.rules()` in `components/Trust/TrustInfoDialog.tsx`        | The "what earns reputation" dialog |
 
 ## Known gaps (deliberate, not oversights)
 

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Image, type ImageProps } from 'expo-image';
 import { Dialog, useDialogControl, useDialogFrame } from '@oxy.so/bloom/dialog';
 import { Button } from '@oxy.so/bloom/button';
+import { IllustrationSlot, lazyIllustration } from '@/assets/illustrations/ThemedIllustration';
 
 type SheetStep = 0 | 1 | 2;
 
@@ -12,21 +12,31 @@ type SheetStep = 0 | 1 | 2;
  * ONE table rather than a parallel array of artwork: a step and its picture drifting
  * apart is the failure this shape makes impossible.
  */
-const STEP_KEYS: readonly { title: string; body: string; art: ImageProps['source'] }[] = [
+const STEP_KEYS: readonly {
+  title: string;
+  body: string;
+  Illustration: ReturnType<typeof lazyIllustration>;
+}[] = [
   {
     title: 'fediverse.sheet.step1.title',
     body: 'fediverse.sheet.step1.body',
-    art: require('@/assets/illustrations/fediverse/fediverse-network.webp'),
+    Illustration: lazyIllustration(
+      () => import('@/assets/illustrations/fediverse/fediverse-network.svg.json'),
+    ),
   },
   {
     title: 'fediverse.sheet.step2.title',
     body: 'fediverse.sheet.step2.body',
-    art: require('@/assets/illustrations/fediverse/fediverse-visibility.webp'),
+    Illustration: lazyIllustration(
+      () => import('@/assets/illustrations/fediverse/fediverse-visibility.svg.json'),
+    ),
   },
   {
     title: 'fediverse.sheet.step3.title',
     body: 'fediverse.sheet.step3.body',
-    art: require('@/assets/illustrations/fediverse/fediverse-control.webp'),
+    Illustration: lazyIllustration(
+      () => import('@/assets/illustrations/fediverse/fediverse-control.svg.json'),
+    ),
   },
 ];
 
@@ -188,6 +198,8 @@ function FediverseInfoSteps({
   onSecondary: () => void;
 }) {
   const { t } = useTranslation();
+  const { Illustration } = STEP_KEYS[step];
+
   useDialogFrame({ key: `fediverse-info#${step}` });
 
   const isFirstStep = step === 0;
@@ -202,32 +214,7 @@ function FediverseInfoSteps({
   return (
     <>
       <View className="items-center gap-4 py-4">
-        {/* The artwork is transparent line art and sits DIRECTLY on the sheet's
-            own surface — no card, plate or fill behind it, in either theme. Each
-            file is fitted to one shared canvas by its visible-ink box, so the
-            three subjects come out the same size and this slot never changes
-            shape as the steps advance.
-
-            `aria-hidden` covers all three platforms in one prop (RN maps it onto
-            `accessibilityElementsHidden` and `importantForAccessibility`,
-            react-native-web emits the DOM attribute): the art restates the step's
-            title and body and adds nothing a screen reader should hear. Every
-            step still reads completely with images off.
-
-            No `transition`: the step change is ONE animation and Bloom's dialog
-            morph owns it. expo-image's own cross-fade is a second animation over
-            the same swap, and it does not run in step with the first — measured
-            in a browser, it pushed the new art's first paint from 64ms to 300ms
-            after the tap, i.e. past the end of the panel's 260ms reshape, so the
-            picture arrived visibly after the words and the panel had already
-            finished resizing around it. */}
-        <Image
-          aria-hidden
-          source={STEP_KEYS[step].art}
-          className="w-full h-[168px]"
-          contentFit="contain"
-          alt=""
-        />
+        <IllustrationSlot art={Illustration} size={168} />
         <Text className="text-foreground text-xl font-bold text-center">
           {t(STEP_KEYS[step].title)}
         </Text>

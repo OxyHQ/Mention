@@ -1,8 +1,8 @@
-import { showActionMenu } from '@/components/common/ActionMenu';
+import { showActionMenu } from '@/components/common/ActionMenu.bloom';
 import { buildMenuGroups } from '@/components/common/actionMenuGroups';
 import { showRepostMenu } from '../showRepostMenu';
 
-jest.mock('@/components/common/ActionMenu', () => ({ showActionMenu: jest.fn() }));
+jest.mock('@/components/common/ActionMenu.bloom', () => ({ showActionMenu: jest.fn() }));
 // The menu localizes through the app's i18n when it opens; here it echoes each label's fallback.
 jest.mock('@/lib/i18n', () => ({
   __esModule: true,
@@ -23,7 +23,11 @@ it.each([false, true])(
     expect(onRepost).not.toHaveBeenCalled();
     expect(onQuote).not.toHaveBeenCalled();
     const close = jest.fn();
-    const actions = buildMenuGroups(request.groups, close)[0];
+    // The language's request types its groups read-only; the TS helper takes its own copy.
+    const actions = buildMenuGroups(
+      request.groups.map((group) => [...group]),
+      close,
+    )[0];
     actions[1].onPress();
     expect(onQuote).toHaveBeenCalledTimes(1);
     expect(onRepost).not.toHaveBeenCalled();

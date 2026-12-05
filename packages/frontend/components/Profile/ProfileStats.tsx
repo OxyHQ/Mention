@@ -1,135 +1,71 @@
-import { memo, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
-import { useRouter } from '@/lib/navigation/router';
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { StatItem, StatsRow } from '@/components/StatsRow';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import type { ProfileStatsProps } from './types';
 
-/**
- * Profile statistics component
- * Displays following, followers, posts, boosts, and replies counts with navigation.
- * A follow-graph count that is `undefined` is unknown and its stat is omitted.
- * The reputation stat is drawn only for a positive total: zero, private, federated
- * and loading are all "nothing to show", never a placeholder that reads as bad standing.
- */
+const UNAVAILABLE_STAT = '—';
+
+function formatCount(value?: number): string {
+  return value !== undefined && Number.isFinite(value)
+    ? formatCompactNumber(value)
+    : UNAVAILABLE_STAT;
+}
+
+/** Keep the categories visible even when an account has missing data. */
 export const ProfileStats = memo(function ProfileStats({
   followingCount,
   followerCount,
   accountKind,
   postsCount,
-  boostsCount: repostsCount,
-  repliesCount,
-  reputationTotal,
-  showReplies = true,
+  createdAt,
+  aboutHref,
   followingHref,
   followersHref,
   onPostsPress,
+  boostsCount,
+  repliesCount,
+  reputationTotal,
+  canOpenReplies = true,
   onRepostsPress,
   onRepliesPress,
 }: ProfileStatsProps) {
-  const router = useRouter();
   const { t } = useTranslation();
-
-  const handleFollowingPress = useCallback(() => {
-    if (followingHref) router.push(followingHref);
-  }, [followingHref, router]);
-
-  const handleFollowersPress = useCallback(() => {
-    if (followersHref) router.push(followersHref);
-  }, [followersHref, router]);
+  const joinedYear = createdAt ? new Date(createdAt).getUTCFullYear() : NaN;
 
   return (
-    <View className="gap-2.5" style={styles.container}>
-      {followingCount !== undefined && (
-        <TouchableOpacity
-          className="gap-1"
-          style={styles.statItem}
-          onPress={handleFollowingPress}
-          disabled={!followingHref}
-        >
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(followingCount)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t('profile.following')}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      {followerCount !== undefined && (
-        <TouchableOpacity
-          className="gap-1"
-          style={styles.statItem}
-          onPress={handleFollowersPress}
-          disabled={!followersHref}
-        >
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(followerCount)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      <TouchableOpacity className="gap-1" style={styles.statItem} onPress={onPostsPress}>
-        <Text className="text-foreground" style={styles.statNumber}>
-          {formatCompactNumber(postsCount ?? 0)}
-        </Text>
-        <Text className="text-muted-foreground" style={styles.statLabel}>
-          {t('profile.stats.posts', { count: postsCount ?? 0 })}
-        </Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity className="gap-1" style={styles.statItem} onPress={onRepostsPress}>
-        <Text className="text-foreground" style={styles.statNumber}>
-          {formatCompactNumber(repostsCount ?? 0)}
-        </Text>
-        <Text className="text-muted-foreground" style={styles.statLabel}>
-          {t('profile.stats.reposts', { count: repostsCount ?? 0 })}
-        </Text>
-      </TouchableOpacity>
-
-      {showReplies && (
-        <TouchableOpacity className="gap-1" style={styles.statItem} onPress={onRepliesPress}>
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(repliesCount ?? 0)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t('profile.stats.replies', { count: repliesCount ?? 0 })}
-          </Text>
-        </TouchableOpacity>
-      )}
-
-      {reputationTotal !== undefined && reputationTotal > 0 && (
-        <View className="gap-1" style={styles.statItem}>
-          <Text className="text-foreground" style={styles.statNumber}>
-            {formatCompactNumber(reputationTotal)}
-          </Text>
-          <Text className="text-muted-foreground" style={styles.statLabel}>
-            {t('profile.stats.reputation')}
-          </Text>
-        </View>
-      )}
-    </View>
+    <StatsRow testID="profile-stats">
+      <StatItem
+        label={t(accountKind === 'community' ? 'profile.members' : 'profile.followers')}
+        value={formatCount(followerCount)}
+        href={followersHref}
+      />
+      <StatItem
+        label={t('profile.following')}
+        value={formatCount(followingCount)}
+        href={followingHref}
+      />
+      <StatItem
+        label={t('profile.stats.posts', { count: postsCount ?? 0 })}
+        value={formatCount(postsCount)}
+        onPress={onPostsPress}
+      />
+      <StatItem
+        label={t('profile.stats.replies', { count: repliesCount ?? 0 })}
+        value={formatCount(repliesCount)}
+        onPress={canOpenReplies ? onRepliesPress : undefined}
+      />
+      <StatItem
+        label={t('profile.stats.reposts', { count: boostsCount ?? 0 })}
+        value={formatCount(boostsCount)}
+        onPress={onRepostsPress}
+      />
+      <StatItem label={t('profile.stats.reputation')} value={formatCount(reputationTotal)} />
+      <StatItem
+        label={t('profile.joined')}
+        value={Number.isFinite(joinedYear) ? String(joinedYear) : UNAVAILABLE_STAT}
+        href={aboutHref}
+      />
+    </StatsRow>
   );
-});
-
-const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    marginBottom: 12,
-  },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  statLabel: {
-    fontSize: 15,
-  },
 });

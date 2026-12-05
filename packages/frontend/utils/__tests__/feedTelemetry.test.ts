@@ -36,15 +36,20 @@ import {
   FeedImpressionTracker,
   flushFeedInteractions,
   reportFeedInteraction,
+  reportVideoPlayback,
   resolveFeedDescriptor,
   useFeedImpressionTracker,
 } from '../feedTelemetry';
 
 Object.assign(globalThis, { __DEV__: false });
+let mockTelemetryViewer: string | null = null;
 // Resolves an EMPTY count map, which is the real transport's answer whenever the
 // server counted nothing (the common case) or the write failed.
 jest.mock('@/services/feedService', () => ({
-  feedService: { sendFeedInteractions: jest.fn().mockResolvedValue({}) },
+  feedService: {
+    sendFeedInteractions: jest.fn().mockResolvedValue({}),
+    isViewerSessionCurrent: (viewerId: string) => viewerId === mockTelemetryViewer,
+  },
 }));
 
 // The post cache the returned counts are written into. Mocked at the store's own
@@ -103,6 +108,15 @@ describe('resolveFeedDescriptor', () => {
   // attributing it to the author feed would file every impression on that tab
   // against the wrong feed — silently, with nothing failing. The lane branch
   // therefore has to WIN over `userId`, not merely exist.
+  it("maps a topic context stat's feed to its own descriptor", () => {
+    expect(
+      resolveFeedDescriptor('posts', undefined, {
+        topicContextId: 'example-topic',
+        topicContextStatId: 'example-stat',
+      }),
+    ).toBe('topicstat|example-topic|example-stat');
+  });
+
   it('maps a lane tab to lane|<laneId>, ahead of the author feed', () => {
     expect(resolveFeedDescriptor('posts', undefined, { laneId: 'lane-1' })).toBe('lane|lane-1');
     expect(resolveFeedDescriptor('posts', 'user-123', { laneId: 'lane-1' })).toBe('lane|lane-1');
@@ -695,5 +709,44 @@ describe('server view counts from the batch response', () => {
     await settle();
 
     expect(mockApplyServerViewCounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('only batches playback under the viewer who owns the exposure', () => {
+    const playback = {
+      event: 'video_playback',
+      surface: 'clips',
+      feedDescriptor: 'videos',
+      playedMs: 2000,
+      activeMs: 2000,
+      swipedAway: true,
+    } as const;
+    mockTelemetryViewer = 'viewer-a';
+    reportVideoPlayback(playback, 'viewer-a');
+    mockTelemetryViewer = 'viewer-b';
+    reportVideoPlayback(playback, 'viewer-a');
+    const viewerBPlayback = { ...playback, playedMs: 1800, activeMs: 1800 };
+    reportVideoPlayback(viewerBPlayback, 'viewer-b');
+    flushFeedInteractions();
+    mockTelemetryViewer = null;
+    expect(mockSendFeedInteractions).toHaveBeenCalledTimes(1);
+    expect(mockSendFeedInteractions).toHaveBeenCalledWith([viewerBPlayback]);
+  });
+
+  it('does not send an empty batch when sign-out discards queued playback', () => {
+    mockTelemetryViewer = 'viewer-a';
+    reportVideoPlayback(
+      {
+        event: 'video_playback',
+        surface: 'watch',
+        feedDescriptor: 'videos',
+        playedMs: 3000,
+        activeMs: 3000,
+        swipedAway: false,
+      },
+      'viewer-a',
+    );
+    mockTelemetryViewer = null;
+    flushFeedInteractions();
+    expect(mockSendFeedInteractions).not.toHaveBeenCalled();
   });
 });

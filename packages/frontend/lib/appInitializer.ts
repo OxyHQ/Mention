@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useVideoMuteStore } from '@/stores/videoMuteStore';
+import { loadAnalyticsConsent } from '@/lib/analyticsConsent';
 import { setupNotifications } from '@/utils/notifications';
 import { logger } from '@oxy.so/core/logger';
 
@@ -104,6 +105,8 @@ export class AppInitializer {
       const results = await Promise.allSettled([
         setupNotificationsIfNeeded().then(() => logger.debug('Notifications done')),
         loadVideoMuteState().then(() => logger.debug('VideoMute done')),
+        // Never throws; until it settles, no anonymous statistics are sent.
+        loadAnalyticsConsent(),
       ]);
 
       logger.debug('All tasks settled', { statuses: results.map((r) => r.status) });

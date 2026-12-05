@@ -20,6 +20,7 @@ import type { AppRoutes } from '../appRoutes';
 import {
   ANDROID_SIGNING_CERT_SHA256,
   MENTION_APP_ID,
+  MENTION_NATIVE_APP_ID,
   createAppAssociationRouter,
 } from '../routes/appAssociation.routes';
 import {
@@ -83,6 +84,7 @@ function createTestApp() {
     federationContent: passThrough,
     media: passThrough,
     crowdSourceWebhook: passThrough,
+    peableBoostWebhook: passThrough,
     oxyAccountEvents: passThrough,
     oxyFileEvents: passThrough,
     mcpOAuth: passThrough,
@@ -122,16 +124,17 @@ describe('app association documents', () => {
     expect(res.headers['content-type']).toMatch(/^application\/json\b/);
     expect(res.headers.location).toBeUndefined();
     expect(apexProxy).not.toHaveBeenCalled();
-    expect(res.body).toEqual([
-      {
+    expect(res.body).toEqual(
+      [MENTION_APP_ID, MENTION_NATIVE_APP_ID].map((package_name) => ({
         relation: ['delegate_permission/common.handle_all_urls'],
         target: {
           namespace: 'android_app',
-          package_name: MENTION_APP_ID,
+          package_name,
           sha256_cert_fingerprints: [...ANDROID_SIGNING_CERT_SHA256],
         },
-      },
-    ]);
+      })),
+    );
+    expect(MENTION_NATIVE_APP_ID).toBe('org.mention.app');
   });
 
   it("serves Stripe's Apple Pay domain file on the apex, byte for byte, without the SPA", async () => {
@@ -205,37 +208,29 @@ describe('app association documents', () => {
       const apple = await request(app).get('/.well-known/apple-app-site-association').expect(200);
       expect(apple.body.applinks.details[0].appIDs).toEqual([`ABCDE12345.${MENTION_APP_ID}`]);
       const android = await request(app).get('/.well-known/assetlinks.json').expect(200);
-      expect(android.body[0].target.sha256_cert_fingerprints).toEqual([
-        ...ANDROID_SIGNING_CERT_SHA256,
-        playFingerprint,
-      ]);
+      for (const entry of android.body) {
+        expect(entry.target.sha256_cert_fingerprints).toEqual([
+          ...ANDROID_SIGNING_CERT_SHA256,
+          playFingerprint,
+        ]);
+      }
+      expect(
+        android.body.map((e: { target: { package_name: string } }) => e.target.package_name),
+      ).toEqual([MENTION_APP_ID, MENTION_NATIVE_APP_ID]);
     } finally {
       Object.assign(config.appAssociation, previous);
     }
   });
 
-  it('validates optional signing configuration and refuses malformed or public debug certificates', () => {
-    expect(
-      parseRuntimeEnvironment({ APPLE_TEAM_ID: '', ANDROID_APP_SIGNING_SHA256: '' }),
-    ).toMatchObject({ APPLE_TEAM_ID: undefined, ANDROID_APP_SIGNING_SHA256: [] });
-    expect(
-      parseRuntimeEnvironment({
-        APPLE_TEAM_ID: 'ABCDE12345',
-        ANDROID_APP_SIGNING_SHA256: ANDROID_SIGNING_CERT_SHA256[0].toLowerCase(),
-      }),
-    ).toMatchObject({
-      APPLE_TEAM_ID: 'ABCDE12345',
-      ANDROID_APP_SIGNING_SHA256: [...ANDROID_SIGNING_CERT_SHA256],
-    });
-    expect(() => parseRuntimeEnvironment({ APPLE_TEAM_ID: 'invalid.team' })).toThrow(
-      'APPLE_TEAM_ID',
-    );
-    expect(() =>
-      parseRuntimeEnvironment({ ANDROID_APP_SIGNING_SHA256: 'not-a-fingerprint' }),
-    ).toThrow('ANDROID_APP_SIGNING_SHA256');
-    expect(() =>
-      parseRuntimeEnvironment({ ANDROID_APP_SIGNING_SHA256: RN_TEMPLATE_DEBUG_CERT }),
-    ).toThrow('public React Native debug certificate');
+  it('keeps whatever app identities are configured well formed, and never the public debug certificate', () => {
+    // They are constants in `fixedEnvironment`, absent until the identifiers are
+    // known; whatever is set there has to be one a store would issue.
+    const { APPLE_TEAM_ID, ANDROID_APP_SIGNING_SHA256 } = parseRuntimeEnvironment({});
+    if (APPLE_TEAM_ID !== undefined) expect(APPLE_TEAM_ID).toMatch(/^[A-Z0-9]{10}$/);
+    for (const fingerprint of ANDROID_APP_SIGNING_SHA256) {
+      expect(fingerprint).toMatch(/^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/);
+      expect(fingerprint).not.toBe(RN_TEMPLATE_DEBUG_CERT);
+    }
   });
 
   it('never lets an unknown /.well-known path fall through to the SPA shell', async () => {

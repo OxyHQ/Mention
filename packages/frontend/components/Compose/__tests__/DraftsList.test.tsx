@@ -5,7 +5,8 @@ import type { Draft } from '@/hooks/useDrafts';
 import type { DraftListItem } from '@/hooks/useDraftsList';
 import { DraftConflictError } from '@/utils/draftSession';
 import { scheduledPostFixture } from '@/__fixtures__/scheduledPost';
-import DraftsList from '../DraftsList';
+import { DraftsList, type DraftsListProps } from '../DraftsList.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The drafts screen: ONE list over drafts that live in two places.
@@ -77,6 +78,7 @@ jest.mock('@/lib/i18n', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -89,12 +91,21 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   }),
 }));
 
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
+jest.mock('@oxy.so/bloom/loading', () => ({
+  ...jest.requireActual('@oxy.so/bloom/loading'),
+  Loading: () => null,
+}));
 jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity } = jest.requireActual('react-native');
-  return { Button: TouchableOpacity };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
+    Button: TouchableOpacity,
+  };
 });
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: (...args: unknown[]) => mockToast(...args) }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: (...args: unknown[]) => mockToast(...args),
+}));
 jest.mock('@/utils/alerts', () => ({
   confirmDialog: (...args: unknown[]) => mockConfirm(...args),
 }));
@@ -145,18 +156,20 @@ function deviceItem(): DraftListItem {
   return { origin: 'device', id: draft.id, updatedAt: draft.updatedAt, draft };
 }
 
-function renderList(overrides: Partial<React.ComponentProps<typeof DraftsList>> = {}) {
+function renderList(overrides: Partial<DraftsListProps> = {}) {
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <DraftsList
-        onLoadDraft={() => {}}
-        onPreviewDraft={() => {}}
-        currentDraftId={null}
-        onPreviewServerDraft={() => {}}
-        onEditServerDraft={() => {}}
-        {...overrides}
-      />,
+      toElement(
+        DraftsList({
+          onLoadDraft: () => {},
+          onPreviewDraft: () => {},
+          currentDraftId: null,
+          onPreviewServerDraft: () => {},
+          onEditServerDraft: () => {},
+          ...overrides,
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('DraftsList failed to render');
@@ -354,9 +367,11 @@ describe('DraftsList', () => {
     expect(rendered).toContain("We couldn't load the drafts saved to your account");
     expect(rendered).toContain('Half a thought');
 
-    const retry = tree.root.find((node) => node.props.onPress === mockList.refetchServerDrafts);
+    const retry = tree.root.find(
+      (node) => node.props.action?.onPress === mockList.refetchServerDrafts,
+    );
     act(() => {
-      retry.props.onPress();
+      retry.props.action.onPress();
     });
     expect(mockList.refetchServerDrafts).toHaveBeenCalledTimes(1);
 
@@ -370,8 +385,10 @@ describe('DraftsList', () => {
 
     expect(textContent(tree)).toContain("We couldn't load the drafts saved on this device");
     expect(textContent(tree)).toContain('Release notes for 4.2');
-    const retry = tree.root.find((node) => node.props.onPress === mockList.refetchDeviceDrafts);
-    act(() => retry.props.onPress());
+    const retry = tree.root.find(
+      (node) => node.props.action?.onPress === mockList.refetchDeviceDrafts,
+    );
+    act(() => retry.props.action.onPress());
     expect(mockList.refetchDeviceDrafts).toHaveBeenCalledTimes(1);
     act(() => tree.unmount());
   });

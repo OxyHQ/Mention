@@ -1,24 +1,3 @@
-import { useEffect } from 'react';
-import { View } from 'react-native';
-import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
-
-import { useLiveRoom } from '@/context/LiveRoomContext';
-
-/**
- * Deep link redirect: when navigating to /live-rooms/live/[id],
- * open the live room bottom sheet and go back to the live-rooms list.
- */
-export default function LiveRoomRedirect() {
-  const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { joinLiveRoom } = useLiveRoom();
-
-  useEffect(() => {
-    if (id) {
-      joinLiveRoom(id);
-      router.replace('/live-rooms');
-    }
-  }, [id, joinLiveRoom]);
-
-  return <View />;
-}
+// `/live-rooms/live/[id]`: the screen is `[id].bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './[id].bloom';

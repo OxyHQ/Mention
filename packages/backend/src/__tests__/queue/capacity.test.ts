@@ -47,6 +47,7 @@ vi.mock('../../queue/queues', () => {
     getSubscriberNotificationQueue: queue('subscriber-notifications'),
     getAccountErasureQueue: queue('account-erasure'),
     getPostPageEdgePurgeQueue: queue('post-page-edge-purge'),
+    getFollowSyncQueue: queue('federation-follow-sync'),
   };
 });
 
@@ -55,6 +56,8 @@ import {
   DELIVERY_DRAIN_RESERVE_JOBS,
   INBOX_REMOVAL_MAX_DELAYED,
   QUEUE_CAPACITY,
+  QUEUE_METRICS_INTERVAL_MS,
+  QUEUE_METRICS_SCAN_LIMIT,
 } from '../../queue/constants';
 import {
   enqueueAccountErasure,
@@ -78,6 +81,13 @@ function standIn(name: string, pending = 0) {
     add: vi.fn(async () => undefined),
     getJob: vi.fn(async (_id: string): Promise<unknown> => undefined),
     getJobCountByTypes: vi.fn(async (..._types: string[]) => queue.pending),
+    getJobCounts: vi.fn(async (..._types: string[]) => ({
+      waiting: queue.pending,
+      active: 0,
+      delayed: 0,
+      prioritized: 0,
+      failed: 0,
+    })),
     toKey: (key: string) => `bull:${name}:${key}`,
   };
   mocks.queues.set(name, queue);
@@ -222,6 +232,26 @@ describe('the job ceiling, enforced', () => {
       QueueFullError,
     );
     await expect(enqueuePostPageEdgePurge(job, { priority: 1, delayMs: 0 })).resolves.toBe(true);
+  });
+
+  it('retries a media purge for about a day, a post page for ten minutes', async () => {
+    const queue = standIn('post-page-edge-purge');
+
+    await enqueuePostPageEdgePurge(
+      { kind: 'media', zoneId: 'z', tags: ['t'], reason: 'media_moderation' },
+      { priority: 1, delayMs: 0 },
+    );
+    await enqueuePostPageEdgePurge(
+      { kind: 'posts', postIds: ['p'], reason: 'delete' },
+      { priority: 1, delayMs: 0 },
+    );
+
+    const options = queue.add.mock.calls.map(
+      (call) => (call as unknown[])[2] as { attempts: number; backoff: { delay: number } },
+    );
+    expect(options.map((o) => o.attempts)).toEqual([15, 8]);
+    // 14 exponential waits from 5 s: (2^14 - 1) x 5 s, about 22.7 hours.
+    expect(((2 ** 14 - 1) * options[0].backoff.delay) / 3_600_000).toBeGreaterThan(22);
   });
 
   it('counts the adds still under way', async () => {
@@ -370,9 +400,22 @@ describe('the payload budget, enforced', () => {
 });
 
 describe('reportQueueMetrics', () => {
+  beforeEach(() => {
+    mocks.set.mockResolvedValue('OK');
+    mocks.lrange.mockResolvedValue([]);
+    mocks.zrange.mockResolvedValue([]);
+  });
+
   it('publishes depths, data bytes and how full the fullest bound is', async () => {
     mocks.mode = 'shadow';
-    standIn('federation-inbox', 2);
+    const inboxQueue = standIn('federation-inbox');
+    inboxQueue.getJobCounts.mockResolvedValue({
+      waiting: 1,
+      active: 0,
+      delayed: 1,
+      prioritized: 0,
+      failed: 1,
+    });
     standIn('federation-periodic', 9);
     const budget = QUEUE_CAPACITY['federation-inbox'].payload?.budgetBytes ?? 0;
     mocks.lrange.mockImplementation(async (key: string) =>
@@ -386,15 +429,82 @@ describe('reportQueueMetrics', () => {
     await reportQueueMetrics();
 
     const inbox = { queue: 'federation-inbox' };
+    expect(inboxQueue.getJobCounts).toHaveBeenCalledExactlyOnceWith(
+      'waiting',
+      'active',
+      'delayed',
+      'prioritized',
+      'failed',
+    );
     expect(metrics.getGauge('queue_pending_jobs', { queue: 'federation-periodic' })).toBe(9);
+    expect(metrics.getGauge('queue_pending_jobs', inbox)).toBe(2);
+    expect(metrics.getGauge('queue_delayed_jobs', inbox)).toBe(1);
+    expect(metrics.getGauge('queue_failed_jobs', inbox)).toBe(1);
     expect(metrics.getGauge('queue_pending_data_bytes', inbox)).toBe(budget / 2 + 100);
     expect(metrics.getGauge('queue_pending_large_bytes', inbox)).toBe(budget / 2);
     expect(metrics.getGauge('queue_failed_data_bytes', inbox)).toBe(100);
     expect(metrics.getGauge('queue_fill_percent_max')).toBe(50);
   });
 
+  it('only lets the worker claiming the interval scan the queues', async () => {
+    const inbox = standIn('federation-inbox');
+    mocks.set.mockResolvedValueOnce(null);
+    const now = vi.spyOn(Date, 'now').mockReturnValue(3 * QUEUE_METRICS_INTERVAL_MS);
+    try {
+      await reportQueueMetrics();
+      expect(inbox.getJobCounts).not.toHaveBeenCalled();
+      expect(mocks.set).toHaveBeenCalledExactlyOnceWith(
+        'mention:queue-metrics:3',
+        '1',
+        'PX',
+        2 * QUEUE_METRICS_INTERVAL_MS,
+        'NX',
+      );
+      now.mockReturnValue(4 * QUEUE_METRICS_INTERVAL_MS);
+      await reportQueueMetrics();
+      expect(mocks.set).toHaveBeenLastCalledWith(
+        'mention:queue-metrics:4',
+        '1',
+        'PX',
+        2 * QUEUE_METRICS_INTERVAL_MS,
+        'NX',
+      );
+      expect(inbox.getJobCounts).toHaveBeenCalledOnce();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('publishes zero bytes for an empty queue without reading job IDs', async () => {
+    standIn('federation-inbox');
+    await reportQueueMetrics();
+    expect(mocks.lrange).not.toHaveBeenCalled();
+    expect(mocks.zrange).not.toHaveBeenCalled();
+    expect(mocks.hstrlen).not.toHaveBeenCalled();
+    expect(metrics.getGauge('queue_pending_data_bytes', { queue: 'federation-inbox' })).toBe(0);
+  });
+
+  it('only requests enough pending IDs to fill the scan budget', async () => {
+    standIn('federation-inbox', QUEUE_METRICS_SCAN_LIMIT);
+    mocks.lrange
+      .mockResolvedValueOnce(['one'])
+      .mockResolvedValueOnce(Array.from({ length: QUEUE_METRICS_SCAN_LIMIT - 1 }, () => 'active'));
+    mocks.hstrlen.mockReturnValue(1);
+
+    await reportQueueMetrics();
+
+    expect(mocks.lrange).toHaveBeenNthCalledWith(
+      2,
+      'bull:federation-inbox:active',
+      0,
+      QUEUE_METRICS_SCAN_LIMIT - 2,
+    );
+    expect(mocks.zrange).not.toHaveBeenCalled();
+    expect(mocks.hstrlen).toHaveBeenCalledTimes(QUEUE_METRICS_SCAN_LIMIT);
+  });
+
   it('never rejects', async () => {
-    standIn('federation-inbox').getJobCountByTypes.mockRejectedValue(new Error('down'));
+    standIn('federation-inbox').getJobCounts.mockRejectedValue(new Error('down'));
 
     await expect(reportQueueMetrics()).resolves.toBeUndefined();
   });

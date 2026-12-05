@@ -80,12 +80,15 @@ jest.mock('@/components/Post/PostLaneChip', () => ({ __esModule: true, default: 
 jest.mock('@/components/Post/ContentWarning', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/Post/PostActions', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/Post/PostDetailStats', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/components/Post/PostLocation', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/components/Post/PostLocation.bloom', () => ({
+  __esModule: true,
+  PostLocation: () => null,
+}));
 jest.mock('@/components/Post/PostAttachmentsRow', () => ({
   __esModule: true,
   default: () => null,
 }));
-jest.mock('@/components/common/ActionMenu', () => ({ showActionMenu: jest.fn() }));
+jest.mock('@/components/common/ActionMenu.bloom', () => ({ showActionMenu: jest.fn() }));
 jest.mock('@/utils/sheet', () => ({ presentSheet: jest.fn() }));
 jest.mock('@/lib/queryClient', () => ({
   queryClient: { invalidateQueries: jest.fn(), setQueryData: jest.fn(), getQueryData: jest.fn() },

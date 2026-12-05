@@ -33,14 +33,12 @@ describe('anonFeedCache.buildKey', () => {
     expect(anonFeedCache.buildKey({ ...base, languages: [] })).toBe(anonFeedCache.buildKey(base));
   });
 
-  /**
-   * Order is not identity. `es,en` and `en,es` are the same reader as far as the
-   * discovery predicate is concerned (it is an array OVERLAP), so keying on the
-   * raw order would double the entries for no difference in output.
-   */
-  it('treats a re-ordered language set as ONE entry', () => {
-    expect(anonFeedCache.buildKey({ ...base, languages: ['es', 'en'] })).toBe(
+  it('separates readers who prefer different translations of the same post', () => {
+    expect(anonFeedCache.buildKey({ ...base, languages: ['es', 'en'] })).not.toBe(
       anonFeedCache.buildKey({ ...base, languages: ['en', 'es'] }),
+    );
+    expect(anonFeedCache.buildKey({ ...base, languages: ['es-MX'] })).not.toBe(
+      anonFeedCache.buildKey({ ...base, languages: ['es-ES'] }),
     );
   });
 

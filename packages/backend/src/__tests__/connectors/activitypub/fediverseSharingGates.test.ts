@@ -313,6 +313,32 @@ describe('fediverseSharing gates — user-scoped AP/discovery surfaces', () => {
       const res = await request(apApp).get('/ap/users/alice').set('Accept', AP_ACCEPT).expect(404);
       expect(res.body).toEqual(NOT_FOUND_BODY);
     });
+
+    it('serves bare HEAD directly on the old actor host and redirects an explicit HTML GET', async () => {
+      const page = await request(apApp)
+        .get('/ap/users/instance')
+        .set('Accept', 'text/html')
+        .expect(302);
+      expect(page.headers.location).toMatch(/^https:\/\/[^/]+\/$/);
+
+      mocks.isFediverseSharingEnabledFromUser.mockReturnValue(true);
+      const instance = await request(apApp).head('/ap/users/instance').expect(200);
+      const person = await request(apApp).head('/ap/users/alice').expect(200);
+      expect(instance.headers.location).toBeUndefined();
+      expect(person.headers.location).toBeUndefined();
+      const source = await request(apApp)
+        .get('/ap/users/instance')
+        .set('Host', DOMAIN)
+        .set('Accept', 'text/html')
+        .expect(200);
+      expect(source.body.id).toBe(`https://${DOMAIN}/ap/users/instance`);
+
+      const actor = await request(apApp)
+        .get('/ap/users/instance')
+        .set('Accept', AP_ACCEPT)
+        .expect(200);
+      expect(actor.body.type).toBe('Application');
+    });
   });
 
   describe('POST /ap/users/:username/inbox — user inbox', () => {

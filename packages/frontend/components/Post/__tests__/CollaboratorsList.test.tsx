@@ -1,7 +1,8 @@
 import TestRenderer, { act } from 'react-test-renderer';
 import type { PostUser } from '@mention/shared-types';
 
-import CollaboratorsList from '../CollaboratorsList';
+import { CollaboratorsList } from '../CollaboratorsList.bloom';
+import { toElement } from '@oxy.so/bloom-language';
 
 /**
  * The panel behind a multi-author post's avatar cluster.
@@ -42,7 +43,7 @@ const authors: PostUser[] = [
 
 function renderList(title?: string) {
   act(() => {
-    TestRenderer.create(<CollaboratorsList authors={authors} onClose={jest.fn()} title={title} />);
+    TestRenderer.create(toElement(CollaboratorsList({ authors, onClose: jest.fn(), title })));
   });
   return mockHeaderTitles[mockHeaderTitles.length - 1];
 }

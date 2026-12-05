@@ -35,7 +35,7 @@ vi.mock('../../../services/webshell/postPageEdgePurge', () => ({ purgePostPages:
 import { PostType } from '@mention/shared-types';
 import { clearAdminScriptCursor } from '../../../scripts/lib/adminScriptCursor';
 import { createBackfillThrottle } from '../../../scripts/lib/backfillThrottle';
-import { purgeOptionsFromEnv } from '../../../scripts/purgeGoneActorContent';
+import { purgeOptionsFromArgs } from '../../../scripts/purgeGoneActorContent';
 import { closePostgres, connectPostgres, getDb } from '../../../db/postgres';
 import { federatedActors } from '../../../db/schema/federation';
 import { postTransportCopies } from '../../../db/schema/postContent';
@@ -140,38 +140,32 @@ afterAll(async () => {
 });
 
 describe('the confirmation a live run needs', () => {
-  it('is a dry run unless DRY_RUN is exactly false', () => {
-    expect(purgeOptionsFromEnv({}).dryRun).toBe(true);
-    expect(purgeOptionsFromEnv({ DRY_RUN: 'no' }).dryRun).toBe(true);
-    expect(purgeOptionsFromEnv({ DRY_RUN: '' }).dryRun).toBe(true);
+  const options = (...argv: string[]) => purgeOptionsFromArgs(argv, {});
+  const confirmed = `--confirm=${GONE_ACTOR_PURGE_SCRIPT}`;
+
+  it('is a dry run unless --dry-run=false', () => {
+    expect(options().dryRun).toBe(true);
+    expect(() => options('--dry-run=no')).toThrow(/true or false/);
   });
 
-  it('refuses a PURGE_ACTOR_URI that is set but names no actor, dry or live', () => {
-    for (const PURGE_ACTOR_URI of ['', '   ', 'gone']) {
-      expect(() => purgeOptionsFromEnv({ PURGE_ACTOR_URI })).toThrow(/not an actor URL/);
-      expect(() =>
-        purgeOptionsFromEnv({
-          DRY_RUN: 'false',
-          CONFIRM_ADMIN_MUTATION: GONE_ACTOR_PURGE_SCRIPT,
-          PURGE_ACTOR_URI,
-        }),
-      ).toThrow(/not an actor URL/);
+  it('refuses an --actor-uri that is given but names no actor, dry or live', () => {
+    for (const bad of ['', '   ', 'gone']) {
+      expect(() => options(`--actor-uri=${bad}`)).toThrow(/not an actor URL/);
+      expect(() => options('--dry-run=false', confirmed, `--actor-uri=${bad}`)).toThrow(
+        /not an actor URL/,
+      );
     }
-    expect(purgeOptionsFromEnv({}).actorUris).toBeUndefined();
+    expect(options().actorUris).toBeUndefined();
   });
 
   it('refuses a live run that does not name the script', () => {
-    expect(() => purgeOptionsFromEnv({ DRY_RUN: 'false' })).toThrow(/refusing/);
-    expect(() =>
-      purgeOptionsFromEnv({ DRY_RUN: 'false', CONFIRM_ADMIN_MUTATION: 'repairPostCounters' }),
-    ).toThrow(/refusing/);
-    expect(
-      purgeOptionsFromEnv({
-        DRY_RUN: 'false',
-        CONFIRM_ADMIN_MUTATION: GONE_ACTOR_PURGE_SCRIPT,
-        PURGE_ACTOR_URI: GONE,
-      }),
-    ).toMatchObject({ dryRun: false, actorUris: [GONE], ignoreCursor: true });
+    expect(() => options('--dry-run=false')).toThrow(/refusing/);
+    expect(() => options('--dry-run=false', '--confirm=repairPostCounters')).toThrow(/refusing/);
+    expect(options('--dry-run=false', confirmed, `--actor-uri=${GONE}`)).toMatchObject({
+      dryRun: false,
+      actorUris: [GONE],
+      ignoreCursor: true,
+    });
   });
 });
 
@@ -559,7 +553,7 @@ describe('the throttle', () => {
     const throttle = createBackfillThrottle({
       script: GONE_ACTOR_PURGE_SCRIPT,
       pauseMs: 0,
-      env: { BACKFILL_WINDOW_UTC: 'always' },
+      argv: ['--throttle-window=always'],
       config: { slowCeilingMs: 5_000, maxConsecutiveSlow: 1 },
       now: () => clock,
       sleep: async (ms) => {

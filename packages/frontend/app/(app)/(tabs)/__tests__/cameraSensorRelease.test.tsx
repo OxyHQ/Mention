@@ -48,6 +48,7 @@ jest.mock('@oxy.so/bloom/screen', () => ({
   Screen: ({ children }: { children: React.ReactNode }) => children,
 }));
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   BloomColorScope: ({ children }: { children: React.ReactNode }) => children,
 }));
 
@@ -93,6 +94,8 @@ jest.mock('@/components/Camera/CaptureReview', () => {
 jest.mock('@/utils/pendingShareMedia', () => ({ setPendingShareMedia: jest.fn() }));
 
 import CameraPage from '../camera';
+
+jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => undefined }));
 
 const mounted: TestRenderer.ReactTestRenderer[] = [];
 

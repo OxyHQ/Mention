@@ -6,7 +6,7 @@
  */
 
 import { MtnConfig, PostVisibility } from '@mention/shared-types';
-import type { FeedInteractionEventName } from '@mention/shared-types';
+import type { FeedInteractionInput, RankedFeedInteractionInput } from '@mention/shared-types';
 import { logger } from '../../utils/logger';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
@@ -31,27 +31,25 @@ const IS_FEDERATED = sql<boolean>`(
 )`;
 import { recordDedupedView } from '../../services/engagement/feedViewCounter';
 import { recordDwell } from '../../services/engagement/dwellAggregate';
-import { recordPromotionImpressions } from '../../services/monetization/promotion/impressions';
 import {
   type InteractionEntry,
   userPreferenceService,
 } from '../../services/feed/UserPreferenceService';
 import {
+  recordVideoPlayback,
   recordImpression,
   recordInteractionSignal,
   recordReport,
   originForFederation,
 } from './feedMetrics';
 
-export interface FeedInteractionData {
+type InteractionAttribution = {
   userId: string;
-  feedDescriptor: string;
-  postUri: string;
-  /** Shared with the client emitter and the route validator — see `@mention/shared-types`. */
-  event: FeedInteractionEventName;
-  durationMs?: number;
   timestamp: Date;
-}
+};
+
+/** A ranking interaction with its server-assigned attribution. */
+export type FeedInteractionData = RankedFeedInteractionInput & InteractionAttribution;
 
 /**
  * Record a batch of feed interactions for analytics and ranking feedback.
@@ -72,14 +70,30 @@ export interface FeedInteractionData {
  * not "now", and a default would quietly re-date every row to insert time.
  */
 export async function trackFeedInteractions(
-  interactions: readonly FeedInteractionData[],
+  interactions: readonly (FeedInteractionInput & InteractionAttribution)[],
 ): Promise<Array<number | null>> {
   if (interactions.length === 0) return [];
+  const ranked: FeedInteractionData[] = [];
+  const impressionAt: number[] = [];
+  const impressions: FeedInteractionData[] = [];
+  interactions.forEach((interaction, index) => {
+    if (interaction.event === 'video_playback') {
+      recordVideoPlayback(interaction);
+      return;
+    }
+    ranked.push(interaction);
+    if (interaction.event === 'impression') {
+      impressions.push(interaction);
+      impressionAt.push(index);
+    }
+  });
+  const viewCounts: Array<number | null> = interactions.map(() => null);
+  if (ranked.length === 0) return viewCounts;
   try {
     await getDb()
       .insert(feedInteractions)
       .values(
-        interactions.map((interaction) => ({
+        ranked.map((interaction) => ({
           userId: interaction.userId,
           feedDescriptor: interaction.feedDescriptor,
           postUri: interaction.postUri,
@@ -95,7 +109,7 @@ export async function trackFeedInteractions(
 
   // A report is a strong negative feed signal — count it (split by origin) so
   // report-per-impression can be tracked online and per A/B cohort offline.
-  for (const interaction of interactions) {
+  for (const interaction of ranked) {
     if (interaction.event !== 'report') continue;
     recordReportSignal(interaction).catch((error) => {
       logger.warn('[FeedInteractionTracker] Failed to record report signal', error);
@@ -109,22 +123,8 @@ export async function trackFeedInteractions(
   // AWAITED, because one of those side effects produces a value the RESPONSE
   // carries: the post's new view total. The reporting client is the surface that
   // shows that number, and only the server knows whether the view counted.
-  const viewCounts: Array<number | null> = interactions.map(() => null);
-  const impressionAt = interactions.flatMap((interaction, index) =>
-    interaction.event === 'impression' ? [index] : [],
-  );
   if (impressionAt.length === 0) return viewCounts;
-  // A post with a running paid promotion also counts the sight in the promotion's ledger.
-  await recordPromotionImpressions(
-    impressionAt.map((index) => ({
-      viewerOxyUserId: interactions[index].userId,
-      postId: interactions[index].postUri,
-      at: interactions[index].timestamp,
-    })),
-  ).catch((error) => {
-    logger.warn('[FeedInteractionTracker] Failed to count promotion impressions', error);
-  });
-  const counted = await applyImpressionSignals(impressionAt.map((index) => interactions[index]));
+  const counted = await applyImpressionSignals(impressions);
   impressionAt.forEach((index, at) => {
     viewCounts[index] = counted[at] ?? null;
   });

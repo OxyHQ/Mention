@@ -106,7 +106,7 @@ https://mention.earth/compose?quotePostId=abc123&text=My%20take
 
 Composer renders a quote card for `abc123` (or appends the share URL if the
 post is missing/private). Implementation: `hooks/useQuoteManager.ts` +
-`components/Compose/QuoteCard.tsx`. Wire format is `quoted_post_id`,
+`components/Compose/QuoteCard.bloom`. Wire format is `quoted_post_id`,
 top-level snake_case (not nested under `content`).
 
 ### Event prefill

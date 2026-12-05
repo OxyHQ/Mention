@@ -53,6 +53,7 @@ import type { MediaItem } from '@mention/shared-types';
 import { closePostgres, connectPostgres } from '../../db/postgres';
 import { clearServiceScope, readPost, seedPost, serviceScope } from '../helpers/serviceFixtures';
 import { updatePost } from '../../controllers/posts/updatePost';
+import { mediaMetadataService } from '../../services/media/MediaMetadataService';
 
 const scope = serviceScope('update-post-keeps-media-metadata');
 const USER_ID = scope.user('author');
@@ -155,14 +156,34 @@ describe('an edit keeps what Oxy derived about the media the post keeps', () => 
   });
 
   it('stores a new file as sent and hands the post to the post-ingest enrichment', async () => {
-    await edit({
-      content: {
-        media: [
-          { id: PROBED_VIDEO.id, type: 'video' },
-          { id: 'keep-meta-video-2', type: 'video' },
+    const metadata = vi.spyOn(mediaMetadataService, 'resolveOxyAssets').mockResolvedValueOnce(
+      new Map([
+        [
+          'keep-meta-video-2',
+          {
+            id: 'keep-meta-video-2',
+            sha256: '',
+            status: 'active',
+            mime: 'video/mp4',
+            size: 2_000,
+            width: 1280,
+            height: 720,
+            durationSec: 30,
+          },
         ],
-      },
-    });
+      ]),
+    );
+    expect(
+      await edit({
+        content: {
+          media: [
+            { id: PROBED_VIDEO.id, type: 'video' },
+            { id: 'keep-meta-video-2', type: 'video' },
+          ],
+        },
+      }),
+    ).toBeUndefined();
+    metadata.mockRestore();
 
     const media = await storedMedia();
     expect(media[1]).toEqual({ id: 'keep-meta-video-2', type: 'video' });

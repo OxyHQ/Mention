@@ -1,7 +1,7 @@
 import { commerceService } from '@/services/commerceService';
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { View, Text, Platform } from 'react-native';
+import { View, Platform } from 'react-native';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Button } from '@oxy.so/bloom/button';
 import {
@@ -10,16 +10,15 @@ import {
   AccordionTrigger,
   AccordionContent,
 } from '@oxy.so/bloom/accordion';
-import { RiAlertLine } from '@oxy.so/bloom/icons/RiAlertLine';
 import { RiEqualizerLine } from '@oxy.so/bloom/icons/RiEqualizerLine';
 import { useRouter } from '@/lib/navigation/router';
 import { usePostReadAccess } from '@/hooks/usePostReadAccess';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import PostItem from '@/components/Feed/PostItem';
 import { useOpenPostEngagement } from '@/components/Post/postEngagementContext';
 import Feed from '@/components/Feed/Feed';
-import { PostReplyFooter } from './PostReplyFooter';
-import { CompactReplyComposer } from './CompactReplyComposer';
+import { PostReplyFooter } from './PostReplyFooter.bloom';
+import { CompactReplyComposer } from './LazyCompactReplyComposer';
 import { Screen, useScreenBack } from '@oxy.so/bloom/screen';
 import {
   useThreadPreferences,
@@ -35,23 +34,22 @@ import {
   usePostSelector,
 } from '@/stores/postsStore';
 import { presentSheet } from '@/utils/sheet';
-import ReplyPreferencesSheet from '@/components/ReplyPreferencesSheet';
+import { ReplyPreferencesSheet } from '@/components/ReplyPreferencesSheet.bloom';
 import type { FeedType, HydratedPost, Reply, FeedRepost as Boost } from '@mention/shared-types';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { insightsService } from '@/services/insightsService';
 import { feedService } from '@/services/feedService';
 import { socketService } from '@/services/socketService';
 import { SEO } from '@/components/SEO';
-import { WEB_BASE_URL } from '@/config';
-import { readServerSEO, serverDocumentPathIs } from '@/lib/seoHandoff';
+import { matchesServerSEOPath, readServerSEO } from '@/lib/seoHandoff';
 import { isPrivateMention, postAcceptsReplies } from '@/utils/postReplies';
 import { isPostWarned } from '@/utils/postWarning';
 import { Admonition } from '@oxy.so/bloom/admonition';
-import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice';
+import { RestrictedPostNotice } from '@/components/Post/RestrictedPostNotice.bloom';
 import { createLogger } from '@oxy.so/core/logger';
 import { getFollowingCachedPost } from '@/modules/mention-widgets';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
 
 type PostDetailEntity = HydratedPost | Reply | Boost;
 
@@ -117,7 +115,6 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
   const revalidatePostById = usePostsStore((state) => state.revalidatePostById);
   const { user } = useAuth();
   const viewerId = user?.id;
-  const theme = useTheme();
   const { t } = useTranslation();
   const { treeView, sortOrder } = useThreadPreferences();
 
@@ -210,7 +207,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
   const feedContentStyle = useMemo(() => ({ paddingBottom: FEED_BOTTOM_PADDING }), []);
 
   const openReplyPreferences = useCallback(() => {
-    void presentSheet(() => <ReplyPreferencesSheet />);
+    void presentSheet(() => toElement(ReplyPreferencesSheet()));
   }, []);
 
   const handleOpenReply = useCallback(() => {
@@ -411,7 +408,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         loadContinuations(response);
         loadAncestors(response?.parentPostId);
       } catch {
-        if (!cancelled) setError('Failed to load post');
+        if (!cancelled) setError(t('post.loadFailed', { defaultValue: 'Failed to load post' }));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -436,7 +433,6 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
       ? readServerSEO(document, window.location.pathname)
       : undefined,
   );
-  const postUrl = `${WEB_BASE_URL}/p/${encodeURIComponent(String(id))}`;
   const locallyRestricted = Boolean(
     post &&
       (('visibility' in post && post.visibility !== 'public') ||
@@ -447,12 +443,10 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
           post.metadata.status !== 'published') ||
         isPostWarned(post)),
   );
-  // The server's document describes this post when its canonical is this post,
-  // or — for a federated copy, whose canonical is its origin's page — when the
-  // document was served for this post's own path.
+  // The server's document describes this post when it was served for this
+  // post's path, or its canonical names it.
   const describesThisPost =
-    initialSEO !== undefined &&
-    (initialSEO.url === postUrl || serverDocumentPathIs(initialSEO, `/p/${String(id)}`));
+    initialSEO !== undefined && matchesServerSEOPath(initialSEO, `/p/${String(id)}`);
   const authoritativeSEO = describesThisPost && !locallyRestricted ? initialSEO : undefined;
   const postAuthor = post?.user?.name?.displayName || t('common.someone');
   const postTitle =
@@ -472,7 +466,7 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
     const hasContinuations = continuations.length > 0;
     return (
       <View>
-        <RestrictedPostNotice status={post.metadata?.status} />
+        {toElement(RestrictedPostNotice({ status: post.metadata?.status }))}
         {/* A private mention says who can see it before anything else in the
             thread; replies here stay inside the conversation (server-enforced). */}
         {isPrivateMention(post) ? (
@@ -586,21 +580,26 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
       }
     />
   );
-  const replyFooter = user ? (
-    <PostReplyFooter>
-      {post && access.allowed && postAcceptsReplies(post) ? (
-        <CompactReplyComposer
-          key={`${user.id}:${composeReplyTargetId}`}
-          postId={composeReplyTargetId}
-          placeholder={
-            isPrivateMention(post)
-              ? t('privateMentions.replyPlaceholder', { defaultValue: 'Reply privately' })
-              : t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
-          }
-        />
-      ) : undefined}
-    </PostReplyFooter>
-  ) : undefined;
+  const replyFooter = user
+    ? toElement(
+        PostReplyFooter({
+          children:
+            post && access.allowed && postAcceptsReplies(post)
+              ? Embed(
+                  <CompactReplyComposer
+                    key={`${user.id}:${composeReplyTargetId}`}
+                    postId={composeReplyTargetId}
+                    placeholder={
+                      isPrivateMention(post)
+                        ? t('privateMentions.replyPlaceholder', { defaultValue: 'Reply privately' })
+                        : t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
+                    }
+                  />,
+                )
+              : undefined,
+        }),
+      )
+    : undefined;
   if (access.failed) {
     return (
       <Screen
@@ -610,13 +609,15 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         bottomBarPlacement="overlay"
         bottomBarKeyboardBehavior="follow"
       >
-        <EmptyState
-          error={{
-            title: t('safety.contentUnavailable'),
-            message: t('safety.retryDescription'),
-            onRetry: access.retry,
-          }}
-        />
+        {toElement(
+          EmptyState({
+            error: {
+              title: t('safety.contentUnavailable'),
+              message: t('safety.retryDescription'),
+              onRetry: access.retry,
+            },
+          }),
+        )}
       </Screen>
     );
   }
@@ -646,16 +647,16 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
           description={t('seo.post.notFoundDescription')}
           robots="noindex,nofollow"
         />
-        <View className="flex-1 items-center justify-center px-8">
-          <RiAlertLine size="3xl" fill={theme.colors.error} />
-          <Text className="text-xl font-semibold mt-4 mb-2 text-foreground">Post Not Found</Text>
-          <Text className="text-base text-center leading-[22px] mb-6 text-muted-foreground">
-            {error || "The post you're looking for doesn't exist or has been deleted."}
-          </Text>
-          <Button size="lg" onPress={handleBack}>
-            Go Back
-          </Button>
-        </View>
+        {toElement(
+          EmptyState({
+            title: t('post.notFound', { defaultValue: 'Post not found' }),
+            subtitle: error || t('seo.post.notFoundDescription'),
+            illustration: 'notFound',
+            action: { label: t('common.goBack', { defaultValue: 'Go Back' }), onPress: handleBack },
+            containerStyle: { flex: 1, paddingVertical: 32 },
+            testID: 'post-not-found',
+          }),
+        )}
       </Screen>
     );
   }
@@ -676,9 +677,6 @@ export default function PostDetailScreen({ postId: id, onBack }: PostDetailScree
         type="article"
         ready={Boolean(post)}
         robots={authoritativeSEO?.robots || 'noindex,nofollow'}
-        canonical={
-          authoritativeSEO && authoritativeSEO.url !== postUrl ? authoritativeSEO.url : undefined
-        }
         jsonLd={authoritativeSEO?.jsonLd}
         author={postAuthor}
         publishedTime={post && 'metadata' in post ? post.metadata?.createdAt : undefined}

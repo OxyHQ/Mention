@@ -18,7 +18,7 @@
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -165,6 +165,27 @@ function baseReport(root, sources = FIXTURE_SOURCES) {
   return report;
 }
 
+/**
+ * A baseline object (`{ schemaVersion, total, pins, sizes }`) on disk.
+ * `directory` is today's layout, `coverage-baseline/total.json` plus one
+ * `coverage-baseline/files/<path>.json` per source file; `file` is the single
+ * `coverage-baseline.json` a base revision before the split held.
+ */
+function writeBaseline(root, baseline, layout) {
+  if (layout === 'file') {
+    write(root, 'coverage-baseline.json', baseline);
+    return;
+  }
+  const { pins = {}, sizes = {}, ...totalFile } = baseline;
+  write(root, 'coverage-baseline/total.json', totalFile);
+  const entries = {};
+  for (const [path, size] of Object.entries(sizes ?? {})) entries[path] = { size };
+  for (const [path, pin] of Object.entries(pins)) entries[path] = { ...entries[path], pin };
+  for (const [path, entry] of Object.entries(entries)) {
+    write(root, `coverage-baseline/files/${path}.json`, entry);
+  }
+}
+
 function write(root, relativePath, contents) {
   const full = join(root, relativePath);
   mkdirSync(dirname(full), { recursive: true });
@@ -187,6 +208,10 @@ function runFixture(mutate) {
       baseline: baseBaselineFile(),
       report: baseReport(root),
       baseCommitBaseline: baseBaselineFile(),
+      // `file`: the base revision predates the per-file directory.
+      baseCommitLayout: 'directory',
+      // Something a case leaves in the working tree besides the baseline.
+      workingLegacyBaseline: null,
       baseCommitPolicy: basePolicy(),
       // Two test files, one of which the snapshot scan must be able to read.
       testFiles: {
@@ -202,7 +227,10 @@ function runFixture(mutate) {
         },
       },
       base: 'HEAD',
+      args: [],
       env: {},
+      // Runs after the checker, with the fixture still on disk.
+      inspect: null,
     };
     mutate(state, root);
     // jest's total is the sum of its files, so a case mutates files and the
@@ -222,16 +250,22 @@ function runFixture(mutate) {
     git('config', 'user.name', 'fixture');
     write(root, 'coverage-policy.json', state.baseCommitPolicy);
     if (state.baseCommitBaseline !== null) {
-      write(root, 'coverage-baseline.json', state.baseCommitBaseline);
+      writeBaseline(root, state.baseCommitBaseline, state.baseCommitLayout);
     }
     git('add', '-A');
     git('commit', '-qm', 'fixture base');
     write(root, 'coverage-policy.json', state.policy);
-    write(root, 'coverage-baseline.json', state.baseline);
+    // The working tree holds only the directory, as a checkout of main does.
+    rmSync(join(root, 'coverage-baseline'), { recursive: true, force: true });
+    rmSync(join(root, 'coverage-baseline.json'), { force: true });
+    if (state.baseline !== null) writeBaseline(root, state.baseline, 'directory');
+    if (state.workingLegacyBaseline !== null) {
+      writeBaseline(root, state.workingLegacyBaseline, 'file');
+    }
 
     // spawnSync rather than execFileSync: a passing run's stderr (where the
     // advisory warnings go) has to reach the assertions too.
-    const result = spawnSync(process.execPath, [checker, '--base', state.base], {
+    const result = spawnSync(process.execPath, [checker, '--base', state.base, ...state.args], {
       cwd: root,
       env: {
         ...process.env,
@@ -242,7 +276,9 @@ function runFixture(mutate) {
       encoding: 'utf8',
     });
     if (result.error) throw result.error;
-    return { exitCode: result.status, output: `${result.stdout}${result.stderr}` };
+    const output = `${result.stdout}${result.stderr}`;
+    const inspected = state.inspect ? state.inspect(root, git) : null;
+    return { exitCode: result.status, output: inspected ? `${output}\n${inspected}` : output };
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -409,6 +445,24 @@ const cases = [
     expectOutput: 'classified nowhere',
   },
   {
+    // A component moved to Bloom's own language is still a domain file: the
+    // checker collects `.bloom` sources as Jest's collectCoverageFrom does.
+    name: 'a new unclassified .bloom domain file fails',
+    mutate: (state, root) => {
+      state.policy.domains[0].include.push('stores/**/*.bloom');
+      state.baseCommitPolicy.domains[0].include.push('stores/**/*.bloom');
+      write(root, 'stores/BrandNew.bloom', 'public let y = 2\n');
+      state.report[join(root, 'stores/BrandNew.bloom')] = entryFrom({
+        statements: 0,
+        branches: 0,
+        functions: 0,
+        lines: 0,
+      });
+    },
+    expectFailure: true,
+    expectOutput: 'stores/BrandNew.bloom',
+  },
+  {
     name: 'a schema-1 working baseline is refused, not misread as counts',
     mutate: (state) => {
       state.baseline = percentageBaselineFile();
@@ -436,6 +490,7 @@ const cases = [
     name: 'migrating from a schema-1 base passes when the counts match its percentages',
     mutate: (state) => {
       state.baseCommitBaseline = percentageBaselineFile();
+      state.baseCommitLayout = 'file';
     },
     expectFailure: false,
   },
@@ -443,6 +498,7 @@ const cases = [
     name: 'migrating from a schema-1 base cannot record less than its percentages required',
     mutate: (state) => {
       state.baseCommitBaseline = percentageBaselineFile();
+      state.baseCommitLayout = 'file';
       state.baseline.pins['utils/plainUtil.ts'].statements = [89, 100];
     },
     expectFailure: true,
@@ -613,6 +669,94 @@ const cases = [
       state.baseCommitBaseline = null;
     },
     expectFailure: false,
+  },
+  {
+    name: 'a base revision with the single-file baseline (before the split) is read',
+    mutate: (state) => {
+      state.baseCommitLayout = 'file';
+    },
+    expectFailure: false,
+  },
+  {
+    name: 'relaxing a pin against a single-file base revision fails',
+    mutate: (state) => {
+      state.baseCommitLayout = 'file';
+      state.baseline.pins['utils/plainUtil.ts'].statements = [50, 100];
+    },
+    expectFailure: true,
+    expectOutput: 'statements pin recorded at 50/100 covered, which 90/100 does not allow',
+  },
+  {
+    // A rebase that kept the old file would leave numbers nothing reads.
+    name: 'the old single-file baseline left in the tree is refused',
+    mutate: (state) => {
+      state.workingLegacyBaseline = baseBaselineFile();
+    },
+    expectFailure: true,
+    expectOutput: 'git rm packages/frontend/coverage-baseline.json',
+  },
+  {
+    name: 'a tree with no baseline directory fails',
+    mutate: (state) => {
+      state.baseline = null;
+    },
+    expectFailure: true,
+    expectOutput: 'There is no coverage-baseline/ directory',
+  },
+  {
+    name: "deleting one source file's baseline entry drops its pin, which fails",
+    mutate: (state) => {
+      delete state.baseline.pins['utils/plainUtil.ts'];
+      delete state.baseline.sizes['utils/plainUtil.ts'];
+    },
+    expectFailure: true,
+    expectOutput: 'utils/plainUtil.ts',
+  },
+  {
+    // The point of the layout: a change that pins a new file adds that file's
+    // entry and touches no other, so two such changes never conflict. The first
+    // record writes the baseline as record writes it; it is committed, a domain
+    // file is added, and the second record may only add that file's entry.
+    name: 'record writes a new pin as its own file and leaves every other byte alone',
+    mutate: (state) => {
+      state.args = ['--record'];
+      state.inspect = (fixtureRoot) => {
+        const run = (...args) =>
+          execFileSync(args[0], args.slice(1), {
+            cwd: fixtureRoot,
+            encoding: 'utf8',
+            // The fixture, never this package.
+            env: { ...process.env, COVERAGE_POLICY_ROOT: fixtureRoot },
+          });
+        run('git', 'add', '-A');
+        run('git', 'commit', '-qm', 'recorded');
+        write(fixtureRoot, 'stores/brandNew.ts', 'export const y = 2;\n');
+        const summary = join(fixtureRoot, 'coverage/coverage-summary.json');
+        const report = JSON.parse(readFileSync(summary, 'utf8'));
+        report[join(fixtureRoot, 'stores/brandNew.ts')] = entryFrom({
+          statements: 50,
+          branches: 50,
+          functions: 50,
+          lines: 50,
+        });
+        delete report.total;
+        report.total = totalOf(report);
+        write(fixtureRoot, 'coverage/coverage-summary.json', report);
+        run(process.execPath, checker, '--record');
+        const status = run(
+          'git',
+          'status',
+          '--porcelain',
+          '--untracked-files=all',
+          '--',
+          'coverage-baseline',
+        ).trim();
+        const expected = '?? coverage-baseline/files/stores/brandNew.ts.json';
+        return status === expected ? 'RECORD-OK' : `RECORD-WROTE:\n${status}`;
+      };
+    },
+    expectFailure: false,
+    expectOutput: 'RECORD-OK',
   },
   {
     name: 'a glob the matcher does not understand throws instead of matching nothing',

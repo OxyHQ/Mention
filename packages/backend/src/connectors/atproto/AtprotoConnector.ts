@@ -16,6 +16,8 @@ import { ATPROTO_ENABLED, isAtUri, isAtprotoHandle, isDid } from './constants';
 import { fetchAndUpsertAtprotoProfile } from './profile.mapper';
 import { startJetstreamIngestion, stopJetstreamIngestion } from './jetstream';
 import { importAuthorFeed } from './post.mapper';
+import { repairBlueskyVideoOnView, runBlueskyVideoRepairOnce } from './blueskyVideoRepair';
+import type { PostRecord } from '../../db/posts/postRecord';
 import {
   advanceAtprotoHistoryBackfills,
   importAccountPosts,
@@ -63,6 +65,14 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
    */
   fetchPosts(externalId: string, opts: FetchPostsOptions = {}): Promise<FetchPostsResult> {
     return importAccountPosts(externalId, opts);
+  }
+
+  repairCachedVideo(): Promise<void> {
+    return runBlueskyVideoRepairOnce();
+  }
+
+  repairVideoOnView(post: PostRecord): void {
+    repairBlueskyVideoOnView(post);
   }
 
   /** The periodic job body: the newest page of each followed account that is due. */
@@ -126,6 +136,7 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
     const canonicalDid = actor?.externalId ?? targetDid;
 
     await upsertOutboundAcceptedSubscription(localOxyUserId, canonicalDid, 'atproto');
+    if (actor) await this.deleteUnresolvedFollows(localOxyUserId, targetDid, actor);
 
     // Backfill the followed actor's recent posts in the background.
     if (actor?.oxyUserId) {
@@ -147,6 +158,22 @@ class AtprotoConnector implements NetworkConnector<PostContent> {
     const canonicalDid = actor?.externalId ?? targetDid;
 
     await deleteFollow(localOxyUserId, canonicalDid, 'outbound');
+    if (actor) await this.deleteUnresolvedFollows(localOxyUserId, targetDid, actor);
+  }
+
+  /**
+   * Remove the rows of this account stored under anything but its DID: a follow
+   * made while the account could not be resolved is recorded under what the
+   * caller typed, which no later write or delete by DID reaches.
+   */
+  private async deleteUnresolvedFollows(
+    localOxyUserId: string,
+    input: string,
+    actor: NormalizedExternalActor,
+  ): Promise<void> {
+    for (const key of new Set([input, input.trim(), actor.handle])) {
+      if (key !== actor.externalId) await deleteFollow(localOxyUserId, key, 'outbound');
+    }
   }
 
   /** Strip an `at://<authority>/...` to its authority (a handle or DID) for Oxy to resolve. */

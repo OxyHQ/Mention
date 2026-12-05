@@ -200,6 +200,52 @@ describe('search AbortSignal propagation', () => {
     expect(publicUrls).not.toContain('/starter-packs');
   });
 
+  it('fetches five previews per source while the People tab keeps full pages', async () => {
+    await searchService.searchAll('mention', true);
+
+    expect(mockAuthGet).toHaveBeenCalledWith(
+      '/search',
+      expect.objectContaining({ params: { query: 'mention', type: 'posts', limit: 5 } }),
+    );
+    expect(mockGetSavedPosts).toHaveBeenCalledWith(expect.objectContaining({ limit: 5 }));
+    expect(mockOxyHttpGet).toHaveBeenCalledWith(
+      '/profiles/search',
+      expect.objectContaining({ params: { query: 'mention', limit: 5 } }),
+    );
+
+    await searchService.searchUsersPage('mention');
+    expect(mockOxyHttpGet).toHaveBeenLastCalledWith(
+      '/profiles/search',
+      expect.objectContaining({ params: { query: 'mention', limit: 20, offset: 0 } }),
+    );
+  });
+
+  it('uses one batched starter pack read only when the overview omits member data', async () => {
+    const pack = { id: 'pack-one', name: 'Pack', memberCount: 3 };
+    const memberProfiles = [{ id: 'member-one', username: 'member' }];
+    const body = overviewBody() as { lanes: Record<string, { status: string; items: unknown[] }> };
+    body.lanes.starterPacks = { status: 'ok', items: [pack] };
+    mockPublicGet.mockResolvedValueOnce({ data: body }).mockResolvedValueOnce({
+      data: { items: [{ ...pack, memberProfiles }] },
+    });
+    const signal = new AbortController().signal;
+
+    const legacy = await searchService.searchAllSource('overview', 'mention', signal);
+    expect(legacy.starterPacks).toEqual([expect.objectContaining({ memberProfiles })]);
+    expect(mockPublicGet).toHaveBeenCalledTimes(2);
+    expect(mockPublicGet).toHaveBeenLastCalledWith('/starter-packs', {
+      params: { search: 'mention', limit: 5, page: 1 },
+      signal,
+    });
+
+    mockPublicGet.mockClear();
+    body.lanes.starterPacks.items = [{ ...pack, memberProfiles }];
+    mockPublicGet.mockResolvedValueOnce({ data: body });
+    const current = await searchService.searchAllSource('overview', 'mention', signal);
+    expect(current.starterPacks).toEqual([expect.objectContaining({ memberProfiles })]);
+    expect(mockPublicGet).toHaveBeenCalledTimes(1);
+  });
+
   it('reports a failed lane as empty rather than inventing results', async () => {
     const body = overviewBody() as { lanes: Record<string, { status: string; items: unknown[] }> };
     body.lanes.feeds = { status: 'error', items: [], hasMore: false, tookMs: 5 } as never;

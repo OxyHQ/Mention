@@ -1,3 +1,5 @@
+import { MtnConfig } from '../config';
+import { pauseBoostForReportedPost } from '../services/monetization/promotion/boostPot';
 import { resolvePageLimit } from '@oxy.so/utils/paging';
 import { Router, type Response } from 'express';
 import { z } from 'zod';
@@ -14,7 +16,6 @@ import { DuplicateReportError, createReport } from '../services/moderation/Repor
 import { viewerOperatesAccount } from '../services/accounts/operatedAccountAccess';
 import { callerAccountAccess } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
-import { pauseBoostForReportedPost } from '../services/monetization/promotion/boostPot';
 
 const router = Router();
 
@@ -200,13 +201,11 @@ router.post('/', async (req: AuthRequest, res: Response) => {
       details,
     });
 
-    // A report against a promoted post pauses its promotion while it is looked at.
-    if (reportedType === 'post') {
+    if (MtnConfig.promotion.enabled && reportedType === 'post') {
       await pauseBoostForReportedPost(reportedId).catch((error) => {
-        logger.warn("Failed to pause a reported post's promotion", { error });
+        logger.warn('Failed to pause reported Boost', { error });
       });
     }
-
     logger.info('Report created', {
       type: reportedType,
       categoryCount: categories.length,

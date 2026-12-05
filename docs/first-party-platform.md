@@ -45,6 +45,12 @@ a bot owner, service owner, arbitrary header or service JWT for it.
   requesterId }`. Mention admits it only with that answer and `userId` equal to
   the request's account, then acts for that account in the same way. Imports
   stay Move-only; publishing keeps its durable `mcp:` receipt.
+- One call carries a person's own bearer to another product: CrowdSource's
+  identity binding (`client.reputation.bindIdentity`), which is only their proof
+  that they use Mention. It goes to that one route with no service credential,
+  is not stored, and gives Mention no authority
+  ([reputation](./moderation-crowdsource.md#reputation)). MCP connections,
+  capability tickets and service calls never send one.
 - Recommendations (`recommendProfiles`) use
   `agency.createFirstPartyExecutionAuthorization` on the declared `oxy:tools`.
 - External MCP media uses `withMcpMediaRequester` with the original connection
@@ -64,6 +70,12 @@ private-graph contract or caller was found in the audited docs/tests. A future
 external service delegation must gain an explicit bounded central proof, not
 reuse the own path or infer an account from a header.
 
+Paid Boost uses Mention's registered workload acting for the payer. Oxy's
+`oxy:mention-boost` receiver handles Business grant consumption and resolution.
+Mention uses `peableForOxyService` for direct Oxy own-sale payments and card refunds.
+Peable write authority and the first-party merchant binding are rollout prerequisites.
+[Boost deployment and billing](./boost.md).
+
 ## Migration ledger
 
 | Edge                                        | Source in this branch                                                                                                                                                                                  | Remaining release work                                                                                                  |
@@ -76,6 +88,7 @@ reuse the own path or infer an account from a header.
 | Mention memberships → Oxy Files             | Member's own request, `assets.actingFor` on Mention's declared `oxy:files`; Mention-owned private copy, authoritative linked-download visibility                                                       | Core 7.5.1 published; deploy Mention and verify a private upload/read/revocation canary                                 |
 | Mention membership receipts → Peable        | Official SDK workload transport acting for the payer (declared Peable read); native invoice, subscription and PaymentIntent reads with exact offer binding; no status observations accepted as payment | SDK 2.0.0; catalogue empty, so no provider call or paid activation until the Mention merchant/offer binding is approved |
 | Mention media cache → Oxy                   | SDK `assets.mediaCache` / `assets.federatedMedia` as the workload identity; Blob body streamed from disk                                                                                               | Core 7.19 methods; verify live cancellation/outbox retry after deployment                                               |
+| Mention backend → CrowdSource reputation    | The person's identity binding through core 5.2; reputation reads stay on Oxy                                                                                                                           | Reputation is off at CrowdSource (`503`); verify a recorded binding once it is enabled                                  |
 | Mention backend → Kaana                     | Published SDK 3.3 own factory and immutable attribution                                                                                                                                                | Producer receiver live; verify one-dispatch ledger and app-paid accounting                                              |
 | Mention frontend → Syra                     | Linked-session factory, lazy client-only entry                                                                                                                                                         | Published SDK 0.23 pinned and artifact verified; account-switch runtime canary remains                                  |
 | Mention frontend → Alia                     | Existing product SDK client; no backend Alia proxy found                                                                                                                                               | Coordinate SDK update with Alia owner; do not infer adoption from the foundation version                                |
@@ -87,7 +100,7 @@ use v2 and live consumers are verified. Existing queue/import records must not
 be reclassified as authorized from app branding or an owner ID.
 
 The manual Telegram export script uploads to the channel's files on Mention's
-declared `oxy:files`, for the person `IMPORT_OPERATOR_OXY_USER_ID` names; Oxy
+declared `oxy:files`, for the person `--operator-oxy-user-id` names; Oxy
 checks they run the channel at that moment. Dry runs upload nothing.
 
 ## Validation and release boundary
@@ -247,3 +260,18 @@ checks covering Syra HTTP clients, live-room ownership and real Socket.IO sessio
 switches, five backend podcast checks, frozen install, registry-only lock guard
 and Oxy Doctor. CI and frontend deployment remain separate acceptance steps;
 this consumer pin does not activate workload-v1 retirement.
+
+## Follow feed that names no account (Oxy ADR 0069)
+
+One read is an exception to "a service token naming no account reaches nobody's
+data": the three follow routes under `/federation` (`follow-changes`,
+`follow-states`, `follow-edges`), which Mention's backend task reads to keep the
+follow each remote network holds in step with Oxy's follow graph
+(`services/federation/followSync/`,
+[federation behaviours](./federation-behaviors.md#follows-made-in-oxy-reach-the-other-networks-federation_follow_sync)).
+Oxy admits only that workload identity, so the leader job, its retry worker and
+the `Report follow divergence` one-shot all run with the backend task role; the
+MCP service, an API key and a session are refused. There is no scope, consent,
+`actingFor` declaration or requester, and nothing of a person's request is
+forwarded. Source in this repository is not evidence of a deployment: the switch
+`FEDERATION_FOLLOW_SYNC` is `off` by default.

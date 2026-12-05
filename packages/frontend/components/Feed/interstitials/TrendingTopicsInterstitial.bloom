@@ -1,0 +1,168 @@
+// Portions adapted from bluesky-social/social-app, MIT © 2023–2026 Bluesky
+// Social PBC — the card's shape (a short numbered list of trends with a way
+// through to the full screen) follows their `FeedTrendingTopics.tsx`
+// (commit c71a4f836). Everything else is Mention's: the band frame is
+// `InterstitialShell`, the rows are the app-wide `TrendItemRow`, and the data
+// comes from the global trends store rather than a query of its own.
+
+import {
+  INTERSTITIAL_CARD_WIDTH,
+  resolveInterstitialLimits,
+  selectInterstitialWindow,
+  shouldRenderInterstitial,
+} from "./interstitialLayout"
+import { useInterstitialReporter, type ReportInterstitialEvent } from "./interstitialTelemetry"
+import { TrendItemRow } from "@/components/trending/TrendItemRow"
+import { useTrendItemMenu } from "@/hooks/useTrendItemMenu"
+import { useTrendNavigation } from "@/hooks/useTrendNavigation"
+import { type Trend } from "@/interfaces/Trend"
+import { useTrendsStore } from "@/stores/trendsStore"
+import { reportTrendEvent } from "@/utils/feedTelemetry"
+import * as Skeleton from "@oxy.so/bloom/skeleton"
+
+/// Where the band's "See more" leads — the full trending screen.
+private let TRENDING_ROUTE = "/explore/trending"
+
+/// What is trending, inline in the feed.
+///
+/// The one band that needs NO fetch of its own: `useTrendsStore` is already
+/// global, socket-driven and polled, so the trends are usually in memory before
+/// this card mounts. It still takes a polling lease on mount (the leases are
+/// ref-counted by id, so mounting and unmounting inside a virtualized list is
+/// safe) — otherwise a session that never opens a surface with the right rail
+/// would have an empty store and the card would silently never render.
+///
+/// It is planned for COLD and WARM follow graphs only (see
+/// `MtnConfig.feed.interstitials.rotation`): a reader who follows almost nobody
+/// has nothing in Following, and trends are the one discovery surface that works
+/// with no graph at all.
+///
+/// KNOWN LIMITATION, deliberate: `planInterstitials` is gated on `currentUserId`
+/// so nothing personalized can reach the shared `anonFeedCache`. Trends would be
+/// perfectly valid for an anonymous reader, but that gate protects a shared cache
+/// and is not worth relaxing for one card.
+public struct TrendingTopicsInterstitial: View {
+  let ordinal: Float
+  let slotKey: String
+  var feedDescriptor: String? = none
+  let { navigateToTrend } = useTrendNavigation()
+  let getTrendMenuActions = useTrendItemMenu()
+
+  let allTrends = useTrendsStore { state in state.trends }
+  let hiddenTrendIds = useTrendsStore { state in state.hiddenTrendIds }
+  let isStoreLoading = useTrendsStore { state in state.isLoading }
+  let hasFetched = useTrendsStore { state in state.hasFetched }
+  let startPolling = useTrendsStore { state in state.startPolling }
+  let stopPolling = useTrendsStore { state in state.stopPolling }
+
+  let report = useInterstitialReporter(
+    feedDescriptor: feedDescriptor,
+    slotKey: slotKey,
+    kind: "trendingTopics",
+  )
+  let limits = resolveInterstitialLimits("trendingTopics")
+
+  // Trends the reader hid are fed to the window as "dismissed", so the band
+  // backfills from deeper in the pool instead of shrinking — the same treatment
+  // every other band gives a dismissal, using the store's own hidden set.
+  let hidden = Set(hiddenTrendIds)
+  let trends = selectInterstitialWindow(allTrends, ordinal, limits, trendKey, hidden)
+
+  // Read at report time, never during render, so the reporter below can stay
+  // identity-stable while still seeing what is on screen right now.
+  @State private var renderedRef: Ref<[Trend]> = Ref(trends)
+  // bloom: review: TS set the ref while drawing; here after the render that changed its value
+
+  // The band's reporter, with one addition: when the shell reports the card's
+  // `impression` — which it does from a real visibility measurement, not from
+  // mount — each trend in the card is ALSO reported as `seen` on the trend
+  // endpoint.
+  //
+  // That is what makes the trend metric readable: a click count with no
+  // denominator says nothing, and the click/seen ratio is the measurement. It
+  // rides the card's own impression rather than a mount effect so a card the
+  // reader flings past is not counted as seen.
+  let reportCardEvent: ReportInterstitialEvent = { event, position in
+    report(event, position)
+    if event != "impression" { return }
+    for (index, trend) in renderedRef.value.enumerated() {
+      reportTrendEvent(
+        {
+          event: "seen",
+          type: trend.type,
+          surface: "interstitial",
+          rank: index + 1,
+          recId: (trend.recId != none && !trend.recId.isEmpty) ? trend.recId : none,
+        },
+      )
+    }
+  }
+
+  func renderItem(_ trend: Trend, _ position: Float) -> View {
+    VStack {
+      TrendItemRow(
+        trend: trend,
+        ordinal: position + 1,
+        onPress: {
+          // Both endpoints, on purpose: the card click compares this card
+          // against the other card kinds, the trend click compares this surface
+          // against the other places a trend is shown.
+          reportCardEvent("click", position)
+          navigateToTrend(trend, "interstitial", position + 1)
+        },
+        getMenuActions: getTrendMenuActions,
+        size: "large",
+      )
+    }
+    .background(.card)
+    .border(.border, .thin)
+    .clipped()
+    .corner(.md)
+    .flex("1")
+    .justify(.center)
+  }
+
+  func renderSkeleton() -> View {
+    VStack {
+      Skeleton
+      .Col() {
+        Skeleton.Text(style: { fontSize: 13, lineHeight: 15, width: 110 })
+        Skeleton.Text(style: { fontSize: 16, lineHeight: 18, width: 150 })
+      }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.md)
+  }
+
+  let isLoading = isStoreLoading && !hasFetched
+
+  var body: some View {
+    Group {
+      if shouldRenderInterstitial(trends.count, isLoading, limits) {
+        InterstitialShell(
+          title: String(localized: "feed.interstitial.trends.title"),
+          seeMoreHref: TRENDING_ROUTE,
+          items: trends,
+          keyExtractor: trendKey,
+          cardWidth: INTERSTITIAL_CARD_WIDTH.trend,
+          renderItem: renderItem,
+          isLoading: isLoading,
+          renderSkeleton: renderSkeleton,
+          report: reportCardEvent,
+        )
+      }
+    }
+    .task(id: (startPolling, stopPolling)) {
+      let subscriptionId = startPolling()
+      defer { stopPolling(subscriptionId) }
+      await Task.cancellation
+    }
+    .task(id: trends) { renderedRef.value = trends }
+  }
+}
+
+/// Stable identity of a trend within the band.
+private func trendKey(_ trend: Trend) -> String { trend.id }

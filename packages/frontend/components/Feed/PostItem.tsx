@@ -5,7 +5,6 @@ import React, { useCallback, useMemo, useState, lazy, Suspense, Fragment } from 
 import { StyleSheet, View, Pressable, Text, type GestureResponderEvent } from 'react-native';
 import { Link, useRouter, type Href } from '@/lib/navigation/router';
 import type {
-  HydratedPost,
   PostUser,
   PostAttachmentDescriptor,
   PostAttachmentBundle,
@@ -24,21 +23,24 @@ import { HEADER_CONTENT_GAP, POST_CONTEXT_ROW_HEIGHT } from '../Post/postContext
 import { ProfileHoverCard } from '../ProfileHoverCard';
 import PostContentText from '../Post/PostContentText';
 import PostLaneChip from '../Post/PostLaneChip';
-import PostCrosspostRow from '../Post/PostCrosspostRow';
+import { PostCrosspostRow } from '../Post/PostCrosspostRow.bloom';
 import PostCommunityRow from '../Post/PostCommunityRow';
 import ContentWarning from '../Post/ContentWarning';
 import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard';
 import PostCorrectionNotice from '../Post/PostCorrectionNotice';
 import PostActions from '../Post/PostActions';
+import { BoostAction } from '../Post/Boost/BoostAction';
+import type { PromotionPost } from '@/types/boost';
 import PostDetailStats from '../Post/PostDetailStats';
-import PostLocation from '../Post/PostLocation';
+import { PostLocation } from '../Post/PostLocation.bloom';
 import PostAttachmentsRow from '../Post/PostAttachmentsRow';
 import type { NestedPostRenderer } from '../Post/Attachments/PostAttachmentNested';
 import { RiCornerDownRightLine } from '@oxy.so/bloom/icons/RiCornerDownRightLine';
 import { Text as BloomText } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import { usePostInteractions } from './postInteractions';
+import { noteProfileVisitOrigin } from '@/lib/trafficReporter';
 import { showRepostMenu } from './showRepostMenu';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
@@ -57,7 +59,7 @@ import { POST_ITEM_SPACING, POST_AVATAR_SIZE, REPLY_BRANCH_INDENT } from '@/styl
 import { SubtleHover } from '@oxy.so/bloom/subtle-hover';
 import { enterThreadHover, leaveThreadHover } from '@/stores/threadHoverStore';
 import { patchPostReader, usePostReader } from '@/stores/readerStateStore';
-import { ThreadHoverOverlay } from './ThreadHoverOverlay';
+import { ThreadHoverOverlay } from './ThreadHoverOverlay.bloom';
 import { mergeKnownIdentity, useKnownIdentitySet } from '@/stores/identityUpdates';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
@@ -71,6 +73,7 @@ import {
 } from '@/utils/postReplies';
 import { resolveReplyContextRow } from '@/utils/replyContextRow';
 import { openExternalLink } from '@/utils/openExternalLink';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 // Lazy load modals/sheets only when the user opens them.
 // The menu's rows pull in the whole action service graph (mute, report, lanes,
@@ -79,8 +82,42 @@ const PostMenuContent = lazy(() =>
   import('./PostMenuContent').then((m) => ({ default: m.PostMenuContent })),
 );
 const PostArticleModal = lazy(() => import('@/components/Post/PostArticleModal'));
-const EngagementList = lazy(() => import('@/components/Post/EngagementList'));
-const CollaboratorsList = lazy(() => import('@/components/Post/CollaboratorsList'));
+const EngagementList = lazy(() =>
+  import('@/components/Post/EngagementList.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.EngagementList> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.EngagementList>[number]>,
+    ) =>
+      toElement(
+        (m.EngagementList as (...args: unknown[]) => ReturnType<typeof m.EngagementList>)(props),
+      ),
+  })),
+);
+const CollaboratorsList = lazy(() =>
+  import('@/components/Post/CollaboratorsList.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.CollaboratorsList> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.CollaboratorsList>[number]>,
+    ) =>
+      toElement(
+        (m.CollaboratorsList as (...args: unknown[]) => ReturnType<typeof m.CollaboratorsList>)(
+          props,
+        ),
+      ),
+  })),
+);
+
+// The row's `.bloom` leaves, drawn as JSX: a plain `toElement(X({ … }))` call in the
+// row's render reads, to the React Compiler, as a function that may mutate what it is
+// handed, and the compiler would then skip PostItemContent. JSX props are frozen.
+const PostCrosspostRowView = (props: Parameters<typeof PostCrosspostRow>[0]) =>
+  toElement(PostCrosspostRow(props));
+const PostLocationView = (props: Parameters<typeof PostLocation>[0]) =>
+  toElement(PostLocation(props));
+const ThreadHoverOverlayView = (props: Parameters<typeof ThreadHoverOverlay>[0]) =>
+  toElement(ThreadHoverOverlay(props));
 
 /** Stable identity for the "no link previews" case (see `documents` below). */
 const EMPTY_LINK_PREVIEWS: ClarityDocument[] = [];
@@ -92,7 +129,7 @@ const EMPTY_CONTENT: PostContent = {};
 const NESTED_CARD_PADDING = 12;
 
 interface PostItemProps {
-  post: HydratedPost;
+  post: PromotionPost;
   isNested?: boolean;
   showPinned?: boolean;
   style?: object;
@@ -464,7 +501,9 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const authorId = author?.id;
   const prefetchAuthorProfile = useCallback(() => {
     interactions.prefetchProfile(authorId);
-  }, [interactions, authorId]);
+    // Lets the profile's anonymous visit count credit this post (#2371).
+    noteProfileVisitOrigin(authorId, viewPostId);
+  }, [interactions, authorId, viewPostId]);
   const goToAuthorProfile = useCallback(() => {
     if (authorHref) {
       prefetchAuthorProfile();
@@ -758,7 +797,9 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const contentLeftOffset = isNested || isDetailMain ? HPAD : AVATAR_OFFSET;
 
   // Focused content and actions share the full-width inset.
-  const fullTimestamp = isDetailMain ? formatFullTimestamp(metadata.createdAt ?? '') : '';
+  // The scheduled preview shows the publish time above the card.
+  const postDate = metadata.status === 'scheduled' ? undefined : metadata.createdAt;
+  const fullTimestamp = isDetailMain ? formatFullTimestamp(postDate ?? '') : '';
 
   // Keep text posts on the normal section rhythm, but let no-text posts hug
   // their first external content block using the same small gap PostHeader uses
@@ -965,7 +1006,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
     );
   }
   if (viewPost.crosspost) {
-    contextRows.push(<PostCrosspostRow key="crosspost" crosspost={viewPost.crosspost} />);
+    contextRows.push(<PostCrosspostRowView key="crosspost" crosspost={viewPost.crosspost} />);
   }
   if (replyContextRow) {
     // Named when the parent author resolved; otherwise the row still states
@@ -1098,7 +1139,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
           : {})}
       >
         {isThreadUnit && sliceKey ? (
-          <ThreadHoverOverlay sliceKey={sliceKey} owner={hoverOwner} visible={isTappable} />
+          <ThreadHoverOverlayView sliceKey={sliceKey} owner={hoverOwner} visible={isTappable} />
         ) : isTappable ? (
           <SubtleHover />
         ) : null}
@@ -1157,7 +1198,8 @@ const PostItemContent: React.FC<PostItemProps> = ({
             user={{
               displayName: author.name?.displayName,
               handle: authorHandle || '',
-              trustLevel: author.trustLevel,
+              trustScore: author.trustScore,
+              accountId: author.id,
               isFederated: author.isFederated,
               kind: author.kind,
               character: author.character,
@@ -1172,7 +1214,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
             // pair or reorder; passing it would be a no-op wearing
             // the clothes of a rule.
             boostedBy={repostPlacement === 'headOnly' ? undefined : reposter}
-            date={metadata.createdAt}
+            date={postDate}
             isEdited={metadata.isEdited}
             isPrivateMention={isPrivateMention(viewPost)}
             showBoost={Boolean(viewPost.repost) && !isNested}
@@ -1218,7 +1260,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
             <View style={{ gap: SECTION_GAP }}>
               {hasValidLocation && location && (
                 <View style={{ paddingLeft: contentLeftOffset, paddingRight: HPAD }}>
-                  <PostLocation location={location} paddingHorizontal={0} />
+                  <PostLocationView location={location} />
                 </View>
               )}
 
@@ -1297,6 +1339,16 @@ const PostItemContent: React.FC<PostItemProps> = ({
                     onShare={handleShare}
                     onSendInAllo={handleSendInAllo}
                     postId={viewPostId}
+                    promotionAction={
+                      viewPostId && viewPost.promotionBalance ? (
+                        <BoostAction
+                          postId={viewPostId}
+                          authorId={author.id}
+                          balance={viewPost.promotionBalance}
+                          promotion={viewPost.paidPromotion}
+                        />
+                      ) : undefined
+                    }
                     onTranslate={canTranslate ? toggleReaderTranslation : undefined}
                     onTranslateLongPress={openLanguagePicker}
                     isTranslated={isTranslated}
@@ -1427,13 +1479,15 @@ const MemoPostItem = React.memo(PostItemContent, (prevProps, nextProps) => {
     prev?.user?.kind === next?.user?.kind &&
     prev?.user?.character === next?.user?.character &&
     prev?.user?.color === next?.user?.color &&
-    prev?.user?.trustLevel === next?.user?.trustLevel &&
+    prev?.user?.trustScore === next?.user?.trustScore &&
     // Hydration and access changes can add/remove an embedded post without
     // editing the quoting parent. Never retain a missing or revoked quote.
     prev?.quotedPost === next?.quotedPost &&
     prev?.quotedPostUnavailable === next?.quotedPostUnavailable &&
     prev?.originalPost === next?.originalPost &&
     prev?.repost === next?.repost &&
+    prev?.promotionBalance === next?.promotionBalance &&
+    prev?.paidPromotion?.adId === next?.paidPromotion?.adId &&
     prev?.viewerState?.isLiked === next?.viewerState?.isLiked &&
     prev?.viewerState?.isDownvoted === next?.viewerState?.isDownvoted &&
     prev?.viewerState?.isReposted === next?.viewerState?.isReposted &&

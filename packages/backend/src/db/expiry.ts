@@ -76,6 +76,7 @@
  * deadline alone — see its entry and {@link sweepProcessedEngagementOutbox}.
  */
 
+import { MtnConfig } from '@mention/shared-types';
 import { and, eq, getTableName, sql } from 'drizzle-orm';
 import { executeRows, type SqlExecutor } from '@oxy.so/db';
 import type { ExpirySweepOptions, ExpirySweepResult, ExpirySweepTarget } from '@oxy.so/db/expiry';
@@ -94,6 +95,15 @@ import {
   trending,
 } from './schema/discovery';
 import { FEED_INTERACTION_RETENTION_SECONDS, feedInteractions } from './schema/feeds';
+import {
+  ACCOUNT_FOLLOWER_DAILY_RETENTION_SECONDS,
+  accountFollowerDaily,
+} from './schema/followerHistory';
+import {
+  ACCOUNT_ACTIVITY_DAILY_RETENTION_SECONDS,
+  accountActivityDaily,
+  accountActivityRollupAccounts,
+} from './schema/accountActivityDaily';
 import {
   MCP_AUTH_CODE_RETENTION_SECONDS,
   MCP_EFFECT_RECEIPT_RETENTION_SECONDS,
@@ -114,7 +124,16 @@ import {
   oxyFileReferenceSync,
   oxyFileStates,
 } from './schema/oxyFiles';
-import { ACCOUNT_QUALITY_RETENTION_SECONDS, accountQuality } from './schema/quality';
+import {
+  ACCOUNT_QUALITY_RETENTION_SECONDS,
+  accountQuality,
+  qualitySignals,
+} from './schema/quality';
+import {
+  TRAFFIC_METRICS_RETENTION_SECONDS,
+  postDailyLinkMetrics,
+  profileDailyMetrics,
+} from './schema/traffic';
 
 /**
  * Every table whose rows expire. A table with an expiry column but no
@@ -172,6 +191,33 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       'unreachable by construction.',
   },
   {
+    table: accountFollowerDaily,
+    column: accountFollowerDaily.sampledAt,
+    retentionSeconds: ACCOUNT_FOLLOWER_DAILY_RETENTION_SECONDS,
+    reason:
+      'One follower count per sampled account per UTC day, so it only grows. ' +
+      'Insights read at most the last 400 days, the owner-approved 13-month ' +
+      'rollup window, so an older day is unreachable by construction.',
+  },
+  {
+    table: accountActivityDaily,
+    column: accountActivityDaily.day,
+    retentionSeconds: ACCOUNT_ACTIVITY_DAILY_RETENTION_SECONDS,
+    reason:
+      'One activity summary per tracked account per UTC day, so it only grows. ' +
+      'The activity read bounds its window by the same 400 days (13 months, ' +
+      'owner-approved for #2371), so an older day is unreachable by construction.',
+  },
+  {
+    table: accountActivityRollupAccounts,
+    column: accountActivityRollupAccounts.requestedAt,
+    retentionSeconds: ACCOUNT_ACTIVITY_DAILY_RETENTION_SECONDS,
+    reason:
+      'Which accounts the daily rollup keeps summarised. An account that has not ' +
+      'asked for a long window in 30 days is no longer rolled, and after 400 days ' +
+      'every summary it had is gone too, so the row tracks nothing.',
+  },
+  {
     table: topicAffinityPosts,
     column: topicAffinityPosts.createdAt,
     retentionSeconds: TOPIC_AFFINITY_RETENTION_SECONDS,
@@ -187,7 +233,8 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
     retentionSeconds: FEED_INTERACTION_RETENTION_SECONDS,
     reason:
       'Ranking-feedback telemetry, kept for ninety days. ' +
-      'The only reader (`evalFeedQuality`) bounds its own `createdAt >= since`.',
+      'Its readers (`evalFeedQuality`, the statistics reach and activity ' +
+      'windows) bound their own `createdAt` range to this retention.',
   },
   {
     table: mcpAuthCodes,
@@ -278,6 +325,23 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
       'next reader computes it again from the posts.',
   },
   {
+    table: profileDailyMetrics,
+    column: profileDailyMetrics.day,
+    retentionSeconds: TRAFFIC_METRICS_RETENTION_SECONDS,
+    reason:
+      'Anonymous daily profile-visit counts, kept thirteen months as approved for ' +
+      '#2371. The insights read bounds its own window by the same 400 days, so ' +
+      'nothing asks for a day the sweep has taken.',
+  },
+  {
+    table: postDailyLinkMetrics,
+    column: postDailyLinkMetrics.day,
+    retentionSeconds: TRAFFIC_METRICS_RETENTION_SECONDS,
+    reason:
+      'Anonymous daily link-click and post-started profile-visit counts per post, ' +
+      'kept thirteen months like the profile counts beside them.',
+  },
+  {
     table: engagementOutbox,
     column: engagementOutbox.expiresAt,
     retentionSeconds: 0,
@@ -346,6 +410,60 @@ export async function sweepProcessedEngagementOutbox(
     );
     deleted += rows.length;
     if (rows.length < batchSize) return { table, deleted, truncated: false };
+  }
+  return { table, deleted, truncated: true };
+}
+
+/** A drained sweep of viewer signals is not repeated for this long. */
+export const VIEWER_SIGNAL_SWEEP_REST_MS = 24 * 60 * 60 * 1000;
+let viewerSignalSweepDueAt = 0;
+
+/** Tests only: sweep viewer signals on the next call. */
+export function resetViewerSignalSweep(): void {
+  viewerSignalSweepDueAt = 0;
+}
+
+/**
+ * Delete the `viewer` rows of `quality_signals` untouched for as long as a
+ * "show less like this" speaks (`viewerPreference.maxAgeMs`): past it neither
+ * the feeds nor the reader's list reads them. A `jury` ruling is kept, revoked or
+ * lapsed, as the record of what a decision did.
+ *
+ * Not a registry entry, which deletes by age alone. No index serves the age, so
+ * the statement walks the table; once it finds no further batch it rests for
+ * {@link VIEWER_SIGNAL_SWEEP_REST_MS}.
+ */
+export async function sweepExpiredViewerSignals(
+  db: SqlExecutor,
+  options: ExpirySweepOptions = {},
+): Promise<ExpirySweepResult> {
+  const batchSize = options.batchSize ?? OUTBOX_SWEEP_BATCH_SIZE;
+  const maxBatches = options.maxBatches ?? OUTBOX_SWEEP_MAX_BATCHES;
+  const table = getTableName(qualitySignals);
+  if (Date.now() < viewerSignalSweepDueAt) return { table, deleted: 0, truncated: false };
+  const cutoff = new Date(Date.now() - MtnConfig.feed.qualitySignals.viewerPreference.maxAgeMs);
+  const expired = and(
+    eq(qualitySignals.source, 'viewer'),
+    sql`${qualitySignals.updatedAt} <= ${cutoff.toISOString()}::timestamptz`,
+  );
+
+  let deleted = 0;
+  for (let batch = 0; batch < maxBatches; batch += 1) {
+    const rows = await executeRows(
+      db,
+      sql`
+        delete from ${qualitySignals}
+        where ctid in (
+          select ctid from ${qualitySignals} where ${expired} limit ${batchSize}
+        )
+        returning ctid
+      `,
+    );
+    deleted += rows.length;
+    if (rows.length < batchSize) {
+      viewerSignalSweepDueAt = Date.now() + VIEWER_SIGNAL_SWEEP_REST_MS;
+      return { table, deleted, truncated: false };
+    }
   }
   return { table, deleted, truncated: true };
 }

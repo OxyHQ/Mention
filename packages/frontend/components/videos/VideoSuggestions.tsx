@@ -1,85 +1,67 @@
-import { useEffect } from 'react';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
+import type { ReactElement } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@oxy.so/services/ui/client';
-import { create } from 'zustand';
-import { getNormalizedUserHandle } from '@oxy.so/core';
 import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { Button } from '@oxy.so/bloom/button';
+import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import { formatDuration } from '@/utils/formatDuration';
-import { PosterWithBackdrop } from '@/components/common/MediaBackdrop';
+import { PosterWithBackdrop } from '@/components/common/MediaBackdrop.bloom';
 import { Link } from '@/lib/navigation/router';
 import { feedService } from '@/services/feedService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { watchVideo, type WatchPost } from './watchVideo';
-import { videoPublicationDate, videoTitleText, videoViewCount } from './videoMetadata';
-import { isPostWarned, postContentWarning } from '@/utils/postWarning';
+import { watchVideo } from './watchVideo';
+import { videoCardText, videoPublicationDate, videoViewCount } from './videoMetadata';
+import { isPostWarned } from '@/utils/postWarning';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { VideoPreviewGrid } from './VideoPreviewGrid';
+import { useActiveVideo } from './videoContextRailState';
 
-const useActiveVideo = create<{ post?: WatchPost }>(() => ({}));
-
-export function usePublishVideoSuggestions(post: WatchPost | null | undefined, enabled: boolean) {
-  useEffect(() => {
-    if (!enabled || !post) return;
-    useActiveVideo.setState({ post });
-    return () => {
-      if (useActiveVideo.getState().post === post) useActiveVideo.setState({ post: undefined });
-    };
-  }, [post, enabled]);
-}
-
-function readHashtags(post?: WatchPost) {
-  return (post?.content.text ?? '').toLowerCase().match(/#[\p{L}\p{N}_]+/gu) ?? [];
-}
+const CLIP_SUGGESTION_DELAY_MS = 300;
 
 export function VideoSuggestions() {
-  const post = useActiveVideo((state) => state.post);
+  const postId = useActiveVideo((state) => state.postId);
+  const settledPostId = useDebouncedValue(postId, CLIP_SUGGESTION_DELAY_MS);
   return (
     <ScrollView testID="video-suggestions" className="max-h-[100dvh]">
-      <VideoRecommendations current={post} />
+      <VideoRecommendations postId={postId === settledPostId ? postId : undefined} />
     </ScrollView>
   );
 }
 
 export function VideoRecommendations({
-  current,
+  postId,
   columns,
+  active = true,
 }: {
-  current?: WatchPost;
+  postId?: string;
   columns?: 2 | 3;
+  active?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage || i18n.language;
   const { oxyServices, user, isAuthResolved } = useAuth();
   const feed = useQuery({
-    queryKey: viewerQueryKeys.videoSuggestions(user?.id, i18n.resolvedLanguage),
-    enabled: isAuthResolved && Boolean(current),
+    queryKey: viewerQueryKeys.videoSuggestions(user?.id, postId, locale),
+    enabled: active && isAuthResolved && Boolean(postId),
     queryFn: ({ signal }) =>
-      feedService.getMtnFeed('videos', { limit: 16, orientation: 'landscape', signal }),
+      feedService.getMtnFeed('videos', {
+        limit: 16,
+        orientation: 'landscape',
+        relatedTo: postId,
+        signal,
+      }),
     staleTime: 60_000,
   });
-  const activeTags = new Set(readHashtags(current));
-  const suggestions = (feed.data?.items ?? [])
-    .flatMap((post) => {
-      if (post.id === current?.id) return [];
-      const video = watchVideo(post, oxyServices);
-      if (!video) return [];
-      const relatedness =
-        Number(Boolean(current?.user.id) && post.user.id === current?.user.id) +
-        Number(readHashtags(post).some((tag) => activeTags.has(tag)));
-      return [{ ...video, relatedness }];
-    })
-    .sort((a, b) => b.relatedness - a.relatedness);
-
-  const cards = suggestions.map(({ post, mediaIndex, poster, duration, aspectRatio }) => {
-    const handle = getNormalizedUserHandle(post.user);
-    const author = post.user.name?.displayName || (handle ? `@${handle}` : '');
-    const title =
-      postContentWarning(post) ||
-      videoTitleText(post.content.title) ||
-      videoTitleText(post.content.text) ||
-      author ||
-      t('videos.reel', { defaultValue: 'Video' });
+  const cards: ReactElement[] = [];
+  for (const post of feed.data?.items ?? []) {
+    if (post.id === postId) continue;
+    const video = watchVideo(post, oxyServices);
+    if (!video) continue;
+    const { mediaIndex, poster, duration, aspectRatio } = video;
+    const { title, author } = videoCardText(post, t);
     const metadata = columns
       ? [
           videoViewCount(t, locale, post.engagement.views, true),
@@ -88,7 +70,7 @@ export function VideoRecommendations({
           .filter(Boolean)
           .join(' · ')
       : '';
-    return (
+    cards.push(
       <Link
         key={post.id}
         href={{
@@ -102,7 +84,7 @@ export function VideoRecommendations({
           accessibilityLabel={author && author !== title ? `${title}, ${author}` : title}
           className={
             columns
-              ? 'min-w-0 flex-1 gap-2 rounded-xl p-[3px] hover:bg-muted focus-visible:bg-muted'
+              ? 'min-w-0 w-full gap-2 rounded-xl p-[3px] hover:bg-muted focus-visible:bg-muted'
               : 'flex-row items-start gap-3 rounded-xl p-2 hover:bg-muted focus-visible:bg-muted'
           }
         >
@@ -110,7 +92,7 @@ export function VideoRecommendations({
             className={`aspect-video ${columns ? 'w-full' : 'w-[124px]'} items-center justify-center overflow-hidden rounded-lg bg-muted`}
           >
             {poster && !isPostWarned(post) ? (
-              <PosterWithBackdrop uri={poster} boxAspectRatio={16 / 9} aspectRatio={aspectRatio} />
+              toElement(PosterWithBackdrop({ uri: poster, boxAspectRatio: 16 / 9, aspectRatio }))
             ) : (
               <RiVideoLine size="md" color="currentColor" />
             )}
@@ -136,9 +118,9 @@ export function VideoRecommendations({
             ) : null}
           </View>
         </Pressable>
-      </Link>
+      </Link>,
     );
-  });
+  }
   return (
     <View
       testID={columns ? 'watch-video-recommendations' : undefined}
@@ -151,27 +133,22 @@ export function VideoRecommendations({
         <Button appearance="subtle" onPress={() => void feed.refetch()}>
           {t('common.retry')}
         </Button>
-      ) : !feed.isPending && !suggestions.length ? (
-        <Text className="text-sm text-muted-foreground">
-          {t('videos.noSuggestions', { defaultValue: 'No horizontal videos to suggest yet.' })}
-        </Text>
+      ) : !feed.isPending && !cards.length ? (
+        toElement(
+          EmptyState({
+            compact: true,
+            illustration: 'media',
+            title: t('videos.noSuggestions', {
+              defaultValue: 'No horizontal videos to suggest yet.',
+            }),
+          }),
+        )
       ) : null}
-      <View className="gap-1">
-        {columns
-          ? Array.from({ length: Math.ceil(cards.length / columns) }, (_, rowIndex) => {
-              const start = rowIndex * columns;
-              const row = cards.slice(start, start + columns);
-              return (
-                <View key={row[0].key} className="flex-row gap-0.5">
-                  {row}
-                  {Array.from({ length: columns - row.length }, (_, index) => (
-                    <View key={index} className="flex-1" />
-                  ))}
-                </View>
-              );
-            })
-          : cards}
-      </View>
+      {columns ? (
+        <VideoPreviewGrid cards={cards} columns={columns} />
+      ) : (
+        <View className="gap-1">{cards}</View>
+      )}
     </View>
   );
 }

@@ -1,17 +1,19 @@
-import { ComposeCharacterCount } from './ComposeCharacterCount';
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
+import { ComposeCharacterCount } from './ComposeCharacterCount.bloom';
 import { createMediaAttachmentKey } from '@/utils/composeUtils';
 import { consumeReplyComposerHandoff } from '@/utils/replyComposerHandoff';
 import type { CommerceReference } from '@mention/shared-types/commerce';
 import { commerceReferenceKey, readCommerceReferences } from '@/utils/commerceReferences';
 import { CommerceCard } from '@/components/Post/Attachments/CommerceCard';
 import { FeedSkeleton, FormSkeleton } from '@/components/loading/ContentSkeleton';
-import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { homiioCaseFromText } from '@mention/shared-types/homiio';
 import { vibbrEventFromText } from '@mention/shared-types/vibbr';
 import { HomiioCaseCard } from '@/components/Post/Attachments/HomiioCaseCard';
 import { VibbrEventCard } from '@/components/Post/Attachments/VibbrEventCard';
 import { useSupervisionState } from '@/hooks/useSupervisionState';
+import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { usePrivateMediaUrls } from '@/hooks/usePrivateMediaUrls';
 import type React from 'react';
 import {
@@ -33,7 +35,7 @@ import { composeStyles as styles } from './ComposeScreen.styles';
 import { RiBriefcase4Line } from '@oxy.so/bloom/icons/RiBriefcase4Line';
 import { logger } from '@oxy.so/core/logger';
 import { classifyApiError, normalizeApiError, type ApiErrorReason } from '@/utils/apiError';
-import { OxyAuthPrompt, useAuth, useOxy } from '@oxy.so/services/ui/client';
+import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { currentAccountId } from '@/lib/accountScope';
 import { getNormalizedUserHandle, type AccountNode, type FileMetadata } from '@oxy.so/core';
 import * as ExpoLocation from 'expo-location';
@@ -42,10 +44,10 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { useComposeExit, type ComposePresentation } from './useComposeExit';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
-import PostArticlePreview from '@/components/Post/PostArticlePreview';
+import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
-import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
-import RoomCard from '@/components/RoomCard';
+import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
+import { RoomCard } from '@/components/RoomCard.bloom';
 import ComposeToolbar from '@/components/ComposeToolbar';
 import { formatScheduledShort } from '@/utils/dateUtils';
 import { RiDraftLine } from '@oxy.so/bloom/icons/RiDraftLine';
@@ -58,18 +60,21 @@ import { feedService } from '@/services/feedService';
 import type { CreatePostRequest, HydratedPost, PostUser } from '@mention/shared-types';
 import { COMMUNITY_POST_TITLE_MAX_LENGTH } from '@mention/shared-types/community';
 import {
+  FREE_POST_EDIT_MINUTES,
   MAX_POST_COLLABORATORS,
   MEDIA_VARIANT_AVATAR,
+  PLUS_POST_EDIT_MINUTES,
   PostVisibility,
 } from '@mention/shared-types/post';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useHaptics } from '@oxy.so/bloom/hooks';
 import { Switch } from '@oxy.so/bloom/switch';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
-import ComposeMentionSummary, {
+import {
+  ComposeMentionSummary,
   useComposeRecipients,
-} from '@/components/Compose/ComposeMentionSummary';
-import { AudienceMenu, type ComposeAudience } from '@/components/Compose/AudienceMenu';
+} from '@/components/Compose/ComposeMentionSummary.bloom';
+import { AudienceMenu, type ComposeAudience } from '@/components/Compose/AudienceMenu.bloom';
 import { isPrivateMention } from '@/utils/postReplies';
 import { RiLockLine } from '@oxy.so/bloom/icons/RiLockLine';
 import { SEO } from '@/components/SEO';
@@ -91,7 +96,7 @@ import { presentSheet } from '@/utils/sheet';
 import { Dialog, useDialogControl } from '@oxy.so/bloom/dialog';
 // Import types separately (not lazy loaded)
 import type { ReplyPermission } from '@/components/Compose/replyPermission';
-import { ReplySettingsMenu } from '@/components/Compose/ReplySettingsMenu';
+import { ReplySettingsMenu } from '@/components/Compose/ReplySettingsMenu.bloom';
 import { useDrafts, type Draft } from '@/hooks/useDrafts';
 
 // New imports for refactored components and hooks
@@ -134,19 +139,19 @@ import { CreateRoomSheet } from '@/components/rooms/CreateRoomSheet';
 import { LinkPreviewCard } from '@oxy.so/bloom/link-preview';
 import { linkPreviewImageSources } from '@/utils/linkPreviewImage';
 // Static on purpose: none of these is a sheet (the sheets below are lazy).
-import { PollCreator } from '@/components/Compose/PollCreator';
-import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
-import { ArticleEditor } from '@/components/Compose/ArticleEditor';
-import { EventEditor } from '@/components/Compose/EventEditor';
-import { LocationDisplay } from '@/components/Compose/LocationDisplay';
-import AttachmentCarouselItem from '@/components/Compose/AttachmentCarouselItem';
-import { ComposeAltButton } from '@/components/Compose/ComposeAltButton';
-import InteractionSettingsPills from '@/components/Compose/InteractionSettingsPills';
-import ComposeIdentityHeader from '@/components/Compose/ComposeIdentityHeader';
+import { PollCreator } from '@/components/Compose/PollCreator.bloom';
+import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview.bloom';
+import { ArticleEditor } from '@/components/Compose/ArticleEditor.bloom';
+import { LazyEventEditor, useOpenedOnce } from '@/components/Compose/LazyEventEditor';
+import { LocationDisplay } from '@/components/Compose/LocationDisplay.bloom';
+import { AttachmentCarouselItem } from '@/components/Compose/AttachmentCarouselItem.bloom';
+import { ComposeAltButton } from '@/components/Compose/ComposeAltButton.bloom';
+import { InteractionSettingsPills } from '@/components/Compose/InteractionSettingsPills.bloom';
+import { ComposeIdentityHeader } from '@/components/Compose/ComposeIdentityHeader.bloom';
 import ComposeThreadItem from '@/components/Compose/ComposeThreadItem';
 import PublishAsDialog from '@/components/Compose/PublishAsDialog';
 import { publishPostWithRepost } from '@/components/Compose/publishPost';
-import VariantEditor from '@/components/Compose/VariantEditor';
+import { VariantEditor } from '@/components/Compose/VariantEditor.bloom';
 import PostItem from '@/components/Feed/PostItem';
 import { buildEditPost, buildMainPost, buildThreadPost } from '@/utils/postBuilder';
 import {
@@ -193,9 +198,12 @@ import {
 import { contentLanguageForLocale, describeContentLanguage } from '@/constants/contentLanguages';
 import type { ThreadItem } from '@/hooks/useThreadManager';
 import { useQuoteManager } from '@/hooks/useQuoteManager';
-import QuoteCard from '@/components/Compose/QuoteCard';
-import CollaboratorPicker, { type CollaboratorUser } from '@/components/Compose/CollaboratorPicker';
-import ComposeScheduleIndicator from '@/components/Compose/ComposeScheduleIndicator';
+import { QuoteCard } from '@/components/Compose/QuoteCard.bloom';
+import {
+  CollaboratorPicker,
+  type CollaboratorUser,
+} from '@/components/Compose/CollaboratorPicker.bloom';
+import { ComposeScheduleIndicator } from '@/components/Compose/ComposeScheduleIndicator.bloom';
 import {
   areMentionDataEqual,
   mergeMentionData,
@@ -211,19 +219,146 @@ import { MentionSearchContext, useCreateMentionSearchCache } from '@/context/Men
 import { HPAD, BOTTOM_LEFT_PAD } from '@/components/Compose/composeLayout';
 import { discardDraftDialogActions } from '@/components/Compose/composeDialogActions';
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 // Lazy load sheets - only loaded when user opens them
 const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
-const AltTextSheet = lazy(() => import('@/components/Compose/AltTextSheet'));
-const LanguagePickerSheet = lazy(() => import('@/components/Compose/LanguagePickerSheet'));
-const ComposeLanguageSheet = lazy(() => import('@/components/Compose/ComposeLanguageSheet'));
-const LanePickerSheet = lazy(() => import('@/components/Compose/LanePickerSheet'));
-const CommunityPickerSheet = lazy(() => import('@/components/Compose/CommunityPickerSheet'));
-const EmojiPickerSheet = lazy(() => import('@/components/Compose/EmojiPickerSheet'));
-const SourcesSheet = lazy(() => import('@/components/Compose/SourcesSheet'));
-const ScheduleSheet = lazy(() => import('@/components/Compose/ScheduleSheet'));
-const PodcastPickerSheet = lazy(() => import('@/components/Compose/PodcastPickerSheet'));
-const CommercePickerSheet = lazy(() => import('@/components/Compose/CommercePickerSheet'));
+const AltTextSheet = lazy(() =>
+  import('@/components/Compose/AltTextSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.AltTextSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.AltTextSheet>[number]>,
+    ) =>
+      toElement(
+        (m.AltTextSheet as (...args: unknown[]) => ReturnType<typeof m.AltTextSheet>)(props),
+      ),
+  })),
+);
+const LanguagePickerSheet = lazy(() =>
+  import('@/components/Compose/LanguagePickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.LanguagePickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.LanguagePickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.LanguagePickerSheet as (...args: unknown[]) => ReturnType<typeof m.LanguagePickerSheet>)(
+          props,
+        ),
+      ),
+  })),
+);
+const ComposeLanguageSheet = lazy(() =>
+  import('@/components/Compose/ComposeLanguageSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ComposeLanguageSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ComposeLanguageSheet>[number]>,
+    ) =>
+      toElement(
+        (
+          m.ComposeLanguageSheet as (
+            ...args: unknown[]
+          ) => ReturnType<typeof m.ComposeLanguageSheet>
+        )(props),
+      ),
+  })),
+);
+const LanePickerSheet = lazy(() =>
+  import('@/components/Compose/LanePickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.LanePickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.LanePickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.LanePickerSheet as (...args: unknown[]) => ReturnType<typeof m.LanePickerSheet>)(props),
+      ),
+  })),
+);
+const CommunityPickerSheet = lazy(() =>
+  import('@/components/Compose/CommunityPickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.CommunityPickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.CommunityPickerSheet>[number]>,
+    ) =>
+      toElement(
+        (
+          m.CommunityPickerSheet as (
+            ...args: unknown[]
+          ) => ReturnType<typeof m.CommunityPickerSheet>
+        )(props),
+      ),
+  })),
+);
+const EmojiPickerSheet = lazy(() =>
+  import('@/components/Compose/EmojiPickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.EmojiPickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.EmojiPickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.EmojiPickerSheet as (...args: unknown[]) => ReturnType<typeof m.EmojiPickerSheet>)(
+          props,
+        ),
+      ),
+  })),
+);
+const SourcesSheet = lazy(() =>
+  import('@/components/Compose/SourcesSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.SourcesSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.SourcesSheet>[number]>,
+    ) =>
+      toElement(
+        (m.SourcesSheet as (...args: unknown[]) => ReturnType<typeof m.SourcesSheet>)(props),
+      ),
+  })),
+);
+const ScheduleSheet = lazy(() =>
+  import('@/components/Compose/ScheduleSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ScheduleSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ScheduleSheet>[number]>,
+    ) =>
+      toElement(
+        (m.ScheduleSheet as (...args: unknown[]) => ReturnType<typeof m.ScheduleSheet>)(props),
+      ),
+  })),
+);
+const PodcastPickerSheet = lazy(() =>
+  import('@/components/Compose/PodcastPickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.PodcastPickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.PodcastPickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.PodcastPickerSheet as (...args: unknown[]) => ReturnType<typeof m.PodcastPickerSheet>)(
+          props,
+        ),
+      ),
+  })),
+);
+const CommercePickerSheet = lazy(() =>
+  import('@/components/Compose/CommercePickerSheet.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.CommercePickerSheet> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.CommercePickerSheet>[number]>,
+    ) =>
+      toElement(
+        (m.CommercePickerSheet as (...args: unknown[]) => ReturnType<typeof m.CommercePickerSheet>)(
+          props,
+        ),
+      ),
+  })),
+);
 const JobPickerSheet = lazy(() => import('@/components/Compose/JobPickerSheet'));
 
 // Pre-computed stable style objects using layout constants
@@ -252,6 +387,8 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
     usePublicationContinuation();
   const communitiesPreview = useCommunitiesPreview();
   const supervision = useSupervisionState();
+  const plus = useMentionPlusFeatures();
+  const scheduleRequiresPlus = plus?.canSchedule === false;
   const mentionSearchCache = useCreateMentionSearchCache();
   const { createPost, createThread, createReply, cachePosts, repostPost } = usePostsStore(
     useShallow((state) => ({
@@ -314,6 +451,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
   // same identity read that decides the edit rule), so the notice and the rule
   // cannot disagree.
   const [editingChannelPost, setEditingChannelPost] = useState(false);
+  const [editWindowMinutes, setEditWindowMinutes] = useState(FREE_POST_EDIT_MINUTES);
   const [editCollabEligible, setEditCollabEligible] = useState(false);
   const [replyToPost, setReplyToPost] = useState<HydratedPost | null>(null);
   const [replyLoading, setReplyLoading] = useState(false);
@@ -610,6 +748,9 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
   const [threadArticleDraftTitle, setThreadArticleDraftTitle] = useState('');
   const [threadArticleDraftBody, setThreadArticleDraftBody] = useState('');
   const [editingThreadEventId, setEditingThreadEventId] = useState<string | null>(null);
+  // Each event editor loads the first time it opens, then stays mounted so it closes as it opens.
+  const eventEditorOpened = useOpenedOnce(isEventEditorVisible);
+  const threadEventEditorOpened = useOpenedOnce(Boolean(editingThreadEventId));
   const [threadEventDraftName, setThreadEventDraftName] = useState('');
   const [threadEventDraftDate, setThreadEventDraftDate] = useState('');
   const [threadEventDraftLocation, setThreadEventDraftLocation] = useState('');
@@ -1201,6 +1342,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
         // case where it applies the 30-minute window, so the banner saying so is
         // the correct reading rather than a fallback.
         setEditingChannelPost(source.authorKind === 'channel');
+        setEditWindowMinutes(source.editWindowMinutes ?? FREE_POST_EDIT_MINUTES);
         if (stillScheduled && source.scheduledFor) {
           const publishAt = new Date(source.scheduledFor);
           if (!Number.isNaN(publishAt.getTime())) {
@@ -1208,8 +1350,15 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           }
         }
       } catch (e) {
+        if (cancelled) return;
         logger.error('Failed to load post for editing', e);
-        toast(t('compose.edit.loadForEditFailed'), { type: 'error' });
+        const { code } = normalizeApiError(e);
+        toast(
+          code === 'MENTION_PLUS_REQUIRED'
+            ? t('compose.schedule.requiresPlus')
+            : t('compose.edit.loadForEditFailed'),
+          { type: 'error' },
+        );
       } finally {
         if (!cancelled) setEditLoading(false);
       }
@@ -1856,6 +2005,19 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
         retainDraft();
         return;
       }
+      if (
+        normalized.code === 'MENTION_PLUS_REQUIRED' ||
+        normalized.code === 'MENTION_PLUS_ACCESS_UNAVAILABLE' ||
+        normalized.code === 'POST_EDIT_WINDOW_EXPIRED' ||
+        normalized.code === 'MEDIA_CHECK_UNAVAILABLE' ||
+        normalized.code === 'MEDIA_UNAVAILABLE' ||
+        normalized.code?.startsWith('VIDEO_')
+      ) {
+        requestStarted = false;
+        if (isCurrentOwner()) toast(normalized.message, { type: 'error' });
+        retainDraft();
+        return;
+      }
       logger.error('Failed to publish post', undefined, {
         reason,
         status: normalized.status,
@@ -2334,8 +2496,30 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
 
   // Wrapper for openScheduleSheet to pass ScheduleSheet component
   const handleSchedulePress = useCallback(() => {
+    if (scheduleRequiresPlus) {
+      if (scheduledAt && !editingScheduledPost) {
+        clearSchedule();
+        return;
+      }
+      void confirmDialog({
+        title: t('compose.schedule.requiresPlus'),
+        okText: t('plus.viewPlan'),
+        cancelText: t('common.cancel'),
+      }).then((viewPlan) => {
+        if (viewPlan) router.push('/plus');
+      });
+      return;
+    }
     openScheduleSheet(ScheduleSheet);
-  }, [openScheduleSheet]);
+  }, [
+    clearSchedule,
+    editingScheduledPost,
+    openScheduleSheet,
+    scheduledAt,
+    scheduleRequiresPlus,
+    router,
+    t,
+  ]);
 
   /**
    * When everything written here goes out, drawn in EVERY box's identity row.
@@ -2354,13 +2538,14 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
    * node makes that unrepresentable rather than merely tested.
    */
   const scheduleTimeSlot = useMemo(
-    () => (
-      <ComposeScheduleIndicator
-        scheduledLabel={scheduledAt ? formatScheduledShort(scheduledAt) : null}
-        onPress={handleSchedulePress}
-        disabled={isPosting}
-      />
-    ),
+    () =>
+      toElement(
+        ComposeScheduleIndicator({
+          scheduledLabel: scheduledAt ? formatScheduledShort(scheduledAt) : null,
+          onPress: handleSchedulePress,
+          disabled: isPosting,
+        }),
+      ),
     [scheduledAt, handleSchedulePress, isPosting],
   );
 
@@ -3263,10 +3448,12 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                               defaultValue:
                                 'Editing a published post. There is no time limit, and your change is recorded in this post’s public correction history.',
                             })
-                          : t('compose.editingNotice', {
-                              defaultValue:
-                                'Editing post — changes must be saved within 30 minutes of creation.',
-                            })}
+                          : editWindowMinutes === PLUS_POST_EDIT_MINUTES
+                            ? t('compose.edit.plusEditingNotice')
+                            : t('compose.editingNotice', {
+                                defaultValue:
+                                  'Editing post — changes must be saved within 30 minutes of creation.',
+                              })}
                 </Text>
               </View>
             )}
@@ -3350,57 +3537,66 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         <View className="bg-primary/20" style={styles.itemConnectorLine} />
                       ) : null}
                       <View style={styles.composerWithTimeline}>
-                        <ComposeIdentityHeader
-                          publishAs={effectiveMainPublishAs}
-                          // The byline this post is going to get: with collaborators
-                          // named, the header draws the same avatar cluster and "A and
-                          // B" name row the published post will.
-                          collaborators={collaboratorsEligible ? collaborators : undefined}
-                          onPressAvatar={
-                            mainPublishAsEligible ? handleMainPublishAsPress : undefined
-                          }
-                          timeSlot={scheduleTimeSlot}
-                        >
-                          {effectiveCommunity ? (
-                            <TextInput
-                              className="text-foreground text-[17px] font-semibold py-1"
-                              placeholder={t('compose.community.titlePlaceholder', {
-                                defaultValue: 'Title (optional)',
-                              })}
-                              placeholderTextColor={theme.colors.textSecondary}
-                              value={postTitle}
-                              onChangeText={setPostTitle}
-                              maxLength={COMMUNITY_POST_TITLE_MAX_LENGTH}
-                              accessibilityLabel={t('compose.community.titleLabel', {
-                                defaultValue: 'Post title',
-                              })}
-                            />
-                          ) : null}
-                          <MentionTextInput
-                            ref={mainTextInputRef}
-                            className="text-foreground"
-                            style={styles.mainTextInput}
-                            placeholder={
-                              replyToPostId
-                                ? t('compose.replyPlaceholder', { defaultValue: 'Post your reply' })
-                                : t('compose.placeholder', { defaultValue: "What's new?" })
-                            }
-                            value={postContent}
-                            mentions={mentions}
-                            onValueChange={handleMainMentionValueChange}
-                            onFocus={() => setFocusedItemId('main')}
-                            multiline
-                            autoFocus
-                          />
-                          {/* Who this post will address, including anybody a pasted
+                        {toElement(
+                          ComposeIdentityHeader({
+                            children: Embed(
+                              <>
+                                {effectiveCommunity ? (
+                                  <TextInput
+                                    className="text-foreground text-[17px] font-semibold py-1"
+                                    placeholder={t('compose.community.titlePlaceholder', {
+                                      defaultValue: 'Title (optional)',
+                                    })}
+                                    placeholderTextColor={theme.colors.textSecondary}
+                                    value={postTitle}
+                                    onChangeText={setPostTitle}
+                                    maxLength={COMMUNITY_POST_TITLE_MAX_LENGTH}
+                                    accessibilityLabel={t('compose.community.titleLabel', {
+                                      defaultValue: 'Post title',
+                                    })}
+                                  />
+                                ) : null}
+                                <MentionTextInput
+                                  ref={mainTextInputRef}
+                                  className="text-foreground"
+                                  style={styles.mainTextInput}
+                                  placeholder={
+                                    replyToPostId
+                                      ? t('compose.replyPlaceholder', {
+                                          defaultValue: 'Post your reply',
+                                        })
+                                      : t('compose.placeholder', { defaultValue: "What's new?" })
+                                  }
+                                  value={postContent}
+                                  mentions={mentions}
+                                  onValueChange={handleMainMentionValueChange}
+                                  onFocus={() => setFocusedItemId('main')}
+                                  multiline
+                                  autoFocus
+                                />
+                                {/* Who this post will address, including anybody a pasted
                         profile link resolves to — the only place that mention is
                         visible, since the body shows their URL. */}
-                          <ComposeMentionSummary
-                            texts={[postContent, ...variantTextsForItem(variants, MAIN_ITEM_ID)]}
-                            mentions={mentions}
-                            isPrivate={isDirect}
-                          />
-                        </ComposeIdentityHeader>
+                                {toElement(
+                                  ComposeMentionSummary({
+                                    texts: [
+                                      postContent,
+                                      ...variantTextsForItem(variants, MAIN_ITEM_ID),
+                                    ],
+                                    mentions,
+                                    isPrivate: isDirect,
+                                  }),
+                                )}
+                              </>,
+                            ),
+                            publishAs: effectiveMainPublishAs,
+                            collaborators: collaboratorsEligible ? collaborators : undefined,
+                            onPressAvatar: mainPublishAsEligible
+                              ? handleMainPublishAsPress
+                              : undefined,
+                            timeSlot: scheduleTimeSlot,
+                          }),
+                        )}
 
                         {homiioCase ? (
                           <View style={styles.mediaPreviewContainer}>
@@ -3428,121 +3624,119 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
 
                                 if (key === ARTICLE_ATTACHMENT_KEY) {
                                   if (!(hasArticleContent && article)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removeArticle}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: PostArticlePreview({
+                                        title: article.title,
+                                        body: article.body,
+                                        onPress: openArticleEditor,
+                                        style: styles.articleAttachmentPreview,
+                                      }),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removeArticle,
+                                      wrapperStyle: [
                                         styles.articleAttachmentWrapper,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.card,
                                         },
-                                      ]}
-                                    >
-                                      <PostArticlePreview
-                                        title={article.title}
-                                        body={article.body}
-                                        onPress={openArticleEditor}
-                                        style={styles.articleAttachmentPreview}
-                                      />
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
                                 if (key === EVENT_ATTACHMENT_KEY) {
                                   if (!(hasEventContent && event)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removeEvent}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <PostAttachmentEvent
+                                          name={event.name}
+                                          date={event.date}
+                                          location={event.location}
+                                          onPress={openEventEditor}
+                                          style={styles.articleAttachmentPreview}
+                                        />,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removeEvent,
+                                      wrapperStyle: [
                                         styles.articleAttachmentWrapper,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.card,
                                         },
-                                      ]}
-                                    >
-                                      <PostAttachmentEvent
-                                        name={event.name}
-                                        date={event.date}
-                                        location={event.location}
-                                        onPress={openEventEditor}
-                                        style={styles.articleAttachmentPreview}
-                                      />
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
                                 if (key === ROOM_ATTACHMENT_KEY) {
                                   if (!(hasRoomContent && attachedRoom)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removeRoom}
-                                      wrapperStyle={[
-                                        styles.articleAttachmentWrapper,
-                                        {
-                                          borderColor: theme.colors.border,
-                                          backgroundColor: theme.colors.card,
-                                        },
-                                      ]}
-                                    >
-                                      <RoomCard
-                                        room={{
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: RoomCard({
+                                        room: {
                                           _id: attachedRoom.roomId,
                                           title: attachedRoom.title,
                                           status: attachedRoom.status || 'scheduled',
                                           topic: attachedRoom.topic,
                                           participants: [],
                                           host: attachedRoom.host || '',
-                                        }}
-                                        variant="compact"
-                                        style={styles.articleAttachmentPreview}
-                                      />
-                                    </AttachmentCarouselItem>
-                                  );
-                                }
-
-                                if (key === PODCAST_ATTACHMENT_KEY) {
-                                  if (!(hasPodcastContent && podcast)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removePodcast}
-                                      wrapperStyle={[
+                                        },
+                                        variant: 'compact',
+                                        style: styles.articleAttachmentPreview,
+                                      }),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removeRoom,
+                                      wrapperStyle: [
                                         styles.articleAttachmentWrapper,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.card,
                                         },
-                                      ]}
-                                    >
-                                      <PostPodcastAttachment
-                                        podcast={podcast}
-                                        width={320}
-                                        height={120}
-                                        showSaveButton={false}
-                                        onPress={openPodcastPicker}
-                                      />
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
+                                  );
+                                }
+
+                                if (key === PODCAST_ATTACHMENT_KEY) {
+                                  if (!(hasPodcastContent && podcast)) return null;
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: PostPodcastAttachment({
+                                        podcast,
+                                        width: 320,
+                                        height: 120,
+                                        showSaveButton: false,
+                                        onPress: openPodcastPicker,
+                                      }),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removePodcast,
+                                      wrapperStyle: [
+                                        styles.articleAttachmentWrapper,
+                                        {
+                                          borderColor: theme.colors.border,
+                                          backgroundColor: theme.colors.card,
+                                        },
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
@@ -3550,81 +3744,84 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                   (ref) => commerceReferenceKey(ref) === key,
                                 );
                                 if (commerceRef)
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={() =>
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <CommerceCard referenceId={key} className="w-[280px]" />,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: () =>
                                         setCommerce((previous) =>
                                           previous.filter(
                                             (ref) => commerceReferenceKey(ref) !== key,
                                           ),
-                                        )
-                                      }
-                                    >
-                                      <CommerceCard referenceId={key} className="w-[280px]" />
-                                    </AttachmentCarouselItem>
+                                        ),
+                                    }),
+                                    key,
                                   );
                                 if (key === JOB_ATTACHMENT_KEY) {
                                   if (!(hasJobContent && job)) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={removeJob}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <>
+                                          {/* Not `JobCard` (which navigates to the job page on
+                                    press): tapping this preview mid-compose must not
+                                    push the author away from an unsaved draft, so it
+                                    reopens the picker to change the selection instead. */}
+                                          <Pressable
+                                            onPress={openJobPicker}
+                                            style={[
+                                              styles.articleAttachmentPreview,
+                                              { justifyContent: 'center' },
+                                            ]}
+                                          >
+                                            <RiBriefcase4Line
+                                              width={20}
+                                              height={20}
+                                              fill={theme.colors.primary}
+                                            />
+                                            <Text
+                                              numberOfLines={2}
+                                              style={{
+                                                color: theme.colors.text,
+                                                fontSize: 15,
+                                                fontWeight: '700',
+                                                marginTop: 8,
+                                              }}
+                                            >
+                                              {job.title}
+                                            </Text>
+                                            <Text
+                                              numberOfLines={1}
+                                              style={{
+                                                color: theme.colors.textSecondary,
+                                                fontSize: 13,
+                                                marginTop: 2,
+                                              }}
+                                            >
+                                              {job.employerName}
+                                            </Text>
+                                          </Pressable>
+                                        </>,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: removeJob,
+                                      wrapperStyle: [
                                         styles.articleAttachmentWrapper,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.card,
                                         },
-                                      ]}
-                                    >
-                                      {/* Not `JobCard` (which navigates to the job page on
-                                    press): tapping this preview mid-compose must not
-                                    push the author away from an unsaved draft, so it
-                                    reopens the picker to change the selection instead. */}
-                                      <Pressable
-                                        onPress={openJobPicker}
-                                        style={[
-                                          styles.articleAttachmentPreview,
-                                          { justifyContent: 'center' },
-                                        ]}
-                                      >
-                                        <RiBriefcase4Line
-                                          width={20}
-                                          height={20}
-                                          fill={theme.colors.primary}
-                                        />
-                                        <Text
-                                          numberOfLines={2}
-                                          style={{
-                                            color: theme.colors.text,
-                                            fontSize: 15,
-                                            fontWeight: '700',
-                                            marginTop: 8,
-                                          }}
-                                        >
-                                          {job.title}
-                                        </Text>
-                                        <Text
-                                          numberOfLines={1}
-                                          style={{
-                                            color: theme.colors.textSecondary,
-                                            fontSize: 13,
-                                            marginTop: 2,
-                                          }}
-                                        >
-                                          {job.employerName}
-                                        </Text>
-                                      </Pressable>
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
@@ -3634,28 +3831,26 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                     (detected) => detected.url === linkUrl,
                                   );
                                   if (!link) return null;
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      // Removing a link card deletes only THAT link from the
-                                      // text — the other links (and their cards) stay.
-                                      onRemove={() =>
-                                        setPostContent(removeUrlFromText(postContent, link.url))
-                                      }
-                                      wrapperStyle={styles.linkAttachmentWrapper}
-                                    >
-                                      <LinkPreviewCard
-                                        url={link.url}
-                                        title={link.title}
-                                        description={link.description}
-                                        image={linkPreviewImageSources(link.image)}
-                                        siteName={link.siteName}
-                                      />
-                                    </AttachmentCarouselItem>
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <LinkPreviewCard
+                                          url={link.url}
+                                          title={link.title}
+                                          description={link.description}
+                                          image={linkPreviewImageSources(link.image)}
+                                          siteName={link.siteName}
+                                        />,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: () =>
+                                        setPostContent(removeUrlFromText(postContent, link.url)),
+                                      wrapperStyle: styles.linkAttachmentWrapper,
+                                    }),
+                                    key,
                                   );
                                 }
 
@@ -3664,35 +3859,42 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                   const mediaItem = mediaIds.find((m) => m.id === mediaId);
                                   if (!mediaItem) return null;
                                   const mediaUrl = getFileDownloadUrl(mediaItem.id);
-                                  return (
-                                    <AttachmentCarouselItem
-                                      key={key}
-                                      attachmentKey={key}
-                                      index={index}
-                                      total={total}
-                                      onMove={moveAttachment}
-                                      onRemove={() => removeMedia(mediaItem.id)}
-                                      wrapperStyle={[
+                                  return toElement(
+                                    AttachmentCarouselItem({
+                                      children: Embed(
+                                        <>
+                                          {toElement(
+                                            ComposeMediaPreview({
+                                              type: mediaItem.type,
+                                              uri: mediaUrl,
+                                              imageStyle: styles.mediaPreviewImage,
+                                            }),
+                                          )}
+                                          {mediaItem.type === 'image'
+                                            ? toElement(
+                                                ComposeAltButton({
+                                                  hasAlt: Boolean(mediaItem.alt?.trim()),
+                                                  raised: total > 1,
+                                                  onPress: () => openAltTextSheet(mediaItem),
+                                                }),
+                                              )
+                                            : null}
+                                        </>,
+                                      ),
+                                      attachmentKey: key,
+                                      index,
+                                      total,
+                                      onMove: moveAttachment,
+                                      onRemove: () => removeMedia(mediaItem.id),
+                                      wrapperStyle: [
                                         styles.mediaPreviewItem,
                                         {
                                           borderColor: theme.colors.border,
                                           backgroundColor: theme.colors.backgroundSecondary,
                                         },
-                                      ]}
-                                    >
-                                      <ComposeMediaPreview
-                                        type={mediaItem.type}
-                                        uri={mediaUrl}
-                                        imageStyle={styles.mediaPreviewImage}
-                                      />
-                                      {mediaItem.type === 'image' ? (
-                                        <ComposeAltButton
-                                          hasAlt={Boolean(mediaItem.alt?.trim())}
-                                          raised={total > 1}
-                                          onPress={() => openAltTextSheet(mediaItem)}
-                                        />
-                                      ) : null}
-                                    </AttachmentCarouselItem>
+                                      ],
+                                    }),
+                                    key,
                                   );
                                 }
 
@@ -3703,20 +3905,21 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         ) : null}
 
                         {/* Poll Creator */}
-                        {showPollCreator && (
-                          <PollCreator
-                            pollTitle={pollTitle}
-                            onTitleChange={setPollTitle}
-                            durationDays={pollDurationDays}
-                            onDurationChange={setPollDurationDays}
-                            pollOptions={pollOptions}
-                            onAddOption={addPollOption}
-                            onOptionChange={updatePollOption}
-                            onRemoveOption={removePollOption}
-                            onRemove={removePoll}
-                            style={bottomLeftPadStyle}
-                          />
-                        )}
+                        {showPollCreator &&
+                          toElement(
+                            PollCreator({
+                              pollTitle,
+                              onTitleChange: setPollTitle,
+                              durationDays: pollDurationDays,
+                              onDurationChange: setPollDurationDays,
+                              pollOptions,
+                              onAddOption: addPollOption,
+                              onOptionChange: updatePollOption,
+                              onRemoveOption: removePollOption,
+                              onRemove: removePoll,
+                              style: bottomLeftPadStyle,
+                            }),
+                          )}
 
                         <View style={styles.toolbarWrapper}>
                           <ComposeToolbar
@@ -3765,46 +3968,52 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                         {/* Collaborators — chosen from the attachment row's people
                       icon, so the panel it opens sits with the other editors
                       that row spawns rather than above it. */}
-                        {collaboratorsEligible && (
-                          <CollaboratorPicker
-                            selected={collaborators}
-                            onChange={setCollaborators}
-                            expanded={collaboratorSearchOpen}
-                            onExpandedChange={setCollaboratorSearchOpen}
-                          />
-                        )}
+                        {collaboratorsEligible &&
+                          toElement(
+                            CollaboratorPicker({
+                              selected: collaborators,
+                              onChange: setCollaborators,
+                              expanded: collaboratorSearchOpen,
+                              onExpandedChange: setCollaboratorSearchOpen,
+                            }),
+                          )}
 
                         {/* Location Display */}
-                        {location && (
-                          <LocationDisplay
-                            location={location}
-                            onRemove={removeLocation}
-                            style={bottomLeftPadStyle}
-                          />
-                        )}
+                        {location &&
+                          toElement(
+                            LocationDisplay({
+                              location,
+                              onRemove: removeLocation,
+                              style: bottomLeftPadStyle,
+                            }),
+                          )}
 
                         {/* Quote prefill card */}
                         {(quotedPost || quoteLoading) && (
                           <View className="mt-3" style={bottomLeftPadWithHPadStyle}>
-                            <QuoteCard
-                              post={quotedPost}
-                              loading={quoteLoading}
-                              onDismiss={clearQuote}
-                            />
+                            {toElement(
+                              QuoteCard({
+                                post: quotedPost,
+                                loading: quoteLoading,
+                                onDismiss: clearQuote,
+                              }),
+                            )}
                           </View>
                         )}
 
                         {/* Main post interaction settings (beast mode with thread items) */}
                         {postingMode === 'beast' && threadItems.length > 0 && (
                           <View style={bottomLeftPadWithHPadStyle}>
-                            <InteractionSettingsPills
-                              replyPermission={replyPermission}
-                              quotesDisabled={quotesDisabled}
-                              isSensitive={isSensitive}
-                              onReplyPermissionChange={setReplyPermission}
-                              onQuotesDisabledChange={setQuotesDisabled}
-                              onSensitiveToggle={handleSensitiveToggle}
-                            />
+                            {toElement(
+                              InteractionSettingsPills({
+                                replyPermission,
+                                quotesDisabled,
+                                isSensitive,
+                                onReplyPermissionChange: setReplyPermission,
+                                onQuotesDisabledChange: setQuotesDisabled,
+                                onSensitiveToggle: handleSensitiveToggle,
+                              }),
+                            )}
                           </View>
                         )}
                       </View>
@@ -3890,150 +4099,154 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                    rendition; post-level actions still remain reachable here so
                    switching language never collapses the composer UI. */
                   <>
-                    <VariantEditor
-                      itemId={MAIN_ITEM_ID}
-                      tag={activeTag}
-                      item={getVariantItem(variants, activeTag, MAIN_ITEM_ID)}
-                      primaryText={postContent}
-                      sharedMedia={mediaIds}
-                      hasArticle={hasArticleContent}
-                      account={user ?? undefined}
-                      userAvatar={user?.avatar ?? undefined}
-                      isFocused={focusedItemId === MAIN_ITEM_ID || threadItems.length === 0}
-                      isPosting={isPosting}
-                      isTranslating={translatingItemId === MAIN_ITEM_ID}
-                      getFileDownloadUrl={getFileDownloadUrl}
-                      mentions={mentions}
-                      onMentionValueChange={handleVariantMentionValueChange}
-                      onFocus={handleVariantFocus}
-                      onTranslate={handleTranslateVariant}
-                      onSharedAltPress={handleVariantSharedAltPress}
-                      onOwnAltPress={handleVariantOwnAltPress}
-                      onPickOwnMedia={handlePickVariantMedia}
-                      onRemoveOwnMedia={handleRemoveVariantMedia}
-                      onUseSharedMedia={handleUseSharedMedia}
-                      onArticlePress={openVariantArticleEditor}
-                      onArticleReset={resetVariantArticle}
-                      textInputRef={(el) => handleVariantTextInputRef(MAIN_ITEM_ID, el)}
-                      toolbar={
-                        <View style={styles.toolbarWrapper}>
-                          <ComposeToolbar
-                            contentPaddingLeft={BOTTOM_LEFT_PAD}
-                            onMediaPress={() => handlePickVariantMedia(MAIN_ITEM_ID)}
-                            onPollPress={() => {
-                              setActiveTag(variants.primaryTag);
-                              focusPollCreator();
-                            }}
-                            onLocationPress={requestLocation}
-                            onGifPress={() => handleVariantGifPress(MAIN_ITEM_ID)}
-                            onEmojiPress={() => handleVariantEmojiPress(MAIN_ITEM_ID)}
-                            onSourcesPress={openSourcesSheet}
-                            onArticlePress={() => openVariantArticleEditor(MAIN_ITEM_ID)}
-                            onEventPress={openEventEditor}
-                            onRoomPress={handleMainRoomPress}
-                            onCommercePress={() => openCommercePicker()}
-                            onPodcastPress={openPodcastPicker}
-                            onJobPress={canAttachJob ? openJobPicker : undefined}
-                            onCollaboratorsPress={
-                              collaboratorsEligible
-                                ? () => {
-                                    setActiveTag(variants.primaryTag);
-                                    handleCollaboratorsPress();
-                                  }
-                                : undefined
-                            }
-                            hasCollaborators={collaborators.length > 0}
-                            collaboratorsEnabled={collaborators.length < MAX_POST_COLLABORATORS}
-                            onLanePress={laneEligible ? handleLanePress : undefined}
-                            hasLane={Boolean(laneId)}
-                            hasLocation={!!location}
-                            isGettingLocation={isGettingLocation}
-                            hasPoll={showPollCreator}
-                            hasMedia={
-                              mediaIds.length > 0 ||
-                              getVariantItem(variants, activeTag, MAIN_ITEM_ID).media.mode ===
-                                'override'
-                            }
-                            hasSources={sources.length > 0}
-                            hasArticle={hasArticleContent}
-                            hasEvent={hasEventContent}
-                            hasRoom={hasRoomContent}
-                            hasPodcast={hasPodcastContent}
-                            hasJob={hasJobContent}
-                            hasSourceErrors={invalidSources}
-                            disabled={isPosting}
-                          />
-                        </View>
-                      }
-                    />
-                    {threadItems.map((item) => (
-                      <VariantEditor
-                        key={`variant-${activeTag}-${item.id}`}
-                        itemId={item.id}
-                        tag={activeTag}
-                        item={getVariantItem(variants, activeTag, item.id)}
-                        primaryText={item.text}
-                        sharedMedia={item.mediaIds}
-                        hasArticle={articleHasContent(item.article)}
-                        account={user ?? undefined}
-                        userAvatar={user?.avatar ?? undefined}
-                        isFocused={focusedItemId === item.id}
-                        isPosting={isPosting}
-                        isTranslating={translatingItemId === item.id}
-                        getFileDownloadUrl={getFileDownloadUrl}
-                        mentions={item.mentions}
-                        onMentionValueChange={handleVariantMentionValueChange}
-                        onFocus={handleVariantFocus}
-                        onTranslate={handleTranslateVariant}
-                        onSharedAltPress={handleVariantSharedAltPress}
-                        onOwnAltPress={handleVariantOwnAltPress}
-                        onPickOwnMedia={handlePickVariantMedia}
-                        onRemoveOwnMedia={handleRemoveVariantMedia}
-                        onUseSharedMedia={handleUseSharedMedia}
-                        onArticlePress={openVariantArticleEditor}
-                        onArticleReset={resetVariantArticle}
-                        textInputRef={(el) => handleVariantTextInputRef(item.id, el)}
-                        toolbar={
+                    {toElement(
+                      VariantEditor({
+                        itemId: MAIN_ITEM_ID,
+                        tag: activeTag,
+                        item: getVariantItem(variants, activeTag, MAIN_ITEM_ID),
+                        primaryText: postContent,
+                        sharedMedia: mediaIds,
+                        hasArticle: hasArticleContent,
+                        account: user ?? undefined,
+                        userAvatar: user?.avatar ?? undefined,
+                        isFocused: focusedItemId === MAIN_ITEM_ID || threadItems.length === 0,
+                        isPosting,
+                        isTranslating: translatingItemId === MAIN_ITEM_ID,
+                        getFileDownloadUrl,
+                        mentions,
+                        onMentionValueChange: handleVariantMentionValueChange,
+                        onFocus: handleVariantFocus,
+                        onTranslate: handleTranslateVariant,
+                        onSharedAltPress: handleVariantSharedAltPress,
+                        onOwnAltPress: handleVariantOwnAltPress,
+                        onPickOwnMedia: handlePickVariantMedia,
+                        onRemoveOwnMedia: handleRemoveVariantMedia,
+                        onUseSharedMedia: handleUseSharedMedia,
+                        onArticlePress: openVariantArticleEditor,
+                        onArticleReset: resetVariantArticle,
+                        textInputRef: (el) => handleVariantTextInputRef(MAIN_ITEM_ID, el),
+                        toolbar: Embed(
                           <View style={styles.toolbarWrapper}>
                             <ComposeToolbar
-                              onMediaPress={() => handlePickVariantMedia(item.id)}
+                              contentPaddingLeft={BOTTOM_LEFT_PAD}
+                              onMediaPress={() => handlePickVariantMedia(MAIN_ITEM_ID)}
                               onPollPress={() => {
                                 setActiveTag(variants.primaryTag);
-                                openThreadPollCreator(item.id);
+                                focusPollCreator();
                               }}
-                              onLocationPress={() => requestThreadLocation(item.id)}
-                              onGifPress={() => handleVariantGifPress(item.id)}
-                              onEmojiPress={() => handleVariantEmojiPress(item.id)}
-                              onSourcesPress={() => handleThreadSourcesPress(item.id)}
-                              onArticlePress={() => openVariantArticleEditor(item.id)}
-                              onEventPress={() => openThreadEventEditor(item.id)}
-                              onRoomPress={() => handleThreadRoomPress(item.id)}
-                              onCommercePress={() => openCommercePicker(item.id)}
-                              onPodcastPress={() => openThreadPodcastPicker(item.id)}
-                              onLanePress={
-                                threadLaneEligible
-                                  ? () => handleThreadLanePress(item.id)
+                              onLocationPress={requestLocation}
+                              onGifPress={() => handleVariantGifPress(MAIN_ITEM_ID)}
+                              onEmojiPress={() => handleVariantEmojiPress(MAIN_ITEM_ID)}
+                              onSourcesPress={openSourcesSheet}
+                              onArticlePress={() => openVariantArticleEditor(MAIN_ITEM_ID)}
+                              onEventPress={openEventEditor}
+                              onRoomPress={handleMainRoomPress}
+                              onCommercePress={() => openCommercePicker()}
+                              onPodcastPress={openPodcastPicker}
+                              onJobPress={canAttachJob ? openJobPicker : undefined}
+                              onCollaboratorsPress={
+                                collaboratorsEligible
+                                  ? () => {
+                                      setActiveTag(variants.primaryTag);
+                                      handleCollaboratorsPress();
+                                    }
                                   : undefined
                               }
-                              hasLocation={!!item.location}
-                              hasPoll={item.showPollCreator}
+                              hasCollaborators={collaborators.length > 0}
+                              collaboratorsEnabled={collaborators.length < MAX_POST_COLLABORATORS}
+                              onLanePress={laneEligible ? handleLanePress : undefined}
+                              hasLane={Boolean(laneId)}
+                              hasLocation={!!location}
+                              isGettingLocation={isGettingLocation}
+                              hasPoll={showPollCreator}
                               hasMedia={
-                                item.mediaIds.length > 0 ||
-                                getVariantItem(variants, activeTag, item.id).media.mode ===
+                                mediaIds.length > 0 ||
+                                getVariantItem(variants, activeTag, MAIN_ITEM_ID).media.mode ===
                                   'override'
                               }
-                              hasSources={item.sources.length > 0}
-                              hasArticle={Boolean(item.article)}
-                              hasEvent={Boolean(item.event)}
-                              hasRoom={Boolean(item.room)}
-                              hasPodcast={Boolean(item.podcast)}
-                              hasLane={Boolean(item.laneId)}
+                              hasSources={sources.length > 0}
+                              hasArticle={hasArticleContent}
+                              hasEvent={hasEventContent}
+                              hasRoom={hasRoomContent}
+                              hasPodcast={hasPodcastContent}
+                              hasJob={hasJobContent}
+                              hasSourceErrors={invalidSources}
                               disabled={isPosting}
                             />
-                          </View>
-                        }
-                      />
-                    ))}
+                          </View>,
+                        ),
+                      }),
+                    )}
+                    {threadItems.map((item) =>
+                      toElement(
+                        VariantEditor({
+                          itemId: item.id,
+                          tag: activeTag,
+                          item: getVariantItem(variants, activeTag, item.id),
+                          primaryText: item.text,
+                          sharedMedia: item.mediaIds,
+                          hasArticle: articleHasContent(item.article),
+                          account: user ?? undefined,
+                          userAvatar: user?.avatar ?? undefined,
+                          isFocused: focusedItemId === item.id,
+                          isPosting,
+                          isTranslating: translatingItemId === item.id,
+                          getFileDownloadUrl,
+                          mentions: item.mentions,
+                          onMentionValueChange: handleVariantMentionValueChange,
+                          onFocus: handleVariantFocus,
+                          onTranslate: handleTranslateVariant,
+                          onSharedAltPress: handleVariantSharedAltPress,
+                          onOwnAltPress: handleVariantOwnAltPress,
+                          onPickOwnMedia: handlePickVariantMedia,
+                          onRemoveOwnMedia: handleRemoveVariantMedia,
+                          onUseSharedMedia: handleUseSharedMedia,
+                          onArticlePress: openVariantArticleEditor,
+                          onArticleReset: resetVariantArticle,
+                          textInputRef: (el) => handleVariantTextInputRef(item.id, el),
+                          toolbar: Embed(
+                            <View style={styles.toolbarWrapper}>
+                              <ComposeToolbar
+                                onMediaPress={() => handlePickVariantMedia(item.id)}
+                                onPollPress={() => {
+                                  setActiveTag(variants.primaryTag);
+                                  openThreadPollCreator(item.id);
+                                }}
+                                onLocationPress={() => requestThreadLocation(item.id)}
+                                onGifPress={() => handleVariantGifPress(item.id)}
+                                onEmojiPress={() => handleVariantEmojiPress(item.id)}
+                                onSourcesPress={() => handleThreadSourcesPress(item.id)}
+                                onArticlePress={() => openVariantArticleEditor(item.id)}
+                                onEventPress={() => openThreadEventEditor(item.id)}
+                                onRoomPress={() => handleThreadRoomPress(item.id)}
+                                onCommercePress={() => openCommercePicker(item.id)}
+                                onPodcastPress={() => openThreadPodcastPicker(item.id)}
+                                onLanePress={
+                                  threadLaneEligible
+                                    ? () => handleThreadLanePress(item.id)
+                                    : undefined
+                                }
+                                hasLocation={!!item.location}
+                                hasPoll={item.showPollCreator}
+                                hasMedia={
+                                  item.mediaIds.length > 0 ||
+                                  getVariantItem(variants, activeTag, item.id).media.mode ===
+                                    'override'
+                                }
+                                hasSources={item.sources.length > 0}
+                                hasArticle={Boolean(item.article)}
+                                hasEvent={Boolean(item.event)}
+                                hasRoom={Boolean(item.room)}
+                                hasPodcast={Boolean(item.podcast)}
+                                hasLane={Boolean(item.laneId)}
+                                disabled={isPosting}
+                              />
+                            </View>,
+                          ),
+                        }),
+                        `variant-${activeTag}-${item.id}`,
+                      ),
+                    )}
                   </>
                 )}
 
@@ -4186,21 +4399,27 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                     A reply inside a private mention cannot choose — the server
                     keeps it inside the conversation — so it is told instead. */}
                 {audienceEligible ? (
-                  <AudienceMenu audience={audience} onAudienceChange={changeAudience}>
-                    <Chip
-                      size="xl"
-                      variant="subtle"
-                      selected={isDirect}
-                      disabled={isPosting}
-                      leadingIcon={isDirect ? RiLockLine : RiEarthLine}
-                      trailingIcon={RiArrowDownSLine}
-                      testID="compose-audience"
-                    >
-                      {isDirect
-                        ? t('privateMentions.badge', { defaultValue: 'Private mention' })
-                        : t('compose.audience.public', { defaultValue: 'Everyone' })}
-                    </Chip>
-                  </AudienceMenu>
+                  toElement(
+                    AudienceMenu({
+                      children: Embed(
+                        <Chip
+                          size="xl"
+                          variant="subtle"
+                          selected={isDirect}
+                          disabled={isPosting}
+                          leadingIcon={isDirect ? RiLockLine : RiEarthLine}
+                          trailingIcon={RiArrowDownSLine}
+                          testID="compose-audience"
+                        >
+                          {isDirect
+                            ? t('privateMentions.badge', { defaultValue: 'Private mention' })
+                            : t('compose.audience.public', { defaultValue: 'Everyone' })}
+                        </Chip>,
+                      ),
+                      audience,
+                      onAudienceChange: changeAudience,
+                    }),
+                  )
                 ) : isPrivateMention(replyToPost) ? (
                   <Chip
                     size="xl"
@@ -4218,23 +4437,26 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                   <>
                     {/* Who may reply means nothing inside a private mention:
                         only its participants can. */}
-                    {!isDirect && !isPrivateMention(replyToPost) ? (
-                      <ReplySettingsMenu
-                        replyPermission={replyPermission}
-                        onReplyPermissionChange={setReplyPermission}
-                        quotesDisabled={quotesDisabled}
-                        onQuotesDisabledChange={setQuotesDisabled}
-                      >
-                        <Chip
-                          size="xl"
-                          variant="subtle"
-                          leadingIcon={InteractionIcon}
-                          trailingIcon={RiArrowDownSLine}
-                        >
-                          {interactionLabel}
-                        </Chip>
-                      </ReplySettingsMenu>
-                    ) : null}
+                    {!isDirect && !isPrivateMention(replyToPost)
+                      ? toElement(
+                          ReplySettingsMenu({
+                            children: Embed(
+                              <Chip
+                                size="xl"
+                                variant="subtle"
+                                leadingIcon={InteractionIcon}
+                                trailingIcon={RiArrowDownSLine}
+                              >
+                                {interactionLabel}
+                              </Chip>,
+                            ),
+                            replyPermission,
+                            onReplyPermissionChange: setReplyPermission,
+                            quotesDisabled,
+                            onQuotesDisabledChange: setQuotesDisabled,
+                          }),
+                        )
+                      : null}
                     <Chip
                       size="xl"
                       variant="subtle"
@@ -4283,7 +4505,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                 </Text>
               )}
               <View style={styles.bottomBarSubmit}>
-                <ComposeCharacterCount count={focusedCharCount} />
+                {toElement(ComposeCharacterCount({ count: focusedCharCount }))}
                 {isEditMode && editingScheduledPost && scheduledAt ? (
                   <Button
                     appearance="outline"
@@ -4319,69 +4541,79 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
           </View>
         </KeyboardAvoidingView>
 
-        <ArticleEditor
-          visible={isArticleEditorVisible}
-          title={articleDraftTitle}
-          body={articleDraftBody}
-          onTitleChange={setArticleDraftTitle}
-          onBodyChange={setArticleDraftBody}
-          onClose={closeArticleEditor}
-          onSave={handleArticleSave}
-        />
+        {toElement(
+          ArticleEditor({
+            visible: isArticleEditorVisible,
+            title: articleDraftTitle,
+            body: articleDraftBody,
+            onTitleChange: setArticleDraftTitle,
+            onBodyChange: setArticleDraftBody,
+            onClose: closeArticleEditor,
+            onSave: handleArticleSave,
+          }),
+        )}
         {editPostId && editingHasEvent && !editingScheduledPost && !editingServerDraft && (
           <Button onPress={() => router.push(`/events/${encodeURIComponent(editPostId)}`)}>
             {t('events.manage', { defaultValue: 'Manage event details and attendance' })}
           </Button>
         )}
-        <EventEditor
-          capacity={eventDraftCapacity}
-          onCapacityChange={setEventDraftCapacity}
-          visible={
-            isEventEditorVisible && (!editPostId || editingScheduledPost || editingServerDraft)
-          }
-          name={eventDraftName}
-          date={eventDraftDate}
-          location={eventDraftLocation}
-          description={eventDraftDescription}
-          onNameChange={setEventDraftName}
-          onDateChange={setEventDraftDate}
-          onLocationChange={setEventDraftLocation}
-          onDescriptionChange={setEventDraftDescription}
-          onClose={closeEventEditor}
-          onSave={handleEventSave}
-        />
-        <ArticleEditor
-          visible={Boolean(editingThreadArticleId)}
-          title={threadArticleDraftTitle}
-          body={threadArticleDraftBody}
-          onTitleChange={setThreadArticleDraftTitle}
-          onBodyChange={setThreadArticleDraftBody}
-          onClose={closeThreadArticleEditor}
-          onSave={saveThreadArticle}
-        />
+        {eventEditorOpened && (
+          <LazyEventEditor
+            capacity={eventDraftCapacity}
+            onCapacityChange={setEventDraftCapacity}
+            visible={
+              isEventEditorVisible && (!editPostId || editingScheduledPost || editingServerDraft)
+            }
+            name={eventDraftName}
+            date={eventDraftDate}
+            location={eventDraftLocation}
+            description={eventDraftDescription}
+            onNameChange={setEventDraftName}
+            onDateChange={setEventDraftDate}
+            onLocationChange={setEventDraftLocation}
+            onDescriptionChange={setEventDraftDescription}
+            onClose={closeEventEditor}
+            onSave={handleEventSave}
+          />
+        )}
+        {toElement(
+          ArticleEditor({
+            visible: Boolean(editingThreadArticleId),
+            title: threadArticleDraftTitle,
+            body: threadArticleDraftBody,
+            onTitleChange: setThreadArticleDraftTitle,
+            onBodyChange: setThreadArticleDraftBody,
+            onClose: closeThreadArticleEditor,
+            onSave: saveThreadArticle,
+          }),
+        )}
         {/* The article in a non-primary language: the same article, written again. */}
-        <ArticleEditor
-          visible={Boolean(variantArticleItemId)}
-          title={variantArticleTitle}
-          body={variantArticleBody}
-          onTitleChange={setVariantArticleTitle}
-          onBodyChange={setVariantArticleBody}
-          onClose={closeVariantArticleEditor}
-          onSave={saveVariantArticle}
-        />
-        <EventEditor
-          visible={Boolean(editingThreadEventId)}
-          name={threadEventDraftName}
-          date={threadEventDraftDate}
-          location={threadEventDraftLocation}
-          description={threadEventDraftDescription}
-          onNameChange={setThreadEventDraftName}
-          onDateChange={setThreadEventDraftDate}
-          onLocationChange={setThreadEventDraftLocation}
-          onDescriptionChange={setThreadEventDraftDescription}
-          onClose={closeThreadEventEditor}
-          onSave={saveThreadEvent}
-        />
+        {toElement(
+          ArticleEditor({
+            visible: Boolean(variantArticleItemId),
+            title: variantArticleTitle,
+            body: variantArticleBody,
+            onTitleChange: setVariantArticleTitle,
+            onBodyChange: setVariantArticleBody,
+            onClose: closeVariantArticleEditor,
+            onSave: saveVariantArticle,
+          }),
+        )}
+        {threadEventEditorOpened && (
+          <LazyEventEditor
+            visible={Boolean(editingThreadEventId)}
+            name={threadEventDraftName}
+            date={threadEventDraftDate}
+            location={threadEventDraftLocation}
+            description={threadEventDraftDescription}
+            onNameChange={setThreadEventDraftName}
+            onDateChange={setThreadEventDraftDate}
+            onLocationChange={setThreadEventDraftLocation}
+            onDescriptionChange={setThreadEventDraftDescription}
+            onClose={closeThreadEventEditor}
+            onSave={saveThreadEvent}
+          />
+        )}
         {/* Who one box's post is by. Opened from that box's avatar — the thing
             that already shows the answer. */}
         <PublishAsDialog
@@ -4508,7 +4740,7 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
  * Session gate for the composer. Creating a post requires a usable private
  * session, so mount the (hook-heavy) composer body only once auth has resolved
  * and a private bearer is available — otherwise show a spinner during the SSO
- * cold boot, or an `OxyAuthPrompt` for a signed-out viewer. Mirrors the
+ * cold boot, or an `SignInEmptyState` for a signed-out viewer. Mirrors the
  * settings-screen pattern (settings/fediverse/index.tsx) and prevents the composer
  * from running its submit path with no session.
  */
@@ -4533,12 +4765,15 @@ const ComposeScreen = ({ presentation = 'pushed' }: ComposeScreenProps) => {
           onBack={presentation === 'pushed' ? () => dismiss() : undefined}
           backLabel={t('compose.close.a11y', { defaultValue: 'Close composer' })}
         />
-        <OxyAuthPrompt
-          label={t('compose.signInRequired', { defaultValue: 'Sign in to post' })}
-          description={t('compose.signInRequiredDesc', {
-            defaultValue: 'You need to be signed in to write and publish a post.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            illustration: 'journal',
+            label: t('compose.signInRequired', { defaultValue: 'Sign in to post' }),
+            description: t('compose.signInRequiredDesc', {
+              defaultValue: 'You need to be signed in to write and publish a post.',
+            }),
+          }),
+        )}
       </View>
     );
   }

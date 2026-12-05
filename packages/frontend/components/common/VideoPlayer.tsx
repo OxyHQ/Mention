@@ -8,7 +8,6 @@ import {
   Platform,
   type StyleProp,
   type ViewStyle,
-  type GestureResponderEvent,
   type ViewInstance,
 } from 'react-native';
 import { Image } from 'expo-image';
@@ -20,7 +19,8 @@ import type { VideoViewHandle } from '@oxy.so/bloom/video-view';
 import type { VideoPlayerKey } from '@/stores/videoPlayerRegistry';
 import { PlaybackVideoView } from './PlaybackVideoView';
 import { MediaFlightHost, type MediaFlightHostProps } from '@oxy.so/bloom/media-flight';
-import { PlayButton } from '@oxy.so/bloom/media-controls';
+import { PlayButton, PlaybackProgress } from '@oxy.so/bloom/media-controls';
+import { BloomColorScope } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
 import { useEvent, useEventListener } from 'expo';
 import { RiExpandDiagonalSLine } from '@oxy.so/bloom/icons/RiExpandDiagonalSLine';
@@ -39,6 +39,10 @@ interface VideoPlayerProps {
   controlsLayout?: 'default' | 'watch';
   /** Begins a persistent Watch session after the video actually plays. */
   onPlaybackStart?: () => void;
+  playbackObserver?: {
+    render: (player: ExpoVideoPlayer) => React.ReactNode;
+    onSeek: () => void;
+  };
   /**
    * Played once if `src` fails to load — the original upload behind an adaptive
    * stream, so a ladder that turns out to be broken degrades to the file
@@ -138,6 +142,14 @@ function resolveDomElement(ref: ViewInstance | null): Element | null {
 
 const CONTROLS_HIDE_DELAY = 3000;
 const TIME_UPDATE_INTERVAL = 0.25;
+const SEEK_SETTLE_DELAY = 300;
+
+type PlayerTimer = ReturnType<typeof setTimeout> | null;
+
+function clearPlayerTimer(timer: React.RefObject<PlayerTimer | 'scrubbing'>) {
+  if (timer.current !== null && timer.current !== 'scrubbing') clearTimeout(timer.current);
+  timer.current = null;
+}
 
 /**
  * Writes settings onto a native player. A function rather than inline
@@ -148,7 +160,9 @@ const TIME_UPDATE_INTERVAL = 0.25;
  */
 function configurePlayer(
   target: ExpoVideoPlayer,
-  settings: Partial<Pick<ExpoVideoPlayer, 'loop' | 'muted' | 'timeUpdateEventInterval'>>,
+  settings: Partial<
+    Pick<ExpoVideoPlayer, 'loop' | 'muted' | 'timeUpdateEventInterval' | 'currentTime'>
+  >,
 ): void {
   Object.assign(target, settings);
 }
@@ -187,6 +201,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   src,
   controlsLayout = 'default',
   onPlaybackStart,
+  playbackObserver,
   fallbackSrc,
   concealed = false,
   style,
@@ -230,8 +245,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   const [showControls, setShowControls] = useState(true);
   const [currentTime, setCurrentTime] = useState(0);
+  const [bufferedTime, setBufferedTime] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [isSeeking, setIsSeeking] = useState(false);
   // First-frame latch: once the video has rendered a frame we drop the poster
   // and never bring it back (a mid-playback re-buffer must not re-flash it).
   // Poster 404/load failure → hide it (no broken image), revealing the surface.
@@ -260,6 +275,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     setReportedRatio(null);
     setDuration(0);
     setCurrentTime(0);
+    setBufferedTime(0);
   }
 
   const handlePosterError = useCallback(() => setPosterFailed(true), []);
@@ -277,9 +293,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   );
 
   const videoViewRef = useRef<VideoViewHandle>(null);
-  const hideControlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const seekSettleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const progressBarRef = useRef<ViewInstance>(null);
+  const hideControlsTimer = useRef<PlayerTimer>(null);
+  const seekState = useRef<PlayerTimer | 'scrubbing'>(null);
 
   const [ownSource] = useState(() =>
     externalPlayer || needsJsHlsDecoder(src) ? null : videoSourceFor(src),
@@ -297,12 +312,8 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   const desiredSource = usedFallback && fallbackSrc ? fallbackSrc : src;
 
   const scheduleHideControls = useCallback(() => {
-    // Feed previews and GIFs do not render the full controls at all.
-    if (!tracksTime) return;
-    if (hideControlsTimer.current !== null) {
-      clearTimeout(hideControlsTimer.current);
-      hideControlsTimer.current = null;
-    }
+    if (!tracksTime || seekState.current === 'scrubbing') return;
+    clearPlayerTimer(hideControlsTimer);
     hideControlsTimer.current = setTimeout(() => {
       hideControlsTimer.current = null;
       setShowControls(false);
@@ -323,17 +334,23 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     );
   }, [player, gif, loop, tracksTime]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Replacing the source or controls invalidates gestures and timers from the previous render.
+  useEffect(() => {
+    return () => {
+      clearPlayerTimer(hideControlsTimer);
+      clearPlayerTimer(seekState);
+    };
+  }, [desiredSource, player, tracksTime]);
+
   // An existing hide timer belongs to full controls, never to a feed preview
   // or GIF. Entering full mode may not emit playingChange if this player was
   // already playing, so start its timer from the current player state.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Replacing the source clears the timer above, so restart it for the new source.
   useEffect(() => {
-    if (!tracksTime) {
-      if (hideControlsTimer.current !== null) clearTimeout(hideControlsTimer.current);
-      hideControlsTimer.current = null;
-    } else if (showControls && player.playing && hideControlsTimer.current === null) {
+    if (tracksTime && showControls && player.playing && hideControlsTimer.current === null) {
       scheduleHideControls();
     }
-  }, [tracksTime, showControls, player, scheduleHideControls]);
+  }, [tracksTime, showControls, player, desiredSource, scheduleHideControls]);
 
   // Sync mute state from global store (GIFs stay force-muted regardless).
   useEffect(() => {
@@ -355,13 +372,16 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     }
   });
 
-  useEventListener(player, 'timeUpdate', ({ currentTime: time }) => {
-    if (tracksTime && !isSeeking) {
+  useEventListener(player, 'timeUpdate', ({ currentTime: time, bufferedPosition }) => {
+    if (!tracksTime) return;
+    setBufferedTime(Number.isFinite(bufferedPosition) ? Math.max(0, bufferedPosition) : 0);
+    if (seekState.current === null && Number.isFinite(time)) {
       setCurrentTime(time);
     }
   });
 
   const handleSourceError = useCallback(() => {
+    setBufferedTime(0);
     if (fallbackSrc && !usedFallback) setSrcState({ src, fallbackFor: src });
     else
       setSrcState((previous) =>
@@ -375,7 +395,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       return;
     }
     if (status !== 'readyToPlay') return;
-    if (player.duration > 0) {
+    if (Number.isFinite(player.duration) && player.duration > 0) {
       setDuration(player.duration);
     }
     reportAspectRatio(player.videoTrack?.size?.width, player.videoTrack?.size?.height);
@@ -392,7 +412,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
   });
 
   useEventListener(player, 'sourceLoad', ({ duration: loadedDuration, availableVideoTracks }) => {
-    if (loadedDuration > 0) {
+    if (Number.isFinite(loadedDuration) && loadedDuration > 0) {
       setDuration(loadedDuration);
     }
     const track = availableVideoTracks?.find((t) => t.size?.width > 0 && t.size?.height > 0);
@@ -412,18 +432,6 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     mayPlay && !hasError && (manualPlayback ?? autoPlay),
   );
 
-  useEffect(() => {
-    return () => {
-      if (hideControlsTimer.current !== null) {
-        clearTimeout(hideControlsTimer.current);
-        hideControlsTimer.current = null;
-      }
-      if (seekSettleTimer.current) {
-        clearTimeout(seekSettleTimer.current);
-      }
-    };
-  }, []);
-
   const handleTap = useCallback(() => {
     setShowControls((prev) => {
       const next = !prev;
@@ -439,10 +447,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
       setManualPlayback(false);
       player.pause();
       // Keep controls visible when paused
-      if (hideControlsTimer.current !== null) {
-        clearTimeout(hideControlsTimer.current);
-        hideControlsTimer.current = null;
-      }
+      clearPlayerTimer(hideControlsTimer);
       return;
     }
     // Manual play wins: claim the audible slot so this becomes THE playing video
@@ -474,40 +479,45 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
     scheduleHideControls();
   }, [scheduleHideControls]);
 
-  const handleProgressBarPress = useCallback(
-    (event: GestureResponderEvent) => {
-      if (duration <= 0) return;
-
-      progressBarRef.current?.measure((_x, _y, width, _height, _pageX, _pageY) => {
-        if (!width || width <= 0) return;
-
-        const locationX = event.nativeEvent.locationX;
-        const ratio = Math.max(0, Math.min(1, locationX / width));
-        const seekTime = ratio * duration;
-
-        setIsSeeking(true);
-        setCurrentTime(seekTime);
-        player.currentTime = seekTime;
-
-        // Small delay to let the seek settle
-        if (seekSettleTimer.current) clearTimeout(seekSettleTimer.current);
-        seekSettleTimer.current = setTimeout(() => {
-          seekSettleTimer.current = null;
-          setIsSeeking(false);
-        }, 300);
-      });
-
-      scheduleHideControls();
+  const previewSeek = useCallback(
+    (seconds: number) => {
+      if (duration <= 0 || !Number.isFinite(seconds)) return;
+      if (seekState.current !== 'scrubbing') {
+        clearPlayerTimer(seekState);
+        seekState.current = 'scrubbing';
+        clearPlayerTimer(hideControlsTimer);
+      }
+      setCurrentTime(seconds);
     },
-    [player, duration, scheduleHideControls],
+    [duration],
+  );
+
+  const seek = useCallback(
+    (seconds: number) => {
+      if (duration <= 0 || !Number.isFinite(seconds)) {
+        if (seekState.current === 'scrubbing') {
+          clearPlayerTimer(seekState);
+          setCurrentTime(player.currentTime);
+          if (player.playing) scheduleHideControls();
+        }
+        return;
+      }
+      const next = Math.max(0, Math.min(duration, seconds));
+      clearPlayerTimer(seekState);
+      // Keep the committed position visible until decoder updates catch up.
+      seekState.current = setTimeout(() => {
+        seekState.current = null;
+      }, SEEK_SETTLE_DELAY);
+      playbackObserver?.onSeek();
+      configurePlayer(player, { currentTime: next });
+      setCurrentTime(next);
+      if (player.playing) scheduleHideControls();
+    },
+    [duration, player, playbackObserver, scheduleHideControls],
   );
 
   const skip = (seconds: number) => {
-    if (duration <= 0) return;
-    const next = Math.max(0, Math.min(duration, player.currentTime + seconds));
-    player.currentTime = next;
-    setCurrentTime(next);
-    scheduleHideControls();
+    seek(player.currentTime + seconds);
   };
 
   // The slot Bloom paints the shared node through. `style` is SPREAD because a
@@ -547,6 +557,7 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
 
   return (
     <View ref={containerRef} style={[styles.container, style]}>
+      {playbackObserver?.render(player)}
       {flightHostId === undefined ? (
         <PlaybackVideoView
           ref={videoViewRef}
@@ -618,36 +629,39 @@ const VideoPlayer: React.FC<VideoPlayerProps> = ({
             </Pressable>
           </>
         ) : (
-          <Pressable
-            style={styles.tapArea}
-            onPress={handleTap}
-            onHoverIn={
-              watch
-                ? () => {
-                    setShowControls(true);
-                    if (isPlaying) scheduleHideControls();
-                  }
-                : undefined
-            }
-          >
+          <>
+            <Pressable
+              style={styles.tapArea}
+              onPress={handleTap}
+              onHoverIn={
+                watch
+                  ? () => {
+                      setShowControls(true);
+                      if (isPlaying) scheduleHideControls();
+                    }
+                  : undefined
+              }
+            />
             {showControls && (
               <VideoControls
+                key={desiredSource}
                 watch={watch}
                 player={player}
                 isPlaying={isPlaying}
                 isMuted={isMuted}
                 currentTime={currentTime}
+                bufferedTime={bufferedTime}
                 duration={duration}
-                progressBarRef={progressBarRef}
                 onPlayPause={handlePlayPause}
                 onMuteToggle={handleMuteToggle}
                 onFullscreen={handleFullscreen}
-                onScrub={handleProgressBarPress}
+                onSeekPreview={previewSeek}
+                onSeek={seek}
                 onSkip={skip}
                 onInteraction={scheduleHideControls}
               />
             )}
-          </Pressable>
+          </>
         ))}
     </View>
   );
@@ -704,12 +718,13 @@ interface VideoControlsProps {
   isPlaying: boolean;
   isMuted: boolean;
   currentTime: number;
+  bufferedTime: number;
   duration: number;
-  progressBarRef: React.RefObject<ViewInstance | null>;
   onPlayPause: () => void;
   onMuteToggle: () => void;
   onFullscreen: () => void;
-  onScrub: (event: GestureResponderEvent) => void;
+  onSeekPreview: (seconds: number) => void;
+  onSeek: (seconds: number) => void;
   onSkip: (seconds: number) => void;
   onInteraction: () => void;
 }
@@ -720,42 +735,39 @@ function VideoControls({
   isPlaying,
   isMuted,
   currentTime,
+  bufferedTime,
   duration,
-  progressBarRef,
   onPlayPause,
   onMuteToggle,
   onFullscreen,
-  onScrub,
+  onSeekPreview,
+  onSeek,
   onSkip,
   onInteraction,
 }: VideoControlsProps) {
   const { t } = useTranslation();
   const MuteIcon = isMuted ? RiVolumeMuteLine : RiVolumeUpLine;
-  const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
 
   const timeline = (
-    <Pressable
-      ref={progressBarRef}
-      accessibilityRole="adjustable"
-      accessibilityLabel={t('videos.playbackPosition', { defaultValue: 'Playback position' })}
-      accessibilityValue={{ min: 0, max: Math.round(duration), now: Math.round(currentTime) }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === 'increment') onSkip(10);
-        if (event.nativeEvent.actionName === 'decrement') onSkip(-10);
-      }}
-      style={watch ? styles.watchTimeline : styles.progressBarContainer}
-      onPress={onScrub}
-    >
-      <View pointerEvents="none" style={styles.progressBarTrack}>
-        <View style={[styles.progressBarFill, { width: `${progress * 100}%` }]} />
-        <View style={[styles.progressBarThumb, { left: `${progress * 100}%` }]} />
-      </View>
-    </Pressable>
+    <BloomColorScope mode="dark" asChild>
+      <PlaybackProgress
+        value={currentTime}
+        duration={duration}
+        buffered={bufferedTime}
+        disabled={duration <= 0}
+        accessibilityLabel={t('videos.playbackPosition', { defaultValue: 'Playback position' })}
+        keyboardStep={10}
+        style={watch ? styles.watchTimeline : styles.progressBarContainer}
+        onSeekPreview={onSeekPreview}
+        onSeek={onSeek}
+        testID="video-playback-progress"
+      />
+    </BloomColorScope>
   );
 
   return (
     <View
+      pointerEvents="box-none"
       style={[styles.controlsOverlay, watch && styles.watchOverlay]}
       testID={watch ? 'watch-player-controls' : undefined}
     >
@@ -767,7 +779,7 @@ function VideoControls({
             style={styles.watchScrim}
           />
           <WatchPlaybackSpeed player={player} onInteraction={onInteraction} />
-          <View style={styles.watchTransport}>
+          <View pointerEvents="box-none" style={styles.watchTransport}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('videos.backTenSeconds', {
@@ -794,9 +806,12 @@ function VideoControls({
       ) : (
         <VideoPlayPauseButton playing={isPlaying} onPress={onPlayPause} />
       )}
-      <View style={watch ? styles.watchBottom : styles.bottomBar}>
+      <View pointerEvents="box-none" style={watch ? styles.watchBottom : styles.bottomBar}>
         {watch ? timeline : null}
-        <View style={watch ? styles.watchUtilities : styles.inlineUtilities}>
+        <View
+          pointerEvents="box-none"
+          style={watch ? styles.watchUtilities : styles.inlineUtilities}
+        >
           <Text style={styles.timeText}>{formatDuration(currentTime)}</Text>
           {watch ? <Text style={styles.timeText}>/ {formatDuration(duration)}</Text> : timeline}
           {!watch ? <Text style={styles.timeText}>{formatDuration(duration)}</Text> : null}
@@ -864,6 +879,7 @@ const styles = StyleSheet.create({
   },
   controlsOverlay: {
     ...StyleSheet.absoluteFill,
+    zIndex: 2,
     backgroundColor: 'rgba(0, 0, 0, 0.3)',
     justifyContent: 'center',
     alignItems: 'center',
@@ -926,7 +942,7 @@ const styles = StyleSheet.create({
   },
   watchTimeline: {
     height: 23,
-    justifyContent: 'center',
+    alignItems: 'center',
     marginHorizontal: 7,
   },
   watchUtilities: {
@@ -948,28 +964,7 @@ const styles = StyleSheet.create({
   progressBarContainer: {
     flex: 1,
     height: 24,
-    justifyContent: 'center',
-  },
-  progressBarTrack: {
-    height: 3,
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
-    borderRadius: 1.5,
-    position: 'relative',
-  },
-  progressBarFill: {
-    height: '100%',
-    backgroundColor: 'white',
-    borderRadius: 1.5,
-  },
-  progressBarThumb: {
-    position: 'absolute',
-    top: -5,
-    marginLeft: -6,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: 'white',
-    ...(Platform.OS === 'web' ? { boxShadow: '0px 1px 3px rgba(0, 0, 0, 0.4)' } : { elevation: 2 }),
+    alignItems: 'center',
   },
   controlButton: {
     padding: 4,

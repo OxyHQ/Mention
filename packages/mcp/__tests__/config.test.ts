@@ -23,20 +23,14 @@ describe('MCP configuration', () => {
     expect(config.allowedOrigins.has('https://claude.ai')).toBe(true);
   });
 
-  test('rejects invalid numeric configuration instead of silently falling back', () => {
-    expect(() =>
-      loadMcpHttpConfig({
-        MCP_MAX_SESSIONS: 'unbounded',
-      }),
-    ).toThrow('MCP_MAX_SESSIONS');
-  });
-
-  test('rejects CORS entries that are not exact HTTP origins', () => {
-    expect(() =>
-      loadMcpHttpConfig({
-        MCP_ALLOWED_ORIGINS: 'https://example.com/path',
-      }),
-    ).toThrow('expected an HTTP(S) origin without a path');
+  test('keeps the limits and the CORS allowlist constant', () => {
+    const config = loadMcpHttpConfig({
+      MCP_MAX_SESSIONS: '1',
+      MCP_ALLOWED_ORIGINS: 'https://x.test',
+    });
+    expect(config.maxSessions).toBe(1_000);
+    expect(config.maxRequestBodyBytes).toBe(1_048_576);
+    expect(config.allowedOrigins.has('https://x.test')).toBe(false);
   });
 
   test('uses workload configuration and rejects a customer key fallback', () => {

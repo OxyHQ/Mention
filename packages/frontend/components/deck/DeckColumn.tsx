@@ -1,12 +1,13 @@
-import { PostEngagementProvider } from '@/components/Post/PostEngagementProvider';
+import { EmptyStateArt } from '@/components/common/EmptyState.bloom';
+import { PostEngagementProvider } from '@/components/Post/PostEngagementProvider.bloom';
 import { reportBoundaryError } from '@/components/AppRootErrorBoundary';
-import { FeedUpdatePolicyProvider } from '@/components/Feed/FeedUpdatePolicy';
+import { FeedUpdatePolicyProvider } from '@/components/Feed/FeedUpdatePolicy.bloom';
 import { useAuth } from '@oxy.so/services/ui/client';
 import { Suspense, useState } from 'react';
 import { PanelRouterProvider, PanelRouteSlot } from '@oxy.so/bloom/panel-routing';
 import { Screen } from '@oxy.so/bloom/screen';
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
-import NotFoundScreen from '@/components/NotFoundScreen';
+import { NotFoundScreen } from '@/components/NotFoundScreen.bloom';
 import { deckRoutes, retryFailedDeckRoutes } from './deckRoutes';
 import { PanelErrorBoundary } from '@oxy.so/bloom/error-boundary';
 import { View } from 'react-native';
@@ -27,6 +28,13 @@ import {
 } from './deckSettings';
 export { DECK_SOURCES } from './deckSettings';
 import { SettingsSelect } from '@oxy.so/bloom/settings-modal/select';
+import { Embed, toElement } from '@oxy.so/bloom-language/core';
+import { canUseDeckColor } from '@/lib/colorEntitlement';
+import { DeckAddPanel as DeckAddPanelView } from './DeckAddPanel.bloom';
+
+export function DeckAddPanel() {
+  return toElement(DeckAddPanelView());
+}
 
 /** Column actions compose into the current screen header through Bloom. */
 export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
@@ -114,13 +122,19 @@ export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
               rightElement={
                 <SettingsSelect
                   label={t('deck.color')}
-                  value={settings.colorPreset ?? 'inherit'}
+                  value={
+                    settings.colorPreset && canUseDeckColor(settings.colorPreset)
+                      ? settings.colorPreset
+                      : 'inherit'
+                  }
                   items={[
                     { value: 'inherit', label: t('deck.inherit') },
-                    ...Object.keys(APP_COLOR_PRESETS).map((value) => ({
-                      value,
-                      label: value.charAt(0).toUpperCase() + value.slice(1),
-                    })),
+                    ...(Object.keys(APP_COLOR_PRESETS) as AppColorName[])
+                      .filter(canUseDeckColor)
+                      .map((value) => ({
+                        value,
+                        label: value.charAt(0).toUpperCase() + value.slice(1),
+                      })),
                   ]}
                   onChange={(value) =>
                     updatePanel(panelId, {
@@ -197,13 +211,12 @@ export function DeckColumnHeaderActions({ panelId }: { panelId: string }) {
 /** Each column uses Bloom's own viewport and route history. */
 export function DeckColumn({ panelId }: { panelId: string }) {
   const settings = useDeckSettings((state) => state.panels[panelId]);
-  return (
-    <FeedUpdatePolicyProvider
-      enabled={settings.liveUpdates ?? false}
-      pauseWhileReading={settings.pauseWhileReading ?? true}
-    >
-      <DeckColumnContent />
-    </FeedUpdatePolicyProvider>
+  return toElement(
+    FeedUpdatePolicyProvider({
+      enabled: settings.liveUpdates ?? false,
+      pauseWhileReading: settings.pauseWhileReading ?? true,
+      children: Embed(<DeckColumnContent />),
+    }),
   );
 }
 
@@ -211,24 +224,31 @@ function DeckColumnContent() {
   const { t } = useTranslation();
   const navigation = usePanelNavigation();
   return (
-    <PanelRouterProvider routes={deckRoutes} notFound={<NotFoundScreen />}>
-      <PostEngagementProvider>
-        <PanelErrorBoundary
-          onError={reportBoundaryError}
-          resetKey={navigation.entry.key}
-          emptyState={{ action: { label: t('common.retry'), onPress: retryFailedDeckRoutes } }}
-        >
-          <Suspense
-            fallback={
-              <Screen scroll="auto">
-                <FeedSkeleton />
-              </Screen>
-            }
-          >
-            <PanelRouteSlot />
-          </Suspense>
-        </PanelErrorBoundary>
-      </PostEngagementProvider>
+    <PanelRouterProvider routes={deckRoutes} notFound={toElement(NotFoundScreen())}>
+      {toElement(
+        PostEngagementProvider({
+          children: Embed(
+            <PanelErrorBoundary
+              onError={reportBoundaryError}
+              resetKey={navigation.entry.key}
+              emptyState={{
+                illustration: toElement(EmptyStateArt({ name: 'unavailable', compact: true })),
+                action: { label: t('common.retry'), onPress: retryFailedDeckRoutes },
+              }}
+            >
+              <Suspense
+                fallback={
+                  <Screen scroll="auto">
+                    <FeedSkeleton />
+                  </Screen>
+                }
+              >
+                <PanelRouteSlot />
+              </Suspense>
+            </PanelErrorBoundary>,
+          ),
+        }),
+      )}
     </PanelRouterProvider>
   );
 }

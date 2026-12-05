@@ -1,4 +1,5 @@
 import { arrangeVideoPost, POST_ID, MEDIA_ORIGIN, POSTER } from '../fixtures/videoPlayback';
+import { installReplySession } from '../fixtures/replySession';
 import type { Page } from '@playwright/test';
 import { expect, contractTest as test } from '../fixtures';
 
@@ -18,6 +19,127 @@ async function observeFrames(page: Page, index = 0) {
     element.requestVideoFrameCallback(frame);
   });
   return page.locator('video[data-playback-subject="true"]');
+}
+
+test('a feed vote follows the video into Clips while its request is pending', async ({
+  page,
+  context,
+  candidate,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await installReplySession(context);
+  await arrangeVideoPost(page, 'mp4');
+  let finishVote!: () => void;
+  const votePending = new Promise<void>((resolve) => {
+    finishVote = resolve;
+  });
+  const requests: string[] = [];
+  await page.route(`**/posts/${POST_ID}/like`, async (route) => {
+    const method = route.request().method();
+    requests.push(method);
+    if (method === 'POST') await votePending;
+    await route.fulfill({
+      json: { liked: method === 'POST', likesCount: method === 'POST' ? 12 : 11 },
+    });
+  });
+
+  try {
+    await page.goto('/');
+    const feedVote = page.getByLabel('Like', { exact: true }).first();
+    await feedVote.click();
+    await expect.poll(() => requests).toEqual(['POST']);
+    await expect(feedVote).toHaveAttribute('aria-pressed', 'true');
+
+    const video = await observeFrames(page);
+    const bounds = await video.boundingBox();
+    if (!bounds) throw new Error('Video has no bounds');
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    await expect(page).toHaveURL(new RegExp(`/videos\\?postId=${POST_ID}&mediaIndex=0`));
+    const clipVote = page.getByTestId('videos-screen').getByLabel('Like', { exact: true });
+    await expect(clipVote).toHaveAttribute('aria-pressed', 'true');
+    finishVote();
+    await expect(clipVote).toHaveText('12');
+    await clipVote.click();
+    await expect(clipVote).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => requests).toEqual(['POST', 'DELETE']);
+    // Stay in the same app session so the feed can read the shared post.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(feedVote).toHaveAttribute('aria-pressed', 'false');
+    await expect(feedVote).toHaveText('11');
+    expect(candidate.scriptErrors).toEqual([]);
+  } finally {
+    finishVote();
+  }
+});
+
+for (const format of ['mp4', 'hls'] as const) {
+  test(`dragging the Watch timeline previews the ${format} seek and commits it on release`, async ({
+    page,
+    candidate,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await arrangeVideoPost(page, format);
+    await page.goto(`/watch/${POST_ID}?mediaIndex=0`);
+    const video = await observeFrames(page);
+    const player = page.getByTestId('watch-player-inline');
+    await player.hover();
+    await player.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect
+      .poll(() => video.evaluate((element: HTMLVideoElement) => element.paused))
+      .toBe(true);
+
+    const slider = player.getByRole('slider', { name: 'Playback position' });
+    const track = player.getByTestId('video-playback-progress-track');
+    await expect(track).toBeVisible();
+    const bounds = await track.boundingBox();
+    if (!bounds) throw new Error('Watch timeline has no bounds');
+    const originalTime = await video.evaluate((element: HTMLVideoElement) => element.currentTime);
+    const duration = await video.evaluate((element: HTMLVideoElement) => element.duration);
+    const targetRatio = 0.75;
+    const targetTime = duration * targetRatio;
+    await expect
+      .poll(() =>
+        video.evaluate(
+          (element: HTMLVideoElement, target) =>
+            Array.from(
+              { length: element.seekable.length },
+              (_, index) =>
+                element.seekable.start(index) <= target && element.seekable.end(index) >= target,
+            ).some(Boolean),
+          targetTime,
+        ),
+      )
+      .toBe(true);
+    const y = bounds.y + bounds.height / 2;
+    await page.mouse.move(bounds.x + bounds.width * 0.15, y);
+    await page.mouse.down();
+    try {
+      await page.mouse.move(bounds.x + bounds.width * targetRatio, y, { steps: 8 });
+      await expect
+        .poll(async () => {
+          const value = Number(await slider.getAttribute('aria-valuenow'));
+          const max = Number(await slider.getAttribute('aria-valuemax'));
+          return Math.abs(value / max - targetRatio);
+        })
+        .toBeLessThan(0.1);
+      expect(await video.evaluate((element: HTMLVideoElement) => element.currentTime)).toBeCloseTo(
+        originalTime,
+        1,
+      );
+    } finally {
+      await page.mouse.up();
+    }
+    await expect
+      .poll(async () => {
+        const currentTime = await video.evaluate(
+          (element: HTMLVideoElement) => element.currentTime,
+        );
+        return Math.abs(currentTime / duration - targetRatio);
+      })
+      .toBeLessThan(0.1);
+    expect(candidate.scriptErrors).toEqual([]);
+  });
 }
 
 test('Watch keeps its decoder in the right column while browsing the app', async ({

@@ -1,0 +1,69 @@
+// Generated from the external packages' types they reach by scripts/generateBloomTypes.mjs: do not edit.
+
+/// `UserNameResponse` of @oxy.so/contracts/dist/types/userResponse.d.ts: until its owner's Bloom module exists.
+public struct UserNameResponse: Codable {
+    public var first: String? = none
+    public var last: String? = none
+    public var full: String? = none
+  /// Canonical display string when present — render this directly.
+    public var displayName: String? = none
+  /// The object's other keys, as they came.
+  @rest public let extra: [String: JSONValue] = [:]
+}
+
+/// `AvatarCharacter` of @oxy.so/contracts/dist/types/avatarCharacter.d.ts: until its owner's Bloom module exists.
+public struct AvatarCharacter: Codable {
+    public var preset: String? = none
+    public var shape: String? = none
+    public var eyes: String? = none
+    public var eyewear: String? = none
+    public var accessory: String? = none
+  /// A multiplier (0.5 to 1.5) on the shape's eye separation.
+    public var eyeSpacing: Double? = none
+}
+
+/// `Document` of @clarity.surf/sdk/dist/types.d.ts: until its owner's Bloom module exists.
+public struct Document: Codable, Identifiable {
+    public var id: String
+    public var canonicalUrl: String
+    public var requestedUrl: String? = none
+    public var title: String? = none
+    public var description: String? = none
+    public var content: String? = none
+    public var type: String
+    public var status: String
+    public var language: String? = none
+    public var publisher: String? = none
+  /// Bylines the page states (JSON-LD, OpenGraph, `<meta name="author">`) or its oEmbed author.
+    public var authors: [Author]
+    public var publishedAt: String? = none
+    public var modifiedAt: String? = none
+  /// The page's preview image as Clarity serves it (`GET /images/documents/…`):
+  /// always a compressed WebP rendition, never the site's own bytes. Append
+  /// `?variant=w320|w640|w1280` (the rungs of `@oxy.so/utils/image`, e.g. with
+  /// its `withImageVariant` / `contentImageSources`) for the size a surface
+  /// shows it at; without one it is the `w1280` rendition.
+    public var imageUrl: String? = none
+  /// The site's favicon as Clarity serves it (`GET /favicons/:host`), present once
+  /// Clarity has fetched it. Never the site's own URL.
+    public var faviconUrl: String? = none
+    public var indexedAt: String? = none
+  /// Where each field was read. `evidence.title.source` is `oembed` or `wayback`
+  /// for a card read from the publisher's oEmbed endpoint or the Internet
+  /// Archive's copy when the page itself could not be read, and `url` for the
+  /// card `/resolve` writes from a `failed` URL's own words (status `failed`).
+    public var evidence: [String: CitationEvidence]
+}
+
+/// `Author` of @clarity.surf/sdk/dist/types.d.ts: until its owner's Bloom module exists.
+public struct Author: Codable {
+    public var name: String
+    public var url: String? = none
+}
+
+/// `CitationEvidence` of @clarity.surf/sdk/dist/types.d.ts: until its owner's Bloom module exists.
+public struct CitationEvidence: Codable {
+    public var source: String
+    public var selector: String? = none
+    public var extractedAt: String
+}

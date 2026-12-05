@@ -15,7 +15,7 @@ import { adultSafetyFixture } from '../helpers/adultSafety';
  * is invisible in the response, invisible in wall clock at forty seeded rows,
  * and invisible to every other test in the suite.
  *
- * Two specific things are pinned.
+ * Three specific things are pinned.
  *
  * **`user_settings` is read exactly ONCE.** It used to be read twice: the post
  * authors' privacy columns near the top of `buildViewerContext`, and the
@@ -24,6 +24,9 @@ import { adultSafetyFixture } from '../helpers/adultSafety';
  * (see `engagementCountPrivacy.ts`), so a viewer-side copy of them could not
  * have been correct if anything had. This assertion is what stops it coming
  * back, because re-adding it breaks no behaviour.
+ *
+ * **Viewer interactions share one statement.** The same batch returns the
+ * viewer's likes, downvotes, bookmarks and reposts.
  *
  * **The total, for the coldest case.** Every summary here is a cache MISS (the
  * user-summary cache is a per-test map, cleared immediately before the measured
@@ -94,8 +97,10 @@ vi.mock('../../services/accounts/userSummaryCache', () => ({
 }));
 
 import { eq, inArray } from 'drizzle-orm';
+import { PostType } from '@mention/shared-types';
 import { config } from '../../config';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
+import { bookmarks, likes } from '../../db/schema/engagement';
 import { userSettings } from '../../db/schema/userProfile';
 import { clearPostScope, postScope, seedPost, seedPosts } from '../helpers/postFixtures';
 import { PostHydrationService } from '../../services/posts/PostHydrationService';
@@ -237,16 +242,14 @@ describe('one hydration reads user_settings once', () => {
 });
 
 describe('the statement budget for one cold hydration', () => {
-  it('costs nine round trips for one post, and the same for twenty', async () => {
+  it('costs seven round trips for one post, and the same for twenty', async () => {
     /**
      * The budget, and what each entry is. Change a number here only together
      * with the read that moved it.
      *
      *  `post_safety_assessments` 1 — current revision safety evidence for the complete batch.
      *  `user_settings`        1 — author privacy + profile visibility, batched.
-     *  `posts`                1 — which of these posts the viewer has boosted.
-     *  `likes`                1 — the viewer's like/downvote state.
-     *  `bookmarks`            1 — the viewer's saved state.
+     *  `likes`                1 — viewer interactions, including saves and reposts.
      *  `post_recent_repliers` 1 — the replier-avatar projection.
      *  `starter_pack_members` 1 — the curation aggregation, once per cache-FILL
      *                             of the graph's authors. The viewer's account
@@ -256,20 +259,21 @@ describe('the statement budget for one cold hydration', () => {
      *                             Mastodon") and an imported post's CW label,
      *                             by primary key over the batch. Native posts
      *                             only: a page of federated posts skips it.
+     *  `post_boost_ads`       1 — which posts of the batch a Boost is funding,
+     *                             and the money behind them: the paid
+     *                             disclosure every reader must get.
      *
-     * All five per-viewer reads are `in (...)` over the whole batch, which is
-     * why twenty posts cost what one does. A number that grows with the batch
-     * is an N+1 and this is where it would show.
+     * Each read covers the whole batch, which is why twenty posts cost what
+     * one does.
      */
     const expected = new Map([
       ['user_settings', 1],
       ['post_safety_assessments', 1],
-      ['posts', 1],
       ['likes', 1],
-      ['bookmarks', 1],
       ['post_recent_repliers', 1],
       ['starter_pack_members', 1],
       ['post_imports', 1],
+      ['post_boost_ads', 1],
     ]);
 
     const one = await seedPost(scope, { oxyUserId: AUTHOR_ID });
@@ -306,6 +310,34 @@ describe('the statement budget for one cold hydration', () => {
     expect(hydratedMany).toHaveLength(20);
     expect(await statementsByTable()).toEqual(expected);
   });
+
+  it('keeps overlapping viewer flags and filters out interactions from other viewers', async () => {
+    const [liked, downvoted, untouched] = await seedPosts(scope, [{}, {}, {}]);
+    await getDb()
+      .insert(likes)
+      .values([
+        { postId: liked.id, userId: VIEWER_ID, value: 1 },
+        { postId: downvoted.id, userId: VIEWER_ID, value: -1 },
+        { postId: untouched.id, userId: AUTHOR_ID, value: 1 },
+      ]);
+    await getDb()
+      .insert(bookmarks)
+      .values([
+        { postId: liked.id, userId: VIEWER_ID },
+        { postId: untouched.id, userId: AUTHOR_ID },
+      ]);
+    await seedPosts(scope, [
+      { oxyUserId: VIEWER_ID, type: PostType.REPOST, boostOf: liked.id, content: { variants: [] } },
+      { type: PostType.REPOST, boostOf: untouched.id, content: { variants: [] } },
+    ]);
+
+    const hydrated = await hydrate([liked, downvoted, untouched]);
+    expect(hydrated.map(({ viewerState }) => viewerState)).toMatchObject([
+      { isLiked: true, isDownvoted: false, isSaved: true, isReposted: true, isBoosted: true },
+      { isLiked: false, isDownvoted: true, isSaved: false, isReposted: false, isBoosted: false },
+      { isLiked: false, isDownvoted: false, isSaved: false, isReposted: false, isBoosted: false },
+    ]);
+  });
 });
 
 describe('the statement budget for an anonymous feed cache hit', () => {
@@ -339,7 +371,8 @@ describe('the statement budget for an anonymous feed cache hit', () => {
     expect(statements.get('posts')).toBe(1);
     expect(statements.get('post_recent_repliers')).toBeUndefined();
     expect(statements.get('federated_actors')).toBe(1);
-    // posts, the child tables (one statement), user_settings, safety, federated_actors.
-    expect([...statements.values()].reduce((sum, count) => sum + count, 0)).toBe(5);
+    // posts, the child tables (one statement), user_settings, safety, federated_actors,
+    // and post_boost_ads: a Boost bought since the page was kept must be disclosed.
+    expect([...statements.values()].reduce((sum, count) => sum + count, 0)).toBe(6);
   });
 });

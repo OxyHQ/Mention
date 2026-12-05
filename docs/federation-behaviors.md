@@ -78,10 +78,118 @@ total) and no unexplained `other` host. A `host-unexpected` for a host of ours
 means the list above is wrong, not the sender.
 
 In `enforce`, refusals show as `outcome=rejected, compliant=false`, without a
-host. Switching is setting the repository variable `FEDERATION_SIGNATURE_POLICY`
-and redeploying the configuration; going back is deleting it (the default,
-`report`) the same way ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
-Every switch on this page is set that way.
+host. Switching is changing the `FEDERATION_SIGNATURE_POLICY` constant (`report` in
+production) in `fixedEnvironment`, in a pull request; going back is the same change
+in the other direction ([behaviour switches](./AWS_DEPLOYMENT.md#behaviour-switches)).
+Every switch on this page is a constant, not a variable.
+
+## Follows made in Oxy reach the other networks (`FEDERATION_FOLLOW_SYNC`)
+
+Oxy owns the follow edge; Mention owns the follow each remote network holds
+(`federated_follows`). Lists, suggestions, SDK screens and other Oxy apps write
+only the edge, so the leader reads Oxy's follow feed (Oxy
+[ADR 0069](https://github.com/OxyHQ/oxy/blob/main/docs/adr/0069-federation-follow-feed.md))
+every 5 s and converges each changed pair to what Oxy answers for it NOW
+(`services/federation/followSync/`). A change's verb is never applied, so a
+repeated, late or reordered change is harmless. Only the backend task's workload
+identity is answered; the job, its retry worker and the report all run there.
+
+| `FEDERATION_FOLLOW_SYNC` | What happens                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `off` (default)          | Nothing is read. Cursors stay where they are.                                                                                                                                                                                                                                                                                                                                                                           |
+| `shadow`                 | Each change is decided once it is 60 s old. No follow row is written and nothing is sent. One `[FollowSync] tick` line per tick: pairs by decision (`already`, `would_follow`, `would_unfollow`, `skip:<reason>`), Follows, removals, changes by cause, oldest lag, feed and pair errors with the commonest reasons (`pairErrorReasons`), what the hour's budget would hold and whether the breaker would have tripped. |
+| `enforce`                | The decisions are applied, and a session `POST /federation/unfollow` of an account Oxy still follows sends nothing (the feed applies the real unfollow).                                                                                                                                                                                                                                                                |
+
+A tick Oxy throttles (429, or 503), and one holding a pair no retry would take,
+is followed by a pause that starts at 30 s, doubles up to 5 min (longer when Oxy
+names a longer one) and starts over after a good tick.
+
+What a pair is owed:
+
+- A federated follower: nothing.
+- A `deleted` target: an `Undo` of everything held for the follower and that Oxy
+  account id.
+- Not followed (`remote`, `moved` or `local`): an `Undo` of what is held for any
+  of the target's accounts or actors. The `Undo` is queued before the row goes.
+  With fediverse sharing off the row is deleted and nothing is sent. So is a
+  Bluesky or Instagram subscription, and a row with no Follow id. Otherwise a row
+  goes without an `Undo` only on a definitive answer: this instance blocks the
+  origin, the delivery policy refuses the `Undo`, or no inbox is known and the
+  actor is gone (410, or already tombstoned). An actor that cannot be read just
+  now, a host that does not answer and an inbox the safety check refuses keep the
+  row, which is retried. The rows of an erased follower, or one Oxy no longer
+  answers, are left.
+- Followed on a `moved` target: nothing, and never a Follow.
+- Followed on a `remote` target: a Follow of the primary actor and the other
+  transports of that account, unless one already stands (`ensureTransportFollow`).
+  Skipped when blocked, the follower is not a live local account or is erased,
+  sharing is off or federation is refused, the target is gone, there is no actor,
+  the domain is blocked or no connector owns it. A block leaves existing follows.
+  Oxy is asked about the follower only when something would be sent.
+
+A Follow is marked until it is seen into a delivery queue
+(`follow-sync:sending:<hash>`,
+`services/federation/followSync/sendMarkers.ts`). A `pending` row whose marked
+send stopped in between is not counted as followed: after 2 min the Follow is
+sent again, with the same activity id.
+
+Cursors are rows of `oxy_account_event_cursors`: `follow-changes:shadow` starts
+at the feed's head; the first `enforce` tick copies it into `follow-changes` if
+shadow wrote it within the last hour, else starts at the head, and records that
+point as the watermark W (`follow-changes:watermark`). The line
+`enforce starts at watermark W` says which (`from`, and `reason`:
+`shadow_cursor_stale` or `no_shadow_cursor`). Nothing older than W is applied;
+the report counts what was left. Each cursor persists the later of itself and the
+feed's `safeCursor`, which stays 60 s behind. The enforce cursor waits for a pair
+that neither converged nor is held by a retry job. Turning the switch back keeps
+the enforce cursor, so turning it on again catches up from current state.
+
+**Retries** (`federation-follow-sync`, consumed only while enforcing): at most 20
+a minute, 40 attempts over about a week (30 s doubling to 6 h). Waiting for the
+budget, for a Follow still being sent or for Oxy's rate limit spends no attempt.
+A new failure of a pair replaces its waiting job, so it gets every attempt. The
+queue holds at most 10,000 in every `QUEUE_ADMISSION_MODE`; past that the cursor
+waits. A job that used its last attempt is logged
+(`[FollowSync] a follow used its last retry`) and kept 30 days; a new change of
+the pair starts it again, and the report counts its row meanwhile.
+
+**The unfollow route**: while enforcing, each backend process reads at most 30
+follow states a minute for it and pauses when throttled. A session unfollow it
+cannot judge sends nothing then: the pair is queued as a retry, which applies
+what Oxy answers when it runs. With no queue to take it the route answers 503.
+
+**Circuit breaker**: removals and Follows are spent from one budget of 1,000
+removals and 2,000 Follows an hour (rolling), shared by the leader's ticks, their
+repeat rounds and the retries (`follow-changes:budget`). The same row or Follow
+counts once. A tick that asks for more than is left applies nothing, holds the
+cursor and latches: retries wait too, and the tick is judged again after 1 min,
+then 2, 4 and so on up to 1 h. Removals are weighed from Oxy's answers and the
+stored rows, so pairs that cannot be planned count, and a trip on removals asks
+Oxy about no follower. It opens by itself when the tick fits again (the hour
+moved on, or Oxy answers differently).
+
+When it trips, the error line `[FollowSync] circuit breaker` gives `removals`,
+`follows`, what the hour already holds, the held `cursorAt` and an `override`.
+First find out why Oxy asks for that much. To let that one held tick through, a pull
+request sets the `FEDERATION_FOLLOW_SYNC_OVERRIDE` entry of `fixedEnvironment`
+(`packages/backend/src/config/index.ts`) to the held tick: a `FollowSyncOverride` of
+`{ heldAtMs: <held cursor in ms>, maxRemovals, maxFollows }`, each count at most
+20,000; raise a count only as far as you accept. It applies only while that
+cursor is held and only within those counts, and what it admits does not use up
+the hour for what follows. Once the cursor has moved it does nothing; remove the
+entry at the next convenient change. If the new demand is larger than the
+value allows, the breaker trips again and logs a new one.
+
+**Divergence report** (`Report follow divergence` workflow,
+`scripts/reportFollowDivergence.ts`): read only. It compares every Oxy edge and
+every outbound row, whatever the feed answered, and counts A (a row with no
+edge: a missed unfollow, or a follow made through a connector or an old app,
+which cannot be told apart), B (an edge with no row) and C (a rejected row beside
+an edge) by network, status, age and side of W. With `since=watermark` it also
+counts what each pair changed since W is still owed. It spaces every question to
+Oxy, followers' included, and asks again when refused. A change that commits more
+than 60 s after it was written can be missed by the feed; this report is what
+finds it. Nothing is repaired automatically.
 
 ## A handle that changed hands
 
@@ -137,8 +245,8 @@ moves accounts onto local ones. Before forwarding the Move to Oxy,
 makes. The engine has already verified that the old actor signed the Move, and
 the target, fetched fresh, must list the old actor in `alsoKnownAs`. If both
 hold, it writes `federated_actors.moved_to`. The profile-design DTO carries it
-as `remote.movedTo { handle, actorUri }`, and the profile shows "This account
-has moved to @handle" (`ProfileMovedNotice`). The actor resolver cannot see
+as `remote.movedTo { handle, actorUri }`, and the profile route redirects to the
+new account (`movedProfileHref`, used by `app/(app)/[username]/_layout.tsx`). The actor resolver cannot see
 `movedTo`, so a profile refresh leaves the recorded move in place. Local follows
 are not moved; that is OxyHQ/oxy#1502.
 
@@ -196,13 +304,13 @@ Instagram deletion, the federated cleanup scripts) goes through
 `scripts/purgeGoneActorContent.ts`
 (`connectors/activitypub/goneActorContentPurge.ts`) removes the posts of ActivityPub
 actors that are tombstoned here and gone at their origin. Irreversible, and a dry
-run unless `DRY_RUN=false` with
-`CONFIRM_ADMIN_MUTATION=purgeGoneActorContent`. Nothing schedules it.
+run unless `--dry-run=false` with
+`--confirm=purgeGoneActorContent`. Nothing schedules it.
 
 An actor is purged only when all of these hold at purge time:
 
 - its row is `suspended`, has no `moved_to`, and has been untouched for
-  `PURGE_MIN_TOMBSTONE_DAYS` (default 7);
+  `--min-tombstone-days` (default 7);
 - its origin answers the actor URI with `410 Gone` or a `Tombstone` naming it.
   `404`, `401`/`403`, `5xx`, a redirect, a timeout or a blocked domain keep
   everything;
@@ -213,11 +321,11 @@ An actor is purged only when all of these hold at purge time:
 Of that actor's posts, one stays when anyone not provably federated authors or
 co-authors it, or another transport also delivered it. No reply is swept along:
 other people's replies stay with no parent. Not reached: legacy rows with neither
-an actor URI nor an author. `PURGE_ACTOR_URI` narrows a run to one actor (set but
-empty or not a URL, the run is refused); `PURGE_ACTOR_LIMIT` (100),
-`PURGE_POST_LIMIT` (5000) and `PURGE_BATCH_SIZE` (25) bound it, the backfill
+an actor URI nor an author. `--actor-uri` narrows a run to one actor (set but
+empty or not a URL, the run is refused); `--actor-limit` (100),
+`--post-limit` (5000) and `--batch-size` (25) bound it, the backfill
 throttle paces it, and a live run resumes from its cursor. A dry run starts after
-that same cursor and writes nothing; it is not bounded by `PURGE_POST_LIMIT`, so
+that same cursor and writes nothing; it is not bounded by `--post-limit`, so
 its counts may span several live runs.
 
 ## A remote account's pinned post, live
@@ -668,6 +776,13 @@ is `enforce`.
   their own non-reply notes in the same page; fewer than `imageFarm.minSample` rejects
   nothing.
 
+**A stored account note** can answer a discovery backfill read too small to show an account's
+image history, under `QUALITY_SIGNALS`
+([feed ranking](./feed-ranking.md#consulting-the-evidence-quality_signals)). No other import
+reads one: a profile somebody opened is content they chose to see. For the same reason none is
+read for an account somebody here follows or has asked to follow, such as a followed member a
+community's page relays.
+
 **A note the judge cannot read** (its reading throws) is kept under `enforce`: unknown is
 never junk, and the importer still decides about it.
 
@@ -822,6 +937,14 @@ its author is followed.
 
 A domain purge needs nothing new: it removes the posts and any cache rows for
 their URLs, and there is no Oxy file to delete.
+
+Public native Bluesky posts that fell back to a PDS video URL can recover
+through the same durable upload as other federated media. The cache worker
+prioritizes a recently viewed eligible copy on each tick. Opening the post
+detail or Watch can start a rate-limited repair from its PDS when the temporary
+copy is absent. Both paths replace the post's references only after upload as
+the verified Oxy author. Oxy serves the video and generates its sized posters
+from the durable file ID. Older clients and failed repairs can use the proxy URL.
 
 **Measuring** (CloudWatch EMF, `Mention/Backend`):
 
@@ -1135,6 +1258,12 @@ were still on their way).
   `confirm_write` must be the exact phrase in the workflow input, AND
   oxy-api separately requires `FEDERATION_DOMAIN_PURGE_ENABLED=true` on ITS
   OWN deployment (409 otherwise). `dry_run` defaults to `true` on both.
+- The purge also takes the removed media off Cloudflare's edge, on both API
+  hosts: one cache tag per blocked domain (it and its subdomains), plus a tag per
+  removed off-domain media URL, queued on the post-page purge queue and never
+  failing the run (`services/media/mediaEdgePurge.ts`; a dry run reports the
+  tags and calls it would queue). The proxy's blocked-host refusal purges that
+  host too. See "Federated media on Cloudflare's edge" in `AWS_DEPLOYMENT.md`.
 - Media-purge failures log the rejection REASON, not just a count —
   `purgeBlockedDomainContent`'s `Promise.allSettled` delete pass logs each
   failure's reason, and the `!isMediaCacheEnabled()` branch says so
@@ -1151,7 +1280,8 @@ Always on:
   trimmed.
 - **Metrics**: `queue_pending_jobs`, `queue_delayed_jobs`, `queue_failed_jobs`,
   `queue_pending_data_bytes`, `queue_pending_large_bytes`,
-  `queue_failed_data_bytes` and `queue_fill_percent_max`.
+  `queue_failed_data_bytes` and `queue_fill_percent_max`. One worker measures
+  these shared queues each minute, coordinated through the queue's Redis.
 
 `QUEUE_ADMISSION_MODE` decides what each queue's capacity does
 (`queue/capacity.ts`): a ceiling on its unfinished jobs, and for inbox and

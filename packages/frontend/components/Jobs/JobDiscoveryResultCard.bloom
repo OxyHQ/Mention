@@ -1,0 +1,321 @@
+import { WEB_BASE_URL } from "@/config"
+import { type Href, useRouter } from "@/lib/navigation/router"
+import { jobApplicationsService } from "@/services/jobApplicationsService"
+import { formatTimeAgo } from "@/utils/dateUtils"
+import { useJobVocabulary } from "@/utils/jobVocabulary"
+import { openExternalLink } from "@/utils/openExternalLink"
+import { shareLink } from "@/utils/shareLink"
+import {
+  type JobEmploymentType,
+  type JobReportReason,
+  type JobSearchResult,
+  type JobWorkplaceType,
+} from "@mention/shared-types/job"
+import { Card } from "@oxy.so/bloom/card"
+import { Divider } from "@oxy.so/bloom/divider"
+import { RiBookmarkFill } from "@oxy.so/bloom/icons/RiBookmarkFill"
+import { RiBookmarkLine } from "@oxy.so/bloom/icons/RiBookmarkLine"
+import { toast } from "@oxy.so/bloom/toast"
+import { logger } from "@oxy.so/core/logger"
+
+// bloom: review: `Record<JobWorkplaceType, string>` is a `[String: String]`: its keys are no longer checked
+private let WORKPLACE_LABELS: [String: String] = [
+  "onsite": "On-site",
+  "hybrid": "Hybrid",
+  "remote": "Remote",
+]
+
+// bloom: review: `Record<JobEmploymentType, string>` is a `[String: String]`: its keys are no longer checked
+private let EMPLOYMENT_LABELS: [String: String] = [
+  "full_time": "Full-time",
+  "part_time": "Part-time",
+  "contract": "Contract",
+  "temporary": "Temporary",
+  "internship": "Internship",
+  "volunteer": "Volunteer",
+  "per_diem": "Per diem",
+  "other": "Other",
+]
+
+/// Every reason Clarity's own report endpoint accepts
+/// (`jobApplications.controller.ts`'s `externalJobReportSchema`, restated
+/// frontend-side since the SDK ships only the `JobReportReason` TYPE, no
+/// runtime array to import).
+private let EXTERNAL_REPORT_REASONS: [JobReportReason] = [
+  "scam",
+  "discriminatory",
+  "already_filled",
+  "duplicate",
+  "misleading",
+  "other",
+]
+
+// bloom: review: `Record<JobReportReason, string>` is a `[String: String]`: its keys are no longer checked
+private let REPORT_REASON_LABELS: [String: String] = [
+  "scam": "Scam or fraud",
+  "discriminatory": "Discriminatory",
+  "already_filled": "Position already filled",
+  "duplicate": "Duplicate listing",
+  "misleading": "Misleading information",
+  "other": "Other",
+]
+
+private func formatSalary(_ salary: Foreign<"JobSearchResult['salary']">) -> String? {
+  if !(salary) { return none }
+  let amount = salary.min != none &&
+    salary.max !=
+      none ? "\(salary.min.toLocaleString())–\(salary.max.toLocaleString())" : salary.min !=
+    none ? "\(salary.min.toLocaleString())+" : salary.max !=
+    none ? "Up to \(salary.max.toLocaleString())" : none
+  if amount == none || amount.isEmpty { return none }
+  "\(salary.currency) \(amount) / \(salary.interval)"
+}
+
+/// A Clarity-canonical URL that is ALSO this Mention deployment's own job page
+/// — `source.type === 'first_party'` on the result means Clarity indexed the
+/// listing back from Mention, but the URL itself is the only reliable way to
+/// tell whether THIS URL is a Mention URL: a first-party result's
+/// `canonicalUrl` and its `source.canonicalUrl` are not guaranteed identical,
+/// and only a URL on this app's own web origin can be turned into an in-app
+/// route (`new URL(url).pathname`) instead of an external open.
+private func mentionAppPath(_ canonicalUrl: String) -> String? {
+  guard let target = URL(string: canonicalUrl), let home = URL(string: WEB_BASE_URL) else {
+    return none
+  }
+  if target.host != home.host { return none }
+  return !target.path.isEmpty ? target.path : "/"
+}
+
+/// Reason picker for reporting an EXTERNAL (Clarity-only) listing — a separate, narrower vocabulary from the generic post/user/room report categories.
+public struct ExternalJobReportSheet: View {
+  let clarityJobId: String
+  let onClose: () -> Unit
+  @State private var submitting: JobReportReason? = none
+
+  func submit(_ reason: JobReportReason) async {
+    submitting = reason
+    defer {
+      submitting = none
+      onClose()
+    }
+    do {
+      try await jobApplicationsService.reportExternalJob(clarityJobId, reason)
+      toast(
+        String(
+          localized: "jobs.discovery.reportSubmitted",
+          defaultValue: "Thanks — this listing has been reported",
+        ),
+        type: "success",
+      )
+    } catch {
+      logger.warn("Failed to report external job", error: error, clarityJobId: clarityJobId)
+      toast(
+        String(
+          localized: "jobs.discovery.reportFailed",
+          defaultValue: "Could not submit this report",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  var body: some View {
+    VStack {
+      RawText(String(localized: "jobs.discovery.reportTitle", defaultValue: "Report this listing"))
+      .foregroundStyle(.foreground)
+      .font("18")
+      .leading("28px")
+      .weight(.bold)
+      .margin(.bottom, .xs)
+      RawText(
+        String(
+          localized: "jobs.discovery.reportSubtitle",
+          defaultValue: "This job is indexed from another site. Your report goes to its source, via Clarity.",
+        ),
+      )
+      .foregroundStyle(.muted)
+      .font("14")
+      .leading("20px")
+      .margin(.bottom, .md)
+      for reason in EXTERNAL_REPORT_REASONS {
+        Row(REPORT_REASON_LABELS[reason]!)
+        .onPress { task { await submit(reason) } }
+        .trailing(if submitting == reason { Icon(.loader4).size(.sm).foregroundStyle(.muted) })
+        .id(reason)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .xxl)
+    .background(.background)
+  }
+}
+
+/// One row of the global job discovery feed (`app/(app)/jobs/index.tsx`) — a
+/// raw Clarity `JobSearchResult`, NOT the denormalized `PostJobContent`
+/// `components/Post/JobCard.tsx` renders for a post attachment. Every result
+/// keeps clear source/canonical attribution (issue #952) — the employer's own
+/// domain, and "via Clarity" for anything not first-party — rather than
+/// presenting an external listing as if Mention owned it.
+public struct JobDiscoveryResultCard: View {
+  let job: JobSearchResult
+  let isSaved: Bool
+  let onToggleSave: (JobSearchResult) -> Unit
+  let onReport: (JobSearchResult) -> Unit
+  let router = useRouter()
+  let vocabulary = useJobVocabulary()
+
+  let isFirstParty = job.source.type == "first_party"
+  let appPath = isFirstParty ? mentionAppPath(
+    job.source.canonicalUrl.isEmpty ? job.canonicalUrl : job.source.canonicalUrl,
+  ) : none
+
+  func open() {
+    if appPath != none && !appPath.isEmpty {
+      // bloom: review: `as Href` dropped: annotate where the value lands if tsc needs it
+      router.push(appPath)
+      return
+    }
+    task {
+      try await openExternalLink(
+        job.source.applyUrl ||
+          (job.applyUrl ||
+            (job.source.canonicalUrl.isEmpty ? job.canonicalUrl : job.source.canonicalUrl)),
+      )
+    }
+  }
+
+  func share() {
+    task {
+      try await shareLink(
+        title: job.title,
+        url: appPath != none &&
+          !appPath.isEmpty ? (job.source.canonicalUrl.isEmpty ? job.canonicalUrl : job.source.canonicalUrl) : job.canonicalUrl,
+        copiedToast: String(localized: "jobs.detail.linkCopied", defaultValue: "Link copied"),
+        errorToast: String(
+          localized: "jobs.detail.shareFailed",
+          defaultValue: "Could not share this job",
+        ),
+      )
+    }
+  }
+
+  let locationLabel = vocabulary.formatClarityJobLocation(job.locations[0])
+  let badges = ([
+    locationLabel,
+    (job.workplaceType != none) ? WORKPLACE_LABELS[job.workplaceType] : none,
+    ..job.employmentTypes.map { type_ in EMPLOYMENT_LABELS[type_] },
+  ]).compactMap { value in (value != none && !value.isEmpty) ? value : none }
+
+  let salaryLabel = formatSalary(job.salary)
+  let postedLabel = job.publishedAt != none && !job.publishedAt.isEmpty ? formatTimeAgo(
+    job.publishedAt,
+  ) : none
+
+  var body: some View {
+    Card(
+      radius: "radius-16",
+      onPress: open,
+      style: { marginHorizontal: 16, marginBottom: 12, padding: 16 },
+      accessibilityRole: "button",
+      accessibilityLabel: job.title,
+      appearance: "outline",
+    ) {
+      HStack(alignment: .start) {
+        VStack {
+          Text(job.title).font(.headline).weight(.bold).lines(2)
+          Text(job.employer.name).margin(.top, .xxs).foreground(.muted).font(.body2).lines(1)
+        }
+        .flex("1")
+        VStack {
+          if isSaved {
+            Icon(RiBookmarkFill).size(.md).foreground(.primary)
+          } else {
+            Icon(RiBookmarkLine).size(.md).foreground(.muted)
+          }
+        }
+        .onPress { onToggleSave(job) }
+        .hitSlop(.md)
+        .role(.button)
+        .label(
+          isSaved ? String(
+            localized: "jobs.discovery.unsave",
+            defaultValue: "Remove from saved",
+          ) : String(localized: "jobs.discovery.save", defaultValue: "Save job"),
+        )
+        .pressFade()
+      }
+      .justify(.between)
+      .spacing(.sm)
+      if badges.count > 0 {
+        HStack {
+          for (index, label) in badges.enumerated() {
+            Badge(label).color(.default).style(.outlined).size(.sm).id("\(label)-\(index)")
+          }
+        }
+        .wrap()
+        .spacing("6")
+        .margin(.top, "10")
+      }
+      if salaryLabel != none && !salaryLabel.isEmpty {
+        Text(salaryLabel).margin(.top, .sm).font(.body).weight(.semibold)
+      }
+      if job.snippet != none && !job.snippet.isEmpty {
+        Text(job.snippet).margin(.top, .sm).foregroundStyle(.muted).font(.body2).lineLimit(2)
+      }
+      Divider(
+        // Clear source/canonical attribution — never presented as a Mention
+        //          listing unless it genuinely resolves to one of this app's own
+        //          routes.
+        style: { marginTop: 12 },
+      )
+      HStack {
+        HStack {
+          if appPath != none && !appPath.isEmpty {
+            Icon(.checkboxCircleFill).size("14").foregroundStyle(.primary)
+          } else {
+            Icon(.global).size("14").foregroundStyle(.textTertiary)
+          }
+          Text(
+            appPath != none && !appPath.isEmpty ? String(
+              localized: "jobs.discovery.onMention",
+              defaultValue: "On Mention",
+            ) : String(
+              localized: "jobs.discovery.viaSource",
+              args: ["domain": "\(job.source.domain)"],
+              defaultValue: "{domain} · via Clarity",
+            ),
+            postedLabel != none && !postedLabel.isEmpty ? " · \(postedLabel)" : "",
+          )
+          .shrink(.normal)
+          .foregroundStyle(.muted)
+          .font(.caption1)
+          .lineLimit(1)
+        }
+        .flex("1")
+        .align(.center)
+        .spacing("6")
+        HStack(alignment: .center) {
+          VStack { Icon(.shareForward).size(.sm).foreground(.muted) }
+          .onPress(share)
+          .hitSlop(.md)
+          .role(.button)
+          .label(String(localized: "jobs.detail.share", defaultValue: "Share"))
+          .pressFade()
+          if appPath == none || appPath.isEmpty {
+            VStack { Icon(.flag).size(.sm).foreground(.muted) }
+            .onPress { onReport(job) }
+            .hitSlop(.md)
+            .role(.button)
+            .label(String(localized: "jobs.discovery.report", defaultValue: "Report"))
+            .pressFade()
+          }
+        }
+        .spacing(.md)
+      }
+      .padding(.top, .md)
+      .align(.center)
+      .justify(.between)
+    }
+  }
+}

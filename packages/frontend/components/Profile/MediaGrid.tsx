@@ -7,16 +7,17 @@ import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { RiStackLine } from '@oxy.so/bloom/icons/RiStackLine';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import type { FeedItem } from '@/db';
 import type { HydratedPostSummary, MediaItem } from '@mention/shared-types';
-import LiveVideoPosterCell from './LiveVideoPosterCell';
+import { LiveVideoPosterCell } from './LiveVideoPosterCell.bloom';
 import { isVideoMediaRef, readMediaDurationSec } from '@/utils/mediaTypes';
 import { isPostWarned } from '@/utils/postWarning';
 import { SensitiveThumbnail } from '@/components/common/SensitiveMediaCover';
 import { useProfileMediaFeed } from './useProfileMediaFeed';
 import { ProfileGridList, type ProfileGridEntry } from './ProfileGridList';
 import { useImageTransition } from '@/hooks/useImageTransition';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface MediaGridProps {
   userId?: string;
@@ -201,16 +202,18 @@ const MediaGrid: React.FC<MediaGridProps> = ({
           onPress={handlePress}
         >
           {item.isVideo ? (
-            <LiveVideoPosterCell
-              posterUri={item.uri || undefined}
-              concealed={item.concealed}
-              size={itemSize}
-              placeholderColor={theme.colors.textSecondary}
-              viewsPostId={item.viewsPostId}
-              fallbackViews={item.views}
-              durationSec={item.durationSec}
-              scrim
-            />
+            toElement(
+              LiveVideoPosterCell({
+                posterUri: item.uri || undefined,
+                concealed: item.concealed,
+                size: itemSize,
+                placeholderColor: theme.colors.textSecondary,
+                viewsPostId: item.viewsPostId,
+                fallbackViews: item.views,
+                durationSec: item.durationSec,
+                scrim: true,
+              }),
+            )
           ) : item.concealed ? (
             <SensitiveThumbnail iconSize={COVERED_ICON_SIZE} color={theme.colors.textSecondary} />
           ) : (
@@ -243,14 +246,16 @@ const MediaGrid: React.FC<MediaGridProps> = ({
     isLoading && mediaItems.length === 0 ? (
       <MediaGridSkeleton />
     ) : !isLoading && mediaItems.length === 0 ? (
-      <EmptyState
-        title={t('profile.media.empty.title', { defaultValue: 'No media posts yet' })}
-        subtitle={t('profile.media.empty.subtitle', {
-          defaultValue: 'Photos and videos you share will appear here.',
-        })}
-        sticker="profileMedia"
-        containerStyle={{ flex: 1 }}
-      />
+      toElement(
+        EmptyState({
+          title: t('profile.media.empty.title', { defaultValue: 'No media posts yet' }),
+          subtitle: t('profile.media.empty.subtitle', {
+            defaultValue: 'Photos and videos you share will appear here.',
+          }),
+          illustration: 'media',
+          containerStyle: { flex: 1 },
+        }),
+      )
     ) : null;
 
   if (!ownsScroll && emptyContent) {

@@ -1,6 +1,8 @@
+import { StyleSheet } from 'react-native';
 import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
-import ScheduleSheet, { parseDateTime } from '../ScheduleSheet';
+import { ScheduleSheet, parseDateTime } from '../ScheduleSheet.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const mockToast = jest.fn();
 
@@ -12,6 +14,8 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  // The rest of the module stays: the language reads its paint (`readThemePaint`) from it.
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({ colors: { border: '#333', card: '#fff', error: '#dc2626' } }),
 }));
 
@@ -55,14 +59,16 @@ const renderSheet = (onSelect: (date: Date) => void, scheduledAt: Date | null = 
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(
-      <ScheduleSheet
-        scheduledAt={scheduledAt}
-        options={[]}
-        onSelect={onSelect}
-        onClear={() => {}}
-        onClose={() => {}}
-        formatLabel={(date) => date.toISOString()}
-      />,
+      toElement(
+        ScheduleSheet({
+          scheduledAt,
+          options: [],
+          onSelect,
+          onClear: () => {},
+          onClose: () => {},
+          formatLabel: (date) => date.toISOString(),
+        }),
+      ),
     );
   });
   if (!tree) throw new Error('ScheduleSheet failed to render');
@@ -154,7 +160,9 @@ describe('ScheduleSheet custom time', () => {
     const close = byTestID(tree, 'scheduleSheetClose');
     const apply = byTestID(tree, 'scheduleSheetApply');
     expect(close.parent).toBe(apply.parent);
-    expect(close.parent?.props.className).toContain('flex-row');
+    // An `HStack`: a row by its style (the .tsx said so with `className="flex-row"`).
+    const row = close.parent;
+    expect(StyleSheet.flatten(row?.props.style)).toMatchObject({ flexDirection: 'row' });
     act(() => tree.unmount());
   });
 });

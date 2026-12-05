@@ -13,12 +13,13 @@
  *    the only caller of both);
  *  - `buildAllSitemaps` lists a public post and its author, and leaves out a
  *    private post and an author Oxy does not return;
- *  - a shard the catalog does not list is a 404, not a build;
+ *  - a shard the catalog does not list is a 410, not a build, and so are the
+ *    retired 64-bucket and numeric shard names;
  *  - a fresh catalog is not rebuilt by the job;
- *  - only Mention's own posts are listed, never a federated copy, with their
- *    images and an honest lastmod;
- *  - remote profiles are listed from their actor rows, once per account, at
- *    their Oxy handle and with no Oxy call, unless their origin opted out.
+ *  - Mention's own posts are listed with their images and an honest lastmod;
+ *  - remote profiles and posts are listed apart, unless their origin or their
+ *    author opted out, and are read again once a day;
+ *  - channels are listed as communities, hashtags once enough posts carry them.
  *
  * Redis is replaced by an in-memory store: `__tests__/setup.ts` mocks the real
  * client as never ready, which would make every read a miss.
@@ -27,7 +28,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
-import { createHash } from 'node:crypto';
 import { PostType, PostVisibility } from '@mention/shared-types';
 
 const { serviceRequest, store } = vi.hoisted(() => ({
@@ -71,27 +71,18 @@ import { eq, sql } from 'drizzle-orm';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { federatedActors, posts, userSettings } from '../db/schema';
 import {
-  SITEMAP_BUCKET_COUNT,
   buildAllSitemaps,
   buildSitemapsIfDue,
   sitemapsAreDue,
 } from '../services/webshell/seoSitemap';
-import { clearPostScope, postScope, seedPost } from './helpers/postFixtures';
+import { SUBSTANTIAL_TEXT, clearPostScope, postScope, seedPost } from './helpers/postFixtures';
 
 const scope = postScope('seo-sitemap-build');
 const AUTHOR = scope.user('author');
 const HIDDEN = scope.user('hidden');
 const OPTED_OUT = scope.user('opted-out');
 const FEDERATED = scope.user('federated');
-
-function bucketOf(value: string): string {
-  return (
-    Number.parseInt(createHash('md5').update(value).digest('hex').slice(0, 8), 16) %
-    SITEMAP_BUCKET_COUNT
-  )
-    .toString(16)
-    .padStart(2, '0');
-}
+const CHANNEL = scope.user('channel');
 
 function makeApp() {
   const app = express();
@@ -118,6 +109,7 @@ beforeEach(() => {
           // cannot collide with another file's author.
           username: id === AUTHOR ? 'sitemapauthor' : `u-${id}`,
           name: { displayName: 'A' },
+          ...(id === CHANNEL ? { kind: 'channel' } : {}),
         })),
   );
 });
@@ -178,37 +170,46 @@ describe('SEO sitemaps', () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect((await request(app).get('/sitemap.xml')).text).toBe(index.text);
     expect(index.headers['last-modified']).toBeTruthy();
-    expect(index.text).toContain(
-      `https://mention.earth/sitemaps/profiles-${bucketOf(AUTHOR)}-0.xml`,
-    );
-    expect(index.text).toContain(
-      `https://mention.earth/sitemaps/posts-${bucketOf(listed.id)}-0.xml`,
-    );
+    expect(index.text).toContain(`https://mention.earth/sitemaps/profiles-00-0.xml`);
+    expect(index.text).toContain(`https://mention.earth/sitemaps/posts-00-0.xml`);
 
-    const postShard = await request(app).get(`/sitemaps/posts-${bucketOf(listed.id)}-0.xml`);
+    const postShard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(postShard.status).toBe(200);
     expect(postShard.headers['content-type']).toContain('application/xml');
     expect(postShard.headers['cache-control']).toContain('s-maxage=21600');
     expect(postShard.text).toContain(`https://mention.earth/p/${listed.id}`);
     expect(postShard.text).not.toContain(privatePost.id);
 
-    const hiddenShard = await request(app).get(`/sitemaps/posts-${bucketOf(hidden.id)}-0.xml`);
+    const hiddenShard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(hiddenShard.text).not.toContain(hidden.id);
 
-    const profileShard = await request(app).get(`/sitemaps/profiles-${bucketOf(AUTHOR)}-0.xml`);
+    const profileShard = await request(app).get('/sitemaps/profiles-00-0.xml');
     expect(profileShard.status).toBe(200);
     expect(profileShard.text).toContain('https://mention.earth/@sitemapauthor');
 
     // A revalidating crawler gets a 304 without the body.
     const revalidated = await request(app)
-      .get(`/sitemaps/posts-${bucketOf(listed.id)}-0.xml`)
+      .get('/sitemaps/posts-00-0.xml')
       .set('If-None-Match', postShard.headers.etag);
     expect(revalidated.status).toBe(304);
 
-    // A page the catalog does not list is a cheap 404, never a build.
+    // A page the catalog does not list is retired: a cheap 410 with an empty
+    // urlset, never a build. So are the 64-bucket names crawlers kept asking for
+    // after the buckets were folded into one (`posts-32-1.xml`), and the
+    // numeric names before them.
     const callsBefore = serviceRequest.mock.calls.length;
-    const absent = await request(app).get(`/sitemaps/posts-${bucketOf(listed.id)}-7.xml`);
-    expect(absent.status).toBe(404);
+    for (const path of [
+      '/sitemaps/posts-00-7.xml',
+      '/sitemaps/posts-32-1.xml',
+      '/sitemaps/profiles-29-0.xml',
+      '/sitemaps/profiles-3.xml',
+    ]) {
+      const gone = await request(app).get(path);
+      expect(gone.status).toBe(410);
+      expect(gone.headers['content-type']).toContain('application/xml');
+      expect(gone.text).toContain('<urlset');
+      expect(gone.text).not.toContain('<url>');
+    }
     expect(serviceRequest.mock.calls.length).toBe(callsBefore);
   });
 
@@ -227,9 +228,9 @@ describe('SEO sitemaps', () => {
     await buildAllSitemaps();
 
     const app = makeApp();
-    const originalShard = await request(app).get(`/sitemaps/posts-${bucketOf(original.id)}-0.xml`);
+    const originalShard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(originalShard.text).toContain(`https://mention.earth/p/${original.id}`);
-    const repostShard = await request(app).get(`/sitemaps/posts-${bucketOf(repost.id)}-0.xml`);
+    const repostShard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(repostShard.text).not.toContain(repost.id);
   });
 
@@ -250,15 +251,11 @@ describe('SEO sitemaps', () => {
       await buildAllSitemaps();
 
       const app = makeApp();
-      const listedShard = await request(app).get(`/sitemaps/posts-${bucketOf(listed.id)}-0.xml`);
+      const listedShard = await request(app).get('/sitemaps/posts-00-0.xml');
       expect(listedShard.text).toContain(`https://mention.earth/p/${listed.id}`);
-      const optedOutShard = await request(app).get(
-        `/sitemaps/posts-${bucketOf(optedOut.id)}-0.xml`,
-      );
+      const optedOutShard = await request(app).get('/sitemaps/posts-00-0.xml');
       expect(optedOutShard.text).not.toContain(optedOut.id);
-      const profileShard = await request(app).get(
-        `/sitemaps/profiles-${bucketOf(OPTED_OUT)}-0.xml`,
-      );
+      const profileShard = await request(app).get('/sitemaps/profiles-00-0.xml');
       expect(profileShard.text).not.toContain(`/@u-${OPTED_OUT}<`);
       // The opted-out author was never even resolved for a profile entry.
       const resolved = serviceRequest.mock.calls.flatMap(
@@ -270,8 +267,7 @@ describe('SEO sitemaps', () => {
     }
   });
 
-  it('leaves out a federated author whose origin did not opt in to indexing', async () => {
-    // An ActivityPub actor that never sent `indexable: true` — Mastodon's rule.
+  it('leaves out a federated author whose origin opted out of indexing', async () => {
     const actorUri = `https://origin.example/users/${FEDERATED}`;
     await getDb()
       .insert(federatedActors)
@@ -281,6 +277,7 @@ describe('SEO sitemaps', () => {
         domain: 'origin.example',
         acct: `${FEDERATED}@origin.example`,
         oxyUserId: FEDERATED,
+        indexable: false,
       });
     try {
       const listed = await seedPost(scope, {
@@ -296,9 +293,9 @@ describe('SEO sitemaps', () => {
 
       const app = makeApp();
       // The opt-out is the author's own, not anyone else's.
-      const listedShard = await request(app).get(`/sitemaps/posts-${bucketOf(listed.id)}-0.xml`);
+      const listedShard = await request(app).get('/sitemaps/posts-00-0.xml');
       expect(listedShard.text).toContain(listed.id);
-      const shard = await request(app).get(`/sitemaps/posts-${bucketOf(post.id)}-0.xml`);
+      const shard = await request(app).get('/sitemaps/posts-00-0.xml');
       expect(shard.text).not.toContain(post.id);
       const resolved = serviceRequest.mock.calls.flatMap(
         ([, , body]) => (body as { ids: string[] }).ids,
@@ -312,7 +309,7 @@ describe('SEO sitemaps', () => {
     }
   });
 
-  describe('remote profiles', () => {
+  describe('remote accounts', () => {
     const origin = `https://${scope.name}.remote.example`;
     const handleOf = (local: string) => `${local}@${scope.name}.remote.example`;
 
@@ -329,30 +326,33 @@ describe('SEO sitemaps', () => {
           oxyUserId: scope.user(local),
           discoverable: true,
           indexable: true,
+          lastFetchedAt: new Date(),
           ...values,
         });
     }
 
-    async function seedRemotePost(local: string) {
+    async function seedRemotePost(local: string, values: Parameters<typeof seedPost>[1] = {}) {
       return seedPost(scope, {
         oxyUserId: scope.user(local),
         authorship: [{ oxyUserId: scope.user(local), role: 'owner', status: 'accepted' }],
         federation: {
-          activityId: `${origin}/activities/${local}`,
+          activityId: `${origin}/activities/${local}-${Math.random()}`,
           url: `${origin}/@${local}/1`,
           actorUri: `${origin}/users/${local}`,
         },
+        content: { variants: [{ source: 'author', text: SUBSTANTIAL_TEXT, tag: 'en' }] },
+        ...values,
       });
     }
 
-    async function profileSitemap(): Promise<string> {
-      await buildAllSitemaps();
+    /** Every URL set the index names for `kind`, joined. */
+    async function sitemapsOf(kind: string): Promise<string> {
       const app = makeApp();
       const index = await request(app).get('/sitemap.xml');
-      const shards = [...index.text.matchAll(/<loc>([^<]+\/profiles-[^<]+)<\/loc>/g)].map(
-        (match) => new URL(match[1]).pathname,
-      );
-      const bodies = await Promise.all(shards.map((path) => request(app).get(path)));
+      const paths = [...index.text.matchAll(/<loc>([^<]+)<\/loc>/g)]
+        .map((match) => new URL(match[1]).pathname)
+        .filter((path) => path.startsWith(`/sitemaps/${kind}`));
+      const bodies = await Promise.all(paths.map((path) => request(app).get(path)));
       return bodies.map((body) => body.text).join('');
     }
 
@@ -362,78 +362,170 @@ describe('SEO sitemaps', () => {
         .where(sql`${federatedActors.uri} like ${`${origin}/%`}`);
     });
 
-    it('lists an indexable account once, at its Oxy handle, without asking Oxy', async () => {
-      await seedActor('listed', {});
-      // A second transport of the same person: one URL, not two.
-      await seedActor('listed-mirror', {
-        oxyUserId: scope.user('listed'),
-        networkAcct: handleOf('listed'),
+    it('lists indexable remote profiles and posts apart from Mention’s own', async () => {
+      await seedActor('listed', { summary: 'Writes about bicycles' });
+      // Read, discoverable, and silent about `indexable`: indexable.
+      await seedActor('silent', { indexable: null, summary: 'Writes about trains' });
+      const listed = await seedRemotePost('listed', {
+        createdAt: new Date('2026-09-01T10:00:00.000Z'),
       });
-      const post = await seedRemotePost('listed');
+      const silent = await seedRemotePost('silent');
+      const sensitive = await seedRemotePost('listed', { metadata: { isSensitive: true } });
 
-      const xml = await profileSitemap();
+      const report = await buildAllSitemaps();
 
-      const url = `https://mention.earth/@${handleOf('listed')}`;
-      expect(xml.split(`<loc>${url}</loc>`)).toHaveLength(2);
-      expect(xml).toContain(`<lastmod>${post.createdAt.toISOString()}</lastmod>`);
-      const resolved = serviceRequest.mock.calls.flatMap(
-        ([, , body]) => (body as { ids: string[] }).ids,
+      expect(report.remote?.posts).toBeGreaterThanOrEqual(2);
+      const profiles = await sitemapsOf('profiles-01');
+      expect(profiles).toContain(`<loc>https://mention.earth/@${handleOf('listed')}</loc>`);
+      expect(profiles).toContain(`/@${handleOf('silent')}<`);
+      const remotePosts = await sitemapsOf('posts-01');
+      expect(remotePosts).toContain(
+        `<loc>https://mention.earth/p/${listed.id}</loc><lastmod>2026-09-01</lastmod>`,
       );
-      expect(resolved).not.toContain(scope.user('listed'));
+      expect(remotePosts).toContain(silent.id);
+      expect(remotePosts).not.toContain(sensitive.id);
+      expect(await sitemapsOf('posts-00')).not.toContain(listed.id);
     });
 
-    it('leaves out an account its origin keeps out of search engines, by any of its rows', async () => {
-      await seedActor('silent', { indexable: null });
-      await seedActor('hidden', { discoverable: false });
-      await seedActor('members', { protocol: 'atproto', indexable: null, requiresSignIn: true });
-      await seedActor('split', {});
-      // The same person through another transport that opted out.
-      await seedActor('split-mirror', { oxyUserId: scope.user('split'), indexable: false });
-      await seedActor('gone', { suspended: true });
-      // Opted out on Mention itself, as the page's policy also reads.
-      await seedActor('unlisted', {});
-      await getDb()
-        .insert(userSettings)
-        .values({ oxyUserId: scope.user('unlisted'), privacySearchEngineIndexing: false });
-      const locals = ['silent', 'hidden', 'members', 'split', 'gone', 'unlisted'];
-      try {
-        for (const local of locals) await seedRemotePost(local);
+    it.each([
+      ['states indexable: false', { indexable: false }],
+      ['is not discoverable', { discoverable: false }],
+      ['hides from signed-out readers', { requiresSignIn: true }],
+      [
+        'was never read since `indexable` is recorded',
+        { indexable: null, lastFetchedAt: new Date('2026-10-01T00:00:00.000Z') },
+      ],
+    ])('lists neither the profile nor the posts of an actor that %s', async (_label, values) => {
+      await seedActor('out', values);
+      const post = await seedRemotePost('out');
 
-        const xml = await profileSitemap();
+      await buildAllSitemaps();
 
-        for (const local of locals) expect(xml).not.toContain(`/@${handleOf(local)}<`);
-      } finally {
-        await getDb()
-          .delete(userSettings)
-          .where(eq(userSettings.oxyUserId, scope.user('unlisted')));
+      expect(await sitemapsOf('profiles')).not.toContain(handleOf('out'));
+      expect(await sitemapsOf('posts')).not.toContain(post.id);
+    });
+
+    it('reads them again only once a day, keeping their pages listed meanwhile', async () => {
+      await seedActor('daily', { summary: 'Writes every day' });
+      const first = await seedRemotePost('daily');
+      const start = Date.now();
+      expect((await buildAllSitemaps(start)).remote).toBeDefined();
+
+      const later = await buildAllSitemaps(start + 7 * 60 * 60 * 1000);
+      expect(later.remote).toBeUndefined();
+      expect(await sitemapsOf('posts-01')).toContain(first.id);
+      expect(await sitemapsOf('profiles-01')).toContain(handleOf('daily'));
+
+      expect((await buildAllSitemaps(start + 25 * 60 * 60 * 1000)).remote).toBeDefined();
+    });
+
+    it('lists a hashtag once five indexable posts carry it', async () => {
+      await seedActor('tagger', {});
+      const enough = `${scope.name.replace(/[^a-z0-9]/g, '')}enough`;
+      const short = `${scope.name.replace(/[^a-z0-9]/g, '')}short`;
+      for (let index = 0; index < 5; index += 1) {
+        await seedRemotePost('tagger', { hashtags: index < 4 ? [enough, short] : [enough] });
       }
+
+      await buildAllSitemaps();
+
+      const hashtags = await sitemapsOf('hashtags');
+      expect(hashtags).toContain(`<loc>https://mention.earth/hashtag/${enough}</loc>`);
+      expect(hashtags).not.toContain(short);
     });
 
-    it('leaves out an account with no eligible stored post, or no Oxy handle', async () => {
-      await seedActor('quiet', {});
-      await seedActor('private', {});
-      await seedPost(scope, {
-        oxyUserId: scope.user('private'),
-        authorship: [{ oxyUserId: scope.user('private'), role: 'owner', status: 'accepted' }],
-        visibility: PostVisibility.PRIVATE,
+    it('leaves out a thin remote post and an empty remote profile', async () => {
+      await seedActor('terse', {});
+      await seedActor('described', { summary: 'Photos of the harbour' });
+      const short = { variants: [{ source: 'author' as const, text: 'good morning' }] };
+      const thin = await seedRemotePost('terse', { content: short });
+      const answered = await seedRemotePost('described', { content: short });
+      await getDb().update(posts).set({ statsCommentsCount: 1 }).where(eq(posts.id, answered.id));
+      const pictured = await seedRemotePost('described', {
+        content: { media: [{ id: 'harbour', type: 'image', alt: SUBSTANTIAL_TEXT }] },
       });
-      await seedActor('unlinked', { networkAcct: null });
-      await seedRemotePost('unlinked');
 
-      const xml = await profileSitemap();
+      await buildAllSitemaps();
 
-      expect(xml).not.toContain(`/@${handleOf('quiet')}<`);
-      expect(xml).not.toContain(`/@${handleOf('private')}<`);
-      expect(xml).not.toContain(`/@${handleOf('unlinked')}<`);
+      const remotePosts = await sitemapsOf('posts-01');
+      expect(remotePosts).toContain(answered.id);
+      expect(remotePosts).toContain(pictured.id);
+      expect(remotePosts).not.toContain(thin.id);
+      // One post and no bio; two posts, but a bio.
+      const profiles = await sitemapsOf('profiles-01');
+      expect(profiles).toContain(`/@${handleOf('described')}<`);
+      expect(profiles).not.toContain(handleOf('terse'));
+    });
+
+    it('leaves out what is adult by its words, its tags or its newest posts', async () => {
+      await seedActor('clean', { summary: 'Draws birds' });
+      await seedActor('promo', { summary: 'My OnlyFans is open' });
+      await seedActor('mostly', { summary: 'Draws at night' });
+      // Nothing but the handle says it.
+      await seedActor('nsfwdrawings', { summary: 'Draws' });
+      const mixed = `${scope.name.replace(/[^a-z0-9]/g, '')}mixed`;
+      const clean: string[] = [];
+      for (let index = 0; index < 5; index += 1) {
+        clean.push((await seedRemotePost('clean', { hashtags: [mixed] })).id);
+      }
+      const said = await seedRemotePost('clean', {
+        content: { variants: [{ source: 'author', text: 'an NSFW drawing' }] },
+      });
+      const promo = await seedRemotePost('promo');
+      const handled = await seedRemotePost('nsfwdrawings');
+      // A clean post of an account that is mostly adult.
+      const inherited = await seedRemotePost('mostly');
+      // Three of the tag's eight newest posts, and all of this account's, are adult.
+      for (let index = 0; index < 3; index += 1) {
+        await seedRemotePost('mostly', { hashtags: [mixed], metadata: { isSensitive: true } });
+      }
+
+      await buildAllSitemaps();
+
+      const remotePosts = await sitemapsOf('posts-01');
+      expect(remotePosts).toContain(clean[0]);
+      // An adult account's post is out too, whatever it says itself.
+      expect(remotePosts).not.toContain(promo.id);
+      expect(remotePosts).not.toContain(said.id);
+      const profiles = await sitemapsOf('profiles-01');
+      expect(profiles).toContain(`/@${handleOf('clean')}<`);
+      expect(profiles).not.toContain(handleOf('promo'));
+      expect(profiles).not.toContain(handleOf('mostly'));
+      expect(profiles).not.toContain(handleOf('nsfwdrawings'));
+      expect(remotePosts).not.toContain(handled.id);
+      expect(remotePosts).not.toContain(inherited.id);
+      const hashtags = await sitemapsOf('hashtags');
+      expect(hashtags).not.toContain(mixed);
     });
   });
 
-  it("lists only Mention's own posts, never a federated copy", async () => {
+  it('lists a channel with the communities, and the static pages', async () => {
+    await seedPost(scope, {
+      oxyUserId: CHANNEL,
+      authorship: [{ oxyUserId: CHANNEL, role: 'owner', status: 'accepted' }],
+    });
+
+    await buildAllSitemaps();
+
+    const app = makeApp();
+    const index = await request(app).get('/sitemap.xml');
+    expect(index.text).toContain('https://mention.earth/sitemaps/static.xml');
+    expect(index.text).toContain('https://mention.earth/sitemaps/communities-00-0.xml');
+    const communities = await request(app).get('/sitemaps/communities-00-0.xml');
+    expect(communities.text).toContain(`<loc>https://mention.earth/c/u-${CHANNEL}</loc>`);
+    const profiles = await request(app).get('/sitemaps/profiles-00-0.xml');
+    expect(profiles.text).not.toContain(CHANNEL);
+    const statics = await request(app).get('/sitemaps/static.xml');
+    expect(statics.text).toContain('<loc>https://mention.earth/</loc>');
+    expect(statics.text).toContain('<loc>https://mention.earth/explore</loc>');
+  });
+
+  it("keeps a copy of a remote post out of Mention's own post sitemap", async () => {
     const local = await seedPost(scope, {
       oxyUserId: AUTHOR,
       authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
     });
-    // A copy of a post on another server, by an author with no opt-out at all.
+    // A copy of a post on another server, by an author with no actor row.
     const copy = await seedPost(scope, {
       oxyUserId: FEDERATED,
       authorship: [{ oxyUserId: FEDERATED, role: 'owner', status: 'accepted' }],
@@ -446,7 +538,7 @@ describe('SEO sitemaps', () => {
     await buildAllSitemaps();
 
     const app = makeApp();
-    const shard = await request(app).get(`/sitemaps/posts-${bucketOf(local.id)}-0.xml`);
+    const shard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(shard.text).toContain(`https://mention.earth/p/${local.id}`);
     expect(shard.text).not.toContain(copy.id);
     // Its author was never even resolved for a profile entry.
@@ -473,7 +565,7 @@ describe('SEO sitemaps', () => {
     await buildAllSitemaps();
 
     const app = makeApp();
-    const shard = await request(app).get(`/sitemaps/posts-${bucketOf(listed.id)}-0.xml`);
+    const shard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(shard.text).toContain(
       `<loc>https://mention.earth/p/${listed.id}</loc><lastmod>${createdAt.toISOString()}</lastmod><image:image><image:loc>`,
     );
@@ -499,10 +591,20 @@ describe('SEO sitemaps', () => {
     await buildAllSitemaps();
 
     const app = makeApp();
-    const warnedShard = await request(app).get(`/sitemaps/posts-${bucketOf(warned.id)}-0.xml`);
+    const warnedShard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(warnedShard.text).not.toContain(warned.id);
-    const plainShard = await request(app).get(`/sitemaps/posts-${bucketOf(plain.id)}-0.xml`);
+    const plainShard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(plainShard.text).toContain(`https://mention.earth/p/${plain.id}`);
+  });
+
+  it('is due again at once when what may be listed has changed', async () => {
+    await buildAllSitemaps();
+    expect(await sitemapsAreDue()).toBe(false);
+    const key = 'seo:sitemap:v5:catalog';
+    const { policy, ...earlier } = store.get(key) as { policy: number };
+    store.set(key, earlier);
+    expect(await sitemapsAreDue()).toBe(true);
+    expect((await buildAllSitemaps()).remote).toBeDefined();
   });
 
   it('still lists the profile of an author whose every post is behind a content warning', async () => {
@@ -519,9 +621,9 @@ describe('SEO sitemaps', () => {
 
     const app = makeApp();
     // The post is left out, the profile is not: the warning gates one page, never the author.
-    const postShard = await request(app).get(`/sitemaps/posts-${bucketOf(warned.id)}-0.xml`);
+    const postShard = await request(app).get('/sitemaps/posts-00-0.xml');
     expect(postShard.text).not.toContain(warned.id);
-    const profileShard = await request(app).get(`/sitemaps/profiles-${bucketOf(AUTHOR)}-0.xml`);
+    const profileShard = await request(app).get('/sitemaps/profiles-00-0.xml');
     expect(profileShard.text).toContain('https://mention.earth/@sitemapauthor');
   });
 

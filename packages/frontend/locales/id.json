@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "Periksa koneksi lalu coba lagi.",
+    "feedProfiles": {
+      "title": "Tidak ada profil di feed ini",
+      "body": "Profil akan muncul di sini setelah ditambahkan oleh pembuat feed."
+    },
+    "feedTopics": {
+      "title": "Tidak ada topik di feed ini",
+      "body": "Topik yang ditambahkan pembuat feed akan muncul di sini."
+    },
+    "feedReviews": {
+      "title": "Belum ada ulasan",
+      "body": "Sudah mencoba feed ini? Ceritakan hal yang menurutmu bermanfaat.",
+      "failed": "Ulasan tidak dapat dimuat",
+      "write": "Tulis ulasan"
+    },
+    "trending": {
+      "title": "Tidak ada topik tren dalam periode ini",
+      "body": "Pilih rentang waktu lain atau cek kembali nanti.",
+      "failed": "Topik tren tidak dapat dimuat"
+    },
+    "gifSearch": "Coba kata, reaksi, atau frasa lain.",
+    "podcastSearch": "Coba nama acara, nama pembawa acara, atau kata kunci yang lebih pendek.",
+    "notesToRate": "Cek kembali saat ada lebih banyak catatan yang siap ditinjau komunitas.",
+    "notesRated": "Catatan yang kamu nilai akan muncul di sini.",
+    "notesWritten": "Catatan yang kamu kirim dari sebuah postingan akan muncul di sini.",
+    "accountsSearch": "Coba nama lain atau nama pengguna yang persis.",
+    "noBlocked": "Akun yang kamu blokir akan muncul di sini. Kamu bisa membuka blokirnya dari daftar ini.",
+    "noMuted": "Akun yang kamu senyapkan akan muncul di sini. Kamu bisa membatalkan pembisuan dari daftar ini.",
+    "shopSearch": "Coba pencarian yang lebih singkat atau hapus filter untuk melihat seluruh isi toko.",
+    "shopProducts": "Produk akan muncul di sini saat toko menambahkannya.",
+    "shopCollections": "Koleksi akan muncul di sini saat toko menerbitkannya.",
+    "shopShelf": "Produk akan muncul dalam koleksi ini setelah penjual menambahkannya.",
+    "noReports": "Laporan konten baru akan muncul di sini untuk ditinjau."
+  },
   "plus": {
+    "settings": {
+      "cancel": "Batalkan langganan",
+      "renews": "Diperpanjang pada {{date}}",
+      "canceled": "Pembatalan dijadwalkan. Plus berakhir pada {{date}}.",
+      "status": "Pembayaran perlu diperiksa.",
+      "noSubscription": "Tidak ada langganan Plus mandiri.",
+      "loadFailed": "Langganan Plus gagal dimuat.",
+      "cancelFailed": "Langganan gagal dibatalkan. Coba lagi.",
+      "withdraw": "Tarik diri dari kontrak di sini",
+      "confirmWithdrawal": "Konfirmasi penarikan diri",
+      "withdrawalReceived": "Permintaan penarikan diri diterima. Periksa email untuk tanda terima.",
+      "withdrawalFailed": "Permintaan penarikan diri gagal dikirim. Coba lagi.",
+      "firstRenewal": "Perpanjangan pertama jika berlangganan hari ini: {{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -212,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Pembayaran sedang sibuk. Tunggu sebentar, lalu lanjutkan lagi untuk mencoba ulang pembayaran yang sama.",
+      "providerUnavailable": "Penyedia pembayaran sedang tidak tersedia untuk sementara. Coba lagi beberapa saat lagi untuk melanjutkan pembayaran yang sama.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -225,6 +276,13 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "annexD": "Lampiran D (Oxy One)",
+      "termsLink": "Ketentuan",
+      "immediateStart": "Saya menerima {{terms}} dan ingin mulai sekarang; jika saya menarik diri dalam 14 hari, saya mendapat pengembalian dana untuk bagian yang belum digunakan.",
+      "taxInclusiveSuffix": {
+        "month": "/ bulan, termasuk pajak",
+        "year": "/ tahun, termasuk pajak"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -248,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Buka pembayaran"
     },
-    "planFree": "Gratis",
-    "selectorLabel": "Pilih paket",
-    "freeSubtitle": "Semua yang kamu butuhkan untuk ikut dalam percakapan.",
     "freeBenefitSocial": "Posting, ikuti, dan mengobrol di seluruh fediverse",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Jelajahi Oxy One",
@@ -304,8 +359,11 @@
         "title": "Installment decision"
       }
     },
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "viewPlan": "Lihat Mention Plus",
+    "benefitSchedule": "Jadwalkan postingan",
+    "benefitEdit": "Edit postingan dalam 24 jam",
+    "benefitVideo": "Unggah video hingga 20 menit dan 1080p",
+    "benefitInsights": "Statistik lanjutan untuk postingan dan audiens"
   },
   "compose": {
     "hashtagSuggestions": "Saran tagar",
@@ -351,6 +409,7 @@
     "draftPreviewEdit": "Lanjut menulis",
     "draftPreviewThread": "Postingan pertama dari {{count}} lainnya di utas ini",
     "schedule": {
+      "requiresPlus": "Penjadwalan postingan memerlukan Mention Plus.",
       "a11y": "Jadwalkan postingan ini",
       "now": "Sekarang",
       "chipA11y": "Dijadwalkan untuk {{time}}. Ketuk untuk mengubah.",
@@ -608,6 +667,7 @@
       "title": "Edit postingan",
       "loading": "Memuat postingan...",
       "loadFailed": "Gagal memuat postingan",
+      "plusEditingNotice": "Anda sedang mengedit postingan. Simpan perubahan dalam 24 jam sejak postingan dibuat.",
       "loadForEditFailed": "Gagal memuat postingan untuk diedit",
       "notFound": "Postingan tidak ditemukan"
     },
@@ -664,6 +724,8 @@
     "expand": "Buka editor lengkap"
   },
   "post": {
+    "loadFailed": "Postingan gagal dimuat",
+    "notFound": "Postingan tidak ditemukan",
     "restrictedNotice": "Postingan ini dibatasi oleh moderasi. Orang lain tidak dapat melihatnya.",
     "threadPosition": "Postingan {{index}} dari {{total}} dalam utas",
     "viewConversation": "Lihat percakapan",
@@ -760,7 +822,8 @@
     },
     "inCommunity": "di !{{handle}}",
     "sources": "Sumber",
-    "imageWithoutAlt": "Gambar"
+    "imageWithoutAlt": "Gambar",
+    "openPost": "Buka postingan"
   },
   "navigation": {
     "menu": "Menu navigasi",
@@ -768,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "Salin detail kesalahan",
+      "exhausted": "Kesalahan terus terjadi. Tutup lalu buka kembali aplikasi.",
       "title": "Ups! Terjadi kesalahan",
       "message": "Maaf atas ketidaknyamanannya. Silakan coba lagi.",
       "retry": "Coba lagi"
@@ -883,9 +948,11 @@
     "processing": "Memproses..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "Terverifikasi berdasarkan reputasi · pelanggan Plus"
+    },
     "editProfile": "Edit Profil",
     "followsYou": "Mengikutimu",
-    "movedTo": "Akun ini telah pindah ke @{{handle}}",
     "tabs": {
       "posts": "Postingan",
       "replies": "Balasan",
@@ -975,8 +1042,9 @@
       "subscribe": "Beri tahu aku tentang postingan baru dari @{{handle}}",
       "unsubscribe": "Berhenti memberi tahu aku tentang postingan baru dari @{{handle}}",
       "messageInAllo": "Kirim pesan ke @{{handle}} di Allo",
-      "openOnInstance": "Buka @{{handle}} di instans asalnya",
-      "share": "Bagikan profil @{{handle}}",
+      "openOnInstance": "Lihat di {{domain}}",
+      "share": "Bagikan…",
+      "copyLinkFailed": "Tautan tidak dapat disalin",
       "more": "Opsi lain untuk @{{handle}}",
       "askAlia": "Tanya Alia tentang @{{handle}}"
     },
@@ -989,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "Belum ada video"
+        "title": "Belum ada video",
+        "subtitle": "Video yang dibagikan oleh akun ini akan muncul di sini."
       }
     },
     "bio": {
@@ -1001,10 +1070,12 @@
     "blockUser": "Blokir @{{username}}",
     "blocked": "@{{username}} telah diblokir",
     "feeds": {
-      "empty": "Belum ada feed"
+      "empty": "Belum ada feed",
+      "emptyDescription": "Umpan yang diterbitkan oleh akun ini akan muncul di sini."
     },
     "lists": {
-      "empty": "Belum ada daftar"
+      "empty": "Belum ada daftar",
+      "emptyDescription": "Daftar publik yang dibuat oleh akun ini akan muncul di sini."
     },
     "moreOptions": "Opsi untuk @{{username}}",
     "muteFailed": "Gagal membisukan pengguna",
@@ -1016,7 +1087,8 @@
     },
     "reportUser": "Laporkan",
     "starterPacks": {
-      "empty": "Belum ada paket awal"
+      "empty": "Belum ada paket awal",
+      "emptyDescription": "Paket awal yang dibagikan oleh akun ini akan muncul di sini."
     },
     "signInRequired": "Masuk untuk melihat profilmu",
     "signInRequiredDesc": "Postingan, balasan, dan item tersimpanmu akan muncul di sini setelah kamu masuk.",
@@ -1026,9 +1098,11 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "Lowongan dari organisasi ini akan muncul di sini."
     },
     "experience": {
+      "noOrganizations": "Tidak ada organisasi yang cocok",
       "add": "Tambah pengalaman",
       "edit": "Edit pengalaman",
       "editRole": "Edit {{title}}",
@@ -1036,6 +1110,7 @@
       "emptyOwner": "Tambahkan jabatan dan bagikan perjalanan profesional Anda.",
       "emptyVisitor": "Orang ini belum menambahkan pengalaman.",
       "loadError": "Pengalaman tidak dapat dimuat. Coba lagi.",
+      "loadErrorTitle": "Pengalaman tidak tersedia",
       "saveError": "Perubahan tidak dapat disimpan. Coba lagi.",
       "deleteError": "Pengalaman ini tidak dapat dihapus. Coba lagi.",
       "present": "Sekarang",
@@ -1110,8 +1185,8 @@
       "usernameChanges": "Perubahan nama pengguna",
       "website": "Situs web",
       "trust": "Kepercayaan",
-      "trustLevel": "Level kepercayaan",
-      "trustLevelValue": "Level {{level}} dari 4"
+      "trustScore": "Persentase kepercayaan",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "Mungkin Kamu Kenal"
@@ -1137,6 +1212,7 @@
     "signOut": "Keluar",
     "signOutMessage": "Yakin ingin keluar?",
     "aboutMention": {
+      "legal": "Informasi Hukum",
       "version": "Versi {{version}}",
       "build": "Build",
       "buildVersion": "Info build tidak tersedia",
@@ -1167,6 +1243,9 @@
       "inviteTitle": "Gabung ke Mention"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "Akun yang dibisukan",
         "entry": "Orang yang postingannya Anda sembunyikan",
@@ -1295,6 +1374,11 @@
       "tagsMentions": {
         "signInRequired": "Masuk untuk mengelola tag dan sebutan",
         "signInRequiredDesc": "Atur siapa yang bisa menandai atau menyebutmu di postingan."
+      },
+      "analytics": {
+        "section": "Statistik penggunaan",
+        "title": "Bagikan statistik penggunaan anonim",
+        "description": "Hitung kunjungan profil dan klik tautan dari perangkat ini secara anonim. Hanya total harian yang disimpan, tidak pernah siapa Anda. Nonaktif kecuali Anda menyalakannya."
       }
     },
     "livePresence": {
@@ -1322,6 +1406,10 @@
       "title": "Mode warna"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "Centang verifikasi emas",
+        "description": "Tampilkan centang reputasi dalam warna emas selama Anda memiliki Mention Plus."
+      },
       "postTextLength": {
         "default": "Bawaan",
         "more": "Lebih banyak",
@@ -1503,6 +1591,11 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "Disalin",
+    "legal": {
+      "terms": "Ketentuan Layanan",
+      "privacy": "Kebijakan Privasi"
+    },
     "remove": "Hapus",
     "tryAgain": "Coba lagi",
     "loadMore": "Muat lebih banyak",
@@ -1656,7 +1749,7 @@
     "home": "Beranda",
     "profile": "Profil",
     "explore": "Jelajahi",
-    "notifications": "Notifikasi",
+    "notifications": "Aktivitas",
     "liveRooms": "Ruang Live",
     "channels": "Kanal",
     "saved": "Tersimpan",
@@ -1676,11 +1769,11 @@
   },
   "rightBar": {
     "about": "Tentang",
-    "privacy": "Privasi",
-    "terms": "Ketentuan",
+    "oxyTerms": "Ketentuan Oxy",
     "cookies": "Cookie"
   },
   "agora": {
+    "noParticipants": "Belum ada peserta",
     "title": "Ruang Live",
     "createRoom": "Buat Ruang",
     "signInRequired": "Masuk untuk bergabung ke ruang langsung",
@@ -2162,6 +2255,11 @@
       "threshold": "Ambang batas",
       "signInRequired": "Masuk untuk mengatur feed Untuk Kamu",
       "signInRequiredDesc": "Atur filter kualitas, interaksi, dan konten mana yang membentuk feed penemuanmu.",
+      "lessLikeThis": {
+        "title": "Postingan yang ingin Anda lihat lebih sedikit",
+        "unavailable": "Postingan ini sudah tidak tersedia",
+        "loadFailed": "Tidak dapat memuatnya"
+      },
       "categories": {
         "quality": "Kualitas",
         "engagement": "Interaksi",
@@ -2224,6 +2322,8 @@
     "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman."
   },
   "widgets": {
+    "emptyTrends": "Belum ada topik yang sedang tren",
+    "emptyRooms": "Belum ada ruang siaran langsung",
     "notifications": "Widget Notifikasi",
     "savedPosts": "Widget Postingan Tersimpan",
     "profileStats": "Widget Statistik Profil",
@@ -2347,9 +2447,11 @@
       "likes": "Suka",
       "posts": "Postingan"
     },
-    "title": "Notifikasi"
+    "title": "Aktivitas"
   },
   "poke": {
+    "action": "Colek",
+    "undoAction": "Batalkan colekan",
     "error": "Gagal mencolek",
     "undoError": "Gagal membatalkan colekan",
     "sent": "Tercolek!",
@@ -2376,6 +2478,7 @@
       "title": "Colekan"
     },
     "showLess": "Tampilkan lebih sedikit",
+    "signIn": "Masuk untuk melihat colekan Anda",
     "suggestedTitle": "Disarankan",
     "title": "Colekan"
   },
@@ -2399,6 +2502,12 @@
     "deletePost": "Hapus postingan",
     "deleteConfirmMessage": "Yakin ingin menghapus postingan ini? Tindakan ini tidak bisa dibatalkan.",
     "cancel": "Batal",
+    "lessLikeThis": "Tampilkan lebih sedikit yang seperti ini",
+    "lessLikeThisDone": "Dimengerti. Terima kasih sudah memberi tahu kami.",
+    "lessLikeThisUndo": "Urungkan",
+    "lessLikeThisUndone": "Diurungkan. Postingan kembali saat feed disegarkan.",
+    "lessLikeThisFailed": "Tidak dapat menyimpan. Coba lagi.",
+    "lessLikeThisUndoFailed": "Tidak dapat mengurungkan. Coba lagi.",
     "reportPost": "Laporkan postingan",
     "copyLink": "Salin tautan",
     "muteUser": "Bisukan @{{username}}",
@@ -2458,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: jejaring sosial yang terhubung ke Fediverse",
-    "defaultDescription": "Mention adalah jejaring sosial untuk iOS, Android, dan web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse.",
+    "defaultDescription": "Mention adalah jejaring sosial di web, dengan aplikasi seluler segera hadir. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse.",
     "home": {
       "title": "Mention: jejaring sosial yang terhubung ke Fediverse",
-      "description": "Mention adalah jejaring sosial untuk iOS, Android, dan web. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse."
+      "description": "Mention adalah jejaring sosial di web, dengan aplikasi seluler segera hadir. Ikuti orang, bagikan postingan, ikut dalam percakapan, dan terhubung dengan Mastodon serta seluruh Fediverse."
     },
     "explore": {
       "title": "Jelajahi - Mention",
@@ -2472,7 +2581,7 @@
       "description": "Bagikan apa yang sedang terjadi ke komunitas Mention."
     },
     "notifications": {
-      "title": "Notifikasi - Mention",
+      "title": "Aktivitas - Mention",
       "description": "Ikuti terus semua sebutan, suka, pengikut, dan balasanmu di Mention."
     },
     "saved": {
@@ -2567,7 +2676,8 @@
       "helpful": "Membantu",
       "sourcesCount": "Sumber ({{count}})",
       "source": "Sumber",
-      "about": "Tentang catatan ini"
+      "about": "Tentang catatan ini",
+      "sources": "Sumber"
     },
     "write": {
       "title": "Tulis catatan komunitas",
@@ -2674,6 +2784,7 @@
     "collections": "Koleksi",
     "search": "Cari produk Mercaria",
     "empty": "Tidak ada barang ditemukan",
+    "profileEmptyDescription": "Produk dan koleksi yang ditambahkan toko ini akan muncul di sini.",
     "more": "Muat lagi",
     "visitStore": "Kunjungi toko di Mercaria",
     "shopUnavailable": "Toko ini tidak tersedia",
@@ -2704,6 +2815,7 @@
     "moreCollectionProducts": "Muat lagi · {{title}}"
   },
   "memberships": {
+    "noReports": "Belum ada laporan",
     "benefitRead": "Baca konten anggota",
     "benefitDiscuss": "Ikut berdiskusi",
     "benefitVote": "Berikan suara dalam jajak pendapat",
@@ -2797,6 +2909,8 @@
     "openClips": "Buka klip",
     "reel": "Video",
     "upload": "Unggah video",
+    "freeUploadLimits": "Unggah video hingga 3 menit dan 720p.",
+    "plusUploadLimits": "Unggah video hingga 20 menit dan 1080p.",
     "uploadTitle": "Judul video",
     "uploadDescription": "Deskripsi",
     "chooseFile": "Pilih berkas video",
@@ -2947,6 +3061,7 @@
     }
   },
   "search": {
+    "seeAll": "Lihat semua",
     "filters": {
       "label": "Saring postingan",
       "media": "Dengan media",
@@ -3535,6 +3650,9 @@
     "placeholder": "Cari di Mention"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "Dengan mendaftar, Anda menyetujui {{terms}} dan {{privacy}} Mention."
+    },
     "signIn": {
       "createAccount": "Buat akun",
       "valueProp": "Ikuti orang di Mention dan di seluruh fediverse dengan satu akun.",
@@ -3543,13 +3661,11 @@
       "withOxy": "Masuk dengan Oxy"
     },
     "banner": {
+      "continueWithOxy": "Lanjutkan dengan Oxy",
       "createAccount": "Buat akun",
       "signIn": "Masuk",
       "title": "Jangan lewatkan apa yang sedang terjadi",
       "subtitle": "Orang-orang di Mention yang pertama tahu."
-    },
-    "gate": {
-      "title": "Buat akun gratis untuk melihat lebih banyak"
     }
   },
   "welcome": {
@@ -3606,14 +3722,88 @@
   "trust": {
     "explainer": {
       "title": "Lencana kepercayaan",
-      "thisAccount": "Akun ini berada di level {{level}} dari 4.",
+      "thisAccount": "Akun ini telah memperoleh kepercayaan {{score}}%.",
       "meaning": "Lencana ini menunjukkan reputasi yang diperoleh sebuah akun: karena didukung oleh orang tepercaya, karena merupakan orang nyata yang terverifikasi, dan karena membantu moderasi.",
-      "levels": "Level 1 sampai 4 adalah gradasi dari lencana yang sama, dari abu-abu hingga biru. Semakin biru, semakin banyak reputasi yang diperoleh akun.",
+      "scale": "Lencana menampilkan persentase dari 1% hingga 100% yang diperoleh lewat reputasi. Semakin tinggi, semakin biru lencananya.",
       "notForSale": "Tidak ada yang bisa membeli lencana ini atau diberi lencana ini. Lencana ini tidak dijual dan staf tidak dapat memberikannya. Lencana hanya mencerminkan reputasi yang diperoleh.",
       "noBadge": "Tanpa lencana berarti belum ada reputasi. Itu bukan tanda reputasi buruk.",
-      "yourLevel": "Untuk melihat levelmu sendiri, lihat lencana di samping namamu di profil, atau buka Kepercayaan di Tentang. Levelnya naik seiring reputasi yang kamu peroleh.",
+      "yourScore": "Untuk melihat persentasemu sendiri, lihat lencana di samping namamu di profil, atau buka Kepercayaan di Tentang. Persentasenya naik seiring reputasi yang kamu peroleh.",
       "earnTitle": "Yang menambah reputasi",
       "done": "Mengerti"
+    }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "Saya menerima {{terms}} dan ingin boost dimulai sekarang; saya memahami bahwa setelah diterapkan, saya kehilangan hak untuk menarik diri.",
+    "termsLink": "Ketentuan",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Info postingan",
+    "boosted": "Postingan ini memiliki Boost.",
+    "paidBy": "Boost dibayar oleh {{payer}}",
+    "donation": "Penulis postingan ini tidak membayar Boost ini.",
+    "whyRanking": "Boost adalah uang yang dibayarkan agar sebuah postingan diberi bobot lebih dalam rekomendasi berperingkat Untuk Anda; itu mungkin alasan Anda melihatnya. Postingan harus sudah layak direkomendasikan, dan bobotnya bergantung pada sisa uang serta laju penayangan.",
+    "whyTargeting": "Boost tidak memakai penargetan pribadi atau data sensitif. Bobot tambahannya hanya berlaku bagi orang dewasa dengan usia terkonfirmasi.",
+    "whyOptOut": "Anda dapat menyembunyikan rekomendasi dengan Boost di pengaturan privasi.",
+    "privacySettings": "Pengaturan privasi",
+    "transparency": "Catatan transparansi Boost"
+  },
+  "topicContext": {
+    "label": "Konteks dari Mention",
+    "asOf": "Per {{date}}",
+    "stat": {
+      "source": "Sumber",
+      "accounts": "Akun resmi sumber",
+      "posts": "Kiriman dari akun sumber",
+      "noPosts": "Kiriman dari akun sumber belum tersedia di sini.",
+      "reports": "Laporan terbaru",
+      "reportsEmpty": "Tidak ada laporan untuk ditampilkan saat ini.",
+      "reportsError": "Laporan tidak dapat dimuat saat ini.",
+      "unavailable": "Informasi ini tidak tersedia."
     }
   }
 }

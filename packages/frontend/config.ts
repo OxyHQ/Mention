@@ -17,19 +17,18 @@ export const LOG_DEBUG_FILTER: string = process.env.EXPO_PUBLIC_LOG_DEBUG ?? '';
 
 export const API_URL =
   process.env.EXPO_PUBLIC_API_URL ??
-  (process.env.NODE_ENV === 'production' ? 'https://api.mention.earth' : 'http://localhost:4110');
+  (process.env.NODE_ENV === 'production' ? 'https://api.mention.org' : 'http://localhost:4110');
 export const API_URL_SOCKET =
   process.env.EXPO_PUBLIC_API_URL_SOCKET ?? API_URL.replace(/^http/, 'ws');
 
 // Syra live-rooms backend. Mention's rooms feature is powered by Syra, so room
 // HTTP + realtime traffic targets Syra (NOT api.mention.earth). The Oxy bearer
-// token authenticates cross-app (same Oxy identity). Overridable per-environment.
-export const SYRA_API_URL = process.env.EXPO_PUBLIC_SYRA_API_URL || 'https://api.syra.fm/api';
-export const SYRA_SOCKET_URL = process.env.EXPO_PUBLIC_SYRA_SOCKET_URL || 'wss://api.syra.fm';
+// token authenticates cross-app (same Oxy identity).
+export const SYRA_API_URL = 'https://api.syra.fm/api';
+export const SYRA_SOCKET_URL = 'wss://api.syra.fm';
 
 // Clarity owns personal work experience; edits use the current Oxy session.
-export const CLARITY_API_URL =
-  process.env.EXPO_PUBLIC_CLARITY_API_URL || 'https://api.clarity.surf';
+export const CLARITY_API_URL = 'https://api.clarity.surf';
 
 // Oxy is ALWAYS the production identity provider — there is deliberately no
 // localhost fallback here, unlike `API_URL` above. Oxy owns the account, and a
@@ -55,13 +54,16 @@ export const OXY_CLIENT_ID =
   'oxy_dk_ba07b16e89bd180d2b58c09b02db550e727fa598ed73e2f2';
 
 /** Registered OAuth redirect surface for this web origin (exact match). */
+// A production build's web origin is mention.org (docs/mention-org-domain-move.md).
+const DEFAULT_WEB_BASE_URL =
+  process.env.NODE_ENV === 'production' ? 'https://mention.org' : 'https://mention.earth';
 export const OXY_AUTH_REDIRECT_URI =
   process.env.EXPO_PUBLIC_OXY_AUTH_REDIRECT_URI ??
   process.env.EXPO_PUBLIC_WEB_BASE_URL ??
-  'https://mention.earth';
+  DEFAULT_WEB_BASE_URL;
 
 // Public web origin used to build shareable deep links (posts, trends, rooms).
-export const WEB_BASE_URL = process.env.EXPO_PUBLIC_WEB_BASE_URL || 'https://mention.earth';
+export const WEB_BASE_URL = process.env.EXPO_PUBLIC_WEB_BASE_URL || DEFAULT_WEB_BASE_URL;
 
 /**
  * The fediverse domain of this instance's accounts: the `@user@<domain>` handle
@@ -135,12 +137,9 @@ export const WEB_ALIAS_HOSTS: readonly string[] = parseWebAliasHosts(
 
 // Allo store listings, offered when Allo is not installed and a profile's
 // "Message" or a post's "Send in Allo" is pressed (hooks/useOpenInAllo.tsx).
-// Unset while Allo has no listing.
-export const ALLO_APP_STORE_URL = process.env.EXPO_PUBLIC_ALLO_APP_STORE_URL || '';
-export const ALLO_PLAY_STORE_URL = process.env.EXPO_PUBLIC_ALLO_PLAY_STORE_URL || '';
-
-// KLIPY API
-export const KLIPY_APP_KEY = process.env.EXPO_PUBLIC_KLIPY_APP_KEY || '';
+// Empty while Allo has no listing.
+export const ALLO_APP_STORE_URL: string = '';
+export const ALLO_PLAY_STORE_URL: string = '';
 
 // Non-secret, build-time branding generated from the server deployment manifest.
 export const INSTANCE_NAME = process.env.EXPO_PUBLIC_INSTANCE_NAME || 'Mention';
@@ -159,15 +158,16 @@ export const MCP_RESOURCE_URL = (
   process.env.EXPO_PUBLIC_MCP_URL || 'https://mcp.mention.earth'
 ).replace(/\/+$/, '');
 
-// Public identity of the reviewed standalone Mention Plus product and offer.
-// Empty configuration never invents an offer or enables a payment.
-export const MENTION_PLUS_OFFER_ID = process.env.EXPO_PUBLIC_MENTION_PLUS_OFFER_ID;
-export const MENTION_PLUS_OFFER_VERSION = process.env.EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION;
-export const MENTION_PLUS_ANNUAL_OFFER_ID = process.env.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID;
-export const MENTION_PLUS_ANNUAL_OFFER_VERSION =
-  process.env.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION;
-export const MENTION_PLUS_PRODUCT_ID = process.env.EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID;
-export const MENTION_PLUS_CAPABILITY_KEY = process.env.EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY;
+// Public identity of the reviewed standalone Mention Plus product and offers, in
+// Oxy's catalogue. Public ids that ship in the bundle, so they are constants: a
+// new offer version is a reviewed change here, not a build variable. Typed as
+// possibly absent because a build without an offer never invents one.
+export const MENTION_PLUS_PRODUCT_ID: string | undefined = 'mention';
+export const MENTION_PLUS_CAPABILITY_KEY: string | undefined = 'plus';
+export const MENTION_PLUS_OFFER_ID: string | undefined = 'mention_plus_monthly';
+export const MENTION_PLUS_OFFER_VERSION: string | undefined = '1';
+export const MENTION_PLUS_ANNUAL_OFFER_ID: string | undefined = 'mention_plus_annual';
+export const MENTION_PLUS_ANNUAL_OFFER_VERSION: string | undefined = '1';
 
 /** Explicit development-only UI simulation; the sheet also requires a loopback host. */
 export const MENTION_PLUS_UI_PREVIEW =

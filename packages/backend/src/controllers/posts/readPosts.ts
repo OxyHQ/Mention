@@ -32,7 +32,11 @@ import { POST_PAGE_LIMIT } from './postPageBounds';
 import { resolveViewerPrivacyAndGraph } from '../../utils/privacyHelpers';
 import { getOrLoadPostRecord } from '../../services/posts/postDetailCache';
 import { profileViewerOf } from '../../connectors/profileViewAdmission';
+import { ageBandOf } from '../../utils/ageBand';
+import { allowsPaidPromotion } from '../../services/monetization/promotion/eligibility';
+import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
 import { importRemoteEngagementOnView } from '../../connectors/remoteEngagementImport';
+import { atprotoConnector } from '../../connectors/atproto/AtprotoConnector';
 
 // Get all posts
 export const getPosts = async (req: AuthRequest, res: Response) => {
@@ -117,10 +121,14 @@ export const getPostById = async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ message: 'Post not available' });
     }
 
-    // A viewed Bluesky post learns which known accounts engaged with it (detached);
-    // a crawler's view imports nothing.
-    if (!profileViewerOf(req).crawler) importRemoteEngagementOnView(post);
+    if (!profileViewerOf(req).crawler) {
+      importRemoteEngagementOnView(post);
+      atprotoConnector.repairVideoOnView(post);
+    }
 
+    if (currentUserId && allowsPaidPromotion(ageBandOf(req.user))) {
+      await attachPromotionBalances([hydratedPost], currentUserId, [post]);
+    }
     res.json(hydratedPost);
   } catch (error) {
     logger.error('Error fetching post', error);

@@ -7,8 +7,10 @@ type Handler = (...args: unknown[]) => void;
 const mockSockets: { handlers: Map<string, Handler>; disconnect: jest.Mock }[] = [];
 let mockEpoch = 1;
 const mockTokenListeners = new Set<() => void>();
+const mockIoOptions: Array<Record<string, unknown>> = [];
 jest.mock('socket.io-client', () => ({
-  io: () => {
+  io: (_url: string, options: Record<string, unknown>) => {
+    mockIoOptions.push(options);
     const handlers = new Map<string, Handler>();
     const socket = {
       connected: false,
@@ -93,6 +95,22 @@ const ids = (client: QueryClient) =>
   ).pages[0].notifications.map((n) => n._id);
 
 describe('useRealtimeNotifications', () => {
+  it('retries with the shared jittered backoff (lib/socketReconnect)', () => {
+    const client = new QueryClient();
+    seed(client);
+    act(() => {
+      TestRenderer.create(
+        <QueryClientProvider client={client}>
+          <Bridge />
+        </QueryClientProvider>,
+      );
+    });
+    const options = mockIoOptions.at(-1);
+    expect(options).toMatchObject({ reconnectionDelayMax: 30_000, randomizationFactor: 0.5 });
+    expect(options?.reconnectionDelay).toBeGreaterThanOrEqual(1_000);
+    expect(options?.reconnectionDelay).toBeLessThanOrEqual(5_000);
+  });
+
   it('applies events in arrival order while the validators are still loading', async () => {
     const client = new QueryClient();
     seed(client);
@@ -150,6 +168,39 @@ describe('useRealtimeNotifications', () => {
 
     expect(ids(client)).not.toContain('late');
   });
+  it('caches a terminal Boost update only for the authenticated viewer and post', async () => {
+    const client = new QueryClient();
+    mockAuth.user = { id: 'viewer-1' };
+    let renderer!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      renderer = TestRenderer.create(
+        <QueryClientProvider client={client}>
+          <Bridge />
+        </QueryClientProvider>,
+      );
+    });
+    const onBoost = mockSockets.at(-1)?.handlers.get('boost:checkout');
+    if (!onBoost) throw new Error('Boost event listener missing');
+    const update = { postId: 'post', contributionId: 'order', status: 'paid' };
+    const cacheKey = viewerQueryKeys.boostCheckout('viewer-1', 'post');
+    act(() => {
+      onBoost(null);
+      onBoost({ ...update, postId: 123 });
+      onBoost({ ...update, contributionId: null });
+      onBoost({ ...update, status: 'pending' });
+    });
+    expect(client.getQueryData(cacheKey)).toBeUndefined();
+    act(() => onBoost(update));
+    expect(client.getQueryData(cacheKey)).toEqual(update);
+    expect(client.getQueryData(viewerQueryKeys.boostCheckout('viewer-2', 'post'))).toBeUndefined();
+    const closed = { ...update, status: 'closed' };
+    act(() => onBoost(closed));
+    expect(client.getQueryData(cacheKey)).toEqual(closed);
+    await act(async () => renderer.unmount());
+    act(() => onBoost(update));
+    expect(client.getQueryData(cacheKey)).toEqual(closed);
+  });
+
   it('replaces the old epoch immediately and ignores its queued events', async () => {
     mockAuth.user = { id: 'viewer-1' };
     const client = new QueryClient();

@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { tokens } from '@oxy.so/bloom/styles';
 import { DetailSkeleton } from '@/components/loading/ContentSkeleton';
 import { Suspense, lazy, useCallback, useEffect, useRef } from 'react';
@@ -24,9 +25,17 @@ import { reportService } from '@/services/reportService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { presentSheet } from '@/utils/sheet';
 import { useJobVocabulary } from '@/utils/jobVocabulary';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const ReportModal = lazy(() =>
-  import('@/components/report/ReportModal').then((m) => ({ default: m.ReportModal })),
+  import('@/components/report/ReportModal.bloom').then((m) => ({
+    default: (
+      props: Parameters<typeof m.ReportModal> extends []
+        ? Record<string, never>
+        : NonNullable<Parameters<typeof m.ReportModal>[number]>,
+    ) =>
+      toElement((m.ReportModal as (...args: unknown[]) => ReturnType<typeof m.ReportModal>)(props)),
+  })),
 );
 
 const WORKPLACE_LABELS: Record<string, string> = {
@@ -184,9 +193,7 @@ export default function JobDetailScreen() {
     return (
       <Screen header={header}>
         <View className="flex-1 items-center justify-center gap-3 px-8">
-          <Text className="text-muted-foreground text-base text-center">
-            {t('jobs.detail.notFound', { defaultValue: 'This job could not be found' })}
-          </Text>
+          {toElement(EmptyState({ illustration: 'notFound', title: t('jobs.detail.notFound') }))}
         </View>
       </Screen>
     );

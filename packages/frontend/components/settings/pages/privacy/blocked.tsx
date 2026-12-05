@@ -1,6 +1,7 @@
+import { SignInEmptyState } from '@/components/common/SignInEmptyState.bloom';
 import { GroupedSection, GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
 import { ListSkeleton, SettingsSkeleton } from '@/components/loading/ContentSkeleton';
-import { EmptyState } from '@/components/common/EmptyState';
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { actorWriter } from '@/lib/actorCache';
 import { refreshPrivacyLists } from '@/services/privacyService';
 import { searchService } from '@/services/searchService';
@@ -18,11 +19,12 @@ import {
 import { useTheme } from '@oxy.so/bloom/theme';
 import type { User } from '@oxy.so/core';
 import { createLogger } from '@oxy.so/core/logger';
-import { OxyAuthPrompt, useAuth } from '@oxy.so/services/ui/client';
+import { useAuth } from '@oxy.so/services/ui/client';
 
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const blockedLogger = createLogger('BlockedUsers');
 
@@ -53,6 +55,7 @@ export default function BlockedUsersScreen() {
   const [blockedUserIds, setBlockedUserIds] = useState<string[]>([]);
   const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<BlockedUser[]>([]);
   const [searching, setSearching] = useState(false);
@@ -69,6 +72,7 @@ export default function BlockedUsersScreen() {
 
     try {
       setLoading(true);
+      setLoadFailed(false);
       blockedLogger.debug('Loading blocked users...');
       // Bound to the account asking, before the first request leaves.
       const actors = actorWriter();
@@ -111,11 +115,11 @@ export default function BlockedUsersScreen() {
       blockedLogger.error('Error loading blocked users', error, {
         responseData: err.response?.data,
       });
-      void showSettingsAlert(t('common.error'), t('settings.privacy.failedToLoadBlockedUsers'));
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
-  }, [t, oxyServices]);
+  }, [oxyServices]);
 
   React.useEffect(() => {
     if (canUsePrivateApi) void loadBlockedUsers();
@@ -265,14 +269,16 @@ export default function BlockedUsersScreen() {
   if (!canUsePrivateApi) {
     return (
       <View className="gap-4">
-        <OxyAuthPrompt
-          label={t('settings.privacy.blocked.signInRequired', {
-            defaultValue: 'Sign in to manage blocked accounts',
-          })}
-          description={t('settings.privacy.blocked.signInRequiredDesc', {
-            defaultValue: 'You can block or unblock people once signed in.',
-          })}
-        />
+        {toElement(
+          SignInEmptyState({
+            label: t('settings.privacy.blocked.signInRequired', {
+              defaultValue: 'Sign in to manage blocked accounts',
+            }),
+            description: t('settings.privacy.blocked.signInRequiredDesc', {
+              defaultValue: 'You can block or unblock people once signed in.',
+            }),
+          }),
+        )}
       </View>
     );
   }
@@ -338,24 +344,41 @@ export default function BlockedUsersScreen() {
           </SettingsSection>
         )}
 
-        {searchQuery.length > 0 && !searching && searchResults.length === 0 && (
-          <View className="py-4 items-center">
-            <Text className="text-sm text-muted-foreground">
-              {t('settings.privacy.noUsersFound')}
-            </Text>
-          </View>
-        )}
+        {searchQuery.length > 0 &&
+          !searching &&
+          searchResults.length === 0 &&
+          toElement(
+            EmptyState({
+              compact: true,
+              illustration: 'search',
+              title: t('settings.privacy.noUsersFound'),
+              subtitle: t('emptyStates.accountsSearch'),
+            }),
+          )}
 
         <SettingsSection label={t('settings.privacy.blockedUsers')}>
           <GroupedSection>
             {loading ? (
               <ListSkeleton />
+            ) : loadFailed ? (
+              toElement(
+                EmptyState({
+                  error: {
+                    title: t('settings.privacy.failedToLoadBlockedUsers'),
+                    message: t('emptyStates.tryAgain'),
+                    onRetry: loadBlockedUsers,
+                  },
+                }),
+              )
             ) : blockedUsers.length === 0 ? (
               <View className="py-4">
-                <EmptyState
-                  title={t('settings.privacy.noBlockedUsers')}
-                  sticker="blockedAccounts"
-                />
+                {toElement(
+                  EmptyState({
+                    title: t('settings.privacy.noBlockedUsers'),
+                    subtitle: t('emptyStates.noBlocked'),
+                    illustration: 'privacy',
+                  }),
+                )}
               </View>
             ) : (
               blockedUsers.map((user) => {

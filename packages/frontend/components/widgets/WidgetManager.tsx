@@ -3,11 +3,12 @@ import type React from 'react';
 import { Component, type ReactNode } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { WhoToFollowWidget } from './WhoToFollowWidget';
+import { WhoToFollowWidget } from './WhoToFollowWidget.bloom';
 import { TrendsWidget } from './TrendsWidget';
-import { LiveRoomsWidget } from './LiveRoomsWidget';
-import { TopicRailWidgets } from '../topic/TopicWidgets';
+import { LiveRoomsWidget } from './LiveRoomsWidget.bloom';
+import { TopicRailWidgets } from '../topic/LazyTopicWidgets';
 import { createLogger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('WidgetManager');
 
@@ -63,10 +64,10 @@ export function WidgetManager({ screenId, customWidgets = [], topicTerm }: Widge
     switch (screen) {
       case 'home':
         return [
-          <LiveRoomsWidget key="live-rooms" divider />,
+          toElement(LiveRoomsWidget({ divider: true }), 'live-rooms'),
           ...(topicTerm ? [<TopicRailWidgets key="topic" term={topicTerm} />] : []),
           <TrendsWidget key="trends" divider />,
-          <WhoToFollowWidget key="who-to-follow" />,
+          toElement(WhoToFollowWidget(), 'who-to-follow'),
         ];
 
       case 'explore':

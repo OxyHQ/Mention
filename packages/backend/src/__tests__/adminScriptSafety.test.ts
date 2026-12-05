@@ -3,10 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import type * as TypeScript from 'typescript';
 import { describe, expect, it } from 'bun:test';
-import {
-  ADMIN_MUTATION_CONFIRMATION_ENV,
-  assertAdminMutationAllowed,
-} from '../scripts/lib/adminScriptSafety';
+import { assertAdminMutationAllowed } from '../scripts/lib/adminScriptSafety';
 
 const ts = createRequire(path.join(__dirname, 'adminScriptSafety.test.ts'))(
   'typescript',
@@ -28,6 +25,9 @@ const READ_ONLY_SCRIPTS = new Set([
   'reportFederationImportReview.ts',
   // Aggregate counts in one READ ONLY transaction; prints no id, handle or content.
   'reportNodeinfoAuthors.ts',
+  // Compares follow rows with Oxy's follow graph: SELECTs only, counts only, no
+  // write mode (its suite asserts that no row or cursor changes).
+  'reportFollowDivergence.ts',
   // Re-derives one field from a pure function over data already on the post.
   // Idempotent, and the ingest path rewrites the same field anyway.
   'rebaselineTrendTerms.ts',
@@ -48,7 +48,7 @@ const READ_ONLY_SCRIPTS = new Set([
  */
 /**
  * Scripts the DEPLOY invokes unattended, which therefore cannot require
- * `CONFIRM_ADMIN_MUTATION` — there is no operator present to set it, and a guard
+ * `--confirm` — there is no operator present to pass it, and a guard
  * that would refuse every run is not a guard.
  *
  * They are not `READ_ONLY_SCRIPTS`: this one deletes rows. What replaces the
@@ -56,7 +56,7 @@ const READ_ONLY_SCRIPTS = new Set([
  * a committed policy file that reaches production through review and a deploy, so
  * the decision was already made in the place this guard exists to force it to be
  * made. Anything added here must have that same property; a script taking a
- * domain or an id from the environment does not.
+ * domain or an id from an operator does not.
  */
 const DEPLOY_INVOKED_SCRIPTS = new Set(['reconcileBlockedDomains.ts']);
 
@@ -97,66 +97,30 @@ function callsAdminMutationGuard(script: string): boolean {
 }
 
 describe('assertAdminMutationAllowed', () => {
+  const run =
+    (argv: string[], environment: Record<string, string> = {}, dryRun = false) =>
+    () =>
+      assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun, argv, environment });
+
   it('allows a dry run without confirmation', () => {
-    expect(() =>
-      assertAdminMutationAllowed({
-        scriptName: SCRIPT_NAME,
-        dryRun: true,
-        environment: { NODE_ENV: 'production' },
-      }),
-    ).not.toThrow();
+    expect(run([], { NODE_ENV: 'production' }, true)).not.toThrow();
   });
 
-  it('rejects mutation even when NODE_ENV is missing or incorrect', () => {
-    expect(() =>
-      assertAdminMutationAllowed({
-        scriptName: SCRIPT_NAME,
-        dryRun: false,
-        environment: { NODE_ENV: 'development' },
-      }),
-    ).toThrow(`CONFIRM_ADMIN_MUTATION=${SCRIPT_NAME}`);
-
-    expect(() =>
-      assertAdminMutationAllowed({
-        scriptName: SCRIPT_NAME,
-        dryRun: false,
-        environment: {},
-      }),
-    ).toThrow('refusing a mutating administrative run');
-  });
-
-  it('rejects a mutation without exact confirmation', () => {
-    expect(() =>
-      assertAdminMutationAllowed({
-        scriptName: SCRIPT_NAME,
-        dryRun: false,
-        environment: { NODE_ENV: 'production' },
-      }),
-    ).toThrow(`CONFIRM_ADMIN_MUTATION=${SCRIPT_NAME}`);
-
-    expect(() =>
-      assertAdminMutationAllowed({
-        scriptName: SCRIPT_NAME,
-        dryRun: false,
-        environment: {
-          NODE_ENV: 'production',
-          [ADMIN_MUTATION_CONFIRMATION_ENV]: 'anotherScript',
-        },
-      }),
-    ).toThrow('refusing a mutating administrative run');
+  it('refuses a mutation without the exact confirmation, whatever NODE_ENV says', () => {
+    expect(run([], { NODE_ENV: 'development' })).toThrow(`--confirm=${SCRIPT_NAME}`);
+    expect(run(['--confirm=anotherScript'])).toThrow('refusing a mutating administrative run');
   });
 
   it('allows a mutation only for the exact reviewed script', () => {
-    expect(() =>
-      assertAdminMutationAllowed({
-        scriptName: SCRIPT_NAME,
-        dryRun: false,
-        environment: {
-          NODE_ENV: 'production',
-          [ADMIN_MUTATION_CONFIRMATION_ENV]: SCRIPT_NAME,
-        },
-      }),
-    ).not.toThrow();
+    expect(run([`--confirm=${SCRIPT_NAME}`], { NODE_ENV: 'production' })).not.toThrow();
+  });
+
+  it('refuses a confirmation left in the environment, even on a dry run', () => {
+    for (const dryRun of [true, false]) {
+      expect(run([], { CONFIRM_ADMIN_MUTATION: SCRIPT_NAME }, dryRun)).toThrow(
+        'CONFIRM_ADMIN_MUTATION',
+      );
+    }
   });
 
   it('guards every mutating top-level administrative script', () => {

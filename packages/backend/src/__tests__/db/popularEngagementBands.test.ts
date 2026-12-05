@@ -2,7 +2,7 @@
  * The banded read returns EXACTLY what the single query returns.
  *
  * `selectPostsByEngagementRank` (`db/posts/engagementRankScan.ts`) reads the
- * popular order either as one query over `posts` (`FEED_ENGAGEMENT_RANKS` off)
+ * popular order either as one query over `posts` (no lane on the side table)
  * or as three runs, positive ranks from `post_engagement_ranks`, rank 0 from
  * `posts`, negative ranks from `post_engagement_ranks` (on). This file runs both
  * over the same rows and compares the ids in order, at every limit and through
@@ -66,7 +66,6 @@ import { clearPostScope, postScope, seedPost } from '../helpers/postFixtures';
 import { sameMillisecondIds } from '../helpers/tiedIds';
 
 const scope = postScope('engagement-bands');
-const FLAG = 'FEED_ENGAGEMENT_RANKS';
 
 const HOUR = 60 * 60 * 1000;
 const NOW = Date.now();
@@ -127,15 +126,11 @@ const ALL_LANES: EngagementRankLane[] = [
 ];
 
 async function withFlag<T>(value: 'on' | 'off', run: () => Promise<T>): Promise<T> {
-  const previous = process.env[FLAG];
-  process.env[FLAG] = value;
-  setEngagementRankTableLanesForTests(ALL_LANES);
+  setEngagementRankTableLanesForTests(value === 'on' ? ALL_LANES : []);
   try {
     return await run();
   } finally {
     setEngagementRankTableLanesForTests(null);
-    if (previous === undefined) delete process.env[FLAG];
-    else process.env[FLAG] = previous;
   }
 }
 
@@ -417,19 +412,6 @@ describe('selectPostsByEngagementRank: banded equals single', () => {
 describe('every source that reads through it: banded equals single', () => {
   const ctx = {} as FeedEngineContext;
   const spanish = { viewerBaseLanguages: ['es'] } as FeedEngineContext;
-  let languageFlag: string | undefined;
-
-  beforeAll(() => {
-    // The reader-language predicate is a runtime lever; on here so the language
-    // list reaches the scan.
-    languageFlag = process.env.FOR_YOU_DISCOVERY_LANGUAGE;
-    process.env.FOR_YOU_DISCOVERY_LANGUAGE = 'on';
-  });
-
-  afterAll(() => {
-    if (languageFlag === undefined) delete process.env.FOR_YOU_DISCOVERY_LANGUAGE;
-    else process.env.FOR_YOU_DISCOVERY_LANGUAGE = languageFlag;
-  });
 
   it('popular, for a Spanish reader', async () => {
     const [single, banded] = await bothModes(() => popularSource.gather(spanish, {}, 500));

@@ -57,6 +57,8 @@ export type FeedDescriptor =
   | `topic|${string}`
   | `trend|${string}`
   | `list|${string}`
+  /** A topic context stat's source-accounts feed: `topicstat|<topicId>|<statId>`. */
+  | `topicstat|${string}|${string}`
   /**
    * ONE lane's tab. A single parameter — the lane id — because a lane already
    * knows its own publisher (see {@link AuthorFeedFilter} for why a lane is NOT
@@ -83,8 +85,28 @@ export type FeedDescriptorSource =
   | 'topic'
   | 'trend'
   | 'list'
+  | 'topicstat'
   | 'lane'
   | 'feedgen';
+
+/**
+ * The feeds that put posts in front of a reader who did not choose them. The
+ * server screens exactly these, and the app offers "show less like this" on them.
+ */
+export const RECOMMENDATION_FEED_SOURCES = [
+  'for_you',
+  'explore',
+  'videos',
+  'media',
+  'trending',
+  'friends_popular',
+] as const satisfies readonly FeedDescriptorSource[];
+
+export type RecommendationFeedSource = (typeof RECOMMENDATION_FEED_SOURCES)[number];
+
+export function isRecommendationFeedSource(value: string): value is RecommendationFeedSource {
+  return (RECOMMENDATION_FEED_SOURCES as readonly string[]).includes(value);
+}
 
 export interface ParsedFeedDescriptor {
   source: FeedDescriptorSource;
@@ -152,6 +174,9 @@ export function isValidFeedDescriptor(value: string): value is FeedDescriptor {
       isNonEmptyParam(params[0]) &&
       (params.length === 1 || (params.length === 2 && isTrendSort(params[1])))
     );
+  }
+  if (source === 'topicstat') {
+    return params.length === 2 && isNonEmptyParam(params[0]) && isNonEmptyParam(params[1]);
   }
   if (['custom', 'hashtag', 'topic', 'list', 'lane', 'feedgen'].includes(source)) {
     return params.length === 1 && isNonEmptyParam(params[0]);

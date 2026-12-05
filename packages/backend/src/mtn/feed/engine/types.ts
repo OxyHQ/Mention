@@ -57,8 +57,10 @@ export type CandidatePost = PostRecord & {
    * variety (`mtn/feed/recommendation`). An assembled candidate carries its own.
    */
   _recommendationText?: string;
-  /** Rank multiplier of the post's paid promotion (`services/monetization/promotion/pacing`); the `promotion` signal reads it. */
-  promotionBoost?: number;
+  /** Rank multiplier the recommendation screen gave a stranger's post, below 1. */
+  _qualityWeight?: number;
+  /** Relevance to the currently opened Watch video, available only in its suggestions. */
+  _watchRelatedness?: number;
   /**
    * SHELL marker. Stamped `true` by a source (today, only For You's lanes —
    * see `assembleShellRecords` / `forYouCandidateSources.ts`) whose `posts` row
@@ -143,6 +145,8 @@ export interface FeedEngineContext extends FeedContext {
   videoFilters?: {
     orientation?: 'portrait' | 'landscape' | 'square' | 'all';
     minDurationSec?: number;
+    /** Readable Watch anchor; the contextual shelf does not paginate. */
+    relatedTo?: string;
   };
   /**
    * DISCOVERY-GATE A/B bucket for this viewer (Phase 7). Resolved by the feed

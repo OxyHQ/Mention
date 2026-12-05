@@ -11,7 +11,12 @@
  * `loadInsightsScreens` (its one `import()`): a static importer would put the
  * whole chunk back into the startup path. The `deferredSources` gate in
  * `bundle-budgets.json` holds it out.
+ *
+ * Alia's sheet draws its charts (a quote, a generated chart) with two of the same cards, so it takes
+ * them from here too (`insightsChartCards`, handed to `@gemies/sdk/ask/lean`): had the sheet
+ * brought its own, the two chunks would share them and they would be back in `__common`.
  */
 export { default as PostInsightsSheet } from '@/components/Post/PostInsightsSheet';
 export { InsightsView } from './InsightsView';
-export { WeeklyRecapContent } from './WeeklyRecapContent';
+export { WeeklyRecapContent } from './WeeklyRecapContent.bloom';
+export { BarListCard, LineChartCard } from '@oxy.so/bloom/chart-cards';

@@ -1,0 +1,19 @@
+import { FollowButton } from "@oxy.so/bloom/media-header"
+
+/// Feed subscription state bound to Bloom's shared animated toggle.
+public struct FeedSubscribeButton: View {
+  let isSubscribed: Bool
+  let isSubscribing: Bool
+  let onPress: () -> Unit
+
+  var body: some View {
+    FollowButton(
+      following: isSubscribed,
+      loading: isSubscribing,
+      disabled: isSubscribing,
+      onFollowChange: onPress,
+      label: String(localized: "feeds.subscribe"),
+      followingLabel: String(localized: "feeds.subscribed"),
+    )
+  }
+}

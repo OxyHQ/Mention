@@ -214,7 +214,7 @@ invocation logs `alreadyRunning=true` and exits without scanning or writing. The
 lock is released in `finally`, or by PostgreSQL when the task connection closes.
 The workflow and scheduled task must also enforce their runtime deadline.
 
-A confirmed write uses the existing `CONFIRM_ADMIN_MUTATION=backfillMediaMetadata`
+A confirmed write uses the existing `--confirm=backfillMediaMetadata`
 guard and omits `--dry-run`. The scanner deduplicates file IDs, requests at most
 100 files from Oxy at once, and updates only changed intrinsic metadata and
 `hlsReadyAt`. Federated audio intentionally stored with Mention's video fallback

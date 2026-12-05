@@ -1,0 +1,68 @@
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import {
+  channelAccountService,
+  type ChannelAccountSettings,
+} from "@/services/channelAccountService"
+import { getErrorMessage } from "@/utils/apiError"
+import { GroupedSection, GroupedSectionItem } from "@oxy.so/bloom/grouped-section"
+import { RiUserLine } from "@oxy.so/bloom/icons/RiUserLine"
+import { Switch } from "@oxy.so/bloom/switch"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { createLogger } from "@oxy.so/core/logger"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+private let bylineLogger = createLogger("ChannelBylineSettings")
+
+/// A CHANNEL's byline — whether a post names the person who wrote it. The one
+/// channel setting Oxy has no concept of, so it is Mention's, and it goes through
+/// `PUT /profile/settings/:userId`. A community has no equivalent: its posts are
+/// signed by the members who wrote them. Rendered inside Oxy's `AccountSettings`
+/// as one of its sections, so it is built from the same Bloom group.
+public struct ChannelBylineSettings: View {
+  let accountId: String
+  let { colors } = useTheme()
+  let queryClient = useQueryClient()
+  let { user } = useAuth()
+
+  let settingsQueryKey = viewerQueryKeys.channelAccountSettings(user?.id, accountId)
+  let settingsQuery = useQuery(
+    { queryKey: settingsQueryKey, queryFn: { channelAccountService.getSettings(accountId) } },
+  )
+  let settings = settingsQuery.data
+  let isPending = settingsQuery.isPending
+
+  let signPostsMutation = useMutation(
+    {
+      mutationFn: { signPosts: Bool in channelAccountService.setSignPosts(accountId, signPosts) },
+      // Written straight into the cache: the server already answered, and a
+      // refetch would repaint the screen for one boolean.
+      onSuccess: { applied in queryClient.setQueryData(settingsQueryKey, applied) },
+      onError: { error in
+        let fallback = String(localized: "channels.settings.saveFailed")
+        bylineLogger.error(fallback, error, accountId: accountId)
+        toast(getErrorMessage(error, fallback), type: "error")
+      },
+    },
+  )
+
+  let handleSignPostsChange = { value: Bool in signPostsMutation.mutate(value) }
+
+  var body: some View {
+    GroupedSection(
+      title: String(localized: "channels.settings.byline"),
+      footer: String(localized: "channels.settings.signPostsFooter"),
+    ) {
+      GroupedSectionItem(
+        icon: RiUserLine(width: 20, height: 20, fill: colors.textSecondary),
+        title: String(localized: "channels.settings.signPosts"),
+        showChevron: false,
+        rightElement: Switch(
+          checked: settings?.signPosts == true,
+          onCheckedChange: handleSignPostsChange,
+          disabled: isPending || signPostsMutation.isPending,
+        ),
+      )
+    }
+  }
+}

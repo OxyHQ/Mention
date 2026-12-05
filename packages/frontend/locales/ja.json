@@ -1,5 +1,54 @@
 {
+  "emptyStates": {
+    "tryAgain": "接続を確認して、もう一度お試しください。",
+    "feedProfiles": {
+      "title": "このフィードにプロフィールはありません",
+      "body": "フィードの作成者がプロフィールを追加すると、ここに表示されます。"
+    },
+    "feedTopics": {
+      "title": "このフィードにトピックはありません",
+      "body": "フィードの作成者が追加したトピックがここに表示されます。"
+    },
+    "feedReviews": {
+      "title": "レビューはまだありません",
+      "body": "このフィードを使いましたか？役に立った点を教えてください。",
+      "failed": "レビューを読み込めませんでした",
+      "write": "レビューを書く"
+    },
+    "trending": {
+      "title": "この期間のトレンドはありません",
+      "body": "別の期間を選ぶか、時間をおいてご確認ください。",
+      "failed": "トレンドを読み込めませんでした"
+    },
+    "gifSearch": "別の言葉、リアクション、フレーズで検索してみてください。",
+    "podcastSearch": "番組名や司会者名、または短めのキーワードで検索してみてください。",
+    "notesToRate": "コミュニティで確認できるノートが増えたら、またご確認ください。",
+    "notesRated": "評価したノートがここに表示されます。",
+    "notesWritten": "投稿から送信したノートがここに表示されます。",
+    "accountsSearch": "別の名前か、正確なユーザー名で検索してみてください。",
+    "noBlocked": "ブロックしたアカウントがここに表示されます。この一覧からブロックを解除できます。",
+    "noMuted": "ミュートしたアカウントがここに表示されます。この一覧からミュートを解除できます。",
+    "shopSearch": "短い検索語句を試すか、フィルターを解除してショップの全商品をご覧ください。",
+    "shopProducts": "ショップが商品を追加すると、ここに表示されます。",
+    "shopCollections": "ショップがコレクションを公開すると、ここに表示されます。",
+    "shopShelf": "販売者が商品を追加すると、このコレクションに表示されます。",
+    "noReports": "確認が必要な新しいコンテンツの報告がここに表示されます。"
+  },
   "plus": {
+    "settings": {
+      "cancel": "サブスクリプションを解約",
+      "renews": "{{date}}に更新",
+      "canceled": "解約を予約しました。Plusは{{date}}に終了します。",
+      "status": "お支払いをご確認ください。",
+      "noSubscription": "Plus単体のサブスクリプションはありません。",
+      "loadFailed": "Plusのサブスクリプションを読み込めませんでした。",
+      "cancelFailed": "サブスクリプションを解約できませんでした。もう一度お試しください。",
+      "withdraw": "ここで契約を撤回する",
+      "confirmWithdrawal": "契約の撤回を確定する",
+      "withdrawalReceived": "契約の撤回を受け付けました。受領確認はメールでご確認ください。",
+      "withdrawalFailed": "撤回を送信できませんでした。もう一度お試しください。",
+      "firstRenewal": "本日登録した場合の初回更新日：{{date}}"
+    },
     "checkout": {
       "soundOn": "Preview sounds on",
       "soundOff": "Preview sounds off",
@@ -212,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "現在、お支払いが混み合っています。しばらく待ってから、もう一度続行すると同じお支払い手続きを再試行できます。",
+      "providerUnavailable": "お支払いプロバイダーが一時的に利用できません。しばらくしてからもう一度お試しいただくと、同じお支払い手続きを続行できます。",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -225,6 +276,13 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
+      "annexD": "付属書D（Oxy One）",
+      "termsLink": "利用規約",
+      "immediateStart": "{{terms}}に同意し、今すぐ利用を開始することを希望します。14日以内に契約を撤回した場合、未使用分の返金を受けます。",
+      "taxInclusiveSuffix": {
+        "month": "／月（税込）",
+        "year": "／年（税込）"
+      },
       "priceSuffix": {
         "month": "/ month",
         "year": "/ year"
@@ -248,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "支払いページを開く"
     },
-    "planFree": "無料",
-    "selectorLabel": "プランを選択",
-    "freeSubtitle": "会話に参加するために必要なものがすべて揃っています。",
     "freeBenefitSocial": "フェディバース全体で投稿、フォロー、会話",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Oxy One を見る",
@@ -304,8 +359,11 @@
         "title": "Installment decision"
       }
     },
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "viewPlan": "Mention Plus を見る",
+    "benefitSchedule": "投稿を予約する",
+    "benefitEdit": "投稿を作成から24時間以内に編集",
+    "benefitVideo": "最長20分、最大1080pの動画をアップロード",
+    "benefitInsights": "投稿とオーディエンスの詳細な分析"
   },
   "compose": {
     "hashtagSuggestions": "ハッシュタグの候補",
@@ -351,6 +409,7 @@
     "draftPreviewEdit": "続きを書く",
     "draftPreviewThread": "このスレッドの最初の投稿（ほか{{count}}件）",
     "schedule": {
+      "requiresPlus": "投稿の予約には Mention Plus が必要です。",
       "a11y": "この投稿を予約する",
       "now": "今すぐ",
       "chipA11y": "{{time}}に予約済み。タップして変更します。",
@@ -608,6 +667,7 @@
       "title": "投稿を編集",
       "loading": "投稿を読み込み中...",
       "loadFailed": "投稿を読み込めませんでした",
+      "plusEditingNotice": "投稿を編集中です。作成から24時間以内に変更を保存してください。",
       "loadForEditFailed": "編集する投稿を読み込めませんでした",
       "notFound": "投稿が見つかりません"
     },
@@ -664,6 +724,8 @@
     "expand": "全画面のエディターを開く"
   },
   "post": {
+    "loadFailed": "投稿を読み込めませんでした",
+    "notFound": "投稿が見つかりません",
     "restrictedNotice": "この投稿はモデレーションにより制限されています。他のユーザーには表示されません。",
     "threadPosition": "スレッド内の投稿 {{index}} / {{total}}",
     "viewConversation": "会話を見る",
@@ -760,7 +822,8 @@
     },
     "inCommunity": "!{{handle}} にて",
     "sources": "出典",
-    "imageWithoutAlt": "画像"
+    "imageWithoutAlt": "画像",
+    "openPost": "投稿を開く"
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",
@@ -768,6 +831,8 @@
   },
   "error": {
     "boundary": {
+      "copyDetails": "エラーの詳細をコピー",
+      "exhausted": "エラーが続いています。アプリを閉じてから開き直してください。",
       "title": "問題が発生しました",
       "message": "ご不便をおかけして申し訳ありません。もう一度お試しください。",
       "retry": "再試行"
@@ -883,9 +948,11 @@
     "processing": "処理中..."
   },
   "profile": {
+    "reputationCheck": {
+      "plusLabel": "評判に基づく認証済み · Plus 加入者"
+    },
     "editProfile": "プロフィールを編集",
     "followsYou": "あなたをフォローしています",
-    "movedTo": "このアカウントは @{{handle}} に移転しました",
     "tabs": {
       "posts": "投稿",
       "replies": "返信",
@@ -975,8 +1042,9 @@
       "subscribe": "@{{handle}}の新しい投稿を通知する",
       "unsubscribe": "@{{handle}}の新しい投稿の通知を停止する",
       "messageInAllo": "Allo で @{{handle}} にメッセージを送る",
-      "openOnInstance": "@{{handle}}をホームインスタンスで開く",
-      "share": "@{{handle}}のプロフィールを共有",
+      "openOnInstance": "{{domain}} で表示",
+      "share": "共有…",
+      "copyLinkFailed": "リンクをコピーできませんでした",
       "more": "@{{handle}}のその他の操作",
       "askAlia": "@{{handle}} についてAliaに聞く"
     },
@@ -989,7 +1057,8 @@
     },
     "videos": {
       "empty": {
-        "title": "動画はまだありません"
+        "title": "動画はまだありません",
+        "subtitle": "このアカウントが共有した動画がここに表示されます。"
       }
     },
     "bio": {
@@ -1001,10 +1070,12 @@
     "blockUser": "@{{username}}をブロック",
     "blocked": "@{{username}}をブロックしました",
     "feeds": {
-      "empty": "フィードはまだありません"
+      "empty": "フィードはまだありません",
+      "emptyDescription": "このアカウントが公開したフィードがここに表示されます。"
     },
     "lists": {
-      "empty": "リストはまだありません"
+      "empty": "リストはまだありません",
+      "emptyDescription": "このアカウントが作成した公開リストがここに表示されます。"
     },
     "moreOptions": "@{{username}}のオプション",
     "muteFailed": "ユーザーをミュートできませんでした",
@@ -1016,7 +1087,8 @@
     },
     "reportUser": "報告",
     "starterPacks": {
-      "empty": "スターターパックはまだありません"
+      "empty": "スターターパックはまだありません",
+      "emptyDescription": "このアカウントが共有したスターターパックがここに表示されます。"
     },
     "signInRequired": "サインインしてプロフィールを表示",
     "signInRequiredDesc": "サインインすると、投稿・返信・保存した項目がここに表示されます。",
@@ -1026,9 +1098,11 @@
     },
     "jobs": {
       "manage": "Manage jobs",
-      "empty": "No jobs yet"
+      "empty": "No jobs yet",
+      "emptyDescription": "この組織の募集中の求人がここに表示されます。"
     },
     "experience": {
+      "noOrganizations": "一致する組織はありません",
       "add": "職歴を追加",
       "edit": "職歴を編集",
       "editRole": "{{title}}を編集",
@@ -1036,6 +1110,7 @@
       "emptyOwner": "役職を追加して、これまでの経歴を共有しましょう。",
       "emptyVisitor": "このユーザーはまだ職歴を追加していません。",
       "loadError": "職歴を読み込めませんでした。もう一度お試しください。",
+      "loadErrorTitle": "職歴を表示できません",
       "saveError": "変更を保存できませんでした。もう一度お試しください。",
       "deleteError": "この職歴を削除できませんでした。もう一度お試しください。",
       "present": "現在",
@@ -1110,8 +1185,8 @@
       "usernameChanges": "ユーザー名の変更",
       "website": "ウェブサイト",
       "trust": "信頼",
-      "trustLevel": "信頼レベル",
-      "trustLevelValue": "レベル{{level}}（4段階中）"
+      "trustScore": "信頼スコア",
+      "trustScoreValue": "{{score}}%"
     },
     "connections": {
       "whoMayKnow": "知り合いかも"
@@ -1137,6 +1212,7 @@
     "signOut": "ログアウト",
     "signOutMessage": "ログアウトしてもよろしいですか？",
     "aboutMention": {
+      "legal": "法的情報",
       "version": "バージョン {{version}}",
       "build": "ビルド",
       "buildVersion": "ビルド情報は利用できません",
@@ -1167,6 +1243,9 @@
       "inviteTitle": "Mentionに参加"
     },
     "privacy": {
+      "hideBoostedPosts": "Hide boosted recommendations",
+      "hideBoostedPostsDesc": "Posts that have a Boost balance will not get extra weight in your For You, trends and search. You will still see Boost buttons and balances.",
+      "allowBoostsFromOthers": "Allow others to Boost my posts",
       "mutedAccounts": {
         "title": "ミュートしたアカウント",
         "entry": "投稿を非表示にしたユーザー",
@@ -1295,6 +1374,11 @@
       "tagsMentions": {
         "signInRequired": "タグとメンションを管理するにはログインしてください",
         "signInRequiredDesc": "投稿であなたをタグ付け・メンションできる人を管理します。"
+      },
+      "analytics": {
+        "section": "利用統計",
+        "title": "匿名の利用統計を共有",
+        "description": "このデバイスからのプロフィール訪問とリンクのクリックを匿名で数えます。保存されるのは日ごとの合計だけで、あなたが誰かは保存されません。オンにしない限りオフです。"
       }
     },
     "livePresence": {
@@ -1322,6 +1406,10 @@
       "title": "カラーモード"
     },
     "appearance": {
+      "goldReputationCheck": {
+        "title": "金色の認証チェック",
+        "description": "Mention Plus に加入している間、評判に基づく認証チェックを金色で表示します。"
+      },
       "postTextLength": {
         "default": "標準",
         "more": "多め",
@@ -1503,6 +1591,11 @@
     "liveBadge": "LIVE"
   },
   "common": {
+    "copied": "コピーしました",
+    "legal": {
+      "terms": "利用規約",
+      "privacy": "プライバシーポリシー"
+    },
     "remove": "削除",
     "tryAgain": "再試行",
     "loadMore": "さらに読み込む",
@@ -1656,7 +1749,7 @@
     "home": "ホーム",
     "profile": "プロフィール",
     "explore": "見つける",
-    "notifications": "通知",
+    "notifications": "アクティビティ",
     "liveRooms": "ライブルーム",
     "channels": "チャンネル",
     "saved": "保存済み",
@@ -1676,11 +1769,11 @@
   },
   "rightBar": {
     "about": "概要",
-    "privacy": "プライバシー",
-    "terms": "利用規約",
+    "oxyTerms": "Oxyの利用規約",
     "cookies": "クッキー"
   },
   "agora": {
+    "noParticipants": "参加者はまだいません",
     "title": "ライブルーム",
     "createRoom": "ルームを作成",
     "signInRequired": "ライブルームに参加するにはサインインしてください",
@@ -2162,6 +2255,11 @@
       "threshold": "しきい値",
       "signInRequired": "おすすめフィードを調整するにはログインしてください",
       "signInRequiredDesc": "発見フィードに適用する品質・反応・コンテンツのフィルターを調整できます。",
+      "lessLikeThis": {
+        "title": "表示を減らすよう指定した投稿",
+        "unavailable": "この投稿は表示できなくなりました",
+        "loadFailed": "読み込めませんでした"
+      },
       "categories": {
         "quality": "品質",
         "engagement": "反応",
@@ -2224,6 +2322,8 @@
     "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。"
   },
   "widgets": {
+    "emptyTrends": "現在トレンドのトピックはありません",
+    "emptyRooms": "現在ライブ配信中のルームはありません",
     "notifications": "通知ウィジェット",
     "savedPosts": "保存した投稿ウィジェット",
     "profileStats": "プロフィール統計ウィジェット",
@@ -2347,9 +2447,11 @@
       "likes": "いいね",
       "posts": "投稿"
     },
-    "title": "通知"
+    "title": "アクティビティ"
   },
   "poke": {
+    "action": "つつく",
+    "undoAction": "つついた操作を取り消す",
     "error": "つつけませんでした",
     "undoError": "つつきを取り消せませんでした",
     "sent": "つつきました！",
@@ -2376,6 +2478,7 @@
       "title": "つつき"
     },
     "showLess": "表示を減らす",
+    "signIn": "つつきを見るにはログインしてください",
     "suggestedTitle": "おすすめ",
     "title": "つつき"
   },
@@ -2399,6 +2502,12 @@
     "deletePost": "投稿を削除",
     "deleteConfirmMessage": "この投稿を削除してもよろしいですか？この操作は取り消せません。",
     "cancel": "キャンセル",
+    "lessLikeThis": "このような投稿を減らす",
+    "lessLikeThisDone": "承知しました。ご意見ありがとうございます。",
+    "lessLikeThisUndo": "元に戻す",
+    "lessLikeThisUndone": "元に戻しました。フィードを更新すると投稿が再び表示されます。",
+    "lessLikeThisFailed": "保存できませんでした。もう一度お試しください。",
+    "lessLikeThisUndoFailed": "元に戻せませんでした。もう一度お試しください。",
     "reportPost": "投稿を報告",
     "copyLink": "リンクをコピー",
     "muteUser": "@{{username}}をミュート",
@@ -2458,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention：Fediverseとつながるソーシャルネットワーク",
-    "defaultDescription": "MentionはiOS、Android、Webで使えるソーシャルネットワークです。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。",
+    "defaultDescription": "MentionはWebで使えるソーシャルネットワークです。モバイルアプリは近日公開予定です。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。",
     "home": {
       "title": "Mention：Fediverseとつながるソーシャルネットワーク",
-      "description": "MentionはiOS、Android、Webで使えるソーシャルネットワークです。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。"
+      "description": "MentionはWebで使えるソーシャルネットワークです。モバイルアプリは近日公開予定です。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。"
     },
     "explore": {
       "title": "見つける - Mention",
@@ -2472,7 +2581,7 @@
       "description": "いま起きていることをMentionのコミュニティに共有しましょう。"
     },
     "notifications": {
-      "title": "通知 - Mention",
+      "title": "アクティビティ - Mention",
       "description": "Mentionでのメンション、いいね、フォロー、返信をまとめて確認できます。"
     },
     "saved": {
@@ -2567,7 +2676,8 @@
       "helpful": "役に立つ",
       "sourcesCount": "ソース（{{count}}）",
       "source": "ソース",
-      "about": "このノートについて"
+      "about": "このノートについて",
+      "sources": "出典"
     },
     "write": {
       "title": "コミュニティノートを作成",
@@ -2674,6 +2784,7 @@
     "collections": "コレクション",
     "search": "Mercaria の商品を検索",
     "empty": "商品が見つかりません",
+    "profileEmptyDescription": "このショップが追加した商品やコレクションがここに表示されます。",
     "more": "さらに読み込む",
     "visitStore": "Mercaria でショップを開く",
     "shopUnavailable": "このショップは利用できません",
@@ -2704,6 +2815,7 @@
     "moreCollectionProducts": "さらに読み込む · {{title}}"
   },
   "memberships": {
+    "noReports": "報告はまだありません",
     "benefitRead": "メンバー向けコンテンツを読む",
     "benefitDiscuss": "ディスカッションに参加する",
     "benefitVote": "アンケートに投票する",
@@ -2797,6 +2909,8 @@
     "openClips": "クリップを開く",
     "reel": "動画",
     "upload": "動画をアップロード",
+    "freeUploadLimits": "最長3分、最大720pの動画をアップロードできます。",
+    "plusUploadLimits": "最長20分、最大1080pの動画をアップロードできます。",
     "uploadTitle": "動画のタイトル",
     "uploadDescription": "説明",
     "chooseFile": "動画ファイルを選択",
@@ -2947,6 +3061,7 @@
     }
   },
   "search": {
+    "seeAll": "すべて見る",
     "filters": {
       "label": "投稿を絞り込む",
       "media": "メディアあり",
@@ -3535,6 +3650,9 @@
     "placeholder": "Mentionを検索"
   },
   "auth": {
+    "signup": {
+      "legalNotice": "登録すると、Mentionの{{terms}}と{{privacy}}に同意したことになります。"
+    },
     "signIn": {
       "createAccount": "アカウントを作成",
       "valueProp": "ひとつのアカウントで、Mentionとフェディバース全体の人をフォローできます。",
@@ -3543,13 +3661,11 @@
       "withOxy": "Oxyでログイン"
     },
     "banner": {
+      "continueWithOxy": "Oxyで続行",
       "createAccount": "アカウントを作成",
       "signIn": "ログイン",
       "title": "いま起きていることを見逃さない",
       "subtitle": "Mentionのみんなが、いちばん早く知っています。"
-    },
-    "gate": {
-      "title": "続きを見るには無料アカウントを作成"
     }
   },
   "welcome": {
@@ -3606,14 +3722,88 @@
   "trust": {
     "explainer": {
       "title": "信頼バッジ",
-      "thisAccount": "このアカウントはレベル{{level}}（4段階中）です。",
+      "thisAccount": "このアカウントは信頼度{{score}}%を獲得しています。",
       "meaning": "このバッジは、アカウントが得た評判を示します。信頼できる人からの推薦、実在の人物として確認されていること、モデレーションへの協力によって得られます。",
-      "levels": "レベル1〜4は同じバッジの濃淡で、グレーから青まであります。青いほど、そのアカウントが得た評判が多いことを表します。",
+      "scale": "バッジは、評判によって得られる1%から100%までのパーセンテージを表します。高いほど、バッジは青くなります。",
       "notForSale": "このバッジは購入することも、贈られることもできません。販売されておらず、スタッフが付与することもできません。得られた評判だけを反映します。",
       "noBadge": "バッジがないのは、まだ評判がないという意味です。評価が低いという意味ではありません。",
-      "yourLevel": "自分のレベルは、プロフィールの名前の横のバッジで確認するか、「プロフィール情報」の「信頼」を開いてください。評判を得るほど上がります。",
+      "yourScore": "自分の信頼スコアは、プロフィールの名前の横のバッジで確認するか、「プロフィール情報」の「信頼」を開いてください。評判を得るほど上がります。",
       "earnTitle": "評判が得られること",
       "done": "了解"
+    }
+  },
+  "promotion": {
+    "title": "Boost",
+    "balance": "Boost, balance {{balance}}",
+    "loadFailed": "Could not load Boost details.",
+    "boostedBy": "Boosted by",
+    "noBoosters": "No boosters to show.",
+    "moreBoosters": "Show more boosters",
+    "boostersLoadFailed": "Could not load more boosters.",
+    "topUp": "Top up the boost balance",
+    "amount": "Amount ({{currency}})",
+    "minimum": "Minimum {{amount}}",
+    "declaration": "This post is not political or issue advertising. Political and issue advertising cannot be Boosted on Mention.",
+    "recipient": "Your purchase is from Oxy Platforms, Inc. The post author receives no payout.",
+    "continue": "Continue to payment",
+    "checkoutFailed": "Could not start payment. Try again.",
+    "checkoutUnavailable": "Boost payments are currently unavailable.",
+    "paymentSubmitted": "Payment submitted. The balance updates after Oxy confirms it.",
+    "ineligible": {
+      "political": "Political content cannot be boosted.",
+      "protected": "Only accounts with a confirmed adult age can boost posts.",
+      "original": "Only original posts can be boosted.",
+      "public": "Only public posts can be boosted.",
+      "published": "Only published posts can be boosted.",
+      "audience": "The author limits who can see their posts.",
+      "restricted": "Posts with restricted content cannot be boosted.",
+      "category": "Content in this category cannot be boosted.",
+      "pending": "This post is still being reviewed for eligibility.",
+      "reported": "This post has been reported and cannot be boosted.",
+      "unavailable": "This post cannot be boosted.",
+      "othersDisabled": "The author has turned off Boosts from other accounts."
+    },
+    "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
+    "immediateStart": "{{terms}}に同意し、ブーストを今すぐ開始することを希望します。ブーストが適用された後は、撤回する権利を失うことを理解しています。",
+    "termsLink": "利用規約",
+    "remove": "Remove Boost from this post",
+    "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
+    "removed": "Boost removed from this post.",
+    "removeFailed": "Could not remove Boost. Try again.",
+    "withdraw": "Withdraw from contract here",
+    "confirmWithdrawal": "Confirm withdrawal",
+    "withdrawn": "Oxy received your withdrawal request. You’ll receive an acknowledgement by email.",
+    "withdrawFailed": "Could not submit your withdrawal. Try again.",
+    "withdrawUnavailable": "Withdrawals are currently unavailable.",
+    "decisionReference": "Decision reference {{reference}}",
+    "amountRange": "Minimum {{minimum}} · Maximum {{maximum}}",
+    "reviewChanged": "The checkout terms changed. Review them and confirm the immediate start again.",
+    "withdrawalsTitle": "Boost withdrawals",
+    "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
+    "moreWithdrawals": "Show more Boosts",
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "投稿の情報",
+    "boosted": "この投稿には Boost があります。",
+    "paidBy": "Boost の支払者: {{payer}}",
+    "donation": "この投稿の作成者は、この Boost の料金を支払っていません。",
+    "whyRanking": "Boost は、「おすすめ」の順位付けで投稿の比重を高めるために支払われるお金です。この投稿が表示されている理由かもしれません。もともとおすすめできる投稿であることが条件で、比重は残高と配信ペースによって決まります。",
+    "whyTargeting": "Boost は、個人に合わせたターゲティングや機微なデータを使用しません。追加の比重は、年齢が確認された成人にのみ適用されます。",
+    "whyOptOut": "Boost のあるおすすめは、プライバシー設定で非表示にできます。",
+    "privacySettings": "プライバシー設定",
+    "transparency": "Boost の透明性記録"
+  },
+  "topicContext": {
+    "label": "Mentionからの背景情報",
+    "asOf": "{{date}}時点",
+    "stat": {
+      "source": "出典",
+      "accounts": "情報源の公式アカウント",
+      "posts": "情報源アカウントの投稿",
+      "noPosts": "情報源アカウントの投稿はまだここでは利用できません。",
+      "reports": "最新のレポート",
+      "reportsEmpty": "現在表示できるレポートはありません。",
+      "reportsError": "現在レポートを読み込めませんでした。",
+      "unavailable": "この情報は利用できません。"
     }
   }
 }

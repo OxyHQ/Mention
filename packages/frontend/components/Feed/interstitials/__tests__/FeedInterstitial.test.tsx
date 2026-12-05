@@ -1,4 +1,5 @@
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({
+  ...jest.requireActual('@oxy.so/bloom/agent-avatar'),
   parseAvatarCharacter: jest.requireActual(
     require('node:path').join(
       require.resolve('@oxy.so/bloom/package.json'),
@@ -34,10 +35,11 @@ import FeedInterstitial from '../FeedInterstitial';
 import { SimilarAccountsInterstitial } from '../SimilarAccountsInterstitial';
 import { SuggestedFeedsInterstitial } from '../SuggestedFeedsInterstitial';
 import { SuggestedStarterPacksInterstitial } from '../SuggestedStarterPacksInterstitial';
-import { SuggestedUsersInterstitial } from '../SuggestedUsersInterstitial';
-import { TrendingTopicsInterstitial } from '../TrendingTopicsInterstitial';
+import { SuggestedUsersInterstitial } from '../SuggestedUsersInterstitial.bloom';
+import { TrendingTopicsInterstitial } from '../TrendingTopicsInterstitial.bloom';
 import { resetReaderState } from '@/stores/readerStateStore';
 import { openAccountStore, signInAs, signOutForTests } from '@/test-support/accountScope';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * Render + telemetry tests for the four feed recommendation bands.
@@ -91,12 +93,16 @@ function mockTranslate(key: string, vars?: Record<string, string>): string {
   return value.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => vars[name] ?? '');
 }
 
-jest.mock('@oxy.so/bloom/chart-cards/sparkline', () => ({ Sparkline: () => null }));
+jest.mock('@oxy.so/bloom/chart-cards/sparkline', () => ({
+  ...jest.requireActual('@oxy.so/bloom/chart-cards/sparkline'),
+  Sparkline: () => null,
+}));
 
 jest.mock('@oxy.so/bloom/media-header', () => {
   const { TouchableOpacity: RNTouchable, Text: RNText } =
     jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/media-header'),
     FollowButton: ({
       following,
       onFollowChange,
@@ -130,6 +136,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('expo-router', () => ({
+  ...jest.requireActual('expo-router'),
   router: { push: jest.fn() },
   useRouter: () => ({ push: jest.fn() }),
 }));
@@ -272,15 +279,22 @@ jest.mock('@oxy.so/core', () => ({
     return username;
   },
 }));
+jest.mock('@/hooks/useReputationCheck', () => ({ useReputationCheck: () => ({}) }));
 
 jest.mock('@oxy.so/bloom/avatar', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Avatar: () => <View testID="avatar" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar'),
+    Avatar: () => <View testID="avatar" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/avatar-group', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { AvatarGroup: () => <View testID="avatar-group" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/avatar-group'),
+    AvatarGroup: () => <View testID="avatar-group" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/skeleton', () => {
@@ -288,7 +302,15 @@ jest.mock('@oxy.so/bloom/skeleton', () => {
   const Box = ({ children }: { children?: React.ReactNode }) => (
     <View testID="skeleton">{children}</View>
   );
-  return { Row: Box, Col: Box, Text: Box, Circle: Box, Pill: Box, Box };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/skeleton'),
+    Row: Box,
+    Col: Box,
+    Text: Box,
+    Circle: Box,
+    Pill: Box,
+    Box,
+  };
 });
 
 // Bloom's carousel, reduced to what the band hands it: the header row (title,
@@ -297,6 +319,7 @@ jest.mock('@oxy.so/bloom/skeleton', () => {
 jest.mock('@oxy.so/bloom/carousel', () => {
   const { ScrollView, View } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/carousel'),
     Carousel: ({
       children,
       header,
@@ -338,42 +361,65 @@ jest.mock('@oxy.so/bloom/carousel', () => {
 
 jest.mock('@oxy.so/bloom/pressable-scale', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { PressableScale: TouchableOpacity };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/pressable-scale'),
+    PressableScale: TouchableOpacity,
+  };
 });
 
 // StarterPackCard's surface and pack-mark disc.
 jest.mock('@oxy.so/bloom/card', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Card: ({ children }: { children?: React.ReactNode }) => <View>{children}</View> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/card'),
+    Card: ({ children }: { children?: React.ReactNode }) => <View>{children}</View>,
+  };
 });
 
-jest.mock('@oxy.so/bloom/icon-circle', () => ({ IconCircle: () => null }));
+jest.mock('@oxy.so/bloom/icon-circle', () => ({
+  ...jest.requireActual('@oxy.so/bloom/icon-circle'),
+  IconCircle: () => null,
+}));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   ...require('@/test-support/bloomTokenStyles'),
   useTheme: () => ({ colors: { primary: '#0000ff' } }),
 }));
 
 jest.mock('@oxy.so/bloom/loading', () => {
   const { View } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { SpinnerIcon: () => <View testID="spinner" /> };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/loading'),
+    SpinnerIcon: () => <View testID="spinner" />,
+  };
 });
 
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+  };
 });
 
-jest.mock('@oxy.so/bloom/toast', () => ({ toast: jest.fn() }));
+jest.mock('@oxy.so/bloom/toast', () => ({
+  ...jest.requireActual('@oxy.so/bloom/toast'),
+  toast: jest.fn(),
+}));
 
 jest.mock('@oxy.so/bloom/typography', () => {
   const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { Text };
+  return {
+    ...jest.requireActual('@oxy.so/bloom/typography'),
+    Text,
+  };
 });
 
 jest.mock('@oxy.so/bloom/button', () => {
   const { TouchableOpacity } = jest.requireActual<typeof import('react-native')>('react-native');
   return {
+    ...jest.requireActual('@oxy.so/bloom/button'),
     Button: Object.assign(TouchableOpacity, {
       Group: ({ children }: { children?: React.ReactNode }) => {
         const React = require('react');
@@ -632,7 +678,25 @@ function renderedText(renderer: TestRenderer.ReactTestRenderer): string[] {
  * catches the host view each one renders).
  */
 function pressables(renderer: TestRenderer.ReactTestRenderer): ReactTestInstance[] {
-  return renderer.root.findAllByType(TouchableOpacity);
+  // `PressableScale` is a `TouchableOpacity` here (the mock above). A `.bloom` view's pressable
+  // chain (`.onPress { … }`) draws React Native's `Pressable` (inside Reanimated's wrapper when
+  // it scales on press): it counts once, as its outermost press handler.
+  const isBloomPress = (node: ReactTestInstance) =>
+    node.type !== TouchableOpacity &&
+    typeof node.type !== 'string' &&
+    typeof node.props.onPress === 'function' &&
+    /Pressable/.test(
+      (node.type as { displayName?: string; name?: string }).displayName ??
+        (node.type as { name?: string }).name ??
+        '',
+    );
+  const insideBloomPress = (node: ReactTestInstance) => {
+    for (let at = node.parent; at; at = at.parent) if (isBloomPress(at)) return true;
+    return false;
+  };
+  return renderer.root.findAll(
+    (node) => node.type === TouchableOpacity || (isBloomPress(node) && !insideBloomPress(node)),
+  );
 }
 
 /** The dismiss control for one suggestion, found by its accessible name. */
@@ -837,7 +901,9 @@ describe('SuggestedUsersInterstitial', () => {
   it('renders NOTHING — no header, no border — when there are no recommendations', async () => {
     mockRecommendations = [];
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     expect(renderer.toJSON()).toBeNull();
   });
@@ -845,7 +911,9 @@ describe('SuggestedUsersInterstitial', () => {
   it('renders nothing below the minimum of 4', async () => {
     mockRecommendations = users(3);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     expect(renderer.toJSON()).toBeNull();
   });
@@ -856,19 +924,23 @@ describe('SuggestedUsersInterstitial', () => {
     mockRecommendations = users(3);
     mockIsDesktop = false;
     expect(
-      (await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />)).toJSON(),
+      (await renderBand(toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })))).toJSON(),
     ).toBeNull();
     mockIsDesktop = true;
     expect(
-      (await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />)).toJSON(),
+      (await renderBand(toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })))).toJSON(),
     ).toBeNull();
 
     mockRecommendations = users(4);
     mockIsDesktop = false;
-    const mobile = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const mobile = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     expect(renderedText(mobile)).toContain(TITLES.suggestedUsers);
     mockIsDesktop = true;
-    const desktop = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const desktop = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     expect(renderedText(desktop)).toContain(TITLES.suggestedUsers);
   });
 
@@ -876,7 +948,9 @@ describe('SuggestedUsersInterstitial', () => {
     mockRecommendations = [];
     mockRecommendationsLoading = true;
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     // The header stands on skeletons — the suggestions almost always arrive, and
     // popping the band in afterwards would shift the feed under the reader.
@@ -890,7 +964,9 @@ describe('SuggestedUsersInterstitial', () => {
   it('renders the header and every suggested account once it has enough', async () => {
     mockRecommendations = users(4);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     const text = renderedText(renderer);
 
     expect(text).toContain(TITLES.suggestedUsers);
@@ -904,13 +980,17 @@ describe('SuggestedUsersInterstitial', () => {
   it('caps the band at maxItems and offsets the next band past them', async () => {
     mockRecommendations = users(20);
 
-    const first = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const first = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     // A band shows 8; the 9th account belongs to the next band.
     expect(dismissButtonCount(first)).toBe(8);
     expect(renderedText(first)).toContain('Person 8');
     expect(renderedText(first)).not.toContain('Person 9');
 
-    const second = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={1} />);
+    const second = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 1 })),
+    );
     expect(renderedText(second)).toContain('Person 9');
     expect(renderedText(second)).not.toContain('Person 8');
   });
@@ -919,7 +999,9 @@ describe('SuggestedUsersInterstitial', () => {
     mockIsDesktop = true;
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     expect(horizontalScrollers(renderer)).toHaveLength(1);
     // A mouse cannot swipe, so a wide screen gets the arrows.
@@ -937,7 +1019,9 @@ describe('SuggestedUsersInterstitial', () => {
     mockIsDesktop = false;
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     expect(horizontalScrollers(renderer)).toHaveLength(1);
     expect(carouselArrows(renderer)).toHaveLength(0);
@@ -949,7 +1033,9 @@ describe('SuggestedUsersInterstitial', () => {
   it('removes a dismissed account from the band', async () => {
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     expect(renderedText(renderer)).toContain('Person 2');
 
     press(dismissButton(renderer, 'Person 2'));
@@ -965,7 +1051,9 @@ describe('SuggestedUsersInterstitial', () => {
   it('backfills a dismissal from further down the pool instead of shrinking the band', async () => {
     mockRecommendations = users(12);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     expect(renderedText(renderer)).not.toContain('Person 9');
 
     press(dismissButton(renderer, 'Person 2'));
@@ -980,7 +1068,9 @@ describe('SuggestedUsersInterstitial', () => {
   it('disappears entirely once dismissals drain it below the minimum', async () => {
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     press(dismissButton(renderer, 'Person 1'));
     // 4 left — still at the minimum, so the band stands.
@@ -997,7 +1087,9 @@ describe('SuggestedUsersInterstitial', () => {
     mockIsDesktop = false;
     mockRecommendations = users(4);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     expect(horizontalScrollers(renderer)).toHaveLength(1);
     expect(dismissButtonCount(renderer)).toBe(4);
 
@@ -1014,7 +1106,9 @@ describe('SuggestedUsersInterstitial', () => {
     pool[1] = { ...pool[1], name: undefined, username: undefined } as unknown as ProfileData;
     mockRecommendations = pool;
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     // The X carries the same degraded label the tile shows, never the raw id.
     expect(dismissButton(renderer, '@person1')).toBeDefined();
@@ -1438,7 +1532,9 @@ describe('TrendingTopicsInterstitial', () => {
   it('renders NOTHING when the store has no trends', async () => {
     mockTrends = [];
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     expect(renderer.toJSON()).toBeNull();
   });
@@ -1446,7 +1542,9 @@ describe('TrendingTopicsInterstitial', () => {
   it('renders nothing below the minimum of 4', async () => {
     mockTrends = trendItems(3);
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     expect(renderer.toJSON()).toBeNull();
   });
@@ -1458,15 +1556,38 @@ describe('TrendingTopicsInterstitial', () => {
     mockTrends = trendItems(4);
     mockStartPolling.mockClear();
 
-    await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
 
     expect(mockStartPolling).toHaveBeenCalled();
+  });
+
+  it('holds its polling lease while mounted and gives it back on unmount', async () => {
+    mockTrends = trendItems(4);
+    mockStartPolling.mockClear();
+    mockStopPolling.mockClear();
+
+    const renderer = await renderBand(
+      toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    // The lease is taken once and kept: polling runs as long as the band is on screen.
+    expect(mockStartPolling).toHaveBeenCalledTimes(1);
+    expect(mockStopPolling).not.toHaveBeenCalled();
+    act(() => renderer.unmount());
+    renderers.splice(renderers.indexOf(renderer), 1);
+    expect(mockStopPolling).toHaveBeenCalledTimes(1);
+    expect(mockStopPolling).toHaveBeenCalledWith(1);
   });
 
   it('paints the position in the RENDERED list, never the batch-wide rank', async () => {
     mockTrends = trendItems(4);
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     const text = renderedText(renderer);
 
     expect(text).toContain(TITLES.trendingTopics);
@@ -1486,7 +1607,9 @@ describe('TrendingTopicsInterstitial', () => {
   it('lays the trends out as a carousel of trend-width cards', async () => {
     mockTrends = trendItems(4);
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     expect(horizontalScrollers(renderer)).toHaveLength(1);
     expect(suggestionSlideWidths(renderer)).toEqual(Array(4).fill(220));
@@ -1497,7 +1620,9 @@ describe('TrendingTopicsInterstitial', () => {
     mockTrends = trendItems(6);
     mockHiddenTrendIds = ['t2'];
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     const text = renderedText(renderer);
 
     expect(text).not.toContain('Topic 2');
@@ -1509,7 +1634,7 @@ describe('TrendingTopicsInterstitial', () => {
   it('reports one `seen` per trend when the CARD is seen — not on mere mount', async () => {
     mockTrends = trendItems(4);
 
-    await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    await renderBand(toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })));
 
     // Painted but not yet seen: a card below the fold must not inflate the
     // denominator of the click/seen ratio.
@@ -1529,7 +1654,9 @@ describe('TrendingTopicsInterstitial', () => {
   it('reports a press to BOTH endpoints, and never to the post-interaction one', async () => {
     mockTrends = trendItems(4);
 
-    const renderer = await renderBand(<TrendingTopicsInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(TrendingTopicsInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     press(trendRowPressables(renderer)[1]);
 
     // The card click compares this card against the other card kinds…
@@ -1697,7 +1824,9 @@ describe('interstitial telemetry', () => {
   it('does not count an impression on mere mount — only once the card has been seen', async () => {
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     expect(renderedText(renderer)).toContain(TITLES.suggestedUsers);
 
     // Mounted and painted, but not yet seen: reporting here would make every
@@ -1720,7 +1849,9 @@ describe('interstitial telemetry', () => {
   it('counts an impression at most ONCE per mounted card', async () => {
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     await elapseImpressionDelay();
 
     // Re-render the band (a dismissal): the card was seen once, not twice.
@@ -1734,7 +1865,9 @@ describe('interstitial telemetry', () => {
   it('counts no impression for a band the reader never saw — it was unmounted first', async () => {
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     act(() => {
       renderer.unmount();
     });
@@ -1748,7 +1881,9 @@ describe('interstitial telemetry', () => {
     mockRecommendations = [];
     mockRecommendationsLoading = true;
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     expect(renderedText(renderer)).toContain(TITLES.suggestedUsers);
 
     await elapseImpressionDelay();
@@ -1761,7 +1896,9 @@ describe('interstitial telemetry', () => {
   it('reports a click on the account the reader tapped, with its position in the card', async () => {
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     // The THIRD row: a handler that captured the wrong index would report 0 or 4.
     press(profileRowPressables(renderer)[2]);
@@ -1780,7 +1917,9 @@ describe('interstitial telemetry', () => {
   it('reports a follow — and not an unfollow — from the row it happened on', async () => {
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     press(followButtons(renderer)[1]);
 
@@ -1792,7 +1931,9 @@ describe('interstitial telemetry', () => {
   it('reports a dismissal, and a "see more" with no position (the card, not an item)', async () => {
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
 
     press(dismissButton(renderer, 'Person 2'));
     press(seeMoreButtons(renderer)[0]);
@@ -1865,7 +2006,9 @@ describe('interstitial telemetry', () => {
   it('never reports a card event through the POST-interaction route', async () => {
     mockRecommendations = users(5);
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     await elapseImpressionDelay();
     press(profileRowPressables(renderer)[0]);
     press(followButtons(renderer)[0]);
@@ -1887,7 +2030,9 @@ describe('interstitial telemetry', () => {
       throw new Error('telemetry is down');
     });
 
-    const renderer = await renderBand(<SuggestedUsersInterstitial {...inFeed} ordinal={0} />);
+    const renderer = await renderBand(
+      toElement(SuggestedUsersInterstitial({ ...inFeed, ordinal: 0 })),
+    );
     await elapseImpressionDelay();
 
     expect(renderedText(renderer)).toContain('Person 1');

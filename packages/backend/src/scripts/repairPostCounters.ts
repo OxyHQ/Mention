@@ -28,16 +28,16 @@
  * ## Running it (Fargate one-shot)
  *
  *   bun packages/backend/dist/src/scripts/repairPostCounters.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=repairPostCounters \
- *     bun packages/backend/dist/src/scripts/repairPostCounters.js
+ *   bun packages/backend/dist/src/scripts/repairPostCounters.js --dry-run=false \
+ *     --confirm=repairPostCounters
  *
- *   DRY_RUN                 `false` writes; anything else only reports (default)
- *   REPAIR_LIMIT            posts scanned this run (default: 100000 in a dry run,
+ *   --dry-run                 `false` writes; anything else only reports (default)
+ *   --limit            posts scanned this run (default: 100000 in a dry run,
  *                           no limit otherwise)
- *   REPAIR_BATCH_SIZE       posts per batch (default 200)
- *   REPAIR_START_AFTER_ID   start after this post id instead of the stored cursor
- *   RESET_CURSOR            `true` forgets the stored cursor first
- *   BACKFILL_WINDOW_UTC     the off-peak window and the rest of
+ *   --batch-size       posts per batch (default 200)
+ *   --start-after-id   start after this post id instead of the stored cursor
+ *   --reset-cursor            `true` forgets the stored cursor first
+ *   --throttle-window     the off-peak window and the rest of
  *                           `lib/backfillThrottle`, which exits 75 when the
  *                           database stays slow
  *
@@ -59,7 +59,9 @@ import {
 } from './lib/adminScriptCursor';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import {
+  BACKFILL_THROTTLE_ARGS,
   type BackfillThrottle,
   backfillExitCode,
   createBackfillThrottle,
@@ -282,25 +284,33 @@ export async function repairPostCounters(
   return result;
 }
 
-function positiveIntEnv(name: string): number | undefined {
-  const raw = process.env[name]?.trim();
+function positiveIntArg(name: string, given: string | undefined): number | undefined {
+  const raw = given?.trim();
   if (!raw) return undefined;
   const value = Number(raw);
   if (!Number.isInteger(value) || value <= 0) {
-    throw new Error(`${name} must be a positive integer (got "${raw}")`);
+    throw new Error(`--${name} must be a positive integer (got "${raw}")`);
   }
   return value;
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true').trim().toLowerCase() !== 'false';
+  const args = parseScriptArgs([
+    'dry-run',
+    'batch-size',
+    'limit',
+    'start-after-id',
+    'reset-cursor',
+    ...BACKFILL_THROTTLE_ARGS,
+  ]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   const options: RepairPostCountersOptions = {
     dryRun,
-    batchSize: positiveIntEnv('REPAIR_BATCH_SIZE'),
-    limit: positiveIntEnv('REPAIR_LIMIT'),
-    startAfterId: process.env.REPAIR_START_AFTER_ID?.trim() || undefined,
-    resetCursor: process.env.RESET_CURSOR?.trim().toLowerCase() === 'true',
+    batchSize: positiveIntArg('batch-size', args['batch-size']),
+    limit: positiveIntArg('limit', args.limit),
+    startAfterId: args['start-after-id']?.trim() || undefined,
+    resetCursor: booleanArg('reset-cursor', args['reset-cursor'], false),
     throttle: createBackfillThrottle({ script: SCRIPT_NAME, pauseMs: CLI_PAUSE_MS, dryRun }),
   };
 

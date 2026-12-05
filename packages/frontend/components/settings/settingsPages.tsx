@@ -1,6 +1,7 @@
-import CommerceSettingsPage from './pages/commerce';
+import { CommerceSettingsPage } from './pages/commerce.bloom';
+import { PlusSettingsPage } from './pages/plus.bloom';
 import { RiShoppingBag3Line } from '@oxy.so/bloom/icons/RiShoppingBag3Line';
-import DeckSettingsPage from './pages/deck';
+import { DeckSettingsPage } from './pages/deck.bloom';
 import { useTranslation } from 'react-i18next';
 import type { SettingsModalPage, SettingsNavGroup } from '@oxy.so/bloom/settings-modal';
 import { RiAccessibilityLine } from '@oxy.so/bloom/icons/RiAccessibilityLine';
@@ -18,33 +19,34 @@ import { RiPaletteLine } from '@oxy.so/bloom/icons/RiPaletteLine';
 import { RiPlayLine } from '@oxy.so/bloom/icons/RiPlayLine';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 import { RiUserLine } from '@oxy.so/bloom/icons/RiUserLine';
-import Page0 from './pages/account';
-import Page1 from './pages/about';
-import Page2 from './pages/accessibility';
-import Page3 from './pages/appearance';
+import { AccountSettingsContent as Page0 } from './pages/account.bloom';
+import { AboutScreen as Page1 } from './pages/about.bloom';
+import { AccessibilitySettingsContent as Page2 } from './pages/accessibility.bloom';
+import { AppearanceSettingsScreen as Page3 } from './pages/appearance.bloom';
 import Page4 from './pages/connected-ai';
-import Page5 from './pages/external-media';
-import Page6 from './pages/fediverse/index';
+import { ExternalMediaSettingsScreen as Page5 } from './pages/external-media.bloom';
+import { FediverseSettingsScreen as Page6 } from './pages/fediverse/index.bloom';
 import TransparencySettingsPage from './pages/fediverse/transparency';
-import Page8 from './pages/feed';
-import Page9 from './pages/for-you';
-import Page10 from './pages/interests';
-import Page11 from './pages/language';
-import Page12 from './pages/live-presence';
+import { FeedSettingsScreen as Page8 } from './pages/feed.bloom';
+import { ForYouTuningScreen as Page9 } from './pages/for-you.bloom';
+import { InterestsSettingsScreen as Page10 } from './pages/interests.bloom';
+import { LanguageSettingsScreen as Page11 } from './pages/language.bloom';
+import { LivePresenceScreen as Page12 } from './pages/live-presence.bloom';
 import Page13 from './pages/notifications/subscriptions';
-import Page14 from './pages/notifications';
+import { NotificationSettingsScreen as Page14 } from './pages/notifications.bloom';
 import Page15 from './pages/privacy/blocked';
 import Page16 from './pages/privacy/hidden-words';
-import Page17 from './pages/privacy/hide-counts';
+import { HideCountsScreen as Page17 } from './pages/privacy/hide-counts.bloom';
 import Page18 from './pages/privacy/muted-lanes';
 import MutedAccountsPage from './pages/privacy/muted-accounts';
-import Page19 from './pages/privacy/online-status';
-import Page20 from './pages/privacy/profile-visibility';
+import { OnlineStatusScreen as Page19 } from './pages/privacy/online-status.bloom';
+import { AvailableProfileVisibilityScreen as Page20 } from './pages/privacy/profile-visibility.bloom';
 import Page21 from './pages/privacy/restricted';
-import Page22 from './pages/privacy/tags-mentions';
-import Page23 from './pages/privacy';
-import Page24 from './pages/thread-preferences';
-import EditProfilePage from './pages/edit-profile';
+import { TagsMentionsScreen as Page22 } from './pages/privacy/tags-mentions.bloom';
+import { AvailablePrivacySettingsScreen as Page23 } from './pages/privacy.bloom';
+import { ThreadPreferencesScreen as Page24 } from './pages/thread-preferences.bloom';
+import { EditProfileSettingsPage as EditProfilePage } from './pages/edit-profile.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface MentionSettingsPages {
   pages: Record<string, SettingsModalPage>;
@@ -60,30 +62,34 @@ export function useMentionSettingsPages(): MentionSettingsPages {
   const pages = {
     commerce: {
       title: t('commerce.shop', { defaultValue: 'Shop' }),
-      content: <CommerceSettingsPage />,
+      content: toElement(CommerceSettingsPage()),
     },
-    deck: { title: t('deck.workspace.title', 'Deck'), content: <DeckSettingsPage /> },
+    deck: { title: t('deck.workspace.title', 'Deck'), content: toElement(DeckSettingsPage()) },
     account: {
       title: t('settings.account.manageAccount', { defaultValue: 'Account' }),
-      content: <Page0 />,
+      content: toElement(Page0()),
+    },
+    plus: {
+      title: 'Plus',
+      content: toElement(PlusSettingsPage()),
     },
     'edit-profile': {
       title: t('profile.editProfile'),
-      content: <EditProfilePage />,
+      content: toElement(EditProfilePage()),
     },
     about: {
       title: t('settings.aboutMention.title', { defaultValue: 'About' }),
-      content: <Page1 />,
+      content: toElement(Page1()),
     },
     accessibility: {
       title: t('settings.accessibility.title', {
         defaultValue: 'Accessibility',
       }),
-      content: <Page2 />,
+      content: toElement(Page2()),
     },
     appearance: {
       title: t('settings.appearance.title', 'Appearance'),
-      content: <Page3 />,
+      content: toElement(Page3()),
     },
     'connected-ai': {
       title: t('mcp.connections.title', { defaultValue: 'Connected AI' }),
@@ -93,11 +99,11 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('settings.externalMedia.title', {
         defaultValue: 'External media',
       }),
-      content: <Page5 />,
+      content: toElement(Page5()),
     },
     fediverse: {
       title: t('fediverse.settings.title'),
-      content: <Page6 />,
+      content: toElement(Page6()),
     },
     'fediverse/transparency': {
       title: t('transparency.title'),
@@ -105,25 +111,25 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     feed: {
       title: t('settings.feed.title'),
-      content: <Page8 />,
+      content: toElement(Page8()),
     },
     'for-you': {
       title: t('feed.tuning.title', { defaultValue: 'For You' }),
-      content: <Page9 />,
+      content: toElement(Page9()),
     },
     interests: {
       title: t('settings.interests.title', { defaultValue: 'Your interests' }),
-      content: <Page10 />,
+      content: toElement(Page10()),
     },
     language: {
       title: t('settings.language.title'),
-      content: <Page11 />,
+      content: toElement(Page11()),
     },
     'live-presence': {
       title: t('settings.livePresence.title', {
         defaultValue: 'Live presence',
       }),
-      content: <Page12 />,
+      content: toElement(Page12()),
     },
     'notifications/subscriptions': {
       title: t('subscription.list.title', {
@@ -135,7 +141,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
       title: t('settings.notifications.title', {
         defaultValue: 'Notifications',
       }),
-      content: <Page14 />,
+      content: toElement(Page14()),
     },
     'privacy/blocked': {
       title: t('settings.privacy.blockedProfiles'),
@@ -147,7 +153,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/hide-counts': {
       title: t('settings.privacy.hideAllCounts'),
-      content: <Page17 />,
+      content: toElement(Page17()),
     },
     'privacy/muted-accounts': {
       title: t('settings.privacy.mutedAccounts.title'),
@@ -159,11 +165,11 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/online-status': {
       title: t('settings.privacy.onlineStatus.title'),
-      content: <Page19 />,
+      content: toElement(Page19()),
     },
     'privacy/profile-visibility': {
       title: t('settings.privacy.privateProfile'),
-      content: <Page20 />,
+      content: toElement(Page20()),
     },
     'privacy/restricted': {
       title: t('settings.privacy.restrictedProfiles'),
@@ -171,17 +177,17 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/tags-mentions': {
       title: t('settings.privacy.tagsAndMentions'),
-      content: <Page22 />,
+      content: toElement(Page22()),
     },
     privacy: {
       title: t('settings.privacy.title'),
-      content: <Page23 />,
+      content: toElement(Page23()),
     },
     'thread-preferences': {
       title: t('settings.threadPreferences.title', {
         defaultValue: 'Thread preferences',
       }),
-      content: <Page24 />,
+      content: toElement(Page24()),
     },
   };
   const groups: SettingsNavGroup[] = [
@@ -200,6 +206,12 @@ export function useMentionSettingsPages(): MentionSettingsPages {
           page: 'account',
           label: pages.account.title,
           icon: RiUserLine,
+        },
+        {
+          key: 'plus',
+          page: 'plus',
+          label: pages.plus.title,
+          icon: RiSparklingLine,
         },
         {
           key: 'edit-profile',

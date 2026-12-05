@@ -82,7 +82,7 @@ jobs:
         run: bash .github/scripts/require-current-main.sh
 
       - name: Configure AWS credentials (OIDC, no stored keys)
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
         with:
           role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
           aws-region: ${{ env.AWS_REGION }}
@@ -240,19 +240,17 @@ jobs:
             --arg window "$WINDOW_UTC" \
             '{containerOverrides:[{
                name: $name,
-               command: [
-                 "busybox","timeout","-s","TERM","-k","30","2700",
-                 "bun","packages/backend/dist/src/scripts/pruneFederatedRetention.js"
-               ],
-               environment: (
+               command: (
                  [
-                   {name:"DRY_RUN", value:$dry},
-                   {name:"CONFIRM_ADMIN_MUTATION", value:"pruneFederatedRetention"},
-                   {name:"RETENTION_PHASES", value:$phases},
-                   {name:"RETENTION_POST_MAX_AGE_DAYS", value:$age},
-                   {name:"RETENTION_WINDOW_UTC", value:$window}
+                   "busybox","timeout","-s","TERM","-k","30","2700",
+                   "bun","packages/backend/dist/src/scripts/pruneFederatedRetention.js",
+                   "--dry-run=\($dry)",
+                   "--phases=\($phases)",
+                   "--post-max-age-days=\($age)",
+                   "--window=\($window)",
+                   "--confirm=pruneFederatedRetention"
                  ]
-                 + (if $limit == "" then [] else [{name:"RETENTION_LIMIT", value:$limit}] end)
+                 + (if $limit == "" then [] else ["--limit=\($limit)"] end)
                )
              }]}')
 

@@ -1,0 +1,102 @@
+import { buildMenuGroups, type ActionMenuAction } from "@/components/common/actionMenuGroups"
+import { presentCancelableSheet, presentSheet } from "@/utils/sheet"
+import { GroupedSectionItem } from "@oxy.so/bloom/grouped-section"
+import { type SurfaceControls, type SurfaceRenderFn } from "@oxy.so/bloom/surfaces"
+
+/// Related actions rendered with Bloom's shared grouped-section styling.
+public struct ActionMenuGroup: View {
+  let actions: [ActionMenuAction]
+  var body: some View {
+    if actions.count != 0 {
+      GroupedSection(
+        actions.map {
+          action in
+          (GroupedSectionItem(
+            title: action.label,
+            titleNumberOfLines: 0,
+            rightElement: action.icon,
+            showChevron: false,
+            destructive: action.color != none && !action.color.isEmpty,
+            onPress: action.onPress,
+            accessibilityLabel: action.label,
+          ).id(action.label))
+        },
+      )
+    }
+  }
+}
+
+public struct ActionMenuRequest {
+  // Accessibility label for the surface — what the menu acts on.
+  let label: String
+  // One card per group. Empty groups are dropped.
+  let groups: [[ActionMenuAction]]
+}
+
+/// The menu currently on screen, so `hideActionMenu()` can dismiss it.
+private var activeMenu: SurfaceControls? = none
+
+/// Open the app's action menu. Imperative on purpose: the menu is presented on
+/// Bloom's one surface stack (the `<SurfaceProvider>` OxyProvider mounts), so a feed
+/// of a thousand posts mounts no menu at all until one is pressed — the reason
+/// the post menu used to push its rows into a shared bottom sheet instead of
+/// rendering its own.
+///
+/// The surface is a centered card from `md` up and a bottom sheet below it. One
+/// surface for the post menu and the profile menu, so they cannot drift apart
+/// again.
+///
+/// A row requests the menu's dismissal before running its action; the exit
+/// animation may still be in progress when the action runs.
+private func presentActionMenu(
+  _ request: { label: String, groups: [[ActionMenuAction]], signal: Foreign<"AbortSignal">?, onClosed: (() -> Unit)? },
+) async throws {
+  if request.signal?.aborted {
+    await Task.yield()
+    request.onClosed?.()
+    return
+  }
+  activeMenu?.dismiss()
+  if request.signal?.aborted {
+    await Task.yield()
+    request.onClosed?.()
+    return
+  }
+  var own: SurfaceControls? = none
+  let render: SurfaceRenderFn = { surface in
+    own = surface
+    activeMenu = surface
+    let groups = buildMenuGroups(request.groups, surface.dismiss, request.signal)
+    let content = (VStack {
+      for actions in groups { ActionMenuGroup(actions: actions).id(actions[0].label) }
+    }
+      .padding(.all, .lg)
+      .spacing(.sm))
+    return request.signal != none ? (OwnedSurfaceContent(signal: request.signal) {
+      content
+    }) : content
+  }
+  let presentation = request.signal != none ? presentCancelableSheet(
+    render,
+    label: request.label,
+    signal: request.signal,
+    onClosed: request.onClosed,
+  ) : presentSheet(render, label: request.label)
+  try await presentation
+  if activeMenu === own { activeMenu = none }
+}
+
+public func showActionMenu(_ request: ActionMenuRequest) {
+  task { try await presentActionMenu(request) }
+}
+
+/// Present a menu bound to one owner without changing the historical API.
+public func showCancelableActionMenu(
+  _ request: { label: String, groups: [[ActionMenuAction]], signal: Foreign<"AbortSignal">, onClosed: (() -> Unit)? },
+) async throws { try await presentActionMenu(request) }
+
+/// Close the action menu without running an action.
+public func hideActionMenu() {
+  activeMenu?.dismiss()
+  activeMenu = none
+}

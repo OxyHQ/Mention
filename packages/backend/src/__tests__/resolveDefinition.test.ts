@@ -13,9 +13,9 @@ function sourceIds(def: { sources: Array<{ module: string }> }): string[] {
 describe('resolveDefinition', () => {
   it('videos → ranked definition with safety filter', async () => {
     const def = await resolveDefinition('videos');
-    expect(def!.mode).toBe('ranked');
-    expect(def!.sources.map((s) => s.module)).toEqual(['videos']);
-    expect(def!.filters.some((f) => f.module === 'safety' && f.enabled)).toBe(true);
+    expect(def?.mode).toBe('ranked');
+    expect(def?.sources.map((s) => s.module)).toEqual(['videos', 'videoAffinity']);
+    expect(def?.filters.some((f) => f.module === 'safety' && f.enabled)).toBe(true);
   });
 
   it('for_you → ranked definition with the For You sources', async () => {
@@ -32,7 +32,6 @@ describe('resolveDefinition', () => {
       'region',
       'trending',
       'globalDiscovery',
-      'promotion',
     ]);
     expect(def!.execution?.neverBlank).toBe(true);
   });

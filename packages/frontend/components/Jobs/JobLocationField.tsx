@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { ListSkeleton } from '@/components/loading/ContentSkeleton';
 import type React from 'react';
 import { memo, useEffect, useMemo, useState } from 'react';
@@ -14,12 +15,13 @@ import {
   SegmentedControlItemText,
 } from '@oxy.so/bloom/segmented-control';
 import type { MentionJobPlace } from '@mention/shared-types';
-import { COUNTRY_CODES } from '@mention/shared-types/job';
+import { COUNTRY_CODES, isCountryCode } from '@mention/shared-types/job';
 import { jobsService } from '@/services/jobsService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { useJobVocabulary } from '@/utils/jobVocabulary';
-import CodePickerDialog from './CodePickerDialog';
+import { CodePickerDialog } from './CodePickerDialog.bloom';
 import { EMPTY_JOB_LOCATION, type JobLocationDraft } from './jobForm';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const MIN_PLACE_QUERY_LENGTH = 2;
 const PLACE_SEARCH_DEBOUNCE_MS = 300;
@@ -85,10 +87,8 @@ const PlaceSearchDialog = memo(function PlaceSearchDialog({
   } else if (isFetching && places.length === 0) {
     body = <ListSkeleton count={2} />;
   } else if (places.length === 0) {
-    body = (
-      <Text className="text-center text-sm text-muted-foreground py-6">
-        {t('jobs.create.noMatches', { defaultValue: 'Nothing matches' })}
-      </Text>
+    body = toElement(
+      EmptyState({ compact: true, illustration: 'search', title: t('jobs.create.noMatches') }),
     );
   } else {
     body = places.map((place) => (
@@ -244,18 +244,21 @@ const JobLocationField = memo(function JobLocationField({
         }}
         onClose={() => setPlaceDialogOpen(false)}
       />
-      <CodePickerDialog
-        open={countryDialogOpen}
-        title={t('jobs.create.selectCountry', { defaultValue: 'Choose a country' })}
-        searchLabel={t('jobs.create.countrySearchLabel', { defaultValue: 'Search countries' })}
-        options={countryOptions}
-        selected={value.kind === 'country' ? value.countryCode : null}
-        onSelect={(countryCode) => {
-          onChange({ kind: 'country', countryCode });
-          setCountryDialogOpen(false);
-        }}
-        onClose={() => setCountryDialogOpen(false)}
-      />
+      {toElement(
+        CodePickerDialog({
+          open: countryDialogOpen,
+          title: t('jobs.create.selectCountry', { defaultValue: 'Choose a country' }),
+          searchLabel: t('jobs.create.countrySearchLabel', { defaultValue: 'Search countries' }),
+          options: countryOptions,
+          selected: value.kind === 'country' ? value.countryCode : undefined,
+          onSelect: (countryCode) => {
+            // The options are `COUNTRY_CODES`: the guard only narrows the picker's `String`.
+            if (isCountryCode(countryCode)) onChange({ kind: 'country', countryCode });
+            setCountryDialogOpen(false);
+          },
+          onClose: () => setCountryDialogOpen(false),
+        }),
+      )}
     </View>
   );
 });

@@ -2,15 +2,14 @@ import TestRenderer, { act } from 'react-test-renderer';
 import { markPresetSelection, useAccountThemeSync } from '../useAccountTheme';
 
 /**
- * Mention's paywall on top of the SDK's account theme: the account colour is
+ * Mention's preset rules on top of the SDK's account theme: the account colour is
  * handed to `useAccountTheme` gated by entitlement, and a preset already
  * applied is revoked when the viewer is not entitled to it.
  */
 
 const mockSetColorPreset = jest.fn();
-let mockAuth: { isAuthenticated: boolean; user: unknown };
+let mockAuth: { canUsePrivateApi: boolean; user: unknown };
 let mockColorPreset = 'teal';
-let mockEntitled = true;
 
 const mockUseAccountTheme = jest.fn();
 jest.mock('@oxy.so/services/ui/client', () => ({
@@ -23,14 +22,11 @@ jest.mock('@oxy.so/bloom/theme', () => ({
   useBloomTheme: () => ({ colorPreset: mockColorPreset, setColorPreset: mockSetColorPreset }),
 }));
 
-jest.mock('../useMentionColorViewer', () => ({
-  useMentionColorViewer: () => ({ mentionMono: mockEntitled }),
-}));
-
 jest.mock('@/lib/colorEntitlement', () => ({
   APP_DEFAULT_COLOR_PRESET: 'teal',
   // The free default is always entitled; anything else follows the viewer.
-  isColorEntitled: (preset: string) => preset === 'teal' || mockEntitled,
+  isColorEntitled: (preset: string, viewer: { username?: string }) =>
+    preset === 'teal' || preset === 'blue' || (preset === 'oxy' && viewer.username === 'oxy'),
 }));
 
 function SyncProbe() {
@@ -53,12 +49,10 @@ function rerender() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockColorPreset = 'teal';
-  mockEntitled = true;
-  mockAuth = { isAuthenticated: true, user: { username: 'ada' } };
+  mockAuth = { canUsePrivateApi: true, user: { username: 'ada' } };
 });
 
 it('hands the account colour to the shared hook gated by entitlement', () => {
-  mockEntitled = false;
   render();
   const { canUse } = mockUseAccountTheme.mock.calls[0][0];
   expect(canUse('oxy')).toBe(false);
@@ -67,7 +61,6 @@ it('hands the account colour to the shared hook gated by entitlement', () => {
 
 it('revokes a colour the viewer is no longer entitled to', () => {
   mockColorPreset = 'oxy';
-  mockEntitled = false;
   render();
   expect(mockSetColorPreset).toHaveBeenCalledWith('teal');
 });
@@ -75,8 +68,7 @@ it('revokes a colour the viewer is no longer entitled to', () => {
 describe('while the permission read is pending', () => {
   beforeEach(() => {
     mockColorPreset = 'oxy';
-    mockEntitled = false;
-    mockAuth = { isAuthenticated: true, user: { id: 'ada-id', username: 'ada' } };
+    mockAuth = { canUsePrivateApi: false, user: { id: 'ada-id', username: 'oxy' } };
   });
 
   it('withholds the saved preset, then restores it once the permission arrives', () => {
@@ -84,7 +76,7 @@ describe('while the permission read is pending', () => {
     expect(mockSetColorPreset).toHaveBeenLastCalledWith('teal');
     mockColorPreset = 'teal';
     rerender();
-    mockEntitled = true;
+    mockAuth = { ...mockAuth, canUsePrivateApi: true };
     rerender();
     expect(mockSetColorPreset).toHaveBeenLastCalledWith('oxy');
   });
@@ -102,7 +94,7 @@ describe('while the permission read is pending', () => {
     mockColorPreset = 'teal';
     rerender();
     markPresetSelection();
-    mockEntitled = true;
+    mockAuth = { ...mockAuth, canUsePrivateApi: true };
     rerender();
     expect(mockSetColorPreset).not.toHaveBeenCalledWith('oxy');
   });
@@ -110,8 +102,7 @@ describe('while the permission read is pending', () => {
   it("never restores one account's preset for another account", () => {
     render();
     mockColorPreset = 'teal';
-    mockAuth = { isAuthenticated: true, user: { id: 'bob-id', username: 'bob' } };
-    mockEntitled = true;
+    mockAuth = { canUsePrivateApi: true, user: { id: 'bob-id', username: 'oxy' } };
     rerender();
     expect(mockSetColorPreset).not.toHaveBeenCalledWith('oxy');
   });

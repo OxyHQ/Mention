@@ -2,6 +2,9 @@ import { test, expect } from '../fixtures';
 import { APP_ORIGIN } from '../environment';
 import { installDraftFixture, DRAFT_VIEWER_ID } from '../draftFixture';
 const SESSION_ID = 'cs_0123456789abcdef01234567';
+const LEGAL_TERMS_URL = 'https://oxy.so/transparency/legal/terms/';
+const TERMS_URL = `${LEGAL_TERMS_URL}#section-12`;
+const ANNEX_D_URL = `${LEGAL_TERMS_URL}#section-26`;
 const session = {
   id: SESSION_ID,
   object: 'checkout_session',
@@ -158,8 +161,25 @@ for (const width of [1440, 390]) {
         },
       }),
     );
-    await context.route('**/billing/checkout/product-plan', (route) => {
+    await context.route('**/billing/mention-plus/checkout', (route) => {
+      if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+      if (route.request().method() === 'GET') {
+        return route.fulfill({
+          headers,
+          json: {
+            termsVersion: 'fixture-terms',
+            renewalDates: { month: '2027-01-02T00:00:00.000Z', year: '2027-12-02T00:00:00.000Z' },
+          },
+        });
+      }
       starts++;
+      expect(route.request().postDataJSON().review).toEqual({
+        immediateStart: true,
+        termsVersion: 'fixture-terms',
+        amountMinorUnits: 599,
+        currency: 'USD',
+        renewalDate: '2027-01-02T00:00:00.000Z',
+      });
       return route.fulfill({
         headers,
         json: {
@@ -207,7 +227,39 @@ for (const width of [1440, 390]) {
     });
     await expect(continueButton).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `/tmp/mention-canonical-review-${width}.png` });
-    await sheet.getByRole('button', { name: 'Continue', exact: true }).click();
+    await continueButton.click();
+
+    // The first Continue opens the SDK's details step. Its Continue is the
+    // action that creates a checkout session and is gated by affirmative consent.
+    const immediateStart = sheet.getByRole('checkbox', {
+      name: 'I accept the Terms and want to start now; if I withdraw within 14 days I get back the unused part.',
+      exact: true,
+    });
+    await expect(immediateStart).toBeVisible();
+    await expect(sheet.getByText('$5.99 / month, tax included', { exact: true })).toBeVisible();
+    await expect(sheet.getByText(/First renewal if you subscribe today:/)).toBeVisible();
+    const termsLink = sheet.getByRole('link', { name: 'Terms', exact: true });
+    await expect(termsLink).toHaveAttribute('href', TERMS_URL);
+    await expect(
+      sheet.getByRole('link', { name: 'Annex D (Oxy One)', exact: true }),
+    ).toHaveAttribute('href', ANNEX_D_URL);
+    await context.route(LEGAL_TERMS_URL, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: '<!doctype html><title>Fixture terms</title>',
+      }),
+    );
+    const [termsPage] = await Promise.all([context.waitForEvent('page'), termsLink.click()]);
+    await expect(termsPage).toHaveURL(TERMS_URL);
+    await termsPage.close();
+    await expect(immediateStart).not.toBeChecked();
+    await expect(continueButton).toBeDisabled();
+    expect(starts).toBe(0);
+    await immediateStart.click();
+    await expect(immediateStart).toBeChecked();
+    await expect(continueButton).toBeEnabled();
+    expect(starts).toBe(0);
+    await continueButton.click();
     await expect.poll(() => starts).toBe(1);
 
     await expect(sheet.getByText('FairCoin', { exact: true }).first()).toBeVisible();

@@ -19,14 +19,12 @@ import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileHrefForUser } from '@/components/Profile/profileRoute';
 import { notificationSubjectHref } from '@/utils/notificationRoute';
 import type { User } from '@oxy.so/core';
-import type { TrustLevel } from '@oxy.so/contracts';
 import type { PostUser } from '@mention/shared-types';
 
 import UserName from '../UserName';
 import { LinkifiedText } from '../common/LinkifiedText';
 import { ProfileHoverCard } from '../ProfileHoverCard';
-import { AccountBadge } from '@/components/AccountBadge';
-import CollabAcceptSheet from '@/components/Compose/CollabAcceptSheet';
+import { CollabAcceptSheet } from '@/components/Compose/CollabAcceptSheet.bloom';
 import { RiCheckDoubleLine } from '@oxy.so/bloom/icons/RiCheckDoubleLine';
 import { RiDeleteBinLine } from '@oxy.so/bloom/icons/RiDeleteBinLine';
 import { getDescriptor } from './notificationDescriptors';
@@ -40,8 +38,8 @@ import { isPostWarned } from '@/utils/postWarning';
 import { POST_ITEM_SPACING } from '@/styles/shared';
 import { formatRelativeTime, useBloomLocale } from '@oxy.so/bloom/locale';
 import { presentCancelableSheet } from '@/utils/sheet';
-import { showCancelableActionMenu } from '@/components/common/ActionMenu';
-import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent';
+import { showCancelableActionMenu } from '@/components/common/ActionMenu.bloom';
+import { OwnedSurfaceContent } from '@/components/common/OwnedSurfaceContent.bloom';
 import type { OwnNotificationSurface } from '@/hooks/useOwnedNotificationSurfaces';
 import { feedService } from '@/services/feedService';
 import { usePostsStore } from '@/stores/postsStore';
@@ -50,7 +48,8 @@ import { cn } from '@/lib/utils';
 import { createLogger } from '@oxy.so/core/logger';
 import { useStorePost } from '@/hooks/useStorePost';
 import { useImageTransition } from '@/hooks/useImageTransition';
-import { trustLevelOf } from '@/utils/trustLevel';
+import { trustScoreOf } from '@/utils/trustScore';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 const logger = createLogger('NotificationItem');
 
@@ -96,7 +95,7 @@ interface ResolvedActor {
   /** Normalized handle (no leading `@`) for profile routing + the muted line. */
   handle?: string;
   avatar?: string | null;
-  trustLevel?: TrustLevel;
+  trustScore?: number;
   isFederated: boolean;
   /** Oxy account kind, so a channel actor carries the channel marker. */
   kind?: PostUser['kind'];
@@ -119,7 +118,7 @@ type CachedIdentity = Partial<
     | 'username'
     | 'name'
     | 'avatar'
-    | 'trustLevel'
+    | 'trustScore'
     | 'isFederated'
     | 'instance'
     | 'federation'
@@ -157,7 +156,7 @@ function isOptional(value: unknown, type: 'boolean' | 'string' | 'object' | 'num
 /** Whether a held record's loosely typed fields are what this row reads them as. */
 function isCachedIdentity(record: HeldUser): record is HeldUser & CachedIdentity {
   return (
-    isOptional(record.trustLevel, 'number') &&
+    isOptional(record.trustScore, 'number') &&
     isOptional(record.isFederated, 'boolean') &&
     isOptional(record.instance, 'string') &&
     isOptional(record.federation, 'object') &&
@@ -204,7 +203,7 @@ function mergeActor(
     username,
     handle: normalizedHandle(username, cached),
     avatar: cached?.avatar ?? actor?.avatar ?? undefined,
-    trustLevel: trustLevelOf(cached),
+    trustScore: trustScoreOf(cached),
     isFederated: cached?.isFederated === true,
     kind: cached?.kind ?? actor?.kind,
     character: cached && Object.hasOwn(cached, 'character') ? cached.character : actor?.character,
@@ -705,24 +704,26 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
     if (!intent) return;
     void ownNotificationSurface(intent, (signal, onClosed) =>
       presentCancelableSheet(
-        (surface) => (
-          <OwnedSurfaceContent signal={signal}>
-            <CollabAcceptSheet
-              inviter={inviter}
-              onAccept={async () => {
-                if (signal.aborted) return;
-                if (!isCurrentIntent(intent)) return surface.dismiss();
-                if ((await runAccept(intent)) || !isCurrentIntent(intent)) surface.dismiss();
-              }}
-              onDecline={async () => {
-                if (signal.aborted) return;
-                if (!isCurrentIntent(intent)) return surface.dismiss();
-                if ((await runDecline(intent)) || !isCurrentIntent(intent)) surface.dismiss();
-              }}
-              onClose={() => surface.dismiss()}
-            />
-          </OwnedSurfaceContent>
-        ),
+        (surface) =>
+          toElement(
+            OwnedSurfaceContent({
+              signal,
+              children: CollabAcceptSheet({
+                inviter,
+                onAccept: async () => {
+                  if (signal.aborted) return;
+                  if (!isCurrentIntent(intent)) return surface.dismiss();
+                  if ((await runAccept(intent)) || !isCurrentIntent(intent)) surface.dismiss();
+                },
+                onDecline: async () => {
+                  if (signal.aborted) return;
+                  if (!isCurrentIntent(intent)) return surface.dismiss();
+                  if ((await runDecline(intent)) || !isCurrentIntent(intent)) surface.dismiss();
+                },
+                onClose: () => surface.dismiss(),
+              }),
+            }),
+          ),
         { signal, onClosed },
       ),
     );
@@ -751,7 +752,12 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
           <View className="flex-row items-end flex-shrink min-w-0">
             <UserName
               name={bylineName}
-              trustLevel={isSingleActor ? resolvedPrimary.trustLevel : undefined}
+              trustScore={isSingleActor ? resolvedPrimary.trustScore : undefined}
+              isFederated={isSingleActor && resolvedPrimary.isFederated}
+              kind={isSingleActor ? resolvedPrimary.kind : undefined}
+              accountId={
+                isSingleActor && !resolvedPrimary.isFederated ? resolvedPrimary.id : undefined
+              }
               style={{ container: { flexShrink: 0 } }}
             />
             {showHandleLine ? (
@@ -763,14 +769,6 @@ const NotificationItemComponent: React.FC<NotificationItemProps> = ({
               >
                 {` @${resolvedPrimary.handle}`}
               </Text>
-            ) : null}
-            {isSingleActor ? (
-              <AccountBadge
-                isFederated={resolvedPrimary.isFederated}
-                kind={resolvedPrimary.kind}
-                size={13}
-                containerClassName="self-center ml-1"
-              />
             ) : null}
           </View>
         </ProfileHoverCard>

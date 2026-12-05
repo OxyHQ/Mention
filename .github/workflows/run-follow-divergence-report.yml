@@ -1,0 +1,189 @@
+name: Report follow divergence
+
+# Runs `reportFollowDivergence` (see its header for the classes it counts) against
+# production as an ECS one-shot of the LIVE backend task definition: the deployed
+# image, unchanged, on the service's role, secrets and network. No build, no new
+# revision, nothing about the service is touched.
+#
+# READ ONLY. The script writes no row and no cursor and sends nothing; there is
+# no write mode. It has to run as the backend task: Oxy's follow feed answers only
+# that workload identity (Oxy ADR 0069).
+#
+# `since` (optional): `watermark`, or a feed cursor. It also re-reads the feed
+# from there and counts what each changed pair is still owed. Use `watermark` a
+# day after turning `FEDERATION_FOLLOW_SYNC` to `enforce`
+# (docs/federation-behaviors.md, "Follows made in Oxy reach the other networks").
+#
+# AUTHORIZATION: only from the protected `main`, by an actor named in the gate
+# step's `OPERATORS` (comma-separated logins).
+#
+# OUTPUT: counts only, in the step summary and the job log. The full container
+# log is in CloudWatch (the log group and stream are printed).
+
+on:
+  workflow_dispatch:
+    inputs:
+      since:
+        description: 'Optional: "watermark" or a feed cursor to count pending actions from'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  # Two walks at once would spend one request budget twice.
+  group: mention-follow-divergence-report
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-west-2
+  CLUSTER: oxy-cluster
+  SERVICE: mention
+  DEPLOY_SHA: ${{ github.sha }}
+
+jobs:
+  report:
+    if: github.ref == 'refs/heads/main' && github.ref_protected && github.triggering_actor == github.actor
+    runs-on: ubuntu-24.04-arm
+    # Provisioning (20 min) + the container's 3300 s bound + the stop grace.
+    timeout-minutes: 85
+    steps:
+      # First, before the checkout and before any credential is requested.
+      - name: Authorize the dispatcher and input
+        env:
+          # Who may dispatch this: comma-separated GitHub logins, changed by review.
+          # Nobody has been authorized to run this report yet.
+          OPERATORS: ''
+          ACTOR: ${{ github.actor }}
+          SINCE: ${{ inputs.since }}
+        run: |
+          set -euo pipefail
+          operators="${OPERATORS//[[:space:]]/}"
+          if [[ -z "$operators" ]]; then
+            echo "::error::OPERATORS is empty in run-follow-divergence-report.yml, so this workflow authorizes nobody."
+            exit 1
+          fi
+          [[ ",$operators," == *",$ACTOR,"* ]] || { echo "::error::$ACTOR is not listed in this workflow's OPERATORS."; exit 1; }
+          if [[ -n "$SINCE" && "$SINCE" != watermark && ! "$SINCE" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]; then
+            echo '::error::since must be empty, "watermark" or a feed cursor'
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          fetch-depth: 2
+
+      - name: Verify current main before requesting credentials
+        run: bash .github/scripts/require-current-main.sh
+
+      - name: Configure AWS credentials (OIDC, no stored keys)
+        uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6
+        with:
+          role-to-assume: arn:aws:iam::237343248947:role/oxy-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Re-verify current main immediately before execution
+        run: bash .github/scripts/require-current-main.sh
+
+      - name: Run the report on the live backend task definition
+        env:
+          SINCE: ${{ inputs.since }}
+        run: |
+          set -euo pipefail
+          service_json="$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0]' --output json)"
+          if [[ "$(jq -r '.status // "NONE"' <<<"$service_json")" != "ACTIVE" ]]; then
+            echo "::error::The production ECS service is not active."
+            exit 1
+          fi
+          task_definition="$(jq -r '.taskDefinition' <<<"$service_json")"
+          subnets="$(jq -r '.networkConfiguration.awsvpcConfiguration.subnets | join(",")' <<<"$service_json")"
+          security_groups="$(jq -r '.networkConfiguration.awsvpcConfiguration.securityGroups | join(",")' <<<"$service_json")"
+          assign_ip="$(jq -r '.networkConfiguration.awsvpcConfiguration.assignPublicIp' <<<"$service_json")"
+          definition_json="$(aws ecs describe-task-definition --task-definition "$task_definition" \
+            --query 'taskDefinition' --output json)"
+          container="$(jq -r '.containerDefinitions[0].name' <<<"$definition_json")"
+          echo "live task definition: $task_definition"
+
+          overrides="$(jq -nc --arg name "$container" --arg since "$SINCE" '
+            {containerOverrides:[{
+              name: $name,
+              command: ["busybox","timeout","-s","TERM","-k","30","3300",
+                        "bun","packages/backend/dist/src/scripts/reportFollowDivergence.js",
+                        "--since=\($since)"]
+            }]}')"
+          # Where the service runs: its capacity provider strategy when it has
+          # one (the oxy-ec2 capacity, whose revisions are EC2-only), otherwise
+          # its launch type.
+          strategy="$(jq -c '.capacityProviderStrategy // []' <<<"$service_json")"
+          if [[ "$strategy" != "[]" ]]; then
+            placement=(--capacity-provider-strategy "$strategy")
+          else
+            placement=(--launch-type "$(jq -r '.launchType // "FARGATE"' <<<"$service_json")")
+          fi
+          run_json="$(aws ecs run-task \
+            --cluster "$CLUSTER" \
+            --task-definition "$task_definition" \
+            "${placement[@]}" \
+            --network-configuration "awsvpcConfiguration={subnets=[$subnets],securityGroups=[$security_groups],assignPublicIp=$assign_ip}" \
+            --overrides "$overrides" \
+            --started-by "gh-follow-report")"
+          if [[ "$(jq '.failures | length' <<<"$run_json")" != "0" ]]; then
+            echo "::error::ECS refused to start the report task."
+            jq '.failures' <<<"$run_json"
+            exit 1
+          fi
+          task_arn="$(jq -r '.tasks[0].taskArn // empty' <<<"$run_json")"
+          [[ -n "$task_arn" ]] || { echo "::error::ECS returned no task ARN."; exit 1; }
+          log_group="$(jq -r '.containerDefinitions[0].logConfiguration.options["awslogs-group"]' <<<"$definition_json")"
+          log_prefix="$(jq -r '.containerDefinitions[0].logConfiguration.options["awslogs-stream-prefix"]' <<<"$definition_json")"
+          log_stream="$log_prefix/$container/${task_arn##*/}"
+          echo "task: $task_arn"
+          echo "CloudWatch: $log_group / $log_stream"
+
+          bash .github/scripts/wait-one-shot-task.sh "$CLUSTER" "$task_arn"
+
+          exit_code="$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task_arn" \
+            --query 'tasks[0].containers[0].exitCode' --output text)"
+          echo "exit code: $exit_code"
+
+          # Only the report line is printed: counts, no ids. CloudWatch may trail
+          # the task's stop, so collection is retried and never assumed.
+          report=''
+          for attempt in 1 2 3 4 5; do
+            token=''
+            while true; do
+              args=(logs get-log-events --log-group-name "$log_group" --log-stream-name "$log_stream" --start-from-head --output json)
+              [[ -z "$token" ]] || args+=(--next-token "$token")
+              page="$(aws "${args[@]}")" || break
+              found="$(jq -c '.events[].message | fromjson? | select(.msg == "[reportFollowDivergence] complete")
+                | del(.level, .time, .pid, .hostname, .msg)' <<<"$page")"
+              [[ -z "$found" ]] || report="$found"
+              next="$(jq -r '.nextForwardToken' <<<"$page")"
+              [[ "$next" != "$token" ]] || break
+              token="$next"
+            done
+            [[ -z "$report" ]] || break
+            if (( attempt < 5 )); then sleep 3; fi
+          done
+
+          if [[ -z "$report" ]]; then
+            echo "::error::No report line (exit code $exit_code). Read $log_group / $log_stream."
+            exit 1
+          fi
+          jq . <<<"$report"
+          {
+            echo '### Follow divergence report'
+            echo ''
+            echo "Log: CloudWatch \`$log_group\` / \`$log_stream\`."
+            echo '```json'
+            jq . <<<"$report"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$exit_code" != "0" ]]; then
+            echo "::error::The report is incomplete (exit code $exit_code): some pairs could not be judged."
+            exit 1
+          fi

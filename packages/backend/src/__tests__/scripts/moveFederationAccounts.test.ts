@@ -9,7 +9,7 @@ import {
   actorListsAlias,
   buildMoveActivity,
   moveFederationAccounts,
-  moveSelectionFromEnv,
+  moveSelectionFromArgs,
 } from '../../scripts/moveFederationAccounts';
 
 const EARTH = 'mention.earth';
@@ -26,6 +26,8 @@ const OPTIONS = {
 function harness(overrides: Partial<MoveDependencies> = {}) {
   const sent: Array<{ id: string; username: string; activity: Record<string, unknown> }> = [];
   const recorded = new Map<string, string>();
+  const intents = new Map<string, string>();
+  const events: Array<Parameters<MoveDependencies['logAccount']>[0]> = [];
   let locked = false;
   const users = new Map([
     ['id-nate', 'nate'],
@@ -38,6 +40,12 @@ function harness(overrides: Partial<MoveDependencies> = {}) {
     accounts: 'all',
     store: {
       all: async () => new Map(recorded),
+      intents: async () => new Map(intents),
+      claim: async (id, target) => {
+        if (intents.has(id)) return false;
+        intents.set(id, target);
+        return true;
+      },
       set: async (id, target) => void recorded.set(id, target),
       lock: async () => (locked ? false : (locked = true)),
       unlock: async () => void (locked = false),
@@ -59,9 +67,10 @@ function harness(overrides: Partial<MoveDependencies> = {}) {
     deliveryBacklog: async () => 0,
     sleep: async () => undefined,
     now: () => 0,
+    logAccount: async (event) => void events.push(event),
     ...overrides,
   };
-  return { deps, sent, recorded };
+  return { deps, sent, recorded, intents, events };
 }
 
 describe('the Move activity', () => {
@@ -89,11 +98,14 @@ describe('moving accounts', () => {
   });
 
   it('sends nothing on a dry run and records nothing', async () => {
-    const { deps, sent, recorded } = harness();
+    const { deps, sent, recorded, intents, events } = harness();
     const result = await moveFederationAccounts({ ...OPTIONS, dryRun: true }, deps);
     expect(result).toMatchObject({ wouldMove: 3, moved: 0 });
     expect(sent).toEqual([]);
     expect(recorded.size).toBe(0);
+    expect(intents.size).toBe(0);
+    expect(events).toHaveLength(3);
+    expect(events[0]).toMatchObject({ username: 'nate', status: 'wouldMove', remoteFollowers: 3 });
   });
 
   it('is idempotent: a second run sends nothing', async () => {
@@ -137,17 +149,23 @@ describe('moving accounts', () => {
     expect(sent.map((s) => s.username)).not.toContain('bob');
   });
 
-  it('retries a failed send on the next run, without recording it', async () => {
+  it('records an uncertain enqueue and never resends it on a later run', async () => {
     let calls = 0;
-    const { deps, recorded } = harness({
+    const { deps, recorded, intents } = harness({
       sendMove: async (_id, username) => {
         calls += 1;
-        if (username === 'alice') throw new Error('queue down');
+        if (username === 'alice') {
+          expect(intents.get('id-alice')).toBe('https://mention.org/ap/users/alice');
+          throw new Error('queue acknowledgement lost');
+        }
       },
     });
     const first = await moveFederationAccounts(OPTIONS, deps);
     expect(first).toMatchObject({ moved: 2, failed: 1 });
     expect(recorded.has('id-alice')).toBe(false);
+    expect(calls).toBe(3);
+    const second = await moveFederationAccounts(OPTIONS, deps);
+    expect(second).toMatchObject({ alreadyMoved: 2, uncertain: 1, moved: 0 });
     expect(calls).toBe(3);
   });
 
@@ -178,28 +196,24 @@ describe('moving accounts', () => {
   });
 });
 
-describe('reading the selection from the environment', () => {
+describe('reading the selection from the command line', () => {
   it('requires a valid target domain and an account selection', () => {
-    expect(() => moveSelectionFromEnv({})).toThrow(/MOVE_TARGET_DOMAIN/);
+    expect(() => moveSelectionFromArgs({})).toThrow(/--target-domain/);
     expect(() =>
-      moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: 'not a domain', MOVE_ACCOUNTS: 'all' }),
+      moveSelectionFromArgs({ 'target-domain': 'not a domain', accounts: 'all' }),
     ).toThrow();
-    expect(() => moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: ORG })).toThrow(/MOVE_ACCOUNTS/);
+    expect(() => moveSelectionFromArgs({ 'target-domain': ORG })).toThrow(/--accounts/);
   });
 
   it('reads `all` or a normalized username list, and refuses both together', () => {
-    expect(
-      moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: 'Mention.Org', MOVE_ACCOUNTS: 'ALL' }),
-    ).toEqual({
+    expect(moveSelectionFromArgs({ 'target-domain': 'Mention.Org', accounts: 'ALL' })).toEqual({
       targetDomain: ORG,
       accounts: 'all',
     });
     expect(
-      moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: ORG, MOVE_ACCOUNTS: 'Nate, alice' }).accounts,
+      moveSelectionFromArgs({ 'target-domain': ORG, accounts: 'Nate, alice' }).accounts,
     ).toEqual(new Set(['nate', 'alice']));
-    expect(() =>
-      moveSelectionFromEnv({ MOVE_TARGET_DOMAIN: ORG, MOVE_ACCOUNTS: 'all,nate' }),
-    ).toThrow();
+    expect(() => moveSelectionFromArgs({ 'target-domain': ORG, accounts: 'all,nate' })).toThrow();
   });
 });
 

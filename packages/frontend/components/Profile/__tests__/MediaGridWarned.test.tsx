@@ -52,8 +52,11 @@ jest.mock('@oxy.so/bloom/icons', () => ({
 jest.mock('expo-blur', () => ({ BlurView: () => null }));
 jest.mock('@oxy.so/bloom/styles', () => ({ tokens: { hitSlop: { md: 8 } } }));
 jest.mock('@/hooks/useImageTransition', () => ({ useImageTransition: () => 0 }));
-jest.mock('@/stores/postsStore', () => ({ useViewCountSelector: () => undefined }));
-jest.mock('@/components/common/EmptyState', () => ({ EmptyState: () => null }));
+jest.mock('@/stores/postsStore', () => ({
+  useViewCountSelector: () => undefined,
+  useLiveViewCount: (_postId: string | undefined, fallback: number | null | undefined) => fallback,
+}));
+jest.mock('@/components/common/EmptyState.bloom', () => ({ EmptyState: () => null }));
 jest.mock('@/components/loading/ContentSkeleton', () => ({ MediaGridSkeleton: () => null }));
 
 const photo = (name: string) => ({

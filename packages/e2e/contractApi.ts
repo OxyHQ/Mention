@@ -3,6 +3,16 @@ import { API_ORIGIN } from './environment';
 
 const contractContexts = new WeakSet<BrowserContext>();
 
+export function fixturePlusFeatures(accountId: string | null = null) {
+  return {
+    accountId,
+    enforced: false,
+    hasPlus: false,
+    canSchedule: true,
+    editWindowMinutes: 30,
+  };
+}
+
 /** Stop fixture-owned scripts before removing the boundary during teardown. */
 export async function closeContractPages(context: BrowserContext): Promise<void> {
   if (!contractContexts.has(context)) return;
@@ -41,7 +51,10 @@ export async function installContractApi(context: BrowserContext): Promise<strin
       if (method === 'GET' || method === 'HEAD') {
         let json: unknown;
         if (pathname === '/') json = { status: 'ok' };
+        else if (pathname === '/plus/features') json = fixturePlusFeatures();
         else if (pathname === '/trending') json = { trending: [], count: 0 };
+        // Topic context notices are off in every synthetic test: no topic applies.
+        else if (pathname === '/topic-context') json = { topics: [] };
         else if (pathname === '/recommendations')
           json = { recommendations: [], nextCursor: null, nextOffset: null, hasMore: false };
         else if (pathname === '/lanes') json = { data: [] };

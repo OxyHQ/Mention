@@ -19,7 +19,7 @@ export const SHORTCUTS = [
   { keys: ['j'], description: 'Next post' },
   { keys: ['k'], description: 'Previous post' },
   { keys: ['g', 'h'], description: 'Go home' },
-  { keys: ['g', 'n'], description: 'Go to notifications' },
+  { keys: ['g', 'n'], description: 'Go to Activity' },
   { keys: ['g', 'e'], description: 'Go to explore' },
   { keys: ['g', 's'], description: 'Go to saved' },
   { keys: ['g', 'p'], description: 'Go to profile' },
@@ -78,7 +78,7 @@ export function useKeyboardShortcuts(): KeyboardShortcutsState {
             router.push('/');
             return;
           case 'n':
-            router.push('/notifications');
+            router.push('/activity');
             return;
           case 'e':
             router.push('/explore');

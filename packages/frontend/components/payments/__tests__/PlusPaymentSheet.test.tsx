@@ -1,9 +1,13 @@
 import { useEffect as mockUseEffect, type ComponentProps } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Linking, Platform } from 'react-native';
+import { Checkbox } from '@oxy.so/bloom/checkbox';
 import type { PeableSheetCheckout, SheetCheckoutDetails } from '@peable.to/sdk/checkout/ui';
 import { PlusPaymentSheet } from '../PlusPaymentSheet';
+import { Link } from '@/lib/navigation/router';
 import type { PlusOffer } from '@/lib/payments/plusCheckout';
+import mockEnglish from '@/locales/en.json';
+import mockSpanish from '@/locales/es.json';
 
 let mockProps: ComponentProps<typeof PeableSheetCheckout> | undefined;
 let mockMounts = 0;
@@ -28,6 +32,7 @@ let mockSession = 'session-a';
 let mockPrivate = true;
 let mockIncluded = false;
 let mockAvailable = true;
+let mockLanguage: 'en' | 'es' = 'en';
 const offer: PlusOffer = {
   productId: 'mention',
   offerId: 'mention_plus_monthly',
@@ -54,7 +59,7 @@ const mockSessionId = 'cs_0123456789abcdef01234567';
 const mockSecret = `${mockSessionId}_secret_0123456789abcdef`;
 const mockUrl = `https://checkout.peable.to/c/${mockSessionId}#cs=${mockSecret}`;
 const mockServices = {
-  billing: { startProductPlanCheckout: mockCheckout, productAccess: mockAccess },
+  billing: { productAccess: mockAccess },
 };
 
 jest.mock('@peable.to/sdk/checkout/ui', () => ({
@@ -66,7 +71,7 @@ jest.mock('@peable.to/sdk/checkout/ui', () => ({
         mockUnmounts++;
       };
     }, []);
-    return <>Canonical Peable sheet</>;
+    return <>{props.preparation?.renderAdditionalDetails?.({ disabled: false, details })}</>;
   },
   SheetPreparationError: class extends Error {
     outcome: string;
@@ -90,7 +95,38 @@ jest.mock('@/hooks/usePlusOffer', () => ({
     purchaseAvailable: mockAvailable,
   }),
 }));
+const mockSignalHandlers = new Set<(payload: unknown) => void>();
+const mockFocusListeners = new Set<(event: string) => void>();
+const emitSignal = () =>
+  act(async () =>
+    mockSignalHandlers.forEach((handler) => {
+      handler({});
+    }),
+  );
+const emitFocus = () =>
+  act(async () =>
+    mockFocusListeners.forEach((listener) => {
+      listener('focus');
+    }),
+  );
+jest.mock('@oxy.so/bloom-data', () => ({
+  environment: {
+    subscribe: (listener: (event: string) => void) => {
+      mockFocusListeners.add(listener);
+      return () => mockFocusListeners.delete(listener);
+    },
+  },
+}));
 jest.mock('@oxy.so/services/ui/client', () => ({
+  useOxyEvent: (event: string, handler: (payload: unknown) => void) => {
+    mockUseEffect(() => {
+      if (event !== 'product_access_changed') return;
+      mockSignalHandlers.add(handler);
+      return () => {
+        mockSignalHandlers.delete(handler);
+      };
+    }, [event, handler]);
+  },
   useAuth: () => ({
     user: mockUser,
     oxyServices: mockServices,
@@ -103,8 +139,18 @@ jest.mock('@oxy.so/core', () => ({
   authenticatedApiCall: (_services: unknown, _session: unknown, run: () => unknown) => run(),
 }));
 jest.mock('@tanstack/react-query', () => ({
+  useQuery: () => ({ data: mockReview, isError: false }),
   useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
 }));
+const mockReview = {
+  termsVersion: 'test-terms',
+  renewalDates: { month: '2027-01-02T00:00:00.000Z', year: '2027-12-02T00:00:00.000Z' },
+};
+jest.mock('@/lib/payments/plusBilling', () => ({
+  startPlusCheckout: (...args: unknown[]) => mockCheckout(...args),
+}));
+jest.mock('@oxy.so/bloom/checkbox', () => ({ Checkbox: () => null }));
+jest.mock('@oxy.so/bloom/typography', () => ({ Text: 'span' }));
 jest.mock('@/lib/payments/plusCheckoutStorage', () => ({
   getPlusCheckoutKey: (...args: unknown[]) => mockKey(...args),
   clearPlusCheckoutKey: (...args: unknown[]) => mockClearKey(...args),
@@ -116,7 +162,17 @@ jest.mock('expo-web-browser', () => ({
   dismissBrowser: () => mockDismiss(),
 }));
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
+  useTranslation: () => ({
+    t: (key: string, values?: { terms: string }) => {
+      const { payment } = (mockLanguage === 'es' ? mockSpanish : mockEnglish).plus;
+      if (key === 'plus.payment.termsLink') return payment.termsLink;
+      if (key === 'plus.payment.immediateStart') {
+        return payment.immediateStart.replace('{{terms}}', values?.terms ?? '');
+      }
+      return key;
+    },
+    i18n: { language: mockLanguage },
+  }),
 }));
 
 const details: SheetCheckoutDetails = {
@@ -145,6 +201,9 @@ async function mount() {
     renderer = TestRenderer.create(<PlusPaymentSheet onClose={mockClose} />);
   });
 }
+async function acceptImmediateStart() {
+  await act(async () => renderer.root.findByType(Checkbox).props.onCheckedChange(true));
+}
 async function prepare() {
   let result: Awaited<ReturnType<ReturnType<typeof preparation>['createSession']>> | undefined;
   await act(async () => {
@@ -154,6 +213,8 @@ async function prepare() {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSignalHandlers.clear();
+  mockFocusListeners.clear();
   mockProps = undefined;
   mockMounts = 0;
   mockUnmounts = 0;
@@ -167,6 +228,7 @@ beforeEach(() => {
   mockPrivate = true;
   mockIncluded = false;
   mockAvailable = true;
+  mockLanguage = 'en';
   mockOffer = offer;
   mockBinding = binding;
   mockAccess.mockResolvedValue({
@@ -204,14 +266,54 @@ it('opens the canonical item and subscription review immediately without creatin
       { id: 'mention_plus_monthly', name: 'Mention Plus', quantity: 1, amountMinorUnits: 599 },
     ],
   });
-  expect(preparation().renderAdditionalDetails).toBeUndefined();
+  expect(preparation().canContinue).toBe(false);
+  expect(renderer.root.findByType(Checkbox).props.checked).toBe(false);
+  expect(renderer.root.findAllByType(Link).map((link) => link.props.href)).toEqual([
+    'https://oxy.so/transparency/legal/terms/#section-12',
+    'https://oxy.so/transparency/legal/terms/#section-26',
+  ]);
+  await expect(prepare()).rejects.toThrow('plus.payment.failed');
   expect(renderer.root.findAllByType('button')).toHaveLength(0);
   expect(mockAccess).not.toHaveBeenCalled();
   expect(mockCheckout).not.toHaveBeenCalled();
   expect(mockKey).not.toHaveBeenCalled();
 });
+it.each([
+  [
+    'en',
+    'Terms',
+    'I accept the Terms and want to start now; if I withdraw within 14 days I get back the unused part.',
+  ],
+  [
+    'es',
+    'Términos',
+    'Acepto los Términos y quiero empezar ya; si desisto en 14 días me devuelven la parte no usada.',
+  ],
+] as const)(
+  'renders the approved %s copy and a clickable inline Terms link',
+  async (language, word, copy) => {
+    mockLanguage = language;
+    await mount();
+    const checkbox = renderer.root.findByType(Checkbox);
+    const [termsLink] = renderer.root.findAllByType(Link);
+    const [beforeTerms, , afterTerms] = termsLink.parent?.props.children ?? [];
+
+    expect(checkbox.props.accessibilityLabel).toBe(copy);
+    expect(checkbox.findAllByType(Link)).toHaveLength(0);
+    expect(termsLink.props.children).toBe(word);
+    expect(`${beforeTerms}${word}${afterTerms}`).toBe(copy);
+    expect(termsLink.props.target).toBe('_blank');
+    expect(
+      termsLink.findAllByProps({ href: termsLink.props.href }).map((node) => ({
+        role: node.props.role ?? node.props.accessibilityRole,
+        interactive: typeof (node.props.onClick ?? node.props.onPress) === 'function',
+      })),
+    ).toContainEqual({ role: 'link', interactive: true });
+  },
+);
 it('hands the authoritative session to the same mounted SDK only after Continue', async () => {
   await mount();
+  await acceptImmediateStart();
   const result = await prepare();
   expect(result).toEqual({
     source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
@@ -219,19 +321,50 @@ it('hands the authoritative session to the same mounted SDK only after Continue'
   });
   expect(mockCheckout).toHaveBeenCalledWith({
     expectedSubjectAccountId: 'account-a',
-    productId: 'mention',
     offerId: 'mention_plus_monthly',
     offerVersion: 1,
     idempotencyKey: 'durable-key',
+    review: {
+      immediateStart: true,
+      termsVersion: 'test-terms',
+      amountMinorUnits: 599,
+      currency: 'USD',
+      renewalDate: mockReview.renewalDates.month,
+    },
   });
   expect(mockMounts).toBe(1);
   expect(mockUnmounts).toBe(0);
   expect(mockInvalidate).not.toHaveBeenCalled();
   expect(window.open).not.toHaveBeenCalled();
 });
+it.each([
+  [{ status: 429, message: 'CHECKOUT_PROVIDER_RATE_LIMITED' }, 'plus.payment.rateLimited'],
+  [{ status: 503, message: 'CHECKOUT_PROVIDER_UNAVAILABLE' }, 'plus.payment.providerUnavailable'],
+])(
+  'shows Mention copy, never provider wording, for a provider refusal (%j)',
+  async (failure, key) => {
+    mockCheckout.mockRejectedValueOnce(
+      Object.assign(new Error(failure.message), {
+        ...failure,
+        // A raw provider message must never be what the payer reads.
+        response: {
+          data: { error: failure.message, message: 'Peable request failed with status 429' },
+        },
+      }),
+    );
+    await mount();
+    await acceptImmediateStart();
+    const failed = prepare();
+    await expect(failed).rejects.toThrow(key);
+    await expect(failed).rejects.not.toThrow(/Peable request failed/);
+    // The durable key is kept, so Continue retries the same checkout.
+    expect(mockClearKey).not.toHaveBeenCalled();
+  },
+);
 it('retains the original offer and durable key through ambiguous retries', async () => {
   mockCheckout.mockRejectedValueOnce(new Error('network lost'));
   await mount();
+  await acceptImmediateStart();
   await expect(prepare()).rejects.toThrow('plus.payment.failed');
   mockOffer = { ...offer, price: { ...offer.price, amountMinorUnits: 999 } };
   await act(async () => renderer.update(<PlusPaymentSheet onClose={mockClose} />));
@@ -241,22 +374,82 @@ it('retains the original offer and durable key through ambiguous retries', async
   expect(mockClearKey).not.toHaveBeenCalled();
   expect(mockCheckout.mock.calls[1]).toEqual(mockCheckout.mock.calls[0]);
 });
-it('never grants access merely because Peable closes; it polls Oxy until fulfilled', async () => {
+it('never grants access merely because Peable closes; one read on settle, then the push signal', async () => {
   jest.useFakeTimers();
   await mount();
+  await acceptImmediateStart();
+  await prepare();
+  expect(mockCheckout).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    mockProps?.onSettled('complete');
+  });
+  // Exactly one authoritative read when the sheet settles.
+  expect(mockCheckout).toHaveBeenCalledTimes(2);
+  expect(mockProps?.outcome).toBeNull();
+  expect(mockInvalidate).not.toHaveBeenCalled();
+  // No timer ever reads again.
+  await act(async () => {
+    jest.advanceTimersByTime(60_000);
+  });
+  expect(mockCheckout).toHaveBeenCalledTimes(2);
+  mockCheckout.mockResolvedValue({ state: 'fulfilled', intentId: 'intent' });
+  await emitSignal();
+  expect(mockCheckout).toHaveBeenCalledTimes(3);
+  expect(mockProps?.outcome).toBe('succeeded');
+  expect(mockInvalidate).toHaveBeenCalledTimes(2);
+  expect(mockClearKey).toHaveBeenCalledWith('account-a', binding, 'durable-key');
+  // A terminal outcome stops every further read.
+  await emitSignal();
+  await emitFocus();
+  await act(async () => {
+    jest.advanceTimersByTime(60_000);
+  });
+  expect(mockCheckout).toHaveBeenCalledTimes(3);
+});
+it('reads exactly once per return to the app until the outcome is terminal', async () => {
+  await mount();
+  await acceptImmediateStart();
   await prepare();
   await act(async () => {
     mockProps?.onSettled('complete');
   });
-  expect(mockProps?.outcome).toBeNull();
-  expect(mockInvalidate).not.toHaveBeenCalled();
-  mockCheckout.mockResolvedValue({ state: 'fulfilled', intentId: 'intent' });
+  expect(mockCheckout).toHaveBeenCalledTimes(2);
+  await emitFocus();
+  expect(mockCheckout).toHaveBeenCalledTimes(3);
+  await emitFocus();
+  expect(mockCheckout).toHaveBeenCalledTimes(4);
+  mockCheckout.mockResolvedValue({ state: 'closed', intentId: 'intent' });
+  await emitFocus();
+  expect(mockProps?.outcome).toBe('failed');
+  await emitFocus();
+  await emitSignal();
+  expect(mockCheckout).toHaveBeenCalledTimes(5);
+});
+it('reads nothing on a signal before the sheet has settled', async () => {
+  await mount();
+  await acceptImmediateStart();
+  await prepare();
+  await emitSignal();
+  await emitFocus();
+  expect(mockCheckout).toHaveBeenCalledTimes(1);
+});
+it('never overlaps reads: a signal during a read is that read', async () => {
+  await mount();
+  await acceptImmediateStart();
+  await prepare();
+  let resolve: (value: unknown) => void = () => {};
+  mockCheckout.mockReturnValue(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
   await act(async () => {
-    jest.advanceTimersByTime(3000);
+    mockProps?.onSettled('complete');
   });
-  expect(mockProps?.outcome).toBe('succeeded');
-  expect(mockInvalidate).toHaveBeenCalledTimes(2);
-  expect(mockClearKey).toHaveBeenCalledWith('account-a', binding, 'durable-key');
+  await emitSignal();
+  await emitFocus();
+  expect(mockCheckout).toHaveBeenCalledTimes(2);
+  await act(async () => resolve({ state: 'pending', intentId: 'intent' }));
 });
 it('stops a late account A response from becoming account B checkout', async () => {
   let resolve: (value: unknown) => void = () => {};
@@ -266,6 +459,7 @@ it('stops a late account A response from becoming account B checkout', async () 
     }),
   );
   await mount();
+  await acceptImmediateStart();
   let attempt: Promise<unknown> = Promise.resolve();
   await act(async () => {
     attempt = preparation()
@@ -287,6 +481,7 @@ it('stops a late account A response from becoming account B checkout', async () 
 it('does not offer another purchase when Oxy One or standalone access already includes Plus', async () => {
   mockIncluded = true;
   await mount();
+  await acceptImmediateStart();
   expect(mockClose).toHaveBeenCalled();
   expect(mockCheckout).not.toHaveBeenCalled();
   expect(preparation().canContinue).toBe(false);
@@ -296,6 +491,10 @@ it('keeps signed-out review in the same SDK and makes sign-in an explicit prereq
   await mount();
   expect(preparation().canContinue).toBe(false);
   expect(preparation().renderAdditionalDetails).toBeDefined();
+  expect(renderer.root.findByType(Checkbox).props).toMatchObject({
+    checked: false,
+    disabled: true,
+  });
   await expect(prepare()).rejects.toThrow('plus.payment.signInRequired');
   expect(mockCheckout).not.toHaveBeenCalled();
 });
@@ -305,12 +504,14 @@ it('refuses unknown URLs without opening an alternative checkout or losing the k
     checkoutUrl: 'https://checkout.peable.to/legacy',
   });
   await mount();
+  await acceptImmediateStart();
   await expect(prepare()).rejects.toThrow();
   expect(window.open).not.toHaveBeenCalled();
   expect(mockClearKey).not.toHaveBeenCalled();
 });
 it('preserves the durable key when the session cannot be read and on dismissal', async () => {
   await mount();
+  await acceptImmediateStart();
   await prepare();
   await act(async () => mockProps?.onUnavailable('unreadable'));
   expect(mockClose).toHaveBeenCalled();
@@ -320,6 +521,7 @@ it('opens a requested secure page with no opener, and a native wallet through it
   const page = { opener: 'parent', location: { replace: jest.fn() }, close: jest.fn() };
   window.open = jest.fn().mockReturnValue(page);
   await mount();
+  await acceptImmediateStart();
   await act(async () => {
     await mockProps?.openUrl?.(mockUrl, 'hosted');
   });
@@ -336,6 +538,7 @@ it('opens a requested secure page with no opener, and a native wallet through it
 
 it('exits an authoritative review hold after settlement without granting or inventing failure', async () => {
   await mount();
+  await acceptImmediateStart();
   await prepare();
   mockCheckout.mockRejectedValue(new Error('PAYMENT_REVIEW_REQUIRED'));
   await act(async () => mockProps?.onSettled('complete'));
@@ -348,6 +551,7 @@ it('exits an authoritative review hold after settlement without granting or inve
 it('recovers a submitted operation when the catalog later disables new purchases', async () => {
   mockCheckout.mockRejectedValueOnce(new Error('connection lost'));
   await mount();
+  await acceptImmediateStart();
   await expect(prepare()).rejects.toThrow();
   mockAvailable = false;
   await act(async () => renderer.update(<PlusPaymentSheet onClose={mockClose} />));
@@ -364,6 +568,7 @@ it('refuses a duplicate Continue while the original operation is still pending',
     }),
   );
   await mount();
+  await acceptImmediateStart();
   let first: Promise<unknown> = Promise.resolve();
   await act(async () => {
     first = preparation().createSession(details, { signal: new AbortController().signal });
@@ -383,6 +588,7 @@ it('rechecks bundle inclusion before obtaining a key or starting an order', asyn
     capabilities: [{ key: 'plus', grantIds: ['bundle-grant'] }],
   });
   await mount();
+  await acceptImmediateStart();
   await expect(prepare()).rejects.toThrow();
   expect(mockClose).toHaveBeenCalledTimes(1);
   expect(mockKey).not.toHaveBeenCalled();
@@ -398,6 +604,7 @@ it('uses the approved annual offer and amount without deriving a price in the br
   await act(async () => {
     renderer = TestRenderer.create(<PlusPaymentSheet onClose={mockClose} cadence="year" />);
   });
+  await acceptImmediateStart();
   expect(preparation().request.recurring).toMatchObject({
     amountMinorUnits: 5750,
     interval: 'year',
@@ -410,6 +617,7 @@ it('uses the approved annual offer and amount without deriving a price in the br
 it('does not grant Plus when a native browser is dismissed', async () => {
   Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
   await mount();
+  await acceptImmediateStart();
   await prepare();
   await act(async () => {
     await mockProps?.openUrl?.(mockUrl, 'hosted');
@@ -422,6 +630,7 @@ it('does not grant Plus when a native browser is dismissed', async () => {
 
 it('exits an unconfigured operation after settlement without clearing its recovery key', async () => {
   await mount();
+  await acceptImmediateStart();
   await prepare();
   mockCheckout.mockResolvedValue({ state: 'unconfigured', reason: 'provider_unconfigured' });
   await act(async () => mockProps?.onSettled('complete'));
