@@ -32,6 +32,7 @@ export function useHlsPlayback(
   viewRef: React.RefObject<VideoViewHandle | null>,
   _player: VideoPlayer,
   _fallbackSrc?: string,
+  _onSourceError?: () => void,
 ): HlsPlayback {
   const ref = useCallback(
     (handle: VideoViewHandle | null) => {
