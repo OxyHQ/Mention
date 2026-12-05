@@ -1,0 +1,52 @@
+// Mention's media proxy (`utils/mediaUrls.ts`'s `proxyExternalUrl`) as pure Bloom: the same
+// function on the web and on Android. The origins that are Mention's own are the caller's
+// (`utils/mediaUrls.ts` hands the configured ones; `mentionOwnMediaOrigins` is the default).
+
+/// Backend media proxy: streams remote media with CORS, cache and HTTP Range, and survives expiring
+/// upstream links (`GET /media/proxy?url=<encoded>`).
+public let mediaProxyPath = "/media/proxy"
+
+/// Oxy's file CDN (`OXY_CLOUD_URL`).
+public let oxyCloudBase = "https://cloud.oxy.so"
+
+/// Clarity's API (`CLARITY_API_URL`): it hands out its own copy of every link card image and favicon.
+public let clarityAPIBase = "https://api.clarity.surf"
+
+/// `scheme://host[:port]` of an address, as JS's `URL.origin` writes it (a default port is not
+/// written); none when it is not an absolute URL.
+public func mediaOrigin(_ address: String) -> String? {
+  guard let parsed = URL.parse(address) else { return none }
+  var port = ""
+  if let written = parsed.port {
+    let isDefault = (parsed.scheme == "https" && written == 443) ||
+      (parsed.scheme == "http" && written == 80)
+    if !isDefault { port = ":\(written)" }
+  }
+  return "\(parsed.scheme)://\(parsed.host)\(port)"
+}
+
+/// The origins that are Mention's own: absolute URLs on these hosts resolve to our own backend or
+/// CDN, and proxying them would be a wasteful double hop.
+public let mentionOwnMediaOrigins: [String] = [
+  oxyCloudBase,
+  mediaOrigin(mentionAPIBase) ?? mentionAPIBase,
+  mediaOrigin(oxyAPIBase) ?? oxyAPIBase,
+  clarityAPIBase,
+]
+
+/// `address` routed through the backend media proxy of `apiBase`, so federated media loads reliably
+/// (CORS), survives expiring upstream links and gets cached. Only http(s) is proxyable; an address
+/// on one of `ownOrigins`, an existing `/media/proxy` URL, a relative or non-http address is returned
+/// unchanged. Never fails: what cannot be read as a URL comes back as it is.
+public func mediaProxyURL(_ address: String, apiBase: String, ownOrigins: [String]) -> String {
+  guard let parsed = URL.parse(address) else { return address }
+  if parsed.scheme != "http" && parsed.scheme != "https" { return address }
+  if let origin = mediaOrigin(address), ownOrigins.contains(origin) { return address }
+  if parsed.path == mediaProxyPath { return address }
+  return "\(apiBase)\(mediaProxyPath)?url=\(percentEncoded(address))"
+}
+
+/// `mediaProxyURL` with Mention's own origins and API (`mentionAPIBase`).
+public func proxyExternalURL(_ address: String) -> String {
+  mediaProxyURL(address, apiBase: mentionAPIBase, ownOrigins: mentionOwnMediaOrigins)
+}

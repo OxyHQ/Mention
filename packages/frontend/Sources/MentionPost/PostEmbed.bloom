@@ -8,7 +8,6 @@
 // are the caller's (`embedPlayer`). Without one, the play button opens the address, never nothing.
 
 import MentionCore
-import { proxyExternalUrl } from "@/utils/mediaUrls"
 
 /// What an address plays as (`EmbedPlayerParams`).
 public struct ItemEmbed: Equatable {
@@ -394,7 +393,7 @@ struct PostEmbedCard: View, Equatable {
     let host = (URL.parse(link.url)?.host ?? link.url).droppingPrefix("www.")
     VStack(alignment: .leading, spacing: .none) {
       if embed.isGif {
-        Image(proxyExternalUrl(embed.player))
+        Image(proxyExternalURL(embed.player))
         .contentFit(.contain)
         .frame(width: .full)
         .aspectRatio(16.0 / 9.0)

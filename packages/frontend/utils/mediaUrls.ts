@@ -9,6 +9,7 @@
 import { OXY_CLOUD_URL, type OxyServices } from '@oxy.so/core';
 import { publicAssetId } from '@mention/shared-types/media';
 import { API_URL, CLARITY_API_URL, OXY_BASE_URL } from '@/config';
+import { mediaProxyURL } from '@/Sources/MentionCore/MediaURLs.bloom';
 
 // Backend media proxy: streams remote media with CORS + cache + HTTP Range, and
 // survives expiring upstream links. See backend `GET /media/proxy?url=<encoded>`.
@@ -56,32 +57,7 @@ const ownOrigins = (() => {
  * it is safe to call directly in a render path.
  */
 export function proxyExternalUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-
-    // Only http(s) is proxyable. Anything else (data:, blob:, relative, …)
-    // passes through untouched.
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return url;
-    }
-
-    // Already ours → no proxy.
-    if (ownOrigins.has(parsed.origin)) {
-      return url;
-    }
-
-    // Already a proxy URL (defensive against double-proxying if a proxied URL
-    // is fed back in from a host we don't recognise as ours).
-    if (parsed.pathname === MEDIA_PROXY_PATH) {
-      return url;
-    }
-
-    return `${API_URL}${MEDIA_PROXY_PATH}?url=${encodeURIComponent(url)}`;
-  } catch {
-    // Not a parseable absolute URL — return it as-is rather than throwing in a
-    // render path. The non-http callers never reach here.
-    return url;
-  }
+  return mediaProxyURL(url, API_URL, [...ownOrigins]);
 }
 
 /**
