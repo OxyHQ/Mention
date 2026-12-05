@@ -1,0 +1,162 @@
+// The right rail's trends (`components/widgets/TrendsWidget.tsx` with `stores/trendsStore.ts`'s read):
+// `GET /trending` in a `.task`, the first five the reader has not hidden, numbered as shown. TS-free,
+// one source for the web (the DOM and React) and Android.
+
+import MentionCore
+import MentionTrends
+
+/// How many trends the rail shows, and the height of its small plain "Show more" button.
+private let maxTrendsDisplayed = 5
+private let trendSkeleton = defineTokens({ space: { showMoreW: 88, showMoreH: 32 } })
+
+public struct TrendsWidget: View {
+  /// `card` (the rail's widget) or `inline` (a padded block under a bottom rule, Explore's).
+  var variant: String = "card"
+  var divider: Bool = false
+  @Environment(\.locale) private var locale
+
+  @State private var trends: [Trend] = []
+  @State private var summary = ""
+  @State private var settled = false
+  @State private var hidden: [String] = []
+
+  /// Opens a trend in place (a term's feed, a person's profile) and counts the press, which never
+  /// blocks the navigation.
+  func open(_ trend: Trend, position: Int) {
+    let client = mentionPublicClient(language: locale.identifier)
+    if trend.type == .person {
+      guard let handle = trendPersonHandle(trend) else { return }
+      reportTrendPress(
+        client: client,
+        type: "person",
+        surface: "widget",
+        rank: position,
+        recId: trend.recId,
+      )
+      navigate("/@\(handle)")()
+      return
+    }
+    if trend.text.isBlank { return }
+    reportTrendPress(
+      client: client,
+      type: trend.type.rawValue,
+      surface: "widget",
+      rank: position,
+      recId: trend.recId,
+    )
+    navigate("/t/[name]", name: trend.text)()
+  }
+
+  var body: some View {
+    let visible = trends.filter { !hidden.contains($0.id) }
+    let shown = Array(visible.prefix(maxTrendsDisplayed))
+    // A settled read with nothing to show draws nothing: the widgets under it close up.
+    VStack {
+      if !settled || !shown.isEmpty {
+        if variant == "inline" {
+          VStack {
+            Text(String(localized: "discovery.trending", defaultValue: "Trending"))
+            .font(.md)
+            .weight(.bold)
+            .margin(.bottom, .xs)
+            TrendsContent(
+              settled: settled,
+              summary: summary,
+              shown: shown,
+              onOpen: { trend, position in open(trend, position: position) },
+              onHide: { trend in hidden = hidden + [trend.id] },
+              showAvatars: true,
+            )
+          }
+          .padding(.horizontal, .lg)
+          .padding(.top, .md)
+          .padding(.bottom, .sm)
+          .border(.border, .thin, .bottom)
+        } else {
+          VStack(spacing: .sm) {
+            Text(String(localized: "discovery.trending", defaultValue: "Trending"))
+            .font(.md)
+            .leading("24px")
+            .weight(.bold)
+            TrendsContent(
+              settled: settled,
+              summary: summary,
+              shown: shown,
+              onOpen: { trend, position in open(trend, position: position) },
+              onHide: { trend in hidden = hidden + [trend.id] },
+            )
+            if divider { Divider().margin(.top, .sm) }
+          }
+          .margin(.bottom, .lg)
+        }
+      }
+    }
+    // Read now and every five minutes while shown (the store's safety-net poll), in the reader's
+    // language; a failed refresh keeps what is shown.
+    .task(id: locale.identifier) {
+      while true {
+        do {
+          let page = try await fetchTrends(
+            client: mentionPublicClient(language: locale.identifier),
+            limit: 10,
+          )
+          trends = page.trends
+          summary = page.summary
+        } catch { if isCancelled(error) { return } }
+        settled = true
+        do { try await sleep(for: .minutes(5)) } catch { return }
+      }
+    }
+  }
+}
+
+/// The widget's list in either variant: the loaded list's shape while it reads (five rows and the
+/// button, so what is under it stays put), then the summary, the rows and "Show more".
+private struct TrendsContent: View {
+  let settled: Bool
+  let summary: String
+  let shown: [Trend]
+  let onOpen: (Trend, Int) -> Unit
+  let onHide: (Trend) -> Unit
+  /// The rows' faces at any size: the inline strip's (TrendsWidget.tsx's `showAvatars`).
+  var showAvatars: Bool = false
+
+  var body: some View {
+    VStack(spacing: .sm) {
+      if !settled {
+        SkeletonGroup {
+          for index in 0..<maxTrendsDisplayed {
+            TrendItemRowSkeleton(showBorder: index < maxTrendsDisplayed - 1).id(index)
+          }
+        }
+        Skeleton("pill")
+        .frame(width: trendSkeleton.space.showMoreW, height: trendSkeleton.space.showMoreH)
+      } else {
+        VStack {
+          if !summary.isEmpty {
+            Text(summary).font(.caption1).foreground(.muted).lines(2).margin(.bottom, .xs)
+          }
+          for (index, trend) in shown.enumerated() {
+            TrendItemRow(
+              trend: trend,
+              onPress: { pressed in onOpen(pressed, index + 1) },
+              getMenuActions: {
+                item in
+                WidgetItemMenuActions(onNotInterested: { onHide(item) }, onShare: {})
+              },
+              showBorder: index < shown.count - 1,
+              showAvatars: showAvatars,
+              ordinal: index + 1,
+            )
+            .id(trend.id)
+          }
+        }
+        Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+        .style(.plain)
+        .size(.sm)
+        .alignSelf(.start)
+        .onPress(navigate("/explore/trending"))
+      }
+    }
+  }
+}

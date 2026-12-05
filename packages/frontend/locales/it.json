@@ -3670,7 +3670,8 @@
       "starterPacks": "Starter pack"
     },
     "trending": {
-      "title": "Di tendenza ora"
+      "title": "Di tendenza ora",
+      "empty": "Nessun argomento di tendenza disponibile"
     }
   },
   "discovery": {

@@ -1,0 +1,74 @@
+// A trend as every surface lists it (`interfaces/Trend.ts`), and the account behind one of its
+// faces (`PostUser`, the fields a trend row reads). Codable, so `GET /trending` decodes with no TS.
+
+/// The structured name Oxy sends with an account (`UserNameResponse`): render `displayName`.
+public struct TrendActorName: Codable, Equatable {
+  public var displayName: String? = none
+}
+
+/// One of the accounts posting about a trend, resolved server-side (`PostUser`): a face beside the
+/// row, or the subject of a `person` trend.
+public struct TrendActor: Codable, Equatable {
+  public let id: String
+  public var username: String? = none
+  /// Always sent (`PostUser.name`); `displayName` may be absent.
+  public var name: TrendActorName = TrendActorName()
+  /// A bare Oxy file id or an absolute URL. `null` on the wire and in TS (`PostUser.avatar`) when
+  /// the account has none.
+  @jsNull public var avatar: String? = none
+  /// What the account is (`personal`, `organization`, `bot`…).
+  public var kind: String? = none
+  /// The account's colour (a Bloom preset key or a hex), `null` when it has none (`PostUser.color`).
+  @jsNull public var color: String? = none
+  public var isFederated: Bool? = none
+  public var type: String? = none
+  public var instance: String? = none
+}
+
+/// What a trend is (`Trend.ts`'s `type`, the server's `TrendEventType` but `unclassified`); its raw
+/// values are the wire's, so TS reads it as the same string union.
+public enum TrendType: String, Codable, Equatable {
+  case hashtag
+  case topic
+  case entity
+  /// An account many people are mentioning: the trend's `text` is its Oxy account id.
+  case person
+}
+
+/// One trend (`interfaces/Trend.ts`).
+public struct Trend: Equatable {
+  /// `type:name`: the trend's identity across batches, not the row's per-batch id.
+  public let id: String
+  public let type: TrendType
+  /// The term the trend's feed matches on. Not for display.
+  public let text: String
+  /// What a reader is shown; the store falls back to the term, so it is never empty.
+  public let displayName: String
+  public var category: String? = none
+  /// When this run began, ISO.
+  public var startedAt: String? = none
+  /// When the term first trended this week, ISO.
+  public var firstSeenAt: String? = none
+  /// `hot` while it bursts.
+  public var status: String? = none
+  /// Distinct authors behind it (a JS number, as Trend.ts has it).
+  public var authorCount: Double? = none
+  public var actors: [TrendActor]? = none
+  public var description: String = ""
+  public var volume: Double = 0
+  public var momentum: Double = 0
+  /// `up`, `down` or `flat`, from `momentum`.
+  public var direction: String = "flat"
+  /// The batch it came from (`GET /trending`'s `recId`).
+  public var recId: String? = none
+  /// Recent `volume`, oldest first; absent when the server has too little history.
+  public var series: [Double]? = none
+  /// `#name` for a hashtag, else the term (the store's `hashtag`).
+  public var hashtag: String = ""
+  public var score: Double = 0
+  /// Rank within the whole unfiltered batch, as the server computed it: the sort tiebreak, never
+  /// the position a list paints (a capped, filtered list shows gaps).
+  public var rank: Double = 0
+  /// When the batch was calculated, ISO (`calculatedAt`, else `updatedAt`).
+  public var created_at: String = ""
+}

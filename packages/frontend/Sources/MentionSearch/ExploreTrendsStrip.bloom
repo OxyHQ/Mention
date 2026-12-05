@@ -1,0 +1,123 @@
+// Explore › All's trends strip (`<TrendsWidget variant="inline" />`, the explore feed's header in
+// `app/(app)/explore/index.tsx`): "Trending", the first five live trends the reader has not hidden,
+// numbered as shown, and "Show more" to Explore › Trending. A press opens through `onOpen`, as the
+// rest of MentionSearch does, so the host maps it to its own route.
+
+import MentionCore
+import MentionTrends
+
+/// How many trends the strip shows, and the size of "Show more"'s skeleton while it reads.
+private let stripTrendCount = 5
+private let stripSkeleton = defineTokens({ space: { showMoreW: 88, showMoreH: 32 } })
+
+struct ExploreTrendsStrip: View {
+  let onOpen: (MentionLink) -> Unit
+  @Environment(\.locale) private var locale
+
+  @State private var trends: [Trend] = []
+  @State private var summary = ""
+  @State private var settled = false
+  @State private var hidden: [String] = []
+
+  /// The widget's press: a person opens their profile, anything else its topic; the press is
+  /// counted (surface `widget`) and never blocks the navigation.
+  func open(_ trend: Trend, position: Int) {
+    let client = mentionPublicClient(language: locale.identifier)
+    if trend.type == .person {
+      guard let handle = trendPersonHandle(trend) else { return }
+      reportTrendPress(
+        client: client,
+        type: "person",
+        surface: "widget",
+        rank: position,
+        recId: trend.recId,
+      )
+      onOpen(.profile(handle: handle, isChannel: false))
+      return
+    }
+    if trend.text.isBlank { return }
+    reportTrendPress(
+      client: client,
+      type: trend.type.rawValue,
+      surface: "widget",
+      rank: position,
+      recId: trend.recId,
+    )
+    onOpen(.topic(name: trend.text))
+  }
+
+  var body: some View {
+    let visible = trends.filter { !hidden.contains($0.id) }
+    let shown = Array(visible.prefix(stripTrendCount))
+    // A settled read with nothing to show draws nothing: the feed under it closes up.
+    VStack {
+      if !settled || !shown.isEmpty {
+        VStack {
+          Text(String(localized: "discovery.trending", defaultValue: "Trending"))
+          .font(.md)
+          .weight(.bold)
+          .margin(.bottom, .xs)
+          VStack(spacing: .sm) {
+            if !settled {
+              SkeletonGroup {
+                for index in 0..<stripTrendCount {
+                  TrendItemRowSkeleton(showBorder: index < stripTrendCount - 1).id(index)
+                }
+              }
+              Skeleton("pill")
+              .frame(width: stripSkeleton.space.showMoreW, height: stripSkeleton.space.showMoreH)
+            } else {
+              VStack {
+                if !summary.isEmpty {
+                  Text(summary).font(.caption1).foreground(.muted).lines(2).margin(.bottom, .xs)
+                }
+                for (index, trend) in shown.enumerated() {
+                  TrendItemRow(
+                    trend: trend,
+                    onPress: { pressed in open(pressed, position: index + 1) },
+                    getMenuActions: {
+                      item in
+                      WidgetItemMenuActions(
+                        onNotInterested: { hidden = hidden + [item.id] },
+                        onShare: {},
+                      )
+                    },
+                    showBorder: index < shown.count - 1,
+                    ordinal: index + 1,
+                  )
+                  .id(trend.id)
+                }
+              }
+              Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+              .style(.plain)
+              .size(.sm)
+              .alignSelf(.start)
+              .onPress { onOpen(.explore(tab: "trending")) }
+            }
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.top, .md)
+        .padding(.bottom, .sm)
+        .border(.border, .thin, .bottom)
+      }
+    }
+    // Read now and every five minutes while shown (the store's poll), in the reader's language
+    // (RN's store sends it as `lang`); a failed refresh keeps what is shown.
+    .task(id: locale.identifier) {
+      while true {
+        do {
+          let page = try await fetchTrends(
+            client: mentionPublicClient(language: locale.identifier),
+            limit: 10,
+            languages: locale.identifier == "" ? [] : [locale.identifier],
+          )
+          trends = page.trends
+          summary = page.summary
+        } catch { if isCancelled(error) { return } }
+        settled = true
+        do { try await sleep(for: .minutes(5)) } catch { return }
+      }
+    }
+  }
+}

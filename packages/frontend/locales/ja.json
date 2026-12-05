@@ -3636,7 +3636,8 @@
       "starterPacks": "スターターパック"
     },
     "trending": {
-      "title": "いまのトレンド"
+      "title": "いまのトレンド",
+      "empty": "利用できるトレンドはありません"
     }
   },
   "discovery": {

@@ -3670,7 +3670,8 @@
       "starterPacks": "Paquets d'inici"
     },
     "trending": {
-      "title": "Tendències ara"
+      "title": "Tendències ara",
+      "empty": "No hi ha temes en tendència disponibles"
     }
   },
   "discovery": {

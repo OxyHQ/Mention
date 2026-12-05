@@ -1,0 +1,17 @@
+// Explore › Starter packs (`components/StarterPacksTab.tsx` with no TS): one source for the web
+// (React and the DOM) and Android.
+//
+// The packs are read signed in only (`GET /starter-packs` is authenticated): signed out React never
+// reads and draws the empty state with no action, and that is all a `.bloom` screen can be until the
+// session reaches it (de-ts-1). Then the list is `StarterPackCard` rows (MentionCards) under the
+// "Create" button, and the empty state gains its "Create" action. The empty state's illustration
+// (`collections`) waits on a way to draw Mention's illustrations off React.
+
+public struct ExploreStarterPacks: View {
+  var body: some View {
+    // The strings are React's own, which are not in the catalogs.
+    EmptyState("No starter packs yet")
+    .description("Be the first to create a starter pack and help others discover great accounts")
+    .padding(.horizontal, .xl)
+  }
+}
