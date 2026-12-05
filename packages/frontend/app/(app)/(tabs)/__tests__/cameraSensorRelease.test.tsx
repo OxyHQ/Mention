@@ -76,15 +76,15 @@ jest.mock('@/components/Camera/CameraCapture', () => {
   };
 });
 
-// A `.bloom` view: called during its host's draw, so its hooks are that draw's; it hands back
-// an empty node.
+// A `.bloom` view, made with `view()` as the real one is: CameraPage.native.bloom calls it while
+// drawing, and its body (and so its hooks) runs later in a fiber of its own; it draws nothing.
 jest.mock('@/components/Camera/CaptureReview.bloom', () => {
   const ReactModule = jest.requireActual<typeof import('react')>('react');
-  const { Embed } = jest.requireActual<typeof import('@oxy.so/bloom-language/core')>(
+  const { Embed, view } = jest.requireActual<typeof import('@oxy.so/bloom-language/core')>(
     '@oxy.so/bloom-language/core',
   );
   return {
-    CaptureReview: () => {
+    CaptureReview: view(function CaptureReview() {
       ReactModule.useEffect(() => {
         reviewLive = true;
         return () => {
@@ -92,7 +92,7 @@ jest.mock('@/components/Camera/CaptureReview.bloom', () => {
         };
       }, []);
       return Embed(null);
-    },
+    }),
   };
 });
 
