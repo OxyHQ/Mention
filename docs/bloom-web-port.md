@@ -155,3 +155,14 @@ What differs and is not yet rebuilt (original | new):
 - `mparity.mjs` now: 8 of 18 anchors beyond 16 px, mean deviation 16.7 px (before: 13 of 18, 20.5 px). What is left: Explore's tabs 53 px high (the
   ZStack/ScrollView toolbar room gap), the right rail's widget headings (widths of the text boxes, positions within 8 px), and everything at 1024, where the
   original draws a different layout (not read yet).
+
+### 6c. With web-app6 af7ddeb01 (toolbar room, Tabs that scroll, sticky bars)
+
+- The sign-in invitation is now each routed screen's own `.bottomToolbar { SignedOutFooter() }` (MentionWeb `AppStack`), pinned at the card's foot at every
+  width as the original draws it; the shell's bar slot is none when signed out (one invitation, not two). It drew nothing before the fix of the bars' `--bl-frame-*`
+  fallbacks (web-app6 af7ddeb01).
+- Explore's tab row now sits under its toolbar (`mparity` dy 3, was -53) and the profile and Explore strips scroll along themselves.
+- `mscreens.mjs` ignores what is inside a horizontal scroller and allows 4 px: 27 of 48 screen/width pairs pass. What fails is app-side widths: the post row's
+  stat boxes (up to 17 px over), ExploreTrending and ExploreTrendsStrip rows (588 in 576, 640 in 608), Search's field and rows (624 in 608).
+- `mparity.mjs`: 8 of 18 anchors beyond 16 px, mean 15.6 px; the sidebar rows and buttons at 1280 are within 2 to 9 px; what is left is 1024 (the original
+  draws another layout there) and the rail's heading boxes.

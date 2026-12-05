@@ -15,7 +15,10 @@ struct AppStack: View {
   var clips: View? = none
 
   var body: some View {
-    NavigationStack(root: Route.home) { route in RouteScreen(route: route, clips: clips) }
+    NavigationStack(root: Route.home) {
+      route in
+      RouteScreen(route: route, clips: clips).bottomToolbar { SignedOutFooter() }
+    }
   }
 }
 
@@ -75,7 +78,6 @@ public struct MentionWebApp: View {
       onGo: { id in go(id) },
       onCompose: { push(Route.compose) },
       onSignIn: { push(Route.signIn) },
-      signedOutBar: SignInBanner(),
       onOpen: { link in open(link) },
       onSearch: { term in push(Route.search(query: term.isEmpty ? none : term)) },
     )

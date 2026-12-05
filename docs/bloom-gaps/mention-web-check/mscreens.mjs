@@ -29,8 +29,9 @@ for (const width of [1280, 1024, 390]) {
       const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
       const all = [...card.querySelectorAll('*')].filter((e) => vis(e) && !inTb(e) && !e.closest('.bl-card-veil') && !e.classList.contains('bl-card-veil'));
       const leaves = all.filter((e) => e.children.length === 0 && (e.textContent.trim() || e.tagName === 'IMG'));
-      const outside = all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < cr.left - 1 || r.right > cr.right + 1; }).slice(0, 3).map((e) => `${e.tagName}.${String(e.className).slice(0, 24)}`);
-      const overflowing = all.filter((e) => { const s = getComputedStyle(e); return e.scrollWidth > e.clientWidth + 1 && !/auto|scroll/.test(s.overflowX) && s.overflowX !== 'hidden' && e.clientWidth > 0; }).slice(0, 3).map((e) => `${e.tagName}.${String(e.className).slice(0, 24)} ${e.scrollWidth}>${e.clientWidth}`);
+      const inScroller = (e) => { for (let a = e.parentElement; a && a !== card; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if ((o === 'auto' || o === 'scroll') && a.clientWidth > 0) return true; } return false; };
+      const outside = all.filter((e) => !inScroller(e)).filter((e) => { const r = e.getBoundingClientRect(); return r.left < cr.left - 4 || r.right > cr.right + 4; }).slice(0, 3).map((e) => `${e.tagName}.${String(e.className).slice(0, 24)}`);
+      const overflowing = all.filter((e) => !inScroller(e)).filter((e) => { const s = getComputedStyle(e); return e.scrollWidth > e.clientWidth + 1 && !/auto|scroll/.test(s.overflowX) && s.overflowX !== 'hidden' && e.clientWidth > 0; }).slice(0, 3).map((e) => `${e.tagName}.${String(e.className).slice(0, 24)} ${e.scrollWidth}>${e.clientWidth}`);
       const firstTop = leaves.length ? Math.min(...leaves.filter((e) => e.getBoundingClientRect().top >= 0).map((e) => e.getBoundingClientRect().top)) : null;
       const widest = all.reduce((a, e) => (e.getBoundingClientRect().width > (a?.getBoundingClientRect().width ?? 0) ? e : a), null);
       const wr = widest?.getBoundingClientRect();

@@ -316,8 +316,6 @@ public struct MentionShell: View {
   let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
   var onSignIn: () -> Unit = {}
-  /// The compact bar of a signed-out reader: the sign-in invitation in the tab bar's place (`bottomBarContent`).
-  let signedOutBar: View
   /// The right rail's presses (a trend, a person, "Show more", the search box).
   let onOpen: (MentionLink) -> Unit
   var onSearch: (String) -> Unit = { _ in }
@@ -345,12 +343,10 @@ public struct MentionShell: View {
         onCompose: onCompose,
         onSignIn: onSignIn,
       ),
-      main: VStack(spacing: .none) {
-        main.grow()
-        if !session.signedIn { signedOutBar.hidden().when(.lg) { v in v.hidden(false) } }
-      },
+      main: main,
       context: RightBar(onOpen: onOpen, onSearch: onSearch),
-      bar: session.signedIn ? MentionTabBar(onGo: onGo) : signedOutBar,
+      // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width.
+      bar: session.signedIn ? MentionTabBar(onGo: onGo) : none,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
   }
@@ -371,7 +367,8 @@ public struct MentionShell: View {
         onSignIn: onSignIn,
       ),
       main: deckScreen(shell.panels.first?.kind ?? "home"),
-      bar: session.signedIn ? MentionTabBar(onGo: onGo) : signedOutBar,
+      // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width.
+      bar: session.signedIn ? MentionTabBar(onGo: onGo) : none,
       deck: shell.panels.map {
         panel in
         ShellPanel(id: panel.id, content: deckScreen(panel.kind), width: panel.width)

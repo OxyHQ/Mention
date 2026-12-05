@@ -1,0 +1,7 @@
+let package = Package(
+  name: "ReproTabs",
+  platforms: [.web],
+  dependencies: [.package("Bloom", from: "23.13.0")],
+  app: App(id: "org.repro.tabs", version: "1.0.0", build: 1, displayName: "Repro"),
+  targets: [.app("ReproTabs", path: "Sources/Repro")]
+)

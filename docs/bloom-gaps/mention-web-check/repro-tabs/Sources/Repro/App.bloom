@@ -1,0 +1,19 @@
+// Five tabs wider than the card (386 px): the strip should scroll along itself; it overflows the card instead.
+public struct App: View {
+  @State private var tab: String = "all"
+
+  var body: some View {
+    VStack(spacing: .none) {
+      Tabs($tab) {
+        TabItem("all", "All")
+        TabItem("media", "Media")
+        TabItem("trending", "Trending")
+        TabItem("people", "Who to follow")
+        TabItem("packs", "Starter Packs")
+      }
+      .style(.underline)
+      Text("Content").padding(.md)
+    }
+    .frame(maxWidth: "386")
+  }
+}
