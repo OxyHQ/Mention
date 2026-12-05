@@ -14,9 +14,9 @@
     "clean": "rm -rf playwright-report test-results"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "catalog:",
     "typescript": "catalog:",
-    "wrangler": "4.169.1"
+    "wrangler": "4.170.0"
   }
 }
