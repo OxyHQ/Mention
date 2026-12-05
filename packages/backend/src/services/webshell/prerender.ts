@@ -48,7 +48,13 @@ export interface PrerenderPost {
   lang?: string;
   media: { url: string; alt?: string; width?: number; height?: number; video?: boolean }[];
   createdAt?: string;
-  counts: { likes?: number; reposts?: number; quotes?: number; saves?: number };
+  counts: {
+    likes?: number;
+    reposts?: number;
+    replies?: number;
+    quotes?: number;
+    saves?: number;
+  };
   /** A remote account's post: its page on the origin server, linked visibly. */
   originUrl?: string;
 }
@@ -142,6 +148,7 @@ export function prerenderPost(post: HydratedPost, originUrl?: string): Prerender
     counts: {
       likes: count(engagement?.likes),
       reposts: count(engagement?.reposts),
+      replies: count(engagement?.replies),
       quotes: count(engagement?.quotes),
       saves: count(engagement?.saves),
     },
@@ -286,6 +293,7 @@ export function renderPrerenderPost(
     : '';
   const counts = [
     countLabel(page.counts.likes, 'like', 'likes'),
+    countLabel(page.counts.replies, 'reply', 'replies'),
     countLabel(page.counts.reposts, 'repost', 'reposts'),
     // Quotes are counted on read (an extra statement per page), so the card's
     // hydration leaves them out; the app adds them to this row.

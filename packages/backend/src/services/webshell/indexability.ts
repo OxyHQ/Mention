@@ -106,6 +106,17 @@ export function isAdultRecord(record: PostRecord): boolean {
   return isAdultPost(searchPostOf(record));
 }
 
+/**
+ * Whether a post's own page may be indexed, given what its author's policy says
+ * (`authorSeoPolicy`: public on Mention and Oxy, not opted out of search engines,
+ * not an adult account) — the ONE rule the post page's robots and the replies
+ * its structured data lists as `comment`s both answer by. A post that is
+ * sensitive or adult in itself is served `noindex,nofollow` whoever wrote it.
+ */
+export function postMayBeIndexed(record: PostRecord, author: { indexable: boolean }): boolean {
+  return author.indexable && !isAdultRecord(record);
+}
+
 /** Scripts written without spaces: two characters read as about one word. */
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/gu;
 /** Links and mention placeholders say nothing a search could use. */
