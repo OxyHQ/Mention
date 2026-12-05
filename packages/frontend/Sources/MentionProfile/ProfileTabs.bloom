@@ -101,7 +101,9 @@ public func profileTabs(
     if key == "writers" && !disclosesWriters { continue }
     tabs.append(ProfileTabItem(key: key, label: profileTabLabel(key)))
     if key == "posts" {
-      for lane in lanes { tabs.append(ProfileTabItem(key: profileLaneTabKey(lane.id), label: lane.name)) }
+      for lane in lanes {
+        tabs.append(ProfileTabItem(key: profileLaneTabKey(lane.id), label: lane.name))
+      }
     }
   }
   if manageLanes {

@@ -12,7 +12,9 @@ public struct SignedOutPage: View {
   var onBack: (() -> Void)? = none
 
   var body: some View {
-    SignInEmptyState(label: label, description: description, onSignIn: onSignIn)
+    // The screen's scroller holds the prompt, so Bloom keeps it clear of the floating toolbar and centres it when it is short.
+    ScrollView { SignInEmptyState(label: label, description: description, onSignIn: onSignIn) }
+    .contentGrows()
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)

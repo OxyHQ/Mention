@@ -195,6 +195,7 @@ public struct ConnectionsScreen: View {
         )
         .stickyIndices([0])
         .onEndReached({ Task { await readPage() } }, 2)
+        .frame(width: .full)
       }
     }
     .title(title())

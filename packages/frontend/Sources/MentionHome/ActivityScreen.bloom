@@ -6,17 +6,20 @@ public struct ActivityScreen: View {
   let onSignIn: () -> Void
 
   var body: some View {
-    SignInEmptyState(
-      label: String(
-        localized: "notification.signInRequired",
-        defaultValue: "Sign in to see your notifications",
-      ),
-      description: String(
-        localized: "notification.signInRequiredDesc",
-        defaultValue: "Mentions, follows, likes, and more will appear here once you sign in.",
-      ),
-      onSignIn: onSignIn,
-    )
+    ScrollView {
+      SignInEmptyState(
+        label: String(
+          localized: "notification.signInRequired",
+          defaultValue: "Sign in to see your notifications",
+        ),
+        description: String(
+          localized: "notification.signInRequiredDesc",
+          defaultValue: "Mentions, follows, likes, and more will appear here once you sign in.",
+        ),
+        onSignIn: onSignIn,
+      )
+    }
+    .contentGrows()
     .topToolbar(
       TopToolbar(String(localized: "notifications.title", defaultValue: "Activity"))
         .presentation(.floating)

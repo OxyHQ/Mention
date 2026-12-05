@@ -52,6 +52,23 @@ Found this round:
 | `AppShell` compact drawer is laid at the foot of the document, not at the top | open it from a long Home at 390: its rows are at y = 2597 | |
 | Kotlin cannot compile BloomUI's `AppShell`: `Space` vs `Dp`, `bloomSticky` and `Tokens` unresolved; glyphs `hashtag`, `listUnordered`, `accountCircle`, `settings3`, `settings3Fill` missing; `View?` slot typed `Any` | `bloom-native emit` of `MentionShell` | Android keeps the native stack |
 
+## Update 2026-12-06 (later): screens in the framed card, Deck
+
+`mscreens.mjs` walks 16 routes at 1280, 1024 and 390 (overflow, content outside the card, content under the toolbar, off centre).
+App-side causes fixed: a screen whose root is a `ZStack` holding a bare `ScrollView` or `VirtualList` is drawn centred at its content's width
+(Explore was 462 in a 608 card): the child now takes `.frame(width: .full)` (Explore, Profile, Connections, Post); session-only screens put their
+prompt in a `ScrollView` + `.contentGrows()` so Bloom clears the floating toolbar (Activity, Saved, Lists, Channels, Live rooms, Compose pass).
+Bloom-side, still open (repros):
+
+| Gap | Repro | Seen as |
+| --- | --- | --- |
+| `Tabs` does not scroll when its tabs are wider than the strip | `Tabs(sel) { 5 TabItems }` in a 386 wide card | Explore's and Search's strips overflow at 1024 and 390; the profile's strip is 789 in a 608 card |
+| A view whose props all have defaults, called as `X()`, throws `Cannot read properties of undefined` at run time | `ExploreRoute()` / `TrendItemRowSkeleton()` | worked around in the app with an explicit argument (twice) |
+| A `ScrollView` inside a `ZStack` that carries `.topToolbar` gets no toolbar room | `ZStack { ScrollView { Tabs… } }.topToolbar(...)` | Explore's tabs start under the toolbar (23 < 68) |
+| No horizontal `ScrollView` | | Deck's columns cannot scroll across (they shrink instead) |
+| `AppShell(style: .docked, scroll: .bounded)` shrinks the sidebar to ~80 px when `main` holds columns with a width of their own | `/deck` at 1280 | |
+| `.bl-avatar` of a post overflows its row by 1 to 3 px | Home at 1280 | `mscreens` flags it |
+
 More found porting the rail, the shell and the post screen:
 
 | Gap | Repro body | Why Mention needs it |

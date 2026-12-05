@@ -310,7 +310,10 @@ public struct ProfileScreen: View {
         ProfileRow(
           id: "\u{0}empty",
           empty: ProfileEmpty(
-            title: String(localized: "profile.private.message", defaultValue: "This profile is private"),
+            title: String(
+              localized: "profile.private.message",
+              defaultValue: "This profile is private",
+            ),
             subtitle: String(
               localized: "profile.private.subtext",
               defaultValue: "Follow this account to see their posts",
@@ -432,6 +435,7 @@ public struct ProfileScreen: View {
         .footerContent(VStack(spacing: .none) {}.frame(height: PROFILE_LIST_END))
         .stickyIndices([0])
         .onEndReached({ Task { await readPosts() } }, 2)
+        .frame(width: .full)
         // A tab opens at the top with the summary showing, as a tab's own route does on the web
         // (`app/(app)/[username]/<tab>`): the list is the tab's.
         .id("list:\(active())")
@@ -458,9 +462,9 @@ public struct ProfileScreen: View {
       // header passes no `isFederated`, so a federated account's name has no fediverse mark there.
       TopToolbar(
         Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
-        .font(.md)
-        .weight(.bold)
-        .lineLimit(1),
+          .font(.md)
+          .weight(.bold)
+          .lineLimit(1),
       )
         .titleReveal(.onDock)
         .onBack { onBack() }

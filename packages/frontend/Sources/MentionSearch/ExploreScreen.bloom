@@ -62,6 +62,7 @@ public struct ExploreScreen: View {
       // A list tab scrolls itself, the tab bar at its head (React's screen scroll moves both).
       if active == "people" {
         ExploreWhoToFollow(header: tabBar(active), onOpen: onOpen, onInvite: onInvite)
+        .frame(width: .full)
       } else {
         ScrollView {
           VStack {
@@ -70,7 +71,9 @@ public struct ExploreScreen: View {
             if active == "trending" { ExploreTrending(onOpen: onOpen) }
             if active == "starter-packs" { ExploreStarterPacks() }
           }
+          .frame(width: .full)
         }
+        .frame(width: .full)
       }
     }
     .topToolbar(

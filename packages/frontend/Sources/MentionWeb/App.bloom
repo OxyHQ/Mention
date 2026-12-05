@@ -3,6 +3,7 @@
 // draws it). Its own module so Android, which builds `MentionApp` alone, never compiles the shell.
 
 import MentionApp
+import MentionCore
 import MentionProfile
 import MentionSearch
 import MentionSession
@@ -15,6 +16,28 @@ struct AppStack: View {
 
   var body: some View {
     NavigationStack(root: Route.home) { route in RouteScreen(route: route, clips: clips) }
+  }
+}
+
+/// Deck's columns (`DeckColumn`): one screen per `ShellState` panel, side by side, scrolling across when they do not fit.
+struct DeckColumns: View {
+  private let shell = ShellState.shared
+
+  // The code's `panelLayout` scrolls across when the columns do not fit; the language has no horizontal scroller yet, so
+  // the columns give way (`grow`, up to their width) until they do not.
+  var body: some View {
+    HStack(alignment: .top, spacing: .sm) {
+      for panel in shell.panels {
+        DeckScreen(kind: panel.kind)
+        .frame(maxWidth: panel.width)
+        .grow()
+        .shrink(.normal)
+        .id(panel.id)
+      }
+    }
+    .frame(height: .full)
+    .grow()
+    .shrink(.normal)
   }
 }
 
@@ -70,6 +93,7 @@ public struct MentionWebApp: View {
   var body: some View {
     MentionShell(
       main: AppStack(clips: clips),
+      deckColumns: DeckColumns(),
       onGo: { id in go(id) },
       onCompose: { push(Route.compose) },
       onSignIn: { push(Route.signIn) },

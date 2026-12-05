@@ -170,6 +170,84 @@ struct SidebarRow: View {
   }
 }
 
+/// One of the two modes' buttons (`modesPresentation: 'toggle'`): the one in force in the accent's fill.
+struct ModeButton: View {
+  let label: String
+  let on: Bool
+  let onPress: () -> Unit
+
+  var body: some View {
+    Text(label)
+    .font(.sm)
+    .weight(on ? .bold : .regular)
+    .frame(width: .full)
+    .padding(.vertical, .xs)
+    .background(on ? "primary/10" : "transparent")
+    .corner(.full)
+    .role(.button)
+    .label(label)
+    .onPress { onPress() }
+  }
+}
+
+/// The sidebar's `Standard | Deck` switch and, in Deck, the sources a new column can hold (`addPanel(source)`).
+struct SidebarModes: View {
+  let shell: ShellState
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .xs) {
+      HStack(spacing: .xs) {
+        ModeButton(
+          label: String(localized: "deck.mode.standard", defaultValue: "Standard"),
+          on: !shell.deck,
+          onPress: { shell.setDeck(false) },
+        )
+        ModeButton(label: "Deck", on: shell.deck, onPress: { shell.setDeck(true) })
+      }
+      .padding(.horizontal, .md)
+      .hidden()
+      .when(.lg) { v in v.hidden(false) }
+      if shell.deck {
+        Text(String(localized: "deck.addPanel", defaultValue: "Add panel"))
+        .font(.xs)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, .md)
+        HStack(spacing: .xs) {
+          for kind in ["home", "explore", "trending", "following", "saved"] {
+            Text(deckKindLabel(kind))
+            .font(.xs)
+            .padding(.horizontal, .sm)
+            .padding(.vertical, .xxs)
+            .background("mutedFill")
+            .corner(.full)
+            .role(.button)
+            .label(deckKindLabel(kind))
+            .onPress { shell.addPanel(kind) }
+            .id(kind)
+          }
+        }
+        .wrap()
+        .padding(.horizontal, .md)
+        .padding(.bottom, .sm)
+      }
+    }
+  }
+}
+
+/// A column kind's name (`deck.sources.*`).
+func deckKindLabel(_ kind: String) -> String {
+  if kind == "home" { return String(localized: "sidebar.home", defaultValue: "Home") }
+  if kind == "explore" { return String(localized: "deck.sources.explore", defaultValue: "Explore") }
+  if kind == "trending" {
+    return String(localized: "deck.sources.trending", defaultValue: "Trending")
+  }
+  if kind == "following" {
+    return String(localized: "deck.sources.following", defaultValue: "Following")
+  }
+  if kind == "saved" { return String(localized: "deck.sources.saved", defaultValue: "Saved") }
+  return kind
+}
+
 /// The sidebar (`useMentionSidebar`): the mark, the rows, the compose action and the account block at the foot.
 /// A screen of its own, so it scrolls alone.
 public struct MentionSidebar: View {
@@ -178,6 +256,7 @@ public struct MentionSidebar: View {
   var onSignIn: () -> Unit = {}
   @Environment(\.pathname) private var pathname
   private let session = MentionSession.shared
+  private let shell = ShellState.shared
 
   var body: some View {
     let current = destinationOf(pathname)
@@ -248,6 +327,8 @@ public struct MentionTabBar: View {
 /// The shell: the routed screens in `main`, the sidebar, the context panel (`RightBar`) and the compact bar around it.
 public struct MentionShell: View {
   let main: View
+  /// Deck mode's columns (the screens of `ShellState.panels`), drawn in place of `main` from `lg` while Deck is on.
+  let deckColumns: View
   let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
   var onSignIn: () -> Unit = {}
@@ -263,6 +344,11 @@ public struct MentionShell: View {
   var body: some View {
     // Read in the body, so the shell is drawn again when the Home toolbar's menu button toggles it.
     let open = shell.drawerOpen
+    if shell.deck { deckShell(open) } else { standardShell(open) }
+  }
+
+  /// Standard mode: the group of sidebar, main (620) and context (350), the document scrolling.
+  func standardShell(_ open: Bool) -> View {
     AppShell(
       style: .centered,
       // `presentation: framed` (`app/(app)/_layout.tsx`): main and context are cards, the sidebar stays outside them.
@@ -277,6 +363,30 @@ public struct MentionShell: View {
       ),
       main: main,
       context: RightBar(onOpen: onOpen, onSearch: onSearch),
+      bar: session.signedIn ? MentionTabBar(onGo: onGo) : signedOutBar,
+      drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
+    )
+  }
+
+  /// Deck mode (`layout: 'deck'`): the sidebar docked and the columns across the rest, each a bounded screen with its own
+  /// scroll; no context panel. A window below `lg` has no Deck (`useDeckAvailable`): the routed screen stays.
+  func deckShell(_ open: Bool) -> View {
+    AppShell(
+      style: .docked,
+      presentation: .framed,
+      scroll: .bounded,
+      sidebar: MentionSidebar(
+        onGo: { id in
+          shell.closeDrawer()
+          onGo(id)
+        },
+        onCompose: onCompose,
+        onSignIn: onSignIn,
+      ),
+      main: ZStack {
+        deckColumns.hidden().when(.lg) { v in v.hidden(false) }
+        main.when(.lg) { v in v.hidden() }
+      },
       bar: session.signedIn ? MentionTabBar(onGo: onGo) : signedOutBar,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )

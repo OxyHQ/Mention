@@ -1,3 +1,4 @@
+import MentionCore
 import MentionHome
 import MentionPost
 import MentionProfile
@@ -440,5 +441,53 @@ public struct SignedOutFooter: View {
 
   var body: some View {
     if !session.signedIn { SignInBanner() }
+  }
+}
+
+/// `/deck`: opens Deck mode (`DeckHomeEntry`), the screen under it Home for a window too narrow for columns.
+struct DeckEntry: View {
+  var body: some View {
+    HomeRoute().task { ShellState.shared.setDeck(true) }
+  }
+}
+
+/// A Deck column's screen, by its kind (`DeckColumn`): the same screens the routes draw, each with its own toolbar.
+public struct DeckScreen: View {
+  let kind: String
+
+  var body: some View {
+    if kind == "home" {
+      HomeRoute()
+    } else if kind == "explore" {
+      ExploreRoute(tab: none)
+    } else if kind == "trending" {
+      ExploreRoute(tab: "trending")
+    } else if kind == "following" {
+      SignedOutPage(
+        title: String(localized: "deck.sources.following", defaultValue: "Following"),
+        label: String(
+          localized: "feeds.view.signInRequired.title",
+          defaultValue: "Sign in to view this feed",
+        ),
+        description: String(
+          localized: "feeds.view.signInRequired.subtitle",
+          defaultValue: "This feed is personalized to your account.",
+        ),
+        onSignIn: { push(Route.signIn) },
+      )
+    } else if kind == "saved" {
+      SignedOutPage(
+        title: String(localized: "screens.saved.title", defaultValue: "Saved Posts"),
+        label: String(
+          localized: "postActions.signInRequired",
+          defaultValue: "Sign in to interact with posts.",
+        ),
+        onSignIn: { push(Route.signIn) },
+      )
+    } else if kind.hasPrefix("profile:") {
+      ProfileRoute(username: String(kind.dropFirst(8)))
+    } else {
+      HomeRoute()
+    }
   }
 }

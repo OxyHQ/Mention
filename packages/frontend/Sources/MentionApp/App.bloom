@@ -41,6 +41,8 @@ public enum Route: Routable {
   case connections(username: String, list: String)
   // The signed-out footer's account entry.
   case signIn
+  // Deck mode (`/deck`): the columns workspace, a desktop web screen.
+  case deck
 }
 
 /// One route's screen: what the stack draws for it, in the web's (shell) host and in Android's (tabs). `clips` is the host's
@@ -139,6 +141,8 @@ public struct RouteScreen: View {
       ConnectionsRoute(username: username, list: list)
     case .signIn:
       SignInScreen()
+    case .deck:
+      DeckEntry()
     }
   }
 }

@@ -58,6 +58,15 @@ Android keeps its native stack with tabs (`NativeApp` in `MentionNative`, the sa
 
 Update: `presentation: .framed` (claude/dom-gaps-mention 63aad30bd) is adopted: main and context are cards on the page, the sidebar outside them, as `layout: feed`, `presentation: framed` in the code. Checked at 1280, 1024 and 390 (15/15 shell checks). Not done on Bloom's side: the card veil is a strip, and Android drops `pinned`.
 
+## 2a-bis. Deck (demo)
+
+Read from `components/deck/*`: `useDeckSettings` holds panels by id (source, width 390, resizable), their order, `deckEnabled` (device-local),
+at most 24; the sidebar's `Standard | Deck` modes switch it; each column has its own navigation and a source menu. Ported: `ShellState`
+(MentionCore) holds `deck` and the `DeckPanelState` list (Home, Explore, profile `nate` to start; `addPanel`, `removePanel`, 24 max);
+the sidebar has the mode switch and, in Deck, the sources to add; `/deck` opens it; `MentionWeb.DeckColumns` draws one screen per panel
+(`DeckScreen`) in `AppShell(style: .docked, scroll: .bounded)`. Not ported: persistence and sync (`deckPersistence`, `deckSync`), per-column
+navigation, the column header menu, drag-reorder and resize.
+
 ## 2b. The shell, first declaration (`packages/frontend/Sources/MentionShell`, superseded by 2a)
 
 `MentionShell.bloom` (`Shell.bloom`) declares the shell in the API's shape: `AppLayout(navigator)` with `.shellLayout(.feed)`,

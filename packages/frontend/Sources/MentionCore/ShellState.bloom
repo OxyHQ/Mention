@@ -1,14 +1,60 @@
-// The app shell's compact drawer (the sidebar over the screen below `lg`): whether it is open. The shell draws
-// it; a screen's toolbar reads and writes it (Home's menu button), as React Native's `useAppShell()` is read
-// by `MentionHomeHeader`. One store, so the button and the shell never disagree.
+// The app shell's state: the compact drawer (the sidebar over the screen below `lg`) and Deck mode.
+// One store, so a screen's toolbar button and the shell never disagree (`useAppShell()` and `useDeckSettings` of the React app).
+//
+// Deck (`components/deck/*`): a desktop web workspace of several columns, each a screen of its own. The code's
+// `useDeckSettings` holds `panels` by id (`source`, `width` 390 by default, `resizable`, `appearance`), their `order`, the
+// reader's `deckEnabled` (device-local) and `activePanel`; at most 24 panels (`DECK_LIMITS`); `addPanel(source)` and
+// `removePanel(id)` edit it, and the sidebar's `Standard | Deck` modes switch it. The sources of the code are `explore`,
+// `trending`, `following` and `saved`; here a panel's `kind` is the screen it holds.
+
+/// A Deck column: its id, the screen it holds (`home`, `explore`, `trending`, `following`, `saved`, `profile:<handle>`) and its width.
+public struct DeckPanelState: Equatable, Identifiable {
+  public let id: String
+  public var kind: String
+  /// The column's width in points (`DEFAULT_DECK_SETTINGS`: 390).
+  public var width: Double = 390.0
+
+  public init(id: String, kind: String) {
+    self.id = id
+    self.kind = kind
+  }
+}
+
+/// The most columns a Deck holds (`DECK_LIMITS.panels`).
+public let DECK_MAX_PANELS = 24
 
 @Observable
 public final class ShellState {
   public static let shared = ShellState()
 
   public var drawerOpen: Bool = false
+  /// Deck mode is on (`deckEnabled`): the main slot is the columns.
+  public var deck: Bool = false
+  /// The columns, in order. Three real screens to start: Home, Explore and a profile.
+  public var panels: [DeckPanelState] = [
+    DeckPanelState(id: "deck-0", kind: "home"),
+    DeckPanelState(id: "deck-1", kind: "explore"),
+    DeckPanelState(id: "deck-2", kind: "profile:nate"),
+  ]
+  private var counter: Int = 3
 
   public func toggleDrawer() { drawerOpen = !drawerOpen }
 
   public func closeDrawer() { drawerOpen = false }
+
+  public func setDeck(_ on: Bool) { deck = on }
+
+  /// `addPanel(source)`: a new column at the end.
+  public func addPanel(_ kind: String) {
+    if panels.count >= DECK_MAX_PANELS { return }
+    let id = "deck-\(counter)"
+    counter = counter + 1
+    panels = panels + [DeckPanelState(id: id, kind: kind)]
+  }
+
+  /// `removePanel(id)`: the last one stays (`canRemove`).
+  public func removePanel(_ id: String) {
+    if panels.count <= 1 { return }
+    panels = panels.filter { $0.id != id }
+  }
 }

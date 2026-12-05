@@ -50,6 +50,7 @@ public struct PostScreen: View {
             onLink: onLink,
           ),
         )
+        .frame(width: .full)
       } else if missing {
         Text(String(localized: "post.notFound", defaultValue: "Post not found"))
         .foregroundStyle(.muted)
