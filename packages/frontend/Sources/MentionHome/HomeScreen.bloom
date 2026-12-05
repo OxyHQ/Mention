@@ -38,6 +38,8 @@ public struct HomeScreen: View {
   @State private var ended: Bool = false
   @State private var reading: Bool = false
   @State private var failed: Bool = false
+  /// The feed in front (the strip's selection): the only one signed out.
+  @State private var feed: String = "for_you"
 
   func read(fresh: Bool) async {
     if reading { return }
@@ -72,7 +74,7 @@ public struct HomeScreen: View {
     )
     // The strip is the list's header, so the list clears the floating toolbar for it as for the rows.
     .headerContent(
-      Tabs(Binding(get: { "for_you" }, set: { _ in })) {
+      Tabs($feed) {
         TabItem(
           "for_you",
           String(localized: "feeds.presets.for_you.label", defaultValue: "For You"),

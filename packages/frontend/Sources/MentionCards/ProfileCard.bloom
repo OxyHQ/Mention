@@ -9,6 +9,8 @@
 // which is all `.bloom` has yet), the trust badge (Bloom #1230's `TrustBadge`), and identity edits
 // made this session (`stores/identityUpdates`).
 
+import MentionCore
+
 /// The row's avatar diameters (36 small, 44 regular), the identity marker and the skeleton's lines.
 private let profileCardSizes = defineTokens({ avatarSize: { row: 44 }, space: { handleLine: 100 } })
 
@@ -126,7 +128,7 @@ public struct ProfileCard: View {
     if let leading {
       leading
     } else {
-      Avatar(profile.avatar, { name: name ?? handle ?? "" })
+      Avatar(oxyImageURL(profile.avatar, variant: "thumb") ?? "", { name: name ?? handle ?? "" })
       .size(size == "sm" ? .lg : profileCardSizes.avatarSize.row)
     }
   }

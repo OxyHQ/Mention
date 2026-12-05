@@ -159,10 +159,11 @@ struct SidebarRow: View {
       DestinationIcon(id: row.id, active: active)
       Text(row.label).font(.lg).weight(active ? .bold : .regular)
     }
+    .foregroundStyle(active ? .onPrimary : .foreground)
     .frame(width: .full)
-    .padding(.horizontal, .md)
-    .padding(.vertical, .sm)
-    .background(active ? "primary/10" : "transparent")
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .background(active ? .primary : .transparent)
     .corner(.full)
     .role(.button)
     .label(row.label)
@@ -170,41 +171,22 @@ struct SidebarRow: View {
   }
 }
 
-/// One of the two modes' buttons (`modesPresentation: 'toggle'`): the one in force in the accent's fill.
-struct ModeButton: View {
-  let label: String
-  let on: Bool
-  let onPress: () -> Unit
-
-  var body: some View {
-    Text(label)
-    .font(.sm)
-    .weight(on ? .bold : .regular)
-    .frame(width: .full)
-    .padding(.vertical, .xs)
-    .background(on ? "primary/10" : "transparent")
-    .corner(.full)
-    .role(.button)
-    .label(label)
-    .onPress { onPress() }
-  }
-}
-
-/// The sidebar's `Standard | Deck` switch and, in Deck, the sources a new column can hold (`addPanel(source)`).
+/// The sidebar's top row (`modes: standard | deck`, `modesPresentation: 'toggle'`): the Deck switch as an icon button at the
+/// sidebar's end, and in Deck the sources a new column can hold (`addPanel(source)`). Only where Deck is available: from `lg`.
 struct SidebarModes: View {
   let shell: ShellState
 
   var body: some View {
     VStack(alignment: .leading, spacing: .xs) {
       HStack(spacing: .xs) {
-        ModeButton(
-          label: String(localized: "deck.mode.standard", defaultValue: "Standard"),
-          on: !shell.deck,
-          onPress: { shell.setDeck(false) },
-        )
-        ModeButton(label: "Deck", on: shell.deck, onPress: { shell.setDeck(true) })
+        Spacer()
+        Button(Icon(.dashboard))
+        .shape(.circle)
+        .style(shell.deck ? .solid : .subtle)
+        .tint(.neutral)
+        .label(String(localized: "deck.mode.label", defaultValue: "Deck mode"))
+        .onPress { shell.setDeck(!shell.deck) }
       }
-      .padding(.horizontal, .md)
       .hidden()
       .when(.lg) { v in v.hidden(false) }
       if shell.deck {
@@ -214,14 +196,10 @@ struct SidebarModes: View {
         .padding(.horizontal, .md)
         HStack(spacing: .xs) {
           for kind in ["home", "explore", "trending", "following", "saved"] {
-            Text(deckKindLabel(kind))
-            .font(.xs)
-            .padding(.horizontal, .sm)
-            .padding(.vertical, .xxs)
-            .background("mutedFill")
-            .corner(.full)
-            .role(.button)
-            .label(deckKindLabel(kind))
+            Button(Text(deckKindLabel(kind)))
+            .size(.sm)
+            .style(.subtle)
+            .tint(.neutral)
             .onPress { shell.addPanel(kind) }
             .id(kind)
           }

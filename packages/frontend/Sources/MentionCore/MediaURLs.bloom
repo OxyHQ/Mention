@@ -50,3 +50,15 @@ public func mediaProxyURL(_ address: String, apiBase: String, ownOrigins: [Strin
 public func proxyExternalURL(_ address: String) -> String {
   mediaProxyURL(address, apiBase: mentionAPIBase, ownOrigins: mentionOwnMediaOrigins)
 }
+
+/// Oxy's CDN (`OXY_CLOUD_URL`).
+let oxyCloud = "https://cloud.oxy.so"
+
+/// A picture of an Oxy asset at a rendition (`assets.renderUrl`): an absolute URL as it is, else Oxy's CDN at `variant`
+/// (`thumb` for an avatar, `w1280` for a banner). None for no reference.
+public func oxyImageURL(_ ref: String?, variant: String) -> String? {
+  guard let r = ref else { return none }
+  if r.isEmpty { return none }
+  if r.hasPrefix("http://") || r.hasPrefix("https://") { return r }
+  return "\(oxyCloud)/\(r)?variant=\(variant)"
+}

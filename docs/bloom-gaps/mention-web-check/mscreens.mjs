@@ -15,7 +15,10 @@ for (const width of [1280, 1024, 390]) {
   for (const route of routes) {
     const page = await b.newPage({ viewport: { width, height: width < 600 ? 844 : 800 } });
     const errs = []; page.on('pageerror', (e) => errs.push(e.message.slice(0, 80)));
-    await page.goto(base + route); await page.waitForTimeout(3500);
+    await page.goto(base + route);
+    // real data first (a handle, or the screen's own prompt), then a beat for the layout
+    await page.waitForFunction(() => /@\w+|Sign in|Continue with Oxy|Trending/.test(document.body.innerText) && document.querySelector('.bl-card-pinned'), null, { timeout: 30000 }).catch(() => {});
+    await page.waitForTimeout(1200);
     const m = await page.evaluate(() => {
       const card = [...document.querySelectorAll('.bl-card-pinned')].find((c) => c.getBoundingClientRect().width > 0);
       if (!card) return { error: 'no card' };

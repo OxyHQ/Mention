@@ -121,3 +121,22 @@ as a view except `LiveRoomsWidget`. Not counted: the signed-in states (feed tabs
 
 `python3 prepare.py` prints what it neutralises. Now: 33 pieces (the first web build, with Explore/Search/Profile only, needed 21; Home, `PostItem` and the right rail added 12).
 It is the number the Bloom DOM work should drive to 0; each entry is a gap in `g15-dom-web.md`.
+
+## 6. The visual oracle and parity (2026-12-06)
+
+The original web of Mention is built locally from the repo (no install): `expo export --platform web` in `bloom-migration-next/packages/frontend` with
+`EXPO_PUBLIC_API_URL=http://localhost:4322` (the CORS front `cors-proxy-mention.mjs`), served with SPA fallback on :4325 (`.android-build/mention-original-web`).
+mention.org itself answers headless Chrome with a Cloudflare challenge. `mside.mjs` writes original | new side by side (`.android-build/mention-side/`),
+`mparity.mjs` measures key elements by text in both pages and fails over `TOL` px (16), `mscreens.mjs` walks 16 routes at 3 widths.
+
+Measured at 1280 (home, signed out), new minus original: sidebar x within 1 px; sidebar rows start 52 to 56 px higher (the original has the Deck/collapse
+icon row and the vector mark above them); "New Post" 20 px left and 18 up (the original's is dark with the quill, ours is the accent); "Search Mention" dy 0;
+tabs "For You" dx 4 dy 5; trending dy 4. 13 of 18 anchors are beyond 16 px; mean deviation 20.5 px. `mscreens`: 22 of 48 screen/width pairs pass.
+
+What differs and is not yet rebuilt (original | new):
+- Toolbar: search button at the start, the vector mark centred, "Ask Alia" pill and the bell at the end | the title text, search and bell.
+- Sidebar: the vector mark; two icons above the rows (Deck, collapse); the legal notice under "Sign in"; "New Post" dark with the quill; row height 48 | text mark, Deck icon only, no notice, accent button, 44.
+- The sign-in invitation is a card at the main panel's foot at every width | only below `lg`, in the bar.
+- Tabs: the open tab bold in the accent colour | muted.
+- Right rail: a rule between the trends and who-to-follow widgets; no card | card; no rule.
+- Post action row: outline glyphs | filled, from the stand-in ActionBar the DOM drew.
