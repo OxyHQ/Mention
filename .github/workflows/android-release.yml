@@ -1,9 +1,9 @@
 name: Android release
 
-# Builds and releases the signed Android app on Oxy's build machine whenever
-# packages/frontend's `version` has no GitHub release yet (`android-v<version>`);
-# any other push ends after reading the version, because a JS-only change ships
-# as an OTA update (publish-update.yml). The build environment is the eas.json
+# Builds and releases the signed React Native Android app on Oxy's build machine
+# whenever packages/frontend's `version` has no GitHub release yet
+# (`android-v<version>`); any other push ends after reading the version, because a
+# JS-only change ships as an OTA update (publish-update.yml). The build environment is the eas.json
 # `production` profile's `env`. oxy docs/engineering/build-and-deploy.md#native-android-releases.
 #
 # Two apps release from here, one job each:
@@ -13,7 +13,10 @@ name: Android release
 #   `bloomc build android --target native --store`), as `org.mention.app`, on Play's open
 #   testing track `beta` (anyone joins from the store listing or the opt-in link; Play reviews
 #   each release), with no APK on the GitHub release: testers get every update from Play. Its
-#   version is Package.bloom's `app: App(version:, build:)`.
+#   version is Package.bloom's `app: App(version:, build:)`, its tags `android-native-v<version>`.
+#   It runs ONLY when someone dispatches this workflow with `app: native`: a push to main,
+#   even one that bumps Package.bloom's version, never uploads to Play
+#   (.github/scripts/test-android-release-triggers.mjs checks this).
 #
 # Version policy: versionCode = major * 1,000,000 + minor * 1,000 + patch for both apps. The
 # native app starts at 3.0.0 (3000000), above everything Play holds for org.mention.app (the
@@ -51,13 +54,14 @@ jobs:
       app-dir: packages/frontend
 
   release-native:
-    if: github.event_name == 'push' || inputs.app == 'native'
+    if: github.event_name == 'workflow_dispatch' && inputs.app == 'native'
     permissions:
       contents: write
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
     with:
       app-dir: packages/frontend
       builder: bloom-native
+      tag-prefix: android-native
       play-track: ${{ inputs.native-track || 'beta' }}
       public-apks: false
       expect-package: org.mention.app
