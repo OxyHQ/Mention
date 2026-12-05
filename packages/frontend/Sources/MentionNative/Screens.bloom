@@ -2,6 +2,7 @@ import FeedIsland
 import MentionPost
 import MentionProfile
 import MentionSearch
+import MentionSession
 import MentionTypes
 import PostDetailIsland
 import VideosIsland
@@ -389,5 +390,67 @@ struct SearchRoute: View {
       onOpen: { link in openMentionLink(link, onWeb: { path in openWeb(path) }) },
       onBack: { dismiss() },
     )
+  }
+}
+
+/// The signed-out banner, and nothing once the reader is signed in.
+struct SignedOutFooter: View {
+  var body: some View {
+    if !MentionSession.shared.signedIn { SignInBanner() }
+  }
+}
+
+/// The reader's own profile when signed in, else the signed-out screen with its banner.
+struct YouScreen: View {
+  var body: some View {
+    let session = MentionSession.shared
+    if let username = session.profile?.username {
+      ProfileRoute(username: username)
+    } else if session.resolving {
+      ProgressView()
+    } else {
+      SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
+        .bottomToolbar { SignedOutFooter() }
+        .replacesBottomBar()
+    }
+  }
+}
+
+/// "Sign in with Oxy": Commons proves the device's identity (no screen of Commons opens). With no Commons on the
+/// device, or none that accepts this app, the reader is told so; the screen closes once someone is signed in.
+struct SignInScreen: View {
+  var body: some View {
+    let session = MentionSession.shared
+    ScrollView {
+      VStack(alignment: .leading, spacing: .md) {
+        Text(String(localized: "auth.banner.title", defaultValue: "Don’t miss what’s happening"))
+          .font(.title2)
+          .weight(.bold)
+        Text(String(localized: "auth.signIn.subtitle", defaultValue: "Sign in to see what's happening."))
+          .foregroundStyle(.muted)
+        Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
+          .onPress {
+            Task {
+              await session.signIn()
+              if session.signedIn { dismiss() }
+            }
+          }
+          .tint(.neutral)
+          .inverted()
+          .size(.lg)
+          .disabled(session.pending)
+        if session.commonsMissing {
+          Text(String(localized: "auth.signIn.commonsMissing", defaultValue: "Don't have Commons? Get the app to sign in with your Oxy ID."))
+            .foregroundStyle(.muted)
+        }
+        if session.error != none {
+          Text(String(localized: "auth.signIn.failed", defaultValue: "We couldn't sign you in. Try again."))
+            .foregroundStyle(.destructive)
+        }
+      }
+      .padding(.md)
+    }
+    .title(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
+    .onBack { dismiss() }
   }
 }

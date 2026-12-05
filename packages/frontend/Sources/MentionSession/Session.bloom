@@ -1,0 +1,129 @@
+// Whether the reader is signed in, and who: Mention's one session on Android without React Native.
+// One observable store, as Gemies' `Session`: the screens read it and call its three verbs; what answers them
+// is `SessionBackend`, the Oxy session on Android (`SessionBackend.native.bloom`, over `OxyNativeHost` of
+// oxy's `OxyHost` package, which reads Commons' identity and the device session of the other Oxy apps) and
+// nobody anywhere else (`SessionBackend.bloom`: the web page and the tests have no device session).
+//
+// The names are those of `AccountFlow` (OxyAccountUI: `phase`, `profile`, `pending`, `commonsMissing`,
+// `error`, `start()`, `signInWithOxy()`, `signOut()`), so the day OxyAccountUI can be imported beside
+// OxyCore this store hands its work to it.
+//
+// The calls to Mention's API as the reader are `client()`: an `HTTPClient` that asks the session for its bearer on every request and,
+// on a 401, for a new one once (`HTTPClient.authorizing` and `.whenUnauthorized`). It is what the pure screens read
+// as `\.profileClient`, so a bearer that expires and is refreshed never leaves them holding a stale one.
+
+import MentionCore
+
+/// Where the session is. `resolving` is the cold boot, before anything is known: screens draw their
+/// skeleton, never a spinner.
+public enum SessionPhase: Equatable {
+  case resolving
+  case signedOut
+  case signedIn(String)
+}
+
+/// Who the signed-in account is, as `GET /users/me` says it.
+public struct SessionProfile: Equatable {
+  public let id: String
+  public let username: String?
+  /// The account's name when it has one; the screen falls back to the handle.
+  public let displayName: String?
+
+  public init(id: String, username: String?, displayName: String?) {
+    self.id = id
+    self.username = username
+    self.displayName = displayName
+  }
+}
+
+/// How "Sign in with Oxy" ended.
+public enum SignInOutcome: Equatable {
+  case done
+  /// Commons is not installed, holds no identity or refuses this app: not a failure, the reader is told.
+  case commonsMissing
+  case failed
+}
+
+@Observable
+public final class MentionSession {
+  /// The app's one session.
+  public static let shared = MentionSession()
+
+  public private(set) var phase: SessionPhase = .resolving
+  public private(set) var profile: SessionProfile? = none
+  /// A call is running: nothing else may be sent.
+  public private(set) var pending: Bool = false
+  /// The device has no way into "Sign in with Oxy".
+  public private(set) var commonsMissing: Bool = false
+  /// What went wrong, as a catalog key of the screen's one error line.
+  public private(set) var error: String? = none
+
+  let backend = SessionBackend()
+
+  /// Someone is signed in.
+  public var signedIn: Bool {
+    if case .signedIn(_) = phase { return true }
+    return false
+  }
+
+  /// The signed-in account's id, or none.
+  public var accountId: String? {
+    if case let .signedIn(id) = phase { return id }
+    return none
+  }
+
+  public var resolving: Bool {
+    phase == .resolving
+  }
+
+  /// The cold boot: the account the device session names, or nobody. It never signs in by itself.
+  public func start() async {
+    if phase != .resolving { return }
+    await settle(await backend.boot())
+  }
+
+  /// "Sign in with Oxy".
+  public func signIn() async {
+    if pending { return }
+    pending = true
+    error = none
+    commonsMissing = false
+    let outcome = await backend.signInWithOxy()
+    pending = false
+    switch outcome {
+    case .done:
+      await settle(await backend.boot())
+    case .commonsMissing:
+      commonsMissing = true
+    case .failed:
+      error = "account.signInFailed"
+    }
+  }
+
+  /// Signs the account out of the device. The screen changes once it has ended.
+  public func signOut() async {
+    if pending { return }
+    pending = true
+    error = none
+    let ended = await backend.signOut()
+    pending = false
+    if ended { await settle(await backend.boot()) } else { error = "account.signOutFailed" }
+  }
+
+  /// Mention's API as the reader: every request carries the session's bearer (read anew each time, the session
+  /// refreshes it when it is due), and a 401 asks the session for a new one once. With nobody signed in the
+  /// requests carry none, which is what the signed-out screens send.
+  public func client(language: String) -> HTTPClient {
+    backend.client(mentionPublicClient(language: language))
+  }
+
+  func settle(_ user: String?) async {
+    if let id = user {
+      phase = .signedIn(id)
+      profile = await backend.profile()
+    } else {
+      phase = .signedOut
+      profile = none
+    }
+  }
+}

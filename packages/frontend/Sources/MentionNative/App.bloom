@@ -4,6 +4,8 @@
 // screens' own data instead of React Native's props.
 
 import FeedIsland
+import MentionProfile
+import MentionSession
 import PostDetailIsland
 import VideosIsland
 
@@ -44,7 +46,10 @@ public enum Route: Routable {
 /// them come with NavigationStack's push on Kotlin (Bloom #1287); Mention's places as one list (the
 /// drawer's rows, the compose action) with AppLayout on Kotlin (Bloom #1377).
 public struct MentionApp: View {
+  @Environment(\.locale) private var locale
+
   var body: some View {
+    let session = MentionSession.shared
     NavigationStack(
       root: Route.home,
       tabs: [
@@ -55,18 +60,15 @@ public struct MentionApp: View {
       ],
     ) { route in
       switch route {
-      case .home: HomeScreen().bottomToolbar { SignInBanner() }.replacesBottomBar()
+      case .home: HomeScreen().bottomToolbar { SignedOutFooter() }.replacesBottomBar()
       case .videos: VideosScreen()
       case .notifications:
         SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
-          .bottomToolbar { SignInBanner() }
+          .bottomToolbar { SignedOutFooter() }
           .replacesBottomBar()
-      case .you:
-        SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
-          .bottomToolbar { SignInBanner() }
-          .replacesBottomBar()
+      case .you: YouScreen()
       case .compose: SignedOutScreen(title: "New Post", message: "Sign in to post.")
-      case .p(let id): PostScreen(id: id).bottomToolbar { SignInBanner() }.replacesBottomBar()
+      case .p(let id): PostScreen(id: id).bottomToolbar { SignedOutFooter() }.replacesBottomBar()
       case .explore(let tab): ExploreRoute(tab: tab)
       case .watch: ComingScreen(title: "Watch", path: "/watch")
       case .liveRooms: ComingScreen(title: "Live Rooms", path: "/live-rooms")
@@ -81,8 +83,11 @@ public struct MentionApp: View {
       case .trendGraph: ComingScreen(title: "Trends", path: "/trend-graph")
       case .profile(let username, let tab): ProfileRoute(username: username, tab: tab)
       case .connections(let username, let list): ConnectionsRoute(username: username, list: list)
-      case .signIn: SignedOutScreen(title: "Sign in", message: "Signing in comes to this app soon.")
+      case .signIn: SignInScreen()
       }
     }
+    // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
+    .environment(profileClient, session.client(language: locale.identifier))
+    .task { await session.start() }
   }
 }
