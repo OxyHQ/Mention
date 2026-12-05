@@ -1,0 +1,259 @@
+import { default as Page13 } from "./pages/notifications/subscriptions"
+import { default as Page15 } from "./pages/privacy/blocked"
+import { default as MutedAccountsPage } from "./pages/privacy/muted-accounts"
+import { default as Page21 } from "./pages/privacy/restricted"
+import { RiAccessibilityLine } from "@oxy.so/bloom/icons/RiAccessibilityLine"
+import { RiBroadcastLine } from "@oxy.so/bloom/icons/RiBroadcastLine"
+import { RiChat3Line } from "@oxy.so/bloom/icons/RiChat3Line"
+import { RiEarthLine } from "@oxy.so/bloom/icons/RiEarthLine"
+import { RiEditLine } from "@oxy.so/bloom/icons/RiEditLine"
+import { RiEyeOffLine } from "@oxy.so/bloom/icons/RiEyeOffLine"
+import { RiGlobalLine } from "@oxy.so/bloom/icons/RiGlobalLine"
+import { RiHeartLine } from "@oxy.so/bloom/icons/RiHeartLine"
+import { RiInformationLine } from "@oxy.so/bloom/icons/RiInformationLine"
+import { RiListUnordered } from "@oxy.so/bloom/icons/RiListUnordered"
+import { RiNotification3Line } from "@oxy.so/bloom/icons/RiNotification3Line"
+import { RiPaletteLine } from "@oxy.so/bloom/icons/RiPaletteLine"
+import { RiPlayLine } from "@oxy.so/bloom/icons/RiPlayLine"
+import { RiShoppingBag3Line } from "@oxy.so/bloom/icons/RiShoppingBag3Line"
+import { RiSparklingLine } from "@oxy.so/bloom/icons/RiSparklingLine"
+import { RiUserLine } from "@oxy.so/bloom/icons/RiUserLine"
+import { type SettingsModalPage, type SettingsNavGroup } from "@oxy.so/bloom/settings-modal"
+import { useTranslation } from "react-i18next"
+
+/// Every settings page and the navigation that lists them. Only `MentionSettingsModal` imports this, so
+/// the pages share its async chunk (`bundle-budgets.json`'s `deferredSources` holds it out of the page).
+///
+/// A hook (`useTranslation`): the titles follow the language the reader picks on the Language page.
+public struct MentionSettingsPages {
+  public let pages: [String: SettingsModalPage]
+  public let groups: [SettingsNavGroup]
+}
+
+/// One page: its id (the key of `settingsRoutes`), its heading and its content.
+private struct PageEntry {
+  let id: String
+  let title: String
+  let content: View
+}
+
+public func useMentionSettingsPages() -> MentionSettingsPages {
+  let { t } = useTranslation()
+  let entries: [PageEntry] = [
+    PageEntry(
+      id: "commerce",
+      title: t("commerce.shop", { defaultValue: "Shop" }),
+      content: CommerceSettingsPage(),
+    ),
+    PageEntry(id: "deck", title: t("deck.workspace.title", "Deck"), content: DeckSettingsPage()),
+    PageEntry(
+      id: "account",
+      title: t("settings.account.manageAccount", { defaultValue: "Account" }),
+      content: AccountSettingsContent(),
+    ),
+    PageEntry(id: "plus", title: "Plus", content: PlusSettingsPage()),
+    PageEntry(
+      id: "edit-profile",
+      title: t("profile.editProfile"),
+      content: EditProfileSettingsPage(),
+    ),
+    PageEntry(
+      id: "about",
+      title: t("settings.aboutMention.title", { defaultValue: "About" }),
+      content: AboutScreen(),
+    ),
+    PageEntry(
+      id: "accessibility",
+      title: t("settings.accessibility.title", { defaultValue: "Accessibility" }),
+      content: AccessibilitySettingsContent(),
+    ),
+    PageEntry(
+      id: "appearance",
+      title: t("settings.appearance.title", "Appearance"),
+      content: AppearanceSettingsScreen(),
+    ),
+    PageEntry(
+      id: "connected-ai",
+      title: t("mcp.connections.title", { defaultValue: "Connected AI" }),
+      content: ConnectedAiScreen(),
+    ),
+    PageEntry(
+      id: "external-media",
+      title: t("settings.externalMedia.title", { defaultValue: "External media" }),
+      content: ExternalMediaSettingsScreen(),
+    ),
+    PageEntry(
+      id: "fediverse",
+      title: t("fediverse.settings.title"),
+      content: FediverseSettingsScreen(),
+    ),
+    PageEntry(
+      id: "fediverse/transparency",
+      title: t("transparency.title"),
+      content: TransparencySettingsPage(),
+    ),
+    PageEntry(id: "feed", title: t("settings.feed.title"), content: FeedSettingsScreen()),
+    PageEntry(
+      id: "for-you",
+      title: t("feed.tuning.title", { defaultValue: "For You" }),
+      content: ForYouTuningScreen(),
+    ),
+    PageEntry(
+      id: "interests",
+      title: t("settings.interests.title", { defaultValue: "Your interests" }),
+      content: InterestsSettingsScreen(),
+    ),
+    PageEntry(
+      id: "language",
+      title: t("settings.language.title"),
+      content: LanguageSettingsScreen(),
+    ),
+    PageEntry(
+      id: "live-presence",
+      title: t("settings.livePresence.title", { defaultValue: "Live presence" }),
+      content: LivePresenceScreen(),
+    ),
+    PageEntry(
+      id: "notifications/subscriptions",
+      title: t("subscription.list.title", { defaultValue: "Activity notifications" }),
+      content: Page13(),
+    ),
+    PageEntry(
+      id: "notifications",
+      title: t("settings.notifications.title", { defaultValue: "Notifications" }),
+      content: NotificationSettingsScreen(),
+    ),
+    PageEntry(
+      id: "privacy/blocked",
+      title: t("settings.privacy.blockedProfiles"),
+      content: Page15(),
+    ),
+    PageEntry(
+      id: "privacy/hidden-words",
+      title: t("settings.privacy.hiddenWords"),
+      content: HiddenWordsScreen(),
+    ),
+    PageEntry(
+      id: "privacy/hide-counts",
+      title: t("settings.privacy.hideAllCounts"),
+      content: HideCountsScreen(),
+    ),
+    PageEntry(
+      id: "privacy/muted-accounts",
+      title: t("settings.privacy.mutedAccounts.title"),
+      content: MutedAccountsPage(),
+    ),
+    PageEntry(
+      id: "privacy/muted-lanes",
+      title: t("lanes.muted.title", { defaultValue: "Muted lanes" }),
+      content: MutedLanesScreen(),
+    ),
+    PageEntry(
+      id: "privacy/online-status",
+      title: t("settings.privacy.onlineStatus.title"),
+      content: OnlineStatusScreen(),
+    ),
+    PageEntry(
+      id: "privacy/profile-visibility",
+      title: t("settings.privacy.privateProfile"),
+      content: AvailableProfileVisibilityScreen(),
+    ),
+    PageEntry(
+      id: "privacy/restricted",
+      title: t("settings.privacy.restrictedProfiles"),
+      content: Page21(),
+    ),
+    PageEntry(
+      id: "privacy/tags-mentions",
+      title: t("settings.privacy.tagsAndMentions"),
+      content: TagsMentionsScreen(),
+    ),
+    PageEntry(
+      id: "privacy",
+      title: t("settings.privacy.title"),
+      content: AvailablePrivacySettingsScreen(),
+    ),
+    PageEntry(
+      id: "thread-preferences",
+      title: t("settings.threadPreferences.title", { defaultValue: "Thread preferences" }),
+      content: ThreadPreferencesScreen(),
+    ),
+  ]
+  var pages: [String: SettingsModalPage] = [:]
+  for entry in entries { pages[entry.id] = { title: entry.title, content: entry.content } }
+  func titleOf(_ id: String) -> String { entries.first { entry in entry.id == id }?.title ?? "" }
+  let groups: [SettingsNavGroup] = [
+    {
+      key: "personal",
+      label: t("settings.title", { defaultValue: "Settings" }),
+      items: [
+        { key: "commerce", page: "commerce", label: titleOf("commerce"), icon: RiShoppingBag3Line },
+        { key: "account", page: "account", label: titleOf("account"), icon: RiUserLine },
+        { key: "plus", page: "plus", label: titleOf("plus"), icon: RiSparklingLine },
+        {
+          key: "edit-profile",
+          page: "edit-profile",
+          label: titleOf("edit-profile"),
+          icon: RiEditLine,
+        },
+        { key: "privacy", page: "privacy", label: titleOf("privacy"), icon: RiEyeOffLine },
+        {
+          key: "notifications",
+          page: "notifications",
+          label: titleOf("notifications"),
+          icon: RiNotification3Line,
+        },
+        { key: "fediverse", page: "fediverse", label: titleOf("fediverse"), icon: RiEarthLine },
+        {
+          key: "connected-ai",
+          page: "connected-ai",
+          label: titleOf("connected-ai"),
+          icon: RiSparklingLine,
+        },
+      ],
+    },
+    {
+      key: "preferences",
+      label: t("settings.preferences.title", { defaultValue: "Preferences" }),
+      items: [
+        {
+          key: "appearance",
+          page: "appearance",
+          label: titleOf("appearance"),
+          icon: RiPaletteLine,
+        },
+        {
+          key: "accessibility",
+          page: "accessibility",
+          label: titleOf("accessibility"),
+          icon: RiAccessibilityLine,
+        },
+        { key: "deck", page: "deck", label: titleOf("deck"), icon: RiListUnordered },
+        { key: "feed", page: "feed", label: titleOf("feed"), icon: RiListUnordered },
+        { key: "for-you", page: "for-you", label: titleOf("for-you"), icon: RiSparklingLine },
+        {
+          key: "live-presence",
+          page: "live-presence",
+          label: titleOf("live-presence"),
+          icon: RiBroadcastLine,
+        },
+        { key: "interests", page: "interests", label: titleOf("interests"), icon: RiHeartLine },
+        {
+          key: "external-media",
+          page: "external-media",
+          label: titleOf("external-media"),
+          icon: RiPlayLine,
+        },
+        {
+          key: "thread-preferences",
+          page: "thread-preferences",
+          label: titleOf("thread-preferences"),
+          icon: RiChat3Line,
+        },
+        { key: "language", page: "language", label: titleOf("language"), icon: RiGlobalLine },
+        { key: "about", page: "about", label: titleOf("about"), icon: RiInformationLine },
+      ],
+    },
+  ]
+  return MentionSettingsPages(pages: pages, groups: groups)
+}

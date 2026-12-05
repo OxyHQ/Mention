@@ -26,15 +26,16 @@ The measures that count (coordinator, 2026-12-05), with their value on this bran
 
 | Measure | `origin/main` | this branch |
 |---|---:|---:|
-| Provisional `.bloom` (`app/`, `components/`, `lib/`, `hooks/`) | 299 | 308 |
-| Non-test `.tsx` | 365 | 356 |
+| Provisional `.bloom` (`app/`, `components/`, `lib/`, `hooks/`) | 299 | 309 |
+| Non-test `.tsx` | 365 | 355 |
 | Pure `Sources/` `.bloom` files | 61 (1 with a TS import) | 62 (0 with a TS import) |
 | Pure screens and islands (`FeedIsland`, `PostDetailIsland`, `VideosIsland`/`VideosReel`, `ProfileIsland`, `NotificationsIsland`, `ProfileScreen`, `ConnectionsScreen`) | 8 | 8 |
 | Real native routes of `MentionNative` (of 21) | 3 | 3 |
 
 Batches 46 to 48 moved 7 `.tsx` to 7 provisional `.bloom` (net: `.tsx` -7, provisional +7): they were
 made before this rule and are the last provisional ones without a stated reason. Batch 50 moved 2 more
-(`.tsx` -2, provisional +2), each marked provisional-por-react-query (section 5.1). Section 5 says why
+(`.tsx` -2, provisional +2), each marked provisional-por-react-query (section 5.1), and batch 51 one
+(`settingsPages`, `.tsx` -1, provisional +1). Section 5 says why
 the rest of the provisional lane is mostly closed, and what opens the native routes.
 
 So "files moved to `.bloom`" is not the measure of the goal. A converted `components/X.bloom` is
@@ -204,6 +205,7 @@ alive until it is closed in Bloom.
 | G10 | No TSX to `.bloom` step in the pinned toolchain (section 3). | `bloomc migrate --from 0.x x.tsx` is B0103 on the first `import` | The coordinator allowed Bloom `main`'s codemod as a tool (section 3.1); its output needs review |
 | G11 | The Kotlin backend does not draw `Skeleton`, `SkeletonGroup`, `EmptyState`, `Sparkline`, `StatBar`, `Chip`, `CappedChipRow`. | `bloom-native emit … --module MentionNative` with the profile wired: 16 constructs not covered; on #2309's `MentionSearch`: 30 | The profile, its connections, Search and Explore stay web fallbacks in `MentionNative`. `docs/bloom-gaps/g11-kotlin-backend-nodes.md`, with the patch |
 | G12 | `bloom migrate` (Bloom `main`) rewrites a react-query `useQuery`/`useMutation` into BloomData's `@Query`/`Mutation` and keeps calling `queryClient.invalidateQueries`. | `hidden-words.tsx`: the list would not refresh after adding a word (a different cache) | Never accept its output for a file that reads a query; port by hand with `useQuery({…})`, as `transparency` does |
+| G14 | No lazy boundary: `lazy(() => import())` + `Suspense`, and a chunk the `deferredSources` gate can name. | `MentionSettingsProvider`: `migrate` refuses it (`import:dynamic`) | Stay TypeScript. `docs/bloom-gaps/g14-lazy-loading.md` |
 | G13 | `HTTPClient` carries fixed headers: no authorizer for a token that expires, no on-401 retry. | `HTTPClient(...).adding(header: "Authorization", value: bearer)` is stale once the bearer is refreshed; `profileClient` is an `EnvironmentKey<HTTPClient>` | Section 9.4 (3): an authorizer `() async -> String?` and an on-401 hook `() async -> Bool` (what `OxySession` offers), or the interim of re-providing the client on each token change |
 
 ## 5. The plan: files, class, what each needs, batch, risk
@@ -237,8 +239,8 @@ by hand.
 |---|---|---|
 | `fediverse/transparency`, `privacy/muted-lanes` | 48 | muted-lanes has its own suite now |
 | `connected-ai`, `privacy/hidden-words` | 50 | the revoke and the add/remove keep invalidating through the `QueryClient`; two suites assert the list is read again |
-| `MentionSettingsProvider` | stays `.tsx` | not react-query: it is a `lazy()` chunk (the dialog and its pages load on the first open) behind `Suspense`, and the language has no lazy boundary (`migrate` refuses `import()`). Needs a Bloom lazy-boundary primitive; until then the provider and the 22-line `Lazy*` wrappers stay TypeScript |
-| `settingsPages.tsx` | stays `.tsx` | now only `toElement(PageN())` and the nav groups; `bundle-budgets.json`'s `deferredSources` names it as `settings/(MentionSettingsModal\|settingsPages)\.tsx`, so converting it means changing that gate first (ask), and the rest of its job (a hook returning TS-typed config for Bloom's `SettingsModal`) has no Bloom shape yet |
+| `MentionSettingsProvider` | stays `.tsx` | not react-query: a `lazy()` chunk (the dialog and its pages load on the first open) behind `Suspense`; the language has no lazy boundary (`migrate` refuses `import()`). Gap **G14**, `docs/bloom-gaps/g14-lazy-loading.md`; the 38 `Lazy*`/`*Loader` files wait on it too |
+| `settingsPages` | 51: `.bloom` | now `settingsPages.bloom`, a hook returning the pages and the nav groups (Bloom's `toElement` at the TS boundary is the compiler's). Provisional by `useTranslation` (the titles follow the Language page) and because the settings modal is TypeScript. The gate entry in `bundle-budgets.json` names the substitute source (section 7). Its new suite checks routes, pages and rows agree |
 
 **When a clean `@Query`/BloomData exists** (one cache the app owns: the `QueryClient`'s keys visible to it,
 or the app on BloomData end to end, with `invalidateQueries` becoming `QueryCache.shared.invalidate`):
@@ -322,9 +324,10 @@ instead. No public API of another Oxy app changes in this plan.
 
 | 49: the media proxy in pure Bloom | `MentionCore/MediaURLs.bloom`; `PostEmbed` and `utils/mediaUrls.ts` call it | pure Sources with a TS import 1 to 0; `.tsx` and provisional unchanged |
 | 50: Connected AI and Muted words | `connected-ai`, `hidden-words`, by hand, react-query kept | `.tsx` -2, provisional +2 (provisional-por-react-query) |
+| 51: the settings pages hook | `settingsPages.tsx` to `.bloom`; `bundle-budgets.json` names the substitute | `.tsx` -1, provisional +1 |
 
-Frontend `.tsx`: 365 to 356 non-test files; provisional `.bloom` 299 to 308 (batches 46 to 48: -7 `.tsx`,
-+7 provisional, made before the pure-first rule; batch 50: -2, +2); pure `Sources/` files 61 to 62. Typecheck 0 errors,
+Frontend `.tsx`: 365 to 356 non-test files; provisional `.bloom` 299 to 309 (batches 46 to 48: -7 `.tsx`,
++7 provisional, made before the pure-first rule; batch 50: -2, +2; batch 51: -1, +1); pure `Sources/` files 61 to 62. Typecheck 0 errors,
 `bloomc check` unchanged, validate gates pass, perf 15/15, `bloom-native emit` of `MentionNative` passes
 (29 files). Tried and not kept: five files through Bloom `main`'s `migrate` (section 3.1) and the native
 profile wiring (G11).

@@ -1,4 +1,3 @@
-import { useMentionSettingsPages } from "./settingsPages"
 import { type DialogControlProps } from "@oxy.so/bloom/dialog"
 import { SettingsModal } from "@oxy.so/bloom/settings-modal"
 
