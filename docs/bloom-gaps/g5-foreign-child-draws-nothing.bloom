@@ -1,0 +1,16 @@
+// G5: a TS-typed value as the child of a `Text` draws nothing (no diagnostic).
+//
+// `readReference().value.title` is `Foreign`; as a builder child it is taken for a view, and a
+// string is not one. The Text renders `children: null`.
+//
+// Expected: the string drawn, or an error asking for `String(x)`.
+// Workaround: `Text("\(value.title)")`, or `Text(String(value.title))`.
+import { Text as RNText } from "react-native"
+import { readReference } from "./g-source"
+
+public struct G5: View {
+  let state = readReference()
+  var body: some View {
+    RNText(className: "text-foreground") { state.value.title }
+  }
+}

@@ -1,0 +1,10 @@
+// G2: the language has no heading level or `region` role. `.role(.header)` draws role="heading" with no
+// `aria-level`, and `.role(.region)` is not a token.
+//
+// Expected: a `.role(.region)` / `.headingLevel(n)` on Text and stacks.
+// Seen: error on `.region`; the heading's level is lost.
+public struct G2: View {
+  var body: some View {
+    VStack { RawText("x") }.role(.region).label("x")
+  }
+}

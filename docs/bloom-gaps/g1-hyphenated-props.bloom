@@ -1,0 +1,11 @@
+// G1: a hyphenated prop is B0104 as a labeled argument; `<Text role="heading" aria-level={1}>` has no
+// spelling. Workaround: `Text(role: "heading", ..["aria-level": 1])`, a spread of a dictionary of one value type
+// (B0201 if the values mix).
+import { Text } from "react-native"
+
+public struct G1: View {
+  var body: some View {
+    // error[B0104]: expected `)`, found `:`
+    Text(role: "heading", "aria-level": 1) { "x" }
+  }
+}

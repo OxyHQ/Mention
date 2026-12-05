@@ -1,0 +1,13 @@
+// G7: a `body` that is only a `for` is B0504 ("this body draws nothing"): there is no
+// fragment form. `Group { for ... }` is the workaround (no box of its own, nothing when empty).
+//
+// Expected: either accepted (a list of children) or the error pointing at `Group`.
+// Seen:     error[B0504], with `body { Text("...") }` as the fix-it.
+public struct G7: View {
+  let xs: [String]
+  var body: some View {
+    for x in xs {
+      Text(x)
+    }
+  }
+}

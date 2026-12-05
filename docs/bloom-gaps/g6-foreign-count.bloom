@@ -1,0 +1,22 @@
+// G6 (SILENT MISCOMPILE): `.count` on a `Foreign` array compiles to `.count`, not `.length`.
+//
+// `useList()` is TypeScript (`g-source.ts`) and returns `{ data?: string[] }`; through a
+// generic wrapper the element type is lost, so `items` is `Foreign`. `items.count > 0` is
+// `items.count > 0` in the generated JS, `undefined > 0`, always false: the list never draws.
+//
+// Expected: `.length`, or an error telling the `Foreign` receiver has no `count`.
+// Seen:     0 errors; `if (items != null && items.count > 0)` in the output.
+// Workaround: type it first, `let items: [String]? = list.data`, then `items.count` is `.length`.
+import { useList } from "./g-source"
+
+public struct G6: View {
+  let list = useList()
+  var body: some View {
+    let items = list.data
+    if items != none && items.count > 0 {
+      Text("has items")
+    } else {
+      Text("empty")
+    }
+  }
+}
