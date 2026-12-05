@@ -14,6 +14,7 @@
  */
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import type { AccountKind } from '@oxy.so/core';
+import { handlePathSegment } from '@mention/shared-types/handle';
 import { profileRouteFamily } from '@mention/shared-types/profileUrls';
 import type { HydratedPost } from '@mention/shared-types';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
@@ -189,19 +190,6 @@ export function isFederatedProfile(
     // A remote account's handle carries its origin's domain (`user@host`).
     Boolean(profile.username?.includes('@'))
   );
-}
-
-/**
- * A handle as one URL path segment, with its `@` left literal.
- *
- * `@` is a legal path character (RFC 3986 `pchar`), and `/@user@instance` is
- * the URL the app routes, the address bar shows and people share. Encoding it
- * made every federated profile's canonical a SECOND spelling of the page
- * (`/@user%40instance`), one that no link pointed at — and a search engine does
- * not treat a percent-encoded reserved character as the same URL.
- */
-export function handlePathSegment(handle: string): string {
-  return encodeURIComponent(handle).replace(/%40/g, '@');
 }
 
 /**
@@ -818,8 +806,8 @@ function authorJsonLd(
 /**
  * A public reply as a `Comment` on the post it answers — the `comment` a
  * discussion page is read by: its permalink, who wrote it, when, and what it
- * says. Null for a reply with no author to name or nothing to say: Google needs
- * both.
+ * says. Null for a reply with no author to name, nothing to say or no date: Google
+ * needs all three.
  *
  * `text` is the words the page shows for the reply (`prerenderListPost`), so the
  * structured data says exactly what a reader sees; it defaults to the reply's own.
@@ -832,15 +820,15 @@ export function mapReplyComment(
   text: string = cardText(reply.content?.text),
 ): Record<string, unknown> | null {
   const handle = getNormalizedUserHandle(reply.user);
-  if (!handle || !text) return null;
+  const published = new Date(reply.metadata?.createdAt ?? Number.NaN);
+  if (!handle || !text || Number.isNaN(published.getTime())) return null;
 
   const name = reply.user.name?.displayName?.trim() || `@${handle}`;
-  const createdAt = reply.metadata?.createdAt;
   return {
     '@type': 'Comment',
     url: `${WEB_ORIGIN}/p/${encodeURIComponent(id)}`,
     text,
-    ...(createdAt ? { datePublished: createdAt } : {}),
+    datePublished: published.toISOString(),
     author: authorJsonLd(reply.user, name, handle, ogImageForAvatar(reply.user.avatar)),
   };
 }

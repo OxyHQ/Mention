@@ -140,19 +140,21 @@ among them), videos as `VideoObject` (poster as thumbnail; described by
 its alt text, else the post, else who posted it), the author as a `Person` (a
 channel's as an `Organization`) linked to their canonical profile, likes and
 boosts and replies as `interactionStatistic` (`LikeAction`, `ShareAction`,
-`CommentAction`) and `commentCount`: the row's reply count, read on every
-request, never below the replies listed. A count the author hid is `null` and
-omitted. An indexed post also lists its first 10 public replies, in thread
-order (oldest first), as `comment`s — each a `Comment` with its permalink, author
-(`Person`, linked to their profile), `datePublished` and `text`. They are read
-fresh on every request, never from the card cache, and a reply is listed only
-by the post page's own indexing rule (`postMayBeIndexed`): public and published,
-no content warning or sensitive flag, by an author who is public and indexable
-(not opted out, not hidden or `discoverable` / `indexable: false` at their
-origin, not an adult account). The same list is the first frame's `Replies`
-section and its counts row prints the same reply count, so the JSON-LD says what
-a crawler without JavaScript reads (`postPageReplies.ts`). A post nobody
-answered has no `comment` and a `CommentAction` of 0; a comment is never made
+`CommentAction`) and `commentCount`: the number of replies a search engine may
+see, read on every request and never from the cached card. An indexed post also
+lists its first 10 of them, in thread order (oldest first), as `comment`s — each
+a `Comment` with its permalink, author (`Person`, linked to their profile),
+`datePublished` (ISO 8601) and `text`. A reply is eligible by the post page's own
+indexing rule: the sitemaps' row rule (`indexablePost`: public and published, no
+content warning, an author who has not opted out of search engines, and for a
+federated author an origin that allows indexing, which many Mastodon accounts do
+not) and `postMayBeIndexed` (not sensitive or adult, the author public and
+indexable). A reply that fails it is neither listed nor counted, and a reply with
+no words, no author to name or no date is not shown. The same list is the first
+frame's `Replies` section, inside the prerender container, and its counts row
+prints the same number, so the JSON-LD says what a crawler without JavaScript
+reads (`postPageReplies.ts`). A post with no eligible reply has no `comment` and a
+`commentCount` and `CommentAction` of 0; a comment is never made
 up. An author who fails to resolve for one request makes it a 503, not
 an hour-cached "Unknown user" card with no profile to link. `og:image` is always an image — a video's poster, never its
 file. Every card is `summary_large_image`; a page with no image of its own
@@ -201,6 +203,20 @@ A handle's `@` stays literal in every URL Mention writes —
 and it is the URL the app routes and people share; a percent-encoded canonical
 is a second URL for the same page. `canonicalProfilePath` is the one place a
 profile URL is spelled, for the canonical, the sitemap and the channel redirect.
+`handlePathSegment` (`@mention/shared-types/handle`) writes the segment, for the
+app's links and share permalinks as well as the server's.
+
+Every other spelling of a page is answered by ONE permanent redirect to the
+canonical one (`canonicalRequestUrl`, before any page route; apex hosts, GET and
+HEAD, never an ActivityPub request, `/ap/`, `/.well-known/`, `/nodeinfo`, `/xrpc`
+or `/media`). It decodes `%40` to `@` (no other escape), drops a trailing slash
+(not the root's), lowercases a federated handle (`user@domain` is stored
+lowercase, `normalizeFederatedAcct`; a local handle keeps its stored spelling, and
+one account has capitals), puts a hashtag in its `normalizeHashtag` form,
+sends `/notifications` to `/activity`, and drops click-tracking parameters and a
+watch page's `mediaIndex`; other parameters stay, in order. All of them combine
+into a single hop, and the target is a fixed point, so there is no chain and no
+loop.
 
 ## Crawlable links
 
@@ -360,7 +376,7 @@ Bing (and so DuckDuckGo, Yahoo and Ecosia), Yandex, Naver, Seznam, Qwant, Brave
 and Applebot all read the `*` group. On the API hosts the SEO tools (AhrefsBot)
 are blocked entirely. A page request with click-tracking parameters (`utm_*`,
 `fbclid`, `gclid`, …) is sent with one `301` to the same URL without them,
-other parameters kept.
+other parameters kept (see URLs).
 
 ## Discovery and operations
 

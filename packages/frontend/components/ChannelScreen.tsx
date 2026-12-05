@@ -1,4 +1,5 @@
 import { useCommerceStorefront } from '@/hooks/useCommerceStorefront';
+import { handlePathSegment } from '@mention/shared-types/handle';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
@@ -529,7 +530,7 @@ const ChannelProfile: React.FC<ChannelProfileProps> = ({
                     '@type': 'Organization',
                     name: profileData.design.displayName,
                     alternateName: `@${handle}`,
-                    url: `${WEB_BASE_URL}/c/${encodeURIComponent(handle)}`,
+                    url: `${WEB_BASE_URL}/c/${handlePathSegment(handle)}`,
                   },
                 }
               : undefined)

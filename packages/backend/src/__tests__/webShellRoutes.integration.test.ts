@@ -497,6 +497,47 @@ describe('webShell routes (integration)', () => {
     expect(api.status).toBe(200);
   });
 
+  it('sends every other spelling of a page to its canonical URL in one hop', async () => {
+    const hosts = [config.web.origin, ...config.web.aliasOrigins].map((o) => new URL(o).hostname);
+    for (const host of hosts) {
+      const cases: Array<[string, string]> = [
+        ['/@adamsteer%40mapstodon.space', '/@adamsteer@mapstodon.space'],
+        ['/%40adamsteer%40mapstodon.space?x=1', '/@adamsteer@mapstodon.space?x=1'],
+        ['/%40Adam%40Mapstodon.Space/?utm_source=x&x=1', '/@adam@mapstodon.space?x=1'],
+        ['/explore/', '/explore'],
+        ['/hashtag/Mediatek', '/hashtag/mediatek'],
+        ['/notifications', '/activity'],
+        ['/watch/abc?mediaIndex=0', '/watch/abc'],
+      ];
+      for (const [from, to] of cases) {
+        const res = await request(makeApp()).get(from).set('Host', host);
+        expect(res.status, `${host}${from}`).toBe(301);
+        expect(res.headers.location).toBe(to);
+      }
+      const head = await request(makeApp()).head('/@a%40b.example').set('Host', host);
+      expect(head.status).toBe(301);
+      expect(head.headers.location).toBe('/@a@b.example');
+    }
+  });
+
+  it('never redirects ActivityPub, the API host or a non-GET for a spelling', async () => {
+    stubPublicAuthor();
+    const host = new URL(config.web.origin).hostname;
+    const ap = await request(makeApp())
+      .get('/@nate%40remote.example')
+      .set('Host', host)
+      .set('Accept', 'application/activity+json');
+    expect(ap.status).not.toBe(301);
+
+    const api = await request(makeApp())
+      .get('/@nate%40remote.example')
+      .set('Host', new URL(config.web.apiOrigin).hostname);
+    expect(api.status).not.toBe(301);
+
+    const post = await request(makeApp()).post('/explore/').set('Host', host);
+    expect(post.status).not.toBe(301);
+  });
+
   it('retires old numeric sitemap shards without falling through to HTML', async () => {
     const res = await request(makeApp()).get('/sitemaps/posts-42.xml');
 
@@ -1180,7 +1221,11 @@ describe('webShell routes (integration)', () => {
       const tag = `seotag${Date.now()}`;
       await seedOgPost({ hashtags: [tag] });
 
-      const res = await request(makeApp()).get(`/hashtag/${tag.toUpperCase()}`).set('Host', apex);
+      const other = await request(makeApp()).get(`/hashtag/${tag.toUpperCase()}`).set('Host', apex);
+      expect(other.status).toBe(301);
+      expect(other.headers.location).toBe(`/hashtag/${tag}`);
+
+      const res = await request(makeApp()).get(`/hashtag/${tag}`).set('Host', apex);
 
       expect(res.status).toBe(200);
       expect(res.text).toContain(`<title data-mention-seo="true">#${tag} on Mention</title>`);
@@ -1902,6 +1947,7 @@ describe('webShell post OG sensitivity gate', () => {
               id: row.id,
               user: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } },
               content: { text: `words of ${row.id}` },
+              metadata: { createdAt: '2026-12-01T10:00:00.000Z' },
             }) as unknown as HydratedPost,
         ),
       );
@@ -1971,6 +2017,86 @@ describe('webShell post OG sensitivity gate', () => {
       expect(listed).toEqual(replies.slice(0, 10).map((id) => `/p/${id}`));
       expect(res.text).not.toContain(`/p/${replies[10]}`);
       expect(res.text).toContain('<b>12</b> replies');
+    });
+
+    it('counts only the replies search engines may see: all hidden is 0 with no comment', async () => {
+      const postId = await seedOgPost();
+      // The one reply is public, but its author kept it out of search engines.
+      await seedOgPost({
+        parentPostId: postId,
+        oxyUserId: OPTED_OUT,
+        authorship: [{ oxyUserId: OPTED_OUT, role: 'owner', status: 'accepted' }],
+      });
+      hydrateRepliesAsWords();
+
+      const res = await crawl(postId);
+
+      const jsonLd = profileJsonLd(res.text);
+      expect(jsonLd).not.toHaveProperty('comment');
+      expect(jsonLd.commentCount).toBe(0);
+      expect(commentActionCount(jsonLd)).toBe(0);
+      expect(res.text).not.toContain('<h2 class="mp-heading">Replies</h2>');
+      expect(res.text).toContain('<b>0</b> replies');
+    });
+
+    it('counts every eligible reply beyond the ten listed, and none of the hidden ones', async () => {
+      const postId = await seedOgPost();
+      const shown: string[] = [];
+      for (let index = 0; index < 13; index += 1) {
+        shown.push(
+          await seedOgPost({
+            parentPostId: postId,
+            createdAt: new Date(Date.UTC(2026, 11, 1, 10, 0, index)),
+          }),
+        );
+      }
+      for (let index = 0; index < 2; index += 1) {
+        await seedOgPost({
+          parentPostId: postId,
+          oxyUserId: OPTED_OUT,
+          authorship: [{ oxyUserId: OPTED_OUT, role: 'owner', status: 'accepted' }],
+        });
+      }
+      hydrateRepliesAsWords();
+
+      const res = await crawl(postId);
+
+      const jsonLd = profileJsonLd(res.text);
+      const comment = (jsonLd.comment ?? []) as Record<string, unknown>[];
+      expect(comment.map((c) => c.url)).toEqual(
+        shown.slice(0, 10).map((id) => `https://mention.earth/p/${id}`),
+      );
+      // 15 replies, 2 of them hidden: 13 eligible, 10 of them listed.
+      expect(jsonLd.commentCount).toBe(13);
+      expect(commentActionCount(jsonLd)).toBe(13);
+      expect(res.text).toContain('<b>13</b> replies');
+    });
+
+    it('quotes a reply that is only emoji', async () => {
+      const postId = await seedOgPost();
+      const emoji = await seedOgPost({
+        parentPostId: postId,
+        content: { variants: [{ source: 'author', text: '✨✨', tag: 'en' }] },
+      });
+      vi.mocked(postHydrationService.hydratePosts).mockImplementation(async (rows) =>
+        (rows as { id: string }[]).map(
+          (row) =>
+            ({
+              id: row.id,
+              user: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } },
+              content: { text: '✨✨' },
+              metadata: { createdAt: '2026-12-01T10:00:00.000Z' },
+            }) as unknown as HydratedPost,
+        ),
+      );
+
+      const res = await crawl(postId);
+
+      const comment = (profileJsonLd(res.text).comment ?? []) as Record<string, unknown>[];
+      expect(comment).toEqual([
+        expect.objectContaining({ url: `https://mention.earth/p/${emoji}`, text: '✨✨' }),
+      ]);
+      expect(res.text).toContain('✨✨');
     });
 
     it('invents nothing for a post nobody answered: no comment, and a CommentAction of 0', async () => {
