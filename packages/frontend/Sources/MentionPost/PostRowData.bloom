@@ -260,8 +260,7 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
         )
       }
     default:
-      ()
-    // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
+      () // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
     }
   }
   return out

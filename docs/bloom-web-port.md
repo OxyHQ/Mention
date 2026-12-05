@@ -181,3 +181,19 @@ flexible panels grow to 620. Open: the cards are 770 high at every window height
 Bloom's harness, so likely the shell's root height with this `main`; to look at with a599. `bloom dev web` dies on this build with `Unexpected token '!'` (a TypeScript
 non-null assertion in a module the dev eraser does not handle); the static build (`dev-mention-web.sh` without `--dev`) is fine. Not checked here: reorder by drag,
 resize, close, add, per-panel history (a599's `shell-deck.mjs` checks them in Bloom's own harness).
+
+### 6e. On claude/dom-gaps-mention 93d646617 (+ web-app6 af7ddeb01)
+
+- Shell: `scroll: .bounded` with `deck:`, `Deck(screen:)` takes a `DeckPartState` and Bloom wraps it in `NavigationPanel`, `contextFramed` is false (the rail is a column), the
+  sign-in invitation is the shell's `footer` at every width (no per-screen bottom toolbar, the shell's bar is none signed out), the sidebar's mark is `SVGIcon` with the path of
+  `assets/logo.tsx` (`MentionMark`). Removed: the explicit `showBorder`/`tab` arguments that worked around views called with no props (the call now works).
+- Measured in Mention (mdeck2.mjs, dev server): panels are innerHeight - 16 high at 1280x800 (784), 1920x1000 (984), 2560x1300 (1284) and 1280x500 (484); the page does not scroll;
+  adding a panel from the add slot works. Against the original's Deck at 1280x800 (:4325, the sidebar's "Deck mode" button): the same boxes, panels at x 260 and 658, 390 wide,
+  784 high, 8 apart, radius 28.
+- What differs from the original's Deck: its default panels are feed views (`/feeds/view?descriptor=trending`, `following`) and Saved, with the panel's title at the toolbar's start;
+  ours are Explore pages (the feed view screen is not ported, so Trending and Following are Explore's tab and `/feeds`); the original's main panel carries the sign-in invitation
+  inside the panel, ours does not in Deck. Not exercised in Mention: reorder by drag, resize, close, per-panel back, splitting by dropping a panel on another's edge.
+- `bloom dev web` serves Mention here: it needed `deck-drop.ts` without constructor parameter properties (a one-line change in the scratch Bloom, 'dev web: no parameter
+  properties in deck-drop.ts'); the earlier `Unexpected token '!'` is gone with this Bloom.
+- Post row: the avatar rail now keeps its width (`.shrink(.never)`): the avatars no longer leave the row. `mscreens.mjs` (tolerance 4 px outside, 8 px inside): 33 of 48. Left:
+  Explore's rows (12 px over), Explore Trending (32), Search's field and rows, the profile's list rows. The early ellipsis in post rows was not investigated.

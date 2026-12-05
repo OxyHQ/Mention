@@ -35,7 +35,12 @@ public struct PostPollLive: View {
     // Voted once on a single-choice poll, or ended: the options are shown, not pressed.
     let locked = ended || (!poll.viewerSelectedOptionIds.isEmpty && !poll.isMultipleChoice)
     VStack(alignment: .leading, spacing: .none) {
-      Text(poll.question).font("16").leading("24px").weight(.semibold).lineLimit(3).padding(.bottom, .sm)
+      Text(poll.question)
+      .font("16")
+      .leading("24px")
+      .weight(.semibold)
+      .lineLimit(3)
+      .padding(.bottom, .sm)
       VStack(alignment: .leading, spacing: .xs) {
         for option in poll.options {
           let percent = pollPercent(option.voteCount, of: total)

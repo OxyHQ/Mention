@@ -471,7 +471,7 @@ public struct SearchScreen: View {
           } else {
             VStack {
               TrendItemRowSkeleton(showBorder: true)
-              TrendItemRowSkeleton(showBorder: false)
+              TrendItemRowSkeleton()
             }
             .padding(.horizontal, .md)
             .border(.border, "0.5", .bottom)

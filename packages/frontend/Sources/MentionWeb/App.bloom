@@ -15,10 +15,7 @@ struct AppStack: View {
   var clips: View? = none
 
   var body: some View {
-    NavigationStack(root: Route.home) {
-      route in
-      RouteScreen(route: route, clips: clips).bottomToolbar { SignedOutFooter() }
-    }
+    NavigationStack(root: Route.home) { route in RouteScreen(route: route, clips: clips) }
   }
 }
 
@@ -74,8 +71,9 @@ public struct MentionWebApp: View {
   var body: some View {
     MentionShell(
       main: AppStack(clips: clips),
+      signedOutBar: SignInBanner(),
       deckScreen: {
-        panel in
+        part in
         NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
       },
       onGo: { id in go(id) },

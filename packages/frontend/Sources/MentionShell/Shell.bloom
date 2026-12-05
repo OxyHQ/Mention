@@ -251,12 +251,11 @@ public struct MentionSidebar: View {
     VStack(alignment: .leading, spacing: .xs) {
       // `modes: standard | deck`: the Deck switch at the sidebar's end, above the mark.
       SidebarModes(shell: shell)
-      Text("Mention")
-      .font(.title1)
-      .weight(.bold)
+      MentionMark(size: 40.0)
       .padding(.horizontal, .md)
       .padding(.vertical, .lg)
       .role(.button)
+      .label("Mention")
       .onPress { onGo("index") }
       for row in mentionSidebarRows(session.signedIn) {
         SidebarRow(row: row, active: row.id == current, onPress: { onGo(row.id) }).id(row.id)
@@ -319,10 +318,12 @@ public struct MentionTabBar: View {
 public struct MentionShell: View {
   let main: View
   /// What a Deck panel draws (`screen`): the app's stack, started from the panel's source (ADR 0008).
-  let deckScreen: (DeckPanelState) -> View
+  let deckScreen: (DeckPartState) -> View
   let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
   var onSignIn: () -> Unit = {}
+  /// The sign-in invitation of a signed-out reader, at the foot of the main panel at every width (`footer`).
+  let signedOutBar: View
   /// The right rail's presses (a trend, a person, "Show more", the search box).
   let onOpen: (MentionLink) -> Unit
   var onSearch: (String) -> Unit = { _ in }
@@ -362,6 +363,8 @@ public struct MentionShell: View {
       ),
       main: main,
       context: RightBar(onOpen: onOpen, onSearch: onSearch),
+      // Mention's right rail is a column on the page's own fill, not a card (`contextFramed` is false by default).
+      footer: session.signedIn ? none : signedOutBar,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width.
       bar: session.signedIn ? MentionTabBar(onGo: onGo) : none,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
@@ -374,6 +377,7 @@ public struct MentionShell: View {
     AppShell(
       style: .docked,
       presentation: .framed,
+      scroll: .bounded,
       sidebar: MentionSidebar(
         onGo: { id in
           shell.closeDrawer()
@@ -386,7 +390,7 @@ public struct MentionShell: View {
       deck: Deck(
         state: deck,
         title: { panel in deckTitleOf(panel.source) },
-        screen: { panel in deckScreen(panel) },
+        screen: { part in deckScreen(part) },
         add: AddPanelButton(deck: deck),
       ),
       bar: session.signedIn ? MentionTabBar(onGo: onGo) : none,

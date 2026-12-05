@@ -1354,6 +1354,8 @@ struct PostAvatarRail: View, Equatable {
     }
     .frame(width: ITEM_AVATAR)
     .padding(.leading, .md)
+    // The rail keeps its width beside a long line: shrunk, its padding goes first and the avatar leaves the row.
+    .shrink(.never)
     .alignSelf(.stretch)
   }
 
