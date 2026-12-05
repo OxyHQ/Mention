@@ -208,8 +208,9 @@ Every other spelling of a page is answered by ONE permanent redirect to the
 canonical one (`canonicalRequestUrl`, before any page route; apex hosts, GET and
 HEAD, never an ActivityPub request, `/ap/`, `/.well-known/`, `/nodeinfo`, `/xrpc`
 or `/media`). It decodes `%40` to `@` (no other escape), drops a trailing slash
-(not the root's), lowercases a profile's handle (handles are matched
-case-insensitively, `handleKey`), puts a hashtag in its `normalizeHashtag` form,
+(not the root's), lowercases a federated handle (`user@domain` is stored
+lowercase, `normalizeFederatedAcct`; a local handle keeps its stored spelling, and
+one account has capitals), puts a hashtag in its `normalizeHashtag` form,
 sends `/notifications` to `/activity`, and drops click-tracking parameters and a
 watch page's `mediaIndex`; other parameters stay, in order. All of them combine
 into a single hop, and the target is a fixed point, so there is no chain and no
