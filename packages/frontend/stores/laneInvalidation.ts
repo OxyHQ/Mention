@@ -1,5 +1,12 @@
 import { queryClient } from '@/lib/queryClient';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
+import {
+  type LaneWriteKind,
+  LaneEdits$$shared as store,
+  LaneEdits$changed,
+  LaneEdits$isStale,
+  LaneEdits$reset,
+} from '@/Sources/MentionFeedRules/LaneEdits.bloom';
 
 /**
  * The single authority for "a lane write changed which posts a list contains".
@@ -38,16 +45,19 @@ import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
  *     (the server scopes both writes by `oxyUserId`), so a feed about somebody
  *     else cannot have changed and is left alone.
  */
-export type LaneWriteKind = 'assignment' | 'mute';
+export type { LaneWriteKind };
 
 /**
- * When each kind of lane write last changed a list, in `Date.now()` terms. A
- * feed cache retained before that moment is out of date; one retained after it
- * already reflects the write.
+ * When each kind of lane write last changed a list lives in
+ * `Sources/MentionFeedRules/LaneEdits.bloom` (Android reads it too); this file is
+ * its TS facade. A feed cache retained before that moment is out of date; one
+ * retained after it already reflects the write. The React Query half reaches the
+ * app's query client, set once here.
  */
-const changedAt: Record<LaneWriteKind, number> = {
-  assignment: 0,
-  mute: 0,
+store.invalidateLanes = () => {
+  void queryClient.invalidateQueries({
+    predicate: (query) => viewerQueryKeys.isFamily(query.queryKey, 'lanes'),
+  });
 };
 
 /**
@@ -64,11 +74,9 @@ export function isLaneFeedCacheStale(
   laneId: string | undefined,
   retainedAt: number,
 ): boolean {
-  if (retainedAt < changedAt.mute) return true;
-  if (retainedAt >= changedAt.assignment) return false;
   // An assignment reaches the acting viewer's own showcase only: a lane tab
   // (whoever's it is — only the owner can write one) or their own profile.
-  return Boolean(laneId) || (Boolean(viewerId) && userId === viewerId);
+  return LaneEdits$isStale(store, userId, viewerId, laneId, retainedAt);
 }
 
 /**
@@ -79,17 +87,13 @@ export function isLaneFeedCacheStale(
  * The React Query half is the lane COLLECTIONS, not a post list — no query key
  * holds a list whose post membership a lane changes (the saved screen keeps a
  * saved post whatever lane it moves to). Every post-list surface a lane write
- * reaches is a `<Feed>`, and reads the timestamp above instead.
+ * reaches is a `<Feed>`, and reads the recorded write instead.
  */
 export function noteLaneListsChanged(kind: LaneWriteKind): void {
-  changedAt[kind] = Date.now();
-  void queryClient.invalidateQueries({
-    predicate: (query) => viewerQueryKeys.isFamily(query.queryKey, 'lanes'),
-  });
+  LaneEdits$changed(store, kind);
 }
 
 /** Drop the recorded writes. For tests, and for a viewer switch that clears both caches. */
 export function resetLaneInvalidation(): void {
-  changedAt.assignment = 0;
-  changedAt.mute = 0;
+  LaneEdits$reset(store);
 }

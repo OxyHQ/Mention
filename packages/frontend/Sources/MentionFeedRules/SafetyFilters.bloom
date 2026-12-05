@@ -1,0 +1,36 @@
+// The viewer's safety filters (muted words, sensitive content) as one app-wide signal, on the web
+// (React and the DOM) and Android; TS reads it through `stores/safetyInvalidation.ts`, its facade.
+//
+// A change has to reach two kinds of cache. The keyed responses the server filtered by the old rules
+// (search, notifications) are invalidated by `invalidateCaches`; the feeds converge on their own,
+// those on screen when `generation` moves and the retained ones through `isStale` on a warm start.
+
+@Observable
+public final class SafetyFilters {
+  /// The app's one signal.
+  public static let shared = SafetyFilters()
+
+  /// When the viewer last changed a filter, in milliseconds since 1970; 0: not since the account
+  /// was opened.
+  public private(set) var changedAt: Double = 0
+  /// Moves on every change, so a reader is told even of two changes in one millisecond.
+  public private(set) var generation: Int = 0
+
+  /// What else a change invalidates: the app's keyed responses the server filtered by these rules.
+  /// Set once as the app starts (TS's facade: its query client). No default: a default would put
+  /// the query cache on every web boot.
+  @ObservationIgnored public var invalidateCaches: (() -> Unit)? = none
+
+  /// Whether a feed cache retained at `readAt` (milliseconds since 1970) predates the last change.
+  public func isStale(_ readAt: Double) -> Bool { readAt <= changedAt }
+
+  /// The viewer changed a filter: the keyed responses first, then the feeds.
+  public func changed() {
+    if let invalidate = invalidateCaches { invalidate() }
+    changedAt = Date.now.millisecondsSince1970
+    generation = generation + 1
+  }
+
+  /// A new viewer: nothing it retained predates a change of its own.
+  public func reset() { changedAt = 0 }
+}

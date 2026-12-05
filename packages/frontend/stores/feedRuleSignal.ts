@@ -1,7 +1,15 @@
+import {
+  FeedRuleSignal as BloomFeedRuleSignal,
+  FeedRuleSignal$changed,
+  FeedRuleSignal$isStale,
+  FeedRuleSignal$reset,
+} from '@/Sources/MentionFeedRules/FeedRuleSignal.bloom';
+
 /**
  * The one mechanism behind every "a rule the SERVER applies changed" authority —
- * `stores/safetyInvalidation`, `stores/bylineInvalidation` and
- * `stores/readerLanguageInvalidation`.
+ * `stores/bylineInvalidation`, `stores/readerLanguageInvalidation` and
+ * `stores/feedRankingInvalidation` (`stores/safetyInvalidation` has its own,
+ * `SafetyFilters`).
  *
  * Each of those owns a rule the client cannot re-apply to what it already holds,
  * so a change means asking again, and a feed has to hear about it two ways: a
@@ -28,23 +36,14 @@ export interface FeedRuleSignal {
   reset: () => void;
 }
 
+// Each signal is a `FeedRuleSignal` of `Sources/MentionFeedRules/FeedRuleSignal.bloom` (Android reads
+// the same class); this file is its TS facade.
 export function createFeedRuleSignal(): FeedRuleSignal {
-  let changedAt = 0;
-  const listeners = new Set<() => void>();
+  const signal = new BloomFeedRuleSignal();
   return {
-    isStale: (readAt) => readAt <= changedAt,
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    notify() {
-      changedAt = Date.now();
-      for (const listener of listeners) listener();
-    },
-    reset() {
-      changedAt = 0;
-    },
+    isStale: (readAt) => FeedRuleSignal$isStale(signal, readAt),
+    subscribe: (listener) => signal.$subscribe(['generation'], listener),
+    notify: () => FeedRuleSignal$changed(signal),
+    reset: () => FeedRuleSignal$reset(signal),
   };
 }
