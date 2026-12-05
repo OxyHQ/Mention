@@ -1,6 +1,7 @@
+import { toElement } from '@oxy.so/bloom-language/core';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
-import { VibbrEventCard } from '../VibbrEventCard';
+import { VibbrEventCard } from '../VibbrEventCard.bloom';
 
 const mockLoad = jest.fn();
 jest.mock('@/lib/references/vibbrEvents', () => {
@@ -54,7 +55,7 @@ it('reserves the same box while loading, then shows the event, and degrades when
     renderer = TestRenderer.create(
       <>
         <Text>Feed ready</Text>
-        <VibbrEventCard eventId={ID} />
+        {toElement(VibbrEventCard({ eventId: ID }))}
       </>,
     );
   });
@@ -74,7 +75,7 @@ it('reserves the same box while loading, then shows the event, and degrades when
 it('says so when the event is no longer available', async () => {
   mockLoad.mockResolvedValue({ items: [], unavailableIds: [ID] });
   act(() => {
-    renderer = TestRenderer.create(<VibbrEventCard eventId={ID} />);
+    renderer = TestRenderer.create(toElement(VibbrEventCard({ eventId: ID })));
   });
   await act(async () => {
     await jest.advanceTimersByTimeAsync(100);

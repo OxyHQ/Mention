@@ -1,0 +1,81 @@
+import { useVisibleReference } from "@/hooks/useVisibleReference"
+import { homiioCases } from "@/lib/references/homiioCases"
+import { getHomiioCaseUrl } from "@mention/shared-types/homiio"
+import { useViewableVisible } from "@oxy.so/bloom/video-playback"
+import {
+  Linking,
+  Pressable,
+  Text,
+  View,
+  type DimensionValue,
+  type GestureResponderEvent,
+  type ViewInstance,
+} from "react-native"
+
+/// Every state occupies the same box. The public SDK has no exact address field.
+public struct HomiioCaseCard: View {
+  let caseId: String
+  var postId: String? = none
+  var width: DimensionValue = "100%"
+  var height: Float = 200
+  @State private var cardRef = ViewRef<ViewInstance>()
+  let visible = useViewableVisible(viewabilityKey: postId, target: cardRef)
+  let state = useVisibleReference(homiioCases, caseId, visible)
+  let value = state.status == "ready" ? state.value : none
+
+  func open(_ event: GestureResponderEvent) {
+    event.stopPropagation()
+    Linking.openURL(getHomiioCaseUrl(caseId))
+  }
+
+  var body: some View {
+    View(
+      ref: cardRef,
+      testID: "homiio-case-card",
+      style: { width: width, height: height },
+      className: "rounded-2xl border border-border bg-card p-4 overflow-hidden",
+    ) {
+      Text(className: "text-muted-foreground text-sm") { "Homiio" }
+      if value {
+        Pressable(
+          accessibilityRole: "link",
+          accessibilityLabel: String(localized: "homiio.open", defaultValue: "Open case in Homiio"),
+          onPress: open,
+          className: "flex-1 justify-center gap-1",
+        ) {
+          Text(numberOfLines: 2, className: "text-foreground font-semibold") { "\(value.title)" }
+          Text(numberOfLines: 1, className: "text-muted-foreground") { "\(value.area.label)" }
+          Text(className: "text-muted-foreground") {
+            (try? Date(value.scheduledAt, strategy: .iso8601))?.formatted(
+              date: .numeric,
+              time: .standard,
+            ) ??
+              "Invalid Date"
+          }
+          Text(className: "text-muted-foreground") {
+            String(localized: "homiio.status.\(value.status)", defaultValue: value.status)
+          }
+          Text(className: "text-primary") {
+            String(localized: "homiio.open", defaultValue: "Open case in Homiio")
+          }
+        }
+      } else {
+        VStack {
+          RawText(
+            state.status == "loading" ? String(
+              localized: "homiio.loading",
+              defaultValue: "Loading Homiio case…",
+            ) : String(
+              localized: "homiio.unavailable",
+              defaultValue: "This Homiio case is unavailable",
+            ),
+          )
+          .foregroundStyle(.muted)
+          .liveRegion(.polite)
+        }
+        .flex("1")
+        .justify(.center)
+      }
+    }
+  }
+}

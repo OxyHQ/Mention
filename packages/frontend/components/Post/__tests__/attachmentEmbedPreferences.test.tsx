@@ -81,7 +81,12 @@ jest.mock('../Attachments/EmbedConsentDialog.bloom', () => {
   };
   return { ...mod, EmbedConsentDialog: asView(mod.EmbedConsentDialog) };
 });
-jest.mock('../Attachments/HomiioCaseCard', () => ({ HomiioCaseCard: () => null }));
+jest.mock('../Attachments/HomiioCaseCard.bloom', () => ({
+  HomiioCaseCard: () =>
+    jest
+      .requireActual<typeof import('@oxy.so/bloom-language/core')>('@oxy.so/bloom-language/core')
+      .Embed(null),
+}));
 jest.mock('@/components/Podcast/PostPodcastAttachment.bloom', () => {
   // `PostPodcastAttachment`: the migrated module's view(s); each mocked component is drawn as the view's node.
   // The language is read when a view is drawn, not here: a factory runs mid-import.

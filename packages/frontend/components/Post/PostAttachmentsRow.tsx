@@ -1,8 +1,8 @@
 import { CommerceCard } from './Attachments/CommerceCard';
 import type { HomiioCaseReference } from '@mention/shared-types/homiio';
 import type { VibbrEventReference } from '@mention/shared-types/vibbr';
-import { HomiioCaseCard } from './Attachments/HomiioCaseCard';
-import { VibbrEventCard } from './Attachments/VibbrEventCard';
+import { HomiioCaseCard } from './Attachments/HomiioCaseCard.bloom';
+import { VibbrEventCard } from './Attachments/VibbrEventCard.bloom';
 import React, { useRef, useMemo, useCallback, useEffect } from 'react';
 import {
   ScrollView,
@@ -1012,27 +1012,31 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         );
       }
       if (item.type === 'homiioCase') {
-        return homiioCase ? (
-          <HomiioCaseCard
-            key={`homiio-${postId ?? ''}-${idx}`}
-            caseId={homiioCase.caseId}
-            postId={postId}
-            width={isSingleItem ? '100%' : 340}
-            height={rowHeight}
-          />
-        ) : null;
+        return homiioCase
+          ? toElement(
+              HomiioCaseCard({
+                caseId: homiioCase.caseId,
+                postId,
+                width: isSingleItem ? '100%' : 340,
+                height: rowHeight,
+              }),
+              `homiio-${postId ?? ''}-${idx}`,
+            )
+          : null;
       }
 
       if (item.type === 'vibbrEvent') {
-        return vibbrEvent ? (
-          <VibbrEventCard
-            key={`vibbr-${postId ?? ''}-${idx}`}
-            eventId={vibbrEvent.eventId}
-            postId={postId}
-            width={isSingleItem ? '100%' : 340}
-            height={rowHeight}
-          />
-        ) : null;
+        return vibbrEvent
+          ? toElement(
+              VibbrEventCard({
+                eventId: vibbrEvent.eventId,
+                postId,
+                width: isSingleItem ? '100%' : 340,
+                height: rowHeight,
+              }),
+              `vibbr-${postId ?? ''}-${idx}`,
+            )
+          : null;
       }
 
       if (item.type === 'podcast') {

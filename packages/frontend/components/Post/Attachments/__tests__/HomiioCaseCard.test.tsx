@@ -1,10 +1,16 @@
+import { toElement } from '@oxy.so/bloom-language/core';
 import TestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
-import { HomiioCaseCard } from '../HomiioCaseCard';
+import { HomiioCaseCard } from '../HomiioCaseCard.bloom';
 import { homiioCases } from '@/lib/references/homiioCases';
 
 const mockLoad = jest.fn();
 let mockVisible = true;
+const mockVisibleListeners = new Set<() => void>();
+const setMockVisible = (visible: boolean) => {
+  mockVisible = visible;
+  for (const listener of mockVisibleListeners) listener();
+};
 jest.mock('@/lib/references/homiioCases', () => {
   const { VisibleReferenceStore } = jest.requireActual('@/lib/references/VisibleReferenceStore');
   return {
@@ -13,8 +19,16 @@ jest.mock('@/lib/references/homiioCases', () => {
     ),
   };
 });
+// Reactive, as the real hook is: a Bloom view draws again only for its own inputs.
 jest.mock('@oxy.so/bloom/video-playback', () => ({
-  useViewableVisible: () => mockVisible,
+  useViewableVisible: () =>
+    jest.requireActual<typeof import('react')>('react').useSyncExternalStore(
+      (listener) => {
+        mockVisibleListeners.add(listener);
+        return () => mockVisibleListeners.delete(listener);
+      },
+      () => mockVisible,
+    ),
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -49,7 +63,7 @@ it('keeps the surrounding feed usable during a hung provider, and reserves ident
     renderer = TestRenderer.create(
       <>
         <Text>Feed ready</Text>
-        <HomiioCaseCard caseId="case-1" />
+        {toElement(HomiioCaseCard({ caseId: 'case-1' }))}
       </>,
     );
   });
@@ -68,7 +82,7 @@ it('shows only current public fields and clears them on withdrawal', async () =>
     .mockResolvedValueOnce({ items: [publicCase], unavailableIds: [] })
     .mockResolvedValueOnce({ items: [], unavailableIds: ['case-1'] });
   act(() => {
-    renderer = TestRenderer.create(<HomiioCaseCard caseId="case-1" />);
+    renderer = TestRenderer.create(toElement(HomiioCaseCard({ caseId: 'case-1' })));
   });
   await act(async () => {
     await jest.advanceTimersByTimeAsync(16);
@@ -92,16 +106,13 @@ it('does not resolve a hidden card until it becomes visible', async () => {
   mockVisible = false;
   mockLoad.mockResolvedValue({ items: [publicCase], unavailableIds: [] });
   act(() => {
-    renderer = TestRenderer.create(<HomiioCaseCard caseId="case-1" />);
+    renderer = TestRenderer.create(toElement(HomiioCaseCard({ caseId: 'case-1' })));
   });
   await act(async () => {
     await jest.advanceTimersByTimeAsync(16);
   });
   expect(mockLoad).not.toHaveBeenCalled();
-  mockVisible = true;
-  act(() => {
-    renderer.update(<HomiioCaseCard caseId="case-1" />);
-  });
+  act(() => setMockVisible(true));
   await act(async () => {
     await jest.advanceTimersByTimeAsync(16);
   });

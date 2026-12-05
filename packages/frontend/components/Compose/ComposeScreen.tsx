@@ -10,8 +10,8 @@ import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import { usePublicationContinuation } from '@/hooks/usePublicationContinuation';
 import { homiioCaseFromText } from '@mention/shared-types/homiio';
 import { vibbrEventFromText } from '@mention/shared-types/vibbr';
-import { HomiioCaseCard } from '@/components/Post/Attachments/HomiioCaseCard';
-import { VibbrEventCard } from '@/components/Post/Attachments/VibbrEventCard';
+import { HomiioCaseCard } from '@/components/Post/Attachments/HomiioCaseCard.bloom';
+import { VibbrEventCard } from '@/components/Post/Attachments/VibbrEventCard.bloom';
 import { useSupervisionState } from '@/hooks/useSupervisionState';
 import { useMentionPlusFeatures } from '@/hooks/useMentionPlusFeatures';
 import { usePrivateMediaUrls } from '@/hooks/usePrivateMediaUrls';
@@ -3600,12 +3600,12 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
 
                         {homiioCase ? (
                           <View style={styles.mediaPreviewContainer}>
-                            <HomiioCaseCard caseId={homiioCase.caseId} />
+                            {toElement(HomiioCaseCard({ caseId: homiioCase.caseId }))}
                           </View>
                         ) : null}
                         {vibbrEvent ? (
                           <View style={styles.mediaPreviewContainer}>
-                            <VibbrEventCard eventId={vibbrEvent.eventId} />
+                            {toElement(VibbrEventCard({ eventId: vibbrEvent.eventId }))}
                           </View>
                         ) : null}
                         {/* Attachments row (poll + article + media + link) */}

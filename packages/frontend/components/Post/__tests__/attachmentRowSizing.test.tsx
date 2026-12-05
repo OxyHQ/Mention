@@ -21,6 +21,13 @@ const capture = (kind: string) => (props: Record<string, unknown>) => {
 };
 const renderNestedPost = () => null;
 
+const captureNode = (kind: string) => (props: Record<string, unknown>) => {
+  captured.push({ kind, props });
+  // A `.bloom` view is called for its node; an empty one stands in for the card.
+  return jest
+    .requireActual<typeof import('@oxy.so/bloom-language/core')>('@oxy.so/bloom-language/core')
+    .Embed(null);
+};
 jest.mock('../Attachments', () => ({
   PostAttachmentMedia: capture('media'),
   PostAttachmentArticle: capture('article'),
@@ -31,7 +38,7 @@ jest.mock('../Attachments', () => ({
   PostAttachmentEvent: capture('event'),
   PostAttachmentRoom: capture('room'),
 }));
-jest.mock('../Attachments/HomiioCaseCard', () => ({ HomiioCaseCard: capture('homiio') }));
+jest.mock('../Attachments/HomiioCaseCard.bloom', () => ({ HomiioCaseCard: captureNode('homiio') }));
 jest.mock('@/components/Podcast/PostPodcastAttachment.bloom', () => {
   // `PostPodcastAttachment`: the migrated module's view(s); each mocked component is drawn as the view's node.
   // The language is read when a view is drawn, not here: a factory runs mid-import.
