@@ -177,3 +177,23 @@ describe('the frame is for signed-out readers', () => {
     );
   });
 });
+
+describe('the replies of a post frame', () => {
+  it('live inside the prerender container, so hiding it hides them and nothing else paints', () => {
+    const reply = {
+      path: '/p/r1',
+      author: { name: 'Ana', handle: 'ana', profilePath: '/@ana' },
+      text: 'a reply',
+      createdAt: '2026-12-01T10:00:00.000Z',
+    };
+    const html = renderPrerenderPost(prerenderPost(post), '/p/p1', [reply]);
+
+    const open = html.indexOf('<div id="mention-prerender"');
+    const heading = html.indexOf('<h2 class="mp-heading">Replies</h2>');
+    expect(open).toBe(0);
+    expect(heading).toBeGreaterThan(open);
+    expect(html.endsWith('</main></div>')).toBe(true);
+    // One container, nothing rendered after it.
+    expect(html.match(/<div id="mention-prerender"/g)).toHaveLength(1);
+  });
+});
