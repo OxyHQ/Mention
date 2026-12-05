@@ -204,6 +204,7 @@ alive until it is closed in Bloom.
 | G10 | No TSX to `.bloom` step in the pinned toolchain (section 3). | `bloomc migrate --from 0.x x.tsx` is B0103 on the first `import` | The coordinator allowed Bloom `main`'s codemod as a tool (section 3.1); its output needs review |
 | G11 | The Kotlin backend does not draw `Skeleton`, `SkeletonGroup`, `EmptyState`, `Sparkline`, `StatBar`, `Chip`, `CappedChipRow`. | `bloom-native emit … --module MentionNative` with the profile wired: 16 constructs not covered; on #2309's `MentionSearch`: 30 | The profile, its connections, Search and Explore stay web fallbacks in `MentionNative`. `docs/bloom-gaps/g11-kotlin-backend-nodes.md`, with the patch |
 | G12 | `bloom migrate` (Bloom `main`) rewrites a react-query `useQuery`/`useMutation` into BloomData's `@Query`/`Mutation` and keeps calling `queryClient.invalidateQueries`. | `hidden-words.tsx`: the list would not refresh after adding a word (a different cache) | Never accept its output for a file that reads a query; port by hand with `useQuery({…})`, as `transparency` does |
+| G13 | `HTTPClient` carries fixed headers: no authorizer for a token that expires, no on-401 retry. | `HTTPClient(...).adding(header: "Authorization", value: bearer)` is stale once the bearer is refreshed; `profileClient` is an `EnvironmentKey<HTTPClient>` | Section 9.4 (3): an authorizer `() async -> String?` and an on-401 hook `() async -> Bool` (what `OxySession` offers), or the interim of re-providing the client on each token change |
 
 ## 5. The plan: files, class, what each needs, batch, risk
 
@@ -417,7 +418,7 @@ branch `claude/oxy-bloom-native`.)
 
 1. **Bloom version.** Mention's pinned compiler (1.22.0, Bloom 24.4.0) rejects the manifest keys the
    session needs: `App has no argument queries:` (checked on `Package.bloom`; `declaredPermissions:`
-   belongs to the same family). Gemies builds on Bloom 24.5.0 and the `claude/toolbar-rename` line. The
+   is the same family and was not tried). Gemies builds on Bloom 24.5.0 and the `claude/toolbar-rename` line. The
    native host needs that line (the Bloom agent's `claude/mention-gaps`, PR #1692) and
    `OxyPlatform`'s `extern native` (the `.native` target) in the Gradle layer laid over `Native/compose`.
 2. **oxy `main` has no `OxyDeviceSession` or `OxyHost` yet.** They live on `claude/oxy-bloom-native`.
@@ -436,7 +437,7 @@ branch `claude/oxy-bloom-native`.)
    session's bearer changes, and each screen's load goes through a helper that retries once. (b) leaves a
    window where a long-lived paging screen holds an expired bearer.
 4. **Response envelopes.** OxyHost's `authPayload` unwraps a `{ data }` envelope (Oxy's and Gemies'); Mention's
-   endpoints answer both enveloped (`/feed/mtn`: `answer.data`) and bare bodies. `MentionSession` calls
+   feed answers enveloped (`/feed/mtn`: `answer.data`); other endpoints may not (to check per source). `MentionSession` calls
    `HTTPClient.send` with the session's header, not `authenticatedGet`, and lets each source decode.
 5. **Push and sockets.** Notifications also need FCM registration (`RegisterPushToken`, `expo-notifications`)
    and the realtime socket (`socket.io-client`, 4 files); neither exists in Bloom's stdlib (G9: `WebSocket`

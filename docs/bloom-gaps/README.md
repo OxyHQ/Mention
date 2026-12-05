@@ -16,6 +16,7 @@ numbering is the one in `docs/bloom-migration-plan.md`, section 4.
 | G9 | no file: stdlib lacks WebSocket, Permissions, Camera, Audio (new line has them), Notifications, SQLite, SecureStore, ShareIntent, Location, Haptics, WebView, Lottie, LiveKit, reachability | missing stdlib |
 | G10 | no file: pinned `bloomc migrate` is `--from 0.x` only | tooling |
 | G11 | `g11-kotlin-backend-nodes.md` and `g11-native-profile-and-connections.patch` | Kotlin backend lacks seven nodes; blocks the native profile, connections, Search and Explore |
+| G13 | no file: `HTTPClient` has no authorizer or on-401 hook, so a host cannot give the pure screens a client whose bearer stays fresh (plan, section 9.4) | missing stdlib surface |
 | G12 | no file: `bloomc migrate` of Bloom `main` turns `useQuery` into `@Query` and keeps `queryClient.invalidateQueries` (a list would not refresh) | tool hazard |
 
 ## Running a repro
