@@ -1,7 +1,6 @@
 import { ProfileCard } from "@/components/ProfileCard"
 import { feedService, type ExternalActorResolution } from "@/services/feedService"
 import { type PostOriginPerson } from "@mention/shared-types"
-import { toast } from "@oxy.so/bloom/toast"
 import { logger } from "@oxy.so/core/logger"
 
 /// What a row holds across draws without drawing: whether it is still on screen, and whether a
@@ -52,7 +51,7 @@ public struct OriginPersonRow: View {
     }
     toast(
       String(localized: "post.engagement.openFailed", defaultValue: "Couldn't open this profile"),
-      { type: "error" },
+      type: "error",
     )
   }
 
