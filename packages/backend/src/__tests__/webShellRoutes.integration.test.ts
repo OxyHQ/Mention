@@ -1902,6 +1902,7 @@ describe('webShell post OG sensitivity gate', () => {
               id: row.id,
               user: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } },
               content: { text: `words of ${row.id}` },
+              metadata: { createdAt: '2026-12-01T10:00:00.000Z' },
             }) as unknown as HydratedPost,
         ),
       );
@@ -1971,6 +1972,86 @@ describe('webShell post OG sensitivity gate', () => {
       expect(listed).toEqual(replies.slice(0, 10).map((id) => `/p/${id}`));
       expect(res.text).not.toContain(`/p/${replies[10]}`);
       expect(res.text).toContain('<b>12</b> replies');
+    });
+
+    it('counts only the replies search engines may see: all hidden is 0 with no comment', async () => {
+      const postId = await seedOgPost();
+      // The one reply is public, but its author kept it out of search engines.
+      await seedOgPost({
+        parentPostId: postId,
+        oxyUserId: OPTED_OUT,
+        authorship: [{ oxyUserId: OPTED_OUT, role: 'owner', status: 'accepted' }],
+      });
+      hydrateRepliesAsWords();
+
+      const res = await crawl(postId);
+
+      const jsonLd = profileJsonLd(res.text);
+      expect(jsonLd).not.toHaveProperty('comment');
+      expect(jsonLd.commentCount).toBe(0);
+      expect(commentActionCount(jsonLd)).toBe(0);
+      expect(res.text).not.toContain('<h2 class="mp-heading">Replies</h2>');
+      expect(res.text).toContain('<b>0</b> replies');
+    });
+
+    it('counts every eligible reply beyond the ten listed, and none of the hidden ones', async () => {
+      const postId = await seedOgPost();
+      const shown: string[] = [];
+      for (let index = 0; index < 13; index += 1) {
+        shown.push(
+          await seedOgPost({
+            parentPostId: postId,
+            createdAt: new Date(Date.UTC(2026, 11, 1, 10, 0, index)),
+          }),
+        );
+      }
+      for (let index = 0; index < 2; index += 1) {
+        await seedOgPost({
+          parentPostId: postId,
+          oxyUserId: OPTED_OUT,
+          authorship: [{ oxyUserId: OPTED_OUT, role: 'owner', status: 'accepted' }],
+        });
+      }
+      hydrateRepliesAsWords();
+
+      const res = await crawl(postId);
+
+      const jsonLd = profileJsonLd(res.text);
+      const comment = (jsonLd.comment ?? []) as Record<string, unknown>[];
+      expect(comment.map((c) => c.url)).toEqual(
+        shown.slice(0, 10).map((id) => `https://mention.earth/p/${id}`),
+      );
+      // 15 replies, 2 of them hidden: 13 eligible, 10 of them listed.
+      expect(jsonLd.commentCount).toBe(13);
+      expect(commentActionCount(jsonLd)).toBe(13);
+      expect(res.text).toContain('<b>13</b> replies');
+    });
+
+    it('quotes a reply that is only emoji', async () => {
+      const postId = await seedOgPost();
+      const emoji = await seedOgPost({
+        parentPostId: postId,
+        content: { variants: [{ source: 'author', text: '✨✨', tag: 'en' }] },
+      });
+      vi.mocked(postHydrationService.hydratePosts).mockImplementation(async (rows) =>
+        (rows as { id: string }[]).map(
+          (row) =>
+            ({
+              id: row.id,
+              user: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } },
+              content: { text: '✨✨' },
+              metadata: { createdAt: '2026-12-01T10:00:00.000Z' },
+            }) as unknown as HydratedPost,
+        ),
+      );
+
+      const res = await crawl(postId);
+
+      const comment = (profileJsonLd(res.text).comment ?? []) as Record<string, unknown>[];
+      expect(comment).toEqual([
+        expect.objectContaining({ url: `https://mention.earth/p/${emoji}`, text: '✨✨' }),
+      ]);
+      expect(res.text).toContain('✨✨');
     });
 
     it('invents nothing for a post nobody answered: no comment, and a CommentAction of 0', async () => {

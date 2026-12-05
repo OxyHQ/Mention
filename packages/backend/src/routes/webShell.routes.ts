@@ -37,13 +37,14 @@ import { Router, type Request, type Response } from 'express';
 import { config } from '../config';
 import { loadPostRecord } from '../db/posts/postRepository';
 import { getOrLoadPostRecord } from '../services/posts/postDetailCache';
-import { loadThreadReplies } from '../services/posts/PostRecentReplierService';
 import {
   PAGE_REPLY_CANDIDATES,
   pageReplies,
+  type ReplySelection,
   selectIndexableReplies,
   withPageReplies,
 } from '../services/webshell/postPageReplies';
+import { loadIndexableThreadReplies } from '../services/webshell/postPageReplyRows';
 import type { PostRecord } from '../db/posts/postRecord';
 import type { HydratedPost } from '@mention/shared-types';
 import { postHydrationService } from '../services/posts/PostHydrationService';
@@ -512,55 +513,70 @@ async function fetchPostOg(post: PostRecord, safety: PostOgSafety): Promise<OgDa
 }
 
 /**
- * The first public replies to a post, in thread order: the ones its first frame
- * lists and its structured data describes (`postPageReplies.ts`).
+ * The replies a post page lists and describes to search engines
+ * (`postPageReplies.ts`), and how many replies it may say it has.
  *
  * Read on every request, never from the hour-long card cache: whether a reply
  * may be shown is decided the way the post's own indexing is — fresh, by the
- * same rule (`postMayBeIndexed`). Each reply must be public and published, carry
- * no content warning, and be by an author who is public AND has not opted out of
+ * same rules (`indexablePost` over the rows, `postMayBeIndexed` over what they
+ * say and who wrote them). Each reply must be public and published, carry no
+ * content warning, and be by an author who is public AND has not opted out of
  * search engines; their words go to a search engine only by their own leave.
+ * The count is the same set, so a reply a search engine may not see is never
+ * counted as one the page has.
  *
  * FAIL-OPEN: the replies describe the page, they are not the page, so a failed
  * read renders it without them rather than turning the post into a 503.
  */
-async function postReplies(postId: string, policyFor: AuthorPolicyReader): Promise<HydratedPost[]> {
+async function postReplies(postId: string, policyFor: AuthorPolicyReader): Promise<PageReplyRead> {
   return hydrateReplies(postId, await selectComments(postId, policyFor));
 }
 
-/** A reply {@link selectComments} chose for a page's structured data. */
-type CommentRow = Awaited<ReturnType<typeof loadThreadReplies>>[number];
+/** The replies chosen for a page, and how many replies it may say it has. */
+type CommentSelection = ReplySelection<PostRecord>;
+
+/** The chosen replies, hydrated, and the number of replies the page may state. */
+interface PageReplyRead {
+  replies: HydratedPost[];
+  /** Undefined when the read failed: the page then states no count of its own. */
+  eligible: number | undefined;
+}
 
 /**
  * The first half of {@link postReplies}: the first replies, in thread order,
- * that may be indexed (`selectIndexableReplies`). It reads rows and
- * asks each reply author's policy; it builds nothing. Fail-open: a failure is
- * logged and yields no replies.
+ * that may be indexed (`selectIndexableReplies`), and how many there are in all.
+ * It reads rows and asks each reply author's policy; it builds nothing.
+ * Fail-open: a failure is logged and yields no selection.
  */
 async function selectComments(
   postId: string,
   policyFor: AuthorPolicyReader,
-): Promise<CommentRow[]> {
+): Promise<CommentSelection | undefined> {
   try {
-    return selectIndexableReplies(
-      await loadThreadReplies(postId, PAGE_REPLY_CANDIDATES),
+    return await selectIndexableReplies(
+      await loadIndexableThreadReplies(postId, PAGE_REPLY_CANDIDATES),
       policyFor,
     );
   } catch (error) {
     reportCommentsFailure(postId, error);
-    return [];
+    return undefined;
   }
 }
 
 /** The second half of {@link postReplies}: the chosen replies, hydrated. Fail-open. */
-async function hydrateReplies(postId: string, shown: CommentRow[]): Promise<HydratedPost[]> {
-  if (!shown.length) return [];
+async function hydrateReplies(
+  postId: string,
+  selection: CommentSelection | undefined,
+): Promise<PageReplyRead> {
+  if (!selection) return { replies: [], eligible: undefined };
+  const { chosen, eligible } = selection;
+  if (!chosen.length) return { replies: [], eligible };
   try {
-    const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
-    return hydrated.filter((reply): reply is HydratedPost => Boolean(reply));
+    const hydrated = await postHydrationService.hydratePosts(chosen, { maxDepth: 0 });
+    return { replies: hydrated.filter((reply): reply is HydratedPost => Boolean(reply)), eligible };
   } catch (error) {
     reportCommentsFailure(postId, error);
-    return [];
+    return { replies: [], eligible: undefined };
   }
 }
 
@@ -572,11 +588,11 @@ function reportCommentsFailure(postId: string, error: unknown): void {
 }
 
 /**
- * The replies of a page a search engine indexes, when the post has any.
+ * The replies of a page a search engine indexes, and the number it may state.
  *
  * The post ROW says whether anyone replied, as it is now: the cached card's
  * count can be an hour old, and a card that said 0 must not hide a reply that
- * arrived since. A post with no replies reads none.
+ * arrived since. A post with no replies reads none and has 0 to state.
  *
  * `started` is the reply read the route began once every decision allowed the
  * page ({@link startPageComments}); the replies are read now when it was not
@@ -586,11 +602,11 @@ async function pageRepliesOf(
   og: OgData,
   post: PostRecord,
   policyFor: AuthorPolicyReader,
-  started?: Promise<HydratedPost[]>,
-): Promise<HydratedPost[]> {
-  if (og.robots !== 'index,follow' || !og.jsonLd) return [];
+  started?: Promise<PageReplyRead>,
+): Promise<PageReplyRead> {
+  if (og.robots !== 'index,follow' || !og.jsonLd) return { replies: [], eligible: undefined };
   const count = post.stats?.commentsCount;
-  if (typeof count === 'number' && count <= 0) return [];
+  if (typeof count === 'number' && count <= 0) return { replies: [], eligible: 0 };
   return started ?? postReplies(String(post.id), policyFor);
 }
 
@@ -614,7 +630,7 @@ async function pageRepliesOf(
 function startCommentSelection(
   post: PostRecord,
   policyFor: AuthorPolicyReader,
-): Promise<CommentRow[]> | undefined {
+): Promise<CommentSelection | undefined> | undefined {
   if (post.boostOf) return undefined;
   const replies = post.stats?.commentsCount;
   if (typeof replies !== 'number' || replies <= 0) return undefined;
@@ -625,11 +641,11 @@ function startCommentSelection(
 /** The second half of {@link startCommentSelection}, for an allowed, indexable page. */
 function startPageComments(
   postId: string,
-  selected: Promise<CommentRow[]> | undefined,
+  selected: Promise<CommentSelection | undefined> | undefined,
   verdict: { indexable: boolean },
-): Promise<HydratedPost[]> | undefined {
+): Promise<PageReplyRead> | undefined {
   if (!selected || !verdict.indexable) return undefined;
-  return selected.then((shown) => hydrateReplies(postId, shown));
+  return selected.then((selection) => hydrateReplies(postId, selection));
 }
 
 /**
@@ -1557,12 +1573,11 @@ router.get(
       }
       // One list of replies, and one reply count, for the frame and the JSON-LD.
       const indexed = verdict.indexable && !isThinRecord(post);
-      const replies = pageReplies(
-        verdict.indexable ? await pageRepliesOf(og, post, policyFor, pageComments) : [],
-      );
-      const page = indexed
-        ? withPageReplies(og, replies, post.stats?.commentsCount)
-        : withoutIndexing(og);
+      const read = verdict.indexable
+        ? await pageRepliesOf(og, post, policyFor, pageComments)
+        : { replies: [], eligible: undefined };
+      const replies = pageReplies(read.replies);
+      const page = indexed ? withPageReplies(og, replies, read.eligible) : withoutIndexing(og);
       const frame = page.prerender
         ? {
             html: renderPrerenderPost(
