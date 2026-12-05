@@ -403,9 +403,19 @@ export const FRAME_GATE_SOURCES: readonly string[] = [
   `'sha256-${createHash('sha256').update(FRAME_GATE_SCRIPT, 'utf8').digest('base64')}'`,
 ];
 
-/** The gate script and the rule that hides the frame for a signed-in reader. */
+/**
+ * The unconditional hide style for JS-enabled browsers: the prerender is never
+ * seen (it paints hidden, the app boots on top). The noscript fallback keeps it
+ * visible for non-JS readers (crawlers that parse the static HTML).
+ */
+const SEO_PRERENDER_HIDE_STYLE =
+  `<style id="seo-prerender-hide">#${PRERENDER_ELEMENT_ID}{display:none!important}</style>` +
+  `<noscript><style>#${PRERENDER_ELEMENT_ID}{display:block!important}</style></noscript>`;
+
+/** The gate script and the rules that hide the frame. */
 export function frameGateHtml(): string {
   return (
+    SEO_PRERENDER_HIDE_STYLE +
     `<script data-mention-frame-gate>${FRAME_GATE_SCRIPT}</script>` +
     `<style>[data-mention-signed-in] #${PRERENDER_ELEMENT_ID}{display:none!important}</style>`
   );

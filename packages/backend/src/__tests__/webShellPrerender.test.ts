@@ -163,6 +163,9 @@ describe('the frame is for signed-out readers', () => {
     expect(runGate(null)).toBe(false);
     expect(runGate('not json')).toBe(false);
     expect(frameGateHtml()).toContain(
+      `<style id="seo-prerender-hide">#mention-prerender{display:none!important}</style>`,
+    );
+    expect(frameGateHtml()).toContain(
       '[data-mention-signed-in] #mention-prerender{display:none!important}',
     );
   });
