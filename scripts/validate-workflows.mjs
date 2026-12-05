@@ -956,6 +956,13 @@ for (const workflowName of workflowNames) {
   const load = async (name) =>
     parseDocument(await readFile(resolve(workflowsDirectory, name), 'utf8')).toJS();
   const ci = await load('ci.yml');
+  // Main's push runs must queue, not replace each other: a pending run GitHub
+  // cancels never runs the bundle ceilings on its commit (Mention#2324).
+  if (ci?.concurrency?.queue !== 'max') {
+    failures.push(
+      'ci.yml: the workflow concurrency must set queue: max, so no main push run is dropped while pending',
+    );
+  }
   const deploy = await load('deploy-frontends.yml');
   const buildEnv = (job) =>
     (job?.steps || []).find((step) => step?.name === 'Build frontend')?.env ?? null;
