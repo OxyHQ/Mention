@@ -26,7 +26,7 @@ import { AppearanceSettingsScreen as Page3 } from './pages/appearance.bloom';
 import Page4 from './pages/connected-ai';
 import { ExternalMediaSettingsScreen as Page5 } from './pages/external-media.bloom';
 import { FediverseSettingsScreen as Page6 } from './pages/fediverse/index.bloom';
-import TransparencySettingsPage from './pages/fediverse/transparency';
+import { TransparencySettingsPage } from './pages/fediverse/transparency.bloom';
 import { FeedSettingsScreen as Page8 } from './pages/feed.bloom';
 import { ForYouTuningScreen as Page9 } from './pages/for-you.bloom';
 import { InterestsSettingsScreen as Page10 } from './pages/interests.bloom';
@@ -37,7 +37,7 @@ import { NotificationSettingsScreen as Page14 } from './pages/notifications.bloo
 import Page15 from './pages/privacy/blocked';
 import Page16 from './pages/privacy/hidden-words';
 import { HideCountsScreen as Page17 } from './pages/privacy/hide-counts.bloom';
-import Page18 from './pages/privacy/muted-lanes';
+import { MutedLanesScreen as Page18 } from './pages/privacy/muted-lanes.bloom';
 import MutedAccountsPage from './pages/privacy/muted-accounts';
 import { OnlineStatusScreen as Page19 } from './pages/privacy/online-status.bloom';
 import { AvailableProfileVisibilityScreen as Page20 } from './pages/privacy/profile-visibility.bloom';
@@ -107,7 +107,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'fediverse/transparency': {
       title: t('transparency.title'),
-      content: <TransparencySettingsPage />,
+      content: toElement(TransparencySettingsPage()),
     },
     feed: {
       title: t('settings.feed.title'),
@@ -161,7 +161,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/muted-lanes': {
       title: t('lanes.muted.title', { defaultValue: 'Muted lanes' }),
-      content: <Page18 />,
+      content: toElement(Page18()),
     },
     'privacy/online-status': {
       title: t('settings.privacy.onlineStatus.title'),

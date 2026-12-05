@@ -1,0 +1,186 @@
+import { ListSkeleton } from "@/components/loading/ContentSkeleton"
+import { publicApi } from "@/utils/api"
+import { type FederationBlocksResponse, type PublishedFederationBlock } from "@mention/shared-types"
+import { useQuery } from "@tanstack/react-query"
+import { useTranslation } from "react-i18next"
+
+/// Public moderation transparency: the instances Mention refuses to federate
+/// with, and why.
+///
+/// Unauthenticated on purpose — this is a statement to the outside world, and the
+/// people most entitled to read it are the ones who are not here. It renders the
+/// server's own `GET /federation/blocked-domains`, which is served from the same
+/// array the federation policy derives its enforced set from, so the page cannot
+/// describe a policy the server is not applying.
+
+private let BLOCKED_DOMAINS_QUERY_KEY = ["federation", "blocked-domains"]
+
+/// A paragraph of the explanatory copy.
+private func paragraph(_ text: String) -> View {
+  RawText(text).margin("top", "md").font("md").leading("24px").foreground("muted")
+}
+
+private func sectionTitle(_ text: String) -> View {
+  RawText(text)
+  .margin("top", "3xl")
+  .font("18")
+  .leading("28px")
+  .weight("bold")
+  .foreground("foreground")
+}
+
+/// How far the decision goes. Read off the block rather than hard-coded, so a
+/// severity the server starts publishing can never be shown under the wrong
+/// label — the same reason `severity` is a union and not a boolean.
+private func severityLabel(_ severity: String) -> String {
+  switch severity {
+  case "suspend":
+    return String(localized: "transparency.severity.suspend")
+  default:
+    return ""
+  }
+}
+
+/// Public label per reason. A `switch` rather than a lookup table so every key
+/// is a literal the i18n validator can see.
+private func categoryLabel(_ category: String) -> String {
+  switch category {
+  case "child_safety":
+    return String(localized: "transparency.category.childSafety")
+  case "hate_speech":
+    return String(localized: "transparency.category.hateSpeech")
+  case "harassment":
+    return String(localized: "transparency.category.harassment")
+  case "spam":
+    return String(localized: "transparency.category.spam")
+  case "malware":
+    return String(localized: "transparency.category.malware")
+  case "unmoderated":
+    return String(localized: "transparency.category.unmoderated")
+  default:
+    return ""
+  }
+}
+
+private struct BlockCard: View {
+  let block: PublishedFederationBlock
+
+  var body: some View {
+    VStack {
+      HStack {
+        RawText(block.domain)
+        .flex("1")
+        .font("16")
+        .leading("normal")
+        .weight("semibold")
+        .foreground("foreground")
+        VStack {
+          RawText(severityLabel(block.severity))
+          .font("xs")
+          .leading("16px")
+          .weight("medium")
+          .foreground("muted")
+        }
+        .padding("horizontal", "10")
+        .padding("vertical", "xs")
+        .background("mutedFill")
+        .corner("infinite")
+      }
+      .align("start")
+      .justify("between")
+      .spacing("md")
+      if block.source == "policy" {
+        Group {
+          RawText(block.reason)
+          .margin("top", "sm")
+          .font("md")
+          .leading("24px")
+          .foreground("foreground")
+          RawText(
+            String(
+              localized: "transparency.blockMeta",
+              args: ["category": categoryLabel(block.category), "since": block.since],
+            ),
+          )
+          .margin("top", "md")
+          .font("xs")
+          .leading("16px")
+          .foreground("muted")
+          RawText(
+            block.corroboratingSources.count > 0 ? String(
+              localized: "transparency.corroboratedBy",
+              args: ["sources": block.corroboratingSources.joined(", ")],
+            ) : String(localized: "transparency.decidedHere"),
+          )
+          .margin("top", "xs")
+          .font("xs")
+          .leading("16px")
+          .foreground("muted")
+        }
+      } else {
+        RawText(String(localized: "transparency.operationalBlock"))
+        .margin("top", "sm")
+        .font("md")
+        .leading("24px")
+        .foreground("muted")
+      }
+    }
+    .padding("all", "lg")
+    .background("card")
+    .border("border", "thin")
+    .corner("lg")
+    .margin("top", "md")
+  }
+}
+
+public struct TransparencySettingsPage: View {
+  let blocksQuery = useQuery(
+    {
+      queryKey: BLOCKED_DOMAINS_QUERY_KEY,
+      queryFn: {
+        let response = try await publicApi.get("/federation/blocked-domains")
+        return response.data.blocks
+      },
+      staleTime: 5 * 60 * 1000,
+    },
+  )
+
+  var body: some View {
+    let blocks: [PublishedFederationBlock]? = blocksQuery.data
+    VStack {
+      RawText(String(localized: "transparency.heading"))
+      .font("24")
+      .leading("32px")
+      .weight("bold")
+      .foreground("foreground")
+      paragraph(String(localized: "transparency.intro"))
+      paragraph(String(localized: "transparency.introSource"))
+      sectionTitle(String(localized: "transparency.whatItDoes.title"))
+      paragraph(String(localized: "transparency.whatItDoes.body"))
+      paragraph(String(localized: "transparency.whatItDoes.bluntness"))
+      paragraph(String(localized: "transparency.whatItDoes.scope"))
+      paragraph(String(localized: "transparency.whatItDoes.limits"))
+      sectionTitle(String(localized: "transparency.howWeDecide.title"))
+      paragraph(String(localized: "transparency.howWeDecide.corroboration"))
+      paragraph(String(localized: "transparency.howWeDecide.judgement"))
+      paragraph(String(localized: "transparency.howWeDecide.audit"))
+      sectionTitle(String(localized: "transparency.list.title"))
+      if blocksQuery.isPending {
+        ListSkeleton()
+      } else if blocksQuery.isError {
+        paragraph(String(localized: "transparency.list.error"))
+      } else if let blocks = blocks, blocks.count > 0 {
+        Group {
+          paragraph(String(localized: "transparency.list.count", count: blocks.count))
+          for block in blocks { BlockCard(block: block).id(block.domain) }
+        }
+      } else {
+        EmptyState(
+          title: String(localized: "transparency.list.empty"),
+          illustration: "privacy",
+          containerStyle: { paddingTop: 40 },
+        )
+      }
+    }
+  }
+}

@@ -1,0 +1,146 @@
+import { ListSkeleton } from "@/components/loading/ContentSkeleton"
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { lanesService } from "@/services/lanesService"
+import { noteLaneListsChanged } from "@/stores/laneInvalidation"
+import { getErrorMessage } from "@/utils/apiError"
+import { type MutedLane } from "@mention/shared-types"
+import { Button } from "@oxy.so/bloom/button"
+import { GroupedSection, GroupedSectionItem } from "@oxy.so/bloom/grouped-section"
+import { SettingsSection } from "@oxy.so/bloom/settings-modal"
+import { toast } from "@oxy.so/bloom/toast"
+import { getNormalizedUserHandle } from "@oxy.so/core"
+import { createLogger } from "@oxy.so/core/logger"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+private let mutedLanesLogger = createLogger("MutedLanes")
+
+/// The lanes this reader has silenced.
+///
+/// Deliberately narrower than muted words, and the copy says so: a muted word is
+/// a safety rule about content the reader must not be shown, so it applies in
+/// search and notifications too. A muted lane is a TIMELINE preference — "don't
+/// push me this track" — so it applies to feeds only, and opening the post or
+/// searching for it still works. Suppressing a deliberate retrieval would just
+/// make the product look broken.
+public struct MutedLanesScreen: View {
+  let { isAuthenticated, user, canUsePrivateApi } = useAuth()
+  let queryClient = useQueryClient()
+  let mutedQueryKey = viewerQueryKeys.mutedLanes(user?.id)
+  let mutedQuery = useQuery(
+    { queryKey: mutedQueryKey, queryFn: { lanesService.listMuted() }, enabled: canUsePrivateApi },
+  )
+
+  let unmuteMutation = useMutation(
+    {
+      mutationFn: { laneId: String in lanesService.unmute(laneId) },
+      onSuccess: {
+        queryClient.invalidateQueries({ queryKey: mutedQueryKey })
+        // Unmuting puts posts BACK into every feed this reader opens, which
+        // is the same reach a mute had — so it is the same signal.
+        noteLaneListsChanged("mute")
+        toast(
+          String(localized: "lanes.muted.unmuted", defaultValue: "Lane unmuted"),
+          { type: "success" },
+        )
+      },
+      onError: { error in
+        mutedLanesLogger.error("Failed to unmute lane", error)
+        toast(
+          getErrorMessage(
+            error,
+            String(localized: "lanes.muted.unmuteFailed", defaultValue: "Failed to unmute lane"),
+          ),
+          { type: "error" },
+        )
+      },
+    },
+  )
+
+  func unmute(_ laneId: String) { unmuteMutation.mutate(laneId) }
+
+  func reload() async throws { try await mutedQuery.refetch() }
+
+  var body: some View {
+    let muted: [MutedLane] = mutedQuery.data ?? []
+    let description = String(
+      localized: "lanes.muted.description",
+      defaultValue: "A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.",
+    )
+    if !isAuthenticated {
+      VStack {
+        SignInEmptyState(
+          label: String(
+            localized: "lanes.muted.signInRequired",
+            defaultValue: "Sign in to manage muted lanes",
+          ),
+          description: description,
+        )
+      }
+      .spacing("lg")
+    } else {
+      VStack {
+        VStack { Admonition(Text(description)).style(.info) }.margin("bottom", "lg")
+        SettingsSection(
+          label: String(localized: "lanes.muted.title", defaultValue: "Muted lanes"),
+        ) {
+          GroupedSection {
+            if mutedQuery.isLoading {
+              ListSkeleton()
+            } else if mutedQuery.isError {
+              VStack {
+                EmptyState(
+                  title: String(
+                    localized: "lanes.muted.loadFailed",
+                    defaultValue: "Failed to load muted lanes",
+                  ),
+                  error: EmptyStateError(
+                    title: String(
+                      localized: "lanes.muted.loadFailed",
+                      defaultValue: "Failed to load muted lanes",
+                    ),
+                    message: String(localized: "common.tryAgain", defaultValue: "Try again"),
+                    onRetry: reload,
+                  ),
+                )
+              }
+              .padding("vertical", "lg")
+            } else if muted.isEmpty {
+              VStack {
+                EmptyState(
+                  title: String(localized: "lanes.muted.empty", defaultValue: "No muted lanes"),
+                  illustration: "privacy",
+                )
+              }
+              .padding("vertical", "lg")
+            } else {
+              for entry in muted {
+                // The publisher's handle comes from the canonical Oxy
+                // identity the server resolved; an owner that could not
+                // be resolved is dropped there, never rendered blank.
+                let handle = getNormalizedUserHandle(entry.owner) ?? ""
+                GroupedSectionItem(
+                  wrapControl: true,
+                  title: entry.lane.name,
+                  description: !handle.isEmpty ? "@\(handle)" : none,
+                  rightElement: Button(
+                    size: "sm",
+                    appearance: "subtle",
+                    tone: "danger",
+                    onPress: { unmute(entry.lane.id) },
+                    accessibilityLabel: String(
+                      localized: "lanes.muted.unmute",
+                      defaultValue: "Unmute",
+                    ),
+                  ) { String(localized: "lanes.muted.unmute", defaultValue: "Unmute") },
+                )
+                .id(entry.lane.id)
+              }
+            }
+          }
+        }
+      }
+      .spacing("lg")
+    }
+  }
+}
