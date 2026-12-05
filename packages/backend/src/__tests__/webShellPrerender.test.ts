@@ -75,6 +75,8 @@ describe('the first frame of a post', () => {
     expect(html).toContain('<time datetime="2026-11-21T11:04:00.000Z">');
     expect(html).toContain('<b>3</b> likes');
     expect(html).toContain('<b>1</b> repost');
+    // The reply count the structured data states (`CommentAction`) is printed too.
+    expect(html).toContain('<b>2</b> replies');
     expect(html).not.toContain('quotes');
   });
 });

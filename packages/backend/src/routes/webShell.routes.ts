@@ -37,7 +37,13 @@ import { Router, type Request, type Response } from 'express';
 import { config } from '../config';
 import { loadPostRecord } from '../db/posts/postRepository';
 import { getOrLoadPostRecord } from '../services/posts/postDetailCache';
-import { loadNewestEligibleReplies } from '../services/posts/PostRecentReplierService';
+import { loadThreadReplies } from '../services/posts/PostRecentReplierService';
+import {
+  PAGE_REPLY_CANDIDATES,
+  pageReplies,
+  selectIndexableReplies,
+  withPageReplies,
+} from '../services/webshell/postPageReplies';
 import type { PostRecord } from '../db/posts/postRecord';
 import type { HydratedPost } from '@mention/shared-types';
 import { postHydrationService } from '../services/posts/PostHydrationService';
@@ -57,7 +63,6 @@ import {
   mapHomepageOg,
   mapPostOg,
   mapProfileOg,
-  mapReplyComment,
   renderShellWithOg,
   buildShellBootstrapHtml,
   type ShellBootstrap,
@@ -85,7 +90,6 @@ import {
   frameGateHtml,
   injectPrerender,
   postPath,
-  prerenderListPost,
   prerenderPost,
   prerenderStyle,
   renderPrerenderPage,
@@ -507,18 +511,15 @@ async function fetchPostOg(post: PostRecord, safety: PostOgSafety): Promise<OgDa
   }
 }
 
-/** The newest replies a post page shows and describes to search engines. */
-const SEO_REPLY_LIMIT = 20;
-
 /**
- * The newest public replies to a post: the ones its first frame lists and its
- * structured data describes.
+ * The first public replies to a post, in thread order: the ones its first frame
+ * lists and its structured data describes (`postPageReplies.ts`).
  *
  * Read on every request, never from the hour-long card cache: whether a reply
- * may be shown is decided the way the post's own visibility is — fresh. Each
- * reply must be public and published, carry no content warning, and be by an
- * author who is public AND has not opted out of search engines; their words go
- * to a search engine only by their own leave.
+ * may be shown is decided the way the post's own indexing is — fresh, by the
+ * same rule (`postMayBeIndexed`). Each reply must be public and published, carry
+ * no content warning, and be by an author who is public AND has not opted out of
+ * search engines; their words go to a search engine only by their own leave.
  *
  * FAIL-OPEN: the replies describe the page, they are not the page, so a failed
  * read renders it without them rather than turning the post into a 503.
@@ -528,11 +529,11 @@ async function postReplies(postId: string, policyFor: AuthorPolicyReader): Promi
 }
 
 /** A reply {@link selectComments} chose for a page's structured data. */
-type CommentRow = Awaited<ReturnType<typeof loadNewestEligibleReplies>>[number];
+type CommentRow = Awaited<ReturnType<typeof loadThreadReplies>>[number];
 
 /**
- * The first half of {@link postReplies}: the newest eligible replies whose
- * authors are public and have not opted out of search engines. It reads rows and
+ * The first half of {@link postReplies}: the first replies, in thread order,
+ * that may be indexed (`selectIndexableReplies`). It reads rows and
  * asks each reply author's policy; it builds nothing. Fail-open: a failure is
  * logged and yields no replies.
  */
@@ -541,13 +542,10 @@ async function selectComments(
   policyFor: AuthorPolicyReader,
 ): Promise<CommentRow[]> {
   try {
-    const rows = (await loadNewestEligibleReplies(postId, SEO_REPLY_LIMIT)).filter(
-      (row) => !isAdultRecord(row),
+    return selectIndexableReplies(
+      await loadThreadReplies(postId, PAGE_REPLY_CANDIDATES),
+      policyFor,
     );
-    if (!rows.length) return [];
-
-    const policies = await Promise.all(rows.map((row) => policyFor(row)));
-    return rows.filter((_row, index) => policies[index]?.indexable);
   } catch (error) {
     reportCommentsFailure(postId, error);
     return [];
@@ -574,45 +572,26 @@ function reportCommentsFailure(postId: string, error: unknown): void {
 }
 
 /**
- * The replies of a page a search engine indexes, when its card says it can have
- * any.
+ * The replies of a page a search engine indexes, when the post has any.
+ *
+ * The post ROW says whether anyone replied, as it is now: the cached card's
+ * count can be an hour old, and a card that said 0 must not hide a reply that
+ * arrived since. A post with no replies reads none.
  *
  * `started` is the reply read the route began once every decision allowed the
- * page ({@link startPageComments}); it is used only when the card asks for
- * replies, and the replies are read now when it was not started.
+ * page ({@link startPageComments}); the replies are read now when it was not
+ * started.
  */
-async function pageReplies(
+async function pageRepliesOf(
   og: OgData,
-  postId: string,
+  post: PostRecord,
   policyFor: AuthorPolicyReader,
   started?: Promise<HydratedPost[]>,
 ): Promise<HydratedPost[]> {
-  if (og.robots !== 'index,follow' || !og.jsonLd || og.jsonLd.commentCount === 0) return [];
-  return started ?? postReplies(postId, policyFor);
-}
-
-/**
- * The card with those replies as `Comment`s, and the post's reply count as its
- * row says it now rather than as the cached card did. A count the author hid
- * stays unsaid.
- */
-function withComments(og: OgData, replies: HydratedPost[], post: PostRecord): OgData {
-  if (!og.jsonLd) return og;
-  const comment = replies.flatMap((reply) => {
-    const mapped = mapReplyComment(reply, String(reply.id));
-    return mapped ? [mapped] : [];
-  });
+  if (og.robots !== 'index,follow' || !og.jsonLd) return [];
   const count = post.stats?.commentsCount;
-  return {
-    ...og,
-    jsonLd: {
-      ...og.jsonLd,
-      ...('commentCount' in og.jsonLd && typeof count === 'number'
-        ? { commentCount: Math.max(count, comment.length) }
-        : {}),
-      ...(comment.length ? { comment } : {}),
-    },
-  };
+  if (typeof count === 'number' && count <= 0) return [];
+  return started ?? postReplies(String(post.id), policyFor);
 }
 
 /**
@@ -622,7 +601,7 @@ function withComments(og: OgData, replies: HydratedPost[], post: PostRecord): Og
  *
  * In two halves, so nothing is built before the page is allowed:
  * - {@link selectComments} starts BESIDE the visibility decision. It reads reply
- *   rows and asks each reply author's policy (the decisions {@link pageReplies}
+ *   rows and asks each reply author's policy (the decisions {@link pageRepliesOf}
  *   always made); it builds nothing.
  * - {@link hydrateReplies} starts once every decision allowed the page and it
  *   is indexable, beside the card.
@@ -1576,15 +1555,20 @@ router.get(
         );
         return;
       }
-      const replies = verdict.indexable
-        ? await pageReplies(og, String(post.id), policyFor, pageComments)
-        : [];
-      const frame = og.prerender
+      // One list of replies, and one reply count, for the frame and the JSON-LD.
+      const indexed = verdict.indexable && !isThinRecord(post);
+      const replies = pageReplies(
+        verdict.indexable ? await pageRepliesOf(og, post, policyFor, pageComments) : [],
+      );
+      const page = indexed
+        ? withPageReplies(og, replies, post.stats?.commentsCount)
+        : withoutIndexing(og);
+      const frame = page.prerender
         ? {
             html: renderPrerenderPost(
-              og.prerender,
+              page.prerender,
               postPath(String(post.id)),
-              replies.flatMap((reply) => prerenderListPost(reply) ?? []),
+              indexed ? replies.list : [],
             ),
           }
         : null;
@@ -1592,16 +1576,7 @@ router.get(
       // unless its author or their origin keeps it out of search engines
       // (inside `verdict.indexable`) or it is thin — the rules the post
       // sitemaps list by.
-      await serveShell(
-        res,
-        verdict.indexable && !isThinRecord(post)
-          ? withComments(og, replies, post)
-          : withoutIndexing(og),
-        200,
-        undefined,
-        ENTITY_PREVIEW_CACHE,
-        frame,
-      );
+      await serveShell(res, page, 200, undefined, ENTITY_PREVIEW_CACHE, frame);
     } catch (error) {
       logger.warn('[webShell] Post page resolution failed', {
         path: req.path,
