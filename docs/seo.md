@@ -364,8 +364,8 @@ Another server's page is `noindex,follow` and not listed when it says too little
   actor's own summary, the one the profile sitemap reads: a page the sitemap lists
   is never `noindex` for having none.
 
-A list on a page (a hashtag's, an account's) links a thin post `rel="nofollow"`,
-so a crawler is never sent to a page that is `noindex`.
+A list on a page (a hashtag's, an account's, a post's replies) links a thin post
+`rel="nofollow"`, so a crawler is never sent to a page that is `noindex`.
 
 A hashtag's or an account's list still shows short posts, and a hashtag still
 counts them; `/explore` links only indexed pages.
@@ -378,8 +378,11 @@ whose first segment no app route starts with is a real `404` (the body is still
 the app, which shows its not-found screen). Every other app route is `noindex`
 (`X-Robots-Tag`) unless the web shell renders it with its own content: `/`,
 `/explore`, `/p/<id>`, `/c/<handle>` and `/hashtag/<tag>`. A route is `noindex`
-until someone gives it a first frame. `/watch/<id>` names its post's page
-(`/p/<id>`) as its canonical and is `noindex`. Signed-in tools, forms and a
+until someone gives it a first frame. `/watch/<id>` is answered by the shell with
+its post's verdict (`postMayBeIndexed`, thin, visibility): when `/p/<id>` is
+indexed it names that page as its canonical and is `index,follow`, so a search
+engine consolidates onto it; when not, it is `noindex,follow` with no canonical.
+Never `noindex` with a canonical elsewhere. Bare `/watch` is `noindex`. Signed-in tools, forms and a
 post's lists of reposts or quotes are `noindex` by the same rule. The route list is checked against
 `packages/frontend/app` by `appRoutePolicy.test.ts`: a new top-level route must
 be added there, or its page answers 404.
