@@ -91,6 +91,12 @@ export interface PrerenderListPost {
   text: string;
   lang?: string;
   createdAt?: string;
+  /**
+   * False for a post whose own page is `noindex` (a thin remote one): its link
+   * is `rel="nofollow"`, so a list never points a crawler at a page it must not
+   * index. Absent reads as indexed.
+   */
+  indexed?: boolean;
 }
 
 /** How much of a post a list shows; its page has all of it. */
@@ -230,7 +236,7 @@ export function renderPostList(posts: readonly PrerenderListPost[], heading: str
         : 'Post';
       return (
         `<article class="mp-item"${post.lang ? ` lang="${escapeHtml(post.lang)}"` : ''}>` +
-        `<p class="mp-item-by"><b>${name}</b>${author.handle ? ` @${escapeHtml(author.handle)}` : ''} · <a href="${escapeHtml(post.path)}">${time}</a></p>` +
+        `<p class="mp-item-by"><b>${name}</b>${author.handle ? ` @${escapeHtml(author.handle)}` : ''} · <a href="${escapeHtml(post.path)}"${post.indexed === false ? ' rel="nofollow"' : ''}>${time}</a></p>` +
         (post.text ? `<p class="mp-item-text">${richText(post.text)}</p>` : '') +
         `</article>`
       );

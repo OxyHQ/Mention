@@ -12,11 +12,14 @@
  * - A path whose first segment no route of the app starts with is a real `404`.
  *   The body is still the shell, so a person who follows a bad link sees the
  *   app's own not-found screen as before.
- * - A route that is a signed-in tool or a utility (settings, compose,
- *   activity, search results, an edit or create form, a post's list of
- *   reposts) is `noindex` by `X-Robots-Tag`. Its in-app `<SEO>` already says
- *   `noindex` once the app has rendered; the header says it before.
- * - Every other app route is left as it was: its in-app `<SEO>` decides.
+ * - Every other app route is `noindex` by `X-Robots-Tag`, UNLESS it has a page
+ *   the web shell renders with its own content (an SSR frame): `/`, `/explore`,
+ *   `/p/<id>`, `/c/<handle>` and `/hashtag/<tag>` (`INDEXED_PATHS`). The rest
+ *   (`/videos`, `/watch/<id>`, `/lists`, `/channels`, a signed-in tool, an edit
+ *   form, a post's list of reposts …) is an empty shell to a crawler that cannot
+ *   run the app: nothing there to index, and each indexed one is a soft 404. Its
+ *   in-app `<SEO>` says `noindex` once the app has rendered; the header says it
+ *   before. A new route is therefore `noindex` until someone gives it a frame.
  *
  * {@link APP_ROUTE_FIRST_SEGMENTS} must list every first segment of the app's
  * routes. `appRoutePolicy.test.ts` derives that set from
@@ -70,38 +73,15 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * First segments that are a signed-in tool or a utility on every path below
- * them: nothing a signed-out reader can use, nothing to index.
+ * The paths whose page the web shell renders with its own content and indexing
+ * policy: a first segment, and how many segments the path has. `/watch/<id>`
+ * is not one: its post's page is `/p/<id>`, which it names as its canonical.
  */
-const NOINDEX_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
-  'activity',
-  'camera',
-  'checkout-playground',
-  'compose',
-  'deck',
-  'edit-profile',
-  'insights',
-  'memberships',
-  'mention',
-  'moderation',
-  'plus',
-  'saved',
-  'search',
-  'settings',
-  'topic-context',
-  'video-upload',
-  'write',
-  'you',
-]);
-
-/** A last segment that makes any page a form, not content. */
-const NOINDEX_LAST_SEGMENTS: ReadonlySet<string> = new Set([
-  'applications',
-  'apply',
-  'bans',
-  'create',
-  'edit',
-  'new',
+const INDEXED_PATHS: ReadonlyMap<string, number> = new Map([
+  ['explore', 1],
+  ['p', 2],
+  ['c', 2],
+  ['hashtag', 2],
 ]);
 
 export interface AppRoutePolicy {
@@ -127,14 +107,5 @@ export function appRoutePolicy(path: string): AppRoutePolicy {
   if (first.startsWith('@')) return { status: 200, noindex: false };
   if (!APP_ROUTE_FIRST_SEGMENTS.has(first)) return { status: 404, noindex: true };
 
-  const last = segments[segments.length - 1];
-  const noindex =
-    NOINDEX_FIRST_SEGMENTS.has(first) ||
-    (segments.length > 1 && NOINDEX_LAST_SEGMENTS.has(last)) ||
-    // A post's reposts, quotes, boost and corrections: lists about a post,
-    // whose page is the one to index.
-    (first === 'p' && segments.length > 2) ||
-    // A channel's settings and insights are its owner's tools.
-    (first === 'c' && segments.length > 2 && (last === 'settings' || last === 'insights'));
-  return { status: 200, noindex };
+  return { status: 200, noindex: INDEXED_PATHS.get(first) !== segments.length };
 }

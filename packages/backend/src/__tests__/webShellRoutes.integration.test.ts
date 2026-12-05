@@ -115,7 +115,7 @@ import * as postRenderBudget from '../services/webshell/postRenderBudget';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import type { HydratedPost } from '@mention/shared-types';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
-import { federatedActors, userSettings } from '../db/schema';
+import { federatedActors, postOriginEngagement, userSettings } from '../db/schema';
 import { eq } from 'drizzle-orm';
 import { PostVisibility } from '@mention/shared-types';
 import type { PostRecordInput } from '../db/posts/postRecord';
@@ -334,6 +334,9 @@ describe('webShell routes (integration)', () => {
     expect(res.text).toContain('Disallow: /search\n');
     expect(res.text).toContain('Disallow: /activity\n');
     expect(res.text).toContain('Disallow: /@*/followers\n');
+    for (const tab of ['media', 'replies', 'likes', 'videos', 'posts', 'reposts', 'about']) {
+      expect(res.text).toContain(`Disallow: /@*/${tab}\n`);
+    }
     expect(res.text).toContain('Disallow: /p/*/quotes\n');
     // Remote profiles are indexed: nothing keeps any crawler of the web hosts off them.
     expect(res.text).not.toMatch(/Disallow: \/@\*@/);
@@ -536,6 +539,18 @@ describe('webShell routes (integration)', () => {
 
     const post = await request(makeApp()).post('/explore/').set('Host', host);
     expect(post.status).not.toBe(301);
+  });
+
+  it('names a post as the canonical of its watch page, which is never indexed', async () => {
+    const res = await request(makeApp())
+      .get('/watch/abc123')
+      .set('Host', new URL(config.web.origin).hostname);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(
+      '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/p/abc123">',
+    );
+    expect(res.text).toContain('name="robots" content="noindex,follow"');
   });
 
   it('retires old numeric sitemap shards without falling through to HTML', async () => {
@@ -1059,6 +1074,7 @@ describe('webShell routes (integration)', () => {
     async function serveRemoteProfile(
       values: Partial<typeof federatedActors.$inferInsert>,
       path = `/@${handle}`,
+      oxyBio = 'Writes about rivers',
     ) {
       await getDb()
         .insert(federatedActors)
@@ -1083,7 +1099,7 @@ describe('webShell routes (integration)', () => {
             id: AUTHOR,
             username: handle,
             name: { displayName: 'Origin Person' },
-            bio: 'Writes about rivers',
+            bio: oxyBio,
             type: 'federated',
             isFederated: true,
             federation: { actorUri, domain: 'origin.example' },
@@ -1120,6 +1136,14 @@ describe('webShell routes (integration)', () => {
       });
     });
 
+    it('is indexed when only its actor has a bio: the profile sitemap judges thinness by that', async () => {
+      const res = await serveRemoteProfile({ summary: 'Writes about rivers' }, `/@${handle}`, '');
+
+      expect(res.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="index,follow">',
+      );
+    });
+
     it('is indexed when its origin states no `indexable` and it is discoverable', async () => {
       const res = await serveRemoteProfile({ indexable: null });
 
@@ -1145,13 +1169,21 @@ describe('webShell routes (integration)', () => {
       }
     });
 
-    it('keeps its sub-tabs noindex', async () => {
+    it('keeps its sub-tabs noindex, without a canonical that names the root as their copy', async () => {
       const res = await serveRemoteProfile({}, `/@${handle}/media`);
 
       expect(res.status).toBe(200);
       expect(res.text).toContain(
         '<meta data-mention-seo="true" name="robots" content="noindex,follow">',
       );
+      expect(res.text).not.toContain('rel="canonical"');
+    });
+
+    it('answers a segment that is no screen of a profile with a real 404', async () => {
+      const res = await serveRemoteProfile({}, `/@${handle}/zzz`);
+
+      expect(res.status).toBe(404);
+      expect(res.text).toContain('name="robots" content="noindex,nofollow"');
     });
   });
 
@@ -1693,6 +1725,21 @@ describe('webShell post OG sensitivity gate', () => {
       );
     });
 
+    it('is indexed when thin but its origin counted replies Mention does not hold', async () => {
+      const { postId, res } = await serveRemotePost({}, { content: { variants: [] } });
+      expect(res.text).toContain('name="robots" content="noindex,follow"');
+
+      await getDb()
+        .insert(postOriginEngagement)
+        .values({ postId, source: 'activitypub', replies: 67, observedAt: new Date() });
+      mockHydrated(postId);
+      const again = await crawl(postId);
+
+      expect(again.text).toContain(
+        '<meta data-mention-seo="true" name="robots" content="index,follow">',
+      );
+    });
+
     it.each([
       ['its author opted out at the origin', { indexable: false }],
       ['its author is not discoverable', { discoverable: false }],
@@ -1962,6 +2009,50 @@ describe('webShell post OG sensitivity gate', () => {
       expect(res.text).toContain(`<a href="/p/${shown}">`);
       expect(res.text).not.toContain(gated);
       expect(res.text).not.toContain(quiet);
+    });
+
+    it('links a reply whose own page is noindex (thin) with rel=nofollow, and the rest as links', async () => {
+      const actorUri = `https://origin.example/users/${AUTHOR}`;
+      await getDb()
+        .insert(federatedActors)
+        .values({
+          protocol: 'activitypub',
+          uri: actorUri,
+          username: AUTHOR,
+          domain: 'origin.example',
+          acct: `${AUTHOR}@origin.example`,
+          oxyUserId: AUTHOR,
+          discoverable: true,
+          indexable: true,
+          lastFetchedAt: new Date(),
+        });
+      const postId = await seedOgPost();
+      const local = await seedOgPost({ parentPostId: postId });
+      const thin = await seedOgPost({
+        parentPostId: postId,
+        federation: {
+          activityId: `https://origin.example/activities/${scope.name}-thin-reply`,
+          actorUri,
+        },
+        content: { variants: [{ source: 'author', text: 'too short', tag: 'en' }] },
+      });
+      vi.mocked(postHydrationService.hydratePosts).mockImplementation(async (rows) =>
+        (rows as { id: string }[]).map(
+          (row) =>
+            ({
+              id: row.id,
+              user: { id: AUTHOR, username: 'nate', name: { displayName: 'Nate' } },
+              content: { text: `words of ${row.id}` },
+              metadata: { createdAt: '2026-12-01T10:00:00.000Z' },
+            }) as unknown as HydratedPost,
+        ),
+      );
+
+      const res = await crawl(postId);
+
+      await getDb().delete(federatedActors).where(eq(federatedActors.uri, actorUri));
+      expect(res.text).toContain(`<a href="/p/${local}">`);
+      expect(res.text).toContain(`<a href="/p/${thin}" rel="nofollow">`);
     });
 
     /** Every row hydrates to a reply with words of its own. */

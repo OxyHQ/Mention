@@ -20,6 +20,7 @@ import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon
 import { isAdultAccount, isAdultRecord, isThinRecord } from './indexability';
 import { type PrerenderListPost, prerenderListPost } from './prerender';
 import { drawPostRender } from './postRenderBudget';
+import { loadOriginReplies } from './postSearchText';
 import { storedAccount } from './recentPostSample';
 import { indexablePost } from './seoSitemap';
 import { getShellCached, hasShellCached } from './webShellOgCache';
@@ -77,15 +78,21 @@ async function loadList(
   const ids = rows.map((row) => row.id);
   const records = await getOrLoadPostRecords(ids, (missing) => loadPostRecords(missing));
   const byId = new Map(records.map((record) => [String(record.id), record]));
+  // What the origin counted is read only for the posts that look thin without it.
+  const looksThin = ids.filter((id) => {
+    const record = byId.get(id);
+    return record && isThinRecord(record);
+  });
+  const originReplies = await loadOriginReplies(looksThin);
+  const thin = (record: PostRecord) => isThinRecord(record, originReplies.get(String(record.id)));
   const shown = await byOtherThanAdults(
     ids.flatMap((id) => {
       const record = byId.get(id);
-      return record && !isAdultRecord(record) && !(indexedOnly && isThinRecord(record))
-        ? [record]
-        : [];
+      return record && !isAdultRecord(record) && !(indexedOnly && thin(record)) ? [record] : [];
     }),
   );
   if (!shown.length) return EMPTY;
+  const unindexed = new Set(shown.filter(thin).map((record) => String(record.id)));
   const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
   const uses = new Map<string, number>();
   for (const record of shown) {
@@ -100,6 +107,7 @@ async function loadList(
         post && !isAdultAccount({ name: post.user.name?.displayName })
           ? prerenderListPost(post)
           : null;
+      if (item && unindexed.has(String(post.id))) item.indexed = false;
       return item ? [item] : [];
     }),
     related: tag
@@ -121,7 +129,7 @@ async function cachedList(
   load: () => Promise<PostList>,
   options: { verifiedCrawler?: boolean },
 ): Promise<PostList> {
-  const cacheKey = `post-list:v3:${key}`;
+  const cacheKey = `post-list:v4:${key}`;
   if (!(await hasShellCached(cacheKey)) && !(await drawPostRender(Date.now(), options))) {
     return EMPTY;
   }
