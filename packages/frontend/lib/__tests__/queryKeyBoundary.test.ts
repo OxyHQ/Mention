@@ -53,8 +53,15 @@ describe('frontend cache and environment boundaries', () => {
   });
 
   it('keeps runtime process.env reads inside typed config', () => {
+    // The feed bench's flag is compared inline in these two files, on purpose: Metro folds the
+    // comparison before it collects dependencies, so a production bundle drops the bench's
+    // `require`; read through `config.ts` it would ship the bench in every build.
+    const inlineFlagFiles = new Set([
+      path.join(FRONTEND_ROOT, 'app', '_layout.tsx'),
+      path.join(FRONTEND_ROOT, 'components', 'bench', 'benchBoot.ts'),
+    ]);
     const offenders = sourceFiles.flatMap((file) => {
-      if (file === path.join(FRONTEND_ROOT, 'config.ts')) return [];
+      if (file === path.join(FRONTEND_ROOT, 'config.ts') || inlineFlagFiles.has(file)) return [];
       return /\bprocess\.env\b/.test(fs.readFileSync(file, 'utf8'))
         ? [path.relative(FRONTEND_ROOT, file)]
         : [];

@@ -213,7 +213,12 @@ describe('useHlsPlayback ref', () => {
 });
 
 describe('HLS decoder lifetime and demand', () => {
-  async function mountDecoder(source = LADDER, loading = false, fallback?: string) {
+  async function mountDecoder(
+    source = LADDER,
+    loading = false,
+    fallback?: string,
+    onSourceError?: () => void,
+  ) {
     withMediaSource(true);
     const element = document.createElement('video');
     element.play = jest.fn(() => Promise.resolve());
@@ -224,16 +229,25 @@ describe('HLS decoder lifetime and demand', () => {
       source: string;
       loading: boolean;
       fallback?: string;
+      onSourceError?: () => void;
       player: VideoPlayer;
     }
     function Probe(props: ProbeProps) {
       useVideoPlaybackControl(props.player, false, props.loading);
-      playback = useHlsPlayback(props.source, viewRef, props.player, props.fallback);
+      playback = useHlsPlayback(
+        props.source,
+        viewRef,
+        props.player,
+        props.fallback,
+        props.onSourceError,
+      );
       return null;
     }
     let renderer: TestRenderer.ReactTestRenderer | undefined;
     await act(async () => {
-      renderer = TestRenderer.create(createElement(Probe, { source, loading, fallback, player }));
+      renderer = TestRenderer.create(
+        createElement(Probe, { source, loading, fallback, player, onSourceError }),
+      );
     });
     if (!renderer || !playback) throw new Error('Decoder probe did not mount');
     const tree = renderer;
@@ -243,7 +257,9 @@ describe('HLS decoder lifetime and demand', () => {
       playback?.ref(handle);
     });
     const render = (next: Partial<ProbeProps>) => {
-      tree.update(createElement(Probe, { source, loading, fallback, player, ...next }));
+      tree.update(
+        createElement(Probe, { source, loading, fallback, player, onSourceError, ...next }),
+      );
     };
     return {
       element,
@@ -258,16 +274,27 @@ describe('HLS decoder lifetime and demand', () => {
     };
   }
 
-  it('imports on first demand and skips attaching when demand drops while it loads', async () => {
+  it('reports a decoder import failure and retries only on a new load demand', async () => {
     const importsBeforeMount = mockImportDecoder.mock.calls.length;
-    const probe = await mountDecoder();
+    const onSourceError = jest.fn();
+    const failing = await mountDecoder(LADDER, false, ORIGINAL, onSourceError);
     expect(mockImportDecoder).toHaveBeenCalledTimes(importsBeforeMount);
+    mockImportDecoder.mockImplementationOnce(() => {
+      throw new Error('HLS chunk unavailable');
+    });
+    await failing.update({ loading: true });
+    expect(onSourceError).toHaveBeenCalledTimes(1);
+    expect(mockHlsInstances).toHaveLength(0);
+    expect(failing.element.getAttribute('src')).toBeNull();
+    await failing.unmount();
+    const probe = await mountDecoder();
+    expect(mockImportDecoder).toHaveBeenCalledTimes(importsBeforeMount + 1);
     expect(mockHlsInstances).toHaveLength(0);
 
     probe.updateBeforeImportResolves({ loading: true });
     probe.updateBeforeImportResolves({ loading: false });
     await act(async () => {});
-    expect(mockImportDecoder).toHaveBeenCalledTimes(1);
+    expect(mockImportDecoder).toHaveBeenCalledTimes(importsBeforeMount + 2);
     expect(mockHlsInstances).toHaveLength(0);
 
     await probe.update({ loading: true });
@@ -358,6 +385,23 @@ describe('HLS decoder lifetime and demand', () => {
     expect(decoder.destroy).toHaveBeenCalledTimes(1);
   });
 
+  it.each([undefined, ORIGINAL])(
+    'hands a fatal error to the owner instead of loading %s itself',
+    async (fallback) => {
+      const onSourceError = jest.fn();
+      const probe = await mountDecoder(LADDER, true, fallback, onSourceError);
+      const decoder = mockHlsInstances[0];
+      await act(async () => {
+        decoder.emitError(true);
+        decoder.emitError(true);
+      });
+      expect(onSourceError).toHaveBeenCalledTimes(1);
+      expect(decoder.destroy).toHaveBeenCalledTimes(1);
+      expect(probe.element.getAttribute('src')).toBeNull();
+      expect(probe.element.play).not.toHaveBeenCalled();
+    },
+  );
+
   it('stops a fatal stream without trying a missing fallback', async () => {
     const probe = await mountDecoder(LADDER, true);
     const decoder = mockHlsInstances[0];
@@ -365,6 +409,22 @@ describe('HLS decoder lifetime and demand', () => {
     expect(decoder.destroy).toHaveBeenCalledTimes(1);
     expect(probe.element.play).not.toHaveBeenCalled();
     expect(probe.element.getAttribute('src')).toBeNull();
+  });
+
+  it('reports a source that failed during attachment once, even when the attachment then throws', async () => {
+    const onSourceError = jest.fn();
+    mockAttachMedia.mockImplementationOnce(() => {
+      mockHlsInstances[mockHlsInstances.length - 1].emitError(true);
+      throw new Error('MediaSource attachment failed');
+    });
+    const probe = await mountDecoder(LADDER, true, undefined, onSourceError);
+    const decoder = mockHlsInstances[0];
+
+    expect(onSourceError).toHaveBeenCalledTimes(1);
+    expect(decoder.destroy).toHaveBeenCalledTimes(1);
+    expect(decoder.loadSource).not.toHaveBeenCalled();
+    await probe.unmount();
+    expect(decoder.destroy).toHaveBeenCalledTimes(1);
   });
 
   it.each([new Error('MediaSource attachment failed'), 'MediaSource attachment failed'])(
