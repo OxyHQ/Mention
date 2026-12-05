@@ -1,4 +1,5 @@
 import FeedIsland
+import MentionHome
 import MentionPost
 import MentionProfile
 import MentionSearch
@@ -10,88 +11,6 @@ import VideosIsland
 /// Where the screens read their rows; the host chooses (a bench build provides `.fixture`). Declared
 /// here, beside its readers: a key declared in another file of the module is not in scope yet.
 public let feedMode = EnvironmentKey("feedMode", default: FeedMode.api)
-
-/// Home: the feed, a page at a time, the next one read when the end is near. Mention's API rows
-/// are rebuilt from the items as the reader opens a warning or reveals a picture.
-struct HomeScreen: View {
-  @Environment(\.feedMode) private var mode
-  @Environment(\.openURL) private var openURL
-  /// The fixture's rows (a bench build).
-  @State private var posts: [FeedPost] = []
-  /// The API's items, and when they were read (their ages).
-  @State private var items: [ApiPost] = []
-  @State private var readAt: Date = Date.now
-  @State private var revealed: Revealed = Revealed()
-  /// The next page's cursor (none: the first); `ended` once the last page is read.
-  @State private var next: String? = none
-  @State private var ended: Bool = false
-  @State private var loading: Bool = false
-
-  func load() async {
-    if ended || loading { return }
-    loading = true
-    do {
-      let got = try await FeedSource.page(mode, after: next)
-      posts = posts + got.posts
-      items = items + got.items
-      readAt = Date.now
-      next = got.next
-      ended = got.next == none
-    } catch {
-      print("BLOOM_NATIVE feed error \(error.message)")
-    }
-    loading = false
-  }
-
-  func rows() -> [FeedPost] {
-    if mode == .fixture { return posts }
-    return items.map { feedRow($0, now: readAt, revealed: revealed) }
-  }
-
-  /// An address outside opens in the browser; the app's own paths (a mention, a tag) on Mention's
-  /// web until their screens are native.
-  func openLink(_ href: String) {
-    let target = href.hasPrefix("/") ? "https://mention.org\(href)" : href
-    if let url = URL(string: target) { openURL(url) }
-  }
-
-  func toggleWarning(_ id: String) {
-    var r = revealed
-    r.warnings = r.warnings.setting(id, !(r.warnings[id] ?? false))
-    revealed = r
-  }
-
-  func reveal(_ key: String) {
-    var r = revealed
-    r.media = r.media.setting(key, true)
-    revealed = r
-  }
-
-  func handle(_ intent: FeedIntent) {
-    let kind = intent.kind
-    if kind == "open" || kind == "quote" {
-      // A post opens on mention.org until NavigationStack pushes on Kotlin (Bloom #1287).
-      openLink("/p/\(intent.postId)")
-    } else if kind == "more" {
-      Task { await load() }
-    } else if kind == "warning" {
-      toggleWarning(intent.postId)
-    } else if kind == "reveal" {
-      reveal(intent.href)
-    } else if kind == "link" {
-      openLink(intent.href)
-    }
-  }
-
-  var body: some View {
-    FeedIsland(
-      posts: rows(),
-      header: FeedHeader(tabs: [FeedTab(key: "for_you", label: "For You")], active: "for_you"),
-      onIntent: { intent in handle(intent) },
-    )
-    .task { await load() }
-  }
-}
 
 /// A post: its header with Back, then the thread (the focused post and its replies).
 struct PostScreen: View {
@@ -109,20 +28,20 @@ struct PostScreen: View {
   var body: some View {
     ZStack {
       if let shown = page {
-        PostDetailIsland(focal: shown.focal, replies: shown.replies, onIntent: { intent in handle(intent) })
+        PostDetailIsland(
+          focal: shown.focal,
+          replies: shown.replies,
+          onIntent: { intent in handle(intent) },
+        )
       } else {
         ProgressView()
       }
     }
     .title("Post")
     .onBack { dismiss() }
-    .toolbar {
-      Button(Icon(.equalizer)).label("Thread options").onPress { }
-    }
+    .toolbar { Button(Icon(.equalizer)).label("Thread options").onPress {} }
     .task {
-      do {
-        page = try await FeedSource.post(mode, id)
-      } catch {
+      do { page = try await FeedSource.post(mode, id) } catch {
         print("BLOOM_NATIVE post error \(error.message)")
       }
     }
@@ -136,9 +55,7 @@ struct SignedOutScreen: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: .md) {
-        Text(message).foregroundStyle(.muted)
-      }
+      VStack(alignment: .leading, spacing: .md) { Text(message).foregroundStyle(.muted) }
       .padding(.md)
     }
     .title(title)
@@ -151,9 +68,9 @@ struct VideosScreen: View {
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    VideosReel(onOpen: { id in
-      if let url = URL(string: "https://mention.org/p/\(id)") { openURL(url) }
-    })
+    VideosReel(
+      onOpen: { id in if let url = URL(string: "https://mention.org/p/\(id)") { openURL(url) } },
+    )
   }
 }
 
@@ -168,10 +85,8 @@ struct ComingScreen: View {
       VStack(alignment: .leading, spacing: .md) {
         Text("This screen is coming to the app soon.").foregroundStyle(.muted)
         Button("Open on mention.org")
-          .onPress {
-            if let url = URL(string: "https://mention.org\(path)") { openURL(url) }
-          }
-          .buttonStyle(.subtle)
+        .onPress { if let url = URL(string: "https://mention.org\(path)") { openURL(url) } }
+        .buttonStyle(.subtle)
         .tint(.neutral)
       }
       .padding(.md)
@@ -198,15 +113,17 @@ struct SignInBanner: View {
     return max(20.0, inset)
   }
 
-  func openLegal(_ href: String) {
-    if let url = URL(string: href) { openURL(url) }
-  }
+  func openLegal(_ href: String) { if let url = URL(string: href) { openURL(url) } }
 
   /// `auth.signup.legalNotice` cut at its `{terms}` and `{privacy}`: the text before, between and
   /// after them (the English notice when a locale's caption lacks either).
   func legalParts() -> [String] {
-    let caption = String(localized: "auth.signup.legalNotice", defaultValue: "By signing up, you agree to Mention’s {terms} and {privacy}.")
-    if let t = caption.firstIndex(of: "{terms}"), let p = caption.firstIndex(of: "{privacy}"), t < p {
+    let caption = String(
+      localized: "auth.signup.legalNotice",
+      defaultValue: "By signing up, you agree to Mention’s {terms} and {privacy}.",
+    )
+    if let t = caption.firstIndex(of: "{terms}"), let p = caption.firstIndex(of: "{privacy}"), t
+      < p {
       return [caption.prefix(t), caption.prefix(p).dropFirst(t + 7), caption.dropFirst(p + 9)]
     }
     return ["By signing up, you agree to Mention’s ", " and ", "."]
@@ -219,38 +136,47 @@ struct SignInBanner: View {
       VStack(spacing: .lg) {
         VStack(spacing: .xs) {
           Text(String(localized: "auth.banner.title", defaultValue: "Don’t miss what’s happening"))
-            .font(.title2)
-            .weight(.bold)
+          .font(.title2)
+          .weight(.bold)
+          .textAlign(.center)
+          .frame(width: .full)
+          VStack(spacing: .none) {
+            Text(
+              String(
+                localized: "auth.banner.subtitle",
+                defaultValue: "People on Mention are the first to know.",
+              ),
+            )
+            .font(.body)
+            .foregroundStyle(.muted)
             .textAlign(.center)
             .frame(width: .full)
-          VStack(spacing: .none) {
-            Text(String(localized: "auth.banner.subtitle", defaultValue: "People on Mention are the first to know."))
-              .font(.body)
-              .foregroundStyle(.muted)
-              .textAlign(.center)
-              .frame(width: .full)
             Text(
               Text(parts[0]),
-              Text(String(localized: "common.legal.terms", defaultValue: "Terms of Service")).underline().onPress { openLegal(mentionTermsURL) },
+              Text(String(localized: "common.legal.terms", defaultValue: "Terms of Service"))
+                .underline()
+                .onPress { openLegal(mentionTermsURL) },
               Text(parts[1]),
-              Text(String(localized: "common.legal.privacy", defaultValue: "Privacy Policy")).underline().onPress { openLegal(mentionPrivacyURL) },
+              Text(String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"))
+                .underline()
+                .onPress { openLegal(mentionPrivacyURL) },
               Text(parts[2]),
             )
-              .font(.xs)
-              // React Native's notice is text-xs, 12/16: on the 8a its two lines are 48 px each
-              // (native-parity-5, nh13-x29). The subtitle is .body, body-regular 14/20 as React Native's.
-              .leading("16px")
-              .foregroundStyle(.muted)
-              .textAlign(.center)
-              .frame(width: .full)
+            .font(.xs)
+            // React Native's notice is text-xs, 12/16: on the 8a its two lines are 48 px each
+            // (native-parity-5, nh13-x29). The subtitle is .body, body-regular 14/20 as React Native's.
+            .leading("16px")
+            .foregroundStyle(.muted)
+            .textAlign(.center)
+            .frame(width: .full)
           }
         }
         Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
-          .onPress { push(Route.signIn) }
-          .tint(.neutral)
-          .inverted()
-          .size(.lg)
-          .frame(width: .full)
+        .onPress { push(Route.signIn) }
+        .tint(.neutral)
+        .inverted()
+        .size(.lg)
+        .frame(width: .full)
       }
       .padding(.horizontal, .lg)
       .padding(.bottom, bottomRoom())
@@ -310,7 +236,8 @@ struct ProfileRoute: View {
     ProfileScreen(
       username: username,
       tab: tab,
-      row: { post in
+      row: {
+        post in
         PostItem(
           post: post,
           onOpen: { id in push(Route.p(id: id)) },
@@ -347,13 +274,23 @@ struct ConnectionsRoute: View {
 func openMentionLink(_ link: MentionLink, onWeb: (String) -> Void) {
   switch link {
   case let .profile(handle, isChannel):
-    if isChannel { onWeb(mentionLinkPath(link)) } else { push(Route.profile(username: handle, tab: none)) }
-  case let .topic(name): push(Route.t(name: name))
-  case let .hashtag(tag): push(Route.hashtag(tag: tag))
-  case .trendGraph: push(Route.trendGraph)
-  case let .search(query): push(Route.search(query: query))
-  case let .explore(tab): replace(Route.explore(tab: tab))
-  case .feed(_), .list(_), .starterPack(_): onWeb(mentionLinkPath(link))
+    if isChannel {
+      onWeb(mentionLinkPath(link))
+    } else {
+      push(Route.profile(username: handle, tab: none))
+    }
+  case let .topic(name):
+    push(Route.t(name: name))
+  case let .hashtag(tag):
+    push(Route.hashtag(tag: tag))
+  case .trendGraph:
+    push(Route.trendGraph)
+  case let .search(query):
+    push(Route.search(query: query))
+  case let .explore(tab):
+    replace(Route.explore(tab: tab))
+  case .feed(_), .list(_), .starterPack(_):
+    onWeb(mentionLinkPath(link))
   }
 }
 
@@ -410,8 +347,8 @@ struct YouScreen: View {
       ProgressView()
     } else {
       SignedOutScreen(title: "Profile", message: "Sign in to see your profile.")
-        .bottomToolbar { SignedOutFooter() }
-        .replacesBottomBar()
+      .bottomToolbar { SignedOutFooter() }
+      .replacesBottomBar()
     }
   }
 }
@@ -424,33 +361,92 @@ struct SignInScreen: View {
     ScrollView {
       VStack(alignment: .leading, spacing: .md) {
         Text(String(localized: "auth.banner.title", defaultValue: "Don’t miss what’s happening"))
-          .font(.title2)
-          .weight(.bold)
-        Text(String(localized: "auth.signIn.subtitle", defaultValue: "Sign in to see what's happening."))
-          .foregroundStyle(.muted)
+        .font(.title2)
+        .weight(.bold)
+        Text(
+          String(
+            localized: "auth.signIn.subtitle",
+            defaultValue: "Sign in to see what's happening.",
+          ),
+        )
+        .foregroundStyle(.muted)
         Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
-          .onPress {
-            Task {
-              await session.signIn()
-              if session.signedIn { dismiss() }
-            }
+        .onPress {
+          Task {
+            await session.signIn()
+            if session.signedIn { dismiss() }
           }
-          .tint(.neutral)
-          .inverted()
-          .size(.lg)
-          .disabled(session.pending)
+        }
+        .tint(.neutral)
+        .inverted()
+        .size(.lg)
+        .disabled(session.pending)
         if session.commonsMissing {
-          Text(String(localized: "auth.signIn.commonsMissing", defaultValue: "Don't have Commons? Get the app to sign in with your Oxy ID."))
-            .foregroundStyle(.muted)
+          Text(
+            String(
+              localized: "auth.signIn.commonsMissing",
+              defaultValue: "Don't have Commons? Get the app to sign in with your Oxy ID.",
+            ),
+          )
+          .foregroundStyle(.muted)
         }
         if session.error != none {
-          Text(String(localized: "auth.signIn.failed", defaultValue: "We couldn't sign you in. Try again."))
-            .foregroundStyle(.destructive)
+          Text(
+            String(
+              localized: "auth.signIn.failed",
+              defaultValue: "We couldn't sign you in. Try again.",
+            ),
+          )
+          .foregroundStyle(.destructive)
         }
       }
       .padding(.md)
     }
     .title(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
     .onBack { dismiss() }
+  }
+}
+
+/// Home (MentionHome's `HomeScreen`, the web's own source): a post or a person opened as the app's routes, a
+/// place a link names with no native screen yet on mention.org.
+struct HomeRoute: View {
+  @Environment(\.openURL) private var openURL
+
+  func openWeb(_ path: String) {
+    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  func openPerson(_ user: PostUser) {
+    let handle = user.username ?? ""
+    if handle.isEmpty { return }
+    if user.kind == .channel {
+      openWeb("/c/\(handle)")
+    } else {
+      push(Route.profile(username: handle, tab: none))
+    }
+  }
+
+  func openPlace(_ path: String) {
+    if path.hasPrefix("/@") {
+      let handle = String(path.dropFirst(2))
+      if !handle.contains("/") && !handle.isEmpty {
+        push(Route.profile(username: handle, tab: none))
+      } else {
+        openWeb(path)
+      }
+    } else {
+      openWeb(path)
+    }
+  }
+
+  var body: some View {
+    HomeScreen(
+      onOpen: { id in push(Route.p(id: id)) },
+      onProfile: { user in openPerson(user) },
+      onLink: { href in openPlace(href) },
+      onSearch: { push(Route.search(query: none)) },
+      onNotifications: { push(Route.notifications) },
+    )
   }
 }

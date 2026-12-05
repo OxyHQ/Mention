@@ -89,13 +89,16 @@ let package = Package(
     // host's routes and screens, on the islands' views. Built only by the native host
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
-    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes", "PostDetailIsland", "VideosIsland"]),
+    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes", "PostDetailIsland", "VideosIsland"]),
     // `MentionTrends`: a trend, its read (`GET /trending`), its row and badge, pure Bloom for the web and for
     // Android (the rail, Explore, Search and the native host list trends with them).
     .module("MentionTrends", dependencies: ["MentionCore"]),
     // `MentionSearch`: Search and Explore, pure Bloom for the web and for Android (the native host routes
     // `.search` and `.explore` to them).
     .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionTrends"]),
+    // `MentionHome`: Home (the toolbar, the strip of feeds, the feed's posts as MentionPost's rows), pure Bloom for
+    // the web and for Android.
+    .module("MentionHome", dependencies: ["MentionCore", "MentionPost", "MentionProfile", "MentionTypes"]),
     // `MentionSession`: whether the reader is signed in and who (the Oxy session on Android, over OxyHost; nobody
     // on the web and in tests), and Mention's API as the reader. `nativeExclude`: the Android build compiles
     // `SessionBackend.native.bloom` and leaves out the stub (both declare `SessionBackend`).

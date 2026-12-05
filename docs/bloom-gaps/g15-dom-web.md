@@ -20,7 +20,24 @@ the sign-in button work by click.
 To serve the page from another origin (a preview, a localhost dev) the API's CORS allow-list needs that origin; that is a
 backend change, not made here.
 
-## Gaps of the DOM renderer (each is B0960 "the DOM renderer does not draw ... yet" unless it says otherwise)
+## Update 2026-12-05: the shell and the post row
+
+Repros are one file with one `App` whose body is the line, `bloom build web --renderer dom` (or `bloom-native emit --target kotlin-compose`).
+
+| Gap | Repro body | Why Mention needs it |
+| --- | --- | --- |
+| `AppLayout`, `.panels`, `.sidebar`, `.destinations`, `.primaryAction`, `.shellLayout`, `.shellPresentation`, `.gutter`, `.panelGap`, `.drawer`, `.navFrom`, `.contentMaxWidth`, `.bottomBar` (each B0960 on the DOM; on Kotlin: "`AppLayout` outside an island ... is not supported") | `AppLayout(NavigationStack(root: Route.home) { _ in Text("a") }).panels(Panel(.main), Panel(.context, Text("b")))` | the whole shell: sidebar, `main` (620) + `context` (350, `hideBelow 990`), reveal drawer, bottom bar |
+| `Sidebar`, `Rail`, `ViewThatFits` | `Sidebar()` | any wide layout; no width condition exists in the language to write one by hand |
+| `Destination.icon` / `.activeIcon` take an `IconComponent` (TS), no icon token | `Destination("home", "/").icon(.home)` | the sidebar's rows and the bar, in pure `.bloom` |
+| `Panel.width` / `.minWidth` take panelWidth tokens that include no 620 or 350, and `.hideBelow` takes breakpoints (990 is none) | `Panel(.main).width(620)` (B0502) | the main and context panel's own widths |
+| `ActionBar`, `Action`, `.active`, `.count`, `.countFormat` | `ActionBar { Action(.like, "Like").count(3).active(true) }` | a post's like, reply, repost, share, save row |
+| `Video`, `.muted`, `.loops`, `.autoplay` | `Video(url: u, poster: p).muted(true).loops().autoplay()` | a post's video |
+| `StatBar` | `StatBar("a", 40.0, 100.0)` | a poll's options |
+| `Text(..array)` spread compiles to `...p(() => ...)`, a function: `TypeError: Spread syntax requires ...iterable` at run time (not at build) | `Text(..parts.map { r in Text(r) })` | a post's rich text (links, mentions, tags) |
+| `VirtualList(...).itemKey` / `.itemType` on Kotlin ("No parameter with name 'itemKey'") | `VirtualList(rows, { e in Text(e.item) }).itemKey { r, _ in r }` | `FeedList` (pure feed twin) and a keyed Home |
+| No vector / tintable path node | | the brand mark (`assets/logo.tsx`) |
+
+## Gaps of the DOM renderer (first list) (each is B0960 "the DOM renderer does not draw ... yet" unless it says otherwise)
 
 Minimal repro: a file with one view using the thing, `bloom build web --renderer dom`.
 

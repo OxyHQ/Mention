@@ -1,0 +1,104 @@
+// Home (`app/(app)/(tabs)/index.tsx`): the screen's top toolbar (`MentionHomeHeader`: the menu and Search
+// at the leading edge, the brand in the middle, Ask and Notifications at the trailing edge), the strip of
+// the reader's pinned feeds (`Tabs`, underline, 38 high) and the feed under it, a page at a time, each post
+// MentionPost's `PostItem`. One source for the web and for Android, pure: what a press does is the host's.
+//
+// Signed out the strip is the one feed anonymous readers get (`PRESET_FEEDS` without `requiresAuth`: For You);
+// the pinned feeds of a signed-in reader (`GET /feed/preferences`) come with the session.
+
+import MentionCore
+import MentionPost
+import MentionProfile
+import MentionTypes
+
+/// How many posts a page asks for (`Feed`'s `limit`).
+public let HOME_FEED_PAGE = 20
+
+/// A home tab: a pinned feed, by its descriptor and the label the strip draws.
+struct HomeTab {
+  let key: String
+  let descriptor: String
+}
+
+public struct HomeScreen: View {
+  /// A post opened, by id.
+  var onOpen: (String) -> Void = { _ in }
+  /// A person opened (the caller routes by `kind`).
+  var onProfile: (PostUser) -> Void = { _ in }
+  /// A body link: an address, or the app's path (`/@x`, `/hashtag/x`).
+  var onLink: (String) -> Void = { _ in }
+  /// The toolbar's Search.
+  var onSearch: () -> Void = {}
+  /// The toolbar's Notifications.
+  var onNotifications: () -> Void = {}
+
+  @Environment(\.profileClient) private var client
+  @State private var posts: [ProfilePost] = []
+  @State private var next: String? = none
+  @State private var ended: Bool = false
+  @State private var reading: Bool = false
+  @State private var failed: Bool = false
+
+  func read(fresh: Bool) async {
+    if reading { return }
+    if !fresh && ended { return }
+    reading = true
+    do {
+      let page = try await descriptorFeedPage(
+        client,
+        "for_you",
+        after: fresh ? none : next,
+        limit: HOME_FEED_PAGE,
+      )
+      let all = fresh ? page.posts : posts + page.posts
+      posts = all
+      next = page.nextCursor
+      ended = page.nextCursor == none
+      failed = false
+    } catch {
+      print("BLOOM_NATIVE home error \(error.message)")
+      failed = true
+    }
+    reading = false
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      Tabs(Binding(get: { "for_you" }, set: { _ in })) {
+        TabItem(
+          "for_you",
+          String(localized: "feeds.presets.for_you.label", defaultValue: "For You"),
+        )
+      }
+      .style(.underline)
+      VirtualList(
+        posts,
+        {
+          entry in
+          PostItem(post: entry.item.post, onOpen: onOpen, onProfile: onProfile, onLink: onLink)
+        },
+      )
+      .onEndReached { Task { await read(fresh: false) } }
+    }
+    .topToolbar(
+      TopToolbar("Mention")
+        .presentation(.floating)
+        .toolbar(
+          Button(Icon(.search))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { onSearch() }
+            .label(String(localized: "common.search", defaultValue: "Search")),
+          Button(Icon(.notification3))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { onNotifications() }
+            .label(String(localized: "notifications.title", defaultValue: "Notifications")),
+        )
+        .inPage(),
+    )
+    .task { await read(fresh: true) }
+  }
+}

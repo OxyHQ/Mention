@@ -7,7 +7,7 @@ const { chromium } = require('playwright-core');
 const exe = globSync('/Users/nate/.cache/puppeteer/chrome-headless-shell/*/chrome-headless-shell-mac-arm64/chrome-headless-shell')[0];
 const origin = process.argv[2] ?? 'http://localhost:4320';
 const shots = '/Users/nate/Developer/OxyHQ/.android-build/mention-web-shots';
-const routes = ['/', '/explore', '/explore/who-to-follow', '/search', '/search/native', '/@nate', '/@nate/followers', '/sign-in', '/p/abc', '/nowhere/at/all'];
+const routes = process.argv[3] ? process.argv[3].split(',') : ['/', '/explore', '/explore/who-to-follow', '/search', '/search/native', '/@nate', '/@nate/followers', '/sign-in', '/p/abc', '/nowhere/at/all'];
 const b = await chromium.launch({ executablePath: exe });
 for (const width of [1280, 390]) {
   for (const route of routes) {
