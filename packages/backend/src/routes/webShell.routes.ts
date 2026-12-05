@@ -122,6 +122,7 @@ import {
   isAdultRecord,
   isFederatedPost,
   isThinRecord,
+  postMayBeIndexed,
   isThinRemoteProfile,
 } from '../services/webshell/indexability';
 import { hashtagIsMostlyAdult, storedAccount } from '../services/webshell/recentPostSample';
@@ -1641,10 +1642,12 @@ router.get(
   },
 );
 
-// Watch: `/watch/<id>` plays a post's video in the app. The post's own page is
-// `/p/<id>`, which is what it names as its canonical; the player itself holds
-// nothing to index (`noindex`, whatever the post). The id is never read, so a
-// crawl of watch URLs costs no database statement.
+// Watch: `/watch/<id>` plays a post's video in the app. Its post's page is
+// `/p/<id>`: when that page is indexed, this one is its copy and names it as its
+// canonical (and stays indexable, so a search engine consolidates onto `/p`);
+// when it is not, this one is `noindex` and names no canonical. Never both
+// `noindex` and a canonical elsewhere: that is two signals that disagree.
+// The verdict is the post page's own (`postMayBeIndexed`, thin, visibility).
 router.get(
   namedRoutePattern(/^\/watch\/([^/]+)$/, '/watch/:id'),
   webShellRateLimiter,
@@ -1654,19 +1657,55 @@ router.get(
       return;
     }
     warmShell();
-    await serveShell(
-      res,
-      {
-        title: 'Watch on Mention',
-        description: 'Watch this video on Mention.',
-        url: `${config.web.origin}/p/${encodeURIComponent(req.params[0])}`,
-        type: 'website',
-        robots: 'noindex,follow',
-      },
-      200,
-      undefined,
-      ENTITY_PREVIEW_CACHE,
-    );
+    const id = req.params[0];
+    const page = (robots: 'index,follow' | 'noindex,follow', canonical: boolean): OgData => ({
+      title: 'Watch on Mention',
+      description: 'Watch this video on Mention.',
+      url: `${config.web.origin}/p/${encodeURIComponent(id)}`,
+      type: 'website',
+      robots,
+      ...(canonical ? {} : { omitCanonical: true }),
+    });
+    try {
+      const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
+      let indexed = false;
+      if (post && post.visibility === 'public' && post.status === 'published') {
+        const originalId = post.boostOf ? String(post.boostOf) : undefined;
+        const original = originalId
+          ? getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
+          : Promise.resolve(null);
+        const verdict = await postPageVisibility(post, original, requestAuthorPolicies());
+        const thin = isThinRecord(post) && !(await loadOriginReplies([id])).get(id);
+        indexed =
+          verdict.visible &&
+          verdict.indexable &&
+          !post.boostOf &&
+          postMayBeIndexed(post, { indexable: true }) &&
+          !thin;
+      }
+      await serveShell(
+        res,
+        indexed ? page('index,follow', true) : page('noindex,follow', false),
+        200,
+        undefined,
+        ENTITY_PREVIEW_CACHE,
+      );
+    } catch (error) {
+      logger.warn('[webShell] Watch page resolution failed', {
+        path: req.path,
+        ...describeShellFailure(error),
+      });
+      res.setHeader('Retry-After', '60');
+      await serveShell(
+        res,
+        noindexPage(
+          `${config.web.origin}${req.path}`,
+          'Mention is temporarily unavailable',
+          'Please try again shortly.',
+        ),
+        503,
+      );
+    }
   },
 );
 

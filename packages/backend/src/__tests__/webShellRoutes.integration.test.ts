@@ -541,16 +541,30 @@ describe('webShell routes (integration)', () => {
     expect(post.status).not.toBe(301);
   });
 
-  it('names a post as the canonical of its watch page, which is never indexed', async () => {
-    const res = await request(makeApp())
-      .get('/watch/abc123')
-      .set('Host', new URL(config.web.origin).hostname);
+  describe('a watch page', () => {
+    const host = new URL(config.web.origin).hostname;
 
-    expect(res.status).toBe(200);
-    expect(res.text).toContain(
-      '<link data-mention-seo="true" rel="canonical" href="https://mention.earth/p/abc123">',
-    );
-    expect(res.text).toContain('name="robots" content="noindex,follow"');
+    it('is its post page indexable, naming that page as its canonical', async () => {
+      stubPublicAuthor();
+      const postId = await seedOgPost({
+        content: { variants: [{ source: 'author', text: 'a local post', tag: 'en' }] },
+      });
+      const res = await request(makeApp()).get(`/watch/${postId}`).set('Host', host);
+
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(
+        `<link data-mention-seo="true" rel="canonical" href="https://mention.earth/p/${postId}">`,
+      );
+      expect(res.text).toContain('name="robots" content="index,follow"');
+    });
+
+    it('is noindex with no canonical when its post is not indexable', async () => {
+      const missing = await request(makeApp()).get('/watch/no-such-post').set('Host', host);
+
+      expect(missing.status).toBe(200);
+      expect(missing.text).toContain('name="robots" content="noindex,follow"');
+      expect(missing.text).not.toContain('rel="canonical"');
+    });
   });
 
   it('retires old numeric sitemap shards without falling through to HTML', async () => {

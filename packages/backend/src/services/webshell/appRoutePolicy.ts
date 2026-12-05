@@ -14,7 +14,7 @@
  *   app's own not-found screen as before.
  * - Every other app route is `noindex` by `X-Robots-Tag`, UNLESS it has a page
  *   the web shell renders with its own content (an SSR frame): `/`, `/explore`,
- *   `/p/<id>`, `/c/<handle>` and `/hashtag/<tag>` (`INDEXED_PATHS`). The rest
+ *   `/p/<id>`, `/c/<handle>`, `/hashtag/<tag>` and `/watch/<id>` (`INDEXED_PATHS`). The rest
  *   (`/videos`, `/watch/<id>`, `/lists`, `/channels`, a signed-in tool, an edit
  *   form, a post's list of reposts …) is an empty shell to a crawler that cannot
  *   run the app: nothing there to index, and each indexed one is a soft 404. Its
@@ -75,13 +75,15 @@ export const APP_ROUTE_FIRST_SEGMENTS: ReadonlySet<string> = new Set([
 /**
  * The paths whose page the web shell renders with its own content and indexing
  * policy: a first segment, and how many segments the path has. `/watch/<id>`
- * is not one: its post's page is `/p/<id>`, which it names as its canonical.
+ * is one: the shell answers it with its post's canonical (`/p/<id>`) and its own
+ * verdict, so no `X-Robots-Tag` may contradict that. Bare `/watch` is not.
  */
 const INDEXED_PATHS: ReadonlyMap<string, number> = new Map([
   ['explore', 1],
   ['p', 2],
   ['c', 2],
   ['hashtag', 2],
+  ['watch', 2],
 ]);
 
 export interface AppRoutePolicy {
