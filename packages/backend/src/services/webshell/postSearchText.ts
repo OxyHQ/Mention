@@ -4,9 +4,10 @@
  * body and article title, and the media's alt text. For many posts at once
  * ({@link loadPostTexts}), or beside the rows of a few ({@link postWordColumns}).
  */
-import { and, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { inArray, sql, type SQL } from 'drizzle-orm';
 import { qualified } from '@oxy.so/db';
 import { getDb } from '../../db/postgres';
+import { readOriginRows } from '../../db/posts/originEngagementRepository';
 import { postContentVariants, postMedia } from '../../db/schema/postContent';
 import { posts } from '../../db/schema/posts';
 import type { PostWords } from './indexability';
@@ -50,7 +51,8 @@ export async function loadPostTexts(postIds: readonly string[]): Promise<Map<str
     getDb()
       .select({ postId: postMedia.postId, alt: postMedia.alt })
       .from(postMedia)
-      .where(and(inArray(postMedia.postId, [...postIds]), isNotNull(postMedia.alt))),
+      // Every attachment, alt text or not: a post with media is never thin.
+      .where(inArray(postMedia.postId, [...postIds])),
   ]);
   for (const row of variants) {
     const words = wordsOf(row.postId);
@@ -59,4 +61,13 @@ export async function loadPostTexts(postIds: readonly string[]): Promise<Map<str
   }
   for (const row of media) wordsOf(row.postId).alts.push(row.alt);
   return texts;
+}
+
+/** The total of replies each post's origin reported; a post it never reported on is absent. */
+export async function loadOriginReplies(postIds: readonly string[]): Promise<Map<string, number>> {
+  const replies = new Map<string, number>();
+  for (const [postId, row] of await readOriginRows(postIds)) {
+    if (typeof row.replies === 'number') replies.set(postId, row.replies);
+  }
+  return replies;
 }

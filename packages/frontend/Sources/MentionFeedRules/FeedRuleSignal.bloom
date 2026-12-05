@@ -1,0 +1,33 @@
+// One rule the server applies to the viewer's feeds (a channel byline, the reader's languages, the
+// feed ranking) as a signal, on the web (React and the DOM) and Android; TS makes and reads them
+// through `stores/feedRuleSignal.ts`, its facade.
+//
+// The client cannot re-apply such a rule to what it already holds, so a change means asking again,
+// and a feed hears of it two ways: a feed still on screen under the settings screen where the change
+// was made, when `generation` moves; a feed that warm-starts later from pages read before it,
+// through `isStale`. What each rule invalidates in the query cache, and what counts as a change,
+// stays with the rule's owner; only the stamp lives here.
+
+@Observable
+public final class FeedRuleSignal {
+  /// When the rule last changed, in milliseconds since 1970; 0: not since the account was opened.
+  public private(set) var changedAt: Double = 0
+  /// Moves on every change, so a reader is told even of two changes in one millisecond.
+  public private(set) var generation: Int = 0
+
+  /// Whether a feed read at `readAt` (milliseconds since 1970) predates the last change.
+  ///
+  /// Inclusive: two stamps can share a millisecond, and a read made no later than the change
+  /// cannot be known to reflect it. The cost of `<=` is one extra read.
+  public func isStale(_ readAt: Double) -> Bool { readAt <= changedAt }
+
+  /// The rule changed: record it now and tell the feeds on screen.
+  public func changed() {
+    changedAt = Date.now.millisecondsSince1970
+    generation = generation + 1
+  }
+
+  /// A new viewer: nothing it read predates a change of its own. Readers stay subscribed (a
+  /// viewer switch unmounts the feeds itself).
+  public func reset() { changedAt = 0 }
+}

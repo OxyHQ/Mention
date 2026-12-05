@@ -43,6 +43,12 @@ export interface OgData {
   lang?: string;
   /** Search indexing policy. Public entity pages default to index/follow. */
   robots?: 'index,follow' | 'noindex,follow' | 'noindex,nofollow';
+  /**
+   * Leave the `<link rel="canonical">` out: a `noindex` page that repeats
+   * another one (a profile's tab) must not also name that page as its canonical,
+   * which tells a search engine the two are one.
+   */
+  omitCanonical?: boolean;
   /** JSON-LD entity represented by the public profile or post. */
   jsonLd?: Record<string, unknown>;
   /**
@@ -230,7 +236,7 @@ export function buildOgMetaHtml(og: OgData): string {
     `<meta name="twitter:description" content="${description}">` +
     `<meta name="description" content="${description}">` +
     `<meta name="robots" content="${robots}">` +
-    `<link rel="canonical" href="${url}">`;
+    (og.omitCanonical ? '' : `<link rel="canonical" href="${url}">`);
 
   const card = og.image ? og : BRAND_IMAGE;
   const image = escapeHtml(card.image ?? BRAND_IMAGE.image);

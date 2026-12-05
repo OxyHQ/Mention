@@ -32,7 +32,11 @@
 import { handleKey } from '@mention/shared-types/handle';
 import { externalIdentityReferenceSchema } from '@oxy.so/contracts';
 import { getNormalizedUserHandle } from '@oxy.so/core';
-import { profileRouteFamily } from '@mention/shared-types/profileUrls';
+import {
+  PROFILE_SUBPATHS,
+  isProfileSubpath,
+  profileRouteFamily,
+} from '@mention/shared-types/profileUrls';
 import { Router, type Request, type Response } from 'express';
 import { config } from '../config';
 import { loadPostRecord } from '../db/posts/postRepository';
@@ -74,6 +78,7 @@ import {
   postOgCacheKey,
 } from '../services/webshell/webShellOgCache';
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
+import { loadOriginReplies } from '../services/webshell/postSearchText';
 import { loadJobPageOg } from '../services/webshell/jobPage';
 import { PostRenderBudgetSpentError, drawPostRender } from '../services/webshell/postRenderBudget';
 import type { PrerenderListPost } from '../services/webshell/prerender';
@@ -117,6 +122,7 @@ import {
   isAdultRecord,
   isFederatedPost,
   isThinRecord,
+  postMayBeIndexed,
   isThinRemoteProfile,
 } from '../services/webshell/indexability';
 import { hashtagIsMostlyAdult, storedAccount } from '../services/webshell/recentPostSample';
@@ -294,7 +300,7 @@ async function profileContent(profile: OxyProfileData): Promise<{ adult: boolean
     adult: stored.adult,
     thin:
       isFederatedProfile(profile) &&
-      isThinRemoteProfile(profile.bio || profile.description, stored.posts),
+      isThinRemoteProfile(profile.bio || profile.description || stored.bio, stored.posts),
   };
 }
 
@@ -541,6 +547,8 @@ interface PageReplyRead {
   replies: HydratedPost[];
   /** Undefined when the read failed: the page then states no count of its own. */
   eligible: number | undefined;
+  /** The paths of listed replies whose own page is `noindex` (thin): their links are `nofollow`. */
+  unindexed?: ReadonlySet<string>;
 }
 
 /**
@@ -574,7 +582,20 @@ async function hydrateReplies(
   if (!chosen.length) return { replies: [], eligible };
   try {
     const hydrated = await postHydrationService.hydratePosts(chosen, { maxDepth: 0 });
-    return { replies: hydrated.filter((reply): reply is HydratedPost => Boolean(reply)), eligible };
+    // What the origin counted is read only for the replies that look thin without it.
+    const thinLooking = chosen.filter((reply) => isThinRecord(reply));
+    const originReplies = thinLooking.length
+      ? await loadOriginReplies(thinLooking.map((reply) => String(reply.id)))
+      : new Map<string, number>();
+    return {
+      replies: hydrated.filter((reply): reply is HydratedPost => Boolean(reply)),
+      eligible,
+      unindexed: new Set(
+        thinLooking
+          .filter((reply) => !originReplies.get(String(reply.id)))
+          .map((reply) => postPath(String(reply.id))),
+      ),
+    };
   } catch (error) {
     reportCommentsFailure(postId, error);
     return { replies: [], eligible: undefined };
@@ -876,11 +897,9 @@ const UNBOUNDED_PATHS = [
   '/p/*/quotes',
   '/p/*/boost',
   '/p/*/corrections',
-  '/@*/followers',
-  '/@*/following',
-  '/@*/in-common',
-  '/@*/who-may-know',
-  '/@*/connections',
+  // Every screen of a profile repeats it: its tabs, its follower lists, its
+  // suggestions. Each is `noindex`, and none is worth a crawl.
+  ...PROFILE_SUBPATHS.map((subpath) => `/@*/${subpath}`),
   '/activity',
   '/compose',
   '/settings',
@@ -1110,6 +1129,22 @@ router.get(
 
     res.setHeader('Vary', 'Accept');
 
+    // A segment after the handle that is no screen of the app is a real 404, not
+    // the 200 the shell would answer every path with.
+    const subpath = req.path.split('/').filter(Boolean)[1];
+    if (subpath !== undefined && !isProfileSubpath(subpath)) {
+      await serveShell(
+        res,
+        noindexPage(
+          `${config.web.origin}${req.path}`,
+          'Page not found',
+          'This page is unavailable on Mention.',
+        ),
+        404,
+      );
+      return;
+    }
+
     // ONE profile resolution, read by both decisions below.
     //
     // Every HTML client gets the same public representation. Resolution is
@@ -1190,8 +1225,14 @@ router.get(
     // `policy.indexable`) or it is thin: the same rules the profile sitemap
     // lists it by. An adult account's card is already `noindex,nofollow`, with no
     // first frame.
+    // A sub-tab also leaves out its canonical: it is its own `noindex` page, not
+    // a copy of the root's.
     const og =
-      mapped && (!isProfileRoot || !policy.indexable || thin) ? withoutIndexing(mapped) : mapped;
+      mapped && !isProfileRoot
+        ? { ...withoutIndexing(mapped), omitCanonical: true }
+        : mapped && (!policy.indexable || thin)
+          ? withoutIndexing(mapped)
+          : mapped;
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.
@@ -1556,11 +1597,17 @@ router.get(
         return;
       }
       // One list of replies, and one reply count, for the frame and the JSON-LD.
-      const indexed = verdict.indexable && !isThinRecord(post);
+      // What the origin counted is read only for a post that looks thin without it.
+      const thin = isThinRecord(post) && !(await loadOriginReplies([id])).get(id);
+      const indexed = verdict.indexable && !thin;
       const read = verdict.indexable
         ? await pageRepliesOf(og, post, policyFor, pageComments)
         : { replies: [], eligible: undefined };
       const replies = pageReplies(read.replies);
+      // A reply whose own page is `noindex` is listed, but not followably.
+      for (const item of replies.list) {
+        if (read.unindexed?.has(item.path)) item.indexed = false;
+      }
       const page = indexed ? withPageReplies(og, replies, read.eligible) : withoutIndexing(og);
       const frame = page.prerender
         ? {
@@ -1578,6 +1625,73 @@ router.get(
       await serveShell(res, page, 200, undefined, ENTITY_PREVIEW_CACHE, frame);
     } catch (error) {
       logger.warn('[webShell] Post page resolution failed', {
+        path: req.path,
+        ...describeShellFailure(error),
+      });
+      res.setHeader('Retry-After', '60');
+      await serveShell(
+        res,
+        noindexPage(
+          `${config.web.origin}${req.path}`,
+          'Mention is temporarily unavailable',
+          'Please try again shortly.',
+        ),
+        503,
+      );
+    }
+  },
+);
+
+// Watch: `/watch/<id>` plays a post's video in the app. Its post's page is
+// `/p/<id>`: when that page is indexed, this one is its copy and names it as its
+// canonical (and stays indexable, so a search engine consolidates onto `/p`);
+// when it is not, this one is `noindex` and names no canonical. Never both
+// `noindex` and a canonical elsewhere: that is two signals that disagree.
+// The verdict is the post page's own (`postMayBeIndexed`, thin, visibility).
+router.get(
+  namedRoutePattern(/^\/watch\/([^/]+)$/, '/watch/:id'),
+  webShellRateLimiter,
+  async (req: Request, res: Response, next) => {
+    if (!isApexHost(req)) {
+      next();
+      return;
+    }
+    warmShell();
+    const id = req.params[0];
+    const page = (robots: 'index,follow' | 'noindex,follow', canonical: boolean): OgData => ({
+      title: 'Watch on Mention',
+      description: 'Watch this video on Mention.',
+      url: `${config.web.origin}/p/${encodeURIComponent(id)}`,
+      type: 'website',
+      robots,
+      ...(canonical ? {} : { omitCanonical: true }),
+    });
+    try {
+      const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
+      let indexed = false;
+      if (post && post.visibility === 'public' && post.status === 'published') {
+        const originalId = post.boostOf ? String(post.boostOf) : undefined;
+        const original = originalId
+          ? getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
+          : Promise.resolve(null);
+        const verdict = await postPageVisibility(post, original, requestAuthorPolicies());
+        const thin = isThinRecord(post) && !(await loadOriginReplies([id])).get(id);
+        indexed =
+          verdict.visible &&
+          verdict.indexable &&
+          !post.boostOf &&
+          postMayBeIndexed(post, { indexable: true }) &&
+          !thin;
+      }
+      await serveShell(
+        res,
+        indexed ? page('index,follow', true) : page('noindex,follow', false),
+        200,
+        undefined,
+        ENTITY_PREVIEW_CACHE,
+      );
+    } catch (error) {
+      logger.warn('[webShell] Watch page resolution failed', {
         path: req.path,
         ...describeShellFailure(error),
       });

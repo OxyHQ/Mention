@@ -9,6 +9,7 @@ import {
   injectPrerender,
   prerenderPost,
   prerenderStyle,
+  renderPostList,
   renderPrerenderPost,
   shellRemovesFirstFrame,
 } from '../services/webshell/prerender';
@@ -198,5 +199,26 @@ describe('the replies of a post frame', () => {
     expect(html.endsWith('</main></div>')).toBe(true);
     // One container, nothing rendered after it.
     expect(html.match(/<div id="mention-prerender"/g)).toHaveLength(1);
+  });
+});
+
+describe('a list of posts', () => {
+  const item = (path: string, indexed?: boolean) => ({
+    path,
+    author: { name: 'Nate', handle: 'nate', profilePath: '/@nate', avatar: null },
+    text: 'hello',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    ...(indexed === undefined ? {} : { indexed }),
+  });
+
+  it('never gives a crawler a followable link to a post whose page is noindex', () => {
+    const html = renderPostList(
+      [item('/p/indexed'), item('/p/explicit', true), item('/p/thin', false)],
+      'Posts',
+    );
+
+    expect(html).toContain('<a href="/p/indexed">');
+    expect(html).toContain('<a href="/p/explicit">');
+    expect(html).toContain('<a href="/p/thin" rel="nofollow">');
   });
 });

@@ -259,3 +259,46 @@ export function profileRouteFamily(
 ): ProfileRouteFamily {
   return isMentionChannel(account) ? 'channel' : 'person';
 }
+
+/**
+ * The segments that may follow `/@<handle>/`: every screen under the app's
+ * `[username]` route (`packages/frontend/app/(app)/[username]`) plus `posts`,
+ * the tab strip's name for the root. Anything else there is a real 404 — the
+ * app answers it with its not-found screen — and every one of these is a page
+ * of its own that repeats the profile, so none is indexed
+ * (`robots.txt` disallows them, the page head is `noindex`).
+ *
+ * `profileUrls.test.ts` derives the set from the app's route files and fails
+ * when a screen is added without it.
+ */
+export const PROFILE_SUBPATHS = [
+  'about',
+  'boosts',
+  'connections',
+  'experience',
+  'feeds',
+  'followers',
+  'following',
+  'in-common',
+  'jobs',
+  'lane',
+  'likes',
+  'lists',
+  'media',
+  'mentions',
+  'posts',
+  'replies',
+  'reposts',
+  'settings',
+  'shop',
+  'starter_packs',
+  'videos',
+  'who-may-know',
+] as const;
+
+const PROFILE_SUBPATH_SET: ReadonlySet<string> = new Set(PROFILE_SUBPATHS);
+
+/** Whether `segment` names a screen under a profile ({@link PROFILE_SUBPATHS}). */
+export function isProfileSubpath(segment: string): boolean {
+  return PROFILE_SUBPATH_SET.has(segment);
+}
