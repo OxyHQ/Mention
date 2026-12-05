@@ -26,14 +26,15 @@ The measures that count (coordinator, 2026-12-05), with their value on this bran
 
 | Measure | `origin/main` | this branch |
 |---|---:|---:|
-| Provisional `.bloom` (`app/`, `components/`, `lib/`, `hooks/`) | 299 | 306 |
-| Non-test `.tsx` | 365 | 358 |
+| Provisional `.bloom` (`app/`, `components/`, `lib/`, `hooks/`) | 299 | 308 |
+| Non-test `.tsx` | 365 | 356 |
 | Pure `Sources/` `.bloom` files | 61 (1 with a TS import) | 62 (0 with a TS import) |
 | Pure screens and islands (`FeedIsland`, `PostDetailIsland`, `VideosIsland`/`VideosReel`, `ProfileIsland`, `NotificationsIsland`, `ProfileScreen`, `ConnectionsScreen`) | 8 | 8 |
 | Real native routes of `MentionNative` (of 21) | 3 | 3 |
 
 Batches 46 to 48 moved 7 `.tsx` to 7 provisional `.bloom` (net: `.tsx` -7, provisional +7): they were
-made before this rule and are the last provisional ones without a stated reason. Section 5 says why
+made before this rule and are the last provisional ones without a stated reason. Batch 50 moved 2 more
+(`.tsx` -2, provisional +2), each marked provisional-por-react-query (section 5.1). Section 5 says why
 the rest of the provisional lane is mostly closed, and what opens the native routes.
 
 So "files moved to `.bloom`" is not the measure of the goal. A converted `components/X.bloom` is
@@ -220,7 +221,31 @@ its reason is here.
 | `components/Profile/*`, `ProfileScreen*`, `ConnectionsScreen` | `MentionProfile` | the `[username]` routes | #2358 (W6) |
 | Search, Explore, the rail's trends | `MentionSearch`, `MentionTrends` | `app/(app)/search`, `explore`, `RightBar` | #2309, #2307 |
 | the content skeletons | `ContentSkeleton` TS-free | 128 importers | #2337 |
-| Settings pages, `connected-ai`, `hidden-words`, `settingsPages.tsx` | none: no pure settings module | the settings modal | Provisional is the only path now. They read react-query, so by hand with `useQuery({…})` (G12), as `transparency` and `muted-lanes` were. Reason on file: no pure settings screen exists and BloomData is not wired to the app's `QueryClient` |
+| Settings pages (`transparency`, `muted-lanes`, `connected-ai`, `hidden-words` done), `MentionSettingsProvider`, `settingsPages.tsx` | none: no pure settings module | the settings modal | Provisional is the only path now (section 5.1) |
+
+### 5.1 Provisional by react-query: the settings pages
+
+Reason on file for every provisional `.bloom` that reads or changes server state: **provisional-por-react-query**.
+The app's data layer is TanStack Query (148 files); `invalidateQueries`, `setQueryData` and the persisted
+cache all belong to its one `QueryClient`. Bloom's `@Query`/`Mutation` (BloomData 0.5.0) keep a cache of
+their own, so a `.bloom` that swaps one in while the rest of the app invalidates the other goes stale
+(G12). Until a single cache exists, these pages call `useQuery({…})`/`useMutation({…})` from TanStack,
+by hand.
+
+| Page | Batch | Notes |
+|---|---|---|
+| `fediverse/transparency`, `privacy/muted-lanes` | 48 | muted-lanes has its own suite now |
+| `connected-ai`, `privacy/hidden-words` | 50 | the revoke and the add/remove keep invalidating through the `QueryClient`; two suites assert the list is read again |
+| `MentionSettingsProvider` | stays `.tsx` | not react-query: it is a `lazy()` chunk (the dialog and its pages load on the first open) behind `Suspense`, and the language has no lazy boundary (`migrate` refuses `import()`). Needs a Bloom lazy-boundary primitive; until then the provider and the 22-line `Lazy*` wrappers stay TypeScript |
+| `settingsPages.tsx` | stays `.tsx` | now only `toElement(PageN())` and the nav groups; `bundle-budgets.json`'s `deferredSources` names it as `settings/(MentionSettingsModal\|settingsPages)\.tsx`, so converting it means changing that gate first (ask), and the rest of its job (a hook returning TS-typed config for Bloom's `SettingsModal`) has no Bloom shape yet |
+
+**When a clean `@Query`/BloomData exists** (one cache the app owns: the `QueryClient`'s keys visible to it,
+or the app on BloomData end to end, with `invalidateQueries` becoming `QueryCache.shared.invalidate`):
+each of the four pages becomes a `@Query` + `Mutation` view with no TS import left (their `muteWordsService`,
+`lanesService`, `oxyServices.apps.connected` calls are `HTTPClient` and OxyCore calls), and joins the pure
+modules; the invalidations `invalidateSafetyFilters` and `noteLaneListsChanged` are stores that already have
+Bloom twins in flight. The suites that assert "the list is read again after a change" are the acceptance
+test of that swap: they must pass unchanged.
 
 Real native routes (`MentionNative`, 3 of 21: home, videos, post): what opens each of the other
 placeholders. Profile and connections: pure screens exist (`ProfileScreen`, `ConnectionsScreen`) and
@@ -295,9 +320,10 @@ instead. No public API of another Oxy app changes in this plan.
 | 48: settings pages | `transparency`, `muted-lanes` | 207 to 205 |
 
 | 49: the media proxy in pure Bloom | `MentionCore/MediaURLs.bloom`; `PostEmbed` and `utils/mediaUrls.ts` call it | pure Sources with a TS import 1 to 0; `.tsx` and provisional unchanged |
+| 50: Connected AI and Muted words | `connected-ai`, `hidden-words`, by hand, react-query kept | `.tsx` -2, provisional +2 (provisional-por-react-query) |
 
-Frontend `.tsx`: 365 to 358 non-test files; provisional `.bloom` 299 to 306 (batches 46 to 48: -7 `.tsx`,
-+7 provisional, made before the pure-first rule); pure `Sources/` files 61 to 62. Typecheck 0 errors,
+Frontend `.tsx`: 365 to 356 non-test files; provisional `.bloom` 299 to 308 (batches 46 to 48: -7 `.tsx`,
++7 provisional, made before the pure-first rule; batch 50: -2, +2); pure `Sources/` files 61 to 62. Typecheck 0 errors,
 `bloomc check` unchanged, validate gates pass, perf 15/15, `bloom-native emit` of `MentionNative` passes
 (29 files). Tried and not kept: five files through Bloom `main`'s `migrate` (section 3.1) and the native
 profile wiring (G11).
@@ -319,3 +345,123 @@ files the open PRs touch and leave those alone (importers are a short rebase):
   safety filters, thread preferences, external embeds, lane edits, feed rule signal, engagement
   writes) and #2309 (native Search and Explore), #2307 (rail trends), #2337 (TS-free content
   skeletons).
+
+## 9. The native Oxy session client for Mention (a plan; nothing here is built)
+
+Five of the placeholders of `MentionNative` wait for it: notifications, the profile tab (`you`), compose,
+saved and sign in, and every write the pure screens already have closures for (follow, like, repost,
+the viewer's own profile with Edit profile and Insights). The Gemies native app solved the same problem
+in November; Mention should take that solution, not write another.
+
+### 9.1 What needs a signed-in reader
+
+| Mention surface | What it calls | Today in `MentionNative` |
+|---|---|---|
+| `notifications` (Activity) | `GET /notifications`, mark read, the realtime socket | `SignedOutScreen`; `NotificationsIsland` exists (pure) and takes rows |
+| `you` and the own profile | `ProfileScreen(viewerId:, viewerUsername:, controls:, moreMenu:)`, `GET /users/me` | `SignedOutScreen` |
+| `compose` | `POST /posts`, drafts, scheduled posts, media upload to Oxy assets | `SignedOutScreen` |
+| `saved` | `GET /posts/saved`, save and unsave | `SignedOutScreen` |
+| follow, like, repost, translate on any row | writes on Mention's API | the closures are no-ops |
+| `signIn` | "Sign in with Oxy" | `SignedOutScreen` ("Signing in comes to this app soon"); the banner's button pushes it |
+
+The contract with the backend is what the React Native app already has: `lib/oxyServices.ts` builds
+`oxyServices.createLinkedClient({ baseURL: API_URL })`, so every call to `api.mention.org` carries the
+**Oxy access token as the bearer**, refreshed through the Oxy session, with one retry after a 401
+(`utils/api.ts` `authenticatedClient`). Nothing on the backend changes: the native client sends the same
+bearer.
+
+### 9.2 How Gemies solved it
+
+(`Gemies/.worktrees/gemies-native/packages/native`, `docs/native-migration.md` "Sesión de Oxy"; oxy's
+branch `claude/oxy-bloom-native`.)
+
+- **Oxy side, three Bloom packages, written once and compiled to TypeScript, Kotlin and Swift.**
+  `OxyCore` (`oxy/packages/core/bloom`: the session, token lane, credentials, 401 policy, sign-in, linked
+  client; **already on oxy `main`**), `OxyDeviceSession` (a module of the same package: the device session
+  broker, Commons' identity, the shared-mirroring store, sign-out; **only on `claude/oxy-bloom-native`**)
+  and `OxyHost` (`oxy/packages/core/bloom-android`: `OxyNativeHost` plus 82 lines of Kotlin behind an
+  `extern native`: the `ContentProvider` port, the Keystore credential store, the HTTP wire; **only on the
+  branch**). `OxyAccountUI`'s `AccountFlow` (`services/bloom`, on `main`) cannot be imported beside OxyCore
+  yet (both declare the sign-in types, `B0807`: oxy's G11).
+- **The shared device session.** The two signature permissions `so.oxy.permission.IDENTITY` and
+  `so.oxy.permission.DEVICE_SESSION`, and six `<queries>` providers
+  (`so.oxy.commons[.dev].identity`, `so.oxy.commons[.dev].devicesession`, `so.oxy.accounts[.dev].devicesession`),
+  let the app read Commons' identity and join the session the other Oxy apps hold. Cold boot is the
+  app's own Keystore credential, else the device's; it never signs in by itself.
+  "Sign in with Oxy" is Commons proving the device's identity over the provider, with no Commons screen.
+- **The app's side is one small module, `Session`** (230 lines + two backends): an `@Observable` store
+  `Session.shared` with `phase` (`.resolving`/`.signedOut`/`.signedIn(id)`), `profile`, `pending`,
+  `commonsMissing`, `error` and three verbs (`start`, `signIn`, `signOut`), the names of `AccountFlow`;
+  `SessionBackend.native.bloom` over `OxyNativeHost` on Android and `SessionBackend.bloom` (nobody) on the
+  web and in tests, with `nativeExclude` on the stub. Authenticated calls are `fetch/post/put/patch/remove`
+  over OxyHost's `authenticatedSend` with the 401 refresh (`host.session.credentials.refreshAccessToken("response-401")`),
+  and a `GET /users/me` for the profile row. The root view runs `.task { await Session.shared.start() }`.
+- **Results and limits, theirs:** APK +33 KiB; `bloom check`, `bloom test` and the purity check green;
+  on an emulator without Commons the `commonsMissing` path reads as designed. **Not tested:** a real
+  `ContentResolver` against Commons, the signature check, a Keystore with a real credential, `api.oxy.so`
+  from the emulator, the signed-in screens. The Pixel was not opened so as not to adopt the owner's account.
+
+### 9.3 What Mention reuses as it is
+
+- **`OxyCore`, `OxyDeviceSession`, `OxyHost` by path**: the same packages, the same `OxyNativeHost`, the same
+  contract (the device-session providers and the Oxy API at `https://api.oxy.so`). Nothing about Mention
+  is in them: the app id `org.mention.app` is an ecosystem id, so the providers accept it as they accept
+  Gemies'. No change to a contract other Oxy products rely on (ask before changing one).
+- **The permissions**: `Package.bloom` already lists both `so.oxy.permission.*` in `permissions:`.
+- **The `Session` store pattern**, nearly byte for byte: Mention's `MentionSession` is Gemies' `Session` with
+  Mention's API base (`mentionAPIBase`) in place of `GEMIES_API_URL` and without the preview mode.
+- **`authenticatedSend`** for writes and `host.session.authorization()` for reads: the bearer is what
+  Mention's linked client sends today.
+
+### 9.4 What differs for Mention, and what is missing
+
+1. **Bloom version.** Mention's pinned compiler (1.22.0, Bloom 24.4.0) rejects the manifest keys the
+   session needs: `App has no argument queries:` (checked on `Package.bloom`; `declaredPermissions:`
+   belongs to the same family). Gemies builds on Bloom 24.5.0 and the `claude/toolbar-rename` line. The
+   native host needs that line (the Bloom agent's `claude/mention-gaps`, PR #1692) and
+   `OxyPlatform`'s `extern native` (the `.native` target) in the Gradle layer laid over `Native/compose`.
+2. **oxy `main` has no `OxyDeviceSession` or `OxyHost` yet.** They live on `claude/oxy-bloom-native`.
+   Mention imports them by path, as Gemies does: `.package("OxyCore", path: "../../../oxy/packages/core/bloom")`
+   and `OxyHost` likewise. From `packages/frontend` that resolves to `OxyHQ/oxy` in the main checkout and
+   breaks in a git worktree (`.worktrees/x/packages/frontend`): Gemies' gap 74, same workaround (a build
+   copy whose two paths are absolute). CI needs `oxy` cloned beside `Mention`.
+3. **`profileClient` is a static `HTTPClient`.** `HTTPClient` carries fixed headers, and the access token
+   expires and is refreshed. The pure screens read `@Environment(\.profileClient)` (ProfileScreen,
+   ConnectionsScreen, ProfileLinks) and `FeedSource.api`; a host cannot hand them a client whose bearer
+   stays fresh, nor retry after a 401. Gemies avoided it by calling closures (`AuthedAPI`) and rebuilding
+   a client per call. For Mention there are two ways: **(a) a Bloom stdlib change** (preferred, a new gap,
+   **G13**): `HTTPClient` takes an authorizer (`() async -> String?`) and an on-401 hook
+   (`() async -> Bool`), which is exactly `OxySession.authorization()` and `refreshAccessToken("response-401")`;
+   or **(b) interim**: the app root re-provides `profileClient` (and the feed's client) each time the
+   session's bearer changes, and each screen's load goes through a helper that retries once. (b) leaves a
+   window where a long-lived paging screen holds an expired bearer.
+4. **Response envelopes.** OxyHost's `authPayload` unwraps a `{ data }` envelope (Oxy's and Gemies'); Mention's
+   endpoints answer both enveloped (`/feed/mtn`: `answer.data`) and bare bodies. `MentionSession` calls
+   `HTTPClient.send` with the session's header, not `authenticatedGet`, and lets each source decode.
+5. **Push and sockets.** Notifications also need FCM registration (`RegisterPushToken`, `expo-notifications`)
+   and the realtime socket (`socket.io-client`, 4 files); neither exists in Bloom's stdlib (G9: `WebSocket`
+   is in the new line; Notifications/FCM in neither). The first native notifications screen can poll.
+6. **Media upload for compose** goes to Oxy's assets API with the same session (OxyCore has the token,
+   not the upload client) and needs `Image`/`Documents` pickers (the stdlib has `Documents`).
+7. **The ecosystem signature.** `declaredPermissions:` can only be installed beside Commons when the build is
+   signed with the ecosystem key; Gemies left it out of its test id for that reason. Mention's dev copy
+   `org.mention.app.dev` is in the same position: test without `declaredPermissions`, add it with the real
+   id and key (a `--store` build then needs `BLOOM_ANDROID_CERT_SHA256`).
+
+### 9.5 Steps (none executed)
+
+| # | Step | Where | Waits for |
+|---|---|---|---|
+| S0 | Decide G13 (an authorizing `HTTPClient`) or accept the interim (b) | Bloom | the Bloom agent |
+| S1 | Get `OxyDeviceSession` and `OxyHost` onto oxy `main` (or keep the path dependency on `claude/oxy-bloom-native`) | oxy | the owner's decision; no contract changes |
+| S2 | Move Mention's `Package.bloom` to the Bloom line that has `queries:`; add the six providers; keep `declaredPermissions` out of the dev id | Mention | `claude/mention-gaps` and #1692 |
+| S3 | A `MentionSession` module (`Sources/MentionSession`, `SessionBackend.native.bloom` over `OxyNativeHost`, a stub for web/tests, `nativeExclude`) with `start/signIn/signOut/authorization/refresh` and `/users/me`; tests like Gemies' (the stub path) | Mention | S2 |
+| S4 | Wire `MentionNative/App.bloom`: `.task { await MentionSession.shared.start() }`, the session client in `profileClient` and the feed's client, `Route.signIn` runs `signIn()` and shows `commonsMissing` | Mention | S3, S0 |
+| S5 | Screens, one per batch, in this order: the own profile (`you`: `ProfileScreen` with `viewerId` and `controls`, needs the G11 nodes), notifications (`NotificationsIsland` fed by an authed source, polling), saved, then the writes on feed rows (follow, like, repost), compose last (drafts, media upload) | Mention | S4, G11, G9 |
+| S6 | Push registration (FCM) and the realtime socket | Mention + Bloom | G9 |
+
+Verification, as Gemies did and no further without the owner's say: `bloom-native emit` of the host, an
+emulator **without** Commons (the `commonsMissing` path, no provider found in logcat, no crash), the stub
+suites on the DOM target. A real `ContentResolver` against Commons and any call with an account need the
+owner's go-ahead: the session adopts the account the device holds.
+
