@@ -61,8 +61,9 @@ permissions:
 # would cancel the runs that gate a merge — and a cancelled queue run is a pull
 # request kicked out of the queue. The event test fails toward NOT cancelling,
 # which costs runner minutes and never a release. Each queue entry has its own
-# ref, so its group is its own and nothing in the queue ever cancels another;
-# the queue itself abandons a run when it rebuilds a group.
+# ref, so its group is its own and nothing in the queue ever cancels another.
+# The queue does NOT cancel a run when it rebuilds or drops a group: the old run
+# keeps its runners until it finishes. merge-queue-sweep.yml cancels those.
 #
 # Every main push still shares one lane, so main runs one push run at a time,
 # but the lane QUEUES them (`queue: max`) instead of letting each new pending
