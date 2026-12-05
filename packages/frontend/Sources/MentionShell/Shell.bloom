@@ -1,160 +1,282 @@
-// Mention's shell as Bloom's panel system will draw it: `app/(app)/_layout.tsx`'s `AppShell`
-// (`layout: feed`, `presentation: framed`, `drawer: reveal`, `gutter: 8`), `MentionNavigation`'s
-// destinations, `useMentionSidebar`'s sidebar and the `main` + `context` panels. Written in the shape
-// of the API (`AppLayout`, `Destination`, `Panel`, `Sidebar`) so the day the DOM and Kotlin backends
-// draw it the host's `App` is `MentionShell(...)` with nothing rewritten; until then no target builds
-// this file (see Package.bloom), and `bloom check` is what holds it.
+// Mention's shell (`app/(app)/_layout.tsx`'s AppShell: `layout: feed`, `presentation: framed`, `drawer: reveal`)
+// as BloomUI's `AppShell` draws it, the same `.bloom` on the DOM and on Android: `.centered` (the group of
+// sidebar + main + context is centred), the sidebar a column of the group from `lg` and a drawer below it, the main
+// panel (620), the context panel (350: `RightBar`) and, below `lg` only, the bottom bar. One screen is one panel
+// is one chrome: the screens inside `main` carry their own toolbar.
 //
-// What the code has that the language does not yet (docs/bloom-web-port.md, "gaps"):
-//   - `Panel(...).width(...)`: the main panel is 620 and the context panel 350, and `panelWidth` has
-//     neither; the roles' own widths stand in. When it has them:
-//       Panel(.main)...width("620")      Panel(.context, ...)...width("350")
-//   - `.hideBelow(...)`: the context panel hides below 990; `breakpoint` has 640, 768, 1024.
-//   - `.drawer(.reveal)`, `.gutter`, `.shellLayout`, `.shellPresentation`: the shell's options are
-//     declared; DOM and Kotlin do not draw `AppLayout` at all yet.
+// The destinations are `useMentionDestinations`' (`components/navigation/MentionNavigation.tsx`): the sidebar lists
+// every one with a label and an icon (Profile only signed in, after Home), the bottom bar is Home, Clips, Activity
+// and You. Deck mode (columns, one per panel) is the `main` slot being several columns; it comes with the Deck
+// screens.
 
+import AppShell
 import MentionCore
 import MentionSearch
 import MentionSession
 
-/// The account block at the sidebar's foot (`MentionSidebarFooter`): signed out, Create account (primary)
-/// and Sign in with the sign-up legal notice under them; signed in, who is signed in.
-struct SidebarFooter: View {
-  let session: MentionSession
-  let onSignIn: () -> Unit
+/// One destination: its id (`useMentionDestinations`' name), its label key, and whether the sidebar lists it.
+struct NavDestination: Identifiable, Equatable {
+  let id: String
+  let label: String
+  var inSidebar: Bool = true
+}
+
+/// The sidebar's rows, in the code's order (`sidebarAfter: 'index'` puts Profile second).
+func mentionSidebarRows(_ signedIn: Bool) -> [NavDestination] {
+  var rows = [
+    NavDestination(id: "index", label: String(localized: "sidebar.home", defaultValue: "Home")),
+  ]
+  if signedIn {
+    rows
+    .append(
+      NavDestination(
+        id: "you",
+        label: String(localized: "sidebar.profile", defaultValue: "Profile"),
+      ),
+    )
+  }
+  rows
+  .append(
+    NavDestination(
+      id: "explore",
+      label: String(localized: "sidebar.explore", defaultValue: "Explore"),
+    ),
+  )
+  rows
+  .append(
+    NavDestination(id: "videos", label: String(localized: "videos.clips", defaultValue: "Clips")),
+  )
+  rows
+  .append(
+    NavDestination(id: "watch", label: String(localized: "sidebar.watch", defaultValue: "Watch")),
+  )
+  rows
+  .append(
+    NavDestination(
+      id: "activity",
+      label: String(localized: "sidebar.notifications", defaultValue: "Activity"),
+    ),
+  )
+  rows
+  .append(
+    NavDestination(
+      id: "live-rooms",
+      label: String(localized: "sidebar.liveRooms", defaultValue: "Live Rooms"),
+    ),
+  )
+  rows
+  .append(
+    NavDestination(
+      id: "channels",
+      label: String(localized: "sidebar.channels", defaultValue: "Channels"),
+    ),
+  )
+  rows
+  .append(
+    NavDestination(id: "saved", label: String(localized: "sidebar.saved", defaultValue: "Saved")),
+  )
+  rows
+  .append(
+    NavDestination(id: "feeds", label: String(localized: "sidebar.feeds", defaultValue: "Feeds")),
+  )
+  rows
+  .append(
+    NavDestination(id: "lists", label: String(localized: "sidebar.lists", defaultValue: "Lists")),
+  )
+  rows
+  .append(
+    NavDestination(
+      id: "settings",
+      label: String(localized: "sidebar.settings", defaultValue: "Settings"),
+    ),
+  )
+  return rows
+}
+
+/// A destination's name, for the bar's buttons (which draw no text).
+func destinationLabel(_ id: String) -> String {
+  for row in mentionSidebarRows(true) { if row.id == id { return row.label } }
+  return id
+}
+
+/// A destination's glyph: the line one, the fill one while it is in front (`icon`, `activeIcon`).
+struct DestinationIcon: View {
+  let id: String
+  let active: Bool
 
   var body: some View {
-    VStack(spacing: .sm) {
-      if session.signedIn {
-        Text(session.profile?.displayName ?? session.profile?.username ?? "")
-        .font(.md)
-        .weight(.semibold)
-      } else {
-        Button(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
-        .tint(.accent)
-        .frame(width: .full)
-        .onPress { onSignIn() }
-        Button(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
-        .style(.plain)
-        .tint(.neutral)
-        .frame(width: .full)
-        .onPress { onSignIn() }
-      }
+    if id == "index" {
+      if active { Icon(.home5Fill) } else { Icon(.home5) }
+    } else if id == "explore" {
+      if active { Icon(.searchFill) } else { Icon(.search) }
+    } else if id == "videos" || id == "watch" {
+      Icon(.film)
+    } else if id == "activity" {
+      if active { Icon(.notification3Fill) } else { Icon(.notification3) }
+    } else if id == "live-rooms" {
+      Icon(.broadcast)
+    } else if id == "channels" {
+      if active { Icon(.megaphoneFill) } else { Icon(.megaphone) }
+    } else if id == "saved" {
+      if active { Icon(.bookmarkFill) } else { Icon(.bookmark) }
+    } else if id == "feeds" {
+      Icon(.hashtag)
+    } else if id == "lists" {
+      Icon(.listUnordered)
+    } else if id == "you" {
+      Icon(.accountCircle)
+    } else {
+      if active { Icon(.settings3Fill) } else { Icon(.settings3) }
     }
-    .frame(width: .full)
   }
 }
 
-/// The shell: the navigator (the app's `NavigationStack`, inside the `main` panel) with the sidebar, the
-/// destinations and the two panels around it.
-public struct MentionShell: View {
-  let navigator: View
-  var unread: Int = 0
-  var profileHref: String = "/you"
-  /// The Home mark: the logo's press goes to Home.
-  var onHome: () -> Unit = {}
+/// The destination the path belongs to (`.activeDestination`): Home is `/` alone, the others own their subtree.
+func destinationOf(_ path: String) -> String {
+  if path == "/" || path == "" { return "index" }
+  if path.hasPrefix("/explore") || path.hasPrefix("/search") { return "explore" }
+  if path.hasPrefix("/videos") { return "videos" }
+  if path.hasPrefix("/watch") { return "watch" }
+  if path.hasPrefix("/activity") { return "activity" }
+  if path.hasPrefix("/live-rooms") { return "live-rooms" }
+  if path.hasPrefix("/channels") { return "channels" }
+  if path.hasPrefix("/saved") { return "saved" }
+  if path.hasPrefix("/feeds") { return "feeds" }
+  if path.hasPrefix("/lists") { return "lists" }
+  if path.hasPrefix("/settings") { return "settings" }
+  if path.hasPrefix("/@") || path.hasPrefix("/you") { return "you" }
+  return ""
+}
+
+/// A sidebar row: the glyph and the label, the one in front in the accent's fill.
+struct SidebarRow: View {
+  let row: NavDestination
+  let active: Bool
+  let onPress: () -> Unit
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      DestinationIcon(id: row.id, active: active)
+      Text(row.label).font(.lg).weight(active ? .bold : .regular)
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .background(active ? "primary/10" : "transparent")
+    .corner(.full)
+    .role(.button)
+    .label(row.label)
+    .onPress { onPress() }
+  }
+}
+
+/// The sidebar (`useMentionSidebar`): the mark, the rows, the compose action and the account block at the foot.
+/// A screen of its own, so it scrolls alone.
+public struct MentionSidebar: View {
+  let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
-  var onSettings: () -> Unit = {}
   var onSignIn: () -> Unit = {}
+  @Environment(\.pathname) private var pathname
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let current = destinationOf(pathname)
+    // In document mode (one main panel) a sticky column has no window height of its own, so the sidebar is a
+    // plain column kept short enough to fit; a `.bounded` shell (Deck) would hold it in a `ScrollView`.
+    VStack(alignment: .leading, spacing: .xs) {
+      Text("Mention")
+      .font(.title2)
+      .weight(.bold)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+      .role(.button)
+      .onPress { onGo("index") }
+      for row in mentionSidebarRows(session.signedIn) {
+        SidebarRow(row: row, active: row.id == current, onPress: { onGo(row.id) }).id(row.id)
+      }
+      Button(String(localized: "sidebar.compose", defaultValue: "New Post"))
+      .tint(.accent)
+      .frame(width: .full)
+      .margin(.top, .md)
+      .onPress { onCompose() }
+      if !session.signedIn {
+        VStack(spacing: .sm) {
+          Button(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
+          .tint(.accent)
+          .frame(width: .full)
+          .onPress { onSignIn() }
+          Button(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
+          .style(.plain)
+          .tint(.neutral)
+          .frame(width: .full)
+          .onPress { onSignIn() }
+        }
+        .margin(.top, .md)
+      }
+    }
+    .padding(.horizontal, .sm)
+  }
+}
+
+/// The bottom bar of a window narrower than `lg` (the bar's destinations: Home, Clips, Activity, You).
+public struct MentionTabBar: View {
+  let onGo: (String) -> Unit
+  @Environment(\.pathname) private var pathname
+
+  var body: some View {
+    let current = destinationOf(pathname)
+    HStack(alignment: .center, spacing: .lg) {
+      for id in ["index", "videos", "activity", "you"] {
+        VStack { DestinationIcon(id: id, active: id == current) }
+        .padding(.horizontal, .lg)
+        .padding(.vertical, .sm)
+        .background(id == current ? "primary/10" : "transparent")
+        .corner(.full)
+        .role(.button)
+        .label(destinationLabel(id))
+        .onPress { onGo(id) }
+        .id(id)
+      }
+    }
+    .padding(.horizontal, .sm)
+    .padding(.vertical, .xs)
+    .background(.surface)
+    .corner(.full)
+  }
+}
+
+/// The shell: the routed screens in `main`, the sidebar, the context panel (`RightBar`) and the compact bar around it.
+public struct MentionShell: View {
+  let main: View
+  let onGo: (String) -> Unit
+  var onCompose: () -> Unit = {}
+  var onSignIn: () -> Unit = {}
+  /// The compact bar of a signed-out reader: the sign-in invitation in the tab bar's place (`bottomBarContent`).
+  let signedOutBar: View
   /// The right rail's presses (a trend, a person, "Show more", the search box).
   let onOpen: (MentionLink) -> Unit
   var onSearch: (String) -> Unit = { _ in }
 
+  private let shell = ShellState.shared
   private let session = MentionSession.shared
 
   var body: some View {
-    AppLayout(navigator)
-    .shellLayout(.feed)
-    .shellPresentation(.framed)
-    .drawer(.reveal)
-    .gutter(.sm)
-    // Mention's destinations (`useMentionDestinations`): the bottom bar's tabs (`bar`), the sidebar's rows (every
-    // one with a label and an icon; Profile only signed in, after Home) and the pager's pages (`page`). `unread`
-    // is the Activity badge; `profileHref` is `/@handle` on the web and `/you` on the app, as in the code.
-    .destinations(
-      Destination("camera", "/camera").page(),
-      Destination("index", "/")
-        .bar()
-        .preload()
-        .label(String(localized: "sidebar.home", defaultValue: "Home"))
-        .icon(.home5)
-        .activeIcon(.home5Fill),
-      Destination("explore", "/explore")
-        .label(String(localized: "sidebar.explore", defaultValue: "Explore"))
-        .icon(.search)
-        .activeIcon(.searchFill),
-      Destination("videos", "/videos")
-        .bar()
-        .preload()
-        .label(String(localized: "videos.clips", defaultValue: "Clips"))
-        .icon(.film),
-      Destination("watch", "/watch")
-        .label(String(localized: "sidebar.watch", defaultValue: "Watch"))
-        .icon(.film),
-      Destination("activity", "/activity")
-        .bar()
-        .preload()
-        .label(String(localized: "sidebar.notifications", defaultValue: "Activity"))
-        .icon(.notification3)
-        .activeIcon(.notification3Fill)
-        .badge(unread),
-      Destination("live-rooms", "/live-rooms")
-        .label(String(localized: "sidebar.liveRooms", defaultValue: "Live Rooms"))
-        .icon(.broadcast),
-      Destination("channels", "/channels")
-        .label(String(localized: "sidebar.channels", defaultValue: "Channels"))
-        .icon(.megaphone)
-        .activeIcon(.megaphoneFill),
-      Destination("saved", "/saved")
-        .label(String(localized: "sidebar.saved", defaultValue: "Saved"))
-        .icon(.bookmark)
-        .activeIcon(.bookmarkFill),
-      Destination("feeds", "/feeds")
-        .label(String(localized: "sidebar.feeds", defaultValue: "Feeds"))
-        .icon(.hashtag),
-      Destination("lists", "/lists")
-        .label(String(localized: "sidebar.lists", defaultValue: "Lists"))
-        .icon(.listUnordered),
-      // A signed-out reader has no profile to go to; second in the sidebar, last in the bar.
-      Destination("you", profileHref)
-        .bar()
-        .preload()
-        .sidebar(session.signedIn)
-        .sidebarAfter("index")
-        .label(String(localized: "sidebar.profile", defaultValue: "Profile"))
-        .icon(.accountCircle),
-      // A sheet, not a page.
-      Destination("settings", "/settings")
-        .label(String(localized: "sidebar.settings", defaultValue: "Settings"))
-        .icon(.settings3)
-        .activeIcon(.settings3Fill)
-        .onPress(onSettings),
-      Destination("write", "/write").page(),
-    )
-    .primaryAction(
-      .quillPen,
-      String(localized: "sidebar.compose", defaultValue: "New Post"),
-      { onCompose() },
-    )
-    .sidebar(
-      Sidebar()
-        .surface(.plain)
-        .size(.md)
-        .searchable(false)
-        .themeToggle(false)
-        .logo(Text("Mention").font(.title3).weight(.bold).onPress { onHome() })
-        .bottomToolbar(SidebarFooter(session: session, onSignIn: onSignIn)),
-    )
-    .panels(
-      // `main`: the routed screen, one screen = one panel = one chrome.
-      Panel(.main).panelRole(.main),
-      // `context`: the right rail; sticky, plain, no chrome, hidden on a narrow window.
-      Panel(.context, RightBar(onOpen: onOpen, onSearch: onSearch))
-        .panelRole(.context)
-        .sticky()
-        .hideBelow(.lg)
-        .panelAppearance(.plain)
-        .panelChrome(.none),
+    // Read in the body, so the shell is drawn again when the Home toolbar's menu button toggles it.
+    let open = shell.drawerOpen
+    AppShell(
+      style: .centered,
+      sidebar: MentionSidebar(
+        onGo: { id in
+          shell.closeDrawer()
+          onGo(id)
+        },
+        onCompose: onCompose,
+        onSignIn: onSignIn,
+      ),
+      main: main,
+      context: RightBar(onOpen: onOpen, onSearch: onSearch),
+      bar: session.signedIn ? MentionTabBar(onGo: onGo) : signedOutBar,
+      drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
   }
 }

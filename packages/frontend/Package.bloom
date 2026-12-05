@@ -8,6 +8,9 @@ let package = Package(
   platforms: [.iOS(17), .android(26), .web],
   dependencies: [
     .package("Bloom", from: "23.13.0"),
+    // BloomUI's `AppShell` (written in `.bloom`: sidebar, main and context panels, bottom bar, drawer). Temporary path: the
+    // scratch Bloom that merges claude/dom-gaps-mention and claude/web-app6; Bloom's checkout when it lands on main.
+    .package("BloomUI", path: "../../../../../Bloom/.worktrees/mention-shell/packages/bloom-ui"),
     // The Oxy session, as Bloom packages of oxy's checkout (`packages/core/bloom`: OxyCore and OxyDeviceSession;
     // `packages/core/bloom-android`: OxyHost). A path dependency is read relative to this directory, so the
     // checkouts sit side by side: `OxyHQ/Mention` and `OxyHQ/oxy` (docs/bloom-migration-plan.md, section 9).
@@ -89,7 +92,11 @@ let package = Package(
     // host's routes and screens, on the islands' views. Built only by the native host
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
-    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes", "PostDetailIsland", "VideosIsland"]),
+    .module("MentionNative", dependencies: ["FeedIsland", "MentionApp", "MentionProfile", "MentionSession", "VideosIsland"]),
+    // `MentionApp`: Mention's app as pure Bloom for the web and for Android: the shell around the routed screens.
+    .module("MentionApp", dependencies: ["MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"]),
+    // `MentionWeb`: the shell around `MentionApp`'s routes, for the web (its `App`).
+    .module("MentionWeb", dependencies: ["MentionApp", "MentionProfile", "MentionSearch", "MentionSession", "MentionShell"]),
     // `MentionTrends`: a trend, its read (`GET /trending`), its row and badge, pure Bloom for the web and for
     // Android (the rail, Explore, Search and the native host list trends with them).
     .module("MentionTrends", dependencies: ["MentionCore"]),
@@ -102,7 +109,7 @@ let package = Package(
     // `MentionShell`: the app's shell as the panel system will draw it (destinations, the `main` and `context` panels,
     // the sidebar) and its right rail, pure Bloom. No target depends on it yet: the DOM and Kotlin backends do not
     // draw `AppLayout` (docs/bloom-web-port.md); it is checked, and adopted by the host as they do.
-    .module("MentionShell", dependencies: ["MentionCards", "MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"]),
+    .module("MentionShell", dependencies: ["BloomUI", "MentionCards", "MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"]),
     // `MentionSession`: whether the reader is signed in and who (the Oxy session on Android, over OxyHost; nobody
     // on the web and in tests), and Mention's API as the reader. `nativeExclude`: the Android build compiles
     // `SessionBackend.native.bloom` and leaves out the stub (both declare `SessionBackend`).

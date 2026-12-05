@@ -1,0 +1,14 @@
+// The app shell's compact drawer (the sidebar over the screen below `lg`): whether it is open. The shell draws
+// it; a screen's toolbar reads and writes it (Home's menu button), as React Native's `useAppShell()` is read
+// by `MentionHomeHeader`. One store, so the button and the shell never disagree.
+
+@Observable
+public final class ShellState {
+  public static let shared = ShellState()
+
+  public var drawerOpen: Bool = false
+
+  public func toggleDrawer() { drawerOpen = !drawerOpen }
+
+  public func closeDrawer() { drawerOpen = false }
+}

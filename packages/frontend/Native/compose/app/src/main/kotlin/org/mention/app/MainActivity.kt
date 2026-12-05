@@ -1,5 +1,5 @@
 // Mention on Android (Bloom ADR 0004, N-P2): the app's root is Bloom's Compose runtime drawing the
-// app's `MentionApp` (its NavigationStack and screens, compiled from `.bloom`). No React Native,
+// app's `NativeApp` (`MentionApp` with the Clips island) (its NavigationStack and screens, compiled from `.bloom`). No React Native,
 // no Hermes, no JavaScript engine.
 package org.mention.app
 
@@ -10,7 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.graphics.toArgb
-import bloom.mention.mentionnative.MentionApp
+import bloom.mention.mentionnative.NativeApp
 import so.oxy.bloom.ui.BloomPresets
 import so.oxy.bloom.ui.BloomThemeProvider
 import so.oxy.bloom.ui.Navigation
@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
       // are that fill, and every lens samples it. A sheet keeps the theme's background, as Bloom's
       // sheets draw on it.
       val page = palette?.card?.let { mapOf("page" to (it.toArgb().toLong() and 0xFFFFFFFFL)) }
-      BloomThemeProvider(preset = look.preset, dark = dark, colors = page) { MentionApp() }
+      BloomThemeProvider(preset = look.preset, dark = dark, colors = page) { NativeApp() }
     }
   }
 

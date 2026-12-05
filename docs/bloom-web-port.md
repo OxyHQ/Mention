@@ -45,7 +45,18 @@ So the theme as Bloom tokens is `.colorPreset(.blue)` at the root of `App`: done
 `Appearance.kt` for the default, and the DOM page is now blue, not Bloom's pink). The reader's preset and scheme (`.colorScope`) come with the account.
 Not ported: the brand mark (`assets/logo.tsx`, one SVG path in `LogoIcon`): there is no vector/tintable-path node in the language.
 
-## 2b. The shell, ready to adopt (`packages/frontend/Sources/MentionShell`)
+## 2a. Update 2026-12-06: the shell is adopted (web)
+
+`MentionWeb/App.bloom` (`MentionWebApp`) is the web's root: BloomUI's `AppShell(style: .centered, sidebar, main, context, bar, drawerOpen)` around
+`MentionApp`'s routes (`AppStack`, the `NavigationStack` without tabs: the shell's sidebar and bar are the navigation), Mention's `.colorPreset(.blue)` and the session.
+`MentionShell/Shell.bloom` has the sidebar (the 11 rows of `useMentionDestinations`, compose, account block), the compact `MentionTabBar`
+(Home, Clips, Activity, You; signed out the sign-in banner takes its place, as `bottomBarContent` does) and `RightBar` as the context panel.
+Checked in Chrome (`mshell.mjs`, `mdeep.mjs`): 1280 and 1024 = sidebar + main + context, no bottom bar, the frame holds still while the document
+scrolls; 390 = main alone, the bar (or the banner), the drawer from Home's menu button. The compiler is Bloom's scratch `scratch/mention-shell`
+(`claude/dom-gaps-mention` ed6d603c2 + `origin/main` + G13 + the `.environment` provider and film glyph for Kotlin).
+Android keeps its native stack with tabs (`NativeApp` in `MentionNative`, the same `RouteScreen`s): the Kotlin backend does not draw `AppShell` yet.
+
+## 2b. The shell, first declaration (`packages/frontend/Sources/MentionShell`, superseded by 2a)
 
 `MentionShell.bloom` (`Shell.bloom`) declares the shell in the API's shape: `AppLayout(navigator)` with `.shellLayout(.feed)`,
 `.shellPresentation(.framed)`, `.drawer(.reveal)`, `.gutter(.sm)`, the 14 `Destination`s of `useMentionDestinations` (names, addresses,
@@ -81,7 +92,14 @@ shell/panels, `Destination` icon tokens (the checker already takes tokens), the 
 - The profile's stats have no spacing between them; the avatar does not collapse on scroll.
 - Not verified against production: mention.org is behind a Cloudflare bot check for headless browsers; no side-by-side capture exists.
 
-## 4b. How much is ported
+## 4c. How much is ported, 2026-12-06
+
+13 of the host's 21 routes are pure screens on Android and the web (62 %): 8 with content and real data (Home, Explore, Search, Profile,
+Connections, Post, Sign-in, Activity's prompt counted apart below) and 5 session-only screens drawn as their signed-out state through
+`SignedOutPage` (Compose, Saved, Lists, Channels, Live Rooms, plus Activity's prompt). Content with data: 7 of 21 (33 %); with Clips (Android island) 8.
+Still `ComingScreen` (mention.org): Watch, Feeds, Settings, a topic, a hashtag, the trend graph. The signed-in states of all of them need the session's private API.
+
+## 4b. How much is ported (before)
 
 Route cases of the app host (`MentionNative.Route`, 21): 8 are pure screens that draw on Android and the web (Home, Explore, Search, Profile,
 Connections, Post, Sign-in, Activity signed out) = 38 %. Clips draws on Android only, as an island (+1 = 43 % on Android). The other 12 are

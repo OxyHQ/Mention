@@ -1,0 +1,88 @@
+// Mention's web: the shell (sidebar, main, context, bar) around the routed screens of `MentionApp`, Mention's colour and
+// the session, as BloomUI's `AppShell` draws it (the DOM today; Android's shell is its native stack until the Kotlin backend
+// draws it). Its own module so Android, which builds `MentionApp` alone, never compiles the shell.
+
+import MentionApp
+import MentionProfile
+import MentionSearch
+import MentionSession
+import MentionShell
+
+/// The routed screens: the shell's `main` panel (one screen is one panel is one chrome). The tabs are the shell's
+/// bar and sidebar, so the stack draws none.
+struct AppStack: View {
+  var clips: View? = none
+
+  var body: some View {
+    NavigationStack(root: Route.home) { route in RouteScreen(route: route, clips: clips) }
+  }
+}
+
+/// The app: the shell (sidebar, main, context, bar) around the routed screens, Mention's colour, and the session.
+public struct MentionWebApp: View {
+  var clips: View? = none
+  private let session = MentionSession.shared
+
+  /// A destination of the sidebar or the bar, as the route that is its place (a tab is a place, not a push).
+  func go(_ id: String) {
+    switch id {
+    case "index":
+      replace(Route.home)
+    case "videos":
+      replace(Route.videos)
+    case "activity":
+      replace(Route.notifications)
+    case "you":
+      replace(Route.you)
+    case "explore":
+      replace(Route.explore(tab: none))
+    case "watch":
+      replace(Route.watch)
+    case "live-rooms":
+      replace(Route.liveRooms)
+    case "channels":
+      replace(Route.channels)
+    case "saved":
+      replace(Route.saved)
+    case "feeds":
+      replace(Route.feeds)
+    case "lists":
+      replace(Route.lists)
+    default:
+      replace(Route.settings)
+    }
+  }
+
+  /// The right rail's presses: a person's profile, a topic, an Explore tab; the places with no screen yet open on mention.org.
+  func open(_ link: MentionLink) {
+    switch link {
+    case let .profile(handle, _):
+      push(Route.profile(username: handle, tab: none))
+    case let .explore(tab):
+      push(Route.explore(tab: tab))
+    case let .search(query):
+      push(Route.search(query: query))
+    default:
+      break
+    }
+  }
+
+  var body: some View {
+    MentionShell(
+      main: AppStack(clips: clips),
+      onGo: { id in go(id) },
+      onCompose: { push(Route.compose) },
+      onSignIn: { push(Route.signIn) },
+      signedOutBar: SignInBanner(),
+      onOpen: { link in open(link) },
+      onSearch: { term in push(Route.search(query: term.isEmpty ? none : term)) },
+    )
+    // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
+    .environment(profileClient, session.client(language: ""))
+    // Mention's colour, the one the app paints before anyone chooses (`APP_DEFAULT_COLOR_PRESET` in
+    // `lib/colorEntitlement.ts`, a free Bloom preset): the same recipe for Android and the web. The reader's own
+    // (`useAccountThemeSync`) replaces it once their account is read.
+    .colorPreset(.blue)
+    .task { await session.start() }
+  }
+}

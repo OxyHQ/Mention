@@ -63,26 +63,36 @@ public struct HomeScreen: View {
   }
 
   var body: some View {
-    VStack(spacing: .none) {
+    VirtualList(
+      posts,
+      {
+        entry in
+        PostItem(post: entry.item.post, onOpen: onOpen, onProfile: onProfile, onLink: onLink)
+      },
+    )
+    // The strip is the list's header, so the list clears the floating toolbar for it as for the rows.
+    .headerContent(
       Tabs(Binding(get: { "for_you" }, set: { _ in })) {
         TabItem(
           "for_you",
           String(localized: "feeds.presets.for_you.label", defaultValue: "For You"),
         )
-      }
-      .style(.underline)
-      VirtualList(
-        posts,
-        {
-          entry in
-          PostItem(post: entry.item.post, onOpen: onOpen, onProfile: onProfile, onLink: onLink)
-        },
-      )
-      .onEndReached { Task { await read(fresh: false) } }
-    }
+      }.style(.underline),
+    )
+    .onEndReached { Task { await read(fresh: false) } }
     .topToolbar(
       TopToolbar("Mention")
         .presentation(.floating)
+        // The drawer's button: a window narrower than `lg` has the sidebar as a drawer (`MentionHomeHeader`'s `drawerAvailable`).
+        .toolbarLeading(
+          Button(Icon(.menu))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { ShellState.shared.toggleDrawer() }
+            .label(String(localized: "navigation.menu", defaultValue: "Navigation menu"))
+            .when(.lg) { v in v.hidden() },
+        )
         .toolbar(
           Button(Icon(.search))
             .shape(.circle)

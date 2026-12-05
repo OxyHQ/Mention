@@ -1,0 +1,144 @@
+// Mention on Android without React Native (Bloom ADR 0004, N-P2; lang-native-host-1): the app's
+// root is Bloom's Compose host, and every screen is `.bloom` compiled to Kotlin. The routes are
+// the app's screens; the islands' views (FeedIsland, PostDetailIsland) draw them, here fed by the
+// screens' own data instead of React Native's props.
+
+import MentionHome
+import MentionProfile
+import MentionSearch
+import MentionSession
+
+/// The app's screens. A case's path is the web app's for the same screen, so a mention.org link
+/// opens it here (`/p/<id>` is a post, `/you` the reader's profile); `href` writes the same paths.
+public enum Route: Routable {
+  case home
+  case videos
+  // Activity: the code's address is `/activity` (`useMentionDestinations`), the case keeps its name.
+  @route("/activity")
+  case notifications
+  case you
+  case compose
+  case p(id: String)
+  // The drawer's places (React Native's `useMentionDestinations`).
+  case explore(tab: String?)
+  case watch
+  case liveRooms
+  case channels
+  case saved
+  case feeds
+  case lists
+  case settings
+  // Search and Explore's screens (native-screens-search-1).
+  case search(query: String?)
+  case t(name: String)
+  case hashtag(tag: String)
+  case trendGraph
+  // A person's profile at the web's own address (`/@user`) and their connections (native-screens-profile-1).
+  // `/@user` and `/@user/<tab>` (the web's addresses: media, replies, followers…). The tab stays in the path pattern:
+  // the Kotlin route table skips a case whose Optional last value is not named by it.
+  @route("/@:username/:tab")
+  case profile(username: String, tab: String?)
+  case connections(username: String, list: String)
+  // The signed-out footer's account entry.
+  case signIn
+}
+
+/// One route's screen: what the stack draws for it, in the web's (shell) host and in Android's (tabs). `clips` is the host's
+/// Clips screen (a Compose island on Android); the web opens mention.org.
+public struct RouteScreen: View {
+  let route: Route
+  var clips: View? = none
+
+  var body: some View {
+    switch route {
+    case .home:
+      HomeRoute()
+    case .videos:
+      if let screen = clips { screen } else { ComingScreen(title: "Clips", path: "/videos") }
+    case .notifications:
+      ActivityScreen(onSignIn: { push(Route.signIn) })
+    case .you:
+      YouScreen()
+    case .compose:
+      SignedOutPage(
+        title: String(localized: "sidebar.compose", defaultValue: "New Post"),
+        label: String(localized: "compose.signInRequired", defaultValue: "Sign in to post"),
+        description: String(
+          localized: "compose.signInRequiredDesc",
+          defaultValue: "You need to be signed in to write and publish a post.",
+        ),
+        onSignIn: { push(Route.signIn) },
+        onBack: { dismiss() },
+      )
+    case let .p(id):
+      PostRoute(id: id)
+    case let .explore(tab):
+      ExploreRoute(tab: tab)
+    case .watch:
+      ComingScreen(title: "Watch", path: "/watch")
+    case .liveRooms:
+      SignedOutPage(
+        title: String(localized: "sidebar.liveRooms", defaultValue: "Live Rooms"),
+        label: String(
+          localized: "agora.signInRequired",
+          defaultValue: "Sign in to join live rooms",
+        ),
+        description: String(
+          localized: "agora.signInRequiredDesc",
+          defaultValue: "Live audio conversations, and the rooms you host, appear here once you sign in.",
+        ),
+        onSignIn: { push(Route.signIn) },
+      )
+    case .channels:
+      SignedOutPage(
+        title: String(localized: "channels.title", defaultValue: "Channels"),
+        label: String(
+          localized: "channels.signInRequired",
+          defaultValue: "Sign in to manage your channels",
+        ),
+        description: String(
+          localized: "channels.signInRequiredDesc",
+          defaultValue: "A channel is an account people follow without following the people who write for it.",
+        ),
+        onSignIn: { push(Route.signIn) },
+      )
+    case .saved:
+      SignedOutPage(
+        title: String(localized: "screens.saved.title", defaultValue: "Saved Posts"),
+        label: String(
+          localized: "postActions.signInRequired",
+          defaultValue: "Sign in to interact with posts.",
+        ),
+        onSignIn: { push(Route.signIn) },
+      )
+    case .feeds:
+      ComingScreen(title: "Feeds", path: "/feeds")
+    case .lists:
+      SignedOutPage(
+        title: String(localized: "lists.title", defaultValue: "Lists"),
+        label: String(localized: "lists.signInRequired", defaultValue: "Sign in to use lists"),
+        description: String(
+          localized: "lists.signInRequiredDesc",
+          defaultValue: "Lists group the accounts you want to read together.",
+        ),
+        onSignIn: { push(Route.signIn) },
+      )
+    case .settings:
+      ComingScreen(title: "Settings", path: "/settings")
+    case let .search(query):
+      SearchRoute(query: query)
+    case let .t(name):
+      ComingScreen(title: name, path: "/t/\(name)")
+    case let .hashtag(tag):
+      ComingScreen(title: "#\(tag)", path: "/hashtag/\(tag)")
+    case .trendGraph:
+      ComingScreen(title: "Trends", path: "/trend-graph")
+    case let .profile(username, tab):
+      ProfileRoute(username: username, tab: tab)
+    case let .connections(username, list):
+      ConnectionsRoute(username: username, list: list)
+    case .signIn:
+      SignInScreen()
+    }
+  }
+}

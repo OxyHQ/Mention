@@ -37,6 +37,21 @@ Repros are one file with one `App` whose body is the line, `bloom build web --re
 | `VirtualList(...).itemKey` / `.itemType` on Kotlin ("No parameter with name 'itemKey'") | `VirtualList(rows, { e in Text(e.item) }).itemKey { r, _ in r }` | `FeedList` (pure feed twin) and a keyed Home |
 | No vector / tintable path node | | the brand mark (`assets/logo.tsx`) |
 
+## Update 2026-12-06: Mention on `claude/dom-gaps-mention` ed6d603c2 (+ web-app6, origin/main, G13)
+
+Zero patches to adopt the shell; `prepare.py` still neutralises 18 pieces (it prints them): `.autoplay`, `.countFormat`, `.loops`, `.muted`, `Video`, `ActionBar`/`Action`/`.active`/`.count`,
+`VideoPlayer` (the bundle cannot resolve `video-view`), `.link`, `@Environment(\.pathname)`, `Text(..runs.map {...})` (still a run-time TypeError), and the CORS base.
+Found this round:
+
+| Gap | Repro / where | Note |
+| --- | --- | --- |
+| `@Environment(\.pathname)` is B0960 on the DOM | `@Environment(\.pathname) private var pathname` | the sidebar's and the bar's active destination |
+| `bloom dev web`: `parameter property has no erasure` for `constructor(readonly bytes)` in `agent-avatar-bav.ts` | `bloom dev web` | fixed in the scratch (8c4d2413b) |
+| `bloom dev web`: `@oxy.so/bloom-language/core` is "a package from node_modules" (every file with `defineTokens`) | | scratch maps it to `app-tokens.ts` as the production bundle does |
+| `bloom dev web`: the page dies on `Identifier 'RiLink' has already been declared`: the dev module imports a glyph twice | `Icon(.link)` and `let g: Glyph = .link` in one file (`ProfileLinks.bloom`) | the production bundler tolerates it |
+| `AppShell` compact drawer is laid at the foot of the document, not at the top | open it from a long Home at 390: its rows are at y = 2597 | |
+| Kotlin cannot compile BloomUI's `AppShell`: `Space` vs `Dp`, `bloomSticky` and `Tokens` unresolved; glyphs `hashtag`, `listUnordered`, `accountCircle`, `settings3`, `settings3Fill` missing; `View?` slot typed `Any` | `bloom-native emit` of `MentionShell` | Android keeps the native stack |
+
 More found porting the rail, the shell and the post screen:
 
 | Gap | Repro body | Why Mention needs it |

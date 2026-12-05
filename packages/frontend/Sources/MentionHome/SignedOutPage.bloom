@@ -1,0 +1,24 @@
+// A screen that only means something with a session (`SignInRequired` of `components/common`, the three-way gate the
+// Notifications and Saved screens use), as the signed-out reader sees it: the screen's own top toolbar (so Back works)
+// and `SignInEmptyState`. A signed-in reader's content comes with the session. One source for the web and Android.
+
+public struct SignedOutPage: View {
+  /// The toolbar's title (`screens.saved.title`, `lists.title`, ...).
+  let title: String
+  /// The prompt's title and explanation (`lists.signInRequired`, `lists.signInRequiredDesc`).
+  let label: String
+  var description: String? = none
+  let onSignIn: () -> Void
+  var onBack: (() -> Void)? = none
+
+  var body: some View {
+    SignInEmptyState(label: label, description: description, onSignIn: onSignIn)
+    .topToolbar(
+      TopToolbar(title)
+        .presentation(.floating)
+        .onBack { if let back = onBack { back() } }
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .inPage(),
+    )
+  }
+}

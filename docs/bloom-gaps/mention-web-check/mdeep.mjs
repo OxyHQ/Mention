@@ -9,7 +9,7 @@ const origin = process.argv[2] ?? 'http://localhost:4320';
 const shots = '/Users/nate/Developer/OxyHQ/.android-build/mention-web-shots';
 const routes = process.argv[3] ? process.argv[3].split(',') : ['/', '/explore', '/explore/who-to-follow', '/search', '/search/native', '/@nate', '/@nate/followers', '/sign-in', '/p/abc', '/nowhere/at/all'];
 const b = await chromium.launch({ executablePath: exe });
-for (const width of [1280, 390]) {
+for (const width of (process.env.WIDTHS ? process.env.WIDTHS.split(",").map(Number) : [1280, 1024, 390])) {
   for (const route of routes) {
     const page = await b.newPage({ viewport: { width, height: width < 600 ? 844 : 800 } });
     const problems = [], api = [];
