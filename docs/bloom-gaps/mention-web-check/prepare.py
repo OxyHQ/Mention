@@ -44,7 +44,6 @@ for imp in ['FeedIsland', 'PostDetailIsland', 'VideosIsland']:
     scr = scr.replace(f'import {imp}\n', '')
 app = app.replace('public enum Route', 'public enum Route')
 app = app.replace('case .videos: VideosScreen()', 'case .videos: ComingScreen(title: "Clips", path: "/videos")')
-app = app.replace('case .p(let id): PostScreen(id: id)', 'case .p(let id): ComingScreen(title: "Post", path: "/p/\\(id)")')
 app = app.replace('.bottomToolbar { SignedOutFooter() }.replacesBottomBar()', '')
 # screens: drop Home/Post/Videos (islands) and the feedMode key
 a = scr.index('/// Where the screens read their rows')
@@ -55,6 +54,11 @@ b = scr.index('/// A place whose native screen is still to come')
 scr = scr[:a] + scr[b:]
 app = app.replace('icon: "avatar"', 'icon: "account-circle"')
 app = app.replace('public struct MentionApp: View', 'public struct App: View')
+# the right rail (MentionShell/RightBar.bloom), on a route of its own: the shell that would hold it is not drawn yet
+shutil.copy(f'{SRC}/Sources/MentionShell/RightBar.bloom', f'{OUT}/Sources/MentionWeb/RightBar.bloom')
+app = app.replace('  case signIn\n}', '  case signIn\n  case rail\n}', 1)
+app = app.replace('VideosScreen()', 'ComingScreen(title: "Clips", path: "/videos")')
+app = re.sub(r'(case \.signIn:\s*\n\s*SignInScreen\(\))', r'\1\n      case .rail:\n        RightBar(onOpen: { _ in }, onSearch: { _ in })', app, count=1)
 open(f'{OUT}/Sources/MentionWeb/App.bloom', 'w').write(app)
 open(f'{OUT}/Sources/MentionWeb/Screens.bloom', 'w').write(scr)
 
@@ -92,7 +96,7 @@ for root, _, files in os.walk(OUT + '/Sources'):
         p = os.path.join(root, f)
         def fn(t):
             t = t.replace('@Environment(\\.locale) private var locale', 'private let locale = Locale(identifier: "en")')
-            for m in ['cursor', 'pressFade', 'verticalSpacing', 'horizontalSpacing', 'scrollLinked', 'hitSlop', 'underline', 'inverted', 'position', 'autoplay', 'countFormat', 'italic', 'strikethrough', 'loops', 'muted']:
+            for m in ['cursor', 'pressFade', 'verticalSpacing', 'horizontalSpacing', 'scrollLinked', 'hitSlop', 'underline', 'inverted', 'position', 'autoplay', 'countFormat', 'italic', 'strikethrough', 'loops', 'muted', 'link']:
                 t = drop_call(t, m)
             t = t.replace('IconCircle(', 'Icon(')
             t = t.replace('ButtonGroup {', 'HStack(spacing: .xs) {')

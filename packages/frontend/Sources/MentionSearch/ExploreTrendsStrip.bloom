@@ -10,8 +10,10 @@ import MentionTrends
 private let stripTrendCount = 5
 private let stripSkeleton = defineTokens({ space: { showMoreW: 88, showMoreH: 32 } })
 
-struct ExploreTrendsStrip: View {
+public struct ExploreTrendsStrip: View {
   let onOpen: (MentionLink) -> Unit
+  /// The right rail's widget (`<TrendsWidget />`, `BaseWidget`'s card): no side room and no rule under it, the rail owns both.
+  var widget: Bool = false
   @Environment(\.locale) private var locale
 
   @State private var trends: [Trend] = []
@@ -52,7 +54,7 @@ struct ExploreTrendsStrip: View {
     // A settled read with nothing to show draws nothing: the feed under it closes up.
     VStack {
       if !settled || !shown.isEmpty {
-        VStack {
+        let strip = VStack {
           Text(String(localized: "discovery.trending", defaultValue: "Trending"))
           .font(.md)
           .weight(.bold)
@@ -96,10 +98,15 @@ struct ExploreTrendsStrip: View {
             }
           }
         }
-        .padding(.horizontal, .lg)
-        .padding(.top, .md)
-        .padding(.bottom, .sm)
-        .border(.border, .thin, .bottom)
+        if widget {
+          strip
+        } else {
+          strip
+          .padding(.horizontal, .lg)
+          .padding(.top, .md)
+          .padding(.bottom, .sm)
+          .border(.border, .thin, .bottom)
+        }
       }
     }
     // Read now and every five minutes while shown (the store's poll), in the reader's language

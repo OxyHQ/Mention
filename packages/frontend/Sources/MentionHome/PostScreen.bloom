@@ -1,0 +1,67 @@
+// A post (`components/Post/PostDetailScreen.tsx`): the top toolbar with Back, the focused post at full
+// length (`PostItem(full:)`) and the replies under it, as MentionPost's rows. Read signed out
+// (`GET /posts/:id`, `GET /feed/replies/:id`); the reply composer, the thread's ancestors, the sort
+// and the tree view come with the session and their own screens. One source for the web and Android.
+
+import MentionPost
+import MentionProfile
+import MentionTypes
+
+public struct PostScreen: View {
+  let id: String
+  var onOpen: (String) -> Void = { _ in }
+  var onProfile: (PostUser) -> Void = { _ in }
+  var onLink: (String) -> Void = { _ in }
+  var onBack: () -> Void = {}
+
+  @Environment(\.profileClient) private var client
+  @State private var focal: ProfilePost? = none
+  @State private var replies: [ProfilePost] = []
+  @State private var missing: Bool = false
+
+  func read() async {
+    let found = await postByID(client, id)
+    focal = found
+    missing = found == none
+    if found != none {
+      do {
+        let page = try await repliesFeedPage(client, id)
+        replies = page.posts
+      } catch { print("BLOOM_NATIVE replies error \(error.message)") }
+    }
+  }
+
+  var body: some View {
+    ZStack {
+      if let shown = focal {
+        VirtualList(
+          replies,
+          {
+            entry in
+            PostItem(post: entry.item.post, onOpen: onOpen, onProfile: onProfile, onLink: onLink)
+          },
+        )
+        .headerContent(
+          PostItem(
+            post: shown.post,
+            full: true,
+            onOpen: { target in if target != id { onOpen(target) } },
+            onProfile: onProfile,
+            onLink: onLink,
+          ),
+        )
+      } else if missing {
+        Text(String(localized: "post.notFound", defaultValue: "Post not found"))
+        .foregroundStyle(.muted)
+        .padding(.md)
+      }
+    }
+    .topToolbar(
+      TopToolbar(String(localized: "screens.post.title", defaultValue: "Post"))
+        .presentation(.floating)
+        .onBack { onBack() }
+        .backLabel(String(localized: "common.back", defaultValue: "Back")),
+    )
+    .task(id: id) { await read() }
+  }
+}

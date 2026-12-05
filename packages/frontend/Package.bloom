@@ -99,6 +99,10 @@ let package = Package(
     // `MentionHome`: Home (the toolbar, the strip of feeds, the feed's posts as MentionPost's rows), pure Bloom for
     // the web and for Android.
     .module("MentionHome", dependencies: ["MentionCore", "MentionPost", "MentionProfile", "MentionTypes"]),
+    // `MentionShell`: the app's shell as the panel system will draw it (destinations, the `main` and `context` panels,
+    // the sidebar) and its right rail, pure Bloom. No target depends on it yet: the DOM and Kotlin backends do not
+    // draw `AppLayout` (docs/bloom-web-port.md); it is checked, and adopted by the host as they do.
+    .module("MentionShell", dependencies: ["MentionCards", "MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"]),
     // `MentionSession`: whether the reader is signed in and who (the Oxy session on Android, over OxyHost; nobody
     // on the web and in tests), and Mention's API as the reader. `nativeExclude`: the Android build compiles
     // `SessionBackend.native.bloom` and leaves out the stub (both declare `SessionBackend`).

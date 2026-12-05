@@ -32,8 +32,9 @@ Routes -> screen (all inside `main`, one screen = one panel = one chrome):
 | `/explore`, `/explore/<tab>` | `explore/_layout`: title, underline tabs as routes, search button | top toolbar | `MentionSearch/ExploreScreen` |
 | `/search`, `/search/<q>` | search | top toolbar | `MentionSearch/SearchScreen` |
 | `/@handle`, `/@handle/<tab>`, `/@handle/followers` | `[username]` | top toolbar over the banner | `MentionProfile/ProfileScreen`, `ConnectionsScreen` |
-| `/p/<id>` | post detail | top toolbar + reply bottom bar | island only (Kotlin); pure `PostDetail` exists, not wired |
-| `/activity`, `/videos`, `/compose`, `/settings/*`, `/feeds`, `/lists`, `/saved`, `/watch`, `/live-rooms`, `/channels` | their own | | not ported (mention.org) |
+| `/p/<id>` | post detail | top toolbar + reply bottom bar | `MentionHome/PostScreen` (this port) |
+| `/activity` | `(tabs)/activity` | top toolbar | `MentionHome/ActivityScreen` (signed out: the sign-in prompt; the list comes with the session) |
+| `/videos`, `/compose`, `/settings/*`, `/feeds`, `/lists`, `/saved`, `/watch`, `/live-rooms`, `/channels` | their own | | not ported (mention.org) |
 
 ## 2. Theme, from the code
 
@@ -44,6 +45,18 @@ So the theme as Bloom tokens is `.colorPreset(.blue)` at the root of `App`: done
 `Appearance.kt` for the default, and the DOM page is now blue, not Bloom's pink). The reader's preset and scheme (`.colorScope`) come with the account.
 Not ported: the brand mark (`assets/logo.tsx`, one SVG path in `LogoIcon`): there is no vector/tintable-path node in the language.
 
+## 2b. The shell, ready to adopt (`packages/frontend/Sources/MentionShell`)
+
+`MentionShell.bloom` (`Shell.bloom`) declares the shell in the API's shape: `AppLayout(navigator)` with `.shellLayout(.feed)`,
+`.shellPresentation(.framed)`, `.drawer(.reveal)`, `.gutter(.sm)`, the 14 `Destination`s of `useMentionDestinations` (names, addresses,
+labels as `String(localized:)`, icons by token, `bar`/`page`/`preload`/`sidebar`/`sidebarAfter`/badge/`onPress`), the compose
+`.primaryAction`, `Sidebar()` (plain, md, no search, no theme toggle, logo, account foot) and the panels `Panel(.main)` and
+`Panel(.context, RightBar(...))` (sticky, plain, no chrome, `hideBelow(.lg)`). `RightBar.bloom` is the context panel's content, pure and
+drawing today (search box, trends widget, who-to-follow widget, footer). The module is in `Package.bloom` but no target depends on it, so
+Android and the web build do not compile it; `bloom check` holds it. When the DOM and Kotlin draw `AppLayout`, the host's `App` is
+`MentionShell(navigator: AppStack(), ...)`. Written against the lines `claude/dom-gaps-mention` (882b88364) does not have yet:
+shell/panels, `Destination` icon tokens (the checker already takes tokens), the panel width tokens 620 and 350 and the 990 cut.
+
 ## 3. What is ported (and where it draws)
 
 | Piece | Android (Kotlin) | Web (DOM, scratch patch) |
@@ -53,7 +66,10 @@ Not ported: the brand mark (`assets/logo.tsx`, one SVG path in `LogoIcon`): ther
 | Explore, Search, Profile, Connections, Sign-in | yes | yes (patched) |
 | Shell: sidebar, `main` + `context` panels, drawer, bar | no: `AppLayout` is "outside an island, not supported" on Kotlin; `NavigationStack` tabs only | no: see the gaps |
 | Right panel (`RightBar`, trends / who to follow) | no | no (the pure pieces exist: `ExploreTrendsStrip`, `ExploreWhoToFollow`) |
-| Post detail, Activity, Clips, Compose, Settings | island / mention.org | mention.org |
+| Post (`PostScreen`: toolbar, focal post at full length, replies) | yes, verified (real post and replies) | yes (patched) |
+| Activity, signed out (`ActivityScreen`: the sign-in prompt) | yes | yes |
+| Right rail (`RightBar`: search, trends, who to follow, footer) as a view | builds; not mounted (no shell) | yes, on `/rail` (patched) |
+| Clips, Compose, Settings, Saved, Watch, Live rooms, Channels, Feeds, Lists | island / mention.org | mention.org |
 
 ## 4. Honest list of what does not look like Mention yet (web)
 
@@ -65,7 +81,14 @@ Not ported: the brand mark (`assets/logo.tsx`, one SVG path in `LogoIcon`): ther
 - The profile's stats have no spacing between them; the avatar does not collapse on scroll.
 - Not verified against production: mention.org is behind a Cloudflare bot check for headless browsers; no side-by-side capture exists.
 
+## 4b. How much is ported
+
+Route cases of the app host (`MentionNative.Route`, 21): 8 are pure screens that draw on Android and the web (Home, Explore, Search, Profile,
+Connections, Post, Sign-in, Activity signed out) = 38 %. Clips draws on Android only, as an island (+1 = 43 % on Android). The other 12 are
+`ComingScreen` (mention.org). Of the shell: destinations, panels and sidebar are declared (checked, not drawn); the right rail is ported
+as a view except `LiveRoomsWidget`. Not counted: the signed-in states (feed tabs, follow, like, reply, the notifications list), which need the session's API.
+
 ## 5. The scratch patch (`docs/bloom-gaps/mention-web-check/prepare.py`) measured
 
-`python3 prepare.py` prints what it neutralises. Now: 32 pieces (the first web build, with Explore/Search/Profile only, needed 21; Home and `PostItem` added 11).
+`python3 prepare.py` prints what it neutralises. Now: 33 pieces (the first web build, with Explore/Search/Profile only, needed 21; Home, `PostItem` and the right rail added 12).
 It is the number the Bloom DOM work should drive to 0; each entry is a gap in `g15-dom-web.md`.

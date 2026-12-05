@@ -12,42 +12,6 @@ import VideosIsland
 /// here, beside its readers: a key declared in another file of the module is not in scope yet.
 public let feedMode = EnvironmentKey("feedMode", default: FeedMode.api)
 
-/// A post: its header with Back, then the thread (the focused post and its replies).
-struct PostScreen: View {
-  let id: String
-  @Environment(\.feedMode) private var mode
-  @State private var page: PostPage? = none
-  @Environment(\.openURL) private var openURL
-
-  func handle(_ intent: FeedIntent) {
-    if intent.kind == "open" && intent.postId != id {
-      if let url = URL(string: "https://mention.org/p/\(intent.postId)") { openURL(url) }
-    }
-  }
-
-  var body: some View {
-    ZStack {
-      if let shown = page {
-        PostDetailIsland(
-          focal: shown.focal,
-          replies: shown.replies,
-          onIntent: { intent in handle(intent) },
-        )
-      } else {
-        ProgressView()
-      }
-    }
-    .title("Post")
-    .onBack { dismiss() }
-    .toolbar { Button(Icon(.equalizer)).label("Thread options").onPress {} }
-    .task {
-      do { page = try await FeedSource.post(mode, id) } catch {
-        print("BLOOM_NATIVE post error \(error.message)")
-      }
-    }
-  }
-}
-
 /// A tab that needs a signed-in reader (or a source still to come): its title and why it is empty.
 struct SignedOutScreen: View {
   let title: String
@@ -447,6 +411,51 @@ struct HomeRoute: View {
       onLink: { href in openPlace(href) },
       onSearch: { push(Route.search(query: none)) },
       onNotifications: { push(Route.notifications) },
+    )
+  }
+}
+
+/// A post (MentionHome's `PostScreen`, the web's own source): another post or a person opened as the app's
+/// routes, a place a link names with no native screen yet on mention.org.
+struct PostRoute: View {
+  let id: String
+  @Environment(\.openURL) private var openURL
+
+  func openWeb(_ path: String) {
+    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  func openPerson(_ user: PostUser) {
+    let handle = user.username ?? ""
+    if handle.isEmpty { return }
+    if user.kind == .channel {
+      openWeb("/c/\(handle)")
+    } else {
+      push(Route.profile(username: handle, tab: none))
+    }
+  }
+
+  func openPlace(_ path: String) {
+    if path.hasPrefix("/@") {
+      let handle = String(path.dropFirst(2))
+      if !handle.contains("/") && !handle.isEmpty {
+        push(Route.profile(username: handle, tab: none))
+      } else {
+        openWeb(path)
+      }
+    } else {
+      openWeb(path)
+    }
+  }
+
+  var body: some View {
+    PostScreen(
+      id: id,
+      onOpen: { target in push(Route.p(id: target)) },
+      onProfile: { user in openPerson(user) },
+      onLink: { href in openPlace(href) },
+      onBack: { dismiss() },
     )
   }
 }

@@ -4,6 +4,7 @@
 // screens' own data instead of React Native's props.
 
 import FeedIsland
+import MentionHome
 import MentionProfile
 import MentionSession
 import PostDetailIsland
@@ -14,6 +15,8 @@ import VideosIsland
 public enum Route: Routable {
   case home
   case videos
+  // Activity: the code's address is `/activity` (`useMentionDestinations`), the case keeps its name.
+  @route("/activity")
   case notifications
   case you
   case compose
@@ -65,7 +68,7 @@ public struct MentionApp: View {
       case .videos:
         VideosScreen()
       case .notifications:
-        SignedOutScreen(title: "Notifications", message: "Sign in to see your notifications.")
+        ActivityScreen(onSignIn: { push(Route.signIn) })
         .bottomToolbar { SignedOutFooter() }
         .replacesBottomBar()
       case .you:
@@ -73,7 +76,7 @@ public struct MentionApp: View {
       case .compose:
         SignedOutScreen(title: "New Post", message: "Sign in to post.")
       case let .p(id):
-        PostScreen(id: id).bottomToolbar { SignedOutFooter() }.replacesBottomBar()
+        PostRoute(id: id).bottomToolbar { SignedOutFooter() }.replacesBottomBar()
       case let .explore(tab):
         ExploreRoute(tab: tab)
       case .watch:

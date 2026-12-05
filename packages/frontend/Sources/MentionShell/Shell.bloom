@@ -1,0 +1,160 @@
+// Mention's shell as Bloom's panel system will draw it: `app/(app)/_layout.tsx`'s `AppShell`
+// (`layout: feed`, `presentation: framed`, `drawer: reveal`, `gutter: 8`), `MentionNavigation`'s
+// destinations, `useMentionSidebar`'s sidebar and the `main` + `context` panels. Written in the shape
+// of the API (`AppLayout`, `Destination`, `Panel`, `Sidebar`) so the day the DOM and Kotlin backends
+// draw it the host's `App` is `MentionShell(...)` with nothing rewritten; until then no target builds
+// this file (see Package.bloom), and `bloom check` is what holds it.
+//
+// What the code has that the language does not yet (docs/bloom-web-port.md, "gaps"):
+//   - `Panel(...).width(...)`: the main panel is 620 and the context panel 350, and `panelWidth` has
+//     neither; the roles' own widths stand in. When it has them:
+//       Panel(.main)...width("620")      Panel(.context, ...)...width("350")
+//   - `.hideBelow(...)`: the context panel hides below 990; `breakpoint` has 640, 768, 1024.
+//   - `.drawer(.reveal)`, `.gutter`, `.shellLayout`, `.shellPresentation`: the shell's options are
+//     declared; DOM and Kotlin do not draw `AppLayout` at all yet.
+
+import MentionCore
+import MentionSearch
+import MentionSession
+
+/// The account block at the sidebar's foot (`MentionSidebarFooter`): signed out, Create account (primary)
+/// and Sign in with the sign-up legal notice under them; signed in, who is signed in.
+struct SidebarFooter: View {
+  let session: MentionSession
+  let onSignIn: () -> Unit
+
+  var body: some View {
+    VStack(spacing: .sm) {
+      if session.signedIn {
+        Text(session.profile?.displayName ?? session.profile?.username ?? "")
+        .font(.md)
+        .weight(.semibold)
+      } else {
+        Button(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
+        .tint(.accent)
+        .frame(width: .full)
+        .onPress { onSignIn() }
+        Button(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
+        .style(.plain)
+        .tint(.neutral)
+        .frame(width: .full)
+        .onPress { onSignIn() }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The shell: the navigator (the app's `NavigationStack`, inside the `main` panel) with the sidebar, the
+/// destinations and the two panels around it.
+public struct MentionShell: View {
+  let navigator: View
+  var unread: Int = 0
+  var profileHref: String = "/you"
+  /// The Home mark: the logo's press goes to Home.
+  var onHome: () -> Unit = {}
+  var onCompose: () -> Unit = {}
+  var onSettings: () -> Unit = {}
+  var onSignIn: () -> Unit = {}
+  /// The right rail's presses (a trend, a person, "Show more", the search box).
+  let onOpen: (MentionLink) -> Unit
+  var onSearch: (String) -> Unit = { _ in }
+
+  private let session = MentionSession.shared
+
+  var body: some View {
+    AppLayout(navigator)
+    .shellLayout(.feed)
+    .shellPresentation(.framed)
+    .drawer(.reveal)
+    .gutter(.sm)
+    // Mention's destinations (`useMentionDestinations`): the bottom bar's tabs (`bar`), the sidebar's rows (every
+    // one with a label and an icon; Profile only signed in, after Home) and the pager's pages (`page`). `unread`
+    // is the Activity badge; `profileHref` is `/@handle` on the web and `/you` on the app, as in the code.
+    .destinations(
+      Destination("camera", "/camera").page(),
+      Destination("index", "/")
+        .bar()
+        .preload()
+        .label(String(localized: "sidebar.home", defaultValue: "Home"))
+        .icon(.home5)
+        .activeIcon(.home5Fill),
+      Destination("explore", "/explore")
+        .label(String(localized: "sidebar.explore", defaultValue: "Explore"))
+        .icon(.search)
+        .activeIcon(.searchFill),
+      Destination("videos", "/videos")
+        .bar()
+        .preload()
+        .label(String(localized: "videos.clips", defaultValue: "Clips"))
+        .icon(.film),
+      Destination("watch", "/watch")
+        .label(String(localized: "sidebar.watch", defaultValue: "Watch"))
+        .icon(.film),
+      Destination("activity", "/activity")
+        .bar()
+        .preload()
+        .label(String(localized: "sidebar.notifications", defaultValue: "Activity"))
+        .icon(.notification3)
+        .activeIcon(.notification3Fill)
+        .badge(unread),
+      Destination("live-rooms", "/live-rooms")
+        .label(String(localized: "sidebar.liveRooms", defaultValue: "Live Rooms"))
+        .icon(.broadcast),
+      Destination("channels", "/channels")
+        .label(String(localized: "sidebar.channels", defaultValue: "Channels"))
+        .icon(.megaphone)
+        .activeIcon(.megaphoneFill),
+      Destination("saved", "/saved")
+        .label(String(localized: "sidebar.saved", defaultValue: "Saved"))
+        .icon(.bookmark)
+        .activeIcon(.bookmarkFill),
+      Destination("feeds", "/feeds")
+        .label(String(localized: "sidebar.feeds", defaultValue: "Feeds"))
+        .icon(.hashtag),
+      Destination("lists", "/lists")
+        .label(String(localized: "sidebar.lists", defaultValue: "Lists"))
+        .icon(.listUnordered),
+      // A signed-out reader has no profile to go to; second in the sidebar, last in the bar.
+      Destination("you", profileHref)
+        .bar()
+        .preload()
+        .sidebar(session.signedIn)
+        .sidebarAfter("index")
+        .label(String(localized: "sidebar.profile", defaultValue: "Profile"))
+        .icon(.accountCircle),
+      // A sheet, not a page.
+      Destination("settings", "/settings")
+        .label(String(localized: "sidebar.settings", defaultValue: "Settings"))
+        .icon(.settings3)
+        .activeIcon(.settings3Fill)
+        .onPress(onSettings),
+      Destination("write", "/write").page(),
+    )
+    .primaryAction(
+      .quillPen,
+      String(localized: "sidebar.compose", defaultValue: "New Post"),
+      { onCompose() },
+    )
+    .sidebar(
+      Sidebar()
+        .surface(.plain)
+        .size(.md)
+        .searchable(false)
+        .themeToggle(false)
+        .logo(Text("Mention").font(.title3).weight(.bold).onPress { onHome() })
+        .bottomToolbar(SidebarFooter(session: session, onSignIn: onSignIn)),
+    )
+    .panels(
+      // `main`: the routed screen, one screen = one panel = one chrome.
+      Panel(.main).panelRole(.main),
+      // `context`: the right rail; sticky, plain, no chrome, hidden on a narrow window.
+      Panel(.context, RightBar(onOpen: onOpen, onSearch: onSearch))
+        .panelRole(.context)
+        .sticky()
+        .hideBelow(.lg)
+        .panelAppearance(.plain)
+        .panelChrome(.none),
+    )
+  }
+}

@@ -37,6 +37,14 @@ Repros are one file with one `App` whose body is the line, `bloom build web --re
 | `VirtualList(...).itemKey` / `.itemType` on Kotlin ("No parameter with name 'itemKey'") | `VirtualList(rows, { e in Text(e.item) }).itemKey { r, _ in r }` | `FeedList` (pure feed twin) and a keyed Home |
 | No vector / tintable path node | | the brand mark (`assets/logo.tsx`) |
 
+More found porting the rail, the shell and the post screen:
+
+| Gap | Repro body | Why Mention needs it |
+| --- | --- | --- |
+| `.link(url)` on Text (B0960 on the DOM) | `Text("a").link("https://oxy.so")` | the rail's footer links |
+| `Destination` and `Panel` are views, not types: a helper cannot return `[Destination]` (B0204) and a modifier's arguments take no spread (`.destinations(..list)` is B0201), so the destinations are written inline | `func d() -> [Destination] { [] }` | the destinations as data (`mentionDestinations`) |
+| No `Locale`/width condition in the language: the same shell cannot say "the bar below 990, the sidebar above" except through `AppLayout` | | the responsive shell |
+
 ## Gaps of the DOM renderer (first list) (each is B0960 "the DOM renderer does not draw ... yet" unless it says otherwise)
 
 Minimal repro: a file with one view using the thing, `bloom build web --renderer dom`.

@@ -116,3 +116,36 @@ public func profileLanes(_ client: HTTPClient, _ ownerId: String) async -> [Prof
     return answer.data ?? []
   } catch { return [] }
 }
+
+/// A post as the reader is served it (`GET /posts/:id`), or none when there is none or it does not decode.
+public func postByID(_ client: HTTPClient, _ id: String) async -> ProfilePost? {
+  if id.isEmpty { return none }
+  do {
+    let response = try await client.send(.get, "/posts/\(id)")
+    let post = try HydratedPost.decode(try response.json(), "HydratedPost")
+    return ProfilePost(id: post.id, post: post)
+  } catch { return none }
+}
+
+/// The replies under a post (`GET /feed/replies/:id`, feedService's replies feed), a page at a time, each
+/// item a `HydratedPost` decoded on its own, as `descriptorFeedPage` reads them. The endpoint answers
+/// `items` and `hasMore` (no cursor of the `data` envelope).
+public func repliesFeedPage(
+  _ client: HTTPClient,
+  _ id: String,
+  limit: Int = PROFILE_FEED_PAGE,
+) async throws -> ProfileFeedPage {
+  let response = try await client.send(.get, "/feed/replies/\(id)", query: ["limit": "\(limit)"])
+  let body = try response.json()
+  var page = ProfileFeedPage()
+  for item in body.object?["items"]?.array ?? [] {
+    do {
+      let post = try HydratedPost.decode(item, "HydratedPost")
+      page.posts.append(ProfilePost(id: post.id, post: post))
+    } catch {
+      page.skipped += 1
+      if page.firstError == none { page.firstError = error.message }
+    }
+  }
+  return page
+}

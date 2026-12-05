@@ -1,0 +1,19 @@
+// The prompt a screen that needs an account draws for a signed-out reader (`components/common/SignInEmptyState.bloom`):
+// an empty state with the title, its explanation and "Continue with Oxy". The press is the host's (the session's sign-in).
+// Mention's illustrations (`access`, `activity`) have no pure counterpart yet: the screen draws the words.
+
+public struct SignInEmptyState: View {
+  let label: String
+  var description: String? = none
+  let onSignIn: () -> Void
+
+  var body: some View {
+    EmptyState(label)
+    .description(description ?? "")
+    .action(
+      Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
+        .tint(.neutral)
+        .onPress { onSignIn() },
+    )
+  }
+}
