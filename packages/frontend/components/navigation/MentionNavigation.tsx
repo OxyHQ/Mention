@@ -27,7 +27,7 @@ import { TabPagerProvider } from '@oxy.so/bloom/tab-pager/expo-router';
 import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { requestSettings } from '@/components/settings/settingsRoutes';
-import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import { useUnreadCount } from '@/hooks/useUnreadCount';
 
 /** The reader's own avatar, at whatever box the bar or the sidebar asks for. */
@@ -98,8 +98,8 @@ export function useMentionDestinations(): AppDestination[] {
       },
       { name: 'watch', href: '/watch', label: t('sidebar.watch'), icon: RiFilmLine },
       {
-        name: 'notifications',
-        href: '/notifications',
+        name: 'activity',
+        href: '/activity',
         bar: true,
         preload: true,
         label: t('sidebar.notifications'),

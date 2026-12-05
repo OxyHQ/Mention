@@ -1,5 +1,5 @@
 /** Auth/API fixtures exercise the exported router without creating public interactions. */
-import { APP_ORIGIN } from '../environment';
+import { API_ORIGIN, APP_ORIGIN } from '../environment';
 import { expect, test } from '../fixtures';
 import {
   fixtureViewerMatchesRequest,
@@ -9,6 +9,37 @@ import {
   selectedText,
   user,
 } from '../notificationFixture';
+
+for (const path of [
+  '/notifications?filter=likes',
+  '/notifications/pokes',
+  '/notifications/private-mentions',
+]) {
+  test(`retired path ${path} shows the standard not-found page`, async ({ page, candidate }) => {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { name: 'This page does not exist' })).toBeVisible();
+    await expect(page).toHaveURL(`${APP_ORIGIN}${path}`);
+    expect(candidate.scriptErrors).toEqual([]);
+  });
+}
+
+test('Pokes offers the shared sign-in prompt without requesting private pokes', async ({
+  page,
+  candidate,
+}) => {
+  const privateReads: string[] = [];
+  await page.route(`${API_ORIGIN}/pokes/**`, (route) => {
+    privateReads.push(new URL(route.request().url()).pathname);
+    return route.abort();
+  });
+
+  await page.goto('/activity/pokes');
+  const prompt = page.getByTestId('auth-prompt');
+  await expect(prompt.getByRole('heading', { name: 'Sign in to see your pokes' })).toBeVisible();
+  await expect(prompt.getByRole('button', { name: 'Sign in with Oxy' })).toBeVisible();
+  expect(privateReads).toEqual([]);
+  expect(candidate.scriptErrors).toEqual([]);
+});
 
 for (const systemActor of ['populated', 'unpopulated'] as const) {
   test(`a ${systemActor} system actor renders without an Oxy lookup`, async ({
@@ -30,7 +61,7 @@ for (const systemActor of ['populated', 'unpopulated'] as const) {
       }
     });
 
-    await page.goto('/notifications');
+    await page.goto('/activity');
     await expect(page.getByText('Welcome to Mention! 👋', { exact: true })).toBeVisible();
     await realActorRead;
     await expect(page.getByText('Real notification actor', { exact: true }).first()).toBeVisible();
@@ -50,13 +81,13 @@ for (const systemActor of ['populated', 'unpopulated'] as const) {
 }
 
 for (const back of ['app', 'browser'] as const) {
-  test(`Notifications returns to its inbox after ${back} Back from a post`, async ({
+  test(`Activity returns to its inbox after ${back} Back from a post`, async ({
     context,
     page,
     candidate,
   }) => {
     await installNotificationFixture(context);
-    await page.goto('/notifications');
+    await page.goto('/activity');
     await expect(page.getByText(`${postText} 0`, { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: 'Likes', exact: true }).click();
     await expect(page.getByRole('tab', { name: 'Likes', exact: true })).toHaveAttribute(
@@ -71,7 +102,7 @@ for (const back of ['app', 'browser'] as const) {
     await expect(page.getByText(selectedText, { exact: true })).toBeVisible();
     if (back === 'browser') await page.goBack();
     else await page.getByRole('button', { name: 'Back', exact: true }).first().click();
-    await expect(page).toHaveURL(`${APP_ORIGIN}/notifications?filter=likes`);
+    await expect(page).toHaveURL(`${APP_ORIGIN}/activity?filter=likes`);
     await expect(page.getByRole('tab', { name: 'Likes', exact: true })).toHaveAttribute(
       'aria-selected',
       'true',
@@ -134,7 +165,7 @@ test('a failed notification read is refreshed and can be retried', async ({
     readAttempts += 1;
     return route.fulfill({ headers, status: readAttempts === 1 ? 500 : 200, json: {} });
   });
-  await page.goto('/notifications');
+  await page.goto('/activity');
   const welcome = page.getByText('Welcome to Mention! 👋', { exact: true });
   await expect(welcome).toBeVisible();
   const refreshed = page.waitForResponse(

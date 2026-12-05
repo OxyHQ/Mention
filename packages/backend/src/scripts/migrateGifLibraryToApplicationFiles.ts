@@ -40,7 +40,7 @@
  * waits out the cooldown and is asked again.
  *
  * SAFETY:
- *  1. `DRY_RUN` defaults to `true`: counts the GIFs, the posts that would be
+ *  1. `--dry-run` defaults to `true`: counts the GIFs, the posts that would be
  *     rewritten and the retirements owed, and changes nothing (no Oxy call).
  *  2. `assertAdminMutationAllowed` refuses a mutating run until the operator
  *     names the script back.
@@ -48,11 +48,11 @@
  *     retirement no longer `pending`. A failed GIF is counted, left as it was,
  *     and moved by the next run; the run then exits non-zero.
  *
- * Runnable as a Fargate one-shot (DRY_RUN first), or through
+ * Runnable as a Fargate one-shot (--dry-run first), or through
  * `.github/workflows/run-gif-library-migration.yml`:
  *   bun packages/backend/dist/src/scripts/migrateGifLibraryToApplicationFiles.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=migrateGifLibraryToApplicationFiles \
- *     bun packages/backend/dist/src/scripts/migrateGifLibraryToApplicationFiles.js
+ *   bun packages/backend/dist/src/scripts/migrateGifLibraryToApplicationFiles.js \
+ *     --dry-run=false --confirm=migrateGifLibraryToApplicationFiles
  */
 
 import { sql } from 'drizzle-orm';
@@ -75,6 +75,7 @@ import { logger } from '../utils/logger';
 import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { sleep } from '../utils/sleep';
 
 const SCRIPT_NAME = 'migrateGifLibraryToApplicationFiles';
@@ -360,7 +361,8 @@ export async function migrateGifLibraryToApplicationFiles({
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+  const args = parseScriptArgs(['dry-run']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
   logger.info(`[${SCRIPT_NAME}] starting`, { dryRun });

@@ -14,7 +14,7 @@ import {
   type BackfillThrottleConfig,
   EXIT_BACKFILL_STOPPED,
   backfillExitCode,
-  backfillThrottleConfigFromEnv,
+  backfillThrottleConfigFromArgs,
   createBackfillThrottle,
   fixedPauseThrottle,
   isInsideBackfillWindow,
@@ -45,17 +45,17 @@ function fakeClock(start: number) {
 
 const ALWAYS_OPEN: Partial<BackfillThrottleConfig> = { window: { always: true } };
 
-/** A throttle on the fake clock; the env carries only what a test sets. */
+/** A throttle on the fake clock; the command line carries only what a test passes. */
 function throttleOn(
   clock: ReturnType<typeof fakeClock>,
   config: Partial<BackfillThrottleConfig> = ALWAYS_OPEN,
-  env: Record<string, string> = {},
+  argv: string[] = [],
 ) {
   const recordStop = vi.fn(async () => true);
   const throttle = createBackfillThrottle({
     script: 'testBackfill',
     pauseMs: 100,
-    env,
+    argv,
     config: { baselineBatches: 3, ...config },
     now: clock.now,
     sleep: clock.sleep,
@@ -91,7 +91,7 @@ describe('parseBackfillWindow', () => {
 
   it('refuses what is not a window', () => {
     for (const bad of ['1-1', '25-03', '01-25', '1:00-7:00', 'night', '-3']) {
-      expect(() => parseBackfillWindow(bad)).toThrow(/BACKFILL_WINDOW_UTC/);
+      expect(() => parseBackfillWindow(bad)).toThrow(/--throttle-window/);
     }
   });
 });
@@ -148,15 +148,15 @@ describe('createBackfillThrottle: the window', () => {
     expect(new Date(clock.now()).getUTCHours()).toBe(1);
   });
 
-  it('honours a wrap-around window from the environment', async () => {
+  it('honours a wrap-around window from the command line', async () => {
     const clock = fakeClock(at(21, 30));
-    const { batch } = throttleOn(clock, {}, { BACKFILL_WINDOW_UTC: '22-04' });
+    const { batch } = throttleOn(clock, {}, ['--throttle-window=22-04']);
     expect(await batch(10)).toEqual([HOUR / 2]);
   });
 
-  it('never waits with BACKFILL_WINDOW_UTC=always, and says so loudly', async () => {
+  it('never waits with --throttle-window=always, and says so loudly', async () => {
     const clock = fakeClock(at(15));
-    const { batch } = throttleOn(clock, {}, { BACKFILL_WINDOW_UTC: 'always' });
+    const { batch } = throttleOn(clock, {}, ['--throttle-window=always']);
     expect(await batch(10)).toEqual([]);
     expect(await batch(10)).toEqual([100]);
     expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
@@ -165,18 +165,18 @@ describe('createBackfillThrottle: the window', () => {
     );
   });
 
-  it('refuses a malformed environment before any batch', () => {
-    expect(() => backfillThrottleConfigFromEnv({ BACKFILL_WINDOW_UTC: 'soon' }, 0)).toThrow();
-    expect(() => backfillThrottleConfigFromEnv({ BACKFILL_SLOW_FACTOR: '0.5' }, 0)).toThrow();
-    expect(() => backfillThrottleConfigFromEnv({ BACKFILL_MAX_SLOW_BATCHES: 'x' }, 0)).toThrow();
+  it('refuses a malformed argument before any batch', () => {
+    for (const bad of ['window=soon', 'slow-factor=0.5', 'max-slow-batches=x']) {
+      expect(() => backfillThrottleConfigFromArgs([`--throttle-${bad}`], 0)).toThrow();
+    }
     expect(
-      backfillThrottleConfigFromEnv(
-        {
-          BACKFILL_SLOW_FACTOR: '3',
-          BACKFILL_SLOW_BATCH_MS: '90000',
-          BACKFILL_BACKOFF_MAX_MS: '60000',
-          BACKFILL_MAX_SLOW_BATCHES: '4',
-        },
+      backfillThrottleConfigFromArgs(
+        [
+          '--throttle-slow-factor=3',
+          '--throttle-slow-batch-ms=90000',
+          '--throttle-backoff-max-ms=60000',
+          '--throttle-max-slow-batches=4',
+        ],
         250,
       ),
     ).toMatchObject({
@@ -264,7 +264,7 @@ describe('createBackfillThrottle: backpressure', () => {
       script: 'testBackfill',
       pauseMs: 0,
       dryRun: true,
-      env: {},
+      argv: [],
       config: { ...ALWAYS_OPEN, slowCeilingMs: 1_000, maxConsecutiveSlow: 1 },
       now: clock.now,
       sleep: clock.sleep,

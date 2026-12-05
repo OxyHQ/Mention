@@ -1,0 +1,7 @@
+import { RepostScreen } from "@/components/RepostScreen.bloom"
+
+public struct RepostPage: Screen {
+  var body: some View {
+    RepostScreen().ownScreen()
+  }
+}

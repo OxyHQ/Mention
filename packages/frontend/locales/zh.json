@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "目前支付请求较多。请稍候，然后再次继续以重试同一笔结账。",
+      "providerUnavailable": "支付服务商暂时不可用。请稍后重试，以继续同一笔结账。",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "我请求 Mention 立即开通 Plus。我明白，如果我在 14 天内撤回合同，我需要支付已使用天数的费用；如果服务在这段时间内已全部提供，我将失去撤回权。",
+      "annexD": "附件 D（Oxy One）",
+      "termsLink": "条款",
+      "immediateStart": "我接受{{terms}}并希望立即开始使用；如果我在14天内撤回合同，将获得未使用部分的退款。",
       "taxInclusiveSuffix": {
         "month": "/ 月，含税",
         "year": "/ 年，含税"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "打开付款页面"
     },
-    "planFree": "免费",
-    "selectorLabel": "选择方案",
-    "freeSubtitle": "加入对话所需的一切。",
     "freeBenefitSocial": "在整个联邦宇宙中发帖、关注和交流",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "了解 Oxy One",
@@ -361,10 +362,8 @@
     "viewPlan": "查看 Mention Plus",
     "benefitSchedule": "定时发布帖子",
     "benefitEdit": "在 24 小时内编辑帖子",
-    "freeBenefitEdit": "在 30 分钟内编辑帖子",
     "benefitVideo": "上传最长 20 分钟、最高 1080p 的视频",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "高级帖子和受众分析"
   },
   "compose": {
     "hashtagSuggestions": "话题标签建议",
@@ -823,7 +822,8 @@
     },
     "inCommunity": "发布于 !{{handle}}",
     "sources": "来源",
-    "imageWithoutAlt": "图片"
+    "imageWithoutAlt": "图片",
+    "openPost": "打开帖子"
   },
   "navigation": {
     "menu": "导航菜单",
@@ -1749,7 +1749,7 @@
     "home": "首页",
     "profile": "个人主页",
     "explore": "探索",
-    "notifications": "通知",
+    "notifications": "动态",
     "liveRooms": "直播房间",
     "channels": "频道",
     "saved": "收藏",
@@ -2447,7 +2447,7 @@
       "likes": "点赞",
       "posts": "帖子"
     },
-    "title": "通知"
+    "title": "动态"
   },
   "poke": {
     "action": "戳一下",
@@ -2478,6 +2478,7 @@
       "title": "戳一戳"
     },
     "showLess": "收起",
+    "signIn": "登录以查看你的戳一戳",
     "suggestedTitle": "推荐",
     "title": "戳一戳"
   },
@@ -2566,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention：连接 Fediverse 的社交网络",
-    "defaultDescription": "Mention 是一个适用于 iOS、Android 和网页的社交网络。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。",
+    "defaultDescription": "Mention 是一个网页端社交网络，移动应用即将推出。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。",
     "home": {
       "title": "Mention：连接 Fediverse 的社交网络",
-      "description": "Mention 是一个适用于 iOS、Android 和网页的社交网络。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。"
+      "description": "Mention 是一个网页端社交网络，移动应用即将推出。关注他人、分享帖子、参与讨论，还能与 Mastodon 及整个 Fediverse 互联。"
     },
     "explore": {
       "title": "探索 - Mention",
@@ -2580,7 +2581,7 @@
       "description": "与 Mention 社区分享正在发生的事。"
     },
     "notifications": {
-      "title": "通知 - Mention",
+      "title": "动态 - Mention",
       "description": "及时了解你在 Mention 上收到的所有提及、点赞、关注和回复。"
     },
     "saved": {
@@ -2675,7 +2676,8 @@
       "helpful": "有帮助",
       "sourcesCount": "来源（{{count}}）",
       "source": "来源",
-      "about": "关于此笔记"
+      "about": "关于此笔记",
+      "sources": "来源"
     },
     "write": {
       "title": "撰写社区笔记",
@@ -3659,6 +3661,7 @@
       "withOxy": "使用 Oxy 登录"
     },
     "banner": {
+      "continueWithOxy": "使用 Oxy 继续",
       "createAccount": "创建帐户",
       "signIn": "登录",
       "title": "不错过正在发生的一切",
@@ -3761,7 +3764,8 @@
       "othersDisabled": "The author has turned off Boosts from other accounts."
     },
     "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
-    "immediateStart": "I ask Oxy to start this Boost now. I acknowledge that I will lose my 14-day right of withdrawal once the Boost has been fully delivered.",
+    "immediateStart": "我接受{{terms}}，并希望推广立即开始；我知道，推广一旦生效，我将失去撤回的权利。",
+    "termsLink": "条款",
     "remove": "Remove Boost from this post",
     "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
     "removed": "Boost removed from this post.",
@@ -3777,6 +3781,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "帖子信息",
+    "boosted": "本帖带有 Boost。",
+    "paidBy": "Boost 付费方：{{payer}}",
+    "donation": "本帖作者并未支付此 Boost。",
+    "whyRanking": "Boost 是为提高帖子在“为你推荐”排序中的权重而支付的费用，这可能是你看到它的原因。帖子本身必须已经可以被推荐，权重取决于剩余金额和投放节奏。",
+    "whyTargeting": "Boost 不使用个人定向或敏感数据。其额外权重仅适用于已确认年龄的成年人。",
+    "whyOptOut": "你可以在隐私设置中隐藏带 Boost 的推荐。",
+    "privacySettings": "隐私设置",
+    "transparency": "Boost 透明度记录"
+  },
+  "topicContext": {
+    "label": "Mention 背景说明",
+    "asOf": "截至 {{date}}",
+    "stat": {
+      "source": "来源",
+      "accounts": "来源的官方账号",
+      "posts": "来源账号的帖子",
+      "noPosts": "此处暂时无法显示来源账号的帖子。",
+      "reports": "最新报告",
+      "reportsEmpty": "目前没有可显示的报告。",
+      "reportsError": "目前无法加载报告。",
+      "unavailable": "此信息不可用。"
+    }
   }
 }

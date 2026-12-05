@@ -1,6 +1,7 @@
 /** Exact, read-only evidence before public discovery; never fetches an actor or Oxy profile. */
 import { sql } from 'drizzle-orm';
 import { connectPostgres, closePostgres, getDb } from '../db/postgres';
+import { parseScriptArgs } from './lib/scriptArgs';
 
 export interface CacheInspectionInput {
   actorUri: string;
@@ -74,10 +75,11 @@ export async function inspectFederatedIdentityCache(raw: CacheInspectionInput) {
 }
 
 async function main() {
+  const args = parseScriptArgs(['actor-uri', 'canonical-acct', 'transport-acct']);
   const input = validateCacheInspectionInput({
-    actorUri: process.env.INSPECT_ACTOR_URI ?? '',
-    canonicalAcct: process.env.INSPECT_CANONICAL_ACCT ?? '',
-    transportAcct: process.env.INSPECT_TRANSPORT_ACCT ?? '',
+    actorUri: args['actor-uri'] ?? '',
+    canonicalAcct: args['canonical-acct'] ?? '',
+    transportAcct: args['transport-acct'] ?? '',
   });
   await connectPostgres();
   const report = await inspectFederatedIdentityCache(input);

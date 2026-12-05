@@ -12,7 +12,7 @@ import {
   type AnnouncedHandleStore,
   DEFAULT_ANNOUNCE_OPTIONS,
   announceFederationHandles,
-  announceOptionsFromEnv,
+  announceOptionsFromArgs,
   integerOption,
 } from '../../scripts/announceFederationHandles';
 
@@ -344,12 +344,12 @@ describe('announceFederationHandles', () => {
 
 describe('the run options', () => {
   it('defaults to a dry run with the documented pacing', () => {
-    expect(announceOptionsFromEnv({})).toEqual({ ...DEFAULT_ANNOUNCE_OPTIONS, dryRun: true });
-    expect(announceOptionsFromEnv({ DRY_RUN: 'false', BATCH_SIZE: '10' })).toMatchObject({
+    expect(announceOptionsFromArgs({})).toEqual({ ...DEFAULT_ANNOUNCE_OPTIONS, dryRun: true });
+    expect(announceOptionsFromArgs({ 'dry-run': 'false', 'batch-size': '10' })).toMatchObject({
       dryRun: false,
       batchSize: 10,
     });
-    expect(announceOptionsFromEnv({ DRY_RUN: 'no' }).dryRun).toBe(true);
+    expect(() => announceOptionsFromArgs({ 'dry-run': 'no' })).toThrow();
   });
 
   it('refuses an option out of bounds', () => {
@@ -357,6 +357,6 @@ describe('the run options', () => {
     expect(() => integerOption('2.5', 25, { minimum: 1, maximum: 200 })).toThrow();
     expect(() => integerOption('abc', 25, { minimum: 1, maximum: 200 })).toThrow();
     expect(integerOption(' ', 25, { minimum: 1, maximum: 200 })).toBe(25);
-    expect(() => announceOptionsFromEnv({ BATCH_SIZE: '500' })).toThrow();
+    expect(() => announceOptionsFromArgs({ 'batch-size': '500' })).toThrow();
   });
 });

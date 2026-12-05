@@ -17,11 +17,11 @@
  * cache, so the dry run warms it and the write run costs almost no requests.
  *
  * SAFETY:
- *  1. `DRY_RUN` defaults to `'true'`: it reports what WOULD change, with
+ *  1. `--dry-run` defaults to `'true'`: it reports what WOULD change, with
  *     before/after samples, and writes nothing.
- *  2. A write needs `CONFIRM_ADMIN_MUTATION=expandFederatedTcoLinks`.
- *  3. `BACKFILL_MAX` (default 5000) caps the renditions one run scans. The
- *     summary reports `lastId`; `BACKFILL_AFTER_ID` resumes from it.
+ *  2. A write needs `--confirm=expandFederatedTcoLinks`.
+ *  3. `--max` (default 5000) caps the renditions one run scans. The
+ *     summary reports `lastId`; `--after-id` resumes from it.
  *  4. {@link MAX_UNRESOLVED_STREAK} renditions in a row with nothing resolved
  *     stops the run with exit 75: t.co is refusing us, and pushing on would only
  *     make that worse.
@@ -29,8 +29,8 @@
  *     Postgres reports updating.
  *
  * Runnable as a Fargate one-shot:
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=expandFederatedTcoLinks \
- *   bun packages/backend/dist/src/scripts/expandFederatedTcoLinks.js
+ *   bun packages/backend/dist/src/scripts/expandFederatedTcoLinks.js --dry-run=false \
+ *     --confirm=expandFederatedTcoLinks
  */
 
 import { and, asc, eq, gt, ilike, inArray, isNotNull } from 'drizzle-orm';
@@ -40,6 +40,7 @@ import { postContentVariants } from '../db/schema/postContent';
 import { expandTcoLinks } from '../connectors/activitypub/tcoLinks';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { sleep } from '../utils/sleep';
 
@@ -156,9 +157,10 @@ export async function expandFederatedTcoLinks(
 }
 
 async function main(): Promise<number> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
-  const max = Number(process.env.BACKFILL_MAX ?? 5000);
-  const afterId = process.env.BACKFILL_AFTER_ID || undefined;
+  const args = parseScriptArgs(['dry-run', 'max', 'after-id']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const max = Number(args.max ?? 5000);
+  const afterId = args['after-id'] || undefined;
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
   const result = await expandFederatedTcoLinks({ dryRun, max, afterId });

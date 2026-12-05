@@ -301,6 +301,9 @@ export async function claimEngagementOutboxEvent(options: {
  * row is dropped by a NULL comparison.
  */
 async function hasEarlierUnprocessedRevision(event: EngagementOutboxEvent): Promise<boolean> {
+  // The table's revision constraint makes 1 the first possible revision.
+  if (event.revision === 1) return false;
+
   const [earlier] = await getDb()
     .select({ id: engagementOutbox.id })
     .from(engagementOutbox)

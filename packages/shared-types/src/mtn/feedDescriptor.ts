@@ -57,6 +57,8 @@ export type FeedDescriptor =
   | `topic|${string}`
   | `trend|${string}`
   | `list|${string}`
+  /** A topic context stat's source-accounts feed: `topicstat|<topicId>|<statId>`. */
+  | `topicstat|${string}|${string}`
   /**
    * ONE lane's tab. A single parameter — the lane id — because a lane already
    * knows its own publisher (see {@link AuthorFeedFilter} for why a lane is NOT
@@ -83,6 +85,7 @@ export type FeedDescriptorSource =
   | 'topic'
   | 'trend'
   | 'list'
+  | 'topicstat'
   | 'lane'
   | 'feedgen';
 
@@ -171,6 +174,9 @@ export function isValidFeedDescriptor(value: string): value is FeedDescriptor {
       isNonEmptyParam(params[0]) &&
       (params.length === 1 || (params.length === 2 && isTrendSort(params[1])))
     );
+  }
+  if (source === 'topicstat') {
+    return params.length === 2 && isNonEmptyParam(params[0]) && isNonEmptyParam(params[1]);
   }
   if (['custom', 'hashtag', 'topic', 'list', 'lane', 'feedgen'].includes(source)) {
     return params.length === 1 && isNonEmptyParam(params[0]);

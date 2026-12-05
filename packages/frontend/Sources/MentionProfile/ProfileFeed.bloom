@@ -1,0 +1,107 @@
+// A profile tab's posts: the author's feed (`GET /feed/mtn` with `authorFeedDescriptor`), a page at
+// a time, each item MentionTypes' `HydratedPost`. The same file on the web and on Android.
+
+import MentionTypes
+
+/// A post of a profile's list. VirtualList's rows are Identifiable, and `HydratedPost` is not
+/// (yet): the post with its id.
+public struct ProfilePost: Identifiable, Equatable {
+  public let id: String
+  public let post: HydratedPost
+
+  static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+}
+
+/// A page of a tab's posts, and the cursor of the next (none: the last page).
+public struct ProfileFeedPage: Equatable {
+  public var posts: [ProfilePost] = []
+  public var nextCursor: String? = none
+  /// Items the page carried that did not decode as a `HydratedPost`, left out of `posts`.
+  public var skipped: Int = 0
+  /// Why the first of them did not decode (the decoder's path and what it found).
+  public var firstError: String? = none
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.posts == b.posts &&
+      a.nextCursor == b.nextCursor &&
+      a.skipped == b.skipped &&
+      a.firstError == b.firstError
+  }
+}
+
+/// How many posts a page asks for (the feed's `limit`).
+public let PROFILE_FEED_PAGE = 20
+
+/// A page of the author's posts for `filter` (`posts`, `replies`, `likes`, `reposts`, `mentions`)
+/// after `cursor` (none: the first). Each item decodes on its own: an item the types don't read
+/// yet (a value the wire grew) is skipped and counted, never the whole page lost.
+public func profileFeedPage(
+  _ client: HTTPClient,
+  _ userId: String,
+  _ filter: String,
+  after cursor: String? = none,
+  limit: Int = PROFILE_FEED_PAGE,
+  lane: String? = none,
+) async throws -> ProfileFeedPage {
+  // A lane is its own feed (`lane|<id>`): it knows its publisher, so the id is the whole descriptor.
+  let descriptor = lane.map { "lane|\($0)" } ?? authorFeedDescriptor(userId, filter)
+  var query: [String: String] = ["descriptor": descriptor, "limit": "\(limit)"]
+  if let c = cursor { query = query.setting("cursor", c) }
+  let response = try await client.send(.get, "/feed/mtn", query: query)
+  let body = try response.json()
+  let data = body.object?["data"]?.object
+  var page = ProfileFeedPage()
+  for item in data?["items"]?.array ?? [] {
+    do {
+      let post = try HydratedPost.decode(item, "HydratedPost")
+      page.posts.append(ProfilePost(id: post.id, post: post))
+    } catch {
+      page.skipped += 1
+      if page.firstError == none { page.firstError = error.message }
+    }
+  }
+  let more = data?["hasMore"]?.bool ?? false
+  page.nextCursor = more ? data?["nextCursor"]?.string : none
+  return page
+}
+
+/// The profile's pinned post as the reader is served it (`GET /feed/user/:id/pinned`,
+/// feedService.getPinnedPost), or none. The posts tab draws it first; it carries
+/// `metadata.isPinned`, so the row says "Pinned". No pinned post, or a failed read, is none.
+public func profilePinnedPost(_ client: HTTPClient, _ userId: String) async -> ProfilePost? {
+  if userId.isEmpty { return none }
+  do {
+    let response = try await client.send(.get, "/feed/user/\(userId)/pinned")
+    let body = try response.json()
+    guard let item = body.object?["item"], item.object != none else { return none }
+    let post = try HydratedPost.decode(item, "HydratedPost")
+    return ProfilePost(id: post.id, post: post)
+  } catch { return none }
+}
+
+/// A lane of a publisher that has a tab (`Lane`, `GET /lanes?ownerId=`): the id it routes by and
+/// the name its tab shows.
+public struct ProfileLane: Codable, Equatable {
+  public let id: String
+  public let name: String
+}
+
+/// `GET /lanes`'s answer: the lanes, in the success envelope.
+struct ProfileLanesAnswer: Codable, Equatable {
+  var data: [ProfileLane]? = none
+}
+
+/// The publisher's lanes that have a tab (`lanesService.listForOwner`), newest first. The same for
+/// every reader (the host's client is signed out on Android); a failed read is no lane tabs, never
+/// an error.
+public func profileLanes(_ client: HTTPClient, _ ownerId: String) async -> [ProfileLane] {
+  if ownerId.isEmpty { return [] }
+  do {
+    let answer = try await client.get(
+      "/lanes",
+      as: ProfileLanesAnswer.self,
+      query: ["ownerId": ownerId],
+    )
+    return answer.data ?? []
+  } catch { return [] }
+}

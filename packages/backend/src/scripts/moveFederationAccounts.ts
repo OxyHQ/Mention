@@ -22,23 +22,23 @@
  * Move every server would refuse.
  *
  * SAFETY, the same as `announceFederationHandles.ts`:
- *  1. `DRY_RUN` defaults to `true`: it checks and counts, sends nothing.
+ *  1. `--dry-run` defaults to `true`: it checks and counts, sends nothing.
  *  2. `assertAdminMutationAllowed` refuses a sending run until the operator names
  *     the script back.
  *  3. Claim each Move atomically in Redis before enqueueing. A claim without
  *     a completion record requires reconciliation; reruns never resend it.
- *  4. Paced: `BATCH_SIZE` accounts per batch, `PAUSE_MS` between batches, none
- *     while the delivery queue holds more than `MAX_DELIVERY_BACKLOG` jobs.
+ *  4. Paced: `--batch-size` accounts per batch, `--pause-ms` between batches, none
+ *     while the delivery queue holds more than `--max-delivery-backlog` jobs.
  *     Mastodon allows a move once per 30 days per account, so a wrong send cannot
- *     be repeated: use `DRY_RUN` and a QA account (`MOVE_ACCOUNTS=<name>`) first.
+ *     be repeated: use `--dry-run` and a QA account (`--accounts=<name>`) first.
  *  5. One run at a time (a Redis lock); a sending run without Redis is refused.
- *  6. `MAX_RUNTIME_MS` stops it between batches with exit 75 (run it again).
- *  7. Set `MOVE_LOG_PATH` to preserve the account decisions as JSON Lines.
+ *  6. `--max-runtime-ms` stops it between batches with exit 75 (run it again).
+ *  7. Set `--log-path` to preserve the account decisions as JSON Lines.
  *
- *   MOVE_TARGET_DOMAIN=mention.org MOVE_ACCOUNTS=<qa-user> \
- *     bun packages/backend/dist/src/scripts/moveFederationAccounts.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=moveFederationAccounts MOVE_TARGET_DOMAIN=mention.org \
- *     MOVE_ACCOUNTS=<qa-user> bun packages/backend/dist/src/scripts/moveFederationAccounts.js
+ *   bun packages/backend/dist/src/scripts/moveFederationAccounts.js --target-domain=mention.org \
+ *     --accounts=<qa-user>
+ *   bun packages/backend/dist/src/scripts/moveFederationAccounts.js --dry-run=false \
+ *     --confirm=moveFederationAccounts --target-domain=mention.org --accounts=<qa-user>
  */
 
 import { once } from 'node:events';
@@ -63,8 +63,13 @@ import { getRedisClient, type RedisClientType } from '../utils/redis';
 import { sleep as realSleep } from '../utils/sleep';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { parseScriptArgs, type ScriptArgs } from './lib/scriptArgs';
 import { EXIT_BACKFILL_STOPPED } from './lib/backfillThrottle';
-import { type AnnounceOptions, announceOptionsFromEnv } from './announceFederationHandles';
+import {
+  ANNOUNCE_ARGS,
+  type AnnounceOptions,
+  announceOptionsFromArgs,
+} from './announceFederationHandles';
 
 export const SCRIPT_NAME = 'moveFederationAccounts';
 
@@ -379,21 +384,21 @@ export function redisMoveStore(
   };
 }
 
-/** `MOVE_TARGET_DOMAIN` and `MOVE_ACCOUNTS` from the environment; both are required. */
-export function moveSelectionFromEnv(env: Readonly<Record<string, string | undefined>>): {
+/** `--target-domain` and `--accounts`; both are required. */
+export function moveSelectionFromArgs(args: ScriptArgs<'target-domain' | 'accounts'>): {
   targetDomain: string;
   accounts: typeof ALL_HANDLE_DOMAIN_ACCOUNTS | ReadonlySet<string>;
 } {
-  const targetDomain = (env.MOVE_TARGET_DOMAIN ?? '').trim().toLowerCase();
+  const targetDomain = (args['target-domain'] ?? '').trim().toLowerCase();
   if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(targetDomain)) {
     throw new Error(
-      `[${SCRIPT_NAME}] MOVE_TARGET_DOMAIN must be a domain name, got "${targetDomain}"`,
+      `[${SCRIPT_NAME}] --target-domain must be a domain name, got "${targetDomain}"`,
     );
   }
-  const raw = (env.MOVE_ACCOUNTS ?? '').trim().toLowerCase();
+  const raw = (args.accounts ?? '').trim().toLowerCase();
   if (!raw) {
     throw new Error(
-      `[${SCRIPT_NAME}] MOVE_ACCOUNTS is required: usernames, comma-separated, or "all"`,
+      `[${SCRIPT_NAME}] --accounts is required: usernames, comma-separated, or "all"`,
     );
   }
   if (raw === ALL_HANDLE_DOMAIN_ACCOUNTS)
@@ -424,7 +429,7 @@ export function actorListsAlias(
 /** The production dependencies. Imported lazily so the suites load none of them. */
 async function productionDependencies(
   redis: RedisClientType,
-  selection: ReturnType<typeof moveSelectionFromEnv>,
+  selection: ReturnType<typeof moveSelectionFromArgs>,
   logAccount: MoveDependencies['logAccount'],
 ): Promise<MoveDependencies> {
   const [
@@ -517,15 +522,16 @@ async function productionDependencies(
 }
 
 async function main(): Promise<number> {
-  const options = announceOptionsFromEnv(process.env);
-  const selection = moveSelectionFromEnv(process.env);
+  const args = parseScriptArgs([...ANNOUNCE_ARGS, 'target-domain', 'accounts', 'log-path']);
+  const options = announceOptionsFromArgs(args);
+  const selection = moveSelectionFromArgs(args);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun: options.dryRun });
   await connectPostgres();
   const redis = getRedisClient();
   if (!redis.isReady) {
     await once(redis, 'ready', { signal: AbortSignal.timeout(REDIS_READY_TIMEOUT_MS) });
   }
-  const path = process.env.MOVE_LOG_PATH?.trim() || 'move-federation-accounts.jsonl';
+  const path = args['log-path']?.trim() || 'move-federation-accounts.jsonl';
   const log = await open(path, 'a', 0o600);
   try {
     logger.info(`[${SCRIPT_NAME}] starting`, {

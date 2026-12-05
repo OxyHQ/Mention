@@ -1,6 +1,6 @@
 import { useCommerceStorefront } from '@/hooks/useCommerceStorefront';
 import { Button } from '@oxy.so/bloom/button';
-import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import { useOpenInAllo } from '@/hooks/useOpenInAllo';
 import { alloDirectMessageLinks } from '@oxy.so/allo-sdk/links';
 import type React from 'react';
@@ -25,7 +25,7 @@ import { RiNotification3Fill } from '@oxy.so/bloom/icons/RiNotification3Fill';
 import { RiNotification3Line } from '@oxy.so/bloom/icons/RiNotification3Line';
 import { RiSparklingLine } from '@oxy.so/bloom/icons/RiSparklingLine';
 
-import { useAskGemie } from '@gemies/sdk/ask';
+import { useAskGemie } from '@gemies/sdk/ask/lean';
 import { usePostsStore } from '@/stores/postsStore';
 import { lanesService } from '@/services/lanesService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -725,7 +725,7 @@ export function usePersonProfileView({
               '@context': 'https://schema.org',
               '@type': 'ProfilePage',
               mainEntity: {
-                '@type': schemaOrgEntityType(profileData.kind),
+                '@type': schemaOrgEntityType(profileData),
                 name: profileData.design.displayName,
                 alternateName: `@${handle}`,
                 description: profileData.bio || undefined,

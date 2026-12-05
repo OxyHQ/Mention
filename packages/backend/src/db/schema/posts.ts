@@ -1218,7 +1218,7 @@ export const posts = pgTable(
  * popular scans read them from `posts` by `created_at`, which is the order they
  * already have among themselves (`db/posts/engagementRankScan.ts`). The one
  * thing that can put a wrong row here is the unlocked backfill copying a post
- * while it leaves the set; `scripts/backfillPostEngagementRanks.ts` `MODE=verify`
+ * while it leaves the set; `scripts/backfillPostEngagementRanks.ts` `--mode=verify`
  * finds and repairs those, and the readers switch over only once it reports none.
  *
  * ## No foreign key, and that is a decision

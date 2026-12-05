@@ -1,5 +1,6 @@
 import TestRenderer, { act } from 'react-test-renderer';
-import { CommunitiesPreviewGate, useCommunitiesPreview } from '../useCommunitiesPreview';
+import { CommunitiesPreviewGate, useCommunitiesPreview } from '../useCommunitiesPreview.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 let mockUsername: string | undefined;
 jest.mock('@oxy.so/services/ui/client', () => ({
@@ -88,12 +89,12 @@ describe('communities preview', () => {
 
   it('gates a page: the page itself inside the preview, the page that does not exist outside', () => {
     mockUsername = 'nate';
-    expect(render(<CommunitiesPreviewGate>communities-page</CommunitiesPreviewGate>)).toContain(
-      'communities-page',
-    );
+    expect(
+      render(toElement(CommunitiesPreviewGate({ children: Embed(<>communities-page</>) }))),
+    ).toContain('communities-page');
     mockUsername = 'ada';
-    expect(render(<CommunitiesPreviewGate>communities-page</CommunitiesPreviewGate>)).toBe(
-      '"not-found"',
-    );
+    expect(
+      render(toElement(CommunitiesPreviewGate({ children: Embed(<>communities-page</>) }))),
+    ).toBe('"not-found"');
   });
 });

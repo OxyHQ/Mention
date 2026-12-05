@@ -1,11 +1,16 @@
 import { GroupedSectionItem } from '@oxy.so/bloom/grouped-section';
-import { SettingsSection } from '@oxy.so/bloom/settings-modal';
+// The language draws Bloom's section from its rows module.
+import { SettingsSection } from '@oxy.so/bloom/settings-modal/rows';
 import { act, create } from 'react-test-renderer';
 import { openExternalLink } from '@/utils/openExternalLink';
-import AboutScreen from '../about';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { AboutScreen } from '../about.bloom';
 
 jest.mock('react-i18next', () => require('@/test-support/catalog').catalogTranslationMock());
-jest.mock('@oxy.so/bloom/theme', () => ({ useTheme: () => ({ colors: { primary: 'blue' } }) }));
+jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
+  useTheme: () => ({ colors: { primary: 'blue' } }),
+}));
 jest.mock('@oxy.so/bloom/grouped-section', () => require('@/test-support/bloomGroupedSection'));
 jest.mock('@oxy.so/bloom/settings-modal', () => ({
   SettingsSection: require('react-native').View,
@@ -25,7 +30,7 @@ jest.mock('@/utils/openExternalLink', () => ({ openExternalLink: jest.fn() }));
 it('opens both Mention legal pages from the About section', () => {
   let tree!: ReturnType<typeof create>;
   act(() => {
-    tree = create(<AboutScreen />);
+    tree = create(toElement(AboutScreen()));
   });
   const section = tree.root
     .findAllByType(SettingsSection)

@@ -49,10 +49,10 @@
  *     state existed.
  *
  * SAFETY:
- *  1. `BACKFILL_DRY_RUN` defaults to `'true'`; only `=false` writes.
+ *  1. `--dry-run` defaults to `'true'`; only `=false` writes.
  *  2. `assertAdminMutationAllowed` refuses a mutating run until the operator
  *     names the script back.
- *  3. `BACKFILL_MAX` (default 2000) caps the run; overflow is reported.
+ *  3. `--max` (default 2000) caps the run; overflow is reported.
  *  4. Writes are counted from what POSTGRES REPORTS MODIFYING, never from "we
  *     called update" — the distinction that hid a whole no-op run of the sibling
  *     backfill until its third execution.
@@ -83,13 +83,14 @@
  *    changed, which is what `noOpWrites` exists to catch.
  *
  * Runnable as a Fargate one-shot:
- *   BACKFILL_DRY_RUN=false CONFIRM_ADMIN_MUTATION=backfillQuotedPosts \
- *   bun packages/backend/dist/src/scripts/backfillQuotedPosts.js
+ *   bun packages/backend/dist/src/scripts/backfillQuotedPosts.js --dry-run=false \
+ *     --confirm=backfillQuotedPosts
  */
 
 import { and, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 import { closePostgres, connectPostgres, getDb } from '../db/postgres';
 import { registerAdminScriptServices } from './lib/adminScriptLifecycle';
 import { posts } from '../db/schema/posts';
@@ -118,7 +119,7 @@ const PROGRESS_EVERY_BATCHES = 5;
  */
 const BATCH_SIZE = 200;
 const CONCURRENCY = Math.min(
-  Math.max(Number(process.env.BACKFILL_CONCURRENCY ?? DEFAULT_CONCURRENCY), 1),
+  Math.max(Number(scriptArg('concurrency') ?? DEFAULT_CONCURRENCY), 1),
   MAX_CONCURRENCY,
 );
 
@@ -389,8 +390,9 @@ export async function backfillQuotedPosts(
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.BACKFILL_DRY_RUN ?? 'true') !== 'false';
-  const max = Number(process.env.BACKFILL_MAX ?? 2000);
+  const args = parseScriptArgs(['dry-run', 'max', 'concurrency']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const max = Number(args.max ?? 2000);
 
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();

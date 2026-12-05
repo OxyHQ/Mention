@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "Ödemeler şu anda çok yoğun. Biraz bekleyin, ardından aynı ödemeyi yeniden denemek için devam edin.",
+      "providerUnavailable": "Ödeme sağlayıcısı geçici olarak kullanılamıyor. Aynı ödemeye devam etmek için birkaç dakika sonra yeniden deneyin.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "Mention’dan Plus’ı şimdi başlatmasını istiyorum. 14 gün içinde cayarsam hizmeti kullandığım günler için ödeme yapacağımı ve hizmet bu süre içinde tamamen sunulursa cayma hakkımı kaybedeceğimi anlıyorum.",
+      "annexD": "Ek D (Oxy One)",
+      "termsLink": "Koşulları",
+      "immediateStart": "{{terms}} kabul ediyorum ve hemen başlamak istiyorum; 14 gün içinde cayarsam kullanılmayan kısmın bedelini geri alırım.",
       "taxInclusiveSuffix": {
         "month": "/ ay, vergiler dahil",
         "year": "/ yıl, vergiler dahil"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "Ödemeyi aç"
     },
-    "planFree": "Ücretsiz",
-    "selectorLabel": "Bir plan seç",
-    "freeSubtitle": "Sohbete katılmak için ihtiyacın olan her şey.",
     "freeBenefitSocial": "Fediverse genelinde paylaş, takip et ve sohbet et",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Oxy One’ı keşfet",
@@ -361,10 +362,8 @@
     "viewPlan": "Mention Plus’ı Gör",
     "benefitSchedule": "Gönderileri planla",
     "benefitEdit": "Gönderileri 24 saat içinde düzenle",
-    "freeBenefitEdit": "Gönderileri 30 dakika içinde düzenle",
     "benefitVideo": "20 dakikaya ve 1080p’ye kadar video yükle",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "Gönderiler ve kitle için gelişmiş istatistikler"
   },
   "compose": {
     "hashtagSuggestions": "Etiket önerileri",
@@ -823,7 +822,8 @@
     },
     "inCommunity": "!{{handle}} topluluğunda",
     "sources": "Kaynaklar",
-    "imageWithoutAlt": "Görsel"
+    "imageWithoutAlt": "Görsel",
+    "openPost": "Gönderiyi aç"
   },
   "navigation": {
     "menu": "Gezinme menüsü",
@@ -1749,7 +1749,7 @@
     "home": "Ana sayfa",
     "profile": "Profil",
     "explore": "Keşfet",
-    "notifications": "Bildirimler",
+    "notifications": "Etkinlik",
     "liveRooms": "Canlı odalar",
     "channels": "Kanallar",
     "saved": "Kaydedilenler",
@@ -2447,7 +2447,7 @@
       "likes": "Beğeniler",
       "posts": "Gönderiler"
     },
-    "title": "Bildirimler"
+    "title": "Etkinlik"
   },
   "poke": {
     "action": "Dürt",
@@ -2478,6 +2478,7 @@
       "title": "Dürtmeler"
     },
     "showLess": "Daha az göster",
+    "signIn": "Dürtmelerini görmek için giriş yap",
     "suggestedTitle": "Önerilenler",
     "title": "Dürtmeler"
   },
@@ -2566,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: Fediverse'e bağlı bir sosyal ağ",
-    "defaultDescription": "Mention; iOS, Android ve web için bir sosyal ağ. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur.",
+    "defaultDescription": "Mention; web’de bir sosyal ağ, mobil uygulamalar çok yakında. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur.",
     "home": {
       "title": "Mention: Fediverse'e bağlı bir sosyal ağ",
-      "description": "Mention; iOS, Android ve web için bir sosyal ağ. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur."
+      "description": "Mention; web’de bir sosyal ağ, mobil uygulamalar çok yakında. İnsanları takip et, gönderi paylaş, sohbete katıl; Mastodon ve Fediverse'in geri kalanıyla bağlantı kur."
     },
     "explore": {
       "title": "Keşfet - Mention",
@@ -2580,7 +2581,7 @@
       "description": "Neler olup bittiğini Mention topluluğuyla paylaş."
     },
     "notifications": {
-      "title": "Bildirimler - Mention",
+      "title": "Etkinlik - Mention",
       "description": "Mention'daki tüm bahsetmelerden, beğenilerden, takiplerden ve yanıtlardan haberdar ol."
     },
     "saved": {
@@ -2675,7 +2676,8 @@
       "helpful": "Faydalı",
       "sourcesCount": "Kaynaklar ({{count}})",
       "source": "Kaynak",
-      "about": "Bu not hakkında"
+      "about": "Bu not hakkında",
+      "sources": "Kaynaklar"
     },
     "write": {
       "title": "Topluluk notu yaz",
@@ -3659,6 +3661,7 @@
       "withOxy": "Oxy ile giriş yap"
     },
     "banner": {
+      "continueWithOxy": "Oxy ile devam et",
       "createAccount": "Hesap oluştur",
       "signIn": "Giriş yap",
       "title": "Neler olduğunu kaçırma",
@@ -3761,7 +3764,8 @@
       "othersDisabled": "The author has turned off Boosts from other accounts."
     },
     "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
-    "immediateStart": "I ask Oxy to start this Boost now. I acknowledge that I will lose my 14-day right of withdrawal once the Boost has been fully delivered.",
+    "immediateStart": "{{terms}} kabul ediyorum ve boost'un hemen başlamasını istiyorum; uygulandıktan sonra cayma hakkımı kaybettiğimi biliyorum.",
+    "termsLink": "Koşulları",
     "remove": "Remove Boost from this post",
     "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
     "removed": "Boost removed from this post.",
@@ -3777,6 +3781,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "Gönderi bilgisi",
+    "boosted": "Bu gönderide Boost var.",
+    "paidBy": "Boost ödemesini yapan: {{payer}}",
+    "donation": "Bu gönderinin yazarı bu Boost için ödeme yapmadı.",
+    "whyRanking": "Boost, bir gönderiye Sizin İçin sıralı önerilerinde daha fazla ağırlık vermek için ödenen paradır; onu görmenizin nedeni bu olabilir. Gönderinin zaten önerilebilir olması gerekiyordu; ağırlık kalan paraya ve dağıtım hızına bağlıdır.",
+    "whyTargeting": "Boost kişisel hedefleme veya hassas veri kullanmaz. Ek ağırlığı yalnızca yaşı doğrulanmış yetişkinler için geçerlidir.",
+    "whyOptOut": "Boost bulunan önerileri gizlilik ayarlarından gizleyebilirsiniz.",
+    "privacySettings": "Gizlilik ayarları",
+    "transparency": "Boost şeffaflık kayıtları"
+  },
+  "topicContext": {
+    "label": "Mention'dan bağlam",
+    "asOf": "{{date}} itibarıyla",
+    "stat": {
+      "source": "Kaynak",
+      "accounts": "Kaynakların resmî hesapları",
+      "posts": "Kaynak hesapların gönderileri",
+      "noPosts": "Kaynak hesapların gönderileri henüz burada mevcut değil.",
+      "reports": "Son raporlar",
+      "reportsEmpty": "Şu anda gösterilecek rapor yok.",
+      "reportsError": "Raporlar şu anda yüklenemedi.",
+      "unavailable": "Bu bilgi mevcut değil."
+    }
   }
 }

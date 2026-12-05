@@ -1,6 +1,6 @@
 // Offline: runs each backend deploy workflow's REAL "Register immutable task
-// definition and deploy" step — its env, its script, optional-task-bindings.sh
-// and deploy-ecs-image.sh — against a stub `aws`, and reads the task definition
+// definition and deploy" step — its env, its script and deploy-ecs-image.sh —
+// against a stub `aws`, and reads the task definition
 // it would register. Each script passes its own tests while the two disagree
 // (how many variables one renders, what the other accepts), and that
 // disagreement fails every backend release. Run by test-deploy-ecs-image.sh.
@@ -26,29 +26,6 @@ const STEP = 'Register immutable task definition and deploy';
 const IMAGE = `registry.invalid/oxy/mention@sha256:${'a'.repeat(64)}`;
 /** The largest task definition ECS registers. */
 const ECS_TASK_DEFINITION_BYTES = 64 * 1024;
-
-/** A value for every optional variable, as if each repository variable were set. */
-const OPTIONAL_SAMPLES = {
-  INSTAGRAM_GRAPH_ENABLED: 'true',
-  META_GRAPH_API_VERSION: 'v23.0',
-  INSTAGRAM_GRAPH_FOLLOW_BACKFILL_LIMIT: '200',
-  FEDERATED_MEDIA_DELETE_ENABLED: 'false',
-  EDGE_CACHE_PURGE_ENABLED: 'false',
-  FEED_ENGAGEMENT_RANKS: 'on',
-  APPLE_TEAM_ID: 'ABCDE12345',
-  ANDROID_APP_SIGNING_SHA256: Array(32).fill('AB').join(':'),
-  FEDERATION_FOLLOW_SYNC_OVERRIDE: '1764500000000-2000-4000',
-  MENTION_INSIGHTS_OFFICIAL_ACCOUNT_IDS: 'official-account-1,official-account-2',
-};
-/** A switch value that is accepted and is not the default, where it is not `off`. */
-const SWITCH_SAMPLES = {
-  BOOST_ENABLED: 'true',
-  BOOST_LABEL_ENABLED: 'true',
-  FEDERATION_ORIGIN_TOTALS_DISPLAY: 'on',
-  QUALITY_ACCOUNT_REVIEW: 'false',
-  MENTION_INSIGHTS_PLUS_REQUIRED: 'true',
-  MENTION_GOLD_REPUTATION_CHECK_ENABLED: 'true',
-};
 
 const AWS_STUB = `#!/usr/bin/env bash
 set -euo pipefail
@@ -91,7 +68,14 @@ const LIVE = {
       image: 'registry.invalid/oxy/mention:old',
       essential: true,
       environment: [
+        // What an earlier revision carried and the code now decides: the render
+        // must take each off, not carry it forward from the live definition.
         { name: 'FEDERATION_INBOUND_GATE', value: 'enforce' },
+        { name: 'BOOST_ENABLED', value: 'false' },
+        { name: 'BOOST_LABEL_ENABLED', value: 'true' },
+        { name: 'MENTION_INSIGHTS_PLUS_REQUIRED', value: 'false' },
+        { name: 'FRONTEND_URL', value: 'https://stale.invalid' },
+        { name: 'PORT', value: '3000' },
         { name: 'KEPT_TASK_ENV', value: 'keep-me' },
       ],
       secrets: [],
@@ -115,8 +99,8 @@ const words = (value) =>
     .split(/\s+/)
     .filter(Boolean);
 
-/** Run the step with these repository variables; what it printed and registered. */
-function render(workflow, vars) {
+/** Run the step; what it printed and registered. */
+function render(workflow) {
   const { workflowEnv, step } = stepOf(workflow);
   const directory = mkdtempSync(path.join(tmpdir(), 'task-env-render-'));
   try {
@@ -127,8 +111,11 @@ function render(workflow, vars) {
 
     const env = {};
     for (const [name, raw] of Object.entries({ ...workflowEnv, ...step.env })) {
-      env[name] = String(raw).replace(/\$\{\{\s*([^}]+?)\s*\}\}/g, (_match, expression) =>
-        expression.startsWith('vars.') ? (vars[expression.slice('vars.'.length)] ?? '') : '',
+      env[name] = String(raw).replace(
+        /\$\{\{\s*[^}]+?\s*\}\}/g,
+        () =>
+          // No repository variable shapes this task: every expression renders empty.
+          '',
       );
     }
     Object.assign(env, {
@@ -172,82 +159,50 @@ function environmentOf(definition) {
 
 for (const workflow of ['deploy-aws.yml', 'deploy-backend-config.yml']) {
   const { step } = stepOf(workflow);
-  const optional = words(step.env.OPTIONAL_TASK_ENV);
-  const switches = words(step.env.SWITCH_TASK_ENV);
-  assert.ok(switches.length > 0, `${workflow}: renders no behaviour switch`);
-  for (const name of optional) {
-    assert.ok(name in OPTIONAL_SAMPLES, `${name}: add a sample value to this test`);
+  for (const retired of ['SWITCH_TASK_ENV', 'OPTIONAL_TASK_ENV']) {
+    assert.equal(step.env[retired], undefined, `${workflow}: ${retired} is retired`);
   }
-  const everything = Object.fromEntries([
-    ...optional.map((name) => [name, OPTIONAL_SAMPLES[name]]),
-    ...switches.map((name) => [name, SWITCH_SAMPLES[name] ?? 'off']),
-  ]);
-
-  for (const [label, vars] of [
-    ['no repository variable set', {}],
-    ['Boost enabled without disclosure', { BOOST_ENABLED: 'true' }],
-    ['every repository variable set', everything],
-  ]) {
-    const run = render(workflow, vars);
-    const context = `${workflow}, ${label}`;
-    assert.equal(run.status, 0, `${context}: the deploy step failed\n${run.output}`);
-    assert.ok(run.definition, `${context}: no task definition was registered`);
-
-    const { values, secrets } = environmentOf(run.definition);
-    const fixed = JSON.parse(run.env.TASK_ENV_OVERRIDES_JSON);
-    for (const [name, value] of Object.entries(fixed)) {
-      assert.equal(values[name], value, `${context}: ${name}`);
-    }
-    for (const name of switches) {
-      assert.ok(values[name], `${context}: ${name} is not rendered`);
-      if (vars[name]) assert.equal(values[name], vars[name], `${context}: ${name}`);
-    }
-    // A value edited onto the live definition does not outlive the variable.
-    assert.equal(
-      values.FEDERATION_INBOUND_GATE,
-      vars.FEDERATION_INBOUND_GATE ?? 'shadow',
-      `${context}: the live value survived`,
-    );
-    for (const name of ['BOOST_ENABLED', 'BOOST_LABEL_ENABLED']) {
-      assert.equal(
-        values[name],
-        vars[name] ?? 'false',
-        `${context}: ${name} must default to false`,
-      );
-    }
-    assert.equal(
-      values.MENTION_INSIGHTS_PLUS_REQUIRED,
-      vars.MENTION_INSIGHTS_PLUS_REQUIRED ?? 'false',
-      `${context}: Plus insights enforcement must default to false`,
-    );
-    assert.equal(
-      values.MENTION_GOLD_REPUTATION_CHECK_ENABLED,
-      vars.MENTION_GOLD_REPUTATION_CHECK_ENABLED ?? 'false',
-      `${context}: Gold reputation checks must default to false`,
-    );
-    for (const name of optional) {
-      assert.equal(values[name], vars[name], `${context}: ${name}`);
-    }
-    assert.equal(values.KEPT_TASK_ENV, 'keep-me', `${context}: an untouched variable was dropped`);
-    assert.deepEqual(
-      secrets.sort(),
-      Object.keys(JSON.parse(run.env.TASK_SECRET_OVERRIDES_JSON)).sort(),
-      `${context}: secrets`,
-    );
-    const bytes = Buffer.byteLength(run.definition);
-    // Half of ECS's limit, since the live definition carries more than this one.
-    assert.ok(
-      bytes < ECS_TASK_DEFINITION_BYTES / 2,
-      `${context}: the render alone is ${bytes} bytes of ECS's ${ECS_TASK_DEFINITION_BYTES}`,
-    );
-    console.log(
-      `${context}: ${Object.keys(values).length} variables, ${secrets.length} secrets, ${bytes} bytes`,
-    );
+  const removals = words(step.env.TASK_ENV_REMOVALS);
+  const stale = [
+    'FEDERATION_INBOUND_GATE',
+    'FRONTEND_URL',
+    'PORT',
+    'BOOST_ENABLED',
+    'BOOST_LABEL_ENABLED',
+    'MENTION_INSIGHTS_PLUS_REQUIRED',
+  ];
+  for (const name of stale) {
+    assert.ok(removals.includes(name), `${workflow}: ${name} is not in TASK_ENV_REMOVALS`);
   }
 
-  const refused = render(workflow, { FEDERATION_INBOUND_GATE: 'enforced' });
-  assert.notEqual(refused.status, 0, `${workflow}: an unknown switch value deployed`);
-  assert.equal(refused.definition, undefined, `${workflow}: registered before refusing`);
+  const run = render(workflow);
+  assert.equal(run.status, 0, `${workflow}: the deploy step failed\n${run.output}`);
+  assert.ok(run.definition, `${workflow}: no task definition was registered`);
+
+  const { values, secrets } = environmentOf(run.definition);
+  const fixed = JSON.parse(run.env.TASK_ENV_OVERRIDES_JSON);
+  assert.deepEqual(fixed, { NODE_ENV: 'production' }, `${workflow}: the environment is NODE_ENV`);
+  assert.equal(values.NODE_ENV, 'production', `${workflow}: NODE_ENV`);
+  // A value edited onto the live definition does not outlive the code that
+  // decides it: every name in TASK_ENV_REMOVALS is gone from the revision.
+  for (const name of removals) {
+    assert.equal(values[name], undefined, `${workflow}: ${name} survived its removal`);
+  }
+  assert.equal(values.KEPT_TASK_ENV, 'keep-me', `${workflow}: an untouched variable was dropped`);
+  assert.deepEqual(
+    secrets.sort(),
+    Object.keys(JSON.parse(run.env.TASK_SECRET_OVERRIDES_JSON)).sort(),
+    `${workflow}: secrets`,
+  );
+  const bytes = Buffer.byteLength(run.definition);
+  // Half of ECS's limit, since the live definition carries more than this one.
+  assert.ok(
+    bytes < ECS_TASK_DEFINITION_BYTES / 2,
+    `${workflow}: the render alone is ${bytes} bytes of ECS's ${ECS_TASK_DEFINITION_BYTES}`,
+  );
+  console.log(
+    `${workflow}: ${Object.keys(values).length} variables, ${secrets.length} secrets, ${bytes} bytes`,
+  );
 }
 
 console.log('Task environment render tests passed.');

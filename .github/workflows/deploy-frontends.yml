@@ -36,6 +36,15 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  # The safety net (release-reconcile.sh): main's head, proven by CI and still
+  # not released 30 minutes after it landed, because both events above fell
+  # through (a lagging run index, late or lost workflow_run events). It obeys
+  # everything a release obeys: OXY_1519_ROLLOUT_HOLD, the `production`
+  # environment and the release concurrency lane, and it promotes through the
+  # same deploy-frontend job. The repo variable MENTION_RELEASE_RECONCILE_OFF=true
+  # switches off this trigger alone.
+  schedule:
+    - cron: '11,31,51 * * * *'
 
 permissions:
   contents: read
@@ -52,6 +61,8 @@ env:
   # pinned to the version the Worker migration was verified against rather than
   # floating on `@4`. The preview leg used to run 4.81.0 inside
   # cloudflare/wrangler-action; it moved here when the action was dropped.
+  # packages/e2e pins the same version as a devDependency for CI's browser
+  # gate (`wrangler pages dev`); a bump changes both.
   WRANGLER_VERSION: '4.130.0'
 
 jobs:
@@ -63,6 +74,8 @@ jobs:
     if: >-
       vars.OXY_1519_ROLLOUT_HOLD != 'true' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'schedule' && github.ref == 'refs/heads/main' &&
+        vars.MENTION_RELEASE_RECONCILE_OFF != 'true') ||
        ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.head_sha == github.sha &&
@@ -111,6 +124,8 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             # The preceding exact-main CI gate authorizes this explicit retry.
             echo 'release=true' >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == schedule ]]; then
+            bash .github/scripts/release-reconcile.sh
           else
             bash .github/scripts/release-provenance.sh
           fi
@@ -226,29 +241,12 @@ jobs:
         env:
           NODE_ENV: production
           EXPO_PUBLIC_ENV: production
-          EXPO_PUBLIC_API_URL: https://api.mention.org
-          # mention.org is the canonical web host (docs/mention-org-domain-move.md);
-          # the fediverse identity stays mention.earth for good.
-          EXPO_PUBLIC_WEB_BASE_URL: https://mention.org
-          EXPO_PUBLIC_FEDERATION_DOMAIN: mention.earth
-          # Mention's PRODUCTION Oxy client id. `packages/frontend/config.ts`
-          # falls back to a committed id when this is unset, so a local build
-          # runs unconfigured — which is why it must be injected here: without
-          # it the deployed bundle authenticates against the wrong Oxy
-          # application, with nothing empty and nothing erroring. A repo
-          # VARIABLE, not a secret: the id ships inside the bundle, so it is
-          # public by construction and a secret would only hide it from the UI.
-          # The backend's MENTION_OXY_CLIENT_ID is a SecureString in SSM
-          # (/oxy/mention/), where every backend runtime value lives.
-          EXPO_PUBLIC_OXY_CLIENT_ID: ${{ vars.EXPO_PUBLIC_OXY_CLIENT_ID }}
-          # Public catalogue identities are inlined by Expo at build time. Empty
-          # bindings keep purchase unavailable; runtime Worker vars cannot enable it.
-          EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_PRODUCT_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_CAPABILITY_KEY }}
-          EXPO_PUBLIC_MENTION_PLUS_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_OFFER_VERSION }}
-          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_ID }}
-          EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION: ${{ vars.EXPO_PUBLIC_MENTION_PLUS_ANNUAL_OFFER_VERSION }}
+          # Mention's PRODUCTION Oxy client id: public (it ships in the bundle), so
+          # a literal. `packages/frontend/config.ts` falls back to a different,
+          # non-production id so that a build that lost this line is not mistaken
+          # for a production one. The origins and the Plus catalogue ids are
+          # `config.ts`'s production defaults, so they are not set here.
+          EXPO_PUBLIC_OXY_CLIENT_ID: oxy_dk_463c7d9366ca7cfd442da884d4963dc78dca829412fd1125
 
       - name: Validate static hosting contract
         if: steps.current_build.outputs.current == 'true'
@@ -508,15 +506,101 @@ jobs:
       # stylesheet (runs 38672618926, 38678276819). Nothing accumulates (N ships N
       # and N-1). Best-effort by design: with nothing live the release ships only
       # its own assets. This is protection, not a gate.
+      #
+      # Before the carry, the live release's files that this release does not
+      # ship itself (nearly all its chunks: their hashes change every build) go
+      # to the R2 bucket `mention-web-static`, which deletes each 7 days after
+      # its upload. The shell Worker serves from there only what its own assets
+      # miss, so a document up to 7 days old still finds its chunks, not just
+      # one release back (`archive-retired-static.sh`). Best-effort too: a
+      # failure is a warning.
       - name: Carry the previous release's assets forward
         if: steps.current_release.outputs.current == 'true'
         env:
           WEB_SHELL_ACCESS_KEY: ${{ secrets.MENTION_SHELL_ACCESS_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           previous_dir="$RUNNER_TEMP/previous-static"
           bash .github/scripts/capture-live-static.sh https://shell.mention.earth "$previous_dir"
+          bash .github/scripts/archive-retired-static.sh packages/frontend/dist "$previous_dir"
           bash .github/scripts/carry-previous-static.sh packages/frontend/dist "$previous_dir"
+
+      # TWO-STEP PROMOTION. A Worker version takes seconds to reach every
+      # Cloudflare location, and during that window one request can reach the new
+      # version and the next the old one. The carry above protects the OLD
+      # document (its chunks ship with the new version); nothing protected the NEW
+      # one: on 12-02 at 14:05:37Z, 11 s after #2325's version went live,
+      # `/feeds/new` got the new document while its own `__common` and `_layout`
+      # came back 404 from a location still on #2381 (blank page).
+      #
+      # So the new files go live BEFORE the new document. Step one deploys a
+      # bridge: this release's output (its files plus the carried live ones) with
+      # the LIVE document in place of its own, tagged with the live commit
+      # because that is the document it serves (`live-frontend-sha.sh` and the
+      # monotonic guard stay true if the job stops here). The next step waits
+      # until every chunk the new document names is served steadily, through the
+      # shell and the apex. Only then does the promotion below put the new
+      # document live, onto locations that all have its chunks, and a location
+      # still on the bridge has them too.
+      #
+      # Failure modes, all safe: no live document to read skips the bridge (the
+      # promotion then behaves exactly as before, with a warning); a failed
+      # bridge deploy or a wait that times out stops the job with the bridge (or
+      # the old version) live, which serves the previous document with a
+      # superset of its files. A rollback after a failed production smoke now
+      # lands on the bridge, the previous document with both releases' files.
+      # ROLLBACK OF THIS CHANGE: revert the commit; the steps are self-contained.
+      - name: Bridge — serve this release's files beside the live document
+        if: steps.current_release.outputs.current == 'true'
+        id: bridge
+        working-directory: packages/frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MENTION_SHELL_ACCESS_KEY: ${{ secrets.MENTION_SHELL_ACCESS_KEY }}
+          LIVE_SHA: ${{ steps.live.outputs.live }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          if [[ -z "$MENTION_SHELL_ACCESS_KEY" ]]; then
+            echo "::error::MENTION_SHELL_ACCESS_KEY is empty. The Worker would deploy without its access key and answer 503 to every backend request."
+            exit 1
+          fi
+          if [[ ! "$LIVE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::The live commit '$LIVE_SHA' is not a commit SHA; the bridge cannot be tagged with what it serves."
+            exit 1
+          fi
+          live_doc="$RUNNER_TEMP/live-index.html"
+          meta="$(curl --silent --show-error --max-time 30 --retry 3 --retry-delay 2 --retry-all-errors \
+            --max-redirs 0 --header "X-Mention-Shell-Key: $MENTION_SHELL_ACCESS_KEY" \
+            --output "$live_doc" --write-out '%{http_code} %{content_type}' https://shell.mention.earth/)" || meta=""
+          if [[ "$meta" != 200*text/html* ]] || ! grep -q '_expo/static/' "$live_doc"; then
+            echo "::warning::Could not read the live document (${meta:-no answer}); promoting in one step, as before."
+            echo "bridged=false" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          release_doc="$RUNNER_TEMP/release-index.html"
+          cp dist/index.html "$release_doc"
+          secrets_file="$(mktemp)"
+          trap 'cp "$release_doc" dist/index.html; rm -f "$secrets_file"' EXIT
+          jq -n --arg key "$MENTION_SHELL_ACCESS_KEY" '{SHELL_ACCESS_KEY: $key}' >"$secrets_file"
+          cp "$live_doc" dist/index.html
+          bunx "wrangler@$WRANGLER_VERSION" deploy --secrets-file "$secrets_file" \
+            --tag "$LIVE_SHA" --message "Mention web bridge: $LIVE_SHA document, $DEPLOY_SHA files"
+          echo "bridged=true" >>"$GITHUB_OUTPUT"
+
+      - name: Wait until every location serves the new document's files
+        if: steps.current_release.outputs.current == 'true' && steps.bridge.outputs.bridged == 'true'
+        env:
+          WEB_SHELL_ACCESS_KEY: ${{ secrets.MENTION_SHELL_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          # The shell (this runner's location), then the apex, the path readers
+          # take (the backend's location). Both must answer steadily.
+          bash .github/scripts/wait-for-frontend-assets.sh https://shell.mention.earth packages/frontend/dist/index.html
+          WEB_SHELL_ACCESS_KEY="" bash .github/scripts/wait-for-frontend-assets.sh https://mention.org packages/frontend/dist/index.html
 
       # A WORKER, not a Pages project — and for Mention that is not a tidiness
       # change. A Pages project ALWAYS serves `<project>.pages.dev` with no way to

@@ -1,5 +1,4 @@
 import { AVATAR_SIZE, BOTTOM_LEFT_PAD, HPAD } from "./composeLayout"
-import { ComposeMediaPreview } from "@/components/Compose/ComposeMediaPreview"
 import {
   default as MentionTextInput,
   type MentionTextInputHandle,

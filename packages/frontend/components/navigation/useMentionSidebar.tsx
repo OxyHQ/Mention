@@ -4,7 +4,7 @@ import { useRouter } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { useDeckAvailable } from '@/components/deck/useDeckAvailable';
 import { useDeckSettings } from '@/components/deck/deckSettings';
-import { SignupLegalNotice } from '@/components/auth/SignupLegalNotice';
+import { SignupLegalNotice } from '@/components/auth/SignupLegalNotice.bloom';
 import { useAccountEntry } from '@/components/auth/useAccountEntry';
 import { type AppShellSidebarProps, useAppShell } from '@oxy.so/bloom/app-shell';
 import { Button } from '@oxy.so/bloom/button';
@@ -85,7 +85,7 @@ function SignedOutSidebarAccount({ collapsed }: { collapsed: boolean }) {
       >
         {t('auth.banner.signIn')}
       </Button>
-      <SignupLegalNotice />
+      {toElement(SignupLegalNotice())}
     </View>
   );
 }

@@ -54,16 +54,11 @@ export function forgetSlowVideoScans(): void {
 }
 
 /**
- * "This post carries one of the newest qualifying videos the reader has not
- * seen".
- *
- * `= any(array(…))` rather than `in (…)`: the array is built first, from the
- * chronological media index, and `posts` is then reached by primary key. Written
- * as a join the planner may again start from the language indexes, which is the
- * defect this exists to remove. The seen set is applied INSIDE, so the window
- * moves back past what was already shown.
+ * "This post carries one of the newest qualifying videos the reader has not seen".
+ * Build the array from the media index first, so Postgres can look up its posts
+ * by primary key. Apply the seen predicate before the limit to advance the window.
  */
-export function newestVideoWindowSql(ctx: FeedEngineContext): SQL {
+export function newestVideoWindowSql(ctx: FeedEngineContext, limit = VIDEO_WINDOW_MEDIA_ROWS): SQL {
   const newest = getDb()
     .select({ postId: postMedia.postId })
     .from(postMedia)
@@ -80,7 +75,7 @@ export function newestVideoWindowSql(ctx: FeedEngineContext): SQL {
       sql`${postMedia.postCreatedAt} desc nulls last`,
       sql`${postMedia.postId} desc nulls last`,
     )
-    .limit(VIDEO_WINDOW_MEDIA_ROWS);
+    .limit(limit);
 
   return sql`${posts.id} = any(array(${newest}))`;
 }

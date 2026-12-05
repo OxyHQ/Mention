@@ -13,8 +13,8 @@ import {
 import type { AccountNode } from '@oxy.so/core';
 import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
 import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
-import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment';
-import RoomCard from '@/components/RoomCard';
+import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
+import { RoomCard } from '@/components/RoomCard.bloom';
 import ComposeToolbar from '@/components/ComposeToolbar';
 import MentionTextInput, { type MentionTextInputHandle } from '@/components/MentionTextInput';
 import { ComposeMentionSummary } from '@/components/Compose/ComposeMentionSummary.bloom';
@@ -27,7 +27,7 @@ import { useTranslation } from 'react-i18next';
 // eight sheets, so naming it from inside `components/Compose/` pulled all of them
 // into every graph reaching this file — and made the module depend on its own
 // index. None of the four below is a sheet.
-import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview';
+import { ComposeMediaPreview } from '@/components/Compose/ComposeMediaPreview.bloom';
 import { PollCreator } from '@/components/Compose/PollCreator.bloom';
 import { LocationDisplay } from '@/components/Compose/LocationDisplay.bloom';
 import { ComposeAltButton } from '@/components/Compose/ComposeAltButton.bloom';
@@ -440,11 +440,13 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                       className="border-border bg-muted"
                       style={styles.mediaPreviewItem}
                     >
-                      <ComposeMediaPreview
-                        type={mediaItem.type}
-                        uri={mediaUrl}
-                        imageStyle={styles.mediaPreviewImage}
-                      />
+                      {toElement(
+                        ComposeMediaPreview({
+                          type: mediaItem.type,
+                          uri: mediaUrl,
+                          imageStyle: styles.mediaPreviewImage,
+                        }),
+                      )}
                       {mediaItem.type === 'image'
                         ? toElement(
                             ComposeAltButton({
@@ -594,13 +596,15 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                 {itemHasPodcast && item.podcast && (
                   <View style={styles.pollAttachmentWrapper}>
                     <View className="border-border bg-card" style={styles.articleAttachmentWrapper}>
-                      <PostPodcastAttachment
-                        podcast={item.podcast}
-                        width={320}
-                        height={120}
-                        showSaveButton={false}
-                        onPress={handlePodcastPress}
-                      />
+                      {toElement(
+                        PostPodcastAttachment({
+                          podcast: item.podcast,
+                          width: 320,
+                          height: 120,
+                          showSaveButton: false,
+                          onPress: handlePodcastPress,
+                        }),
+                      )}
                     </View>
                     <TouchableOpacity
                       onPress={handlePodcastRemove}
@@ -624,18 +628,20 @@ const ComposeThreadItem = memo<ComposeThreadItemProps>(
                         },
                       ]}
                     >
-                      <RoomCard
-                        room={{
-                          _id: item.room.roomId,
-                          title: item.room.title,
-                          status: item.room.status || 'scheduled',
-                          topic: item.room.topic,
-                          participants: [],
-                          host: item.room.host || '',
-                        }}
-                        variant="compact"
-                        style={styles.articleAttachmentPreview}
-                      />
+                      {toElement(
+                        RoomCard({
+                          room: {
+                            _id: item.room.roomId,
+                            title: item.room.title,
+                            status: item.room.status || 'scheduled',
+                            topic: item.room.topic,
+                            participants: [],
+                            host: item.room.host || '',
+                          },
+                          variant: 'compact',
+                          style: styles.articleAttachmentPreview,
+                        }),
+                      )}
                     </View>
                     <TouchableOpacity
                       onPress={handleRoomRemove}

@@ -7,7 +7,8 @@ import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { MEDIA_VARIANT_AVATAR } from '@mention/shared-types/post';
 import { Link, type Href } from '@/lib/navigation/router';
 import { formatDuration } from '@/utils/formatDuration';
-import { PosterWithBackdrop } from '@/components/common/MediaBackdrop';
+import { PosterWithBackdrop } from '@/components/common/MediaBackdrop.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 import { videoCardText, videoPublicationDate, videoViewCount } from './videoMetadata';
 import { isPostWarned } from '@/utils/postWarning';
 import type { VideoPreview } from './watchVideo';
@@ -57,7 +58,7 @@ export function VideoPreviewCard({
           ) : clip ? (
             <Image source={poster} contentFit="cover" style={{ width: '100%', height: '100%' }} />
           ) : (
-            <PosterWithBackdrop uri={poster} boxAspectRatio={16 / 9} aspectRatio={aspectRatio} />
+            toElement(PosterWithBackdrop({ uri: poster, boxAspectRatio: 16 / 9, aspectRatio }))
           )}
           {duration !== undefined && !clip && (
             <Text className="absolute bottom-1.5 right-1.5 rounded bg-black/80 px-1.5 py-0.5 text-xs font-semibold text-white">

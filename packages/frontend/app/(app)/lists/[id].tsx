@@ -26,7 +26,7 @@ import { listsService } from '@/services/listsService';
 import { subscribeToListChanges } from '@/services/listMutations';
 import { useTheme } from '@oxy.so/bloom/theme';
 import { useTranslation } from 'react-i18next';
-import { EntityFollowButton } from '@/components/EntityFollowButton';
+import { EntityFollowButton } from '@/components/EntityFollowButton.bloom';
 import { getNormalizedUserHandle, type User } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -228,13 +228,15 @@ function ListDetailScreen() {
           </View>
           {!isOwnList ? (
             <View className="ml-auto">
-              <EntityFollowButton
-                entityType="list"
-                entityId={listId}
-                label={t('lists.followList', { defaultValue: 'Follow list' })}
-                followingLabel={t('lists.followingList', { defaultValue: 'Following' })}
-                size="sm"
-              />
+              {toElement(
+                EntityFollowButton({
+                  entityType: 'list',
+                  entityId: listId,
+                  label: t('lists.followList', { defaultValue: 'Follow list' }),
+                  followingLabel: t('lists.followingList', { defaultValue: 'Following' }),
+                  size: 'sm',
+                }),
+              )}
             </View>
           ) : null}
         </View>

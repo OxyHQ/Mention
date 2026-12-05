@@ -1,3 +1,3 @@
-import { createSettingsRoute } from '@/components/settings/SettingsRoute';
-
-export default createSettingsRoute('accessibility');
+// `/settings/accessibility`: the screen is `accessibility.bloom`, beside this file. Expo Router's route discovery
+// (`expo-router/_ctx*`) matches `.[tj]sx?` files only, so this file is the route it finds.
+export { default } from './accessibility.bloom';

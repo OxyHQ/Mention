@@ -16,7 +16,7 @@ import {
   profileTabSelectionFromPathname,
 } from './profileTabRoute';
 import { useSupervisionState } from '@/hooks/useSupervisionState';
-import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview';
+import { useCommunitiesPreview } from '@/hooks/useCommunitiesPreview.bloom';
 import type { ProfileChromeFrameProps, ProfileTabDescriptor } from './types';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
 

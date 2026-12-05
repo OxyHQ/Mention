@@ -1,0 +1,162 @@
+import { useRouter } from "@/lib/navigation/router"
+import { displayNameOrHandle } from "@/utils/displayName"
+import { type PostUser, type PrivateMentionConversation } from "@mention/shared-types"
+import { toReaderText } from "@mention/shared-types/textEntities"
+import { useEntities } from "@oxy.so/bloom-data"
+import { toElement } from "@oxy.so/bloom-language/core"
+import { type ChatFace, type ChatPreview } from "@oxy.so/bloom/chat-list"
+import { RiLockLine } from "@oxy.so/bloom/icons/RiLockLine"
+import { ListItem } from "@oxy.so/bloom/list"
+import { formatRelativeTime, useBloomLocale } from "@oxy.so/bloom/locale"
+import { useTheme } from "@oxy.so/bloom/theme"
+import { User as UserRecord } from "@oxy.so/services/ui/client"
+import { useTranslation } from "react-i18next"
+
+/// A conversation row draws at most this many faces (Bloom's group avatar cap).
+private let MAX_FACES = 4
+
+/// The fields a row draws, common to a cached Oxy `User` and a hydrated `PostUser`.
+private struct Participant {
+  let id: String
+  var username: String? = none
+  var avatar: String? = none
+  var displayName: String? = none
+}
+
+private func participantName(_ participant: Participant) -> String {
+  var handle = ""
+  if let username = participant.username, !username.isEmpty { handle = "@\(username)" }
+  return displayNameOrHandle(participant.displayName, handle)
+}
+
+private func participantOf(_ user: PostUser?) -> Participant? {
+  if let user = user {
+    return Participant(
+      id: user.id,
+      username: user.username,
+      avatar: user.avatar,
+      displayName: user.name?.displayName,
+    )
+  }
+  return none
+}
+
+/// `none` for the empty string, as TS's `|| undefined`.
+private func nonEmpty(_ text: String) -> String? { text.isEmpty ? none : text }
+
+/// One private-mention conversation, drawn by Bloom's `ListItem`: who it is
+/// with, the newest post's text, when it last moved, and a lock that says only
+/// those people can read it. Participants come from the shared Oxy user cache,
+/// which `usePrivateMentionConversations` warms in one batch — this row reads it
+/// without fetching (and falls back to the latest post's author, which arrives
+/// hydrated).
+public struct PrivateMentionRow: View {
+  let conversation: PrivateMentionConversation
+  let viewerId: String?
+  let { t } = useTranslation()
+  let locale = useBloomLocale()
+  let router = useRouter()
+  let latestPost = conversation.latestPost
+  let participantIds = conversation.participantIds
+  let rootId = conversation.rootId
+  let lastActivityAt = conversation.lastActivityAt
+
+  let faceIds = participantIds.prefix(MAX_FACES)
+  let held = useEntities(UserRecord, faceIds)
+
+  let author = participantOf(latestPost.user)
+
+  let participants: [Participant] = faceIds
+    .enumerated()
+    .map { (index, id) in
+      if let user = held[index] {
+        return Participant(
+          id: user.id,
+          username: user.username,
+          avatar: user.avatar,
+          displayName: user.name?.displayName,
+        )
+      }
+      if let author = author, author.id == id { return author }
+      return Participant(id: id)
+    }
+
+  // Up to two names, then "and N more" for everyone not named (including any
+  // participant whose profile has not resolved yet).
+  let names = participants
+    .map { participant in participantName(participant) }
+    .filter { part in !part.isEmpty }
+  let first = names.first
+  let second = names.element(at: 1)
+  let named = second != none ? 2 : first != none ? 1 : 0
+  let others = participantIds.count - named
+  let name = first == none ? t(
+    "privateMentions.title",
+    defaultValue: "Private mentions",
+  ) : second == none ? (others > 0 ? t(
+    "privateMentions.oneAndMore",
+    defaultValue: "{{first}} and {{others}} more",
+    first: first,
+    others: others,
+  ) : first) : others > 0 ? t(
+    "privateMentions.manyNames",
+    defaultValue: "{{first}}, {{second}} and {{others}} more",
+    first: first,
+    second: second,
+    others: others,
+  ) : t(
+    "privateMentions.twoNames",
+    defaultValue: "{{first}} and {{second}}",
+    first: first,
+    second: second,
+  )
+
+  let faces: [ChatFace]? = participants.count > 1 ? participants.map {
+    participant in
+    ({ source: participant.avatar, name: nonEmpty(participantName(participant)) })
+  } : none
+
+  // The preview is plain text, so each `[@Label](target)` mention in the hydrated
+  // body becomes the label the post itself draws, not its markup.
+  let text = toReaderText(latestPost.content?.text ?? "").trimmed()
+  let hasMedia = (latestPost.content?.media?.count ?? 0) > 0
+  let fromViewer = !(viewerId ?? "").isEmpty && latestPost.user?.id == viewerId
+  let sender: String? = fromViewer ? t(
+    "privateMentions.you",
+    defaultValue: "You",
+  ) : participantIds.count > 1 ? author.flatMap { a in nonEmpty(participantName(a)) } : none
+  let preview: ChatPreview = !text.isEmpty ? { text: text, sender: sender } : hasMedia ? {
+    sender: sender,
+    attachment: { kind: "photo", label: t("privateMentions.media", defaultValue: "Media") },
+  } : { text: "", sender: sender }
+
+  let time = formatRelativeTime(
+    ((try? Date(lastActivityAt, strategy: .iso8601)) ?? Date(millisecondsSince1970: .nan)),
+    locale,
+    style: "short",
+  )
+  let theme = useTheme()
+  let badge = t("privateMentions.badge", defaultValue: "Private mention")
+
+  var body: some View {
+    ListItem(
+      conversation: {
+        name: name,
+        avatar: faces != none ? none : participants.first?.avatar,
+        faces: faces,
+        kind: faces != none ? "group" : "direct",
+        // A React element: ListItem draws `marker` itself, and a language node inside a TS
+        // prop object reaches it unconverted.
+        marker: toElement(RiLockLine(width: 14, height: 14, fill: theme.colors.textSecondary)),
+        preview: preview,
+        time: time,
+      },
+      onPress: { router.push("/p/\(rootId)") },
+      label: [name, badge, sender.map { who in "\(who): \(text)" } ?? text, time]
+        .filter { part in !part.isEmpty }
+        .joined(", "),
+      swipeEnabled: false,
+      testID: "private-mention-\(rootId)",
+    )
+  }
+}

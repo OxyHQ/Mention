@@ -22,8 +22,9 @@ import {
   type TextStyle,
 } from 'react-native';
 import { useTheme } from '@oxy.so/bloom/theme';
-import MentionPicker, { type MentionUser } from './MentionPicker';
-import { HashtagPicker } from './HashtagPicker';
+import { MentionPicker } from './MentionPicker.bloom';
+import type { MentionUser } from '@/utils/mentionSearch';
+import { HashtagPicker } from './HashtagPicker.bloom';
 import { useHashtagSuggestions } from '@/hooks/useHashtagSuggestions';
 import { activeHashtag } from '@/utils/activeHashtag';
 import { asTextStyle } from '@/types/webStyles';
@@ -38,6 +39,7 @@ import { resolveTypedMentions } from '@/utils/mentionSearch';
 import { useMentionSearchCache } from '@/context/MentionSearchContext';
 import { useMentionSearchResults } from '@/hooks/useMentionSearchResults';
 import { logger } from '@oxy.so/core/logger';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 export interface MentionTextInputHandle {
   /** Insert text at the current cursor position */
@@ -58,6 +60,15 @@ interface MentionTextInputProps
   multiline?: boolean;
   style?: StyleProp<TextStyle>;
 }
+
+// The pickers are `.bloom` views drawn as JSX. A plain call in the render
+// (`toElement(View({ … }))`) hands the view callbacks that close over refs, and the
+// React Compiler reads that as a ref read during render: it would skip this
+// component and run its hand-written hooks again. JSX props it can compile.
+const HashtagPickerView = (props: Parameters<typeof HashtagPicker>[0]) =>
+  toElement(HashtagPicker(props));
+const MentionPickerView = (props: Parameters<typeof MentionPicker>[0]) =>
+  toElement(MentionPicker(props));
 
 const MentionTextInput = memo(
   forwardRef<MentionTextInputHandle, MentionTextInputProps>(
@@ -420,7 +431,7 @@ const MentionTextInput = memo(
 
           {hashtags.length > 0 && (
             <View style={styles.pickerContainer}>
-              <HashtagPicker
+              <HashtagPickerView
                 hashtags={hashtags}
                 activeIndex={activeHashtagIndex}
                 onActiveIndexChange={setActiveHashtagIndex}
@@ -431,7 +442,7 @@ const MentionTextInput = memo(
 
           {showMentionPicker && mentionQuery.length > 0 && (
             <View style={styles.pickerContainer}>
-              <MentionPicker
+              <MentionPickerView
                 users={pickerUsers}
                 loading={pickerLoading}
                 activeIndex={activeIndex}

@@ -5,6 +5,7 @@ import {
 } from '@mention/shared-types/post';
 import type { OxyAuthRequest } from '@oxy.so/core/server';
 import type { Response } from 'express';
+import { config } from '../config';
 import {
   canUseMentionPlus,
   isOfficialSchedulingAccount,
@@ -17,6 +18,7 @@ export async function getMentionPlusFeatures(req: OxyAuthRequest, res: Response)
   const features: MentionPlusFeatures = {
     accountId: req.user?.id ?? null,
     enforced,
+    goldCheckEnabled: config.goldReputationCheckEnabled,
     hasPlus,
     canSchedule: !enforced || hasPlus || isOfficialSchedulingAccount(req),
     editWindowMinutes: hasPlus ? PLUS_POST_EDIT_MINUTES : FREE_POST_EDIT_MINUTES,

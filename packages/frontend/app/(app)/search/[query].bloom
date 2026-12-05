@@ -1,0 +1,14 @@
+import { useRouter } from "@/lib/navigation/router"
+
+/// Direct URLs like `/search/cats`: the main search page, with the query filled in.
+public struct SearchWithQuery: Screen {
+  let query: String
+  let router = useRouter()
+
+  var body: some View {
+    VStack()
+    // Once per query, as the TS route's effect on `[query]` did.
+    .task(id: query) { router.replace(pathname: "/search", params: { q: query.trimmed() }) }
+    .ownScreen()
+  }
+}

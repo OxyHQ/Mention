@@ -25,17 +25,17 @@
  * per distinct non-null tag, with the post's `created_at`.
  *
  * SAFETY:
- *  1. `DRY_RUN` defaults to `true` and only counts; `DRY_RUN=false` writes.
+ *  1. `--dry-run` defaults to `true` and only counts; `--dry-run=false` writes.
  *  2. `assertAdminMutationAllowed` refuses a mutating run until the operator
  *     names the script back.
  *  3. Batched by primary key ({@link BATCH_SIZE} posts per range), pausing
  *     {@link PAUSE_MS} between batches so the request path keeps its I/O.
  *  4. Written counts are what Postgres reports inserting (`returning`).
  *
- * Runnable as a Fargate one-shot (DRY_RUN first):
+ * Runnable as a Fargate one-shot (--dry-run first):
  *   bun packages/backend/dist/src/scripts/backfillPostHashtags.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=backfillPostHashtags \
- *     bun packages/backend/dist/src/scripts/backfillPostHashtags.js
+ *   bun packages/backend/dist/src/scripts/backfillPostHashtags.js --dry-run=false \
+ *     --confirm=backfillPostHashtags
  */
 
 import { asc, gt, sql } from 'drizzle-orm';
@@ -44,7 +44,9 @@ import { posts } from '../db/schema/posts';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import {
+  BACKFILL_THROTTLE_ARGS,
   type BackfillThrottle,
   backfillExitCode,
   createBackfillThrottle,
@@ -147,7 +149,8 @@ export async function backfillPostHashtags(
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+  const args = parseScriptArgs(['dry-run', ...BACKFILL_THROTTLE_ARGS]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   const throttle = createBackfillThrottle({ script: SCRIPT_NAME, pauseMs: PAUSE_MS, dryRun });
   await connectPostgres();

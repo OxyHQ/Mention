@@ -3,7 +3,7 @@ import type { FeedInterstitialSlot } from '@mention/shared-types';
 import { SimilarAccountsInterstitial } from './SimilarAccountsInterstitial';
 import { SuggestedFeedsInterstitial } from './SuggestedFeedsInterstitial';
 import { SuggestedStarterPacksInterstitial } from './SuggestedStarterPacksInterstitial';
-import { SuggestedUsersInterstitial } from './SuggestedUsersInterstitial';
+import { SuggestedUsersInterstitial } from './SuggestedUsersInterstitial.bloom';
 import { TrendingTopicsInterstitial } from './TrendingTopicsInterstitial.bloom';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -40,13 +40,7 @@ export default function FeedInterstitial({
 }: FeedInterstitialProps): React.ReactElement | null {
   switch (slot.kind) {
     case 'suggestedUsers':
-      return (
-        <SuggestedUsersInterstitial
-          ordinal={ordinal}
-          slotKey={slot.key}
-          feedDescriptor={feedDescriptor}
-        />
-      );
+      return toElement(SuggestedUsersInterstitial({ ordinal, slotKey: slot.key, feedDescriptor }));
     case 'suggestedFeeds':
       return (
         <SuggestedFeedsInterstitial

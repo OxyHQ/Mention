@@ -1,7 +1,8 @@
 /**
- * The SEO sitemaps: `/sitemap.xml` and its profile and post shards.
+ * The SEO sitemaps: `/sitemap.xml` and its children — static pages, profiles,
+ * communities (`/c/*`), posts and hashtags.
  *
- * ## Built in one pass, off the request path (#1160)
+ * ## Built off the request path (#1160)
  *
  * Each child sitemap used to be built on demand by its own query, and every one
  * of those queries read the whole eligible half of `posts` to keep one bucket in
@@ -11,20 +12,30 @@
  * ~50 profile builds an hour, 70% of Mention's database load, each holding a
  * request-pool connection for half a minute.
  *
- * Now {@link buildAllSitemaps} produces every child sitemap at once, from ONE
- * grouped read for the profiles and ONE streamed, bucket-ordered read for the
- * posts, and writes them to Redis followed by the catalog. It runs as its own
- * scheduled one-shot task (`scripts/buildSitemaps.ts`), never on a task serving
- * requests, when the catalog is older than {@link SITEMAP_REFRESH_MS}.
- * Requests only READ that cache: no crawler, however
- * many URLs it asks for, can make this service query the database for a sitemap.
+ * Now {@link buildAllSitemaps} writes every child sitemap to Redis, followed by
+ * the catalog. It runs as its own scheduled one-shot task
+ * (`scripts/buildSitemaps.ts`), never on a task serving requests. Requests only
+ * READ that cache: no crawler, however many URLs it asks for, can make this
+ * service query the database for a sitemap.
+ *
+ * ## Two cadences
+ *
+ * Mention's own pages are a few thousand rows and are rebuilt when the catalog is
+ * older than {@link SITEMAP_REFRESH_MS}. The pages of remote accounts, and the
+ * hashtags (counted over every post), need a walk of the whole `posts` table —
+ * millions of URLs — and are rebuilt when older than
+ * {@link REMOTE_SITEMAP_REFRESH_MS}, in short keyset statements that hold no
+ * transaction open between them.
  *
  * A child sitemap that is not in the catalog is 410, never a build; an empty
  * cache (a fresh deployment, a flushed Redis) is 503 with a Retry-After until
  * the leader's first build lands.
  */
 
-import { and, asc, eq, isNotNull, isNull, max, not, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, isNull, max, not, or, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
+import { qualified } from '@oxy.so/db';
+import { profileRouteFamily } from '@mention/shared-types/profileUrls';
 import { normalizeUserIdentity, type User } from '@oxy.so/core';
 import { promisify } from 'node:util';
 import { gzip, gunzip } from 'node:zlib';
@@ -34,6 +45,7 @@ import {
   federatedSearchOptOutExists,
   findFederatedVisibilityOptOuts,
 } from '../../db/federation/actorRepository';
+import { federatedActorFields, federatedActors } from '../../db/schema/federation';
 import { posts } from '../../db/schema/posts';
 import { userSettings } from '../../db/schema/userProfile';
 import { discoverySafeSql } from '../../mtn/feed/feedSafety';
@@ -41,6 +53,7 @@ import { config } from '../../config';
 import { createCache } from '../../utils/cache';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
 import { resolveMediaRef } from '../../utils/mediaResolver';
+import { normalizeHashtag } from '../../utils/textProcessing';
 import { logger } from '../../utils/logger';
 import {
   INDEXNOW_BASELINE_KEY,
@@ -50,18 +63,39 @@ import {
   submitToIndexNow,
 } from './indexNow';
 import { canonicalProfilePath, isFederatedProfile } from './webShellRenderer';
+import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
+import {
+  RECENT_POST_SAMPLE,
+  isAdultAccount,
+  isAdultAccountShare,
+  isAdultHashtagShare,
+  isAdultPost,
+  isThinRemotePost,
+  isThinRemoteProfile,
+  searchPostOfRow,
+  type SearchPostRow,
+} from './indexability';
+import { loadPostTexts } from './postSearchText';
+import { storedAccount } from './recentPostSample';
 
 /** Safely below Google's 50,000-URL and 50 MB limits. */
 export const SITEMAP_URL_LIMIT = 40_000;
 /**
- * One bucket. The post sitemaps list only Mention's OWN posts (a few thousand),
- * and 64 hash buckets spread that over 64 child sitemaps of ~50 URLs; the
- * profile sitemaps list only local accounts. A bucket pages at
- * {@link SITEMAP_URL_LIMIT} URLs. Within a bucket rows are in id order, and
- * post ids are UUIDv7 (time-ordered), so a new post lands on the LAST page and
- * the earlier pages stay as they were — the stability the buckets were for.
+ * A child sitemap's name is `<kind>-<bucket>-<page>.xml`, and the bucket says
+ * whose pages it lists: Mention's own, or remote accounts'. Within a bucket rows
+ * are in id order, and post ids are UUIDv7 (time-ordered), so new posts land on
+ * the later pages and the earlier ones stay as they were.
  */
-export const SITEMAP_BUCKET_COUNT = 1;
+export const NATIVE_SITEMAP_BUCKET = 0;
+export const REMOTE_SITEMAP_BUCKET = 1;
+/** A hashtag is listed once this many indexable posts carry it. */
+export const SITEMAP_HASHTAG_MIN_POSTS = 5;
+/** The hashtags explore and the homepage link, and the window their authors are counted in. */
+const TOP_HASHTAG_COUNT = 20;
+const TOP_HASHTAG_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+/** The pages listed whatever the database holds. */
+const STATIC_SITEMAP_PATH = '/sitemaps/static.xml';
+const STATIC_PAGES = ['/', '/explore'] as const;
 /** Google reads at most 1,000 images per URL; a post has a handful. */
 const SITEMAP_IMAGES_PER_URL = 20;
 const OXY_BULK_BATCH_SIZE = 100;
@@ -74,15 +108,26 @@ const OXY_BULK_CONCURRENCY = 2;
  */
 const SITEMAP_CACHE_PREFIX = 'seo:sitemap:v5:';
 const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
-/** How old the catalog may get before the leader rebuilds everything. */
+/**
+ * Bumped when what may be listed changes: a catalog built under another one is
+ * due at once, remote pages included, while it keeps serving until then.
+ */
+export const SITEMAP_POLICY = 5;
+/** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
+/** How old the remote pages and the hashtags may get before they are read again. */
+export const REMOTE_SITEMAP_REFRESH_MS = 24 * 60 * 60 * 1000;
 /**
  * Kept for days, so a run of failed builds (Oxy down, a deploy storm) keeps
  * serving the last good sitemaps rather than 503s.
  */
 const SITEMAP_TTL_SECONDS = 7 * 24 * 60 * 60;
-/** Rows fetched per round trip while streaming the post sitemaps. */
+/** Rows fetched per round trip while streaming Mention's own post sitemap. */
 const POST_STREAM_BATCH = 5_000;
+/** Posts per keyset statement of the walk over every post. */
+export const POST_WALK_BATCH = 20_000;
+/** Actor rows per keyset statement while listing remote profiles. */
+export const REMOTE_PROFILE_PAGE_SIZE = 5_000;
 
 /**
  * `staleAfterMs` is set only to keep the stored `{ value, cachedAt }` envelope,
@@ -112,11 +157,14 @@ export interface SitemapShard {
   page: number;
 }
 
-export type SitemapKind = 'profiles' | 'posts';
+export const SITEMAP_KINDS = ['profiles', 'communities', 'posts', 'hashtags'] as const;
+export type SitemapKind = (typeof SITEMAP_KINDS)[number];
 
 interface SitemapUrl {
   loc: string;
   lastModified?: Date | string;
+  /** State `lastModified` as a date alone: a third of the stored bytes. */
+  dayPrecision?: boolean;
   /** Absolute image URLs on the page (Google's image sitemap extension). */
   images?: string[];
 }
@@ -130,11 +178,20 @@ export interface SitemapCatalogShard extends SitemapShard {
 export interface SitemapCatalog {
   profiles: SitemapCatalogShard[];
   posts: SitemapCatalogShard[];
+  /** Absent, like `hashtags`, on a catalog an earlier release wrote. */
+  communities?: SitemapCatalogShard[];
+  hashtags?: SitemapCatalogShard[];
+  /** The hashtags the most accounts posted under lately, for the homepage. */
+  topHashtags?: string[];
   /**
    * When the build that wrote this catalog finished. Absent on a catalog left
    * by the on-demand builder, which the job therefore treats as due.
    */
   builtAt?: string;
+  /** When the remote pages and hashtags were last read. */
+  remoteBuiltAt?: string;
+  /** The {@link SITEMAP_POLICY} it was built under. */
+  policy?: number;
 }
 
 /**
@@ -193,10 +250,10 @@ export async function mentionProfileSeoPolicy(
  * ONE rule the profile page's robots and the profile sitemap share.
  *
  * A local account has no origin to opt out at. A federated account needs an
- * actor row Mention holds (without one, nothing says the origin consented, and
- * Mastodon reads silence as "no"), and none of its rows may opt out
- * (`federatedSearchOptOutSql`: hidden from signed-out readers, not
- * `discoverable`, or an ActivityPub actor that did not state `indexable: true`).
+ * actor row Mention holds (without one, nothing says what the origin allows),
+ * and none of its rows may opt out (`federatedSearchOptOutSql`: hidden from
+ * signed-out readers, not `discoverable`, `indexable: false`, or an
+ * ActivityPub actor Mention has not read since it records `indexable`).
  */
 export function originAllowsIndexing(
   federated: boolean,
@@ -208,7 +265,8 @@ export function originAllowsIndexing(
 
 /**
  * Whether any post Mention would list in its sitemap carries this hashtag —
- * the difference between a hashtag page worth indexing and an empty one.
+ * the difference between a hashtag page worth indexing and an empty one. Not
+ * whether the tag or its posts are adult: `indexability.ts` answers that.
  * `tag` is already normalized (`normalizeHashtag`), the form posts store.
  */
 export async function hashtagHasListablePosts(tag: string): Promise<boolean> {
@@ -216,7 +274,7 @@ export async function hashtagHasListablePosts(tag: string): Promise<boolean> {
     .select({ id: posts.id })
     .from(posts)
     .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
-    .where(and(publicSeoPost(), sql`${posts.hashtags} @> array[${tag}]::text[]`))
+    .where(and(indexablePost(), sql`${posts.hashtags} @> array[${tag}]::text[]`))
     .limit(1);
   return Boolean(row);
 }
@@ -250,30 +308,39 @@ function publicSeoAuthorPost(): ReturnType<typeof and> {
 /**
  * Mention's OWN post: neither an activity id nor an actor URI, the boundary
  * nodeinfo counts by (`posts_local_kind_idx` is partial on exactly this, with
- * public and published, so the sitemap reads walk that index).
- *
- * The post sitemaps list only these. A federated post is a copy of a page on
- * another server, served `noindex,follow` with its origin's page as canonical
- * (the web shell); ~10M of them would spend the crawl budget on other servers'
- * content. Remote profiles are not listed either ({@link buildProfileSitemaps}).
+ * public and published, so the sitemap reads walk that index). A local post's
+ * own content warning also lives on the federation columns.
  */
 function localPost(): ReturnType<typeof and> {
   return and(isNull(posts.federationActorUri), isNull(posts.federationActivityId));
 }
 
-/** A post that may be listed: an author's post (above) that is not behind a content warning. */
-function publicSeoPost(): ReturnType<typeof and> {
-  return and(
-    publicSeoAuthorPost(),
-    // A post behind a content warning is served `noindex,nofollow` (the page
-    // gates it, see `requiresContentWarning`), so it is not listed here.
-    or(isNull(posts.federationSpoilerText), sql`trim(${posts.federationSpoilerText}) = ''`),
-  );
+/** No content warning: a post behind one is served `noindex,nofollow` and not listed. */
+function noContentWarning(): ReturnType<typeof or> {
+  return or(isNull(posts.federationSpoilerText), sql`trim(${posts.federationSpoilerText}) = ''`);
 }
 
-/** The ONE definition of which bucket a post or profile lives in. */
-function stableBucket(value: typeof posts.id | typeof posts.oxyUserId) {
-  return sql<number>`mod(('x' || substr(md5(${value}), 1, 8))::bit(32)::bigint, ${sql.raw(String(SITEMAP_BUCKET_COUNT))})::int`;
+/** A post that may be listed: an author's post (above) that is not behind a content warning. */
+function publicSeoPost(): ReturnType<typeof and> {
+  return and(publicSeoAuthorPost(), noContentWarning());
+}
+
+/**
+ * A post whose own page is indexed, over `posts` left-joined to
+ * `userSettings`: {@link publicSeoPost}, not a boost (its page repeats the
+ * original and is `noindex`), and — for a remote account's post — an actor row
+ * that says what the origin allows ({@link originAllowsIndexing}).
+ */
+export function indexablePost(): ReturnType<typeof and> {
+  return and(
+    publicSeoPost(),
+    isNull(posts.repostOf),
+    or(
+      localPost(),
+      sql`exists (select 1 from ${federatedActors}
+        where ${qualified(federatedActors.oxyUserId)} = ${qualified(posts.oxyUserId)})`,
+    ),
+  );
 }
 
 function xmlEscape(value: string): string {
@@ -295,8 +362,9 @@ export function renderUrlSet(urls: SitemapUrl[]): string {
   if (urls.length > SITEMAP_URL_LIMIT) throw new Error('Sitemap URL limit exceeded');
   const withImages = urls.some((url) => url.images?.length);
   const entries = urls
-    .map(({ loc, lastModified, images }) => {
-      const lastmod = isoDate(lastModified);
+    .map(({ loc, lastModified, dayPrecision, images }) => {
+      const iso = isoDate(lastModified);
+      const lastmod = dayPrecision ? iso?.slice(0, 10) : iso;
       const imageTags = (images ?? [])
         .slice(0, SITEMAP_IMAGES_PER_URL)
         .map((image) => `<image:image><image:loc>${xmlEscape(image)}</image:loc></image:image>`)
@@ -326,18 +394,28 @@ export function shardPath(kind: SitemapKind, shard: SitemapShard): string {
 }
 
 export function renderSitemapIndex(catalog: SitemapCatalog): string {
-  const entries = [
-    ...catalog.profiles.map((shard) => ({ path: shardPath('profiles', shard), shard })),
-    ...catalog.posts.map((shard) => ({ path: shardPath('posts', shard), shard })),
+  const entries: { path: string; lastmod?: string }[] = [
+    { path: STATIC_SITEMAP_PATH },
+    ...SITEMAP_KINDS.flatMap((kind) =>
+      (catalog[kind] ?? []).map((shard) => ({
+        path: shardPath(kind, shard),
+        lastmod: shard.lastmod,
+      })),
+    ),
   ];
   if (entries.length > 50_000) throw new Error('Sitemap index limit exceeded');
   const body = entries
-    .map(({ path, shard }) => {
-      const lastmod = isoDate(shard.lastmod);
+    .map(({ path, lastmod: newest }) => {
+      const lastmod = isoDate(newest);
       return `<sitemap><loc>${xmlEscape(`${config.web.origin}${path}`)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}</sitemap>`;
     })
     .join('');
   return `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</sitemapindex>`;
+}
+
+/** The child sitemap of the pages that exist whatever the database holds. */
+export function staticSitemap(): string {
+  return renderUrlSet(STATIC_PAGES.map((path) => ({ loc: `${config.web.origin}${path}` })));
 }
 
 function shardKey(kind: SitemapKind, shard: SitemapShard): string {
@@ -417,7 +495,9 @@ export async function sitemapIndex(): Promise<{ xml: string; builtAt?: string }>
 }
 
 function inCatalog(catalog: SitemapCatalog, kind: SitemapKind, shard: SitemapShard): boolean {
-  return catalog[kind].some((entry) => entry.bucket === shard.bucket && entry.page === shard.page);
+  return (catalog[kind] ?? []).some(
+    (entry) => entry.bucket === shard.bucket && entry.page === shard.page,
+  );
 }
 
 /**
@@ -453,80 +533,61 @@ async function compressShard(urls: SitemapUrl[]): Promise<CompressedXml> {
   };
 }
 
-interface CompressedPage {
-  xml: CompressedXml;
-  lastmod?: string;
-}
-
-interface CompressedBucket {
-  bucket: number;
-  /** One compressed child sitemap per page of the bucket, in page order. */
-  pages: CompressedPage[];
-}
-
 /**
- * Render and compress one bucket's URLs as as many pages as it needs, noting
- * each URL and its `<lastmod>` in `listed` (what IndexNow compares).
+ * One sitemap's pages as they fill: each is compressed and written as soon as it
+ * holds {@link SITEMAP_URL_LIMIT} URLs, so no more than one page of URLs is held,
+ * however many there are. `listed` collects each URL and its `<lastmod>` (what
+ * IndexNow compares), for the sitemaps it is told about.
  */
-async function compressBucket(
-  bucket: number,
-  urls: SitemapUrl[],
-  listed: Map<string, string | undefined>,
-): Promise<CompressedBucket> {
-  for (const url of urls) listed.set(url.loc, isoDate(url.lastModified));
-  const pages: CompressedPage[] = [];
-  for (let page = 0; page * SITEMAP_URL_LIMIT < urls.length; page += 1) {
-    const slice = urls.slice(page * SITEMAP_URL_LIMIT, (page + 1) * SITEMAP_URL_LIMIT);
-    pages.push({ xml: await compressShard(slice), lastmod: newestLastmod(slice) });
-  }
-  return { bucket, pages };
-}
-
-/** Write compressed buckets to the cache; returns the shards written. */
-async function writeBuckets(
+function sitemapWriter(
   kind: SitemapKind,
-  buckets: readonly CompressedBucket[],
-): Promise<SitemapCatalogShard[]> {
+  bucket: number,
+  listed?: Map<string, string | undefined>,
+) {
   const shards: SitemapCatalogShard[] = [];
-  for (const { bucket, pages } of buckets) {
-    for (const [page, { xml, lastmod }] of pages.entries()) {
-      const shard = { bucket, page };
-      await sitemapCache.set(shardKey(kind, shard), xml);
-      shards.push(lastmod ? { ...shard, lastmod } : shard);
-    }
-  }
-  return shards;
+  let urls: SitemapUrl[] = [];
+  const flush = async (): Promise<void> => {
+    if (urls.length === 0) return;
+    const shard = { bucket, page: shards.length };
+    await sitemapCache.set(shardKey(kind, shard), await compressShard(urls));
+    const lastmod = newestLastmod(urls);
+    shards.push(lastmod ? { ...shard, lastmod } : shard);
+    urls = [];
+  };
+  return {
+    async add(url: SitemapUrl): Promise<void> {
+      listed?.set(url.loc, isoDate(url.lastModified));
+      urls.push(url);
+      if (urls.length === SITEMAP_URL_LIMIT) await flush();
+    },
+    async finish(): Promise<SitemapCatalogShard[]> {
+      await flush();
+      return shards;
+    },
+  };
 }
 
 interface ProfileRow {
-  bucket: number;
   oxyUserId: string | null;
   lastModified: Date | string | null;
 }
 
 /**
- * Every profile sitemap: Mention's own profiles, from ONE grouped read of the
- * eligible LOCAL posts resolved through Oxy. Returns the pages written and the
- * local authors Oxy resolved as publicly listable, which is exactly the author
- * set the post sitemaps may list (they list local posts only).
- *
- * Remote profiles are not listed (owner, 2026-12-01). Their pages stay
- * indexable with a self-canonical (`originAllowsIndexing`) and search engines
- * reach them through links. Listed, they were 292,511 of the sitemap's 292,538
- * profile URLs; search engines barely read those shards (Googlebot once and
- * bingbot 7 times in 31 hours), and a crawler took 12,479 of them from the
- * sitemap at 2026-12-01 03:23Z and fetched them in 2.5 minutes. The same
- * boundary as federated posts (#2114).
+ * Mention's own profiles and communities, from ONE grouped read of the eligible
+ * LOCAL posts resolved through Oxy. A channel's page is `/c/<handle>` and is
+ * listed with the communities. Returns the pages written and the local authors
+ * Oxy resolved as publicly listable and who are not adult accounts, which is
+ * exactly the author set the local post sitemap may list.
  */
 async function buildProfileSitemaps(listed: Map<string, string | undefined>): Promise<{
-  pages: SitemapCatalogShard[];
+  profiles: SitemapCatalogShard[];
+  communities: SitemapCatalogShard[];
   listable: Set<string>;
   authors: number;
 }> {
-  const bucket = stableBucket(posts.oxyUserId);
   const rows: ProfileRow[] = await getDb()
     // A profile page shows its newest posts, so it changed when one was published.
-    .select({ bucket, oxyUserId: posts.oxyUserId, lastModified: max(posts.createdAt) })
+    .select({ oxyUserId: posts.oxyUserId, lastModified: max(posts.createdAt) })
     .from(posts)
     .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
     .where(and(publicSeoAuthorPost(), localPost()))
@@ -538,49 +599,69 @@ async function buildProfileSitemaps(listed: Map<string, string | undefined>): Pr
   if (ids.length > 0 && users.length === 0) {
     throw new Error('Oxy returned no users for a non-empty author set');
   }
-  // Defensive: a local post's author is a local account, and a federated
-  // profile is never listed.
+  // Defensive: a local post's author is a local account. A remote profile is
+  // listed from its actor row, never from here.
   const userById = new Map(
     users
       .filter((user) => user.username && !isFederatedProfile(user))
       .map((user) => [user.id, user]),
   );
 
-  const urlsByBucket = new Map<number, SitemapUrl[]>();
+  const profiles = sitemapWriter('profiles', NATIVE_SITEMAP_BUCKET, listed);
+  const communities = sitemapWriter('communities', NATIVE_SITEMAP_BUCKET, listed);
+  const listable = new Set<string>();
   for (const row of rows) {
     const user = row.oxyUserId ? userById.get(row.oxyUserId) : undefined;
-    if (!user) continue;
-    const urls = urlsByBucket.get(row.bucket) ?? [];
-    urls.push({
+    if (!user || !row.oxyUserId) continue;
+    // The same verdict the profile page's robots give.
+    // The same verdict the account's pages give.
+    const adult =
+      isAdultAccount({
+        name: user.name?.displayName,
+        bio: user.bio || user.description,
+        links: user.links,
+        handles: [user.username],
+      }) || (await storedAccount(row.oxyUserId)).adult;
+    if (adult) continue;
+    listable.add(row.oxyUserId);
+    const writer = profileRouteFamily(user) === 'channel' ? communities : profiles;
+    await writer.add({
       loc: `${config.web.origin}${canonicalProfilePath(user)}`,
       lastModified: newestLastmod([
         { loc: '', lastModified: user.updatedAt ?? undefined },
         { loc: '', lastModified: row.lastModified ?? undefined },
       ]),
     });
-    urlsByBucket.set(row.bucket, urls);
   }
-
-  const buckets: CompressedBucket[] = [];
-  for (const bucketId of [...urlsByBucket.keys()].sort((a, b) => a - b)) {
-    buckets.push(await compressBucket(bucketId, urlsByBucket.get(bucketId) ?? [], listed));
-  }
-  const pages = await writeBuckets('profiles', buckets);
   return {
-    pages,
-    listable: new Set(userById.keys()),
+    profiles: await profiles.finish(),
+    communities: await communities.finish(),
+    listable,
     authors: ids.length,
   };
 }
 
 interface PostStreamRow {
-  bucket: number;
   id: string;
   oxy_user_id: string | null;
   /** When the page's content last changed: its creation, or its last edit. */
   modified_at: Date | string | null;
   /** The post's image media ids, in order (withheld ones excluded). */
   image_refs: string[] | null;
+  hashtags: string[] | null;
+  content_title: string | null;
+  content_article_title: string | null;
+}
+
+/**
+ * When a post's page last changed. `updated_at` moves on every like and counter
+ * write (and a 2026-10-20 backfill stamped most rows), so it is not that; Google
+ * ignores a sitemap's lastmod once it proves inaccurate.
+ */
+function postModifiedAt() {
+  return sql<string>`case when ${posts.isEdited} then ${posts.updatedAt} else ${posts.createdAt} end`.as(
+    'modified_at',
+  );
 }
 
 /** A post's image media as absolute URLs, the way its page renders them. */
@@ -591,112 +672,482 @@ function sitemapImageUrls(refs: readonly string[] | null): string[] | undefined 
   return urls.length ? urls : undefined;
 }
 
+/** A post's page. */
+function postLoc(id: string): string {
+  return `${config.web.origin}/p/${encodeURIComponent(id)}`;
+}
+
 /**
- * Every post sitemap, from ONE read streamed in bucket order: at most one
- * bucket's URLs are held in memory at a time, never the ~1.4M eligible rows.
+ * Mention's own post sitemap, from ONE streamed read in id order.
  *
- * A finished bucket is compressed inside the cursor callback and kept, and the
- * cache is written only after the read's transaction has ended. Writing inside
- * the callback held the connection, its snapshot and its sorted result open
- * across 64 rounds of Redis I/O, which the database counts as `ClientRead` time
- * on a connection nobody else can use. What is kept is the compressed XML, a few
- * hundred KB a bucket.
+ * The cache is written only after the read's transaction has ended: writing
+ * inside the cursor callback held the connection, its snapshot and its sorted
+ * result open across rounds of Redis I/O, which the database counts as
+ * `ClientRead` time on a connection nobody else can use. Mention's own posts are
+ * few enough to hold their URLs until then.
  */
 async function buildPostSitemaps(
   listable: Set<string>,
   listed: Map<string, string | undefined>,
 ): Promise<{ pages: SitemapCatalogShard[]; rows: number }> {
-  const bucket = stableBucket(posts.id);
   const query = getDb()
     .select({
-      bucket: sql<number>`${bucket}`.as('bucket'),
       id: posts.id,
       oxyUserId: posts.oxyUserId,
-      // `updated_at` moves on every like and counter write (and a 2026-10-20
-      // backfill stamped most rows), so it is not when the page changed. Google
-      // ignores a sitemap's lastmod once it proves inaccurate.
-      modifiedAt:
-        sql<string>`case when ${posts.isEdited} then ${posts.updatedAt} else ${posts.createdAt} end`.as(
-          'modified_at',
-        ),
+      modifiedAt: postModifiedAt(),
       imageRefs: sql<
         string[] | null
       >`(select array_agg(pm.media_id order by pm.position) from post_media pm where pm.post_id = ${posts.id} and pm.type = 'image' and pm.withheld is null)`.as(
         'image_refs',
       ),
+      hashtags: posts.hashtags,
+      contentTitle: posts.contentTitle,
+      contentArticleTitle: posts.contentArticleTitle,
     })
     .from(posts)
     .leftJoin(userSettings, eq(userSettings.oxyUserId, posts.oxyUserId))
     // A boost's page repeats its original and is `noindex`; the original is
-    // the URL to list. A federated post is a copy and is `noindex` too.
+    // the URL to list.
     .where(and(publicSeoPost(), localPost(), isNull(posts.repostOf)))
-    .orderBy(asc(bucket), asc(posts.id))
+    .orderBy(asc(posts.id))
     .toSQL();
 
-  const buckets: CompressedBucket[] = [];
-  let currentBucket: number | null = null;
-  let urls: SitemapUrl[] = [];
+  const candidates: PostStreamRow[] = [];
   let rows = 0;
-
-  const flush = async (): Promise<void> => {
-    if (currentBucket !== null && urls.length > 0) {
-      buckets.push(await compressBucket(currentBucket, urls, listed));
-    }
-    urls = [];
-  };
-
-  const consume = async (batch: PostStreamRow[]): Promise<void> => {
+  const consume = (batch: PostStreamRow[]): void => {
     for (const row of batch) {
       rows += 1;
-      if (row.bucket !== currentBucket) {
-        await flush();
-        currentBucket = row.bucket;
-      }
-      if (row.oxy_user_id && listable.has(row.oxy_user_id)) {
-        const images = sitemapImageUrls(row.image_refs);
-        urls.push({
-          loc: `${config.web.origin}/p/${encodeURIComponent(row.id)}`,
-          lastModified: row.modified_at ?? undefined,
-          ...(images ? { images } : {}),
-        });
-      }
+      if (row.oxy_user_id && listable.has(row.oxy_user_id)) candidates.push(row);
     }
   };
 
   await getPostgresClient().begin('read only', async (tx) => {
     // A cursor tells the planner only the first rows matter (`cursor_tuple_fraction`
-    // defaults to 0.1), which prices an ordered index walk over a sort — and on
-    // this table that walk fetches ~1.4M heap rows in hash order, i.e. at random.
-    // Every row is read here, so plan for all of them: measured in production
-    // (2026-09-25) the scan-and-sort plan is 11.2 s for the whole set.
+    // defaults to 0.1), which prices an ordered index walk over a sort. Every row
+    // is read here, so plan for all of them.
     await tx.unsafe('set local cursor_tuple_fraction = 1');
     // postgres.js (3.4.x) awaits the callback for every FULL batch, but calls it
     // WITHOUT awaiting for the final partial one (`CommandComplete` in its
-    // connection.js), so the cursor resolves while that batch is still being
-    // consumed. Chaining the batches here, and awaiting the chain, is what
-    // makes "the stream is done" true before the last bucket is flushed.
-    let chain: Promise<void> = Promise.resolve();
+    // connection.js). The consumer is synchronous, so every row is in `urls` by
+    // the time the cursor resolves.
     await tx
       .unsafe<PostStreamRow[]>(query.sql, query.params as never[])
-      .cursor(POST_STREAM_BATCH, (batch) => {
-        chain = chain.then(() => consume(batch));
-        // Handled here so the final, unawaited batch cannot surface as an
-        // unhandled rejection; `await chain` below still throws it.
-        chain.catch(() => undefined);
-        return chain;
-      });
-    await chain;
+      .cursor(POST_STREAM_BATCH, consume);
   });
-  await flush();
-  return { pages: await writeBuckets('posts', buckets), rows };
+
+  const writer = sitemapWriter('posts', NATIVE_SITEMAP_BUCKET, listed);
+  for (let start = 0; start < candidates.length; start += POST_STREAM_BATCH) {
+    const batch = candidates.slice(start, start + POST_STREAM_BATCH);
+    const texts = await loadPostTexts(batch.map((row) => row.id));
+    for (const row of batch) {
+      // The flags are the query's; what the post says is read here.
+      const post = searchPostOfRow(
+        {
+          hashtags: row.hashtags,
+          contentTitle: row.content_title,
+          contentArticleTitle: row.content_article_title,
+        },
+        texts.get(row.id),
+      );
+      if (isAdultPost(post)) continue;
+      const images = sitemapImageUrls(row.image_refs);
+      await writer.add({
+        loc: postLoc(row.id),
+        lastModified: row.modified_at ?? undefined,
+        ...(images ? { images } : {}),
+      });
+    }
+  }
+  return { pages: await writer.finish(), rows };
+}
+
+/** A remote account's Oxy handle as `federated_actors.network_acct` caches it: `user@host`. */
+const REMOTE_HANDLE_RE = /^[^@\s/]+@[^@\s/]+$/;
+
+/** One remote profile the sitemap may list. */
+export interface RemoteProfileRow {
+  /** The actor row's id: the keyset cursor. */
+  id: string;
+  oxyUserId: string;
+  /** Oxy's handle for the account (`network_acct`), the one its page lives at. */
+  handle: string | null;
+  /** Its newest eligible stored post, or null when it has none. */
+  lastModified: Date | string | null;
+  /** The actor's preferred username, bio, and its profile fields' values joined. */
+  username: string;
+  bio: string | null;
+  fields: string | null;
+}
+
+/**
+ * One keyset page of the remote accounts whose profiles may be listed, after
+ * `afterId` in id order. A row comes back for every actor in the page that is
+ * linked to an Oxy account, not gone, and whose account no origin row opts out
+ * of search engines ({@link originAllowsIndexing}'s SQL half,
+ * `federatedSearchOptOutExists`) and no Mention setting hides — the rule the
+ * profile page's robots read. Its `lastModified` is null when the account has no
+ * eligible stored post, and the caller lists only those that have one.
+ *
+ * Read from `federated_actors` rather than grouped out of `posts`: one bounded
+ * statement per page (the primary key range, plus per actor one probe of
+ * `posts_owner_chrono_idx` newest-first and one of `federated_actors_oxy_user_id_idx`).
+ * No Oxy call: the handle is the one Oxy gave this source (`network_acct`), and a
+ * remote account is never a channel, so the URL is `/@<handle>`.
+ */
+export async function readRemoteProfilePage(
+  afterId: string | null,
+  limit: number = REMOTE_PROFILE_PAGE_SIZE,
+): Promise<RemoteProfileRow[]> {
+  // Aliased: the opt-out test is a subquery over `federated_actors` itself,
+  // correlated on this row's account.
+  const actor = alias(federatedActors, 'listed_actor');
+  // `qualified()`: drizzle prints the columns of a single-table select's fields
+  // WITHOUT their table, which in this correlated subquery made
+  // `oxy_user_id = oxy_user_id` true for every post. `discoverySafeSql`'s
+  // columns are only on `posts`, the innermost scope.
+  const newestPost = sql<Date | string | null>`(select ${qualified(posts.createdAt)} from ${posts}
+    where ${qualified(posts.oxyUserId)} = ${qualified(actor.oxyUserId)}
+      and ${qualified(posts.visibility)} = 'public' and ${qualified(posts.status)} = 'published'
+      and ${discoverySafeSql()}
+    order by ${qualified(posts.createdAt)} desc nulls last limit 1)`;
+  const fields = sql<
+    string | null
+  >`(select string_agg(${qualified(federatedActorFields.value)}, ' ')
+    from ${federatedActorFields}
+    where ${qualified(federatedActorFields.actorId)} = ${qualified(actor.id)})`;
+  return getDb()
+    .select({
+      id: actor.id,
+      oxyUserId: sql<string>`${actor.oxyUserId}`,
+      handle: actor.networkAcct,
+      lastModified: newestPost,
+      username: actor.username,
+      bio: actor.summary,
+      fields,
+    })
+    .from(actor)
+    .where(
+      and(
+        afterId === null ? undefined : gt(actor.id, afterId),
+        isNotNull(actor.oxyUserId),
+        eq(actor.suspended, false),
+        not(federatedSearchOptOutExists(actor.oxyUserId)),
+        sql`not exists (select 1 from ${userSettings}
+          where ${userSettings.oxyUserId} = ${actor.oxyUserId}
+            and (${userSettings.privacyProfileVisibility} <> 'public'
+              or ${userSettings.privacySearchEngineIndexing} = false))`,
+      ),
+    )
+    .orderBy(asc(actor.id))
+    .limit(limit);
+}
+
+/** A remote profile that may be listed, before its recent posts are sampled. */
+interface RemoteProfile {
+  oxyUserId: string;
+  handle: string;
+  lastModified: Date | string;
+  /** Its handle, bio or profile fields say it is adult: neither it nor its posts are listed. */
+  saysAdult: boolean;
+  bio: string;
+}
+
+/**
+ * Every remote account with a listable page, read page by page. One account may
+ * have several actor rows (two transports of one person); it is listed once,
+ * and what any of its rows says counts. Keyed by account: the authors whose
+ * posts the remote post sitemap may list, unless adult.
+ */
+async function readRemoteProfiles(): Promise<Map<string, RemoteProfile>> {
+  const profiles = new Map<string, RemoteProfile>();
+  let afterId: string | null = null;
+  for (;;) {
+    const page: RemoteProfileRow[] = await readRemoteProfilePage(afterId);
+    for (const row of page) {
+      if (!row.lastModified || !row.handle || !REMOTE_HANDLE_RE.test(row.handle)) continue;
+      const saysAdult = isAdultAccount({
+        bio: row.bio,
+        links: [row.fields],
+        handles: [row.handle, row.username],
+      });
+      const held = profiles.get(row.oxyUserId);
+      if (held) {
+        held.saysAdult ||= saysAdult;
+        held.bio ||= row.bio?.trim() ?? '';
+        continue;
+      }
+      profiles.set(row.oxyUserId, {
+        oxyUserId: row.oxyUserId,
+        handle: row.handle,
+        lastModified: row.lastModified,
+        saysAdult,
+        bio: row.bio?.trim() ?? '',
+      });
+    }
+    if (page.length < REMOTE_PROFILE_PAGE_SIZE) break;
+    afterId = page[page.length - 1].id;
+  }
+  return profiles;
+}
+
+/** The remote profile sitemap, once the walk has sampled each account's posts. */
+async function buildRemoteProfileSitemaps(
+  profiles: ReadonlyMap<string, RemoteProfile>,
+  samples: ReadonlyMap<string, RecentSample>,
+): Promise<SitemapCatalogShard[]> {
+  const writer = sitemapWriter('profiles', REMOTE_SITEMAP_BUCKET);
+  for (const profile of profiles.values()) {
+    // The sample holds up to its limit, past what either rule asks about.
+    const posted = samples.get(profile.oxyUserId) ?? [];
+    if (
+      profile.saysAdult ||
+      isAdultAccountShare(adultIn(posted), posted.length) ||
+      isThinRemoteProfile(profile.bio, posted.length)
+    ) {
+      continue;
+    }
+    await writer.add({
+      loc: `${config.web.origin}${canonicalProfilePath({ username: profile.handle, isFederated: true })}`,
+      lastModified: profile.lastModified,
+      dayPrecision: true,
+    });
+  }
+  return writer.finish();
+}
+
+/**
+ * The newest {@link RECENT_POST_SAMPLE} posts of a hashtag or an account, in one
+ * number each — `createdAt * 2`, plus 1 when adult — since the walk holds
+ * millions of them.
+ */
+type RecentSample = number[];
+
+function addToSample(sample: RecentSample, createdAt: number, adult: boolean): void {
+  const entry = createdAt * 2 + Number(adult);
+  if (sample.length < RECENT_POST_SAMPLE) {
+    sample.push(entry);
+    return;
+  }
+  let oldest = 0;
+  for (let index = 1; index < sample.length; index += 1) {
+    if (sample[index] < sample[oldest]) oldest = index;
+  }
+  if (entry > sample[oldest]) sample[oldest] = entry;
+}
+
+/** How many of a sample's posts are adult. */
+function adultIn(sample: RecentSample): number {
+  return sample.filter((entry) => entry % 2 === 1).length;
+}
+
+/** What the walk learns about one hashtag. */
+interface HashtagTally {
+  /** The indexable posts carrying it. */
+  posts: number;
+  lastModified: string;
+  /** The accounts that used it lately: what ranks the homepage's list. */
+  recentAuthors?: Set<string>;
+  /** Its newest posts, indexable or not. */
+  recent: RecentSample;
+}
+
+/** One `posts` row as the walk reads it. */
+interface WalkRow extends SearchPostRow {
+  id: string;
+  oxyUserId: string | null;
+  local: boolean;
+  replies: number;
+  createdAt: Date | string;
+  modifiedAt: string;
+}
+
+/** A remote post held until the walk has seen enough of its author. */
+interface HeldPost {
+  /** Null for a thin one: its hashtags still count, its page is not listed. */
+  id: string | null;
+  author: string;
+  modified: number;
+  tags: readonly string[];
+}
+
+/**
+ * Walk every public post once, by primary key, in short statements: list the
+ * remote ones, count every indexable post's hashtags, and sample each hashtag's
+ * and remote account's newest posts for how many are adult.
+ *
+ * Who may be listed was decided per ACCOUNT (`listableRemote`, `listableLocal`),
+ * so a row is only tested for what is its own: public, published, not a boost,
+ * not sensitive, warned or adult (`isAdultPost`), and a remote one not thin
+ * (`isThinRemotePost`). One thing about a remote account is only known once the
+ * walk is over — whether it is mostly adult — so its posts are held (ids and
+ * numbers, no words) and listed afterwards, in the same id order, without that
+ * set of authors.
+ */
+async function walkPosts(
+  listableRemote: ReadonlyMap<string, RemoteProfile>,
+  listableLocal: ReadonlySet<string>,
+  now: number,
+): Promise<{
+  pages: SitemapCatalogShard[];
+  hashtags: Map<string, HashtagTally>;
+  authors: Map<string, RecentSample>;
+  posts: number;
+}> {
+  const writer = sitemapWriter('posts', REMOTE_SITEMAP_BUCKET);
+  const hashtags = new Map<string, HashtagTally>();
+  const authors = new Map<string, RecentSample>();
+  const held: HeldPost[] = [];
+  let listedPosts = 0;
+  let afterId: string | null = null;
+  const isListable = (row: WalkRow): boolean => {
+    if (!row.oxyUserId) return false;
+    if (row.local) return listableLocal.has(row.oxyUserId);
+    return listableRemote.get(row.oxyUserId)?.saysAdult === false;
+  };
+  const countTags = (tags: readonly string[], author: string, modified: number): void => {
+    const lastModified = new Date(modified).toISOString();
+    for (const tag of tags) {
+      const tally = hashtags.get(tag);
+      if (!tally) continue;
+      tally.posts += 1;
+      if (lastModified > tally.lastModified) tally.lastModified = lastModified;
+      if (now - modified < TOP_HASHTAG_WINDOW_MS) {
+        tally.recentAuthors ??= new Set();
+        tally.recentAuthors.add(author);
+      }
+    }
+  };
+  for (;;) {
+    const page: WalkRow[] = await getDb()
+      .select({
+        id: posts.id,
+        oxyUserId: posts.oxyUserId,
+        local: sql<boolean>`${posts.federationActorUri} is null and ${posts.federationActivityId} is null`,
+        replies: posts.statsCommentsCount,
+        createdAt: posts.createdAt,
+        modifiedAt: postModifiedAt(),
+        hashtags: posts.hashtags,
+        classificationSensitive: posts.classificationSensitive,
+        metadataIsSensitive: posts.metadataIsSensitive,
+        federationSensitive: posts.federationSensitive,
+        federationSpoilerText: posts.federationSpoilerText,
+        contentTitle: posts.contentTitle,
+        contentArticleTitle: posts.contentArticleTitle,
+      })
+      .from(posts)
+      .where(
+        and(
+          afterId === null ? undefined : gt(posts.id, afterId),
+          eq(posts.visibility, 'public'),
+          eq(posts.status, 'published'),
+          isNull(posts.repostOf),
+        ),
+      )
+      .orderBy(asc(posts.id))
+      .limit(POST_WALK_BATCH);
+
+    // The words are read only where the row has not already settled the answer
+    // and the answer is used: a listable author's post, or a tagged one.
+    const texts = await loadPostTexts(
+      page
+        .filter(
+          (row) =>
+            (isListable(row) || Boolean(row.hashtags?.length)) &&
+            !isAdultPost(searchPostOfRow(row)),
+        )
+        .map((row) => row.id),
+    );
+
+    for (const row of page) {
+      const listable = isListable(row);
+      if (!listable && !row.hashtags?.length) continue;
+      const post = searchPostOfRow(row, texts.get(row.id));
+      const adult = isAdultPost(post);
+      const createdAt = new Date(row.createdAt).getTime();
+      const modified = Date.parse(isoDate(row.modifiedAt) ?? '') || createdAt;
+      // Only the spelling the hashtag page is served at.
+      const tags = [...new Set(row.hashtags ?? [])].filter((tag) => normalizeHashtag(tag) === tag);
+      for (const tag of tags) {
+        let tally = hashtags.get(tag);
+        if (!tally) hashtags.set(tag, (tally = { posts: 0, lastModified: '', recent: [] }));
+        addToSample(tally.recent, createdAt, adult);
+      }
+      if (!listable) continue;
+      if (row.local) {
+        if (!adult) countTags(tags, row.oxyUserId as string, modified);
+        continue;
+      }
+      // The map's own string, so a million held posts share their authors'.
+      const author = listableRemote.get(row.oxyUserId as string)?.oxyUserId as string;
+      let sample = authors.get(author);
+      if (!sample) authors.set(author, (sample = []));
+      addToSample(sample, createdAt, adult);
+      if (adult) continue;
+      const id = isThinRemotePost(post, row.replies) ? null : row.id;
+      if (id || tags.length) held.push({ id, author, modified, tags });
+    }
+    if (page.length < POST_WALK_BATCH) break;
+    afterId = page[page.length - 1].id;
+  }
+  const adultAuthors = new Set(
+    [...authors]
+      .filter(([, sample]) => isAdultAccountShare(adultIn(sample), sample.length))
+      .map(([author]) => author),
+  );
+  for (const post of held) {
+    if (adultAuthors.has(post.author)) continue;
+    countTags(post.tags, post.author, post.modified);
+    if (!post.id) continue;
+    listedPosts += 1;
+    await writer.add({
+      loc: postLoc(post.id),
+      lastModified: new Date(post.modified),
+      dayPrecision: true,
+    });
+  }
+  return { pages: await writer.finish(), hashtags, authors, posts: listedPosts };
+}
+
+/** The hashtag sitemap, and the tags the homepage links. */
+async function buildHashtagSitemaps(
+  hashtags: ReadonlyMap<string, HashtagTally>,
+): Promise<{ pages: SitemapCatalogShard[]; top: string[]; listed: number }> {
+  const eligible = [...hashtags]
+    .filter(
+      ([tag, tally]) =>
+        tally.posts >= SITEMAP_HASHTAG_MIN_POSTS &&
+        !isAdultHashtag(tag) &&
+        !isAdultHashtagShare(adultIn(tally.recent), tally.recent.length),
+    )
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const writer = sitemapWriter('hashtags', NATIVE_SITEMAP_BUCKET);
+  for (const [tag, tally] of eligible) {
+    await writer.add({
+      loc: `${config.web.origin}/hashtag/${encodeURIComponent(tag)}`,
+      lastModified: tally.lastModified,
+      dayPrecision: true,
+    });
+  }
+  // By how many accounts, not how many posts: one prolific bot is one account.
+  const top = [...eligible]
+    .sort(
+      ([, a], [, b]) =>
+        (b.recentAuthors?.size ?? 0) - (a.recentAuthors?.size ?? 0) || b.posts - a.posts,
+    )
+    .slice(0, TOP_HASHTAG_COUNT)
+    .map(([tag]) => tag);
+  return { pages: await writer.finish(), top, listed: eligible.length };
 }
 
 export interface SitemapBuildReport {
   profilePages: number;
+  communityPages: number;
   postPages: number;
   authors: number;
   postRows: number;
   durationMs: number;
+  /** Present when this build read the remote pages and hashtags too. */
+  remote?: { profilePages: number; postPages: number; posts: number; hashtags: number };
   /** What IndexNow was sent, when a key is configured (`indexNow.ts`). */
   indexNow?: IndexNowBuildReport;
 }
@@ -712,15 +1163,18 @@ export interface IndexNowBuildReport {
 }
 
 /**
- * Every URL the published sitemaps list, with its `<lastmod>`: what this build
- * replaces, and what IndexNow compares it with. Empty before the first build.
+ * Every URL the published sitemaps of Mention's OWN pages list, with its
+ * `<lastmod>`: what this build replaces, and what IndexNow compares it with.
+ * Empty before the first build. IndexNow is told about Mention's own pages only:
+ * the remote ones are millions.
  */
 export async function readListedUrls(): Promise<Map<string, string | undefined>> {
   const listed = new Map<string, string | undefined>();
   const catalog = await readSitemapCatalog();
   if (!catalog) return listed;
-  for (const kind of ['profiles', 'posts'] as const) {
-    for (const shard of catalog[kind]) {
+  for (const kind of ['profiles', 'communities', 'posts'] as const) {
+    for (const shard of catalog[kind] ?? []) {
+      if (shard.bucket !== NATIVE_SITEMAP_BUCKET) continue;
       const lookup = await sitemapShard(kind, shard);
       if (lookup.status === 'ok') parseUrlSet(lookup.xml, listed);
     }
@@ -753,14 +1207,28 @@ async function submitChangedUrls(
   }
 }
 
+const remoteShards = (shards: readonly SitemapCatalogShard[] | undefined) =>
+  (shards ?? []).filter((shard) => shard.bucket === REMOTE_SITEMAP_BUCKET);
+
+/** Whether a build stamped `builtAt` is missing or older than `maxAgeMs`. */
+function isStale(builtAt: string | undefined, maxAgeMs: number, now: number): boolean {
+  const at = builtAt ? Date.parse(builtAt) : Number.NaN;
+  return !Number.isFinite(at) || now - at >= maxAgeMs;
+}
+
 /**
- * Build and publish every sitemap. The catalog is written LAST, so the index
- * never names a child sitemap this build has not written; a build that fails
- * part-way leaves the previous catalog and its children serving.
+ * Build and publish the sitemaps. A catalog is written LAST, after every child
+ * it names; a build that fails part-way leaves the previous one serving.
+ *
+ * Mention's own pages are built first and published at once, carrying the remote
+ * pages of the previous catalog. The remote pages and hashtags are then read
+ * when they are due, and published with a second write of the catalog, so a
+ * failure of that long walk never holds back Mention's own.
  */
-export async function buildAllSitemaps(): Promise<SitemapBuildReport> {
+export async function buildAllSitemaps(now: number = Date.now()): Promise<SitemapBuildReport> {
   const startedAt = Date.now();
   const indexNowKey = config.indexNow.key;
+  const published = await readSitemapCatalog();
   // Read BEFORE the build overwrites the shards: what changed is measured
   // against the sitemaps the engines last saw. A failed read skips IndexNow
   // for this build rather than submitting everything as new.
@@ -775,36 +1243,75 @@ export async function buildAllSitemaps(): Promise<SitemapBuildReport> {
   const listed = new Map<string, string | undefined>();
   const profiles = await buildProfileSitemaps(listed);
   const postSitemaps = await buildPostSitemaps(profiles.listable, listed);
-  const catalog: SitemapCatalog = {
-    profiles: profiles.pages,
-    posts: postSitemaps.pages,
-    builtAt: new Date().toISOString(),
+  const remoteBuiltAt = published?.policy === SITEMAP_POLICY ? published.remoteBuiltAt : undefined;
+  let catalog: SitemapCatalog = {
+    profiles: [...profiles.profiles, ...remoteShards(published?.profiles)],
+    communities: profiles.communities,
+    posts: [...postSitemaps.pages, ...remoteShards(published?.posts)],
+    hashtags: published?.hashtags ?? [],
+    topHashtags: published?.topHashtags ?? [],
+    builtAt: new Date(now).toISOString(),
+    ...(remoteBuiltAt ? { remoteBuiltAt } : {}),
+    policy: SITEMAP_POLICY,
   };
   await sitemapCache.set(CATALOG_KEY, catalog);
   const indexNow =
     indexNowKey && previous ? await submitChangedUrls(indexNowKey, previous, listed) : undefined;
+
+  let remote: SitemapBuildReport['remote'];
+  if (isStale(remoteBuiltAt, REMOTE_SITEMAP_REFRESH_MS, now)) {
+    const remoteProfiles = await readRemoteProfiles();
+    const walk = await walkPosts(remoteProfiles, profiles.listable, now);
+    const remoteProfilePages = await buildRemoteProfileSitemaps(remoteProfiles, walk.authors);
+    const tags = await buildHashtagSitemaps(walk.hashtags);
+    catalog = {
+      ...catalog,
+      profiles: [...profiles.profiles, ...remoteProfilePages],
+      posts: [...postSitemaps.pages, ...walk.pages],
+      hashtags: tags.pages,
+      topHashtags: tags.top,
+      remoteBuiltAt: new Date(now).toISOString(),
+    };
+    await sitemapCache.set(CATALOG_KEY, catalog);
+    remote = {
+      profilePages: remoteProfilePages.length,
+      postPages: walk.pages.length,
+      posts: walk.posts,
+      hashtags: tags.listed,
+    };
+  }
   return {
-    profilePages: profiles.pages.length,
+    profilePages: profiles.profiles.length,
+    communityPages: profiles.communities.length,
     postPages: postSitemaps.pages.length,
     authors: profiles.authors,
     postRows: postSitemaps.rows,
     durationMs: Date.now() - startedAt,
+    ...(remote ? { remote } : {}),
     ...(indexNow ? { indexNow } : {}),
   };
 }
 
-/** Whether the cached sitemaps are missing or older than {@link SITEMAP_REFRESH_MS}. */
-export async function sitemapsAreDue(now: number = Date.now()): Promise<boolean> {
-  const catalog = await readSitemapCatalog();
-  if (!catalog?.builtAt) return true;
-  const builtAt = Date.parse(catalog.builtAt);
-  return !Number.isFinite(builtAt) || now - builtAt >= SITEMAP_REFRESH_MS;
+/** The hashtags the homepage links, from the last build; none before one. */
+export async function topSitemapHashtags(): Promise<string[]> {
+  const tags = (await readSitemapCatalog())?.topHashtags ?? [];
+  return tags.filter((tag) => !isAdultHashtag(tag));
 }
 
-/** Build and publish every sitemap if {@link sitemapsAreDue}; null when they were fresh. */
+/** Whether the cached sitemaps are missing or due for either refresh. */
+export async function sitemapsAreDue(now: number = Date.now()): Promise<boolean> {
+  const catalog = await readSitemapCatalog();
+  return (
+    catalog?.policy !== SITEMAP_POLICY ||
+    isStale(catalog.builtAt, SITEMAP_REFRESH_MS, now) ||
+    isStale(catalog.remoteBuiltAt, REMOTE_SITEMAP_REFRESH_MS, now)
+  );
+}
+
+/** Build and publish the sitemaps if {@link sitemapsAreDue}; null when they were fresh. */
 export async function buildSitemapsIfDue(
   now: number = Date.now(),
 ): Promise<SitemapBuildReport | null> {
   if (!(await sitemapsAreDue(now))) return null;
-  return buildAllSitemaps();
+  return buildAllSitemaps(now);
 }

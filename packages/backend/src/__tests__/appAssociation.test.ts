@@ -84,6 +84,7 @@ function createTestApp() {
     federationContent: passThrough,
     media: passThrough,
     crowdSourceWebhook: passThrough,
+    peableBoostWebhook: passThrough,
     oxyAccountEvents: passThrough,
     oxyFileEvents: passThrough,
     mcpOAuth: passThrough,
@@ -221,28 +222,15 @@ describe('app association documents', () => {
     }
   });
 
-  it('validates optional signing configuration and refuses malformed or public debug certificates', () => {
-    expect(
-      parseRuntimeEnvironment({ APPLE_TEAM_ID: '', ANDROID_APP_SIGNING_SHA256: '' }),
-    ).toMatchObject({ APPLE_TEAM_ID: undefined, ANDROID_APP_SIGNING_SHA256: [] });
-    expect(
-      parseRuntimeEnvironment({
-        APPLE_TEAM_ID: 'ABCDE12345',
-        ANDROID_APP_SIGNING_SHA256: ANDROID_SIGNING_CERT_SHA256[0].toLowerCase(),
-      }),
-    ).toMatchObject({
-      APPLE_TEAM_ID: 'ABCDE12345',
-      ANDROID_APP_SIGNING_SHA256: [...ANDROID_SIGNING_CERT_SHA256],
-    });
-    expect(() => parseRuntimeEnvironment({ APPLE_TEAM_ID: 'invalid.team' })).toThrow(
-      'APPLE_TEAM_ID',
-    );
-    expect(() =>
-      parseRuntimeEnvironment({ ANDROID_APP_SIGNING_SHA256: 'not-a-fingerprint' }),
-    ).toThrow('ANDROID_APP_SIGNING_SHA256');
-    expect(() =>
-      parseRuntimeEnvironment({ ANDROID_APP_SIGNING_SHA256: RN_TEMPLATE_DEBUG_CERT }),
-    ).toThrow('public React Native debug certificate');
+  it('keeps whatever app identities are configured well formed, and never the public debug certificate', () => {
+    // They are constants in `fixedEnvironment`, absent until the identifiers are
+    // known; whatever is set there has to be one a store would issue.
+    const { APPLE_TEAM_ID, ANDROID_APP_SIGNING_SHA256 } = parseRuntimeEnvironment({});
+    if (APPLE_TEAM_ID !== undefined) expect(APPLE_TEAM_ID).toMatch(/^[A-Z0-9]{10}$/);
+    for (const fingerprint of ANDROID_APP_SIGNING_SHA256) {
+      expect(fingerprint).toMatch(/^[0-9A-F]{2}(?::[0-9A-F]{2}){31}$/);
+      expect(fingerprint).not.toBe(RN_TEMPLATE_DEBUG_CERT);
+    }
   });
 
   it('never lets an unknown /.well-known path fall through to the SPA shell', async () => {

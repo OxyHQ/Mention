@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import RoomCard from '@/components/RoomCard';
+import { RoomCard } from '@/components/RoomCard.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 interface PostAttachmentRoomProps {
   roomId: string;
@@ -22,20 +23,20 @@ const PostAttachmentRoom: React.FC<PostAttachmentRoomProps> = ({
   onPress,
   style,
 }) => {
-  return (
-    <RoomCard
-      room={{
+  return toElement(
+    RoomCard({
+      room: {
         _id: roomId,
         title,
         status: status || 'scheduled',
         topic,
         participants: [],
         host: host || '',
-      }}
-      variant="compact"
-      onPress={onPress}
-      style={style}
-    />
+      },
+      variant: 'compact',
+      onPress,
+      style,
+    }),
   );
 };
 

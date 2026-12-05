@@ -1,5 +1,5 @@
 /**
- * `software.version` on `GET /nodeinfo/2.0`.
+ * `software.version` on `GET /nodeinfo/2.0` and `/nodeinfo/2.1`.
  *
  * A running Mention build is already named in three places. This follows that
  * order instead of a literal:

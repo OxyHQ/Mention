@@ -63,8 +63,8 @@
  * Pinned by `__tests__/scripts/migrateThreadFanToChain.test.ts`
  * ("can no longer repair a fan whose root was already stamped with a threadId").
  *
- * Runnable as a Fargate one-shot post-deploy (DRY_RUN first):
- *   DRY_RUN=true bun packages/backend/dist/src/scripts/migrateThreadFanToChain.js
+ * Runnable as a Fargate one-shot post-deploy (--dry-run first):
+ *   bun packages/backend/dist/src/scripts/migrateThreadFanToChain.js --dry-run=true
  *   bun packages/backend/dist/src/scripts/migrateThreadFanToChain.js
  */
 
@@ -74,6 +74,7 @@ import { posts } from '../db/schema/posts';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs, scriptArg } from './lib/scriptArgs';
 
 /**
  * A thread needs 2+ continuations to be a broken fan worth repairing. A thread
@@ -88,7 +89,7 @@ const ROOT_FETCH_CHUNK_SIZE = 500;
 /** Candidate threads reported per progress line. */
 const PROGRESS_EVERY = 500;
 
-const DRY_RUN = process.env.DRY_RUN === 'true';
+const DRY_RUN = booleanArg('dry-run', scriptArg('dry-run'), false);
 
 /** One continuation of a candidate thread, as collected by the aggregation. */
 interface ContinuationRow {
@@ -212,7 +213,7 @@ async function migrateThreadFanToChain(): Promise<void> {
   const startedAt = Date.now();
 
   await connectPostgres();
-  logger.info(`[migrateThreadFanToChain] connected to PostgreSQL; DRY_RUN=${DRY_RUN}`);
+  logger.info(`[migrateThreadFanToChain] connected to PostgreSQL; dryRun=${DRY_RUN}`);
 
   const candidates = await loadCandidateGroups();
   logger.info(
@@ -284,7 +285,7 @@ async function migrateThreadFanToChain(): Promise<void> {
 
   const elapsedSeconds = Math.round((Date.now() - startedAt) / 1000);
   logger.info(
-    `[migrateThreadFanToChain] done${DRY_RUN ? ' (DRY_RUN — no writes)' : ''}: ` +
+    `[migrateThreadFanToChain] done${DRY_RUN ? ' (dry run — no writes)' : ''}: ` +
       `candidate threads ${candidates.length}, repaired ${threadsRepaired}, ` +
       `skipped (ownership) ${threadsSkippedOwnership}, ` +
       `posts re-linked ${DRY_RUN ? `${postsRelinkPlanned} (planned)` : `${postsRelinkWritten} written / ${postsRelinkPlanned} planned`} ` +
@@ -307,6 +308,7 @@ async function run(): Promise<void> {
 }
 
 if (require.main === module) {
+  parseScriptArgs(['dry-run']);
   run();
 }
 

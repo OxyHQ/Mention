@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "現在、お支払いが混み合っています。しばらく待ってから、もう一度続行すると同じお支払い手続きを再試行できます。",
+      "providerUnavailable": "お支払いプロバイダーが一時的に利用できません。しばらくしてからもう一度お試しいただくと、同じお支払い手続きを続行できます。",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "MentionにPlusを今すぐ開始するよう求めます。14日以内に契約を撤回した場合は利用済みの日数分を支払い、その期間内にサービスが完全に提供された場合は撤回権を失うことを理解しています。",
+      "annexD": "付属書D（Oxy One）",
+      "termsLink": "利用規約",
+      "immediateStart": "{{terms}}に同意し、今すぐ利用を開始することを希望します。14日以内に契約を撤回した場合、未使用分の返金を受けます。",
       "taxInclusiveSuffix": {
         "month": "／月（税込）",
         "year": "／年（税込）"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "支払いページを開く"
     },
-    "planFree": "無料",
-    "selectorLabel": "プランを選択",
-    "freeSubtitle": "会話に参加するために必要なものがすべて揃っています。",
     "freeBenefitSocial": "フェディバース全体で投稿、フォロー、会話",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Oxy One を見る",
@@ -361,10 +362,8 @@
     "viewPlan": "Mention Plus を見る",
     "benefitSchedule": "投稿を予約する",
     "benefitEdit": "投稿を作成から24時間以内に編集",
-    "freeBenefitEdit": "投稿を作成から30分以内に編集",
     "benefitVideo": "最長20分、最大1080pの動画をアップロード",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "投稿とオーディエンスの詳細な分析"
   },
   "compose": {
     "hashtagSuggestions": "ハッシュタグの候補",
@@ -823,7 +822,8 @@
     },
     "inCommunity": "!{{handle}} にて",
     "sources": "出典",
-    "imageWithoutAlt": "画像"
+    "imageWithoutAlt": "画像",
+    "openPost": "投稿を開く"
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",
@@ -1749,7 +1749,7 @@
     "home": "ホーム",
     "profile": "プロフィール",
     "explore": "見つける",
-    "notifications": "通知",
+    "notifications": "アクティビティ",
     "liveRooms": "ライブルーム",
     "channels": "チャンネル",
     "saved": "保存済み",
@@ -2447,7 +2447,7 @@
       "likes": "いいね",
       "posts": "投稿"
     },
-    "title": "通知"
+    "title": "アクティビティ"
   },
   "poke": {
     "action": "つつく",
@@ -2478,6 +2478,7 @@
       "title": "つつき"
     },
     "showLess": "表示を減らす",
+    "signIn": "つつきを見るにはログインしてください",
     "suggestedTitle": "おすすめ",
     "title": "つつき"
   },
@@ -2566,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention：Fediverseとつながるソーシャルネットワーク",
-    "defaultDescription": "MentionはiOS、Android、Webで使えるソーシャルネットワークです。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。",
+    "defaultDescription": "MentionはWebで使えるソーシャルネットワークです。モバイルアプリは近日公開予定です。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。",
     "home": {
       "title": "Mention：Fediverseとつながるソーシャルネットワーク",
-      "description": "MentionはiOS、Android、Webで使えるソーシャルネットワークです。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。"
+      "description": "MentionはWebで使えるソーシャルネットワークです。モバイルアプリは近日公開予定です。人をフォローし、投稿を共有し、会話に参加しましょう。MastodonをはじめとするFediverseともつながれます。"
     },
     "explore": {
       "title": "見つける - Mention",
@@ -2580,7 +2581,7 @@
       "description": "いま起きていることをMentionのコミュニティに共有しましょう。"
     },
     "notifications": {
-      "title": "通知 - Mention",
+      "title": "アクティビティ - Mention",
       "description": "Mentionでのメンション、いいね、フォロー、返信をまとめて確認できます。"
     },
     "saved": {
@@ -2675,7 +2676,8 @@
       "helpful": "役に立つ",
       "sourcesCount": "ソース（{{count}}）",
       "source": "ソース",
-      "about": "このノートについて"
+      "about": "このノートについて",
+      "sources": "出典"
     },
     "write": {
       "title": "コミュニティノートを作成",
@@ -3659,6 +3661,7 @@
       "withOxy": "Oxyでログイン"
     },
     "banner": {
+      "continueWithOxy": "Oxyで続行",
       "createAccount": "アカウントを作成",
       "signIn": "ログイン",
       "title": "いま起きていることを見逃さない",
@@ -3761,7 +3764,8 @@
       "othersDisabled": "The author has turned off Boosts from other accounts."
     },
     "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
-    "immediateStart": "I ask Oxy to start this Boost now. I acknowledge that I will lose my 14-day right of withdrawal once the Boost has been fully delivered.",
+    "immediateStart": "{{terms}}に同意し、ブーストを今すぐ開始することを希望します。ブーストが適用された後は、撤回する権利を失うことを理解しています。",
+    "termsLink": "利用規約",
     "remove": "Remove Boost from this post",
     "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
     "removed": "Boost removed from this post.",
@@ -3777,6 +3781,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "投稿の情報",
+    "boosted": "この投稿には Boost があります。",
+    "paidBy": "Boost の支払者: {{payer}}",
+    "donation": "この投稿の作成者は、この Boost の料金を支払っていません。",
+    "whyRanking": "Boost は、「おすすめ」の順位付けで投稿の比重を高めるために支払われるお金です。この投稿が表示されている理由かもしれません。もともとおすすめできる投稿であることが条件で、比重は残高と配信ペースによって決まります。",
+    "whyTargeting": "Boost は、個人に合わせたターゲティングや機微なデータを使用しません。追加の比重は、年齢が確認された成人にのみ適用されます。",
+    "whyOptOut": "Boost のあるおすすめは、プライバシー設定で非表示にできます。",
+    "privacySettings": "プライバシー設定",
+    "transparency": "Boost の透明性記録"
+  },
+  "topicContext": {
+    "label": "Mentionからの背景情報",
+    "asOf": "{{date}}時点",
+    "stat": {
+      "source": "出典",
+      "accounts": "情報源の公式アカウント",
+      "posts": "情報源アカウントの投稿",
+      "noPosts": "情報源アカウントの投稿はまだここでは利用できません。",
+      "reports": "最新のレポート",
+      "reportsEmpty": "現在表示できるレポートはありません。",
+      "reportsError": "現在レポートを読み込めませんでした。",
+      "unavailable": "この情報は利用できません。"
+    }
   }
 }

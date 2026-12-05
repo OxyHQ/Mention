@@ -14,7 +14,7 @@
  * actor batches so the request path keeps its I/O.
  *
  * SAFETY:
- *  1. `DRY_RUN` defaults to `true`: it counts what it would write and writes nothing.
+ *  1. `--dry-run` defaults to `true`: it counts what it would write and writes nothing.
  *  2. `assertAdminMutationAllowed` refuses a mutating run until the operator
  *     names the script back.
  *  3. Idempotent: a post that has its key is skipped, a key another post holds
@@ -23,10 +23,10 @@
  *     Graph import is claiming is counted under `claimed` (re-run later). A run
  *     killed part-way resumes by running it again.
  *
- * Runnable as a Fargate one-shot (DRY_RUN first):
+ * Runnable as a Fargate one-shot (--dry-run first):
  *   bun packages/backend/dist/src/scripts/backfillUpstreamPostKeys.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=backfillUpstreamPostKeys \
- *     bun packages/backend/dist/src/scripts/backfillUpstreamPostKeys.js
+ *   bun packages/backend/dist/src/scripts/backfillUpstreamPostKeys.js --dry-run=false \
+ *     --confirm=backfillUpstreamPostKeys
  */
 
 import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
@@ -39,7 +39,9 @@ import { keyedMirrorHosts } from '../utils/federation/mirrorTransports';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import {
+  BACKFILL_THROTTLE_ARGS,
   type BackfillThrottle,
   backfillExitCode,
   createBackfillThrottle,
@@ -179,7 +181,8 @@ export function upstreamKeyBackfillExitCode(
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+  const args = parseScriptArgs(['dry-run', ...BACKFILL_THROTTLE_ARGS]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   const throttle = createBackfillThrottle({ script: SCRIPT_NAME, pauseMs: PAUSE_MS, dryRun });
   await connectPostgres();

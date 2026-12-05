@@ -2,7 +2,8 @@ import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { ReactNode } from 'react';
 import { Text as MockText } from 'react-native';
-import { MentionTrustBadge } from '@/components/MentionTrustBadge';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { MentionTrustBadge } from '@/components/MentionTrustBadge.bloom';
 import en from '@/locales/en.json';
 import es from '@/locales/es.json';
 
@@ -29,7 +30,7 @@ function badgeFor(score: number) {
   act(() => {
     rendered = TestRenderer.create(
       <BloomThemeProvider fonts={false}>
-        <MentionTrustBadge accountId="account" score={score} />
+        {toElement(MentionTrustBadge({ accountId: 'account', score }))}
       </BloomThemeProvider>,
     );
   });

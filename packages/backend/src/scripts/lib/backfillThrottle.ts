@@ -12,14 +12,14 @@
  *     01:00-07:00: over 14 days the instance's load is lowest 02:00-13:00 UTC and
  *     Mention's request volume lowest 22:00-04:00 UTC. Outside it the run sleeps
  *     until it opens, and a run that spans days stops again when it closes.
- *     `BACKFILL_WINDOW_UTC=HH-HH` moves it (it may wrap midnight, `22-04`);
- *     `BACKFILL_WINDOW_UTC=always` turns it off, and says so loudly.
+ *     `--throttle-window=HH-HH` moves it (it may wrap midnight, `22-04`);
+ *     `--throttle-window=always` turns it off, and says so loudly.
  *  2. LATENCY BACKPRESSURE. Each batch is timed. The median of the first few
- *     batches is the run's baseline, and a batch slower than `BACKFILL_SLOW_FACTOR`
- *     times it (default 2), or than `BACKFILL_SLOW_BATCH_MS` (default 60 s), is
+ *     batches is the run's baseline, and a batch slower than `--throttle-slow-factor`
+ *     times it (default 2), or than `--throttle-slow-batch-ms` (default 60 s), is
  *     slow: the run backs off exponentially (15 s, doubling, capped at
- *     `BACKFILL_BACKOFF_MAX_MS`, default 5 min) and returns to its normal pace once
- *     a batch is fast again. After `BACKFILL_MAX_SLOW_BATCHES` (default 10) slow
+ *     `--throttle-backoff-max-ms`, default 5 min) and returns to its normal pace once
+ *     a batch is fast again. After `--throttle-max-slow-batches` (default 10) slow
  *     batches in a row it stops with {@link BackfillStoppedError}, recording where
  *     it got to, so a run never grinds the database for hours.
  *
@@ -30,14 +30,22 @@
  *
  * In-process callers (the suites) get {@link fixedPauseThrottle}, the plain pause
  * every script had before; the CLI entry point of each script builds the real
- * guard from its environment with {@link createBackfillThrottle}.
+ * guard from its command line with {@link createBackfillThrottle}.
  */
 
 import { logger } from '../../utils/logger';
 import { sleep as realSleep } from '../../utils/sleep';
 import { recordAdminScriptCursor } from './adminScriptCursor';
+import { scriptArg } from './scriptArgs';
 
-export const BACKFILL_WINDOW_ENV = 'BACKFILL_WINDOW_UTC';
+/** The arguments every throttled script accepts. */
+export const BACKFILL_THROTTLE_ARGS = [
+  'throttle-window',
+  'throttle-slow-factor',
+  'throttle-slow-batch-ms',
+  'throttle-backoff-max-ms',
+  'throttle-max-slow-batches',
+] as const;
 export const DEFAULT_BACKFILL_WINDOW = '01-07';
 
 /** The exit code of a run the guard stopped: work is left, re-run it later. Not a crash. */
@@ -54,7 +62,7 @@ export type BackfillWindow =
   | { readonly always: true }
   | { readonly always: false; readonly startHour: number; readonly endHour: number };
 
-/** Parse `BACKFILL_WINDOW_UTC`: `HH-HH` (end may be 24, may wrap) or `always`. Unset is the default window. */
+/** Parse `--throttle-window`: `HH-HH` (end may be 24, may wrap) or `always`. Unset is the default window. */
 export function parseBackfillWindow(raw: string | undefined): BackfillWindow {
   const value = (raw ?? '').trim().toLowerCase() || DEFAULT_BACKFILL_WINDOW;
   if (value === 'always') return { always: true };
@@ -63,7 +71,7 @@ export function parseBackfillWindow(raw: string | undefined): BackfillWindow {
   const endHour = match ? Number(match[2]) : Number.NaN;
   if (!match || startHour > 23 || endHour > 24 || startHour === endHour) {
     throw new Error(
-      `${BACKFILL_WINDOW_ENV}=${raw} is not a window: use HH-HH in UTC (e.g. 01-07, 22-04) or "always"`,
+      `--throttle-window=${raw} is not a window: use HH-HH in UTC (e.g. 01-07, 22-04) or "always"`,
     );
   }
   return { always: false, startHour, endHour };
@@ -126,35 +134,37 @@ export const DEFAULT_BACKFILL_THROTTLE: Omit<BackfillThrottleConfig, 'window' | 
   maxConsecutiveSlow: 10,
 };
 
-type Environment = Readonly<Record<string, string | undefined>>;
-
-function envNumber(env: Environment, key: string, min: number): number | undefined {
-  const raw = env[key]?.trim();
+function argNumber(
+  argv: readonly string[],
+  name: (typeof BACKFILL_THROTTLE_ARGS)[number],
+  min: number,
+): number | undefined {
+  const raw = scriptArg(name, argv)?.trim();
   if (!raw) return undefined;
   const value = Number(raw);
   if (!Number.isFinite(value) || value < min) {
-    throw new Error(`${key}=${raw} must be a number >= ${min}`);
+    throw new Error(`--${name}=${raw} must be a number >= ${min}`);
   }
   return value;
 }
 
-/** The guard's settings from the environment, over the defaults. Throws on a malformed value, before any batch runs. */
-export function backfillThrottleConfigFromEnv(
-  env: Environment,
+/** The guard's settings from the command line, over the defaults. Throws on a malformed value, before any batch runs. */
+export function backfillThrottleConfigFromArgs(
+  argv: readonly string[],
   pauseMs: number,
 ): BackfillThrottleConfig {
   const d = DEFAULT_BACKFILL_THROTTLE;
   return {
-    window: parseBackfillWindow(env[BACKFILL_WINDOW_ENV]),
+    window: parseBackfillWindow(scriptArg('throttle-window', argv)),
     pauseMs,
     backpressure: d.backpressure,
     baselineBatches: d.baselineBatches,
-    slowFactor: envNumber(env, 'BACKFILL_SLOW_FACTOR', 1) ?? d.slowFactor,
-    slowCeilingMs: envNumber(env, 'BACKFILL_SLOW_BATCH_MS', 0) ?? d.slowCeilingMs,
+    slowFactor: argNumber(argv, 'throttle-slow-factor', 1) ?? d.slowFactor,
+    slowCeilingMs: argNumber(argv, 'throttle-slow-batch-ms', 0) ?? d.slowCeilingMs,
     backoffBaseMs: d.backoffBaseMs,
-    backoffMaxMs: envNumber(env, 'BACKFILL_BACKOFF_MAX_MS', 0) ?? d.backoffMaxMs,
+    backoffMaxMs: argNumber(argv, 'throttle-backoff-max-ms', 0) ?? d.backoffMaxMs,
     maxConsecutiveSlow: Math.floor(
-      envNumber(env, 'BACKFILL_MAX_SLOW_BATCHES', 1) ?? d.maxConsecutiveSlow,
+      argNumber(argv, 'throttle-max-slow-batches', 1) ?? d.maxConsecutiveSlow,
     ),
   };
 }
@@ -213,9 +223,9 @@ export interface CreateBackfillThrottleOptions {
   pauseMs: number;
   /** A preview writes nothing, not even the stop cursor. */
   dryRun?: boolean;
-  /** Read for the window and the thresholds; `process.env` by default. */
-  env?: Environment;
-  /** Overrides on top of what the environment says (tests). */
+  /** Read for the window and the thresholds; the process's arguments by default. */
+  argv?: readonly string[];
+  /** Overrides on top of what the command line says (tests). */
   config?: Partial<BackfillThrottleConfig>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -233,10 +243,10 @@ function median(values: readonly number[]): number {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-/** The guard: the off-peak window and latency backpressure, from the environment. */
+/** The guard: the off-peak window and latency backpressure, from the command line. */
 export function createBackfillThrottle(opts: CreateBackfillThrottleOptions): BackfillThrottle {
   const config: BackfillThrottleConfig = {
-    ...backfillThrottleConfigFromEnv(opts.env ?? process.env, opts.pauseMs),
+    ...backfillThrottleConfigFromArgs(opts.argv ?? process.argv.slice(2), opts.pauseMs),
     ...opts.config,
   };
   const now = opts.now ?? Date.now;
@@ -251,7 +261,7 @@ export function createBackfillThrottle(opts: CreateBackfillThrottleOptions): Bac
   if (config.window.always) {
     logger.warn('[backfillThrottle] OFF-PEAK WINDOW DISABLED: batches run at any hour', {
       script,
-      env: `${BACKFILL_WINDOW_ENV}=always`,
+      argument: '--throttle-window=always',
     });
   } else {
     logger.info('[backfillThrottle] batches run only inside the UTC window', { script, window });

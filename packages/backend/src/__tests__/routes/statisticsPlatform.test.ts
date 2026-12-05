@@ -16,6 +16,10 @@ const { cache } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('../../services/accounts/mentionPlusAccess', () => ({
+  hasMentionPlus: vi.fn().mockResolvedValue(true),
+}));
+
 vi.mock('../../services/federation/nodeinfoCache', () => ({
   nodeinfoStatisticsCached: cache.statistics,
   nodeinfoLocalUsersCached: cache.users,

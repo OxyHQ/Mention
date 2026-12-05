@@ -29,6 +29,13 @@ export interface FeedFilters extends SharedFeedFilters {
    * in `feedService`, and the matching branch in `feedTelemetry`.
    */
   laneId?: string;
+  /**
+   * A topic context stat's source-accounts feed: the topic and the stat, together
+   * the whole scope. Served by its own descriptor (`topicstat|<topic>|<stat>`),
+   * like a lane, and matched in `feedService` and `feedTelemetry`.
+   */
+  topicContextId?: string;
+  topicContextStatId?: string;
   /** Reply ordering, as the replies feed sends it to the API. */
   sort?: string;
   /** Include a bounded preview of children in the replies endpoint. */

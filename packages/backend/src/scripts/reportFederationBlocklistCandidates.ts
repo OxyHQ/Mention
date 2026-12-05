@@ -92,17 +92,18 @@
  *   Individual source failures below that bar are warnings, not failures.
  *
  * ENV
- *   BLOCKLIST_SOURCES              comma-separated source hostnames (default:
+ *   --sources              comma-separated source hostnames (default:
  *                                  every instance in
  *                                  `connectors/activitypub/blocklistSourceRegistry`,
  *                                  which also declares who operates each one)
- *   BLOCKLIST_MIN_SOURCES          corroboration threshold (default 2)
- *   BLOCKLIST_SOURCE_TIMEOUT_MS    per-source wall-clock budget (default 15000)
- *   BLOCKLIST_REPORT_LIMIT         candidate rows rendered (default 50)
+ *   --min-sources          corroboration threshold (default 2)
+ *   --source-timeout-ms    per-source wall-clock budget (default 15000)
+ *   --report-limit         candidate rows rendered (default 50)
  *
  * RUN AS A FARGATE ONE-SHOT (read-only — safe to run at any time):
  *   bun packages/backend/dist/src/scripts/reportFederationBlocklistCandidates.js
- *   BLOCKLIST_MIN_SOURCES=3 bun packages/backend/dist/src/scripts/reportFederationBlocklistCandidates.js
+ *   bun packages/backend/dist/src/scripts/reportFederationBlocklistCandidates.js \
+ *     --min-sources=3
  *
  * REVIEW THE FULL REPORT IN PROCESS (every candidate, every published comment):
  *   bun -e "const m=require('./packages/backend/dist/src/scripts/reportFederationBlocklistCandidates');\
@@ -123,6 +124,7 @@ import { getRemoteHost } from '../connectors/shared/url';
 import { DEFAULT_CONCURRENCY, MAX_CONCURRENCY, mapWithConcurrency } from '../utils/concurrency';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { parseScriptArgs } from './lib/scriptArgs';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 
 /**
@@ -1006,20 +1008,20 @@ export function renderReportTable(
   const lines = [renderRow(header), ...rows.map(renderRow)];
   if (report.candidates.length > shown.length) {
     lines.push(
-      `… ${report.candidates.length - shown.length} further candidates omitted (raise BLOCKLIST_REPORT_LIMIT)`,
+      `… ${report.candidates.length - shown.length} further candidates omitted (raise --report-limit)`,
     );
   }
   return lines;
 }
 
-/** Parse a strictly-positive integer env value, falling back on absent/invalid input. */
+/** Parse a strictly-positive integer argument, falling back on absent/invalid input. */
 function parsePositiveInt(value: string | undefined, fallback: number): number {
   if (value === undefined) return fallback;
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-/** Comma-separated source hostnames from the environment, or nothing. */
+/** Comma-separated source hostnames from the command line, or nothing. */
 function parseSources(value: string | undefined): string[] | undefined {
   if (!value) return undefined;
   const parsed = value
@@ -1034,10 +1036,11 @@ async function main(): Promise<void> {
 
   try {
     // This script has NO mutating mode: it is read-only by construction, which
-    // is why `dryRun` is a literal here rather than an env flag. Kept as a
+    // is why `dryRun` is a literal here rather than an argument. Kept as a
     // tripwire — the day someone gives it a write path and threads a variable
     // through, the guard immediately starts demanding an explicit confirmation
     // instead of letting a report quietly become an enforcement tool.
+    const args = parseScriptArgs(['sources', 'min-sources', 'source-timeout-ms', 'report-limit']);
     assertAdminMutationAllowed({
       scriptName: 'reportFederationBlocklistCandidates',
       dryRun: true,
@@ -1047,21 +1050,18 @@ async function main(): Promise<void> {
     await connectPostgres();
     logger.info('[reportFederationBlocklistCandidates] connected to PostgreSQL');
 
-    const minSources = parsePositiveInt(process.env.BLOCKLIST_MIN_SOURCES, DEFAULT_MIN_SOURCES);
+    const minSources = parsePositiveInt(args['min-sources'], DEFAULT_MIN_SOURCES);
     const report = await reportFederationBlocklistCandidates({
-      sources: parseSources(process.env.BLOCKLIST_SOURCES),
+      sources: parseSources(args.sources),
       minSources,
-      sourceTimeoutMs: parsePositiveInt(
-        process.env.BLOCKLIST_SOURCE_TIMEOUT_MS,
-        DEFAULT_SOURCE_TIMEOUT_MS,
-      ),
+      sourceTimeoutMs: parsePositiveInt(args['source-timeout-ms'], DEFAULT_SOURCE_TIMEOUT_MS),
     });
 
     // The human-readable table: one record per line, so no row is lost to the
     // logger's per-field string cap.
     for (const line of renderReportTable(
       report,
-      parsePositiveInt(process.env.BLOCKLIST_REPORT_LIMIT, DEFAULT_REPORT_LIMIT),
+      parsePositiveInt(args['report-limit'], DEFAULT_REPORT_LIMIT),
     )) {
       logger.info('[reportFederationBlocklistCandidates] candidate', { row: line });
     }

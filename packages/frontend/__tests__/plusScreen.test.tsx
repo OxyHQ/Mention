@@ -10,7 +10,8 @@ jest.mock('@oxy.so/bloom/typography', () => {
 jest.mock('@/hooks/useCheckoutConfiguration', () => ({
   useCheckoutConfiguration: () => undefined,
 }));
-jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => undefined }));
+let mockFeatures: { enforced: boolean; goldCheckEnabled?: boolean } | undefined;
+jest.mock('@/hooks/useMentionPlusFeatures', () => ({ useMentionPlusFeatures: () => mockFeatures }));
 let mockPreparedProps: { review: unknown; operationKey: string; onClose(): void } | null = null;
 let mockDevelopment = false;
 let mockUserId: string | undefined;
@@ -18,7 +19,7 @@ let mockSessionId: string | undefined;
 jest.mock('@/lib/payments/checkoutPreview', () => ({
   isLocalCheckoutPreview: () => mockDevelopment,
 }));
-jest.mock('@/components/payments/PreparedPlusCheckout', () => ({
+jest.mock('@/components/payments/PreparedPlusCheckout.bloom', () => ({
   PreparedPlusCheckout: (props: typeof mockPreparedProps) => {
     mockPreparedProps = props;
     return null;
@@ -248,9 +249,7 @@ it('preserves production coming-soon gating before payment activation', () => {
   act(() => {
     TestRenderer.create(<PlusScreen />);
   });
-  expect(mockGroupTitles).toEqual(
-    expect.arrayContaining(['plus.freeBenefitSocial', 'plus.benefitMono']),
-  );
+  expect(mockGroupTitles).toContain('plus.freeBenefitSocial');
 
   act(() => mockPrimary.onPress());
   expect(mockPrimary.children).toBe('plus.payment.comingSoon');
@@ -345,21 +344,47 @@ it('opens captured review synchronously and removes it when account/session chan
   mockSessionId = undefined;
 });
 
-it('groups all Plus benefits and renders both selectors under the same row', () => {
+it('offers only Plus: no Free plan, no plan selector, and month/year cadence', () => {
+  mockGroupTitles = [];
+  mockOffer = null;
+  let tree: TestRenderer.ReactTestRenderer | undefined;
+  act(() => {
+    tree = TestRenderer.create(<PlusScreen />);
+  });
+  const labels = tree?.root
+    .findAll((node) => typeof node.props.label === 'string' && node.props.type === 'radio')
+    .map((node) => node.props.label);
+  expect(labels).toEqual(['plus.payment.cadenceLabel']);
+  const cadenceItems = tree?.root.findAll(
+    (node) => node.props.value === 'month' || node.props.value === 'year',
+  );
+  expect(new Set(cadenceItems?.map((node) => node.props.value))).toEqual(
+    new Set(['month', 'year']),
+  );
+  const screen = JSON.stringify(tree?.toJSON());
+  expect(screen).toContain('Plus');
+  expect(screen).not.toContain('plus.planFree');
+  expect(screen).not.toContain('plus.freeSubtitle');
+  expect(mockGroupTitles).toEqual(['plus.freeBenefitSocial']);
+  expect(mockPrimary.children).toBe('plus.subscribe');
+  act(() => tree?.unmount());
+});
+
+it('lists the active tools and the cosmetic gold check on the Plus plan', () => {
+  mockFeatures = { enforced: true, goldCheckEnabled: true };
   mockGroupTitles = [];
   let tree: TestRenderer.ReactTestRenderer | undefined;
   act(() => {
     tree = TestRenderer.create(<PlusScreen />);
   });
-  const row = tree?.root.findByProps({ testID: 'plus-plan-selectors' });
-  expect(row?.props.style.flexDirection).toBe('row');
-  const labels = row?.findAll(
-    (node) =>
-      node.props.label === 'plus.selectorLabel' || node.props.label === 'plus.payment.cadenceLabel',
-  );
-  expect(new Set(labels?.map((node) => node.props.label))).toEqual(
-    new Set(['plus.selectorLabel', 'plus.payment.cadenceLabel']),
-  );
-  expect(mockGroupTitles).toEqual(['plus.freeBenefitSocial', 'plus.benefitMono']);
+  expect(mockGroupTitles).toEqual([
+    'plus.freeBenefitSocial',
+    'plus.benefitInsights',
+    'plus.benefitSchedule',
+    'plus.benefitEdit',
+    'plus.benefitVideo',
+    'settings.appearance.goldReputationCheck.title',
+  ]);
   act(() => tree?.unmount());
+  mockFeatures = undefined;
 });

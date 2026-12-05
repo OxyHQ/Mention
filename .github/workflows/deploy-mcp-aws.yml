@@ -210,13 +210,9 @@ jobs:
           STALE_RELEASE: skip
         run: bash .github/scripts/require-current-main.sh
 
-      # Runtime secrets are NOT in GitHub. MENTION_MCP_JWT_SECRET lives only in
-      # SSM, at /oxy/mention-mcp/ (read by this service) and /oxy/mention/ (read
-      # by the backend), and nothing in this workflow writes either. A rotation
-      # is `aws ssm put-parameter --overwrite` of BOTH paths with the same value
-      # by its owner, before either service rolls (oxy-infra
-      # docs/runbooks/46-app-secrets-in-ssm.md). Until 2026-10-10 a step here
-      # copied the GitHub repo secret into both paths on every deploy.
+      # Runtime secrets are NOT in GitHub, and this service binds none:
+      # MENTION_MCP_JWT_SECRET is the backend's alone (/oxy/mention/). Nothing in
+      # this workflow writes SSM (oxy-infra docs/runbooks/46-app-secrets-in-ssm.md).
 
       - name: Re-verify current main before ECS rollout
         id: current_release
@@ -272,9 +268,15 @@ jobs:
           # gate in `validate-workflows.mjs` now refuses that combination.
           #
           # workload-scopes-bound: 2026-09-20
-          TASK_SECRET_REMOVALS: OXY_SERVICE_API_KEY OXY_SERVICE_API_SECRET
-          TASK_SECRET_OVERRIDES_JSON: >-
-            {"MENTION_MCP_JWT_SECRET":"arn:aws:ssm:us-west-2:237343248947:parameter/oxy/mention-mcp/MENTION_MCP_JWT_SECRET"}
+          # The MCP server reads no signing secret, so the binding is retired.
+          TASK_SECRET_REMOVALS: OXY_SERVICE_API_KEY OXY_SERVICE_API_SECRET MENTION_MCP_JWT_SECRET
+          # The service's environment is NODE_ENV and its secret. Each of these says
+          # what the code (packages/mcp/lib/config.ts) or the image (Dockerfile)
+          # already decides, or nothing reads it; the render derives from the LIVE
+          # definition, so they are named here to come off it. A process that can
+          # attest its ECS task role publishes its activity without
+          # OXY_ECOSYSTEM_ACTIVITY_ENABLED, as the backend's task does.
+          TASK_ENV_REMOVALS: MCP_PORT MENTION_API_URL MENTION_MCP_PUBLIC_URL MENTION_OAUTH_AS_URL OXY_ECOSYSTEM_ACTIVITY_ENABLED
         # Session stickiness must be declared in oxy-infra. The deploy role has
         # no ELB mutation permissions, so this workflow cannot safely enable it.
         run: bash .github/scripts/deploy-ecs-image.sh

@@ -53,14 +53,14 @@
  * followers URL, and whether `attributedTo` is the stored actor), plus a few
  * samples naming only the origin host. No URL path, id or content is logged.
  *
- * SAFETY: `DRY_RUN` defaults to true and only counts; a write needs
- * `CONFIRM_ADMIN_MUTATION=recoverFederatedDirectMessages`. Idempotent: a
+ * SAFETY: `--dry-run` defaults to true and only counts; a write needs
+ * `--confirm=recoverFederatedDirectMessages`. Idempotent: a
  * converted or hidden post no longer matches what it was converted from, every
  * write re-checks the visibility it read, and a re-run picks up `retryLater`.
  *
  *   bun packages/backend/dist/src/scripts/recoverFederatedDirectMessages.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=recoverFederatedDirectMessages \
- *     bun packages/backend/dist/src/scripts/recoverFederatedDirectMessages.js
+ *   bun packages/backend/dist/src/scripts/recoverFederatedDirectMessages.js --dry-run=false \
+ *     --confirm=recoverFederatedDirectMessages
  */
 
 import { PostVisibility } from '@mention/shared-types';
@@ -91,6 +91,7 @@ import { mapWithConcurrency, DEFAULT_CONCURRENCY } from '../utils/concurrency';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'recoverFederatedDirectMessages';
 const BATCH = 200;
@@ -446,7 +447,8 @@ export async function recoverFederatedDirectMessages(options: {
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+  const args = parseScriptArgs(['dry-run']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
   logger.info(`[${SCRIPT_NAME}] starting`, { dryRun });

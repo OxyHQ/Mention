@@ -38,7 +38,7 @@ import {
   type DialogControlProps,
 } from '@oxy.so/bloom/dialog';
 import { useTranslation } from 'react-i18next';
-import { FeedSubscribeButton } from '@/components/FeedSubscribeButton';
+import { FeedSubscribeButton } from '@/components/FeedSubscribeButton.bloom';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { ProfileHoverCard } from '@/components/ProfileHoverCard';
 import type { PostUser } from '@mention/shared-types';
@@ -47,6 +47,7 @@ import { WEB_BASE_URL } from '@/config';
 import { logger } from '@oxy.so/core/logger';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
 
 type FeedTab = 'recent' | 'profiles' | 'topics' | 'reviews';
 
@@ -151,11 +152,9 @@ const FeedHeaderBar = React.memo(function FeedHeaderBar({
         <>
           {/* Subscribing to a feed IS liking it: one `FeedLike` row, the same
           subscription the marketplace and the saved-feeds list read. */}
-          <FeedSubscribeButton
-            isSubscribed={isSubscribed}
-            isSubscribing={isSubscribing}
-            onPress={onToggleSubscribe}
-          />
+          {toElement(
+            FeedSubscribeButton({ isSubscribed, isSubscribing, onPress: onToggleSubscribe }),
+          )}
 
           <Button
             appearance="subtle"
@@ -256,11 +255,9 @@ const FeedInfoContent = React.memo(function FeedInfoContent({
 
       {/* Action buttons */}
       <View className="flex-row gap-2.5 pt-1">
-        <FeedSubscribeButton
-          isSubscribed={isSubscribed}
-          isSubscribing={isSubscribing}
-          onPress={onToggleSubscribe}
-        />
+        {toElement(
+          FeedSubscribeButton({ isSubscribed, isSubscribing, onPress: onToggleSubscribe }),
+        )}
         <Button
           style={{ flex: 1 }}
           appearance={isPinned ? 'solid' : 'subtle'}
@@ -716,7 +713,12 @@ function CustomFeedTimelineScreen() {
 
   const listHeader = useMemo(() => {
     if (!feed) return null;
-    return <View>{tabBar}</View>;
+    return (
+      <View>
+        <TopicContextNotices surface="feed" query={feed.title} className="px-4" />
+        {tabBar}
+      </View>
+    );
   }, [feed, tabBar]);
 
   // A missing route param can never resolve to a feed — surface it as the same

@@ -12,7 +12,7 @@ import { subscribeToListChanges } from '@/services/listMutations';
 import { useRouter, useFocusEffect } from '@/lib/navigation/router';
 import { useTranslation } from 'react-i18next';
 import { SEO } from '@/components/SEO';
-import { ListCard as ListCardComponent, type ListCardData } from '@/components/ListCard';
+import { ListCard as ListCardComponent, type ListCardData } from '@/components/ListCard.bloom';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { SignInRequired } from '@/components/common/SignInRequired.bloom';
@@ -31,7 +31,7 @@ function toListCardData(list: MentionList): ListCardData {
       ? {
           username: owner.username || '',
           displayName: owner.displayName,
-          avatar: owner.avatar,
+          avatar: owner.avatar ?? undefined,
         }
       : undefined,
     purpose: list.purpose === 'modlist' ? 'modlist' : 'curatelist',
@@ -126,10 +126,12 @@ function ListsScreen() {
             </Text>
             {ownedLists.map((l) => (
               <View key={String(l._id || l.id)} className="px-3 mb-2">
-                <ListCardComponent
-                  list={toListCardData(l)}
-                  onPress={() => router.push(`/lists/${l._id || l.id}`)}
-                />
+                {toElement(
+                  ListCardComponent({
+                    list: toListCardData(l),
+                    onPress: () => router.push(`/lists/${l._id || l.id}`),
+                  }),
+                )}
               </View>
             ))}
           </View>
@@ -142,10 +144,12 @@ function ListsScreen() {
             </Text>
             {followedLists.map((l) => (
               <View key={String(l._id || l.id)} className="px-3 mb-2">
-                <ListCardComponent
-                  list={toListCardData(l)}
-                  onPress={() => router.push(`/lists/${l._id || l.id}`)}
-                />
+                {toElement(
+                  ListCardComponent({
+                    list: toListCardData(l),
+                    onPress: () => router.push(`/lists/${l._id || l.id}`),
+                  }),
+                )}
               </View>
             ))}
           </View>

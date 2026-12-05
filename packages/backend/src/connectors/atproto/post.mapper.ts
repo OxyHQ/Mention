@@ -47,6 +47,7 @@ import { fetchAndUpsertAtprotoProfile } from './profile.mapper';
 import { pdsEndpointFromDidDocument, resolveDidDocument } from './identityResolver';
 import { atprotoLabelValues, type AtprotoLabel } from './labels';
 import {
+  ATPROTO_BLOB_PATH,
   BSKY_APP_ORIGIN,
   BSKY_MODERATION_LABELER,
   POST_COLLECTION,
@@ -616,7 +617,7 @@ function videoBlobUrl(
 ): string | undefined {
   if (!pdsEndpoint || !cid) return undefined;
   try {
-    const url = new URL('/xrpc/com.atproto.sync.getBlob', pdsEndpoint);
+    const url = new URL(ATPROTO_BLOB_PATH, pdsEndpoint);
     if (url.protocol !== 'https:') return undefined;
     url.searchParams.set('did', did);
     url.searchParams.set('cid', cid);

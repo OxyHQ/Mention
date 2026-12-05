@@ -1,5 +1,4 @@
 import { markPresetSelection } from "@/hooks/useAccountTheme"
-import { useMentionColorViewer } from "@/hooks/useMentionColorViewer"
 import { isColorEntitled } from "@/lib/colorEntitlement"
 import { SettingsGeneralPage } from "@oxy.so/bloom/settings-modal"
 import { COLOR_PRESET_REGISTRY, type AppColorName } from "@oxy.so/bloom/theme"
@@ -10,13 +9,13 @@ import { useAccountColorSave, useAuth } from "@oxy.so/services/ui/client"
 /// belongs to the shared Oxy account, so those rows open Oxy's editor instead of
 /// growing a second one here.
 public struct EditProfileSettingsPage: View {
-  let { isAuthenticated, showBottomSheet, user } = useAuth()
+  let { isAuthenticated, canUsePrivateApi, showBottomSheet, user } = useAuth()
   let identityRows = useOxyIdentityRows(full: true)
-  let viewer = useMentionColorViewer()
+  let viewer = { username: canUsePrivateApi ? user?.username : none }
 
   // The colour is the Oxy account colour: it is saved through the SDK, which
   // keeps the Bloom theme and the account in step. Mention adds only its
-  // paywall, the same rule `useAccountThemeSync` applies.
+  // preset rules that `useAccountThemeSync` also applies.
   let canUse = { name: AppColorName in isColorEntitled(name, viewer) }
   let { colors, value, saveColor } = useAccountColorSave(canUse: canUse)
   let colorItems = {

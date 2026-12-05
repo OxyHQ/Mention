@@ -18,7 +18,7 @@
  *   - it is external (`federation_actor_uri` or `federation_activity_id` set,
  *     the `posts_external_kind_idx` predicate), public and published (anything
  *     followers-only, direct, restricted or incomplete is kept);
- *   - it is older than `RETENTION_POST_MAX_AGE_DAYS` (default 90, minimum 30 —
+ *   - it is older than `--post-max-age-days` (default 90, minimum 30 —
  *     the longest ranking window, interest/affinity, is 30 days);
  *   - nothing on {@link POST_KEEP_REASONS} holds for it. In words: no local
  *     owner or co-author, not pinned or curated, no bookmark, no like by a local
@@ -62,7 +62,7 @@
  * PHASE `follow-edges` — drains the unknown-end expiry of
  *   `remote_follow_edges` (`expireUnknownRemoteFollowEdges`, the same statement
  *   the 30-minute sweep runs, 100k edges a run at most) off-peak, with a TTL the
- *   owner chooses (`RETENTION_EDGE_UNKNOWN_TTL_DAYS`, default 30 = the sweep's).
+ *   owner chooses (`--edge-unknown-ttl-days`, default 30 = the sweep's).
  *   An edge between two known accounts is never touched. The dry run measures
  *   the share of edges with an unknown end from a 0.1% block sample.
  *
@@ -72,9 +72,9 @@
  *   shrink the volume; that needs `VACUUM FULL` or `pg_repack`, an owner call.
  *
  * SAFETY
- *   - `DRY_RUN` defaults to true: it reports what it would delete and writes
+ *   - `--dry-run` defaults to true: it reports what it would delete and writes
  *     nothing, not even its cursor. A live run requires
- *     `CONFIRM_ADMIN_MUTATION=pruneFederatedRetention`.
+ *     `--confirm=pruneFederatedRetention`.
  *   - Small batches walked by `(created_at, id)` over a public-posts time index
  *     (`posts_public_author_recent_idx` / `post_public_chrono_v1`)
  *     (only the range past the cutoff is read; a primary-key walk would read the
@@ -86,29 +86,29 @@
  *   - Off-peak and latency guard: every batch goes through a {@link RetentionBatchGate}.
  *     Its interface is `BackfillThrottle.beforeBatch` from `perf/backfill-io-guard`
  *     (#2058); until that lands, the CLI uses {@link createRetentionGate}: batches
- *     only inside `RETENTION_WINDOW_UTC` (default 01-07), and the run stops
+ *     only inside `--window` (default 01-07), and the run stops
  *     (exit 75, cursor kept) after three batches slower than
- *     `RETENTION_SLOW_BATCH_MS` in a row. Once #2058 merges, swap it for
+ *     `--slow-batch-ms` in a row. Once #2058 merges, swap it for
  *     `createBackfillThrottle({ script, pauseMs, dryRun })`.
  *
  * ENV
- *   DRY_RUN=false                       live run (default: dry run)
- *   CONFIRM_ADMIN_MUTATION              must equal `pruneFederatedRetention` for a live run
- *   RETENTION_PHASES                    `posts,follow-edges` (default both)
- *   RETENTION_POST_MAX_AGE_DAYS         default 90 (60 is the more aggressive option)
- *   RETENTION_KEEP_NEWEST_PER_FOLLOWED_AUTHOR  default 20
- *   RETENTION_EDGE_UNKNOWN_TTL_DAYS     default 30
- *   RETENTION_BATCH_SIZE                default 500 posts / 5000 edges per statement
- *   RETENTION_LIMIT                     posts scanned this run (a canary or a dry-run sample; default 20000 on a dry run)
- *   RETENTION_START_AT                  ISO date: start a fresh walk at this created_at (sampling)
- *   RETENTION_WINDOW_UTC                off-peak window, `HH-HH` or `always` (default 01-07)
- *   RETENTION_SLOW_BATCH_MS             default 30000
- *   RESET_CURSOR=1                      forget recorded progress
+ *   --dry-run=false                       live run (default: dry run)
+ *   --confirm              must equal `pruneFederatedRetention` for a live run
+ *   --phases                    `posts,follow-edges` (default both)
+ *   --post-max-age-days         default 90 (60 is the more aggressive option)
+ *   --keep-newest-per-followed-author  default 20
+ *   --edge-unknown-ttl-days     default 30
+ *   --batch-size                default 500 posts / 5000 edges per statement
+ *   --limit                     posts scanned this run (a canary or a dry-run sample; default 20000 on a dry run)
+ *   --start-at                  ISO date: start a fresh walk at this created_at (sampling)
+ *   --window                    off-peak window, `HH-HH` or `always` (default 01-07)
+ *   --slow-batch-ms             default 30000
+ *   --reset-cursor                        forget recorded progress
  *
  * RUN AS AN ECS ONE-SHOT (dry run first):
  *   bun packages/backend/dist/src/scripts/pruneFederatedRetention.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=pruneFederatedRetention \
- *     bun packages/backend/dist/src/scripts/pruneFederatedRetention.js
+ *   bun packages/backend/dist/src/scripts/pruneFederatedRetention.js --dry-run=false \
+ *     --confirm=pruneFederatedRetention
  */
 
 import { sql, type SQL } from 'drizzle-orm';
@@ -132,6 +132,7 @@ import { logger } from '../utils/logger';
 import { sleep as realSleep } from '../utils/sleep';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import {
   clearAdminScriptCursor,
   readAdminScriptCursor,
@@ -230,7 +231,7 @@ export function parseRetentionWindow(raw: string | undefined): [number, number] 
   const start = match ? Number(match[1]) : Number.NaN;
   const end = match ? Number(match[2]) : Number.NaN;
   if (!match || start > 23 || end > 24 || start === end) {
-    throw new Error(`RETENTION_WINDOW_UTC=${raw} is not a window: use HH-HH in UTC or "always"`);
+    throw new Error(`--window=${raw} is not a window: use HH-HH in UTC or "always"`);
   }
   return [start, end];
 }
@@ -889,54 +890,68 @@ export async function pruneFederatedRetention(
 
 // ── CLI ─────────────────────────────────────────────────────────────────────
 
-function positiveIntEnv(name: string): number | undefined {
-  const raw = process.env[name]?.trim();
+function positiveIntArg(name: string, given: string | undefined): number | undefined {
+  const raw = given?.trim();
   if (!raw) return undefined;
   const value = Number.parseInt(raw, 10);
   if (!Number.isFinite(value) || value <= 0 || String(value) !== raw) {
-    throw new Error(`${name} must be a positive integer (got "${raw}")`);
+    throw new Error(`--${name} must be a positive integer (got "${raw}")`);
   }
   return value;
 }
 
-function readPhases(): RetentionPhase[] {
-  const raw = process.env.RETENTION_PHASES?.trim();
+function readPhases(value: string | undefined): RetentionPhase[] {
+  const raw = value?.trim();
   if (!raw) return ['posts', 'follow-edges'];
   const phases = raw.split(',').map((phase) => phase.trim());
   for (const phase of phases) {
     if (phase !== 'posts' && phase !== 'follow-edges') {
-      throw new Error(`RETENTION_PHASES: unknown phase "${phase}"`);
+      throw new Error(`--phases: unknown phase "${phase}"`);
     }
   }
   return phases as RetentionPhase[];
 }
 
 async function main(): Promise<number> {
-  const dryRun = (process.env.DRY_RUN ?? 'true').trim().toLowerCase() !== 'false';
+  const args = parseScriptArgs([
+    'dry-run',
+    'phases',
+    'post-max-age-days',
+    'keep-newest-per-followed-author',
+    'edge-unknown-ttl-days',
+    'batch-size',
+    'limit',
+    'start-at',
+    'reset-cursor',
+    'window',
+    'slow-batch-ms',
+  ]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
-  const startRaw = process.env.RETENTION_START_AT?.trim();
+  const startRaw = args['start-at']?.trim();
   const startAt = startRaw ? new Date(startRaw) : undefined;
   if (startAt && Number.isNaN(startAt.getTime())) {
-    throw new Error(`RETENTION_START_AT=${startRaw} is not a date`);
+    throw new Error(`--start-at=${startRaw} is not a date`);
   }
   const options: FederatedRetentionOptions = {
     dryRun,
-    phases: readPhases(),
-    postMaxAgeDays: positiveIntEnv('RETENTION_POST_MAX_AGE_DAYS'),
-    keepNewestPerFollowedAuthor: positiveIntEnv('RETENTION_KEEP_NEWEST_PER_FOLLOWED_AUTHOR'),
-    edgeUnknownTtlDays: positiveIntEnv('RETENTION_EDGE_UNKNOWN_TTL_DAYS'),
-    postBatchSize: positiveIntEnv('RETENTION_BATCH_SIZE'),
-    edgeBatchSize: positiveIntEnv('RETENTION_BATCH_SIZE'),
-    limit: positiveIntEnv('RETENTION_LIMIT'),
-    startAt,
-    resetCursor: ['1', 'true', 'yes'].includes(
-      (process.env.RESET_CURSOR ?? '').trim().toLowerCase(),
+    phases: readPhases(args.phases),
+    postMaxAgeDays: positiveIntArg('post-max-age-days', args['post-max-age-days']),
+    keepNewestPerFollowedAuthor: positiveIntArg(
+      'keep-newest-per-followed-author',
+      args['keep-newest-per-followed-author'],
     ),
+    edgeUnknownTtlDays: positiveIntArg('edge-unknown-ttl-days', args['edge-unknown-ttl-days']),
+    postBatchSize: positiveIntArg('batch-size', args['batch-size']),
+    edgeBatchSize: positiveIntArg('batch-size', args['batch-size']),
+    limit: positiveIntArg('limit', args.limit),
+    startAt,
+    resetCursor: booleanArg('reset-cursor', args['reset-cursor'], false),
     // TODO(#2058): createBackfillThrottle({ script: SCRIPT_NAME, pauseMs: 250, dryRun }).
     gate: createRetentionGate({
-      window: parseRetentionWindow(process.env.RETENTION_WINDOW_UTC),
+      window: parseRetentionWindow(args.window),
       pauseMs: 250,
-      slowBatchMs: positiveIntEnv('RETENTION_SLOW_BATCH_MS') ?? 30_000,
+      slowBatchMs: positiveIntArg('slow-batch-ms', args['slow-batch-ms']) ?? 30_000,
       maxConsecutiveSlow: 3,
     }),
   };

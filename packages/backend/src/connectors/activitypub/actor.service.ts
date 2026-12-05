@@ -132,8 +132,7 @@ const store: FederatedActorStore<EngineFederatedActorRecord, ObservedOxySource> 
     //
     // `discoverable` and `indexable` arrive in `columns`. The resolver leaves
     // `indexable` out when the actor does not state it, and the row then stores
-    // NULL ("said nothing"), which `federatedSearchOptOutSql` reads as not
-    // indexable — Mastodon's rule for a remote account.
+    // NULL ("said nothing"), which `federatedSearchOptOutSql` reads.
     //
     // `resolved` is the Oxy answer the document was read from
     // ({@link fetchActorDocument}): the identity is already verified, so the

@@ -7,7 +7,8 @@ import {
   revealMedia,
   useConcealedPostIds,
 } from '@/stores/readerStateStore';
-import { ReelMediaGate } from '../ReelMediaGate';
+import { ReelMediaGate } from '../ReelMediaGate.bloom';
+import { toElement, Embed } from '@oxy.so/bloom-language/core';
 
 /**
  * A reel slide's video behind its post's warning: nothing under the cover is
@@ -35,9 +36,7 @@ let tree: ReactTestRenderer;
 function render(post: typeof sensitive | typeof warned | typeof plain) {
   act(() => {
     tree = TestRenderer.create(
-      <ReelMediaGate post={post} mediaKey="m1">
-        <Video />
-      </ReelMediaGate>,
+      toElement(ReelMediaGate({ children: Embed(<Video />), post, mediaKey: 'm1' })),
     );
   });
   return tree;

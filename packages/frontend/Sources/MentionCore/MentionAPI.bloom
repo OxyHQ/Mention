@@ -1,0 +1,47 @@
+// Mention's servers as Bloom values: the API's base URL and the web origin, for `.bloom` screens
+// that read with the standard library's `HTTPClient` (no TS client, so the same file builds for
+// the web and for Android).
+
+/// The base URL of Mention's API (what production's `EXPO_PUBLIC_API_URL` names): the backend's local port in a debug
+/// build, else production.
+#if DEBUG
+public let mentionAPIBase = "http://localhost:4110"
+#else
+public let mentionAPIBase = "https://api.mention.org"
+#endif
+
+/// The web origin a Mention path opens under (production's `EXPO_PUBLIC_WEB_BASE_URL`; mention.org is primary since 2026-11-28).
+public let mentionWebBase = "https://mention.org"
+
+/// The public (signed-out) client of Mention's API, sending the reader's language as
+/// `Accept-Language`, as the TS public client does.
+public func mentionPublicClient(language: String) -> HTTPClient {
+  withReaderLanguage(
+    HTTPClient(baseURL: URL.parse(mentionAPIBase) ?? fatal("Mention's API base URL")),
+    language,
+  )
+}
+
+/// The client sending the reader's language as `Accept-Language`, as every TS client does
+/// (`utils/api.ts`'s `withReaderLanguage`): the server picks a post's or a profile's language from
+/// it. An empty language leaves the client as it is, and an `Accept-Language` the client already
+/// sends wins, a caller's deliberate override.
+public func withReaderLanguage(_ client: HTTPClient, _ language: String) -> HTTPClient {
+  language.isEmpty || client.headers["Accept-Language"] != none ? client : client.adding(
+    header: "Accept-Language",
+    value: language,
+  )
+}
+
+/// The base URL of Oxy's API (`EXPO_PUBLIC_OXY_BASE_URL`, `config.ts`'s `OXY_BASE_URL`): production in every
+/// build, debug too, since Oxy owns the account and a local port would read as a signed-out app.
+public let oxyAPIBase = "https://api.oxy.so"
+
+/// The public (signed-out) client of Oxy's API (people search, profiles), sending the reader's language as
+/// `Accept-Language`, as `mentionPublicClient` does.
+public func oxyPublicClient(language: String) -> HTTPClient {
+  withReaderLanguage(
+    HTTPClient(baseURL: URL.parse(oxyAPIBase) ?? fatal("Oxy's API base URL")),
+    language,
+  )
+}

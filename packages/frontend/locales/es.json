@@ -261,6 +261,8 @@
       "loading": "Cargando suscripción…",
       "unavailable": "Estamos preparando las suscripciones de Mention Plus. Podrás pagar con Peable desde aquí.",
       "failed": "No pudimos confirmar el estado del pago. Inténtalo de nuevo para recuperar el mismo pago.",
+      "rateLimited": "Hay mucha actividad en los pagos ahora mismo. Espera un momento y continúa de nuevo para reintentar el mismo pago.",
+      "providerUnavailable": "El proveedor de pagos no está disponible temporalmente. Inténtalo de nuevo en unos instantes para continuar con el mismo pago.",
       "pending": "El pago está pendiente. Cerrar esta ventana no cancela un pago ya autorizado.",
       "fulfilled": "Oxy ha confirmado esta suscripción. Tu cuenta de Oxy gestiona el acceso.",
       "closed": "Este pago se ha cerrado. Cierra esta ventana y vuelve a suscribirte para iniciar otro.",
@@ -274,7 +276,9 @@
       "included": "Ya tienes Mention Plus.",
       "signInRequired": "Inicia sesión para suscribirte o comprobar si ya tienes Mention Plus.",
       "yearlyPrice": "{{price}} / año, impuestos incluidos",
-      "immediateStart": "Solicito a Mention que active Plus ahora. Entiendo que, si desisto en un plazo de 14 días, pagaré por los días ya utilizados, y que perdería mi derecho de desistimiento si el servicio se prestara íntegramente dentro de ese plazo.",
+      "annexD": "Anexo D (Oxy One)",
+      "termsLink": "Términos",
+      "immediateStart": "Acepto los {{terms}} y quiero empezar ya; si desisto en 14 días me devuelven la parte no usada.",
       "taxInclusiveSuffix": {
         "month": "/ mes, impuestos incluidos",
         "year": "/ año, impuestos incluidos"
@@ -302,9 +306,6 @@
       "annualDiscount": "Ahorra un 20 % con el pago anual.",
       "openCheckout": "Abrir el pago"
     },
-    "planFree": "Gratis",
-    "selectorLabel": "Elige un plan",
-    "freeSubtitle": "Todo lo que necesitas para unirte a la conversación.",
     "freeBenefitSocial": "Publica, sigue y conversa en todo el fediverso",
     "plusSubtitle": "Suscríbete a Plus por separado o accede con Oxy One.",
     "exploreOxyOne": "Descubre Oxy One",
@@ -361,10 +362,8 @@
     "viewPlan": "Ver Mention Plus",
     "benefitSchedule": "Programa publicaciones",
     "benefitEdit": "Edita publicaciones durante 24 horas",
-    "freeBenefitEdit": "Edita publicaciones durante 30 minutos",
     "benefitVideo": "Sube vídeos de hasta 20 minutos y 1080p",
-    "benefitMono": "Tema monocromático",
-    "benefitMonoDescription": "Personaliza Mention con el tema Mono."
+    "benefitInsights": "Estadísticas avanzadas de publicaciones y audiencia"
   },
   "compose": {
     "hashtagSuggestions": "Sugerencias de hashtags",
@@ -837,7 +836,8 @@
     },
     "inCommunity": "en !{{handle}}",
     "sources": "Fuentes",
-    "imageWithoutAlt": "Imagen"
+    "imageWithoutAlt": "Imagen",
+    "openPost": "Abrir la publicación"
   },
   "navigation": {
     "menu": "Menú de navegación",
@@ -1769,7 +1769,7 @@
     "home": "Inicio",
     "profile": "Perfil",
     "explore": "Explorar",
-    "notifications": "Notificaciones",
+    "notifications": "Actividad",
     "liveRooms": "Salas en directo",
     "channels": "Canales",
     "saved": "Guardados",
@@ -2473,7 +2473,7 @@
       "likes": "Me gusta",
       "posts": "Publicaciones"
     },
-    "title": "Notificaciones"
+    "title": "Actividad"
   },
   "poke": {
     "action": "Dar un toque",
@@ -2504,6 +2504,7 @@
       "title": "Pokes"
     },
     "showLess": "Mostrar menos",
+    "signIn": "Inicia sesión para ver tus pokes",
     "suggestedTitle": "Sugeridos",
     "title": "Pokes"
   },
@@ -2592,10 +2593,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: una red social conectada al fediverso",
-    "defaultDescription": "Mention es una red social para iOS, Android y la web. Sigue a personas, comparte publicaciones y únete a la conversación, y conecta con Mastodon y el resto del fediverso.",
+    "defaultDescription": "Mention es una red social en la web, con apps móviles muy pronto. Sigue a personas, comparte publicaciones y únete a la conversación, y conecta con Mastodon y el resto del fediverso.",
     "home": {
       "title": "Mention: una red social conectada al fediverso",
-      "description": "Mention es una red social para iOS, Android y la web. Sigue a personas, comparte publicaciones y únete a la conversación, y conecta con Mastodon y el resto del fediverso."
+      "description": "Mention es una red social en la web, con apps móviles muy pronto. Sigue a personas, comparte publicaciones y únete a la conversación, y conecta con Mastodon y el resto del fediverso."
     },
     "explore": {
       "title": "Explorar - Mention",
@@ -2606,7 +2607,7 @@
       "description": "Comparte lo que está pasando con la comunidad de Mention."
     },
     "notifications": {
-      "title": "Notificaciones - Mention",
+      "title": "Actividad - Mention",
       "description": "Mantente actualizado con todas tus menciones, me gusta, seguidores y respuestas en Mention."
     },
     "saved": {
@@ -2701,7 +2702,8 @@
       "helpful": "Útil",
       "sourcesCount": "Fuentes ({{count}})",
       "source": "Fuente",
-      "about": "Sobre esta nota"
+      "about": "Sobre esta nota",
+      "sources": "Fuentes"
     },
     "write": {
       "title": "Escribir community note",
@@ -3693,6 +3695,7 @@
       "withOxy": "Iniciar sesión con Oxy"
     },
     "banner": {
+      "continueWithOxy": "Continuar con Oxy",
       "createAccount": "Crear cuenta",
       "signIn": "Iniciar sesión",
       "title": "No te pierdas lo que está pasando",
@@ -3795,7 +3798,8 @@
       "othersDisabled": "La persona autora ha desactivado los Boosts de otras cuentas."
     },
     "commercialNotice": "Si impulsas esta publicación para promocionar un producto, un servicio o un negocio, debes dejarlo claro tú en la publicación. Mention no añadirá una etiqueta de publicidad por ti.",
-    "immediateStart": "Pido a Oxy que inicie este Boost ahora. Reconozco que perderé mi derecho de desistimiento de 14 días cuando el Boost se haya prestado por completo.",
+    "immediateStart": "Acepto los {{terms}} y quiero que el impulso empiece ya; sé que, una vez aplicado, pierdo el derecho a desistir.",
+    "termsLink": "Términos",
     "remove": "Quitar el Boost de esta publicación",
     "removeDescription": "La publicación dejará de recibir peso extra en las recomendaciones. Los pagos no se reembolsarán automáticamente.",
     "removed": "Se ha quitado el Boost de esta publicación.",
@@ -3811,6 +3815,29 @@
     "withdrawalsTitle": "Desistimientos de Boost",
     "withdrawalsLoadFailed": "No se pudieron cargar más Boosts con derecho de desistimiento.",
     "moreWithdrawals": "Mostrar más Boosts",
-    "totalWithTax": "Total con IVA y demás impuestos aplicables · {{amount}}"
+    "totalWithTax": "Total con IVA y demás impuestos aplicables · {{amount}}",
+    "postInfo": "Información del post",
+    "boosted": "Este post tiene un Boost.",
+    "paidBy": "Boost pagado por {{payer}}",
+    "donation": "Quien escribió este post no ha pagado este Boost.",
+    "whyRanking": "Un Boost es dinero que se paga para dar más peso a un post en las recomendaciones ordenadas de Para ti; puede ser la razón por la que lo ves. El post ya tenía que poder recomendarse, y el peso depende del dinero que queda y del ritmo de entrega.",
+    "whyTargeting": "Boost no usa segmentación personalizada ni datos sensibles. Su peso extra solo se aplica a personas adultas con edad confirmada.",
+    "whyOptOut": "Puedes ocultar las recomendaciones con Boost en los ajustes de privacidad.",
+    "privacySettings": "Ajustes de privacidad",
+    "transparency": "Registro de transparencia de Boost"
+  },
+  "topicContext": {
+    "label": "Contexto de Mention",
+    "asOf": "A fecha de {{date}}",
+    "stat": {
+      "source": "Fuente",
+      "accounts": "Cuentas oficiales de las fuentes",
+      "posts": "Publicaciones de las cuentas de la fuente",
+      "noPosts": "Aún no hay publicaciones de las cuentas de la fuente disponibles aquí.",
+      "reports": "Últimos informes",
+      "reportsEmpty": "No hay informes que mostrar ahora.",
+      "reportsError": "No se pudieron cargar los informes ahora.",
+      "unavailable": "Esta información no está disponible."
+    }
   }
 }

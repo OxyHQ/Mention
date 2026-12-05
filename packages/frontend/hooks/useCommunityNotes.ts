@@ -4,7 +4,7 @@ import { useAuth } from '@oxy.so/services/ui/client';
 import { logger } from '@oxy.so/core/logger';
 import type { CommunityNoteRating } from '@mention/shared-types';
 import type { CommunityNoteWriteHandlers } from '@/components/CommunityNotes/useCommunityNoteSheets';
-import type { CommunityNoteDraft } from '@/components/CommunityNotes/WriteNoteSheet';
+import type { CommunityNoteDraft } from '@/components/CommunityNotes/WriteNoteSheet.bloom';
 import {
   communityNotesService,
   type CommunityNoteEntryPayload,

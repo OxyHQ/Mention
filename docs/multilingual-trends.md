@@ -155,8 +155,7 @@ After migrations, run:
 
 ```bash
 bun run --cwd packages/backend backfill:multilingual-trends --dry-run
-CONFIRM_ADMIN_MUTATION=backfillMultilingualTrends \
-  bun run --cwd packages/backend backfill:multilingual-trends
+bun run --cwd packages/backend backfill:multilingual-trends --confirm=backfillMultilingualTrends
 ```
 
 The job is idempotent. It applies the current deterministic term extractor to
@@ -168,6 +167,5 @@ backfill first so the multilingual trend job reads corrected inputs:
 
 ```bash
 bun packages/backend/dist/src/scripts/backfillPostLanguages.js --dry-run
-CONFIRM_ADMIN_MUTATION=backfillPostLanguages \
-  bun packages/backend/dist/src/scripts/backfillPostLanguages.js
+bun packages/backend/dist/src/scripts/backfillPostLanguages.js --confirm=backfillPostLanguages
 ```

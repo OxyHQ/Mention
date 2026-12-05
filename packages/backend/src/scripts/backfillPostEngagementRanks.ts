@@ -6,7 +6,7 @@
  * then proves the table matches `posts` before the readers move to it
  * (`FEED_ENGAGEMENT_RANKS=on`).
  *
- * `MODE=copy` (the default) walks `posts` by primary key in id ranges of
+ * `--mode=copy` (the default) walks `posts` by primary key in id ranges of
  * {@link BATCH_SIZE} and inserts the range's listed posts (public, published,
  * rank not 0: the triggers' rule) with `ON CONFLICT DO NOTHING`. It takes NO row
  * locks, which is what keeps it cheap on a 13.7M-row table: locking the 4.1M
@@ -21,37 +21,37 @@
  * the copy skips the post. The one race left is a post LEAVING the set (deleted,
  * made private, its rank back to 0) after the copy read it and before the copy
  * inserted it: the trigger found no row to delete, and the copy then adds one.
- * The readers are still on the expression index then, and `MODE=verify` finds
+ * The readers are still on the expression index then, and `--mode=verify` finds
  * and removes every such row before they move.
  *
- * `MODE=verify` walks the same ranges and compares the table with `posts`:
+ * `--mode=verify` walks the same ranges and compares the table with `posts`:
  * listed posts with no row, rows whose post is gone or unlisted, and rows whose
  * rank, `created_at`, `is_reply`, languages or `has_video` differ. With
- * `DRY_RUN=false` it repairs each one under a `FOR NO KEY UPDATE` lock on that
+ * `--dry-run=false` it repairs each one under a `FOR NO KEY UPDATE` lock on that
  * post's row (only the few mismatched rows), so neither a write to the post nor
  * a video write to its media (0163) can land between the check and the fix. A
  * verify run that reports zero mismatches is the gate for turning a lane on.
  *
- * `MODE=video` (0163) sets `has_video` on the rows that existed before its
+ * `--mode=video` (0163) sets `has_video` on the rows that existed before its
  * triggers, in the same id ranges: `postsListed` counts the rows it found
  * lacking the flag, `rowsWritten` those it set. It only ever sets `true` (see
- * the loop), then `MODE=verify` proves the flag exact.
+ * the loop), then `--mode=verify` proves the flag exact.
  *
  * SAFETY:
- *  1. `DRY_RUN` defaults to `true` and only counts; `DRY_RUN=false` writes.
+ *  1. `--dry-run` defaults to `true` and only counts; `--dry-run=false` writes.
  *  2. `assertAdminMutationAllowed` refuses a mutating run until the operator
  *     names the script back.
  *  3. Off-peak and latency-throttled through `createBackfillThrottle`; each
  *     batch is one short statement over one id range.
  *  4. Resumable: re-running is harmless (the copy skips existing rows), and
- *     `START_AFTER_ID=<id>` starts after the id a stopped run last logged.
+ *     `--start-after-id=<id>` starts after the id a stopped run last logged.
  *
- * Runnable as a Fargate one-shot (DRY_RUN first):
+ * Runnable as a Fargate one-shot (--dry-run first):
  *   bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=backfillPostEngagementRanks \
- *     bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js
- *   MODE=verify bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js
- *   MODE=video bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js
+ *   bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js --dry-run=false \
+ *     --confirm=backfillPostEngagementRanks
+ *   bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js --mode=verify
+ *   bun packages/backend/dist/src/scripts/backfillPostEngagementRanks.js --mode=video
  */
 
 import { asc, gt, sql, type SQL } from 'drizzle-orm';
@@ -60,7 +60,9 @@ import { posts } from '../db/schema/posts';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 import {
+  BACKFILL_THROTTLE_ARGS,
   type BackfillThrottle,
   backfillExitCode,
   createBackfillThrottle,
@@ -96,7 +98,7 @@ export interface PostEngagementRanksResult {
   mismatched: number;
   /** `verify`: mismatches repaired. Always 0 on a dry run. */
   repaired: number;
-  /** The last id walked, for `START_AFTER_ID`. */
+  /** The last id walked, for `--start-after-id`. */
   lastId: string | null;
 }
 
@@ -255,7 +257,7 @@ export async function backfillPostEngagementRanks(
       // clears it. Only ever setting `true` is what makes it safe without locks:
       // a video written meanwhile is set by its own trigger, a video deleted
       // meanwhile leaves a harmless `true` (the lanes still state the media
-      // condition), and `MODE=verify` then repairs the flag exactly.
+      // condition), and `--mode=verify` then repairs the flag exactly.
       if (range.length === 0) break;
       const [flagged] = await getDb().execute<{ videos: number; written: number }>(
         dryRun
@@ -301,9 +303,12 @@ export async function backfillPostEngagementRanks(
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
-  const mode: PostEngagementRanksMode =
-    process.env.MODE === 'verify' ? 'verify' : process.env.MODE === 'video' ? 'video' : 'copy';
+  const args = parseScriptArgs(['dry-run', 'mode', 'start-after-id', ...BACKFILL_THROTTLE_ARGS]);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
+  const mode = args.mode ?? 'copy';
+  if (mode !== 'copy' && mode !== 'verify' && mode !== 'video') {
+    throw new Error(`--mode must be copy, verify or video, got "${mode}"`);
+  }
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   const throttle = createBackfillThrottle({ script: SCRIPT_NAME, pauseMs: PAUSE_MS, dryRun });
   await connectPostgres();
@@ -312,7 +317,7 @@ async function main(): Promise<void> {
     mode,
     dryRun,
     throttle,
-    startAfterId: process.env.START_AFTER_ID || undefined,
+    startAfterId: args['start-after-id'] || undefined,
   });
   if (mode === 'verify' && result.missing + result.extra + result.mismatched > result.repaired) {
     // Not a crash: the table is not yet ready for the readers.

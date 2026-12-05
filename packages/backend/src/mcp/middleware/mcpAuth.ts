@@ -3,6 +3,7 @@ import { mentionCapabilityRequirementsForRequest } from '@mention/shared-types/m
 import type { OxyAuthRequest, OxyServer } from '@oxy.so/core/server';
 import { extractBearerToken, introspectOxyMcpAccessToken } from '@oxy.so/mcp';
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import { z } from 'zod';
 import { config } from '../../config';
 import { logger } from '../../utils/logger';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
@@ -17,6 +18,8 @@ export interface McpRequestContext {
   clientId: string;
   primaryUserId: string;
   activeUserId: string;
+  /** The principal Oxy verified for the selected account's grant. */
+  requesterAccountId?: string;
   /**
    * The account set Oxy says this connection may act as, when it covers more
    * than the account its token was minted for. Central connections only —
@@ -40,6 +43,12 @@ type McpAuthOutcome =
   | { status: 'revoked' }
   | { status: 'retired' }
   | { status: 'unavailable' };
+
+const activeAccountActorSchema = z.object({
+  account_id: z.string().min(1),
+  principal_account_id: z.string().min(1),
+  scopes: z.array(z.string()),
+});
 
 /** The answer to an MCP token whose state Oxy could not report: try again. */
 function sendMcpAuthUnavailable(res: Response): void {
@@ -139,14 +148,32 @@ async function resolveCentralMcpUser(token: string): Promise<McpAuthOutcome> {
   // approved its own participation on auth.oxy.so. The token stays bound to
   // the account it was minted for and is never re-issued for the switch.
   const connection = connectionStateFromClaims(claims, claims.account_id);
+  const activeUserId = connection?.activeAccountId ?? claims.account_id;
+  const activeActor = activeAccountActorSchema.safeParse(claims.active_account_actor);
+  const isOriginAccount = activeUserId === claims.account_id;
+  const linkedActor =
+    !isOriginAccount && activeActor.success && activeActor.data.account_id === activeUserId
+      ? activeActor.data
+      : undefined;
+  const requesterAccountId = isOriginAccount ? claims.sub : linkedActor?.principal_account_id;
+  const tokenScope = normalizeScope(claims.scope);
+  // A token's scopes are its ceiling. A linked account's own approval can
+  // be narrower than the origin grant used to mint the token.
+  const scope = linkedActor
+    ? tokenScope
+        .split(' ')
+        .filter((capability) => linkedActor.scopes.includes(capability))
+        .join(' ')
+    : tokenScope;
   return {
     status: 'ok',
     context: {
       jti: claims.jti,
-      scope: normalizeScope(claims.scope),
+      scope,
       clientId: claims.client_id,
       primaryUserId: claims.sub,
-      activeUserId: connection?.activeAccountId ?? claims.account_id,
+      activeUserId,
+      ...(requesterAccountId ? { requesterAccountId } : {}),
       ...(connection ? { connection } : {}),
     },
   };

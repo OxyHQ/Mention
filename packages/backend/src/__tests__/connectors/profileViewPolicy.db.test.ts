@@ -149,6 +149,21 @@ const follow = (uri: string, network: 'activitypub' | 'atproto' = 'activitypub')
 const view = (username: string, viewer: { signedIn: boolean; crawler: boolean }) =>
   federatedProfileSync.syncOnProfileView(scope.user(username), viewer);
 
+/**
+ * Hold the clock still for the rest of the test (`afterEach` restores it).
+ *
+ * The signed-out budget is counted per fixed window of the wall clock
+ * (`floor(now / windowMs)`, ten minutes). A test that spends it, or fills it,
+ * and then expects a refusal reads a fresh, empty window whenever the real
+ * clock crosses a boundary in between: "draws the signed-out budget when
+ * enforced" failed in CI that way on 2026-12-03 around 08:49Z, the view
+ * admitted (`syncing: true`) in the window that opened at 08:50. Only `Date` is
+ * faked, so timers, `settle` and the drain still run.
+ */
+function holdBudgetWindow(): void {
+  vi.useFakeTimers({ toFake: ['Date'] });
+}
+
 /** Spend the whole signed-out budget of the current window. */
 async function spendBudget(): Promise<void> {
   for (let index = 0; index < signedOutBudget.global; index++) {
@@ -233,6 +248,7 @@ describe('the admission of a profile view read', () => {
   });
 
   it('bounds signed-out reads per server and in all, and writes nothing when it refuses', async () => {
+    holdBudgetWindow();
     for (let index = 0; index < signedOutBudget.perHost; index++) {
       expect(await admit(`a-${index}`)).toBe('run');
     }
@@ -250,6 +266,7 @@ describe('the admission of a profile view read', () => {
   });
 
   it('never grants more than the budget to views that arrive at once', async () => {
+    holdBudgetWindow();
     const answers = await Promise.all(
       Array.from({ length: signedOutBudget.perHost * 3 }, (_, index) => admit(`c-${index}`)),
     );
@@ -387,6 +404,7 @@ describe('an enforced profile view', () => {
 
   it('serves what is stored to a signed-out view once the budget is spent', async () => {
     await seedRemote();
+    holdBudgetWindow();
     await spendBudget();
 
     expect(await view('remote', SIGNED_OUT)).toBe(false);
@@ -419,6 +437,7 @@ describe('an enforced profile view', () => {
       federation: { actorUri: 'https://elsewhere.example/users/new' },
     });
     mocks.fetchRemoteActor.mockResolvedValue(null);
+    holdBudgetWindow();
     await spendBudget();
 
     await view('new', SIGNED_OUT);
@@ -433,6 +452,7 @@ describe('an enforced profile view', () => {
   it('only counts in shadow: the read still runs', async () => {
     config.federation.profileViewPolicy = 'shadow';
     await seedRemote();
+    holdBudgetWindow();
     await spendBudget();
 
     expect(await view('remote', SIGNED_OUT)).toBe(true);
@@ -688,6 +708,7 @@ describe('GET /federation/actor/posts', () => {
 
   it('draws the signed-out budget when enforced', async () => {
     const actor = await seedRemote();
+    holdBudgetWindow();
     await spendBudget();
 
     expect((await get(actor.uri)).body.syncing).toBe(false);

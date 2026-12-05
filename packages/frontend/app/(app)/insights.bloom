@@ -8,7 +8,7 @@ import { Screen } from "@oxy.so/bloom/screen"
 /// `LazyInsightsView`, which a channel's operators render too at
 /// `/c/<handle>/insights`. This route is the difference between the two: it
 /// names no subject, so every read is about the signed-in account.
-public struct InsightsScreen: View {
+public struct InsightsScreen: Screen {
   var body: some View {
     Group {
       SEO(
@@ -23,5 +23,6 @@ public struct InsightsScreen: View {
           .inPage(),
       ) { LazyInsightsView() }
     }
+    .ownScreen()
   }
 }

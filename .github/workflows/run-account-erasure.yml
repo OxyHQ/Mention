@@ -19,10 +19,10 @@ name: Run account erasure (one Oxy account, by hand)
 # from `main` only.
 #
 # AUTHORIZATION
-#   Dispatches are accepted only from an actor named in the repository variable
-#   `ACCOUNT_ERASURE_OPERATORS` (comma-separated GitHub logins). This workflow
+#   Dispatches are accepted only from an actor named in
+#   the gate step's `OPERATORS` (comma-separated GitHub logins). This workflow
 #   DELETES a person's data irreversibly, and Actions dispatch access is broader
-#   than that. A dedicated variable, for the reason `run-federated-author-backfill.yml`
+#   than that. A list of its own, for the reason `run-federated-author-backfill.yml`
 #   gives: a variable's name is all an admin editing it can read.
 #   The check is a STEP that fails, so an unset variable is a red run that names
 #   the variable, not a silently skipped job.
@@ -79,17 +79,18 @@ jobs:
       # First, before the checkout and before any credential is requested.
       - name: Authorize the dispatcher
         env:
-          OPERATORS: ${{ vars.ACCOUNT_ERASURE_OPERATORS }}
+          # Who may dispatch this: comma-separated GitHub logins, changed by review.
+          OPERATORS: NateIsern
           ACTOR: ${{ github.actor }}
         run: |
           set -euo pipefail
           OPERATORS_NORM="${OPERATORS//[[:space:]]/}"
           if [[ -z "$OPERATORS_NORM" ]]; then
-            echo "::error::The repository variable ACCOUNT_ERASURE_OPERATORS is unset or empty, so this workflow authorizes nobody. A repository admin sets it to a comma-separated list of GitHub logins."
+            echo "::error::OPERATORS is empty in run-account-erasure.yml, so this workflow authorizes nobody."
             exit 1
           fi
           if [[ ",${OPERATORS_NORM}," != *",${ACTOR},"* ]]; then
-            echo "::error::${ACTOR} is not listed in ACCOUNT_ERASURE_OPERATORS."
+            echo "::error::${ACTOR} is not listed in this workflow's OPERATORS."
             exit 1
           fi
           echo "authorized dispatcher: ${ACTOR}"
@@ -189,7 +190,7 @@ jobs:
             echo "::error::A live erasure requires the exact confirmation phrase."
             exit 1
           fi
-          # A plain id only: it is passed into the task's environment.
+          # A plain id only: it is passed on the task's command line.
           if [[ ! "$ERASE_OXY_USER_ID" =~ ^[A-Za-z0-9-]{8,64}$ ]]; then
             echo "::error::oxy_user_id must be a bare Oxy account id."
             exit 1
@@ -250,19 +251,16 @@ jobs:
             --arg handle "${ERASE_USERNAME:-}" \
             '{containerOverrides:[{
                name: $name,
-               command: [
-                 "busybox","timeout","-s","TERM","-k","30","3300",
-                 "bun","packages/backend/dist/src/scripts/eraseOxyAccount.js"
-               ],
-               environment: [
-                 {name:"ERASE_DRY_RUN", value:$dry},
-                 {name:"ERASE_OXY_USER_ID", value:$user},
-                 {name:"ERASE_USERNAME", value:$handle},
-                 {
-                   name:"CONFIRM_ADMIN_MUTATION",
-                   value:(if $dry == "true" then "" else "eraseOxyAccount" end)
-                 }
-               ]
+               command: (
+                 [
+                   "busybox","timeout","-s","TERM","-k","30","3300",
+                   "bun","packages/backend/dist/src/scripts/eraseOxyAccount.js",
+                   "--dry-run=\($dry)",
+                   "--oxy-user-id=\($user)"
+                 ]
+                 + (if $handle == "" then [] else ["--username=\($handle)"] end)
+                 + (if $dry == "true" then [] else ["--confirm=eraseOxyAccount"] end)
+               )
              }]}')
 
           # Where the service runs: its capacity provider strategy when it has

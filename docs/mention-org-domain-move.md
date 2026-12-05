@@ -252,7 +252,7 @@ Sources:
     variable `ANDROID_APP_SIGNING_SHA256` (Play key) is not set.
 - **iOS**
   - `associatedDomains: ['applinks:mention.earth']`.
-  - **The AASA answers 404** because the repository variable `APPLE_TEAM_ID` is not set. Universal
+  - **The AASA answers 404** because no Apple Team ID is configured (it is a backend constant once known). Universal
     links do not work today on any host.
 - **Both documents are served by the backend for any host.** Measured: `https://mention.org/.well-known/assetlinks.json`
   answers 200 with the same document.

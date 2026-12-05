@@ -13,9 +13,9 @@
  * Rewrites the bodies it folds and records the mention. It never notifies:
  * telling someone about a post written weeks ago is not a repair.
  *
- *   DRY_RUN                 default true; only `false` writes
- *   CONFIRM_ADMIN_MUTATION  must be `foldTypedHandleMentions` to write
- *   BACKFILL_MAX            posts per run (default 5000)
+ *   --dry-run                 default true; only `false` writes
+ *   --confirm  must be `foldTypedHandleMentions` to write
+ *   --max            posts per run (default 5000)
  */
 
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
@@ -29,6 +29,7 @@ import { posts } from '../db/schema/posts';
 import { foldProfileLinkMentions } from '../services/posts/profileLinkMentions';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'foldTypedHandleMentions';
 
@@ -117,11 +118,12 @@ export async function foldTypedHandleMentions(
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+  const args = parseScriptArgs(['dry-run', 'max']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
   try {
-    await foldTypedHandleMentions({ dryRun, max: Number(process.env.BACKFILL_MAX ?? 5000) });
+    await foldTypedHandleMentions({ dryRun, max: Number(args.max ?? 5000) });
   } finally {
     await closePostgres();
   }

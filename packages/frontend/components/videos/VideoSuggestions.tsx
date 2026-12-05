@@ -8,7 +8,7 @@ import { RiVideoLine } from '@oxy.so/bloom/icons/RiVideoLine';
 import { Button } from '@oxy.so/bloom/button';
 import { useDebouncedValue } from '@oxy.so/bloom/hooks';
 import { formatDuration } from '@/utils/formatDuration';
-import { PosterWithBackdrop } from '@/components/common/MediaBackdrop';
+import { PosterWithBackdrop } from '@/components/common/MediaBackdrop.bloom';
 import { Link } from '@/lib/navigation/router';
 import { feedService } from '@/services/feedService';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
@@ -92,7 +92,7 @@ export function VideoRecommendations({
             className={`aspect-video ${columns ? 'w-full' : 'w-[124px]'} items-center justify-center overflow-hidden rounded-lg bg-muted`}
           >
             {poster && !isPostWarned(post) ? (
-              <PosterWithBackdrop uri={poster} boxAspectRatio={16 / 9} aspectRatio={aspectRatio} />
+              toElement(PosterWithBackdrop({ uri: poster, boxAspectRatio: 16 / 9, aspectRatio }))
             ) : (
               <RiVideoLine size="md" color="currentColor" />
             )}

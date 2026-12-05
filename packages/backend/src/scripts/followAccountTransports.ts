@@ -13,13 +13,13 @@
  * when it is done. Followers who turned fediverse sharing off are skipped, as the
  * follow route refuses them.
  *
- * SAFETY: `DRY_RUN` defaults to `true` (counts only, sends nothing);
+ * SAFETY: `--dry-run` defaults to `true` (counts only, sends nothing);
  * `assertAdminMutationAllowed` refuses a write until the operator names the
  * script back; idempotent (a sent follow is a follow row, so a re-run skips it).
  *
  *   bun packages/backend/dist/src/scripts/followAccountTransports.js
- *   DRY_RUN=false CONFIRM_ADMIN_MUTATION=followAccountTransports \
- *     bun packages/backend/dist/src/scripts/followAccountTransports.js
+ *   bun packages/backend/dist/src/scripts/followAccountTransports.js --dry-run=false \
+ *     --confirm=followAccountTransports
  */
 
 import { and, asc, eq, gt, inArray } from 'drizzle-orm';
@@ -37,6 +37,7 @@ import { getServiceOxyClient } from '../utils/oxyHelpers';
 import { logger } from '../utils/logger';
 import { closeAdminScriptResources } from './lib/adminScriptLifecycle';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { booleanArg, parseScriptArgs } from './lib/scriptArgs';
 
 const SCRIPT_NAME = 'followAccountTransports';
 /** Follows per page; also the Oxy lookup's limit of 100 identifiers. */
@@ -161,7 +162,8 @@ export async function followAccountTransports(
 }
 
 async function main(): Promise<void> {
-  const dryRun = (process.env.DRY_RUN ?? 'true') !== 'false';
+  const args = parseScriptArgs(['dry-run']);
+  const dryRun = booleanArg('dry-run', args['dry-run'], true);
   assertAdminMutationAllowed({ scriptName: SCRIPT_NAME, dryRun });
   await connectPostgres();
   const result = await followAccountTransports({ dryRun });

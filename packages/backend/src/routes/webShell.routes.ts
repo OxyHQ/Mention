@@ -39,10 +39,12 @@ import { loadPostRecord } from '../db/posts/postRepository';
 import { getOrLoadPostRecord } from '../services/posts/postDetailCache';
 import { loadNewestEligibleReplies } from '../services/posts/PostRecentReplierService';
 import type { PostRecord } from '../db/posts/postRecord';
+import type { HydratedPost } from '@mention/shared-types';
 import { postHydrationService } from '../services/posts/PostHydrationService';
 import { logger } from '../utils/logger';
 import {
   type OgData,
+  type HashtagVerdict,
   type OxyProfileData,
   type PostOgSafety,
   type ProfileSeoFacts,
@@ -50,6 +52,7 @@ import {
   injectHeadHtml,
   isFederatedProfile,
   lcpPreloadHtml,
+  mapExploreOg,
   mapHashtagOg,
   mapHomepageOg,
   mapPostOg,
@@ -64,7 +67,9 @@ import {
   hasShellCached,
   postOgCacheKey,
 } from '../services/webshell/webShellOgCache';
+import { loadJobPageOg } from '../services/webshell/jobPage';
 import { PostRenderBudgetSpentError, drawPostRender } from '../services/webshell/postRenderBudget';
+import type { PrerenderListPost } from '../services/webshell/prerender';
 import {
   type ProfileFrameSource,
   type ProfilePalettes,
@@ -80,15 +85,42 @@ import {
   frameGateHtml,
   injectPrerender,
   postPath,
+  prerenderListPost,
   prerenderPost,
   prerenderStyle,
+  renderPrerenderPage,
   renderPrerenderPost,
+  replaceNoscript,
   shellRemovesFirstFrame,
+  avatarUrl,
 } from '../services/webshell/prerender';
+import {
+  accountContent,
+  exploreContent,
+  hashtagContent,
+  homeContent,
+} from '../services/webshell/prerenderPages';
+import {
+  accountPostList,
+  explorePostList,
+  hashtagPostList,
+} from '../services/webshell/prerenderPostLists';
 import { normalizeHashtag } from '../utils/textProcessing';
 import { loadPublicProfileFacts } from '../services/accounts/publicProfileFacts';
-import { requiresContentWarning, type FeedSafetyPostShape } from '../mtn/feed/feedSafety';
-import { authorSeoPolicy, fetchProfile } from '../services/webshell/postPageAuthorPolicy';
+import {
+  isAdultRecord,
+  isFederatedPost,
+  isThinRecord,
+  isThinRemoteProfile,
+} from '../services/webshell/indexability';
+import { hashtagIsMostlyAdult, storedAccount } from '../services/webshell/recentPostSample';
+import { isAdultHashtag } from '../services/moderation/contentClassification/adultLexicon';
+import {
+  type AuthorSeoPolicy,
+  authorSeoPolicy,
+  fetchProfile,
+  profileSaysAdult,
+} from '../services/webshell/postPageAuthorPolicy';
 import { webShellRateLimiter } from '../middleware/security';
 import { isCrawlerSignal } from '../utils/crawlerRequest';
 import { namedRoutePattern } from '../middleware/requestObservability';
@@ -108,13 +140,18 @@ import {
   inlineScriptHashes,
 } from '../services/webshell/webShellDocument';
 import {
+  SITEMAP_KINDS,
   SitemapNotReadyError,
+  type SitemapKind,
   hashtagHasListablePosts,
   mentionProfileSeoPolicy,
   type MentionProfileSeoPolicy,
   sitemapIndex,
   sitemapShard,
+  staticSitemap,
+  topSitemapHashtags,
 } from '../services/webshell/seoSitemap';
+import { LLMS_TXT } from '../services/webshell/llmsTxt';
 
 /** Backend origin that serves the canonical ActivityPub actor. */
 const API_ORIGIN = config.web.apiOrigin;
@@ -238,50 +275,131 @@ async function finalImageUrl(url: string): Promise<string> {
 }
 
 /**
- * A LOCAL public profile's first frame (`prerenderProfile.ts`), in its owner's
- * colour, with its banner — or nothing when the frame could not match the app
- * (a free colour seed, palettes unavailable) or the profile is a copy of
- * another server's. Reached only for a profile the route already decided to
- * publish (`policy.visible`). FAIL-OPEN to no frame: the frame is a first paint,
- * never the page.
+ * What the account's own content says about indexing its page, by the rules the
+ * profile sitemaps list by (`indexability.ts`): `adult`, by what it says about
+ * itself or posted lately, whose card then carries none of its words or
+ * pictures; `thin`, a remote account with no bio and hardly a post.
+ */
+async function profileContent(profile: OxyProfileData): Promise<{ adult: boolean; thin: boolean }> {
+  const said = profileSaysAdult(profile);
+  if (said || !profile.id) return { adult: said, thin: false };
+  const stored = await storedAccount(profile.id);
+  return {
+    adult: stored.adult,
+    thin:
+      isFederatedProfile(profile) &&
+      isThinRemoteProfile(profile.bio || profile.description, stored.posts),
+  };
+}
+
+/** Whether search engines may show a hashtag's page. */
+async function hashtagVerdict(tag: string): Promise<HashtagVerdict> {
+  if (isAdultHashtag(tag)) return 'adult';
+  const found = await getShellCached<{ verdict: HashtagVerdict }>(
+    `hashtag:v2:${tag}`,
+    async () => {
+      if (!(await hashtagHasListablePosts(tag))) return { verdict: 'empty' };
+      return { verdict: (await hashtagIsMostlyAdult(tag)) ? 'adult' : 'indexed' };
+    },
+    { rethrow: true },
+  );
+  return found?.verdict ?? 'empty';
+}
+
+/** The latest posts an indexed account page lists; none for one kept out of search engines. */
+async function accountPosts(
+  oxyUserId: string | undefined,
+  indexable: boolean,
+  verifiedCrawler: boolean,
+): Promise<PrerenderListPost[]> {
+  if (!oxyUserId || !indexable) return [];
+  return (await accountPostList(oxyUserId, { verifiedCrawler })).posts;
+}
+
+/**
+ * A LOCAL public profile's styled first frame (`prerenderProfile.ts`), in its
+ * owner's colour, with its banner — or nothing when the frame could not match
+ * the app (a free colour seed, palettes unavailable) or the profile is a copy of
+ * another server's.
+ */
+async function styledProfileFrame(
+  profile: OxyProfileData,
+  facts: ProfileSeoFacts,
+  posts: readonly PrerenderListPost[],
+): Promise<FirstFrame | null> {
+  if (!profile.id || isFederatedProfile(profile)) return null;
+  const [banner, palettes] = await Promise.all([
+    loadProfileFrameBanner(profile.id),
+    getProfilePalettes(),
+  ]);
+  const page = prerenderProfile(
+    profile as ProfileFrameSource,
+    {
+      banner,
+      posts: facts.postsCount,
+      reposts: facts.repostsCount,
+      replies: facts.repliesCount,
+    },
+    palettes as ProfilePalettes | undefined,
+  );
+  if (!page) return null;
+  if (page.banner) page.banner = await finalImageUrl(page.banner);
+  const palette = page.preset ? (palettes as ProfilePalettes)[page.preset] : undefined;
+  return {
+    html: renderPrerenderProfile(page, canonicalProfilePath(profile), posts),
+    css: profileFrameCss(palette),
+    imageFirst: Boolean(page.banner),
+  };
+}
+
+/** The plain first frame of an account: who it is, its bio and its latest posts. */
+function plainAccountFrame(
+  profile: OxyProfileData,
+  posts: readonly PrerenderListPost[],
+): FirstFrame | null {
+  if (!profile.username) return null;
+  // A remote account's own page, linked visibly: its actor URL, which its
+  // server answers a browser with the profile.
+  const actorUri = isFederatedProfile(profile) ? profile.federation?.actorUri : undefined;
+  return {
+    html: renderPrerenderPage(
+      accountContent({
+        name: profile.name?.displayName?.trim() || `@${profile.username}`,
+        handle: profile.username,
+        bio: (profile.bio || profile.description || '').trim(),
+        avatar: avatarUrl(profile.avatar, 'thumb'),
+        ...(actorUri && /^https:\/\//i.test(actorUri) ? { originUrl: actorUri } : {}),
+        posts,
+      }),
+    ),
+  };
+}
+
+/**
+ * A public profile's first frame: the styled one where the server can reproduce
+ * the app's, else the plain one. Reached only for a profile the route already
+ * decided to publish (`policy.visible`). FAIL-OPEN to no frame: the frame is a
+ * first paint, never the page.
  */
 async function profileFrame(
   profile: OxyProfileData,
   facts: ProfileSeoFacts,
+  options: { indexable: boolean; verifiedCrawler: boolean },
 ): Promise<FirstFrame | null> {
   try {
-    if (!profile.id || profile.isFederated || profile.type === 'federated') return null;
-    if (profile.username?.includes('@')) return null;
-    const [banner, palettes] = await Promise.all([
-      loadProfileFrameBanner(profile.id),
-      getProfilePalettes(),
-    ]);
-    const page = prerenderProfile(
-      profile as ProfileFrameSource,
-      {
-        banner,
-        posts: facts.postsCount,
-        reposts: facts.repostsCount,
-        replies: facts.repliesCount,
-      },
-      palettes as ProfilePalettes | undefined,
-    );
-    if (!page) return null;
-    if (page.banner) page.banner = await finalImageUrl(page.banner);
-    const palette = page.preset ? (palettes as ProfilePalettes)[page.preset] : undefined;
-    return {
-      html: renderPrerenderProfile(page, canonicalProfilePath(profile)),
-      css: profileFrameCss(palette),
-      imageFirst: Boolean(page.banner),
-    };
+    const posts = await accountPosts(profile.id, options.indexable, options.verifiedCrawler);
+    return (await styledProfileFrame(profile, facts, posts)) ?? plainAccountFrame(profile, posts);
   } catch (error) {
     logger.warn('[webShell] Profile first frame failed', describeShellFailure(error));
     return null;
   }
 }
 
-/** Reads an author's {@link authorSeoPolicy}. */
-type AuthorPolicyReader = (oxyUserId: string) => Promise<MentionProfileSeoPolicy>;
+/** The author of one post row, as {@link authorSeoPolicy} asks about them. */
+type AuthoredRow = Pick<PostRecord, 'oxyUserId' | 'federation'>;
+
+/** Reads the {@link authorSeoPolicy} of a post's author. */
+type AuthorPolicyReader = (post: AuthoredRow) => Promise<AuthorSeoPolicy>;
 
 /**
  * {@link authorSeoPolicy} for ONE request: an author it asks about twice — a
@@ -289,12 +407,15 @@ type AuthorPolicyReader = (oxyUserId: string) => Promise<MentionProfileSeoPolicy
  * the request.
  */
 function requestAuthorPolicies(): AuthorPolicyReader {
-  const reads = new Map<string, Promise<MentionProfileSeoPolicy>>();
-  return (oxyUserId) => {
-    let read = reads.get(oxyUserId);
+  const reads = new Map<string, Promise<AuthorSeoPolicy>>();
+  return (post) => {
+    const oxyUserId = post.oxyUserId ? String(post.oxyUserId) : '';
+    const federated = isFederatedPost(post);
+    const key = `${federated}:${oxyUserId}`;
+    let read = reads.get(key);
     if (!read) {
-      read = authorSeoPolicy(oxyUserId);
-      reads.set(oxyUserId, read);
+      read = authorSeoPolicy(oxyUserId, { federated });
+      reads.set(key, read);
     }
     return read;
   };
@@ -309,17 +430,14 @@ function withoutIndexing(og: OgData): OgData {
 }
 
 /**
- * A federated post's page: `noindex,follow`, with `rel=canonical` naming the
- * post's page on its origin when the origin gave one (`federation.url`, the
- * note's HTML `url`). `og:url` stays on Mention so a shared link opens here.
- * Without an origin page the canonical stays this page: a canonical must name
- * an HTML page that exists.
+ * A federated post's page on its origin server — the note's HTML `url`, else its
+ * id — which the page links visibly. Nothing for a local post.
  */
-function federatedCopy(og: OgData, originUrl: string | undefined): OgData {
-  const unindexed = withoutIndexing(og);
-  return originUrl && /^https:\/\/[^/\s]+\/\S*$/i.test(originUrl)
-    ? { ...unindexed, canonical: originUrl }
-    : unindexed;
+function originPageUrl(post: PostRecord): string | undefined {
+  if (!isFederatedPost(post)) return undefined;
+  return [post.federation?.url, post.federation?.activityId].find(
+    (url): url is string => typeof url === 'string' && /^https:\/\/[^/\s]+\/\S*$/i.test(url),
+  );
 }
 
 /**
@@ -331,23 +449,25 @@ function warmShell(): void {
   void getShell();
 }
 
-/** The raw post fields the OG safety verdict reads. */
-type PostSafetyRow = FeedSafetyPostShape & { boostOf?: unknown };
-
 /**
  * The safety verdict for a post's OG card, read from the RAW rows (the hydrated DTO
- * exposes only a subset of the sensitivity signals).
+ * exposes only a subset of the sensitivity signals). A post that is adult by its
+ * words or hashtags (`isAdultPost`) is gated like a flagged one.
  *
  * A BOOST is checked against its original as well as itself: a boost's own body is
  * empty, so `mapPostOg` draws its description from the boosted original — which means
  * a boost of a sensitive post would otherwise unfurl that post's text while carrying
  * no signal of its own.
  */
-function resolvePostOgSafety(post: PostSafetyRow, original: PostSafetyRow | null): PostOgSafety {
-  const rows: (PostSafetyRow | null)[] = post.boostOf ? [post, original] : [post];
+function resolvePostOgSafety(
+  post: PostRecord,
+  original: PostRecord | null,
+  adultAuthor: boolean,
+): PostOgSafety {
+  const rows = post.boostOf && original ? [post, original] : [post];
 
-  const gated = rows.find((row) => requiresContentWarning(row));
-  if (!gated) return { requiresWarning: false };
+  const gated = rows.find(isAdultRecord);
+  if (!gated) return { requiresWarning: adultAuthor };
 
   const spoiler = gated.federation?.spoilerText;
   return {
@@ -380,19 +500,19 @@ async function fetchPostOg(post: PostRecord, safety: PostOgSafety): Promise<OgDa
     // the booster's name, which the frame would misattribute).
     return safety.requiresWarning || post.boostOf
       ? og
-      : { ...og, prerender: prerenderPost(hydrated) };
+      : { ...og, prerender: prerenderPost(hydrated, originPageUrl(post)) };
   } catch (error) {
     logger.debug('[webShell] Post OG fetch failed', error);
     throw error;
   }
 }
 
-/** The newest replies a post page describes to search engines. */
-const SEO_REPLY_LIMIT = 5;
+/** The newest replies a post page shows and describes to search engines. */
+const SEO_REPLY_LIMIT = 20;
 
 /**
- * The newest public replies to a post, as the `Comment`s its structured data
- * lists.
+ * The newest public replies to a post: the ones its first frame lists and its
+ * structured data describes.
  *
  * Read on every request, never from the hour-long card cache: whether a reply
  * may be shown is decided the way the post's own visibility is — fresh. Each
@@ -403,18 +523,15 @@ const SEO_REPLY_LIMIT = 5;
  * FAIL-OPEN: the replies describe the page, they are not the page, so a failed
  * read renders it without them rather than turning the post into a 503.
  */
-async function postComments(
-  postId: string,
-  policyFor: AuthorPolicyReader,
-): Promise<Record<string, unknown>[]> {
-  return hydrateComments(postId, await selectComments(postId, policyFor));
+async function postReplies(postId: string, policyFor: AuthorPolicyReader): Promise<HydratedPost[]> {
+  return hydrateReplies(postId, await selectComments(postId, policyFor));
 }
 
 /** A reply {@link selectComments} chose for a page's structured data. */
 type CommentRow = Awaited<ReturnType<typeof loadNewestEligibleReplies>>[number];
 
 /**
- * The first half of {@link postComments}: the newest eligible replies whose
+ * The first half of {@link postReplies}: the newest eligible replies whose
  * authors are public and have not opted out of search engines. It reads rows and
  * asks each reply author's policy; it builds nothing. Fail-open: a failure is
  * logged and yields no replies.
@@ -425,33 +542,24 @@ async function selectComments(
 ): Promise<CommentRow[]> {
   try {
     const rows = (await loadNewestEligibleReplies(postId, SEO_REPLY_LIMIT)).filter(
-      (row) => !requiresContentWarning(row),
+      (row) => !isAdultRecord(row),
     );
     if (!rows.length) return [];
 
-    const authorIds = [...new Set(rows.map((row) => String(row.oxyUserId)))];
-    const policies = new Map(
-      await Promise.all(authorIds.map(async (id) => [id, await policyFor(id)] as const)),
-    );
-    return rows.filter((row) => policies.get(String(row.oxyUserId))?.indexable);
+    const policies = await Promise.all(rows.map((row) => policyFor(row)));
+    return rows.filter((_row, index) => policies[index]?.indexable);
   } catch (error) {
     reportCommentsFailure(postId, error);
     return [];
   }
 }
 
-/** The second half of {@link postComments}: the chosen replies as `Comment`s. Fail-open. */
-async function hydrateComments(
-  postId: string,
-  shown: CommentRow[],
-): Promise<Record<string, unknown>[]> {
+/** The second half of {@link postReplies}: the chosen replies, hydrated. Fail-open. */
+async function hydrateReplies(postId: string, shown: CommentRow[]): Promise<HydratedPost[]> {
   if (!shown.length) return [];
   try {
     const hydrated = await postHydrationService.hydratePosts(shown, { maxDepth: 0 });
-    return hydrated.flatMap((reply) => {
-      const comment = reply ? mapReplyComment(reply, String(reply.id)) : null;
-      return comment ? [comment] : [];
-    });
+    return hydrated.filter((reply): reply is HydratedPost => Boolean(reply));
   } catch (error) {
     reportCommentsFailure(postId, error);
     return [];
@@ -466,21 +574,45 @@ function reportCommentsFailure(postId: string, error: unknown): void {
 }
 
 /**
- * The card with its replies attached, when the page is one a search engine indexes.
+ * The replies of a page a search engine indexes, when its card says it can have
+ * any.
  *
  * `started` is the reply read the route began once every decision allowed the
  * page ({@link startPageComments}); it is used only when the card asks for
  * replies, and the replies are read now when it was not started.
  */
-async function withComments(
+async function pageReplies(
   og: OgData,
   postId: string,
   policyFor: AuthorPolicyReader,
-  started?: Promise<Record<string, unknown>[]>,
-): Promise<OgData> {
-  if (og.robots !== 'index,follow' || !og.jsonLd || og.jsonLd.commentCount === 0) return og;
-  const comment = await (started ?? postComments(postId, policyFor));
-  return comment.length ? { ...og, jsonLd: { ...og.jsonLd, comment } } : og;
+  started?: Promise<HydratedPost[]>,
+): Promise<HydratedPost[]> {
+  if (og.robots !== 'index,follow' || !og.jsonLd || og.jsonLd.commentCount === 0) return [];
+  return started ?? postReplies(postId, policyFor);
+}
+
+/**
+ * The card with those replies as `Comment`s, and the post's reply count as its
+ * row says it now rather than as the cached card did. A count the author hid
+ * stays unsaid.
+ */
+function withComments(og: OgData, replies: HydratedPost[], post: PostRecord): OgData {
+  if (!og.jsonLd) return og;
+  const comment = replies.flatMap((reply) => {
+    const mapped = mapReplyComment(reply, String(reply.id));
+    return mapped ? [mapped] : [];
+  });
+  const count = post.stats?.commentsCount;
+  return {
+    ...og,
+    jsonLd: {
+      ...og.jsonLd,
+      ...('commentCount' in og.jsonLd && typeof count === 'number'
+        ? { commentCount: Math.max(count, comment.length) }
+        : {}),
+      ...(comment.length ? { comment } : {}),
+    },
+  };
 }
 
 /**
@@ -490,24 +622,24 @@ async function withComments(
  *
  * In two halves, so nothing is built before the page is allowed:
  * - {@link selectComments} starts BESIDE the visibility decision. It reads reply
- *   rows and asks each reply author's policy (the decisions {@link withComments}
+ *   rows and asks each reply author's policy (the decisions {@link pageReplies}
  *   always made); it builds nothing.
- * - {@link hydrateComments} starts once every decision allowed the page and it
+ * - {@link hydrateReplies} starts once every decision allowed the page and it
  *   is indexable, beside the card.
  *
- * Only for a page that can carry replies: a local post, not a boost (its page is
- * `noindex`), not behind a content warning (`noindex` too), whose row counts
- * replies. The answer is used only when the card asks for replies, exactly as
- * before, and dropped otherwise. Never rejects (both halves are fail-open).
+ * Only for a page that can carry replies: not a boost (its page is `noindex`),
+ * not behind a content warning (`noindex` too), whose row counts replies. The
+ * answer is used only when the card asks for replies, and dropped otherwise.
+ * Never rejects (both halves are fail-open).
  */
 function startCommentSelection(
   post: PostRecord,
   policyFor: AuthorPolicyReader,
 ): Promise<CommentRow[]> | undefined {
-  if (post.boostOf || post.federation?.activityId || post.federation?.actorUri) return undefined;
+  if (post.boostOf) return undefined;
   const replies = post.stats?.commentsCount;
   if (typeof replies !== 'number' || replies <= 0) return undefined;
-  if (requiresContentWarning(post)) return undefined;
+  if (isAdultRecord(post)) return undefined;
   return selectComments(String(post.id), policyFor);
 }
 
@@ -516,9 +648,9 @@ function startPageComments(
   postId: string,
   selected: Promise<CommentRow[]> | undefined,
   verdict: { indexable: boolean },
-): Promise<Record<string, unknown>[]> | undefined {
+): Promise<HydratedPost[]> | undefined {
   if (!selected || !verdict.indexable) return undefined;
-  return selected.then((shown) => hydrateComments(postId, shown));
+  return selected.then((shown) => hydrateReplies(postId, shown));
 }
 
 /**
@@ -567,9 +699,9 @@ function describeShellFailure(error: unknown): Record<string, unknown> {
 const ENTITY_PREVIEW_CACHE = 'public, max-age=60, s-maxage=300, stale-while-revalidate=3600';
 
 /**
- * The homepage is the app's front door, so it caches like the shell the Worker
- * serves for every other SPA path (`no-cache`): revalidated on every load. It
- * names the hashed JS of ONE release, and the entity-preview policy let a browser
+ * The homepage is the app's front door (and explore a page of the app like it),
+ * so it caches like the shell the Worker serves for every other SPA path
+ * (`no-cache`): revalidated on every load. It names the hashed JS of ONE release, and the entity-preview policy let a browser
  * keep booting the previous release for up to an hour after a deploy — which the
  * post-deploy apex smoke (`.github/scripts/smoke-frontend.sh`) exists to refuse.
  */
@@ -579,6 +711,8 @@ const HOMEPAGE_CACHE = 'no-cache';
 interface FirstFrame {
   html: string;
   css?: string;
+  /** What the document's `<noscript>` says, whether or not the layer goes out. */
+  noscript?: string;
   /** Let the frame's image go before the app's boot downloads (`deprioritizeAppBoot`). */
   imageFirst?: boolean;
 }
@@ -606,8 +740,10 @@ async function serveShell(
     (bootstrap ? buildShellBootstrapHtml(bootstrap) : '');
   // The theme prepaint and the frame's gate are inline scripts; authorize exactly their bytes.
   authorizeInlineScripts(res, [...inlineScriptHashes(shell), ...(frame ? FRAME_GATE_SOURCES : [])]);
+  const document = renderShellWithOg(injectHeadHtml(shell, head), og);
+  const noscript = status === 200 ? layer?.noscript : undefined;
   const html = injectPrerender(
-    renderShellWithOg(injectHeadHtml(shell, head), og),
+    noscript ? replaceNoscript(document, noscript) : document,
     frame?.html ?? '',
   );
   res.send(frame?.imageFirst ? deprioritizeAppBoot(html) : html);
@@ -621,6 +757,11 @@ function noindexPage(url: string, title: string, description: string): OgData {
     type: 'website',
     robots: 'noindex,nofollow',
   };
+}
+
+/** Whether the edge verified this request as a search engine's or unfurler's. */
+function isVerifiedCrawler(req: Request): boolean {
+  return isCrawlerSignal(req.get(config.federation.crawlerSignalHeader) ?? undefined);
 }
 
 const router = Router();
@@ -667,43 +808,88 @@ router.use((req, res, next) => {
   res.redirect(301, clean);
 });
 
-// The single exported shell is also used by /explore and unknown paths. Keep
-// homepage canonical/indexing metadata here, never in that shared fallback.
-router.get('/', async (req, res, next) => {
+/**
+ * A page that exists whatever the database holds — home and explore, the static
+ * sitemap's two. Their canonical and indexing metadata live here, never in the
+ * shell every unknown path is answered with.
+ */
+function serveStaticPage(
+  path: '/' | '/explore',
+  og: () => OgData,
+  frame: (og: OgData, req: Request) => Promise<FirstFrame>,
+): void {
+  router.get(path, async (req, res, next) => {
+    if (!isApexHost(req)) {
+      next();
+      return;
+    }
+    // Unlike an entity preview, these must not cache an empty app as a success.
+    // getShell still returns a stale usable shell when a refresh fails.
+    if (!(await getShell())) {
+      res.status(502).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+      res.type('text/plain').send('Application temporarily unavailable');
+      return;
+    }
+    const card = og();
+    await serveShell(res, card, 200, undefined, HOMEPAGE_CACHE, await frame(card, req));
+  });
+}
+
+/** The popular hashtags the homepage links; explore links all of them. */
+const HOME_HASHTAG_COUNT = 12;
+
+/** The homepage's content: what Mention is, where to go, and the app. */
+async function homeFrame(og: OgData): Promise<FirstFrame> {
+  const content = homeContent({
+    title: og.title,
+    description: og.description,
+    // From the last sitemap build; none before one. Never a request-time read.
+    hashtags: (await topSitemapHashtags()).slice(0, HOME_HASHTAG_COUNT),
+  });
+  return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
+}
+
+/** Explore's content: the newest indexed posts and the hashtags in use. */
+async function exploreFrame(og: OgData, req: Request): Promise<FirstFrame> {
+  const [list, hashtags] = await Promise.all([
+    explorePostList({ verifiedCrawler: isVerifiedCrawler(req) }),
+    topSitemapHashtags(),
+  ]);
+  const content = exploreContent({
+    title: `Explore ${config.deployment?.branding.name ?? 'Mention'}`,
+    description: og.description,
+    posts: list.posts,
+    hashtags,
+  });
+  return { html: renderPrerenderPage(content, { landing: true }), noscript: content };
+}
+
+serveStaticPage('/', mapHomepageOg, homeFrame);
+serveStaticPage('/explore', mapExploreOg, exploreFrame);
+
+router.get('/llms.txt', (req, res, next) => {
   if (!isApexHost(req)) {
     next();
     return;
   }
-  // Unlike an entity preview, home must not cache an empty app as a success.
-  // getShell still returns a stale usable shell when a refresh fails.
-  if (!(await getShell())) {
-    res.status(502).set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
-    res.type('text/plain').send('Application temporarily unavailable');
-    return;
-  }
-  await serveShell(res, mapHomepageOg(), 200, undefined, HOMEPAGE_CACHE);
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=14400');
+  res.send(LLMS_TXT);
 });
 
 /**
- * The crawl rules. Every `Disallow` is an UNBOUNDED or signed-in URL space that
- * holds nothing to index: search results (one URL per query), a post's lists of
- * reposts, quotes, boosts and corrections, a profile's follower and following
- * lists (each a crawl into thousands of federated profiles), and the signed-in
- * tools. Each of these is already `noindex` (`appRoutePolicy`, the profile
- * route); this stops crawlers spending their budget fetching them.
+ * The crawl rules. Every `Disallow` in the `*` group is an UNBOUNDED or
+ * signed-in URL space that holds nothing to index: search results (one URL per
+ * query), a post's lists of reposts, quotes, boosts and corrections, a profile's
+ * follower and following lists (each a crawl into thousands of federated
+ * profiles), and the signed-in tools. Each of these is already `noindex`
+ * (`appRoutePolicy`, the profile route); this stops crawlers spending their
+ * budget fetching them. No search engine, and no agent that fetches a page
+ * because a person asked (docs/seo.md), has a group of its own.
  *
- * Deliberately NOT disallowed: federated profiles (`/@*@*`), which are indexed
- * unless their origin opted out, and federated posts, which are `noindex`: a
- * crawler that may not fetch a page cannot see its `noindex` and keeps it
- * indexed without content. No search engine has a group of its own; every one
- * reads `*` (docs/seo.md). The SEO tools (`SEO_TOOL_AGENTS`) index nothing for
- * anyone, so their group drops `/@*@*`.
- *
- * No `Content-Signal` line here: Cloudflare's managed robots.txt (on for
- * mention.earth and mention.org) prepends the account's own signal
- * (`search=yes,ai-train=no,use=reference`) with its AI-training block, and a
- * second copy was a duplicate directive. The AI-training `Disallow`s below stay
- * as the fallback for a deployment not behind that zone setting.
+ * The file is self-contained: it states the content signal and blocks
+ * {@link BLOCKED_CRAWLERS} itself, so Cloudflare's managed robots.txt is off (on, it
+ * prepends a second `User-agent: *` group).
  */
 const UNBOUNDED_PATHS = [
   '/search',
@@ -716,63 +902,78 @@ const UNBOUNDED_PATHS = [
   '/@*/in-common',
   '/@*/who-may-know',
   '/@*/connections',
+  '/activity',
   '/compose',
   '/settings',
-  '/notifications',
   '/saved',
   '/deck',
   '/insights',
 ] as const;
 
-const disallow = (paths: readonly string[]) => paths.map((path) => `Disallow: ${path}`).join('\n');
+/** Search and reference use are welcome; training on what people posted is not. */
+const CONTENT_SIGNAL = 'search=yes,ai-train=no,use=reference';
 
 /**
- * SEO tools that are not search engines. Each one rendering a federated
- * profile (`/@*@*`) used to make Mention read that account from its server: on
- * 2026-11-30 AhrefsBot moved from posts onto those profiles at 01:40 UTC and the
- * profile syncs went from ~15 to ~350 per 20 minutes, doubling the load on the
- * shared database. Those pages are already `noindex`, so nothing is lost. A
- * crawler obeys only the most specific group naming it, so the group repeats
- * every `*` rule. Search engines keep the `*` group and the stored pages.
+ * Crawlers blocked outright: the ones that collect training data, and ones that
+ * send no reader (Baidu's, Huawei's PetalBot, Awario's monitoring). Agents
+ * fetching on a person's request are not these.
  */
-const SEO_TOOL_AGENTS = ['AhrefsBot', 'AhrefsSiteAudit'] as const;
+const BLOCKED_CRAWLERS = [
+  'Amazonbot',
+  'Applebot-Extended',
+  'Bytespider',
+  'CCBot',
+  'ClaudeBot',
+  'Google-Extended',
+  'GPTBot',
+  'meta-externalagent',
+  'Google-CloudVertexBot',
+  'Diffbot',
+  'omgili',
+  'anthropic-ai',
+  'Claude-Web',
+  'cohere-ai',
+  'MistralAI-Training',
+  'GoogleOther',
+  'KimiBot',
+  'Cotoyogi',
+  'ICC-Crawler',
+  'atlassian-bot',
+  'QualifiedBot',
+  'FishBot',
+  'BorderxBot',
+  'NavuBot',
+  'SemrushBot-SWA',
+  'WARDBot',
+  'magpie-crawler',
+  'CitibotSiteCrawler',
+  'Baiduspider',
+  'PetalBot',
+  'AwarioSmartBot',
+  'AwarioRssBot',
+] as const;
 
-const seoToolGroup = (rules: string) =>
-  `${SEO_TOOL_AGENTS.map((agent) => `User-agent: ${agent}`).join('\n')}\n${rules}`;
+const disallow = (paths: readonly string[]) => paths.map((path) => `Disallow: ${path}`).join('\n');
 
-const robotsTxt = (seoToolRules: string) => `User-agent: *
-Allow: /
-${disallow(UNBOUNDED_PATHS)}
+const robotsGroup = (agents: readonly string[], rules: string) =>
+  `${agents.map((agent) => `User-agent: ${agent}`).join('\n')}\n${rules}`;
 
-${seoToolGroup(seoToolRules)}
+const robotsTxt = (extraGroups: readonly string[] = []) =>
+  [
+    robotsGroup(['*'], `Content-Signal: ${CONTENT_SIGNAL}\nAllow: /\n${disallow(UNBOUNDED_PATHS)}`),
+    ...extraGroups,
+    robotsGroup(BLOCKED_CRAWLERS, 'Disallow: /'),
+    `Sitemap: ${config.web.origin}/sitemap.xml\n`,
+  ].join('\n\n');
 
-User-agent: Amazonbot
-Disallow: /
-User-agent: Applebot-Extended
-Disallow: /
-User-agent: Bytespider
-Disallow: /
-User-agent: CCBot
-Disallow: /
-User-agent: ClaudeBot
-Disallow: /
-User-agent: Google-Extended
-Disallow: /
-User-agent: GPTBot
-Disallow: /
-User-agent: meta-externalagent
-Disallow: /
-
-Sitemap: ${config.web.origin}/sitemap.xml
-`;
-
-const ROBOTS_TXT = robotsTxt(`Allow: /\n${disallow([...UNBOUNDED_PATHS, '/@*@*'])}`);
+const ROBOTS_TXT = robotsTxt();
 
 /**
  * The API hosts answer the app, not readers: nothing on them is a page. Search
- * engines keep them, since rendering a page calls them; the SEO tools do not.
+ * engines keep them, since rendering a page calls them; SEO tools, which index
+ * nothing for anyone, do not.
  */
-const API_ROBOTS_TXT = robotsTxt('Disallow: /');
+const API_ROBOTS_TXT = robotsTxt([robotsGroup(['AhrefsBot', 'AhrefsSiteAudit'], 'Disallow: /')]);
 
 const API_HOSTS: ReadonlySet<string> = new Set(
   [config.web.apiOrigin, ...config.web.apiAliasOrigins].flatMap((origin) => {
@@ -865,6 +1066,8 @@ function sitemapGone(res: Response): void {
   );
 }
 
+router.get('/sitemaps/static.xml', (_req, res) => sendXml(res, staticSitemap(), undefined));
+
 // The former numeric shards.
 router.get(
   namedRoutePattern(/^\/sitemaps\/(profiles|posts)-(\d+)\.xml$/, '/sitemaps/:kind-:page.xml'),
@@ -873,11 +1076,12 @@ router.get(
 
 router.get(
   namedRoutePattern(
-    /^\/sitemaps\/(profiles|posts)-([0-9a-f]{2})-(\d+)\.xml$/,
+    new RegExp(`^/sitemaps/(${SITEMAP_KINDS.join('|')})-([0-9a-f]{2})-(\\d+)\\.xml$`),
     '/sitemaps/:kind-:bucket-:page.xml',
   ),
   async (req, res) => {
-    const kind = req.params[0] === 'profiles' ? 'profiles' : 'posts';
+    // The pattern admits only {@link SITEMAP_KINDS}.
+    const kind = req.params[0] as SitemapKind;
     const bucket = Number.parseInt(req.params[1], 16);
     const page = Number(req.params[2]);
     if (!Number.isSafeInteger(bucket) || !Number.isSafeInteger(page) || page < 0) {
@@ -887,8 +1091,7 @@ router.get(
     try {
       // A cache read and nothing else: no request builds a sitemap (#1160).
       // A shard the current catalog does not list is retired: an earlier
-      // build's bucket (the 64-bucket names) or page (the remote profiles'
-      // pages, no longer listed).
+      // build's bucket (the 64-bucket names) or page.
       const shard = await sitemapShard(kind, { bucket, page });
       if (shard.status === 'absent') {
         sitemapGone(res);
@@ -954,12 +1157,14 @@ router.get(
     }
 
     let policy: MentionProfileSeoPolicy = { visible: true, indexable: true };
+    let content = { adult: false, thin: false };
     try {
       if (profile) {
         policy = await mentionProfileSeoPolicy(profile.id, {
           federated: isFederatedProfile(profile),
         });
         if (!policy.visible) profile = null;
+        else content = await profileContent(profile);
       }
     } catch (error) {
       logger.warn('[webShell] Profile visibility read failed', {
@@ -998,12 +1203,16 @@ router.get(
     }
 
     const facts = await profileSeoFacts(profile.id);
-    const mapped = mapProfileOg(profile, facts);
+    const { adult, thin } = content;
+    const mapped = mapProfileOg(profile, facts, { adult });
     // A sub-tab repeats the profile, so only the root is indexed. A federated
     // profile's root is indexed like a local one, self-canonical, unless its
     // origin keeps it out of search engines (`originAllowsIndexing`, inside
-    // `policy.indexable`): the same rule the profile sitemap lists it by.
-    const og = mapped && (!isProfileRoot || !policy.indexable) ? withoutIndexing(mapped) : mapped;
+    // `policy.indexable`) or it is thin: the same rules the profile sitemap
+    // lists it by. An adult account's card is already `noindex,nofollow`, with no
+    // first frame.
+    const og =
+      mapped && (!isProfileRoot || !policy.indexable || thin) ? withoutIndexing(mapped) : mapped;
     // The page's first request is this very lookup; hand the app the public
     // answer so its feed and design reads start with the route, not ~one
     // round-trip later. Only reached for a profile Mention publishes.
@@ -1013,7 +1222,12 @@ router.get(
       200,
       { profile: { handle, data: profile } },
       ENTITY_PREVIEW_CACHE,
-      isProfileRoot ? await profileFrame(profile, facts) : null,
+      isProfileRoot && !adult
+        ? await profileFrame(profile, facts, {
+            indexable: policy.indexable,
+            verifiedCrawler: isVerifiedCrawler(req),
+          })
+        : null,
     );
   },
 );
@@ -1055,8 +1269,19 @@ router.get(
         res.redirect(301, canonicalProfilePath(profile));
         return;
       }
-      const og = mapProfileOg(profile, await profileSeoFacts(profile.id));
-      await serveShell(res, og && !policy.indexable ? withoutIndexing(og) : og);
+      const { adult } = await profileContent(profile);
+      const og = mapProfileOg(profile, await profileSeoFacts(profile.id), { adult });
+      const posts = adult
+        ? []
+        : await accountPosts(profile.id, policy.indexable, isVerifiedCrawler(req));
+      await serveShell(
+        res,
+        og && !policy.indexable ? withoutIndexing(og) : og,
+        200,
+        undefined,
+        ENTITY_PREVIEW_CACHE,
+        adult ? null : plainAccountFrame(profile, posts),
+      );
     } catch (error) {
       logger.warn('[webShell] Channel page resolution failed', {
         path: req.path,
@@ -1107,12 +1332,26 @@ router.get(
       return;
     }
     try {
-      const found = await getShellCached(
-        `hashtag:v1:${tag}`,
-        async () => ({ listable: await hashtagHasListablePosts(tag) }),
-        { rethrow: true },
+      const verdict = await hashtagVerdict(tag);
+      const list =
+        verdict === 'indexed'
+          ? await hashtagPostList(tag, { verifiedCrawler: isVerifiedCrawler(req) })
+          : undefined;
+      await serveShell(
+        res,
+        mapHashtagOg(tag, verdict),
+        200,
+        undefined,
+        ENTITY_PREVIEW_CACHE,
+        list?.posts.length
+          ? {
+              html: renderPrerenderPage(
+                hashtagContent({ tag, posts: list.posts, related: list.related }),
+                { landing: true },
+              ),
+            }
+          : null,
       );
-      await serveShell(res, mapHashtagOg(tag, found?.listable ?? false));
     } catch (error) {
       logger.warn('[webShell] Hashtag page resolution failed', {
         path: req.path,
@@ -1140,7 +1379,7 @@ function unavailablePostPage(path: string, description: string): OgData {
 
 /** Whether a public, published post's page may be shown, and indexed. */
 type PostPageVisibility =
-  | { visible: true; indexable: boolean }
+  | { visible: true; indexable: boolean; adultAuthor: boolean }
   | { visible: false; description: string };
 
 /**
@@ -1154,21 +1393,24 @@ async function postPageVisibility(
   policyFor: AuthorPolicyReader,
 ): Promise<PostPageVisibility> {
   // Independent reads run together; the original row is read once and handed on.
-  const [author, original] = await Promise.all([
-    policyFor(post.oxyUserId ? String(post.oxyUserId) : ''),
-    originalRead,
-  ]);
+  const [author, original] = await Promise.all([policyFor(post), originalRead]);
   if (!author.visible) return { visible: false, description: SIGN_IN_FOR_POST };
-  if (!post.boostOf) return { visible: true, indexable: author.indexable };
+  if (!post.boostOf) {
+    return { visible: true, indexable: author.indexable, adultAuthor: author.adult };
+  }
 
   const originalPolicy =
     original && original.visibility === 'public' && original.status === 'published'
-      ? await policyFor(original.oxyUserId ? String(original.oxyUserId) : '')
+      ? await policyFor(original)
       : undefined;
   if (!originalPolicy?.visible) {
     return { visible: false, description: 'This post is unavailable on Mention.' };
   }
-  return { visible: true, indexable: author.indexable && originalPolicy.indexable };
+  return {
+    visible: true,
+    indexable: author.indexable && originalPolicy.indexable,
+    adultAuthor: author.adult || originalPolicy.adult,
+  };
 }
 
 /**
@@ -1213,8 +1455,8 @@ async function postActivityPubObject(id: string): Promise<string | null> {
   if (!verdict.visible) return null;
 
   const object = (await original) ?? post;
-  if (object.federation?.activityId || object.federation?.actorUri) {
-    const remote = object.federation.activityId;
+  if (isFederatedPost(object)) {
+    const remote = object.federation?.activityId;
     return remote && /^https:\/\/[^/\s]+\/\S*$/i.test(remote) ? remote : null;
   }
   if (!object.oxyUserId) return null;
@@ -1284,9 +1526,7 @@ router.get(
       // crawl of distinct posts cannot spend Mention's Oxy allowance. A cached
       // card's stale refresh takes its own, behind the response.
       const coldRender = !(await hasShellCached(postOgCacheKey(id)));
-      const verifiedCrawler = isCrawlerSignal(
-        req.get(config.federation.crawlerSignalHeader) ?? undefined,
-      );
+      const verifiedCrawler = isVerifiedCrawler(req);
       if (coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
         throw new PostRenderBudgetSpentError();
       }
@@ -1308,7 +1548,7 @@ router.get(
       }
 
       const pageComments = startPageComments(String(post.id), selectedComments, verdict);
-      const safety = resolvePostOgSafety(post, await original);
+      const safety = resolvePostOgSafety(post, await original, verdict.adultAuthor);
       // Never serve a previously cached safe body after a sensitivity change.
       // A gated post is re-rendered from the current row on every request.
       const og = safety.requiresWarning
@@ -1336,29 +1576,26 @@ router.get(
         );
         return;
       }
-      // A federated post is a copy of a post on another server: it is served,
-      // but not indexed, and it names its origin's page as the canonical one.
-      // The same boundary as the sitemaps and nodeinfo: a row is another
-      // server's when it carries an activity id or an actor URI (a local
-      // post's own content warning also lives on the federation columns).
+      const replies = verdict.indexable
+        ? await pageReplies(og, String(post.id), policyFor, pageComments)
+        : [];
       const frame = og.prerender
-        ? { html: renderPrerenderPost(og.prerender, postPath(String(post.id))) }
+        ? {
+            html: renderPrerenderPost(
+              og.prerender,
+              postPath(String(post.id)),
+              replies.flatMap((reply) => prerenderListPost(reply) ?? []),
+            ),
+          }
         : null;
-      if (post.federation?.activityId || post.federation?.actorUri) {
-        await serveShell(
-          res,
-          federatedCopy(og, post.federation.url),
-          200,
-          undefined,
-          ENTITY_PREVIEW_CACHE,
-          frame,
-        );
-        return;
-      }
+      // A remote account's post is indexed like a local one, self-canonical,
+      // unless its author or their origin keeps it out of search engines
+      // (inside `verdict.indexable`) or it is thin — the rules the post
+      // sitemaps list by.
       await serveShell(
         res,
-        verdict.indexable
-          ? await withComments(og, String(post.id), policyFor, pageComments)
+        verdict.indexable && !isThinRecord(post)
+          ? withComments(og, replies, post)
           : withoutIndexing(og),
         200,
         undefined,
@@ -1367,6 +1604,43 @@ router.get(
       );
     } catch (error) {
       logger.warn('[webShell] Post page resolution failed', {
+        path: req.path,
+        ...describeShellFailure(error),
+      });
+      res.setHeader('Retry-After', '60');
+      await serveShell(
+        res,
+        noindexPage(
+          `${config.web.origin}${req.path}`,
+          'Mention is temporarily unavailable',
+          'Please try again shortly.',
+        ),
+        503,
+      );
+    }
+  },
+);
+
+// Job: `/jobs/<slug or id>`. The page carries the job's `JobPosting`
+// (`services/webshell/jobPage.ts`); every other `/jobs/…` path is the app's own.
+router.get(
+  namedRoutePattern(/^\/jobs\/([^/]+)\/?$/, '/jobs/:idOrSlug'),
+  webShellRateLimiter,
+  async (req: Request, res: Response, next) => {
+    if (!isApexHost(req)) {
+      next();
+      return;
+    }
+    warmShell();
+    try {
+      const og = await loadJobPageOg(req.params[0]);
+      if (!og) {
+        next();
+        return;
+      }
+      await serveShell(res, og);
+    } catch (error) {
+      logger.warn('[webShell] Job page resolution failed', {
         path: req.path,
         ...describeShellFailure(error),
       });

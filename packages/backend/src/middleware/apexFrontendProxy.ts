@@ -86,6 +86,13 @@ function isContentHashedAsset(path: string): boolean {
 }
 
 /**
+ * A path that names a text or XML file (`/humans.txt`, `/llms-full.txt`,
+ * `/sitemap_index.xml`). No app route ends this way, so the app's document
+ * answering one means there is no such file.
+ */
+const TEXT_FILE_PATH = /\.(?:txt|xml)$/i;
+
+/**
  * Minimal, valid HTML returned only when the CDN is unreachable — never a crash,
  * never a blank 500. Browsers hitting this rare state reboot the SPA once the CDN
  * recovers.
@@ -289,17 +296,20 @@ async function proxyToFrontend(req: Request, res: Response): Promise<void> {
   }
 
   const contentType = upstream.headers['content-type'];
-  if (isContentHashedAsset(req.path) && isHtmlContentType(contentType)) {
-    // The SPA fallback must never be cached at a hashed static-asset URL.
+  const hashedAsset = isContentHashedAsset(req.path);
+  if (isHtmlContentType(contentType) && (hashedAsset || TEXT_FILE_PATH.test(req.path))) {
+    // The SPA fallback is never the answer to a file: a real 404, never cached.
     upstream.resume();
     // A document that names a chunk the Worker no longer has is from a previous
     // release. Stop building pages from the copy this task holds.
-    invalidateShellDocument();
+    if (hashedAsset) invalidateShellDocument();
     res.status(404);
     res.setHeader('Cache-Control', 'no-store');
     res.removeHeader('Pragma');
     res.removeHeader('Expires');
-    res.end();
+    // A browser fetching a script wants no body; a person typing a file's URL does.
+    if (hashedAsset) res.end();
+    else res.type('text/plain').send('Not found');
     return;
   }
 

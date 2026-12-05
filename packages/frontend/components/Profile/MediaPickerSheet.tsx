@@ -23,7 +23,7 @@ import { useProfileSongPreview } from '@/hooks/useProfileSongPreview';
 import { useInfiniteCatalogSearch, ResultsFooter } from '@/hooks/useInfiniteCatalogSearch';
 import { createLogger } from '@oxy.so/core/logger';
 import { formatDuration } from '@/utils/formatDuration';
-import { SongPreviewButton } from './SongPreviewButton';
+import { SongPreviewButton } from './SongPreviewButton.bloom';
 import { useImageTransition } from '@/hooks/useImageTransition';
 import { toElement } from '@oxy.so/bloom-language/core';
 
@@ -154,17 +154,19 @@ const SongResultRow = memo(function SongResultRow({
         )
       }
       trailing={
-        result.previewUrl ? (
-          <SongPreviewButton
-            isPlaying={preview.isPlaying}
-            isLoading={preview.isLoading}
-            onPress={handlePress}
-            size="sm"
-            accessibilityLabel={
-              preview.isPlaying ? t('profile.media.song.pause') : t('profile.media.song.play')
-            }
-          />
-        ) : undefined
+        result.previewUrl
+          ? toElement(
+              SongPreviewButton({
+                isPlaying: preview.isPlaying,
+                isLoading: preview.isLoading,
+                onPress: handlePress,
+                size: 'sm',
+                accessibilityLabel: preview.isPlaying
+                  ? t('profile.media.song.pause')
+                  : t('profile.media.song.play'),
+              }),
+            )
+          : undefined
       }
     />
   );

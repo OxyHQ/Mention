@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "এই মুহূর্তে পেমেন্টে অনেক চাপ রয়েছে। একটু অপেক্ষা করুন, তারপর একই চেকআউট আবার চেষ্টা করতে চালিয়ে যান।",
+      "providerUnavailable": "পেমেন্ট প্রদানকারী সাময়িকভাবে অনুপলব্ধ। একই চেকআউট চালিয়ে যেতে কিছুক্ষণ পরে আবার চেষ্টা করুন।",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "আমি Mention-কে এখনই Plus চালু করতে বলছি। আমি বুঝি যে ১৪ দিনের মধ্যে চুক্তি থেকে প্রত্যাহার করলে ইতিমধ্যে ব্যবহার করা দিনগুলোর জন্য আমাকে মূল্য দিতে হবে এবং ওই সময়ের মধ্যে পরিষেবাটি সম্পূর্ণ প্রদান করা হলে আমার প্রত্যাহারের অধিকার হারাব।",
+      "annexD": "পরিশিষ্ট D (Oxy One)",
+      "termsLink": "শর্তাবলি",
+      "immediateStart": "আমি {{terms}} মেনে নিচ্ছি এবং এখনই শুরু করতে চাই; ১৪ দিনের মধ্যে চুক্তি থেকে সরে এলে অব্যবহৃত অংশের মূল্য ফেরত পাব।",
       "taxInclusiveSuffix": {
         "month": "/ মাস, করসহ",
         "year": "/ বছর, করসহ"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "পেমেন্ট খুলুন"
     },
-    "planFree": "বিনামূল্যে",
-    "selectorLabel": "একটি প্ল্যান বেছে নিন",
-    "freeSubtitle": "কথোপকথনে যোগ দিতে যা যা দরকার।",
     "freeBenefitSocial": "পুরো ফেডিভার্সে পোস্ট করুন, ফলো করুন ও কথা বলুন",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "Oxy One দেখুন",
@@ -361,10 +362,8 @@
     "viewPlan": "Mention Plus দেখুন",
     "benefitSchedule": "পোস্টের সময় নির্ধারণ করুন",
     "benefitEdit": "২৪ ঘণ্টার মধ্যে পোস্ট সম্পাদনা করুন",
-    "freeBenefitEdit": "৩০ মিনিটের মধ্যে পোস্ট সম্পাদনা করুন",
     "benefitVideo": "২০ মিনিট ও ১০৮০পি পর্যন্ত ভিডিও আপলোড করুন",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "পোস্ট ও দর্শকের বিস্তারিত পরিসংখ্যান"
   },
   "compose": {
     "hashtagSuggestions": "হ্যাশট্যাগ পরামর্শ",
@@ -823,7 +822,8 @@
     },
     "inCommunity": "!{{handle}}-এ",
     "sources": "সূত্র",
-    "imageWithoutAlt": "ছবি"
+    "imageWithoutAlt": "ছবি",
+    "openPost": "পোস্টটি খুলুন"
   },
   "navigation": {
     "menu": "নেভিগেশন মেনু",
@@ -1749,7 +1749,7 @@
     "home": "হোম",
     "profile": "প্রোফাইল",
     "explore": "এক্সপ্লোর",
-    "notifications": "বিজ্ঞপ্তি",
+    "notifications": "কার্যকলাপ",
     "liveRooms": "লাইভ রুম",
     "channels": "চ্যানেল",
     "saved": "সংরক্ষিত",
@@ -2447,7 +2447,7 @@
       "likes": "লাইক",
       "posts": "পোস্ট"
     },
-    "title": "বিজ্ঞপ্তি"
+    "title": "কার্যকলাপ"
   },
   "poke": {
     "action": "খোঁচা দিন",
@@ -2478,6 +2478,7 @@
       "title": "পোক"
     },
     "showLess": "কম দেখুন",
+    "signIn": "আপনার পোক দেখতে সাইন ইন করুন",
     "suggestedTitle": "প্রস্তাবিত",
     "title": "পোক"
   },
@@ -2566,10 +2567,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: Fediverse-এর সঙ্গে যুক্ত একটি সামাজিক নেটওয়ার্ক",
-    "defaultDescription": "Mention হলো iOS, Android ও ওয়েবের জন্য একটি সামাজিক নেটওয়ার্ক। মানুষকে ফলো করুন, পোস্ট শেয়ার করুন, আলোচনায় যোগ দিন, আর Mastodon ও বাকি Fediverse-এর সঙ্গে যুক্ত হন।",
+    "defaultDescription": "Mention হলো ওয়েবে একটি সামাজিক নেটওয়ার্ক, মোবাইল অ্যাপ শিগগিরই আসছে। মানুষকে ফলো করুন, পোস্ট শেয়ার করুন, আলোচনায় যোগ দিন, আর Mastodon ও বাকি Fediverse-এর সঙ্গে যুক্ত হন।",
     "home": {
       "title": "Mention: Fediverse-এর সঙ্গে যুক্ত একটি সামাজিক নেটওয়ার্ক",
-      "description": "Mention হলো iOS, Android ও ওয়েবের জন্য একটি সামাজিক নেটওয়ার্ক। মানুষকে ফলো করুন, পোস্ট শেয়ার করুন, আলোচনায় যোগ দিন, আর Mastodon ও বাকি Fediverse-এর সঙ্গে যুক্ত হন।"
+      "description": "Mention হলো ওয়েবে একটি সামাজিক নেটওয়ার্ক, মোবাইল অ্যাপ শিগগিরই আসছে। মানুষকে ফলো করুন, পোস্ট শেয়ার করুন, আলোচনায় যোগ দিন, আর Mastodon ও বাকি Fediverse-এর সঙ্গে যুক্ত হন।"
     },
     "explore": {
       "title": "এক্সপ্লোর - Mention",
@@ -2580,7 +2581,7 @@
       "description": "Mention কমিউনিটির সাথে যা ঘটছে তা শেয়ার করুন।"
     },
     "notifications": {
-      "title": "বিজ্ঞপ্তি - Mention",
+      "title": "কার্যকলাপ - Mention",
       "description": "Mention-এ আপনার সব উল্লেখ, লাইক, ফলো ও উত্তরের খবর জানুন।"
     },
     "saved": {
@@ -2675,7 +2676,8 @@
       "helpful": "সহায়ক",
       "sourcesCount": "উৎস ({{count}})",
       "source": "উৎস",
-      "about": "এই নোট সম্পর্কে"
+      "about": "এই নোট সম্পর্কে",
+      "sources": "সূত্র"
     },
     "write": {
       "title": "কমিউনিটি নোট লিখুন",
@@ -3659,6 +3661,7 @@
       "withOxy": "Oxy দিয়ে সাইন ইন করুন"
     },
     "banner": {
+      "continueWithOxy": "Oxy দিয়ে চালিয়ে যান",
       "createAccount": "অ্যাকাউন্ট তৈরি করুন",
       "signIn": "সাইন ইন",
       "title": "যা ঘটছে তা মিস করবেন না",
@@ -3761,7 +3764,8 @@
       "othersDisabled": "The author has turned off Boosts from other accounts."
     },
     "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
-    "immediateStart": "I ask Oxy to start this Boost now. I acknowledge that I will lose my 14-day right of withdrawal once the Boost has been fully delivered.",
+    "immediateStart": "আমি {{terms}} মেনে নিচ্ছি এবং বুস্ট এখনই শুরু হোক চাই; আমি জানি, একবার প্রয়োগ হয়ে গেলে আমি চুক্তি থেকে সরে আসার অধিকার হারাই।",
+    "termsLink": "শর্তাবলি",
     "remove": "Remove Boost from this post",
     "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
     "removed": "Boost removed from this post.",
@@ -3777,6 +3781,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "পোস্টের তথ্য",
+    "boosted": "এই পোস্টে একটি Boost আছে।",
+    "paidBy": "Boost-এর অর্থ দিয়েছেন {{payer}}",
+    "donation": "এই পোস্টের লেখক এই Boost-এর অর্থ দেননি।",
+    "whyRanking": "Boost হলো আপনার জন্য-এর সাজানো সুপারিশে কোনো পোস্টকে বেশি গুরুত্ব দিতে দেওয়া অর্থ; হয়তো সেই কারণেই আপনি এটি দেখছেন। পোস্টটি আগে থেকেই সুপারিশযোগ্য হতে হয়েছে, আর গুরুত্ব নির্ভর করে অবশিষ্ট অর্থ ও বিতরণের গতির ওপর।",
+    "whyTargeting": "Boost কোনো ব্যক্তিগত টার্গেটিং বা সংবেদনশীল তথ্য ব্যবহার করে না। এর বাড়তি গুরুত্ব শুধু বয়স নিশ্চিত হওয়া প্রাপ্তবয়স্কদের ক্ষেত্রে প্রযোজ্য।",
+    "whyOptOut": "গোপনীয়তা সেটিংস থেকে আপনি Boost থাকা সুপারিশ লুকাতে পারেন।",
+    "privacySettings": "গোপনীয়তা সেটিংস",
+    "transparency": "Boost স্বচ্ছতার রেকর্ড"
+  },
+  "topicContext": {
+    "label": "Mention-এর পক্ষ থেকে প্রেক্ষাপট",
+    "asOf": "{{date}} অনুযায়ী",
+    "stat": {
+      "source": "সূত্র",
+      "accounts": "সূত্রগুলোর অফিসিয়াল অ্যাকাউন্ট",
+      "posts": "সূত্র অ্যাকাউন্টের পোস্ট",
+      "noPosts": "সূত্র অ্যাকাউন্টের পোস্ট এখনও এখানে পাওয়া যাচ্ছে না।",
+      "reports": "সর্বশেষ প্রতিবেদন",
+      "reportsEmpty": "এখন দেখানোর মতো কোনো প্রতিবেদন নেই।",
+      "reportsError": "এই মুহূর্তে প্রতিবেদন লোড করা যায়নি।",
+      "unavailable": "এই তথ্য পাওয়া যাচ্ছে না।"
+    }
   }
 }

@@ -19,6 +19,14 @@ const rankPosts = vi.fn(
     return posts;
   },
 );
+// The rollout mode is a constant in production (`shadow`); these suites drive the
+// other two modes through the config's one reader of it.
+const rollout = vi.hoisted(() => ({ mode: 'shadow' as 'shadow' | 'experiment' | 'enforce' }));
+vi.mock('../config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../config')>()),
+  getDiscoveryGateRolloutMode: () => rollout.mode,
+}));
+
 vi.mock('../services/feed/FeedRankingService', () => ({
   feedRankingService: {
     rankPosts: (...args: unknown[]) => rankPosts(...(args as Parameters<typeof rankPosts>)),
@@ -112,7 +120,6 @@ const gateFilter: FilterModule = {
 
 let registry: FeedModuleRegistry;
 let engine: FeedEngine;
-let originalRollout: string | undefined;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -123,16 +130,15 @@ beforeEach(() => {
   registry = new FeedModuleRegistry();
   registry.register(gateFilter);
   engine = new FeedEngine(registry);
-  originalRollout = process.env.DISCOVERY_GATE_ROLLOUT;
+  rollout.mode = 'shadow';
 });
 
 afterEach(() => {
-  if (originalRollout === undefined) delete process.env.DISCOVERY_GATE_ROLLOUT;
-  else process.env.DISCOVERY_GATE_ROLLOUT = originalRollout;
+  rollout.mode = 'shadow';
 });
 
 function setShadow(value: boolean): void {
-  process.env.DISCOVERY_GATE_ROLLOUT = value ? 'shadow' : 'enforce';
+  rollout.mode = value ? 'shadow' : 'enforce';
 }
 
 function def(sources: FeedDefinition['sources']): FeedDefinition {

@@ -16,6 +16,7 @@
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@types/node": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "wrangler": "4.130.0"
   }
 }

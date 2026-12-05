@@ -119,9 +119,9 @@ describe('per-deployment frontend endpoint binding', () => {
   });
   it('preserves the public production defaults and localhost development fallback', () => {
     expect(evaluateConfig({ NODE_ENV: 'production' })).toMatchObject({
-      api: 'https://api.mention.earth',
-      socket: 'wss://api.mention.earth',
-      web: 'https://mention.earth',
+      api: 'https://api.mention.org',
+      socket: 'wss://api.mention.org',
+      web: 'https://mention.org',
       federation: 'mention.earth',
       aliases: ['mention.earth', 'mention.org'],
     });

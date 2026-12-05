@@ -3,12 +3,12 @@ import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import type { CommunityNoteSummary, HydratedPostSummary } from '@mention/shared-types';
 import { presentSheet } from '@/utils/sheet';
-import { AboutNoteSheet } from '../AboutNoteSheet';
+import { AboutNoteSheet } from '../AboutNoteSheet.bloom';
 import { CommunityNotesScreen } from '../CommunityNotesScreen.bloom';
 import { NoteSubmittedSheet } from '../NoteSubmittedSheet.bloom';
 import { WritingTipsSheet } from '../WritingTipsSheet.bloom';
 import { useCommunityNoteSheets } from '../useCommunityNoteSheets';
-import { toElement } from '@oxy.so/bloom-language';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * The community-note flows around the forms: the explainer sheets, the hub,
@@ -147,14 +147,14 @@ describe('explainer sheets', () => {
   });
 
   it('about: shows the note, and rating buttons only when rating is possible', () => {
-    const readOnly = render(<AboutNoteSheet note={note()} onClose={() => {}} />);
+    const readOnly = render(toElement(AboutNoteSheet({ note: note(), onClose: () => {} })));
     expect(texts(readOnly)).toEqual(
       expect.arrayContaining(['About this note', 'Context.', 'Anonymous']),
     );
     expect(texts(readOnly)).not.toContain('Helpful');
 
     const onRate = jest.fn();
-    const rateable = render(<AboutNoteSheet note={note()} onClose={() => {}} onRate={onRate} />);
+    const rateable = render(toElement(AboutNoteSheet({ note: note(), onClose: () => {}, onRate })));
     pressText(rateable, 'Helpful');
     expect(onRate).toHaveBeenCalledWith('helpful');
   });

@@ -1,0 +1,217 @@
+// A profile's pinned media (`components/Profile/ProfileMedia.tsx`, `ProfileSong.tsx`,
+// `SongPreviewButton.tsx`, `PodcastCard`'s full variant), as pure views: the same file on the web and
+// on Android. A Syra song is a compact row that plays its 30-second preview; a Syra show is a card
+// that opens it. Pinning and editing live on Edit Profile; the owner's pencil opens the picker.
+
+/// `ProfileMedia`: a song (`type` "song") or a podcast show ("podcast"), as the design DTO carries it.
+public struct ProfilePinnedMedia: Codable, Equatable {
+  public let type: String
+  public var title: String = ""
+  /// A song's.
+  public var artist: String? = none
+  /// A show's.
+  public var author: String? = none
+  public var artworkUrl: String? = none
+  /// A song's 30-second clip.
+  public var previewUrl: String? = none
+  /// A show's page on Syra.
+  public var showUrl: String? = none
+}
+
+/// The preview's play and pause disc (`SongPreviewButton`, `md`: 36 points), a spinner while it
+/// loads.
+struct ProfileSongButton: View {
+  let playing: Bool
+  let loading: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    ZStack {
+      if loading {
+        ProgressView().foreground(.onPrimary)
+      } else {
+        Icon(playing ? .pauseFill : .playFill).size(.sm).foreground(.onPrimary)
+      }
+    }
+    .frame(width: "36", height: "36")
+    .background(.primary)
+    .corner(.full)
+    .onPress { onPress() }
+    .role(.button)
+    .label(
+      playing ? String(
+        localized: "profile.media.song.pause",
+        defaultValue: "Pause preview",
+      ) : String(localized: "profile.media.song.play", defaultValue: "Play preview"),
+    )
+  }
+}
+
+/// The owner's pencil (`profile.media.edit`).
+struct ProfileMediaEdit: View {
+  let onEdit: () -> Void
+
+  var body: some View {
+    Icon(.edit)
+    .size(.sm)
+    .foreground(.muted)
+    .padding(.xs)
+    .onPress { onEdit() }
+    .role(.button)
+    .label(String(localized: "profile.media.edit", defaultValue: "Edit pinned media"))
+  }
+}
+
+/// A pinned song (`ProfileSong`): the disc, the artwork (or a note glyph) and "Title · Artist" on one
+/// line. A tap plays or stops the preview from its start; the owner's long press or pencil edits.
+struct ProfileSong: View {
+  let song: ProfilePinnedMedia
+  let isOwnProfile: Bool
+  let onEdit: (() -> Void)?
+  /// Made on the first play (`createAudioPlayer`), as the web's preview is.
+  @State private var player: VideoPlayer? = none
+  @State private var starting: Bool = false
+
+  func toggle() {
+    guard let source = song.previewUrl else { return }
+    if let p = player {
+      if p.isPlaying {
+        p.pause()
+        p.seek(to: 0)
+        starting = false
+        return
+      }
+      starting = true
+      p.play()
+      return
+    }
+    guard let url = URL.parse(source) else { return }
+    let p = VideoPlayer(url: url)
+    player = p
+    starting = true
+    p.play()
+  }
+
+  var body: some View {
+    let playing = player?.isPlaying ?? false
+    let ended = (player?.duration ?? 0) > 0 && (player?.currentTime ?? 0) >= (player?.duration ?? 0)
+    HStack(alignment: .center, spacing: .sm) {
+      ProfileSongButton(
+        playing: playing && !ended,
+        loading: starting && !playing,
+        onPress: { toggle() },
+      )
+      HStack(alignment: .center, spacing: .sm) {
+        if let art = song.artworkUrl {
+          Image(art).label("").contentFit(.cover).frame(width: "3xl", height: "3xl").corner("6")
+        } else {
+          ZStack { Icon(.music2).size(.sm).foreground(.muted) }
+          .frame(width: "3xl", height: "3xl")
+          .background(.mutedFill)
+          .corner("14")
+        }
+        RawText(
+          Text(song.title).weight(.semibold),
+          "  ·  ",
+          Text(song.artist ?? "").foreground(.muted),
+        )
+        .font(.md)
+        .foreground(.foreground)
+        .lineLimit(1)
+        .shrink(.normal)
+      }
+      .shrink(.normal)
+      .onPress { toggle() }
+      .onLongPress(isOwnProfile ? onEdit : none)
+      .role(.button)
+      .label("\(song.title) · \(song.artist ?? "")")
+      if isOwnProfile, let edit = onEdit { ProfileMediaEdit(onEdit: edit) }
+    }
+    .margin(.bottom, .md)
+    .onChange(of: playing) { _, now in if now { starting = false } }
+    .onChange(of: ended) {
+      _, done in
+      if done {
+        player?.pause()
+        player?.seek(to: 0)
+      }
+    }
+  }
+}
+
+/// A pinned show (`PodcastCard`'s `full` variant): the artwork, the title, "PODCAST · author", and
+/// the outbound glyph (the owner's pencil instead); a tap opens the show.
+struct ProfilePodcast: View {
+  let show: ProfilePinnedMedia
+  let isOwnProfile: Bool
+  let onEdit: (() -> Void)?
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      if let art = show.artworkUrl {
+        Image(art).label("").contentFit(.cover).frame(width: "56", height: "56").corner(.md)
+      } else {
+        ZStack { Icon(.mic2).size(.lg).foreground(.muted) }
+        .frame(width: "56", height: "56")
+        .background(.card)
+        .corner(.md)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        Text(show.title).font(.md).weight(.bold).foreground(.foreground).lineLimit(2)
+        HStack(alignment: .center, spacing: "6") {
+          Text(
+            String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased(),
+          )
+          .font("11")
+          .weight(.semibold)
+          .tracking(.wide)
+          .foreground(.muted)
+          if let author = show.author {
+            if !author.isEmpty {
+              Text("·").font("11").foreground(.muted)
+              Text(author).font(.sm).foreground(.muted).lineLimit(1).shrink(.normal)
+            }
+          }
+        }
+        .margin(.top, "2xs")
+      }
+      .grow()
+      .shrink(.normal)
+      if isOwnProfile, let edit = onEdit {
+        ProfileMediaEdit(onEdit: edit)
+      } else {
+        Icon(.externalLink).size(.sm).foreground(.muted)
+      }
+    }
+    .padding(.md)
+    .background(.mutedFill)
+    .corner(.lg)
+    .margin(.bottom, .md)
+    .onPress { if let url = show.showUrl { onOpen(url) } }
+    .onLongPress(isOwnProfile ? onEdit : none)
+    .role(.button)
+    .label(String(localized: "profile.media.openInSyra", defaultValue: "Open in Syra"))
+  }
+}
+
+/// The pinned media of one placement (`ProfileMedia`): the song row after the meta line, the show
+/// card at the foot of the header; nothing for the other kind or with none pinned.
+public struct ProfilePinnedMediaView: View {
+  let media: ProfilePinnedMedia?
+  /// "song" or "podcast": which kind this placement draws.
+  let kind: String
+  var isOwnProfile: Bool = false
+  var onEdit: (() -> Void)? = none
+  var onOpen: (String) -> Void = { _ in }
+
+  var body: some View {
+    if let m = media {
+      if m.type == kind && kind == "song" {
+        ProfileSong(song: m, isOwnProfile: isOwnProfile, onEdit: onEdit)
+      } else if m.type == kind && kind == "podcast" {
+        ProfilePodcast(show: m, isOwnProfile: isOwnProfile, onEdit: onEdit, onOpen: onOpen)
+      }
+    }
+  }
+}

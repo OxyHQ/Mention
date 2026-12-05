@@ -1,0 +1,11 @@
+import { useSEOHandoff } from "@/hooks/useSEOHandoff"
+
+/// Routes without an SEO component must also retire the previous server page
+/// (`useSEOHandoff`). Mounted once at the app root; renders nothing.
+public struct SEOHandoff: View {
+  let _ = useSEOHandoff()
+
+  var body: some View {
+    none
+  }
+}

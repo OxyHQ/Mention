@@ -20,7 +20,7 @@
  *   domain that several independent operators do. Both of those are worth a
  *   deliberate command.
  *
- * ACTIONS (`BLOCKLIST_PROPOSAL_ACTION`, default `list`)
+ * ACTIONS (`--action`, default `list`)
  *   list      Print every proposal awaiting review. Read-only, no confirmation.
  *   sweep     Poll the published blocklists now and reconcile the queue. The
  *             scheduler does this weekly on its own; this is for when you want
@@ -30,22 +30,20 @@
  *   reopen    Put a declined domain back in the queue.
  *
  * ENV
- *   BLOCKLIST_PROPOSAL_ACTION    list | sweep | decline | reopen
- *   BLOCKLIST_PROPOSAL_DOMAIN    the domain (decline, reopen)
- *   BLOCKLIST_PROPOSAL_REVIEWER  who is deciding (decline, reopen)
- *   BLOCKLIST_PROPOSAL_REASON    why (decline)
- *   CONFIRM_ADMIN_MUTATION       required for sweep/decline/reopen, set to
+ *   --action    list | sweep | decline | reopen
+ *   --domain    the domain (decline, reopen)
+ *   --reviewer  who is deciding (decline, reopen)
+ *   --reason    why (decline)
+ *   --confirm       required for sweep/decline/reopen, set to
  *                                `reviewFederationBlocklistProposals`
  *
  * EXAMPLES (read-only first, always):
  *   bun packages/backend/dist/src/scripts/reviewFederationBlocklistProposals.js
  *
- *   BLOCKLIST_PROPOSAL_ACTION=decline \
- *   BLOCKLIST_PROPOSAL_DOMAIN=example.invalid \
- *   BLOCKLIST_PROPOSAL_REVIEWER=nate \
- *   BLOCKLIST_PROPOSAL_REASON="Bridge account, not spam — no category fits" \
- *   CONFIRM_ADMIN_MUTATION=reviewFederationBlocklistProposals \
- *   bun packages/backend/dist/src/scripts/reviewFederationBlocklistProposals.js
+ *   bun packages/backend/dist/src/scripts/reviewFederationBlocklistProposals.js \
+ *     --action=decline --domain=example.invalid --reviewer=nate \
+ *     --reason="Bridge account, not spam — no category fits" \
+ *     --confirm=reviewFederationBlocklistProposals
  */
 
 import { connectPostgres } from '../db/postgres';
@@ -59,6 +57,7 @@ import {
 } from '../services/federation/BlocklistProposalService';
 import { logger } from '../utils/logger';
 import { assertAdminMutationAllowed } from './lib/adminScriptSafety';
+import { parseScriptArgs } from './lib/scriptArgs';
 import { assertAdminRunComplete, closeAdminScriptResources } from './lib/adminScriptLifecycle';
 
 const SCRIPT_NAME = 'reviewFederationBlocklistProposals';
@@ -78,15 +77,15 @@ function parseAction(value: string | undefined): ReviewAction {
   const action = Object.values(ACTIONS).find((candidate) => candidate === requested);
   if (action) return action;
   throw new Error(
-    `[${SCRIPT_NAME}] unknown BLOCKLIST_PROPOSAL_ACTION "${requested}";` +
+    `[${SCRIPT_NAME}] unknown --action "${requested}";` +
       ` expected one of ${Object.values(ACTIONS).join(', ')}`,
   );
 }
 
-/** A required env value, or a message naming exactly what is missing. */
-function required(name: string, action: ReviewAction): string {
-  const value = process.env[name]?.trim();
-  if (!value) throw new Error(`[${SCRIPT_NAME}] ${action} needs ${name}`);
+/** A required argument, or a message naming exactly what is missing. */
+function required(name: string, raw: string | undefined, action: ReviewAction): string {
+  const value = raw?.trim();
+  if (!value) throw new Error(`[${SCRIPT_NAME}] ${action} needs --${name}`);
   return value;
 }
 
@@ -118,7 +117,8 @@ async function runSweep(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const action = parseAction(process.env.BLOCKLIST_PROPOSAL_ACTION);
+  const args = parseScriptArgs(['action', 'domain', 'reviewer', 'reason']);
+  const action = parseAction(args.action);
 
   try {
     // `list` reads and writes nothing, so it stays usable without ceremony.
@@ -141,9 +141,9 @@ async function main(): Promise<void> {
       await runSweep();
     } else if (action === 'decline') {
       const declined = await declineProposal({
-        domain: required('BLOCKLIST_PROPOSAL_DOMAIN', action),
-        decidedBy: required('BLOCKLIST_PROPOSAL_REVIEWER', action),
-        reason: required('BLOCKLIST_PROPOSAL_REASON', action),
+        domain: required('domain', args.domain, action),
+        decidedBy: required('reviewer', args.reviewer, action),
+        reason: required('reason', args.reason, action),
       });
       logger.info('[reviewFederationBlocklistProposals] declined', {
         domain: declined.domain,
@@ -151,8 +151,8 @@ async function main(): Promise<void> {
       });
     } else {
       const reopened = await reopenProposal(
-        required('BLOCKLIST_PROPOSAL_DOMAIN', action),
-        required('BLOCKLIST_PROPOSAL_REVIEWER', action),
+        required('domain', args.domain, action),
+        required('reviewer', args.reviewer, action),
       );
       logger.info('[reviewFederationBlocklistProposals] reopened', { domain: reopened.domain });
     }

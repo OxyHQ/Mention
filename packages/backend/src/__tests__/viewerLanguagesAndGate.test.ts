@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { OxyClient } from '../utils/privacyHelpers';
 import { createMemoryCache } from './helpers/memoryCache';
 
@@ -197,16 +197,9 @@ describe('languageLadder', () => {
 });
 
 describe('resolveDiscoveryGate', () => {
-  const original = process.env.FOR_YOU_DISCOVERY_GATE;
-  afterEach(() => {
-    if (original === undefined) delete process.env.FOR_YOU_DISCOVERY_GATE;
-    else process.env.FOR_YOU_DISCOVERY_GATE = original;
-  });
-
   const ids = (refs: ReturnType<typeof resolveDiscoveryGate>) => refs.map((r) => r.module);
 
-  it('defaults to the full gate when unset', () => {
-    delete process.env.FOR_YOU_DISCOVERY_GATE;
+  it('is the full gate', () => {
     // Phase 4B adds `minQuality` — NEUTRAL by default (opt-in via feedTuning), so
     // it changes nothing unless a viewer sets a threshold in For You settings.
     // `noContentWarning` is the recommendation-hygiene rule, ON by default and
@@ -221,27 +214,10 @@ describe('resolveDiscoveryGate', () => {
   });
 
   it('stamps the `viewerGateTuning` marker on every gate ref', () => {
-    delete process.env.FOR_YOU_DISCOVERY_GATE;
     expect(resolveDiscoveryGate().every((r) => r.params?.viewerGateTuning === true)).toBe(true);
   });
 
-  it('is empty when explicitly off', () => {
-    process.env.FOR_YOU_DISCOVERY_GATE = 'off';
-    expect(resolveDiscoveryGate()).toEqual([]);
-  });
-
-  it('accepts a validated explicit subset', () => {
-    process.env.FOR_YOU_DISCOVERY_GATE = 'lowEffortGate,nativeEngagement';
-    expect(ids(resolveDiscoveryGate())).toEqual(['lowEffortGate', 'nativeEngagement']);
-  });
-
-  it('rejects unknown gate ids instead of silently dropping them', () => {
-    process.env.FOR_YOU_DISCOVERY_GATE = 'lowEffortGate,bogus';
-    expect(() => resolveDiscoveryGate()).toThrow('FOR_YOU_DISCOVERY_GATE');
-  });
-
   it('injects the minLength threshold from config', () => {
-    delete process.env.FOR_YOU_DISCOVERY_GATE;
     const minLength = resolveDiscoveryGate().find((r) => r.module === 'minLength');
     expect(minLength?.params?.minLength).toBeTypeOf('number');
   });

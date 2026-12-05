@@ -1,8 +1,9 @@
 import express from 'express';
 import request from 'supertest';
 import { EventEmitter } from 'node:events';
+import http from 'node:http';
 import { Readable } from 'node:stream';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 
 /**
  * In-process no-op rate limiter store (these tests exercise status mapping and
@@ -99,6 +100,7 @@ vi.mock('../../services/media/mediaCache/negativeCache', () => ({
 }));
 
 import mediaRoutes from '../../routes/media';
+import { MEDIA_CACHE_MAX_VIDEO_BYTES } from '../../services/media/mediaCache/constants';
 import { logger } from '../../utils/logger';
 
 const app = express();
@@ -160,6 +162,127 @@ beforeEach(() => {
   cacheStore.recordAccessAndMaybeEnqueue.mockReset().mockResolvedValue(true);
 });
 
+describe('GET /media/proxy — an abandoned request', () => {
+  const path = `/media/proxy?url=${encodeURIComponent(REMOTE)}`;
+  const body = Buffer.from('still available remotely');
+  let server: http.Server | undefined;
+
+  async function openViewer() {
+    const observedApp = express();
+    let onViewerClose!: () => void;
+    const closed = new Promise<void>((resolve) => {
+      onViewerClose = resolve;
+    });
+    observedApp.use(
+      '/media',
+      (_req, res, next) => {
+        res.once('close', onViewerClose);
+        next();
+      },
+      mediaRoutes,
+    );
+    server = observedApp.listen(0);
+    await new Promise<void>((resolve) => server?.once('listening', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('test server did not bind');
+    const pending = http.get({ port: address.port, path }, (res) => res.resume());
+    pending.on('error', () => undefined);
+    return {
+      server,
+      disconnect: async () => {
+        pending.destroy();
+        await closed;
+      },
+    };
+  }
+
+  beforeEach(() => {
+    isNegativelyCached.mockReset().mockResolvedValue(false);
+    markNegativelyCached.mockReset().mockResolvedValue(undefined);
+    safeFetch.mockReset().mockImplementation(async () => ({
+      response: streamingResponse(200, { 'content-type': 'image/jpeg' }, body),
+      finalUrl: REMOTE,
+    }));
+  });
+
+  afterEach(async () => {
+    server?.closeAllConnections();
+    if (server) await new Promise<void>((resolve) => server?.close(() => resolve()));
+    server = undefined;
+  });
+
+  it('skips the upstream fetch when the viewer closes during cache preflight', async () => {
+    let continuePreflight!: (value: boolean) => void;
+    isNegativelyCached.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        continuePreflight = resolve;
+      }),
+    );
+    const viewer = await openViewer();
+    await vi.waitFor(() => expect(isNegativelyCached).toHaveBeenCalledTimes(1));
+
+    await viewer.disconnect();
+    continuePreflight(false);
+
+    // A live viewer can fetch the same URL. Only that request should read the
+    // origin, even though the first viewer progressed through the same checks.
+    const live = await request(viewer.server).get(path);
+    expect(live.status).toBe(200);
+    expect(live.body).toEqual(body);
+    expect(safeFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not cache a disconnect as a failure for other viewers of that URL', async () => {
+    let sawCancellation = false;
+    let negative = false;
+    safeFetch.mockImplementationOnce(
+      (_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise((_, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => {
+              sawCancellation = true;
+              reject(new Error('client aborted'));
+            },
+            { once: true },
+          );
+        }),
+    );
+    markNegativelyCached.mockImplementation(async () => {
+      negative = true;
+    });
+    isNegativelyCached.mockImplementation(async () => negative);
+    const viewer = await openViewer();
+    await vi.waitFor(() => expect(safeFetch).toHaveBeenCalledTimes(1));
+
+    await viewer.disconnect();
+
+    expect(sawCancellation).toBe(true);
+    const live = await request(viewer.server).get(path);
+    expect(live.status).toBe(200);
+    expect(live.body).toEqual(body);
+    expect(markNegativelyCached).not.toHaveBeenCalled();
+  });
+
+  it('discards an upstream response that arrives after the viewer closed', async () => {
+    const response = fakeResponse(200, { 'content-type': 'image/jpeg' });
+    let headersArrived!: () => void;
+    safeFetch.mockReturnValueOnce(
+      new Promise((resolve) => {
+        headersArrived = () => resolve({ response, finalUrl: REMOTE });
+      }),
+    );
+    const viewer = await openViewer();
+    await vi.waitFor(() => expect(safeFetch).toHaveBeenCalledTimes(1));
+
+    await viewer.disconnect();
+    headersArrived();
+
+    await vi.waitFor(() => expect(response.destroy).toHaveBeenCalledOnce());
+    expect(response.pipe).not.toHaveBeenCalled();
+  });
+});
+
 describe('GET /media/proxy — upstream status mapping', () => {
   beforeEach(() => {
     safeFetch.mockReset();
@@ -180,6 +303,7 @@ describe('GET /media/proxy — upstream status mapping', () => {
   });
 
   it('maps an upstream 404 to our 404 and negative-caches it', async () => {
+    mediaCacheEnabled.value = true;
     safeFetch.mockResolvedValue({
       response: fakeResponse(404),
       finalUrl: REMOTE,
@@ -189,6 +313,7 @@ describe('GET /media/proxy — upstream status mapping', () => {
 
     expect(res.status).toBe(404);
     expect(markNegativelyCached).toHaveBeenCalledWith(REMOTE, 'client-error');
+    expect(cacheStore.recordAccessAndMaybeEnqueue).not.toHaveBeenCalled();
   });
 
   it('maps an upstream 410 (gone) to our 404', async () => {
@@ -619,6 +744,7 @@ describe('GET /media/proxy — cached byte ranges', () => {
   it('redirects a cached video range to the original without reading the remote host', async () => {
     cacheStore.lookupCacheRow.mockResolvedValue({
       state: 'cached',
+      accessRefreshDue: true,
       oxyFileId: 'oxyfile123',
       contentType: 'video/mp4',
     });
@@ -633,6 +759,24 @@ describe('GET /media/proxy — cached byte ranges', () => {
     expect(cacheStore.bumpAccess).toHaveBeenCalledWith(REMOTE);
     expect(safeFetch).not.toHaveBeenCalled();
     expect(isNegativelyCached).not.toHaveBeenCalled();
+  });
+
+  it('serves repeated video requests without another write inside the refresh interval', async () => {
+    cacheStore.lookupCacheRow.mockResolvedValue({
+      state: 'cached',
+      accessRefreshDue: false,
+      oxyFileId: 'oxyfile123',
+      contentType: 'video/mp4',
+    });
+
+    for (let index = 0; index < 10; index += 1) {
+      const response = await request(app).get('/media/proxy').query({ url: REMOTE });
+      expect(response.status).toBe(302);
+      expect(response.headers.location).toBe(OXY_CDN_URL);
+    }
+    expect(cacheStore.lookupCacheRow).toHaveBeenCalledTimes(10);
+    expect(cacheStore.bumpAccess).not.toHaveBeenCalled();
+    expect(safeFetch).not.toHaveBeenCalled();
   });
 
   it('never applies an image variant to offsets in the original file', async () => {
@@ -681,6 +825,28 @@ describe('GET /media/proxy — cached byte ranges', () => {
       }),
     );
     expect(cacheStore.recordAccessAndMaybeEnqueue).toHaveBeenCalledWith(REMOTE);
+  });
+
+  it('streams a small range without scheduling a copy of an over-limit video', async () => {
+    const contentRange = `bytes 2-5/${MEDIA_CACHE_MAX_VIDEO_BYTES + 1}`;
+    safeFetch.mockResolvedValue({
+      response: streamingResponse(
+        206,
+        { 'content-type': 'video/mp4', 'content-range': contentRange, 'content-length': '4' },
+        Buffer.from('2345'),
+      ),
+      finalUrl: REMOTE,
+    });
+
+    const response = await request(app)
+      .get('/media/proxy')
+      .query({ url: REMOTE })
+      .set('Range', 'bytes=2-5');
+
+    expect(response.status).toBe(206);
+    expect(response.headers['content-range']).toBe(contentRange);
+    expect(response.body).toEqual(Buffer.from('2345'));
+    expect(cacheStore.recordAccessAndMaybeEnqueue).not.toHaveBeenCalled();
   });
 
   it('falls through to the origin if the cache lookup fails', async () => {

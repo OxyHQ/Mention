@@ -143,8 +143,11 @@ describe('channel and person profiles are separate screens', () => {
    * which one they are on. Each takes an explicit href instead.
    */
   it('keeps the URL family out of the shared meta and stats rows', () => {
-    for (const row of ['ProfileMeta.tsx', 'ProfileStats.tsx']) {
-      const source = code(read('components', 'Profile', row));
+    for (const row of [
+      ['Sources', 'MentionProfile', 'ProfileMeta.bloom'],
+      ['components', 'Profile', 'ProfileStats.tsx'],
+    ]) {
+      const source = code(read(...row));
       expect(source).not.toMatch(/`\/@\$\{/);
       expect(source).not.toMatch(/`\/c\/\$\{/);
     }
@@ -225,12 +228,9 @@ describe('a channel’s operator rows', () => {
     // only thing standing between a typo here and that.
     expect(targets.length).toBeGreaterThanOrEqual(2); // vacuity floor: the regex still matches
     for (const segment of new Set(targets)) {
-      // A route migrated to Bloom is its `.bloom` file.
-      expect(
-        readdirSync(CHANNEL_ROUTE_DIR).filter(
-          (f) => f === `${segment}.tsx` || f === `${segment}.bloom`,
-        ),
-      ).toHaveLength(1);
+      // A route migrated to Bloom is its `.bloom` file, with the one-line `.tsx` shim Expo
+      // Router finds beside it; either way the route's `.tsx` exists.
+      expect(readdirSync(CHANNEL_ROUTE_DIR)).toContain(`${segment}.tsx`);
     }
   });
 

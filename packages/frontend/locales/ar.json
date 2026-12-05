@@ -261,6 +261,8 @@
       "loading": "Loading subscription…",
       "unavailable": "We’re getting Mention Plus subscriptions ready. You’ll be able to pay with Peable here.",
       "failed": "We could not confirm the payment status. Try again to recover the same checkout.",
+      "rateLimited": "نظام الدفع مزدحم حاليًا. انتظر لحظة ثم تابع مرة أخرى لإعادة محاولة عملية الدفع نفسها.",
+      "providerUnavailable": "مزوّد الدفع غير متاح مؤقتًا. حاول مرة أخرى بعد لحظات لمتابعة عملية الدفع نفسها.",
       "pending": "Payment is pending. Closing this window does not cancel a payment already authorized.",
       "fulfilled": "Oxy has confirmed this subscription. Access is managed by your Oxy account.",
       "closed": "This checkout has closed. Close this window and subscribe again to start a new checkout.",
@@ -274,7 +276,9 @@
       "included": "You already have Mention Plus.",
       "signInRequired": "Sign in to subscribe or check whether you already have Mention Plus.",
       "yearlyPrice": "{{price}} / year, tax included",
-      "immediateStart": "أطلب من Mention بدء Plus الآن. أفهم أنني إذا انسحبت خلال 14 يومًا فسأدفع مقابل الأيام التي استخدمت فيها الخدمة، وأنني سأفقد حقي في الانسحاب إذا قُدّمت الخدمة بالكامل خلال تلك المدة.",
+      "annexD": "الملحق D (Oxy One)",
+      "termsLink": "الشروط",
+      "immediateStart": "أوافق على {{terms}} وأريد البدء الآن؛ إذا انسحبت خلال 14 يومًا، فسأسترد قيمة الجزء غير المستخدم.",
       "taxInclusiveSuffix": {
         "month": "/ شهر، شامل الضريبة",
         "year": "/ سنة، شامل الضريبة"
@@ -302,9 +306,6 @@
       "annualDiscount": "Save 20% with annual billing.",
       "openCheckout": "فتح صفحة الدفع"
     },
-    "planFree": "مجاني",
-    "selectorLabel": "اختر خطة",
-    "freeSubtitle": "كل ما تحتاجه للانضمام إلى المحادثة.",
     "freeBenefitSocial": "انشر وتابع وتحدث عبر الفيديفرس",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
     "exploreOxyOne": "استكشف Oxy One",
@@ -361,10 +362,8 @@
     "viewPlan": "عرض Mention Plus",
     "benefitSchedule": "جدولة المنشورات",
     "benefitEdit": "تعديل المنشورات خلال 24 ساعة",
-    "freeBenefitEdit": "تعديل المنشورات خلال 30 دقيقة",
     "benefitVideo": "رفع فيديوهات تصل مدتها إلى 20 دقيقة وبدقة 1080p",
-    "benefitMono": "Monochrome theme",
-    "benefitMonoDescription": "Personalize Mention with the Mono theme."
+    "benefitInsights": "إحصاءات متقدمة للمنشورات والجمهور"
   },
   "compose": {
     "hashtagSuggestions": "اقتراحات الوسوم",
@@ -879,7 +878,8 @@
     },
     "inCommunity": "في !{{handle}}",
     "sources": "المصادر",
-    "imageWithoutAlt": "صورة"
+    "imageWithoutAlt": "صورة",
+    "openPost": "افتح المنشور"
   },
   "navigation": {
     "menu": "قائمة التنقل",
@@ -1829,7 +1829,7 @@
     "home": "الرئيسية",
     "profile": "الملف الشخصي",
     "explore": "استكشاف",
-    "notifications": "الإشعارات",
+    "notifications": "النشاط",
     "liveRooms": "الغرف المباشرة",
     "channels": "القنوات",
     "saved": "المحفوظات",
@@ -2551,7 +2551,7 @@
       "likes": "الإعجابات",
       "posts": "المنشورات"
     },
-    "title": "الإشعارات"
+    "title": "النشاط"
   },
   "poke": {
     "action": "نكز",
@@ -2582,6 +2582,7 @@
       "title": "النكزات"
     },
     "showLess": "عرض أقل",
+    "signIn": "سجّل الدخول لرؤية نكزاتك",
     "suggestedTitle": "مقترحون",
     "title": "النكزات"
   },
@@ -2670,10 +2671,10 @@
     },
     "siteName": "Mention",
     "defaultTitle": "Mention: شبكة اجتماعية متصلة بـ Fediverse",
-    "defaultDescription": "Mention شبكة اجتماعية لأنظمة iOS وAndroid والويب. تابع الأشخاص وشارك المنشورات وانضم إلى المحادثة، وتواصل مع Mastodon وبقية Fediverse.",
+    "defaultDescription": "Mention شبكة اجتماعية على الويب، وتطبيقات الهاتف المحمول قريبًا. تابع الأشخاص وشارك المنشورات وانضم إلى المحادثة، وتواصل مع Mastodon وبقية Fediverse.",
     "home": {
       "title": "Mention: شبكة اجتماعية متصلة بـ Fediverse",
-      "description": "Mention شبكة اجتماعية لأنظمة iOS وAndroid والويب. تابع الأشخاص وشارك المنشورات وانضم إلى المحادثة، وتواصل مع Mastodon وبقية Fediverse."
+      "description": "Mention شبكة اجتماعية على الويب، وتطبيقات الهاتف المحمول قريبًا. تابع الأشخاص وشارك المنشورات وانضم إلى المحادثة، وتواصل مع Mastodon وبقية Fediverse."
     },
     "explore": {
       "title": "استكشاف - Mention",
@@ -2684,7 +2685,7 @@
       "description": "شارك ما يحدث مع مجتمع Mention."
     },
     "notifications": {
-      "title": "الإشعارات - Mention",
+      "title": "النشاط - Mention",
       "description": "ابقَ على اطّلاع بجميع الإشارات والإعجابات والمتابعات والردود على Mention."
     },
     "saved": {
@@ -2779,7 +2780,8 @@
       "helpful": "مفيدة",
       "sourcesCount": "المصادر ({{count}})",
       "source": "المصدر",
-      "about": "حول هذه الملاحظة"
+      "about": "حول هذه الملاحظة",
+      "sources": "المصادر"
     },
     "write": {
       "title": "كتابة ملاحظة مجتمع",
@@ -3794,6 +3796,7 @@
       "withOxy": "تسجيل الدخول عبر Oxy"
     },
     "banner": {
+      "continueWithOxy": "المتابعة باستخدام Oxy",
       "createAccount": "إنشاء حساب",
       "signIn": "تسجيل الدخول",
       "title": "لا تفوّت ما يحدث",
@@ -3896,7 +3899,8 @@
       "othersDisabled": "The author has turned off Boosts from other accounts."
     },
     "commercialNotice": "If you are boosting this post to promote a product, service or business, you must make that clear on the post yourself. Mention will not add an advertising label for you.",
-    "immediateStart": "I ask Oxy to start this Boost now. I acknowledge that I will lose my 14-day right of withdrawal once the Boost has been fully delivered.",
+    "immediateStart": "أوافق على {{terms}} وأريد أن يبدأ التعزيز الآن؛ وأعلم أنني بمجرد تطبيقه أفقد حق الانسحاب.",
+    "termsLink": "الشروط",
     "remove": "Remove Boost from this post",
     "removeDescription": "The post will stop receiving extra recommendation weight. Payments will not be refunded automatically.",
     "removed": "Boost removed from this post.",
@@ -3912,6 +3916,29 @@
     "withdrawalsTitle": "Boost withdrawals",
     "withdrawalsLoadFailed": "Could not load more Boosts eligible for withdrawal.",
     "moreWithdrawals": "Show more Boosts",
-    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}"
+    "totalWithTax": "Total including VAT and other applicable taxes · {{amount}}",
+    "postInfo": "معلومات المنشور",
+    "boosted": "لهذا المنشور Boost.",
+    "paidBy": "دفع Boost: {{payer}}",
+    "donation": "كاتب هذا المنشور لم يدفع هذا الـ Boost.",
+    "whyRanking": "الـ Boost مال يُدفع لمنح منشور وزنًا أكبر في التوصيات المرتَّبة ضمن «لك»، وقد يكون هذا سبب ظهوره لك. كان يجب أن يكون المنشور مؤهلًا للتوصية من قبل، ويعتمد الوزن على المال المتبقي ووتيرة العرض.",
+    "whyTargeting": "لا يستخدم Boost أي استهداف شخصي أو بيانات حساسة. ولا ينطبق وزنه الإضافي إلا على البالغين المؤكَّدة أعمارهم.",
+    "whyOptOut": "يمكنك إخفاء التوصيات التي لها Boost من إعدادات الخصوصية.",
+    "privacySettings": "إعدادات الخصوصية",
+    "transparency": "سجل شفافية Boost"
+  },
+  "topicContext": {
+    "label": "سياق من Mention",
+    "asOf": "حتى {{date}}",
+    "stat": {
+      "source": "المصدر",
+      "accounts": "الحسابات الرسمية للمصادر",
+      "posts": "منشورات حسابات المصدر",
+      "noPosts": "منشورات حسابات المصدر غير متاحة هنا بعد.",
+      "reports": "أحدث التقارير",
+      "reportsEmpty": "لا توجد تقارير لعرضها الآن.",
+      "reportsError": "تعذّر تحميل التقارير الآن.",
+      "unavailable": "هذه المعلومات غير متاحة."
+    }
   }
 }

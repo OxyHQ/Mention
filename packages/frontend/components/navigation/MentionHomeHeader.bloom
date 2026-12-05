@@ -1,5 +1,5 @@
 import { useRouter } from "@/lib/navigation/router"
-import { useAskGemie } from "@gemies/sdk/ask"
+import { useAskGemie } from "@gemies/sdk/ask/lean"
 import { GemieAvatarIcon } from "@gemies/sdk/avatar"
 import { useAppShell } from "@oxy.so/bloom/app-shell/hooks"
 import { Button as TSButton } from "@oxy.so/bloom/button"
@@ -60,7 +60,7 @@ public struct MentionHomeHeader: View {
         Button(Icon(.notification3))
         .shape(.circle)
         .label(String(localized: "notifications.title"))
-        .onPress { router.push("/notifications") }
+        .onPress { router.push("/activity") }
       },
     )
     .inPage()

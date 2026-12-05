@@ -13,6 +13,13 @@ import type { AppRoutes } from './appRoutes';
 import { createAppAssociationRouter, wellKnownNotFound } from './routes/appAssociation.routes';
 import { resolveMentionSoftwareVersion } from './services/federation/mentionSoftwareVersion';
 import {
+  MENTION_NODEINFO,
+  NODEINFO_VERSIONS,
+  nodeinfoDiscovery,
+  nodeinfoSoftware,
+  type NodeinfoVersion,
+} from './services/federation/nodeinfoDocument';
+import {
   type NodeinfoLocalUsers,
   nodeinfoStatisticsExtension,
   nodeinfoUsage,
@@ -263,6 +270,7 @@ export function createApp(deps: CreateAppDependencies): express.Express {
    * a retry schedule for no reason.
    */
   app.use('/webhooks', routes.crowdSourceWebhook);
+  app.use('/webhooks', routes.peableBoostWebhook);
   // Oxy's signed account-deletion events (OxyHQ/Mention#1169). Same position and
   // the same reasoning: the body is a signed token read raw, the token is the
   // authentication, and no session, admission or CSRF layer may stand in front.
@@ -362,65 +370,72 @@ export function createApp(deps: CreateAppDependencies): express.Express {
     res.setHeader('Cache-Control', 'public, max-age=300');
     res.type('text/plain').send('fedidb-verify=h5jrgk3yh6a5fttrucjovdmb6nynkbqbkruir8nh\n');
   });
+  // Oxy verified-domain proof for mention.org on the `oxy` account: the token
+  // alone, served directly. Clarity registers the job site against that domain,
+  // and without the site it refuses every job Mention publishes. Public by
+  // construction, like the line above.
+  app.get('/.well-known/oxy-domain', (_req, res) => {
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.type('text/plain').send('29a04fe994c0ad9bf6938cd9f7d1676a');
+  });
   app.get('/.well-known/nodeinfo', (_req, res) => {
-    res.json({
-      links: [
-        {
-          rel: 'http://nodeinfo.diaspora.software/ns/schema/2.0',
-          href: `https://${deps.federationDomain}/nodeinfo/2.0`,
+    res.json(nodeinfoDiscovery(deps.frontendUrl ?? `https://${deps.federationDomain}`));
+  });
+  const serveNodeinfo =
+    (version: NodeinfoVersion): RequestHandler =>
+    async (_req, res) => {
+      let stats: NodeinfoStatistics | undefined;
+      try {
+        stats = await deps.getNodeinfoStatistics();
+      } catch (error) {
+        // Unknown is not zero: with no measurement ever made the counts are left
+        // out (all optional in the schema), never published as 0.
+        deps.logger.debug('nodeinfo: statistics unavailable, omitting counts', error);
+      }
+      let users: NodeinfoLocalUsers | undefined;
+      try {
+        users = await deps.getNodeinfoLocalUsers();
+      } catch (error) {
+        // Oxy has no snapshot yet, or is unreachable: omit, never publish 0.
+        deps.logger.debug('nodeinfo: local user total unavailable, omitting', error);
+      }
+      // The figures are hourly aggregates; a document without them is only
+      // briefly cacheable so the next poll can pick them up.
+      res.setHeader('Cache-Control', stats ? 'public, max-age=1800' : 'public, max-age=60');
+      res.json({
+        version,
+        software: nodeinfoSoftware(
+          version,
+          resolveMentionSoftwareVersion({
+            deploymentVersion: deps.deployment?.software.version,
+            releaseVersion: process.env.MENTION_RELEASE_VERSION,
+          }),
+        ),
+        protocols: ['activitypub'],
+        services: { inbound: [], outbound: [] },
+        // NodeInfo `usage` is accounts and public content hosted here.
+        // Remote actors and federated rows stay in the namespaced extension.
+        usage: nodeinfoUsage(stats, users),
+        openRegistrations: !deps.deployment || deps.deployment.signupPolicy === 'open',
+        metadata: {
+          ...MENTION_NODEINFO.node,
+          ...(deps.deployment
+            ? {
+                nodeName: deps.deployment.branding.name,
+                nodeDescription: deps.deployment.branding.about,
+                sourceUrl: deps.deployment.software.sourceUrl,
+                revision: deps.deployment.software.revision,
+              }
+            : {}),
+          ...(stats
+            ? { 'so.oxy.mention.statistics': nodeinfoStatisticsExtension(stats, users) }
+            : {}),
         },
-      ],
-    });
-  });
-  app.get('/nodeinfo/2.0', async (_req, res) => {
-    let stats: NodeinfoStatistics | undefined;
-    try {
-      stats = await deps.getNodeinfoStatistics();
-    } catch (error) {
-      // Unknown is not zero: with no measurement ever made the counts are left
-      // out (all optional in the schema), never published as 0.
-      deps.logger.debug('nodeinfo: statistics unavailable, omitting counts', error);
-    }
-    let users: NodeinfoLocalUsers | undefined;
-    try {
-      users = await deps.getNodeinfoLocalUsers();
-    } catch (error) {
-      // Oxy has no snapshot yet, or is unreachable: omit, never publish 0.
-      deps.logger.debug('nodeinfo: local user total unavailable, omitting', error);
-    }
-    // The figures are hourly aggregates; a document without them is only
-    // briefly cacheable so the next poll can pick them up.
-    res.setHeader('Cache-Control', stats ? 'public, max-age=1800' : 'public, max-age=60');
-    res.json({
-      version: '2.0',
-      software: {
-        name: 'mention',
-        version: resolveMentionSoftwareVersion({
-          deploymentVersion: deps.deployment?.software.version,
-          releaseVersion: process.env.MENTION_RELEASE_VERSION,
-        }),
-      },
-      protocols: ['activitypub'],
-      services: { inbound: [], outbound: [] },
-      // NodeInfo 2.0 `usage` is accounts and public content hosted here.
-      // Remote actors and federated rows stay in the namespaced extension.
-      usage: nodeinfoUsage(stats, users),
-      openRegistrations: !deps.deployment || deps.deployment.signupPolicy === 'open',
-      metadata: {
-        ...(deps.deployment
-          ? {
-              nodeName: deps.deployment.branding.name,
-              nodeDescription: deps.deployment.branding.about,
-              sourceUrl: deps.deployment.software.sourceUrl,
-              revision: deps.deployment.software.revision,
-            }
-          : {}),
-        ...(stats
-          ? { 'so.oxy.mention.statistics': nodeinfoStatisticsExtension(stats, users) }
-          : {}),
-      },
-    });
-  });
+      });
+    };
+  for (const version of NODEINFO_VERSIONS) {
+    app.get(`/nodeinfo/${version}`, serveNodeinfo(version));
+  }
   app.use('/ap', routes.apRateLimiter);
   app.use('/ap', routes.actor);
   app.use('/ap', routes.federationContent);
