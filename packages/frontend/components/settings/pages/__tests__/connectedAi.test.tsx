@@ -3,7 +3,9 @@ import type React from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-import ConnectedAiScreen from '../connected-ai';
+import { confirmDialog } from '@/utils/alerts';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { ConnectedAiScreen } from '../connected-ai.bloom';
 
 /**
  * Settings → Connected AI lists the AI connectors authorized for THIS
@@ -94,7 +96,7 @@ async function render(): Promise<TestRenderer.ReactTestRenderer> {
   await act(async () => {
     renderer = TestRenderer.create(
       <QueryClientProvider client={queryClient}>
-        <ConnectedAiScreen />
+        {toElement(ConnectedAiScreen())}
       </QueryClientProvider>,
     );
   });
@@ -157,5 +159,39 @@ describe('Connected AI settings', () => {
     });
 
     expect(mockConnected.revokeMcpClient).toHaveBeenCalledWith('grant-claude');
+  });
+
+  it('reads the list again after a revoke, through the app’s query client', async () => {
+    const renderer = await render();
+    expect(mockConnected.mcpClients).toHaveBeenCalledTimes(1);
+    const revoke = renderer.root.findAll(
+      (node) =>
+        node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function',
+    )[0];
+
+    await act(async () => {
+      await revoke.props.onPress();
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    // The page is react-query's: a revoke invalidates the key and the list is read again.
+    expect(mockConnected.mcpClients).toHaveBeenCalledTimes(2);
+  });
+
+  it('revokes nothing when the reader declines the confirmation', async () => {
+    jest.mocked(confirmDialog).mockResolvedValueOnce(false);
+    const renderer = await render();
+    const revoke = renderer.root.findAll(
+      (node) =>
+        node.props.accessibilityRole === 'button' && typeof node.props.onPress === 'function',
+    )[0];
+
+    await act(async () => {
+      await revoke.props.onPress();
+    });
+
+    expect(mockConnected.revokeMcpClient).not.toHaveBeenCalled();
   });
 });

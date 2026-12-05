@@ -3,7 +3,8 @@ import { TextInput, TouchableOpacity } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { muteWordsService, type SerializedMuteWord } from '@/services/muteWordsService';
-import HiddenWordsScreen from '@/components/settings/pages/privacy/hidden-words';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { HiddenWordsScreen } from '@/components/settings/pages/privacy/hidden-words.bloom';
 
 /**
  * The muted-words screen must REPORT every change it lands, and only the ones it
@@ -50,6 +51,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     isDark: false,
     colors: {
@@ -138,9 +140,7 @@ async function openScreen(): Promise<TestRenderer.ReactTestRenderer> {
   let renderer!: TestRenderer.ReactTestRenderer;
   await act(async () => {
     renderer = TestRenderer.create(
-      <QueryClientProvider client={client}>
-        <HiddenWordsScreen />
-      </QueryClientProvider>,
+      <QueryClientProvider client={client}>{toElement(HiddenWordsScreen())}</QueryClientProvider>,
     );
   });
   await flush();
@@ -188,6 +188,8 @@ describe('the muted-words screen reports every change it lands', () => {
 
     expect(createMock).toHaveBeenCalledWith('dogs');
     expect(mockInvalidate).toHaveBeenCalledTimes(1);
+    // The list is read again: the change invalidates the key through the app's query client.
+    expect(listMock).toHaveBeenCalledTimes(2);
 
     act(() => screen.unmount());
   });
@@ -204,6 +206,7 @@ describe('the muted-words screen reports every change it lands', () => {
 
     expect(removeMock).toHaveBeenCalledWith(STORED_WORD.id);
     expect(mockInvalidate).toHaveBeenCalledTimes(1);
+    expect(listMock).toHaveBeenCalledTimes(2);
 
     act(() => screen.unmount());
   });

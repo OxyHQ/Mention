@@ -1,0 +1,227 @@
+import { ListSkeleton, SettingsSkeleton } from "@/components/loading/ContentSkeleton"
+import { MCP_RESOURCE_URL } from "@/config"
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { confirmDialog } from "@/utils/alerts"
+import { getErrorMessage } from "@/utils/apiError"
+import { Button } from "@oxy.so/bloom/button"
+import { GroupedSection, GroupedSectionItem } from "@oxy.so/bloom/grouped-section"
+import { Loading } from "@oxy.so/bloom/loading"
+import { formatRelativeTime, useBloomLocale } from "@oxy.so/bloom/locale"
+import { SettingsSection } from "@oxy.so/bloom/settings-modal"
+import { toast } from "@oxy.so/bloom/toast"
+import { type ConnectedMcpClient } from "@oxy.so/core"
+import { createLogger } from "@oxy.so/core/logger"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+private let logger = createLogger("ConnectedAiSettings")
+
+private let KNOWN_MCP_CLIENTS: [String: String] = [
+  "claude": "Claude",
+  "claude-desktop": "Claude",
+  "claude-code": "Claude Code",
+  "chatgpt": "ChatGPT",
+  "cursor": "Cursor",
+]
+
+/// Whether the server sent a value: the type says a string, but an absent date or name is no failure.
+private func present(_ text: String?) -> Bool {
+  if let text = text { return !text.isEmpty }
+  return false
+}
+
+private func connectionLabel(_ connection: ConnectedMcpClient) -> String {
+  if present(connection.clientName) { return connection.clientName }
+  return KNOWN_MCP_CLIENTS[connection.clientId.lowercased()] ?? connection.clientId
+}
+
+/// A trailing slash does not make another resource: `https://mcp.mention.earth/` is Mention's.
+private func withoutTrailingSlashes(_ address: String) -> String {
+  var trimmed = address
+  while trimmed.hasSuffix("/") { trimmed = String(trimmed.dropLast()) }
+  return trimmed
+}
+
+/// Settings → Connected AI: the AI connectors authorized for THIS deployment's MCP server, and
+/// their revocation. Oxy is the authority: it authorizes every MCP connector, for every app; the
+/// ones bound to this deployment's MCP server are the ones that can act on Mention.
+///
+/// Provisional-por-react-query: the list is react-query's, and the revoke invalidates it through
+/// the app's `QueryClient`. Bloom's `@Query` keeps its own cache, which `invalidateQueries` does not
+/// reach (G12); this page moves to it when BloomData's cache is the app's.
+public struct ConnectedAiScreen: View {
+  let { user, oxyServices, isAuthResolved, canUsePrivateApi, isPrivateApiPending } = useAuth()
+  let locale = useBloomLocale()
+  let queryClient = useQueryClient()
+  let connectionsQuery = useQuery(
+    {
+      queryKey: viewerQueryKeys.connectedAi(user?.id),
+      queryFn: {
+        let clients = try await oxyServices.apps.connected.mcpClients()
+        return clients.filter {
+          client in
+          withoutTrailingSlashes(client.resource) == MCP_RESOURCE_URL
+        }
+      },
+      enabled: canUsePrivateApi,
+    },
+  )
+  let revokeMutation = useMutation(
+    {
+      mutationFn: {
+        connectionId: String in
+        try await oxyServices.apps.connected.revokeMcpClient(connectionId)
+      },
+      onSuccess: {
+        queryClient.invalidateQueries({ queryKey: viewerQueryKeys.connectedAi(user?.id) })
+        toast(
+          String(localized: "mcp.connections.revoked", defaultValue: "Access revoked"),
+          { type: "success" },
+        )
+      },
+      onError: { error in
+        logger.error("Failed to revoke MCP connection", error)
+        toast(
+          getErrorMessage(
+            error,
+            String(
+              localized: "mcp.connections.revokeError",
+              defaultValue: "Couldn't revoke access. Please try again.",
+            ),
+          ),
+          { type: "error" },
+        )
+      },
+    },
+  )
+
+  func relative(_ iso: String) -> String {
+    formatRelativeTime(
+      (try? Date(iso, strategy: .iso8601)) ?? Date(millisecondsSince1970: .nan),
+      locale,
+      style: "short",
+    )
+  }
+
+  /// When the connector was last used, else when it was connected.
+  func timeLine(_ connection: ConnectedMcpClient) -> String? {
+    if present(connection.lastUsedAt) {
+      return String(
+        localized: "mcp.connections.lastUsed",
+        args: ["time": relative(connection.lastUsedAt)],
+      )
+    }
+    if present(connection.createdAt) {
+      return String(
+        localized: "mcp.connections.connected",
+        args: ["time": relative(connection.createdAt)],
+      )
+    }
+    return none
+  }
+
+  func handleRevoke(_ connection: ConnectedMcpClient) async throws {
+    let confirmed = try await confirmDialog(
+      title: String(
+        localized: "mcp.connections.revokeConfirm.title",
+        defaultValue: "Revoke access?",
+      ),
+      message: String(
+        localized: "mcp.connections.revokeConfirm.message",
+        args: ["client": connectionLabel(connection)],
+      ),
+      okText: String(localized: "mcp.connections.revoke", defaultValue: "Revoke"),
+      cancelText: String(localized: "common.cancel", defaultValue: "Cancel"),
+      destructive: true,
+    )
+    if confirmed { revokeMutation.mutate(connection.id) }
+  }
+
+  func reload() async throws { try await connectionsQuery.refetch() }
+
+  var body: some View {
+    let connections: [ConnectedMcpClient] = connectionsQuery.data ?? []
+    if !isAuthResolved || isPrivateApiPending {
+      VStack { SettingsSkeleton() }.spacing("lg")
+    } else if !canUsePrivateApi {
+      VStack {
+        SignInEmptyState(
+          label: String(
+            localized: "mcp.connections.signInRequired",
+            defaultValue: "Sign in to manage connected apps",
+          ),
+          description: String(
+            localized: "mcp.connections.signInRequiredDesc",
+            defaultValue: "Sign in to review and revoke AI apps connected to your Mention account.",
+          ),
+        )
+      }
+      .spacing("lg")
+    } else if connectionsQuery.isLoading {
+      VStack { ListSkeleton() }.spacing("lg")
+    } else if connectionsQuery.isError {
+      VStack {
+        EmptyState(
+          illustration: "offline",
+          error: EmptyStateError(
+            title: String(
+              localized: "mcp.connections.loadError",
+              defaultValue: "Couldn't load connected apps",
+            ),
+            message: String(localized: "common.tryAgain", defaultValue: "Try again"),
+            onRetry: reload,
+          ),
+        )
+      }
+      .spacing("lg")
+    } else if connections.isEmpty {
+      VStack {
+        EmptyState(
+          title: String(
+            localized: "mcp.connections.empty.title",
+            defaultValue: "No connected apps",
+          ),
+          subtitle: String(
+            localized: "mcp.connections.empty.description",
+            defaultValue: "AI apps you authorize to access your Mention account will appear here. You can revoke access anytime.",
+          ),
+          illustration: "privacy",
+        )
+      }
+      .spacing("lg")
+    } else {
+      VStack {
+        SettingsSection(
+          description: String(
+            localized: "mcp.connections.footer",
+            defaultValue: "These apps can access your Mention account on your behalf. Revoke any you no longer use.",
+          ),
+        ) {
+          GroupedSection {
+            for connection in connections {
+              GroupedSectionItem(
+                wrapControl: true,
+                title: connectionLabel(connection),
+                description: timeLine(connection),
+                rightElement: revokeMutation.isPending &&
+                  revokeMutation.variables == connection.id ? Loading(
+                  variant: "inline",
+                  size: "sm",
+                  style: { flex: none },
+                ) : Button(
+                  appearance: "subtle",
+                  tone: "neutral",
+                  size: "sm",
+                  onPress: { Task { try await handleRevoke(connection) } },
+                  disabled: revokeMutation.isPending,
+                ) { String(localized: "mcp.connections.revoke", defaultValue: "Revoke") },
+              )
+              .id(connection.id)
+            }
+          }
+        }
+      }
+      .spacing("lg")
+    }
+  }
+}

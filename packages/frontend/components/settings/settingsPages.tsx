@@ -23,7 +23,7 @@ import { AccountSettingsContent as Page0 } from './pages/account.bloom';
 import { AboutScreen as Page1 } from './pages/about.bloom';
 import { AccessibilitySettingsContent as Page2 } from './pages/accessibility.bloom';
 import { AppearanceSettingsScreen as Page3 } from './pages/appearance.bloom';
-import Page4 from './pages/connected-ai';
+import { ConnectedAiScreen as Page4 } from './pages/connected-ai.bloom';
 import { ExternalMediaSettingsScreen as Page5 } from './pages/external-media.bloom';
 import { FediverseSettingsScreen as Page6 } from './pages/fediverse/index.bloom';
 import { TransparencySettingsPage } from './pages/fediverse/transparency.bloom';
@@ -35,7 +35,7 @@ import { LivePresenceScreen as Page12 } from './pages/live-presence.bloom';
 import Page13 from './pages/notifications/subscriptions';
 import { NotificationSettingsScreen as Page14 } from './pages/notifications.bloom';
 import Page15 from './pages/privacy/blocked';
-import Page16 from './pages/privacy/hidden-words';
+import { HiddenWordsScreen as Page16 } from './pages/privacy/hidden-words.bloom';
 import { HideCountsScreen as Page17 } from './pages/privacy/hide-counts.bloom';
 import { MutedLanesScreen as Page18 } from './pages/privacy/muted-lanes.bloom';
 import MutedAccountsPage from './pages/privacy/muted-accounts';
@@ -93,7 +93,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'connected-ai': {
       title: t('mcp.connections.title', { defaultValue: 'Connected AI' }),
-      content: <Page4 />,
+      content: toElement(Page4()),
     },
     'external-media': {
       title: t('settings.externalMedia.title', {
@@ -149,7 +149,7 @@ export function useMentionSettingsPages(): MentionSettingsPages {
     },
     'privacy/hidden-words': {
       title: t('settings.privacy.hiddenWords'),
-      content: <Page16 />,
+      content: toElement(Page16()),
     },
     'privacy/hide-counts': {
       title: t('settings.privacy.hideAllCounts'),
