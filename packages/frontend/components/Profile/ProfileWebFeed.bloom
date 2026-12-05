@@ -1,0 +1,50 @@
+import { usePinnedPost } from "./pinnedPostQuery"
+import { default as PostItem } from "@/components/Feed/PostItem"
+import { Feed } from "@/components/Feed/index"
+import { useReselectReloadKey } from "@/hooks/useReselectReloadKey"
+import { type FeedType } from "@mention/shared-types"
+import { useAuth } from "@oxy.so/services/ui/client"
+
+/// The profile tabs whose posts the web draws with the app's own `Feed` (`hostTabs:` and
+/// `tabView:` of MentionProfile's `ProfileScreen`): the feed tabs, threads, reposts and all.
+///
+/// TEMPORARY: the feed's rows (slices into threads, repost context, de-duplication, blocked
+/// authors) are TS today; feed-rows-1 is moving them into Bloom for Home and Profile on both
+/// platforms, and then these tabs go back to the screen's own list, as on Android.
+public let profileWebFeedTabs: [String] = ["posts", "replies", "likes", "reposts", "mentions"]
+
+/// A profile tab's posts on the web, as ProfileTabs drew them: the author's feed (a lane's own,
+/// `lane|<id>`, on a lane), headed on the posts tab by the pinned post, which the feed then leaves
+/// out of its rows (`leadingPostId`) and waits for (`leadingPending`), so the two land together.
+public struct ProfileWebFeed: View {
+  let tab: String
+  let profileId: String
+  var laneId: String? = none
+  /// The reader may see the account's posts (not a private profile of another's).
+  var visible: Bool = true
+  let { user } = useAuth()
+  let pinned = usePinnedPost(
+    user?.id,
+    profileId,
+    tab == "posts" && laneId == none && visible && !profileId.isEmpty,
+  )
+  // Reselecting the profile at its top reloads the pinned post and the tab's feed.
+  let reloadKey = useReselectReloadKey(pinned.refresh)
+
+  var body: some View {
+    // A lane tab is served by the lane's own descriptor, which knows its publisher: a filter
+    // with no `userId` (with one, the fetch would read the whole author feed instead).
+    Feed(
+      type: (tab as! FeedType),
+      userId: laneId == none ? profileId : none,
+      filters: laneId != none ? { laneId: laneId } : none,
+      hideHeader: true,
+      listLeadingComponent: pinned.post != none ? PostItem(post: pinned.post!, showPinned: true) : none,
+      leadingPostId: pinned.post?.id,
+      leadingPending: pinned.pending,
+      contentContainerStyle: { paddingBottom: 100 },
+      onRefresh: pinned.refresh,
+      reloadKey: reloadKey,
+    )
+  }
+}

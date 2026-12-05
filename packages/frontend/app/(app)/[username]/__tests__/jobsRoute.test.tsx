@@ -6,18 +6,20 @@ jest.mock('@/components/Profile/hooks/useRoutedProfileUsername', () => ({
 }));
 
 const mockProfileScreen = jest.fn();
-jest.mock('@/components/ProfileScreen', () => ({
+// The route draws MentionProfile's profile through its web host, a Bloom view: the mock gives a node.
+jest.mock('@/components/Profile/ProfileWebScreen.bloom', () => ({
   __esModule: true,
-  default: (props: unknown) => {
+  ProfileWebScreen: (props: unknown) => {
     mockProfileScreen(props);
-    return null;
+    const { Embed } = jest.requireActual('@oxy.so/bloom-language/core');
+    return Embed(null);
   },
 }));
 
 import ProfileJobsRoute from '../jobs';
 
 describe('ProfileJobsRoute', () => {
-  it('renders ProfileScreen with the routed username and the jobs tab selected', () => {
+  it('renders the profile with the routed username and the jobs tab selected', () => {
     mockUseRoutedProfileUsername.mockReturnValue('acme');
 
     act(() => {

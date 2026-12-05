@@ -325,32 +325,6 @@ export function shouldGridOwnProfileScroll(input: {
 // Bottom sheet open helper from useAuth().showBottomSheet
 export type ShowBottomSheetFn = NonNullable<ReturnType<typeof useAuth>['showBottomSheet']>;
 
-// Props for the main ProfileScreen component
-export interface ProfileScreenProps {
-  /**
-   * Whose profile this is.
-   *
-   * Always passed by the caller, never read from the URL by the screen. The
-   * `[username]` routes read their own segment (`useRoutedProfileUsername`);
-   * the `/you` tab reads the session. Two routes, one kind of answer — which is
-   * why the tab needs no override and no special case.
-   */
-  username: string;
-  tab?: ProfileTab;
-  /**
-   * Opens the profile on one lane's tab. Set only by the
-   * `[username]/lane/[laneId]` route; the lane's own `displayMode` decides
-   * whether that tab exists at all, so an unknown id lands on `posts`.
-   */
-  laneId?: string;
-  /**
-   * The page is a ROOT TAB (the native `/you` tab), not a pushed screen. A root
-   * tab has nowhere to go back to, so its header draws no Back control, like
-   * every other bar tab.
-   */
-  isRootTab?: boolean;
-}
-
 // Keep injected follow controls aligned with the SDK's single-user contract.
 export type FollowButtonComponent = React.ComponentType<
   Extract<React.ComponentProps<typeof FollowButton>, { userId: string }>
@@ -472,22 +446,6 @@ export interface ChannelActionsProps {
   FollowButtonComponent: FollowButtonComponent;
 }
 
-/**
- * A PERSON's header. It leaves the name to the `UserName` block the parent
- * renders beneath it, so no name/verified props appear here.
- */
-export interface ProfileHeaderProps extends ProfileHeaderBaseProps {
-  isOwnProfile: boolean;
-  currentUsername?: string;
-  isFederated?: boolean;
-  actorUri?: string;
-  isFollowing?: boolean;
-  FollowButtonComponent: FollowButtonComponent;
-  /** See {@link followVerbForAccountKind}. */
-  followVerb?: FollowVerb;
-  moreAction?: React.ReactNode;
-}
-
 // Profile stats props
 export interface ProfileStatsProps {
   /** `undefined` displays an unavailable value when the origin did not report it. */
@@ -570,23 +528,6 @@ export interface ProfileTabsProps {
   actorUri?: string;
   /** Refreshes the profile chrome alongside the active tab's own content. */
   onProfileRefresh?: () => Promise<void>;
-}
-
-/**
- * The `[username]` layout's body.
- *
- * Declared here rather than beside either implementation because the component
- * is a PLATFORM PAIR (`ProfileChromeFrame.tsx` / `.web.tsx`): a type exported
- * from one half would resolve to the other half on the platform that shadows it,
- * and on web that is a module importing itself.
- */
-export interface ProfileChromeFrameProps {
-  /**
-   * The `[username]` segment's navigator — a `<Slot/>`. Every implementation
-   * must render it, in every branch, at one tree position; see
-   * `ProfileChromeFrame.web.tsx` for what breaks when it moves.
-   */
-  children: React.ReactNode;
 }
 
 // Private badge props

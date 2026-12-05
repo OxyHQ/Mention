@@ -1,11 +1,18 @@
 import { useFederatedFollowSync } from "./hooks/useFederatedFollowSync"
 import { useJustFollowed } from "./hooks/useJustFollowed"
+import { useOperatesAccount } from "./hooks/useOperatesAccount"
+import { usePoke } from "./hooks/usePoke"
 import { useSubscription } from "./hooks/useSubscription"
 import { FollowButton } from "@/components/FollowButton"
-import { SuggestedUsers } from "@/components/suggestions/SuggestedUsers"
+import { useAccountEntry } from "@/components/auth/useAccountEntry"
+import { SuggestedUsers } from "@/components/suggestions/LazySuggestedUsers"
 import { useOpenInAllo } from "@/hooks/useOpenInAllo"
+import { type Href } from "@/lib/navigation/router"
+import { openExternalLink } from "@/utils/openExternalLink"
 import { alloDirectMessageLinks } from "@oxy.so/allo-sdk/links"
+import { DropdownMenuItem } from "@oxy.so/bloom/dropdown-menu"
 import { useAuth, useFollow } from "@oxy.so/services/ui/client"
+import MentionProfile
 
 /// The reader's follow on another's profile, on the web (`ProfileHeader`'s right side, before the
 /// "…" menu). MentionProfile's `ProfileScreen` draws it through its `controls:` slot, with the
@@ -96,5 +103,92 @@ public struct ProfileFollowSuggestions: View {
 
   var body: some View {
     SuggestedUsers(visible: justFollowed, sourceUserId: userId)
+  }
+}
+
+/// The header's "…" menu on the web, with the reader's session (`PersonProfileMoreMenu`, #2325):
+/// ProfileMoreMenu around its button. Share, Copy link and About work signed out; a local account's
+/// poke (sign-in without a session) or a federated one's "View on <instance>" comes next; another's
+/// profile adds the curation rows with a private session; mute and block are withheld from an
+/// account the reader operates (`useOperatesAccount`). MentionProfile's `ProfileScreen` draws it
+/// through its `moreMenu:` slot; without one it draws the pure `ProfileMenu`.
+public struct ProfileWebMoreMenu: View {
+  let account: ProfileUser
+  var isOwnProfile: Bool = false
+  /// The profile on mention.org, shared and copied.
+  let shareUrl: String
+  let aboutHref: Href
+  let onShare: () -> Unit
+  let { isAuthenticated, canUsePrivateApi } = useAuth()
+  let { signInAccount } = useAccountEntry()
+  let operates = useOperatesAccount(
+    { accountId: account.id, accountKind: profileAccountKind(account.kind) },
+  )
+  let canPoke = !isOwnProfile && !profileIsFederated(account)
+  let poke = usePoke(account.id, !canPoke || !canUsePrivateApi)
+
+  var body: some View {
+    let home = profileHomeURL(account)
+    ProfileMoreMenu(
+      profileData: ProfileMenuAccount(id: account.id, username: account.username),
+      viewerOperatesAccount: isOwnProfile || operates,
+      showAccountActions: !isOwnProfile,
+      onShare: onShare,
+      shareUrl: shareUrl,
+      aboutHref: aboutHref,
+      leadingItems: canPoke ? DropdownMenuItem(
+        leading: Icon(.hand).size("22").foregroundStyle(.foreground),
+        disabled: poke.loading || (isAuthenticated && !canUsePrivateApi),
+        onPress: canUsePrivateApi ? poke.toggle : signInAccount,
+      ) {
+        poke.poked ? String(localized: "poke.undoAction", defaultValue: "Unpoke") : String(
+          localized: "poke.action",
+          defaultValue: "Poke",
+        )
+      } : profileWebHomeItem(home),
+      children: Button(Icon(.more))
+        .style(.subtle)
+        .label(
+          String(
+            localized: "profile.actions.more",
+            args: ["handle": account.username],
+            defaultValue: "More options for @{handle}",
+          ),
+        ),
+    )
+  }
+}
+
+/// "View on <instance>" for a federated account's home page; none without an http(s) one.
+func profileWebHomeItem(_ href: String?) -> View? {
+  guard let href = href, let domain = profileHomeDomain(href) else { return none }
+  return DropdownMenuItem(onPress: { task { try await openExternalLink(href) } }) {
+    String(
+      localized: "profile.actions.openOnInstance",
+      args: ["domain": domain],
+      defaultValue: "View on {domain}",
+    )
+  }
+}
+
+/// An account's kind as the TS hooks name it (`AccountKind`), none for one this build can't name.
+func profileAccountKind(
+  _ kind: String?,
+) -> ("personal" | "organization" | "project" | "bot" | "channel" | "community")? {
+  switch kind {
+  case "personal":
+    return "personal"
+  case "organization":
+    return "organization"
+  case "project":
+    return "project"
+  case "bot":
+    return "bot"
+  case "channel":
+    return "channel"
+  case "community":
+    return "community"
+  default:
+    return none
   }
 }

@@ -27,9 +27,9 @@ const THE_ONE_READER = 'components/Profile/hooks/useRoutedProfileUsername.ts';
 describe('the profile lookup takes a handle, and never fetches one', () => {
   it.each([
     'components/Profile/hooks/useProfileAccount.ts',
-    'components/Profile/hooks/usePersonProfileView.tsx',
-    'components/ProfileScreen.tsx',
-    'components/ProfileScreen.web.tsx',
+    'components/Profile/hooks/usePersonProfileHost.ts',
+    'components/Profile/ProfileWebScreen.bloom',
+    'Sources/MentionProfile/ProfileScreen.bloom',
   ])('%s does not read the URL', (rel) => {
     expect(read(rel)).not.toMatch(/useLocalSearchParams/);
   });
@@ -49,7 +49,7 @@ describe('nothing renders a profile without saying whose', () => {
       (f) => (f.endsWith('.tsx') || f.endsWith('.bloom')) && !f.startsWith('_layout.'),
     );
     const drawsProfile = routes.filter((f) =>
-      /<ProfileScreen\b|\bProfileScreen\(/.test(readFileSync(join(ROUTES_DIR, f), 'utf8')),
+      /\bProfileWebScreen\(/.test(readFileSync(join(ROUTES_DIR, f), 'utf8')),
     );
     // A guard on the guard: if this directory is ever restructured, an empty
     // list would make every assertion below vacuously true.
@@ -57,16 +57,14 @@ describe('nothing renders a profile without saying whose', () => {
 
     for (const file of drawsProfile) {
       const source = readFileSync(join(ROUTES_DIR, file), 'utf8');
-      const passesUsername = file.endsWith('.bloom')
-        ? /\bProfileScreen\(username: /.test(source)
-        : /<ProfileScreen\s+username=\{/.test(source);
+      const passesUsername = /\bProfileWebScreen\(username: /.test(source);
       expect({ file, passesUsername }).toEqual({ file, passesUsername: true });
     }
   });
 
   it('the /you tab passes the SESSION handle, and no override', () => {
     const source = read('app/(app)/(tabs)/you.tsx');
-    expect(source).toMatch(/<ProfileScreen username=\{user\.username\}/);
+    expect(source).toMatch(/ProfileWebScreen\(\{ username: user\.username, isRootTab: true \}\)/);
     expect(source).not.toMatch(/usernameOverride/);
   });
 });
