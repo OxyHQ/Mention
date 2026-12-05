@@ -1,0 +1,22 @@
+import { useTopicContext } from "@/hooks/useTopicContext"
+import { type TopicContextSurface } from "@mention/shared-types"
+
+/// The context notices that apply to what is being looked at, for a screen to
+/// place in its title header or above its results. Renders nothing when no topic
+/// applies.
+public struct TopicContextNotices: View {
+  let surface: TopicContextSurface
+  /// The search text, or the name of the trend or feed being opened.
+  var query: String? = none
+  /// The hashtag being opened.
+  var hashtag: String? = none
+  /// Spacing from the host, applied to each notice.
+  var className: String? = none
+  let topics = useTopicContext({ surface: surface, query: query, hashtag: hashtag })
+
+  var body: some View {
+    Group {
+      for topic in topics { TopicContextCard(topic: topic, className: className).id(topic.id) }
+    }
+  }
+}

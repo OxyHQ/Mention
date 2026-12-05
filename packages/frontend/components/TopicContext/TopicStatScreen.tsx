@@ -2,6 +2,7 @@ import type { FeedType, TopicContextStatDetail } from '@mention/shared-types';
 import { Button } from '@oxy.so/bloom/button';
 import { PageHeader } from '@oxy.so/bloom/page-header';
 import { Screen } from '@oxy.so/bloom/screen';
+import { toElement } from '@oxy.so/bloom-language/core';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactElement } from 'react';
 import { Text, View } from 'react-native';
@@ -11,7 +12,7 @@ import Feed from '@/components/Feed/Feed';
 import { FeedSkeleton } from '@/components/loading/ContentSkeleton';
 import { publicQueryKeys } from '@/lib/viewerQueryKeys';
 import { topicContextService } from '@/services/topicContextService';
-import { TopicStatHeader } from './TopicStatHeader';
+import { TopicStatHeader } from './TopicStatHeader.bloom';
 import { TopicStatReports } from './TopicStatReports';
 
 /** The Mention profiles of the source accounts. */
@@ -43,7 +44,7 @@ function StatBody({ detail }: { detail: TopicContextStatDetail }) {
 
   const aboveFeed: ReactElement = (
     <View>
-      <TopicStatHeader detail={detail} />
+      {toElement(TopicStatHeader({ detail }))}
       {detail.hasReports ? <TopicStatReports topicId={detail.topicId} statId={detail.id} /> : null}
       <SourceAccountLinks detail={detail} />
       {detail.feedDescriptor ? (

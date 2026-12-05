@@ -1,5 +1,5 @@
 // The topic context notice has its own tests; this screen only places it.
-jest.mock('@/components/TopicContext/TopicContextNotices', () => ({
+jest.mock('@/components/TopicContext/TopicContextNotices.bloom', () => ({
   TopicContextNotices: () => null,
 }));
 jest.mock('@oxy.so/bloom/agent-avatar', () => ({

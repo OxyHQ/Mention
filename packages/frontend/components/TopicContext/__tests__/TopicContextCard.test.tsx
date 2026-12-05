@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
+import { toElement } from '@oxy.so/bloom-language/core';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import { StyleSheet, type TextStyle } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 import { catalogText } from '@/test-support/catalog';
 import { exampleNotice } from '@/test-support/topicContext';
-import { TopicContextCard } from '../TopicContextCard';
+import { TopicContextCard } from '../TopicContextCard.bloom';
 
 jest.mock('react-i18next', () =>
   jest.requireActual('@/test-support/catalog').catalogTranslationMock(),
@@ -18,7 +19,7 @@ function render(topic = exampleNotice) {
   act(() => {
     renderer = TestRenderer.create(
       <BloomThemeProvider fonts={false}>
-        <TopicContextCard topic={topic} />
+        {toElement(TopicContextCard({ topic }))}
       </BloomThemeProvider>,
     );
   });

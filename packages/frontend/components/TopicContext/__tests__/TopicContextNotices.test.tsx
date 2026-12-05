@@ -1,8 +1,9 @@
+import { toElement } from '@oxy.so/bloom-language/core';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
 import type { ReactNode } from 'react';
 import TestRenderer, { act } from 'react-test-renderer';
 import { exampleNotice } from '@/test-support/topicContext';
-import { TopicContextNotices } from '../TopicContextNotices';
+import { TopicContextNotices } from '../TopicContextNotices.bloom';
 
 const mockUseTopicContext = jest.fn();
 
@@ -21,7 +22,7 @@ function render() {
   act(() => {
     renderer = TestRenderer.create(
       <BloomThemeProvider fonts={false}>
-        <TopicContextNotices surface="search" query="example-term" />
+        {toElement(TopicContextNotices({ surface: 'search', query: 'example-term' }))}
       </BloomThemeProvider>,
     );
   });

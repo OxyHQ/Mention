@@ -78,7 +78,7 @@ import { useExternalActorResolve } from '@/hooks/useExternalActorResolve';
 import type { ExternalActorResolution } from '@/services/feedService';
 import { EmptyState } from '@/components/common/EmptyState.bloom';
 import { Error } from '@/components/Error.bloom';
-import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices.bloom';
 import { TrendsWidget } from '@/components/widgets/TrendsWidget';
 import { formatCompactNumber } from '@/utils/formatNumber';
 import { logger } from '@oxy.so/core/logger';
@@ -1185,7 +1185,9 @@ function SearchIndex() {
         case 'tabs':
           return item.element;
         case 'topicContext':
-          return <TopicContextNotices surface="search" query={item.query} className="px-4" />;
+          return toElement(
+            TopicContextNotices({ surface: 'search', query: item.query, className: 'px-4' }),
+          );
         case 'sectionHeader':
           return (
             <View className="w-full flex-row items-center justify-between px-3 pt-4 pb-2">

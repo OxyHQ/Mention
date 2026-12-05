@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { BloomThemeProvider } from '@oxy.so/bloom/theme';
+import { toElement } from '@oxy.so/bloom-language/core';
 import TestRenderer, { act } from 'react-test-renderer';
 import { catalogText } from '@/test-support/catalog';
 import { exampleDetail } from '@/test-support/topicContext';
 import { formatTopicDate } from '../formatTopicDate';
-import { TopicStatHeader } from '../TopicStatHeader';
+import { TopicStatHeader } from '../TopicStatHeader.bloom';
 
 jest.mock('react-i18next', () =>
   jest.requireActual('@/test-support/catalog').catalogTranslationMock(),
@@ -31,7 +32,7 @@ const texts = (renderer: TestRenderer.ReactTestRenderer) =>
 
 describe('TopicStatHeader', () => {
   it('shows the configured attribution line as the heading', () => {
-    const renderer = render(<TopicStatHeader detail={exampleDetail} />);
+    const renderer = render(toElement(TopicStatHeader({ detail: exampleDetail })));
     const heading = renderer.root.findAllByProps({ role: 'heading' })[0];
     expect(heading?.props['aria-level']).toBe(1);
     expect(texts(renderer)).toContain('Example stat header line');
@@ -39,13 +40,15 @@ describe('TopicStatHeader', () => {
 
   it('falls back to the figure and its label without one', () => {
     const renderer = render(
-      <TopicStatHeader detail={{ ...exampleDetail, headerText: undefined, value: '1,2 M' }} />,
+      toElement(
+        TopicStatHeader({ detail: { ...exampleDetail, headerText: undefined, value: '1,2 M' } }),
+      ),
     );
     expect(texts(renderer)).toContain('1,2 M Example stat');
   });
 
   it('links to the source and states the as-of date', () => {
-    const renderer = render(<TopicStatHeader detail={exampleDetail} />);
+    const renderer = render(toElement(TopicStatHeader({ detail: exampleDetail })));
     const link = renderer.root.findAllByProps({ href: 'https://example.org/stat' })[0];
     expect(link?.props.target).toBe('_blank');
     expect(texts(renderer)).toContain(

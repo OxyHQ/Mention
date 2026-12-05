@@ -47,7 +47,7 @@ import { WEB_BASE_URL } from '@/config';
 import { logger } from '@oxy.so/core/logger';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
-import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices.bloom';
 
 type FeedTab = 'recent' | 'profiles' | 'topics' | 'reviews';
 
@@ -715,7 +715,7 @@ function CustomFeedTimelineScreen() {
     if (!feed) return null;
     return (
       <View>
-        <TopicContextNotices surface="feed" query={feed.title} className="px-4" />
+        {toElement(TopicContextNotices({ surface: 'feed', query: feed.title, className: 'px-4' }))}
         {tabBar}
       </View>
     );

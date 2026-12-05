@@ -22,7 +22,7 @@ import { toast } from '@oxy.so/bloom/toast';
 import { Text } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import Feed from '@/components/Feed/Feed';
-import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices';
+import { TopicContextNotices } from '@/components/TopicContext/TopicContextNotices.bloom';
 import type { FeedType } from '@mention/shared-types';
 import { SEO } from '@/components/SEO';
 import { TopicInlineWidgets } from '@/components/topic/LazyTopicWidgets';
@@ -240,7 +240,7 @@ export default function TrendScreen() {
           {categoryLabel || t('trend.trendingLabel', { defaultValue: 'Trending' })}
         </Text>
         <Text style={textStyles.heading}>{heading}</Text>
-        <TopicContextNotices surface="trend" query={term} />
+        {toElement(TopicContextNotices({ surface: 'trend', query: term }))}
         {updatedLabel ? <Text style={textStyles.updated}>{updatedLabel}</Text> : null}
         {statsLabel ? <Text style={textStyles.stats}>{statsLabel}</Text> : null}
         {summary ? <Text style={textStyles.summary}>{summary}</Text> : null}

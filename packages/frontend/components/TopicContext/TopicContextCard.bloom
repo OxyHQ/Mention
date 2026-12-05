@@ -1,0 +1,79 @@
+import { formatStatValue } from "./formatStatValue"
+import { formatTopicDate } from "./formatTopicDate"
+import { topicStatHref } from "./topicStatHref"
+import { StatItem, StatsRow } from "@/components/StatsRow"
+import { type TopicContext } from "@mention/shared-types"
+import { Button } from "@oxy.so/bloom/button"
+import { useTranslation } from "react-i18next"
+import { Text, View } from "react-native"
+
+/// How many stats fit the notice: the topic's first ones, in configured order.
+private let SHOWN_STATS = 3
+
+/// Lets a source link's label wrap. Bloom's web Button is `white-space: nowrap`,
+/// and its label does not shrink on native; either way a long label runs off the
+/// card. React Native's types do not list the two CSS keys.
+private let WRAPPING_LABEL: Foreign<"TextStyle"> = {
+  flexShrink: 1,
+  minWidth: 0,
+  whiteSpace: "normal",
+  overflowWrap: "anywhere",
+}
+
+/// As wide as its label, and never wider than the card.
+private let SOURCE_LINK = ({ maxWidth: "100%", flexShrink: 1, minWidth: 0 })
+
+/// What Mention states about a topic, compact enough to sit in a screen's title
+/// header: the short text, its figures, the date and the documents of any
+/// attributed claim, as links. It cannot be closed.
+///
+/// Everything in it is configuration, nothing is computed, and every link goes to
+/// a page outside Mention (or to the screen behind a stat).
+public struct TopicContextCard: View {
+  let topic: TopicContext
+  /// Spacing from the host, when it does not already inset the notice.
+  var className: String? = none
+  let { t, i18n } = useTranslation()
+  let stats = topic.stats.prefix(SHOWN_STATS)
+
+  var body: some View {
+    View(
+      role: "region",
+      ..["aria-label": t("topicContext.label")],
+      className: "min-w-0 max-w-full items-start gap-2 py-1 \(className ?? "")",
+      testID: "topic-context-\(topic.id)",
+    ) {
+      Text(className: "max-w-full text-foreground text-sm leading-5") { topic.body }
+      if stats.count > 0 {
+        StatsRow {
+          for stat in stats {
+            StatItem(
+              label: stat.label,
+              value: formatStatValue(stat.value),
+              href: topicStatHref(topic.id, stat.id),
+            )
+            .id(stat.id)
+          }
+        }
+      }
+      if let asOf = topic.asOf {
+        Text(className: "max-w-full text-muted-foreground text-xs") {
+          t("topicContext.asOf", { date: formatTopicDate(asOf, i18n.language) })
+        }
+      }
+      if let statements = topic.statements {
+        for statement in statements {
+          Button(
+            href: statement.source.url,
+            target: "_blank",
+            size: "sm",
+            appearance: "plain",
+            style: SOURCE_LINK,
+            textStyle: WRAPPING_LABEL,
+          ) { statement.source.label }
+          .id(statement.source.url)
+        }
+      }
+    }
+  }
+}

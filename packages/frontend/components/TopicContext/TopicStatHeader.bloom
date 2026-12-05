@@ -1,0 +1,47 @@
+import { formatStatValue } from "./formatStatValue"
+import { formatTopicDate } from "./formatTopicDate"
+import { type TopicContextStatDetail } from "@mention/shared-types"
+import { Button } from "@oxy.so/bloom/button"
+import { useTranslation } from "react-i18next"
+import { Text } from "react-native"
+
+/// What a stat is: its figure, where it comes from and when it was taken.
+///
+/// The attribution line is the configured text exactly (`headerText`); without
+/// one the figure and its label stand in. The source is always a link out and the
+/// date is the configured one, so the screen never states a figure without them.
+///
+/// The heading keeps React Native's `Text` for its `aria-level`, and the source its Bloom
+/// `Button`'s `href` + `target="_blank"`: the language's Text has no heading level
+/// (`.role(.header)` draws no `aria-level`) and `Button(…).link()` opens the same tab on a plain click.
+public struct TopicStatHeader: View {
+  let detail: TopicContextStatDetail
+  let { t, i18n } = useTranslation()
+  let headline = detail.headerText ?? "\(formatStatValue(detail.value)) \(detail.label)"
+
+  var body: some View {
+    VStack {
+      Text(role: "heading", ..["aria-level": 1], className: "text-foreground text-xl font-bold") {
+        headline
+      }
+      HStack {
+        RawText(t("topicContext.stat.source")).foreground("muted").font("14").leading("20px")
+        Button(href: detail.sourceUrl, target: "_blank", size: "sm", appearance: "plain") {
+          detail.sourceName
+        }
+        RawText(t("topicContext.asOf", { date: formatTopicDate(detail.asOf, i18n.language) }))
+        .foreground("muted")
+        .font("14")
+        .leading("20px")
+      }
+      .wrap()
+      .align("center")
+      .horizontalSpacing("sm")
+    }
+    .padding("horizontal", "lg")
+    .padding("bottom", "md")
+    .padding("top", "xs")
+    .spacing("sm")
+    .testID("topic-stat-header")
+  }
+}

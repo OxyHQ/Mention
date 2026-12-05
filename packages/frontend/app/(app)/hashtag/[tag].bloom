@@ -1,7 +1,6 @@
 import { EntityFollowButton } from "@/components/EntityFollowButton.bloom"
 import { default as Feed } from "@/components/Feed/Feed"
 import { SEO } from "@/components/SEO"
-import { TopicContextNotices } from "@/components/TopicContext/TopicContextNotices"
 import { WEB_BASE_URL } from "@/config"
 import { usePathname } from "@/lib/navigation/router"
 import { matchesServerSEOPath, readServerSEO } from "@/lib/seoHandoff"
