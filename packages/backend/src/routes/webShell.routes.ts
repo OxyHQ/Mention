@@ -72,6 +72,7 @@ import {
   hasShellCached,
   postOgCacheKey,
 } from '../services/webshell/webShellOgCache';
+import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
 import { loadJobPageOg } from '../services/webshell/jobPage';
 import { PostRenderBudgetSpentError, drawPostRender } from '../services/webshell/postRenderBudget';
 import type { PrerenderListPost } from '../services/webshell/prerender';
@@ -746,29 +747,11 @@ function isVerifiedCrawler(req: Request): boolean {
 const router = Router();
 
 /**
- * Click-tracking parameters: they name the link someone followed, never a
- * different page. Every one of them makes the same page a new URL to a crawler
- * (99.9% of `/p/*` origin hits were distinct URLs, runbook 74) and a new key to
- * the edge cache.
+ * A page request for any spelling but the canonical one is sent once,
+ * permanently, to the canonical URL (`canonicalRequestUrl`: `%40`, a trailing
+ * slash, handle and hashtag case, click-tracking parameters, `/notifications`).
+ * Apex page requests only: ActivityPub and API requests are never redirected.
  */
-const TRACKING_PARAM =
-  /^(?:utm_[a-z_]+|fbclid|gclid|gbraid|wbraid|dclid|msclkid|yclid|twclid|ttclid|igshid|mc_cid|mc_eid|_hsenc|_hsmi|mkt_tok|ref_src|ref_url)$/i;
-
-/**
- * A page request carrying click-tracking parameters is sent once, permanently,
- * to the same URL without them (every other parameter kept, in order). Apex
- * page requests only: ActivityPub and API requests are never redirected.
- */
-export function withoutTrackingParams(originalUrl: string): string | null {
-  const queryAt = originalUrl.indexOf('?');
-  if (queryAt < 0) return null;
-  const params = new URLSearchParams(originalUrl.slice(queryAt + 1));
-  const kept = [...params].filter(([key]) => !TRACKING_PARAM.test(key));
-  if (kept.length === [...params].length) return null;
-  const path = originalUrl.slice(0, queryAt);
-  return kept.length ? `${path}?${new URLSearchParams(kept).toString()}` : path;
-}
-
 router.use((req, res, next) => {
   if (
     (req.method !== 'GET' && req.method !== 'HEAD') ||
@@ -778,13 +761,14 @@ router.use((req, res, next) => {
     next();
     return;
   }
-  const clean = withoutTrackingParams(req.originalUrl);
-  if (!clean) {
+  const canonical = canonicalRequestUrl(req.originalUrl);
+  if (!canonical) {
     next();
     return;
   }
   res.setHeader('Cache-Control', 'public, max-age=3600');
-  res.redirect(301, clean);
+  res.setHeader('Vary', 'Accept');
+  res.redirect(301, canonical);
 });
 
 /**
