@@ -28,7 +28,7 @@ let package = Package(
     permissions: ["android.permission.SYSTEM_ALERT_WINDOW", .vibrate, .camera, .microphone, "android.permission.MODIFY_AUDIO_SETTINGS", .location, "so.oxy.permission.IDENTITY", "so.oxy.permission.DEVICE_SESSION"],
   ),
   targets: [
-    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionFeedSession", "MentionFollows", "MentionLive", "MentionMedia", "MentionProfile", "MentionTypes"]),
+    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionFeedSession", "MentionFollows", "MentionLive", "MentionMedia", "MentionProfile", "MentionTrends", "MentionTypes"]),
     // `MentionCore`: what every Mention module shares (the servers' base URLs and public clients,
     // compact numbers, a profile colour's hex), pure Bloom for the web and for Android.
     .module("MentionCore"),
@@ -36,6 +36,12 @@ let package = Package(
     // who to follow, a profile's tabs), pure Bloom for the web and for Android. The TSX cards stay
     // the TS callers' until their adapters land.
     .module("MentionCards", dependencies: ["MentionCore"]),
+    // `MentionTrends`: a trend, its read (`GET /trending`), its row and badge, pure Bloom for the
+    // web and for Android (the rail, Explore, Search and the native host list trends with them).
+    .module("MentionTrends", dependencies: ["MentionCore"]),
+    // `MentionSearch`: Search and Explore, pure Bloom for the web and for Android (the native host
+    // routes `.search` and `.explore` to them).
+    .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionTrends"]),
     // `MentionFeedSession`: the feeds' session state (`FeedSessionStore.shared`: each native feed's
     // last offset and the viewer's local-post revision), pure Bloom for the web and Android;
     // `stores/feedScrollStore.ts` is its TS facade.
@@ -74,7 +80,10 @@ let package = Package(
     // host's routes and screens, on the islands' views. Built only by the native host
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
-    .module("MentionNative", dependencies: ["FeedIsland", "MentionCore", "PostDetailIsland", "VideosIsland"]),
+    .module(
+      "MentionNative",
+      dependencies: ["FeedIsland", "MentionCore", "MentionSearch", "PostDetailIsland", "VideosIsland"],
+    ),
     // `MentionPost`: the post row every list shares (feed, profile, search, explore, Post detail's
     // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
     // app. Its presses are the caller's closures.

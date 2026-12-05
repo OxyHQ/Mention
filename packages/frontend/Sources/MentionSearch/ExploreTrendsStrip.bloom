@@ -83,6 +83,7 @@ struct ExploreTrendsStrip: View {
                       )
                     },
                     showBorder: index < shown.count - 1,
+                    showAvatars: true,
                     ordinal: index + 1,
                   )
                   .id(trend.id)
