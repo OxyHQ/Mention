@@ -889,6 +889,8 @@ for (const workflowName of workflowNames) {
       'CLOUDFLARE_API_TOKEN',
       'MENTION_SHELL_ACCESS_KEY',
     ],
+    // The Bloom web app's Worker (public static files: no access key).
+    'deploy-web.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
     'coverage-reanchor.yml': BOT_APP,
     'oxy-autobump.yml': BOT_APP,
   };
