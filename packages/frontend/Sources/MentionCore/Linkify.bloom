@@ -140,15 +140,15 @@ struct LinkMatch: Equatable {
 }
 
 /// `[@Label](target)` at `at` (`mentionDisplay`): the label, opening the handle's profile, or a
-/// remote account by its address (`/mention?uri=`). In a post's body (`post`) the label keeps its
-/// `@`: PostContentText's inline markdown reads the whole `[@Label]` as the link's text.
-func linkMentionDisplay(_ chars: [Character], _ at: Int, post: Bool) -> LinkMatch? {
+/// remote account by its address (`/mention?uri=`). The label is drawn without its `@`, in a bio and
+/// in a post's body alike: `parsePostInlineMarkdown` swaps the link's text for the entity's `label`.
+func linkMentionDisplay(_ chars: [Character], _ at: Int) -> LinkMatch? {
   if !linkHas(chars, at, "[@") { return none }
   let close = linkFind(chars, at + 2, "]")
   if close <= at + 2 || close + 1 >= chars.count || chars[close + 1] != "(" { return none }
   let targetEnd = linkFind(chars, close + 2, ")")
   if targetEnd <= close + 2 { return none }
-  let label = post ? linkSpan(chars, at + 1, close) : linkSpan(chars, at + 2, close)
+  let label = linkSpan(chars, at + 2, close)
   let target = linkSpan(chars, close + 2, targetEnd)
   let lower = target.lowercased()
   if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
@@ -281,14 +281,14 @@ public func linkRunsCut(_ runs: [LinkRun], limit: Int) -> [LinkRun]? {
 /// `text`'s runs as `LinkifiedText` cuts it: addresses (`url`, opened outside), mentions, tags and
 /// cashtags (`route`, the app's paths), the rest plain, with adjacent plain text as one run. `post`:
 /// a post's body, as PostContentText draws it (a `[@Label](target)` mention reads `@Label`).
-public func linkifyRuns(_ text: String, post: Bool = false) -> [LinkRun] {
+public func linkifyRuns(_ text: String) -> [LinkRun] {
   let chars = text.characters
   let n = chars.count
   var out: [LinkRun] = []
   var plain = ""
   var p = 0
   while p < n {
-    var found: LinkMatch? = linkMentionDisplay(chars, p, post: post) ?? linkURL(chars, p)
+    var found: LinkMatch? = linkMentionDisplay(chars, p) ?? linkURL(chars, p)
     var lead = ""
     if found == none && p == 0 { found = linkSigil(chars, 0) }
     if found == none && !linkContinues(chars[p]) {

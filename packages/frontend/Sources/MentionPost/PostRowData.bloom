@@ -85,33 +85,6 @@ struct ItemMedia: Equatable {
   var alt: String = ""
 }
 
-/// The post a post quotes, drawn as a card under the quoting post's text.
-struct ItemQuote: Equatable {
-  let id: String
-  let user: PostUser
-  let author: ItemAuthor
-  /// The quoted body as runs, cut where the feed cuts it.
-  let runs: [LinkRun]
-  let time: String
-  var media: [ItemMedia] = []
-  /// When it was posted, which `time` is read from.
-  var createdAt: String = ""
-  /// Its headline (`content.title`); empty: none.
-  var title: String = ""
-  /// The address its title opens (`content.linkUrl`); none: the title is plain.
-  var titleLink: String? = none
-
-  static func == (a: Self, b: Self) -> Bool {
-    a.id == b.id &&
-      a.author == b.author &&
-      a.title == b.title &&
-      a.titleLink == b.titleLink &&
-      a.runs == b.runs &&
-      a.time == b.time &&
-      a.media == b.media
-  }
-}
-
 /// The address a post's title opens (PostItem's `titleLinkUrl`): its `linkUrl` under a title, none
 /// without one.
 func itemTitleLink(_ content: PostContent) -> String? {
@@ -167,11 +140,11 @@ func itemSummaryParts(_ p: HydratedPostSummary) -> ItemParts {
 /// Mention's body cut (`PostContentText`'s default): the first 280 characters.
 let itemBodyLimit = 280
 
-/// The body cut where the feed cuts it (MentionCore's `linkifyRuns(post:)` and `linkRunsCut`, as
+/// The body cut where the feed cuts it (MentionCore's `linkifyRuns` and `linkRunsCut`, as
 /// PostContentText cuts it), with "Read more" when cut (`full`: the whole body, as Post detail
 /// draws it).
 func itemBodyRuns(_ text: String, full: Bool, more: String) -> [LinkRun] {
-  let runs = linkifyRuns(text, post: true)
+  let runs = linkifyRuns(text)
   if full { return runs }
   if let cut = linkRunsCut(runs, limit: itemBodyLimit) {
     var out = cut
@@ -260,7 +233,8 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
         )
       }
     default:
-      () // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
+      ()
+    // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
     }
   }
   return out
@@ -371,7 +345,8 @@ struct ItemData: Equatable {
   var embed: ItemEmbed? = none
   /// The attachment row's cells (`itemCells`): one is drawn across the column, more as a strip.
   var cells: [ItemCell] = []
-  var quote: ItemQuote? = none
+  /// The post nested under the row (`nestedPost`): a quote's subject, drawn as a PostItem of its own.
+  var quote: HydratedPostSummary? = none
   /// The post's article (`PostAttachmentArticle`): its title and body.
   var article: PostArticleContent? = none
   /// A poll with no live record (`pollId`): its question and options as PostAttachmentPoll draws
@@ -404,8 +379,6 @@ struct ItemData: Equatable {
   var isReposted: Bool = false
   var isSaved: Bool = false
   var canReply: Bool = true
-  /// The counts are hidden (`hideEngagementCounts`).
-  var hideCounts: Bool = false
   /// The author's content warning; empty: none.
   var warning: String = ""
   /// The media sits behind the sensitive cover until the reader reveals it.
@@ -430,7 +403,8 @@ struct ItemData: Equatable {
       a.links == b.links &&
       a.embed == b.embed &&
       a.cells == b.cells &&
-      a.quote == b.quote &&
+      a.quote?.id == b.quote?.id &&
+      a.quote?.metadata.updatedAt == b.quote?.metadata.updatedAt &&
       a.quoteGone == b.quoteGone &&
       a.article?.articleId == b.article?.articleId &&
       a.article?.title == b.article?.title &&
@@ -448,7 +422,6 @@ struct ItemData: Equatable {
       a.isReposted == b.isReposted &&
       a.isSaved == b.isSaved &&
       a.canReply == b.canReply &&
-      a.hideCounts == b.hideCounts &&
       a.warning == b.warning &&
       a.sensitive == b.sensitive &&
       a.reposter?.id == b.reposter?.id &&
@@ -587,8 +560,9 @@ func itemData(
   row.isLiked = shown.viewerState.isLiked
   row.isReposted = shown.viewerState.isReposted
   row.isSaved = shown.viewerState.isSaved
-  row.canReply = shown.permissions.canReply
-  row.hideCounts = shown.metadata.hideEngagementCounts ?? false
+  // `postAcceptsReplies`: the post's own `replyPermission`, never `permissions.canReply` (viewer-resolved: false for
+  // a signed-out reader, who must still see the reply action and be asked to sign in).
+  row.canReply = !(shown.metadata.replyPermission ?? []).contains(.nobody)
   row.warning = (shown.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
   row.sensitive = shown.metadata.isSensitive ?? false
   row.byline = shown.authors.map {
@@ -630,19 +604,7 @@ func itemData(
   // The nested card (`nestedPost`): a repost drawn as itself nests its original.
   let nested = record ? post.repost?.originalPost ??
     post.quotedPost ?? post.originalPost : post.quotedPost
-  if let quoted = nested {
-    row.quote = ItemQuote(
-      id: quoted.id,
-      user: quoted.user,
-      author: itemAuthor(quoted.user),
-      runs: itemBodyRuns(quoted.content.text ?? "", full: false, more: more),
-      time: timeAgo(quoted.metadata.createdAt, now: now),
-      media: itemMedia(quoted.attachments.media ?? quoted.content.media ?? []),
-      createdAt: quoted.metadata.createdAt,
-      title: quoted.content.title ?? "",
-      titleLink: itemTitleLink(quoted.content),
-    )
-  }
+  row.quote = nested
   return row
 }
 
@@ -675,7 +637,7 @@ func itemKey(_ post: HydratedPost) -> String {
   let v = post.viewerState
   let state = "\(v.isLiked ? 1 : 0)\(v.isReposted ? 1 : 0)\(v.isSaved ? 1 : 0)"
   let counts = "\(itemCount(e.likes)),\(itemCount(e.reposts)),\(itemCount(e.replies)),\(itemCount(e.saves)),\(itemCount(e.quotes))"
-  let refs = "\(post.lane?.id ?? ""),\(post.communityNote?.id ?? ""),\(post.repost?.originalPost?.id ?? "")"
+  let refs = "\(post.lane?.id ?? ""),\(post.communityNote?.id ?? ""),\(post.repost?.originalPost?.id ?? ""),\(post.quotedPost?.id ?? "")"
   return "\(post.id)|\(post.metadata.updatedAt)|\(state)|\(counts)|\(refs)"
 }
 
@@ -691,8 +653,32 @@ public func postItemRow(_ post: HydratedPost, now: Date? = none) -> PostItemRow 
 /// The row still says the ages it would say at `now` (an age moves on while the row is kept).
 func itemFresh(_ row: ItemData, now: Date) -> Bool {
   if row.time != timeAgo(row.createdAt, now: now) { return false }
-  guard let quote = row.quote else { return true }
-  return quote.time == timeAgo(quote.createdAt, now: now)
+  return true
+}
+
+/// A post summary (a quote's subject, a repost's original) as the post a PostItem draws.
+func itemPostOf(_ s: HydratedPostSummary) -> HydratedPost {
+  HydratedPost(
+    id: s.id,
+    content: s.content,
+    attachments: s.attachments,
+    documents: s.documents,
+    documentsPending: s.documentsPending,
+    user: s.user,
+    authors: s.authors,
+    authorship: s.authorship,
+    engagement: s.engagement,
+    viewerState: s.viewerState,
+    permissions: s.permissions,
+    metadata: s.metadata,
+    crosspost: s.crosspost,
+    importedFrom: s.importedFrom,
+    lane: s.lane,
+    community: s.community,
+    parentPostId: s.parentPostId,
+    replyContext: s.replyContext,
+    communityNote: s.communityNote,
+  )
 }
 
 /// The compact count the action bar writes ("1.5K"): Mention's `formatCompactNumber`.

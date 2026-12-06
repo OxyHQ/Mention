@@ -721,6 +721,8 @@ struct PostMediaBox: View, Equatable {
         PostMediaCover(onReveal: onReveal).frame(width: .full).aspectRatio(aspect)
       } else if let url = stream {
         Video(url: url, poster: URL.parse(media.url))
+        // PostAttachmentVideo's `contentFit="contain"`.
+        .contentFit(.contain)
         .muted(muted)
         .loops()
         .autoplay()
@@ -803,7 +805,8 @@ struct PostAttachmentsRow: View {
   var onEvent: (String) -> Void = { _ in }
   /// A post opened: the row's own (a card the caller does not draw), or the quoted one.
   var onOpen: (String) -> Void = { _ in }
-  var onQuoteMenu: (String) -> Void = { _ in }
+  /// The nested post (`PostAttachmentNested`'s `renderPost`): the quoted post drawn as a PostItem.
+  var renderNestedPost: ((HydratedPostSummary) -> View)? = none
 
   /// `renderItem(item, idx)`: one cell, at its width in a strip (`cardCellStyle(width)`), across the
   /// row alone (`isSingleItem`).
@@ -942,14 +945,9 @@ struct PostAttachmentsRow: View {
         .scrollbar(.never)
         .alignSelf(.stretch)
       }
-      if let quote = row.quote {
+      if let quote = row.quote, let renderPost = renderNestedPost {
         // `<View className="pr-3 mt-2" style={gutterStyle}>` (`pr-3` alone when nothing is above it).
-        PostQuoteCard(
-          quote: quote,
-          onOpen: { onOpen(quote.id) },
-          onLink: onLink,
-          onMenu: { onQuoteMenu(quote.id) },
-        )
+        renderPost(quote)
         .padding(.top, row.cells.isEmpty ? 0.0 : 8.0)
         .padding(.leading, leftOffset)
         .padding(.trailing, .md)
@@ -957,78 +955,6 @@ struct PostAttachmentsRow: View {
       }
     }
   }
-}
-
-/// The post a post quotes, as a card (PostItem `isNested`). Its press opens the quoted post.
-struct PostQuoteCard: View, Equatable {
-  let quote: ItemQuote
-  let onOpen: () -> Void
-  var onLink: (String) -> Void = { _ in }
-  var onMenu: () -> Void = {}
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: .xs) {
-      HStack(spacing: .sm) {
-        Avatar(quote.author.avatar ?? "").size(.xs)
-        PostNameLine(author: quote.author, time: quote.time, timeInline: false).shrink(.normal)
-        // The time is the header row's own item, centred on its 20 (the avatar's), where the
-        // TSX's quote header puts it: 0.625 under the name's line.
-        // It never gives way: the handle does first, then the name (a long name is cut, the time stays).
-        Text("· \(quote.time)")
-        .font(.md)
-        .leading(.close)
-        .foregroundStyle(.muted)
-        .lineLimit(1)
-        .shrink(.never)
-        .alignSelf(.center)
-        // The nested row's ⋯: the quoted post's own menu, its button 8 wider on each side (the
-        // trailing 8 shows when a long header fills the row).
-        Icon(.moreFill)
-        .size("18")
-        .foregroundStyle(.muted)
-        .padding(.horizontal, .sm)
-        .onPress { onMenu() }
-      }
-      // The row spans the card, so a long name and handle give way inside it, not past its edge.
-      .alignSelf(.stretch)
-      .padding(.horizontal, .md)
-      if !quote.title.isEmpty {
-        // The nested PostItem's body: its title, then its text, no gap between them.
-        VStack(alignment: .leading, spacing: .none) {
-          PostTitle(title: quote.title, link: quote.titleLink, onLink: { url in onLink(url) })
-          if !quote.runs.isEmpty {
-            PostBody(
-              runs: quote.runs,
-              onRun: { r in if r.kind == "more" { onOpen() } else { onLink(r.href) } },
-            )
-          }
-        }
-        .padding(.horizontal, .md)
-      } else if !quote.runs.isEmpty {
-        PostBody(
-          runs: quote.runs,
-          onRun: { r in if r.kind == "more" { onOpen() } else { onLink(r.href) } },
-        )
-        .padding(.horizontal, .md)
-      }
-      if let first = quote.media.first {
-        PostMediaBox(media: first, onReveal: { onOpen() })
-        .padding(.horizontal, .md)
-        .padding(.top, .sm)
-      }
-    }
-    .padding(.vertical, .md)
-    // The card spans the column, so a long header gives way inside it instead of widening it.
-    .frame(width: .full)
-    .border(.border, .hairline)
-    .corner(.lg)
-    // The TSX card clips what it draws to its corner (overflow hidden): its corners and the
-    // header's avatar are rasterized through that clip.
-    .clipped()
-    .onPress { onOpen() }
-  }
-
-  static func == (a: Self, b: Self) -> Bool { a.quote == b.quote }
 }
 
 /// `PostAttachmentArticle`: a card at least 140 tall, its title (18 bold, two lines) at the top and
@@ -1513,18 +1439,19 @@ struct PostActionRow: View, Equatable {
   var onInsights: (() -> Void)? = none
 
   var body: some View {
-    let shown = !row.hideCounts
     ActionBar {
       Action(.like, String(localized: "videos.like", defaultValue: "Like"))
-      .count(shown ? row.likes : 0)
+      .count(row.likes)
       .active(row.isLiked)
       .tint(.error)
       .onPress { onLike() }
-      Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
-      .count(shown ? row.replies : 0)
-      .onPress { onReply() }
+      if row.canReply {
+        Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
+        .count(row.replies)
+        .onPress { onReply() }
+      }
       Action(.repost, String(localized: "post.repostOptions", defaultValue: "Repost options"))
-      .count(shown ? row.reposts : 0)
+      .count(row.reposts)
       .active(row.isReposted)
       .tint(.success)
       .onPress { onRepost() }
@@ -1534,7 +1461,7 @@ struct PostActionRow: View, Equatable {
     }
     .trailing {
       Action(.bookmark, String(localized: "postActions.save", defaultValue: "Save"))
-      .count(shown ? row.saves : 0)
+      .count(row.saves)
       .active(row.isSaved)
       .onPress { onSave() }
       if canTranslate {
@@ -1564,7 +1491,6 @@ struct PostActionRow: View, Equatable {
       a.row.isLiked == b.row.isLiked &&
       a.row.isReposted == b.row.isReposted &&
       a.row.isSaved == b.row.isSaved &&
-      a.row.hideCounts == b.row.hideCounts &&
       a.canTranslate == b.canTranslate &&
       a.isTranslated == b.isTranslated &&
       (a.onInsights == none) == (b.onInsights == none)
@@ -1580,6 +1506,9 @@ public struct PostItem: View, Equatable {
   var muted: Bool = true
   /// The clock the age is written against; none: now.
   var now: Date? = none
+  /// The post nested in another (PostItem's `isNested`): a card, its header compact (the 20 avatar
+  /// beside the name), no actions, its attachments from the card's 12.
+  var nested: Bool = false
   /// The whole body, with no "Read more" (Post detail).
   var full: Bool = false
   /// The feed this row is in (`lane|<id>`: the lane's own tab, where its chip is not drawn).
@@ -1810,36 +1739,55 @@ public struct PostItem: View, Equatable {
           onArticle: { onArticle(row.article?.articleId ?? row.id) },
           onEvent: { route in if !route.isEmpty { onLink(route) } },
           onOpen: { id in onOpen(id) },
-          onQuoteMenu: onQuoteMenu,
+          renderNestedPost: { quote in
+            PostItem(
+              post: itemPostOf(quote),
+              nested: true,
+              now: now,
+              muted: muted,
+              hiddenEmbeds: hiddenEmbeds,
+              embedPlayer: embedPlayer,
+              onOpen: onOpen,
+              onProfile: onProfile,
+              onLink: onLink,
+              // The nested row's pictures open the quoted post (the gallery is the outer row's).
+              onMedia: { _ in onOpen(quote.id) },
+              onMenu: { onQuoteMenu(quote.id) },
+              onMute: onMute,
+            )
+          },
         )
         // Across the row (the blocks' column sets its children at their leading edge).
         .alignSelf(.stretch)
       }
-      // Below everything the author posted, above the actions: context ABOUT the post.
-      if let note = post.communityNote {
-        if note.status == .shown {
-          PostNoteCard(note: note, onSource: onLink, onAbout: onNoteAbout)
-          .padding(.leading, inset)
-          .padding(.trailing, .md)
-          .alignSelf(.stretch)
+      // A nested post is read, not acted on: no note and no actions (`!isNested`).
+      if !nested {
+        // Below everything the author posted, above the actions: context ABOUT the post.
+        if let note = post.communityNote {
+          if note.status == .shown {
+            PostNoteCard(note: note, onSource: onLink, onAbout: onNoteAbout)
+            .padding(.leading, inset)
+            .padding(.trailing, .md)
+            .alignSelf(.stretch)
+          }
         }
+        PostActionRow(
+          row: row,
+          onLike: onLike,
+          onReply: onReply,
+          onRepost: onRepost,
+          onSend: onSend,
+          onShare: onShare,
+          onSave: onSave,
+          canTranslate: canTranslate,
+          isTranslated: isTranslated,
+          onTranslate: onTranslate,
+          onInsights: detail && post.viewerState.isOwner ? onInsights : none,
+        )
+        .padding(.leading, inset)
+        .padding(.trailing, .md)
+        .alignSelf(.stretch)
       }
-      PostActionRow(
-        row: row,
-        onLike: onLike,
-        onReply: { if row.canReply { onReply() } else { onOpen(row.id) } },
-        onRepost: onRepost,
-        onSend: onSend,
-        onShare: onShare,
-        onSave: onSave,
-        canTranslate: canTranslate,
-        isTranslated: isTranslated,
-        onTranslate: onTranslate,
-        onInsights: detail && post.viewerState.isOwner ? onInsights : none,
-      )
-      .padding(.leading, inset)
-      .padding(.trailing, .md)
-      .alignSelf(.stretch)
     }
     .padding(.top, top)
     // The column's width: the action bar spreads across it and a link card spans it.
@@ -1894,7 +1842,71 @@ public struct PostItem: View, Equatable {
     let chip = row.lane.flatMap { l in feedDescriptor == "lane|\(l.id)" ? none : l }
     // A closed warning stands for the body and everything under it.
     let closed = !row.warning.isEmpty && !warningOpen
-    if detail {
+    if nested {
+      // PostItem's `nestedPostContainer`: a hairline card with 16 corners clipping what it holds, 12
+      // above and below. Its blocks are 12 apart (`headerToBlocksGap`: 4 when it has no text).
+      VStack(alignment: .leading, spacing: .none) {
+        // PostHeader `compact`: one column of the name row and the body (`HEADER_CONTENT_GAP`), 12 in.
+        VStack(alignment: .leading, spacing: .xs) {
+          HStack(spacing: .sm) {
+            Avatar(row.author.avatar ?? "").size(.xs)
+            PostNameLine(author: row.author, time: row.time, timeInline: false).shrink(.normal)
+            // The time is the header row's own item, centred on its 20 (the avatar's), where the
+            // TSX's compact header puts it: 0.625 under the name's line.
+            // It never gives way: the handle does first, then the name (a long name is cut, the time stays).
+            Text("· \(row.time)")
+            .font(.md)
+            .leading(.close)
+            .foregroundStyle(.muted)
+            .lineLimit(1)
+            .shrink(.never)
+            .alignSelf(.center)
+            // The nested row's ⋯: its own menu, its button 8 wider on each side (the
+            // trailing 8 shows when a long header fills the row).
+            Icon(.moreFill)
+            .size("18")
+            .foregroundStyle(.muted)
+            .padding(.horizontal, .sm)
+            .onPress { onMenu() }
+          }
+          // The row spans the card, so a long name and handle give way inside it, not past its edge.
+          .alignSelf(.stretch)
+          .padding(.horizontal, .md)
+          if !row.title.isEmpty {
+            // The body's title, then its text, no gap between them.
+            VStack(alignment: .leading, spacing: .none) {
+              PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) })
+              if !row.runs.isEmpty {
+                PostBody(
+                  runs: shownRuns,
+                  onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
+                )
+              }
+            }
+            .padding(.horizontal, .md)
+          } else if !row.runs.isEmpty {
+            PostBody(
+              runs: shownRuns,
+              onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
+            )
+            .padding(.horizontal, .md)
+          }
+        }
+        .alignSelf(.stretch)
+        if !row.cells.isEmpty {
+          blocks(row, inset: ITEM_ROW_PAD, top: row.runs.isEmpty && row.title.isEmpty ? 4.0 : 12.0)
+        }
+      }
+      .padding(.vertical, .md)
+      // The card spans the column, so a long header gives way inside it instead of widening it.
+      .frame(width: .full)
+      .border(.border, .hairline)
+      .corner(.lg)
+      // The TSX card clips what it draws to its corner (overflow hidden): its corners and the
+      // header's avatar are rasterized through that clip.
+      .clipped()
+      .onPress { onOpen(row.id) }
+    } else if detail {
       VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .top, spacing: .none) {
           // A focal post's trunk ends at its avatar: its replies are drawn under its block.
@@ -2051,6 +2063,7 @@ public struct PostItem: View, Equatable {
       a.social == b.social &&
       a.replyBranch == b.replyBranch &&
       a.detail == b.detail &&
+      a.nested == b.nested &&
       a.threadPosition == b.threadPosition &&
       a.post.engagement.quotes == b.post.engagement.quotes
   }
