@@ -33,6 +33,13 @@ func postUserLink(_ user: PostUser) -> MentionLink? {
   return .profile(handle: handle, isChannel: user.kind == .channel)
 }
 
+/// A row of the list: a slot above the posts (`header`, `sticky`, `after`), a post or card, or the feed's state (loading, empty, failed).
+struct PostFeedEntry: Identifiable {
+  let id: String
+  var slot: String = ""
+  var row: FeedRow? = none
+}
+
 public struct PostFeed: View {
   /// What the feed is: another key reads it from its first page.
   let feedKey: String
@@ -42,8 +49,13 @@ public struct PostFeed: View {
   var type: FeedType = FeedType.other
   /// One page, after the cursor (none: the first).
   let read: FeedPageRead
-  /// Above the first post, scrolling with the list (`listHeaderComponent`).
+  /// The first row, scrolling away with the list (`listHeaderComponent`).
   var header: View? = none
+  /// A row that stays under the toolbar once the list scrolls to it (`listStickyHeaderComponent`: a tab bar), the list's own sticky row
+  /// (`.stickyIndices`), so the page does not shift when it docks.
+  var sticky: View? = none
+  /// A row under the sticky one that scrolls away with the posts.
+  var after: View? = none
   /// Opens a post, a person or a link: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
 
@@ -52,28 +64,59 @@ public struct PostFeed: View {
 
   func loadMore() { Task { await model.more(read) } }
 
-  var body: some View {
-    FeedList(
-      rows: model.rows,
-      actions: FeedActions(
-        onOpen: { id in onOpen(.post(id: id)) },
-        onProfile: { user in if let link = postUserLink(user) { onOpen(link) } },
-        onLink: { href in onOpen(.place(path: href)) },
-      ),
-      feedDescriptor: descriptor.isEmpty ? none : descriptor,
-      onMore: feedCanAutoLoad(
-        hasMore: model.hasMore,
-        loading: model.loading,
-        loadsOnRequest: false,
-      ) ? loadMore : none,
-      header: header,
-      empty: FeedEmptyState(
+  /// The slots, then the posts; a feed with none shows its state (skeleton, empty or failed) in their place, under the slots.
+  func entries() -> [PostFeedEntry] {
+    var out: [PostFeedEntry] = []
+    if header != none { out.append(PostFeedEntry(id: "\u{0}header", slot: "header")) }
+    if sticky != none { out.append(PostFeedEntry(id: "\u{0}sticky", slot: "sticky")) }
+    if after != none { out.append(PostFeedEntry(id: "\u{0}after", slot: "after")) }
+    if model.rows.isEmpty { return out + [PostFeedEntry(id: "\u{0}state", slot: "state")] }
+    return out + model.rows.map { PostFeedEntry(id: feedRowKey($0), row: $0) }
+  }
+
+  /// Where the sticky row is among the entries (the header, when there is one, is above it).
+  func stickyIndex() -> Int { header == none ? 0 : 1 }
+
+  func cell(_ entry: PostFeedEntry) -> View {
+    if let row = entry.row {
+      FeedRowView(
+        row: row,
+        actions: FeedActions(
+          onOpen: { id in onOpen(.post(id: id)) },
+          onProfile: { user in if let link = postUserLink(user) { onOpen(link) } },
+          onLink: { href in onOpen(.place(path: href)) },
+        ),
+        feedDescriptor: descriptor.isEmpty ? none : descriptor,
+      )
+    } else if entry.slot == "header" {
+      VStack { if let header { header } }.frame(width: .full)
+    } else if entry.slot == "sticky" {
+      VStack { if let sticky { sticky } }.frame(width: .full)
+    } else if entry.slot == "after" {
+      VStack { if let after { after } }.frame(width: .full)
+    } else {
+      FeedEmptyState(
         loading: model.loading,
         failure: model.failure,
         type: type,
         onRetry: { await model.reload(read) },
-      ),
-      footer: FeedFooter(
+      )
+    }
+  }
+
+  var body: some View {
+    VirtualList(entries(), { entry in cell(entry.item) })
+    .itemKey { entry, _ in entry.id }
+    .itemType { entry, _ in entry.row.map { feedRowType($0) } ?? entry.slot }
+    .stickyIndices(sticky == none ? [] : [stickyIndex()])
+    .onEndReached(
+      feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? {
+        loadMore()
+      } : none,
+      2.0,
+    )
+    .footerContent(
+      FeedFooter(
         kind: feedFooterKind(
           rowCount: model.rows.count,
           hasMore: model.hasMore,
@@ -84,8 +127,12 @@ public struct PostFeed: View {
         ),
         onLoadMore: loadMore,
       ),
-      refreshing: model.refreshing,
-      onRefresh: { Task { await model.reload(read, keepRows: true) } },
+    )
+    .refreshable(
+      {
+        refreshing: model.refreshing,
+        onRefresh: { Task { await model.reload(read, keepRows: true) } },
+      },
     )
     .task(id: feedKey) { await model.reload(read) }
   }

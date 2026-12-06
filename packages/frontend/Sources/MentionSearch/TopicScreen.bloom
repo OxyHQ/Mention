@@ -244,10 +244,8 @@ public struct TopicScreen: View {
       descriptor: descriptor(),
       type: FeedType.trend,
       read: descriptorFeedRead(client, descriptor()),
-      header: VStack(spacing: .none) {
-        summary()
-        sortTabs()
-      },
+      header: summary(),
+      sticky: sortTabs(),
       onOpen: onOpen,
     )
     .frame(width: .full)

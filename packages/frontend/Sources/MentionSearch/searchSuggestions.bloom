@@ -1,0 +1,261 @@
+// The search box's pure rules (`utils/searchSuggestions.ts`, `utils/externalActor.ts`, `utils/postSearchFilters.ts`, with no TS): which operator
+// token the caret sits in and what completes it, the "Go to @handle" row, the recent searches that match what is typed, whether a query
+// looks like a REMOTE account, and the narrowing of the Posts tab. One source for the web and Android, held by `bloom test`.
+//
+// The suggestions are LIST CONTENT, not a floating autocomplete: Search draws them as rows above the results, inside the same list. With no
+// overlay there is no dismissal policy to get wrong, so nothing here knows about focus, and nothing should ever teach it.
+//
+// Not as the original: `foldSearchText` ignores case, accents and compatibility forms (`espana` finds `España`); the standard library has no
+// Unicode normalisation yet (Bloom gap), so a recent search matches by lower case only.
+
+/// Operators whose value is a Mention user, the ones `me` is meaningful for.
+private let userOperatorPrefixes: [String] = ["from", "to"]
+
+/// Operators with a CLOSED value set, which is what makes completing them honest: every suggestion is a value the backend recognises.
+/// `since`, `until`, `min_likes` and `min_reposts` are open-ended, so there is nothing truthful to offer.
+private let closedOperatorValues: [String: [String]] = ["has": ["media", "links"]]
+
+/// The operator token the caret currently sits in.
+public struct ActiveOperatorToken: Equatable {
+  /// The operator's prefix, lowercased: `from`.
+  public let prefix: String
+  /// What has been typed for the value so far (possibly empty).
+  public let value: String
+  /// Offset of the token's first character within the query.
+  public let start: Int
+  /// Offset one past the token's last character.
+  public let end: Int
+}
+
+/// The handle without its leading `@` marks and surrounding whitespace, case kept (`stripHandlePrefix`).
+public func stripHandlePrefix(_ handle: String) -> String {
+  var text = handle.trimmed()
+  while text.hasPrefix("@") { text = String(text.dropFirst()) }
+  return text.trimmed()
+}
+
+/// The case-insensitive key two spellings of a handle share (`handleKey`).
+public func handleKey(_ handle: String) -> String { stripHandlePrefix(handle).lowercased() }
+
+private let operatorLetters = "abcdefghijklmnopqrstuvwxyz_"
+
+/// The text of `chars` from `start` up to `end`.
+private func joined(_ chars: [String], _ start: Int, _ end: Int) -> String {
+  var text = ""
+  var index = start
+  while index < end {
+    text += chars[index]
+    index += 1
+  }
+  return text
+}
+
+/// The completable operator token the caret sits in, or none. The caret is clamped into the query, so a stale one (the selection event can
+/// lag a programmatic change) degrades to "the last token" rather than pointing at a token that no longer exists.
+public func findActiveOperatorToken(_ query: String, caret: Int) -> ActiveOperatorToken? {
+  let chars = query.characters
+  let position = max(0, min(caret, chars.count))
+  var start = position
+  while start > 0 && !chars[start - 1].isWhitespace { start -= 1 }
+  var end = position
+  while end < chars.count && !chars[end].isWhitespace { end += 1 }
+  let token = joined(chars, start, end)
+  guard let colon = token.firstIndex(of: ":") else { return none }
+  let prefix = String(token.prefix(colon))
+  if prefix.isEmpty { return none }
+  for letter in prefix.lowercased().characters {
+    if !operatorLetters.contains(letter) { return none }
+  }
+  let name = prefix.lowercased()
+  if !userOperatorPrefixes.contains(name) && closedOperatorValues[name] == none { return none }
+  return ActiveOperatorToken(
+    prefix: name,
+    value: String(token.dropFirst(colon + 1)),
+    start: start,
+    end: end,
+  )
+}
+
+/// People the reader has named in a search, most recent first: every user operator's operand (`from:ana`, `to:"Ana B"`), a leading `@` stripped
+/// so a suggestion matches what the backend resolves, and `me` dropped because it is always offered first.
+private func recentOperands(_ searchHistory: [String]) -> [String] {
+  guard let pattern = try? Regex(pattern: "\\b(?:from|to):(\"[^\"]*\"|[^\\s]+)", flags: "gi") else {
+    return []
+  }
+  var operands: [String] = []
+  for entry in searchHistory {
+    for found in entry.matches(of: pattern) {
+      var operand = found.group(1) ?? ""
+      if operand.hasPrefix("\"") { operand = String(operand.dropFirst()) }
+      if operand.hasSuffix("\"") { operand = String(operand.dropLast()) }
+      operand = stripHandlePrefix(operand)
+      if !operand.isEmpty && operand.lowercased() != "me" { operands.append(operand) }
+    }
+  }
+  return operands
+}
+
+/// The values worth offering for an operator token, narrowed by what has been typed for it: for a user operator `me` and the people the reader
+/// has searched before (their own history, which needs no request); a value already typed in full is dropped, as offering it completes nothing.
+public func buildOperatorValueSuggestions(
+  _ token: ActiveOperatorToken,
+  _ searchHistory: [String],
+  limit: Int,
+) -> [String] {
+  let candidates = closedOperatorValues[token.prefix] ?? (["me"] + recentOperands(searchHistory))
+  let typed = handleKey(token.value)
+  var seen: [String] = []
+  var suggestions: [String] = []
+  for candidate in candidates {
+    let key = candidate.lowercased()
+    if key == typed || seen.contains(key) || !key.hasPrefix(typed) { continue }
+    seen.append(key)
+    suggestions.append(candidate)
+    if suggestions.count >= limit { break }
+  }
+  return suggestions
+}
+
+/// The query with the active token rewritten to `prefix:value` and one space after it (none when the query already has it), so the next keystroke
+/// starts a new token. Everything on either side is kept: completing an operator never disturbs the rest of a multi-term query.
+public func applyOperatorCompletion(
+  _ query: String,
+  _ token: ActiveOperatorToken,
+  _ value: String,
+) -> String {
+  let chars = query.characters
+  let before = joined(chars, 0, token.start)
+  let after = joined(chars, token.end, chars.count)
+  return "\(before)\(token.prefix):\(value)\(after.hasPrefix(" ") ? "" : " ")\(after)"
+}
+
+/// `@user` or `user@instance` typed as the whole query: a handle worth offering as "Go to" (`toProfileHandleSuggestion`). A bare word is not
+/// one: without a leading `@` only the unambiguous federated form qualifies, else every one-word search would offer a profile that almost never
+/// exists.
+public func profileHandleSuggestion(_ raw: String) -> String? {
+  let query = raw.trimmed()
+  let explicit = query.hasPrefix("@")
+  let candidate = explicit ? String(query.dropFirst()) : query
+  guard let pattern = try? Regex(
+    "^[a-zA-Z0-9_.-]{1,64}(?:@[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+)?$",
+  ) else { return none }
+  if !pattern.isMatch(candidate) { return none }
+  if !explicit && !candidate.contains("@") { return none }
+  return candidate
+}
+
+/// Recent searches that match what is typed, the query itself left out (`filterRecentSearches`): filtering them keeps the history reachable
+/// mid-query instead of hiding it on the first keystroke.
+public func filterRecents(_ history: [String], _ query: String, limit: Int) -> [String] {
+  let typed = query.trimmed().lowercased()
+  if typed.isEmpty { return Array(history.prefix(limit)) }
+  return Array(
+    history.filter { $0.lowercased() != typed && $0.lowercased().contains(typed) }.prefix(limit),
+  )
+}
+
+// MARK: a remote account (`GET /federation/resolve`)
+
+/// An atproto handle: a DNS name of two or more labels, its last alphabetic (`isAtprotoHandle`), with no `@` (that is a fediverse acct), no URL
+/// scheme and no space.
+private func isAtprotoHandle(_ subject: String) -> Bool {
+  if subject.contains("@") || subject.contains("://") || subject.contains(" ") { return false }
+  guard let pattern = try? Regex(
+    pattern: "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$",
+    flags: "i",
+  ) else { return false }
+  return pattern.isMatch(subject)
+}
+
+/// A fediverse `user@host` acct, with or without a leading `@`: the host must itself be a DNS name, so a trailing `@x` typo never resolves.
+private func isFediverseAcct(_ query: String) -> Bool {
+  let cleaned = stripHandlePrefix(query)
+  guard let at = cleaned.firstIndex(of: "@") else { return false }
+  if at <= 0 || at == cleaned.count - 1 { return false }
+  return isAtprotoHandle(String(cleaned.dropFirst(at + 1)))
+}
+
+/// An absolute http(s) address naming something under a host: a pasted profile link. Deliberately WIDER than what the backend can resolve (which
+/// hosts republish which network is its reviewed moderation policy): being wider costs one request that answers nothing, narrower would lose links.
+private func isPastedProfileURL(_ query: String) -> Bool {
+  guard let pattern = try? Regex(pattern: "^https?://([^/?#\\s]+)(/[^?#]*)?", flags: "i") else {
+    return false
+  }
+  guard let found = query.firstMatch(of: pattern) else { return false }
+  var meaningful = false
+  for character in (found.group(2) ?? "").characters { if character != "/" { meaningful = true } }
+  return !(found.group(1) ?? "").isEmpty && meaningful
+}
+
+/// Whether a raw query looks like a REMOTE account the connectors can resolve (`looksLikeRemoteHandle`): `did:plc:…`, `at://…`, `user@host`, a
+/// pasted profile link, `user.bsky.social`. Only these are sent to `GET /federation/resolve`; a local `@username` stays on the people search.
+public func looksLikeRemoteHandle(_ raw: String) -> Bool {
+  let query = raw.trimmed()
+  if query.isEmpty { return false }
+  if query.hasPrefix("did:plc:") || query.hasPrefix("did:web:") { return true }
+  if let atURI = try? Regex(
+    pattern: "^at://(did:(?:plc|web):[^/]+|[a-z0-9][a-z0-9.-]*\\.[a-z]{2,})(?:/([a-zA-Z0-9.]+)(?:/([a-zA-Z0-9._~-]+))?)?$",
+    flags: "i",
+  ), atURI.isMatch(query) {
+    return true
+  }
+  if isFediverseAcct(query) { return true }
+  if isPastedProfileURL(query) { return true }
+  // Bluesky writes a handle with a leading `@` (`@alice.bsky.social`).
+  return isAtprotoHandle(query.hasPrefix("@") ? String(query.dropFirst()) : query)
+}
+
+/// One spelling per account, so `@Alice@Host` and `alice@host` share one request (`normalizeFederatedAcct`): `local@domain` lowercased, or none.
+func normalizeFederatedAcct(_ acct: String) -> String? {
+  var cleaned = acct.trimmed()
+  if cleaned.lowercased().hasPrefix("acct:") { cleaned = String(cleaned.dropFirst(5)) }
+  cleaned = stripHandlePrefix(cleaned)
+  guard let at = cleaned.firstIndex(of: "@") else { return none }
+  if at <= 0 || at == cleaned.count - 1 { return none }
+  let local = String(cleaned.prefix(at)).lowercased()
+  let domain = String(cleaned.dropFirst(at + 1)).lowercased()
+  if local.isEmpty || domain.isEmpty { return none }
+  return "\(local)@\(domain)"
+}
+
+/// What `GET /federation/resolve` is asked for: the account's one spelling, else the query with a Bluesky `@` dropped (`stripAtprotoHandlePrefix`).
+public func externalResolveHandle(_ query: String) -> String {
+  if let acct = normalizeFederatedAcct(query) { return acct }
+  let trimmed = query.trimmed()
+  if trimmed.hasPrefix("@") {
+    let bare = String(trimmed.dropFirst())
+    if isAtprotoHandle(bare) { return bare }
+  }
+  return trimmed
+}
+
+// MARK: the Posts tab's filters (`utils/postSearchFilters.ts`)
+
+/// The narrowing the Posts tab offers, each one a parameter `GET /search` takes.
+public struct PostSearchFilters: Equatable {
+  public var media: Bool = false
+  public var pastWeek: Bool = false
+  public var popular: Bool = false
+
+  /// What the cache of a page is keyed by.
+  public var key: String {
+    "\(media)|\(pastWeek)|\(popular)"
+  }
+}
+
+/// Likes a post needs to count as popular.
+public let popularMinLikes = 10
+
+/// The query parameters of the filters on (`postSearchParams`).
+public func postSearchParams(
+  _ filters: PostSearchFilters,
+  now: Date = Date.now,
+) -> [String: String] {
+  var params: [String: String] = [:]
+  if filters.media { params["hasMedia"] = "true" }
+  if filters.pastWeek {
+    params["dateFrom"] = now.addingTimeInterval(-7.0 * 24.0 * 60.0 * 60.0).iso8601
+  }
+  if filters.popular { params["minLikes"] = "\(popularMinLikes)" }
+  return params
+}

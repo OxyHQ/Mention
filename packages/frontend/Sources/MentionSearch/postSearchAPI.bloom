@@ -1,0 +1,115 @@
+// What Search reads as the reader (`services/searchService.ts`'s posts and saved sources, `feedService.resolveExternalActor`, with no TS): the
+// Posts tab's pages (`GET /search`, keyset-paged by an opaque cursor), the Saved tab's (`GET /posts/saved`) and the account a pasted
+// fediverse handle resolves to (`GET /federation/resolve`). All three need the session: they answer 401 until the reader is signed in, which a
+// signed-out reader never asks (`canUsePrivateApi`), and a 401 that gets through is "no results", as the original's `emptyIfSignedOut`.
+// One source for the web and Android.
+
+import MentionTypes
+
+/// A post of a result list: Identifiable by its id (a list row needs one) and equal by it.
+public struct SearchPost: Identifiable, Equatable {
+  public let id: String
+  public let post: HydratedPost
+
+  public static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+}
+
+/// One page of posts and the cursor of the next (none: the last page).
+public struct SearchPostsPage: Equatable {
+  public var posts: [SearchPost] = []
+  public var next: String? = none
+}
+
+/// How many posts an overview lane shows (`SEARCH_OVERVIEW_LANE_LIMIT`).
+public let searchOverviewLaneLimit = 5
+
+/// A 401 is the reader not being signed in: no results, never an error.
+private func isUnauthorized(_ error: Error) -> Bool {
+  if let failure = error as? HTTPError { return failure.response.status == 401 }
+  return false
+}
+
+/// The posts of a `{ posts, hasMore, nextCursor }` answer, each decoded on its own (one the types do not read is left out).
+private func searchPostsPage(from body: JSONValue) -> SearchPostsPage {
+  var page = SearchPostsPage()
+  for item in body.object?["posts"]?.array ?? [] {
+    if let post = try? HydratedPost.decode(item, "HydratedPost") {
+      page.posts.append(SearchPost(id: post.id, post: post))
+    }
+  }
+  let more = body.object?["hasMore"]?.bool ?? false
+  page.next = more ? body.object?["nextCursor"]?.string : none
+  return page
+}
+
+/// A page of posts matching `query` (`searchService.searchPostsPage`): the query goes raw, the server parses its operators; the filters narrow it.
+public func searchPostsPage(
+  _ client: HTTPClient,
+  _ query: String,
+  cursor: String? = none,
+  filters: PostSearchFilters = PostSearchFilters(),
+  limit: Int? = none,
+) async throws -> SearchPostsPage {
+  var params = postSearchParams(filters)
+  params["query"] = query
+  params["type"] = "posts"
+  if let cursor { params["cursor"] = cursor }
+  if let limit { params["limit"] = "\(limit)" }
+  do {
+    return searchPostsPage(from: try await client.send(.get, "/search", query: params).json())
+  } catch {
+    if isUnauthorized(error) { return SearchPostsPage() }
+    throw error
+  }
+}
+
+/// A page of the reader's saved posts matching `query` (`searchService.searchSavedPage`): by cursor, or page 1 of `limit` for a lane.
+public func searchSavedPage(
+  _ client: HTTPClient,
+  _ query: String,
+  cursor: String? = none,
+  limit: Int = searchPageLimit,
+) async throws -> SearchPostsPage {
+  var params: [String: String] = ["search": query, "limit": "\(limit)"]
+  if let cursor { params["cursor"] = cursor } else { params["page"] = "1" }
+  do {
+    return searchPostsPage(from: try await client.send(.get, "/posts/saved", query: params).json())
+  } catch {
+    if isUnauthorized(error) { return SearchPostsPage() }
+    throw error
+  }
+}
+
+// MARK: a remote account
+
+/// A cross-network account `GET /federation/resolve` found (`ExternalActorResolution`): its handle is its IDENTITY as Oxy stores it (`local@domain`,
+/// never the protocol address it was reached at), so it opens as `/@handle`.
+public struct ExternalActor: Codable, Equatable {
+  /// The network that owns it (`activitypub`, `atproto`).
+  public let network: String
+  /// The canonical protocol id: an ActivityPub actor URI, or an atproto DID.
+  public let externalId: String
+  public let handle: String
+  public var displayName: String? = none
+  public var avatarUrl: String? = none
+  /// The Oxy user it maps to, once minted.
+  public var oxyUserId: String? = none
+  public var followed: Bool = false
+}
+
+private struct ExternalActorAnswer: Codable {
+  var actor: ExternalActor? = none
+}
+
+/// The account `handle` names on another network, or none: "nobody by that handle" is an ordinary answer to a search probe (`{ actor: null }`
+/// with a 200), and every other non-result (an unreachable instance, a 401) is the same quiet none.
+public func resolveExternalActor(_ client: HTTPClient, _ handle: String) async -> ExternalActor? {
+  do {
+    let answer = try await client.get(
+      "federation/resolve",
+      as: ExternalActorAnswer.self,
+      query: ["handle": handle],
+    )
+    return answer.actor
+  } catch { return none }
+}

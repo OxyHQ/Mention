@@ -12,7 +12,6 @@
 
 import MentionProfile
 import MentionTypes
-import MentionTypes
 
 /// Every tab, once: its id, its label's key and its address segment (none for All, `/explore`).
 private struct ExploreTab {
@@ -76,25 +75,19 @@ public struct ExploreScreen: View {
           descriptor: active == "all" ? "explore" : "media",
           type: active == "all" ? FeedType.explore : FeedType.media,
           read: descriptorFeedRead(client, active == "all" ? "explore" : "media"),
-          header: VStack {
-            tabBar(active)
-            ExploreTrendsStrip(onOpen: onOpen)
-          },
+          sticky: tabBar(active),
+          after: ExploreTrendsStrip(onOpen: onOpen),
           onOpen: onOpen,
         )
         .frame(width: .full)
       } else if active == "people" {
-        ExploreWhoToFollow(
-          newest: newest,
-          header: tabBar(active),
-          onOpen: onOpen,
-          onInvite: onInvite,
-        )
+        ExploreWhoToFollow(newest: newest, tabs: tabBar(active), onOpen: onOpen, onInvite: onInvite)
         .frame(width: .full)
       } else {
         ScrollView {
           VStack {
-            tabBar(active)
+            // Held under the toolbar while the tab's content scrolls (the scroll's own `.sticky`).
+            tabBar(active).sticky(.top).background(.surfaceFill)
             if active == "trending" { ExploreTrending(onOpen: onOpen) }
             if active == "starter-packs" { ExploreStarterPacks() }
           }

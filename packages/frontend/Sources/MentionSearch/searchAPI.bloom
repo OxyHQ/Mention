@@ -11,9 +11,6 @@ import MentionCore
 /// How many rows a single-category tab asks for per page (`SEARCH_PAGE_LIMIT`).
 public let searchPageLimit = 20
 
-/// How many people the "All" tab shows (`searchUsers`' limit).
-public let searchPeopleLimit = 20
-
 /// An account's name as Oxy sends it (`UserNameResponse`): render `displayName`.
 public struct SearchName: Codable, Equatable {
   public var displayName: String? = none
@@ -162,6 +159,8 @@ public struct SearchOverviewResponse: Codable, Equatable {
 
 /// The rows of every section the screen draws. Posts and saved stay empty for a signed-out reader.
 public struct SearchResults: Equatable {
+  public var posts: [SearchPost] = []
+  public var saved: [SearchPost] = []
   public var users: [SearchUser] = []
   public var hashtags: [SearchHashtag] = []
   public var feeds: [SearchFeed] = []
@@ -173,6 +172,8 @@ public struct SearchResults: Equatable {
 public struct SearchPage: Equatable {
   public var results: SearchResults
   public var next: Int? = none
+  /// The cursor of the next page of the Posts and Saved tabs (an opaque string, where the others page by offset or page number).
+  public var cursor: String? = none
 }
 
 private struct SearchOffsetPagination: Codable, Equatable {
@@ -307,6 +308,21 @@ public func searchLists(
     as: ListsSearchResponse.self,
     query: params,
   )
+  return SearchPage(
+    results: SearchResults(lists: reply.items ?? []),
+    next: nextOffset(reply.pagination, from: offset),
+  )
+}
+
+/// The lists matching `query` for a reader who can call the private API (`GET /lists`): their own private lists too, where the public route
+/// (`searchLists`) searches only public ones. Both share one stable offset order and answer in the same shape.
+public func searchViewerLists(
+  _ client: HTTPClient,
+  _ query: String,
+  offset: Int = 0,
+) async throws -> SearchPage {
+  let params = ["search": query, "limit": "\(searchPageLimit)", "offset": "\(offset)"]
+  let reply = try await client.get("lists", as: ListsSearchResponse.self, query: params)
   return SearchPage(
     results: SearchResults(lists: reply.items ?? []),
     next: nextOffset(reply.pagination, from: offset),
