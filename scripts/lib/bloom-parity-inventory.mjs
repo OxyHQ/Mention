@@ -311,8 +311,25 @@ export function newSurface(frontend) {
   return { targets, permissions, structs, imports, files: files.length, lines };
 }
 
+/**
+ * The profile paths the new app serves under `/@:username/<segment>`: the tabs of `ProfileTabs.bloom`, the connection lists
+ * (`ConnectionList`, which `ProfileRoute` opens as their own screen) and the extra aliases the tab strip knows (`boosts` is the
+ * old name of `reposts`).
+ */
+export function newProfileSegments(frontend) {
+  const tabs = read(path.join(frontend, 'Sources/MentionProfile/ProfileTabs.bloom'));
+  const source = read(path.join(frontend, 'Sources/MentionProfile/ProfileSource.bloom'));
+  const out = new Set();
+  const labels = /func profileTabLabel[\s\S]*?\n\}\n/.exec(tabs)?.[0] ?? '';
+  for (const m of labels.matchAll(/case "([a-z_]+)":/g)) out.add(m[1]);
+  const list = /enum ConnectionList[\s\S]*?\n\}\n/.exec(source)?.[0] ?? '';
+  for (const m of list.matchAll(/case (\w+)(?: = "([^"]+)")?/g)) out.add(m[2] ?? m[1]);
+  if (/`boosts` is the old name/.test(source)) out.add('boosts');
+  return out;
+}
+
 /** Route matching: does a new pattern serve an original URL pattern? Params are interchangeable. */
-export function matchNewRoute(originalUrl, routes) {
+export function matchNewRoute(originalUrl, routes, profileSegments = null) {
   const norm = (u) => u.replace(/:[A-Za-z]+/g, ':_');
   const o = norm(originalUrl);
   const exact = routes.find((r) => norm(r.url) === o);
@@ -321,7 +338,9 @@ export function matchNewRoute(originalUrl, routes) {
   const withTab = routes.find(
     (r) => r.params.some((p) => p.name === 'tab') && /^\/@:_\/:_$/.test(norm(r.url)),
   );
-  if (withTab && /^\/@:_\/[^/:]+$/.test(o)) return { route: withTab, via: 'profile tab' };
+  const segment = /^\/@:_\/([^/:]+)$/.exec(o)?.[1];
+  if (withTab && segment && (!profileSegments || profileSegments.has(segment)))
+    return { route: withTab, via: 'profile tab' };
   // `/explore/<tab>` is `explore(tab:)`.
   const explore = routes.find((r) => r.name === 'explore');
   if (explore && /^\/explore\/[^/]+$/.test(o)) return { route: explore, via: 'explore tab' };

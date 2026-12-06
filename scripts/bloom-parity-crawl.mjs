@@ -6,8 +6,9 @@
 //   node scripts/bloom-parity-crawl.mjs --orig http://localhost:4325 --new http://localhost:4350 \
 //        [--also snapshot=http://localhost:4320] [--out docs/bloom-parity/crawl.json] [--shots <dir>]
 //
-// Needs `playwright-core` (resolved from PLAYWRIGHT_FROM, a `package.json` path of a project that has it, else from
-// this repo) and a headless Chrome (CHROME_PATH, else the newest `chrome-headless-shell` in the puppeteer cache).
+// It never launches a browser on a developer machine: run it on CI (`.github/workflows/bloom-parity.yml`) or against a Chrome
+// already running elsewhere (`--cdp http://127.0.0.1:9222`, PARITY_CDP). Needs `playwright-core` (resolved from
+// PLAYWRIGHT_FROM, a `package.json` path of a project that has it, else from this repo).
 // API reads go through a disk cache shared by both apps (`lib/bloom-parity-browser.mjs`, PARITY_CACHE), because the
 // APIs rate-limit by address. It talks to the URLs given and to the APIs those apps call; it installs nothing.
 
@@ -16,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openBrowser } from './lib/bloom-parity-browser.mjs';
 import { originalRoutes } from './lib/bloom-parity-inventory.mjs';
+import { stringify } from './lib/bloom-parity-json.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -43,6 +45,7 @@ for (const also of args('also')) {
 }
 const outFile = path.resolve(root, arg('out', 'docs/bloom-parity/crawl.json'));
 const shotsDir = arg('shots', '');
+if (arg('cdp')) process.env.PARITY_CDP = arg('cdp');
 const concurrency = Number(arg('concurrency', '3'));
 const only = arg('only', '');
 const delay = Number(arg('delay', '0'));
@@ -191,7 +194,20 @@ async function main() {
     fs.mkdirSync(path.dirname(outFile), { recursive: true });
     fs.writeFileSync(
       outFile,
-      `${JSON.stringify({ generatedBy: 'scripts/bloom-parity-crawl.mjs', viewport: '1280x900', signedIn: false, targets, samples, results: results.filter((r) => Object.keys(r.results).length === targets.length) }, null, 1)}\n`,
+      `${stringify({
+        generatedBy: 'scripts/bloom-parity-crawl.mjs',
+        viewport: '1280x900',
+        signedIn: false,
+        browser: process.env.PARITY_CDP
+          ? `Chrome driven over CDP (${new Date().toISOString().slice(0, 10)})`
+          : `Chromium on a CI runner, driven by Playwright (${new Date().toISOString().slice(0, 10)})`,
+        runs: { 1: 'all routes of the original, one pass' },
+        targets,
+        samples,
+        results: results
+          .filter((r) => Object.keys(r.results).length === targets.length)
+          .map((r) => ({ ...r, run: 1 })),
+      })}\n`,
     );
   };
   async function worker() {

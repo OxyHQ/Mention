@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as inv from './lib/bloom-parity-inventory.mjs';
+import { stringify } from './lib/bloom-parity-json.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -123,6 +124,7 @@ const problems = [];
 const backlog = readJson('backlog.json', { waves: [] }).waves;
 const gaps = readJson('bloom-gaps.json', { gaps: [] }).gaps;
 
+const profileSegments = inv.newProfileSegments(frontend);
 const SIZE_BY_LOC = (n) => (n <= 40 ? 'S' : n <= 200 ? 'M' : n <= 600 ? 'L' : 'XL');
 
 function matchProfile(url, routes) {
@@ -134,7 +136,7 @@ function matchProfile(url, routes) {
         via: 'profile',
       }
     );
-  return inv.matchNewRoute(url, routes);
+  return inv.matchNewRoute(url, routes, profileSegments);
 }
 
 /** Per original route: the static match, the live check of both apps, the resulting status. */
@@ -147,7 +149,7 @@ function routeRows() {
     const live = crawlByRoute.get(route.url);
     const orig = live ? classify(live.results.original, 'original', live.url) : { cls: 'unknown' };
     const ours = live ? classify(live.results.new, 'new', live.url) : { cls: 'unknown' };
-    const beta = live?.results.beta ? classify(live.results.beta, 'beta', live.url) : null;
+
     let status;
     let why;
     if (!match) {
@@ -177,9 +179,9 @@ function routeRows() {
       } else if (ours.cls === 'stub') {
         status = 'stub';
         why += '; draws the stub';
-      } else if (ours.cls === 'error' || ours.cls === 'blank') {
+      } else if (ours.cls === 'blank') {
         status = 'partial';
-        why += `; draws ${ours.cls}`;
+        why += '; draws blank';
       } else if (ours.cls === 'gate' && orig.cls === 'content') {
         status = 'partial';
         why += '; gate where the original reads';
@@ -201,7 +203,9 @@ function routeRows() {
       why,
       orig: orig.cls,
       ours: ours.cls,
-      beta: beta?.cls ?? '',
+      verified: live
+        ? `browser, run ${live.run ?? 1}${ours.cls === 'error' || orig.cls === 'error' ? ' (error page: unreliable)' : ''}`
+        : 'code only',
       origText: orig.content ?? '',
       oursText: ours.content ?? '',
       size: note.size ?? (status === 'done' ? '' : SIZE_BY_LOC(route.implLoc)),
@@ -284,6 +288,13 @@ function summarySection() {
     ),
   );
   lines.push('');
+  const browser = matrix.filter((r) =>
+    /live \(|browser|crawl\.json/i.test(r.verified ?? ''),
+  ).length;
+  lines.push(
+    `Verification: ${matrix.length} matrix rows; ${browser} cite a browser observation (a \`live\` check or \`crawl.json\`, all made before the no-local-browser rule), ${matrix.length - browser} are verified by code only. ${routes.length} routes: ${routes.filter((r) => r.verified.startsWith('browser')).length} have a browser check in crawl.json (${routes.filter((r) => r.verified.startsWith('browser, run 1')).length} of them from the rate-limited run 1), ${routes.filter((r) => r.verified === 'code only').length} are code only. ${settings.length} settings pages: code only. Native modules, components and signals: code only (file trees).`,
+  );
+  lines.push('');
   lines.push(
     `New app: ${surface.files} \`.bloom\` files, ${surface.lines.toLocaleString('en')} lines in ${surface.targets.length} targets; Route enum: ${newRoutes.length} cases (${newRoutes.filter((r) => r.kind === 'screen').length} real screens, ${newRoutes.filter((r) => r.kind === 'gate').length} sign-in gates, ${newRoutes.filter((r) => r.kind === 'stub').length} ComingScreen stubs).`,
   );
@@ -297,8 +308,12 @@ function routesSection() {
     `${routes.length} URLs from \`app/**\` (a \`.tsx\` wrapper over a provisional \`.bloom\` counts once; layouts and \`+html\` are not URLs). ` +
       `Status: ${STATUSES.map((s) => `${s} ${c[s]}`).join(', ')}. ` +
       (crawl
-        ? `Verified by opening each URL signed out in both apps (\`crawl.json\`, ${crawl.viewport}); columns **Orig** and **New** are what each drew (content, gate = sign-in page, stub = ComingScreen, notfound, blank, error).`
-        : 'No crawl.json: statuses are static (the Route enum), not verified live.'),
+        ? `Browser check: ${crawl.browser} (\`crawl.json\`, ${crawl.viewport}, signed out). Columns **Orig** and **New** are what each app drew (content, gate = sign-in page, stub = ComingScreen, notfound, redirect, blank, error); **Verified** says which run, or \`code only\`. The status itself comes from the Route enum and RouteScreen of \`Sources/\` (code); the browser run can only take a \`done\` away (a route the enum names that draws a stub, a not-found or nothing). Runs: ${Object.entries(
+            crawl.runs ?? {},
+          )
+            .map(([k, v]) => `run ${k}: ${v}`)
+            .join('; ')}.`
+        : 'No crawl.json: statuses are static (the Route enum), verified by code only, not in a browser.'),
   );
   lines.push('');
   lines.push(
@@ -320,7 +335,7 @@ function routesSection() {
         r.match ? `\`${r.match.route.name}\` (${r.match.route.kind})` : '-',
         r.orig,
         r.ours,
-        r.beta,
+        r.verified,
         r.status,
         r.size,
         [r.blocker, r.note, r.status === 'done' ? '' : r.why].filter(Boolean).join('; '),
@@ -357,7 +372,7 @@ function componentsSection() {
   const groups = inv.originalComponents(frontend, surface);
   const lines = ['### Components: `components/**` against the types of `Sources/`', ''];
   lines.push(
-    'A component counts as present when `Sources/` declares a type with one of its exported names (a name match, not a behaviour check): it finds what is surely missing, and overstates what is present. The per-file list is in `docs/bloom-parity/inventory.json`.',
+    'A component counts as present when `Sources/` declares a type with one of its exported names. That is a name match, not a behaviour check, and the new app is a rewrite, not a file-by-file port: a component rebuilt under another name counts as not present here, and one with the same name can still lack behaviour. Read the percentage as a rough size of the work; the verified statuses are the area matrix. The per-file list is in `docs/bloom-parity/inventory.json`.',
   );
   lines.push('');
   const rows = [...groups].map(([name, files]) => {
@@ -642,20 +657,30 @@ function backlogSection() {
   const byId = new Map(matrix.map((r) => [r.id, r]));
   const routeById = new Map(routes.map((r) => [`route:${r.url}`, r]));
   const settingById = new Map(settings.map((s) => [`settings:${s.id}`, s]));
+  /** A token is a row id, `route:<url>`, `settings:<id>` or `prefix:<id prefix>` (every matrix row whose id starts with it). */
+  const expand = (token) => {
+    if (token.startsWith('routeprefix:'))
+      return routes.filter((r) => r.url.startsWith(token.slice(12))).map((r) => `route:${r.url}`);
+    if (token.startsWith('prefix:'))
+      return matrix.filter((r) => r.id.startsWith(token.slice(7))).map((r) => r.id);
+    return [token];
+  };
   const statusOf = (id) =>
     byId.get(id)?.status ?? routeById.get(id)?.status ?? settingById.get(id)?.status ?? 'missing';
   const lines = ['### Backlog: waves ordered by what a reader sees first', ''];
   lines.push(
-    'Each item is one agent: a bounded change with a test and a way to see it. `rows` are the matrix, route or settings rows it closes (progress below is computed from their status); `needs` are other items or Bloom gaps that must land first.',
+    'Each item is one agent: a bounded change with a test and a way to see it. `Rows` are the matrix, route or settings rows it closes (progress is computed from their status, `n/a` rows left out); `Needs` are other items or Bloom gaps (BG-n) that must land first.',
   );
   for (const wave of backlog) {
     lines.push('', `#### Wave ${wave.wave}: ${wave.title}`, '', wave.goal ?? '', '');
     lines.push(
       table(
-        ['Item', 'What', 'Size', 'Needs', 'Rows closed', 'Progress'],
+        ['Item', 'What', 'Size', 'Needs', 'Rows', 'Done'],
         wave.items.map((i) => {
-          const rows = i.rows ?? [];
-          const done = rows.filter((r) => statusOf(r) === 'done' || statusOf(r) === 'n/a').length;
+          const rows = [...new Set((i.rows ?? []).flatMap(expand))].filter(
+            (r) => statusOf(r) !== 'n/a',
+          );
+          const done = rows.filter((r) => statusOf(r) === 'done').length;
           return [
             i.id,
             i.title,
@@ -668,6 +693,21 @@ function backlogSection() {
       ),
     );
   }
+  const assigned = new Set(
+    backlog.flatMap((w) => w.items.flatMap((i) => (i.rows ?? []).flatMap(expand))),
+  );
+  const known = new Set([...byId.keys(), ...routeById.keys(), ...settingById.keys()]);
+  const unknown = [...assigned].filter((t) => !known.has(t));
+  const open = [...known].filter((id) => !['done', 'n/a'].includes(statusOf(id)));
+  const unassigned = open.filter((id) => !assigned.has(id));
+  lines.push(
+    '',
+    `Coverage: ${open.length - unassigned.length} of ${open.length} open rows (status not done or n/a) are in an item above; ${unassigned.length} are not${unknown.length ? `; ${unknown.length} row tokens match nothing` : ''}.`,
+  );
+  if (unassigned.length)
+    lines.push('', `Not yet in an item: ${unassigned.map((i) => `\`${i}\``).join(', ')}.`);
+  if (unknown.length)
+    process.stderr.write(`backlog tokens matching nothing: ${unknown.join(', ')}\n`);
   return lines.join('\n');
 }
 
@@ -677,7 +717,7 @@ function gapsSection() {
     '',
   ];
   lines.push(
-    'Each gap is a Bloom PR. `Needed by` is the original code that cannot be ported until it exists. `Status` is open until the pinned Bloom has it and `Sources/` uses it.',
+    'Each gap is a Bloom PR. `Needed by` is the original code that cannot be ported until it exists; `Blocks` counts the matrix rows that name it (a row can name several). `Status` is open until the pinned Bloom has it and `Sources/` uses it.',
   );
   lines.push('');
   lines.push(
@@ -687,7 +727,7 @@ function gapsSection() {
         g.id,
         g.title,
         (g.needs ?? []).map((n) => `\`${n}\``).join(', '),
-        (g.blocks ?? []).join(', '),
+        `${(g.blocks ?? []).length} rows${(g.blocks ?? []).length ? ` (${g.blocks.slice(0, 4).join(', ')}${g.blocks.length > 4 ? ', ...' : ''})` : ''}`,
         g.status,
         g.evidence ?? '',
       ]),
@@ -767,7 +807,7 @@ const inventory = {
   componentsByDirectory: Object.fromEntries([...components.groups].map(([k, v]) => [k, v])),
 };
 fs.mkdirSync(dataDir, { recursive: true });
-const inventoryText = `${JSON.stringify(inventory, null, 1)}\n`;
+const inventoryText = `${stringify(inventory)}\n`;
 
 if (process.argv.includes('--check')) {
   const stale =

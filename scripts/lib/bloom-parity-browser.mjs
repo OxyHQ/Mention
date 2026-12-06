@@ -4,8 +4,13 @@
 // app, the second run and a second agent see the same data and cost the servers nothing. It also makes the two apps
 // comparable: they read the same posts.
 //
+// NEVER launches a browser on a developer machine (owner rule): it runs on a CI runner (`CI=true`, the workflow
+// `.github/workflows/bloom-parity.yml`, which installs Chromium there) or it drives a Chrome that is already running
+// elsewhere over CDP (`PARITY_CDP=http://127.0.0.1:9222`, e.g. a phone's Chrome through `adb forward`). Anywhere else it
+// throws.
+//
 //   import { openBrowser } from './lib/bloom-parity-browser.mjs';
-//   const { browser, newContext } = await openBrowser();   // env: PLAYWRIGHT_FROM, CHROME_PATH, PARITY_CACHE
+//   const { browser, newContext } = await openBrowser();   // env: PLAYWRIGHT_FROM, PARITY_CDP, PARITY_CACHE
 //   const context = await newContext({ width: 1280, height: 900 });
 
 import crypto from 'node:crypto';
@@ -30,20 +35,6 @@ export function loadPlaywright() {
   throw new Error(
     'playwright-core not found: set PLAYWRIGHT_FROM to the package.json of a project that has it',
   );
-}
-
-export function findChrome() {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
-  const cache = process.env.PUPPETEER_CACHE_DIR ?? path.join(os.homedir(), '.cache/puppeteer');
-  const dir = path.join(cache, 'chrome-headless-shell');
-  if (!fs.existsSync(dir)) return undefined;
-  for (const v of fs.readdirSync(dir).sort().reverse()) {
-    for (const sub of fs.readdirSync(path.join(dir, v))) {
-      const exe = path.join(dir, v, sub, 'chrome-headless-shell');
-      if (fs.existsSync(exe)) return exe;
-    }
-  }
-  return undefined;
 }
 
 const API_HOST = /^(api\.[a-z0-9.-]+)$/i;
@@ -96,7 +87,16 @@ export async function openBrowser({
   cache = process.env.PARITY_CACHE ?? path.join(os.tmpdir(), 'bloom-parity-cache'),
 } = {}) {
   const playwright = loadPlaywright();
-  const browser = await playwright.chromium.launch({ executablePath: findChrome() });
+  let browser;
+  if (process.env.PARITY_CDP) {
+    browser = await playwright.chromium.connectOverCDP(process.env.PARITY_CDP);
+  } else if (process.env.CI === 'true') {
+    browser = await playwright.chromium.launch();
+  } else {
+    throw new Error(
+      'No browser is launched on a developer machine. Run this on CI (CI=true; .github/workflows/bloom-parity.yml) or set PARITY_CDP to a Chrome that is already running.',
+    );
+  }
   async function newContext(viewport = { width: 1280, height: 900 }, options = {}) {
     const context = await browser.newContext({ viewport, ...options });
     if (cache) await cacheApi(context, cache);
