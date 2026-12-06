@@ -4,7 +4,8 @@
 //
 // The `.bloom` screens and Android draw this; the TSX stays the TS callers' until this keeps
 // their contract (the corpus lane owns it once gated). Gaps against React: the press
-// scale (`PressableScale`) and the web's hover card on the byline.
+// scale (`PressableScale`).
+import MentionCore
 
 /// A list's creator, as the byline reads it.
 public struct ListCardCreator: Equatable {
@@ -43,11 +44,14 @@ public struct ListCard: View {
         VStack(spacing: .xs) {
           Text(list.name).font("16").leading("20px").weight(.semibold).lines(1)
           if let creator = list.creator {
-            Text("\(purposeLabel) by @\(creator.username)")
-            .font("14")
-            .leading("18px")
-            .foreground(.muted)
-            .lines(1)
+            // The byline previews its creator on hover (`ProfileHoverCard`).
+            ProfileHoverCard(username: creator.username) {
+              Text("\(purposeLabel) by @\(creator.username)")
+              .font("14")
+              .leading("18px")
+              .foreground(.muted)
+              .lines(1)
+            }
           }
         }
         .flex("1")
