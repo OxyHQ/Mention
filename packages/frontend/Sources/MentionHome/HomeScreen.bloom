@@ -77,10 +77,12 @@ public struct HomeScreen: View {
     // The strip is the list's header, so the list clears the floating toolbar for it as for the rows.
     .headerContent(
       Tabs($feed) {
+        // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
         TabItem(
           "for_you",
           String(localized: "feeds.presets.for_you.label", defaultValue: "For You"),
         )
+        .weight(feed == "for_you" ? .bold : .medium)
       }.style(.underline),
     )
     .onEndReached { Task { await read(fresh: false) } }
