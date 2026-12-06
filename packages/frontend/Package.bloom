@@ -22,6 +22,14 @@ let package = Package(
     version: "2.2.0",
     build: 2002000,
     displayName: "Mention",
+    // What the web page says about the app (the original's `components/SEO.tsx`, `locales/en.json` `seo.home` and `app.config.js`
+    // `web.meta`): the page's title and description, the browser's chrome colour, and the 1200 by 630 card the original serves as `/og-image.jpg`.
+    title: "Mention: a social network connected to the Fediverse",
+    description: "Mention is a social network on the web, with mobile apps coming soon. Follow people, share posts and join the conversation — and connect with Mastodon and the rest of the Fediverse.",
+    themeColor: "#4F46E5",
+    url: "https://mention.org",
+    socialImage: "assets/images/og-image.jpg",
+    socialImageAlt: "Two people lean toward a blue Mention mark surrounded by green leaves and speech bubbles.",
     schemes: ["mention"],
     icon: "assets/images/mention-icon.png",
     // Android's adaptive icon: app.config's `android.adaptiveIcon` layers, one source for every
