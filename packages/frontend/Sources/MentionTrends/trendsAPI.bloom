@@ -118,7 +118,8 @@ private struct TrendPressInput: Codable {
   var recId: String? = none
 }
 
-/// Counts a press on a trend (`reportTrendEvent`): its kind (`unclassified` for a term the detector
+/// Counts what the reader did with a trend (`reportTrendEvent`): `click`, or `seen` for a trend a surface showed
+/// (the in-feed band reports each of its trends seen when the band is). Its kind (`unclassified` for a term the detector
 /// never filed), the surface, the position the reader saw and the batch. It never blocks the
 /// navigation: it is sent on its own and its failure is dropped.
 public func reportTrendPress(
@@ -127,9 +128,10 @@ public func reportTrendPress(
   surface: String,
   rank: Int? = none,
   recId: String? = none,
+  event: String = "click",
 ) {
   let input = TrendPressInput(
-    event: "click",
+    event: event,
     type: type,
     surface: surface,
     rank: rank,

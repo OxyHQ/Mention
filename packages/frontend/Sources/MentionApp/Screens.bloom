@@ -430,7 +430,7 @@ struct HomeRoute: View {
       onSearch: { push(Route.search(query: none)) },
       onNotifications: { push(Route.notifications) },
       onAsk: { push(Route.signIn) },
-      signedIn: session.signedIn,
+      viewerId: session.accountId,
     )
   }
 }

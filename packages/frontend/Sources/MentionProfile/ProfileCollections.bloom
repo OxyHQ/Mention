@@ -96,6 +96,45 @@ func readCollection(_ client: HTTPClient, _ path: String, _ userId: String) asyn
   }
 }
 
+/// A feed's card (and the place it opens) from one item of `GET /feeds`, `/feeds/generators` or
+/// `/feeds/marketplace`, decoded on its own; none for an item the types don't know or that has no id.
+public func profileFeedCard(_ item: JSONValue) -> ProfileCollectionCard? {
+  guard let feed = try? ProfileFeedItem.decode(item, "ProfileFeedItem") else { return none }
+  let id = feed.id ?? feed._id ?? ""
+  if id.isEmpty { return none }
+  let creator = ownerHandle(feed.owner).map {
+    handle in
+    FeedCardCreator(
+      username: handle,
+      displayName: feed.owner?.name?.displayName ?? feed.owner?.displayName,
+      avatar: feed.owner?.avatar,
+      kind: feed.owner?.kind,
+      character: feed.owner?.character,
+      color: feed.owner?.color,
+    )
+  }
+  let title = feed.title ?? ""
+  let path = feed.descriptor.map {
+    d in
+    "/feeds/view?descriptor=\(percentEncoded(d))&title=\(percentEncoded(title))"
+  } ??
+    "/feeds/\(percentEncoded(id))"
+  return ProfileCollectionCard(
+    feed: FeedCardData(
+      id: id,
+      displayName: title.isEmpty ? "Untitled" : title,
+      description: feed.description,
+      avatar: feed.avatar,
+      creator: creator,
+      likeCount: feed.likeCount,
+      memberCount: feed.memberCount ?? (feed.memberOxyUserIds ?? []).count,
+      topicCount: feed.topicCount ?? (feed.keywords ?? []).count,
+      memberAvatars: feed.memberAvatars ?? [],
+    ),
+    path: path,
+  )
+}
+
 /// The Feeds tab's cards: the account's custom feeds, then its feed generators (a federated
 /// account has only generators, a native one only custom feeds).
 public func profileFeedCards(
@@ -105,47 +144,7 @@ public func profileFeedCards(
   async let custom = readCollection(client, "/feeds", userId)
   async let generators = readCollection(client, "/feeds/generators", userId)
   let items = (await custom ?? []) + (await generators ?? [])
-  var out: [ProfileCollectionCard] = []
-  for item in items {
-    guard let feed = try? ProfileFeedItem.decode(item, "ProfileFeedItem") else { continue }
-    let id = feed.id ?? feed._id ?? ""
-    if id.isEmpty { continue }
-    let creator = ownerHandle(feed.owner).map {
-      handle in
-      FeedCardCreator(
-        username: handle,
-        displayName: feed.owner?.name?.displayName ?? feed.owner?.displayName,
-        avatar: feed.owner?.avatar,
-        kind: feed.owner?.kind,
-        character: feed.owner?.character,
-        color: feed.owner?.color,
-      )
-    }
-    let title = feed.title ?? ""
-    let path = feed.descriptor.map {
-      d in
-      "/feeds/view?descriptor=\(percentEncoded(d))&title=\(percentEncoded(title))"
-    } ??
-      "/feeds/\(percentEncoded(id))"
-    out
-    .append(
-      ProfileCollectionCard(
-        feed: FeedCardData(
-          id: id,
-          displayName: title.isEmpty ? "Untitled" : title,
-          description: feed.description,
-          avatar: feed.avatar,
-          creator: creator,
-          likeCount: feed.likeCount,
-          memberCount: feed.memberCount ?? (feed.memberOxyUserIds ?? []).count,
-          topicCount: feed.topicCount ?? (feed.keywords ?? []).count,
-          memberAvatars: feed.memberAvatars ?? [],
-        ),
-        path: path,
-      ),
-    )
-  }
-  return out
+  return items.compactMap { profileFeedCard($0) }
 }
 
 /// The Lists tab's cards. Signed out the server asks for a token: no lists, as React shows.
@@ -186,46 +185,47 @@ public func profileListCards(
   return out
 }
 
+/// A starter pack's card (and the place it opens) from one item of `GET /starter-packs`, decoded on its
+/// own; none for an item the types don't know or that has no id.
+public func profileStarterPackCard(_ item: JSONValue) -> ProfileCollectionCard? {
+  guard let pack = try? ProfileStarterPackItem.decode(item, "ProfileStarterPackItem") else {
+    return none
+  }
+  let id = pack._id ?? pack.id ?? ""
+  if id.isEmpty { return none }
+  let members = (pack.memberOxyUserIds ?? []).count
+  let name = pack.name ?? ""
+  return ProfileCollectionCard(
+    pack: StarterPackCardData(
+      id: id,
+      name: name.isEmpty ? "Untitled Pack" : name,
+      description: pack.description,
+      creator: pack.creator.map {
+        c in
+        StarterPackCreator(
+          id: c.id,
+          username: c.username ?? c.handle ?? "",
+          displayName: c.displayName ?? c.name?.displayName,
+          avatar: c.avatar,
+        )
+      },
+      memberCount: members,
+      useCount: pack.useCount ?? 0,
+      memberAvatars: pack.memberAvatars ?? [],
+      totalMembers: members,
+    ),
+    path: "/starter-packs/\(percentEncoded(id))",
+  )
+}
+
 /// The Starter Packs tab's cards.
 public func profileStarterPackCards(
   _ client: HTTPClient,
   _ userId: String,
 ) async -> [ProfileCollectionCard] {
-  var out: [ProfileCollectionCard] = []
-  for item in await readCollection(client, "/starter-packs", userId) ?? [] {
-    guard let pack = try? ProfileStarterPackItem.decode(item, "ProfileStarterPackItem") else {
-      continue
-    }
-    let id = pack._id ?? pack.id ?? ""
-    if id.isEmpty { continue }
-    let members = (pack.memberOxyUserIds ?? []).count
-    let name = pack.name ?? ""
-    out
-    .append(
-      ProfileCollectionCard(
-        pack: StarterPackCardData(
-          id: id,
-          name: name.isEmpty ? "Untitled Pack" : name,
-          description: pack.description,
-          creator: pack.creator.map {
-            c in
-            StarterPackCreator(
-              id: c.id,
-              username: c.username ?? c.handle ?? "",
-              displayName: c.displayName ?? c.name?.displayName,
-              avatar: c.avatar,
-            )
-          },
-          memberCount: members,
-          useCount: pack.useCount ?? 0,
-          memberAvatars: pack.memberAvatars ?? [],
-          totalMembers: members,
-        ),
-        path: "/starter-packs/\(percentEncoded(id))",
-      ),
-    )
+  (await readCollection(client, "/starter-packs", userId) ?? []).compactMap {
+    profileStarterPackCard($0)
   }
-  return out
 }
 
 /// The cards of a collection tab.

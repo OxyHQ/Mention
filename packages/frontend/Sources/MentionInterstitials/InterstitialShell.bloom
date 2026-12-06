@@ -1,0 +1,145 @@
+// The frame every recommendation band shares (`components/Feed/interstitials/InterstitialShell.bloom`):
+// one layout on every screen, a horizontal carousel of fixed-width cards, the row X and Instagram put
+// between posts. The band is its own surface, closed by the hairline every feed row draws above it, so it
+// reads as an aside and never as a post. The shell owns the frame, the header, the "See more" way out, the
+// placeholders and the card-level events (the impression and "See more"); it knows nothing about what is
+// inside a card, so every kind (people, feeds, starter packs, trends) shares it. The bands report only
+// what happens to one suggestion.
+//
+// The row of cards is a horizontal scroll area, not Bloom's `Carousel`: the DOM renderer does not draw
+// `Carousel` yet (B0960), so the slide snapping and the arrows of the original's header wait for it.
+
+/// The wait before a band that holds suggestions counts as seen, in milliseconds
+/// (`IMPRESSION_MOUNTED_DELAY_MS`).
+let INTERSTITIAL_IMPRESSION_DELAY_MS = 500.0
+
+/// One suggestion of a band, drawn: its key (stable across a refresh) and its card. The band builds them,
+/// so the shell is no generic view (the DOM renderer does not draw one yet, B0960) and knows no kind.
+public struct InterstitialSlide {
+  public let id: String
+  public let content: View
+}
+
+public struct InterstitialShell: View {
+  let title: String
+  /// Where "See more" leads: the app's path of the full screen.
+  let seeMorePath: String
+  let cardWidth: Double
+  /// The suggestions to show, in order. Empty while `loading`.
+  let slides: [InterstitialSlide]
+  /// True until the suggestions land: placeholders stand in their place.
+  var loading: Bool = false
+  /// One placeholder; the shell repeats it as many times as will be seen.
+  var placeholder: (() -> View)? = none
+  /// The band's reporter, bound to its feed, slot and kind.
+  let report: (InterstitialEvent, Int?) -> Void
+  let onOpen: (String) -> Void
+
+  @State private var reported: Bool = false
+
+  func seeMore() {
+    report(.seeMore, none)
+    onOpen(seeMorePath)
+  }
+
+  var body: some View {
+    let counts = !loading && !slides.isEmpty
+    let seeMoreLabel = String(localized: "feed.interstitial.seeMore", defaultValue: "See more")
+    VStack(spacing: .md) {
+      HStack(spacing: .md) {
+        Text(title).weight(.bold).font("16").leading("24px").lines(1).shrink(.normal)
+        Spacer()
+        Button(Text(seeMoreLabel)).style(.subtle).tint(.neutral).size(.sm).onPress { seeMore() }.label(seeMoreLabel)
+      }
+      .padding(.horizontal, .md)
+      // Placeholders sit in the same row as the cards they stand in for, so nothing shifts when the
+      // suggestions land; only the See-more card waits for real content.
+      ScrollArea {
+        HStack(spacing: .md) {
+          if loading && placeholder != none {
+            for index in 0..<INTERSTITIAL_SKELETONS_MOBILE {
+              VStack(spacing: .none) { placeholder() }.frame(width: cardWidth).id(index)
+            }
+          } else {
+            for slide in slides {
+              VStack(spacing: .none) { slide.content }.frame(width: cardWidth).id(slide.id)
+            }
+            InterstitialSeeMore(label: seeMoreLabel, onPress: seeMore)
+              .frame(width: INTERSTITIAL_SEE_MORE_WIDTH)
+              .id("see-more")
+          }
+        }
+        .padding(.horizontal, .md)
+      }
+      .axis(.horizontal)
+      .scrollbar(.never)
+      .alignSelf(.stretch)
+      .label(title)
+    }
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .border(.border, .thin, .bottom)
+    // A band still on placeholders has not been seen: it has nothing to show yet, and it may still
+    // collapse to nothing once its suggestions land.
+    .task(id: counts) {
+      if !counts || reported { return }
+      do { try await sleep(for: .milliseconds(INTERSTITIAL_IMPRESSION_DELAY_MS)) } catch { return }
+      reported = true
+      report(.impression, none)
+    }
+  }
+}
+
+/// The row's last card. A phone has no room for the controls in the header, so the way out of the
+/// band to the full screen is the card you reach by swiping past the suggestions: the same gesture you
+/// were already making.
+struct InterstitialSeeMore: View {
+  let label: String
+  let onPress: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .sm) {
+      VStack(spacing: .none) { Icon(.arrowRight).size("18").foreground(.primary) }
+        .frame(width: "36", height: "36")
+        .background("primary/10")
+        .corner(.full)
+        .align(.center)
+        .justify(.center)
+      Text(label).weight(.semibold).font("14").leading("24px").foreground(.primary)
+    }
+    .align(.center)
+    .justify(.center)
+    .flex("1")
+    .corner(.md)
+    .border(.border, .thin)
+    .background(.surface)
+    .role(.button)
+    .label(label)
+    .onPress { onPress() }
+  }
+}
+
+/// The X on a suggestion (`DismissButton`). Dismissal lasts the life of the feed: a refresh brings the
+/// suggestion back, so this never talks to the backend. With `overlay` it lifts over a card that has no
+/// slot for it.
+public struct InterstitialDismiss: View {
+  let label: String
+  var overlay: Bool = false
+  let onPress: () -> Void
+
+  var body: some View {
+    VStack(spacing: .none) { Icon(.close).size("14").foreground(.muted) }
+      .frame(width: .xxl, height: .xxl)
+      .corner(.full)
+      .align(.center)
+      .justify(.center)
+      .when(overlay) { v in v.background("background/80").zIndex("floating").position(right: "sm", top: "sm") }
+      .onPress { onPress() }
+      .hitSlop(.md)
+      .role(.button)
+      .label(label)
+      .hint(String(localized: "feed.interstitial.dismissHint", defaultValue: "Removes this suggestion until the feed refreshes"))
+      .pressFade("60")
+  }
+}

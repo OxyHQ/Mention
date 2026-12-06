@@ -106,7 +106,7 @@ let package = Package(
     .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionFeed", "MentionFollows", "MentionPost", "MentionProfile", "MentionSession", "MentionTrends", "MentionTypes"]),
     // `MentionHome`: Home (the toolbar, the strip of feeds, the feed's posts as MentionPost's rows), pure Bloom for
     // the web and for Android.
-    .module("MentionHome", dependencies: ["MentionCards", "MentionCore", "MentionFeed", "MentionPost", "MentionProfile", "MentionTypes"]),
+    .module("MentionHome", dependencies: ["MentionCards", "MentionCore", "MentionFeed", "MentionInterstitials", "MentionPost", "MentionProfile", "MentionTypes"]),
     // `MentionShell`: the app's shell as the panel system will draw it (destinations, the `main` and `context` panels,
     // the sidebar) and its right rail, pure Bloom. No target depends on it yet: the DOM and Kotlin backends do not
     // draw `AppLayout` (docs/bloom-web-port.md); it is checked, and adopted by the host as they do.
@@ -123,11 +123,18 @@ let package = Package(
     // flags, repost lines and recommendation cards), pure Bloom, so Home and a profile's tabs draw
     // threads and reposts the same way on the web and in the native app.
     .module("MentionFeed", dependencies: ["MentionCore", "MentionPost", "MentionTypes"]),
+    // `MentionInterstitials`: the recommendation bands a feed carries between its rows (suggested people, feeds and
+    // starter packs, trending topics, similar accounts), with the suggestions they share and the reports of what
+    // the reader did. Above MentionSearch and MentionProfile, whose reads and types they use, so MentionFeed stays
+    // below both.
+    .module("MentionInterstitials", dependencies: ["MentionCards", "MentionCore", "MentionProfile", "MentionSearch", "MentionTrends", "MentionTypes"]),
     // `MentionFeedTests`: the feed's logic (paging, failure, the model's reads, the merge of pages), run by `bloom test`.
     .tests("MentionFeedTests", dependencies: ["MentionFeed", "MentionTypes"]),
     // Tests of the pure logic of Search and Explore (`bloom test`).
     .tests("MentionSearchTests", dependencies: ["MentionSearch"]),
     // Tests of `MentionPost`'s rules (`bloom test`): a post's menu rows and what sharing it says.
     .tests("MentionPostTests", dependencies: ["MentionCore", "MentionPost", "MentionTypes"]),
+    // `MentionInterstitialsTests`: which suggestions a band shows.
+    .tests("MentionInterstitialsTests", dependencies: ["MentionInterstitials", "MentionTypes"]),
   ]
 )

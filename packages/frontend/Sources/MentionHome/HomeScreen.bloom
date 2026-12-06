@@ -13,6 +13,7 @@
 
 import MentionCore
 import MentionFeed
+import MentionInterstitials
 import MentionPost
 import MentionProfile
 import MentionTypes
@@ -49,8 +50,9 @@ public struct HomeScreen: View {
   /// The toolbar's Ask (`useAskGemie`: a sheet; signed out, the sign-in).
   var onAsk: () -> Void = {}
 
-  /// Whether someone is signed in (the host's session): "You're all caught up" is for them.
-  var signedIn: Bool = false
+  /// The signed-in reader's id (the host's session), none signed out: "You're all caught up" and the
+  /// recommendation bands between the rows are for them.
+  var viewerId: String? = none
 
   @Environment(\.profileClient) private var client
   /// The feed in front (the strip's selection): the only one signed out.
@@ -70,8 +72,18 @@ public struct HomeScreen: View {
       rows: model.rows,
       actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
       feedDescriptor: feed,
+      // The server plans a band between the rows for a signed-in reader; each reads its own suggestions.
+      card: { slot, ordinal in
+        FeedInterstitialCard(
+          slot: slot,
+          ordinal: ordinal,
+          feedDescriptor: feed,
+          host: InterstitialHost(viewer: viewerId, onOpen: onLink),
+        )
+      },
       onMore: feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none,
-      // The strip is the list's header, so the list clears the floating toolbar for it as for the rows.
+      // The strip is the list's first row, pinned under the toolbar once the rows scroll up to it
+      // (`.stickyIndices`, as a profile's tabs): it paints the surface so the rows pass under it.
       header: Tabs($feed) {
         // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
         TabItem(
@@ -81,7 +93,7 @@ public struct HomeScreen: View {
         .weight(feed == "for_you" ? .bold : .medium)
         .frame(minWidth: "76", height: "38")
         .padding(.horizontal, .md)
-      }.style(.underline).frame(height: "38"),
+      }.style(.underline).frame(height: "38").background(.surfaceFill),
       empty: FeedEmptyState(
         loading: model.loading,
         failure: model.failure,
@@ -95,7 +107,7 @@ public struct HomeScreen: View {
           loading: model.loading,
           failed: model.failure != none,
           descriptor: feed,
-          signedIn: signedIn,
+          signedIn: viewerId != none,
         ),
         onLoadMore: loadMore,
       ),
@@ -150,5 +162,6 @@ public struct HomeScreen: View {
         .inPage(),
     )
     .task { await model.reload(read()) }
+    .task(id: viewerId) { InterstitialStore.shared.switchViewer(viewerId ?? "") }
   }
 }
