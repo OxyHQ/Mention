@@ -38,18 +38,20 @@ private struct RecommendationsResponse: Codable {
   var hasMore: Bool? = none
 }
 
-/// One page of "who to follow" (`fetchRecommendationsPage`): the page size and the previous page's
+/// One page of "who to follow" (`fetchRecommendationsPage`), or with `newest` of the newest people in sign-up order
+/// (`fetchNewestUsersPage`, `GET /recommendations/newest`: the same page and cursor): the page size and the previous page's
 /// cursor. A reader with no stored filters (signed out) excludes no kind, so no `excludeTypes` is
-/// sent. Items with no id are dropped, as the hook does.
+/// sent (the newest list is local people only and takes none). Items with no id are dropped, as the hook does.
 public func fetchRecommendations(
   client: HTTPClient,
   limit: Int,
   cursor: String? = none,
+  newest: Bool = false,
 ) async throws -> RecommendationsPage {
   var query: [String: String] = ["limit": "\(limit)"]
   if let cursor, !cursor.isEmpty { query["cursor"] = cursor }
   let response = try await client.get(
-    "recommendations",
+    newest ? "recommendations/newest" : "recommendations",
     as: RecommendationsResponse.self,
     query: query,
   )

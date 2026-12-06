@@ -18,6 +18,15 @@ public enum MentionLink: Equatable {
   /// An Explore tab by its address segment (`media`, `trending`, `who-to-follow`, `starter-packs`),
   /// none for All.
   case explore(tab: String?)
+  /// Who to follow's newest people (`/explore/who-to-follow/new`), a page under that tab.
+  case exploreNewUsers
+  /// A post, by id (`/p/<id>`).
+  case post(id: String)
+  /// The screen behind a stat of a topic's context notice (`/topic-context/<topic>/<stat>`).
+  case topicContextStat(topicId: String, statId: String)
+  /// A place a post's body or a notice names: an address (`https://…`, opened outside) or the app's own
+  /// path (`/@x`, `/hashtag/x`).
+  case place(path: String)
 }
 
 /// The web's address of `link`: what a web host pushes, and the same place on mention.org.
@@ -43,5 +52,13 @@ public func mentionLinkPath(_ link: MentionLink) -> String {
   case let .explore(tab):
     if let segment = tab, !segment.isEmpty { return "/explore/\(segment)" }
     return "/explore"
+  case .exploreNewUsers:
+    return "/explore/who-to-follow/new"
+  case let .post(id):
+    return "/p/\(percentEncoded(id))"
+  case let .topicContextStat(topicId, statId):
+    return "/topic-context/\(percentEncoded(topicId))/\(percentEncoded(statId))"
+  case let .place(path):
+    return path
   }
 }

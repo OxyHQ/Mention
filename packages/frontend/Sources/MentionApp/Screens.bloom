@@ -175,6 +175,31 @@ struct ConnectionsRoute: View {
   }
 }
 
+/// A place a post's body or a notice names, as this app's routes: a person's `/@handle`, a hashtag's or a topic's page; anything
+/// else (an address, a page with no native screen yet) on mention.org.
+func openPlace(_ path: String, onWeb: (String) -> Void) {
+  if path.hasPrefix("/@") {
+    let handle = String(path.dropFirst(2))
+    if !handle.contains("/") && !handle.isEmpty {
+      push(Route.profile(username: handle, tab: none))
+      return
+    }
+  } else if path.hasPrefix("/hashtag/") {
+    let tag = String(path.dropFirst(9))
+    if !tag.contains("/") && !tag.isEmpty {
+      push(Route.hashtag(tag: percentDecoded(tag)))
+      return
+    }
+  } else if path.hasPrefix("/t/") {
+    let name = String(path.dropFirst(3))
+    if !name.contains("/") && !name.isEmpty {
+      push(Route.t(name: percentDecoded(name)))
+      return
+    }
+  }
+  onWeb(path)
+}
+
 /// Where Search and Explore send the reader (`MentionLink`), as this app's routes; a place with no native screen
 /// yet (a feed, a list, a starter pack, a channel) opens on mention.org by its web address.
 func openMentionLink(_ link: MentionLink, onWeb: (String) -> Void) {
@@ -195,25 +220,66 @@ func openMentionLink(_ link: MentionLink, onWeb: (String) -> Void) {
     push(Route.search(query: query))
   case let .explore(tab):
     replace(Route.explore(tab: tab))
+  case .exploreNewUsers:
+    push(Route.exploreNewUsers)
+  case let .post(id):
+    push(Route.p(id: id))
+  case let .topicContextStat(topicId, statId):
+    push(Route.topicContext(topicId: topicId, statId: statId))
+  case let .place(path):
+    openPlace(path, onWeb: onWeb)
   case .feed(_), .list(_), .starterPack(_):
     onWeb(mentionLinkPath(link))
   }
 }
 
-/// Explore (MentionSearch's `ExploreScreen`): the trends, who to follow and the starter packs, read signed out.
+/// Explore (MentionSearch's `ExploreScreen`): the ranked explore and media feeds, the trends, who to follow (and its
+/// newest people) and the starter packs; the invite banner shares the invite message (`getInviteMessage`: the reader's
+/// name, and their handle when they have one, then the app's address).
 struct ExploreRoute: View {
   var tab: String? = none
+  var newest: Bool = false
+  private let session = MentionSession.shared
   @Environment(\.openURL) private var openURL
 
   func openWeb(_ path: String) {
     if let url = URL(string: "https://mention.org\(path)") { openURL(url) }
   }
 
+  func inviteMessage() -> String {
+    let name = session.profile?.displayName ?? "Someone"
+    if let handle = session.profile?.username, !handle.isEmpty {
+      return String(
+        localized: "settings.inviteContacts.shareMessageWithHandle",
+        args: ["name": name, "handle": handle, "url": mentionWebBase],
+        defaultValue: "Hey! {name} (@{handle}) invited you to join Mention - a new social platform where conversations matter. Join me at {url}",
+      )
+    }
+    return String(
+      localized: "settings.inviteContacts.shareMessage",
+      args: ["name": name, "url": mentionWebBase],
+      defaultValue: "Hey! {name} invited you to join Mention - a new social platform where conversations matter. Join me at {url}",
+    )
+  }
+
   var body: some View {
     ExploreScreen(
       tab: tab,
+      newest: newest,
       onOpen: { link in openMentionLink(link, onWeb: { path in openWeb(path) }) },
       onBack: { dismiss() },
+      onInvite: {
+        Task {
+          await shareLink(
+            title: String(
+              localized: "settings.inviteContacts.inviteTitle",
+              defaultValue: "Join Mention",
+            ),
+            url: mentionWebBase,
+            message: inviteMessage(),
+          )
+        }
+      },
     )
   }
 }
@@ -502,7 +568,6 @@ struct DeckEntry: View {
   private let viewport = Viewport.shared
 
   var body: some View {
-    EmptyView()
-      .task { if viewport.wide { ShellState.shared.setDeck(true) } }
+    EmptyView().task { if viewport.wide { ShellState.shared.setDeck(true) } }
   }
 }

@@ -101,8 +101,9 @@ let package = Package(
     // Android (the rail, Explore, Search and the native host list trends with them).
     .module("MentionTrends", dependencies: ["MentionCore"]),
     // `MentionSearch`: Search and Explore, pure Bloom for the web and for Android (the native host routes
-    // `.search` and `.explore` to them).
-    .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionTrends"]),
+    // `.search` and `.explore` to them). Its post lists (Explore's All and Media, a topic, a hashtag, the
+    // Posts tab) are MentionPost's rows over MentionProfile's feed read.
+    .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionPost", "MentionProfile", "MentionSession", "MentionTrends", "MentionTypes"]),
     // `MentionHome`: Home (the toolbar, the strip of feeds, the feed's posts as MentionPost's rows), pure Bloom for
     // the web and for Android.
     .module("MentionHome", dependencies: ["MentionCards", "MentionCore", "MentionFeed", "MentionPost", "MentionProfile", "MentionTypes"]),

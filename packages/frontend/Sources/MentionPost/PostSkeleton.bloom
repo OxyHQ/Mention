@@ -1,0 +1,49 @@
+// The loading rows of a list of posts (`FeedSkeleton` of `components/loading/ContentSkeleton.tsx`): the
+// avatar, a name line, two body lines and the four action marks, each row with its hairline, so a list
+// does not shift when the posts land. One source for the web and Android.
+
+/// The post row's side room and avatar (`POST_ITEM_SPACING`): 12 across, 36 for the avatar.
+private let postSkeletonSizes = defineTokens(
+  { space: { nameW: 160, mark: 18 }, avatarSize: { row: 36 } },
+)
+
+/// One loading row. `index` varies the last body line's width as the original's rows do.
+public struct PostSkeletonRow: View {
+  var index: Int = 0
+
+  var body: some View {
+    HStack(spacing: .md) {
+      Skeleton("circle")
+      .frame(width: postSkeletonSizes.avatarSize.row, height: postSkeletonSizes.avatarSize.row)
+      VStack(spacing: .sm) {
+        Skeleton("text").frame(width: postSkeletonSizes.space.nameW)
+        Skeleton("text").frame(width: .full)
+        Skeleton("text").frame(width: index % 2 == 1 ? "2/3" : "3/4")
+        HStack {
+          for mark in 0..<4 {
+            Skeleton("circle")
+            .frame(width: postSkeletonSizes.space.mark, height: postSkeletonSizes.space.mark)
+            .id(mark)
+          }
+        }
+        .justify(.between)
+        .padding(.top, .md)
+      }
+      .flex("1")
+    }
+    .align(.start)
+    .padding(.horizontal, .md)
+    .padding(.vertical, .md)
+    .border(.border, "0.5", .bottom)
+  }
+}
+
+/// `count` loading rows (5 in the original).
+public struct PostListSkeleton: View {
+  var count: Int = 5
+
+  var body: some View {
+    VStack(spacing: .none) { for index in 0..<count { PostSkeletonRow(index: index).id(index) } }
+    .frame(width: .full)
+  }
+}

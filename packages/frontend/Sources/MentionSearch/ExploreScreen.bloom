@@ -3,10 +3,14 @@
 // Android. Each tab is its own address (`/explore`, `/explore/<tab>`), so the route's case carries
 // the tab (`explore(tab: String?)`) and a press on a tab asks the host for its address.
 //
-// Tabs drawn here today: All's trends strip (`ExploreTrendsStrip`), Trending (`ExploreTrending`), Who
-// to follow (`ExploreWhoToFollow`, a list of its own with the tab bar at its head, so it reads its
-// next page near the end) and Starter packs (`ExploreStarterPacks`). Gap: the ranked explore feed
-// under All's strip, and Media's, wait on a feed list the host can hand this screen.
+// The tabs: All and Media (`PostFeed`: the ranked explore feed, or the media-only one, each under the
+// tab bar and the "What's trending" strip, which scroll away with the list as `listHeaderComponent`
+// does), Trending (`ExploreTrending`), Who to follow (`ExploreWhoToFollow`, a list of its own with the
+// tab bar at its head, so it reads its next page near the end) and Starter packs
+// (`ExploreStarterPacks`). A pull reads the first page again; the screen's reselect (`useReselectReloadKey`) waits on the DOM
+// renderer drawing `.onReselect`.
+
+import MentionProfile
 
 /// Every tab, once: its id, its label's key and its address segment (none for All, `/explore`).
 private struct ExploreTab {
@@ -33,12 +37,16 @@ public func exploreTabId(_ segment: String?) -> String {
 public struct ExploreScreen: View {
   /// The address's tab segment (`media`, `trending`, `who-to-follow`, `starter-packs`), none for All.
   var tab: String? = none
+  /// Who to follow's newest people (`/explore/who-to-follow/new`): a page under that tab, which stays selected.
+  var newest: Bool = false
   /// Opens a tab's address, Search, or what a tab shows: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
   /// Leaves Explore: the header's back button (RN's PageHeader `onBack`), the host's own pop.
   var onBack: () -> Unit = {}
   /// Who to follow's invite banner: the host's share sheet with Mention's invite message.
   var onInvite: () -> Unit = {}
+
+  @Environment(\.profileClient) private var client
 
   @State private var selected = "all"
 
@@ -60,14 +68,37 @@ public struct ExploreScreen: View {
     let active = exploreTabId(tab)
     ZStack {
       // A list tab scrolls itself, the tab bar at its head (React's screen scroll moves both).
-      if active == "people" {
-        ExploreWhoToFollow(header: tabBar(active), onOpen: onOpen, onInvite: onInvite)
+      if active == "all" || active == "media" {
+        PostFeed(
+          feedKey: "explore:\(active)",
+          kind: active == "all" ? "explore" : "media",
+          load: {
+            cursor in
+            try await descriptorFeedPage(
+              client,
+              active == "all" ? "explore" : "media",
+              after: cursor,
+            )
+          },
+          header: VStack {
+            tabBar(active)
+            ExploreTrendsStrip(onOpen: onOpen)
+          },
+          onOpen: onOpen,
+        )
+        .frame(width: .full)
+      } else if active == "people" {
+        ExploreWhoToFollow(
+          newest: newest,
+          header: tabBar(active),
+          onOpen: onOpen,
+          onInvite: onInvite,
+        )
         .frame(width: .full)
       } else {
         ScrollView {
           VStack {
             tabBar(active)
-            if active == "all" { ExploreTrendsStrip(onOpen: onOpen) }
             if active == "trending" { ExploreTrending(onOpen: onOpen) }
             if active == "starter-packs" { ExploreStarterPacks() }
           }

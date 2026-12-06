@@ -30,6 +30,8 @@ struct WhoToFollowRow: Identifiable, Equatable {
 }
 
 public struct ExploreWhoToFollow: View {
+  /// The newest people in sign-up order (`/explore/who-to-follow/new`) instead of the recommended ones.
+  var newest: Bool = false
   /// Above the invite banner, scrolling with the list (React's `listHeaderComponent`): the tab bar.
   var header: View? = none
   /// Opens a person's profile: the host maps the link to its own route.
@@ -67,6 +69,7 @@ public struct ExploreWhoToFollow: View {
         client: mentionPublicClient(language: locale.identifier),
         limit: whoToFollowPageSize,
         cursor: cursor,
+        newest: newest,
       )
       people = people + page.recommendations
       cursor = page.nextCursor
@@ -133,7 +136,10 @@ public struct ExploreWhoToFollow: View {
       .padding(.vertical, .xxxxl)
     } else {
       EmptyState(
-        String(
+        newest ? String(
+          localized: "explore.newPeople.empty",
+          defaultValue: "No new people yet",
+        ) : String(
           localized: "connections.emptyRecommendations",
           defaultValue: "No recommendations available",
         ),
@@ -157,13 +163,14 @@ public struct ExploreWhoToFollow: View {
     )
     .onEndReached({ Task { await loadMore() } }, 0.5)
     // The first page, in the reader's language; "Try again" reads it again.
-    .task(id: (locale.identifier, attempt)) {
+    .task(id: (locale.identifier, attempt, newest)) {
       loading = true
       failure = none
       do {
         let page = try await fetchRecommendations(
           client: mentionPublicClient(language: locale.identifier),
           limit: whoToFollowPageSize,
+          newest: newest,
         )
         people = page.recommendations
         cursor = page.nextCursor

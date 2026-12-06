@@ -33,6 +33,11 @@ public enum Route: Routable {
   case t(name: String)
   case hashtag(tag: String)
   case trendGraph
+  // Who to follow's newest people, a page under that tab (`app/(app)/explore/who-to-follow/new.tsx`).
+  @route("/explore/who-to-follow/new")
+  case exploreNewUsers
+  // The screen behind a stat of a topic's context notice (`app/(app)/topic-context/[topicId]/[statId].tsx`).
+  case topicContext(topicId: String, statId: String)
   // A person's profile at the web's own address (`/@user`) and their connections (native-screens-profile-1).
   // `/@user` and `/@user/<tab>` (the web's addresses: media, replies, followers…). The tab stays in the path pattern:
   // the Kotlin route table skips a case whose Optional last value is not named by it.
@@ -89,6 +94,8 @@ public struct RouteScreen: View {
       PostRoute(id: id)
     case let .explore(tab):
       ExploreRoute(tab: tab)
+    case .exploreNewUsers:
+      ExploreRoute(tab: "who-to-follow", newest: true)
     case .watch:
       ComingScreen(title: "Watch", path: "/watch")
     case .liveRooms:
@@ -141,6 +148,8 @@ public struct RouteScreen: View {
       ComingScreen(title: "#\(tag)", path: "/hashtag/\(tag)")
     case .trendGraph:
       ComingScreen(title: "Trends", path: "/trend-graph")
+    case let .topicContext(topicId, statId):
+      ComingScreen(title: "Topic", path: "/topic-context/\(topicId)/\(statId)")
     case let .profile(username, tab):
       ProfileRoute(username: username, tab: tab)
     case let .connections(username, list):
