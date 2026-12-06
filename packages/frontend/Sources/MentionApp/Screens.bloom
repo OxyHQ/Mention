@@ -284,6 +284,22 @@ struct ExploreRoute: View {
   }
 }
 
+/// A screen of Search and Explore's family: it is handed the one `open` that maps a `MentionLink` to this app's routes (a place with no native
+/// screen yet opens on mention.org), so each route below says only which screen it is.
+struct LinkRoute: View {
+  let screen: ((MentionLink) -> Unit) -> View
+  @Environment(\.openURL) private var openURL
+
+  func openWeb(_ path: String) {
+    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  var body: some View {
+    screen({ link in openMentionLink(link, onWeb: { path in openWeb(path) }) })
+  }
+}
+
 /// Search (MentionSearch's `SearchScreen`): the query the address carries, then people, feeds, hashtags and lists.
 struct SearchRoute: View {
   var query: String? = none

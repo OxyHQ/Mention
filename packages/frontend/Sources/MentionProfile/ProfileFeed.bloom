@@ -167,6 +167,33 @@ public func repliesFeedPage(
   return page
 }
 
+/// A page of the posts carrying `tag` (the hashtag feed of `feedService.getFeed`): newest first, each item a `HydratedPost` decoded on its own, as
+/// the other feeds' pages are. The endpoint answers `items`, `hasMore` and `nextCursor` at the top.
+public func hashtagFeedPage(
+  _ client: HTTPClient,
+  _ tag: String,
+  after cursor: String? = none,
+  limit: Int = PROFILE_FEED_PAGE,
+) async throws -> ProfileFeedPage {
+  var query: [String: String] = ["limit": "\(limit)"]
+  if let cursor { query["cursor"] = cursor }
+  let response = try await client.send(.get, "/posts/hashtag/\(percentEncoded(tag))", query: query)
+  let body = try response.json()
+  var page = ProfileFeedPage()
+  for item in body.object?["items"]?.array ?? [] {
+    do {
+      let post = try HydratedPost.decode(item, "HydratedPost")
+      page.posts.append(ProfilePost(id: post.id, post: post))
+    } catch {
+      page.skipped += 1
+      if page.firstError == none { page.firstError = error.message }
+    }
+  }
+  let more = body.object?["hasMore"]?.bool ?? false
+  page.nextCursor = more ? body.object?["nextCursor"]?.string : none
+  return page
+}
+
 /// A page of the accounts that liked or reposted a post (`GET /posts/:id/likes` and `.../reposts`: `users`, `hasMore`, `nextCursor`; the endpoints need a
 /// session, signed out they answer 401): each `users` item a `PostUser`, decoded on its own.
 public struct EngagersPage {

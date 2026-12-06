@@ -16,7 +16,7 @@ import MentionTypes
 /// One page of a feed: its posts and the cursor of the next (none: the last page).
 public typealias PostFeedLoad = (String?) async throws -> ProfileFeedPage
 
-/// A row of the list: a post, or the list's own state (`\u{0}loading`, `\u{0}failed`, `\u{0}empty`).
+/// A row of the list: a post, or the list's own state (`\u{0}sticky`, `\u{0}loading`, `\u{0}failed`, `\u{0}empty`).
 /// Module-internal: a private row type leaks into the emitted list row's type.
 struct PostFeedRow: Identifiable, Equatable {
   let id: String
@@ -73,6 +73,8 @@ public struct PostFeed: View {
   let load: PostFeedLoad
   /// Above the first post, scrolling with the list (`listHeaderComponent`).
   var header: View? = none
+  /// A row that sticks under the toolbar once the list scrolls to it (`listStickyHeaderComponent`: a topic's sort tabs).
+  var sticky: View? = none
   /// Opens a post, a person or a link: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
 
@@ -130,10 +132,11 @@ public struct PostFeed: View {
   }
 
   func rows() -> [PostFeedRow] {
-    if !settled { return [PostFeedRow(id: "\u{0}loading")] }
-    if failed { return [PostFeedRow(id: "\u{0}failed")] }
-    if posts.isEmpty { return [PostFeedRow(id: "\u{0}empty")] }
-    return posts.map { PostFeedRow(id: $0.id, post: $0) }
+    let lead = sticky == none ? [] : [PostFeedRow(id: "\u{0}sticky")]
+    if !settled { return lead + [PostFeedRow(id: "\u{0}loading")] }
+    if failed { return lead + [PostFeedRow(id: "\u{0}failed")] }
+    if posts.isEmpty { return lead + [PostFeedRow(id: "\u{0}empty")] }
+    return lead + posts.map { PostFeedRow(id: $0.id, post: $0) }
   }
 
   func cell(_ row: PostFeedRow) -> View {
@@ -144,6 +147,8 @@ public struct PostFeed: View {
         onProfile: { user in if let link = postUserLink(user) { onOpen(link) } },
         onLink: { href in onOpen(.place(path: href)) },
       )
+    } else if row.id == "\u{0}sticky" {
+      VStack { if let sticky { sticky } }.frame(width: .full)
     } else if row.id == "\u{0}loading" {
       PostListSkeleton()
     } else if row.id == "\u{0}failed" {
@@ -168,6 +173,7 @@ public struct PostFeed: View {
   var body: some View {
     VirtualList(rows(), { entry in cell(entry.item) })
     .headerContent(VStack { if let header { header } })
+    .stickyIndices(sticky == none ? [] : [0])
     .footerContent(VStack { if loadingMore { PostListSkeleton(count: 2) } })
     .onEndReached({ Task { await readMore() } }, 0.5)
     .refreshable(

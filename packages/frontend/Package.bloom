@@ -92,18 +92,18 @@ let package = Package(
     // host's routes and screens, on the islands' views. Built only by the native host
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
-    .module("MentionNative", dependencies: ["FeedIsland", "MentionApp", "MentionProfile", "MentionSession", "VideosIsland"]),
+    .module("MentionNative", dependencies: ["FeedIsland", "MentionApp", "MentionFollows", "MentionProfile", "MentionSession", "VideosIsland"]),
     // `MentionApp`: Mention's app as pure Bloom for the web and for Android: the shell around the routed screens.
     .module("MentionApp", dependencies: ["MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"]),
     // `MentionWeb`: the shell around `MentionApp`'s routes, for the web (its `App`).
-    .module("MentionWeb", dependencies: ["BloomUI", "MentionApp", "MentionCore", "MentionProfile", "MentionSearch", "MentionSession", "MentionShell"]),
+    .module("MentionWeb", dependencies: ["BloomUI", "MentionApp", "MentionCore", "MentionFollows", "MentionProfile", "MentionSearch", "MentionSession", "MentionShell"]),
     // `MentionTrends`: a trend, its read (`GET /trending`), its row and badge, pure Bloom for the web and for
     // Android (the rail, Explore, Search and the native host list trends with them).
     .module("MentionTrends", dependencies: ["MentionCore"]),
     // `MentionSearch`: Search and Explore, pure Bloom for the web and for Android (the native host routes
     // `.search` and `.explore` to them). Its post lists (Explore's All and Media, a topic, a hashtag, the
     // Posts tab) are MentionPost's rows over MentionProfile's feed read.
-    .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionPost", "MentionProfile", "MentionSession", "MentionTrends", "MentionTypes"]),
+    .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionFollows", "MentionPost", "MentionProfile", "MentionSession", "MentionTrends", "MentionTypes"]),
     // `MentionHome`: Home (the toolbar, the strip of feeds, the feed's posts as MentionPost's rows), pure Bloom for
     // the web and for Android.
     .module("MentionHome", dependencies: ["MentionCards", "MentionCore", "MentionFeed", "MentionPost", "MentionProfile", "MentionTypes"]),
@@ -125,5 +125,7 @@ let package = Package(
     .module("MentionFeed", dependencies: ["MentionCore", "MentionPost", "MentionTypes"]),
     // `MentionFeedTests`: the feed's logic (paging, failure, the model's reads, the merge of pages), run by `bloom test`.
     .tests("MentionFeedTests", dependencies: ["MentionFeed", "MentionTypes"]),
+    // Tests of the pure logic of Search and Explore (`bloom test`).
+    .tests("MentionSearchTests", dependencies: ["MentionSearch"]),
   ]
 )

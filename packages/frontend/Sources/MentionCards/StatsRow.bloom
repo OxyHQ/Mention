@@ -1,0 +1,15 @@
+// One figure and its label, as the profile shows them (`components/StatsRow`): the label over the figure, the figure 17 bold.
+// The profile's counts and a topic notice's stats are this one row.
+
+/// One figure under its label; the caller makes it a link or a button with `.onPress` and `.role`.
+public struct StatItem: View {
+  let figure: String
+  let label: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: "2xs") {
+      Text(label).font("14").leading("18px").foregroundStyle(.muted)
+      Text(figure).font(.lg).leading(.close).weight(.bold).foregroundStyle(.foreground)
+    }
+  }
+}

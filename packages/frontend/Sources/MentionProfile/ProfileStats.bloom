@@ -2,20 +2,8 @@
 // and on Android. One row under the name: Followers, Following, Posts, Replies, Reposts, Reputation
 // and the join year (#2325 folded the activity row into it).
 
+import MentionCards
 import MentionCore
-
-/// One count of the summary (`ProfileStat`): its word over its figure, the figure 17 bold.
-private struct ProfileStatItem: View {
-  let figure: String
-  let label: String
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: "2xs") {
-      Text(label).font("14").leading("18px").foregroundStyle(.muted)
-      Text(figure).font(.lg).leading(.close).weight(.bold).foregroundStyle(.foreground)
-    }
-  }
-}
 
 /// The year an account joined (`getUTCFullYear`), or none for an unknown or unreadable date.
 public func profileJoinedYear(_ createdAt: String?) -> Int? {
@@ -53,7 +41,7 @@ public struct ProfileStats: View {
   var body: some View {
     HStack(alignment: .top) {
       if let followers = followerCount {
-        ProfileStatItem(
+        StatItem(
           figure: formatCompactNumber(Double(followers)),
           label: accountKind == "community" ? String(
             localized: "profile.members",
@@ -65,7 +53,7 @@ public struct ProfileStats: View {
         .role(.link)
       }
       if let following = followingCount {
-        ProfileStatItem(
+        StatItem(
           figure: formatCompactNumber(Double(following)),
           label: String(localized: "profile.following", defaultValue: "Following"),
         )
@@ -73,7 +61,7 @@ public struct ProfileStats: View {
         .disabled(onFollowingPress == none)
         .role(.link)
       }
-      ProfileStatItem(
+      StatItem(
         figure: formatCompactNumber(Double(postsCount ?? 0)),
         label: String(
           localized: "profile.stats.posts",
@@ -84,7 +72,7 @@ public struct ProfileStats: View {
       .onPress { onPostsPress() }
       .role(.button)
       if showReplies {
-        ProfileStatItem(
+        StatItem(
           figure: formatCompactNumber(Double(repliesCount)),
           label: String(
             localized: "profile.stats.replies",
@@ -95,7 +83,7 @@ public struct ProfileStats: View {
         .onPress { onRepliesPress() }
         .role(.button)
       }
-      ProfileStatItem(
+      StatItem(
         figure: formatCompactNumber(Double(boostsCount)),
         label: String(
           localized: "profile.stats.reposts",
@@ -107,14 +95,14 @@ public struct ProfileStats: View {
       .role(.button)
       if let reputation = reputationTotal {
         if reputation > 0 {
-          ProfileStatItem(
+          StatItem(
             figure: formatCompactNumber(Double(reputation)),
             label: String(localized: "profile.stats.reputation", defaultValue: "Reputation"),
           )
         }
       }
       if let year = profileJoinedYear(createdAt) {
-        ProfileStatItem(
+        StatItem(
           figure: "\(year)",
           label: String(localized: "profile.joined", defaultValue: "Joined"),
         )

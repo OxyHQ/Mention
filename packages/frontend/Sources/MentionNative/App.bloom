@@ -4,6 +4,7 @@
 // shell is the native stack until the Kotlin backend draws BloomUI's `AppShell`.
 
 import MentionApp
+import MentionFollows
 import MentionProfile
 import MentionSession
 import VideosIsland
@@ -20,8 +21,7 @@ public struct NativeApp: View {
         Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
         Tab(route: Route.you, title: "Profile", icon: "avatar"),
       ],
-    ) {
-      route in
+    ) { route in
       RouteScreen(route: route, clips: VideosScreen())
       // `placement: "overlay"`, `scrollEdge: "none"`: the banner paints over the page and the posts run under it; its own scrim (`EdgeScrim`) fades them into the page, so the chrome adds no mask of its own. The
       // content runs under it and keeps its room at the end, instead of stopping where the banner starts.
@@ -30,6 +30,10 @@ public struct NativeApp: View {
     }
     .environment(profileClient, session.client(language: ""))
     .colorPreset(.blue)
-    .task { await session.start() }
+    .task {
+      // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
+      EntityFollowStore.shared.connect(session.client(language: ""))
+      await session.start()
+    }
   }
 }

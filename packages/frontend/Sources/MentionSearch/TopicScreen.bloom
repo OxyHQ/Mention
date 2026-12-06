@@ -1,0 +1,281 @@
+// A topic's page (`app/(app)/t/[name].tsx`, `components/topic/TopicWidgets.bloom`): `/t/<term>`. The TERM is the whole
+// address; everything shown about the trend (its label, category, numbers, description) is read from it, never carried
+// alongside it. The title block (category, heading, notices, updated, stats, summary and the topic's widgets), the Top and
+// Latest sort tabs and the trend's posts. One source for the web and Android.
+//
+// The feed is `trend|<term>`, NOT `topic|<term>`: the trend feed matches the same union of extracted terms, hashtags and
+// topic slugs that detection counted, so a trend detected purely from prose still opens onto its posts. The `|top`
+// suffix ranks the same posts; latest is the bare descriptor.
+//
+// Not here yet: the header's Report (its sheet needs the session) and the ⋯ menu of a trend that is in the live batch (the
+// batch is the rail's own state), and the widgets in the right rail above the shared ones (web).
+
+import MentionCards
+import MentionCore
+import MentionPost
+import MentionProfile
+import MentionTypes
+
+/// The people posting most about the topic, how it is moving and the trends that co-occur with it: each widget draws
+/// nothing when it has nothing to say, and the stack nothing for a term that is not in the current batch.
+private struct TopicWidget: View {
+  let title: String
+  let content: View
+
+  var body: some View {
+    VStack(spacing: .sm) {
+      Text(title).font("16").leading("24px").weight(.bold)
+      content
+      Divider().margin(.top, .sm)
+    }
+    .margin(.bottom, .lg)
+  }
+}
+
+private struct TopicStat: View {
+  let value: String
+  let label: String
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(value).font("18").weight(.bold)
+      Text(label).font(.xs).leading("16px").foreground(.muted)
+    }
+  }
+}
+
+private func profileCardData(_ user: PostUser) -> ProfileCardData {
+  ProfileCardData(
+    id: user.id,
+    username: user.username,
+    displayName: user.name.displayName,
+    avatar: user.avatar,
+    color: user.color,
+    trustScore: user.trustScore,
+    isFederated: user.isFederated,
+    kind: user.kind?.rawValue,
+    instance: user.instance,
+  )
+}
+
+struct TopicWidgets: View {
+  let topic: TrendTopic
+  let onOpen: (MentionLink) -> Unit
+
+  func people() -> View {
+    TopicWidget(
+      title: String(localized: "trend.topic.people", defaultValue: "Relevant people"),
+      content: VStack(spacing: .sm) {
+        for user in topic.topAuthors {
+          ProfileCard(
+            profile: profileCardData(user),
+            onPress: { if let link = postUserLink(user) { onOpen(link) } },
+            showDivider: false,
+            size: "sm",
+          )
+          .id(user.id)
+        }
+      },
+    )
+  }
+
+  func movement() -> View {
+    let series = topic.series ?? []
+    let momentum = ((topic.momentum ?? 0.0) * 100.0).rounded()
+    return TopicWidget(
+      title: String(localized: "trend.topic.movement", defaultValue: "How it's moving"),
+      content: VStack(spacing: .md) {
+        // The chart is the one view the Kotlin backend does not draw yet (Bloom gap: chart views).
+        if series.count > 1 {
+          Sparkline(series, { width: 240, height: 48 }).shape(.sharp).tint(.accent)
+        }
+        HStack {
+          TopicStat(
+            value: formatCompactNumber(topic.volume ?? 0),
+            label: String(localized: "trend.topic.statPosts", defaultValue: "posts"),
+          )
+          TopicStat(
+            value: formatCompactNumber(topic.authorCount ?? 0),
+            label: String(localized: "trend.topic.statPeople", defaultValue: "people"),
+          )
+          TopicStat(
+            value: "\(Int(momentum))%",
+            label: String(localized: "trend.topic.statMomentum", defaultValue: "momentum"),
+          )
+        }
+        .justify(.between)
+      },
+    )
+  }
+
+  func related() -> View {
+    TopicWidget(
+      title: String(localized: "trend.topic.related", defaultValue: "Related"),
+      content: VStack(spacing: .sm) {
+        for item in topic.related {
+          VStack(alignment: .leading, spacing: .none) {
+            Text(item.displayName ?? item.term).font("16").weight(.bold).lines(1)
+            Text(
+              String(
+                localized: "trend.topic.relatedPosts",
+                count: Int(item.volume),
+                args: ["count": "\(Int(item.volume))"],
+                defaultValue: "{count} posts",
+              ),
+            )
+            .font(.xs)
+            .leading("16px")
+            .foreground(.muted)
+          }
+          .role(.link)
+          .onPress { onOpen(.topic(name: item.term)) }
+          .id(item.term)
+        }
+      },
+    )
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      if topic.updatedAt != none {
+        if !topic.topAuthors.isEmpty { people() }
+        movement()
+        if !topic.related.isEmpty { related() }
+      }
+    }
+    .padding(.bottom, .sm)
+  }
+}
+
+public struct TopicScreen: View {
+  /// The term, the address's whole content.
+  let term: String
+  let onOpen: (MentionLink) -> Unit
+  var onBack: () -> Unit = {}
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @State private var topic: TrendTopic? = none
+  @State private var detail: TrendDetail? = none
+  /// `top` (the default, as on the mock) or `latest`.
+  @State private var sort = "top"
+
+  func descriptor() -> String { sort == "top" ? "trend|\(term)|top" : "trend|\(term)" }
+
+  func heading() -> String { topic?.displayName ?? detail?.displayName ?? term }
+
+  /// The title block: category (or "Trending"), the heading, the notices, how recently it was updated, its numbers,
+  /// a stored description and the topic's widgets.
+  func summary() -> View {
+    let category = topic?.category ?? detail?.category
+    var categoryLabel = ""
+    if let name = category {
+      categoryLabel = String(localized: "trend.category.\(name)", defaultValue: "")
+    }
+    return VStack(alignment: .leading, spacing: .none) {
+      Text(
+        categoryLabel.isEmpty ? String(
+          localized: "trend.trendingLabel",
+          defaultValue: "Trending",
+        ) : categoryLabel,
+      )
+      .font(.xs)
+      .leading("16px")
+      .weight(.medium)
+      .tracking(.wide)
+      .textCase(.uppercase)
+      .foreground(.muted)
+      .margin(.bottom, .xs)
+      Text(heading()).font("28").leading("32px").weight(.bold).margin(.bottom, .sm)
+      TopicContextNotices(surface: .trend, query: term, onOpen: onOpen)
+      if let updated = topic?.updatedAt {
+        Text(
+          String(
+            localized: "trend.topic.updated",
+            args: ["time": timeAgo(updated, now: Date.now)],
+            defaultValue: "Updated {time}",
+          ),
+        )
+        .font(.xs)
+        .leading("16px")
+        .foreground(.muted)
+        .margin(.bottom, .md)
+      }
+      if let numbers = topic, let authors = numbers.authorCount, let posts = numbers.volume {
+        Text(
+          String(
+            localized: "trend.topic.stats",
+            args: [
+              "authors": "\(Int(authors))",
+              "posts": "\(Int(posts))",
+              "hours": "\(Int(numbers.windowHours ?? 0))",
+            ],
+            defaultValue: "{authors} people, {posts} posts in the last {hours} h",
+          ),
+        )
+        .font("14")
+        .leading("20px")
+        .margin(.bottom, .sm)
+      }
+      if let description = detail?.description, !description.isEmpty {
+        Text(description).font("14").leading("20px").foreground(.muted).margin(.bottom, .sm)
+      }
+      if let numbers = topic { TopicWidgets(topic: numbers, onOpen: onOpen) }
+    }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .sm)
+      .frame(width: .full)
+  }
+
+  func sortTabs() -> View {
+    Tabs($sort) {
+      TabItem("top", String(localized: "trend.topic.sortTop", defaultValue: "Top"))
+      TabItem("latest", String(localized: "trend.topic.sortLatest", defaultValue: "Latest"))
+    }
+    .pressOpenTab(.reselect)
+    .style(.underline)
+    .label(String(localized: "trend.topic.order", defaultValue: "Order"))
+    .background(.surfaceFill)
+  }
+
+  var body: some View {
+    PostFeed(
+      feedKey: "trend:\(term):\(sort)",
+      load: { cursor in try await descriptorFeedPage(client, descriptor(), after: cursor) },
+      header: summary(),
+      sticky: sortTabs(),
+      onOpen: onOpen,
+    )
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(heading())
+        .presentation(.floating)
+        .onBack { onBack() }
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .toolbar(
+          Button(Icon(.share2))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress {
+              Task {
+                await shareLink(
+                  title: heading(),
+                  url: "\(mentionWebBase)/t/\(percentEncoded(term))",
+                )
+              }
+            }
+            .label(String(localized: "widgetMenu.share", defaultValue: "Share")),
+        )
+        .inPage(),
+    )
+    // The numbers and the stored description, each its own read: a page is complete without either.
+    .task(id: "\(term)|\(locale.identifier)") {
+      let reader = withReaderLanguage(client, locale.identifier)
+      topic = none
+      detail = none
+      topic = await fetchTrendTopic(client: reader, term: term)
+      detail = await fetchTrendDetail(client: reader, term: term)
+    }
+  }
+}

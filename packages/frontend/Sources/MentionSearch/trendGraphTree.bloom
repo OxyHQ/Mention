@@ -1,0 +1,88 @@
+// The co-occurrence graph as the TREE it contains (`utils/trendGraphTree.ts`, with no TS).
+//
+// The measurement is symmetric: it can say two terms belong together, never that one is a kind of the other. But
+// the clusterer gives every story a REPRESENTATIVE (the row the others are reported under) and that relation is
+// directed. Three levels, each a fact: the story's representative, the terms merged into it, and under each term
+// the ones that share posts with it and were NOT merged (the visible answer to why two terms are still two rows).
+
+/// A term that shares posts with another but was not merged into it.
+public struct TrendTreeRelation: Equatable {
+  public let term: String
+  public var displayName: String? = none
+  /// Posts containing both.
+  public let posts: Double
+}
+
+/// One term with the near misses of its edges.
+public struct TrendTreeLeaf: Equatable {
+  public let node: TrendGraphNode
+  public var related: [TrendTreeRelation] = []
+}
+
+/// A root term and the terms merged into it (none for a term that stands alone).
+public struct TrendTreeBranch: Equatable {
+  public let root: TrendTreeLeaf
+  public var children: [TrendTreeLeaf] = []
+}
+
+public struct TrendTree: Equatable {
+  /// Merged stories, largest first; each root is a representative.
+  public var stories: [TrendTreeBranch] = []
+  /// Terms in no story, largest first.
+  public var ungrouped: [TrendTreeBranch] = []
+}
+
+/// Volume descending, then term, so equal rows do not reorder between renders.
+private func byVolume(_ left: TrendGraphNode, _ right: TrendGraphNode) -> Bool {
+  if left.volume != right.volume { return left.volume > right.volume }
+  return left.term.compare(right.term) < 0
+}
+
+public func buildTrendTree(_ nodes: [TrendGraphNode], _ edges: [TrendGraphEdge]) -> TrendTree {
+  var labels: [String: String] = [:]
+  for node in nodes { if let name = node.displayName { labels[node.term] = name } }
+
+  // Unmerged edges only, indexed by each endpoint: a near miss belongs under BOTH terms it failed to join, as it
+  // explains each of them.
+  var relations: [String: [TrendTreeRelation]] = [:]
+  for edge in edges {
+    if edge.linked { continue }
+    let ends = [(edge.a, edge.b), (edge.b, edge.a)]
+    for (from, to) in ends {
+      var list = relations[from] ?? []
+      list.append(TrendTreeRelation(term: to, displayName: labels[to], posts: edge.posts))
+      relations[from] = list
+    }
+  }
+
+  func leaf(_ node: TrendGraphNode) -> TrendTreeLeaf {
+    let near = (relations[node.term] ?? []).sorted { left, right in
+      if left.posts != right.posts { return left.posts > right.posts }
+      return left.term.compare(right.term) < 0
+    }
+    return TrendTreeLeaf(node: node, related: near)
+  }
+
+  // The terms merged into each story: a representative points at itself, which makes it the root; a node with no
+  // story is not part of one at all.
+  var members: [String: [TrendGraphNode]] = [:]
+  for node in nodes {
+    guard let story = node.story else { continue }
+    if story == node.term { continue }
+    var list = members[story] ?? []
+    list.append(node)
+    members[story] = list
+  }
+
+  var tree = TrendTree()
+  for node in nodes.sorted(by: byVolume) {
+    if node.story == node.term {
+      let merged = (members[node.term] ?? []).sorted(by: byVolume).map { leaf($0) }
+      tree.stories.append(TrendTreeBranch(root: leaf(node), children: merged))
+    } else if node.story == none {
+      tree.ungrouped.append(TrendTreeBranch(root: leaf(node)))
+    }
+    // A member is reached through its story and is deliberately not repeated at the top level.
+  }
+  return tree
+}

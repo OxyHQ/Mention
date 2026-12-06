@@ -1,0 +1,274 @@
+// Trend relations (`app/(app)/trend-graph.tsx`): `/trend-graph`. The list answers what is trending; this answers why it looks that
+// way: which terms the detector merged into one story, and which pairs share posts and were NOT merged. A DETAIL screen with
+// its own title and a way back, not a tab of Explore.
+//
+// Drawn as an indented tree (`buildTrendTree`): every story has a representative, the row the others are reported under, and that
+// relation is directed. The rows follow `TrendItemRow`'s anatomy (hairline separators, no cards). The graph is a slow-moving
+// artefact (its batch runs every 30 minutes). One source for the web and Android.
+
+import MentionCore
+import MentionTrends
+
+/// How many related terms a branch names before the rest become a count.
+private let relatedShown = 3
+
+/// One axis of scoping, from the values the data actually holds: All, then each.
+private struct TrendFilterRow: View {
+  let values: [String]
+  let selected: String?
+  let onSelect: (String?) -> Unit
+
+  var body: some View {
+    if !values.isEmpty {
+      FilterChips(
+        chips: [
+          FilterChip(
+            id: "\u{0}all",
+            label: String(localized: "trendGraph.filters.all", defaultValue: "All"),
+            isOn: selected == none,
+          ),
+        ] +
+          values.map { FilterChip(id: $0, label: $0, isOn: selected == $0) },
+        onToggle: { id in onSelect(id == "\u{0}all" ? none : id) },
+      )
+      .padding(.bottom, .md)
+    }
+  }
+}
+
+public struct TrendGraphScreen: View {
+  let onOpen: (MentionLink) -> Unit
+  var onBack: () -> Unit = {}
+
+  @Environment(\.locale) private var locale
+  @State private var graph: TrendGraph? = none
+  @State private var settled = false
+  @State private var failed = false
+  @State private var language: String? = none
+  @State private var region: String? = none
+  @State private var attempt = 0
+
+  /// A term opens its own topic page, counted as a press of a term the detector never filed as a trend.
+  func openTerm(_ term: String) {
+    if term.isBlank { return }
+    reportTrendPress(
+      client: mentionPublicClient(language: locale.identifier),
+      type: "unclassified",
+      surface: "graph",
+      rank: none,
+      recId: none,
+    )
+    onOpen(.topic(name: term))
+  }
+
+  /// One term: its name first, the measurement trailing.
+  func termRow(_ leaf: TrendTreeLeaf, emphasis: Bool) -> View {
+    HStack(alignment: .firstTextBaseline) {
+      Text(leaf.node.displayName ?? leaf.node.term)
+      .font(emphasis ? "16" : "14")
+      .leading("24px")
+      .weight(emphasis ? .bold : .regular)
+      .lines(1)
+      .shrink(.normal)
+      .margin(.trailing, .md)
+      Text(
+        "\(String(localized: "trendGraph.node.posts", count: Int(leaf.node.volume), args: ["count": "\(Int(leaf.node.volume))"], defaultValue: "{count} posts")) · \(String(localized: "trendGraph.node.authors", count: Int(leaf.node.authorCount), args: ["count": "\(Int(leaf.node.authorCount))"], defaultValue: "{count} authors"))",
+      )
+      .font(.xs)
+      .leading("24px")
+      .foreground(.muted)
+    }
+    .justify(.between)
+    .padding(.vertical, "6")
+    .role(.button)
+    .pressFade("70")
+    .cursor(.pointer)
+    .onPress { openTerm(leaf.node.term) }
+  }
+
+  /// The near misses of a branch on ONE line: these were related and were not merged; the exact counts belong on the term's own screen.
+  /// The original hangs it from a dashed trunk (merged terms hang from a solid one); the DOM renderer draws no dashed border yet (Bloom gap).
+  func relatedLine(_ branch: TrendTreeBranch) -> View {
+    var names: [String] = []
+    var seen: [String] = []
+    let all = ([branch.root] + branch.children).flatMap { $0.related }
+    for relation in all.sorted(by: { left, right in left.posts > right.posts }) {
+      if seen.contains(relation.term) { continue }
+      seen.append(relation.term)
+      names.append(relation.displayName ?? relation.term)
+    }
+    let shown = Array(names.prefix(relatedShown))
+    let rest = names.count - shown.count
+    return VStack {
+      if !names.isEmpty {
+        Text(
+          String(
+            localized: "trendGraph.related",
+            count: rest,
+            args: ["terms": shown.joined(separator: ", "), "count": "\(rest)"],
+            defaultValue: "Related, not merged: {terms}",
+          ),
+        )
+        .font(.xs)
+        .leading("24px")
+        .foreground(.muted)
+        .lines(2)
+      }
+    }
+      .margin(.leading, .xs)
+      .padding(.leading, .md)
+      .padding(.bottom, .xs)
+  }
+
+  /// A root term with the terms merged into it, and the trunk they hang from.
+  func branch(_ entry: TrendTreeBranch) -> View {
+    VStack(spacing: .none) {
+      termRow(entry.root, emphasis: true)
+      if !entry.children.isEmpty {
+        VStack(spacing: .none) {
+          for child in entry.children { termRow(child, emphasis: false).id(child.node.term) }
+        }
+        .margin(.leading, .xs)
+        .padding(.leading, .md)
+        .border(.border, .thin, .leading)
+      }
+      relatedLine(entry)
+    }
+    .padding(.vertical, .xs)
+    .border(.border, "0.5", .bottom)
+  }
+
+  func section(_ title: String, _ entries: [TrendTreeBranch]) -> View {
+    VStack(spacing: .none) {
+      Text(title)
+      .font("14")
+      .leading("24px")
+      .weight(.medium)
+      .foreground(.muted)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+      VStack(spacing: .none) { for entry in entries { branch(entry).id(entry.root.node.term) } }
+      .padding(.horizontal, .lg)
+    }
+    .margin(.bottom, .sm)
+  }
+
+  /// The tree's rows in their own geometry while the first read is out, so nothing shifts when it lands.
+  func skeleton() -> View {
+    VStack(spacing: .none) {
+      for index in 0..<6 {
+        HStack {
+          Skeleton("text").frame(width: "140").leading("24px")
+          Skeleton("text").frame(width: "80").leading("24px")
+        }
+        .justify(.between)
+        .padding(.vertical, "6")
+        .border(.border, "0.5", .bottom)
+        .id(index)
+      }
+    }
+    .padding(.horizontal, .lg)
+  }
+
+  func content() -> View {
+    let tree = buildTrendTree(graph?.nodes ?? [], graph?.edges ?? [])
+    return VStack(spacing: .none) {
+      if !settled {
+        skeleton()
+      } else if failed {
+        // An unreachable graph must not render as an empty one: "no relations found" over an outage would say the network has no stories.
+        VStack(spacing: .md) {
+          Text(
+            String(
+              localized: "trendGraph.error",
+              defaultValue: "The relation graph could not be loaded.",
+            ),
+          )
+          .font("14")
+          .leading("24px")
+          .foreground(.muted)
+          .textAlign(.center)
+          Button(Text(String(localized: "trendGraph.retry", defaultValue: "Try again")))
+          .onPress { attempt += 1 }
+        }
+        .align(.center)
+        .padding(.horizontal, .lg)
+        .padding(.vertical, .xxxl)
+        .frame(width: .full)
+      } else if tree.stories.isEmpty && tree.ungrouped.isEmpty {
+        EmptyState(
+          String(localized: "trendGraph.empty", defaultValue: "No relations in this batch yet."),
+        )
+        .padding(.top, .xxxl)
+      } else {
+        if !tree.stories.isEmpty {
+          section(
+            String(localized: "trendGraph.sections.stories", defaultValue: "Merged stories"),
+            tree.stories,
+          )
+        }
+        if !tree.ungrouped.isEmpty {
+          section(
+            String(localized: "trendGraph.sections.ungrouped", defaultValue: "Terms on their own"),
+            tree.ungrouped,
+          )
+        }
+      }
+    }.frame(width: .full)
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(
+          String(
+            localized: "trendGraph.subtitle",
+            defaultValue: "Which terms share posts, and which of them the detector merged into one story.",
+          ),
+        )
+        .font("14")
+        .leading("24px")
+        .foreground(.muted)
+        .padding(.horizontal, .lg)
+        .padding(.top, .xs)
+        .padding(.bottom, .md)
+        TrendFilterRow(
+          values: graph?.availableLanguages ?? [],
+          selected: language,
+          onSelect: { value in language = value },
+        )
+        // Region renders only when the data has any: the signal is sparse, and a filter with nothing in it reads as a broken control.
+        TrendFilterRow(
+          values: graph?.availableRegions ?? [],
+          selected: region,
+          onSelect: { value in region = value },
+        )
+        content()
+      }
+      .frame(width: .full)
+      .padding(.bottom, "64")
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(String(localized: "trendGraph.title", defaultValue: "Trend relations"))
+        .presentation(.floating)
+        .onBack { onBack() }
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .inPage(),
+    )
+    .task(id: "\(language ?? "")|\(region ?? "")|\(attempt)") {
+      do {
+        graph = try await fetchTrendGraph(
+          client: mentionPublicClient(language: locale.identifier),
+          language: language,
+          region: region,
+        )
+        failed = false
+      } catch {
+        if isCancelled(error) { return }
+        failed = true
+      }
+      settled = true
+    }
+  }
+}

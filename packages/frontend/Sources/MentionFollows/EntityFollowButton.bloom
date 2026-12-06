@@ -1,0 +1,34 @@
+// The follow button of a hashtag or a list (`components/EntityFollowButton.bloom`): a button over the store, which reads whether the
+// viewer follows it once and changes it at once, putting it back if the server refuses. The labels are the caller's ("Subscribe"
+// and "Subscribed" for a hashtag), else Follow and Following.
+//
+// The original draws Bloom's `FollowButton`; the DOM renderer does not draw it yet (Bloom gap), so this is Bloom's own `Button`: the
+// solid one to follow, the subtle one once followed.
+
+public struct EntityFollowButton: View {
+  let entityType: EntityFollowType
+  let entityId: String
+  var label: String? = none
+  var followingLabel: String? = none
+  var small: Bool = false
+
+  private let store = EntityFollowStore.shared
+
+  var body: some View {
+    let key = EntityFollowStore.key(entityType, entityId)
+    let isFollowing = store.following[key] ?? false
+    let isLoading = store.loading[key] ?? false
+    Button(
+      Text(
+        isFollowing ? (followingLabel ??
+          String(localized: "common.following", defaultValue: "Following")) : (label ??
+          String(localized: "common.follow", defaultValue: "Follow")),
+      ),
+    )
+    .style(isFollowing ? .subtle : .solid)
+    .size(small ? .sm : .md)
+    .disabled(isLoading)
+    .onPress { Task { await store.toggleFollow(entityType, entityId) } }
+    .task(id: key) { await store.fetchStatus(entityType, entityId) }
+  }
+}
