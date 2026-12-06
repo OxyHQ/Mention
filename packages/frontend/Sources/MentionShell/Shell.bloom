@@ -196,7 +196,7 @@ struct SidebarModes: View {
       .onPress { shell.setDeck(!shell.deck) }
     }
     .frame(width: .full)
-    .padding(.top, .sm)
+    .padding(.top, .md)
     .hidden()
     .when(.lg) { v in v.hidden(false) }
   }
@@ -263,6 +263,9 @@ struct AddPanelButton: View {
 
 /// The sidebar (`useMentionSidebar`): the mark, the rows, the compose action and the account block at the foot.
 /// A screen of its own, so it scrolls alone.
+/// The row at the panel's head that holds the Deck switch: the room above the destinations.
+let SIDEBAR_TOP_ROW: Double = 60.0
+
 public struct MentionSidebar: View {
   let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
@@ -278,10 +281,12 @@ public struct MentionSidebar: View {
     // The panel (`Sidebar`, `SIDEBAR_METRICS.md`): 260 wide with 12 across; its nav list is 2 further in, so a row is 232 wide.
     VStack(alignment: .leading, spacing: .none) {
       // `modes: standard | deck`: the Deck switch at the sidebar's end, above the mark.
-      SidebarModes(shell: shell)
-      MentionMark(size: 40.0)
-      .padding(.horizontal, .md)
-      .padding(.vertical, .lg)
+      SidebarModes(shell: shell).frame(height: SIDEBAR_TOP_ROW)
+      // The mark and the nav list, centred in the room between the switch and the footer (the kit's `Sidebar` centres its destinations).
+      Spacer()
+      MentionMark(size: 28.0)
+      .padding(.horizontal, .sm)
+      .padding(.bottom, .lg)
       .role(.button)
       .label("Mention")
       .onPress { onGo("index") }
@@ -292,7 +297,7 @@ public struct MentionSidebar: View {
         }
       }
       .padding(.horizontal, "2xs")
-      // The footer sits at the panel's foot (`SidebarFooter`): the nav list takes the room between.
+      // The footer sits at the panel's foot (`SidebarFooter`): the destinations take the room between.
       Spacer()
       // The primary action (`SidebarPrimaryAction`: a `Fab` 12 in from the panel's content, `expandedInset`).
       VStack(spacing: .none) {
@@ -303,7 +308,6 @@ public struct MentionSidebar: View {
         .frame(width: .full)
         .onPress { onCompose() }
       }
-      .padding(.horizontal, .md)
       .margin(.top, .md)
       if !session.signedIn {
         VStack(spacing: .sm) {
@@ -317,13 +321,12 @@ public struct MentionSidebar: View {
           .frame(width: .full)
           .onPress { onSignIn() }
         }
-        .padding(.horizontal, .sm)
-        .margin(.top, .md)
-        SignupLegalNotice()
+        .margin(.top, .lg)
+        SignupLegalNotice().padding(.top, .sm)
       }
     }
     .padding(.horizontal, .md)
-    .padding(.bottom, .sm)
+    .padding(.bottom, .md)
     .frame(height: .full)
   }
 }
