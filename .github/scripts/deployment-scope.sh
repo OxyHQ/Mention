@@ -5,9 +5,9 @@ target="${1:-}"
 sha="${DEPLOY_SHA:-HEAD}"
 
 case "$target" in
-  backend | frontend | mcp) ;;
+  backend | frontend | mcp | web) ;;
   *)
-    echo "usage: deployment-scope.sh <backend|frontend|mcp>" >&2
+    echo "usage: deployment-scope.sh <backend|frontend|mcp|web>" >&2
     exit 2
     ;;
 esac
@@ -70,7 +70,15 @@ for path in "${changed_paths[@]}"; do
     frontend:.github/scripts/carry-previous-static.sh | \
     frontend:.github/scripts/wait-for-frontend-assets.sh | \
     frontend:.github/scripts/smoke-frontend.sh | \
-    frontend:.github/scripts/validate-frontend-static-output.mjs)
+    frontend:.github/scripts/validate-frontend-static-output.mjs | \
+    web:packages/frontend/Sources/* | \
+    web:packages/frontend/Resources/* | \
+    web:packages/frontend/Package.bloom | \
+    web:packages/shared-types/* | \
+    web:deploy/web/* | \
+    web:.github/workflows/deploy-web.yml | \
+    web:.github/scripts/require-current-main.sh | \
+    web:.github/scripts/deployment-scope.sh)
       deploy=true
       break
       ;;
