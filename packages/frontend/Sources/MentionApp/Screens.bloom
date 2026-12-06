@@ -310,6 +310,7 @@ struct SignInScreen: View {
 /// place a link names with no native screen yet on mention.org.
 struct HomeRoute: View {
   @Environment(\.openURL) private var openURL
+  private let session = MentionSession.shared
 
   func openWeb(_ path: String) {
     let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
@@ -347,6 +348,7 @@ struct HomeRoute: View {
       onSearch: { push(Route.search(query: none)) },
       onNotifications: { push(Route.notifications) },
       onAsk: { push(Route.signIn) },
+      signedIn: session.signedIn,
     )
   }
 }

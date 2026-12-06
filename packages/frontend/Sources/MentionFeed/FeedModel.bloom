@@ -1,0 +1,208 @@
+// A feed's state and its reads: `hooks/useFeedState.ts` and `useFeedQuery.ts` (the pages read, merged and
+// kept, the failure after its retries, the first page again, the next page) with `useFeedCore.tsx`'s rows
+// built from them, in Bloom, so Home, the feed screen and a profile's tabs read and page the same way on
+// the web and in the native app. The read itself is the caller's: `FeedPageRead` is a closure over the
+// endpoint (`descriptorFeedPage`), so this module knows no client and no descriptor.
+
+import MentionPost
+import MentionTypes
+
+/// What one page of a feed brings (`FeedPageContent`): its posts (the flat form), the slices that group
+/// them into threads and reposts, the placements of the recommendation cards, and the cursor of the
+/// next page (none: the last).
+public struct FeedPageContent {
+  public var items: [HydratedPost] = []
+  public var slices: [FeedPostSlice] = []
+  public var interstitials: [FeedInterstitialSlot] = []
+  public var next: String? = none
+}
+
+/// A read of the page after `cursor` (none: the first).
+public typealias FeedPageRead = (String?) async throws -> FeedPageContent
+
+/// Pages merged in first-seen order, the overlap at their boundary removed (`mergeFeedPageContent`).
+/// The API sends the same feed twice, as flat `items` and as grouped `slices`, and the rows come from
+/// the slices whenever there are any, so both are normalised: a post is kept once by its id, an empty
+/// slice is dropped, a repeated slice or slot keeps its first, and a slot whose anchor is gone is
+/// discarded. A boost stays distinct from its original: feeds use that relationship as social context.
+public func feedMergeContent(_ accumulated: FeedPageContent, _ incoming: FeedPageContent) -> FeedPageContent {
+  var items: [HydratedPost] = []
+  var seenItems = Set<String>()
+  for item in accumulated.items + incoming.items {
+    let key = feedItemKey(item)
+    if key.isEmpty || seenItems.contains(key) { continue }
+    seenItems.insert(key)
+    items.append(item)
+  }
+
+  var slices: [FeedPostSlice] = []
+  var seenSlices = Set<String>()
+  var seenSlicePosts = Set<String>()
+  for slice in accumulated.slices + incoming.slices {
+    if slice._sliceKey.isEmpty || seenSlices.contains(slice._sliceKey) { continue }
+    let unique = slice.items.filter { entry in
+      let key = feedItemKey(entry.post)
+      if key.isEmpty || seenSlicePosts.contains(key) { return false }
+      seenSlicePosts.insert(key)
+      return true
+    }
+    if unique.isEmpty { continue }
+    seenSlices.insert(slice._sliceKey)
+    slices.append(unique.count == slice.items.count ? slice : slice.with(items: unique))
+  }
+
+  var anchors = Set<String>()
+  if slices.isEmpty { for item in items { anchors.insert(feedItemKey(item)) } } else {
+    for slice in slices { anchors.insert(slice._sliceKey) }
+  }
+  var interstitials: [FeedInterstitialSlot] = []
+  var seenSlots = Set<String>()
+  for slot in accumulated.interstitials + incoming.interstitials {
+    if slot.key.isEmpty || seenSlots.contains(slot.key) { continue }
+    if !anchors.contains(slot.afterSliceKey) { continue }
+    seenSlots.insert(slot.key)
+    interstitials.append(slot)
+  }
+  return FeedPageContent(items: items, slices: slices, interstitials: interstitials, next: incoming.next)
+}
+
+/// A feed: the pages read so far, its rows, and where the reading stands. One per feed on screen; the
+/// screen draws `rows`, `loading`, `refreshing` and `failure` and calls the three reads.
+@Observable
+public final class FeedModel {
+  /// What the rows are built for (`useFeedCore`'s `type`, `currentUserId` and `blockedSet`).
+  private let feedType: FeedType?
+  private let currentUserId: String?
+  private let blocked: Set<String>
+  /// A post drawn above the feed already (a profile's pinned post): never drawn again.
+  private let leadingPostId: String?
+
+  /// The rows the list draws: threads, reposts, evidence lines and card placements, each post row with
+  /// what it draws read ahead (`feedPrebuild`).
+  public private(set) var rows: [FeedRow] = []
+  public private(set) var hasMore: Bool = false
+  /// A read is in flight, its retries included: a feed with no rows is on its skeleton, never on its
+  /// empty state, until it ends. True from the start, before the first read begins.
+  public private(set) var loading: Bool = true
+  /// The first page is being read again with the rows kept (a pull, a reselect): the pull's spinner.
+  public private(set) var refreshing: Bool = false
+  /// Why the last read failed, once its retries are spent; none while a read is in flight. With rows
+  /// on screen it is the next page that failed, not the feed (`loadMoreFailed`).
+  public private(set) var failure: FeedFailureKind? = none
+  /// The posts as loaded, for what reads them (the new-posts check).
+  public private(set) var content: FeedPageContent = FeedPageContent()
+
+  /// Newer reads of the first page supersede what is in flight: a late page never lands on a fresh one.
+  private var epoch: Int = 0
+  /// The cursors already asked for (`nextUnvisitedCursor`): asking one twice would repeat pages indefinitely.
+  private var visited: Set<String> = Set()
+  /// A cursor already recovered from, so an expired one is recovered from once.
+  private var recovered: String? = none
+
+  public init(
+    feedType: FeedType? = none,
+    currentUserId: String? = none,
+    blocked: Set<String> = Set(),
+    leadingPostId: String? = none,
+  ) {
+    self.feedType = feedType
+    self.currentUserId = currentUserId
+    self.blocked = blocked
+    self.leadingPostId = leadingPostId
+  }
+
+  /// The rows of the pages held, built when they change (a row kept from before keeps what it read).
+  private func rebuild() {
+    let input = FeedRowsInput(
+      slices: content.slices,
+      items: content.items,
+      interstitials: content.interstitials,
+      feedType: feedType,
+      currentUserId: currentUserId,
+      blockedSet: blocked,
+      leadingPostId: leadingPostId,
+    )
+    rows = feedPrebuild(buildFeedRows(input), now: Date.now.millisecondsSince1970, previous: rows)
+  }
+
+  private func land(_ page: FeedPageContent, replacing: Bool) {
+    content = feedMergeContent(replacing ? FeedPageContent() : content, page)
+    hasMore = page.next != none
+    if replacing { visited = Set() }
+    failure = none
+    rebuild()
+  }
+
+  /// The first page read (or again, as a retry or a reload) and the rows replaced: the feed's own load,
+  /// which a "Try again" and the home signal repeat. With `keepRows` the rows stay until it lands (a
+  /// pull to refresh); without, the feed is on its skeleton meanwhile.
+  public func reload(_ read: FeedPageRead, keepRows: Bool = false) async {
+    epoch += 1
+    let mine = epoch
+    loading = true
+    refreshing = keepRows
+    failure = none
+    do {
+      let page = try await withFeedRetry { try await read(none) }
+      if mine != epoch { return }
+      land(page, replacing: true)
+    } catch {
+      if mine != epoch || isCancelled(error) { return }
+      failure = feedFailureKind(error)
+    }
+    loading = false
+    refreshing = false
+    await advancePastEmpty(read, mine)
+  }
+
+  /// The next page, appended, then on past pages that hold nothing to show. Does nothing while a read is in
+  /// flight, at the end, or at a cursor already read; an expired cursor (a ranked session's) reads the
+  /// first page again once instead.
+  public func more(_ read: FeedPageRead) async {
+    let mine = epoch
+    if await readMore(read) { await advancePastEmpty(read, mine) }
+  }
+
+  /// One next page: whether a read was made.
+  private func readMore(_ read: FeedPageRead) async -> Bool {
+    guard !loading, hasMore, let cursor = content.next, !visited.contains(cursor) else { return false }
+    if recovered == cursor { return false }
+    let mine = epoch
+    visited.insert(cursor)
+    loading = true
+    failure = none
+    do {
+      let page = try await withFeedRetry { try await read(cursor) }
+      if mine != epoch { return true }
+      land(page, replacing: false)
+    } catch {
+      if mine != epoch || isCancelled(error) { return true }
+      // The page was not read: its cursor can be asked for again.
+      visited.remove(cursor)
+      if feedCursorExpired(error) {
+        recovered = cursor
+        loading = false
+        await reload(read, keepRows: true)
+        return false
+      }
+      failure = feedFailureKind(error)
+    }
+    loading = false
+    return true
+  }
+
+  /// Reads on past pages that hold nothing to show, a bounded number of times.
+  private func advancePastEmpty(_ read: FeedPageRead, _ mine: Int) async {
+    var advances = 0
+    while mine == epoch && feedShouldAdvancePastEmpty(
+      empty: rows.isEmpty,
+      hasMore: hasMore,
+      loading: loading,
+      failed: failure != none,
+      advances: advances,
+    ) {
+      advances += 1
+      if !(await readMore(read)) { return }
+    }
+  }
+}

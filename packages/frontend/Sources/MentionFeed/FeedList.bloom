@@ -20,6 +20,11 @@ let FEED_TEXT_COLUMN = 64.0
 /// Where the thread's line starts across: the avatar's centre, less half the line.
 let FEED_TRUNK_AT = FEED_ROW_SIDE + FEED_AVATAR / 2.0 - FEED_LINE / 2.0
 
+/// How many viewports before the end the next page is asked for (`LOAD_MORE_THRESHOLD`): a feed page
+/// runs the whole gather-rank-hydrate pipeline server-side, and at one screen of lead a steady scroll
+/// reached the spinner before the page arrived.
+let FEED_LOAD_MORE_THRESHOLD = 2.0
+
 /// What the reader's presses do, by post (the post a row draws: a repost's original).
 public struct FeedActions {
   /// A post opened, by id: a thread's row opens its thread's subject.
@@ -40,7 +45,9 @@ public struct FeedActions {
   public var onMute: () -> Void = {}
 }
 
-/// The feed: its rows in a virtual list, keyed and recycled by `feedRowKey` and `feedRowType`.
+/// The feed: its rows in a virtual list, keyed and recycled by `feedRowKey` and `feedRowType`, with what
+/// `components/Feed/Feed.web.tsx` and `Feed.native.tsx` put around them: the caller's header, the empty
+/// state (the skeleton included) when there are no rows, the footer and pull to refresh. The next page is asked for two viewports before the end (`onEndReachedThreshold`).
 public struct FeedList: View {
   let rows: [FeedRow]
   var actions: FeedActions = FeedActions()
@@ -48,10 +55,21 @@ public struct FeedList: View {
   var muted: Bool = true
   /// The feed this list is (`lane|<id>` leaves out its own lane's chip).
   var feedDescriptor: String? = none
-  /// A recommendation card, by its placement and its ordinal among the feed's cards.
-  let card: (FeedInterstitialSlot, Int) -> View
+  /// A recommendation card, by its placement and its ordinal among the feed's cards. None: the feed
+  /// draws no cards (a placement it was sent is left out).
+  var card: ((FeedInterstitialSlot, Int) -> View)? = none
   /// The end is near: the next page. None: there is no more.
   var onMore: (() -> Void)? = none
+  /// Above the rows, scrolling with them (the strip of feeds).
+  var header: View? = none
+  /// What a list with no rows draws: its skeleton, its error or its empty copy.
+  var empty: View? = none
+  /// Under the rows.
+  var footer: View? = none
+  /// The first page is being read again with the rows kept: the pull's spinner (native).
+  var refreshing: Bool = false
+  /// A pull to refresh (native; `.refreshable` draws nothing on the DOM).
+  var onRefresh: () -> Void = {}
 
   var body: some View {
     VirtualList(
@@ -69,7 +87,11 @@ public struct FeedList: View {
     )
     .itemKey { row, _ in feedRowKey(row) }
     .itemType { row, _ in feedRowType(row) }
-    .onEndReached(onMore)
+    .onEndReached(onMore, FEED_LOAD_MORE_THRESHOLD)
+    .refreshable({ refreshing: refreshing, onRefresh: onRefresh })
+    .headerContent(header ?? VStack(spacing: .none) {})
+    .emptyState(empty ?? VStack(spacing: .none) {})
+    .footerContent(footer ?? VStack(spacing: .none) {})
   }
 }
 
@@ -79,12 +101,12 @@ public struct FeedRowView: View {
   var actions: FeedActions = FeedActions()
   var muted: Bool = true
   var feedDescriptor: String? = none
-  let card: (FeedInterstitialSlot, Int) -> View
+  var card: ((FeedInterstitialSlot, Int) -> View)? = none
 
   var body: some View {
     switch row {
     case let .interstitial(slot, ordinal):
-      card(slot, ordinal)
+      if let card { card(slot, ordinal) }
     case let .post(post):
       FeedPostCell(row: post, actions: actions, muted: muted, feedDescriptor: feedDescriptor)
     }

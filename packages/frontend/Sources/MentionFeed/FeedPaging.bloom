@@ -1,0 +1,168 @@
+// What decides how a feed pages and fails, as pure functions: `components/Feed/feedPaging.ts`
+// (when the end of the list asks for the next page, whose end is worth saying), `utils/feedRetry.ts`
+// (how a failed read is classified and retried), `hooks/useAdvancePastEmptyPages.ts` (reading on
+// past pages that hold nothing) and `hooks/useNewPosts.ts` (counting what arrived above the page).
+// None reads the network or the clock: `FeedModel` and `FeedNewPosts` do, with these.
+
+import MentionPost
+import MentionTypes
+
+// MARK: Paging
+
+/// The home timelines, where reaching the end means "you have read what the people you follow
+/// posted". Not a profile, a search or a hashtag: running out of rows there says nothing about
+/// being up to date (`CAUGHT_UP_SOURCES`).
+let FEED_CAUGHT_UP_SOURCES: Set<String> = Set(["for_you", "following", "mutuals"])
+
+/// Whether a feed's end is worth telling the reader about (`showsCaughtUp`): its descriptor's
+/// source is a home timeline.
+public func feedShowsCaughtUp(_ descriptor: String) -> Bool {
+  var source = descriptor
+  if let bar = descriptor.firstIndex(of: "|") { source = String(descriptor.prefix(bar)) }
+  return FEED_CAUGHT_UP_SOURCES.contains(source)
+}
+
+/// Whether reaching the end of the list requests the next page by itself (`canAutoLoadFeed`): there
+/// is one, nothing is being read, and the feed does not load on request (a minor's, oxy ADR 0068,
+/// where the footer's "Load more" is how the next page is asked for).
+public func feedCanAutoLoad(hasMore: Bool, loading: Bool, loadsOnRequest: Bool) -> Bool {
+  !loadsOnRequest && hasMore && !loading
+}
+
+/// Pages read on the reader's behalf before an empty list is left as it is
+/// (`MAX_EMPTY_PAGE_ADVANCES`).
+public let FEED_MAX_EMPTY_PAGE_ADVANCES = 4
+
+/// Whether to read on past a page that held nothing to show (`useAdvancePastEmptyPages`): a page can
+/// arrive empty while its feed continues (the server withholds what this viewer may not be served
+/// after it has taken the page), and a list with no rows has no end for the reader to reach, so
+/// nothing would ever ask for the next one. Bounded by `FEED_MAX_EMPTY_PAGE_ADVANCES`.
+public func feedShouldAdvancePastEmpty(
+  empty: Bool,
+  hasMore: Bool,
+  loading: Bool,
+  failed: Bool,
+  advances: Int,
+) -> Bool {
+  empty && hasMore && !loading && !failed && advances < FEED_MAX_EMPTY_PAGE_ADVANCES
+}
+
+// MARK: Failure
+
+/// How a failed feed read is treated (`FeedFailureKind`): `offline`, the request never reached a
+/// server (the one case the screen names: the reader can fix it); `transient`, the server answered
+/// "not now" (a 5xx, a 429, a 408), worth asking again; `client`, any other answer (the request
+/// itself was wrong), which asking again would only repeat.
+public enum FeedFailureKind: String, Equatable {
+  case offline
+  case transient
+  case client
+}
+
+/// The kind of a failure by the HTTP status it carries, none when nothing answered (`classifyFeedFailure`),
+/// never by its message: no status means the request never reached a server. (React also tells a TIMEOUT,
+/// which did reach something that then went quiet, from the connection being down; a failure with no
+/// status here is offline.)
+public func feedFailureKind(status: Int?) -> FeedFailureKind {
+  guard let status else { return .offline }
+  if status >= 500 || status == 408 || status == 429 { return .transient }
+  return .client
+}
+
+/// The kind of a caught feed failure.
+public func feedFailureKind(_ error: Error) -> FeedFailureKind {
+  feedFailureKind(status: error.httpStatus)
+}
+
+/// An expired ranked session needs a fresh first page, never a retry of its cursor
+/// (`isFeedCursorExpired`): a 410 whose body says `FEED_CURSOR_EXPIRED`.
+public func feedCursorExpired(status: Int?, body: String?) -> Bool {
+  if status != 410 { return false }
+  return (body ?? "").contains("FEED_CURSOR_EXPIRED")
+}
+
+public func feedCursorExpired(_ error: Error) -> Bool {
+  feedCursorExpired(status: error.httpStatus, body: error.httpBody)
+}
+
+/// Requests per failed feed load, the first attempt included (`FEED_MAX_ATTEMPTS`).
+public let FEED_MAX_ATTEMPTS = 3
+
+/// Backoff base and jitter, in milliseconds: the retries land about 500 and 1000 after the failure
+/// (`FEED_RETRY_BASE_DELAY_MS`, `FEED_RETRY_JITTER_MS`). Home and the profile fail together, so
+/// without the jitter their retries would arrive together too.
+let FEED_RETRY_BASE_MS = 500.0
+let FEED_RETRY_JITTER_MS = 250.0
+
+/// The wait after the `attempt`th failure (0 is the first), `jitter` being 0 to 1
+/// (`retryDelayMs`).
+public func feedRetryDelayMs(attempt: Int, jitter: Double) -> Double {
+  var wait = FEED_RETRY_BASE_MS
+  for _ in 0..<attempt { wait = wait * 2.0 }
+  return wait + jitter * FEED_RETRY_JITTER_MS
+}
+
+/// Runs one feed read under the one retry policy (`withFeedRetry`): at most `FEED_MAX_ATTEMPTS`
+/// attempts, exponential backoff with jitter, and never a retry of a failure that would only be
+/// rejected the same way again, nor of a read the caller cancelled (a newer read superseded it).
+public func withFeedRetry<T>(_ read: () async throws -> T) async throws -> T {
+  for attempt in 0..<(FEED_MAX_ATTEMPTS - 1) {
+    do {
+      return try await read()
+    } catch {
+      if isCancelled(error) || feedFailureKind(error) == .client { throw error }
+      let jitter = Double.random(in: 0.0, to: 1.0)
+      try await sleep(for: .milliseconds(feedRetryDelayMs(attempt: attempt, jitter: jitter)))
+    }
+  }
+  // The last attempt's failure is the caller's.
+  return try await read()
+}
+
+// MARK: New posts
+
+/// The page a check reads; a head with this many unseen posts is reported as "or more"
+/// (`NEW_POSTS_PROBE_LIMIT`).
+public let FEED_NEW_POSTS_PROBE_LIMIT = 20
+/// At most one check per feed in this window, however many posts are published, in milliseconds
+/// (`NEW_POSTS_MIN_INTERVAL_MS`).
+public let FEED_NEW_POSTS_MIN_INTERVAL_MS = 60000.0
+/// Spreads the checks of the readers one publication reaches at the same instant, in milliseconds
+/// (`NEW_POSTS_JITTER_MS`).
+public let FEED_NEW_POSTS_JITTER_MS = 5000.0
+
+/// When a post was created, in milliseconds since 1970; 0 when it has no readable time
+/// (`createdAtOf`).
+public func feedCreatedAtMs(_ post: HydratedPost) -> Double {
+  guard let parsed = try? Date(post.metadata.createdAt, strategy: .iso8601) else { return 0.0 }
+  let ms = parsed.millisecondsSince1970
+  return ms.isNaN ? 0.0 : ms
+}
+
+/// How long to wait before the next check (`schedule`): what is left of the minimum interval since
+/// the feed was last read, plus the jitter (`jitter` 0 to 1).
+public func feedNewPostsWaitMs(sinceLastReadMs: Double, jitter: Double) -> Double {
+  max(0.0, FEED_NEW_POSTS_MIN_INTERVAL_MS - sinceLastReadMs) + jitter * FEED_NEW_POSTS_JITTER_MS
+}
+
+/// The ids of the head's posts newer than the newest one loaded: what a check found.
+public func feedNewPostIds(head: [HydratedPost], loaded: [HydratedPost]) -> [String] {
+  var newest = 0.0
+  for post in loaded { newest = max(newest, feedCreatedAtMs(post)) }
+  return head.filter { feedCreatedAtMs($0) > newest }.map { $0.id }
+}
+
+/// How many of the found posts are still not loaded: derived, so any other read that brings them in
+/// clears the count.
+public func feedNewPostsCount(found: [String], loaded: [HydratedPost]) -> Int {
+  if found.isEmpty { return 0 }
+  var have = Set<String>()
+  for post in loaded { have.insert(post.id) }
+  return found.filter { !have.contains($0) }.count
+}
+
+/// Whether a feed says when there is something new above (`useFeedCore`'s `newPosts`): the home
+/// Following timeline, and nothing narrowed or reordered, where the head is not what the check reads.
+public func feedChecksNewPosts(_ descriptor: String) -> Bool {
+  descriptor == "following"
+}

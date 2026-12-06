@@ -15,14 +15,23 @@ public struct ProfilePost: Identifiable, Equatable {
 /// A page of a tab's posts, and the cursor of the next (none: the last page).
 public struct ProfileFeedPage: Equatable {
   public var posts: [ProfilePost] = []
+  /// The server's grouping of those posts into threads and reposts (`slices`), each decoded on its
+  /// own, and the placements of the recommendation cards (`interstitials`): what `MentionFeed`
+  /// builds a feed's rows from. A feed that sends none draws one row per post.
+  public var slices: [FeedPostSlice] = []
+  public var interstitials: [FeedInterstitialSlot] = []
   public var nextCursor: String? = none
   /// Items the page carried that did not decode as a `HydratedPost`, left out of `posts`.
   public var skipped: Int = 0
+  /// Slices that did not decode, left out of `slices`.
+  public var skippedSlices: Int = 0
   /// Why the first of them did not decode (the decoder's path and what it found).
   public var firstError: String? = none
 
   static func == (a: Self, b: Self) -> Bool {
     a.posts == b.posts &&
+      a.slices.map { $0._sliceKey } == b.slices.map { $0._sliceKey } &&
+      a.interstitials.map { $0.key } == b.interstitials.map { $0.key } &&
       a.nextCursor == b.nextCursor &&
       a.skipped == b.skipped &&
       a.firstError == b.firstError
@@ -55,6 +64,14 @@ public func descriptorFeedPage(
       page.skipped += 1
       if page.firstError == none { page.firstError = error.message }
     }
+  }
+  for item in data?["slices"]?.array ?? [] {
+    do { page.slices.append(try FeedPostSlice.decode(item, "FeedPostSlice")) } catch {
+      page.skippedSlices += 1
+    }
+  }
+  for item in data?["interstitials"]?.array ?? [] {
+    do { page.interstitials.append(try FeedInterstitialSlot.decode(item, "FeedInterstitialSlot")) } catch {}
   }
   let more = data?["hasMore"]?.bool ?? false
   page.nextCursor = more ? data?["nextCursor"]?.string : none
