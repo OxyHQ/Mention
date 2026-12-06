@@ -125,8 +125,7 @@ struct FeedPostCell: View {
     let attached = showThread || (branch.map { !$0.endsGroup } ?? false)
     let closed = row.isThreadParent || (row.isThreadChild && !row.isThreadLastChild) || attached
     // A reply of a conversation is indented by its depth, the separator under the conversation's
-    // last row. (Its trunks, the lines of the conversations above it that go on below, are Post
-    // detail's, which this list does not draw yet.)
+    // last row, and its trunks (the lines of the conversations above it that go on below) run its height.
     let indent = branch == none ? 0.0 : FEED_REPLY_INDENT * Double(row.nestingDepth)
     let groupEnd = branch?.endsGroup ?? false
     VStack(alignment: .leading, spacing: .none) {
@@ -170,6 +169,17 @@ struct FeedPostCell: View {
           trunk: row.isThreadParent,
           onPress: { actions.onOpen(shown.id) },
         )
+      }
+      // `nestedThreadLine`: from the row's top to its bottom, at the avatar's centre of the depth it belongs to,
+      // measured from the row's own edge (the indent is the padding the row takes inside it).
+      for depth in branch?.continuingDepths ?? [] {
+        VStack(spacing: .none) {}
+        .frame(width: FEED_LINE)
+        .background(.border)
+        .position(
+          { top: 0.0, bottom: 0.0, leading: FEED_TRUNK_AT + Double(depth) * FEED_REPLY_INDENT },
+        )
+        .id(depth)
       }
     }
     .padding(.leading, indent)

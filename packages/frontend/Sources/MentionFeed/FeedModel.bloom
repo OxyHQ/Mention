@@ -111,6 +111,17 @@ public final class FeedModel {
     self.leadingPostId = leadingPostId
   }
 
+  /// Post detail's replies: the post they are under, and whether they are drawn as a tree of conversations
+  /// (`threaded` and `threadPostId` of `useFeedCore`). Set before a read; none: an ordinary feed.
+  private var threadPostId: String? = none
+  private var threaded: Bool = false
+
+  /// The feed is the replies under `postId`, `threaded` as a tree when the reader chose that.
+  public func thread(under postId: String?, threaded: Bool) {
+    threadPostId = postId
+    self.threaded = threaded
+  }
+
   /// The rows of the pages held, built when they change (a row kept from before keeps what it read).
   private func rebuild() {
     let input = FeedRowsInput(
@@ -120,6 +131,8 @@ public final class FeedModel {
       feedType: feedType,
       currentUserId: currentUserId,
       blockedSet: blocked,
+      threaded: threaded,
+      threadPostId: threadPostId,
       leadingPostId: leadingPostId,
     )
     rows = feedPrebuild(buildFeedRows(input), now: Date.now.millisecondsSince1970, previous: rows)

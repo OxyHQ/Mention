@@ -1,0 +1,109 @@
+// Post detail's replies as rows (`buildFeedRows` with `threaded`, `buildReplyTree` and `flattenNode`): a tree of conversations
+// under the post, each reply at its depth with the trunks of the conversations that go on below it, cut at the depth the
+// original cuts at, or the same replies as a flat list.
+
+import MentionFeed
+import MentionTypes
+
+/// A reply by id, to the post `parent`, with `replies` replies of its own.
+func testReply(_ id: String, to parent: String, replies: Int = 0) -> HydratedPost {
+  let json = """
+  {"id":"\(id)","parentPostId":"\(parent)","content":{},"attachments":{},"user":{"id":"u-\(id)","name":{}},"authors":[],
+  "engagement":{"replies":\(replies)},
+  "viewerState":{"isOwner":false,"isCollaborator":false,"isLiked":false,"isDownvoted":false,"isReposted":false,"isSaved":false},
+  "permissions":{"canReply":true,"canDelete":false,"canPin":false,"canViewSources":false},
+  "metadata":{"visibility":"public","createdAt":"2026-12-06T10:00:00Z","updatedAt":"2026-12-06T10:00:00Z"}}
+  """
+  return try! JSON.decode(HydratedPost.self, from: json)
+}
+
+func postRows(_ rows: [FeedRow]) -> [FeedPostRow] {
+  rows
+  .compactMap { row in
+    if case let .post(post) = row { return post }
+    return none
+  }
+}
+
+func threadedRows(_ replies: [HydratedPost], under postId: String = "root") -> [FeedPostRow] {
+  postRows(buildFeedRows(FeedRowsInput(items: replies, threaded: true, threadPostId: postId)))
+}
+
+test("replies to the post are top-level, and a reply to a reply sits under its parent") {
+  let rows = threadedRows(
+    [testReply("a", to: "root"), testReply("b", to: "root"), testReply("a1", to: "a")],
+  )
+  #expect(rows.map { $0.item.id } == ["a", "a1", "b"])
+  #expect(rows.map { $0.nestingDepth } == [0, 1, 0])
+}
+
+test("a conversation's last row closes it, and its parent's line goes on under its avatar") {
+  let rows = threadedRows(
+    [testReply("a", to: "root"), testReply("a1", to: "a"), testReply("b", to: "root")],
+  )
+  #expect(rows.map { $0.replyBranch?.endsGroup ?? false } == [false, true, true])
+  #expect(rows[0].isThreadParent)
+  #expect(!rows[1].isThreadParent)
+}
+
+test("the trunk of the conversation above runs beside its replies while a later sibling follows") {
+  let replies = [
+    testReply("a", to: "root"),
+    testReply("a1", to: "a"),
+    testReply("a1x", to: "a1"),
+    testReply("a2", to: "a"),
+  ]
+  let rows = threadedRows(replies)
+  #expect(rows.map { $0.item.id } == ["a", "a1", "a1x", "a2"])
+  #expect(rows.map { $0.replyBranch?.continuingDepths ?? [] } == [[], [0], [0], []])
+}
+
+test("a reply whose parent is not on the page is top-level") {
+  let rows = threadedRows([testReply("x", to: "missing")])
+  #expect(rows.map { $0.nestingDepth } == [0])
+}
+
+test("a conversation is cut at the depth the original cuts at, and says how many replies are left") {
+  let replies = [
+    testReply("d0", to: "root"),
+    testReply("d1", to: "d0"),
+    testReply("d2", to: "d1"),
+    testReply("d3", to: "d2", replies: 5),
+    testReply("d4", to: "d3"),
+  ]
+  let rows = threadedRows(replies)
+  #expect(rows.map { $0.item.id } == ["d0", "d1", "d2", "d3"])
+  let last = rows[3]
+  #expect(last.nestingDepth == FEED_MAX_THREAD_NESTING_DEPTH)
+  #expect(last.isIncompleteThread)
+  #expect(last.truncatedChildCount == 5)
+}
+
+test("a reply with replies not on the page offers View conversation") {
+  let rows = threadedRows([testReply("a", to: "root", replies: 3)])
+  #expect(rows[0].isIncompleteThread)
+  #expect(rows[0].truncatedChildCount == 3)
+}
+
+test("the same replies as a flat list: one row each, in the order read") {
+  let replies = [testReply("a", to: "root"), testReply("a1", to: "a"), testReply("b", to: "root")]
+  let rows = postRows(
+    buildFeedRows(FeedRowsInput(items: replies, threaded: false, threadPostId: "root")),
+  )
+  #expect(rows.map { $0.item.id } == ["a", "a1", "b"])
+  #expect(rows.map { $0.nestingDepth } == [0, 0, 0])
+  #expect(rows.allSatisfy { $0.replyBranch == none })
+}
+
+test("the model builds the replies it was told are a thread, and as a list when it was not") {
+  let replies = [testReply("a", to: "root"), testReply("a1", to: "a")]
+  let read: FeedPageRead = { _ in FeedPageContent(items: replies, next: none) }
+  let tree = FeedModel(feedType: FeedType.replies)
+  tree.thread(under: "root", threaded: true)
+  await tree.reload(read)
+  #expect(postRows(tree.rows).map { $0.nestingDepth } == [0, 1])
+  let list = FeedModel(feedType: FeedType.replies)
+  list.thread(under: "root", threaded: false)
+  await list.reload(read)
+  #expect(postRows(list.rows).map { $0.nestingDepth } == [0, 0])
+}
