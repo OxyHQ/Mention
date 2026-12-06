@@ -52,7 +52,9 @@ public enum Route: Routable {
   // The Deck page of the settings (`app/(app)/settings/deck.tsx`): Deck as the home screen.
   @route("/settings/deck")
   case settingsDeck
-  // `/deck` (`app/(app)/deck.tsx`): the address that turns Deck mode on and leaves for `/`; the shell does it (`MentionWebApp`), so it draws nothing.
+  // `/deck` (`app/(app)/deck.tsx`: `<Redirect href="/" />`): an address, not a screen. It turns Deck mode on (`DeckEntry`) and its entry is replaced by `/`, so it leaves no entry
+  // in the stack or the browser's history.
+  @redirect("/")
   case deck
 }
 
@@ -152,7 +154,7 @@ public struct RouteScreen: View {
     case let .feedView(descriptor):
       FeedViewRoute(descriptor: descriptor)
     case .deck:
-      EmptyView()
+      DeckEntry()
     case .settingsDeck:
       DeckSettingsPage()
     }

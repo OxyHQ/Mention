@@ -493,3 +493,14 @@ struct EngagementRoute: View {
     EngagementScreen(postId: id, kind: kind, onProfile: { user in openPerson(user) })
   }
 }
+
+/// `/deck`'s screen (`app/(app)/deck.tsx`): the Deck workspace is for a window from `lg`, and opening its address turns Deck mode on there. The redirect to `/` is the route's
+/// (`@redirect`): once this is drawn the stack replaces its entry.
+struct DeckEntry: View {
+  private let viewport = Viewport.shared
+
+  var body: some View {
+    EmptyView()
+      .task { if viewport.wide { ShellState.shared.setDeck(true) } }
+  }
+}

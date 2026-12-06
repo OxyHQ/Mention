@@ -117,12 +117,5 @@ public struct MentionWebApp: View {
         ShellState.shared.setDeck(true)
       }
     }
-    // `/deck` (`app/(app)/deck.tsx`): Deck mode on where Deck is available (a window from `lg`), then on to `/`, as the original's route redirects.
-    .task(id: pathname) {
-      if pathname == "/deck" {
-        if viewport.wide { ShellState.shared.setDeck(true) }
-        dismiss()
-      }
-    }
   }
 }
