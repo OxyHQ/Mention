@@ -279,6 +279,9 @@
       "annexD": "Annex D (Oxy One)",
       "termsLink": "Terms",
       "immediateStart": "I accept the {{terms}} and want to start now; if I withdraw within 14 days I get back the unused part.",
+      "billingCountry": "Billing country",
+      "billingCountryChoose": "Choose a country",
+      "unavailableInCountry": "We can't sell to this country yet. We'll open it as soon as our tax registration is complete.",
       "taxInclusiveSuffix": {
         "month": "/ month, tax included",
         "year": "/ year, tax included"

@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { Linking, Platform, Text, View } from 'react-native';
 import { Button } from '@oxy.so/bloom/button';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
-import { Text } from '@oxy.so/bloom/typography';
 import { toast } from '@oxy.so/bloom/toast';
 import { parseContract, subjectProductAccessQueryCheck } from '@oxy.so/contracts/client';
 import { authenticatedApiCall } from '@oxy.so/core';
@@ -31,6 +30,15 @@ import {
 } from '@/lib/payments/plusCheckout';
 import { OXY_ANNEX_D_TERMS_URL, OXY_PAID_SERVICES_TERMS_URL } from '@/constants/mentionLegal';
 import { Link } from '@/lib/navigation/router';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { CountryPicker } from './CountryPicker.bloom';
+
+/** Valid ISO 3166-1 alpha-2 country codes, uppercase. */
+const VALID_COUNTRY = /^[A-Z]{2}$/;
+
+// Capture i18n context for locale detection outside React render
+let _detectedCountry: string | null = null;
+let _detectedAt = 0;
 
 type Outcome = 'pending' | 'fulfilled' | 'closed' | 'review' | null;
 
@@ -90,6 +98,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
     review?.renewalDates[cadence],
   ]);
   const accepted = acceptedReview === reviewKey;
+  const [country, setCountry] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [settled, setSettled] = useState(false);
   const scope = useRef({ active: false });
@@ -98,6 +107,30 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
   const started = useRef(false);
   const ownsBrowser = useRef(false);
   const reportedUnavailable = useRef(false);
+
+  /** Detect a sensible default country from the device locale once on mount. */
+  useLayoutEffect(() => {
+    if (_detectedCountry === null && Date.now() - _detectedAt > 1000) {
+      try {
+        const rawRegion = (i18n as { region?: string }).region;
+        if (
+          typeof rawRegion === 'string' &&
+          rawRegion.length <= 2 &&
+          VALID_COUNTRY.test(rawRegion)
+        ) {
+          _detectedCountry = rawRegion.toUpperCase();
+        }
+      } catch {
+        // noop
+      }
+      _detectedAt = Date.now();
+    }
+    if (_detectedCountry !== null) {
+      setCountry(_detectedCountry);
+      _detectedCountry = null;
+    }
+  }, [i18n]);
+
   useLayoutEffect(() => {
     const current = { active: canUsePrivateApi };
     scope.current = current;
@@ -106,7 +139,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
       if (ownsBrowser.current) WebBrowser.dismissBrowser();
     };
   }, [canUsePrivateApi]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (started.current || loading || reportedUnavailable.current) return;
     const message = hasAccess
       ? 'included'
@@ -122,6 +155,9 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
     toast(t(`plus.payment.${message}`), { type: message === 'included' ? 'success' : 'error' });
     onClose();
   }, [loading, failed, hasAccess, offer, purchaseAvailable, onClose, t]);
+
+  /** True when the buyer has declared a country and the terms are accepted. */
+  const canProceed = accepted && !!country;
 
   /** Oxy owns both the durable operation and every access decision. This never charges a payment. */
   async function purchase(
@@ -172,6 +208,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
           offerId: offer.offerId,
           offerVersion: offer.offerVersion,
           idempotencyKey: key,
+          country: country?.toUpperCase(),
           review: {
             immediateStart: true,
             termsVersion: review.termsVersion,
@@ -240,6 +277,20 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
       );
     } catch (error) {
       if (!isCurrent()) return;
+
+      // Handle the country-block error before falling through to provider errors.
+      if (
+        error instanceof Error &&
+        (('code' in error &&
+          (error as { code?: string }).code === 'PURCHASES_UNAVAILABLE_IN_COUNTRY') ||
+          error.response?.data?.error === 'PURCHASES_UNAVAILABLE_IN_COUNTRY')
+      ) {
+        throw new SheetPreparationError(
+          t('plus.payment.unavailableInCountry'),
+          'unavailable_in_country',
+        );
+      }
+
       if (error instanceof SheetPreparationError) throw error;
       const reviewRequired =
         error instanceof Error &&
@@ -346,11 +397,14 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
                 )}
               </>
             )}
+            {toElement(CountryPicker({ selected: country, onSelect: setCountry }))}
             <View className="flex-row items-start gap-2">
               <Checkbox
                 accessibilityLabel={t('plus.payment.immediateStart', { terms: termsLabel })}
                 checked={accepted}
-                disabled={disabled || operation !== null || !canUsePrivateApi || !review}
+                disabled={
+                  disabled || operation !== null || !canUsePrivateApi || !review || !canProceed
+                }
                 onCheckedChange={(checked) => setAcceptedReview(checked ? reviewKey : null)}
               />
               <Text className="flex-1">
@@ -383,6 +437,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
           canUsePrivateApi &&
           !!review &&
           accepted &&
+          !!country &&
           (operation !== null || (purchaseAvailable && !hasAccess)),
         createSession: async (_details, { signal }) => {
           const result = await purchase(true, signal);

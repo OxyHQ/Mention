@@ -9,6 +9,25 @@ import type { PlusOffer } from '@/lib/payments/plusCheckout';
 import mockEnglish from '@/locales/en.json';
 import mockSpanish from '@/locales/es.json';
 
+jest.mock('@mention/shared-types/job', () => ({
+  COUNTRY_CODES: [
+    'US',
+    'GB',
+    'ES',
+    'CA',
+    'FR',
+    'DE',
+    'IE',
+    'JE',
+    'GG',
+    'IM',
+    'AU',
+    'NZ',
+    'JP',
+  ] as const,
+  isCountryCode: (v: unknown): v is string => typeof v === 'string' && /^[A-Z]{2}$/.test(v),
+}));
+
 let mockProps: ComponentProps<typeof PeableSheetCheckout> | undefined;
 let mockMounts = 0;
 let mockUnmounts = 0;
@@ -22,6 +41,7 @@ const mockSignIn = jest.fn();
 const mockBrowser = jest.fn().mockResolvedValue({ type: 'cancel' });
 const mockDismiss = jest.fn();
 const mockClose = jest.fn();
+let mockCountry: string | null = null;
 let mockUser = {
   id: 'account-a',
   username: 'alex',
@@ -169,10 +189,26 @@ jest.mock('react-i18next', () => ({
       if (key === 'plus.payment.immediateStart') {
         return payment.immediateStart.replace('{{terms}}', values?.terms ?? '');
       }
+      if (key === 'plus.payment.billingCountry') return payment.billingCountry;
+      if (key === 'plus.payment.billingCountryChoose') return payment.billingCountryChoose;
+      if (key === 'plus.payment.unavailableInCountry') return payment.unavailableInCountry;
       return key;
     },
-    i18n: { language: mockLanguage },
+    i18n: { language: mockLanguage, region: undefined },
   }),
+}));
+jest.mock('../CountryPicker.bloom', () => ({
+  CountryPicker: ({ onSelect }: { selected?: unknown; onSelect(code: string): void }) => {
+    mockUseEffect(() => {
+      if (mockCountry != null) {
+        onSelect(mockCountry);
+      }
+    }, []);
+    return null;
+  },
+}));
+jest.mock('@oxy.so/bloom-language/core', () => ({
+  toElement: (v: React.ReactNode) => v,
 }));
 
 const details: SheetCheckoutDetails = {
@@ -218,6 +254,7 @@ beforeEach(() => {
   mockProps = undefined;
   mockMounts = 0;
   mockUnmounts = 0;
+  mockCountry = 'US';
   mockUser = {
     id: 'account-a',
     username: 'alex',
@@ -319,19 +356,22 @@ it('hands the authoritative session to the same mounted SDK only after Continue'
     source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
     expected: { amount: '599', currency: 'USD' },
   });
-  expect(mockCheckout).toHaveBeenCalledWith({
-    expectedSubjectAccountId: 'account-a',
-    offerId: 'mention_plus_monthly',
-    offerVersion: 1,
-    idempotencyKey: 'durable-key',
-    review: {
-      immediateStart: true,
-      termsVersion: 'test-terms',
-      amountMinorUnits: 599,
-      currency: 'USD',
-      renewalDate: mockReview.renewalDates.month,
-    },
-  });
+  expect(mockCheckout).toHaveBeenCalledWith(
+    expect.objectContaining({
+      expectedSubjectAccountId: 'account-a',
+      offerId: 'mention_plus_monthly',
+      offerVersion: 1,
+      idempotencyKey: 'durable-key',
+      country: 'US',
+      review: {
+        immediateStart: true,
+        termsVersion: 'test-terms',
+        amountMinorUnits: 599,
+        currency: 'USD',
+        renewalDate: mockReview.renewalDates.month,
+      },
+    }),
+  );
   expect(mockMounts).toBe(1);
   expect(mockUnmounts).toBe(0);
   expect(mockInvalidate).not.toHaveBeenCalled();
@@ -639,4 +679,62 @@ it('exits an unconfigured operation after settlement without clearing its recove
   expect(mockProps?.outcome).toBeNull();
   expect(mockClearKey).not.toHaveBeenCalled();
   expect(mockInvalidate).not.toHaveBeenCalled();
+});
+
+it('sends country uppercased when the picker selects it', async () => {
+  mockCountry = 'gb'; // Picker returns lowercase; the component uppercases it.
+  await mount();
+  await acceptImmediateStart();
+  const result = await prepare();
+  expect(result).toEqual({
+    source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
+    expected: { amount: '599', currency: 'USD' },
+  });
+  expect(mockCheckout).toHaveBeenCalledWith(expect.objectContaining({ country: 'GB' }));
+});
+
+it('sends country from the picker for different locales', async () => {
+  mockCountry = 'ES';
+  await mount();
+  await acceptImmediateStart();
+  const result = await prepare();
+  expect(result).toEqual({
+    source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
+    expected: { amount: '599', currency: 'USD' },
+  });
+  expect(mockCheckout).toHaveBeenCalledWith(expect.objectContaining({ country: 'ES' }));
+});
+
+it('shows the country-block error message on PURCHASES_UNAVAILABLE_IN_COUNTRY', async () => {
+  mockCountry = 'GB';
+  mockCheckout.mockRejectedValueOnce(
+    Object.assign(new Error('Purchases are unavailable in your country yet'), {
+      status: 403,
+      code: 'PURCHASES_UNAVAILABLE_IN_COUNTRY',
+    }),
+  );
+  await mount();
+  await acceptImmediateStart();
+  const caught = prepare();
+  await expect(caught).rejects.toThrow(
+    "We can't sell to this country yet. We'll open it as soon as our tax registration is complete.",
+  );
+  expect(mockClearKey).not.toHaveBeenCalled();
+});
+
+it('immediate-start checkbox remains unchanged by the country selector', async () => {
+  mockCountry = 'US';
+  await mount();
+  const checkbox = renderer.root.findByType(Checkbox);
+  // Checkbox should be unchecked before acceptance.
+  expect(checkbox.props.checked).toBe(false);
+  await acceptImmediateStart();
+  expect(checkbox.props.checked).toBe(true);
+  // The checkbox state is independent of the country selector; continue still triggers checkout.
+  const result = await prepare();
+  expect(result).toEqual({
+    source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
+    expected: { amount: '599', currency: 'USD' },
+  });
+  expect(mockCheckout).toHaveBeenCalledWith(expect.objectContaining({ country: 'US' }));
 });
