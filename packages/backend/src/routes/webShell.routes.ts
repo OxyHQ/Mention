@@ -1015,6 +1015,21 @@ router.get('/robots.txt', (req, res) => {
   res.send(API_HOSTS.has(req.hostname.toLowerCase()) ? API_ROBOTS_TXT : ROBOTS_TXT);
 });
 
+// Legal pages live on oxy.so — permanent redirect only on the apex web host.
+const TERMS_REDIRECT = 'https://oxy.so/transparency/legal/terms/';
+const PRIVACY_REDIRECT = 'https://oxy.so/transparency/legal/privacy/';
+
+router.get(['/terms', '/terms/', '/privacy', '/privacy/'], (req, res, next) => {
+  if (!isApexHost(req) || wantsActivityPub(req.headers.accept)) {
+    next();
+    return;
+  }
+  const target =
+    req.path === '/terms' || req.path === '/terms/' ? TERMS_REDIRECT : PRIVACY_REDIRECT;
+  res.setHeader('Cache-Control', 'public, max-age=3600');
+  res.redirect(301, target);
+});
+
 /**
  * The IndexNow key file, `/<key>.txt`: the key itself, which IndexNow fetches to
  * check a submission names this host (`services/webshell/indexNow.ts`). The key
