@@ -15,6 +15,7 @@ import MentionCore
 import MentionHome
 import MentionSearch
 import MentionSession
+import Sidebar
 
 /// One destination: its id (`useMentionDestinations`' name), its label key, and whether the sidebar lists it.
 struct NavDestination: Identifiable, Equatable {
@@ -154,54 +155,6 @@ func destinationOf(_ path: String) -> String {
   return ""
 }
 
-/// A sidebar row: the glyph and the label, the one in front in the accent's fill.
-struct SidebarRow: View {
-  let row: NavDestination
-  let active: Bool
-  let onPress: () -> Unit
-
-  var body: some View {
-    // `SidebarItem` (kit `src/sidebar/SidebarItem.tsx`) at the `md` size (`SIDEBAR_METRICS.md`): inset 9 on every side (Bloom's padding scale
-    // has no 9: `sm` = 8 until it does, see docs/bloom-gaps/g15-dom-web.md), the glyph 22, 8 between it and the label, the label `headline-medium` (16/22, 500) in the same weight active or not; at rest the
-    // glyph and label are `textSecondary` (`muted`), on the selected row `primaryForeground` over the `primary` fill, a full pill.
-    HStack(alignment: .center, spacing: .sm) {
-      DestinationIcon(id: row.id, active: active, size: "22")
-      Text(row.label).font(.headline).weight(.medium)
-    }
-    .foregroundStyle(active ? .onPrimary : .muted)
-    .frame(width: .full)
-    .padding(.horizontal, .sm)
-    .padding(.vertical, .sm)
-    .background(active ? .primary : .transparent)
-    .corner(.full)
-    .role(.button)
-    .label(row.label)
-    .onPress { onPress() }
-  }
-}
-
-/// The sidebar's top row (`modes: standard | deck`, `modesPresentation: 'toggle'`): the Deck switch as an icon button at the sidebar's end,
-/// only where Deck is available: a window from `lg` (`useDeckAvailable`).
-struct SidebarModes: View {
-  let shell: ShellState
-
-  var body: some View {
-    HStack(spacing: .xs) {
-      Spacer()
-      Button(Icon(.dashboard))
-      .shape(.circle)
-      .style(shell.deck ? .solid : .subtle)
-      .tint(.neutral)
-      .label(String(localized: "deck.mode.label", defaultValue: "Deck mode"))
-      .onPress { shell.setDeck(!shell.deck) }
-    }
-    .frame(width: .full)
-    .padding(.top, .md)
-    .hidden()
-    .when(.lg) { v in v.hidden(false) }
-  }
-}
-
 /// The sources a Deck panel can hold (`DECK_SOURCES`: explore, trending, following, saved), as the app's route paths (`deckRouteForSource`).
 let deckSources = ["/explore", "/feeds/view/trending", "/feeds/view/following", "/saved"]
 
@@ -261,12 +214,98 @@ struct AddPanelButton: View {
   }
 }
 
-/// The sidebar (`useMentionSidebar`): the mark, the rows, the compose action and the account block at the foot.
-/// A screen of its own, so it scrolls alone.
-/// The row at the panel's head that holds the Deck switch: the room above the destinations.
-let SIDEBAR_TOP_ROW: Double = 60.0
+/// Whether the sidebar is collapsed (`userCollapsed` of the kit's `AppShell`): one model for the shell, which sizes its column from it, and the sidebar, which draws from it.
+let mentionSidebarState = SidebarState()
 
+/// The sidebar's destinations (`useMentionDestinations`): each row with its glyph, the line one at rest and the fill one while it is in front.
+func mentionSidebarItems(_ signedIn: Bool) -> [SidebarNavItem] {
+  mentionSidebarRows(signedIn).map { row in
+    SidebarNavItem(id: row.id, label: row.label, icon: { active, size in DestinationIcon(id: row.id, active: active, size: size) })
+  }
+}
+
+/// The signed-out account actions at the foot (`SignedOutSidebarAccount`): Create account is the primary action and Sign in stays available; collapsed, two icon buttons.
+struct SignedOutSidebarAccount: View {
+  let collapsed: Bool
+  let onSignIn: () -> Unit
+
+  var body: some View {
+    if collapsed {
+      VStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.userAddFill))
+          .shape(.circle)
+          .style(.solid)
+          .tint(.accent)
+          .size(.sm)
+          .label(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
+          .onPress { onSignIn() }
+        Button(Icon(.loginBox))
+          .shape(.circle)
+          .style(.plain)
+          .tint(.neutral)
+          .size(.sm)
+          .label(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
+          .onPress { onSignIn() }
+      }
+      .frame(width: .full)
+    } else {
+      VStack(alignment: .leading, spacing: .sm) {
+        Button(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
+          .tint(.accent)
+          .frame(width: .full)
+          .onPress { onSignIn() }
+        Button(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
+          .style(.plain)
+          .tint(.neutral)
+          .frame(width: .full)
+          .onPress { onSignIn() }
+        SignupLegalNotice()
+      }
+    }
+  }
+}
+
+/// The compose action (`MentionSidebar`'s `Fab` of `useMentionSidebar`, `colors` of `useMentionNavigationColors`): in the light scheme the text colour as the fill with the page's colour as the
+/// label, in the dark one the action tone's solid pair (`tertiary` and its label). The scheme is the stylesheet's (`.when(.dark)`), so the two are drawn and one is shown.
+struct MentionComposeButton: View {
+  let collapsed: Bool
+  let onCompose: () -> Unit
+
+  var body: some View {
+    let label = String(localized: "sidebar.compose", defaultValue: "New Post")
+    VStack(alignment: collapsed ? .center : .leading, spacing: .none) {
+      SidebarFab(icon: { side in Icon(.quillPen).frame(width: side, height: side) }, label: label, collapsed: collapsed, onPress: onCompose, colors: SidebarFabColors(background: "foreground", foreground: "background"))
+        .when(.dark) { v in v.hidden() }
+        .frame(width: .full)
+      SidebarFab(icon: { side in Icon(.quillPen).frame(width: side, height: side) }, label: label, collapsed: collapsed, onPress: onCompose, colors: SidebarFabColors(background: "tertiary", foreground: "onTertiary"))
+        .hidden()
+        .when(.dark) { v in v.hidden(false) }
+        .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The sidebar's foot (`MentionSidebar`'s `footer` of `useMentionSidebar`): the compose action, a `Fab` (`md` extended, `xs` as a circle collapsed), and under it, 12 apart, the account block.
+struct MentionSidebarFooter: View {
+  let collapsed: Bool
+  let signedIn: Bool
+  let onCompose: () -> Unit
+  let onSignIn: () -> Unit
+
+  var body: some View {
+    VStack(alignment: collapsed ? .center : .leading, spacing: .md) {
+      MentionComposeButton(collapsed: collapsed, onCompose: onCompose)
+      if !signedIn { SignedOutSidebarAccount(collapsed: collapsed, onSignIn: onSignIn) }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// Mention's sidebar, `useMentionSidebar`: BloomUI's `Sidebar` with Mention's own parts (the `plain` surface, size `md`, the contents centred): its destinations, the mark, the Deck
+/// switch (`modes: standard | deck`, `modesPresentation: 'toggle'`, only from `lg`: `useDeckAvailable`) and the compose action and account block at the foot.
 public struct MentionSidebar: View {
+  public let state: SidebarState
   let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
   var onSignIn: () -> Unit = {}
@@ -275,59 +314,28 @@ public struct MentionSidebar: View {
   private let shell = ShellState.shared
 
   var body: some View {
-    let current = destinationOf(pathname)
-    // In document mode (one main panel) a sticky column has no window height of its own, so the sidebar is a
-    // plain column kept short enough to fit; a `.bounded` shell (Deck) would hold it in a `ScrollView`.
-    // The panel (`Sidebar`, `SIDEBAR_METRICS.md`): 260 wide with 12 across; its nav list is 2 further in, so a row is 232 wide.
-    VStack(alignment: .leading, spacing: .none) {
-      // `modes: standard | deck`: the Deck switch at the sidebar's end, above the mark.
-      SidebarModes(shell: shell).frame(height: SIDEBAR_TOP_ROW)
-      // The mark and the nav list, centred in the room between the switch and the footer (the kit's `Sidebar` centres its destinations).
-      Spacer()
-      MentionMark(size: 28.0)
-      .padding(.horizontal, .sm)
-      .padding(.bottom, .lg)
-      .role(.button)
-      .label("Mention")
-      .onPress { onGo("index") }
-      // The nav: rows 4 apart in the kit (a row is 40 there, 38 here until the padding scale has a 9: 6 here keeps the 44 pitch).
-      VStack(alignment: .leading, spacing: "6") {
-        for row in mentionSidebarRows(session.signedIn) {
-          SidebarRow(row: row, active: row.id == current, onPress: { onGo(row.id) }).id(row.id)
-        }
-      }
-      .padding(.horizontal, "2xs")
-      // The footer sits at the panel's foot (`SidebarFooter`): the destinations take the room between.
-      Spacer()
-      // The primary action (`SidebarPrimaryAction`: a `Fab` 12 in from the panel's content, `expandedInset`).
-      VStack(spacing: .none) {
-        Button(Icon(.quillPen), Text(String(localized: "sidebar.compose", defaultValue: "New Post")))
-        .tint(.neutral)
-        .inverted()
-        .size(.lg)
-        .frame(width: .full)
-        .onPress { onCompose() }
-      }
-      .margin(.top, .md)
-      if !session.signedIn {
-        VStack(spacing: .sm) {
-          Button(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
-          .tint(.accent)
-          .frame(width: .full)
-          .onPress { onSignIn() }
-          Button(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
-          .style(.plain)
-          .tint(.neutral)
-          .frame(width: .full)
-          .onPress { onSignIn() }
-        }
-        .margin(.top, .lg)
-        SignupLegalNotice().padding(.top, .sm)
-      }
-    }
-    .padding(.horizontal, .md)
-    .padding(.bottom, .md)
-    .frame(height: .full)
+    Sidebar(
+      state: state,
+      items: mentionSidebarItems(session.signedIn),
+      selected: destinationOf(pathname),
+      onNavigate: onGo,
+      size: .md,
+      contentAlignment: .center,
+      logo: SidebarLogo(icon: { MentionMark(size: 28.0) }, label: "Mention", onPress: { onGo("index") }),
+      modes: [
+        SidebarMode(id: "standard", label: String(localized: "deck.mode.standard", defaultValue: "Standard"), icon: { size in Icon(.home5).size(size) }),
+        SidebarMode(id: "deck", label: "Deck", icon: { size in Icon(.dashboard).size(size) }),
+      ],
+      mode: shell.deck ? "deck" : "standard",
+      modesPresentation: .toggle,
+      modesLabel: String(localized: "deck.mode.label", defaultValue: "Deck mode"),
+      modesFromLg: true,
+      onModeChange: { mode in shell.setDeck(mode == "deck") },
+      onClose: { shell.closeDrawer() },
+      footer: { collapsed in
+        MentionSidebarFooter(collapsed: collapsed, signedIn: session.signedIn, onCompose: onCompose, onSignIn: onSignIn)
+      },
+    )
   }
 }
 
@@ -374,6 +382,8 @@ public struct MentionShell: View {
 
   private let shell = ShellState.shared
   private let session = MentionSession.shared
+  /// The sidebar's collapse (`userCollapsed` of the kit's shell): the column's width and the sidebar's form read the same model.
+  private let sidebarState = mentionSidebarState
   /// The Deck's saved columns, their order, widths and history: saved by Bloom under the viewer's key (`mention:deck:workspace` keeps a record for each viewer). The main panel
   /// is not one of them: it is the Deck's first panel, the app's own stack (`AppShell(deck:)`). The defaults are the original's (`DEFAULT_DECK_SETTINGS`: Explore, Trending, Following,
   /// Saved), where the fixed application column replaces the untouched Explore slot (`isDefaultLeadingDeckPanel`): Trending, Following, Saved, with their ids.
@@ -398,13 +408,18 @@ public struct MentionShell: View {
   var body: some View {
     // Read in the body, so the shell is drawn again when the Home toolbar's menu button toggles it.
     let open = shell.drawerOpen
+    // Read here too, so the column takes the width of the collapsed panel (`--bloom-nav-width`) the moment it is collapsed.
+    let collapsed = sidebarState.collapsed
     AppShell(
       style: .centered,
       // `presentation: framed` (`app/(app)/_layout.tsx`): main and context are cards, the sidebar stays outside them.
       presentation: .framed,
       // `gutter={8}` (`app/(app)/_layout.tsx`): the panels keep 8 from the window's edge.
       gutter: .sm,
+      // The sidebar's column: 260 expanded, what the collapsed panel needs (`--bloom-nav-width`); the compact drawer is always the expanded one.
+      navWidth: sidebarWidth(.md, collapsed: collapsed && !open),
       sidebar: MentionSidebar(
+        state: sidebarState,
         onGo: { id in
           shell.closeDrawer()
           onGo(id)
