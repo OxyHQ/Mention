@@ -105,30 +105,34 @@ func destinationLabel(_ id: String) -> String {
 struct DestinationIcon: View {
   let id: String
   let active: Bool
+  /// The glyph's box (`SIDEBAR_METRICS.md.row.icon` = 22 in the sidebar).
+  var size: IconSize = "lg"
 
   var body: some View {
     if id == "index" {
-      if active { Icon(.home5Fill) } else { Icon(.home5) }
+      if active { Icon(.home5Fill).size(size) } else { Icon(.home5).size(size) }
     } else if id == "explore" {
-      if active { Icon(.searchFill) } else { Icon(.search) }
-    } else if id == "videos" || id == "watch" {
-      Icon(.film)
+      if active { Icon(.searchFill).size(size) } else { Icon(.search).size(size) }
+    } else if id == "videos" {
+      Icon(.video).size(size)
+    } else if id == "watch" {
+      Icon(.film).size(size)
     } else if id == "activity" {
-      if active { Icon(.notification3Fill) } else { Icon(.notification3) }
+      if active { Icon(.notification3Fill).size(size) } else { Icon(.notification3).size(size) }
     } else if id == "live-rooms" {
-      Icon(.broadcast)
+      Icon(.broadcast).size(size)
     } else if id == "channels" {
-      if active { Icon(.megaphoneFill) } else { Icon(.megaphone) }
+      if active { Icon(.megaphoneFill).size(size) } else { Icon(.megaphone).size(size) }
     } else if id == "saved" {
-      if active { Icon(.bookmarkFill) } else { Icon(.bookmark) }
+      if active { Icon(.bookmarkFill).size(size) } else { Icon(.bookmark).size(size) }
     } else if id == "feeds" {
-      Icon(.hashtag)
+      Icon(.hashtag).size(size)
     } else if id == "lists" {
-      Icon(.listUnordered)
+      Icon(.listUnordered).size(size)
     } else if id == "you" {
-      Icon(.accountCircle)
+      Icon(.accountCircle).size(size)
     } else {
-      if active { Icon(.settings3Fill) } else { Icon(.settings3) }
+      if active { Icon(.settings3Fill).size(size) } else { Icon(.settings3).size(size) }
     }
   }
 }
@@ -157,14 +161,17 @@ struct SidebarRow: View {
   let onPress: () -> Unit
 
   var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      DestinationIcon(id: row.id, active: active)
-      Text(row.label).font(.lg).weight(active ? .bold : .regular)
+    // `SidebarItem` (kit `src/sidebar/SidebarItem.tsx`) at the `md` size (`SIDEBAR_METRICS.md`): inset 9 on every side (Bloom's padding scale
+    // has no 9: `sm` = 8 until it does, see docs/bloom-gaps/g15-dom-web.md), the glyph 22, 8 between it and the label, the label `headline-medium` (16/22, 500) in the same weight active or not; at rest the
+    // glyph and label are `textSecondary` (`muted`), on the selected row `primaryForeground` over the `primary` fill, a full pill.
+    HStack(alignment: .center, spacing: .sm) {
+      DestinationIcon(id: row.id, active: active, size: "22")
+      Text(row.label).font(.headline).weight(.medium)
     }
-    .foregroundStyle(active ? .onPrimary : .foreground)
+    .foregroundStyle(active ? .onPrimary : .muted)
     .frame(width: .full)
-    .padding(.horizontal, .lg)
-    .padding(.vertical, "10")
+    .padding(.horizontal, .sm)
+    .padding(.vertical, .sm)
     .background(active ? .primary : .transparent)
     .corner(.full)
     .role(.button)
@@ -266,7 +273,7 @@ public struct MentionSidebar: View {
     let current = destinationOf(pathname)
     // In document mode (one main panel) a sticky column has no window height of its own, so the sidebar is a
     // plain column kept short enough to fit; a `.bounded` shell (Deck) would hold it in a `ScrollView`.
-    VStack(alignment: .leading, spacing: .xs) {
+    VStack(alignment: .leading, spacing: "6") {
       // `modes: standard | deck`: the Deck switch at the sidebar's end, above the mark.
       SidebarModes(shell: shell)
       MentionMark(size: 40.0)
