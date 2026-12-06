@@ -1352,7 +1352,9 @@ struct PostAvatarRail: View, Equatable {
         .corner(.full)
       }
     }
-    .frame(width: ITEM_AVATAR)
+    // The avatar's 36 plus the row's 12 (`HPAD`): a frame's width includes its padding, so the column is 48 wide with the avatar at 12.
+    // The text then starts at 60 (the header's own 12) and the blocks at 64 (`AVATAR_OFFSET`).
+    .frame(width: ITEM_AVATAR + ITEM_ROW_PAD)
     .padding(.leading, .md)
     // The rail keeps its width beside a long line: shrunk, its padding goes first and the avatar leaves the row.
     .shrink(.never)
