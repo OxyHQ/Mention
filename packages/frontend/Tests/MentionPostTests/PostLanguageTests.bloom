@@ -1,0 +1,93 @@
+// Reading a post in another language (`postLanguages.ts`, `usePostLanguage`): which renditions a post offers, when the translate
+// icon is there at all, and what pressing it does without asking the server.
+
+import MentionPost
+import MentionTypes
+
+func content(_ json: String) -> PostContent { try! JSON.decode(PostContent.self, from: json) }
+
+let spanish = content("{\"text\":\"Hola\",\"textLang\":\"es-ES\"}")
+let withVariants = content(
+  "{\"text\":\"Hola\",\"textLang\":\"es-ES\",\"variants\":[{\"tag\":\"es-ES\",\"source\":\"author\",\"text\":\"Hola\"},{\"tag\":\"en\",\"source\":\"machine\",\"text\":\"Hello\"}]}",
+)
+
+test("a tag's base language is its first subtag, and an invalid tag has none") {
+  #expect(postLanguageBase("es-ES") == "es")
+  #expect(postLanguageBase("ZH-hant-tw") == "zh")
+  #expect(postLanguageBase("pt_BR") == "pt")
+  #expect(postLanguageBase("") == none)
+  #expect(postLanguageBase("e") == none)
+  #expect(postLanguageBase("es-u-ca-gregory") == none)
+}
+
+test("regions of one language are the same language") {
+  #expect(postSameLanguage("es-MX", "es-ES"))
+  #expect(!postSameLanguage("es", "en"))
+  #expect(!postSameLanguage(none, "en"))
+}
+
+test("the body on screen is an option even with no variants, and fetched bodies join it") {
+  let options = postLanguageOptions(spanish, none, ["en": "Hello"])
+  #expect(options.map { $0.tag } == ["es-ES", "en"])
+  #expect(options[0].source == PostVariantSource.author)
+  #expect(options[1].source == PostVariantSource.machine)
+  #expect(options[1].text == "Hello")
+}
+
+test("the post's declared language stands in for a post that served none") {
+  let plain = content("{\"text\":\"Hola\"}")
+  #expect(postLanguageOptions(plain, "es", [:]).map { $0.tag } == ["es"])
+}
+
+test("the target is the reader's primary language, reusing a rendition only in that language") {
+  let options = postLanguageOptions(withVariants, none, [:])
+  #expect(postTranslateTarget(options, ["en", "es"]) == "en")
+  #expect(postTranslateTarget(options, ["ca", "en"]) == "ca")
+  #expect(postTranslateTarget(options, []) == none)
+}
+
+test("a reader is offered the icon only for a post they cannot already read") {
+  let options = postLanguageOptions(spanish, none, [:])
+  #expect(postShouldOfferTranslation(spanish, none, ["en"], options, isOwnPost: false))
+  #expect(!postShouldOfferTranslation(spanish, none, ["es-MX"], options, isOwnPost: false))
+  #expect(!postShouldOfferTranslation(spanish, none, ["en", "es"], options, isOwnPost: false))
+  #expect(!postShouldOfferTranslation(spanish, none, ["en"], options, isOwnPost: true))
+  #expect(!postShouldOfferTranslation(spanish, none, [], options, isOwnPost: false))
+  #expect(
+    !postShouldOfferTranslation(content("{\"text\":\"  \"}"), "es", ["en"], [], isOwnPost: false),
+  )
+}
+
+test("a post the author also wrote in the reader's language offers no translation") {
+  let options = postLanguageOptions(
+    content(
+      "{\"text\":\"Hola\",\"textLang\":\"es-ES\",\"variants\":[{\"tag\":\"es-ES\",\"source\":\"author\",\"text\":\"Hola\"},{\"tag\":\"en\",\"source\":\"author\",\"text\":\"Hello\"}]}",
+    ),
+    none,
+    [:],
+  )
+  #expect(!postShouldOfferTranslation(spanish, none, ["en"], options, isOwnPost: false))
+}
+
+test("a machine rendition on hand is switched to with no request, and pressing again goes back") {
+  let post = samplePost(
+    contentJSON: "{\"text\":\"Hola\",\"textLang\":\"es-ES\",\"variants\":[{\"tag\":\"es-ES\",\"source\":\"author\",\"text\":\"Hola\"},{\"tag\":\"en\",\"source\":\"machine\",\"text\":\"Hello\"}]}",
+  )
+  let store = PostLanguageStore()
+  let before = store.reading(post, readerLanguages: ["en"])
+  #expect(before.canTranslate)
+  #expect(before.displayText == none)
+  #expect(!before.isTranslated)
+  store.toggle(post, readerLanguages: ["en"], language: "en")
+  let after = store.reading(post, readerLanguages: ["en"])
+  #expect(after.displayText == "Hello")
+  #expect(after.isTranslated)
+  #expect(!after.translating)
+  store.toggle(post, readerLanguages: ["en"], language: "en")
+  #expect(store.reading(post, readerLanguages: ["en"]).displayText == none)
+}
+
+test("the reader's own post offers no translation") {
+  let post = samplePost(owner: true, contentJSON: "{\"text\":\"Hola\",\"textLang\":\"es\"}")
+  #expect(!PostLanguageStore().reading(post, readerLanguages: ["en"]).canTranslate)
+}

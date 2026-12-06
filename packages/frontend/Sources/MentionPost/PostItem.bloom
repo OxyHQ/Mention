@@ -1617,9 +1617,11 @@ struct PostActionRow: View, Equatable {
   let onSend: () -> Void
   let onShare: () -> Void
   let onSave: () -> Void
-  /// The translate action (PostActions' `onTranslate`): drawn only when the reader can translate.
+  /// The translate action (PostActions' `onTranslate`): drawn only when the reader can translate; active while the body is the
+  /// reader's translation, and not pressable while one is being asked for (`busy` is not on Bloom's `Action` yet).
   var canTranslate: Bool = false
   var isTranslated: Bool = false
+  var translating: Bool = false
   var onTranslate: () -> Void = {}
   /// The owner's insights on their focal post (PostActions' `onInsightsPress`), after the translate.
   var onInsights: (() -> Void)? = none
@@ -1656,6 +1658,7 @@ struct PostActionRow: View, Equatable {
           String(localized: "compose.languages.overwriteConfirm", defaultValue: "Translate"),
         )
         .active(isTranslated)
+        .disabled(translating)
         .onPress { onTranslate() }
       }
       if let insights = onInsights {
@@ -1679,6 +1682,7 @@ struct PostActionRow: View, Equatable {
       a.row.isSaved == b.row.isSaved &&
       a.canTranslate == b.canTranslate &&
       a.isTranslated == b.isTranslated &&
+      a.translating == b.translating &&
       (a.onInsights == none) == (b.onInsights == none)
   }
 }
@@ -1715,13 +1719,6 @@ public struct PostItem: View, Equatable {
   /// (like, repost, send, share, save) and the ⋯ menu are the row's own: `PostInteractions` and `PostMenu`.
   var onReply: () -> Void = {}
   var onMute: () -> Void = {}
-  /// The reader can translate this post (their language is not the post's): the translate action.
-  var canTranslate: Bool = false
-  /// The body shown is the reader's translation (`translation`), the action active.
-  var isTranslated: Bool = false
-  /// The translated body, drawn in place of the post's own while `isTranslated`.
-  var translation: String? = none
-  var onTranslate: () -> Void = {}
   /// The post's article opened, by its id.
   var onArticle: (String) -> Void = { _ in }
   /// "About this note" on a community note.
@@ -1780,6 +1777,12 @@ public struct PostItem: View, Equatable {
   }
 
   func reveal(_ key: String) { revealed = revealed.setting(key, true) }
+
+  /// What the reader reads of this post in another language: the body in place of its own and the translate action. The reader's
+  /// languages are the app's (the account's own list comes with the session).
+  func languageView() -> PostLanguageView {
+    PostLanguageStore.shared.reading(post, readerLanguages: [locale.identifier])
+  }
 
   /// The avatar's press: a collaborative byline's cluster stands for the group (the authors list);
   /// a solo avatar or an author's pair with their reposter opens the author.
@@ -1925,6 +1928,7 @@ public struct PostItem: View, Equatable {
   /// the gutter itself (`leftOffset`) so a strip scrolls the whole width. `top` under the header or
   /// the body.
   func blocks(_ row: ItemData, inset: Double, top: Double) -> View {
+    let language = languageView()
     VStack(alignment: .leading, spacing: .md) {
       if let location = row.location {
         PostLocation(location: location)
@@ -2002,9 +2006,13 @@ public struct PostItem: View, Equatable {
           onSend: { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } },
           onShare: { postShare(post) },
           onSave: { postToggleSave(post) },
-          canTranslate: canTranslate,
-          isTranslated: isTranslated,
-          onTranslate: onTranslate,
+          canTranslate: language.canTranslate,
+          isTranslated: language.isTranslated,
+          translating: language.translating,
+          onTranslate: {
+            PostLanguageStore.shared
+            .toggle(post, readerLanguages: [locale.identifier], language: locale.identifier)
+          },
           onInsights: detail && post.viewerState.isOwner ? onInsights : none,
         )
         .padding(.leading, inset)
@@ -2032,14 +2040,15 @@ public struct PostItem: View, Equatable {
         record: detail,
       )
     // The reader's translation, in place of the post's own body.
-    let translated: [LinkRun]? = isTranslated ? translation.map {
+    let language = languageView()
+    let translated: [LinkRun]? = language.displayText.map {
       t in
       itemBodyRuns(
         t,
         full: whole,
         more: String(localized: "profile.bio.readMore", defaultValue: "Read more"),
       )
-    } : none
+    }
     let shownRuns = translated ?? row.runs
     let reposter = repostedBy ?? row.reposter
     let cluster = itemCluster(
@@ -2287,9 +2296,6 @@ public struct PostItem: View, Equatable {
       a.full == b.full &&
       a.now == b.now &&
       a.feedDescriptor == b.feedDescriptor &&
-      a.canTranslate == b.canTranslate &&
-      a.isTranslated == b.isTranslated &&
-      a.translation == b.translation &&
       a.hiddenEmbeds == b.hiddenEmbeds &&
       a.repostedBy?.id == b.repostedBy?.id &&
       a.repostPlacement == b.repostPlacement &&

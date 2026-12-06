@@ -19,6 +19,7 @@ func samplePost(
   stopSharing: Bool = false,
   created: String = "2026-12-06T10:00:00.000Z",
   visibility: String = "public",
+  contentJSON: String? = none,
 ) -> HydratedPost {
   let parentField = parent.isEmpty ? "" : ", \"parentPostId\": \"\(parent)\""
   let articleField: String = article ? "\"article\": {\"title\": \"A\", \"body\": \"B\"}" : ""
@@ -30,7 +31,7 @@ func samplePost(
   let insightsField = insights ==
     none ? "" : ", \"canViewInsights\": \(insights == true ? "true" : "false")"
   let json = """
-  {"id": "p1", "content": {"text": "\(text)"}, "attachments": {\(attachments)},
+  {"id": "p1", "content": \(contentJSON ?? "{\"text\": \"\(text)\"}"), "attachments": {\(attachments)},
    "user": {"id": "u1", "username": "ada", "name": {"displayName": "Ada"}, "kind": "\(kind)"},
    "authors": [], "engagement": {"likes": 1, "downvotes": 0, "reposts": 0, "replies": 0},
    "viewerState": {"isOwner": \(owner), "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
