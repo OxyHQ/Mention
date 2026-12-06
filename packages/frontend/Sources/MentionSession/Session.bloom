@@ -117,6 +117,12 @@ public final class MentionSession {
     backend.client(mentionPublicClient(language: language))
   }
 
+  /// Oxy's API as the reader (the account's follows and mutual followers): the same bearer, since Oxy's API
+  /// is what issued it.
+  public func oxyClient(language: String) -> HTTPClient {
+    backend.client(oxyPublicClient(language: language))
+  }
+
   func settle(_ user: String?) async {
     if let id = user {
       phase = .signedIn(id)

@@ -154,7 +154,6 @@ struct ProfileRoute: View {
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
       onBack: { dismiss() },
       onOpen: { id in push(Route.p(id: id)) },
-      onShare: { handle in openWeb("/@\(handle)") },
       onPlace: { path in openPlace(path) },
     )
   }

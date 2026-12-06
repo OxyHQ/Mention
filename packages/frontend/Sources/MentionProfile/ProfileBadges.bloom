@@ -1,0 +1,114 @@
+// What a profile says about the account under its name: its category (`AccountCategoryLine.bloom`),
+// the Private badge (`PrivateBadge.bloom`), the Community label and what a federated account's origin
+// says about it (Memorial, Locked), as pure views: the same file on the web and on Android. Each draws
+// nothing, no empty line and no spacer, when it has nothing to say, so the margin below travels with
+// the text and is never left behind as a gap.
+
+/// Whether the account withholds its posts from non-followers (`isProfilePrivate`). `followers_only`
+/// counts: the profile-visibility gate the feed applies is the same for both values, so a surface that
+/// treated them differently would promise content the server will not send.
+public func profileVisibilityIsPrivate(_ privacy: ProfilePrivacy?) -> Bool {
+  privacy?.profileVisibility == "private" || privacy?.profileVisibility == "followers_only"
+}
+
+/// An account's PRIMARY category under its name (`AccountCategoryLine`): plain muted text, the way
+/// Instagram names what a professional account is. Deliberately not a chip (a bordered pill reads as
+/// something to tap, and this is a fact about the account) and deliberately ONE category (the
+/// header's job is a name, a handle and what the account IS; the rest of the list is on the about
+/// screen). It draws nothing when there is no primary to name: no categories, a vocabulary this build
+/// is too old to know, or the moment before the profile has loaded.
+public struct AccountCategoryLine: View {
+  var accountCategories: [String]? = none
+  /// `center` for the channel masthead, `start` for the person-family header.
+  var center: Bool = false
+
+  var body: some View {
+    if let primary = primaryAccountCategoryId(accountCategories) {
+      if center {
+        Text(accountCategoryLabel(primary))
+        .foreground(.muted)
+        .font(.sm)
+        .textAlign(.center)
+        .lineLimit(1)
+        .margin(.top, .xs)
+      } else {
+        Text(accountCategoryLabel(primary))
+        .foreground(.muted)
+        .font(.sm)
+        .lineLimit(1)
+        .margin(.bottom, .md)
+      }
+    }
+  }
+}
+
+/// The private-profile indicator (`PrivateBadge`): a lock and the privacy level, "Followers only" or
+/// "Private". It sits at the start of its column.
+public struct PrivateBadge: View {
+  var privacy: ProfilePrivacy? = none
+
+  var body: some View {
+    let followersOnly = privacy?.profileVisibility == "followers_only"
+    HStack(alignment: .center, spacing: .xs) {
+      Icon(.lock).size(.xs).foreground(.muted)
+      Text(
+        followersOnly ? String(
+          localized: "settings.privacy.followersOnly",
+          defaultValue: "Followers only",
+        ) : String(localized: "settings.privacy.private", defaultValue: "Private"),
+      )
+      .foreground(.muted)
+      .font(.xs)
+      .leading("16px")
+      .weight(.medium)
+    }
+    .padding(.horizontal, "6")
+    .padding(.vertical, "2xs")
+    .background(.mutedFill)
+    .corner(.md)
+    .margin(.top, .xs)
+    .margin(.bottom, .xs)
+  }
+}
+
+/// A community's page is a remote profile like any other; this says what it is, a forum its members
+/// post into, which the follow button joins (the `Community` label of `usePersonProfileView`).
+public struct CommunityLabel: View {
+  var body: some View {
+    HStack(alignment: .center, spacing: .none) {
+      Badge(String(localized: "profile.communityLabel", defaultValue: "Community"))
+      .icon(.group)
+      .size("label-small")
+      .style(.subtle)
+    }
+    .margin(.bottom, .md)
+  }
+}
+
+/// What a federated account's origin says about it: kept in memory of someone who died, or approving
+/// each follower (`profile.memorial`, `profile.locked`). Nothing when it says neither.
+public struct RemoteAccountStates: View {
+  var memorial: Bool = false
+  var locked: Bool = false
+
+  var body: some View {
+    if memorial || locked {
+      HStack(alignment: .center, spacing: .sm) {
+        if memorial {
+          Badge(String(localized: "profile.memorial", defaultValue: "In memoriam"))
+          .icon(.flower)
+          .size("label-small")
+          .style(.subtle)
+        }
+        if locked {
+          Badge(String(localized: "profile.locked", defaultValue: "Approves followers"))
+          .icon(.lock)
+          .size("label-small")
+          .style(.subtle)
+        }
+      }
+      .wrap()
+      .margin(.bottom, .md)
+    }
+  }
+}

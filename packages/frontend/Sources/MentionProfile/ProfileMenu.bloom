@@ -1,7 +1,8 @@
 // A person's "…" menu (`PersonProfileMoreMenu` around `ProfileMoreMenu`, #2325), as a pure view: the
 // rows a reader with no session of its own gets, the same file on the web and on Android. The public
 // rows work signed out (Share, Copy link, About, and "View on <instance>" for a federated account);
-// the poke, mute, block and report ask to sign in instead. A reader who operates the account gets no
+// the poke, mute, block and report ask to sign in instead. Share copies the message and the link
+// where the host has no share sheet (the standard library has none yet); Copy link copies the link. A reader who operates the account gets no
 // poke, mute or block, and its Report shows but is disabled (the reports API rejects it).
 //
 // A host with the reader's session (the web) passes its own menu to `ProfileScreen(moreMenu:)`.
@@ -50,12 +51,39 @@ public struct ProfileMenu: View {
   var viewerOperatesAccount: Bool = false
   /// The profile on mention.org, shared and copied.
   let shareUrl: String
-  var onShare: (String) -> Void = { _ in }
-  /// Copy `shareUrl` (the host's clipboard); none draws no Copy link row.
-  var onCopyLink: ((String) -> Void)? = none
+  /// The host's share sheet for `shareUrl`. None: the link is copied with its message, which is what
+  /// `shareLink` does where there is no system sheet to share through.
+  var onShare: ((String) -> Void)? = none
   var onAbout: () -> Void = {}
   var onSignIn: () -> Void = {}
   var onOpenURL: (String) -> Void = { _ in }
+
+  /// Copy `text` and say so (`shareLink`'s and the "Copy link" row's toasts).
+  func copy(_ text: String, done: String) {
+    Task {
+      await Pasteboard.general.setString(text)
+      toast(done, type: "success")
+    }
+  }
+
+  /// Share (`handleShare` of `usePersonProfileView`): the host's sheet, else the message and the link
+  /// copied, as the original's `shareLink` falls back to when nothing shares.
+  func share() {
+    if let host = onShare {
+      host(shareUrl)
+      return
+    }
+    let name = profileDisplayName(account.name, account.username)
+    let message = String(
+      localized: "profile.share.message",
+      args: ["name": name],
+      defaultValue: "Check out {name}'s profile on Mention!",
+    )
+    copy(
+      "\(message)\n\n\(shareUrl)",
+      done: String(localized: "widgetMenu.linkCopied", defaultValue: "Link copied to clipboard"),
+    )
+  }
 
   var body: some View {
     let handle = account.username
@@ -66,11 +94,16 @@ public struct ProfileMenu: View {
       defaultValue: "More options for @{handle}",
     )
     Menu(Button(Icon(.more)).style(.subtle).label(label)) {
-      Item(String(localized: "profile.actions.share", defaultValue: "Share…"))
-      .onPress { onShare(shareUrl) }
-      if let copy = onCopyLink {
-        Item(String(localized: "postActions.copyLink", defaultValue: "Copy link"))
-        .onPress { copy(shareUrl) }
+      Item(String(localized: "profile.actions.share", defaultValue: "Share…")).onPress { share() }
+      Item(String(localized: "postActions.copyLink", defaultValue: "Copy link"))
+      .onPress {
+        copy(
+          shareUrl,
+          done: String(
+            localized: "widgetMenu.linkCopied",
+            defaultValue: "Link copied to clipboard",
+          ),
+        )
       }
       Item(String(localized: "profile.about.title", defaultValue: "About")).onPress { onAbout() }
       if !isOwnProfile && !profileIsFederated(account) {

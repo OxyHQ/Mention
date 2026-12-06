@@ -152,16 +152,19 @@ struct VerifiedSeal: View {
 /// The same ringless trust seal on names and cards (`AccountTrustBadge`). A missing score, 0 or a
 /// negative one draws nothing; a score past 100 is 100. At 100 on an account with an id, the
 /// reputation check may make it gold; a remote account has no id here and always draws the seal.
+/// Inert, a labelled image, unless a surface opts it in with `onPress` (the profile's page, where a
+/// reader asking "what is this?" gets the explainer).
 struct AccountTrustBadge: View {
   let score: Double?
   let accountId: String?
   let size: Int
+  var onPress: (() -> Void)? = none
 
   var body: some View {
     if let raw = score {
       if raw.isFinite && raw > 0.0 {
         let level = raw < 100.0 ? raw : 100.0
-        HStack(alignment: .center, spacing: .none) {
+        let seal = HStack(alignment: .center, spacing: .none) {
           if let id = accountId {
             if !id.isEmpty && level == 100.0 {
               VerifiedSeal(accountId: id, score: level, size: size)
@@ -173,6 +176,7 @@ struct AccountTrustBadge: View {
           }
         }
         .padding(.leading, .xs)
+        if let press = onPress { seal.onPress { press() }.role(.button) } else { seal }
       }
     }
   }
@@ -181,15 +185,17 @@ struct AccountTrustBadge: View {
 /// The marker that says what KIND of account it is (`AccountBadge`): every remote account draws
 /// the fediverse icon, whichever network it lives on, and a channel of this server the megaphone.
 /// ONE marker, never two, and nothing for an ordinary local account. A statement, not a control:
-/// the row it sits in is already a tap, and only an account's own page explains it.
+/// the row it sits in is already a tap, and only an account's own page explains it, by passing
+/// `onPress` (the handler of the marker it draws: the network's or the channel's).
 struct AccountBadge: View {
   let kind: String?
   let isFederated: Bool
   let size: Int
+  var onPress: (() -> Void)? = none
 
   var body: some View {
     if isFederated {
-      Icon(.fediverse)
+      let mark = Icon(.fediverse)
       .size(iconToken(size))
       .foregroundStyle(.foreground)
       .role(.image)
@@ -200,8 +206,9 @@ struct AccountBadge: View {
         ),
       )
       .padding(.leading, .xs)
+      if let press = onPress { mark.onPress { press() }.role(.button) } else { mark }
     } else if isMentionChannel(kind: kind, isFederated: isFederated) {
-      Icon(.megaphone)
+      let mark = Icon(.megaphone)
       .size(iconToken(size))
       .foregroundStyle(.foreground)
       .role(.image)
@@ -209,6 +216,7 @@ struct AccountBadge: View {
         String(localized: "channels.badge.a11yLabel", defaultValue: "This account is a channel"),
       )
       .padding(.leading, .xs)
+      if let press = onPress { mark.onPress { press() }.role(.button) } else { mark }
     }
   }
 }
@@ -226,11 +234,26 @@ public struct AccountMarks: View {
   var isAgent: Bool = false
   var isAutomated: Bool = false
   var size: Int = 15
+  /// The account's own page opts the marks in as controls (`onExplainTrust`, `onExplainNetwork`,
+  /// `onExplainChannel` of `UserName`): every other surface leaves them inert.
+  var onExplainTrust: (() -> Void)? = none
+  var onExplainNetwork: (() -> Void)? = none
+  var onExplainChannel: (() -> Void)? = none
 
   var body: some View {
     HStack(alignment: .center, spacing: .none) {
-      AccountTrustBadge(score: trustScore, accountId: isFederated ? none : accountId, size: size)
-      AccountBadge(kind: kind, isFederated: isFederated, size: size)
+      AccountTrustBadge(
+        score: trustScore,
+        accountId: isFederated ? none : accountId,
+        size: size,
+        onPress: onExplainTrust,
+      )
+      AccountBadge(
+        kind: kind,
+        isFederated: isFederated,
+        size: size,
+        onPress: isFederated ? onExplainNetwork : onExplainChannel,
+      )
       if isAgent {
         Icon(.sparkling).size(iconToken(size)).foregroundStyle(.muted).padding(.leading, .xs)
       }

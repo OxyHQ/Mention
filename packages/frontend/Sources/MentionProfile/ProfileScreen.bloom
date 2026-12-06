@@ -57,10 +57,8 @@ public struct ProfileScreen: View {
   var onOpen: (String) -> Void = { _ in }
   /// Ask Alia about the account (its handle).
   var onAsk: (String) -> Void = { _ in }
-  /// Share the profile's address.
-  var onShare: (String) -> Void = { _ in }
-  /// Copy the profile's address (the host's clipboard); none draws no Copy link row.
-  var onCopyLink: ((String) -> Void)? = none
+  /// The host's share sheet for the profile's address; none copies the message and the link.
+  var onShare: ((String) -> Void)? = none
   /// Open a place a card names (`/feeds/:id`, `/lists/:id`, `/starter-packs/:id`, `/@handle`), a
   /// web path the host maps to its route. None: the same place on mention.org.
   var onPlace: ((String) -> Void)? = none
@@ -89,6 +87,7 @@ public struct ProfileScreen: View {
   var onManageLanes: (() -> Void)? = none
 
   @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
   @Environment(\.locale) private var locale
   @Environment(\.openURL) private var openURL
   @State private var load: ProfileLoad = .loading
@@ -113,9 +112,15 @@ public struct ProfileScreen: View {
   @State private var cardsTab: String = ""
   /// The publisher's lanes that have a tab, spliced into the strip after Posts.
   @State private var lanes: [ProfileLane] = []
+  /// The reader's mutual followers with the account (`useMutualFollowers`): none until read, and
+  /// always none signed out.
+  @State private var mutuals: ProfileMutuals? = none
 
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
+  /// Oxy's API as the reader, in the reader's language.
+  func oxyReader() -> HTTPClient { withReaderLanguage(oxy, locale.identifier) }
 
   /// The tab shown: one chosen in place, else the route's lane (`lane:<id>`) or tab, else posts.
   func active() -> String {
@@ -129,12 +134,23 @@ public struct ProfileScreen: View {
     "https://mention.org/@\(user?.username ?? profileHandleKey(username))"
   }
 
-  func isPrivate() -> Bool { design?.privacy?.profileVisibility == "private" }
+  func isPrivate() -> Bool { profileVisibilityIsPrivate(design?.privacy) }
 
   /// The reader's own profile (`viewerOwnsProfile`): a local account whose id is the reader's.
-  func isOwn() -> Bool {
-    guard let account = user, let reader = viewerId else { return false }
+  func owns(_ account: ProfileUser) -> Bool {
+    guard let reader = viewerId else { return false }
     return !profileIsFederated(account) && reader == account.id
+  }
+
+  func isOwn() -> Bool {
+    guard let account = user else { return false }
+    return owns(account)
+  }
+
+  /// Whether the profile withholds its posts from this reader: a private profile does, but never
+  /// from its own owner (`isPrivate && !isOwnProfile`).
+  func withholds(_ account: ProfileUser, _ privacy: ProfilePrivacy?) -> Bool {
+    profileVisibilityIsPrivate(privacy) && !owns(account)
   }
 
   /// The header's "…" menu: the host's (with the reader's session), else `ProfileMenu`.
@@ -148,7 +164,6 @@ public struct ProfileScreen: View {
         viewerOperatesAccount: isOwn(),
         shareUrl: profileWebURL(),
         onShare: onShare,
-        onCopyLink: onCopyLink,
         onAbout: onAbout ??
           { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
         onSignIn: onSignIn,
@@ -183,7 +198,7 @@ public struct ProfileScreen: View {
     let grid = profileGridTabs.contains(filter)
     // A lane's tab is its posts tab, read by the lane's own feed.
     let feed = profileFeedTabs.contains(profileTabSurface(filter))
-    if (!feed && !grid) || (hidden ?? isPrivate()) { return }
+    if (!feed && !grid) || (hidden ?? withholds(account, design?.privacy)) { return }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
@@ -235,7 +250,7 @@ public struct ProfileScreen: View {
   func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
     guard let account = read ?? user else { return }
     let key = tab ?? active()
-    if !profileCollectionTabs.contains(key) || (hidden ?? isPrivate()) { return }
+    if !profileCollectionTabs.contains(key) || (hidden ?? withholds(account, design?.privacy)) { return }
     let found = await profileCollectionCards(reader(), account.id, key)
     if (tab ?? active()) == key {
       cards = found
@@ -264,11 +279,17 @@ public struct ProfileScreen: View {
       do { read = try await profileDesign(reader(), found.id) } catch { read = none }
       design = read
       load = .loaded
-      let hidden = read?.privacy?.profileVisibility == "private"
+      let hidden = withholds(found, read?.privacy)
       await readPosts(fresh: true, read: found, tab: active(), hidden: hidden)
       await readCards(read: found, tab: active(), hidden: hidden)
       // The lanes' tabs, after the tab's first page: a federated account has none here.
       lanes = profileIsFederated(found) ? [] : await profileLanes(reader(), found.id)
+      // The social proof of a signed-in reader (the row draws nothing for nobody, or for no mutual).
+      if let reader = viewerId {
+        mutuals = await profileMutuals(oxyReader(), found.id, viewerId: reader)
+      } else {
+        mutuals = none
+      }
     } catch {
       print("BLOOM_NATIVE profile error \(error.message)")
       load = .failed
@@ -304,7 +325,7 @@ public struct ProfileScreen: View {
   func rows() -> [ProfileRow] {
     var out = [ProfileRow(id: "\u{0}tabs")]
     let key = active()
-    if isPrivate() {
+    if isPrivate() && !isOwn() {
       out
       .append(
         ProfileRow(
@@ -411,6 +432,7 @@ public struct ProfileScreen: View {
             isSelf: isOwn() && viewerUsername == account.username,
             controls: isOwn() ? none : controls,
             below: isOwn() ? none : belowSummary,
+            mutuals: mutuals,
             menu: headerMenu(account),
             onEditProfile: onEditProfile,
             onInsights: onInsights,
@@ -563,6 +585,8 @@ struct ProfileSummary: View {
   var isSelf: Bool = false
   var controls: ((ProfileUser) -> View)? = none
   var below: ((ProfileUser) -> View)? = none
+  /// The reader's mutual followers with the account: the "Followed by" row.
+  var mutuals: ProfileMutuals? = none
   /// The header's "…" menu.
   var menu: View? = none
   var onEditProfile: () -> Void = {}
@@ -607,7 +631,7 @@ struct ProfileSummary: View {
           user: user,
           design: design,
           isOwnProfile: isOwnProfile,
-          isPrivate: design?.privacy?.profileVisibility == "private",
+          isPrivate: profileVisibilityIsPrivate(design?.privacy),
           showReplies: user.kind != "channel",
           onFollowingPress: { onConnections(.following) },
           onFollowersPress: { onConnections(.followers) },
@@ -616,6 +640,8 @@ struct ProfileSummary: View {
           onRepliesPress: { onTab("replies") },
           onAboutPress: onAbout,
           onLink: onLink,
+          mutuals: mutuals,
+          onMutualsPress: { onConnections(.inCommon) },
         )
         if let more = below { more(user) }
       }

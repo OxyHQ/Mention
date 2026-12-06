@@ -29,6 +29,7 @@ public struct NativeApp: View {
       .replacesBottomBar()
     }
     .environment(profileClient, session.client(language: ""))
+    .environment(profileOxyClient, session.oxyClient(language: ""))
     .colorPreset(.blue)
     .task {
       // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.

@@ -10,8 +10,10 @@ public func profileImageURL(_ ref: String?, variant: String) -> String? {
 }
 
 /// The name over the handle (`ProfileShell`'s identity): the name at 24 bold with its marks (the
-/// trust seal, the fediverse mark of a federated account), then `@handle` and, when the account
-/// follows the reader, the "Follows you" pill.
+/// trust seal, the fediverse mark of a federated account), then `@handle` (a federated account's
+/// copies on a press) and, when the account follows the reader, the "Follows you" pill; under them
+/// what the account is (its category, the Community label, a remote account's Memorial and Locked)
+/// and, on a private profile, the Private badge.
 public struct ProfileIdentity: View, Equatable {
   let name: String
   let handle: String
@@ -22,6 +24,24 @@ public struct ProfileIdentity: View, Equatable {
   var isFederated: Bool = false
   var kind: String? = none
   var followsYou: Bool = false
+  /// The account's categories, the primary first: the line under the name.
+  var accountCategories: [String]? = none
+  /// What a federated account's origin says about it.
+  var memorial: Bool = false
+  var locked: Bool = false
+  /// The account's privacy, when it withholds its posts: the Private badge.
+  var privacy: ProfilePrivacy? = none
+  /// A press on the seal or on the network mark explains it: the host's dialogs.
+  var onExplainTrust: (() -> Void)? = none
+  var onExplainNetwork: (() -> Void)? = none
+
+  /// A federated handle copies on a press (`copyableHandle`), with the toast of `UserName`.
+  func copyHandle() {
+    Task {
+      await Pasteboard.general.setString("@\(handle)")
+      toast(String(localized: "common.copied", defaultValue: "Copied"), type: "success")
+    }
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
@@ -33,17 +53,31 @@ public struct ProfileIdentity: View, Equatable {
           isFederated: isFederated,
           kind: kind,
           size: 24,
+          onExplainTrust: onExplainTrust,
+          onExplainNetwork: onExplainNetwork,
         )
       }
       .padding(.top, .xs)
       .padding(.bottom, .xs)
       HStack(alignment: .center, spacing: .sm) {
-        Text("@\(handle)")
-        .font(.md)
-        .leading("20px")
-        .foregroundStyle(.muted)
-        .lineLimit(1)
-        .shrink(.normal)
+        if isFederated {
+          Text("@\(handle)")
+          .font(.md)
+          .leading("20px")
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .shrink(.normal)
+          .onPress { copyHandle() }
+          .role(.button)
+          .label("@\(handle)")
+        } else {
+          Text("@\(handle)")
+          .font(.md)
+          .leading("20px")
+          .foregroundStyle(.muted)
+          .lineLimit(1)
+          .shrink(.normal)
+        }
         if followsYou {
           Text(String(localized: "profile.followsYou", defaultValue: "Follows you"))
           .font(.xs)
@@ -58,6 +92,10 @@ public struct ProfileIdentity: View, Equatable {
         }
       }
       .padding(.bottom, "10")
+      AccountCategoryLine(accountCategories: accountCategories)
+      if kind == "community" { CommunityLabel() }
+      RemoteAccountStates(memorial: memorial, locked: locked)
+      if profileVisibilityIsPrivate(privacy) { PrivateBadge(privacy: privacy) }
     }
   }
 
@@ -68,7 +106,11 @@ public struct ProfileIdentity: View, Equatable {
       a.accountId == b.accountId &&
       a.isFederated == b.isFederated &&
       a.kind == b.kind &&
-      a.followsYou == b.followsYou
+      a.followsYou == b.followsYou &&
+      a.accountCategories == b.accountCategories &&
+      a.memorial == b.memorial &&
+      a.locked == b.locked &&
+      a.privacy == b.privacy
   }
 }
 
@@ -98,6 +140,10 @@ public struct ProfileContent: View {
   var mutuals: ProfileMutuals? = none
   /// Opens the In common list (`/@handle/in-common`).
   var onMutualsPress: () -> Void = {}
+  /// A press on the trust seal or the network mark explains it (`showTrustInfo`,
+  /// `showFediverseInfo`): the profile is the one surface that opts them in.
+  var onExplainTrust: (() -> Void)? = none
+  var onExplainNetwork: (() -> Void)? = none
   /// The owner's pinned-media picker (`openProfileMediaPicker`); none draws no pencil.
   var onEditMedia: (() -> Void)? = none
 
@@ -112,6 +158,12 @@ public struct ProfileContent: View {
         isFederated: profileIsFederated(user),
         kind: user.kind,
         followsYou: user.relationship?.followsYou ?? false,
+        accountCategories: user.accountCategories,
+        memorial: design?.remote?.memorial ?? false,
+        locked: design?.remote?.locked ?? false,
+        privacy: design?.privacy,
+        onExplainTrust: onExplainTrust,
+        onExplainNetwork: onExplainNetwork,
       )
       if !isPrivate || isOwnProfile {
         ProfileStats(

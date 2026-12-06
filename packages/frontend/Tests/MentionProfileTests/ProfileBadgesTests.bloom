@@ -1,0 +1,21 @@
+import MentionProfile
+
+test("the primary category is element 0, and only when this build can name it") {
+  #expect(primaryAccountCategoryId(["news", "music"]) == "news")
+  // An id from a newer vocabulary is not replaced by the next one: that would state something false.
+  #expect(primaryAccountCategoryId(["from_the_future", "news"]) == none)
+  #expect(primaryAccountCategoryId([]) == none)
+  #expect(primaryAccountCategoryId(none) == none)
+}
+
+test("the nameable categories keep the stored order and drop the ids this build cannot name") {
+  #expect(nameableAccountCategoryIds(["music", "from_the_future", "news"]) == ["music", "news"])
+  #expect(nameableAccountCategoryIds(none) == [])
+}
+
+test("a private or followers-only profile withholds its posts, a public one does not") {
+  #expect(profileVisibilityIsPrivate(ProfilePrivacy(profileVisibility: "private")))
+  #expect(profileVisibilityIsPrivate(ProfilePrivacy(profileVisibility: "followers_only")))
+  #expect(profileVisibilityIsPrivate(ProfilePrivacy(profileVisibility: "public")) == false)
+  #expect(profileVisibilityIsPrivate(none) == false)
+}

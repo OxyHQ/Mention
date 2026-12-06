@@ -113,6 +113,7 @@ public struct MentionWebApp: View {
     )
     // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
     .environment(profileClient, session.client(language: ""))
+    .environment(profileOxyClient, session.oxyClient(language: ""))
     // Mention's colour, the one the app paints before anyone chooses (`APP_DEFAULT_COLOR_PRESET` in
     // `lib/colorEntitlement.ts`, a free Bloom preset): the same recipe for Android and the web. The reader's own
     // (`useAccountThemeSync`) replaces it once their account is read.
