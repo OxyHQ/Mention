@@ -1,11 +1,16 @@
 // The list of who liked or reposted a post (`components/Post/EngagementList.bloom`, the content of the engagement panel): the screen's title ("Likes",
-// "Reposts") and the accounts a page at a time. A failed first page is an error with "Try again", never an empty list (the endpoints need a session: signed
-// out they answer 401 and the original shows the same error). A person opens through `onProfile`.
+// "Reposts") and the accounts a page at a time (the next one half a viewport before the end), over eight skeleton rows while the first loads and
+// two while the next does. A failed first page is an error with "Try again", never an empty list (the endpoints need a session: signed out they
+// answer 401 and the original shows the same error); a post nobody liked is "No likes yet". A person opens through `onProfile`. The Follow button
+// of each row (the session's) and the people the post's own network lists (`useOriginPeople`) are not drawn yet.
 
 import MentionCards
 import MentionCore
 import MentionProfile
 import MentionTypes
+
+/// Placeholder rows painted while the first page of engagers loads (`SKELETON_ROW_COUNT`).
+let ENGAGEMENT_SKELETON_ROWS = 8
 
 public struct EngagementScreen: View {
   let postId: String
@@ -16,69 +21,113 @@ public struct EngagementScreen: View {
   @Environment(\.profileClient) private var client
   @State private var users: [PostUser] = []
   @State private var next: String? = none
-  @State private var ended: Bool = false
+  @State private var hasMore: Bool = false
+  /// The first page is being read: the list is on its skeleton, never on its empty state.
+  @State private var loading: Bool = true
+  /// A later page is being read.
+  @State private var loadingMore: Bool = false
+  /// A failed first page is an error, not an empty list: "No likes yet" under a counter that says otherwise reads as lost data.
   @State private var failed: Bool = false
-  @State private var loaded: Bool = false
-
   func title() -> String {
     if kind == "likes" { return String(localized: "post.likesTitle", defaultValue: "Likes") }
     return String(localized: "post.repostsTitle", defaultValue: "Reposts")
   }
 
-  func read(fresh: Bool) async {
+  /// The first page again, from nothing: the skeleton is what the list shows until it lands.
+  func reset() {
+    users = []
+    next = none
+    hasMore = false
+    failed = false
+    loading = true
+  }
+
+  /// A page of the list after `cursor` (none: the first). A read the screen moved on from (another post, or the same list read
+  /// again) is cancelled and leaves the state alone.
+  func read(_ cursor: String?) async {
+    if cursor != none { loadingMore = true }
     do {
-      let page = try await postEngagersPage(client, postId, kind, after: fresh ? none : next)
-      let all = fresh ? page.users : users + page.users
-      users = all
+      let page = try await postEngagersPage(client, postId, kind, after: cursor)
+      users = cursor == none ? page.users : users + page.users
       next = page.nextCursor
-      ended = !page.hasMore
-      failed = false
-    } catch { if fresh { failed = true } }
-    loaded = true
+      hasMore = page.hasMore
+    } catch {
+      if isCancelled(error) { return }
+      // A failed later page keeps the rows already shown.
+      if cursor == none { failed = true }
+    }
+    loading = false
+    loadingMore = false
+  }
+
+  /// The end is near: the next page, once, while there is one.
+  func loadMore() {
+    if loading || loadingMore || !hasMore { return }
+    guard let cursor = next else { return }
+    Task { await read(cursor) }
+  }
+
+  /// What a list with no rows draws (`empty()`): the skeleton, the failure with "Try again", or "No likes yet".
+  func empty() -> View {
+    if loading {
+      ProfileCardSkeletonList(count: ENGAGEMENT_SKELETON_ROWS, showFollowButton: true)
+    } else if failed {
+      EmptyState(
+        String(localized: "post.engagement.loadError", defaultValue: "Couldn't load this list"),
+      )
+      .description(
+        String(
+          localized: "post.engagement.loadErrorMessage",
+          defaultValue: "Check your connection and try again.",
+        ),
+      )
+      .action(
+        Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+          reset()
+          Task { await read(none) }
+        },
+      )
+    } else if kind == "likes" {
+      EmptyState(String(localized: "post.engagement.noLikes", defaultValue: "No likes yet"))
+    } else {
+      EmptyState(String(localized: "post.engagement.noReposts", defaultValue: "No reposts yet"))
+    }
   }
 
   var body: some View {
-    ScrollView {
-      if failed {
-        EmptyState(
-          String(localized: "post.engagement.loadError", defaultValue: "Couldn't load this list"),
-        )
-        .description(
-          String(
-            localized: "post.engagement.loadErrorMessage",
-            defaultValue: "Check your connection and try again.",
+    VirtualList(
+      users,
+      { entry in
+        let user = entry.item
+        ProfileCard(
+          profile: ProfileCardData(
+            id: user.id,
+            username: user.username,
+            displayName: user.name.displayName,
+            avatar: user.avatar,
+            trustScore: user.trustScore,
+            isFederated: user.isFederated,
+            kind: user.kind?.rawValue,
+            instance: user.instance,
           ),
+          onPress: { onProfile(user) },
+          size: "sm",
         )
-        .action(
-          Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
-            Task { await read(fresh: true) }
-          },
-        )
-      } else {
-        VStack(spacing: .none) {
-          for user in users {
-            ProfileCard(
-              profile: ProfileCardData(
-                id: user.id,
-                username: user.username,
-                displayName: user.name.displayName,
-                avatar: user.avatar,
-                trustScore: user.trustScore,
-                isFederated: user.isFederated,
-                kind: user.kind?.rawValue,
-                instance: user.instance,
-              ),
-              onPress: { onProfile(user) },
-              size: "sm",
-            )
-            .id(user.id)
-          }
-        }
-      }
-    }
-    .contentGrows()
+      },
+    )
+    .itemKey { user, _ in user.id }
+    .onEndReached({ loadMore() }, 0.5)
+    .footerContent(
+      loadingMore ? ProfileCardSkeletonList(count: 2, showFollowButton: true) : VStack(
+        spacing: .none,
+      ) {},
+    )
+    .emptyState(empty())
     .frame(width: .full)
     .topToolbar(TopToolbar(title()).presentation(.floating).inPage())
-    .task(id: "\(postId)-\(kind)") { await read(fresh: true) }
+    .task(id: "\(postId)-\(kind)") {
+      reset()
+      await read(none)
+    }
   }
 }

@@ -491,7 +491,7 @@ struct PostRoute: View {
       onBack: { dismiss() },
       onLikes: { openList("likes") },
       onReposts: { openList("reposts") },
-      onQuotes: { openWeb("/p/\(id)/quotes") },
+      onQuotes: { push(Route.quotes(id: id)) },
     )
   }
 }
@@ -558,6 +558,51 @@ struct FeedViewRoute: View {
       onProfile: { user in openPerson(user) },
       onLink: { href in openPlace(href) },
       onSignIn: { push(Route.signIn) },
+    )
+  }
+}
+
+/// The posts quoting a post (MentionHome's `QuotesScreen`): another post or a person opened as the app's routes, a place a link names
+/// with no native screen yet on mention.org.
+struct QuotesRoute: View {
+  let id: String
+  @Environment(\.openURL) private var openURL
+
+  func openWeb(_ path: String) {
+    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  func openPerson(_ user: PostUser) {
+    let handle = user.username ?? ""
+    if handle.isEmpty { return }
+    if user.kind == .channel {
+      openWeb("/c/\(handle)")
+    } else {
+      push(Route.profile(username: handle, tab: none))
+    }
+  }
+
+  func openPlace(_ path: String) {
+    if path.hasPrefix("/@") {
+      let handle = String(path.dropFirst(2))
+      if !handle.contains("/") && !handle.isEmpty {
+        push(Route.profile(username: handle, tab: none))
+      } else {
+        openWeb(path)
+      }
+    } else {
+      openWeb(path)
+    }
+  }
+
+  var body: some View {
+    QuotesScreen(
+      id: id,
+      onOpen: { target in push(Route.p(id: target)) },
+      onProfile: { user in openPerson(user) },
+      onLink: { href in openPlace(href) },
+      onBack: { dismiss() },
     )
   }
 }

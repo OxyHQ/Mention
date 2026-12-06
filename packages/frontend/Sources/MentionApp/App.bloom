@@ -51,6 +51,9 @@ public enum Route: Routable {
   case likes(id: String)
   @route("/p/:id/reposts")
   case reposts(id: String)
+  // The posts quoting a post (`app/(app)/p/[id]/quotes.bloom`): a feed, where the "N quotes" under a post leads.
+  @route("/p/:id/quotes")
+  case quotes(id: String)
   // A feed by its descriptor (`/feeds/view?descriptor=trending`, the original's address): what a Deck's feed panels hold. The descriptor is the address's query.
   @route("/feeds/view")
   case feedView(descriptor: String)
@@ -165,6 +168,8 @@ public struct RouteScreen: View {
       EngagementRoute(id: id, kind: "likes")
     case let .reposts(id):
       EngagementRoute(id: id, kind: "reposts")
+    case let .quotes(id):
+      QuotesRoute(id: id)
     case let .feedView(descriptor):
       FeedViewRoute(descriptor: descriptor)
     case .deck:
