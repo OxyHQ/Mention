@@ -931,6 +931,43 @@
       ],
       "status": "open",
       "evidence": "original: JobLocationField, JobCurrencyField"
+    },
+    {
+      "id": "BG-36",
+      "title": "`toast(...)` on the DOM of the Bloom line the app builds on (mention-shell): the call compiles to an import the DOM runtime does not export",
+      "needs": [
+        "components/Feed/PostInteractionsBinder.tsx",
+        "utils/shareLink.ts",
+        "hooks/usePostLanguage.ts",
+        "components/Feed/postMenuActions.tsx"
+      ],
+      "blocks": ["act-require-session", "act-share"],
+      "status": "open",
+      "evidence": "`toast(...)` in a .bloom file emits `import { toast } from @rt/app-tokens.ts`, which exports only defineTokens: the module graph fails to link in the browser. Bloom's web toasts (dom/toast.ts, #1706) are on Bloom main and in the dom-post-gaps worktree, not in mention-shell. The checker does not report it (no B0960)."
+    },
+    {
+      "id": "BG-37",
+      "title": "Engagement `Action` with a busy state and a long press (and its accessibility action)",
+      "needs": ["components/Post/PostActions.tsx"],
+      "blocks": ["act-translate-button"],
+      "status": "open",
+      "evidence": "Bloom's language `Action` has count, active and tint only; PostActions' translate icon is busy while a translation is asked for and opens the language picker on a long press (translateTo)."
+    },
+    {
+      "id": "BG-38",
+      "title": "`MenuContent` on the DOM renderer (menu rows built only while the menu is open)",
+      "needs": ["components/Feed/PostMenuContent.tsx"],
+      "blocks": ["act-menu-container"],
+      "status": "open",
+      "evidence": "B0960 `the DOM renderer does not draw a PostMenu of this kind (menus and view modifiers)`: a `struct X: MenuContent` is refused on the DOM, so the post menu's rows are built with its button instead of per open."
+    },
+    {
+      "id": "BG-39",
+      "title": "`Accordion` on the DOM renderer",
+      "needs": ["components/Post/PostDetailScreen.tsx"],
+      "blocks": ["detail-thread-continuations"],
+      "status": "open",
+      "evidence": "B0960 `the DOM renderer does not draw Accordion yet`: the thread continuation group of Post detail stays open instead of folding."
     }
   ]
 }
