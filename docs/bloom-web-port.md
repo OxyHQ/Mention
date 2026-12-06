@@ -208,3 +208,24 @@ title on the DOM (`TopToolbar(SVGIcon(...))`), not on Kotlin; Mention's Home tit
 `NavigationLink(route, newPanel: true)` or `openInNewPanel(route)` (not used yet). The Deck mode flag (`ShellState.deck`) is not persisted across a reload (the original's
 `deckEnabled` is device-local and saved). Still open: the feed-view screen for the default Trending and Following panels, the invitation inside the main panel in Deck,
 the remaining `mscreens` failures (33 of 48 pass) and the early ellipsis of post rows, the active tab in bold and the accent, `ActionBar`/`SegmentedControl`, the clean-code pass and view tests.
+
+## 7. The original's Deck and engagement panels: what it does, what ours does (2026-12-06)
+
+Everything in the "original" column was checked in the original web (the repo built locally, :4325, signed out, 1920x1000) and read in its code; captures in
+`.android-build/mention-web-shots/original-engagement/{standard,deck}-likes.png` and `deck-mine/1920x1000-orig-defaults.png`. Nothing else is claimed.
+
+| | The original does | Ours does | Difference |
+| --- | --- | --- | --- |
+| Default Deck panels | The fixed application column (Home, in place of the untouched Explore slot: `components/deck/deckEntry.ts:10-33`, `app/(app)/_layout.tsx:293`) then the defaults of `DECK_SOURCES` (`shared-types/src/deck.ts:2`: explore, trending, following, saved): Home, Trending, Following, Saved Posts | The same four, in that order (`MentionShell` `DeckState` defaults) | none (before this change ours were Home, Explore, Trending: removed) |
+| Trending / Following panel | `/feeds/view?descriptor=…`: the feed's posts; Following signed out is "Sign in to view this feed / This feed is personalized to your account." with an illustration | `FeedViewScreen`: the posts; Following signed out the same words, no illustration, with "Continue with Oxy" | route is `/feeds/view/:descriptor` (path segment, not query); no illustration; the button |
+| Saved panel | Title "Saved Posts", a search field, the "All" tab, the empty state "No saved posts yet / Posts you save are kept here, private to you." with an illustration | `SavedScreen`: the same elements and words, no illustration | no illustration |
+| Home panel in Deck | Carries the sign-in invitation inside the panel | Does not (the invitation is the shell's `footer`, standard mode only) | open |
+| Add panel | A column button after the last panel (`components/deck/DeckAddPanel.bloom`): a dialog with the source to choose and "Add panel"; the panel is added at the end (horizontally) | The same button and dialog (`AddPanelButton`); Bloom's `DeckState.add` appends | none seen; the dialog's select has not been exercised |
+| Panel header | The panel's title at the toolbar's start, a grip, a settings button (`DeckColumn.tsx:67-74`: source, resizable, appearance, reset, remove) | Bloom's: the screen's own toolbar plus the grip and the "Panel settings" menu, whose items are Bloom's (Move to the start/end, Split below/beside, Stack under the previous panel, Reset width and history, Close panel) | the menu items are not the original's; not mine to change in the app |
+| Tapping the likes/reposts of a post | The stats under the focal post (`components/Post/PostDetailStats.tsx:89-175`, likes `onPress` at :137), with Deck on or off at a wide window, open an engagement panel that divides the panel holding the post vertically: the post on top (its toolbar with Back and settings), a "Likes" part below it with its title and a close X, a gap between; the page address does not change (`postEngagementGroup.tsx:48`: axis vertical; kinds `likes`, `reposts`, `insights`, `replies`: `postEngagementContext.ts:4`). Signed out the list says "Couldn't load this list / Try again" | Not connected: waiting for the Bloom agent's split API (`NavigationLink(split:)`, `DeckState.openSplit`) | open: the stats open nothing |
+| Narrow window / no panel host | Not checked | Not checked | unknown |
+| Address | Opening the likes panel leaves the address as it is | Panel navigation in Bloom's Deck: Home is the active panel, so its navigation changes the address | not compared |
+
+Removed from our side because the original has no such thing: the hand-made `/deck` route and demo, `DeckPanelState` and the panel list in MentionCore, the add chips, and from the checks the
+menu moves and splits (`mdeckgestures.mjs` now tests only what the original has: reorder by the grip, resize by drag and keys, close, per-panel history, persistence).
+`mdeckgestures.mjs`: 11 of 12 pass; the grip drag does not reorder (repro sent to the Bloom agent).

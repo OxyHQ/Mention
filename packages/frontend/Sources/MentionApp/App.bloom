@@ -41,6 +41,9 @@ public enum Route: Routable {
   case connections(username: String, list: String)
   // The signed-out footer's account entry.
   case signIn
+  // A feed by its descriptor (`/feeds/view?descriptor=trending`): what a Deck's feed panels hold.
+  @route("/feeds/view/:descriptor")
+  case feedView(descriptor: String)
 }
 
 /// One route's screen: what the stack draws for it, in the web's (shell) host and in Android's (tabs). `clips` is the host's
@@ -103,14 +106,7 @@ public struct RouteScreen: View {
         onSignIn: { push(Route.signIn) },
       )
     case .saved:
-      SignedOutPage(
-        title: String(localized: "screens.saved.title", defaultValue: "Saved Posts"),
-        label: String(
-          localized: "postActions.signInRequired",
-          defaultValue: "Sign in to interact with posts.",
-        ),
-        onSignIn: { push(Route.signIn) },
-      )
+      SavedScreen()
     case .feeds:
       ComingScreen(title: "Feeds", path: "/feeds")
     case .lists:
@@ -139,6 +135,8 @@ public struct RouteScreen: View {
       ConnectionsRoute(username: username, list: list)
     case .signIn:
       SignInScreen()
+    case let .feedView(descriptor):
+      FeedViewRoute(descriptor: descriptor)
     }
   }
 }

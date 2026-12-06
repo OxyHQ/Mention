@@ -1,0 +1,36 @@
+// Saved Posts (`app/(app)/saved.tsx`): the toolbar's title, the search field and the "All" tab under it, and the posts the account saved. Signed out the original
+// draws exactly this with its empty state ("No saved posts yet", "Posts you save are kept here, private to you."): the saved posts are the session's.
+
+public struct SavedScreen: View {
+  @State private var query: String = ""
+  @State private var folder: String = "all"
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: .none) {
+        Search($query)
+        .label(String(localized: "saved.searchPlaceholder", defaultValue: "Search saved posts"))
+        .onClearText { query = "" }
+        .padding(.horizontal, .lg)
+        .padding(.vertical, .sm)
+        Tabs($folder) {
+          TabItem("all", String(localized: "saved.allBookmarks", defaultValue: "All"))
+        }
+        .style(.underline)
+        EmptyState(String(localized: "saved.empty.title", defaultValue: "No saved posts yet"))
+        .description(
+          String(
+            localized: "saved.empty.subtitle",
+            defaultValue: "Posts you save are kept here, private to you.",
+          ),
+        )
+      }
+      .frame(width: .full)
+    }
+    .topToolbar(
+      TopToolbar(String(localized: "screens.saved.title", defaultValue: "Saved Posts"))
+        .presentation(.floating)
+        .inPage(),
+    )
+  }
+}

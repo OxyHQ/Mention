@@ -193,44 +193,62 @@ struct SidebarModes: View {
   }
 }
 
-/// The sources a Deck panel can hold, as the app's route paths (`DECK_SOURCES`: explore, trending, following, saved).
-let deckSources = ["/explore", "/explore/trending", "/feeds", "/saved"]
+/// The sources a Deck panel can hold (`DECK_SOURCES`: explore, trending, following, saved), as the app's route paths (`deckRouteForSource`).
+let deckSources = ["/explore", "/feeds/view/trending", "/feeds/view/following", "/saved"]
 
-/// A source's name (`deck.sources.*`), the panel's title.
+/// A source's name (`deck.sources.*`), the panel's title (a saved panel's own title is the screen's: "Saved Posts").
 func deckTitleOf(_ source: String) -> String {
   if source == "/" { return String(localized: "sidebar.home", defaultValue: "Home") }
   if source == "/explore" {
     return String(localized: "deck.sources.explore", defaultValue: "Explore")
   }
-  if source == "/explore/trending" {
+  if source == "/feeds/view/trending" {
     return String(localized: "deck.sources.trending", defaultValue: "Trending")
   }
-  if source == "/feeds" {
+  if source == "/feeds/view/following" {
     return String(localized: "deck.sources.following", defaultValue: "Following")
   }
-  if source == "/saved" { return String(localized: "deck.sources.saved", defaultValue: "Saved") }
+  if source == "/saved" {
+    return String(localized: "screens.saved.title", defaultValue: "Saved Posts")
+  }
   return source
 }
 
-/// The slot after the last panel (`DeckAddPanel`): one button per source, each ending in `deck.add(source)`.
+/// `DeckAddPanel`: the column button after the last panel, a dialog with the source to choose and "Add panel".
 struct AddPanelButton: View {
   let deck: DeckState
+  @State private var open: Bool = false
+  @State private var source: String = "/explore"
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .xs) {
-      Text(String(localized: "deck.addPanel", defaultValue: "Add panel"))
-      .font(.sm)
-      .foregroundStyle(.muted)
-      for source in deckSources {
-        Button(Text(deckTitleOf(source)))
-        .size(.sm)
-        .style(.subtle)
-        .tint(.neutral)
-        .onPress { deck.add(source) }
-        .id(source)
-      }
+    Group {
+      Button(Icon(.insertColumnRight))
+      .shape(.circle)
+      .style(.outline)
+      .tint(.neutral)
+      .label(String(localized: "deck.addPanel", defaultValue: "Add panel"))
+      .onPress { open = true }
+      Dialog(
+        VStack {
+          SettingsSelect(
+            String(localized: "deck.source", defaultValue: "Column feed"),
+            $source,
+            deckSources.map { value in ({ value: value, label: deckTitleOf(value) }) },
+          )
+          Button(Text(String(localized: "deck.addPanel", defaultValue: "Add panel")))
+          .onPress {
+            deck.add(source)
+            open = false
+          }
+        }
+          .padding(.all, .xl)
+          .spacing(.xl),
+      )
+      .label(String(localized: "deck.addPanel", defaultValue: "Add panel"))
+      .title(String(localized: "deck.addPanel", defaultValue: "Add panel"))
+      .frame(maxWidth: "480")
+      .presented(Binding(get: open, set: { _ in open = false }))
     }
-    .padding(.md)
   }
 }
 
@@ -331,13 +349,15 @@ public struct MentionShell: View {
   private let shell = ShellState.shared
   private let session = MentionSession.shared
   /// The Deck's panels, their order, widths and history: saved by Bloom under the key. The first is the main panel as it is (`/`),
-  /// fixed in size and in place; the others are `DECK_SOURCES`.
+  /// fixed in size and in place; the others are the original's defaults (`DEFAULT_DECK_SETTINGS`: Explore, Trending, Following, Saved, where the fixed
+  /// application column replaces the untouched Explore slot, `isDefaultLeadingDeckPanel`): Trending, Following, Saved.
   @State private var deck = DeckState(
     key: "mention.deck",
     defaults: [
       DeckPanelState(id: "deck-0", source: "/", resizable: false, flexible: false, controls: false),
-      DeckPanelState(id: "deck-1", source: "/explore"),
-      DeckPanelState(id: "deck-2", source: "/explore/trending"),
+      DeckPanelState(id: "deck-1", source: "/feeds/view/trending"),
+      DeckPanelState(id: "deck-2", source: "/feeds/view/following"),
+      DeckPanelState(id: "deck-3", source: "/saved"),
     ],
   )
 

@@ -404,3 +404,28 @@ public struct SignedOutFooter: View {
     if !session.signedIn { SignInBanner() }
   }
 }
+
+/// A feed by its descriptor (MentionHome's `FeedViewScreen`): a post or a person opened as the app's routes. Following is the account's own feed.
+struct FeedViewRoute: View {
+  let descriptor: String
+
+  func title() -> String {
+    if descriptor == "following" {
+      return String(localized: "deck.sources.following", defaultValue: "Following")
+    }
+    if descriptor == "trending" {
+      return String(localized: "deck.sources.trending", defaultValue: "Trending")
+    }
+    return descriptor
+  }
+
+  var body: some View {
+    FeedViewScreen(
+      descriptor: descriptor,
+      title: title(),
+      personal: descriptor == "following",
+      onOpen: { id in push(Route.p(id: id)) },
+      onSignIn: { push(Route.signIn) },
+    )
+  }
+}
