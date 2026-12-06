@@ -224,9 +224,17 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
         )
       }
     case .gif:
-      if let url = item.url ??
-        item.fullUrl ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "w640") {
-        out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, key: item.id))
+      // Federated gifs carry an absolute http URL as their id: a `<video>` cannot play a remote `.gif`, so
+      // they stay a picture. A native gif is an Oxy file id of an mp4: an inline looping muted video.
+      let remote = item.id.lowercased().hasPrefix("http://") ||
+        item.id.lowercased().hasPrefix("https://")
+      if remote {
+        if let url = item.url ??
+          item.fullUrl ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "w640") {
+          out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, key: item.id))
+        }
+      } else if let url = item.url ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "w640") {
+        out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, video: url, key: item.id))
       }
     case .image:
       if let url = item.thumbUrl ?? item.url ?? itemRenderURL(item.id, variant: "w640") {
@@ -242,7 +250,8 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
         )
       }
     default:
-      () // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
+      ()
+    // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
     }
   }
   return out
@@ -384,6 +393,13 @@ struct ItemData: Equatable {
   var room: ItemRoom? = none
   /// The quote cannot be shown (`quotedPostUnavailable`).
   var quoteGone: Bool = false
+  /// Corrections made to the post (`metadata.corrections.count`): "Corrected N times · View history" under its body.
+  var corrections: Int = 0
+  /// The Homiio case, the Vibbr event and the job the post attaches (`homiioCase`, `vibbrEvent`, `job`): each is
+  /// a card of its own. Empty/none when it has none.
+  var homiioCaseId: String = ""
+  var vibbrEventId: String = ""
+  var job: PostJobContent? = none
   /// The reposted original no longer exists (`repost.unavailable`): "This post is no longer available".
   var repostGone: Bool = false
   /// Where the post was written (`attachments.location ?? content.location`).
@@ -441,6 +457,11 @@ struct ItemData: Equatable {
       a.quote?.id == b.quote?.id &&
       a.quote?.metadata.updatedAt == b.quote?.metadata.updatedAt &&
       a.quoteGone == b.quoteGone &&
+      a.corrections == b.corrections &&
+      a.homiioCaseId == b.homiioCaseId &&
+      a.vibbrEventId == b.vibbrEventId &&
+      a.job?.mentionJobId == b.job?.mentionJobId &&
+      a.job?.status == b.job?.status &&
       a.repostGone == b.repostGone &&
       a.location == b.location &&
       a.community?.id == b.community?.id &&
@@ -634,12 +655,16 @@ func itemData(
     row.event = itemEvent(event, postId: shown.id, homiio: homiio)
   }
   if let room = shown.attachments.room ?? shown.content.room { row.room = itemRoom(room) }
+  row.homiioCaseId = (shown.attachments.homiioCase ?? shown.content.homiioCase)?.caseId ?? ""
+  row.vibbrEventId = (shown.attachments.vibbrEvent ?? shown.content.vibbrEvent)?.eventId ?? ""
+  row.job = shown.attachments.job ?? shown.content.job
   row.cells = itemCells(shown, row)
   // PostAttachmentsRow plays the link inline only when it is the row's only item.
   if let link = cards.first {
     if row.cells.count == 1 && !row.sensitive { row.embed = itemEmbed(link.url) }
   }
   row.quoteGone = post.quotedPostUnavailable ?? false
+  row.corrections = shown.metadata.corrections?.count ?? 0
   row.repostGone = post.repost?.unavailable ?? false
   // PostItem: `communityHandle && !viewPost.replyContext`, and `viewPost.crosspost`.
   if post.replyContext == none { row.community = shown.community }

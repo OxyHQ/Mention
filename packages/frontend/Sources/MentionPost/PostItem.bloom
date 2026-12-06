@@ -714,22 +714,24 @@ struct PostMediaBox: View, Equatable {
 
   var body: some View {
     let aspect = media.aspect > 0.0 ? media.aspect : 1.5556
-    let stream = media.kind == "video" ? media.video.flatMap { URL.parse($0) } : none
+    // A video, or a native gif (an mp4 that plays looping and muted, with no poster and no mute button).
+    let stream = media.video.flatMap { URL.parse($0) }
+    let gif = media.kind == "gif"
     ZStack {
       if concealed {
         // Nothing of it is requested or played while covered.
         PostMediaCover(onReveal: onReveal).frame(width: .full).aspectRatio(aspect)
       } else if let url = stream {
-        Video(url: url, poster: URL.parse(media.url))
+        Video(url: url, poster: gif ? none : URL.parse(media.url))
         // PostAttachmentVideo's `contentFit="contain"`.
         .contentFit(.contain)
-        .muted(muted)
+        .muted(muted || gif)
         .loops()
         .autoplay()
         .frame(width: .full)
         .aspectRatio(aspect)
         PostInsetRule()
-        if mutable { PostMuteButton(muted: muted, onPress: onMute) }
+        if mutable && !gif { PostMuteButton(muted: muted, onPress: onMute) }
       } else {
         Image(media.url).contentFit(.cover).frame(width: .full).aspectRatio(aspect)
         PostInsetRule()
@@ -751,6 +753,32 @@ struct PostMediaBox: View, Equatable {
 
   static func == (a: Self, b: Self) -> Bool {
     a.media == b.media && a.concealed == b.concealed && a.muted == b.muted && a.mutable == b.mutable
+  }
+}
+
+/// A video (or a native gif) in a strip's cell: the cell's box, the stream `contain`ed in it (its poster until
+/// the first frame; a gif has none and no sound), the hairline rule and, on a video, the mute button.
+struct PostStripVideo: View {
+  let media: ItemMedia
+  var muted: Bool = true
+  var onMute: () -> Void = {}
+
+  var body: some View {
+    let gif = media.kind == "gif"
+    let stream = media.video.flatMap { URL.parse($0) }
+    ZStack {
+      if let url = stream {
+        Video(url: url, poster: gif ? none : URL.parse(media.url))
+        .contentFit(.contain)
+        .muted(muted || gif)
+        .loops()
+        .autoplay()
+        .frame(width: .full, height: .full)
+        PostInsetRule()
+        if !gif { PostMuteButton(muted: muted, onPress: onMute) }
+      }
+    }
+    .alignment(.bottomTrailing)
   }
 }
 
@@ -805,6 +833,8 @@ struct PostAttachmentsRow: View {
   var onEvent: (String) -> Void = { _ in }
   /// A post opened: the row's own (a card the caller does not draw), or the quoted one.
   var onOpen: (String) -> Void = { _ in }
+  /// The job card's employer (`openEmployer`), by their Oxy user id.
+  var onEmployer: (String) -> Void = { _ in }
   /// The nested post (`PostAttachmentNested`'s `renderPost`): the quoted post drawn as a PostItem.
   var renderNestedPost: ((HydratedPostSummary) -> View)? = none
 
@@ -816,21 +846,47 @@ struct PostAttachmentsRow: View {
       let i = cell.media
       let covered = i < concealed.count && concealed[i]
       if isSingleItem {
-        PostMediaBox(
-          media: row.media[i],
-          concealed: covered,
-          muted: muted,
-          mutable: true,
-          onMute: { onMute() },
-          onReveal: { onReveal(i) },
-        )
-        .onPress { onTap(i) }
-        // The press wraps the box: across the column, so the box's own cap is what narrows it.
-        .alignSelf(.stretch)
+        if row.media[i].video != none && row.media[i].kind == "gif" {
+          // A native gif: no reels, no lightbox (`PostAttachmentGif` has no press): the row's press opens the post.
+          PostMediaBox(
+            media: row.media[i],
+            concealed: covered,
+            muted: muted,
+            mutable: true,
+            onMute: { onMute() },
+            onReveal: { onReveal(i) },
+          )
+          .alignSelf(.stretch)
+        } else {
+          PostMediaBox(
+            media: row.media[i],
+            concealed: covered,
+            muted: muted,
+            mutable: true,
+            onMute: { onMute() },
+            onReveal: { onReveal(i) },
+          )
+          .onPress { onTap(i) }
+          // The press wraps the box: across the column, so the box's own cap is what narrows it.
+          .alignSelf(.stretch)
+        }
       } else if covered {
         PostMediaCover(onReveal: { onReveal(i) })
         .frame(width: width, height: rowHeight)
         .corner("15")
+      } else if row.media[i].kind == "gif" && row.media[i].video != none {
+        // A native gif (`PostAttachmentGif`): a looping muted video, not tappable: the row's press opens the post.
+        PostStripVideo(media: row.media[i], muted: muted, onMute: onMute)
+        .frame(width: width, height: rowHeight)
+        .background(.surface)
+        .corner("15")
+      } else if row.media[i].video != none {
+        // A video plays in its cell as it does alone (`PostAttachmentVideo`).
+        PostStripVideo(media: row.media[i], muted: muted, onMute: onMute)
+        .frame(width: width, height: rowHeight)
+        .background(.surface)
+        .corner("15")
+        .onPress { onTap(i) }
       } else {
         ZStack {
           Image(row.media[i].url).contentFit(.cover).frame(width: width, height: rowHeight)
@@ -913,6 +969,36 @@ struct PostAttachmentsRow: View {
           .frame(width: width, height: rowHeight)
         }
       }
+    } else if cell.kind == "homiioCase" {
+      if isSingleItem {
+        HomiioCaseCard(caseId: row.homiioCaseId, height: rowHeight, onOpen: onLink)
+      } else {
+        HomiioCaseCard(caseId: row.homiioCaseId, height: rowHeight, onOpen: onLink)
+        .frame(width: width, height: rowHeight)
+      }
+    } else if cell.kind == "vibbrEvent" {
+      if isSingleItem {
+        VibbrEventCard(eventId: row.vibbrEventId, height: rowHeight, onOpen: onLink)
+      } else {
+        VibbrEventCard(eventId: row.vibbrEventId, height: rowHeight, onOpen: onLink)
+        .frame(width: width, height: rowHeight)
+      }
+    } else if cell.kind == "job" {
+      if let job = row.job {
+        if isSingleItem {
+          PostJobCard(job: job, onOpen: onLink, onEmployer: onEmployer)
+        } else {
+          PostJobCard(job: job, onOpen: onLink, onEmployer: onEmployer)
+          .frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "commerce" {
+      if isSingleItem {
+        PostCommerceCell(referenceId: cell.ref, height: rowHeight, onOpen: onLink)
+      } else {
+        PostCommerceCell(referenceId: cell.ref, height: rowHeight, onOpen: onLink)
+        .frame(width: width, height: rowHeight)
+      }
     } else if let draw = card {
       if isSingleItem {
         draw(post, cell)
@@ -963,6 +1049,41 @@ struct PostAttachmentsRow: View {
       }
     }
   }
+}
+
+/// `PostCorrectionNotice`: "Corrected 3 times · View history", a quiet line after the body (6 under it):
+/// a pencil glyph, the count (13 muted), a dot and the action (13 semibold in the primary ink). The
+/// whole line is the target; it opens the post's history (`/p/<id>/corrections`).
+struct PostCorrectionNotice: View, Equatable {
+  let count: Int
+  let onPress: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      Icon(.editBox).size("13").foregroundStyle(.muted)
+      Text(
+        String(
+          localized: "post.corrections.marker",
+          count: count,
+          args: ["count": "\(count)"],
+          defaultValue: "Corrected {count} times",
+        ),
+      )
+      .font(.sm)
+      .foregroundStyle(.muted)
+      .lineLimit(1)
+      Text("\u{00B7}").font(.sm).foregroundStyle(.muted)
+      Text(String(localized: "post.corrections.viewHistory", defaultValue: "View history"))
+      .font(.sm)
+      .weight(.semibold)
+      .foregroundStyle(.primary)
+      .lineLimit(1)
+    }
+    .padding(.top, "6")
+    .onPress { onPress() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.count == b.count }
 }
 
 /// `PostAttachmentArticle`: a card at least 140 tall, its title (18 bold, two lines) at the top and
@@ -1651,6 +1772,7 @@ public struct PostItem: View, Equatable {
   /// which it draws even when the post has no text.
   var threadPosition: PostThreadPosition? = none
 
+  @Environment(\.locale) private var locale
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
   /// Sensitive media the reader revealed, by media id.
@@ -1754,10 +1876,18 @@ public struct PostItem: View, Equatable {
             onToggle: { warningOpen = !warningOpen },
           )
         }
-        if !closed && !row.title.isEmpty && !detail {
-          // PostHeader's children sit in one View: no gap between the title and the body.
+        if !closed &&
+          !detail &&
+          (!row.title.isEmpty ||
+            !row.runs.isEmpty ||
+            threadPosition != none ||
+            row.corrections > 0) {
+          // PostHeader's children sit in one View: no gap between the title, the body and the
+          // correction notice.
           VStack(alignment: .leading, spacing: .none) {
-            PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) })
+            if !row.title.isEmpty {
+              PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) })
+            }
             if !row.runs.isEmpty || threadPosition != none {
               PostBody(
                 runs: shownRuns,
@@ -1765,13 +1895,13 @@ public struct PostItem: View, Equatable {
                 position: threadPosition,
               )
             }
+            if row.corrections > 0 {
+              PostCorrectionNotice(
+                count: row.corrections,
+                onPress: { onLink("/p/\(row.id)/corrections") },
+              )
+            }
           }
-        } else if !closed && (!row.runs.isEmpty || threadPosition != none) && !detail {
-          PostBody(
-            runs: shownRuns,
-            onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
-            position: threadPosition,
-          )
         }
       }
       .padding(.leading, .md)
@@ -1827,6 +1957,14 @@ public struct PostItem: View, Equatable {
           onArticle: { onArticle(row.article?.articleId ?? row.id) },
           onEvent: { route in if !route.isEmpty { onLink(route) } },
           onOpen: { id in onOpen(id) },
+          onEmployer: {
+            userId in
+            Task {
+              if let handle = await jobEmployerHandle(userId, language: locale.identifier) {
+                onLink("/@\(handle)")
+              }
+            }
+          },
           renderNestedPost: { quote in
             PostItem(
               post: itemPostOf(quote),
@@ -2024,6 +2162,7 @@ public struct PostItem: View, Equatable {
         if !row.warning.isEmpty ||
           !row.title.isEmpty ||
           !row.runs.isEmpty ||
+          row.corrections > 0 ||
           threadPosition != none {
           VStack(alignment: .leading, spacing: .xs) {
             if !row.warning.isEmpty {
@@ -2042,6 +2181,12 @@ public struct PostItem: View, Equatable {
                 onRun: { r in onLink(r.href) },
                 large: true,
                 position: threadPosition,
+              )
+            }
+            if !closed && row.corrections > 0 {
+              PostCorrectionNotice(
+                count: row.corrections,
+                onPress: { onLink("/p/\(row.id)/corrections") },
               )
             }
           }
