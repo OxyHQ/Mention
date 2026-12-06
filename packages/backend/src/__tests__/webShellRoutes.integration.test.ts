@@ -2430,4 +2430,51 @@ describe('webShell post ActivityPub negotiation', () => {
       expect(res.text).not.toContain('nate');
     }
   });
+
+  describe('legal redirects (/terms, /privacy)', () => {
+    const apexHost = new URL(config.web.origin).hostname;
+    const apiHost = new URL(config.web.apiOrigin).hostname;
+    const TERMS_REDIRECT = 'https://oxy.so/transparency/legal/terms/';
+    const PRIVACY_REDIRECT = 'https://oxy.so/transparency/legal/privacy/';
+
+    it.each([
+      ['/terms', TERMS_REDIRECT],
+      ['/terms/', TERMS_REDIRECT],
+      ['/privacy', PRIVACY_REDIRECT],
+      ['/privacy/', PRIVACY_REDIRECT],
+    ])('redirects %s to the oxy.so legal URL', async (path, expected) => {
+      const res = await request(makeApp()).get(path).set('Host', apexHost);
+
+      expect(res.status).toBe(301);
+      expect(res.headers.location).toBe(expected);
+      expect(res.headers['cache-control']).toBe('public, max-age=3600');
+    });
+
+    it('redirects HEAD requests too', async () => {
+      const head = await request(makeApp()).head('/terms').set('Host', apexHost);
+      expect(head.status).toBe(301);
+      expect(head.headers.location).toBe(TERMS_REDIRECT);
+    });
+
+    it('does not redirect POST to the legal pages', async () => {
+      const res = await request(makeApp()).post('/terms').set('Host', apexHost);
+      expect(res.status).toBe(404);
+      expect(res.headers.location).toBeUndefined();
+    });
+
+    it('does not redirect on the API host', async () => {
+      const res = await request(makeApp()).get('/terms').set('Host', apiHost);
+      expect(res.status).toBe(404);
+      expect(res.headers.location).toBeUndefined();
+    });
+
+    it('does not redirect when ActivityPub is requested', async () => {
+      const res = await request(makeApp())
+        .get('/terms')
+        .set('Host', apexHost)
+        .set('Accept', 'application/activity+json');
+      expect(res.status).toBe(404);
+      expect(res.headers.location).toBeUndefined();
+    });
+  });
 });

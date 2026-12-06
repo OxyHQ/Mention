@@ -77,4 +77,17 @@ describe('canonicalRequestUrl', () => {
   it('never treats a protocol-relative path as a page', () => {
     expect(canonicalRequestUrl('//evil.example/%40x')).toBeNull();
   });
+
+  it('exempts only the four exact legal paths, not /terms-x or /privacyfoo', () => {
+    // Exact paths must return null so the redirect route sees them as written.
+    for (const p of ['/terms', '/terms/', '/privacy', '/privacy/']) {
+      expect(canonicalRequestUrl(p)).toBeNull();
+    }
+    // Similar-looking paths are still canonicalised — the exemption is exact,
+    // not a prefix match. Trailing-slash deviations on these paths are still
+    // normalised even though they contain the word "terms" or "privacy".
+    expect(canonicalRequestUrl('/terms-x/')).toBe('/terms-x');
+    expect(canonicalRequestUrl('/privacyfoo/')).toBe('/privacyfoo');
+    expect(canonicalRequestUrl('/terms/foo/')).toBe('/terms/foo');
+  });
 });
