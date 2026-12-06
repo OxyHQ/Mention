@@ -421,7 +421,10 @@ public struct PostMenuButton: View {
         .padding(.top, top)
         .role(.button)
         .label(label)
-        .cursor(.pointer),
+        .cursor(.pointer)
+        // The ⋯ is a pressable of its own, as the original's is: the innermost pressable takes the press, so opening the menu
+        // does not also open the post under it (a Menu's trigger does not take the press by itself).
+        .onPress {},
     ) {
       for (index, group) in groups.enumerated() {
         if index > 0 { Divider() }
