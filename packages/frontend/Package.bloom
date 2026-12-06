@@ -128,6 +128,6 @@ let package = Package(
     // Tests of the pure logic of Search and Explore (`bloom test`).
     .tests("MentionSearchTests", dependencies: ["MentionSearch"]),
     // Tests of `MentionPost`'s rules (`bloom test`): a post's menu rows and what sharing it says.
-    .tests("MentionPostTests", dependencies: ["MentionPost", "MentionTypes"]),
+    .tests("MentionPostTests", dependencies: ["MentionCore", "MentionPost", "MentionTypes"]),
   ]
 )

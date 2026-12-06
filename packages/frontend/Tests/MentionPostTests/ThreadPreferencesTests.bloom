@@ -1,0 +1,15 @@
+// How replies are sorted and shown (`SORT_TO_API`, the defaults of `useThreadPreferences`).
+
+import MentionCore
+
+test("the reader's sorts are the API's: top is best, newest is recent") {
+  #expect(ThreadSort.top.api == "best")
+  #expect(ThreadSort.oldest.api == "oldest")
+  #expect(ThreadSort.newest.api == "recent")
+}
+
+test("replies are a tree, top first, until the reader chooses otherwise") {
+  let preferences = ThreadPreferences()
+  #expect(preferences.treeView)
+  #expect(preferences.sortOrder == ThreadSort.top)
+}
