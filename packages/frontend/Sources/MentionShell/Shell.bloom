@@ -156,7 +156,7 @@ func destinationOf(_ path: String) -> String {
 }
 
 /// The sources a Deck panel can hold (`DECK_SOURCES`: explore, trending, following, saved), as the app's route paths (`deckRouteForSource`).
-let deckSources = ["/explore", "/feeds/view/trending", "/feeds/view/following", "/saved"]
+let deckSources = ["/explore", "/feeds/view?descriptor=trending", "/feeds/view?descriptor=following", "/saved"]
 
 /// A source's name (`deck.sources.*`), the panel's title (a saved panel's own title is the screen's: "Saved Posts").
 func deckTitleOf(_ source: String) -> String {
@@ -164,10 +164,10 @@ func deckTitleOf(_ source: String) -> String {
   if source == "/explore" {
     return String(localized: "deck.sources.explore", defaultValue: "Explore")
   }
-  if source == "/feeds/view/trending" {
+  if source == "/feeds/view?descriptor=trending" {
     return String(localized: "deck.sources.trending", defaultValue: "Trending")
   }
-  if source == "/feeds/view/following" {
+  if source == "/feeds/view?descriptor=following" {
     return String(localized: "deck.sources.following", defaultValue: "Following")
   }
   if source == "/saved" {
@@ -407,8 +407,8 @@ public struct MentionShell: View {
   @State private var deck = DeckState(
     key: "mention.deck.\(ShellState.shared.viewer)",
     defaults: [
-      DeckPanelState(id: "deck-1", source: "/feeds/view/trending"),
-      DeckPanelState(id: "deck-2", source: "/feeds/view/following"),
+      DeckPanelState(id: "deck-1", source: "/feeds/view?descriptor=trending"),
+      DeckPanelState(id: "deck-2", source: "/feeds/view?descriptor=following"),
       DeckPanelState(id: "deck-3", source: "/saved"),
     ],
   )

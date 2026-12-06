@@ -46,8 +46,8 @@ public enum Route: Routable {
   case likes(id: String)
   @route("/p/:id/reposts")
   case reposts(id: String)
-  // A feed by its descriptor (`/feeds/view?descriptor=trending`): what a Deck's feed panels hold.
-  @route("/feeds/view/:descriptor")
+  // A feed by its descriptor (`/feeds/view?descriptor=trending`, the original's address): what a Deck's feed panels hold. The descriptor is the address's query.
+  @route("/feeds/view")
   case feedView(descriptor: String)
   // The Deck page of the settings (`app/(app)/settings/deck.tsx`): Deck as the home screen.
   @route("/settings/deck")
