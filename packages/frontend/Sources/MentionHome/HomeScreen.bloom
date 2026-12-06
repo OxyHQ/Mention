@@ -112,7 +112,14 @@ public struct HomeScreen: View {
         )
         .toolbar(
           ButtonGroup {
-            Button(Text(String(localized: "header.askAlia", defaultValue: "Ask Alia")))
+            // `leadingIcon: GemieAvatarIcon` (`@gemies/sdk/avatar`): Alia's likeness in Bloom's character renderer, at icon size
+            // (20): `ALIA_AVATAR` = `{ preset: 'blue_beret', accessory: 'none', color: 'orchid' }` (`packages/sdk/src/lib/alia-character.ts`).
+            Button(
+              HStack(spacing: .xs) {
+                AgentAvatar({ preset: "blue_beret", accessory: "none", color: "orchid" }).size(.xs)
+                Text(String(localized: "header.askAlia", defaultValue: "Ask Alia"))
+              },
+            )
               .style(.subtle)
               .tint(.neutral)
               .onPress { onAsk() }
