@@ -55,8 +55,8 @@ let ITEM_ARTICLE_MIN = 140.0
 let ITEM_NOTE_CHARS = 140
 /// The lane chip's widest (PostLaneChip's `MAX_CHIP_WIDTH`).
 let ITEM_LANE_MAX = 140.0
-/// The blocks under the text start 16 past the avatar's column (12 + 36 + 16 = `AVATAR_OFFSET`).
-let ITEM_BLOCK_INSET = 16.0
+/// The blocks under the header start at PostItem's `AVATAR_OFFSET` (12 + 36 + 16 = 64) from the row's edge.
+let ITEM_BLOCK_INSET = 64.0
 
 /// A row's place in a thread (PostItem's thread props).
 public struct PostThread: Equatable {
@@ -752,9 +752,9 @@ struct PostMediaBox: View, Equatable {
   }
 }
 
-/// A strip cell's width (`PostAttachmentsRow`): a picture at its own aspect (100 at the least), a
-/// link, poll, shop item or job 280, an article 200, an event 240, a room 260, a Homiio case, a
-/// Vibbr event or a podcast 340.
+/// A strip cell's width (`PostAttachmentsRow`'s `renderItem`): a picture at its own aspect (100 at the
+/// least, `min-w-[100px]`), a link, poll, shop item or job 280, an article 200, an event 240, a room
+/// 260, a Homiio case, a Vibbr event or a podcast 340.
 func itemCellWidth(_ cell: ItemCell, _ media: [ItemMedia], height: Double) -> Double {
   switch cell.kind {
   case "media":
@@ -772,15 +772,28 @@ func itemCellWidth(_ cell: ItemCell, _ media: [ItemMedia], height: Double) -> Do
   }
 }
 
-/// Two or more cells: PostItem's carousel (`PostAttachmentsRow`), every cell one height (200, or
-/// 264 when a poll is among them) and its kind's width (`itemCellWidth`). The cards that read their
-/// own data are the caller's (`card`), else a link that opens the post.
-struct PostCellStrip: View {
+/// `PostAttachmentsRow` (components/Post/PostAttachmentsRow.tsx): what the post attached, under its
+/// header. One cell is drawn alone, `pr-3` and the gutter in from the row's edge; two or more are a
+/// horizontal `ScrollView` whose content container is the gutter (`leftOffset`), 12 of `paddingRight`
+/// and a 12 `gap` (`styles.scroller`), every cell one height (200, or 264 when a poll is among them,
+/// `TALL_ROW_HEIGHT`) and its kind's width (`itemCellWidth`); the quote is its own block under them.
+/// The cards that read their own data are the caller's (`card`), else a link that opens the post.
+struct PostAttachmentsRow: View {
   let post: HydratedPost
   let row: ItemData
+  /// `leftOffset`: where the cells start from the row's edge (`gutterStyle`'s `paddingLeft`). The row
+  /// spans the post, so a strip scrolls under the avatar's column: PostItem's `contentLeftOffset`, 64
+  /// in a feed row and the row's 12 in Post detail.
+  var leftOffset: Double = 0.0
   /// Which media cells are behind the sensitive cover, by media index.
   var concealed: [Bool] = []
+  /// A picture or a video alone in the row (`hasSingleMedia`): its volume.
+  var muted: Bool = true
+  var onMute: () -> Void = {}
   var card: ((HydratedPost, ItemCell) -> View)? = none
+  /// A link cell alone that a provider plays (`primaryEmbedIndex`): the inline player.
+  var hiddenEmbeds: [String] = []
+  var embedPlayer: ((ItemEmbed) -> View)? = none
   let onTap: (Int) -> Void
   /// A link cell's press, with its address.
   var onLink: (String) -> Void = { _ in }
@@ -788,71 +801,161 @@ struct PostCellStrip: View {
   var onArticle: () -> Void = {}
   /// An event's or a room's route (`/events/<post id>`, `/live-rooms/live/<id>`), when it has one.
   var onEvent: (String) -> Void = { _ in }
-  var onOpen: () -> Void = {}
+  /// A post opened: the row's own (a card the caller does not draw), or the quoted one.
+  var onOpen: (String) -> Void = { _ in }
+  var onQuoteMenu: (String) -> Void = { _ in }
 
-  var body: some View {
-    let height = row.cells.contains(
-      where: { $0.kind == "poll" },
-    ) ? ITEM_STRIP_TALL : ITEM_STRIP_HEIGHT
-    ScrollArea {
-      HStack(spacing: .md) {
-        for cell in row.cells {
-          let width = itemCellWidth(cell, row.media, height: height)
-          if cell.kind == "media" {
-            let i = cell.media
-            if i < concealed.count && concealed[i] {
-              PostMediaCover(onReveal: { onReveal(i) })
-              .frame(width: width, height: height)
-              .corner("15")
-            } else {
-              ZStack {
-                Image(row.media[i].url).contentFit(.cover).frame(width: width, height: height)
-                PostInsetRule()
-                if !row.media[i].alt.isEmpty { PostAltBadge() }
-              }
-              .frame(width: width, height: height)
-              .background(.surface)
-              .corner("15")
-              .onPress { onTap(i) }
-            }
-          } else if cell.kind == "link" {
-            if cell.link < row.links.count {
-              let link = row.links[cell.link]
-              PostLinkCard(link: link, fill: true, onPress: { onLink(link.url) })
-              .frame(width: width, height: height)
-            }
-          } else if cell.kind == "article" {
-            if let article = row.article {
-              PostArticleCard(
-                title: (article.title ?? "").trimmingStart().trimmingEnd(),
-                text: (article.body ?? "").trimmingStart().trimmingEnd(),
-                height: height,
-                onPress: onArticle,
-              )
-              .frame(width: width, height: height)
-            }
-          } else if cell.kind == "poll" && row.pollId == none {
-            if let poll = row.poll { PostPollCard(poll: poll).frame(width: width, height: height) }
-          } else if cell.kind == "event" {
-            if let event = row.event {
-              PostEventCard(event: event, height: height, onOpen: { onEvent(event.route) })
-              .frame(width: width, height: height)
-            }
-          } else if cell.kind == "room" {
-            if let room = row.room {
-              PostRoomCard(room: room, height: height, onOpen: { onEvent(room.route) })
-              .frame(width: width, height: height)
-            }
-          } else if let draw = card {
-            ZStack { draw(post, cell) }.frame(width: width, height: height)
+  /// `renderItem(item, idx)`: one cell, at its width in a strip (`cardCellStyle(width)`), across the
+  /// row alone (`isSingleItem`).
+  func renderItem(_ cell: ItemCell, _ isSingleItem: Bool, _ rowHeight: Double) -> View? {
+    let width = itemCellWidth(cell, row.media, height: rowHeight)
+    if cell.kind == "media" {
+      let i = cell.media
+      let covered = i < concealed.count && concealed[i]
+      if isSingleItem {
+        PostMediaBox(
+          media: row.media[i],
+          concealed: covered,
+          muted: muted,
+          mutable: true,
+          onMute: { onMute() },
+          onReveal: { onReveal(i) },
+        )
+        .onPress { onTap(i) }
+        // The press wraps the box: across the column, so the box's own cap is what narrows it.
+        .alignSelf(.stretch)
+      } else if covered {
+        PostMediaCover(onReveal: { onReveal(i) })
+        .frame(width: width, height: rowHeight)
+        .corner("15")
+      } else {
+        ZStack {
+          Image(row.media[i].url).contentFit(.cover).frame(width: width, height: rowHeight)
+          PostInsetRule()
+          if !row.media[i].alt.isEmpty { PostAltBadge() }
+        }
+        .frame(width: width, height: rowHeight)
+        .background(.surface)
+        .corner("15")
+        .onPress { onTap(i) }
+      }
+    } else if cell.kind == "link" {
+      if cell.link < row.links.count {
+        let link = row.links[cell.link]
+        if isSingleItem {
+          if let embed = row.embed, !hiddenEmbeds.contains(embed.source) {
+            PostEmbedCard(
+              link: link,
+              embed: embed,
+              player: embedPlayer,
+              onOpen: { onLink(link.url) },
+            )
           } else {
-            PostCardFallback(onOpen: onOpen).frame(width: width, height: height)
+            PostLinkCard(link: link, onPress: { onLink(link.url) })
           }
+        } else {
+          PostLinkCard(link: link, fill: true, onPress: { onLink(link.url) })
+          .frame(width: width, height: rowHeight)
         }
       }
-      .padding(.trailing, .md)
+    } else if cell.kind == "article" {
+      if let article = row.article {
+        if isSingleItem {
+          PostArticleCard(
+            title: (article.title ?? "").trimmingStart().trimmingEnd(),
+            text: (article.body ?? "").trimmingStart().trimmingEnd(),
+            onPress: { onArticle() },
+          )
+        } else {
+          PostArticleCard(
+            title: (article.title ?? "").trimmingStart().trimmingEnd(),
+            text: (article.body ?? "").trimmingStart().trimmingEnd(),
+            height: rowHeight,
+            onPress: { onArticle() },
+          )
+          .frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "poll" && row.pollId == none {
+      if let poll = row.poll {
+        if isSingleItem {
+          PostPollCard(poll: poll)
+        } else {
+          PostPollCard(poll: poll).frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "event" {
+      if let event = row.event {
+        if isSingleItem {
+          PostEventCard(event: event, onOpen: { onEvent(event.route) }).frame(width: .full)
+        } else {
+          PostEventCard(event: event, height: rowHeight, onOpen: { onEvent(event.route) })
+          .frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "room" {
+      if let room = row.room {
+        if isSingleItem {
+          PostRoomCard(room: room, onOpen: { onEvent(room.route) })
+        } else {
+          PostRoomCard(room: room, height: rowHeight, onOpen: { onEvent(room.route) })
+          .frame(width: width, height: rowHeight)
+        }
+      }
+    } else if let draw = card {
+      if isSingleItem {
+        draw(post, cell)
+      } else {
+        ZStack { draw(post, cell) }.frame(width: width, height: rowHeight)
+      }
+    } else if isSingleItem {
+      PostCardFallback(onOpen: { onOpen(row.id) })
+    } else {
+      PostCardFallback(onOpen: { onOpen(row.id) }).frame(width: width, height: rowHeight)
     }
-    .axis(.horizontal)
+  }
+
+  var body: some View {
+    let isSingleItem = row.cells.count == 1
+    let rowHeight = row.cells.contains(
+      where: { $0.kind == "poll" },
+    ) ? ITEM_STRIP_TALL : ITEM_STRIP_HEIGHT
+    VStack(alignment: .leading, spacing: .none) {
+      if isSingleItem, let cell = row.cells.first {
+        // `<View className="pr-3" style={gutterStyle}>`.
+        VStack(alignment: .leading, spacing: .none) { renderItem(cell, true, rowHeight) }
+        .padding(.leading, leftOffset)
+        .padding(.trailing, .md)
+        .alignSelf(.stretch)
+      }
+      if row.cells.count > 1 {
+        // The horizontal `ScrollView`: its `contentContainerStyle` is `[styles.scroller, gutterStyle]`
+        // (`paddingRight: 12, gap: 12`, the gutter's `paddingLeft`); no scrollbar
+        // (`showsHorizontalScrollIndicator={false}`). On the web a mouse drags it (the original's
+        // `useEffect`: ScrollArea's `dragToScroll`).
+        ScrollArea {
+          HStack(spacing: .md) { for cell in row.cells { renderItem(cell, false, rowHeight) } }
+          .padding(.leading, leftOffset)
+          .padding(.trailing, .md)
+        }
+        .axis(.horizontal)
+        .scrollbar(.never)
+        .alignSelf(.stretch)
+      }
+      if let quote = row.quote {
+        // `<View className="pr-3 mt-2" style={gutterStyle}>` (`pr-3` alone when nothing is above it).
+        PostQuoteCard(
+          quote: quote,
+          onOpen: { onOpen(quote.id) },
+          onLink: onLink,
+          onMenu: { onQuoteMenu(quote.id) },
+        )
+        .padding(.top, row.cells.isEmpty ? 0.0 : 8.0)
+        .padding(.leading, leftOffset)
+        .padding(.trailing, .md)
+        .alignSelf(.stretch)
+      }
+    }
   }
 }
 
@@ -1305,13 +1408,12 @@ struct PostWarningGate: View {
 }
 
 /// The avatar's column: room for the context lines above it, then the avatar; in a thread, the
-/// line in from the post above (to the avatar's top) and the line on under it (from 4 under the
-/// avatar to the row's bottom: the column stretches to the row's height).
+/// line in from the post above (to the avatar's top). The line on under it is the row's
+/// (`PostItem`'s `isThreadParent` line: from 4 under the avatar to the row's bottom).
 struct PostAvatarRail: View, Equatable {
   /// The room above the avatar: the row's own and its context lines'.
   let top: Double
   var fromAbove: Bool = false
-  var below: Bool = false
   let avatar: String
   /// The avatar cluster in the avatar's place (PostHeader's `clusterMembers`); empty: the avatar.
   var cluster: [String] = []
@@ -1346,14 +1448,6 @@ struct PostAvatarRail: View, Equatable {
         // No picture: Bloom's default avatar, as React Native's PostItem shows it (no initials).
         Avatar(avatar).size(.lg).onPress { onPress() }
       }
-      if below {
-        VStack(spacing: .none) {}.frame(height: ITEM_THREAD_GAP)
-        VStack(spacing: .none) {}
-        .frame(width: ITEM_THREAD_LINE)
-        .grow()
-        .background(.border)
-        .corner(.full)
-      }
     }
     // The avatar's 36 plus the row's 12 (`HPAD`): a frame's width includes its padding, so the column is 48 wide with the avatar at 12.
     // The text then starts at 60 (the header's own 12) and the blocks at 64 (`AVATAR_OFFSET`).
@@ -1367,7 +1461,6 @@ struct PostAvatarRail: View, Equatable {
   static func == (a: Self, b: Self) -> Bool {
     a.top == b.top &&
       a.fromAbove == b.fromAbove &&
-      a.below == b.below &&
       a.avatar == b.avatar &&
       a.cluster == b.cluster &&
       a.branch == b.branch
@@ -1689,89 +1782,46 @@ public struct PostItem: View, Equatable {
     .alignSelf(.stretch)
   }
 
-  /// What the post shows under its header: the attachments (one cell across the column, more as a
-  /// strip), the quote, the community note and the actions; from `inset` (the column's 16 in a feed
-  /// row, the row's 12 in Post detail), `top` under the header or the body.
+  /// What the post shows under its header (the blocks of PostItem's `hasBelowHeaderBlocks`, 12 apart):
+  /// the unavailable quote's notice, the attachments row, the community note and the actions. The
+  /// blocks sit `inset` from the row's edge (PostItem's `contentLeftOffset`: 64 in a feed row, the
+  /// row's 12 in Post detail) and 12 short of the other (`HPAD`), but the attachments row, which takes
+  /// the gutter itself (`leftOffset`) so a strip scrolls the whole width. `top` under the header or
+  /// the body.
   func blocks(_ row: ItemData, inset: Double, top: Double) -> View {
     VStack(alignment: .leading, spacing: .md) {
-      if row.cells.count > 1 {
-        PostCellStrip(
+      if row.quoteGone {
+        PostQuoteGone().padding(.leading, inset).padding(.trailing, .md).alignSelf(.stretch)
+      }
+      if !row.cells.isEmpty || row.quote != none {
+        PostAttachmentsRow(
           post: post,
           row: row,
+          leftOffset: inset,
           concealed: row.media.map { m in hidden(row, m) },
+          muted: muted,
+          onMute: { onMute() },
           card: card,
+          hiddenEmbeds: hiddenEmbeds,
+          embedPlayer: embedPlayer,
           onTap: { i in onMedia(i) },
           onLink: { url in onLink(url) },
           onReveal: { i in reveal(row.media[i].key) },
           onArticle: { onArticle(row.article?.articleId ?? row.id) },
           onEvent: { route in if !route.isEmpty { onLink(route) } },
-          onOpen: { onOpen(row.id) },
+          onOpen: { id in onOpen(id) },
+          onQuoteMenu: onQuoteMenu,
         )
-      } else if let cell = row.cells.first {
-        if cell.kind == "media" {
-          PostMediaBox(
-            media: row.media[cell.media],
-            concealed: hidden(row, row.media[cell.media]),
-            muted: muted,
-            mutable: true,
-            onMute: { onMute() },
-            onReveal: { reveal(row.media[cell.media].key) },
-          )
-          .onPress { onMedia(cell.media) }
-          // The press wraps the box: across the column, so the box's own cap is what narrows it.
-          .alignSelf(.stretch)
-        } else if cell.kind == "link" {
-          if let link = row.links.first {
-            if let embed = row.embed, !hiddenEmbeds.contains(embed.source) {
-              PostEmbedCard(
-                link: link,
-                embed: embed,
-                player: embedPlayer,
-                onOpen: { onLink(link.url) },
-              )
-            } else {
-              PostLinkCard(link: link, onPress: { onLink(link.url) })
-            }
-          }
-        } else if cell.kind == "article" {
-          if let article = row.article {
-            PostArticleCard(
-              title: (article.title ?? "").trimmingStart().trimmingEnd(),
-              text: (article.body ?? "").trimmingStart().trimmingEnd(),
-              onPress: { onArticle(article.articleId ?? row.id) },
-            )
-          }
-        } else if cell.kind == "poll" && row.pollId == none {
-          if let poll = row.poll { PostPollCard(poll: poll) }
-        } else if cell.kind == "event" {
-          if let event = row.event {
-            PostEventCard(event: event, onOpen: { if !event.route.isEmpty { onLink(event.route) } })
-            .frame(width: .full)
-          }
-        } else if cell.kind == "room" {
-          if let room = row.room {
-            PostRoomCard(room: room, onOpen: { if !room.route.isEmpty { onLink(room.route) } })
-          }
-        } else if let draw = card {
-          draw(post, cell)
-        } else {
-          PostCardFallback(onOpen: { onOpen(row.id) })
-        }
-      }
-      if let quote = row.quote {
-        PostQuoteCard(
-          quote: quote,
-          onOpen: { onOpen(quote.id) },
-          onLink: onLink,
-          onMenu: { onQuoteMenu(quote.id) },
-        )
-      } else if row.quoteGone {
-        PostQuoteGone()
+        // Across the row (the blocks' column sets its children at their leading edge).
+        .alignSelf(.stretch)
       }
       // Below everything the author posted, above the actions: context ABOUT the post.
       if let note = post.communityNote {
         if note.status == .shown {
           PostNoteCard(note: note, onSource: onLink, onAbout: onNoteAbout)
+          .padding(.leading, inset)
+          .padding(.trailing, .md)
+          .alignSelf(.stretch)
         }
       }
       PostActionRow(
@@ -1787,9 +1837,10 @@ public struct PostItem: View, Equatable {
         onTranslate: onTranslate,
         onInsights: detail && post.viewerState.isOwner ? onInsights : none,
       )
+      .padding(.leading, inset)
+      .padding(.trailing, .md)
+      .alignSelf(.stretch)
     }
-    .padding(.leading, inset)
-    .padding(.trailing, .md)
     .padding(.top, top)
     // The column's width: the action bar spreads across it and a link card spans it.
     .frame(width: .full)
@@ -1850,7 +1901,6 @@ public struct PostItem: View, Equatable {
           PostAvatarRail(
             top: top + ITEM_CONTEXT_DROP * Double(lines),
             fromAbove: thread.fromAbove,
-            below: false,
             avatar: row.author.avatar ?? "",
             cluster: cluster,
             branch: replyBranch,
@@ -1915,42 +1965,60 @@ public struct PostItem: View, Equatable {
       .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
       .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
     } else {
-      // A feed row's root is its line (a wrapper around it shifts how Chrome rasterizes the
-      // pictures in it by a pixel against the TSX).
-      HStack(alignment: .top, spacing: .none) {
-        PostAvatarRail(
-          top: top + ITEM_CONTEXT_DROP * Double(lines),
-          fromAbove: thread.fromAbove,
-          below: thread.below,
-          avatar: row.author.avatar ?? "",
-          cluster: cluster,
-          branch: replyBranch,
-          onPress: { pressAvatar(row) },
-        )
-        VStack(alignment: .leading, spacing: .none) {
+      // PostItem's Pressable: the header (the avatar and the text column), then the blocks under
+      // it from the row's own edge (`contentLeftOffset` 64, not the text column's), so a strip
+      // scrolls under the avatar's column as the original's does. A feed row's root is its line (a
+      // wrapper around it shifts how Chrome rasterizes the pictures in it by a pixel against the TSX).
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .top, spacing: .none) {
+          PostAvatarRail(
+            top: top + ITEM_CONTEXT_DROP * Double(lines),
+            fromAbove: thread.fromAbove,
+            avatar: row.author.avatar ?? "",
+            cluster: cluster,
+            branch: replyBranch,
+            onPress: { pressAvatar(row) },
+          )
           VStack(alignment: .leading, spacing: .none) {
             header(row, lines, reposter, repostLine, socialLabel, chip, closed, shownRuns)
           }
-          .onPress { onOpen(row.id) }
-          // Across the column, so the ⋯ sits at its end however short the text.
-          .alignSelf(.stretch)
           // The original's header is a row that holds the 36 avatar, so it is never shorter than it: a post with no text puts its
           // first block (a picture) 36 below the header's top, not under the name line alone (`PostHeader`'s `flex-row items-start`).
           .frame(minHeight: ITEM_AVATAR)
-          // A closed warning stands for everything under the header, the actions too (`isContentGated`).
-          if !closed {
-            blocks(
-              row,
-              inset: ITEM_BLOCK_INSET,
-              top: row.runs.isEmpty && row.title.isEmpty ? 4.0 : 12.0,
-            )
-          }
+          .padding(.top, top)
+          .grow()
         }
-        .padding(.top, top)
-        .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
-        .grow()
+        // Across the row (the outer stack sets its children at their leading edge).
+        .alignSelf(.stretch)
+        // A closed warning stands for everything under the header, the actions too (`isContentGated`).
+        if !closed {
+          blocks(
+            row,
+            inset: ITEM_BLOCK_INSET,
+            top: row.runs.isEmpty && row.title.isEmpty ? 4.0 : 12.0,
+          )
+        }
+        // The thread line on under the avatar (`isThreadParent`): from 4 under the avatar to the row's
+        // bottom, the avatar's centre (12 + 18) less half its 2.
+        if thread.below {
+          VStack(spacing: .none) {}
+          .frame(width: ITEM_THREAD_LINE)
+          .background(.border)
+          .corner(.full)
+          .position(
+            {
+              top: top + ITEM_CONTEXT_DROP * Double(lines) + ITEM_AVATAR + ITEM_THREAD_GAP,
+              bottom: "none",
+              leading: ITEM_ROW_PAD + ITEM_AVATAR / 2.0 - ITEM_THREAD_LINE / 2.0,
+            },
+          )
+        }
       }
+      .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
       .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
+      // The row is the Pressable (`goToPost`): a press anywhere on it that no child took (the text, the
+      // gap between cells, the room under the actions) opens the post; the innermost press wins.
+      .onPress { onOpen(row.id) }
     }
   }
 
