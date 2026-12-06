@@ -197,3 +197,14 @@ resize, close, add, per-panel history (a599's `shell-deck.mjs` checks them in Bl
   properties in deck-drop.ts'); the earlier `Unexpected token '!'` is gone with this Bloom.
 - Post row: the avatar rail now keeps its width (`.shrink(.never)`): the avatars no longer leave the row. `mscreens.mjs` (tolerance 4 px outside, 8 px inside): 33 of 48. Left:
   Explore's rows (12 px over), Explore Trending (32), Search's field and rows, the profile's list rows. The early ellipsis in post rows was not investigated.
+
+### 6f. Deck gestures in Mention (`mdeckgestures.mjs`, 1920x1000, dev server): 17 of 18
+
+Pass: reorder by the panel menu (start, end), resize by drag and by ArrowRight, persistence of order and widths after a reload, Split beside and Split below, close and add to 1, 2, 4
+and 6 panels, panel history (Search opens in the panel, the page address stays, Back returns), no page errors. Fails: reorder by dragging the grip (`Reorder Trending` onto the
+Explore panel, 16 pointer steps: titles do not change; the menu route does reorder). Sent to the Bloom agent with the repro. `deck-drop.ts`'s constructor parameter properties,
+which broke `bloom dev web`, are fixed in claude/dom-gaps-mention 4bfe2d5c6 (with a jest guard); Mention's scratch still carries the same change. Also Bloom-side: `TopToolbar` takes a view
+title on the DOM (`TopToolbar(SVGIcon(...))`), not on Kotlin; Mention's Home title is still the text "Mention" (not tried). Panels can open from a link with
+`NavigationLink(route, newPanel: true)` or `openInNewPanel(route)` (not used yet). The Deck mode flag (`ShellState.deck`) is not persisted across a reload (the original's
+`deckEnabled` is device-local and saved). Still open: the feed-view screen for the default Trending and Following panels, the invitation inside the main panel in Deck,
+the remaining `mscreens` failures (33 of 48 pass) and the early ellipsis of post rows, the active tab in bold and the accent, `ActionBar`/`SegmentedControl`, the clean-code pass and view tests.
