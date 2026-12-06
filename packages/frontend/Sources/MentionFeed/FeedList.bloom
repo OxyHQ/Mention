@@ -41,9 +41,9 @@ public struct FeedActions {
   public var onMute: () -> Void = {}
 }
 
-/// What the list's rows are: the strip pinned first, then the empty state when there are no rows, else the
-/// feed's rows. The strip is a row (not the list's header) so `.stickyIndices` can pin it, as a profile's
-/// tabs and Search's band are.
+/// What the list's rows are, when it has a strip: the strip pinned first, then the empty state when there
+/// are no rows, else the feed's rows. The strip is a row (not the list's header) so `.stickyIndices` can
+/// pin it, as a profile's tabs and Search's band are.
 enum FeedListItem {
   case strip
   case empty
@@ -83,9 +83,9 @@ func feedListItemType(_ item: FeedListItem) -> String {
 }
 
 /// The feed: its rows in a virtual list, keyed and recycled by `feedRowKey` and `feedRowType`, with what
-/// `components/Feed/Feed.web.tsx` and `Feed.native.tsx` put around them: the strip of feeds above the rows,
-/// pinned under the toolbar once scrolled to it, the empty state (the skeleton included) when there are no
-/// rows, the footer and pull to refresh. The next page is asked for two viewports before the end
+/// `components/Feed/Feed.web.tsx` and `Feed.native.tsx` put around them: the caller's header, a strip of
+/// feeds pinned under the toolbar, the empty state (the skeleton included) when there are no rows, the
+/// footer and pull to refresh. The next page is asked for two viewports before the end
 /// (`onEndReachedThreshold`).
 public struct FeedList: View {
   let rows: [FeedRow]
@@ -99,9 +99,11 @@ public struct FeedList: View {
   var card: ((FeedInterstitialSlot, Int) -> View)? = none
   /// The end is near: the next page. None: there is no more.
   var onMore: (() -> Void)? = none
-  /// Above the rows (the strip of feeds): the list's first row, which docks under the toolbar and stays
-  /// there while the rows scroll under it.
+  /// Above the rows, scrolling with them (a thread's subject, a topic's context).
   var header: View? = none
+  /// The strip of feeds (Home's tabs): the list's first row, which docks under the toolbar and stays there
+  /// while the rows scroll under it.
+  var strip: View? = none
   /// What a list with no rows draws: its skeleton, its error or its empty copy.
   var empty: View? = none
   /// Under the rows.
@@ -113,12 +115,12 @@ public struct FeedList: View {
 
   var body: some View {
     VirtualList(
-      feedListItems(rows, strip: header != none, empty: empty != none),
+      feedListItems(rows, strip: strip != none, empty: strip != none && empty != none),
       {
         entry in
         switch entry.item {
         case .strip:
-          if let header { header }
+          if let strip { strip }
         case .empty:
           if let empty { empty }
         case let .row(row):
@@ -134,9 +136,12 @@ public struct FeedList: View {
     )
     .itemKey { item, _ in feedListItemKey(item) }
     .itemType { item, _ in feedListItemType(item) }
-    .stickyIndices(header != none ? [0] : none)
+    .stickyIndices(strip != none ? [0] : none)
     .onEndReached(onMore, FEED_LOAD_MORE_THRESHOLD)
     .refreshable({ refreshing: refreshing, onRefresh: onRefresh })
+    .headerContent(header ?? VStack(spacing: .none) {})
+    // With a strip the empty state is a row under it; without one it is the list's own.
+    .emptyState(strip == none ? (empty ?? VStack(spacing: .none) {}) : VStack(spacing: .none) {})
     .footerContent(footer ?? VStack(spacing: .none) {})
   }
 }

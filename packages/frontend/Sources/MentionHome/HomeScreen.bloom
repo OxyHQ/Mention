@@ -84,7 +84,7 @@ public struct HomeScreen: View {
       onMore: feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none,
       // The strip is the list's first row, pinned under the toolbar once the rows scroll up to it
       // (`.stickyIndices`, as a profile's tabs): it paints the surface so the rows pass under it.
-      header: Tabs($feed) {
+      strip: Tabs($feed) {
         // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
         TabItem(
           "for_you",
