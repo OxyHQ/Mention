@@ -1,0 +1,48 @@
+// The app's single poll of who is live in a Syra room (`components/providers/LivePresencePoller.tsx`),
+// as pure Bloom: the same file on the web and on Android. Run ONCE by the app root, it owns the only
+// read of `GET /rooms/live-users` and copies each answer into `LivePresenceStore.shared`, which every
+// avatar reads for its own user.
+//
+// The read runs only while something reads presence (an avatar or a profile header is on screen:
+// `hasDemand`), every minute, and fails soft: an error keeps the last good list, so live presence
+// never breaks a feed or a profile. With no client (nobody signed in) it reads nothing and nobody is
+// live.
+
+/// A row of `GET /rooms/live-users`: a user in a room. Rows missing either id are the store's to skip.
+struct LiveUsersRow: Codable, Equatable {
+  var userId: String? = none
+  var roomId: String? = none
+}
+
+/// `GET /rooms/live-users`' answer.
+struct LiveUsersAnswer: Codable, Equatable {
+  var liveUsers: [LiveUsersRow]? = none
+}
+
+/// How often the live list is read while something shows presence (`refetchInterval` of the poll).
+let LIVE_PRESENCE_POLL = Duration.seconds(60)
+
+/// Who is live right now (`getLiveUsers`): the rows of Syra's list, none when it carries none.
+public func fetchLiveUsers(_ client: HTTPClient) async throws -> [LiveUserEntry] {
+  let answer = try await client.get("/rooms/live-users", as: LiveUsersAnswer.self)
+  return (answer.liveUsers ?? []).map { LiveUserEntry(userId: $0.userId, roomId: $0.roomId) }
+}
+
+/// The poll, run by the app root's `.task(id:)` (`LivePresencePoller` of the providers): it reads while something
+/// shows presence (`hasDemand`; the root re-runs it when that changes, so a screen that asks gets its first answer
+/// at once) and every minute after, with Syra's client as the reader. With no client (nobody signed in) it clears
+/// the store, as an account switch does, and reads nothing. A failed read keeps the last good list.
+public func pollLivePresence(_ client: HTTPClient?) async {
+  let store = LivePresenceStore.shared
+  guard let reader = client else {
+    _ = store.reset()
+    return
+  }
+  if !store.hasDemand { return }
+  while true {
+    do { _ = store.setRooms(try await fetchLiveUsers(reader)) } catch {
+      if isCancelled(error) { return }
+    }
+    do { try await sleep(for: LIVE_PRESENCE_POLL) } catch { return }
+  }
+}

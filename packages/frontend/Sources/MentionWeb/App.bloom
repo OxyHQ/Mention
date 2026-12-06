@@ -6,6 +6,7 @@ import Deck
 import MentionApp
 import MentionCore
 import MentionFollows
+import MentionLive
 import MentionProfile
 import MentionSearch
 import MentionSession
@@ -73,6 +74,11 @@ public struct MentionWebApp: View {
     }
   }
 
+  /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
+  func liveClient() -> HTTPClient? {
+    session.signedIn ? session.syraClient(language: "") : none
+  }
+
   /// A press on a destination (`selectDestination`): it goes there as a new entry of the browser's history, so Back returns to where the press was
   /// made; pressing the destination already in front is a reselect, not a visit.
   func go(_ id: String) {
@@ -123,6 +129,8 @@ public struct MentionWebApp: View {
       EntityFollowStore.shared.connect(session.client(language: ""))
       await session.start()
     }
+    // The app's one poll of who is live in a Syra room, while an avatar shows presence.
+    .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
     // `DeckHomeEntry`: opening the root with Deck as the home screen turns Deck mode on, where Deck is available and the session has said who is in front.
     .task(id: "\(pathname)|\(session.resolving)") {
       if pathname == "/" &&

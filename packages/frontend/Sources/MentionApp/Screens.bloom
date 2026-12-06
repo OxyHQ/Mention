@@ -154,6 +154,8 @@ struct ProfileRoute: View {
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
       onBack: { dismiss() },
       onOpen: { id in push(Route.p(id: id)) },
+      // The live room an account is in has no screen of its own yet: the same page on mention.org.
+      onJoinLive: { room in openWeb("/live-rooms/live/\(room)") },
       onPlace: { path in openPlace(path) },
     )
   }

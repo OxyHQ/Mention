@@ -27,6 +27,9 @@ public func profileTabsOffset(_ summaryHeight: Double) -> Double {
   PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP + summaryHeight
 }
 
+/// The live avatar's diameter (`LiveAvatar size={90}`): the avatar's own size, inside its ring.
+let profileAvatarSizes = defineTokens({ avatarSize: { live: 90 } })
+
 /// The avatar in its ring: the picture, or the account's initials disc without one, on the muted
 /// fill, 90 across with the ring in the surface fill.
 struct ProfileAvatarDisc: View {
@@ -103,7 +106,7 @@ public struct ProfileHeader: View {
   var account: ProfileUser? = none
   /// The live presence dot at the avatar's corner (`PresenceIndicator`), another's profile only.
   var presence: View? = none
-  /// While the account is live, its live avatar (`LiveAvatar`, 90 with its ring) in place of the
+  /// While the account is live, its live avatar (`LiveAvatar`, 90 inside its ring) in place of the
   /// picture, collapsing the same way.
   var liveAvatar: View? = none
 
@@ -111,8 +114,9 @@ public struct ProfileHeader: View {
     HStack(alignment: .bottom) {
       ZStack {
         if let live = liveAvatar {
+          // The live avatar is 90 across inside its 4 ring (`LiveAvatar size={90}` in a bordered
+          // wrapper), as the original draws it.
           VStack { live }
-          .frame(width: PROFILE_AVATAR_SIZE, height: PROFILE_AVATAR_SIZE)
           .background(.mutedFill)
           .border(.surfaceFill, "4")
           .corner(.full)

@@ -45,3 +45,15 @@ public func oxyPublicClient(language: String) -> HTTPClient {
     language,
   )
 }
+
+/// The base URL of Syra's API (`SYRA_API_URL`, `config.ts`): the live rooms. The Oxy bearer authenticates across
+/// apps, so a signed-in reader's requests carry it as they do to Oxy's.
+public let syraAPIBase = "https://api.syra.fm/api"
+
+/// Syra's API with no bearer, sending the reader's language; a host with a session adds its bearer.
+public func syraPublicClient(language: String) -> HTTPClient {
+  withReaderLanguage(
+    HTTPClient(baseURL: URL.parse(syraAPIBase) ?? fatal("Syra's API base URL")),
+    language,
+  )
+}

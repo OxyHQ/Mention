@@ -5,6 +5,7 @@
 // the post row (`row:`, MentionPost's PostItem) and the presses that leave the screen.
 
 import MentionCore
+import MentionLive
 import MentionTypes
 
 /// A row of the profile's list: the tab strip, a post, or a line in place of the posts (loading,
@@ -55,6 +56,8 @@ public struct ProfileScreen: View {
   var onBack: () -> Void = {}
   /// Open a post (a grid cell's).
   var onOpen: (String) -> Void = { _ in }
+  /// Join the live room the account is in (its id), from the live avatar.
+  var onJoinLive: (String) -> Void = { _ in }
   /// Ask Alia about the account (its handle).
   var onAsk: (String) -> Void = { _ in }
   /// The host's share sheet for the profile's address; none copies the message and the link.
@@ -437,6 +440,7 @@ public struct ProfileScreen: View {
             onEditProfile: onEditProfile,
             onInsights: onInsights,
             onSettings: onSettings,
+            onJoinLive: onJoinLive,
             onConnections: onConnections,
             // The about screen: the host's route, else the same page on mention.org.
             onAbout: onAbout ??
@@ -579,6 +583,8 @@ struct ProfileListCell: View {
 /// The list's header: the banner band (its picture, or the popover fill without one), the avatar
 /// row rising into it, and the summary.
 struct ProfileSummary: View {
+  /// Who is live in a Syra room: the header wears the live avatar while its owner is in one.
+  private let live = LivePresenceStore.shared
   let user: ProfileUser
   var design: ProfileDesign? = none
   var isOwnProfile: Bool = false
@@ -592,6 +598,7 @@ struct ProfileSummary: View {
   var onEditProfile: () -> Void = {}
   var onInsights: () -> Void = {}
   var onSettings: () -> Void = {}
+  var onJoinLive: (String) -> Void = { _ in }
   var onConnections: (ConnectionList) -> Void = { _ in }
   var onAbout: (() -> Void)? = none
   var onSignIn: () -> Void = {}
@@ -625,6 +632,13 @@ struct ProfileSummary: View {
           moreMenu: menu,
           controls: controls,
           account: user,
+          liveAvatar: live.roomId(user.id) == none ? none : LiveAvatar(
+            uri: profileImageURL(user.avatar, variant: "thumb"),
+            name: profileDisplayName(user.name, user.username),
+            userId: user.id,
+            size: profileAvatarSizes.avatarSize.live,
+            onJoin: onJoinLive,
+          ),
         )
         .padding(.horizontal, .lg)
         ProfileContent(
@@ -652,6 +666,9 @@ struct ProfileSummary: View {
     }
     .alignment(.top)
     .background(.surfaceFill)
+    // A profile header reads presence, which keeps the app's poll of the live list running.
+    .onAppear { live.addReader() }
+    .onDisappear { live.removeReader() }
   }
 }
 

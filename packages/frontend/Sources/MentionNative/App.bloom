@@ -5,12 +5,18 @@
 
 import MentionApp
 import MentionFollows
+import MentionLive
 import MentionProfile
 import MentionSession
 import VideosIsland
 
 public struct NativeApp: View {
   private let session = MentionSession.shared
+
+  /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
+  func liveClient() -> HTTPClient? {
+    session.signedIn ? session.syraClient(language: "") : none
+  }
 
   var body: some View {
     NavigationStack(
@@ -36,5 +42,7 @@ public struct NativeApp: View {
       EntityFollowStore.shared.connect(session.client(language: ""))
       await session.start()
     }
+    // The app's one poll of who is live in a Syra room, while an avatar shows presence.
+    .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
   }
 }

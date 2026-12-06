@@ -123,6 +123,11 @@ public final class MentionSession {
     backend.client(oxyPublicClient(language: language))
   }
 
+  /// Syra's API as the reader (who is live in a room): the same bearer, which authenticates across apps.
+  public func syraClient(language: String) -> HTTPClient {
+    backend.client(syraPublicClient(language: language))
+  }
+
   func settle(_ user: String?) async {
     if let id = user {
       phase = .signedIn(id)
