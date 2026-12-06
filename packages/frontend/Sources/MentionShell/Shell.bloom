@@ -520,13 +520,10 @@ public struct MentionShell: View {
       footer: session.signedIn ? none : signedOutBar,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width.
       bar: session.signedIn ? MentionTabBar(onGo: onGo) : none,
-      // The compact window's drawer (`drawer="reveal"`): the page slides aside to uncover the sidebar (284 = its 260 and 24), as the original's shell does.
+      // The compact window's drawer (`drawer="reveal"`): the page slides aside as a card to uncover the sidebar, exactly as Gemies' does (BloomUI's one shell: it takes no number of ours).
       drawer: .reveal,
-      // The original's drawer: its panel 4 from the start edge and 8 from the top and bottom, the page 20 beyond it (284 in all).
-      revealGap: 20.0,
+      // The gutter (`gutter={8}`): the docked page's room from 768 (the compact drawer's card keeps the theme's 12, the same as Gemies').
       compactGutter: 8.0,
-      drawerInset: 4.0,
-      drawerInsetBlock: 8.0,
       // Deck mode (`layout: 'deck'`): from `lg` BloomUI's `Deck` takes the room beside the sidebar (docked, no context panel), with `main` as its first panel (the page's own stack,
       // which keeps the address bar) and the saved columns after it, each a framed card with its own toolbar, scroll and history. Below `lg` there is no Deck (`useDeckAvailable`).
       deck: shell.deck ? { Deck(
