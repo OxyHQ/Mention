@@ -176,6 +176,20 @@ func deckTitleOf(_ source: String) -> String {
   return source
 }
 
+/// The column's source in its settings (`DeckColumnHeaderActions`' `deck.source` row): a feed to choose; a changed source names the column and takes its screen there (`setSource`).
+struct ColumnFeedRow: View {
+  let deck: DeckState
+  let panel: DeckPanelState
+
+  var body: some View {
+    SettingsSelect(
+      String(localized: "deck.source", defaultValue: "Column feed"),
+      Binding(get: panel.source, set: { value in deck.setSource(panel.id, value) }),
+      deckSources.map { value in ({ value: value, label: deckTitleOf(value) }) },
+    )
+  }
+}
+
 /// `DeckAddPanel`: the column button after the last panel, a dialog with the source to choose and "Add panel".
 struct AddPanelButton: View {
   let deck: DeckState
@@ -443,6 +457,7 @@ public struct MentionShell: View {
         title: { panel in deckTitleOf(panel.source) },
         screen: { part in deckScreen(part) },
         add: AddPanelButton(deck: deck),
+        settings: { panel in ColumnFeedRow(deck: deck, panel: panel) },
       ) } : none,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
