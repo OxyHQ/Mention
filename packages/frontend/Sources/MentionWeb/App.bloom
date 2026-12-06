@@ -17,10 +17,21 @@ struct AppStack: View {
   var clips: View? = none
   @Environment(\.deckHosted) private var hosted
   @Environment(\.deckOpenSplit) private var split
+  @Environment(\.deckChannel) private var channel
+
+  /// A column is built inside the Deck: its own split. The main screen is built once, outside every layout (the shell moves it between the standard shell, the Deck and the compact
+  /// window), so it asks the shell's channel, which says whether a Deck draws it now.
+  func openBeside(_ path: String) -> Bool {
+    if hosted {
+      split(path)
+      return true
+    }
+    return channel.split(path)
+  }
 
   var body: some View {
     NavigationStack(root: Route.home) { route in RouteScreen(route: route, clips: clips) }
-      .environment(openEngagement, hosted ? EngagementOpener(open: { path in split(path) }) : EngagementOpener())
+      .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
   }
 }
 

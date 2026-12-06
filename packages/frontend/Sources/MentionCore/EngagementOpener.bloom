@@ -3,12 +3,13 @@
 // host provides `open` (a Deck panel's split); a screen that finds none pushes the page.
 
 public struct EngagementOpener {
-  /// Opens the list at the route's path (`/p/42/likes`) beside the post's panel; none: there is no panel host.
-  public var open: ((String) -> Void)? = none
+  /// Opens the list at the route's path (`/p/42/likes`) beside the post's panel; false when no panel hosts it now (the main screen is moved between layouts: a Deck may or may not be
+  /// drawing it), and the screen pushes the page. None: there is no panel host.
+  public var open: ((String) -> Bool)? = none
 
   public init() {}
 
-  public init(open: (String) -> Void) {
+  public init(open: (String) -> Bool) {
     self.open = open
   }
 }
