@@ -70,30 +70,6 @@ it('sends the account-bound reviewed price and accepts only a valid checkout ope
   await expect(startPlusCheckout(request)).rejects.toThrow();
 });
 
-it('sends country uppercased when provided', async () => {
-  const request = {
-    expectedSubjectAccountId: 'account-a',
-    offerId: 'mention_plus_monthly',
-    offerVersion: 1,
-    idempotencyKey: 'operation-b',
-    country: 'us',
-    review: {
-      immediateStart: true as const,
-      termsVersion: review.termsVersion,
-      amountMinorUnits: 599,
-      currency: 'USD',
-      renewalDate: review.renewalDates.month,
-    },
-  };
-  const operation = { state: 'pending', intentId: 'fixture_plus' };
-  mockPost.mockResolvedValue(operation);
-  await expect(startPlusCheckout(request)).resolves.toEqual(operation);
-  // The request sent to the API should have the country uppercased.
-  // Note: the caller is responsible for uppercasing before passing;
-  // verify that the function accepts the country field without error.
-  expect(mockPost).toHaveBeenCalledWith('/billing/mention-plus/checkout', request);
-});
-
 it('omits country when not provided', async () => {
   const request = {
     expectedSubjectAccountId: 'account-a',

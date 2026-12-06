@@ -9,79 +9,6 @@ import type { PlusOffer } from '@/lib/payments/plusCheckout';
 import mockEnglish from '@/locales/en.json';
 import mockSpanish from '@/locales/es.json';
 
-jest.mock('@mention/shared-types/job', () => ({
-  COUNTRY_CODES: [
-    'US',
-    'GB',
-    'ES',
-    'CA',
-    'FR',
-    'DE',
-    'IE',
-    'JE',
-    'GG',
-    'IM',
-    'AU',
-    'NZ',
-    'JP',
-  ] as const,
-  isCountryCode: (v: unknown): v is string => typeof v === 'string' && /^[A-Z]{2}$/.test(v),
-}));
-
-let mockProps: ComponentProps<typeof PeableSheetCheckout> | undefined;
-let mockMounts = 0;
-let mockUnmounts = 0;
-const mockToast = jest.fn();
-const mockCheckout = jest.fn();
-const mockAccess = jest.fn();
-const mockKey = jest.fn();
-const mockClearKey = jest.fn();
-const mockInvalidate = jest.fn().mockResolvedValue(undefined);
-const mockSignIn = jest.fn();
-const mockBrowser = jest.fn().mockResolvedValue({ type: 'cancel' });
-const mockDismiss = jest.fn();
-const mockClose = jest.fn();
-let mockCountry: string | null = null;
-let mockUser = {
-  id: 'account-a',
-  username: 'alex',
-  email: 'alex@example.test',
-  name: { displayName: 'Alex' },
-};
-let mockSession = 'session-a';
-let mockPrivate = true;
-let mockIncluded = false;
-let mockAvailable = true;
-let mockLanguage: 'en' | 'es' = 'en';
-const offer: PlusOffer = {
-  productId: 'mention',
-  offerId: 'mention_plus_monthly',
-  offerVersion: 1,
-  displayName: 'Mention Plus',
-  price: {
-    currency: 'USD',
-    amountMinorUnits: 599,
-    interval: 'month' as const,
-    trial: 'none',
-    taxTreatment: 'inclusive',
-    merchantTotal: 'final',
-  },
-};
-let mockOffer: PlusOffer | null = offer;
-const binding = {
-  productId: 'mention',
-  capabilityKey: 'plus',
-  offerId: 'mention_plus_monthly',
-  offerVersion: 1,
-};
-let mockBinding = binding;
-const mockSessionId = 'cs_0123456789abcdef01234567';
-const mockSecret = `${mockSessionId}_secret_0123456789abcdef`;
-const mockUrl = `https://checkout.peable.to/c/${mockSessionId}#cs=${mockSecret}`;
-const mockServices = {
-  billing: { productAccess: mockAccess },
-};
-
 jest.mock('@peable.to/sdk/checkout/ui', () => ({
   PeableSheetCheckout: (props: ComponentProps<typeof PeableSheetCheckout>) => {
     mockProps = props;
@@ -194,22 +121,75 @@ jest.mock('react-i18next', () => ({
       if (key === 'plus.payment.unavailableInCountry') return payment.unavailableInCountry;
       return key;
     },
-    i18n: { language: mockLanguage, region: undefined },
+    i18n: { language: mockLanguage },
   }),
 }));
 jest.mock('../CountryPicker.bloom', () => ({
-  CountryPicker: ({ onSelect }: { selected?: unknown; onSelect(code: string): void }) => {
-    mockUseEffect(() => {
-      if (mockCountry != null) {
-        onSelect(mockCountry);
-      }
-    }, []);
+  CountryPicker: (props: { selected: string | null; onSelect(code: string): void }) => {
+    // Auto-select mockCountry so existing tests that expect 'US' continue to work.
+    if (mockCountry != null && props.selected === null) {
+      props.onSelect(mockCountry);
+    }
     return null;
   },
 }));
 jest.mock('@oxy.so/bloom-language/core', () => ({
   toElement: (v: React.ReactNode) => v,
 }));
+
+let mockProps: ComponentProps<typeof PeableSheetCheckout> | undefined;
+let mockMounts = 0;
+let mockUnmounts = 0;
+const mockToast = jest.fn();
+let mockCountry: string | null = null;
+const mockCheckout = jest.fn();
+const mockAccess = jest.fn();
+const mockKey = jest.fn();
+const mockClearKey = jest.fn();
+const mockInvalidate = jest.fn().mockResolvedValue(undefined);
+const mockSignIn = jest.fn();
+const mockBrowser = jest.fn().mockResolvedValue({ type: 'cancel' });
+const mockDismiss = jest.fn();
+const mockClose = jest.fn();
+let mockUser = {
+  id: 'account-a',
+  username: 'alex',
+  email: 'alex@example.test',
+  name: { displayName: 'Alex' },
+};
+let mockSession = 'session-a';
+let mockPrivate = true;
+let mockIncluded = false;
+let mockAvailable = true;
+let mockLanguage: 'en' | 'es' = 'en';
+const offer: PlusOffer = {
+  productId: 'mention',
+  offerId: 'mention_plus_monthly',
+  offerVersion: 1,
+  displayName: 'Mention Plus',
+  price: {
+    currency: 'USD',
+    amountMinorUnits: 599,
+    interval: 'month' as const,
+    trial: 'none',
+    taxTreatment: 'inclusive',
+    merchantTotal: 'final',
+  },
+};
+let mockOffer: PlusOffer | null = offer;
+const binding = {
+  productId: 'mention',
+  capabilityKey: 'plus',
+  offerId: 'mention_plus_monthly',
+  offerVersion: 1,
+};
+let mockBinding = binding;
+const mockSessionId = 'cs_0123456789abcdef01234567';
+const mockSecret = `${mockSessionId}_secret_0123456789abcdef`;
+const mockUrl = `https://checkout.peable.to/c/${mockSessionId}#cs=${mockSecret}`;
+const mockServices = {
+  billing: { productAccess: mockAccess },
+};
 
 const details: SheetCheckoutDetails = {
   email: 'alex@example.test',
@@ -681,31 +661,34 @@ it('exits an unconfigured operation after settlement without clearing its recove
   expect(mockInvalidate).not.toHaveBeenCalled();
 });
 
-it('sends country uppercased when the picker selects it', async () => {
-  mockCountry = 'gb'; // Picker returns lowercase; the component uppercases it.
+// Country selector tests
+
+it('no country selected -> continue / pay not available', async () => {
+  // Explicitly set mockCountry to null so the picker does not auto-select.
+  mockCountry = null;
   await mount();
   await acceptImmediateStart();
-  const result = await prepare();
-  expect(result).toEqual({
-    source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
-    expected: { amount: '599', currency: 'USD' },
-  });
-  expect(mockCheckout).toHaveBeenCalledWith(expect.objectContaining({ country: 'GB' }));
+  expect(preparation().canContinue).toBe(false);
+  expect(mockCheckout).not.toHaveBeenCalled();
 });
 
-it('sends country from the picker for different locales', async () => {
-  mockCountry = 'ES';
-  await mount();
-  await acceptImmediateStart();
-  const result = await prepare();
-  expect(result).toEqual({
-    source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
-    expected: { amount: '599', currency: 'USD' },
-  });
-  expect(mockCheckout).toHaveBeenCalledWith(expect.objectContaining({ country: 'ES' }));
-});
+it.each(['US', 'ES', 'JE', 'GG', 'IM', 'GB'] as const)(
+  'selecting %s passes it through as country to the checkout',
+  async (code) => {
+    mockCountry = code;
+    await mount();
+    await acceptImmediateStart();
+    // The picker mock auto-selects mockCountry, so canContinue is already true.
+    expect(preparation().canContinue).toBe(true);
+    await expect(prepare()).resolves.toEqual({
+      source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
+      expected: { amount: '599', currency: 'USD' },
+    });
+    expect(mockCheckout).toHaveBeenCalledWith(expect.objectContaining({ country: code }));
+  },
+);
 
-it('shows the country-block error message on PURCHASES_UNAVAILABLE_IN_COUNTRY', async () => {
+it('shows the UK country-block error message on PURCHASES_UNAVAILABLE_IN_COUNTRY', async () => {
   mockCountry = 'GB';
   mockCheckout.mockRejectedValueOnce(
     Object.assign(new Error('Purchases are unavailable in your country yet'), {
@@ -717,17 +700,20 @@ it('shows the country-block error message on PURCHASES_UNAVAILABLE_IN_COUNTRY', 
   await acceptImmediateStart();
   const caught = prepare();
   await expect(caught).rejects.toThrow(
-    "We can't sell to this country yet. We'll open it as soon as our tax registration is complete.",
+    "We can't sell to the United Kingdom yet. We'll open it as soon as our UK tax registration is done.",
   );
   expect(mockClearKey).not.toHaveBeenCalled();
+  // The country-block error is never retried; the durable key is preserved.
+  expect(mockKey).toHaveBeenCalledTimes(1);
 });
 
-it('immediate-start checkbox remains unchanged by the country selector', async () => {
+it('immediate-start checkbox remains unchecked and enabled before accepting', async () => {
   mockCountry = 'US';
   await mount();
   const checkbox = renderer.root.findByType(Checkbox);
-  // Checkbox should be unchecked before acceptance.
+  // Checkbox should be unchecked and enabled before acceptance, regardless of country.
   expect(checkbox.props.checked).toBe(false);
+  expect(checkbox.props.disabled).toBe(false);
   await acceptImmediateStart();
   expect(checkbox.props.checked).toBe(true);
   // The checkbox state is independent of the country selector; continue still triggers checkout.

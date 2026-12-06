@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { Linking, Platform, Text, View } from 'react-native';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Linking, Platform, View } from 'react-native';
 import { Button } from '@oxy.so/bloom/button';
 import { Checkbox } from '@oxy.so/bloom/checkbox';
+import { Text } from '@oxy.so/bloom/typography';
 import { toast } from '@oxy.so/bloom/toast';
 import { parseContract, subjectProductAccessQueryCheck } from '@oxy.so/contracts/client';
 import { authenticatedApiCall } from '@oxy.so/core';
@@ -18,6 +19,7 @@ import {
   checkoutProviderFailureOf,
   checkoutProviderMessageKey,
 } from '@/lib/payments/checkoutProviderError';
+import { defaultCountryFrom } from '@/lib/payments/billingCountry';
 import type { getPlusCheckoutReview } from '@/lib/payments/plusBilling';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import {
@@ -32,13 +34,6 @@ import { OXY_ANNEX_D_TERMS_URL, OXY_PAID_SERVICES_TERMS_URL } from '@/constants/
 import { Link } from '@/lib/navigation/router';
 import { toElement } from '@oxy.so/bloom-language/core';
 import { CountryPicker } from './CountryPicker.bloom';
-
-/** Valid ISO 3166-1 alpha-2 country codes, uppercase. */
-const VALID_COUNTRY = /^[A-Z]{2}$/;
-
-// Capture i18n context for locale detection outside React render
-let _detectedCountry: string | null = null;
-let _detectedAt = 0;
 
 type Outcome = 'pending' | 'fulfilled' | 'closed' | 'review' | null;
 
@@ -98,7 +93,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
     review?.renewalDates[cadence],
   ]);
   const accepted = acceptedReview === reviewKey;
-  const [country, setCountry] = useState<string | null>(null);
+  const [country, setCountry] = useState<string | null>(() => defaultCountryFrom(i18n.language));
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [settled, setSettled] = useState(false);
   const scope = useRef({ active: false });
@@ -108,29 +103,6 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
   const ownsBrowser = useRef(false);
   const reportedUnavailable = useRef(false);
 
-  /** Detect a sensible default country from the device locale once on mount. */
-  useLayoutEffect(() => {
-    if (_detectedCountry === null && Date.now() - _detectedAt > 1000) {
-      try {
-        const rawRegion = (i18n as { region?: string }).region;
-        if (
-          typeof rawRegion === 'string' &&
-          rawRegion.length <= 2 &&
-          VALID_COUNTRY.test(rawRegion)
-        ) {
-          _detectedCountry = rawRegion.toUpperCase();
-        }
-      } catch {
-        // noop
-      }
-      _detectedAt = Date.now();
-    }
-    if (_detectedCountry !== null) {
-      setCountry(_detectedCountry);
-      _detectedCountry = null;
-    }
-  }, [i18n]);
-
   useLayoutEffect(() => {
     const current = { active: canUsePrivateApi };
     scope.current = current;
@@ -139,7 +111,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
       if (ownsBrowser.current) WebBrowser.dismissBrowser();
     };
   }, [canUsePrivateApi]);
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (started.current || loading || reportedUnavailable.current) return;
     const message = hasAccess
       ? 'included'
@@ -155,9 +127,6 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
     toast(t(`plus.payment.${message}`), { type: message === 'included' ? 'success' : 'error' });
     onClose();
   }, [loading, failed, hasAccess, offer, purchaseAvailable, onClose, t]);
-
-  /** True when the buyer has declared a country and the terms are accepted. */
-  const canProceed = accepted && !!country;
 
   /** Oxy owns both the durable operation and every access decision. This never charges a payment. */
   async function purchase(
@@ -281,14 +250,10 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
       // Handle the country-block error before falling through to provider errors.
       if (
         error instanceof Error &&
-        (('code' in error &&
-          (error as { code?: string }).code === 'PURCHASES_UNAVAILABLE_IN_COUNTRY') ||
-          error.response?.data?.error === 'PURCHASES_UNAVAILABLE_IN_COUNTRY')
+        'code' in error &&
+        error.code === 'PURCHASES_UNAVAILABLE_IN_COUNTRY'
       ) {
-        throw new SheetPreparationError(
-          t('plus.payment.unavailableInCountry'),
-          'unavailable_in_country',
-        );
+        throw new SheetPreparationError(t('plus.payment.unavailableInCountry'), 'unknown');
       }
 
       if (error instanceof SheetPreparationError) throw error;
@@ -402,9 +367,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
               <Checkbox
                 accessibilityLabel={t('plus.payment.immediateStart', { terms: termsLabel })}
                 checked={accepted}
-                disabled={
-                  disabled || operation !== null || !canUsePrivateApi || !review || !canProceed
-                }
+                disabled={disabled || operation !== null || !canUsePrivateApi || !review}
                 onCheckedChange={(checked) => setAcceptedReview(checked ? reviewKey : null)}
               />
               <Text className="flex-1">
