@@ -155,22 +155,10 @@ jobs:
       # `overrides` and refuse); nothing is installed in the repository and no Rust is built. `--release` is what puts https://api.mention.org in the page (`MentionCore/MentionAPI.bloom`:
       # a debug build reads the backend's localhost port).
       - name: Build the web app
-        working-directory: Mention/packages/frontend
-        run: bunx --package "@oxy.so/bloom-language-compiler@$BLOOM_COMPILER_VERSION" bloomc build web --renderer dom --release --view MentionWeb/MentionWebApp
-      - name: Check the output
-        working-directory: Mention/packages/frontend/.bloom/dist/web
-        run: |
-          set -euo pipefail
-          test -f index.html -a -f entry.js -a -f bloom.css
-          grep -a -q 'https://api.mention.org' entry.js
-          if grep -a -q 'localhost:4110' ./*.js; then
-            echo "::error::The bundle reads the backend's localhost port: it was not built with --release."
-            exit 1
-          fi
-          if grep -a -q -E 'react-dom|react-native|react/jsx|jsx-runtime|jsxDEV|__REACT_' ./*.js; then
-            echo "::error::The bundle names React."
-            exit 1
-          fi
+        working-directory: Mention
+        env:
+          BLOOM_CMD: bunx --package @oxy.so/bloom-language-compiler@${{ env.BLOOM_COMPILER_VERSION }} bloomc
+        run: deploy/web/build.sh
       - name: Verify current main before production changes
         id: current
         working-directory: Mention
