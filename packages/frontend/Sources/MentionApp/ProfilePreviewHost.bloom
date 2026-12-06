@@ -1,0 +1,28 @@
+// The app's hover card for a person (`ProfileHoverCard`, `ProfilePreview`): MentionCore's wrapper asks the environment for what draws the card, and this is
+// the app's answer, so a card's press opens the person at their own route (a channel's page is `/c/<handle>`, anyone else's `/@<handle>`, a federated
+// account's `/@user@host`) and the card closes as it goes. The web provides it (`MentionWebApp`); an app with no hover (Android) provides none, and the wrapper
+// draws its target alone. The follow action is the reader's session's, which the host draws for another's account (`ProfileScreen`'s `controls`); the signed-out
+// app draws none, as the profile's header does.
+
+import MentionCore
+import MentionProfile
+
+/// What draws the card a hover opens, for the app's routes.
+public func appProfilePreview() -> ProfilePreviewHost {
+  ProfilePreviewHost(
+    draw: {
+      username, close in
+      ProfilePreview(
+        username: username,
+        onProfile: { user in
+          close()
+          if let route = routeForProfilePath(
+            profileBasePath(profileRouteFamily(user), user.username),
+          ) {
+            push(route)
+          }
+        },
+      )
+    },
+  )
+}
