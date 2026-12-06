@@ -20,7 +20,9 @@ const open = async (ctx, w = 1920, h = 1000) => {
 const titles = (page) => page.evaluate(() => [...document.querySelectorAll('.bl-deck-panel')].map((p) => p.getAttribute('aria-label')));
 const widths = (page) => page.evaluate(() => [...document.querySelectorAll('.bl-deck-panel')].map((p) => Math.round(p.getBoundingClientRect().width)));
 const drag = async (page, from, to) => { await page.mouse.move(from[0], from[1]); await page.mouse.down(); for (let i = 1; i <= 16; i++) await page.mouse.move(from[0] + ((to[0] - from[0]) * i) / 16, from[1] + ((to[1] - from[1]) * i) / 16); await page.mouse.up(); await page.waitForTimeout(900); };
-const menu = async (page, panel, item) => { await page.locator('.bl-deck-panel').nth(panel).getByLabel('Panel settings').first().click({ force: true }); await page.waitForTimeout(500); await page.getByText(item, { exact: true }).first().click(); await page.waitForTimeout(1000); };
+const menu = async (page, panel, item) => {
+  // the gear opens a settings dialog (Allow resizing, Appearance, Reset, Remove)
+ await page.locator('.bl-deck-panel').nth(panel).getByLabel('Panel settings').first().click({ force: true }); await page.waitForTimeout(500); await page.getByRole('button', { name: item }).first().click({ force: true }); await page.waitForTimeout(1200); };
 const centre = (page, sel, n = 0) => page.evaluate(([s, i]) => { const r = document.querySelectorAll(s)[i].getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, [sel, n]);
 
 const ctx = await b.newContext();
@@ -29,18 +31,21 @@ check('start: the original\'s panels, Home, Trending, Following, Saved Posts', J
 
 // reorder by dragging the grip of Following onto Trending
 const g = await centre(page, '.bl-deck-handle', 1), e0 = await centre(page, '.bl-deck-handle', 0);
-const ex = await page.evaluate(() => { const r = document.querySelectorAll('.bl-deck-panel')[1].getBoundingClientRect(); return [r.x + r.width / 2, r.y + 300]; });
-await drag(page, g, ex);
+// the dragged panel's centre decides (start centre + the pointer's delta): one panel width and a gap to the left swaps it with its neighbour
+const pw = (await widths(page))[1];
+await drag(page, g, [g[0] - (pw + 8), g[1]]);
 check('reorder: drag the grip of Following before Trending', JSON.stringify(await titles(page)) === '["Home","Following","Trending","Saved Posts"]', JSON.stringify(await titles(page)));
 
-// resize: drag the divider after the second panel, and the keys
-const w0 = await widths(page); const sep = await centre(page, '.bl-deck-separator', 1);
-await drag(page, sep, [sep[0] - 80, sep[1]]);
-const w1 = await widths(page);
-check('resize: dragging the divider 80 px narrows the panel by about 80', Math.abs(w0[1] - w1[1] - 80) <= 10, `${w0[1]} -> ${w1[1]}`);
-await page.locator('.bl-deck-separator').nth(1).focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(500);
-const w2 = await widths(page);
-check('resize: ArrowRight widens it by 16', Math.abs(w2[1] - w1[1] - 16) <= 3, `${w1[1]} -> ${w2[1]}`);
+// resize: the divider after Trending, by drag and by key. A resized panel still takes its share of the free room (as the original's), so the others move too.
+const sepOf = (label) => `.bl-deck-separator[aria-label="Resize ${label}"]`;
+const widthOf = (label) => page.evaluate((l) => Math.round(document.querySelector(`.bl-deck-panel[aria-label="${l}"]`).getBoundingClientRect().width), label);
+const t0 = await widthOf('Trending'); const sp = await centre(page, sepOf('Trending'), 0);
+await drag(page, sp, [sp[0] - 80, sp[1]]);
+const t1 = await widthOf('Trending');
+check('resize: dragging the divider left narrows the panel', t1 < t0 - 20, `${t0} -> ${t1}`);
+await page.locator(sepOf('Trending')).first().focus(); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(500);
+const t2 = await widthOf('Trending');
+check('resize: ArrowRight widens it', t2 > t1, `${t1} -> ${t2}`);
 await page.screenshot({ path: `${shots}/resized.png` });
 
 // persistence
@@ -53,7 +58,7 @@ check('persistence: the widths after a reload', JSON.stringify(await widths(page
 const count = () => page.locator('.bl-deck-panel').count();
 for (const target of [3, 2, 1]) {
   let guard = 0;
-  while ((await count()) > target && guard++ < 10) await menu(page, (await count()) - 1, 'Close panel');
+  while ((await count()) > target && guard++ < 10) await menu(page, (await count()) - 1, 'Remove');
   if ((await count()) < target) break;
   check(`close down to ${target} panel(s)`, (await count()) === target, String(await count()));
 }

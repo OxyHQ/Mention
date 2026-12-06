@@ -13,6 +13,10 @@ public struct PostScreen: View {
   var onProfile: (PostUser) -> Void = { _ in }
   var onLink: (String) -> Void = { _ in }
   var onBack: () -> Void = {}
+  /// The stats under the focal post (`PostDetailStats`): who liked it, who reposted it, its quotes.
+  var onLikes: () -> Void = {}
+  var onReposts: () -> Void = {}
+  var onQuotes: () -> Void = {}
 
   @Environment(\.profileClient) private var client
   @State private var focal: ProfilePost? = none
@@ -45,9 +49,13 @@ public struct PostScreen: View {
           PostItem(
             post: shown.post,
             full: true,
+            detail: true,
             onOpen: { target in if target != id { onOpen(target) } },
             onProfile: onProfile,
             onLink: onLink,
+            onLikes: onLikes,
+            onReposts: onReposts,
+            onQuotes: onQuotes,
           ),
         )
         .frame(width: .full)

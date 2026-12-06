@@ -385,6 +385,19 @@ struct PostRoute: View {
     }
   }
 
+  @Environment(\.openEngagement) private var engagement
+
+  /// A list of the post (`likes`, `reposts`): beside the post's panel when a host gives one (the original's split), else its own page.
+  func openList(_ kind: String) {
+    if let open = engagement.open {
+      open("/p/\(id)/\(kind)")
+    } else if kind == "likes" {
+      push(Route.likes(id: id))
+    } else {
+      push(Route.reposts(id: id))
+    }
+  }
+
   var body: some View {
     PostScreen(
       id: id,
@@ -392,6 +405,9 @@ struct PostRoute: View {
       onProfile: { user in openPerson(user) },
       onLink: { href in openPlace(href) },
       onBack: { dismiss() },
+      onLikes: { openList("likes") },
+      onReposts: { openList("reposts") },
+      onQuotes: { openWeb("/p/\(id)/quotes") },
     )
   }
 }
@@ -427,5 +443,21 @@ struct FeedViewRoute: View {
       onOpen: { id in push(Route.p(id: id)) },
       onSignIn: { push(Route.signIn) },
     )
+  }
+}
+
+/// Who liked or reposted a post (MentionHome's `EngagementScreen`): a person opens as their profile.
+struct EngagementRoute: View {
+  let id: String
+  let kind: String
+
+  func openPerson(_ user: PostUser) {
+    let handle = user.username ?? ""
+    if handle.isEmpty { return }
+    push(Route.profile(username: handle, tab: none))
+  }
+
+  var body: some View {
+    EngagementScreen(postId: id, kind: kind, onProfile: { user in openPerson(user) })
   }
 }

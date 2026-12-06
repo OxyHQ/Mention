@@ -32,7 +32,7 @@ for line in targets.split('\n'):
     keep.append(line)
 t = '\n'.join(keep)
 t = t.replace('dependencies: ["MentionCore", "OxyCore", "OxyHost"]', 'dependencies: ["MentionCore"]')
-open(f'{OUT}/Package.bloom', 'w').write(head + '  targets: [\n    .app("Mention", path: "Sources/MentionWeb", dependencies: ["MentionApp", "MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionShell", "MentionTypes"]),\n' + t)
+open(f'{OUT}/Package.bloom', 'w').write(head + '  targets: [\n    .app("Mention", path: "Sources/MentionWeb", dependencies: ["BloomUI", "MentionApp", "MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionShell", "MentionTypes"]),\n' + t)
 
 
 # The API answers CORS only to https://mention.org: a page on localhost reads it through dom-web-probe/cors-proxy-mention.mjs (4322).

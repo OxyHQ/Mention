@@ -1,0 +1,74 @@
+// The list of who liked or reposted a post (`components/Post/EngagementList.bloom`, the content of the engagement panel): the screen's title ("Likes",
+// "Reposts") and the accounts a page at a time. A failed first page is an error with "Try again", never an empty list (the endpoints need a session: signed
+// out they answer 401 and the original shows the same error). A person opens through `onProfile`.
+
+import MentionCards
+import MentionCore
+import MentionProfile
+import MentionTypes
+
+public struct EngagementScreen: View {
+  let postId: String
+  /// `likes` or `reposts`.
+  let kind: String
+  var onProfile: (PostUser) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  @State private var users: [PostUser] = []
+  @State private var next: String? = none
+  @State private var ended: Bool = false
+  @State private var failed: Bool = false
+  @State private var loaded: Bool = false
+
+  func title() -> String {
+    if kind == "likes" { return String(localized: "post.likesTitle", defaultValue: "Likes") }
+    return String(localized: "post.repostsTitle", defaultValue: "Reposts")
+  }
+
+  func read(fresh: Bool) async {
+    do {
+      let page = try await postEngagersPage(client, postId, kind, after: fresh ? none : next)
+      let all = fresh ? page.users : users + page.users
+      users = all
+      next = page.nextCursor
+      ended = !page.hasMore
+      failed = false
+    } catch {
+      if fresh { failed = true }
+    }
+    loaded = true
+  }
+
+  var body: some View {
+    ScrollView {
+      if failed {
+        EmptyState(String(localized: "post.engagement.loadError", defaultValue: "Couldn't load this list"))
+          .description(String(localized: "post.engagement.loadErrorMessage", defaultValue: "Check your connection and try again."))
+          .action(
+            Button(String(localized: "common.retry", defaultValue: "Try again"))
+              .onPress { Task { await read(fresh: true) } },
+          )
+      } else {
+        VStack(spacing: .none) {
+          for user in users {
+            ProfileCard(
+              profile: ProfileCardData(
+                id: user.id,
+                username: user.username,
+                displayName: user.name.displayName,
+                avatar: user.avatar,
+              ),
+              onPress: { onProfile(user) },
+              size: "sm",
+            )
+            .id(user.id)
+          }
+        }
+      }
+    }
+    .contentGrows()
+    .frame(width: .full)
+    .topToolbar(TopToolbar(title()).presentation(.floating).inPage())
+    .task(id: "\(postId)-\(kind)") { await read(fresh: true) }
+  }
+}

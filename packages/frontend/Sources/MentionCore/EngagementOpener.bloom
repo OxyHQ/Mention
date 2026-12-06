@@ -1,0 +1,16 @@
+// How a post's likes and reposts open (`useOpenPostEngagement`, `components/Post/postEngagementContext.ts`): in the original a panel
+// host divides the panel that holds the post and shows the list under it; where there is no host the screen is a page of its own. The
+// host provides `open` (a Deck panel's split); a screen that finds none pushes the page.
+
+public struct EngagementOpener {
+  /// Opens the list at the route's path (`/p/42/likes`) beside the post's panel; none: there is no panel host.
+  public var open: ((String) -> Void)? = none
+
+  public init() {}
+
+  public init(open: (String) -> Void) {
+    self.open = open
+  }
+}
+
+public let openEngagement = EnvironmentKey("openEngagement", default: EngagementOpener())

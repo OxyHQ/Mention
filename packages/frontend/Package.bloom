@@ -96,7 +96,7 @@ let package = Package(
     // `MentionApp`: Mention's app as pure Bloom for the web and for Android: the shell around the routed screens.
     .module("MentionApp", dependencies: ["MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"]),
     // `MentionWeb`: the shell around `MentionApp`'s routes, for the web (its `App`).
-    .module("MentionWeb", dependencies: ["MentionApp", "MentionCore", "MentionProfile", "MentionSearch", "MentionSession", "MentionShell"]),
+    .module("MentionWeb", dependencies: ["BloomUI", "MentionApp", "MentionCore", "MentionProfile", "MentionSearch", "MentionSession", "MentionShell"]),
     // `MentionTrends`: a trend, its read (`GET /trending`), its row and badge, pure Bloom for the web and for
     // Android (the rail, Explore, Search and the native host list trends with them).
     .module("MentionTrends", dependencies: ["MentionCore"]),
@@ -105,7 +105,7 @@ let package = Package(
     .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionTrends"]),
     // `MentionHome`: Home (the toolbar, the strip of feeds, the feed's posts as MentionPost's rows), pure Bloom for
     // the web and for Android.
-    .module("MentionHome", dependencies: ["MentionCore", "MentionPost", "MentionProfile", "MentionTypes"]),
+    .module("MentionHome", dependencies: ["MentionCards", "MentionCore", "MentionPost", "MentionProfile", "MentionTypes"]),
     // `MentionShell`: the app's shell as the panel system will draw it (destinations, the `main` and `context` panels,
     // the sidebar) and its right rail, pure Bloom. No target depends on it yet: the DOM and Kotlin backends do not
     // draw `AppLayout` (docs/bloom-web-port.md); it is checked, and adopted by the host as they do.

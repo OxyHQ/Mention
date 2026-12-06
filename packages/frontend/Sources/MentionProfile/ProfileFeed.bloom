@@ -149,3 +149,30 @@ public func repliesFeedPage(
   }
   return page
 }
+
+/// A page of the accounts that liked or reposted a post (`GET /posts/:id/likes` and `.../reposts`: `users`, `hasMore`, `nextCursor`; the endpoints need a
+/// session, signed out they answer 401): each `users` item a `PostUser`, decoded on its own.
+public struct EngagersPage {
+  public var users: [PostUser] = []
+  public var nextCursor: String? = none
+  public var hasMore: Bool = false
+}
+
+public func postEngagersPage(
+  _ client: HTTPClient,
+  _ id: String,
+  _ kind: String,
+  after cursor: String? = none,
+) async throws -> EngagersPage {
+  var query: [String: String] = ["limit": "\(PROFILE_FEED_PAGE)"]
+  if let c = cursor { query = query.setting("cursor", c) }
+  let response = try await client.send(.get, "/posts/\(id)/\(kind)", query: query)
+  let body = try response.json()
+  var page = EngagersPage()
+  for item in body.object?["users"]?.array ?? [] {
+    do { page.users.append(try PostUser.decode(item, "PostUser")) } catch {}
+  }
+  page.hasMore = body.object?["hasMore"]?.bool ?? false
+  page.nextCursor = page.hasMore ? body.object?["nextCursor"]?.string : none
+  return page
+}

@@ -41,6 +41,11 @@ public enum Route: Routable {
   case connections(username: String, list: String)
   // The signed-out footer's account entry.
   case signIn
+  // Who liked or reposted a post (`/p/:id/likes`, `/p/:id/reposts`): the engagement list, a panel beside the post in a Deck, a page elsewhere.
+  @route("/p/:id/likes")
+  case likes(id: String)
+  @route("/p/:id/reposts")
+  case reposts(id: String)
   // A feed by its descriptor (`/feeds/view?descriptor=trending`): what a Deck's feed panels hold.
   @route("/feeds/view/:descriptor")
   case feedView(descriptor: String)
@@ -135,6 +140,10 @@ public struct RouteScreen: View {
       ConnectionsRoute(username: username, list: list)
     case .signIn:
       SignInScreen()
+    case let .likes(id):
+      EngagementRoute(id: id, kind: "likes")
+    case let .reposts(id):
+      EngagementRoute(id: id, kind: "reposts")
     case let .feedView(descriptor):
       FeedViewRoute(descriptor: descriptor)
     }
