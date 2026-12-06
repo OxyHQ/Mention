@@ -10,6 +10,6 @@ public struct MentionMark: View {
       "0 0 67.65 74.16",
     )
     .frame(width: size, height: size)
-    .foreground(.foreground)
+    .foregroundStyle(.foreground)
   }
 }
