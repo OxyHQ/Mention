@@ -1931,6 +1931,9 @@ public struct PostItem: View, Equatable {
           .onPress { onOpen(row.id) }
           // Across the column, so the ⋯ sits at its end however short the text.
           .alignSelf(.stretch)
+          // The original's header is a row that holds the 36 avatar, so it is never shorter than it: a post with no text puts its
+          // first block (a picture) 36 below the header's top, not under the name line alone (`PostHeader`'s `flex-row items-start`).
+          .frame(minHeight: ITEM_AVATAR)
           // A closed warning stands for everything under the header, the actions too (`isContentGated`).
           if !closed {
             blocks(
