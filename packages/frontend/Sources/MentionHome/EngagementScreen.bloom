@@ -33,21 +33,27 @@ public struct EngagementScreen: View {
       next = page.nextCursor
       ended = !page.hasMore
       failed = false
-    } catch {
-      if fresh { failed = true }
-    }
+    } catch { if fresh { failed = true } }
     loaded = true
   }
 
   var body: some View {
     ScrollView {
       if failed {
-        EmptyState(String(localized: "post.engagement.loadError", defaultValue: "Couldn't load this list"))
-          .description(String(localized: "post.engagement.loadErrorMessage", defaultValue: "Check your connection and try again."))
-          .action(
-            Button(String(localized: "common.retry", defaultValue: "Try again"))
-              .onPress { Task { await read(fresh: true) } },
-          )
+        EmptyState(
+          String(localized: "post.engagement.loadError", defaultValue: "Couldn't load this list"),
+        )
+        .description(
+          String(
+            localized: "post.engagement.loadErrorMessage",
+            defaultValue: "Check your connection and try again.",
+          ),
+        )
+        .action(
+          Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+            Task { await read(fresh: true) }
+          },
+        )
       } else {
         VStack(spacing: .none) {
           for user in users {
@@ -57,6 +63,10 @@ public struct EngagementScreen: View {
                 username: user.username,
                 displayName: user.name.displayName,
                 avatar: user.avatar,
+                trustScore: user.trustScore,
+                isFederated: user.isFederated,
+                kind: user.kind?.rawValue,
+                instance: user.instance,
               ),
               onPress: { onProfile(user) },
               size: "sm",

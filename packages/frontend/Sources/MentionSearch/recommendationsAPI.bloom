@@ -4,6 +4,7 @@
 // can share it once it is `.bloom`.
 
 import MentionCards
+import MentionCore
 
 /// The structured name Oxy sends with a profile; render `displayName`.
 public struct RecommendedName: Codable, Equatable {
@@ -68,7 +69,7 @@ public func recommendationCardData(_ data: RecommendedProfile) -> ProfileCardDat
     displayName: data.name.displayName,
     avatar: data.avatar,
     color: data.color,
-    trustScore: data.trustScore,
+    trustScore: asTrustScore(data.trustScore),
     description: data.bio,
     isFederated: data.isFederated,
     instance: data.instance,

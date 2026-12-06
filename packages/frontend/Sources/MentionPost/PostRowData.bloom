@@ -30,6 +30,8 @@ public func postUserName(_ user: PostUser) -> String {
 
 /// A post's author as the name line draws it.
 struct ItemAuthor: Equatable {
+  /// The Oxy account's id: what the reputation check is asked about.
+  var id: String = ""
   let name: String
   /// The handle without its `@`.
   let handle: String
@@ -37,18 +39,22 @@ struct ItemAuthor: Equatable {
   var avatar: String? = none
   /// A fediverse account: its mark after the name.
   var isFederated: Bool = false
-  /// A channel: its megaphone after the name.
-  var isChannel: Bool = false
+  /// The Oxy account kind (`personal`, `channel`…): a channel's megaphone after the name.
+  var kind: String? = none
+  /// Oxy's reputation percentage as the server sent it (`PostUser.trustScore`): the trust seal.
+  var trustScore: Double? = none
 }
 
 func itemAuthor(_ user: PostUser) -> ItemAuthor {
   let federated = user.isFederated ?? false
   return ItemAuthor(
+    id: user.id,
     name: postUserName(user),
     handle: user.username ?? "",
     avatar: itemRenderURL(user.avatar, variant: "w96"),
     isFederated: federated,
-    isChannel: user.kind == .channel && !federated,
+    kind: user.kind?.rawValue,
+    trustScore: user.trustScore,
   )
 }
 
@@ -250,8 +256,7 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
         )
       }
     default:
-      ()
-    // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
+      () // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
     }
   }
   return out

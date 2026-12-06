@@ -462,13 +462,18 @@ public struct ProfileScreen: View {
     .seed(profileSeed(user?.color))
     .topToolbarPlacement(user != nil ? .overlay : .inset)
     .topToolbar(
-      // The name as RN's docked `UserName` draws it: 15 bold (`styles.name`), one line. The
-      // header passes no `isFederated`, so a federated account's name has no fediverse mark there.
+      // The name as RN's docked `UserName` draws it: 15 bold (`styles.name`), one line, then the
+      // trust seal. The header passes no `isFederated`, so a federated account's name has no
+      // fediverse mark there.
       TopToolbar(
-        Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
+        HStack(alignment: .center, spacing: .none) {
+          Text(user.map { profileDisplayName($0.name, $0.username) } ?? "")
           .font(.md)
           .weight(.bold)
-          .lineLimit(1),
+          .lineLimit(1)
+          .shrink(.normal)
+          AccountMarks(trustScore: asTrustScore(user?.trustScore), accountId: user?.id)
+        },
       )
         .titleReveal(.onDock)
         .onBack { onBack() }

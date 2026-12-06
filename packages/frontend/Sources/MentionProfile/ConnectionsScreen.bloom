@@ -27,7 +27,8 @@ struct ConnectionRow: Identifiable, Equatable {
   var note: String? = none
 }
 
-/// An account in a list (`ProfileCard`): the avatar, the name over the handle. A press opens it.
+/// An account in a list (`ProfileCard`): the avatar, the name with its marks over the handle. A press
+/// opens it.
 public struct ProfileCardRow: View, Equatable {
   let user: ConnectionUser
   let onPress: () -> Void
@@ -40,7 +41,19 @@ public struct ProfileCardRow: View, Equatable {
       )
       .size(.md)
       VStack(alignment: .leading, spacing: .none) {
-        Text(profileDisplayName(user.name, user.username)).font(.md).weight(.bold).lineLimit(1)
+        HStack(alignment: .center, spacing: .none) {
+          Text(profileDisplayName(user.name, user.username))
+          .font(.md)
+          .weight(.bold)
+          .lineLimit(1)
+          .shrink(.normal)
+          AccountMarks(
+            trustScore: user.trustScore,
+            accountId: user.id,
+            isFederated: user.isFederated ?? false,
+            kind: user.kind,
+          )
+        }
         Text("@\(user.username ?? "")").font(.md).foregroundStyle(.muted).lineLimit(1)
       }
       .grow()

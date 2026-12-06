@@ -9,20 +9,31 @@ public func profileImageURL(_ ref: String?, variant: String) -> String? {
   oxyImageURL(ref, variant: variant)
 }
 
-/// The name over the handle (`ProfileShell`'s identity): the name at 24 bold (with the fediverse
-/// mark for a federated account), then `@handle` and, when the account follows the reader, the
-/// "Follows you" pill.
+/// The name over the handle (`ProfileShell`'s identity): the name at 24 bold with its marks (the
+/// trust seal, the fediverse mark of a federated account), then `@handle` and, when the account
+/// follows the reader, the "Follows you" pill.
 public struct ProfileIdentity: View, Equatable {
   let name: String
   let handle: String
+  /// Oxy's reputation percentage, valid (`trustScoreOf`): the trust seal.
+  var trustScore: Double? = none
+  /// The Oxy account, for the reputation check at a full score.
+  var accountId: String? = none
   var isFederated: Bool = false
+  var kind: String? = none
   var followsYou: Bool = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      HStack(alignment: .center, spacing: .xs) {
+      HStack(alignment: .center, spacing: .none) {
         Text(name).font("24").weight(.bold).lineLimit(1).shrink(.normal)
-        if isFederated { Icon(.fediverse).size(.lg).foregroundStyle(.foreground) }
+        AccountMarks(
+          trustScore: trustScore,
+          accountId: accountId,
+          isFederated: isFederated,
+          kind: kind,
+          size: 24,
+        )
       }
       .padding(.top, .xs)
       .padding(.bottom, .xs)
@@ -53,7 +64,10 @@ public struct ProfileIdentity: View, Equatable {
   static func == (a: Self, b: Self) -> Bool {
     a.name == b.name &&
       a.handle == b.handle &&
+      a.trustScore == b.trustScore &&
+      a.accountId == b.accountId &&
       a.isFederated == b.isFederated &&
+      a.kind == b.kind &&
       a.followsYou == b.followsYou
   }
 }
@@ -93,7 +107,10 @@ public struct ProfileContent: View {
       ProfileIdentity(
         name: profileDisplayName(user.name, user.username),
         handle: user.username,
+        trustScore: asTrustScore(user.trustScore),
+        accountId: user.id,
         isFederated: profileIsFederated(user),
+        kind: user.kind,
         followsYou: user.relationship?.followsYou ?? false,
       )
       if !isPrivate || isOwnProfile {

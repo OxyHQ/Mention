@@ -152,7 +152,7 @@ struct ItemBylinePart {
   let index: Int
 }
 
-/// The name line: the name and its account mark, the handle, the time, and the edited and repost
+/// The name line: the name and its account marks, the handle, the time, and the edited and repost
 /// marks. The handle gives way first, then the name; the time and the marks never do.
 struct PostNameLine: View, Equatable {
   let author: ItemAuthor
@@ -227,20 +227,21 @@ struct PostNameLine: View, Equatable {
             // Not `.role(.header)` yet (UserName's `asHeading`): on the web the heading's <h1> lends
             // the text the page's heading face.
             .onPress { onName() }
-            // UserName's AccountBadge: at the name's size (15), in its ink.
-            if author.isFederated {
-              Icon(.fediverse).size("15").foregroundStyle(.foreground).padding(.leading, .xs)
-            } else if author.isChannel {
-              Icon(.megaphone).size("15").foregroundStyle(.foreground).padding(.leading, .xs)
-            }
+            // UserName's marks (the trust seal, the account's kind): at the name's size (15).
+            AccountMarks(
+              trustScore: author.trustScore,
+              accountId: author.id,
+              isFederated: author.isFederated,
+              kind: author.kind,
+            )
           }
           Text("@\(author.handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1)
         }
         .shrink(.normal)
       } else {
-        // UserName's name row (`gap-1`, centred): the name, then its account mark (AccountBadge) at
-        // the name's size (15) in its ink, before the handle.
-        HStack(alignment: .center, spacing: .xs) {
+        // UserName's name row (centred): the name, then its marks (the trust seal, the account's
+        // kind) at the name's size (15), before the handle.
+        HStack(alignment: .center, spacing: .none) {
           if nameOpens {
             Text(author.name)
             .font(.md)
@@ -251,11 +252,12 @@ struct PostNameLine: View, Equatable {
           } else {
             Text(author.name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
           }
-          if author.isFederated {
-            Icon(.fediverse).size("15").foregroundStyle(.foreground)
-          } else if author.isChannel {
-            Icon(.megaphone).size("15").foregroundStyle(.foreground)
-          }
+          AccountMarks(
+            trustScore: author.trustScore,
+            accountId: author.id,
+            isFederated: author.isFederated,
+            kind: author.kind,
+          )
         }
         .shrink(.normal)
         // The handle (after a no-break space, as PostHeader writes it) and the time at `leading-tight` (1.25).
