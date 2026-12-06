@@ -83,7 +83,9 @@ public struct HomeScreen: View {
           String(localized: "feeds.presets.for_you.label", defaultValue: "For You"),
         )
         .weight(feed == "for_you" ? .bold : .medium)
-      }.style(.underline),
+        .frame(minWidth: "76", height: "38")
+        .padding(.horizontal, .md)
+      }.style(.underline).frame(height: "38"),
     )
     .onEndReached { Task { await read(fresh: false) } }
     .topToolbar(
