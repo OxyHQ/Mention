@@ -3877,7 +3877,7 @@
         "file": "components/FeedSubscribeButton.bloom",
         "loc": 20,
         "names": ["FeedSubscribeButton"],
-        "ported": null
+        "ported": "Sources/MentionInterstitials/FeedInterstitials.bloom"
       },
       {
         "file": "components/FollowButton.tsx",
@@ -4087,7 +4087,7 @@
         "file": "components/SuggestedProfileCard.bloom",
         "loc": 136,
         "names": ["SuggestedProfileCard", "SuggestedProfileCardSkeleton"],
-        "ported": null
+        "ported": "Sources/MentionInterstitials/SuggestedProfileCard.bloom"
       },
       {
         "file": "components/SupervisedFeatureGate.bloom",
@@ -4795,13 +4795,13 @@
         "file": "components/Feed/interstitials/InterstitialShell.bloom",
         "loc": 185,
         "names": ["InterstitialShell"],
-        "ported": null
+        "ported": "Sources/MentionInterstitials/InterstitialShell.bloom"
       },
       {
         "file": "components/Feed/interstitials/PersonSuggestionItem.bloom",
         "loc": 55,
         "names": ["PersonSuggestionItem"],
-        "ported": null
+        "ported": "Sources/MentionInterstitials/FeedInterstitials.bloom"
       },
       {
         "file": "components/Feed/interstitials/SimilarAccountsInterstitial.tsx",

@@ -968,6 +968,100 @@
       "blocks": ["detail-thread-continuations"],
       "status": "open",
       "evidence": "B0960 `the DOM renderer does not draw Accordion yet`: the thread continuation group of Post detail stays open instead of folding."
+    },
+    {
+      "id": "BG-40",
+      "title": "`.onReselect` on the DOM renderer, and `#if os(...)` in `bloom check`",
+      "needs": ["app/(app)/(tabs)/index.tsx (Screen reselect={{ refresh: reloadCurrentTab }})"],
+      "blocks": ["feed-pull-to-refresh"],
+      "status": "open",
+      "evidence": "B0960 `the DOM renderer does not draw .onReselect yet` (HomeScreen); the platform-only escape `#if !os(web)` fails `bloom check` with B0112 (`this build names no platform`), so it cannot be added for native alone."
+    },
+    {
+      "id": "BG-41",
+      "title": "`.overlay` on the DOM renderer",
+      "needs": [
+        "components/Feed/Feed.web.tsx:233 (the new-posts pill floats over the list, sticky under the toolbar)"
+      ],
+      "blocks": ["feed-new-posts-pill"],
+      "status": "open",
+      "evidence": "B0960 `the DOM renderer does not draw .overlay yet` (FeedList); the pill cannot float over the list."
+    },
+    {
+      "id": "BG-42",
+      "title": "`Carousel` (with `.arrows`, `.dots`, `.contentInset`) on the DOM renderer",
+      "needs": ["components/Feed/interstitials/InterstitialShell.bloom:1"],
+      "blocks": ["feed-interstitial-shell"],
+      "status": "open",
+      "evidence": "B0960 for `Carousel`, `.arrows`, `.dots`, `.contentInset`: the band is a horizontal ScrollArea (no snapping, no arrows in the header). CarouselItem.width also takes only the space scale (172, 220 and 148 are not on it)."
+    },
+    {
+      "id": "BG-43",
+      "title": "`FollowButton` and `.pressScale` and generic views on the DOM renderer",
+      "needs": [
+        "components/FeedSubscribeButton.bloom:1",
+        "components/Feed/interstitials/InterstitialShell.bloom:1"
+      ],
+      "blocks": ["feed-interstitial-suggested-feeds"],
+      "status": "open",
+      "evidence": "B0960 for `FollowButton`, `.pressScale` and a generic view (`InterstitialShell<TItem>`): Subscribe is a plain Button, the See-more card does not scale on press, the shell takes drawn slides."
+    },
+    {
+      "id": "BG-44",
+      "title": "`Illustration` on the DOM renderer (per the spec, B0960)",
+      "needs": ["components/Feed/FeedEmptyState.bloom:53", "lib/emptyStateIllustrations.ts"],
+      "blocks": ["state-feed-empty", "state-feed-error"],
+      "status": "open",
+      "evidence": "docs/bloom-lang-spec.mdx: `IllustrationView` is B0960 on the DOM renderer; `bloom gen illustrations` writes the art (checked: feed.svg.json converts) but the web cannot draw it. Empty and error states are the title and the line, as ExploreStarterPacks does."
+    },
+    {
+      "id": "BG-45",
+      "title": "Arbitrary percent widths and the 13/15 font sizes",
+      "needs": [
+        "components/loading/ContentSkeleton.tsx:12 (48%, 94%, 68%, 82%)",
+        "components/SuggestedProfileCard.bloom:20 (15, 13)"
+      ],
+      "blocks": ["state-feed-skeleton", "feed-interstitial-suggested-users"],
+      "status": "open",
+      "evidence": "`.frame(width:)` takes the token fractions only (1/2, 2/3, 4/5, 90%), `.font()` has no 13 or 15 (9 11 12.5 14 16 18): the skeleton lines are 1/2, 90%, 2/3 and 4/5, the tile's name 16 and its handle 12.5."
+    },
+    {
+      "id": "BG-46",
+      "title": "A visibility observer (impression at 50% for 1 s)",
+      "needs": ["components/Feed/interstitials/interstitialTelemetry.ts:74 (IntersectionObserver)"],
+      "blocks": ["feed-interstitial-shell"],
+      "status": "open",
+      "evidence": "No modifier reports how much of a view is visible (`.task` runs on mount): the impression is reported 500 ms after the band holds suggestions, the original's native fallback, so a band mounted just off screen counts as seen."
+    },
+    {
+      "id": "BG-47",
+      "title": "A Socket.IO client for `feed:updated`",
+      "needs": ["hooks/useNewPosts.ts:100 (socketService.subscribeToFeedUpdates)"],
+      "blocks": ["feed-new-posts-pill"],
+      "status": "open",
+      "evidence": "Nothing in Sources listens to Mention's realtime socket: the check that counts new posts has no trigger, so the pill is not mounted (Home has no Following tab either: it needs the session)."
+    },
+    {
+      "id": "BG-48",
+      "title": "A follow control and store in the Bloom app",
+      "needs": [
+        "components/FollowButton.tsx",
+        "components/Feed/interstitials/PersonSuggestionItem.bloom:1"
+      ],
+      "blocks": ["feed-interstitial-suggested-users", "feed-interstitial-starter-packs"],
+      "status": "open",
+      "evidence": "No Follow or Follow all exists in Sources: the bands take them from the host (`InterstitialHost.follow`, `.followAll`) and Home gives none, so the tiles have no Follow button."
+    },
+    {
+      "id": "BG-49",
+      "title": "`RemoteProfileMove` declared twice (MentionProfile and MentionTypes)",
+      "needs": [
+        "packages/shared-types/Sources/MentionTypes/Profile.bloom:3",
+        "Sources/MentionProfile/ProfileSource.bloom:123"
+      ],
+      "blocks": ["feed-interstitial-shell"],
+      "status": "open",
+      "evidence": "B0807 in any file that imports both modules and uses a codec (`X.decode`): `InterstitialStore.bloom` imports only MentionProfile and takes the kind as its raw value. A repo issue, not a Bloom one."
     }
   ]
 }
