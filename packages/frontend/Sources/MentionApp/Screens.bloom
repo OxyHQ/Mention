@@ -424,6 +424,36 @@ public struct SignedOutFooter: View {
 /// A feed by its descriptor (MentionHome's `FeedViewScreen`): a post or a person opened as the app's routes. Following is the account's own feed.
 struct FeedViewRoute: View {
   let descriptor: String
+  @Environment(\.openURL) private var openURL
+
+  func openWeb(_ path: String) {
+    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  /// A person: a channel is `/c/<handle>` (no native screen yet), anyone else this app's profile, in the panel the feed is drawn in.
+  func openPerson(_ user: PostUser) {
+    let handle = user.username ?? ""
+    if handle.isEmpty { return }
+    if user.kind == .channel {
+      openWeb("/c/\(handle)")
+    } else {
+      push(Route.profile(username: handle, tab: none))
+    }
+  }
+
+  func openPlace(_ path: String) {
+    if path.hasPrefix("/@") {
+      let handle = String(path.dropFirst(2))
+      if !handle.contains("/") && !handle.isEmpty {
+        push(Route.profile(username: handle, tab: none))
+      } else {
+        openWeb(path)
+      }
+    } else {
+      openWeb(path)
+    }
+  }
 
   func title() -> String {
     if descriptor == "following" {
@@ -441,6 +471,8 @@ struct FeedViewRoute: View {
       title: title(),
       personal: descriptor == "following",
       onOpen: { id in push(Route.p(id: id)) },
+      onProfile: { user in openPerson(user) },
+      onLink: { href in openPlace(href) },
       onSignIn: { push(Route.signIn) },
     )
   }
