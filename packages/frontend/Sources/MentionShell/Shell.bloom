@@ -323,6 +323,8 @@ public struct MentionSidebar: View {
   let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
   var onSignIn: () -> Unit = {}
+  /// The form the shell asked for: the docked panel (from `lg`), the reveal drawer's, or the rail (768 to `lg`).
+  var form: SidebarForm = .responsive
   @Environment(\.pathname) private var pathname
   private let session = MentionSession.shared
   private let shell = ShellState.shared
@@ -349,6 +351,7 @@ public struct MentionSidebar: View {
       footer: { collapsed in
         MentionSidebarFooter(collapsed: collapsed, signedIn: session.signedIn, onCompose: onCompose, onSignIn: onSignIn)
       },
+      form: form,
     )
   }
 }
@@ -440,7 +443,21 @@ public struct MentionShell: View {
         },
         onCompose: onCompose,
         onSignIn: onSignIn,
+        form: .docked,
       ),
+      // Below `lg` the shell draws the sidebar in the form the window needs: the reveal drawer's (under 768), the rail docked from 768 (`useMentionSidebar`'s collapsed panel).
+      mobileSidebar: MentionSidebar(
+        state: sidebarState,
+        onGo: { id in
+          shell.closeDrawer()
+          onGo(id)
+        },
+        onCompose: onCompose,
+        onSignIn: onSignIn,
+        form: .drawer,
+      ),
+      rail: MentionSidebar(state: sidebarState, onGo: onGo, onCompose: onCompose, onSignIn: onSignIn, form: .rail),
+      railWidth: sidebarWidth(.md, collapsed: true),
       main: main,
       context: RightBar(onOpen: onOpen, onSearch: onSearch),
       // Mention's right rail is a column on the page's own fill, not a card (`contextFramed` is false by default).
@@ -449,7 +466,11 @@ public struct MentionShell: View {
       bar: session.signedIn ? MentionTabBar(onGo: onGo) : none,
       // The compact window's drawer (`drawer="reveal"`): the page slides aside to uncover the sidebar (284 = its 260 and 24), as the original's shell does.
       drawer: .reveal,
-      revealGap: 24.0,
+      // The original's drawer: its panel 4 from the start edge and 8 from the top and bottom, the page 20 beyond it (284 in all).
+      revealGap: 20.0,
+      compactGutter: 8.0,
+      drawerInset: 4.0,
+      drawerInsetBlock: 8.0,
       // Deck mode (`layout: 'deck'`): from `lg` BloomUI's `Deck` takes the room beside the sidebar (docked, no context panel), with `main` as its first panel (the page's own stack,
       // which keeps the address bar) and the saved columns after it, each a framed card with its own toolbar, scroll and history. Below `lg` there is no Deck (`useDeckAvailable`).
       deck: shell.deck ? { Deck(

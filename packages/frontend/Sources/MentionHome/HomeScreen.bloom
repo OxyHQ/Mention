@@ -21,6 +21,7 @@ struct HomeTab {
 }
 
 public struct HomeScreen: View {
+  private let shell = ShellState.shared
   /// A post opened, by id.
   var onOpen: (String) -> Void = { _ in }
   /// A person opened (the caller routes by `kind`).
@@ -96,13 +97,14 @@ public struct HomeScreen: View {
         .presentation(.floating)
         .titleAlign(.center)
         .toolbarLeading(
-          Button(Icon(.menu))
+          // The drawer's button: a close while the drawer is open (the page it is on has slid aside), hidden once the sidebar is docked (from 768).
+          Button(shell.drawerOpen ? Icon(.close) : Icon(.menu))
             .shape(.circle)
             .style(.subtle)
             .tint(.neutral)
-            .onPress { ShellState.shared.toggleDrawer() }
-            .label(String(localized: "navigation.menu", defaultValue: "Navigation menu"))
-            .when(.lg) { v in v.hidden() },
+            .onPress { shell.toggleDrawer() }
+            .label(shell.drawerOpen ? String(localized: "navigation.close", defaultValue: "Close navigation") : String(localized: "navigation.menu", defaultValue: "Navigation menu"))
+            .when(.md) { v in v.hidden() },
           Button(Icon(.search))
             .shape(.circle)
             .style(.subtle)
