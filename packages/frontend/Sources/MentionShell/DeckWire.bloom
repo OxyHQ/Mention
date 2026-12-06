@@ -1,0 +1,375 @@
+// The Deck's workspace as the account holds it (`GET` and `PUT /deck`): `packages/shared-types/src/deck.ts`'s `DeckWorkspaceState`, its validation (`components/deck/deckValidation.ts`) and the
+// three-way merge of local changes over the server's (`mergeDeckChanges`), against BloomUI's `DeckState.snapshot()` and `apply()`. The wire is the original's own, so the same account reads
+// from both apps: a column is `{ source, width, resizable, appearance, colorPreset?, liveUpdates?, pauseWhileReading?, navigation?, scrollOffsets? }`, its history entries
+// `{ key, name }` (`name` is the screen's address, query included), its scroll offsets one number by `<panel id>:<entry key>`.
+//
+// The fixed first column of this app is the original's untouched `deck-0` (Explore): it is never a saved column here (the main panel is it), is written to the wire as the original
+// has it, and is read back from it only when someone customised it (`isDefaultLeadingDeckPanel`, `deckEntry.ts`), as one more column.
+
+import Deck
+import MentionCore
+
+public let DECK_PANELS_MAX = 24
+public let DECK_HISTORY_MAX = 100
+public let DECK_SCROLL_MAX = 256
+public let DECK_PAYLOAD_BYTES = 524_288
+
+public struct WireRoute: Codable, Equatable {
+  public var key: String
+  public var name: String
+}
+
+public struct WireNavigation: Codable, Equatable {
+  public var entries: [WireRoute]
+  public var index: Int
+}
+
+public struct WirePanel: Codable, Equatable {
+  public var source: String
+  public var width: Double
+  public var resizable: Bool
+  public var appearance: String
+  public var colorPreset: String? = none
+  public var liveUpdates: Bool? = none
+  public var pauseWhileReading: Bool? = none
+  public var navigation: WireNavigation? = none
+  public var scrollOffsets: [String: Double]? = none
+}
+
+public struct WireWorkspace: Codable, Equatable {
+  public var homeScreen: Bool? = none
+  public var syncEnabled: Bool
+  public var panels: [String: WirePanel]
+  public var order: [String]
+  public var activePanel: String? = none
+}
+
+public struct WireResponse: Codable, Equatable {
+  public var revision: Int
+  public var state: WireWorkspace? = none
+}
+
+/// The sources a column can hold, by the name the wire gives them (`DECK_SOURCES`) and the address of the screen that shows them.
+struct WireSource {
+  let name: String
+  let path: String
+}
+
+let wireSources: [WireSource] = [
+  WireSource(name: "explore", path: "/explore"),
+  WireSource(name: "trending", path: "/feeds/view?descriptor=trending"),
+  WireSource(name: "following", path: "/feeds/view?descriptor=following"),
+  WireSource(name: "saved", path: "/saved"),
+]
+
+func wireSource(_ path: String) -> String? {
+  for entry in wireSources { if entry.path == path { return entry.name } }
+  return none
+}
+
+func sourcePath(_ name: String) -> String? {
+  for entry in wireSources { if entry.name == name { return entry.path } }
+  return none
+}
+
+/// The key of a screen's offset on the wire (`<panel id>:<entry key>`, percent-encoded, then a NUL as the original's scroll scope writes it).
+func scrollWireKey(_ panel: String, _ entry: String) -> String {
+  percentEncoded("\(panel):\(entry)") + "%00"
+}
+
+/// The panel and the entry key a wire offset names, or none for a key that is not of this shape.
+struct ScrollWireKey {
+  let panel: String
+  let entry: String
+}
+
+func scrollWireParts(_ key: String) -> ScrollWireKey? {
+  if !key.hasSuffix("%00") { return none }
+  let text = percentDecoded(String(key.dropLast(3)))
+  guard let colon = text.firstIndex(of: ":") else { return none }
+  return ScrollWireKey(panel: String(text.prefix(colon)), entry: String(text[(colon + 1)...]))
+}
+
+/// The default column the original keeps first (`DEFAULT_DECK_SETTINGS['deck-0']`): Explore, 390 wide.
+func leadingWirePanel() -> WirePanel {
+  WirePanel(source: "explore", width: 390.0, resizable: true, appearance: "solid")
+}
+
+/// Whether a wire's first column is the original's untouched Explore, which this app's main panel stands for (`isDefaultLeadingDeckPanel`).
+func isDefaultLeadingWire(_ state: WireWorkspace) -> Bool {
+  guard let first = state.panels["deck-0"], state.order.first == "deck-0" else { return false }
+  if first.source != "explore" || first.width != 390.0 || first.appearance != "solid" {
+    return false
+  }
+  if first.colorPreset != none || first.liveUpdates == true || first.pauseWhileReading == false {
+    return false
+  }
+  if let places = first.scrollOffsets, !places.isEmpty { return false }
+  guard let history = first.navigation else { return true }
+  if history.index != 0 || history.entries.count != 1 { return false }
+  return history.entries[0].name == "/explore"
+}
+
+/// The workspace the Deck holds, as the wire says it (`DeckState.snapshot()` in the original's terms).
+func deckToWire(_ snapshot: DeckSnapshot, homeScreen: Bool?, syncEnabled: Bool) -> WireWorkspace {
+  var panels: [String: WirePanel] = ["deck-0": leadingWirePanel()]
+  var order: [String] = ["deck-0"]
+  for record in snapshot.panels {
+    guard let source = wireSource(record.source) else { continue }
+    var panel = WirePanel(
+      source: source,
+      width: record.width,
+      resizable: record.resizable,
+      appearance: record.appearance,
+    )
+    panel.colorPreset = record.colorPreset
+    panel.liveUpdates = record.options?["liveUpdates"]
+    panel.pauseWhileReading = record.options?["pauseWhileReading"]
+    if let part = record.parts.first {
+      if let history = part.history {
+        panel.navigation = WireNavigation(
+          entries: history.entries.map { e in WireRoute(key: e.key, name: e.path) },
+          index: history.index,
+        )
+      }
+      if let places = part.scroll {
+        var offsets: [String: Double] = [:]
+        for key in places.keys {
+          if let top = places[key]?.first { offsets[scrollWireKey(record.id, key)] = Double(top) }
+        }
+        if !offsets.isEmpty { panel.scrollOffsets = offsets }
+      }
+    }
+    panels[record.id] = panel
+    order.append(record.id)
+  }
+  return WireWorkspace(
+    homeScreen: homeScreen,
+    syncEnabled: syncEnabled,
+    panels: panels,
+    order: order,
+    activePanel: snapshot.active,
+  )
+}
+
+/// A wire workspace as the Deck takes it (`DeckState.apply`): the original's untouched first column is the main panel, not a saved column.
+func deckFromWire(_ state: WireWorkspace) -> DeckSnapshot {
+  let leading = isDefaultLeadingWire(state)
+  var records: [DeckPanelRecord] = []
+  for id in state.order {
+    if leading && id == "deck-0" { continue }
+    guard let panel = state.panels[id], let source = sourcePath(panel.source) else { continue }
+    var options: [String: Bool] = [:]
+    if let live = panel.liveUpdates { options["liveUpdates"] = live }
+    if let pause = panel.pauseWhileReading { options["pauseWhileReading"] = pause }
+    var history: NavigationHistory? = none
+    if let navigation = panel.navigation {
+      history = NavigationHistory(
+        entries: navigation.entries.map { r in HistoryEntry(key: r.key, path: r.name) },
+        index: navigation.index,
+      )
+    }
+    var places: [String: [Int]] = [:]
+    for key in (panel.scrollOffsets ?? [:]).keys {
+      if let parts = scrollWireParts(key), parts.panel == id, let top = panel.scrollOffsets?[key] {
+        places[parts.entry] = [Int(top)]
+      }
+    }
+    let part = DeckPartRecord(
+      id: "\(id)#0",
+      source: source,
+      history: history,
+      weight: 1.0,
+      scroll: places.isEmpty ? none : places,
+    )
+    records
+    .append(
+      DeckPanelRecord(
+        id: id,
+        source: source,
+        width: panel.width,
+        resizable: panel.resizable,
+        appearance: panel.appearance,
+        colorPreset: panel.colorPreset,
+        options: options.isEmpty ? none : options,
+        parts: [part],
+      ),
+    )
+  }
+  let active = state.activePanel
+  return DeckSnapshot(
+    panels: records,
+    active: records.contains { r in r.id == active } ? active : records.first?.id,
+    next: 0,
+  )
+}
+
+// ---- validation (`deckValidation.ts`)
+
+private func safeKey(_ value: String, _ limit: Int) -> Bool {
+  if value.isEmpty || value.count > limit { return false }
+  if value == "__proto__" || value == "prototype" || value == "constructor" { return false }
+  // No line break or tab in a key (the original refuses every control character).
+  return !value.contains("\n") && !value.contains("\t")
+}
+
+private func safeId(_ id: String) -> Bool {
+  if !safeKey(id, 100) { return false }
+  for ch in id {
+    let ok = ch.isLetter || ch.isNumber || ch == "_" || ch == "-"
+    if !ok { return false }
+  }
+  return true
+}
+
+/// An address a history entry may hold (`routeName`): a path of this app, never another origin's (`//`) or one with a backslash.
+private func safeRoute(_ name: String) -> Bool {
+  if name.count > 4096 { return false }
+  let decoded = percentDecoded(name)
+  return decoded.hasPrefix("/") &&
+    !decoded.hasPrefix("//") &&
+    !decoded.contains("\\") &&
+    safeKey(decoded, 4096)
+}
+
+/// A preset's name as the wire keeps it: a letter, then letters, digits and hyphens, at most 64.
+private func colorNameOk(_ name: String) -> Bool {
+  if name.isEmpty || name.count > 64 || !(name.first?.isLetter ?? false) { return false }
+  for ch in name { if !(ch.isLetter || ch.isNumber || ch == "-") { return false } }
+  return true
+}
+
+/// Storage and the server are untrusted: a history is cut to the window around its place and kept only if it is whole, a colour is a preset's name, an offset a sensible number.
+func normalizeNavigation(_ value: WireNavigation) -> WireNavigation? {
+  if value.index < 0 || value.index >= value.entries.count { return none }
+  let start = max(
+    0,
+    min(value.index - DECK_HISTORY_MAX / 2, value.entries.count - DECK_HISTORY_MAX),
+  )
+  let entries = Array(value.entries[start..<min(value.entries.count, start + DECK_HISTORY_MAX)])
+  var seen: Set<String> = []
+  for entry in entries {
+    if !safeKey(entry.key, 256) || !safeRoute(entry.name) || seen.contains(entry.key) {
+      return none
+    }
+    seen = seen.inserting(entry.key)
+  }
+  return WireNavigation(entries: entries, index: value.index - start)
+}
+
+func normalizeWorkspace(_ value: WireWorkspace) -> WireWorkspace? {
+  var panels: [String: WirePanel] = [:]
+  for id in value.panels.keys.sorted().prefix(DECK_PANELS_MAX) {
+    guard let found = value.panels[id], safeId(id) else { continue }
+    var panel = found
+    if wireSource(sourcePath(panel.source) ?? "") == none { continue }
+    if panel.appearance != "solid" && panel.appearance != "plain" { continue }
+    panel.width = max(300.0, min(620.0, panel.width))
+    if let color = panel.colorPreset, !colorNameOk(color) { panel.colorPreset = none }
+    if let navigation = panel.navigation { panel.navigation = normalizeNavigation(navigation) }
+    if let offsets = panel.scrollOffsets {
+      var kept: [String: Double] = [:]
+      for key in offsets.keys.sorted() {
+        if let top = offsets[key], safeKey(key, 4096), top >= 0.0, top <= 100_000_000.0 {
+          kept[key] = top
+        }
+      }
+      panel.scrollOffsets = Array(kept.keys.sorted().suffix(DECK_SCROLL_MAX)).reduce([:]) {
+        acc, key in
+        acc.setting(key, kept[key] ?? 0.0)
+      }
+    }
+    panels[id] = panel
+  }
+  if value.syncEnabled && panels.isEmpty { return none }
+  var order: [String] = []
+  for id in value.order + panels.keys.sorted() {
+    if panels[id] != none && !order.contains(id) { order.append(id) }
+  }
+  var next = WireWorkspace(
+    homeScreen: value.homeScreen,
+    syncEnabled: value.syncEnabled,
+    panels: panels,
+    order: order,
+  )
+  if let active = value.activePanel, panels[active] != none { next.activePanel = active }
+  return next
+}
+
+/// Keeps the current pages and evicts the old restoration and history data before the API's limit (`boundDeckSnapshot`).
+func boundWorkspace(_ state: WireWorkspace) -> WireWorkspace {
+  let budget = DECK_PAYLOAD_BYTES - 1024
+  if state.panels.count <= DECK_PANELS_MAX &&
+    JSON.encode(WireWorkspace.self, state).count <= budget {
+    return state
+  }
+  var next = state
+  next.order = Array(state.order.filter { id in state.panels[id] != none }.prefix(DECK_PANELS_MAX))
+  var panels: [String: WirePanel] = [:]
+  for id in next.order {
+    guard let found = state.panels[id] else { continue }
+    var panel = found
+    panel.scrollOffsets = none
+    panels[id] = panel
+  }
+  next.panels = panels
+  if let active = next.activePanel, panels[active] == none { next.activePanel = none }
+  if JSON.encode(WireWorkspace.self, next).count <= budget { return next }
+  for id in next.order {
+    guard let found = panels[id], let navigation = found.navigation else { continue }
+    var panel = found
+    panel.navigation = normalizeNavigation(
+      WireNavigation(entries: [navigation.entries[navigation.index]], index: 0),
+    )
+    panels[id] = panel
+  }
+  next.panels = panels
+  return next
+}
+
+// ---- the three-way merge (`mergeDeckChanges`): only what changed locally overrides the server's
+
+/// `local` over `remote` where `local` changed from `base`; a column both sides touched keeps the fields each changed, its history whole from the side that changed it.
+func mergePanel(_ base: WirePanel?, _ local: WirePanel, _ remote: WirePanel) -> WirePanel {
+  guard let was = base else { return local }
+  if was == local { return remote }
+  var out = remote
+  if was.source != local.source { out.source = local.source }
+  if was.width != local.width { out.width = local.width }
+  if was.resizable != local.resizable { out.resizable = local.resizable }
+  if was.appearance != local.appearance { out.appearance = local.appearance }
+  if was.colorPreset != local.colorPreset { out.colorPreset = local.colorPreset }
+  if was.liveUpdates != local.liveUpdates { out.liveUpdates = local.liveUpdates }
+  if was.pauseWhileReading != local.pauseWhileReading {
+    out.pauseWhileReading = local.pauseWhileReading
+  }
+  if was.navigation != local.navigation { out.navigation = local.navigation }
+  if was.scrollOffsets != local.scrollOffsets { out.scrollOffsets = local.scrollOffsets }
+  return out
+}
+
+func mergeWorkspace(
+  _ base: WireWorkspace,
+  _ local: WireWorkspace,
+  _ remote: WireWorkspace,
+) -> WireWorkspace {
+  if base == local { return remote }
+  var out = remote
+  if base.syncEnabled != local.syncEnabled { out.syncEnabled = local.syncEnabled }
+  if base.homeScreen != local.homeScreen { out.homeScreen = local.homeScreen }
+  if base.activePanel != local.activePanel { out.activePanel = local.activePanel }
+  if base.order != local.order { out.order = local.order }
+  // A column the person removed is gone; one they changed or added is theirs over the server's.
+  for id in base.panels.keys {
+    if local.panels[id] == none { out.panels = out.panels.removing(id) }
+  }
+  for id in local.panels.keys {
+    guard let mine = local.panels[id] else { continue }
+    if let theirs = remote.panels[id] {
+      out.panels[id] = mergePanel(base.panels[id], mine, theirs)
+    } else if base.panels[id] == none {
+      out.panels[id] = mine
+    }
+  }
+  return out
+}

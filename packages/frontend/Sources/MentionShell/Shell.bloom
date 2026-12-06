@@ -176,17 +176,63 @@ func deckTitleOf(_ source: String) -> String {
   return source
 }
 
+/// A source as the feed pickers name it (`deck.sources.*`, the column's settings and Add panel): "Saved", where the panel's title is the screen's own ("Saved Posts").
+func deckSourceLabel(_ source: String) -> String {
+  if source == "/saved" { return String(localized: "deck.sources.saved", defaultValue: "Saved") }
+  return deckTitleOf(source)
+}
+
 /// The column's source in its settings (`DeckColumnHeaderActions`' `deck.source` row): a feed to choose; a changed source names the column and takes its screen there (`setSource`).
 struct ColumnFeedRow: View {
   let deck: DeckState
   let panel: DeckPanelState
 
   var body: some View {
-    SettingsSelect(
-      String(localized: "deck.source", defaultValue: "Column feed"),
-      Binding(get: panel.source, set: { value in deck.setSource(panel.id, value) }),
-      deckSources.map { value in ({ value: value, label: deckTitleOf(value) }) },
-    )
+    GroupedSectionItem(String(localized: "deck.source", defaultValue: "Column feed"))
+      .wrapControl()
+      .trailing(
+        SettingsSelect(
+          String(localized: "deck.source", defaultValue: "Column feed"),
+          Binding(get: panel.source, set: { value in deck.setSource(panel.id, value) }),
+          deckSources.map { value in ({ value: value, label: deckSourceLabel(value) }) },
+        ),
+      )
+  }
+}
+
+/// The colours a column may take as its base (`canUseDeckColor` of `lib/colorEntitlement.ts`: "Deck can use any non-premium panel preset independently of the account theme"): Bloom's
+/// presets in its own order, less the ones sold with a subscription. A handle's preset (`oxy`) is listed, as the original lists it.
+func deckColors() -> [String] {
+  let premium = premiumColorPresets()
+  return colorPresets().filter { name in !premium.contains(name) }
+}
+
+/// A column's feed switches (`DeckColumnHeaderActions`' second group; none for a saved column): "Update in real time" (off until chosen, and unavailable signed out) and "Pause updates
+/// while reading" (on until chosen). They are the column's own switches in the workspace (`DeckPanelState.option`), saved and synced with it.
+struct ColumnFeedSwitches: View {
+  let deck: DeckState
+  let panel: DeckPanelState
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if panel.source != "/saved" {
+      GroupedSection {
+        GroupedSectionItem(String(localized: "deck.liveUpdates", defaultValue: "Update in real time"))
+          .wrapControl()
+          .description(session.signedIn ? none : String(localized: "deck.liveRequiresSignIn", defaultValue: "Sign in to receive live feed updates"))
+          .trailing(
+            Toggle(Binding(get: panel.option("liveUpdates", false), set: { on in deck.setOption(panel.id, "liveUpdates", on) }))
+              .disabled(!session.signedIn)
+              .label(String(localized: "deck.liveUpdates", defaultValue: "Update in real time")),
+          )
+        GroupedSectionItem(String(localized: "deck.pauseWhileReading", defaultValue: "Pause updates while reading"))
+          .wrapControl()
+          .trailing(
+            Toggle(Binding(get: panel.option("pauseWhileReading", true), set: { on in deck.setOption(panel.id, "pauseWhileReading", on) }))
+              .label(String(localized: "deck.pauseWhileReading", defaultValue: "Pause updates while reading")),
+          )
+      }
+    }
   }
 }
 
@@ -209,7 +255,7 @@ struct AddPanelButton: View {
           SettingsSelect(
             String(localized: "deck.source", defaultValue: "Column feed"),
             $source,
-            deckSources.map { value in ({ value: value, label: deckTitleOf(value) }) },
+            deckSources.map { value in ({ value: value, label: deckSourceLabel(value) }) },
           )
           Button(Text(String(localized: "deck.addPanel", defaultValue: "Add panel")))
           .onPress {
@@ -420,6 +466,16 @@ public struct MentionShell: View {
     return "anonymous"
   }
 
+  /// The account's copy of the workspace is kept for a signed-in viewer once the session has said who is in front (`useDeckSync`: `isAuthResolved && canUsePrivateApi && user?.id`).
+  func updateSync() {
+    if session.resolving { return }
+    if let id = session.accountId, session.signedIn {
+      DeckSync.shared.start(viewer: "user:\(id)", deck: deck, client: session.client(language: ""))
+    } else {
+      DeckSync.shared.stop()
+    }
+  }
+
   /// The shell, in its two modes by what the window and the switch say, one tree: the group of sidebar, main (620) and context (350) with the document scrolling, or (Deck mode,
   /// from `lg`) the sidebar and the Deck, whose first panel is the same `main`.
   var body: some View {
@@ -479,6 +535,8 @@ public struct MentionShell: View {
         screen: { part in deckScreen(part) },
         add: AddPanelButton(deck: deck),
         settings: { panel in ColumnFeedRow(deck: deck, panel: panel) },
+        more: { panel in ColumnFeedSwitches(deck: deck, panel: panel) },
+        colors: deckColors(),
       ) } : none,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
@@ -486,5 +544,10 @@ public struct MentionShell: View {
     .onChange(of: viewer()) { _, now in
       if shell.activate(now) { deck.use("mention.deck.\(now)") }
     }
+    // The workspace in the account (`useDeckSync`): mounted once in the shell, so the settings sync also while Deck is closed. Every save of the Deck tells the sync; a signed-in viewer's
+    // account is read and kept, nobody's otherwise. The sync switch and the home screen are the workspace's own fields.
+    .task { deck.onSave = { _ in DeckSync.shared.changed() } }
+    .task(id: "\(viewer())|\(session.signedIn)|\(session.resolving)") { updateSync() }
+    .onChange(of: "\(shell.syncEnabled)|\(shell.homeScreen)") { before, now in DeckSync.shared.changed() }
   }
 }

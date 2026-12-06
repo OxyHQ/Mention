@@ -8,6 +8,8 @@ struct ShellRecord: Codable, Equatable {
   var viewer: String
   /// The viewers who opened Deck as their home screen (`homeScreen` of the workspace).
   var homes: [String: Bool] = [:]
+  /// The viewers who turned the workspace's sync off (`syncEnabled`, on until chosen).
+  var unsynced: [String: Bool] = [:]
 }
 
 @Observable
@@ -23,14 +25,22 @@ public final class ShellState {
   /// Deck is this viewer's home screen (`homeScreen`, desktop web): opening `/` in a window from `lg` turns Deck mode on (`DeckHomeEntry`).
   public private(set) var homeScreen: Bool = false
 
+  /// Whether the workspace is saved to the account and shared between devices (`syncEnabled`, on until the viewer turns it off in the Deck settings).
+  public private(set) var syncEnabled: Bool = true
+  /// How the sync stands (`DeckSyncStatus`: local, loading, saving, saved, error): what the Deck settings say under the switch.
+  public private(set) var syncStatus: String = "local"
+
   private let store = KeyValueStore(name: "mention.shell")
   private var modes: [String: Bool] = [:]
   private var homes: [String: Bool] = [:]
+  private var unsynced: [String: Bool] = [:]
 
   public init() {
     if let saved = store.value(ShellRecord.self, for: "record") {
       modes = saved.modes
       homes = saved.homes
+      unsynced = saved.unsynced
+      syncEnabled = !(saved.unsynced[saved.viewer] ?? false)
       viewer = saved.viewer
       deck = saved.modes[saved.viewer] ?? false
       homeScreen = saved.homes[saved.viewer] ?? false
@@ -59,17 +69,40 @@ public final class ShellState {
     save()
   }
 
+  /// Sync on or off for the viewer in front (`setSyncEnabled`), kept for that viewer; `DeckSync` sends the change to the account.
+  public func setSyncEnabled(_ on: Bool) {
+    syncEnabled = on
+    unsynced[viewer] = !on
+    save()
+  }
+
+  /// A change of the workspace the account holds (another device's `homeScreen`, a received `syncEnabled`), taken as it came: kept, not sent back.
+  public func receive(homeScreen on: Bool?, syncEnabled sync: Bool) {
+    if let home = on, home != homeScreen {
+      homeScreen = home
+      homes[viewer] = home
+    }
+    syncEnabled = sync
+    unsynced[viewer] = !sync
+    save()
+  }
+
+  /// How the sync stands (`setStatus`).
+  public func setSyncStatus(_ status: String) { syncStatus = status }
+
   /// The session says who is in front (`useDeckSync`'s `activate`): the Deck mode they last had. Returns whether the viewer changed.
   public func activate(_ next: String) -> Bool {
     if next == viewer { return false }
     viewer = next
     deck = modes[next] ?? false
     homeScreen = homes[next] ?? false
+    syncEnabled = !(unsynced[next] ?? false)
+    syncStatus = next == "anonymous" ? "local" : "loading"
     save()
     return true
   }
 
   private func save() {
-    store.setValue(ShellRecord.self, ShellRecord(modes: modes, viewer: viewer, homes: homes), for: "record")
+    store.setValue(ShellRecord.self, ShellRecord(modes: modes, viewer: viewer, homes: homes, unsynced: unsynced), for: "record")
   }
 }
