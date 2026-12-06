@@ -399,6 +399,8 @@ public struct MentionShell: View {
       style: .centered,
       // `presentation: framed` (`app/(app)/_layout.tsx`): main and context are cards, the sidebar stays outside them.
       presentation: .framed,
+      // `gutter={8}` (`app/(app)/_layout.tsx`): the panels keep 8 from the window's edge.
+      gutter: .sm,
       sidebar: MentionSidebar(
         onGo: { id in
           shell.closeDrawer()
@@ -423,6 +425,7 @@ public struct MentionShell: View {
     AppShell(
       style: .docked,
       presentation: .framed,
+      gutter: .sm,
       scroll: .bounded,
       sidebar: MentionSidebar(
         onGo: { id in
