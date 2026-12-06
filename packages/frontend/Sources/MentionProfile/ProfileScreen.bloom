@@ -610,6 +610,9 @@ struct ProfileSummary: View {
         )
         if let more = below { more(user) }
       }
+      // The summary is the card's whole width (`ProfileShell`'s column is a `flex-1` box): a `ZStack` centres a child that sizes to
+      // its content, so without `width: .full` the column was 522 wide and 49 in from the card's edge.
+      .frame(width: .full)
       .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)
     }
     .alignment(.top)
