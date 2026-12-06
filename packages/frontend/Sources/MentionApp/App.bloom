@@ -44,6 +44,14 @@ public enum Route: Routable {
   @route("/@:username/:tab")
   case profile(username: String, tab: String?)
   case connections(username: String, list: String)
+  // One of a publisher's lanes as a tab of the profile (`/@user/lane/<id>`), and a channel's page and its about page
+  // (`/c/<handle>`, `/c/<handle>/about`): a channel is a different kind of thing to follow, and the address says so.
+  @route("/@:username/lane/:laneId")
+  case lane(username: String, laneId: String)
+  @route("/c/:username")
+  case channel(username: String)
+  @route("/c/:username/about")
+  case channelAbout(username: String)
   // The signed-out footer's account entry.
   case signIn
   // Who liked or reposted a post (`/p/:id/likes`, `/p/:id/reposts`): the engagement list, a panel beside the post in a Deck, a page elsewhere.
@@ -162,6 +170,12 @@ public struct RouteScreen: View {
       ProfileRoute(username: username, tab: tab)
     case let .connections(username, list):
       ConnectionsRoute(username: username, list: list)
+    case let .lane(username, laneId):
+      ProfileRoute(username: username, tab: "posts", laneId: laneId)
+    case let .channel(username):
+      ChannelRoute(username: username)
+    case let .channelAbout(username):
+      AboutRoute(username: username, channel: true)
     case .signIn:
       SignInScreen()
     case let .likes(id):

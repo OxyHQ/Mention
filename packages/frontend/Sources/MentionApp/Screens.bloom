@@ -98,19 +98,21 @@ public struct SignInBanner: View {
 struct ProfileRoute: View {
   let username: String
   var tab: String? = none
+  var laneId: String? = none
   @Environment(\.openURL) private var openURL
+  @Environment(\.profileTabsAreRoutes) private var tabsAreRoutes
 
   func openWeb(_ path: String) {
     let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
     if let url = URL(string: target) { openURL(url) }
   }
 
-  /// A person: a channel is `/c/<handle>` (no native screen yet), anyone else this app's profile.
+  /// A person: a channel is `/c/<handle>`, anyone else this app's profile.
   func openPerson(_ user: PostUser) {
     let handle = user.username ?? ""
     if handle.isEmpty { return }
     if user.kind == .channel {
-      openWeb("/c/\(handle)")
+      push(Route.channel(username: handle))
     } else {
       push(Route.profile(username: handle, tab: none))
     }
@@ -124,8 +126,25 @@ struct ProfileRoute: View {
       } else {
         openWeb(path)
       }
+    } else if path.hasPrefix("/c/") {
+      let handle = String(path.dropFirst(3))
+      if !handle.contains("/") && !handle.isEmpty {
+        push(Route.channel(username: handle))
+      } else {
+        openWeb(path)
+      }
     } else {
       openWeb(path)
+    }
+  }
+
+  /// A tab of the strip as its own address (`profileTabHref`): `posts` is the bare profile, a lane is
+  /// `/@user/lane/<id>`, every other tab `/@user/<tab>`. A new history entry, as `RouterTabs` pushes.
+  func openTab(_ key: String) {
+    if let lane = profileTabLane(key) {
+      push(Route.lane(username: username, laneId: lane))
+    } else {
+      push(Route.profile(username: username, tab: key == "posts" ? none : key))
     }
   }
 
@@ -133,6 +152,10 @@ struct ProfileRoute: View {
     // `/@user/followers` and the other connection lists are their own screen (the web's route).
     if let list = tab, ConnectionList(rawValue: list) != none {
       ConnectionsRoute(username: username, list: list)
+    } else if tab == "about" {
+      AboutRoute(username: username, channel: false)
+    } else if tab == "boosts" {
+      ProfileBoostsRedirect(username: username)
     } else {
       profile()
     }
@@ -142,6 +165,7 @@ struct ProfileRoute: View {
     ProfileScreen(
       username: username,
       tab: tab,
+      laneId: laneId,
       row: {
         post in
         PostItem(
@@ -152,11 +176,126 @@ struct ProfileRoute: View {
         )
       },
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
+      onAbout: { push(Route.profile(username: username, tab: "about")) },
       onBack: { dismiss() },
       onOpen: { id in push(Route.p(id: id)) },
       // The live room an account is in has no screen of its own yet: the same page on mention.org.
       onJoinLive: { room in openWeb("/live-rooms/live/\(room)") },
       onPlace: { path in openPlace(path) },
+      onSelectTab: tabsAreRoutes ? { key in openTab(key) } : none,
+      onRedirect: { path in redirectProfile(path) },
+    )
+  }
+}
+
+/// The old address of the reposts tab (`/@name/boosts`): links already out there keep working, and the entry is
+/// replaced, so it leaves none of its own.
+struct ProfileBoostsRedirect: View {
+  let username: String
+
+  var body: some View {
+    EmptyView().task { replace(Route.profile(username: username, tab: "reposts")) }
+  }
+}
+
+/// The route a profile address names (`/@user`, `/c/user`, and their `about`), for the redirects of a profile: an
+/// account on the other family's route, a federated account that moved.
+func routeForProfilePath(_ path: String) -> Route? {
+  if path.hasPrefix("/c/") {
+    let rest = String(path.dropFirst(3))
+    if rest.hasSuffix("/about") { return Route.channelAbout(username: String(rest.dropLast(6))) }
+    return Route.channel(username: rest)
+  }
+  if path.hasPrefix("/@") {
+    let rest = String(path.dropFirst(2))
+    if rest.hasSuffix("/about") { return Route.profile(username: String(rest.dropLast(6)), tab: "about") }
+    return Route.profile(username: rest, tab: none)
+  }
+  return none
+}
+
+/// Goes where a profile belongs instead, in place of the entry it was on: it leaves no entry of the wrong address.
+func redirectProfile(_ path: String) {
+  if let route = routeForProfilePath(path) { replace(route) }
+}
+
+/// A channel's page (MentionProfile's `ProfileScreen` on the channel family, `ChannelScreen`): a centred masthead, no
+/// banner, tabs of its own as local state (`/c/<handle>` has no sub-tabs), and its about page at `/c/<handle>/about`.
+struct ChannelRoute: View {
+  let username: String
+  @Environment(\.openURL) private var openURL
+
+  func openWeb(_ path: String) {
+    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
+    if let url = URL(string: target) { openURL(url) }
+  }
+
+  func openPerson(_ user: PostUser) {
+    let handle = user.username ?? ""
+    if handle.isEmpty { return }
+    if user.kind == .channel {
+      push(Route.channel(username: handle))
+    } else {
+      push(Route.profile(username: handle, tab: none))
+    }
+  }
+
+  func openPlace(_ path: String) {
+    if path.hasPrefix("/@") {
+      let handle = String(path.dropFirst(2))
+      if !handle.contains("/") && !handle.isEmpty {
+        push(Route.profile(username: handle, tab: none))
+      } else {
+        openWeb(path)
+      }
+    } else if path.hasPrefix("/c/") {
+      let handle = String(path.dropFirst(3))
+      if !handle.contains("/") && !handle.isEmpty {
+        push(Route.channel(username: handle))
+      } else {
+        openWeb(path)
+      }
+    } else {
+      openWeb(path)
+    }
+  }
+
+  var body: some View {
+    ProfileScreen(
+      username: username,
+      row: {
+        post in
+        PostItem(
+          post: post,
+          onOpen: { id in push(Route.p(id: id)) },
+          onProfile: { user in openPerson(user) },
+          onLink: { href in openPlace(href) },
+        )
+      },
+      // The followers and following lists are still the person family's route (`connections.tsx` is not
+      // family-aware yet in the original either).
+      onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
+      onAbout: { push(Route.channelAbout(username: username)) },
+      onBack: { dismiss() },
+      onOpen: { id in push(Route.p(id: id)) },
+      onPlace: { path in openPlace(path) },
+      channel: true,
+      onRedirect: { path in redirectProfile(path) },
+    )
+  }
+}
+
+/// An account's about page (MentionProfile's `ProfileAboutScreen`), under its own family's route.
+struct AboutRoute: View {
+  let username: String
+  var channel: Bool = false
+
+  var body: some View {
+    ProfileAboutScreen(
+      username: username,
+      channel: channel,
+      onBack: { dismiss() },
+      onRedirect: { path in redirectProfile(path) },
     )
   }
 }
@@ -207,7 +346,7 @@ func openMentionLink(_ link: MentionLink, onWeb: (String) -> Void) {
   switch link {
   case let .profile(handle, isChannel):
     if isChannel {
-      onWeb(mentionLinkPath(link))
+      push(Route.channel(username: handle))
     } else {
       push(Route.profile(username: handle, tab: none))
     }

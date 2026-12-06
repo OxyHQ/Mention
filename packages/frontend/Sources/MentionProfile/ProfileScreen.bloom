@@ -4,6 +4,7 @@
 // a page at a time. The screen reads the profile itself (`profileClient`). The caller gives it
 // the post row (`row:`, MentionPost's PostItem) and the presses that leave the screen.
 
+import MentionCards
 import MentionCore
 import MentionLive
 import MentionTypes
@@ -26,6 +27,21 @@ struct ProfileRow: Identifiable, Equatable {
   var card: ProfileCollectionCard? = none
   /// The loading rows of that tab (its key).
   var skeleton: String? = none
+  /// A person a channel has named (the Writers tab).
+  var writer: ChannelWriter? = none
+  /// The line over the Writers tab's list.
+  var caption: String? = none
+  /// The Writers tab's "Load more".
+  var more: Bool = false
+  /// Whether a hairline closes this writer's row (the last one sits under nothing).
+  var divider: Bool = true
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.id == b.id && a.post == b.post && a.note == b.note && a.empty == b.empty && a.cells == b.cells &&
+      a.videos == b.videos && a.web == b.web && a.card == b.card && a.skeleton == b.skeleton &&
+      a.writer?.writer.id == b.writer?.writer.id && a.caption == b.caption && a.more == b.more &&
+      a.divider == b.divider
+  }
 }
 
 /// What the screen has read of the account.
@@ -35,6 +51,10 @@ enum ProfileLoad: Equatable {
   case notFound
   case failed
 }
+
+/// Whether a profile's tabs are the host's own routes (the web's `/@handle/<tab>`: a history entry each, so Back
+/// returns to the previous tab): the web's app sets it; where it is off (Android) the screen switches its list in place.
+public let profileTabsAreRoutes = EnvironmentKey("profileTabsAreRoutes", default: false)
 
 /// The room under the last row (ProfileTabs' `paddingBottom: 100`).
 let PROFILE_LIST_END = 100.0
@@ -88,6 +108,12 @@ public struct ProfileScreen: View {
   /// Open the reader's lane management (the web's `/lanes`): on their own profile the strip ends
   /// with Lanes. None: no Lanes tab.
   var onManageLanes: (() -> Void)? = none
+  /// The route family the screen is mounted on: a channel's page (`/c/<handle>`) is a centred masthead with no banner
+  /// and tabs of its own, and everyone else's is `/@<handle>`.
+  var channel: Bool = false
+  /// Where this reader belongs instead (the account's family is not the route's, or a federated account moved): the
+  /// host replaces its entry with the path.
+  var onRedirect: ((String) -> Void)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.profileOxyClient) private var oxy
@@ -118,6 +144,13 @@ public struct ProfileScreen: View {
   /// The reader's mutual followers with the account (`useMutualFollowers`): none until read, and
   /// always none signed out.
   @State private var mutuals: ProfileMutuals? = none
+  /// A channel's writers: those read so far, whether it names them at all (the tab exists only then), and the next
+  /// page's cursor.
+  @State private var writers: [ChannelWriter] = []
+  @State private var writersDisclosed: Bool = false
+  @State private var writersSettled: Bool = false
+  @State private var writersNext: String? = none
+  @State private var writersReading: Bool = false
 
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
@@ -132,9 +165,12 @@ public struct ProfileScreen: View {
     return tab ?? "posts"
   }
 
-  /// The profile on mention.org (`/@handle`).
+  /// The family of this route.
+  func family() -> String { channel ? PROFILE_FAMILY_CHANNEL : PROFILE_FAMILY_PERSON }
+
+  /// The profile on mention.org (`/@handle`, a channel's `/c/handle`).
   func profileWebURL() -> String {
-    "https://mention.org/@\(user?.username ?? profileHandleKey(username))"
+    "https://mention.org\(profileBasePath(family(), user?.username ?? profileHandleKey(username)))"
   }
 
   func isPrivate() -> Bool { profileVisibilityIsPrivate(design?.privacy) }
@@ -181,6 +217,7 @@ public struct ProfileScreen: View {
     profileTabs(
       kind: user?.kind,
       showsLikes: isOwn() || (design?.privacy?.showLikes ?? false),
+      disclosesWriters: writersDisclosed,
       lanes: lanes,
       manageLanes: isOwn() && onManageLanes != none,
     )
@@ -270,6 +307,27 @@ public struct ProfileScreen: View {
     }
   }
 
+  /// A channel's writers (`useChannelWriters`): the first page, or the next. The read succeeding is what puts the
+  /// Writers tab in the strip; a refusal is the server's answer "there is no list here", so it is not retried.
+  func readWriters(_ account: ProfileUser, more: Bool = false) async {
+    if writersReading { return }
+    writersReading = true
+    do {
+      let page = try await profileChannelWriters(
+        reader(),
+        account.id,
+        after: more ? writersNext : none,
+      )
+      writers = more ? writers + page.writers : page.writers
+      writersNext = page.nextCursor
+      writersDisclosed = true
+    } catch {
+      if !more { writersDisclosed = false }
+    }
+    writersSettled = true
+    writersReading = false
+  }
+
   func readProfile() async {
     load = .loading
     do {
@@ -277,9 +335,28 @@ public struct ProfileScreen: View {
         load = .notFound
         return
       }
-      user = found
       var read: ProfileDesign? = none
       do { read = try await profileDesign(reader(), found.id) } catch { read = none }
+      // A moved federated account (only when the routed handle is one) and an account on the other family's
+      // route go where they belong before anything is drawn, and the entry is replaced, not stacked.
+      if let host = onRedirect {
+        let routed = profileHandleKey(username)
+        if routed.contains("@") {
+          if let moved = profileMovedPath(
+            routedHandle: routed,
+            currentHandle: found.username,
+            move: read?.remote?.movedTo,
+          ) {
+            host(moved)
+            return
+          }
+        }
+        if let path = profileCanonicalPath(routedFamily: family(), account: found) {
+          host(path)
+          return
+        }
+      }
+      user = found
       design = read
       load = .loaded
       let hidden = withholds(found, read?.privacy)
@@ -287,6 +364,8 @@ public struct ProfileScreen: View {
       await readCards(read: found, tab: active(), hidden: hidden)
       // The lanes' tabs, after the tab's first page: a federated account has none here.
       lanes = profileIsFederated(found) ? [] : await profileLanes(reader(), found.id)
+      // A channel names its writers, or not at all: the tab exists only once the read succeeds.
+      if channel && !profileIsFederated(found) { await readWriters(found) }
       // The social proof of a signed-in reader (the row draws nothing for nobody, or for no mutual).
       if let reader = viewerId {
         mutuals = await profileMutuals(oxyReader(), found.id, viewerId: reader)
@@ -306,8 +385,9 @@ public struct ProfileScreen: View {
       return
     }
     if key == active() { return }
-    // The web's tabs are routes: the host opens the tab's own (a history entry, as RouterTabs pushes).
-    if let route = onSelectTab {
+    // The web's tabs are routes: the host opens the tab's own (a history entry, as RouterTabs pushes). The Writers
+    // tab of a channel is not one: `/c/<handle>` has no sub-tabs, so it is local state.
+    if let route = onSelectTab, key != "writers" {
       route(key)
       return
     }
@@ -322,6 +402,63 @@ public struct ProfileScreen: View {
     Task {
       await readPosts(fresh: true, tab: key)
       await readCards(tab: key)
+    }
+  }
+
+  /// The list's header: a person's summary (a banner, the avatar rising into it, the counts) or a channel's
+  /// (a centred masthead, no banner).
+  func summary(_ account: ProfileUser) -> View {
+    if channel {
+      ChannelSummary(
+        user: account,
+        design: design,
+        controls: controls,
+        below: belowSummary,
+        mutuals: mutuals,
+        menu: headerMenu(account),
+        onConnections: onConnections,
+        onAbout: onAbout ??
+          { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
+        onTab: { key in select(key) },
+        onLink: {
+          href in
+          if href.hasPrefix("/") {
+            open(href)
+          } else if let url = URL(string: href) {
+            openURL(url)
+          }
+        },
+      )
+    } else {
+      ProfileSummary(
+        user: account,
+        design: design,
+        isOwnProfile: isOwn(),
+        isSelf: isOwn() && viewerUsername == account.username,
+        controls: isOwn() ? none : controls,
+        below: isOwn() ? none : belowSummary,
+        mutuals: mutuals,
+        menu: headerMenu(account),
+        onEditProfile: onEditProfile,
+        onInsights: onInsights,
+        onSettings: onSettings,
+        onJoinLive: onJoinLive,
+        onConnections: onConnections,
+        // The about screen: the host's route, else the same page on mention.org.
+        onAbout: onAbout ??
+          { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
+        onSignIn: onSignIn,
+        onTab: { key in select(key) },
+        // An address opens outside; a mention or a tag is the app's own place.
+        onLink: {
+          href in
+          if href.hasPrefix("/") {
+            open(href)
+          } else if let url = URL(string: href) {
+            openURL(url)
+          }
+        },
+      )
     }
   }
 
@@ -352,6 +489,47 @@ public struct ProfileScreen: View {
         out.append(ProfileRow(id: "\u{0}empty", empty: profileCollectionEmpty(key)))
       } else {
         for (i, card) in cards.enumerated() { out.append(ProfileRow(id: "card:\(i)", card: card)) }
+      }
+    } else if key == "writers" {
+      if !writersSettled {
+        out.append(ProfileRow(id: "\u{0}writers-loading"))
+      } else if writers.isEmpty {
+        out
+        .append(
+          ProfileRow(
+            id: "\u{0}empty",
+            empty: ProfileEmpty(
+              title: String(localized: "channels.writers.empty", defaultValue: "No writers yet"),
+              subtitle: String(
+                localized: "channels.writers.emptyDetail",
+                defaultValue: "This channel names the person who wrote each post. None have been published yet.",
+              ),
+            ),
+          ),
+        )
+      } else {
+        out
+        .append(
+          ProfileRow(
+            id: "\u{0}caption",
+            caption: String(
+              localized: "channels.writers.caption",
+              defaultValue: "The people this channel has named on its posts.",
+            ),
+          ),
+        )
+        for (index, entry) in writers.enumerated() {
+          // The last row's hairline would sit under nothing, unless "Load more" follows it.
+          out
+          .append(
+            ProfileRow(
+              id: "writer:\(entry.writer.id)",
+              writer: entry,
+              divider: writersNext != none || index < writers.count - 1,
+            ),
+          )
+        }
+        if writersNext != none { out.append(ProfileRow(id: "\u{0}more", more: true)) }
       }
     } else if !profileFeedTabs.contains(profileTabSurface(key)) && !profileGridTabs.contains(key) {
       out
@@ -424,40 +602,13 @@ public struct ProfileScreen: View {
               onOpen: onOpen,
               onWeb: { href in if let url = URL(string: href) { openURL(url) } },
               onPlace: { path in open(path) },
+              onMore: {
+                if let account = user { Task { await readWriters(account, more: true) } }
+              },
             )
           },
         )
-        .headerContent(
-          ProfileSummary(
-            user: account,
-            design: design,
-            isOwnProfile: isOwn(),
-            isSelf: isOwn() && viewerUsername == account.username,
-            controls: isOwn() ? none : controls,
-            below: isOwn() ? none : belowSummary,
-            mutuals: mutuals,
-            menu: headerMenu(account),
-            onEditProfile: onEditProfile,
-            onInsights: onInsights,
-            onSettings: onSettings,
-            onJoinLive: onJoinLive,
-            onConnections: onConnections,
-            // The about screen: the host's route, else the same page on mention.org.
-            onAbout: onAbout ??
-              { if let url = URL(string: "\(profileWebURL())/about") { openURL(url) } },
-            onSignIn: onSignIn,
-            onTab: { key in select(key) },
-            // An address opens outside; a mention or a tag is the app's own place.
-            onLink: {
-              href in
-              if href.hasPrefix("/") {
-                open(href)
-              } else if let url = URL(string: href) {
-                openURL(url)
-              }
-            },
-          ),
-        )
+        .headerContent(summary(account))
         .footerContent(VStack(spacing: .none) {}.frame(height: PROFILE_LIST_END))
         .stickyIndices([0])
         .onEndReached({ Task { await readPosts() } }, 2)
@@ -474,7 +625,8 @@ public struct ProfileScreen: View {
       } else if load == .failed {
         ProfileUnavailable(notFound: false, onRetry: { Task { await readProfile() } })
       } else {
-        ProgressView()
+        // The profile's anatomy while the account loads, which moves nothing when it lands.
+        ProfileSkeleton(channel: channel)
       }
     }
     // ProfilePageHeader (ProfileShell's `headerPlacement`): at rest it floats over the banner with its
@@ -486,7 +638,7 @@ public struct ProfileScreen: View {
     // shell around it, until it leaves.
     .colorPreset(profilePreset(user?.color))
     .seed(profileSeed(user?.color))
-    .topToolbarPlacement(user != nil ? .overlay : .inset)
+    .topToolbarPlacement(load == .loading || user != nil ? .overlay : .inset)
     .topToolbar(
       // The name as RN's docked `UserName` draws it: 15 bold (`styles.name`), one line, then the
       // trust seal. The header passes no `isFederated`, so a federated account's name has no
@@ -510,15 +662,18 @@ public struct ProfileScreen: View {
           // Neither on the reader's own profile.
           if let account = user {
             if !isOwn() {
-              Button(Icon(.sparkling))
-              .label(
-                String(
-                  localized: "profile.actions.askAlia",
-                  args: ["handle": account.username],
-                  defaultValue: "Ask Alia about @{handle}",
-                ),
-              )
-              .onPress { onAsk(account.username) }
+              // A channel's toolbar carries the host's own actions only (the bell): no Ask Alia.
+              if !channel {
+                Button(Icon(.sparkling))
+                .label(
+                  String(
+                    localized: "profile.actions.askAlia",
+                    args: ["handle": account.username],
+                    defaultValue: "Ask Alia about @{handle}",
+                  ),
+                )
+                .onPress { onAsk(account.username) }
+              }
               if let actions = headerActions { actions(account) }
             }
           }
@@ -539,9 +694,34 @@ struct ProfileListCell: View {
   let onOpen: (String) -> Void
   let onWeb: (String) -> Void
   let onPlace: (String) -> Void
+  /// The Writers tab's "Load more".
+  var onMore: () -> Void = {}
 
   var body: some View {
-    if let p = item.post {
+    if let entry = item.writer {
+      ProfileWriterRow(
+        entry: entry,
+        showDivider: item.divider,
+        onOpen: { person in if let path = profileWriterPath(person) { onPlace(path) } },
+      )
+    } else if let caption = item.caption {
+      Text(caption)
+      .font("14")
+      .leading("20px")
+      .foregroundStyle(.muted)
+      .padding(.horizontal, .md)
+      .padding(.vertical, .md)
+    } else if item.more {
+      VStack(spacing: .none) {
+        Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { onMore() }
+      }
+      .padding(.all, .lg)
+    } else if item.id == "\u{0}writers-loading" {
+      ProfileCardSkeletonList(count: 5, showFollowButton: true)
+    } else if let p = item.post {
       row(p.post)
     } else if let card = item.card {
       ProfileCollectionRow(card: card, onPlace: onPlace)

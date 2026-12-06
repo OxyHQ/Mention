@@ -154,7 +154,7 @@ struct VerifiedSeal: View {
 /// reputation check may make it gold; a remote account has no id here and always draws the seal.
 /// Inert, a labelled image, unless a surface opts it in with `onPress` (the profile's page, where a
 /// reader asking "what is this?" gets the explainer).
-struct AccountTrustBadge: View {
+public struct AccountTrustBadge: View {
   let score: Double?
   let accountId: String?
   let size: Int

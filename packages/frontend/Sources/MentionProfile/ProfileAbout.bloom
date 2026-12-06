@@ -1,0 +1,376 @@
+// An account's "about" surface (`components/AccountInfoScreen.bloom`), as a pure screen: the same file on the web and
+// on Android. Joined date, location, website, verification and where else on the network it can be reached.
+//
+// ONE screen, composed by BOTH route families: `/@<handle>/about` for a person and `/c/<handle>/about` for a channel.
+// The page is the same question either way ("what is this account"), and every field on it exists on a channel too,
+// so a second implementation would be a second place for the identity rules to drift. What the family decides is the
+// URL, which arrives as a prop and not sniffed from the path: the reader must end up on the route their account owns,
+// and the screen redirects them there, carrying the `about` segment across.
+
+import MentionCore
+
+/// The detail block's height (`DetailSkeleton`'s 180), and the avatar's size on the about page (`ABOUT_AVATAR_SIZE`).
+let PROFILE_DETAIL_BLOCK = 180.0
+let PROFILE_ABOUT_AVATAR = 80.0
+
+/// The pronoun pairs a person account can name, as they read on the About page.
+func profilePronounLabel(_ key: String?) -> String? {
+  switch key ?? "" {
+  case "he_him":
+    return "He/him"
+  case "she_her":
+    return "She/her"
+  case "they_them":
+    return "They/them"
+  case "he_they":
+    return "He/they"
+  case "she_they":
+    return "She/they"
+  case "it_its":
+    return "It/its"
+  default:
+    return none
+  }
+}
+
+/// The network a federated account lives on (`federationInfoOf`): `atproto` (Bluesky), `instagram-graph`, or
+/// `activitypub`; none for a local account.
+public func profileFederationNetwork(_ user: ProfileUser) -> String? {
+  if !profileIsFederated(user) { return none }
+  let actor = user.federation?.actorUri ?? ""
+  let instance = user.instance ?? ""
+  if instance == "bsky.social" || actor.hasPrefix("did:") || actor.hasPrefix("at://") {
+    return "atproto"
+  }
+  if instance.lowercased() == "instagram.com" || actor.hasPrefix("instagram-graph:") {
+    return "instagram-graph"
+  }
+  return "activitypub"
+}
+
+/// A website as a link people can open: a bare host (no scheme) is taken as https.
+func profileWebsiteURL(_ website: String?) -> String? {
+  let site = (website ?? "").trimmed()
+  if site.isEmpty { return none }
+  let lower = site.lowercased()
+  return lower.hasPrefix("http://") || lower.hasPrefix("https://") ? site : "https://\(site)"
+}
+
+/// The website as the row shows it: no scheme.
+func profileWebsiteLabel(_ website: String?) -> String {
+  let site = (website ?? "").trimmed()
+  let lower = site.lowercased()
+  if lower.hasPrefix("https://") { return String(site.dropFirst(8)) }
+  if lower.hasPrefix("http://") { return String(site.dropFirst(7)) }
+  return site
+}
+
+/// The month and year an account joined, as the row writes them ("December 2025").
+func profileJoinDate(_ createdAt: String?) -> String? {
+  guard let raw = createdAt else { return none }
+  if raw.isEmpty { return none }
+  guard let date = try? Date(raw, strategy: .iso8601) else { return none }
+  return date.formatted(.dateTime.month(.wide).year(), locale: "en-US")
+}
+
+/// The loading skeleton of a detail page (`DetailSkeleton`): a title, a line, a block and five lines.
+struct ProfileDetailSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .lg) {
+        Skeleton("box").frame(width: "3/4", height: .xl).corner(.md)
+        Skeleton("box").frame(width: "1/2", height: "14").corner("6")
+        Skeleton("box").frame(width: .full, height: PROFILE_DETAIL_BLOCK).corner(.lg)
+        for line in 0..<5 {
+          Skeleton("box").frame(width: line == 4 ? "2/3" : .full, height: "14").corner("6").id(line)
+        }
+      }
+      .padding(.md)
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The about screen of `username`, on `channel`'s family or the person's.
+public struct ProfileAboutScreen: View {
+  let username: String
+  var channel: Bool = false
+  var onBack: () -> Void = {}
+  /// Where this reader belongs instead (the other family's about page): the host replaces its entry with the path.
+  var onRedirect: ((String) -> Void)? = none
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @Environment(\.openURL) private var openURL
+  @State private var load: ProfileLoad = .loading
+  @State private var user: ProfileUser? = none
+  @State private var design: ProfileDesign? = none
+
+  func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
+
+  func readAccount() async {
+    load = .loading
+    do {
+      guard let found = try await profileByHandle(reader(), username) else {
+        load = .notFound
+        return
+      }
+      if let host = onRedirect {
+        let family = channel ? PROFILE_FAMILY_CHANNEL : PROFILE_FAMILY_PERSON
+        if let path = profileCanonicalPath(routedFamily: family, account: found, subpath: "about") {
+          host(path)
+          return
+        }
+      }
+      var read: ProfileDesign? = none
+      do { read = try await profileDesign(reader(), found.id) } catch { read = none }
+      user = found
+      design = read
+      load = .loaded
+    } catch { load = .failed }
+  }
+
+  var body: some View {
+    ScrollView {
+      if let account = user {
+        ProfileAboutContent(
+          user: account,
+          design: design,
+          onOpen: { href in if let url = URL(string: href) { openURL(url) } },
+        )
+      } else if load == .notFound {
+        ProfileUnavailable(
+          notFound: true,
+          onRetry: { Task { await readAccount() } },
+          onBack: onBack,
+        )
+      } else if load == .failed {
+        ProfileUnavailable(notFound: false, onRetry: { Task { await readAccount() } })
+      } else {
+        ProfileDetailSkeleton()
+      }
+    }
+    .title(String(localized: "profile.about.title", defaultValue: "About"))
+    .onBack { onBack() }
+    .colorPreset(profilePreset(user?.color))
+    .seed(profileSeed(user?.color))
+    .task(id: username) { await readAccount() }
+  }
+}
+
+/// What the about page says of an account.
+struct ProfileAboutContent: View {
+  let user: ProfileUser
+  var design: ProfileDesign? = none
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    let joined = profileJoinDate(profileAccountFacts(user, design).createdAt)
+    let categories = nameableAccountCategoryIds(user.accountCategories)
+    let pronouns = profilePronounLabel(user.pronouns)
+    let fields = design?.remote?.fields ?? []
+    let website = profileWebsiteURL(user.website)
+    let changes = user.usernameChangeCount ?? 0
+    let trust = asTrustScore(user.trustScore)
+    let network = profileFederationNetwork(user)
+    let hasDetails = joined != none ||
+      user.primaryLocation != none ||
+      website != none ||
+      changes > 0 ||
+      user.connectedVia != none
+    VStack(alignment: .leading, spacing: .lg) {
+      // A classic centred identity header: the avatar, the display name with its marks, the muted handle.
+      VStack(alignment: .center, spacing: .xs) {
+        ProfileAvatar(
+          avatarUri: profileImageURL(user.avatar, variant: "thumb"),
+          name: profileDisplayName(user.name, user.username),
+          size: PROFILE_ABOUT_AVATAR,
+          ring: 0.0,
+        )
+        HStack(alignment: .center, spacing: .none) {
+          Text(profileDisplayName(user.name, user.username))
+          .font("24")
+          .weight(.bold)
+          .lineLimit(1)
+          .shrink(.normal)
+          // Deliberately not opted in: this screen carries its own "Learn more" door for the explainers.
+          AccountMarks(
+            trustScore: trust,
+            accountId: user.id,
+            isFederated: profileIsFederated(user),
+            kind: user.kind,
+            isAgent: user.isAgent ?? false,
+            isAutomated: user.isAutomated ?? false,
+            size: 24,
+          )
+        }
+        .justify(.center)
+        .margin(.top, .md)
+        Text("@\(user.username)").font(.md).foregroundStyle(.muted).textAlign(.center).lineLimit(1)
+      }
+      .frame(width: .full)
+      .padding(.top, .lg)
+      // Categories: the WHOLE ordered list, first the primary; the header names only the primary.
+      if !categories.isEmpty {
+        GroupedSection {
+          for (index, id) in categories.enumerated() {
+            GroupedSectionItem(accountCategoryLabel(id))
+            .leadingView(Icon(.hashtag).size(.md).foreground(.muted))
+            .value(
+              index == 0 ? String(
+                localized: "accountCategories.primary",
+                defaultValue: "Primary",
+              ) : "",
+            )
+            .id(id)
+          }
+        }
+        .title(String(localized: "accountCategories.title", defaultValue: "Categories"))
+      }
+      if pronouns != none || !fields.isEmpty {
+        GroupedSection {
+          if let label = pronouns {
+            GroupedSectionItem(
+              String(localized: "profile.about.pronouns", defaultValue: "Pronouns"),
+            )
+            .value(label)
+          }
+          for field in fields {
+            GroupedSectionItem(field.name).value(field.value).id("\(field.name):\(field.value)")
+          }
+        }
+        .title(String(localized: "profile.about.profileDetails", defaultValue: "Profile details"))
+      }
+      if hasDetails {
+        GroupedSection {
+          if let date = joined {
+            GroupedSectionItem(
+              String(localized: "profile.about.dateJoined", defaultValue: "Date joined"),
+            )
+            .leadingView(Icon(.calendar2).size(.md).foreground(.muted))
+            .value(date)
+          }
+          if let place = user.primaryLocation {
+            GroupedSectionItem(
+              String(localized: "profile.about.basedIn", defaultValue: "Account based in"),
+            )
+            .leadingView(Icon(.mapPin).size(.md).foreground(.muted))
+            .value(place)
+          }
+          if let link = website {
+            GroupedSectionItem(String(localized: "profile.about.website", defaultValue: "Website"))
+            .leadingView(Icon(.link).size(.md).foreground(.muted))
+            .value(profileWebsiteLabel(user.website))
+            .onPress { onOpen(link) }
+          }
+          if changes > 0 {
+            GroupedSectionItem(
+              String(localized: "profile.about.usernameChanges", defaultValue: "Username changes"),
+            )
+            .leadingView(Icon(.at).size(.md).foreground(.muted))
+            .value("\(changes)")
+          }
+          if let via = user.connectedVia {
+            GroupedSectionItem(
+              String(localized: "profile.about.connectedVia", defaultValue: "Connected via"),
+            )
+            .leadingView(Icon(.earth).size(.md).foreground(.muted))
+            .value(via)
+          }
+        }
+        .title(String(localized: "profile.about.details", defaultValue: "Account details"))
+      }
+      // Trust: the reputation percentage, the same badge as beside the name. Absent at 0: no reputation yet is
+      // not a fact to list.
+      if let score = trust {
+        if score != 0.0 {
+          GroupedSection {
+            GroupedSectionItem(
+              String(localized: "profile.about.trustScore", defaultValue: "Trust score"),
+            )
+            .leadingView(AccountTrustBadge(score: score, accountId: none, size: 18))
+            .value(
+              String(
+                localized: "profile.about.trustScoreValue",
+                args: ["score": "\(Int(score))"],
+                defaultValue: "{score}%",
+              ),
+            )
+          }
+          .title(String(localized: "profile.about.trust", defaultValue: "Trust"))
+        }
+      }
+      // The fediverse: every non-Oxy account, whichever network it lives on, under the same title and icon as
+      // the marker beside its name. The rows say where it actually lives.
+      if let net = network { ProfileAboutFediverse(user: user, network: net, onOpen: onOpen) }
+    }
+    .padding(.horizontal, .xl)
+    .padding(.bottom, "2xl")
+  }
+}
+
+/// The Fediverse section of a federated account: its network, home server, cross-network handle and a link to the
+/// original profile.
+struct ProfileAboutFediverse: View {
+  let user: ProfileUser
+  let network: String
+  let onOpen: (String) -> Void
+
+  var body: some View {
+    let instance = user.instance ?? ""
+    let original = profileHomeURL(user)
+    GroupedSection {
+      GroupedSectionItem(String(localized: "fediverse.about.network", defaultValue: "Network"))
+      .leadingView(Icon(.fediverse).size(.md).foreground(.muted))
+      .value(
+        network == "atproto" ? String(
+          localized: "fediverse.about.networkBluesky",
+          defaultValue: "Bluesky",
+        ) : network == "instagram-graph" ? String(
+          localized: "fediverse.about.networkInstagram",
+          defaultValue: "Instagram",
+        ) : String(localized: "fediverse.about.networkActivityPub", defaultValue: "ActivityPub"),
+      )
+      if !instance.isEmpty {
+        GroupedSectionItem(
+          String(localized: "fediverse.about.homeServer", defaultValue: "Home server"),
+        )
+        .leadingView(Icon(.database2).size(.md).foreground(.muted))
+        .value(instance)
+      }
+      GroupedSectionItem(String(localized: "fediverse.about.handle", defaultValue: "Handle"))
+      .leadingView(Icon(.at).size(.md).foreground(.muted))
+      .value("@\(user.username)")
+      if let href = original {
+        GroupedSectionItem(
+          String(localized: "fediverse.about.viewOriginal", defaultValue: "View original profile"),
+        )
+        .leadingView(Icon(.externalLink).size(.md).foreground(.muted))
+        .onPress { onOpen(href) }
+      }
+    }
+    .title(String(localized: "fediverse.about.title", defaultValue: "Fediverse"))
+    .caption(profileFediverseCaption(network, instance))
+  }
+}
+
+/// What the Fediverse section says of where the account lives.
+func profileFediverseCaption(_ network: String, _ instance: String) -> String {
+  if network == "atproto" {
+    return String(
+      localized: "fediverse.about.descriptionBluesky",
+      args: ["instance": instance.isEmpty ? "bsky.social" : instance],
+      defaultValue: "This account lives on Bluesky ({instance}). You can follow it and reply from Mention just like a native account.",
+    )
+  }
+  if network == "instagram-graph" {
+    return String(
+      localized: "fediverse.about.descriptionInstagram",
+      defaultValue: "This account's posts are copied from Instagram. You can follow it on Mention, but its author can't see replies or likes from here.",
+    )
+  }
+  return String(
+    localized: "fediverse.about.descriptionActivityPub",
+    args: ["instance": instance],
+    defaultValue: "This account lives on another server in the fediverse ({instance}). You can follow it and reply from Mention just like a native account.",
+  )
+}

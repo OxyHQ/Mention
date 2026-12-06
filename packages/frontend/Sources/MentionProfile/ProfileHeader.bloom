@@ -31,33 +31,27 @@ public func profileTabsOffset(_ summaryHeight: Double) -> Double {
 let profileAvatarSizes = defineTokens({ avatarSize: { live: 90 } })
 
 /// The avatar in its ring: the picture, or the account's initials disc without one, on the muted
-/// fill, 90 across with the ring in the surface fill.
+/// fill, `size` across (90 on a person's profile, a channel's 96) with the ring in the surface fill.
 struct ProfileAvatarDisc: View {
   var avatarUri: String? = none
   /// The initials disc's name when there is no picture.
   var name: String = ""
+  var size: Double = PROFILE_AVATAR_SIZE
+  var ring: Double = PROFILE_AVATAR_RING
 
   var body: some View {
     ZStack {
       if let uri = avatarUri {
         Image(uri)
         .contentFit(.cover)
-        .frame(
-          width: PROFILE_AVATAR_SIZE - PROFILE_AVATAR_RING * 2,
-          height: PROFILE_AVATAR_SIZE - PROFILE_AVATAR_RING * 2,
-        )
+        .frame(width: size - ring * 2, height: size - ring * 2)
         .background(.mutedFill)
         .corner(.full)
       } else {
-        Avatar("", { name: name })
-        .frame(
-          width: PROFILE_AVATAR_SIZE - PROFILE_AVATAR_RING * 2,
-          height: PROFILE_AVATAR_SIZE - PROFILE_AVATAR_RING * 2,
-        )
-        .corner(.full)
+        Avatar("", { name: name }).frame(width: size - ring * 2, height: size - ring * 2).corner(.full)
       }
     }
-    .frame(width: PROFILE_AVATAR_SIZE, height: PROFILE_AVATAR_SIZE)
+    .frame(width: size, height: size)
     .background(.surfaceFill)
     .corner(.full)
   }
@@ -69,13 +63,15 @@ public struct ProfileAvatar: View {
   var avatarUri: String? = none
   /// The initials disc's name when there is no picture.
   var name: String = ""
+  var size: Double = PROFILE_AVATAR_SIZE
+  var ring: Double = PROFILE_AVATAR_RING
   var onPress: (() -> Void)? = none
 
   var body: some View {
     if let open = onPress {
-      ProfileAvatarDisc(avatarUri: avatarUri, name: name).onPress { open() }
+      ProfileAvatarDisc(avatarUri: avatarUri, name: name, size: size, ring: ring).onPress { open() }
     } else {
-      ProfileAvatarDisc(avatarUri: avatarUri, name: name)
+      ProfileAvatarDisc(avatarUri: avatarUri, name: name, size: size, ring: ring)
     }
   }
 }

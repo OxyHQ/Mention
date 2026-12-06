@@ -146,10 +146,13 @@ public struct ProfileContent: View {
   var onExplainNetwork: (() -> Void)? = none
   /// The owner's pinned-media picker (`openProfileMediaPicker`); none draws no pencil.
   var onEditMedia: (() -> Void)? = none
+  /// A channel's name and handle are its masthead's (`ChannelHeader`), above this: the summary starts at the counts.
+  var showsIdentity: Bool = true
 
   var body: some View {
     let facts = profileAccountFacts(user, design)
     VStack(alignment: .leading, spacing: .none) {
+      if showsIdentity {
       ProfileIdentity(
         name: profileDisplayName(user.name, user.username),
         handle: user.username,
@@ -165,6 +168,7 @@ public struct ProfileContent: View {
         onExplainTrust: onExplainTrust,
         onExplainNetwork: onExplainNetwork,
       )
+      }
       if !isPrivate || isOwnProfile {
         ProfileStats(
           followingCount: facts.followingCount,

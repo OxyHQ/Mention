@@ -12,6 +12,7 @@
 // feed's own source; this file names the descriptor only.
 
 import MentionCore
+import MentionTypes
 
 /// The client the profile is read with: Mention's API (`mentionAPIBase`), signed out. A host with a
 /// session provides its own (`.environment(\.profileClient, client)`), the viewer's bearer on every
@@ -109,6 +110,13 @@ public struct ProfileUser: Codable, Equatable {
   /// The reputation percentage, 0 to 100; absent when unknown.
   public var trustScore: Double? = none
   public var primaryLocation: String? = none
+  /// How a person account names its pronouns (`he_him`, `she_her`, `they_them`, `he_they`, `she_they`, `it_its`);
+  /// `unspecified` or none shows no row.
+  public var pronouns: String? = none
+  /// How many times the account changed its username.
+  public var usernameChangeCount: Int? = none
+  /// How the account was connected (a bridge or an import), when it was.
+  public var connectedVia: String? = none
   /// The communities the account belongs to (`useProfileData`'s `communities`). No server sends it
   /// today, so the section draws nothing, as on the web.
   public var communities: [ProfileCommunity]? = none
@@ -126,14 +134,9 @@ public struct RemoteProfileField: Codable, Equatable {
   public var verifiedAt: String? = none
 }
 
-/// `RemoteProfileMove`: where a federated account moved (`handle` is `user@domain`).
-public struct RemoteProfileMove: Codable, Equatable {
-  public let handle: String
-  public let actorUri: String
-}
-
 /// `RemoteProfileStats`: what a federated account's origin says about it, each field absent when
-/// the origin did not say (a reader hides that stat, never draws 0).
+/// the origin did not say (a reader hides that stat, never draws 0). Where it moved is MentionTypes'
+/// `RemoteProfileMove` (generated from the shared TS, the one declaration), which has no `==`.
 public struct RemoteProfileStats: Codable, Equatable {
   public var followersCount: Int? = none
   public var followingCount: Int? = none
@@ -143,6 +146,18 @@ public struct RemoteProfileStats: Codable, Equatable {
   public var memorial: Bool? = none
   public var fields: [RemoteProfileField]? = none
   public var movedTo: RemoteProfileMove? = none
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.followersCount == b.followersCount &&
+      a.followingCount == b.followingCount &&
+      a.postsCount == b.postsCount &&
+      a.joinedAt == b.joinedAt &&
+      a.locked == b.locked &&
+      a.memorial == b.memorial &&
+      a.fields == b.fields &&
+      a.movedTo?.handle == b.movedTo?.handle &&
+      a.movedTo?.actorUri == b.movedTo?.actorUri
+  }
 }
 
 /// `UserAppearance['privacy']`.
