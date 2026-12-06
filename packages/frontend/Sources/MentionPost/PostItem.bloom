@@ -879,8 +879,16 @@ struct PostAttachmentsRow: View {
           .frame(width: width, height: rowHeight)
         }
       }
-    } else if cell.kind == "poll" && row.pollId == none {
-      if let poll = row.poll {
+    } else if cell.kind == "poll" {
+      // PostAttachmentPoll: a live poll (`pollId`) draws PollCard, which reads it; else the post's own
+      // static poll.
+      if let pollId = row.pollId {
+        if isSingleItem {
+          PostPollCell(pollId: pollId)
+        } else {
+          PostPollCell(pollId: pollId).frame(width: width, height: rowHeight)
+        }
+      } else if let poll = row.poll {
         if isSingleItem {
           PostPollCard(poll: poll)
         } else {
@@ -989,40 +997,35 @@ struct PostArticleCard: View {
   }
 }
 
-/// `PostAttachmentPoll` without a live poll: the question (16 bold) and each option in its own
-/// bordered cell (14), on the muted fill, in a 15-cornered frame.
+/// `PostAttachmentPoll` without a live poll (its `pollData` branch): a `border border-border rounded-[15px]
+/// overflow-hidden` frame holding a `bg-muted p-4` view, the question (`text-base font-bold mb-3`) and each
+/// option in a `bg-card border border-border p-3 rounded-lg mb-2` view (`text-sm`).
 struct PostPollCard: View {
   let poll: PollData
 
   var body: some View {
-    // The fill is the inside's, clipped by the bordered frame (as the TSX paints it), so the
-    // corners' arcs blend the fill under the border's inner edge, not under the border.
     VStack(alignment: .leading, spacing: .none) {
       VStack(alignment: .leading, spacing: .none) {
         Text(poll.question).font("16").leading("24px").weight(.bold).padding(.bottom, .md)
         for option in poll.options {
-          Text(option)
-          .font("14")
-          .leading("20px")
+          VStack(alignment: .leading, spacing: .none) { Text(option).font("14").leading("20px") }
           .padding(.all, .md)
-          .frame(width: .full)
           .background(.card)
           .border(.border, .thin)
-          // The cells' corners as the TSX draws them (16).
           .corner(.lg)
-          .padding(.bottom, .sm)
-          // Each cell spans the card.
+          .margin(.bottom, .sm)
+          // Each option spans the card (a column's items stretch).
           .alignSelf(.stretch)
         }
       }
       .padding(.all, .lg)
-      .frame(width: .full)
       .background(.mutedFill)
+      .alignSelf(.stretch)
     }
     .frame(width: .full)
     .border(.border, .thin)
     .corner("15")
-    // Clipped to its corner, as the TSX card is (overflow hidden).
+    // `overflow-hidden`.
     .clipped()
   }
 }
