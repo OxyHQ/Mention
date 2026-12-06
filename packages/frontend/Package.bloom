@@ -118,7 +118,7 @@ let package = Package(
     // `MentionPost`: the post row every list shares (feed, profile, search, explore, Post detail's
     // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
     // app. Its presses are the caller's closures.
-    .module("MentionPost", dependencies: ["MentionCore", "MentionTypes"]),
+    .module("MentionPost", dependencies: ["MentionCore", "MentionSession", "MentionTypes"]),
     // `MentionFeed`: the feed's row model (`buildFeedRows`: slices into rows with their thread
     // flags, repost lines and recommendation cards), pure Bloom, so Home and a profile's tabs draw
     // threads and reposts the same way on the web and in the native app.
@@ -127,5 +127,7 @@ let package = Package(
     .tests("MentionFeedTests", dependencies: ["MentionFeed", "MentionTypes"]),
     // Tests of the pure logic of Search and Explore (`bloom test`).
     .tests("MentionSearchTests", dependencies: ["MentionSearch"]),
+    // Tests of `MentionPost`'s rules (`bloom test`): a post's menu rows and what sharing it says.
+    .tests("MentionPostTests", dependencies: ["MentionPost", "MentionTypes"]),
   ]
 )

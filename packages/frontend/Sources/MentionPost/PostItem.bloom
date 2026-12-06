@@ -1711,13 +1711,9 @@ public struct PostItem: View, Equatable {
   var onCollaborators: () -> Void = {}
   /// A picture or a video pressed, by its index.
   var onMedia: (Int) -> Void = { _ in }
-  var onLike: () -> Void = {}
+  /// Reply, once the reader is signed in: the host's compose (`PostItem`'s `onReply`). The other actions
+  /// (like, repost, send, share, save) and the ⋯ menu are the row's own: `PostInteractions` and `PostMenu`.
   var onReply: () -> Void = {}
-  var onRepost: () -> Void = {}
-  var onSend: () -> Void = {}
-  var onShare: () -> Void = {}
-  var onSave: () -> Void = {}
-  var onMenu: () -> Void = {}
   var onMute: () -> Void = {}
   /// The reader can translate this post (their language is not the post's): the translate action.
   var canTranslate: Bool = false
@@ -1741,8 +1737,6 @@ public struct PostItem: View, Equatable {
   /// The inline player for a link a provider plays (`ExternalEmbedPlayer`, with its first-play
   /// consent). Without one, the card's play button opens the link.
   var embedPlayer: ((ItemEmbed) -> View)? = none
-  /// The quoted post's ⋯ (its own menu), by the quoted post's id.
-  var onQuoteMenu: (String) -> Void = { _ in }
   /// The feed's reposter for this row (`repostedBy`), over the post's own repost: a reposted reply's
   /// parent is drawn with it (`headOnly`).
   var repostedBy: PostUser? = none
@@ -1775,6 +1769,7 @@ public struct PostItem: View, Equatable {
   var threadPosition: PostThreadPosition? = none
 
   @Environment(\.locale) private var locale
+  @Environment(\.openURL) private var openURL
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
   /// Sensitive media the reader revealed, by media id.
@@ -1910,12 +1905,13 @@ public struct PostItem: View, Equatable {
       .shrink(.normal)
       .grow()
       // Level with the name, under the context lines (PostItem's `menuColumn`).
-      Icon(.moreFill)
-      .size("18")
-      .foregroundStyle(.muted)
-      .padding(.horizontal, .sm)
-      .padding(.top, ITEM_CONTEXT_DROP * Double(lines))
-      .onPress { onMenu() }
+      PostMenuButton(
+        post: post,
+        feedDescriptor: feedDescriptor,
+        onArticle: onArticle,
+        onLink: onLink,
+        top: ITEM_CONTEXT_DROP * Double(lines),
+      )
     }
     .padding(.trailing, .md)
     // Across the column, so the ⋯ sits at its end however short the text.
@@ -1980,7 +1976,6 @@ public struct PostItem: View, Equatable {
               onLink: onLink,
               // The nested row's pictures open the quoted post (the gallery is the outer row's).
               onMedia: { _ in onOpen(quote.id) },
-              onMenu: { onQuoteMenu(quote.id) },
               onMute: onMute,
             )
           },
@@ -2001,12 +1996,12 @@ public struct PostItem: View, Equatable {
         }
         PostActionRow(
           row: row,
-          onLike: onLike,
-          onReply: onReply,
-          onRepost: onRepost,
-          onSend: onSend,
-          onShare: onShare,
-          onSave: onSave,
+          onLike: { postToggleLike(post) },
+          onReply: { if postRequireSession() { onReply() } },
+          onRepost: { postOpenRepostMenu(post) },
+          onSend: { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } },
+          onShare: { postShare(post) },
+          onSave: { postToggleSave(post) },
           canTranslate: canTranslate,
           isTranslated: isTranslated,
           onTranslate: onTranslate,
@@ -2093,11 +2088,12 @@ public struct PostItem: View, Equatable {
             .alignSelf(.center)
             // The nested row's ⋯: its own menu, its button 8 wider on each side (the
             // trailing 8 shows when a long header fills the row).
-            Icon(.moreFill)
-            .size("18")
-            .foregroundStyle(.muted)
-            .padding(.horizontal, .sm)
-            .onPress { onMenu() }
+            PostMenuButton(
+              post: post,
+              feedDescriptor: feedDescriptor,
+              onArticle: onArticle,
+              onLink: onLink,
+            )
           }
           // The row spans the card, so a long name and handle give way inside it, not past its edge.
           .alignSelf(.stretch)

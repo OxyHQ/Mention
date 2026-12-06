@@ -33,13 +33,9 @@ public struct FeedActions {
   public var onLink: (String) -> Void = { _ in }
   /// A picture or a video pressed: the post and the media's index.
   public var onMedia: (HydratedPost, Int) -> Void = { _, _ in }
-  public var onLike: (HydratedPost) -> Void = { _ in }
+  /// Reply, once the reader is signed in. The other actions and the ⋯ menu are PostItem's own (`PostInteractions`,
+  /// `PostMenu`).
   public var onReply: (HydratedPost) -> Void = { _ in }
-  public var onRepost: (HydratedPost) -> Void = { _ in }
-  public var onSend: (HydratedPost) -> Void = { _ in }
-  public var onShare: (HydratedPost) -> Void = { _ in }
-  public var onSave: (HydratedPost) -> Void = { _ in }
-  public var onMenu: (HydratedPost) -> Void = { _ in }
   /// The "Liked by" / "Reposted by" line pressed: the post's likes or reposts.
   public var onSocial: (HydratedPost, FeedPostSliceSocialContext) -> Void = { _, _ in }
   public var onMute: () -> Void = {}
@@ -148,13 +144,7 @@ struct FeedPostCell: View {
         onProfile: actions.onProfile,
         onLink: actions.onLink,
         onMedia: { i in actions.onMedia(shown, i) },
-        onLike: { actions.onLike(shown) },
         onReply: { actions.onReply(shown) },
-        onRepost: { actions.onRepost(shown) },
-        onSend: { actions.onSend(shown) },
-        onShare: { actions.onShare(shown) },
-        onSave: { actions.onSave(shown) },
-        onMenu: { actions.onMenu(shown) },
         onMute: actions.onMute,
         // A reposted reply's "Reposted by" heads its slice, on the parent; the repost row under it
         // draws no second line.
