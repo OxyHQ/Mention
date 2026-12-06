@@ -165,3 +165,159 @@ public func userPlaceholderColor(_ color: String?) -> String? {
   for ch in digits { widened += "\(ch)\(ch)" }
   return widened
 }
+
+/// A profile's colour as a Bloom preset (`resolveProfileColor(value).colorPreset`, `@oxy.so/bloom/color-presets`): one of the 65 preset names
+/// (`amber` is `yellow`), the app's own (`blue`, `APP_DEFAULT_COLOR_PRESET`) for a `#rrggbb` or anything else (a seed rides over it). The tokens are written out because `.colorPreset` takes the preset token itself.
+public func profilePreset(_ color: String?) -> ColorPreset {
+  guard let raw = color else { return "blue" }
+  let normalized = raw.trimmed().lowercased()
+  let name = normalized == "amber" ? "yellow" : normalized
+  switch name {
+  case "teal":
+    return "teal"
+  case "blue":
+    return "blue"
+  case "green":
+    return "green"
+  case "yellow":
+    return "yellow"
+  case "red":
+    return "red"
+  case "purple":
+    return "purple"
+  case "pink":
+    return "pink"
+  case "sky":
+    return "sky"
+  case "orange":
+    return "orange"
+  case "mint":
+    return "mint"
+  case "oxy":
+    return "oxy"
+  case "faircoin":
+    return "faircoin"
+  case "pumpkin":
+    return "pumpkin"
+  case "gray":
+    return "gray"
+  case "brown":
+    return "brown"
+  case "peach":
+    return "peach"
+  case "rose":
+    return "rose"
+  case "mono":
+    return "mono"
+  case "grove":
+    return "grove"
+  case "ember":
+    return "ember"
+  case "merlot":
+    return "merlot"
+  case "cobalt":
+    return "cobalt"
+  case "jade":
+    return "jade"
+  case "pine":
+    return "pine"
+  case "olive":
+    return "olive"
+  case "lagoon":
+    return "lagoon"
+  case "navy":
+    return "navy"
+  case "azure":
+    return "azure"
+  case "violet":
+    return "violet"
+  case "lavender":
+    return "lavender"
+  case "plum":
+    return "plum"
+  case "cherry":
+    return "cherry"
+  case "chocolate":
+    return "chocolate"
+  case "graphite":
+    return "graphite"
+  case "forest-fire":
+    return "forest-fire"
+  case "malachite-rush":
+    return "malachite-rush"
+  case "moss-voltage":
+    return "moss-voltage"
+  case "viridian-orbit":
+    return "viridian-orbit"
+  case "acid-canopy":
+    return "acid-canopy"
+  case "pacific-flare":
+    return "pacific-flare"
+  case "reef-pulse":
+    return "reef-pulse"
+  case "electric-tide":
+    return "electric-tide"
+  case "arctic-signal":
+    return "arctic-signal"
+  case "ultramarine-gold":
+    return "ultramarine-gold"
+  case "midnight-citrus":
+    return "midnight-citrus"
+  case "persimmon-wave":
+    return "persimmon-wave"
+  case "solar-flux":
+    return "solar-flux"
+  case "paprika-current":
+    return "paprika-current"
+  case "crimson-spark":
+    return "crimson-spark"
+  case "flamenco-sun":
+    return "flamenco-sun"
+  case "saffron-depth":
+    return "saffron-depth"
+  case "clay-current":
+    return "clay-current"
+  case "bronze-neon":
+    return "bronze-neon"
+  case "copper-field":
+    return "copper-field"
+  case "umber-signal":
+    return "umber-signal"
+  case "amethyst-current":
+    return "amethyst-current"
+  case "ruby-current":
+    return "ruby-current"
+  case "orchid-flare":
+    return "orchid-flare"
+  case "garnet-acid":
+    return "garnet-acid"
+  case "indigo-ember":
+    return "indigo-ember"
+  case "raspberry-gold":
+    return "raspberry-gold"
+  case "ink-orange":
+    return "ink-orange"
+  case "charcoal-lime":
+    return "charcoal-lime"
+  case "pewter-current":
+    return "pewter-current"
+  case "gemies":
+    return "gemies"
+  default:
+    return "blue"
+  }
+}
+
+/// A profile's colour as a seed (`resolveProfileColor(value).seed`): a `#rrggbb` as it is, a `#rgb` widened; none for a preset name.
+public func profileSeed(_ color: String?) -> String? {
+  guard let raw = color else { return none }
+  let normalized = raw.trimmed().lowercased()
+  if !normalized.hasPrefix("#") { return none }
+  let digits = normalized[1...]
+  if !isHexDigits(digits) { return none }
+  if digits.count == 6 { return normalized }
+  if digits.count != 3 { return none }
+  var widened = "#"
+  for ch in digits { widened += "\(ch)\(ch)" }
+  return widened
+}

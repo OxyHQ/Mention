@@ -34,6 +34,7 @@ struct DeckPanelStack: View {
 public struct MentionWebApp: View {
   var clips: View? = none
   private let session = MentionSession.shared
+  private let shell = ShellState.shared
 
   /// A destination of the sidebar or the bar, as the route that is its place (a tab is a place, not a push).
   func go(_ id: String) {
@@ -79,6 +80,16 @@ public struct MentionWebApp: View {
     }
   }
 
+  @Environment(\.pathname) private var pathname
+
+  /// The colour of the profile in front: the path is `/@handle…` and the account on screen is that handle.
+  func accent() -> String? {
+    if !pathname.hasPrefix("/@") { return none }
+    let rest = pathname[2...]
+    let handle = rest.split("/").first ?? ""
+    return shell.accentHandle == handle ? shell.accentColor : none
+  }
+
   var body: some View {
     MentionShell(
       main: AppStack(clips: clips),
@@ -95,7 +106,9 @@ public struct MentionWebApp: View {
     // Mention's colour, the one the app paints before anyone chooses (`APP_DEFAULT_COLOR_PRESET` in
     // `lib/colorEntitlement.ts`, a free Bloom preset): the same recipe for Android and the web. The reader's own
     // (`useAccountThemeSync`) replaces it once their account is read.
-    .colorPreset(.blue)
+    // On a profile the page takes the account's own colour (`ProfileShell`'s `Screen colorPreset` / `seed`) until the route leaves it.
+    .colorPreset(profilePreset(accent()))
+    .seed(profileSeed(accent()))
     .task { await session.start() }
   }
 }

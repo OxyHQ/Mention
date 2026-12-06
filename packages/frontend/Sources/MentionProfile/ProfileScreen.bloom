@@ -260,6 +260,8 @@ public struct ProfileScreen: View {
         return
       }
       user = found
+      // The page is painted in the account's colour while it is in front (the app's root reads it).
+      ShellState.shared.setAccent(found.username, found.color)
       var read: ProfileDesign? = none
       do { read = try await profileDesign(reader(), found.id) } catch { read = none }
       design = read
