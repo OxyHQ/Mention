@@ -10,23 +10,17 @@ import MentionSearch
 import MentionSession
 import MentionShell
 
-/// The routed screens: the shell's `main` panel (one screen is one panel is one chrome). The tabs are the shell's
-/// bar and sidebar, so the stack draws none.
+/// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
+/// second stack beside it); each saved column of the Deck draws the same stack inside its own `NavigationPanel`, with a history of its own. In a Deck panel (`deckHosted`) the
+/// likes of a post open under the post, in the same panel (the panel's split, as the original's panel host); anywhere else a page.
 struct AppStack: View {
   var clips: View? = none
-
-  var body: some View {
-    NavigationStack(root: Route.home) { route in RouteScreen(route: route, clips: clips) }
-  }
-}
-
-/// A Deck panel's stack with the panel's split as the engagement opener (`deckOpenSplit`, Bloom's): the post's likes open under the post, in the same panel.
-struct DeckPanelStack: View {
+  @Environment(\.deckHosted) private var hosted
   @Environment(\.deckOpenSplit) private var split
 
   var body: some View {
-    NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
-      .environment(openEngagement, EngagementOpener(open: { path in split(path) }))
+    NavigationStack(root: Route.home) { route in RouteScreen(route: route, clips: clips) }
+      .environment(openEngagement, hosted ? EngagementOpener(open: { path in split(path) }) : EngagementOpener())
   }
 }
 
@@ -34,6 +28,7 @@ struct DeckPanelStack: View {
 public struct MentionWebApp: View {
   var clips: View? = none
   private let session = MentionSession.shared
+  private let viewport = Viewport.shared
   @Environment(\.pathname) private var pathname
 
   /// The place a destination of the sidebar or the bar is.
@@ -91,7 +86,7 @@ public struct MentionWebApp: View {
     MentionShell(
       main: AppStack(clips: clips),
       signedOutBar: SignInBanner(),
-      deckScreen: { part in DeckPanelStack() },
+      deckScreen: { part in AppStack() },
       onGo: { id in go(id) },
       onCompose: { push(Route.compose) },
       onSignIn: { push(Route.signIn) },
@@ -105,5 +100,12 @@ public struct MentionWebApp: View {
     // (`useAccountThemeSync`) replaces it once their account is read.
     .colorPreset(.blue)
     .task { await session.start() }
+    // `/deck` (`app/(app)/deck.tsx`): Deck mode on where Deck is available (a window from `lg`), then on to `/`, as the original's route redirects.
+    .task(id: pathname) {
+      if pathname == "/deck" {
+        if viewport.wide { ShellState.shared.setDeck(true) }
+        dismiss()
+      }
+    }
   }
 }

@@ -374,27 +374,30 @@ public struct MentionShell: View {
 
   private let shell = ShellState.shared
   private let session = MentionSession.shared
-  /// The Deck's panels, their order, widths and history: saved by Bloom under the key. The first is the main panel as it is (`/`),
-  /// fixed in size and in place; the others are the original's defaults (`DEFAULT_DECK_SETTINGS`: Explore, Trending, Following, Saved, where the fixed
-  /// application column replaces the untouched Explore slot, `isDefaultLeadingDeckPanel`): Trending, Following, Saved.
+  /// The Deck's saved columns, their order, widths and history: saved by Bloom under the viewer's key (`mention:deck:workspace` keeps a record for each viewer). The main panel
+  /// is not one of them: it is the Deck's first panel, the app's own stack (`AppShell(deck:)`). The defaults are the original's (`DEFAULT_DECK_SETTINGS`: Explore, Trending, Following,
+  /// Saved), where the fixed application column replaces the untouched Explore slot (`isDefaultLeadingDeckPanel`): Trending, Following, Saved, with their ids.
   @State private var deck = DeckState(
-    key: "mention.deck",
+    key: "mention.deck.\(ShellState.shared.viewer)",
     defaults: [
-      DeckPanelState(id: "deck-0", source: "/", resizable: false, flexible: false, controls: false),
       DeckPanelState(id: "deck-1", source: "/feeds/view/trending"),
       DeckPanelState(id: "deck-2", source: "/feeds/view/following"),
       DeckPanelState(id: "deck-3", source: "/saved"),
     ],
   )
 
+  /// Whose workspace is in front: the viewer the session names (`user:<id>`, or `anonymous`), and until it has resolved the one the last session ended with.
+  func viewer() -> String {
+    if session.resolving { return shell.viewer }
+    if let id = session.accountId { return "user:\(id)" }
+    return "anonymous"
+  }
+
+  /// The shell, in its two modes by what the window and the switch say, one tree: the group of sidebar, main (620) and context (350) with the document scrolling, or (Deck mode,
+  /// from `lg`) the sidebar and the Deck, whose first panel is the same `main`.
   var body: some View {
     // Read in the body, so the shell is drawn again when the Home toolbar's menu button toggles it.
     let open = shell.drawerOpen
-    if shell.deck { deckShell(open) } else { standardShell(open) }
-  }
-
-  /// Standard mode: the group of sidebar, main (620) and context (350), the document scrolling.
-  func standardShell(_ open: Bool) -> View {
     AppShell(
       style: .centered,
       // `presentation: framed` (`app/(app)/_layout.tsx`): main and context are cards, the sidebar stays outside them.
@@ -415,35 +418,19 @@ public struct MentionShell: View {
       footer: session.signedIn ? none : signedOutBar,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width.
       bar: session.signedIn ? MentionTabBar(onGo: onGo) : none,
-      drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
-    )
-  }
-
-  /// Deck mode (`layout: 'deck'`): BloomUI's `Deck` in the shell's `deck:`, the sidebar docked beside it, one framed card per panel with its
-  /// own toolbar, scroll and history; no context panel. A window below `lg` has no Deck: `main` is the screen (`useDeckAvailable`).
-  func deckShell(_ open: Bool) -> View {
-    AppShell(
-      style: .docked,
-      presentation: .framed,
-      gutter: .sm,
-      scroll: .bounded,
-      sidebar: MentionSidebar(
-        onGo: { id in
-          shell.closeDrawer()
-          onGo(id)
-        },
-        onCompose: onCompose,
-        onSignIn: onSignIn,
-      ),
-      main: main,
-      deck: Deck(
+      // Deck mode (`layout: 'deck'`): from `lg` BloomUI's `Deck` takes the room beside the sidebar (docked, no context panel), with `main` as its first panel (the page's own stack,
+      // which keeps the address bar) and the saved columns after it, each a framed card with its own toolbar, scroll and history. Below `lg` there is no Deck (`useDeckAvailable`).
+      deck: shell.deck ? { Deck(
         state: deck,
         title: { panel in deckTitleOf(panel.source) },
         screen: { part in deckScreen(part) },
         add: AddPanelButton(deck: deck),
-      ),
-      bar: session.signedIn ? MentionTabBar(onGo: onGo) : none,
+      ) } : none,
       drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
     )
+    // The session names the viewer (`useDeckSync`'s `activate`): their Deck mode and their columns, each kept under their own key.
+    .onChange(of: viewer()) { _, now in
+      if shell.activate(now) { deck.use("mention.deck.\(now)") }
+    }
   }
 }

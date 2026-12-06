@@ -49,6 +49,8 @@ public enum Route: Routable {
   // A feed by its descriptor (`/feeds/view?descriptor=trending`): what a Deck's feed panels hold.
   @route("/feeds/view/:descriptor")
   case feedView(descriptor: String)
+  // `/deck` (`app/(app)/deck.tsx`): the address that turns Deck mode on and leaves for `/`; the shell does it (`MentionWebApp`), so it draws nothing.
+  case deck
 }
 
 /// One route's screen: what the stack draws for it, in the web's (shell) host and in Android's (tabs). `clips` is the host's
@@ -146,6 +148,8 @@ public struct RouteScreen: View {
       EngagementRoute(id: id, kind: "reposts")
     case let .feedView(descriptor):
       FeedViewRoute(descriptor: descriptor)
+    case .deck:
+      EmptyView()
     }
   }
 }

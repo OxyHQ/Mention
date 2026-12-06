@@ -2,17 +2,55 @@
 // One store, so a screen's toolbar button and the shell never disagree (`useAppShell()` and `deckEnabled` of the React app).
 // The columns themselves, their order, widths and history, are BloomUI's `DeckState`, saved by Bloom under a key.
 
+/// What is saved of the shell: the Deck mode of each viewer (`layoutModes` of `mention:deck:workspace`) and the viewer the last session ended with.
+struct ShellRecord: Codable, Equatable {
+  var modes: [String: Bool]
+  var viewer: String
+}
+
 @Observable
 public final class ShellState {
   public static let shared = ShellState()
 
   public var drawerOpen: Bool = false
-  /// Deck mode is on (`deckEnabled`, device-local): the main slot is the columns, from `lg`.
+  /// Deck mode is on (`deckEnabled`, device-local, kept for each viewer): the main slot is the columns, from `lg`.
   public var deck: Bool = false
+  /// Whose workspace this is: `user:<id>`, or `anonymous` (`useDeckSync`'s `viewer`). Until the session says who it is, the viewer the last session ended with: the layout of a
+  /// reload is the one it had, drawn from the first frame, and it changes only if the session turns out to be somebody else.
+  public private(set) var viewer: String = "anonymous"
+
+  private let store = KeyValueStore(name: "mention.shell")
+  private var modes: [String: Bool] = [:]
+
+  public init() {
+    if let saved = store.value(ShellRecord.self, for: "record") {
+      modes = saved.modes
+      viewer = saved.viewer
+      deck = saved.modes[saved.viewer] ?? false
+    }
+  }
 
   public func toggleDrawer() { drawerOpen = !drawerOpen }
 
   public func closeDrawer() { drawerOpen = false }
 
-  public func setDeck(_ on: Bool) { deck = on }
+  /// The mode of the viewer in front (`setDeckEnabled`), kept for that viewer.
+  public func setDeck(_ on: Bool) {
+    deck = on
+    modes[viewer] = on
+    save()
+  }
+
+  /// The session says who is in front (`useDeckSync`'s `activate`): the Deck mode they last had. Returns whether the viewer changed.
+  public func activate(_ next: String) -> Bool {
+    if next == viewer { return false }
+    viewer = next
+    deck = modes[next] ?? false
+    save()
+    return true
+  }
+
+  private func save() {
+    store.setValue(ShellRecord.self, ShellRecord(modes: modes, viewer: viewer), for: "record")
+  }
 }
