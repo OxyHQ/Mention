@@ -34,35 +34,43 @@ struct DeckPanelStack: View {
 public struct MentionWebApp: View {
   var clips: View? = none
   private let session = MentionSession.shared
+  @Environment(\.pathname) private var pathname
 
-  /// A destination of the sidebar or the bar, as the route that is its place (a tab is a place, not a push).
-  func go(_ id: String) {
+  /// The place a destination of the sidebar or the bar is.
+  func place(_ id: String) -> Route {
     switch id {
     case "index":
-      replace(Route.home)
+      return Route.home
     case "videos":
-      replace(Route.videos)
+      return Route.videos
     case "activity":
-      replace(Route.notifications)
+      return Route.notifications
     case "you":
-      replace(Route.you)
+      return Route.you
     case "explore":
-      replace(Route.explore(tab: none))
+      return Route.explore(tab: none)
     case "watch":
-      replace(Route.watch)
+      return Route.watch
     case "live-rooms":
-      replace(Route.liveRooms)
+      return Route.liveRooms
     case "channels":
-      replace(Route.channels)
+      return Route.channels
     case "saved":
-      replace(Route.saved)
+      return Route.saved
     case "feeds":
-      replace(Route.feeds)
+      return Route.feeds
     case "lists":
-      replace(Route.lists)
+      return Route.lists
     default:
-      replace(Route.settings)
+      return Route.settings
     }
+  }
+
+  /// A press on a destination (`selectDestination`): it goes there as a new entry of the browser's history, so Back returns to where the press was
+  /// made; pressing the destination already in front is a reselect, not a visit.
+  func go(_ id: String) {
+    let route = place(id)
+    if href(route) != pathname { push(route) }
   }
 
   /// The right rail's presses: a person's profile, a topic, an Explore tab; the places with no screen yet open on mention.org.
