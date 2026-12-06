@@ -1,0 +1,34 @@
+// The Deck page of the settings (`components/settings/pages/deck.bloom`): Deck as the home screen, where Deck is available (a window from `lg`). The workspace's sync switch and its status
+// belong to the account's copy of the workspace (`deckSync.ts`), which this app does not keep yet: they come with it.
+
+import MentionCore
+
+public struct DeckSettingsPage: View {
+  private let shell = ShellState.shared
+  private let viewport = Viewport.shared
+
+  var body: some View {
+    ScrollView {
+      SettingsSection(String(localized: "deck.workspace.title", defaultValue: "Deck")) {
+        GroupedSection {
+          if viewport.wide {
+            GroupedSectionItem(String(localized: "deck.workspace.homeScreen", defaultValue: "Open Deck as the home screen"))
+              .wrapControl()
+              .description(
+                String(
+                  localized: "deck.workspace.homeScreenDescription",
+                  defaultValue: "Opening Mention at its home goes straight to your Deck on large screens.",
+                ),
+              )
+              .trailing(
+                Toggle(Binding(get: shell.homeScreen, set: { on in shell.setHomeScreen(on) }))
+                  .label(String(localized: "deck.workspace.homeScreen", defaultValue: "Open Deck as the home screen")),
+              )
+          }
+        }
+      }
+    }
+    .title(String(localized: "deck.workspace.title", defaultValue: "Deck"))
+    .onBack { dismiss() }
+  }
+}

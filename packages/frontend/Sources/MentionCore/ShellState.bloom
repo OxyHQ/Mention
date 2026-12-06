@@ -6,6 +6,8 @@
 struct ShellRecord: Codable, Equatable {
   var modes: [String: Bool]
   var viewer: String
+  /// The viewers who opened Deck as their home screen (`homeScreen` of the workspace).
+  var homes: [String: Bool] = [:]
 }
 
 @Observable
@@ -18,15 +20,20 @@ public final class ShellState {
   /// Whose workspace this is: `user:<id>`, or `anonymous` (`useDeckSync`'s `viewer`). Until the session says who it is, the viewer the last session ended with: the layout of a
   /// reload is the one it had, drawn from the first frame, and it changes only if the session turns out to be somebody else.
   public private(set) var viewer: String = "anonymous"
+  /// Deck is this viewer's home screen (`homeScreen`, desktop web): opening `/` in a window from `lg` turns Deck mode on (`DeckHomeEntry`).
+  public private(set) var homeScreen: Bool = false
 
   private let store = KeyValueStore(name: "mention.shell")
   private var modes: [String: Bool] = [:]
+  private var homes: [String: Bool] = [:]
 
   public init() {
     if let saved = store.value(ShellRecord.self, for: "record") {
       modes = saved.modes
+      homes = saved.homes
       viewer = saved.viewer
       deck = saved.modes[saved.viewer] ?? false
+      homeScreen = saved.homes[saved.viewer] ?? false
     }
   }
 
@@ -41,16 +48,28 @@ public final class ShellState {
     save()
   }
 
+  /// Deck as the home screen, kept for the viewer in front; turned off, it turns Deck mode off too (`setHomeScreen`).
+  public func setHomeScreen(_ on: Bool) {
+    homeScreen = on
+    homes[viewer] = on
+    if !on {
+      deck = false
+      modes[viewer] = false
+    }
+    save()
+  }
+
   /// The session says who is in front (`useDeckSync`'s `activate`): the Deck mode they last had. Returns whether the viewer changed.
   public func activate(_ next: String) -> Bool {
     if next == viewer { return false }
     viewer = next
     deck = modes[next] ?? false
+    homeScreen = homes[next] ?? false
     save()
     return true
   }
 
   private func save() {
-    store.setValue(ShellRecord.self, ShellRecord(modes: modes, viewer: viewer), for: "record")
+    store.setValue(ShellRecord.self, ShellRecord(modes: modes, viewer: viewer, homes: homes), for: "record")
   }
 }

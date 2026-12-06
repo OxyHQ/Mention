@@ -111,6 +111,12 @@ public struct MentionWebApp: View {
     // (`useAccountThemeSync`) replaces it once their account is read.
     .colorPreset(.blue)
     .task { await session.start() }
+    // `DeckHomeEntry`: opening the root with Deck as the home screen turns Deck mode on, where Deck is available and the session has said who is in front.
+    .task(id: "\(pathname)|\(session.resolving)") {
+      if pathname == "/" && viewport.wide && !session.resolving && ShellState.shared.homeScreen && !ShellState.shared.deck {
+        ShellState.shared.setDeck(true)
+      }
+    }
     // `/deck` (`app/(app)/deck.tsx`): Deck mode on where Deck is available (a window from `lg`), then on to `/`, as the original's route redirects.
     .task(id: pathname) {
       if pathname == "/deck" {
