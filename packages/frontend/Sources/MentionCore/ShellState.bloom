@@ -10,16 +10,6 @@ public final class ShellState {
   /// Deck mode is on (`deckEnabled`, device-local): the main slot is the columns, from `lg`.
   public var deck: Bool = false
 
-  /// The account on screen and its colour (`ProfileShell`'s `Screen colorPreset` / `seed`, `resolveProfileColor`): the profile in front writes it once
-  /// it is read, and the app's root paints the page in it while that profile is the route (the screen, its panel and the shell around it).
-  public var accentHandle: String = ""
-  public var accentColor: String? = none
-
-  public func setAccent(_ handle: String, _ color: String?) {
-    accentHandle = handle
-    accentColor = color
-  }
-
   public func toggleDrawer() { drawerOpen = !drawerOpen }
 
   public func closeDrawer() { drawerOpen = false }
