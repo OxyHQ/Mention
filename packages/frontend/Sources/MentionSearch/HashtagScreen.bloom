@@ -4,8 +4,8 @@
 // Not here yet: the server-normalised address and its SEO (the document head waits on Bloom's head API).
 
 import MentionFollows
-import MentionPost
 import MentionProfile
+import MentionTypes
 
 public struct HashtagScreen: View {
   /// The tag, as the address spells it (`#` stripped).
@@ -45,7 +45,12 @@ public struct HashtagScreen: View {
   var body: some View {
     PostFeed(
       feedKey: "hashtag:\(hashtag())",
-      load: { cursor in try await hashtagFeedPage(client, hashtag(), after: cursor) },
+      descriptor: "hashtag|\(hashtag())",
+      type: FeedType.hashtag,
+      read: {
+        cursor in
+        feedPageContent(try await hashtagFeedPage(client, hashtag(), after: cursor))
+      },
       header: header(),
       onOpen: onOpen,
     )

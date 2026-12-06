@@ -241,9 +241,13 @@ public struct TopicScreen: View {
   var body: some View {
     PostFeed(
       feedKey: "trend:\(term):\(sort)",
-      load: { cursor in try await descriptorFeedPage(client, descriptor(), after: cursor) },
-      header: summary(),
-      sticky: sortTabs(),
+      descriptor: descriptor(),
+      type: FeedType.trend,
+      read: descriptorFeedRead(client, descriptor()),
+      header: VStack(spacing: .none) {
+        summary()
+        sortTabs()
+      },
       onOpen: onOpen,
     )
     .frame(width: .full)

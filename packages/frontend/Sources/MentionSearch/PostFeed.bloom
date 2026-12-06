@@ -1,60 +1,29 @@
-// A list of posts under a header, read a page at a time (the original's `Feed` with a `type`,
-// `listHeaderComponent`): one source for Explore's All and Media, a topic, a hashtag
-// and a stat of a topic's notice, on the web and Android. The posts are MentionPost's rows; what a
-// press does is the host's (`onOpen` is handed a `MentionLink`).
-//
-// The states are the feed's own (`FeedEmptyState`, `FeedFooter`): the first page is post skeletons in
-// the rows' geometry, never a spinner, so nothing shifts when the posts land; a failed first page is
-// a quiet "Try again"; an empty feed says what its kind says; the next page is two skeletons in the
-// foot. A pull reads the first page again.
+// A feed under a header (the original's `Feed` with a `type` and a `listHeaderComponent`): one source for Explore's All and
+// Media, a topic, a hashtag and the stat of a topic's notice, on the web and Android. It is Home's wiring of MentionFeed made
+// reusable: `FeedModel` reads it (the first page with its retries, "Try again", the page again on a pull, the next page two
+// viewports before the end, empty pages read past) and `FeedList` draws the server's slices as threads and repost lines, with the
+// skeleton, the empty and error states and the footer around the rows. What a press does is the host's (`onOpen` is handed a
+// `MentionLink`).
 
 import MentionCore
-import MentionPost
+import MentionFeed
 import MentionProfile
+import MentionSession
 import MentionTypes
 
-/// One page of a feed: its posts and the cursor of the next (none: the last page).
-public typealias PostFeedLoad = (String?) async throws -> ProfileFeedPage
-
-/// A row of the list: a post, or the list's own state (`\u{0}sticky`, `\u{0}loading`, `\u{0}failed`, `\u{0}empty`).
-/// Module-internal: a private row type leaks into the emitted list row's type.
-struct PostFeedRow: Identifiable, Equatable {
-  let id: String
-  var post: ProfilePost? = none
-}
-
-/// The empty feed's words, one pair per kind (`emptyCopyKeys`): `explore` and `media` have their own,
-/// every other feed the Following one.
-func postFeedEmptyTitle(_ kind: String) -> String {
-  if kind == "explore" {
-    return String(
-      localized: "feed.emptyState.explore.title",
-      defaultValue: "Nothing to explore yet",
-    )
-  }
-  if kind == "media" {
-    return String(localized: "feed.emptyState.media.title", defaultValue: "No media yet")
-  }
-  return String(localized: "feed.emptyState.following.title", defaultValue: "No posts yet")
-}
-
-func postFeedEmptySubtitle(_ kind: String) -> String {
-  if kind == "explore" {
-    return String(
-      localized: "feed.emptyState.explore.subtitle",
-      defaultValue: "Check back soon for new posts.",
-    )
-  }
-  if kind == "media" {
-    return String(
-      localized: "feed.emptyState.media.subtitle",
-      defaultValue: "Photos and videos will appear here.",
-    )
-  }
-  return String(
-    localized: "feed.emptyState.following.subtitle",
-    defaultValue: "Posts will appear here.",
+/// A page of a feed as `FeedModel` reads it: the posts, and the server's grouping of them when it sent one.
+func feedPageContent(_ page: ProfileFeedPage) -> FeedPageContent {
+  FeedPageContent(
+    items: page.posts.map { $0.post },
+    slices: page.slices,
+    interstitials: page.interstitials,
+    next: page.nextCursor,
   )
+}
+
+/// The pages of the feed `descriptor` (`GET /feed/mtn`), read as the reader.
+func descriptorFeedRead(_ client: HTTPClient, _ descriptor: String) -> FeedPageRead {
+  { cursor in feedPageContent(try await descriptorFeedPage(client, descriptor, after: cursor)) }
 }
 
 /// The address a person opens: a channel at its own page, anyone else at `/@handle`.
@@ -67,124 +36,57 @@ func postUserLink(_ user: PostUser) -> MentionLink? {
 public struct PostFeed: View {
   /// What the feed is: another key reads it from its first page.
   let feedKey: String
-  /// The kind of feed (`explore`, `media`, any other): its empty words.
-  var kind: String = "posts"
+  /// The feed's descriptor (`explore`, `media`, `trend|<term>`): what its footer and its rows' lane chip ask.
+  var descriptor: String = ""
+  /// What an empty feed says (`feed.emptyState.<kind>`): `explore` and `media` have their own, the rest the Following one.
+  var type: FeedType = FeedType.other
   /// One page, after the cursor (none: the first).
-  let load: PostFeedLoad
+  let read: FeedPageRead
   /// Above the first post, scrolling with the list (`listHeaderComponent`).
   var header: View? = none
-  /// A row that sticks under the toolbar once the list scrolls to it (`listStickyHeaderComponent`: a topic's sort tabs).
-  var sticky: View? = none
   /// Opens a post, a person or a link: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
 
-  @State private var posts: [ProfilePost] = []
-  @State private var next: String? = none
-  @State private var ended = false
-  @State private var settled = false
-  @State private var failed = false
-  @State private var refreshing = false
-  @State private var loadingMore = false
-  @State private var attempt = 0
-  @State private var shownKey = ""
+  private let session = MentionSession.shared
+  @State private var model = FeedModel()
 
-  /// The first page: replaces what is shown, or keeps it on a failed refresh.
-  func readFirst() async {
-    // What stays on screen if this read fails: nothing for another feed, else what is shown.
-    let kept = shownKey != feedKey ? 0 : posts.count
-    if shownKey != feedKey {
-      shownKey = feedKey
-      posts = []
-      next = none
-      ended = false
-      settled = false
-    }
-    failed = false
-    do {
-      let page = try await load(none)
-      posts = page.posts
-      next = page.nextCursor
-      ended = page.nextCursor == none
-    } catch {
-      if isCancelled(error) { return }
-      failed = kept == 0
-    }
-    settled = true
-    refreshing = false
-  }
+  func loadMore() { Task { await model.more(read) } }
 
-  func readMore() async {
-    guard settled, !loadingMore, !ended, let cursor = next else { return }
-    loadingMore = true
-    do {
-      let page = try await load(cursor)
-      posts = posts + page.posts
-      next = page.nextCursor
-      ended = page.nextCursor == none
-    } catch {
-      if isCancelled(error) {
-        loadingMore = false
-        return
-      }
-      ended = true
-    }
-    loadingMore = false
-  }
-
-  func rows() -> [PostFeedRow] {
-    let lead = sticky == none ? [] : [PostFeedRow(id: "\u{0}sticky")]
-    if !settled { return lead + [PostFeedRow(id: "\u{0}loading")] }
-    if failed { return lead + [PostFeedRow(id: "\u{0}failed")] }
-    if posts.isEmpty { return lead + [PostFeedRow(id: "\u{0}empty")] }
-    return lead + posts.map { PostFeedRow(id: $0.id, post: $0) }
-  }
-
-  func cell(_ row: PostFeedRow) -> View {
-    if let entry = row.post {
-      PostItem(
-        post: entry.post,
+  var body: some View {
+    FeedList(
+      rows: model.rows,
+      actions: FeedActions(
         onOpen: { id in onOpen(.post(id: id)) },
         onProfile: { user in if let link = postUserLink(user) { onOpen(link) } },
         onLink: { href in onOpen(.place(path: href)) },
-      )
-    } else if row.id == "\u{0}sticky" {
-      VStack { if let sticky { sticky } }.frame(width: .full)
-    } else if row.id == "\u{0}loading" {
-      PostListSkeleton()
-    } else if row.id == "\u{0}failed" {
-      EmptyState(String(localized: "feed.empty.title", defaultValue: "Couldn't load posts"))
-      .description(
-        String(
-          localized: "feed.empty.message",
-          defaultValue: "Something went wrong. Please try again.",
+      ),
+      feedDescriptor: descriptor.isEmpty ? none : descriptor,
+      onMore: feedCanAutoLoad(
+        hasMore: model.hasMore,
+        loading: model.loading,
+        loadsOnRequest: false,
+      ) ? loadMore : none,
+      header: header,
+      empty: FeedEmptyState(
+        loading: model.loading,
+        failure: model.failure,
+        type: type,
+        onRetry: { await model.reload(read) },
+      ),
+      footer: FeedFooter(
+        kind: feedFooterKind(
+          rowCount: model.rows.count,
+          hasMore: model.hasMore,
+          loading: model.loading,
+          failed: model.failure != none,
+          descriptor: descriptor,
+          signedIn: session.signedIn,
         ),
-      )
-      .action(
-        Button(Text(String(localized: "common.retry", defaultValue: "Try again"))).onPress {
-          attempt += 1
-        },
-      )
-      .padding(.vertical, .xxxxl)
-    } else {
-      EmptyState(postFeedEmptyTitle(kind)).description(postFeedEmptySubtitle(kind))
-    }
-  }
-
-  var body: some View {
-    VirtualList(rows(), { entry in cell(entry.item) })
-    .headerContent(VStack { if let header { header } })
-    .stickyIndices(sticky == none ? [] : [0])
-    .footerContent(VStack { if loadingMore { PostListSkeleton(count: 2) } })
-    .onEndReached({ Task { await readMore() } }, 0.5)
-    .refreshable(
-      {
-        refreshing: refreshing,
-        onRefresh: {
-          refreshing = true
-          Task { await readFirst() }
-        },
-      },
+        onLoadMore: loadMore,
+      ),
+      refreshing: model.refreshing,
+      onRefresh: { Task { await model.reload(read, keepRows: true) } },
     )
-    .task(id: "\(feedKey)|\(attempt)") { await readFirst() }
+    .task(id: feedKey) { await model.reload(read) }
   }
 }

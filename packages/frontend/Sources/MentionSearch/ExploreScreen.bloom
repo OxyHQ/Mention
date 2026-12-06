@@ -11,6 +11,8 @@
 // renderer drawing `.onReselect`.
 
 import MentionProfile
+import MentionTypes
+import MentionTypes
 
 /// Every tab, once: its id, its label's key and its address segment (none for All, `/explore`).
 private struct ExploreTab {
@@ -71,15 +73,9 @@ public struct ExploreScreen: View {
       if active == "all" || active == "media" {
         PostFeed(
           feedKey: "explore:\(active)",
-          kind: active == "all" ? "explore" : "media",
-          load: {
-            cursor in
-            try await descriptorFeedPage(
-              client,
-              active == "all" ? "explore" : "media",
-              after: cursor,
-            )
-          },
+          descriptor: active == "all" ? "explore" : "media",
+          type: active == "all" ? FeedType.explore : FeedType.media,
+          read: descriptorFeedRead(client, active == "all" ? "explore" : "media"),
           header: VStack {
             tabBar(active)
             ExploreTrendsStrip(onOpen: onOpen)

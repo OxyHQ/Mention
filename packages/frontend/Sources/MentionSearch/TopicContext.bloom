@@ -7,7 +7,7 @@
 
 import MentionCards
 import MentionCore
-import MentionPost
+import MentionFeed
 import MentionProfile
 import MentionTypes
 
@@ -319,7 +319,8 @@ public struct TopicStatScreen: View {
         if let descriptor = info.feedDescriptor {
           PostFeed(
             feedKey: "topicstat:\(info.topicId):\(info.id)",
-            load: { cursor in try await descriptorFeedPage(client, descriptor, after: cursor) },
+            descriptor: descriptor,
+            read: descriptorFeedRead(client, descriptor),
             header: above(info),
             onOpen: onOpen,
           )
@@ -360,7 +361,7 @@ public struct TopicStatScreen: View {
         .padding(.vertical, .xl)
         .frame(width: .full)
       } else {
-        PostListSkeleton()
+        FeedSkeleton()
       }
     }
     .topToolbar(
