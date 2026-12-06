@@ -1257,17 +1257,44 @@ struct PostRoomCard: View, Equatable {
   static func == (a: Self, b: Self) -> Bool { a.room == b.room && a.height == b.height }
 }
 
-/// A quote whose subject cannot be shown: one muted card, no target named.
-struct PostQuoteGone: View {
+/// `PostLocation`: where a post was written, its address or its coordinates, a pin before it, muted
+/// 13 on one line. Nothing when either coordinate is 0 (or not a number).
+struct PostLocation: View {
+  let location: ItemLocation
+
   var body: some View {
-    Text(
-      String(localized: "post.quoteUnavailable", defaultValue: "This quoted post is unavailable"),
-    )
-    .font("14")
-    .foregroundStyle(.muted)
+    if location.shown {
+      HStack(alignment: .center, spacing: .none) {
+        Icon(.mapPin).size("14").foregroundStyle(.muted).margin(.trailing, .xs)
+        Text(location.text).foregroundStyle(.muted).font(.sm).lineLimit(1).grow()
+      }
+      .padding(.vertical, .xs)
+    }
+  }
+}
+
+/// A quote (or a repost) whose subject cannot be shown: one muted card, no target named
+/// (`border-border rounded-2xl border px-3 py-3`, `text-muted-foreground text-[14px]`).
+struct PostQuoteGone: View {
+  /// The reposted original is gone, not a quote's.
+  var repost: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(
+        repost ? String(
+          localized: "post.repostUnavailable",
+          defaultValue: "This post is no longer available",
+        ) : String(
+          localized: "post.quoteUnavailable",
+          defaultValue: "This quoted post is unavailable",
+        ),
+      )
+      .font("14")
+      .foregroundStyle(.muted)
+    }
     .padding(.all, .md)
-    .frame(width: .full)
-    .border(.border, .hairline)
+    .border(.border, .thin)
     .corner(.lg)
   }
 }
@@ -1411,6 +1438,8 @@ struct PostContextLine: View, Equatable {
         Icon(.pushpin).size("13").foregroundStyle(.muted)
       } else if glyph == "like" {
         Icon(.heartFill).size("13").foregroundStyle(.muted)
+      } else if glyph == "community" {
+        Icon(.group).size("13").foregroundStyle(.muted)
       } else {
         Icon(.repeat2).size("13").foregroundStyle(.muted)
       }
@@ -1422,6 +1451,37 @@ struct PostContextLine: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool { a.glyph == b.glyph && a.text == b.text }
+}
+
+/// `PostCrosspostRow`: `Instagram · Threads`, one piece of writing published to two networks, named
+/// on the card that renders it. The rendered variant is plain text and the others are underlined
+/// links to their own posts (`/p/<id>`); the row says nothing below two variants. A context row of
+/// its own height, its glyph hung into the avatar's column like the others.
+struct PostCrosspostLine: View {
+  let variants: [CrosspostVariant]
+  let onVariant: (String) -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: "3") {
+      Icon(.exchange).size("13").foregroundStyle(.muted)
+      Text(
+        ..variants
+          .enumerated()
+          .flatMap { (index, variant) in
+            let named = variant.rendered ? Text(variant.label) : Text(variant.label)
+              .underline()
+              .onPress { onVariant(variant.postId) }
+            return index > 0 ? [Text(" · "), named] : [named]
+          },
+      )
+      .font(.sm)
+      .weight(.semibold)
+      .foregroundStyle(.muted)
+      .lineLimit(1)
+    }
+    .frame(height: ITEM_CONTEXT_LINE)
+    .offset(x: ITEM_CONTEXT_HANG)
+  }
 }
 
 /// Bloom's engagement bar, as PostItem's `PostActions`: like, reply, repost, send and share, and
@@ -1642,6 +1702,22 @@ public struct PostItem: View, Equatable {
             text: String(localized: "post.pinned", defaultValue: "Pinned"),
           )
         }
+        // Where a federated post was written, then the networks it was published to: the post's own
+        // context, after the reasons it is in front of the reader (PostItem's `contextRows`).
+        if let community = row.community {
+          PostContextLine(
+            glyph: "community",
+            text: String(
+              localized: "post.inCommunity",
+              args: ["handle": community.username ?? ""],
+              defaultValue: "in !{handle}",
+            ),
+            onPress: { onProfile(community) },
+          )
+        }
+        if row.crosspost.count >= 2 {
+          PostCrosspostLine(variants: row.crosspost, onVariant: { id in onOpen(id) })
+        }
         if let parent = row.replyTo {
           PostContextLine(
             glyph: "reply",
@@ -1722,8 +1798,17 @@ public struct PostItem: View, Equatable {
   /// the body.
   func blocks(_ row: ItemData, inset: Double, top: Double) -> View {
     VStack(alignment: .leading, spacing: .md) {
-      if row.quoteGone {
-        PostQuoteGone().padding(.leading, inset).padding(.trailing, .md).alignSelf(.stretch)
+      if let location = row.location {
+        PostLocation(location: location)
+        .padding(.leading, inset)
+        .padding(.trailing, .md)
+        .alignSelf(.stretch)
+      }
+      if row.quoteGone || row.repostGone {
+        PostQuoteGone(repost: row.repostGone && !row.quoteGone)
+        .padding(.leading, inset)
+        .padding(.trailing, .md)
+        .alignSelf(.stretch)
       }
       if !row.cells.isEmpty || row.quote != none {
         PostAttachmentsRow(
@@ -1840,6 +1925,8 @@ public struct PostItem: View, Equatable {
     let lines = (repostLine ? 1 : 0) +
       (socialLabel == none ? 0 : 1) +
       (row.pinned ? 1 : 0) +
+      (row.community == none ? 0 : 1) +
+      (row.crosspost.count < 2 ? 0 : 1) +
       (row.replyTo == none && !row.replyUnknown ? 0 : 1)
     let top = thread.fromAbove ? ITEM_THREAD_PAD : ITEM_ROW_PAD
     let chip = row.lane.flatMap { l in feedDescriptor == "lane|\(l.id)" ? none : l }
@@ -1896,7 +1983,7 @@ public struct PostItem: View, Equatable {
           }
         }
         .alignSelf(.stretch)
-        if !row.cells.isEmpty {
+        if !row.cells.isEmpty || row.location != none {
           blocks(row, inset: ITEM_ROW_PAD, top: row.runs.isEmpty && row.title.isEmpty ? 4.0 : 12.0)
         }
       }

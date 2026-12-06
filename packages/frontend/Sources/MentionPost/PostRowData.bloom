@@ -105,6 +105,9 @@ struct ItemParts {
   let permissions: PostPermissions
   let metadata: PostMetadataState
   let authors: [HydratedAuthor]
+  let community: PostUser?
+  let crosspost: CrosspostProvenance?
+  let location: GeoJSONPoint?
 }
 
 func itemParts(_ p: HydratedPost) -> ItemParts {
@@ -119,6 +122,9 @@ func itemParts(_ p: HydratedPost) -> ItemParts {
     permissions: p.permissions,
     metadata: p.metadata,
     authors: p.authors,
+    community: p.community,
+    crosspost: p.crosspost,
+    location: p.attachments.location ?? p.content.location,
   )
 }
 
@@ -134,6 +140,9 @@ func itemSummaryParts(_ p: HydratedPostSummary) -> ItemParts {
     permissions: p.permissions,
     metadata: p.metadata,
     authors: p.authors,
+    community: p.community,
+    crosspost: p.crosspost,
+    location: p.attachments.location ?? p.content.location,
   )
 }
 
@@ -233,11 +242,26 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
         )
       }
     default:
-      ()
-    // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
+      () // A type this build doesn't know: the TSX row draws only images, videos and GIFs.
     }
   }
   return out
+}
+
+/// Where a post was written (`PostLocation`): its address, else its coordinates to four places;
+/// `shown` is false when either coordinate is 0 or not a number (it then draws nothing).
+struct ItemLocation: Equatable {
+  let text: String
+  let shown: Bool
+}
+
+func itemLocation(_ point: GeoJSONPoint) -> ItemLocation {
+  let longitude = point.coordinates.0
+  let latitude = point.coordinates.1
+  let shown = longitude != 0.0 && latitude != 0.0 && !longitude.isNaN && !latitude.isNaN
+  let address = point.address ?? ""
+  let text = address.isEmpty ? "\(latitude.formatted(fractionDigits: 4)), \(longitude.formatted(fractionDigits: 4))" : address
+  return ItemLocation(text: text, shown: shown)
 }
 
 /// A cell of the attachment row (`PostAttachmentsRow`'s items).
@@ -360,6 +384,17 @@ struct ItemData: Equatable {
   var room: ItemRoom? = none
   /// The quote cannot be shown (`quotedPostUnavailable`).
   var quoteGone: Bool = false
+  /// The reposted original no longer exists (`repost.unavailable`): "This post is no longer available".
+  var repostGone: Bool = false
+  /// Where the post was written (`attachments.location ?? content.location`).
+  var location: ItemLocation? = none
+  /// The community a federated post was written in (`post.community`), named in its context row
+  /// ("in !name@instance"); none for a reply (it belongs to its thread's community) and for any post
+  /// written outside one.
+  var community: PostUser? = none
+  /// The networks one piece of writing was published to (`post.crosspost.variants`), named in a context
+  /// row when there are two or more.
+  var crosspost: [CrosspostVariant] = []
   var isEdited: Bool = false
   /// A repost: the repost glyph after the time.
   var isBoost: Bool = false
@@ -406,6 +441,10 @@ struct ItemData: Equatable {
       a.quote?.id == b.quote?.id &&
       a.quote?.metadata.updatedAt == b.quote?.metadata.updatedAt &&
       a.quoteGone == b.quoteGone &&
+      a.repostGone == b.repostGone &&
+      a.location == b.location &&
+      a.community?.id == b.community?.id &&
+      a.crosspost.map { $0.postId } == b.crosspost.map { $0.postId } &&
       a.article?.articleId == b.article?.articleId &&
       a.article?.title == b.article?.title &&
       a.pollId == b.pollId &&
@@ -601,6 +640,11 @@ func itemData(
     if row.cells.count == 1 && !row.sensitive { row.embed = itemEmbed(link.url) }
   }
   row.quoteGone = post.quotedPostUnavailable ?? false
+  row.repostGone = post.repost?.unavailable ?? false
+  // PostItem: `communityHandle && !viewPost.replyContext`, and `viewPost.crosspost`.
+  if post.replyContext == none { row.community = shown.community }
+  row.crosspost = shown.crosspost?.variants ?? []
+  if let point = shown.location { row.location = itemLocation(point) }
   // The nested card (`nestedPost`): a repost drawn as itself nests its original.
   let nested = record ? post.repost?.originalPost ??
     post.quotedPost ?? post.originalPost : post.quotedPost
