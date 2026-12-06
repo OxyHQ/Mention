@@ -738,6 +738,9 @@ struct PostMediaBox: View, Equatable {
     // Across the column up to its cap: the picture's width is the box's, not its own.
     .alignSelf(.stretch)
     .frame(maxWidth: max(ITEM_MEDIA_MAX * aspect, ITEM_MEDIA_MIN))
+    // React Native's `maxWidth` narrows a stretched box and leaves it at the column's start; `.frame(maxWidth:)` is SwiftUI's, which centres
+    // what is left: no auto margins here keeps a portrait picture at the start as the original draws it.
+    .margin(.horizontal, .none)
     .background(.surface)
     .corner("15")
     // The picture takes the box's corners (the TSX box clips it).
