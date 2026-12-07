@@ -26,6 +26,9 @@ public enum Route: Routable {
   case channels
   case saved
   case feeds
+  // The Feed Marketplace (`app/(app)/feeds/marketplace.bloom`): every public feed, by category and sort.
+  @route("/feeds/marketplace")
+  case feedMarketplace
   case lists
   case settings
   // Search and Explore's screens (native-screens-search-1).
@@ -138,7 +141,9 @@ public struct RouteScreen: View {
     case .saved:
       SavedScreen()
     case .feeds:
-      ComingScreen(title: "Feeds", path: "/feeds")
+      LinkRoute(screen: { open in FeedsScreen(onOpen: open, onBack: { dismiss() }) })
+    case .feedMarketplace:
+      LinkRoute(screen: { open in FeedMarketplaceScreen(onOpen: open, onBack: { dismiss() }) })
     case .lists:
       SignedOutPage(
         title: String(localized: "lists.title", defaultValue: "Lists"),

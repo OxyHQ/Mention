@@ -424,21 +424,17 @@ public struct SignedOutFooter: View {
   }
 }
 
-/// A feed by its descriptor (MentionHome's `FeedViewScreen`): a post or a person opened as the app's routes. Following is the account's own feed.
+/// A feed by its descriptor (MentionHome's `FeedViewScreen`): a post or a person opened as the app's routes. A built-in feed
+/// relative to the account (`requiresAuth`: Following, Mutuals…) is the account's own.
 struct FeedViewRoute: View {
   let descriptor: String
   @Environment(\.openURL) private var openURL
 
-
-
-
+  /// A built-in feed's label (MentionFeed's `presetFeeds`), a trend's term (`trend|<term>`, as the feeds screen opens one),
+  /// else the descriptor.
   func title() -> String {
-    if descriptor == "following" {
-      return String(localized: "deck.sources.following", defaultValue: "Following")
-    }
-    if descriptor == "trending" {
-      return String(localized: "deck.sources.trending", defaultValue: "Trending")
-    }
+    if let preset = presetFeed(descriptor) { return preset.label }
+    if descriptor.hasPrefix("trend|") { return String(descriptor.dropFirst(6)) }
     return descriptor
   }
 
@@ -446,7 +442,7 @@ struct FeedViewRoute: View {
     FeedViewScreen(
       descriptor: descriptor,
       title: title(),
-      personal: descriptor == "following",
+      personal: presetFeed(descriptor)?.requiresAuth ?? false,
       onOpen: { id in push(Route.p(id: id)) },
       onProfile: { user in openPerson(user) },
       onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },

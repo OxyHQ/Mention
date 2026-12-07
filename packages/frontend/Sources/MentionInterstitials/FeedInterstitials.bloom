@@ -255,36 +255,10 @@ struct SimilarAccountsBand: View {
   }
 }
 
-/// The feed's Subscribe toggle (`FeedSubscribeButton`). The original is Bloom's animated `FollowButton`,
-/// which the DOM renderer does not draw yet (B0960), so this is Bloom's `Button`, pressed once subscribed:
-/// the same two labels and the same busy state, without the toggle's animation.
-struct FeedSubscribeButton: View {
-  let isSubscribed: Bool
-  let isSubscribing: Bool
-  let onPress: () -> Void
-
-  var body: some View {
-    Button(
-      Text(
-        isSubscribed ? String(localized: "feeds.subscribed", defaultValue: "Subscribed") : String(
-          localized: "feeds.subscribe",
-          defaultValue: "Subscribe",
-        ),
-      ),
-    )
-    .size(.sm)
-    .style(isSubscribed ? .subtle : .solid)
-    .pressed(isSubscribed)
-    .loading(isSubscribing)
-    .disabled(isSubscribing)
-    .onPress { onPress() }
-  }
-}
-
 /// One suggested feed: the app-wide `FeedCard`, as its rounded `card` variant, with Subscribe and the X in
 /// its `headerRight` slot (`SuggestedFeedItem`).
 struct SuggestedFeedItem: View {
-  let entry: SuggestedFeed
+  let entry: MarketplaceFeed
   let position: Int
   let subscribing: Bool
   let report: (InterstitialEvent, Int?) -> Void

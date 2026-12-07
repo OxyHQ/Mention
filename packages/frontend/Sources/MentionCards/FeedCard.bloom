@@ -131,6 +131,33 @@ public struct FeedCard: View {
   }
 }
 
+/// A feed's Subscribe toggle (`components/FeedSubscribeButton.bloom`), shared by the marketplace's cards and the
+/// suggested-feeds band. The original is Bloom's animated `FollowButton`,
+/// which the DOM renderer does not draw yet (B0960), so this is Bloom's `Button`, pressed once subscribed:
+/// the same two labels and the same busy state, without the toggle's animation.
+public struct FeedSubscribeButton: View {
+  let isSubscribed: Bool
+  let isSubscribing: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    Button(
+      Text(
+        isSubscribed ? String(localized: "feeds.subscribed", defaultValue: "Subscribed") : String(
+          localized: "feeds.subscribe",
+          defaultValue: "Subscribe",
+        ),
+      ),
+    )
+    .size(.sm)
+    .style(isSubscribed ? .subtle : .solid)
+    .pressed(isSubscribed)
+    .loading(isSubscribing)
+    .disabled(isSubscribing)
+    .onPress { onPress() }
+  }
+}
+
 /// The loading placeholder in a card's geometry: the avatar, the title, the byline, a line.
 public struct FeedCardSkeleton: View {
   var body: some View {
