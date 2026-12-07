@@ -319,19 +319,20 @@ struct FeedThreadLink: View, Equatable {
   let onPress: () -> Void
 
   var body: some View {
+    // The text at the post's text column; under a thread that goes on, the thread's line (a drawn rule, not room) at the avatar's
+    // centre, down the link's height, and the text the rest of the column after it.
     HStack(alignment: .top, spacing: .none) {
-      if trunk {
-        // The thread's line, at the avatar's centre, down the link's height.
-        VStack(spacing: .none) {}.frame(width: FEED_TRUNK_AT)
-        VStack(spacing: .none) {}.frame(width: FEED_LINE).alignSelf(.stretch).background(.border)
-        VStack(spacing: .none) {}.frame(width: FEED_TEXT_COLUMN - FEED_TRUNK_AT - FEED_LINE)
-      } else {
-        VStack(spacing: .none) {}.frame(width: FEED_TEXT_COLUMN)
-      }
-      Text(text).font(.sm).weight(.medium).foregroundStyle(.primary).padding(.vertical, "10")
-      Spacer()
+      if trunk { VStack(spacing: .none) {}.frame(width: FEED_LINE).alignSelf(.stretch).background(.border) }
+      Text(text)
+      .font(.sm)
+      .weight(.medium)
+      .foregroundStyle(.primary)
+      .padding(.vertical, "10")
+      .padding(.leading, trunk ? FEED_TEXT_COLUMN - FEED_TRUNK_AT - FEED_LINE : 0.0)
     }
+    .padding(.leading, trunk ? FEED_TRUNK_AT : FEED_TEXT_COLUMN)
     .padding(.trailing, FEED_ROW_SIDE)
+    .frame(width: .full)
     .border(separator ? .border : .transparent, .hairline, .bottom)
     .onPress { onPress() }
   }

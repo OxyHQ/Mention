@@ -98,7 +98,7 @@ let package = Package(
     // imports it.
     .module("MentionNative", dependencies: ["FeedIsland", "MentionApp", "MentionFollows", "MentionLive", "MentionProfile", "MentionSession", "VideosIsland"]),
     // `MentionApp`: Mention's app as pure Bloom for the web and for Android: the shell around the routed screens.
-    .module("MentionApp", dependencies: ["MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"], nativeExclude: ["ProfilePreviewHost.bloom"]),
+    .module("MentionApp", dependencies: ["MentionCore", "MentionFeed", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"], nativeExclude: ["ProfilePreviewHost.bloom"]),
     // `MentionWeb`: the shell around `MentionApp`'s routes, for the web (its `App`).
     .module("MentionWeb", dependencies: ["BloomUI", "MentionApp", "MentionCore", "MentionFollows", "MentionLive", "MentionProfile", "MentionSearch", "MentionSession", "MentionShell"]),
     // `MentionTrends`: a trend, its read (`GET /trending`), its row and badge, pure Bloom for the web and for

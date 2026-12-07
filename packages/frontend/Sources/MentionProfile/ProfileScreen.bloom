@@ -1,19 +1,20 @@
 // A person's profile (`components/Profile/ProfileShell.tsx` and `ProfileTabs.tsx`), as pure Bloom:
 // the same file on the web and on Android. The list's header is the banner, the avatar row and the
-// summary. Its first row is the tab strip, pinned once scrolled to, and the tab's posts follow,
-// a page at a time. The screen reads the profile itself (`profileClient`). The caller gives it
-// the post row (`row:`, MentionPost's PostItem) and the presses that leave the screen.
+// summary. Its first row is the tab strip, pinned once scrolled to. A tab of posts is MentionFeed's
+// `Feed`, the one every list of posts uses; the other tabs (media, videos, collections, writers) are
+// the screen's own rows. The screen reads the profile itself (`profileClient`); the caller gives it
+// what a post's presses do (`actions`) and the presses that leave the screen.
 
 import MentionCards
 import MentionCore
+import MentionFeed
 import MentionLive
 import MentionTypes
 
-/// A row of the profile's list: the tab strip, a post, or a line in place of the posts (loading,
-/// empty, private, a tab still to come).
+/// A row of a profile tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line
+/// (loading, empty, private, a tab still to come).
 struct ProfileRow: Identifiable, Equatable {
   let id: String
-  var post: ProfilePost? = none
   var note: String? = none
   /// A tab with nothing to show, as React's `EmptyState`.
   var empty: ProfileEmpty? = none
@@ -37,7 +38,7 @@ struct ProfileRow: Identifiable, Equatable {
   var divider: Bool = true
 
   static func == (a: Self, b: Self) -> Bool {
-    a.id == b.id && a.post == b.post && a.note == b.note && a.empty == b.empty && a.cells == b.cells &&
+    a.id == b.id && a.note == b.note && a.empty == b.empty && a.cells == b.cells &&
       a.videos == b.videos && a.web == b.web && a.card == b.card && a.skeleton == b.skeleton &&
       a.writer?.writer.id == b.writer?.writer.id && a.caption == b.caption && a.more == b.more &&
       a.divider == b.divider
@@ -63,8 +64,8 @@ public struct ProfileScreen: View {
   var tab: String? = none
   /// One of the account's lanes (`/@handle/lane/:laneId`): the posts tab shows that lane's posts.
   var laneId: String? = none
-  /// A post of the list (MentionPost's `PostItem`, its presses bound by the caller).
-  let row: (HydratedPost) -> View
+  /// What a post's presses do (a tab of posts is `Feed`).
+  var actions: FeedActions = FeedActions()
   /// Open the account's followers or following (the connections route).
   var onConnections: (ConnectionList) -> Void = { _ in }
   /// Open the account's about screen (`/@handle/about`).
@@ -130,8 +131,6 @@ public struct ProfileScreen: View {
   @State private var reading: Bool = false
   /// The feed `next` pages: the tab's, or `posts` when a grid tab's own feed was empty.
   @State private var paging: String = ""
-  /// The pinned post the posts tab leads with (its id), left out of the pages that follow.
-  @State private var pinnedId: String? = none
   /// Why a tab's first page drew nothing though it carried posts (none decoded).
   @State private var failure: String? = none
   /// The Feeds, Lists or Starter Packs tab's cards, and the tab they were read for.
@@ -221,7 +220,10 @@ public struct ProfileScreen: View {
     )
   }
 
-  /// The next page of the active tab's posts, or its first when the tab changed (`fresh`). A grid
+  /// Whether the tab is a feed of posts (a lane's tab is its posts tab): `Feed` reads and draws it.
+  func isFeedTab(_ key: String) -> Bool { profileFeedTabs.contains(profileTabSurface(key)) }
+
+  /// The next page of a grid tab's media (Media, Videos), or its first when the tab changed (`fresh`). A grid
   /// tab whose own feed is empty shows the posts tab's media (`useProfileMediaFeed`). A read right
   /// after the account or the tab changed names them (`read`, `tab`, `hidden`): the web's async
   /// funcs still see the state of the draw that made them until core32's live-state fix.
@@ -233,41 +235,19 @@ public struct ProfileScreen: View {
   ) async {
     guard let account = read ?? user else { return }
     let filter = key ?? active()
-    let grid = profileGridTabs.contains(filter)
-    // A lane's tab is its posts tab, read by the lane's own feed.
-    let feed = profileFeedTabs.contains(profileTabSurface(filter))
-    if (!feed && !grid) || (hidden ?? withholds(account, design?.privacy)) { return }
+    if !profileGridTabs.contains(filter) || (hidden ?? withholds(account, design?.privacy)) { return }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
-      let source = fresh ? profileTabSurface(filter) : paging
-      // The posts tab (not a lane's) leads with the pinned post, read beside its first page and
-      // shown with it (ProfileTabs' `listLeadingComponent`, `leadingPending`).
-      async let pinRead = profilePinnedPost(reader(), fresh && filter == "posts" ? account.id : "")
-      var page = grid ? try await profileMediaPage(
-        reader(),
-        account.id,
-        source,
-        after: fresh ? none : next,
-      ) : try await profileFeedPage(
-        reader(),
-        account.id,
-        source,
-        after: fresh ? none : next,
-        lane: source == "posts" ? profileTabLane(filter) : none,
-      )
+      let source = fresh ? filter : paging
+      var page = try await profileMediaPage(reader(), account.id, source, after: fresh ? none : next)
       var paged = source
-      if fresh && grid && page.posts.isEmpty && page.nextCursor == none {
+      if fresh && page.posts.isEmpty && page.nextCursor == none {
         page = try await profileFeedPage(reader(), account.id, "posts", limit: 60)
         paged = "posts"
       }
-      let pin = await pinRead
       if (key ?? active()) == filter {
-        // The feed's own copy of the pinned post is left out (`leadingPostId`).
-        let lead = (fresh ? pin?.id : pinnedId) ?? ""
-        let fetched = page.posts.filter { $0.id != lead }
-        posts = fresh ? (pin.map { [$0] } ?? []) + fetched : posts + fetched
-        if fresh { pinnedId = pin?.id }
+        posts = fresh ? page.posts : posts + page.posts
         postsTab = filter
         paging = paged
         next = page.nextCursor
@@ -529,7 +509,7 @@ public struct ProfileScreen: View {
         }
         if writersNext != none { out.append(ProfileRow(id: "\u{0}more", more: true)) }
       }
-    } else if !profileFeedTabs.contains(profileTabSurface(key)) && !profileGridTabs.contains(key) {
+    } else if !profileGridTabs.contains(key) {
       out
       .append(
         ProfileRow(
@@ -566,17 +546,6 @@ public struct ProfileScreen: View {
         let empty = key == "videos" ? profileVideosEmpty() : profileMediaEmpty()
         out.append(ProfileRow(id: "\u{0}empty", empty: empty))
       }
-    } else if postsTab == key {
-      for p in posts { out.append(ProfileRow(id: p.id, post: p)) }
-      if posts.isEmpty && (ended || !reading) {
-        out
-        .append(
-          ProfileRow(
-            id: "\u{0}note",
-            note: String(localized: "feed.emptyState.posts.title", defaultValue: "No posts yet"),
-          ),
-        )
-      }
     } else {
       out.append(ProfileRow(id: "\u{0}loading"))
     }
@@ -585,7 +554,19 @@ public struct ProfileScreen: View {
 
   var body: some View {
     ZStack {
-      if let account = user {
+      if let account = user, isFeedTab(active()) && !withholds(account, design?.privacy) {
+        // A tab of posts: the feed every list of posts is, under the summary and the strip.
+        Feed(
+          feedKey: "profile:\(account.id):\(active())",
+          type: FeedType(rawValue: profileTabSurface(active())) ?? FeedType.posts,
+          read: profileFeedRead(reader(), account.id, active()),
+          actions: actions,
+          header: summary(account),
+          strip: ProfileTabStrip(tabs: tabs(), active: active(), onSelect: { key in select(key) }),
+        )
+        .frame(width: .full)
+        .id("list:\(active())")
+      } else if let account = user {
         VirtualList(
           rows(),
           {
@@ -595,7 +576,6 @@ public struct ProfileScreen: View {
               tabs: tabs(),
               active: active(),
               onSelect: { key in select(key) },
-              row: row,
               onOpen: onOpen,
               onWeb: { href in if let url = URL(string: href) { openURL(url) } },
               onPlace: { path in open(path) },
@@ -680,13 +660,12 @@ public struct ProfileScreen: View {
   }
 }
 
-/// A row of the list: the tab strip, a post through the caller's row, or a line.
+/// A row of a tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line.
 struct ProfileListCell: View {
   let item: ProfileRow
   let tabs: [ProfileTabItem]
   let active: String
   let onSelect: (String) -> Void
-  let row: (HydratedPost) -> View
   let onOpen: (String) -> Void
   let onWeb: (String) -> Void
   let onPlace: (String) -> Void
@@ -717,8 +696,6 @@ struct ProfileListCell: View {
       .padding(.all, .lg)
     } else if item.id == "\u{0}writers-loading" {
       ProfileCardSkeletonList(count: 5, showFollowButton: true)
-    } else if let p = item.post {
-      row(p.post)
     } else if let card = item.card {
       ProfileCollectionRow(card: card, onPlace: onPlace)
     } else if let tab = item.skeleton {

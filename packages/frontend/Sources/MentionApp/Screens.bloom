@@ -1,4 +1,5 @@
 import MentionCore
+import MentionFeed
 import MentionHome
 import MentionPost
 import MentionProfile
@@ -164,15 +165,11 @@ struct ProfileRoute: View {
       username: username,
       tab: tab,
       laneId: laneId,
-      row: {
-        post in
-        PostItem(
-          post: post,
-          onOpen: { id in push(Route.p(id: id)) },
-          onProfile: { user in openPerson(user) },
-          onLink: { href in openPlace(href) },
-        )
-      },
+      actions: FeedActions(
+        onOpen: { id in push(Route.p(id: id)) },
+        onProfile: { user in openPerson(user) },
+        onLink: { href in openPlace(href) },
+      ),
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
       onAbout: { push(Route.profile(username: username, tab: "about")) },
       onBack: { dismiss() },
@@ -261,15 +258,11 @@ struct ChannelRoute: View {
   var body: some View {
     ProfileScreen(
       username: username,
-      row: {
-        post in
-        PostItem(
-          post: post,
-          onOpen: { id in push(Route.p(id: id)) },
-          onProfile: { user in openPerson(user) },
-          onLink: { href in openPlace(href) },
-        )
-      },
+      actions: FeedActions(
+        onOpen: { id in push(Route.p(id: id)) },
+        onProfile: { user in openPerson(user) },
+        onLink: { href in openPlace(href) },
+      ),
       // The followers and following lists are still the person family's route (`connections.tsx` is not
       // family-aware yet in the original either).
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },

@@ -304,3 +304,29 @@ public func feedPageContent(_ page: ProfileFeedPage) -> FeedPageContent {
 public func descriptorFeedRead(_ client: HTTPClient, _ descriptor: String) -> FeedPageRead {
   { cursor in feedPageContent(try await descriptorFeedPage(client, descriptor, after: cursor)) }
 }
+
+/// The pages of a profile's feed tab (`posts`, `replies`, `likes`, `reposts`, `mentions`, a lane's `lane:<id>`), as `Feed` reads
+/// them. The posts tab leads with the pinned post (ProfileTabs' `listLeadingComponent`); the feed's own copy of it is left out by
+/// the merge, which keeps a post once.
+public func profileFeedRead(_ client: HTTPClient, _ userId: String, _ tab: String) -> FeedPageRead {
+  { cursor in
+    let surface = profileTabSurface(tab)
+    let pin = cursor == none && tab == "posts" ? await profilePinnedPost(client, userId) : none
+    let page = try await profileFeedPage(
+      client,
+      userId,
+      surface,
+      after: cursor,
+      lane: surface == "posts" ? profileTabLane(tab) : none,
+    )
+    var content = feedPageContent(page)
+    if let pinned = pin {
+      content.items = [pinned.post] + content.items
+      if !content.slices.isEmpty {
+        let lead = FeedSliceItem(post: pinned.post, isThreadParent: false, isThreadChild: false, isThreadLastChild: false)
+        content.slices = [FeedPostSlice(_sliceKey: "pinned:\(pinned.id)", items: [lead], isIncompleteThread: false)] + content.slices
+      }
+    }
+    return content
+  }
+}
