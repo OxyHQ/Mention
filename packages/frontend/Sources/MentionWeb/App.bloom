@@ -122,6 +122,8 @@ public struct MentionWebApp: View {
     .environment(profileOxyClient, session.oxyClient(language: ""))
     // The web's profile tabs are routes of their own (a history entry each); Android switches the list in place.
     .environment(profileTabsAreRoutes, true)
+    // A topic's widgets are the right rail's on the web (the rail draws them for the open topic); Android, with no rail, draws them under the heading.
+    .environment(topicWidgetsInRail, true)
     // What a person's hover card shows (`ProfileHoverCard`): the pointer resting on an avatar, a name or a @handle. Android has no hover and provides none.
     .environment(profilePreview, appProfilePreview())
     // Mention's colour, the one the app paints before anyone chooses (`APP_DEFAULT_COLOR_PRESET` in

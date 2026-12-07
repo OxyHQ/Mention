@@ -1,0 +1,12 @@
+// The topic the topic screen is showing (`stores/topicRailStore.ts`), so the right rail can draw that topic's widgets above the shared ones.
+//
+// Only the term is shared. The widgets read their own data by term, so the rail never receives a view from the screen and the screen never reaches into the rail.
+// The screen clears it when it goes, so a topic's widgets cannot outlive its page.
+
+@Observable
+public final class TopicRailState {
+  public static let shared = TopicRailState()
+
+  /// The term of the topic page that is open, none when there is none.
+  public var term: String? = none
+}

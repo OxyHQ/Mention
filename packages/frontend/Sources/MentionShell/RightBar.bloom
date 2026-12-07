@@ -1,5 +1,6 @@
 // The right rail (`components/RightBar.tsx`): the search box, then the home widgets
-// (`WidgetManager screenId="home"`: live rooms, trends, who to follow) and, on the web, the footer.
+// (`WidgetManager screenId="home"`: live rooms, trends, who to follow) and, on the web, the footer; above them, the widgets of the topic page
+// that is open (`TopicRailState`).
 // It is the `context` panel's content: the shell hands it a column 350 wide. Each widget owns its
 // bottom margin (no column `gap`). Pure Bloom for the web and for Android; a press opens through
 // `onOpen`, so the host maps it to its own route.
@@ -81,6 +82,7 @@ struct RailFooter: View {
 }
 
 public struct RightBar: View {
+  private let topicRail = TopicRailState.shared
   let onOpen: (MentionLink) -> Unit
   var onSearch: (String) -> Unit = { _ in }
   /// The footer is the web's.
@@ -89,6 +91,8 @@ public struct RightBar: View {
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
       RailSearchBar(onSearch: onSearch)
+      // The open topic page's own widgets, above the shared ones (`WidgetManager`'s `topicTerm`).
+      if let term = topicRail.term { TopicRailWidgets(term: term, onOpen: onOpen) }
       ExploreTrendsStrip(onOpen: onOpen, widget: true)
       Divider().margin(.vertical, .lg)
       WhoToFollowWidget(onOpen: onOpen)

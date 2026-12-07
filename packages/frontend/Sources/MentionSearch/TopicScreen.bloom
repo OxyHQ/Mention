@@ -7,8 +7,12 @@
 // topic slugs that detection counted, so a trend detected purely from prose still opens onto its posts. The `|top`
 // suffix ranks the same posts; latest is the bare descriptor.
 //
+// The topic's widgets (the people, how it is moving, what is related) are the right rail's on the web, above the shared ones
+// (`TopicRailWidgets`, which the rail draws for the term this screen publishes in `TopicRailState`), and the screen's own
+// where there is no rail (Android: `TopicInlineWidgets`), as the original does (`!IS_WEB`).
+//
 // Not here yet: the header's Report (its sheet needs the session) and the ⋯ menu of a trend that is in the live batch (the
-// batch is the rail's own state), and the widgets in the right rail above the shared ones (web).
+// batch is the rail's own state).
 
 import MentionCards
 import MentionCore
@@ -147,6 +151,35 @@ struct TopicWidgets: View {
   }
 }
 
+/// The topic's widgets are the right rail's (the web has one): the host says so, and the screen then draws none of its own. Where there is no rail (Android) they sit under the heading.
+public let topicWidgetsInRail = EnvironmentKey("topicWidgetsInRail", default: false)
+
+/// The widgets of a topic by its term (`TopicWidgetStack`): each reads its own data, so whoever draws them, the screen or the rail, hands over only the term.
+struct TopicWidgetStack: View {
+  let term: String
+  let onOpen: (MentionLink) -> Unit
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+  @State private var topic: TrendTopic? = none
+
+  var body: some View {
+    VStack(spacing: .none) {
+      if let numbers = topic { TopicWidgets(topic: numbers, onOpen: onOpen) }
+    }
+    .task(id: "\(term)|\(locale.identifier)") {
+      topic = none
+      topic = await fetchTrendTopic(client: withReaderLanguage(client, locale.identifier), term: term)
+    }
+  }
+}
+
+/// Right rail, above the shared widgets, on the web.
+public struct TopicRailWidgets: View {
+  let term: String
+  var onOpen: (MentionLink) -> Unit = { _ in }
+  var body: some View { TopicWidgetStack(term: term, onOpen: onOpen) }
+}
+
 public struct TopicScreen: View {
   /// The term, the address's whole content.
   let term: String
@@ -155,6 +188,7 @@ public struct TopicScreen: View {
 
   @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
+  @Environment(\.topicWidgetsInRail) private var widgetsInRail
   @State private var topic: TrendTopic? = none
   @State private var detail: TrendDetail? = none
   /// `top` (the default, as on the mock) or `latest`.
@@ -220,7 +254,7 @@ public struct TopicScreen: View {
       if let description = detail?.description, !description.isEmpty {
         Text(description).font("14").leading("20px").foreground(.muted).margin(.bottom, .sm)
       }
-      if let numbers = topic { TopicWidgets(topic: numbers, onOpen: onOpen) }
+      if let numbers = topic, !widgetsInRail { TopicWidgets(topic: numbers, onOpen: onOpen) }
     }
       .padding(.horizontal, .lg)
       .padding(.bottom, .sm)
@@ -270,6 +304,9 @@ public struct TopicScreen: View {
         )
         .inPage(),
     )
+    // The rail draws this topic's widgets for as long as this page is the one open: only the term is shared, and the page clears it when it goes.
+    .task(id: term) { TopicRailState.shared.term = term }
+    .onDisappear { if TopicRailState.shared.term == term { TopicRailState.shared.term = none } }
     // The numbers and the stored description, each its own read: a page is complete without either.
     .task(id: "\(term)|\(locale.identifier)") {
       let reader = withReaderLanguage(client, locale.identifier)
