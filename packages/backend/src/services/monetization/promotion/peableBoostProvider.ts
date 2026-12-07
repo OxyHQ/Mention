@@ -175,9 +175,18 @@ export function createPeableSession(
       ],
       automatic_tax: { enabled: true },
       client_reference_id: checkoutReference(order),
-      metadata: { mention_post_id: order.postId },
+      metadata: {
+        mention_post_id: order.postId,
+        oxy_product_id: 'mention_boost',
+        oxy_offer_id: 'mention_boost',
+      },
       payment_intent_data: {
-        metadata: { mention_boost_key: checkoutKey, mention_post_id: order.postId },
+        metadata: {
+          mention_boost_key: checkoutKey,
+          mention_post_id: order.postId,
+          oxy_product_id: 'mention_boost',
+          oxy_offer_id: 'mention_boost',
+        },
       },
       success_url: context.returnUrl,
       expires_at: context.expiresAt,
