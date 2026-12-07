@@ -1,0 +1,212 @@
+name: Deploy Web (Bloom)
+
+# DRAFT, NOT MERGEABLE until its prerequisites are met (the draft PR lists them): the Bloom web app on
+# main with a `Package.bloom` that builds on a clean checkout, a published Bloom compiler and Bloom's
+# `bloom-ui` (AppShell, Deck, Sidebar) on its main, oxy's `bloom-android` package on oxy's main, and the
+# API's CORS list admitting `https://beta.mention.org`. Until then the two pins below are placeholders
+# and the first step of the release job fails on purpose.
+#
+# Releases the new Mention web app, pure Bloom (`MentionWebApp`) built with
+# `bloom build web --renderer dom`, to the Worker `mention-web` (`deploy/web/wrangler.toml`): today
+# `beta.mention.org`, later `mention.org`, by the one route line of that file. It is not
+# `deploy-frontends.yml`, which releases the Expo export through `shell.mention.earth` and stays as it is.
+#
+# Same admission as `deploy-frontends.yml`: CI green on main for this exact commit (a `workflow_run`
+# of CI, or a manual run that names the SHA and its CI run), and the commit still on main. The API is
+# production's: only the frontend is new.
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact reviewed current main SHA
+        required: true
+        type: string
+      ci_run_id:
+        description: Successful push CI run for this exact main SHA
+        required: true
+        type: string
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: '1.4.4'
+  DEPLOY_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+  # One pin for Bloom: the release of `@oxy.so/bloom-language-compiler` (npm; its platform package carries
+  # the prebuilt `bloomc`). The checkout of OxyHQ/Bloom below is the tag Bloom's release writes for that
+  # version, so the compiler and the `bloom-ui` package the app reads by path are the same release. It must
+  # be the first version with `build web --renderer dom`, the DOM `MentionWebApp` needs, and `bloom-ui`
+  # with AppShell, Deck and Sidebar (1.23.0 on npm predates both).
+  BLOOM_COMPILER_VERSION: PIN-ME-the-compiler-version-bloom-publishes
+  # The oxy checkout `Package.bloom` reads by path (`../../../oxy`: OxyCore and OxyHost), as a commit of
+  # OxyHQ/oxy's main that has `packages/core/bloom-android`.
+  OXY_SHA: PIN-ME-a-commit-of-oxy-main-with-bloom-android
+  WRANGLER_VERSION: '4.130.0'
+
+jobs:
+  scope:
+    # `vars.BLOOM_WEB_DEPLOY` is the switch: nothing releases until the owner sets that repository variable
+    # to `true`, so merging this file cannot deploy by itself.
+    if: >-
+      vars.BLOOM_WEB_DEPLOY == 'true' && vars.OXY_1519_ROLLOUT_HOLD != 'true' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_sha == github.sha &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      deploy: ${{ steps.filter.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          sparse-checkout: .github/scripts
+      - name: Verify manual release source and CI
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+          EXPECTED_CI_RUN_ID: ${{ inputs.ci_run_id }}
+          EXPECTED_CI_WORKFLOW: .github/workflows/ci.yml
+          OXY_1519_ROLLOUT_HOLD: ${{ vars.OXY_1519_ROLLOUT_HOLD }}
+        run: python3 .github/scripts/verify-manual-frontend.py
+      # A commit is released while it is ON main, not only while it is main's head (the monotonic rule of
+      # the production release): the beta only ever serves a commit CI passed, and a newer one replaces it.
+      - name: Skip a commit that is not on main
+        id: current
+        env:
+          STALE_RELEASE: on-main
+        run: bash .github/scripts/require-current-main.sh
+      # The scope diff runs from the `deployed/web` marker to the candidate, so it needs the tags and the
+      # history that connects them (same step and condition as deploy-frontends.yml).
+      - name: Fetch the history and markers the scope diff needs
+        if: steps.current.outputs.current == 'true'
+        run: |
+          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then
+            git fetch --unshallow --tags --no-recurse-submodules origin
+          else
+            git fetch --tags --no-recurse-submodules origin
+          fi
+      - name: Detect web deployment scope
+        id: filter
+        if: steps.current.outputs.current == 'true'
+        run: bash .github/scripts/deployment-scope.sh web
+
+  deploy-web:
+    needs: scope
+    if: needs.scope.outputs.deploy == 'true'
+    # One Worker upload at a time; never cancelled mid-upload, and a later release queues behind it.
+    concurrency:
+      group: deploy-mention-web
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      # 'true' only when the LAST stale-release guard passed, i.e. this job went on to deploy.
+      released: ${{ steps.current.outputs.current }}
+    steps:
+      - name: Refuse to build against unpinned prerequisites
+        run: |
+          set -euo pipefail
+          for pin in "$BLOOM_COMPILER_VERSION" "$OXY_SHA"; do
+            if [[ "$pin" == PIN-ME-* ]]; then
+              echo "::error::A prerequisite of this workflow is not pinned yet ($pin)."
+              exit 1
+            fi
+          done
+      # `Package.bloom` reads Bloom's `bloom-ui` and oxy by path from `packages/frontend`
+      # (`../../../Bloom`, `../../../oxy`), so the three checkouts are siblings of one directory.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.DEPLOY_SHA }}
+          path: Mention
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/Bloom
+          ref: refs/tags/@oxy.so/bloom-language-compiler@${{ env.BLOOM_COMPILER_VERSION }}
+          path: Bloom
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/oxy
+          ref: ${{ env.OXY_SHA }}
+          path: oxy
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      # The compiler is run from npm at the pinned version (`bunx`: npm would read the workspace's bun-style
+      # `overrides` and refuse); nothing is installed in the repository and no Rust is built. `--release` is what puts https://api.mention.org in the page (`MentionCore/MentionAPI.bloom`:
+      # a debug build reads the backend's localhost port).
+      - name: Build the web app
+        working-directory: Mention
+        env:
+          BLOOM_CMD: bunx --package @oxy.so/bloom-language-compiler@${{ env.BLOOM_COMPILER_VERSION }} bloomc
+        run: deploy/web/build.sh
+      - name: Verify current main before production changes
+        id: current
+        working-directory: Mention
+        env:
+          STALE_RELEASE: on-main
+        run: bash .github/scripts/require-current-main.sh
+      # `bunx` at a pinned version, never `cloudflare/wrangler-action` (forbidden fleet-wide; see
+      # deploy-frontends.yml). `--tag` names the commit on the Worker version.
+      - name: Deploy the Worker
+        if: steps.current.outputs.current == 'true'
+        working-directory: Mention/deploy/web
+        run: bunx "wrangler@$WRANGLER_VERSION" deploy --tag "$DEPLOY_SHA" --message "Mention web $DEPLOY_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+      # The host is read from the config that was just deployed, so the beta and the normal domain are
+      # smoked by the same step. A deep link must answer the shell, and a missing chunk must not.
+      - name: Smoke the deployment
+        if: steps.current.outputs.current == 'true'
+        working-directory: Mention/deploy/web
+        run: |
+          set -euo pipefail
+          host="$(sed -n 's/^pattern = "\(.*\)"/\1/p' wrangler.toml | head -n 1)"
+          for attempt in $(seq 1 12); do
+            code="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/p/smoke" || true)"
+            [[ "$code" == 200 ]] && break
+            if [[ "$attempt" -eq 12 ]]; then echo "::error::https://$host/p/smoke answered $code"; exit 1; fi
+            sleep 10
+          done
+          curl --silent --show-error --max-time 20 "https://$host/p/smoke" | grep -q '/entry.js'
+          missing="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/chunk-notthere.js")"
+          [[ "$missing" == 404 ]]
+
+  record-deployment:
+    # Runs only after a deploy that actually happened, so a failed release stays inside the next
+    # candidate's scope diff (see deploy-frontends.yml's job of the same name).
+    needs: deploy-web
+    if: needs.deploy-web.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # The only job in this workflow that may move the marker.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: Record the deployed web revision
+        run: bash .github/scripts/record-deployment.sh web
