@@ -86,6 +86,7 @@ jest.mock('react-i18next', () => ({
 }));
 
 jest.mock('@oxy.so/bloom/theme', () => ({
+  ...jest.requireActual('@oxy.so/bloom/theme'),
   useTheme: () => ({
     colors: {
       border: '#333',
@@ -161,10 +162,13 @@ jest.mock('@/components/Compose/ComposeIdentityHeader.bloom', () => {
   return { ...mod, ComposeIdentityHeader: asView(mod.ComposeIdentityHeader) };
 });
 
-jest.mock('@/components/ComposeToolbar', () => {
-  const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
-  return { __esModule: true, default: RNView };
-});
+// The row is a Bloom view; here it draws nothing.
+jest.mock('@/components/ComposeToolbar.bloom', () => ({
+  ComposeToolbar: () =>
+    jest
+      .requireActual<typeof import('@oxy.so/bloom-language/core')>('@oxy.so/bloom-language/core')
+      .Embed(null),
+}));
 
 jest.mock('@/components/MentionTextInput', () => {
   const { View: RNView } = jest.requireActual<typeof import('react-native')>('react-native');
