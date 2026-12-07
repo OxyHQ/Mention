@@ -151,6 +151,17 @@ struct TopicWidgets: View {
   }
 }
 
+/// Publishes the topic the page shows for as long as the page lasts (`useTopicRailStore.setTerm`, cleared on unmount): the rail draws that topic's widgets while it is set. A `ZStack` is the
+/// node with the lifetime hooks, and it draws nothing.
+struct TopicRailPublisher: View {
+  let term: String
+  var body: some View {
+    ZStack {}
+    .onAppear { TopicRailState.shared.term = term }
+    .onDisappear { if TopicRailState.shared.term == term { TopicRailState.shared.term = none } }
+  }
+}
+
 /// The topic's widgets are the right rail's (the web has one): the host says so, and the screen then draws none of its own. Where there is no rail (Android) they sit under the heading.
 public let topicWidgetsInRail = EnvironmentKey("topicWidgetsInRail", default: false)
 
@@ -254,13 +265,12 @@ public struct TopicScreen: View {
       if let description = detail?.description, !description.isEmpty {
         Text(description).font("14").leading("20px").foreground(.muted).margin(.bottom, .sm)
       }
+      TopicRailPublisher(term: term)
       if let numbers = topic, !widgetsInRail { TopicWidgets(topic: numbers, onOpen: onOpen) }
     }
       .padding(.horizontal, .lg)
       .padding(.bottom, .sm)
       .frame(width: .full)
-      // The page's title block lasts as long as the page: when it goes, the rail's widgets go (only the term is shared).
-      .onDisappear { if TopicRailState.shared.term == term { TopicRailState.shared.term = none } }
   }
 
   func sortTabs() -> View {
@@ -306,8 +316,6 @@ public struct TopicScreen: View {
         )
         .inPage(),
     )
-    // The rail draws this topic's widgets for as long as this page is the one open: only the term is shared, and the page clears it when it goes.
-    .task(id: term) { TopicRailState.shared.term = term }
     // The numbers and the stored description, each its own read: a page is complete without either.
     .task(id: "\(term)|\(locale.identifier)") {
       let reader = withReaderLanguage(client, locale.identifier)
