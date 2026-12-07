@@ -248,6 +248,10 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
       if (!isCurrent()) return;
 
       // Handle the country-block error before falling through to provider errors.
+      // Oxy blocks GB before any idempotency lookup, so retry with another country
+      // is safe. The SDK shows SheetPreparationError.message via setError; only
+      // 'not_created' unlocks the sheet — 'unknown' keeps it locked, which is
+      // the correct fail-soft behaviour here.
       if (
         error instanceof Error &&
         'code' in error &&

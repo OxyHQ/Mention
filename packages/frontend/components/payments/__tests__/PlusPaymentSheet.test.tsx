@@ -717,11 +717,13 @@ it('shows the UK country-block error message on PURCHASES_UNAVAILABLE_IN_COUNTRY
   await mount();
   await acceptImmediateStart();
   const caught = prepare();
-  // The SDK displays error.message for any SheetPreparationError ('unknown' outcome
-  // preserves the frozen state; the localized message is the user-facing text).
-  await expect(caught).rejects.toThrow(
-    "We can't sell to the United Kingdom yet. We'll open it as soon as our UK tax registration is done.",
-  );
+  // The SDK shows SheetPreparationError.message via setError; outcome 'unknown'
+  // keeps the sheet locked (only 'not_created' unlocks it), but is safe here
+  // because Oxy blocks GB before any idempotency lookup — retry with another
+  // country succeeds on the same durable key.
+  const msg =
+    "We can't sell to the United Kingdom yet. We'll open it as soon as our UK tax registration is done.";
+  await expect(caught).rejects.toThrow(msg);
   expect(mockClearKey).not.toHaveBeenCalled();
   // The country-block error is never retried; the durable key is preserved.
   expect(mockKey).toHaveBeenCalledTimes(1);

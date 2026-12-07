@@ -304,7 +304,10 @@
       },
       "cadenceYearShort": "Annual",
       "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "Открыть оплату"
+      "openCheckout": "Открыть оплату",
+      "billingCountry": "Страна выставления счёта",
+      "billingCountryChoose": "Выберите страну",
+      "unavailableInCountry": "Мы пока не можем продавать в Великобритании. Мы откроем это, как только завершим нашу налоговую регистрацию в Великобритании."
     },
     "freeBenefitSocial": "Публикуйте, подписывайтесь и общайтесь по всему федиверсу",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",

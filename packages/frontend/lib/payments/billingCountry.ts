@@ -3,18 +3,25 @@ import { isCountryCode } from '@mention/shared-types/job';
 /**
  * Derive a default billing country from a BCP-47 locale tag.
  *
- * Takes the last segment (e.g. 'en-US' → 'US', 'zh-Hant-TW' → 'TW',
- * 'en' → null, 'en-ZZ' → null) and only returns it if it is a valid
- * ISO 3166-1 alpha-2 code (member of COUNTRY_CODES, enforced by the
- * shared-types guard).  Normalises to upper-case before the guard so
- * lower-case regions such as 'en-us' or 'en-gb' still resolve.
+ * Splits on `-` or `_`, ignores index 0 (the language subtag), and
+ * returns the first later segment that is exactly 2 letters, upper-cased,
+ * and a member of COUNTRY_CODES.  Language-only tags like `'es'` or
+ * `'ca'` therefore return null — they are never mistaken for country
+ * codes.
+ *
+ * Handles script subtags (e.g. `zh-Hant-TW` → TW) and underscore
+ * separators (e.g. `es_MX` → MX).
  */
 export function defaultCountryFrom(locale: string): string | null {
-  const parts = locale.split('-');
-  const region = parts.at(-1);
-  if (region?.length === 2) {
-    const code = region.toUpperCase();
-    return isCountryCode(code) ? code : null;
+  const segments = locale.split(/[-_]/);
+  // Ignore index 0 (language); only look at what follows.
+  for (let i = 1; i < segments.length; i++) {
+    const seg = segments[i];
+    if (/^[A-Za-z]{2}$/.test(seg)) {
+      const code = seg.toUpperCase();
+      if (isCountryCode(code)) return code;
+      // Not a valid country — keep scanning (e.g. `en-Latn-US`).
+    }
   }
   return null;
 }
