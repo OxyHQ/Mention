@@ -1524,19 +1524,16 @@ struct PostWarningGate: View {
   }
 }
 
-/// The avatar's column: room for the context lines above it, then the avatar; in a thread, the
-/// line in from the post above (to the avatar's top). The line on under it is the row's
+/// The avatar's column: the row's room above the avatar, then the avatar; in a thread, the line in from the post above (to the
+/// avatar's top) when no context lines are above it. The line on under it is the row's
 /// (`PostItem`'s `isThreadParent` line: from 4 under the avatar to the row's bottom).
 struct PostAvatarRail: View, Equatable {
-  /// The room above the avatar: the row's own and its context lines'.
+  /// The room above the avatar: the row's own (none when the context lines are above the rail).
   let top: Double
   var fromAbove: Bool = false
   let avatar: String
   /// The avatar cluster in the avatar's place (PostHeader's `clusterMembers`); empty: the avatar.
   var cluster: [String] = []
-  /// A nested reply's elbow (`replyBranch`): from the parent's trunk, 24 to the leading side of this
-  /// avatar's centre, down to the avatar's middle and into it; a 2 line with an 8 corner.
-  var branch: Bool = false
   /// The author's handle: the avatar previews them on hover (PostHeader's `ProfileHoverCard`). A cluster stands for a whole byline, which has no single subject to
   /// preview, so it is inert.
   var preview: String? = none
@@ -1544,16 +1541,6 @@ struct PostAvatarRail: View, Equatable {
 
   var body: some View {
     VStack(alignment: .center, spacing: .none) {
-      if branch {
-        // Pinned to the rail, out of its flow.
-        VStack(spacing: .none) {}
-        .frame(width: ITEM_BRANCH_INDENT - ITEM_AVATAR / 2.0 - 3.0, height: top + ITEM_AVATAR / 2.0)
-        .border(.border, .thin, .leading)
-        .border(.border, .thin, .bottom)
-        .corner(.sm, .bottomLeading)
-        .position({ top: "none", leading: "none" })
-        .offset(x: ITEM_AVATAR / 2.0 - ITEM_THREAD_LINE / 2.0 - ITEM_BRANCH_INDENT)
-      }
       if fromAbove {
         VStack(spacing: .none) {}
         .frame(width: ITEM_THREAD_LINE, height: top)
@@ -1583,7 +1570,6 @@ struct PostAvatarRail: View, Equatable {
       a.fromAbove == b.fromAbove &&
       a.avatar == b.avatar &&
       a.cluster == b.cluster &&
-      a.branch == b.branch &&
       a.preview == b.preview
   }
 }
@@ -1615,7 +1601,6 @@ struct PostContextLine: View, Equatable {
       }
     }
     .frame(height: ITEM_CONTEXT_LINE)
-    .offset(x: ITEM_CONTEXT_HANG)
     .onPress { onPress() }
   }
 
@@ -1651,7 +1636,6 @@ struct PostCrosspostLine: View {
       .lineLimit(1)
     }
     .frame(height: ITEM_CONTEXT_LINE)
-    .offset(x: ITEM_CONTEXT_HANG)
   }
 }
 
@@ -1792,6 +1776,8 @@ public struct PostItem: View, Equatable {
   /// A nested reply in Post detail (`replyBranch`): the elbow from the parent's trunk, 24 to the
   /// leading side, into this avatar. The caller draws the indent and the trunks around the row.
   var replyBranch: Bool = false
+  /// How far in from the row's edge the post is (a nested reply's depth): the row pads itself, so its elbow is its own.
+  var indent: Double = 0.0
   /// Post detail's focal post (PostItem.tsx's `isPostDetail`): the name over the handle and no time,
   /// the whole body at 17/22 across the row under the header, the attachments and actions from the
   /// row's edge (12), then the timestamp, the author's restrictions and the counts (PostDetailStats).
@@ -1852,58 +1838,6 @@ public struct PostItem: View, Equatable {
   ) -> View {
     HStack(alignment: .top, spacing: .none) {
       VStack(alignment: .leading, spacing: .xs) {
-        if let by = reposter, repostLine {
-          PostContextLine(
-            glyph: "repost",
-            text: "\(String(localized: "post.repostedBy", defaultValue: "Reposted by")) \(postUserName(by))",
-            onPress: { onProfile(by) },
-            preview: by.username,
-          )
-        }
-        if let label = socialLabel {
-          PostContextLine(
-            glyph: social?.reposted ?? false ? "repost" : "like",
-            text: label,
-            onPress: onSocial,
-          )
-        }
-        if row.pinned {
-          PostContextLine(
-            glyph: "pin",
-            text: String(localized: "post.pinned", defaultValue: "Pinned"),
-          )
-        }
-        // Where a federated post was written, then the networks it was published to: the post's own
-        // context, after the reasons it is in front of the reader (PostItem's `contextRows`).
-        if let community = row.community {
-          PostContextLine(
-            glyph: "community",
-            text: String(
-              localized: "post.inCommunity",
-              args: ["handle": community.username ?? ""],
-              defaultValue: "in !{handle}",
-            ),
-            onPress: { onProfile(community) },
-            preview: community.username,
-          )
-        }
-        if row.crosspost.count >= 2 {
-          PostCrosspostLine(variants: row.crosspost, onVariant: { id in onOpen(id) })
-        }
-        if let parent = row.replyTo {
-          PostContextLine(
-            glyph: "reply",
-            text: "\(String(localized: "post.replyingTo", defaultValue: "Replying to")) @\(parent.username ?? postUserName(parent))",
-            onPress: { onProfile(parent) },
-            preview: parent.username,
-          )
-        } else if row.replyUnknown {
-          PostContextLine(
-            glyph: "reply",
-            text: String(localized: "post.replyingToUnknown", defaultValue: "Replying to a post"),
-            onPress: { onOpen(post.parentPostId ?? "") },
-          )
-        }
         PostNameLine(
           author: row.author,
           time: row.time,
@@ -1965,12 +1899,155 @@ public struct PostItem: View, Equatable {
         feedDescriptor: feedDescriptor,
         onArticle: onArticle,
         onLink: onLink,
-        top: ITEM_CONTEXT_DROP * Double(lines),
       )
     }
     .padding(.trailing, .md)
     // Across the column, so the ⋯ sits at its end however short the text.
     .alignSelf(.stretch)
+  }
+
+  /// The context lines above the name (each glyph hung 16 into the avatar's column): a block of the row's head of its own, 4 apart.
+  func contextLines(_ row: ItemData, _ reposter: PostUser?, _ repostLine: Bool, _ socialLabel: String?) -> View {
+    VStack(alignment: .leading, spacing: .xs) {
+        if let by = reposter, repostLine {
+          PostContextLine(
+            glyph: "repost",
+            text: "\(String(localized: "post.repostedBy", defaultValue: "Reposted by")) \(postUserName(by))",
+            onPress: { onProfile(by) },
+            preview: by.username,
+          )
+        }
+        if let label = socialLabel {
+          PostContextLine(
+            glyph: social?.reposted ?? false ? "repost" : "like",
+            text: label,
+            onPress: onSocial,
+          )
+        }
+        if row.pinned {
+          PostContextLine(
+            glyph: "pin",
+            text: String(localized: "post.pinned", defaultValue: "Pinned"),
+          )
+        }
+        // Where a federated post was written, then the networks it was published to: the post's own
+        // context, after the reasons it is in front of the reader (PostItem's `contextRows`).
+        if let community = row.community {
+          PostContextLine(
+            glyph: "community",
+            text: String(
+              localized: "post.inCommunity",
+              args: ["handle": community.username ?? ""],
+              defaultValue: "in !{handle}",
+            ),
+            onPress: { onProfile(community) },
+            preview: community.username,
+          )
+        }
+        if row.crosspost.count >= 2 {
+          PostCrosspostLine(variants: row.crosspost, onVariant: { id in onOpen(id) })
+        }
+        if let parent = row.replyTo {
+          PostContextLine(
+            glyph: "reply",
+            text: "\(String(localized: "post.replyingTo", defaultValue: "Replying to")) @\(parent.username ?? postUserName(parent))",
+            onPress: { onProfile(parent) },
+            preview: parent.username,
+          )
+        } else if row.replyUnknown {
+          PostContextLine(
+            glyph: "reply",
+            text: String(localized: "post.replyingToUnknown", defaultValue: "Replying to a post"),
+            onPress: { onOpen(post.parentPostId ?? "") },
+          )
+        }
+    }
+  }
+
+  /// The head of a row: its context lines, then the avatar's rail and the header beside it. The lines are their own block, 44 in from the
+  /// row's edge (the avatar's column and the text's 12, less the glyph's 16 hang), so the name, the avatar and the menu start under them;
+  /// with lines above the avatar, the line in from the post above is the row's layer (`layered`), not the rail's.
+  func head(
+    _ row: ItemData,
+    _ lines: Int,
+    _ top: Double,
+    _ reposter: PostUser?,
+    _ repostLine: Bool,
+    _ socialLabel: String?,
+    _ chip: LaneSummary?,
+    _ closed: Bool,
+    _ shownRuns: [LinkRun],
+    _ cluster: [String],
+    minHeight: Bool,
+  ) -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      if lines > 0 {
+        contextLines(row, reposter, repostLine, socialLabel)
+        .padding(.leading, ITEM_ROW_PAD + ITEM_AVATAR + ITEM_ROW_PAD + ITEM_CONTEXT_HANG)
+        .padding(.top, top)
+        .padding(.bottom, .xs)
+      }
+      HStack(alignment: .top, spacing: .none) {
+        PostAvatarRail(
+          top: lines > 0 ? 0.0 : top,
+          fromAbove: thread.fromAbove && lines == 0,
+          avatar: row.author.avatar ?? "",
+          cluster: cluster,
+          preview: row.byline.count > 1 ? none : row.author.handle,
+          onPress: { pressAvatar(row) },
+        )
+        VStack(alignment: .leading, spacing: .none) {
+          header(row, lines, reposter, repostLine, socialLabel, chip, closed, shownRuns)
+        }
+        // The original's header is a row that holds the 36 avatar, so it is never shorter than it: a post with no text puts its
+        // first block (a picture) 36 below the header's top, not under the name line alone (`PostHeader`'s `flex-row items-start`).
+        .frame(minHeight: minHeight ? ITEM_AVATAR : 0.0)
+        .padding(.top, lines > 0 ? 0.0 : top)
+        .grow()
+      }
+      // Across the row, so the menu sits at its end (the stack sets its children at their leading edge).
+      .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+
+  /// A row with its thread drawn as layers of one cell over it, each placed by its padding (`indent` in from the row's edge for a nested
+  /// reply): the line in from the post above to the avatar's top (when context lines are above the avatar), the line on from 4 under the
+  /// avatar to the row's bottom, and a nested reply's elbow from its parent's trunk to the avatar's middle.
+  func layered(_ content: View, above: Bool, below: Bool, branch: Bool, top: Double, lines: Int) -> View {
+    let avatarTop = top + ITEM_CONTEXT_DROP * Double(lines)
+    let lineX = indent + ITEM_ROW_PAD + ITEM_AVATAR / 2.0 - ITEM_THREAD_LINE / 2.0
+    ZStack {
+      // The row's content fills the cell (the layers are placed in it from its top leading corner).
+      content.frame(maxWidth: .full)
+      if above {
+        VStack(spacing: .none) {
+          VStack(spacing: .none) {}.frame(width: ITEM_THREAD_LINE, height: avatarTop).background(.border).corner(.full)
+        }
+        .padding(.leading, lineX)
+      }
+      if below {
+        VStack(alignment: .leading, spacing: .none) {
+          VStack(spacing: .none) {}.frame(width: ITEM_THREAD_LINE).grow().background(.border).corner(.full)
+        }
+        .padding(.top, avatarTop + ITEM_AVATAR + ITEM_THREAD_GAP)
+        .padding(.leading, lineX)
+        .frame(maxWidth: .full, maxHeight: .full)
+      }
+      if branch {
+        VStack(spacing: .none) {
+          VStack(spacing: .none) {}
+          .frame(width: ITEM_BRANCH_INDENT - ITEM_AVATAR / 2.0 - 3.0, height: avatarTop + ITEM_AVATAR / 2.0)
+          .border(.border, .thin, .leading)
+          .border(.border, .thin, .bottom)
+          .corner(.sm, .bottomLeading)
+        }
+        .padding(.leading, indent + ITEM_AVATAR / 2.0 - ITEM_THREAD_LINE / 2.0 - ITEM_BRANCH_INDENT)
+      }
+    }
+    .alignment(.topLeading)
+    // The row spans its column, as the content alone does.
+    .frame(width: .full)
   }
 
   /// What the post shows under its header (the blocks of PostItem's `hasBelowHeaderBlocks`, 12 apart):
@@ -2202,27 +2279,9 @@ public struct PostItem: View, Equatable {
       .clipped()
       .onPress { onOpen(row.id) }
     } else if detail {
-      VStack(alignment: .leading, spacing: .none) {
-        HStack(alignment: .top, spacing: .none) {
-          // A focal post's trunk ends at its avatar: its replies are drawn under its block.
-          PostAvatarRail(
-            top: top + ITEM_CONTEXT_DROP * Double(lines),
-            fromAbove: thread.fromAbove,
-            avatar: row.author.avatar ?? "",
-            cluster: cluster,
-            branch: replyBranch,
-            preview: row.byline.count > 1 ? none : row.author.handle,
-            onPress: { pressAvatar(row) },
-          )
-          // It opens nothing (`isTappable`).
-          VStack(alignment: .leading, spacing: .none) {
-            header(row, lines, reposter, repostLine, socialLabel, chip, closed, shownRuns)
-          }
-          .padding(.top, top)
-          .grow()
-        }
-        // Across the row (the outer stack sets its children at their leading edge).
-        .alignSelf(.stretch)
+      // A focal post's trunk ends at its avatar: its replies are drawn under its block. It opens nothing (`isTappable`).
+      let focal = VStack(alignment: .leading, spacing: .none) {
+        head(row, lines, top, reposter, repostLine, socialLabel, chip, closed, shownRuns, cluster, minHeight: false)
         // Under the header, across the row from its 12: the warning and the whole body, then (the
         // warning open) the attachments, the actions and the block under them. The gaps are the TSX's
         // `headerToBlocksGap`: 12 after a body, 4 without one.
@@ -2278,33 +2337,19 @@ public struct PostItem: View, Equatable {
         }
       }
       .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
-      .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
+      .padding(.leading, indent)
+      if (thread.fromAbove && lines > 0) || replyBranch {
+        layered(focal, above: thread.fromAbove && lines > 0, below: false, branch: replyBranch, top: top, lines: lines)
+        .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
+      } else {
+        focal.border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
+      }
     } else {
       // PostItem's Pressable: the header (the avatar and the text column), then the blocks under
       // it from the row's own edge (`contentLeftOffset` 64, not the text column's), so a strip
       // scrolls under the avatar's column as the original's does.
       let content = VStack(alignment: .leading, spacing: .none) {
-        HStack(alignment: .top, spacing: .none) {
-          PostAvatarRail(
-            top: top + ITEM_CONTEXT_DROP * Double(lines),
-            fromAbove: thread.fromAbove,
-            avatar: row.author.avatar ?? "",
-            cluster: cluster,
-            branch: replyBranch,
-            preview: row.byline.count > 1 ? none : row.author.handle,
-            onPress: { pressAvatar(row) },
-          )
-          VStack(alignment: .leading, spacing: .none) {
-            header(row, lines, reposter, repostLine, socialLabel, chip, closed, shownRuns)
-          }
-          // The original's header is a row that holds the 36 avatar, so it is never shorter than it: a post with no text puts its
-          // first block (a picture) 36 below the header's top, not under the name line alone (`PostHeader`'s `flex-row items-start`).
-          .frame(minHeight: ITEM_AVATAR)
-          .padding(.top, top)
-          .grow()
-        }
-        // Across the row (the outer stack sets its children at their leading edge).
-        .alignSelf(.stretch)
+        head(row, lines, top, reposter, repostLine, socialLabel, chip, closed, shownRuns, cluster, minHeight: true)
         // A closed warning stands for everything under the header, the actions too (`isContentGated`).
         if !closed {
           blocks(
@@ -2315,19 +2360,10 @@ public struct PostItem: View, Equatable {
         }
       }
       .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
-      if thread.below {
-        // The thread line on under the avatar (`isThreadParent`): a layer of the row that fills its height, the line
-        // growing in it from 4 under the avatar to the row's bottom, at the avatar's centre (12 + 18) less half its 2.
-        ZStack {
-          content
-          VStack(alignment: .leading, spacing: .none) {
-            VStack(spacing: .none) {}.frame(width: ITEM_THREAD_LINE).grow().background(.border).corner(.full)
-          }
-          .padding(.top, top + ITEM_CONTEXT_DROP * Double(lines) + ITEM_AVATAR + ITEM_THREAD_GAP)
-          .padding(.leading, ITEM_ROW_PAD + ITEM_AVATAR / 2.0 - ITEM_THREAD_LINE / 2.0)
-          .frame(maxWidth: .full, maxHeight: .full)
-        }
-        .alignment(.topLeading)
+      .padding(.leading, indent)
+      if thread.below || (thread.fromAbove && lines > 0) || replyBranch {
+        // The thread's lines and a nested reply's elbow are layers of the row (`layered`).
+        layered(content, above: thread.fromAbove && lines > 0, below: thread.below, branch: replyBranch, top: top, lines: lines)
         .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
         // The row is the Pressable (`goToPost`): a press anywhere on it that no child took opens the post.
         .onPress { onOpen(row.id) }

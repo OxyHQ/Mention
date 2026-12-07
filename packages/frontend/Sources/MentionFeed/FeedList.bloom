@@ -209,8 +209,11 @@ struct FeedPostCell: View {
         social: row.socialContext.map { feedItemSocial($0) },
         onSocial: { if let context = row.socialContext { actions.onSocial(shown, context) } },
         replyBranch: branch != none && row.nestingDepth > 0,
+        indent: indent,
         prebuilt: row.prebuilt,
       )
+      // The links under the post are indented as it is.
+      VStack(alignment: .leading, spacing: .none) {
       if showThread {
         FeedThreadLink(
           // English only, as feedRows.tsx writes it (no catalog key yet).
@@ -226,15 +229,17 @@ struct FeedPostCell: View {
           onPress: { actions.onOpen(shown.id) },
         )
       }
+      }
+      .padding(.leading, indent)
     }
-    .padding(.leading, indent)
     if trunks.isEmpty {
       content.border(groupEnd ? .border : .transparent, .hairline, .bottom)
     } else {
       // `nestedThreadLine`: from the row's top to its bottom, at the avatar's centre of the depth it belongs to, measured from the row's own
       // edge: each a layer of the row that fills its height, padded to its place.
       ZStack {
-        content
+        // The row's content fills the cell (the trunks are placed in it from its top leading corner).
+        content.frame(maxWidth: .full)
         for depth in trunks {
           VStack(alignment: .leading, spacing: .none) {
             VStack(spacing: .none) {}.frame(width: FEED_LINE).grow().background(.border)
@@ -245,6 +250,7 @@ struct FeedPostCell: View {
         }
       }
       .alignment(.topLeading)
+      .frame(width: .full)
       .border(groupEnd ? .border : .transparent, .hairline, .bottom)
     }
   }
