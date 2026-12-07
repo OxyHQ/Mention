@@ -627,9 +627,9 @@ struct PostClusterBubble: View, Equatable {
     .border(.background, .thin)
     .corner(.full)
     .clipped()
+    // Its place in the cluster's square: the cluster is a ZStack aligned to its top leading corner, each bubble its centre's distance in.
     .padding(.leading, box[0] - box[2] / 2.0)
     .padding(.top, box[1] - box[2] / 2.0)
-    .position({ top: "none", leading: "none" })
   }
 
   static func == (a: Self, b: Self) -> Bool {
@@ -651,6 +651,7 @@ struct PostAvatarCluster: View, Equatable {
         PostClusterBubble(avatar: avatars[i], box: layout[i], tier: ITEM_CLUSTER_TIER[count - 2][i])
       }
     }
+    .alignment(.topLeading)
     .frame(width: ITEM_PAIR_BOX, height: ITEM_PAIR_BOX)
   }
 
@@ -710,10 +711,11 @@ struct PostMuteButton: View, Equatable {
 /// per picture in the feed.
 struct PostInsetRule: View {
   var body: some View {
+    // The media box is a ZStack: the rule fills its cell, over the media.
     VStack(spacing: .none) {}
     .border("border/60", .hairline)
     .corner("15")
-    .position({ top: "none", bottom: "none", leading: "none", trailing: "none" })
+    .frame(maxWidth: .full, maxHeight: .full)
   }
 }
 
@@ -721,15 +723,20 @@ struct PostInsetRule: View {
 /// black at 60%, 4 in from the bottom leading corner (no press of its own).
 struct PostAltBadge: View {
   var body: some View {
-    Text("ALT")
-    .font("2xs")
-    .weight(.bold)
-    .foregroundStyle(.white)
-    .padding(.horizontal, .xs)
-    .padding(.vertical, "2xs")
-    .background(.black.opacity(0.6))
-    .corner(.xs)
-    .position({ bottom: "xs", leading: "xs" })
+    // A column that fills the media box's cell and holds the chip at its bottom leading corner, 4 in.
+    VStack(alignment: .leading, spacing: .none) {
+      Text("ALT")
+      .font("2xs")
+      .weight(.bold)
+      .foregroundStyle(.white)
+      .padding(.horizontal, .xs)
+      .padding(.vertical, "2xs")
+      .background(.black.opacity(0.6))
+      .corner(.xs)
+    }
+    .justify(.end)
+    .frame(maxWidth: .full, maxHeight: .full)
+    .padding(.all, .xs)
   }
 }
 
@@ -771,10 +778,9 @@ struct PostMediaBox: View, Equatable {
     .alignment(.bottomTrailing)
     // Across the column up to its cap: the picture's width is the box's, not its own.
     .alignSelf(.stretch)
+    // React Native's `maxWidth` narrows a stretched box and leaves it at the column's start: the box says its alignment (`.stretch`), so the
+    // frame does not centre it.
     .frame(maxWidth: max(ITEM_MEDIA_MAX * aspect, ITEM_MEDIA_MIN))
-    // React Native's `maxWidth` narrows a stretched box and leaves it at the column's start; `.frame(maxWidth:)` is SwiftUI's, which centres
-    // what is left: no auto margins here keeps a portrait picture at the start as the original draws it.
-    .margin(.horizontal, .none)
     .background(.surface)
     .corner("15")
     // The picture takes the box's corners (the TSX box clips it).
