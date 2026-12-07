@@ -29,9 +29,9 @@ public struct NativeApp: View {
       ],
     ) { route in
       RouteScreen(route: route, clips: VideosScreen())
-      // `placement: "overlay"`, `scrollEdge: "none"`: the banner paints over the page and the posts run under it; its own scrim (`EdgeScrim`) fades them into the page, so the chrome adds no mask of its own. The
-      // content runs under it and keeps its room at the end, instead of stopping where the banner starts.
-      .bottomToolbar(SignedOutFooter(), { placement: "overlay", scrollEdge: "none", foot: "bleed" })
+      // `placement: "overlay"`: the banner paints over the page and the posts run under it, faded into the page by the bottom toolbar's own edge (the one every bottom
+      // toolbar has); the content runs under it and keeps its room at the end, instead of stopping where the banner starts.
+      .bottomToolbar(SignedOutFooter(), { placement: "overlay", foot: "bleed" })
       .replacesBottomBar()
     }
     .environment(profileClient, session.client(language: ""))

@@ -54,40 +54,38 @@ public struct SignInBanner: View {
   }
 
   var body: some View {
-    VStack(spacing: .none) {
-      EdgeScrim(.bottom).color(.surfaceFill).frame(width: .full, height: "96")
-      VStack(spacing: .lg) {
-        VStack(spacing: .xs) {
-          Text(String(localized: "auth.banner.title", defaultValue: "Don’t miss what’s happening"))
-          .font(.title2)
-          .weight(.bold)
+    // The fade of the posts that run under the banner is the bottom toolbar's own edge (Bloom draws it for every bottom toolbar): the banner is only its block.
+    VStack(spacing: .lg) {
+      VStack(spacing: .xs) {
+        Text(String(localized: "auth.banner.title", defaultValue: "Don’t miss what’s happening"))
+        .font(.title2)
+        .weight(.bold)
+        .textAlign(.center)
+        .frame(width: .full)
+        VStack(spacing: .none) {
+          Text(
+            String(
+              localized: "auth.banner.subtitle",
+              defaultValue: "People on Mention are the first to know.",
+            ),
+          )
+          .font(.body)
+          .foregroundStyle(.muted)
           .textAlign(.center)
           .frame(width: .full)
-          VStack(spacing: .none) {
-            Text(
-              String(
-                localized: "auth.banner.subtitle",
-                defaultValue: "People on Mention are the first to know.",
-              ),
-            )
-            .font(.body)
-            .foregroundStyle(.muted)
-            .textAlign(.center)
-            .frame(width: .full)
-            SignupLegalNotice()
-          }
+          SignupLegalNotice()
         }
-        Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
-        .onPress { push(Route.signIn) }
-        .tint(.neutral)
-        .inverted()
-        .size(.lg)
-        .frame(width: .full)
       }
-      .padding(.horizontal, .lg)
-      .padding(.bottom, bottomRoom())
-      .background(.surfaceFill)
+      Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
+      .onPress { push(Route.signIn) }
+      .tint(.neutral)
+      .inverted()
+      .size(.lg)
+      .frame(width: .full)
     }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, bottomRoom())
+    .background(.surfaceFill)
   }
 }
 
