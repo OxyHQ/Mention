@@ -56,8 +56,6 @@ enum ProfileLoad: Equatable {
 /// returns to the previous tab): the web's app sets it; where it is off (Android) the screen switches its list in place.
 public let profileTabsAreRoutes = EnvironmentKey("profileTabsAreRoutes", default: false)
 
-/// The room under the last row (ProfileTabs' `paddingBottom: 100`).
-let PROFILE_LIST_END = 100.0
 
 /// A person's profile by handle (`nate`, `@nate`, `user@domain`), opened on `tab` (none: posts).
 public struct ProfileScreen: View {
@@ -552,7 +550,6 @@ public struct ProfileScreen: View {
       )
     } else if postsTab == key && key == "videos" {
       let videos = profileVideoEntries(posts)
-      if !videos.isEmpty { out.append(ProfileRow(id: "\u{0}videos-top")) }
       var i = 0
       while i < videos.count {
         let end = min(i + PROFILE_VIDEO_COLUMNS, videos.count)
@@ -609,7 +606,6 @@ public struct ProfileScreen: View {
           },
         )
         .headerContent(summary(account))
-        .footerContent(VStack(spacing: .none) {}.frame(height: PROFILE_LIST_END))
         .stickyIndices([0])
         .onEndReached({ Task { await readPosts() } }, 2)
         .frame(width: .full)
@@ -730,10 +726,8 @@ struct ProfileListCell: View {
     } else if let cells = item.cells {
       ProfileMediaRow(cells: cells, onOpen: onOpen)
     } else if let videos = item.videos {
-      ProfileVideoRow(videos: videos, onPlace: onPlace)
-    } else if item.id == "\u{0}videos-top" {
-      // The 12 above the first cards (VideosGrid's `h-3` header).
-      VStack(spacing: .none) {}.frame(height: .md)
+      // The first row keeps the 12 above the cards (VideosGrid's `h-3` header) as its own room.
+      ProfileVideoRow(videos: videos, onPlace: onPlace).padding(.top, item.id == "videos:0" ? .md : .none)
     } else if let empty = item.empty {
       // React's `EmptyState` (VideosGrid, MediaGrid, ProfileTabs): the title centred, the line under it.
       EmptyState(empty.title).description(empty.subtitle)

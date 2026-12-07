@@ -1553,8 +1553,6 @@ struct PostAvatarRail: View, Equatable {
         .frame(width: ITEM_THREAD_LINE, height: top)
         .background(.border)
         .corner(.full)
-      } else {
-        VStack(spacing: .none) {}.frame(height: top)
       }
       if cluster.count > 1 {
         PostAvatarCluster(avatars: cluster).onPress { onPress() }
@@ -1566,6 +1564,8 @@ struct PostAvatarRail: View, Equatable {
     // The avatar's 36 plus the row's 12 (`HPAD`): a frame's width includes its padding, so the column is 48 wide with the avatar at 12.
     // The text then starts at 60 (the header's own 12) and the blocks at 64 (`AVATAR_OFFSET`).
     .frame(width: ITEM_AVATAR + ITEM_ROW_PAD)
+    // With no line from above, the line's room is the column's own, so the avatar stays where the line would end.
+    .padding(.top, fromAbove ? 0.0 : top)
     .padding(.leading, .md)
     // The rail keeps its width beside a long line: shrunk, its padding goes first and the avatar leaves the row.
     .shrink(.never)
