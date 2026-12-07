@@ -1,10 +1,12 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { CaptureReview } from '../CaptureReview';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { CaptureReview as CaptureReviewNode } from '../CaptureReview.bloom';
+
+const CaptureReview = (props: Parameters<typeof CaptureReviewNode>[0]) =>
+  toElement(CaptureReviewNode(props));
 const mockPlayer = { play: jest.fn(), pause: jest.fn() };
 jest.mock('expo-video', () => ({ useVideoPlayer: () => mockPlayer }));
 jest.mock('@oxy.so/bloom/video-view', () => ({ VideoView: () => null }));
-jest.mock('@oxy.so/bloom/button', () => ({ Button: () => null }));
-jest.mock('@oxy.so/bloom/loading', () => ({ Loading: () => null }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 test('pauses video review during the transfer and resumes after failure', () => {
