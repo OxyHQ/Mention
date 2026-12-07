@@ -1,0 +1,57 @@
+name: Bloom parity crawl
+
+# Opens every route of the original Mention app in the original and in the Bloom app, signed out, and uploads what each drew
+# (`docs/bloom-parity/crawl.json`; `scripts/bloom-parity-crawl.mjs`). It exists so the parity matrix can be re-measured WITHOUT a
+# browser on anyone's machine. Manual only: it reads two deployed origins and writes nothing to the repo; download the artifact
+# and commit it with `node scripts/bloom-parity.mjs`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      orig_url:
+        description: Origin of the original (Expo) app
+        default: https://mention.org
+      new_url:
+        description: Origin of the Bloom app
+        default: https://beta.mention.org
+      username:
+        description: A local account to open the profile routes with
+        default: oxy
+
+permissions:
+  contents: read
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up pinned Node runtime
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.21.0'
+      - name: Install Chromium for the crawl (runner only)
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          cd "$RUNNER_TEMP/pw"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright-core@1.65.1
+          npx playwright-core install --with-deps chromium
+          echo "PLAYWRIGHT_FROM=$RUNNER_TEMP/pw/package.json" >> "$GITHUB_ENV"
+      - name: Crawl both apps
+        env:
+          CI: 'true'
+          ORIG_URL: ${{ inputs.orig_url }}
+          NEW_URL: ${{ inputs.new_url }}
+          PROFILE_USERNAME: ${{ inputs.username }}
+        run: >-
+          node scripts/bloom-parity-crawl.mjs
+          --orig "$ORIG_URL" --new "$NEW_URL"
+          --username "$PROFILE_USERNAME" --concurrency 2 --delay 1500
+          --out "$RUNNER_TEMP/crawl.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bloom-parity-crawl
+          path: ${{ runner.temp }}/crawl.json
+          if-no-files-found: error

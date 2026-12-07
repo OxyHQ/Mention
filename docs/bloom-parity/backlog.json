@@ -1,0 +1,1381 @@
+{
+  "waves": [
+    {
+      "wave": 0,
+      "title": "Unblockers: the Bloom features and the session that other items wait for",
+      "goal": "Bloom PRs and the web session. Start all of them first and in parallel: nothing below them is blocked on another wave-0 item except where named. Each closes a gap in the Bloom gaps table.",
+      "items": [
+        {
+          "id": "B0-01",
+          "title": "Web session backend: OxyCore on the DOM host (token storage, refresh, cross-tab sync, sign-out) with an authorized HTTPClient (BG-01, BG-02)",
+          "size": "L",
+          "rows": ["prefix:auth-session"],
+          "needs": []
+        },
+        {
+          "id": "B0-01b",
+          "title": "Sign-in dialog and account switcher/manage UI (OxyAccountUI) in pure Bloom (BG-01)",
+          "size": "L",
+          "rows": ["prefix:auth-sign", "prefix:auth-account", "prefix:auth-manage"],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "B0-02",
+          "title": "Document head API: title, meta, canonical, Open Graph, JSON-LD, html lang, manifest, theme-color (BG-03)",
+          "size": "M",
+          "rows": [],
+          "needs": []
+        },
+        {
+          "id": "B0-03",
+          "title": "Link semantics: href on press targets and sidebar items so the DOM emits anchors (BG-24)",
+          "size": "S",
+          "rows": ["shell-sidebar-links", "post-row-anchors"],
+          "needs": []
+        },
+        {
+          "id": "B0-04",
+          "title": "Window key-event hook and shortcut hints (BG-23)",
+          "size": "S",
+          "rows": ["keys-engine"],
+          "needs": []
+        },
+        {
+          "id": "B0-05",
+          "title": "Error-boundary view with retry that remounts (BG-08)",
+          "size": "M",
+          "rows": [
+            "state-app-error-boundary",
+            "state-feed-error-boundary",
+            "state-post-error-boundary",
+            "deck-column-error-boundary"
+          ],
+          "needs": []
+        },
+        {
+          "id": "B0-06",
+          "title": "Multiline text editor view with caret/selection events and insert-at-cursor (BG-05)",
+          "size": "L",
+          "rows": ["compose-text-editor"],
+          "needs": []
+        },
+        {
+          "id": "B0-06b",
+          "title": "Inline attributed tokens (mentions, hashtags, links) and an anchor for autocomplete in the editor (BG-05)",
+          "size": "L",
+          "rows": ["compose-mention-picker", "compose-hashtag-picker"],
+          "needs": ["B0-06"]
+        },
+        {
+          "id": "B0-07",
+          "title": "File, photo and document pickers with upload progress and save-file (BG-06)",
+          "size": "L",
+          "rows": [
+            "compose-toolbar-media",
+            "media-video-upload-page",
+            "media-capture-upload",
+            "media-picker-oxy-files",
+            "auth-data-export"
+          ],
+          "needs": []
+        },
+        {
+          "id": "B0-08",
+          "title": "Zoom/pan gallery with shared-element open, and players that outlive their view (BG-13)",
+          "size": "L",
+          "rows": [
+            "post-media-lightbox",
+            "media-gallery-zoom",
+            "media-avatar-zoom",
+            "media-player-registry-flight"
+          ],
+          "needs": []
+        },
+        {
+          "id": "B0-09",
+          "title": "Video controls: scrubber, progress/seek binding, visibility playback group (BG-14)",
+          "size": "L",
+          "rows": ["prefix:clips-scrubber", "prefix:media-playback"],
+          "needs": []
+        },
+        {
+          "id": "B0-09b",
+          "title": "HLS on the DOM Video with source fallback (BG-14)",
+          "size": "M",
+          "rows": ["prefix:media-hls", "prefix:clips-hls"],
+          "needs": []
+        },
+        {
+          "id": "B0-09c",
+          "title": "PiP, media session and keep-awake on Video (BG-14)",
+          "size": "L",
+          "rows": [
+            "prefix:media-pip",
+            "prefix:media-media",
+            "prefix:media-keep",
+            "prefix:clips-pip"
+          ],
+          "needs": []
+        },
+        {
+          "id": "B0-10",
+          "title": "Blur modifier (BG-11), illustration view (BG-12), hover popover/state (BG-25)",
+          "size": "M",
+          "rows": [
+            "post-sensitive-cover",
+            "media-sensitive-cover",
+            "state-empty-illustrations",
+            "feed-hover-card",
+            "feed-thread-hover"
+          ],
+          "needs": []
+        },
+        {
+          "id": "B0-11",
+          "title": "Chart views for Kotlin and the DOM (BG-07)",
+          "size": "L",
+          "rows": ["prefix:comm-insights"],
+          "needs": []
+        },
+        {
+          "id": "B0-12",
+          "title": "Notifications std module: permission, push token, open events, badge (BG-18)",
+          "size": "L",
+          "rows": ["prefix:notif-push", "prefix:notif-app", "prefix:link-push"],
+          "needs": []
+        },
+        {
+          "id": "B0-13",
+          "title": "Share target and share-out call (BG-19), Haptics (BG-20), Location (BG-21), App Links in App(...) (BG-22)",
+          "size": "L",
+          "rows": [
+            "prefix:link-share",
+            "prefix:link-android",
+            "prefix:link-ios",
+            "prefix:compose-toolbar-location"
+          ],
+          "needs": []
+        },
+        {
+          "id": "B0-14",
+          "title": "Web content view: iframe on the DOM, WebView on Kotlin (BG-15)",
+          "size": "L",
+          "rows": ["prefix:media-embed", "prefix:post-embed", "prefix:biz-checkout"],
+          "needs": []
+        },
+        {
+          "id": "B0-15",
+          "title": "LiveKit / WebRTC audio-room runtime for Kotlin and the DOM (BG-16)",
+          "size": "XL",
+          "rows": ["prefix:live-runtime"],
+          "needs": []
+        },
+        {
+          "id": "B0-15b",
+          "title": "Camera view with video recording, flash, zoom and facing on Kotlin and the DOM (BG-17)",
+          "size": "L",
+          "rows": ["prefix:media-camera"],
+          "needs": []
+        },
+        {
+          "id": "B0-16",
+          "title": "Persisted Data on the web and a query cache (BG-27); WebSocket wiring (BG-09)",
+          "size": "L",
+          "rows": ["prefix:offline-", "prefix:notif-realtime"],
+          "needs": []
+        },
+        {
+          "id": "B0-17",
+          "title": "BloomUI SettingsModal (BG-29) and Deck record fields (BG-30)",
+          "size": "L",
+          "rows": [
+            "prefix:shell-settings",
+            "prefix:deck-settings",
+            "prefix:deck-column-color",
+            "prefix:deck-scroll"
+          ],
+          "needs": []
+        },
+        {
+          "id": "B0-18",
+          "title": "Kotlin backend draws AppShell and the G11 nodes (BG-28)",
+          "size": "XL",
+          "rows": ["shell-native-shell"],
+          "needs": []
+        },
+        {
+          "id": "B0-18b",
+          "title": "Landmarks and heading levels (BG-26), scroll restoration (BG-33), modal inertness (BG-34)",
+          "size": "M",
+          "rows": ["a11y-landmarks", "shell-scroll-restoration", "prefix:a11y-inert"],
+          "needs": []
+        },
+        {
+          "id": "B0-19",
+          "title": "Gemies chat sheet as a pure-Bloom dependency (BG-10)",
+          "size": "M",
+          "rows": ["shell-ask-alia", "msg-ask-alia-home", "msg-ask-alia-sheet"],
+          "needs": []
+        }
+      ]
+    },
+    {
+      "wave": 1,
+      "title": "The signed-out reader: what a visitor of mention.org sees, screen by screen",
+      "goal": "No session needed. Ordered by traffic: Home, a post, a profile, search, topics, then the rest of the public surface. Items marked with a BG need that Bloom PR first.",
+      "items": [
+        {
+          "id": "W1-01",
+          "title": "Home: skeleton, empty and error states with Try again; pull to refresh, new-posts pill, paging",
+          "size": "M",
+          "rows": [
+            "prefix:feed-load",
+            "prefix:feed-new",
+            "prefix:feed-pull",
+            "prefix:feed-paging",
+            "prefix:feed-footer",
+            "prefix:feed-scroll",
+            "prefix:state-feed",
+            "prefix:state-skeleton"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-02",
+          "title": "Home rows: threads, repost lines, \"Liked by\" through MentionFeed (written, not mounted)",
+          "size": "M",
+          "rows": [
+            "prefix:feed-thread",
+            "prefix:feed-social",
+            "prefix:feed-blocked",
+            "prefix:feed-virtualization"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-03",
+          "title": "Feed interstitials: suggested users, feeds, starter packs, trending, similar accounts",
+          "size": "M",
+          "rows": ["prefix:feed-interstitial"],
+          "needs": []
+        },
+        {
+          "id": "W1-04",
+          "title": "Post actions signed out: bound callbacks (sign-in toast), share, copy link, translate, insights stats",
+          "size": "M",
+          "rows": [
+            "prefix:act-bar",
+            "prefix:act-require",
+            "prefix:act-like",
+            "prefix:act-reply",
+            "prefix:act-repost",
+            "prefix:act-share",
+            "prefix:act-save",
+            "prefix:act-translate",
+            "prefix:act-insights"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-05",
+          "title": "Post menu: the signed-out items (View article, Sources, Copy link, Share, Translate, Report prompt) then the structure of all 21",
+          "size": "L",
+          "rows": ["prefix:act-menu"],
+          "needs": []
+        },
+        {
+          "id": "W1-06",
+          "title": "Post detail: ancestors, reply tree (sort best, nested), compact reply bar, thread preferences, states",
+          "size": "L",
+          "rows": [
+            "prefix:detail-",
+            "prefix:state-post",
+            "prefix:state-replies",
+            "prefix:engagement-",
+            "prefix:state-engagement",
+            "route:/p/:id/quotes",
+            "route:/p/:id/reposts"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-07",
+          "title": "Post media: lightbox, sensitive cover, GIF, video open, inline players",
+          "size": "L",
+          "rows": [
+            "prefix:post-media",
+            "prefix:post-video",
+            "prefix:post-gif",
+            "prefix:post-sensitive",
+            "prefix:post-embed",
+            "prefix:media-sensitive"
+          ],
+          "needs": ["B0-08", "B0-10", "B0-14"]
+        },
+        {
+          "id": "W1-08",
+          "title": "Post attachments left over: podcast, article modal, translation, boost info, avatars, name badges, markdown inline",
+          "size": "M",
+          "rows": [
+            "prefix:post-article",
+            "prefix:post-podcast",
+            "prefix:post-translation",
+            "prefix:post-boost",
+            "prefix:post-avatar",
+            "prefix:post-name",
+            "prefix:post-text",
+            "prefix:post-link",
+            "prefix:post-content",
+            "prefix:post-event",
+            "prefix:post-room",
+            "prefix:post-correction",
+            "prefix:post-restricted",
+            "prefix:post-private",
+            "prefix:post-collaborators",
+            "prefix:post-origin",
+            "prefix:post-known",
+            "prefix:post-context",
+            "prefix:post-lane",
+            "prefix:post-location",
+            "prefix:post-title",
+            "prefix:post-row",
+            "prefix:post-quote",
+            "prefix:post-repost",
+            "prefix:post-poll",
+            "prefix:post-commerce",
+            "prefix:post-job",
+            "prefix:post-homiio",
+            "prefix:post-vibbr"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-09",
+          "title": "Per-route titles, descriptions, canonical, Open Graph, JSON-LD, html lang, manifest, favicon, og-image",
+          "size": "M",
+          "rows": ["prefix:seo-", "prefix:i18n-html-lang", "prefix:i18n-page-title"],
+          "needs": ["B0-02"]
+        },
+        {
+          "id": "W1-10",
+          "title": "Prerender handoff and robots/sitemap served for the Bloom web build",
+          "size": "M",
+          "rows": ["seo-prerender"],
+          "needs": ["B0-02"]
+        },
+        {
+          "id": "W1-11",
+          "title": "Settings modal and the pages a visitor can use: About, Language, Appearance, Accessibility, External media",
+          "size": "L",
+          "rows": [
+            "routeprefix:/settings",
+            "settings:about",
+            "settings:language",
+            "settings:appearance",
+            "settings:accessibility",
+            "settings:external-media"
+          ],
+          "needs": ["B0-17"]
+        },
+        {
+          "id": "W1-12",
+          "title": "Profile header: trust badge, private badge, category line, avatar zoom, live avatar, copy link, share, followed-by row",
+          "size": "M",
+          "rows": [
+            "prefix:profile-trust",
+            "prefix:profile-avatar",
+            "prefix:profile-category",
+            "prefix:profile-private",
+            "prefix:profile-copyable",
+            "prefix:profile-followed",
+            "prefix:profile-live",
+            "prefix:profile-presence",
+            "prefix:profile-memorial",
+            "prefix:profile-fediverse",
+            "prefix:profile-toolbar",
+            "prefix:profile-identity",
+            "prefix:profile-community",
+            "prefix:profile-bio",
+            "prefix:profile-suggested",
+            "prefix:profile-seo",
+            "prefix:profile-stats",
+            "prefix:profile-visit",
+            "prefix:profile-ask",
+            "prefix:profile-follows",
+            "prefix:profile-message"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-13",
+          "title": "Profile tabs and routes: About, Experience, Jobs, Shop, Writers, boosts, lane/:id; tab URLs",
+          "size": "L",
+          "rows": [
+            "prefix:profile-tab",
+            "prefix:profile-connections",
+            "prefix:profile-experience",
+            "routeprefix:/@:username"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-14",
+          "title": "Channel pages /c/:username (about, shop, insights read) and fediverse handles /@user@instance",
+          "size": "L",
+          "rows": [
+            "prefix:profile-channel",
+            "prefix:channel-",
+            "prefix:profile-route",
+            "prefix:profile-canonical",
+            "prefix:profile-moved",
+            "routeprefix:/c/"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-15",
+          "title": "Profile skeleton, unavailable/blocked states, hover card, document paging",
+          "size": "M",
+          "rows": [
+            "prefix:profile-skeleton",
+            "prefix:profile-unavailable",
+            "prefix:profile-blocked",
+            "prefix:profile-hover",
+            "prefix:profile-document",
+            "prefix:profile-refresh"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-16",
+          "title": "Search: Posts tab results, post filters, operator completion, recent, See all, handle lookup, topic notices",
+          "size": "L",
+          "rows": ["prefix:search-", "route:/search/:query"],
+          "needs": []
+        },
+        {
+          "id": "W1-17",
+          "title": "Topic, hashtag and trend routes: /t/:name, /hashtag/:tag, /trend-graph, TopicContext",
+          "size": "L",
+          "rows": [
+            "route:/t/:name",
+            "route:/hashtag/:tag",
+            "route:/trend-graph",
+            "route:/topic-context/:topicId/:statId",
+            "prefix:topic-",
+            "prefix:hashtag-",
+            "prefix:trend"
+          ],
+          "needs": ["B0-11"]
+        },
+        {
+          "id": "W1-18",
+          "title": "Explore: ranked All and Media feeds, who-to-follow invite and /explore/who-to-follow/new, interests",
+          "size": "M",
+          "rows": [
+            "prefix:explore-",
+            "prefix:suggest-",
+            "prefix:rail-",
+            "prefix:interests-",
+            "prefix:card-",
+            "route:/explore/who-to-follow/new",
+            "route:/explore/media"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-19",
+          "title": "Clips on the web: the reel page (feed, pager, tap, poster, caption, header, sensitive cover, states, wide window, deep link, context rail)",
+          "size": "L",
+          "rows": [
+            "prefix:clips-route",
+            "prefix:clips-feed",
+            "prefix:clips-pager",
+            "prefix:clips-tap",
+            "prefix:clips-poster",
+            "prefix:clips-caption",
+            "prefix:clips-header",
+            "prefix:clips-sensitive",
+            "prefix:clips-states",
+            "prefix:clips-wide",
+            "prefix:clips-reselect",
+            "prefix:clips-deeplink",
+            "prefix:clips-context",
+            "prefix:clips-upload",
+            "route:/videos",
+            "prefix:video-"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-19b",
+          "title": "Clips controls: scrubber, mute, HLS retry, PiP, keyboard, impressions",
+          "size": "M",
+          "rows": [
+            "prefix:clips-mute",
+            "prefix:clips-keyboard",
+            "prefix:clips-impressions",
+            "prefix:clips-scrubber",
+            "prefix:clips-hls",
+            "prefix:clips-pip"
+          ],
+          "needs": ["W1-19", "B0-09"]
+        },
+        {
+          "id": "W1-19c",
+          "title": "Clips social rail: follow, actions, boost, share, replies, repost bubble, Following tab",
+          "size": "L",
+          "rows": [
+            "prefix:clips-follow",
+            "prefix:clips-actions",
+            "prefix:clips-boost",
+            "prefix:clips-share",
+            "prefix:clips-replies",
+            "prefix:clips-repost",
+            "prefix:clips-following"
+          ],
+          "needs": ["W1-19"]
+        },
+        {
+          "id": "W1-20",
+          "title": "Watch: catalog, filters, player page, details, recommendations",
+          "size": "L",
+          "rows": ["prefix:watch-", "route:/watch", "route:/watch/:id"],
+          "needs": ["B0-09"]
+        },
+        {
+          "id": "W1-21",
+          "title": "Public lists, feeds and starter packs: /feeds, /feeds/:id, marketplace, /starter-packs, /starter-packs/:id, /lists/:id (read)",
+          "size": "L",
+          "rows": [
+            "prefix:coll-feed",
+            "prefix:coll-starterpack",
+            "prefix:coll-list",
+            "routeprefix:/feeds",
+            "routeprefix:/starter-packs",
+            "route:/lists/:id"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-22",
+          "title": "Public pages with no session: Plus page, Jobs list and detail, event page, communities directory, community notes, labelers",
+          "size": "L",
+          "rows": [
+            "route:/plus",
+            "route:/jobs",
+            "route:/jobs/:id",
+            "route:/events/:id",
+            "route:/community-notes",
+            "route:/moderation/labelers",
+            "route:/moderation/labelers/:id",
+            "route:/mention"
+          ],
+          "needs": []
+        },
+        {
+          "id": "W1-23",
+          "title": "Shell: sidebar anchors and landmarks, right rail widgets, footer, back behaviour, reselect, compact drawer fidelity",
+          "size": "M",
+          "rows": ["prefix:shell-", "prefix:a11y-sidebar", "prefix:a11y-drawer"],
+          "needs": ["B0-03"]
+        },
+        {
+          "id": "W1-24",
+          "title": "Keyboard shortcuts and the help dialog",
+          "size": "M",
+          "rows": ["prefix:keys-"],
+          "needs": ["B0-04"]
+        },
+        {
+          "id": "W1-25",
+          "title": "Accessibility pass: labels, focus order, reduced motion, live regions, skip link, hit targets",
+          "size": "M",
+          "rows": ["prefix:a11y-"],
+          "needs": []
+        },
+        {
+          "id": "W1-26",
+          "title": "Locales: the original 14 languages through Resources, switching, RTL, plural and date formats",
+          "size": "M",
+          "rows": ["prefix:i18n-"],
+          "needs": []
+        },
+        {
+          "id": "W1-27",
+          "title": "Theme persistence before first paint, appearance, color preset by account (read part)",
+          "size": "M",
+          "rows": ["prefix:theme-"],
+          "needs": []
+        },
+        {
+          "id": "W1-28",
+          "title": "Telemetry for a visitor: consent banner, error reports, web vitals, feed impressions",
+          "size": "M",
+          "rows": ["prefix:telemetry-"],
+          "needs": ["B0-02"]
+        },
+        {
+          "id": "W1-30",
+          "title": "Deck: the remaining parity (persistence, validation, legacy migration, route registry, engagement splits, video columns, live-update switches, per-column colour)",
+          "size": "M",
+          "rows": ["prefix:deck-"],
+          "needs": ["B0-17"]
+        },
+        {
+          "id": "W1-29",
+          "title": "Saved screen signed out and error pages: 404 copy, Go back, app crash page",
+          "size": "S",
+          "rows": [
+            "prefix:coll-saved",
+            "prefix:state-not",
+            "prefix:state-app",
+            "prefix:state-error",
+            "prefix:state-signin",
+            "prefix:state-empty",
+            "prefix:state-session",
+            "prefix:state-chunk",
+            "route:/saved"
+          ],
+          "needs": []
+        }
+      ]
+    },
+    {
+      "wave": 2,
+      "title": "The signed-in reader: the daily loop",
+      "goal": "Needs B0-01. Read, react, follow, notify, post. Ordered by how often a signed-in person does it.",
+      "items": [
+        {
+          "id": "W2-01",
+          "title": "Session in every screen: viewer into Profile/Home/Activity, sign-out, account menu, signed-in sidebar and bar",
+          "size": "L",
+          "rows": [
+            "prefix:auth-signed",
+            "prefix:auth-router",
+            "prefix:auth-server",
+            "prefix:shell-account",
+            "prefix:shell-signin",
+            "prefix:shell-tab",
+            "prefix:profile-signed",
+            "prefix:profile-owner"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-02",
+          "title": "Post interactions: like, repost, quote entry, save, downvote, optimistic counts, toasts",
+          "size": "L",
+          "rows": [
+            "prefix:act-like",
+            "prefix:act-repost",
+            "prefix:act-save",
+            "prefix:act-downvote",
+            "prefix:act-boost",
+            "prefix:act-community"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-03",
+          "title": "Follow, subscribe, federated follow sync, poke, mute, block, restrict, report from the profile menu",
+          "size": "L",
+          "rows": [
+            "prefix:profile-follow",
+            "prefix:profile-subscribe",
+            "prefix:profile-federated",
+            "prefix:profile-message",
+            "prefix:profile-menu",
+            "prefix:comm-report",
+            "prefix:comm-privacy"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-04",
+          "title": "Notifications list: 16 kinds, grouping, tabs, mark read, press targets, delete, empty/error/pagination",
+          "size": "L",
+          "rows": [
+            "prefix:notif-kind",
+            "prefix:notif-list",
+            "prefix:notif-tab",
+            "prefix:notif-group",
+            "prefix:notif-row",
+            "prefix:notif-mark",
+            "prefix:notif-press",
+            "prefix:notif-unread",
+            "prefix:notif-empty",
+            "prefix:notif-error",
+            "prefix:notif-pull",
+            "prefix:notif-pagination",
+            "prefix:notif-time",
+            "prefix:notif-actor",
+            "prefix:notif-byline",
+            "prefix:notif-preview",
+            "prefix:notif-thumbnail",
+            "prefix:notif-channel",
+            "prefix:notif-collab",
+            "prefix:notif-delete",
+            "prefix:notif-long",
+            "prefix:notif-gate",
+            "prefix:notif-route",
+            "prefix:notif-toolbar",
+            "prefix:notif-seo"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-05",
+          "title": "Notifications live: unread count, badge, realtime socket, bell in the toolbar",
+          "size": "M",
+          "rows": [
+            "prefix:notif-badge",
+            "prefix:notif-realtime",
+            "prefix:shell-realtime",
+            "prefix:shell-live"
+          ],
+          "needs": ["B0-01", "B0-16"]
+        },
+        {
+          "id": "W2-06",
+          "title": "Pokes and private mentions screens",
+          "size": "M",
+          "rows": [
+            "prefix:notif-pokes",
+            "prefix:notif-poke",
+            "prefix:notif-private",
+            "routeprefix:/activity"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-07",
+          "title": "Composer core: text, publish, character count, header and identity, link preview, mode, sign-in gate copy",
+          "size": "L",
+          "rows": [
+            "prefix:compose-text",
+            "prefix:compose-publish",
+            "prefix:compose-submit",
+            "prefix:compose-char",
+            "prefix:compose-header",
+            "prefix:compose-identity",
+            "prefix:compose-link",
+            "prefix:compose-mode",
+            "prefix:compose-sidebar",
+            "prefix:compose-clear",
+            "prefix:compose-signin",
+            "route:/compose",
+            "route:/write"
+          ],
+          "needs": ["B0-01", "B0-06"]
+        },
+        {
+          "id": "W2-07b",
+          "title": "Composer intents: reply, quote, edit, share into the composer, pushed /compose",
+          "size": "M",
+          "rows": [
+            "prefix:compose-intent",
+            "prefix:compose-reply",
+            "prefix:compose-quote",
+            "prefix:compose-edit",
+            "prefix:compose-share",
+            "prefix:compose-route"
+          ],
+          "needs": ["W2-07"]
+        },
+        {
+          "id": "W2-07c",
+          "title": "Composer images and attachments: pick, preview, order, remove, upload",
+          "size": "L",
+          "rows": ["prefix:compose-attachments", "prefix:compose-media"],
+          "needs": ["W2-07", "B0-07"]
+        },
+        {
+          "id": "W2-08",
+          "title": "Reply on post detail: compact composer, reply settings, thread preferences",
+          "size": "M",
+          "rows": [
+            "prefix:compose-compact",
+            "prefix:compose-interaction",
+            "prefix:compose-audience",
+            "prefix:detail-compact",
+            "prefix:detail-reply"
+          ],
+          "needs": ["W2-07"]
+        },
+        {
+          "id": "W2-09",
+          "title": "Home signed in: Following, pinned and custom feed tabs, For You personalization, list feeds",
+          "size": "L",
+          "rows": [
+            "prefix:feed-home",
+            "prefix:feed-tabs",
+            "prefix:feed-lists",
+            "prefix:feed-view",
+            "prefix:feed-header",
+            "prefix:feed-reselect",
+            "prefix:feed-settings",
+            "prefix:feed-live",
+            "prefix:feed-impressions"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-10",
+          "title": "Settings account block: account, privacy (10 pages), blocked, muted, restricted, hidden words",
+          "size": "L",
+          "rows": [
+            "settings:account",
+            "settings:privacy",
+            "settings:privacy/blocked",
+            "settings:privacy/hidden-words",
+            "settings:privacy/hide-counts",
+            "settings:privacy/muted-accounts",
+            "settings:privacy/muted-lanes",
+            "settings:privacy/online-status",
+            "settings:privacy/profile-visibility",
+            "settings:privacy/restricted",
+            "settings:privacy/tags-mentions"
+          ],
+          "needs": ["B0-01", "B0-17"]
+        },
+        {
+          "id": "W2-11",
+          "title": "Settings preference block: feed, for-you, thread-preferences, interests, notifications, subscriptions, live-presence, commerce",
+          "size": "L",
+          "rows": [
+            "settings:feed",
+            "settings:for-you",
+            "settings:thread-preferences",
+            "settings:interests",
+            "settings:notifications",
+            "settings:notifications/subscriptions",
+            "settings:live-presence",
+            "settings:commerce"
+          ],
+          "needs": ["B0-01", "B0-17"]
+        },
+        {
+          "id": "W2-12",
+          "title": "Settings account services: edit-profile, plus, connected-ai, fediverse, transparency, deck sync",
+          "size": "L",
+          "rows": [
+            "settings:edit-profile",
+            "settings:plus",
+            "settings:connected-ai",
+            "settings:fediverse",
+            "settings:fediverse/transparency",
+            "settings:deck",
+            "prefix:deck-sync",
+            "prefix:notif-settings",
+            "prefix:notif-subscribe"
+          ],
+          "needs": ["B0-01", "B0-17"]
+        },
+        {
+          "id": "W2-13",
+          "title": "Edit profile, experience editor, banner and pinned media",
+          "size": "L",
+          "rows": [
+            "prefix:profile-edit",
+            "prefix:profile-experience",
+            "prefix:profile-pinned",
+            "prefix:profile-banner",
+            "prefix:profile-manage",
+            "route:/edit-profile"
+          ],
+          "needs": ["B0-01", "B0-07"]
+        },
+        {
+          "id": "W2-14",
+          "title": "Saved posts with search and tabs; lists (create, edit, detail, membership); entity follows",
+          "size": "L",
+          "rows": [
+            "prefix:coll-saved",
+            "prefix:coll-list",
+            "prefix:coll-lists",
+            "prefix:coll-add",
+            "prefix:coll-entity",
+            "routeprefix:/lists",
+            "route:/saved"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-15",
+          "title": "Custom feeds (create, edit, subscribe) and starter packs (create, edit) and lanes",
+          "size": "L",
+          "rows": [
+            "prefix:coll-feeds",
+            "prefix:coll-lanes",
+            "prefix:coll-starterpacks",
+            "routeprefix:/lanes"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-16",
+          "title": "Account switching, operated accounts, supervised features, color/theme entitlement",
+          "size": "L",
+          "rows": [
+            "prefix:auth-account",
+            "prefix:auth-operated",
+            "prefix:auth-supervised",
+            "prefix:auth-color",
+            "prefix:comm-operated",
+            "prefix:auth-identity",
+            "prefix:auth-trust",
+            "prefix:profile-operates",
+            "prefix:auth-settings"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-17",
+          "title": "Onboarding: /welcome (topic picker, starter packs), follow sync, terms notice, create account",
+          "size": "M",
+          "rows": [
+            "prefix:auth-welcome",
+            "prefix:auth-create",
+            "prefix:auth-signup",
+            "prefix:auth-follow",
+            "prefix:auth-terms",
+            "route:/welcome"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W2-18",
+          "title": "Ask Alia / Gemies entry and the Allo hand-off (Home, rail, sidebar, profile, post menu)",
+          "size": "M",
+          "rows": ["prefix:shell-ask-alia", "prefix:msg-", "prefix:act-send"],
+          "needs": ["B0-19"]
+        },
+        {
+          "id": "W2-19",
+          "title": "Account deletion, data export, app integrity decision",
+          "size": "M",
+          "rows": ["prefix:auth-delete", "prefix:auth-data", "prefix:auth-app"],
+          "needs": ["B0-01"]
+        }
+      ]
+    },
+    {
+      "wave": 3,
+      "title": "Rich composing and media",
+      "goal": "Everything that makes a post more than text. Needs the composer core (W2-07) and the pickers (B0-07).",
+      "items": [
+        {
+          "id": "W3-01",
+          "title": "Poll creator and poll voting",
+          "size": "M",
+          "rows": ["compose-poll-creator", "prefix:post-poll"],
+          "needs": ["W2-07"]
+        },
+        {
+          "id": "W3-02",
+          "title": "Drafts, server drafts, scheduled posts, schedule sheet and indicator, unpublished-changes sheet",
+          "size": "L",
+          "rows": [
+            "prefix:compose-drafts",
+            "prefix:compose-schedule",
+            "prefix:compose-scheduled",
+            "prefix:compose-unpublished"
+          ],
+          "needs": ["W2-07"]
+        },
+        {
+          "id": "W3-03",
+          "title": "Threads: multi-item composer, variants, translate",
+          "size": "M",
+          "rows": [
+            "prefix:compose-thread",
+            "prefix:compose-variant",
+            "prefix:compose-translate",
+            "prefix:compose-language"
+          ],
+          "needs": ["W2-07"]
+        },
+        {
+          "id": "W3-04",
+          "title": "Pickers: GIF, emoji, mention, hashtag, location, sources, alt text, sensitive",
+          "size": "L",
+          "rows": [
+            "prefix:compose-gif",
+            "prefix:compose-emoji",
+            "prefix:compose-mention",
+            "prefix:compose-hashtag",
+            "prefix:compose-location",
+            "prefix:compose-sources",
+            "prefix:compose-alt",
+            "prefix:compose-sensitive"
+          ],
+          "needs": ["W2-07"]
+        },
+        {
+          "id": "W3-05",
+          "title": "Attach pickers: community, lane, commerce, job, podcast, Homiio, room, event, collaborator",
+          "size": "L",
+          "rows": [
+            "prefix:compose-community",
+            "prefix:compose-lane",
+            "prefix:compose-commerce",
+            "prefix:compose-job",
+            "prefix:compose-podcast",
+            "prefix:compose-homiio",
+            "prefix:compose-room",
+            "prefix:compose-collab",
+            "prefix:compose-collaborator"
+          ],
+          "needs": ["W2-07"]
+        },
+        {
+          "id": "W3-06",
+          "title": "Article editor and event editor",
+          "size": "L",
+          "rows": ["compose-article-editor", "prefix:compose-event"],
+          "needs": ["W2-07"]
+        },
+        {
+          "id": "W3-07",
+          "title": "Toolbar, supervised gate, publish-as dialog",
+          "size": "M",
+          "rows": ["prefix:compose-toolbar", "prefix:compose-supervised"],
+          "needs": ["W2-07"]
+        },
+        {
+          "id": "W3-08",
+          "title": "Camera page and capture review (web and native), video recorder, capture upload",
+          "size": "L",
+          "rows": ["prefix:media-camera", "prefix:media-capture", "route:/camera"],
+          "needs": ["B0-15", "B0-07"]
+        },
+        {
+          "id": "W3-09",
+          "title": "Video upload flow and processing states; image picker, pending share media, private media",
+          "size": "L",
+          "rows": [
+            "prefix:media-video",
+            "prefix:media-picker",
+            "prefix:media-manager",
+            "prefix:media-image",
+            "prefix:media-pending",
+            "prefix:media-private",
+            "prefix:media-share",
+            "prefix:media-gif",
+            "route:/video-upload",
+            "prefix:video-"
+          ],
+          "needs": ["B0-07"]
+        },
+        {
+          "id": "W3-10",
+          "title": "Podcasts, songs, audio, embed consent and players",
+          "size": "M",
+          "rows": [
+            "prefix:media-podcast",
+            "prefix:media-song",
+            "prefix:media-audio",
+            "prefix:media-embed",
+            "prefix:media-mute",
+            "prefix:media-fit",
+            "prefix:media-profile"
+          ],
+          "needs": ["B0-14"]
+        }
+      ]
+    },
+    {
+      "wave": 4,
+      "title": "Business, community and live",
+      "goal": "Money, moderation and live audio. Each is its own product surface; do them in the order the business needs.",
+      "items": [
+        {
+          "id": "W4-01",
+          "title": "Plus: subscription page, checkout sheet, settings",
+          "size": "L",
+          "rows": [
+            "prefix:biz-plus",
+            "prefix:biz-checkout",
+            "prefix:biz-merchant",
+            "prefix:biz-gold",
+            "route:/plus",
+            "routeprefix:/checkout"
+          ],
+          "needs": ["B0-14", "B0-01"]
+        },
+        {
+          "id": "W4-02",
+          "title": "Memberships: directory, tier editor, composer, content cards",
+          "size": "L",
+          "rows": ["prefix:biz-memberships", "routeprefix:/memberships"],
+          "needs": ["B0-01", "B0-07"]
+        },
+        {
+          "id": "W4-03",
+          "title": "Jobs: list and detail (public)",
+          "size": "L",
+          "rows": ["prefix:biz-jobs", "prefix:comm-job", "route:/jobs", "route:/jobs/:id"],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W4-03b",
+          "title": "Jobs: apply, my applications, mine",
+          "size": "L",
+          "rows": ["route:/jobs/:id/apply", "route:/jobs/mine"],
+          "needs": ["W4-03", "B0-07"]
+        },
+        {
+          "id": "W4-03c",
+          "title": "Jobs: create, edit, applications received",
+          "size": "L",
+          "rows": ["route:/jobs/create", "route:/jobs/:id/edit", "route:/jobs/:id/applications"],
+          "needs": ["W4-03"]
+        },
+        {
+          "id": "W4-04",
+          "title": "Events and Vibbr/Homiio cards",
+          "size": "M",
+          "rows": ["prefix:biz-event", "prefix:biz-homiio"],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W4-05",
+          "title": "Shop and storefront; boost",
+          "size": "L",
+          "rows": ["prefix:biz-shop", "prefix:biz-boost", "route:/p/:id/boost"],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W4-06",
+          "title": "Community notes: screen, write, rate, tips",
+          "size": "L",
+          "rows": [
+            "prefix:comm-note",
+            "prefix:comm-notes",
+            "prefix:comm-content",
+            "prefix:comm-post",
+            "route:/p/:id/corrections"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W4-07",
+          "title": "Insights and weekly recap",
+          "size": "L",
+          "rows": ["prefix:comm-insights", "routeprefix:/insights", "route:/c/:username/insights"],
+          "needs": ["B0-11"]
+        },
+        {
+          "id": "W4-08",
+          "title": "Moderation: labelers, report flow, bans, communities panel, fediverse transparency, privacy lists",
+          "size": "L",
+          "rows": [
+            "prefix:comm-labeler",
+            "prefix:comm-labelers",
+            "prefix:comm-bans",
+            "prefix:comm-communities",
+            "prefix:comm-panel",
+            "prefix:comm-fediverse",
+            "prefix:comm-preview",
+            "prefix:comm-profile",
+            "prefix:comm-topic",
+            "routeprefix:/communities"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W4-09",
+          "title": "Live rooms: list, create, presence poller, mini bar",
+          "size": "L",
+          "rows": [
+            "prefix:live-rooms",
+            "prefix:live-create",
+            "prefix:live-presence",
+            "route:/live-rooms",
+            "route:/live-rooms/create"
+          ],
+          "needs": ["B0-01"]
+        },
+        {
+          "id": "W4-09b",
+          "title": "Live room: the room screen, speakers, recording, live page, runtime",
+          "size": "XL",
+          "rows": [
+            "prefix:live-room",
+            "prefix:live-runtime",
+            "route:/live-rooms/:id",
+            "route:/live-rooms/live/:id"
+          ],
+          "needs": ["W4-09", "B0-15"]
+        },
+        {
+          "id": "W4-10",
+          "title": "Channels: create, manage, settings, writers",
+          "size": "L",
+          "rows": ["prefix:channels-", "prefix:channel-", "route:/channels"],
+          "needs": ["B0-01"]
+        }
+      ]
+    },
+    {
+      "wave": 5,
+      "title": "Native-only",
+      "goal": "Android first (MentionNative), iOS after. Needs the std modules of wave 0.",
+      "items": [
+        {
+          "id": "W5-01",
+          "title": "Push: registration, tap to open, badge, channels",
+          "size": "L",
+          "rows": [
+            "prefix:link-push",
+            "prefix:notif-push",
+            "prefix:notif-app",
+            "prefix:notif-native"
+          ],
+          "needs": ["B0-12"]
+        },
+        {
+          "id": "W5-02",
+          "title": "Deep links and App Links, share target, custom scheme tests",
+          "size": "M",
+          "rows": ["prefix:link-", "prefix:auth-native-share"],
+          "needs": ["B0-13"]
+        },
+        {
+          "id": "W5-03",
+          "title": "Home-screen widgets (feed, trends), PiP transport, keep-awake, haptics",
+          "size": "L",
+          "rows": ["prefix:native-"],
+          "needs": ["B0-13", "B0-09"]
+        },
+        {
+          "id": "W5-04",
+          "title": "Android shell parity: drawer, rail on tablets, predictive back, edge to edge",
+          "size": "L",
+          "rows": ["prefix:shell-native", "prefix:shell-expo"],
+          "needs": ["B0-18"]
+        },
+        {
+          "id": "W5-05",
+          "title": "iOS host (Package.bloom lists iOS 17; no host exists)",
+          "size": "XL",
+          "rows": [],
+          "needs": []
+        },
+        {
+          "id": "W5-06",
+          "title": "Gestures and pager: feed tab swipe, pull to refresh, swipe actions",
+          "size": "M",
+          "rows": ["prefix:feed-pull", "prefix:shell-back"],
+          "needs": []
+        }
+      ]
+    },
+    {
+      "wave": 6,
+      "title": "Offline, telemetry and polish",
+      "goal": "What a returning reader notices only when it is missing.",
+      "items": [
+        {
+          "id": "W6-01",
+          "title": "Persisted cache, offline banner, drafts persistence, optimistic mutations",
+          "size": "L",
+          "rows": ["prefix:offline-"],
+          "needs": ["B0-16"]
+        },
+        {
+          "id": "W6-02",
+          "title": "Analytics: campaign attribution, feed and video impressions, trends, navigation timing, Sentry",
+          "size": "M",
+          "rows": ["prefix:telemetry-"],
+          "needs": []
+        },
+        {
+          "id": "W6-03",
+          "title": "Row cost budgets and bundle budgets for the Bloom build (the original gates them in CI)",
+          "size": "M",
+          "rows": [],
+          "needs": []
+        }
+      ]
+    }
+  ],
+  "top": [
+    {
+      "item": "Web session: sign in on the DOM host",
+      "why": "The new web app cannot sign anyone in (Continue with Oxy leads to a dead page); 400+ rows are blocked on it",
+      "size": "XL"
+    },
+    {
+      "item": "Settings: modal and the 30 pages",
+      "why": "/settings is \"coming soon\", language/appearance/accessibility are unreachable; 29 of 30 pages missing",
+      "size": "XL"
+    },
+    {
+      "item": "Post actions bound (like, reply, repost, share, copy link, menu)",
+      "why": "Every action on a post row is inert in the new app, even the ones that work signed out in the original",
+      "size": "L"
+    },
+    {
+      "item": "Composer",
+      "why": "No composer exists: New Post is a sign-in gate; 77 of 79 composer rows missing",
+      "size": "XL"
+    },
+    {
+      "item": "Home feed: states, threads, refresh, interstitials",
+      "why": "Loading, empty and error are blank; MentionFeed (threads, repost lines) is written but not mounted",
+      "size": "L"
+    },
+    {
+      "item": "Per-route titles and head metadata",
+      "why": "129 of 131 routes carry the title \"Mention\"; no description, canonical, Open Graph, manifest, lang",
+      "size": "M"
+    },
+    {
+      "item": "Post detail: ancestors, reply tree, sort, composer",
+      "why": "The thread view is a flat, thinner copy of the original",
+      "size": "L"
+    },
+    {
+      "item": "Notifications: the list, kinds, unread, realtime",
+      "why": "ActivityScreen never reads the session; the Android island is compiled but unmounted; no unread count",
+      "size": "XL"
+    },
+    {
+      "item": "Clips and Watch on the web",
+      "why": "Both are ComingScreens on the web (2201-line Clips screen in the original)",
+      "size": "XL"
+    },
+    {
+      "item": "Profile as a signed-in viewer: follow, menu, edit profile, own tabs",
+      "why": "A signed-in reader gets the signed-out profile; no follow button; /c/* channels and Edit profile do not exist",
+      "size": "L"
+    },
+    {
+      "item": "Search: Posts tab, filters, operators, saved",
+      "why": "The Posts tab always says \"No results\"",
+      "size": "L"
+    },
+    {
+      "item": "Topic, hashtag and trend routes",
+      "why": "Every trend, topic and hashtag a visitor taps is a ComingScreen",
+      "size": "L"
+    },
+    {
+      "item": "Keyboard shortcuts and help dialog",
+      "why": "13 of 16 shortcut rows missing; \"/\" and \"g e\" do nothing",
+      "size": "M"
+    },
+    {
+      "item": "Lists, custom feeds, starter packs, saved",
+      "why": "38 of 47 rows missing; /lists is only a gate, /feeds a ComingScreen",
+      "size": "XL"
+    },
+    {
+      "item": "Android push, deep links and widgets",
+      "why": "No push registration, no App Links, no home-screen widgets; needs three std modules",
+      "size": "XL"
+    }
+  ]
+}

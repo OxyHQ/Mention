@@ -9,8 +9,20 @@ const transformer = createTransformer({
 });
 const path = join(FRONTEND, process.argv[2]);
 const out = transformer.process(readFileSync(path, 'utf8'), path, {
-  config: { rootDir: FRONTEND, haste: { defaultPlatform: process.argv[3] || 'ios' }, transform: [], globals: {} },
-  cacheFS: new Map(), transformerConfig: {}, supportsStaticESM: false, supportsDynamicImport: false, supportsExportNamespaceFrom: false, supportsTopLevelAwait: false, instrument: false, configString: '{}',
+  config: {
+    rootDir: FRONTEND,
+    haste: { defaultPlatform: process.argv[3] || 'ios' },
+    transform: [],
+    globals: {},
+  },
+  cacheFS: new Map(),
+  transformerConfig: {},
+  supportsStaticESM: false,
+  supportsDynamicImport: false,
+  supportsExportNamespaceFrom: false,
+  supportsTopLevelAwait: false,
+  instrument: false,
+  configString: '{}',
 });
 const code = typeof out === 'string' ? out : out.code;
 console.log(code.replace(/\n\/\/# sourceMappingURL=.*/, ''));
