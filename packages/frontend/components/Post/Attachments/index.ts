@@ -4,5 +4,5 @@ export { default as PostAttachmentExternalEmbed } from './PostAttachmentExternal
 export { default as PostAttachmentMedia } from './PostAttachmentMedia';
 export { default as PostAttachmentPoll } from './PostAttachmentPoll';
 export { default as PostAttachmentNested } from './PostAttachmentNested';
-export { default as PostAttachmentEvent } from './PostAttachmentEvent';
+export { PostAttachmentEvent } from './PostAttachmentEvent.bloom';
 export { default as PostAttachmentRoom } from './PostAttachmentRoom';

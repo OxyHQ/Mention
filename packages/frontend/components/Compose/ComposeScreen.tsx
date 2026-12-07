@@ -45,7 +45,7 @@ import { useRouter, useLocalSearchParams } from '@/lib/navigation/router';
 import { useComposeExit, type ComposePresentation } from './useComposeExit';
 import { AccountAvatar } from '@/components/ui/AccountAvatar';
 import { PostArticlePreview } from '@/components/Post/PostArticlePreview.bloom';
-import PostAttachmentEvent from '@/components/Post/Attachments/PostAttachmentEvent';
+import { PostAttachmentEvent } from '@/components/Post/Attachments/PostAttachmentEvent.bloom';
 import { PostPodcastAttachment } from '@/components/Podcast/PostPodcastAttachment.bloom';
 import { RoomCard } from '@/components/RoomCard.bloom';
 import ComposeToolbar from '@/components/ComposeToolbar';
@@ -3658,15 +3658,13 @@ const ComposeScreenBody = ({ presentation }: Required<ComposeScreenProps>) => {
                                   if (!(hasEventContent && event)) return null;
                                   return toElement(
                                     AttachmentCarouselItem({
-                                      children: Embed(
-                                        <PostAttachmentEvent
-                                          name={event.name}
-                                          date={event.date}
-                                          location={event.location}
-                                          onPress={openEventEditor}
-                                          style={styles.articleAttachmentPreview}
-                                        />,
-                                      ),
+                                      children: PostAttachmentEvent({
+                                        name: event.name,
+                                        date: event.date,
+                                        location: event.location,
+                                        onPress: openEventEditor,
+                                        style: styles.articleAttachmentPreview,
+                                      }),
                                       attachmentKey: key,
                                       index,
                                       total,

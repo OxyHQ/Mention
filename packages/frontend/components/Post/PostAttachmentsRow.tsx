@@ -59,13 +59,13 @@ import {
   PostAttachmentEvent,
   PostAttachmentRoom,
 } from './Attachments';
+import { toElement } from '@oxy.so/bloom-language/core';
 import { parseEmbedPlayerFromUrl, canEmbed, type EmbedPlayerParams } from '@/utils/embedPlayer';
 import { documentByline, postLinkCards } from '@/utils/postLinkCards';
 import { useExternalEmbedsStore } from '@/stores/externalEmbedsStore';
 import { useReaderStateStore } from '@/stores/readerStateStore';
 import type { NestedPostRenderer } from './Attachments/PostAttachmentNested';
 import type { OpenPostPanel } from '@/components/Post/postEngagementContext';
-import { toElement } from '@oxy.so/bloom-language/core';
 
 // Runtime media reference. The server now resolves final URLs (`url`, `thumbUrl`,
 // `posterUrl`, `fullUrl`); `id` remains for the legacy fallback path (old cached
@@ -982,19 +982,18 @@ const PostAttachmentsRow: React.FC<Props> = React.memo(
         );
       }
       if (item.type === 'event') {
-        return (
-          <PostAttachmentEvent
-            key={`event-${postId ?? ''}-${idx}`}
-            name={event?.name || ''}
-            date={event?.date || ''}
-            location={event?.location}
-            onPress={
+        return toElement(
+          PostAttachmentEvent({
+            name: event?.name || '',
+            date: event?.date || '',
+            location: event?.location,
+            onPress:
               postId && !homiioCase
                 ? () => router.push(`/events/${encodeURIComponent(postId)}`)
-                : onEventPress || undefined
-            }
-            style={cardCellStyle(240)}
-          />
+                : onEventPress || undefined,
+            style: cardCellStyle(240),
+          }),
+          `event-${postId ?? ''}-${idx}`,
         );
       }
       if (item.type === 'room') {
