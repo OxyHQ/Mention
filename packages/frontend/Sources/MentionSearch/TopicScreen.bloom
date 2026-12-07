@@ -259,6 +259,8 @@ public struct TopicScreen: View {
       .padding(.horizontal, .lg)
       .padding(.bottom, .sm)
       .frame(width: .full)
+      // The page's title block lasts as long as the page: when it goes, the rail's widgets go (only the term is shared).
+      .onDisappear { if TopicRailState.shared.term == term { TopicRailState.shared.term = none } }
   }
 
   func sortTabs() -> View {
@@ -306,7 +308,6 @@ public struct TopicScreen: View {
     )
     // The rail draws this topic's widgets for as long as this page is the one open: only the term is shared, and the page clears it when it goes.
     .task(id: term) { TopicRailState.shared.term = term }
-    .onDisappear { if TopicRailState.shared.term == term { TopicRailState.shared.term = none } }
     // The numbers and the stored description, each its own read: a page is complete without either.
     .task(id: "\(term)|\(locale.identifier)") {
       let reader = withReaderLanguage(client, locale.identifier)
