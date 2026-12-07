@@ -12,7 +12,6 @@ import { toElement } from '@oxy.so/bloom-language/core';
 import { videoCardText, videoPublicationDate, videoViewCount } from './videoMetadata';
 import { isPostWarned } from '@/utils/postWarning';
 import type { VideoPreview } from './watchVideo';
-import { toElement } from '@oxy.so/bloom-language/core';
 import { VideoPreviewGrid as VideoPreviewGridView } from './VideoPreviewGrid.bloom';
 
 // The grid lives in its own module: Watch's rail (VideoSuggestions, in the boot
