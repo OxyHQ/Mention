@@ -221,7 +221,12 @@ import { discardDraftDialogActions } from '@/components/Compose/composeDialogAct
 import { deriveComposeEligibility } from '@/components/Compose/composeEligibility';
 import { toElement, Embed } from '@oxy.so/bloom-language/core';
 // Lazy load sheets - only loaded when user opens them
-const UnpublishedSheet = lazy(() => import('@/components/Compose/UnpublishedSheet'));
+const UnpublishedSheet = lazy(() =>
+  import('@/components/Compose/UnpublishedSheet.bloom').then((m) => ({
+    default: (props: Parameters<typeof m.UnpublishedSheet>[0]) =>
+      toElement(m.UnpublishedSheet(props)),
+  })),
+);
 const GifPickerSheet = lazy(() => import('@/components/Compose/GifPickerSheet'));
 const AltTextSheet = lazy(() =>
   import('@/components/Compose/AltTextSheet.bloom').then((m) => ({
