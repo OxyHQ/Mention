@@ -38,7 +38,7 @@ public struct MutedLanesScreen: View {
         queryClient.invalidateQueries({ queryKey: mutedQueryKey })
         // Unmuting puts posts BACK into every feed this reader opens, which
         // is the same reach a mute had — so it is the same signal.
-        noteLaneListsChanged("mute")
+        noteLaneListsChanged(.mute)
         toast(
           String(localized: "lanes.muted.unmuted", defaultValue: "Lane unmuted"),
           { type: "success" },
