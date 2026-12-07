@@ -25,6 +25,7 @@ export async function startPlusCheckout(request: {
   offerId: string;
   offerVersion: number;
   idempotencyKey: string;
+  country?: string;
   review: {
     immediateStart: true;
     termsVersion: string;

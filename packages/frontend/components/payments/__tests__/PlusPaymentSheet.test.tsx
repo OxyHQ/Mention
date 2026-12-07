@@ -62,6 +62,12 @@ const mockServices = {
   billing: { productAccess: mockAccess },
 };
 
+let pickerProps: { selected: string | null; onSelect(code: string): void } | null = null;
+const mockDefaultCountryFrom = jest.fn().mockReturnValue('US');
+
+jest.mock('@/lib/payments/billingCountry', () => ({
+  defaultCountryFrom: (...args: unknown[]) => mockDefaultCountryFrom(...args),
+}));
 jest.mock('@peable.to/sdk/checkout/ui', () => ({
   PeableSheetCheckout: (props: ComponentProps<typeof PeableSheetCheckout>) => {
     mockProps = props;
@@ -169,10 +175,23 @@ jest.mock('react-i18next', () => ({
       if (key === 'plus.payment.immediateStart') {
         return payment.immediateStart.replace('{{terms}}', values?.terms ?? '');
       }
+      if (key === 'plus.payment.billingCountry') return payment.billingCountry;
+      if (key === 'plus.payment.billingCountryChoose') return payment.billingCountryChoose;
+      if (key === 'plus.payment.unavailableInCountry') return payment.unavailableInCountry;
       return key;
     },
     i18n: { language: mockLanguage },
   }),
+}));
+
+jest.mock('../CountryPicker.bloom', () => ({
+  CountryPicker: (props: { selected: string | null; onSelect(code: string): void }) => {
+    pickerProps = props;
+    return null;
+  },
+}));
+jest.mock('@oxy.so/bloom-language/core', () => ({
+  toElement: (v: React.ReactNode) => v,
 }));
 
 const details: SheetCheckoutDetails = {
@@ -218,6 +237,7 @@ beforeEach(() => {
   mockProps = undefined;
   mockMounts = 0;
   mockUnmounts = 0;
+  mockDefaultCountryFrom.mockReturnValue('US');
   mockUser = {
     id: 'account-a',
     username: 'alex',
@@ -319,19 +339,22 @@ it('hands the authoritative session to the same mounted SDK only after Continue'
     source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
     expected: { amount: '599', currency: 'USD' },
   });
-  expect(mockCheckout).toHaveBeenCalledWith({
-    expectedSubjectAccountId: 'account-a',
-    offerId: 'mention_plus_monthly',
-    offerVersion: 1,
-    idempotencyKey: 'durable-key',
-    review: {
-      immediateStart: true,
-      termsVersion: 'test-terms',
-      amountMinorUnits: 599,
-      currency: 'USD',
-      renewalDate: mockReview.renewalDates.month,
-    },
-  });
+  expect(mockCheckout).toHaveBeenCalledWith(
+    expect.objectContaining({
+      expectedSubjectAccountId: 'account-a',
+      offerId: 'mention_plus_monthly',
+      offerVersion: 1,
+      idempotencyKey: 'durable-key',
+      country: 'US',
+      review: {
+        immediateStart: true,
+        termsVersion: 'test-terms',
+        amountMinorUnits: 599,
+        currency: 'USD',
+        renewalDate: mockReview.renewalDates.month,
+      },
+    }),
+  );
   expect(mockMounts).toBe(1);
   expect(mockUnmounts).toBe(0);
   expect(mockInvalidate).not.toHaveBeenCalled();
@@ -639,4 +662,86 @@ it('exits an unconfigured operation after settlement without clearing its recove
   expect(mockProps?.outcome).toBeNull();
   expect(mockClearKey).not.toHaveBeenCalled();
   expect(mockInvalidate).not.toHaveBeenCalled();
+});
+
+// ── Country selector tests ──────────────────────────────────────────────────
+
+it('default country auto-selects from mock, enabling continue', async () => {
+  await mount();
+  // defaultCountryFrom mock returns 'US' → component starts with country.
+  expect(mockDefaultCountryFrom).toHaveBeenCalledWith('en');
+  expect(pickerProps?.selected).toBe('US');
+  expect(preparation().canContinue).toBe(false); // needs review accepted
+  await acceptImmediateStart();
+  expect(preparation().canContinue).toBe(true);
+  await expect(prepare()).resolves.toEqual({
+    source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
+    expected: { amount: '599', currency: 'USD' },
+  });
+  expect(mockCheckout).toHaveBeenCalledWith(expect.objectContaining({ country: 'US' }));
+});
+
+it.each(['US', 'ES', 'JE', 'GG', 'IM', 'GB'] as const)(
+  'selecting %s via picker passes it through as country',
+  async (code) => {
+    // Auto-selected 'US' from defaultCountryFrom mock; picker lets us override.
+    await mount();
+    await acceptImmediateStart();
+    // Override with a specific country.
+    await act(async () => pickerProps?.onSelect(code));
+    await expect(prepare()).resolves.toEqual({
+      source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
+      expected: { amount: '599', currency: 'USD' },
+    });
+    expect(mockCheckout).toHaveBeenCalledWith(expect.objectContaining({ country: code }));
+  },
+);
+
+it('no country (defaultCountryFrom mock returns null) -> continue not available', async () => {
+  mockDefaultCountryFrom.mockReturnValue(null);
+  await mount();
+  expect(pickerProps?.selected).toBeNull();
+  await acceptImmediateStart();
+  expect(preparation().canContinue).toBe(false);
+  expect(mockCheckout).not.toHaveBeenCalled();
+});
+
+it('shows the UK country-block error message on PURCHASES_UNAVAILABLE_IN_COUNTRY', async () => {
+  mockDefaultCountryFrom.mockReturnValue('GB');
+  mockCheckout.mockRejectedValueOnce(
+    Object.assign(new Error('Purchases are unavailable in your country yet'), {
+      status: 403,
+      code: 'PURCHASES_UNAVAILABLE_IN_COUNTRY',
+    }),
+  );
+  await mount();
+  await acceptImmediateStart();
+  const caught = prepare();
+  // The SDK shows SheetPreparationError.message via setError; outcome 'unknown'
+  // keeps the sheet locked (only 'not_created' unlocks it), but is safe here
+  // because Oxy blocks GB before any idempotency lookup — retry with another
+  // country succeeds on the same durable key.
+  const msg =
+    "We can't sell to the United Kingdom yet. We'll open it as soon as our UK tax registration is done.";
+  await expect(caught).rejects.toThrow(msg);
+  expect(mockClearKey).not.toHaveBeenCalled();
+  // The country-block error is never retried; the durable key is preserved.
+  expect(mockKey).toHaveBeenCalledTimes(1);
+});
+
+it('immediate-start checkbox remains unchecked and enabled before accepting', async () => {
+  await mount();
+  const checkbox = renderer.root.findByType(Checkbox);
+  // Checkbox should be unchecked and enabled before acceptance, regardless of country.
+  expect(checkbox.props.checked).toBe(false);
+  expect(checkbox.props.disabled).toBe(false);
+  await acceptImmediateStart();
+  expect(checkbox.props.checked).toBe(true);
+  // The checkbox state is independent of the country selector; continue still triggers checkout.
+  const result = await prepare();
+  expect(result).toEqual({
+    source: { type: 'checkout_session', id: mockSessionId, clientSecret: mockSecret },
+    expected: { amount: '599', currency: 'USD' },
+  });
+  expect(mockCheckout).toHaveBeenCalledWith(expect.objectContaining({ country: 'US' }));
 });

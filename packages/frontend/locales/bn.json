@@ -304,7 +304,10 @@
       },
       "cadenceYearShort": "Annual",
       "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "পেমেন্ট খুলুন"
+      "openCheckout": "পেমেন্ট খুলুন",
+      "billingCountry": "বিলিং দেশ",
+      "billingCountryChoose": "একটি দেশ নির্বাচন করুন",
+      "unavailableInCountry": "আমরা এখনো যুক্তরাজ্যে বিক্রি করতে পারি না। যুক্তরাজ্যে আমাদের কর নিবন্ধন সম্পন্ন হলেই আমরা এটি চালু করব।"
     },
     "freeBenefitSocial": "পুরো ফেডিভার্সে পোস্ট করুন, ফলো করুন ও কথা বলুন",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",

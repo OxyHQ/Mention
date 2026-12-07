@@ -304,7 +304,10 @@
       },
       "cadenceYearShort": "Annual",
       "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "打开付款页面"
+      "openCheckout": "打开付款页面",
+      "billingCountry": "账单国家",
+      "billingCountryChoose": "选择国家",
+      "unavailableInCountry": "我们暂时无法在英国销售。我们的英国税务登记完成后将立即开放。"
     },
     "freeBenefitSocial": "在整个联邦宇宙中发帖、关注和交流",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",
