@@ -1,12 +1,20 @@
+import { toElement } from '@oxy.so/bloom-language/core';
 import { lazy, Suspense, useCallback, useEffect } from 'react';
 import { useLiveRoom } from '@/context/LiveRoomContext';
 import type { CreateRoomSheetProps } from '@/components/rooms/createRoomTypes';
 import type { Room } from '@syra.fm/sdk/live';
 
-const DeferredLiveFeatureHost = lazy(() => import('./LiveFeatureRuntime'));
+const loadLiveFeatureRuntime = () => import('./LiveFeatureRuntime.bloom');
+
+// The runtime is a `.bloom` module; its views are drawn through `toElement`.
+const DeferredLiveFeatureHost = lazy(() =>
+  loadLiveFeatureRuntime().then((module) => ({
+    default: () => toElement(module.LiveFeatureRuntime()),
+  })),
+);
 const DeferredCreateRoomSheet = lazy(() =>
-  import('./LiveFeatureRuntime').then((module) => ({
-    default: module.LiveCreateRoomRuntime,
+  loadLiveFeatureRuntime().then((module) => ({
+    default: (props: CreateRoomSheetProps) => toElement(module.LiveCreateRoomRuntime({ props })),
   })),
 );
 
