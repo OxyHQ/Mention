@@ -29,6 +29,14 @@ describe('defaultCountryFrom', () => {
     expect(defaultCountryFrom('en-GB')).toBe('GB');
   });
 
+  it('en-gb -> GB (lowercase region normalized)', () => {
+    expect(defaultCountryFrom('en-gb')).toBe('GB');
+  });
+
+  it('zh-Hant-TW -> TW (script subtag, last segment is region)', () => {
+    expect(defaultCountryFrom('zh-Hant-TW')).toBe('TW');
+  });
+
   it('region not in COUNTRY_CODES is rejected', () => {
     // 'XX' is not in COUNTRY_CODES
     expect(defaultCountryFrom('en-XX')).toBeNull();
