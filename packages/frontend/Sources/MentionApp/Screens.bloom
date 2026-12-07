@@ -101,41 +101,8 @@ struct ProfileRoute: View {
   @Environment(\.openURL) private var openURL
   @Environment(\.profileTabsAreRoutes) private var tabsAreRoutes
 
-  func openWeb(_ path: String) {
-    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
-    if let url = URL(string: target) { openURL(url) }
-  }
 
-  /// A person: a channel is `/c/<handle>`, anyone else this app's profile.
-  func openPerson(_ user: PostUser) {
-    let handle = user.username ?? ""
-    if handle.isEmpty { return }
-    if user.kind == .channel {
-      push(Route.channel(username: handle))
-    } else {
-      push(Route.profile(username: handle, tab: none))
-    }
-  }
 
-  func openPlace(_ path: String) {
-    if path.hasPrefix("/@") {
-      let handle = String(path.dropFirst(2))
-      if !handle.contains("/") && !handle.isEmpty {
-        push(Route.profile(username: handle, tab: none))
-      } else {
-        openWeb(path)
-      }
-    } else if path.hasPrefix("/c/") {
-      let handle = String(path.dropFirst(3))
-      if !handle.contains("/") && !handle.isEmpty {
-        push(Route.channel(username: handle))
-      } else {
-        openWeb(path)
-      }
-    } else {
-      openWeb(path)
-    }
-  }
 
   /// A tab of the strip as its own address (`profileTabHref`): `posts` is the bare profile, a lane is
   /// `/@user/lane/<id>`, every other tab `/@user/<tab>`. A new history entry, as `RouterTabs` pushes.
@@ -165,18 +132,14 @@ struct ProfileRoute: View {
       username: username,
       tab: tab,
       laneId: laneId,
-      actions: FeedActions(
-        onOpen: { id in push(Route.p(id: id)) },
-        onProfile: { user in openPerson(user) },
-        onLink: { href in openPlace(href) },
-      ),
+      actions: appFeedActions(webOpener(openURL)),
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
       onAbout: { push(Route.profile(username: username, tab: "about")) },
       onBack: { dismiss() },
       onOpen: { id in push(Route.p(id: id)) },
       // The live room an account is in has no screen of its own yet: the same page on mention.org.
-      onJoinLive: { room in openWeb("/live-rooms/live/\(room)") },
-      onPlace: { path in openPlace(path) },
+      onJoinLive: { room in webOpener(openURL)("/live-rooms/live/\(room)") },
+      onPlace: { path in openPlace(path, onWeb: webOpener(openURL)) },
       onSelectTab: tabsAreRoutes ? { key in openTab(key) } : none,
       onRedirect: { path in redirectProfile(path) },
     )
@@ -193,83 +156,26 @@ struct ProfileBoostsRedirect: View {
   }
 }
 
-/// The route a profile address names (`/@user`, `/c/user`, and their `about`), for the redirects of a profile: an
-/// account on the other family's route, a federated account that moved.
-func routeForProfilePath(_ path: String) -> Route? {
-  if path.hasPrefix("/c/") {
-    let rest = String(path.dropFirst(3))
-    if rest.hasSuffix("/about") { return Route.channelAbout(username: String(rest.dropLast(6))) }
-    return Route.channel(username: rest)
-  }
-  if path.hasPrefix("/@") {
-    let rest = String(path.dropFirst(2))
-    if rest.hasSuffix("/about") { return Route.profile(username: String(rest.dropLast(6)), tab: "about") }
-    return Route.profile(username: rest, tab: none)
-  }
-  return none
-}
-
-/// Goes where a profile belongs instead, in place of the entry it was on: it leaves no entry of the wrong address.
-func redirectProfile(_ path: String) {
-  if let route = routeForProfilePath(path) { replace(route) }
-}
-
 /// A channel's page (MentionProfile's `ProfileScreen` on the channel family, `ChannelScreen`): a centred masthead, no
 /// banner, tabs of its own as local state (`/c/<handle>` has no sub-tabs), and its about page at `/c/<handle>/about`.
 struct ChannelRoute: View {
   let username: String
   @Environment(\.openURL) private var openURL
 
-  func openWeb(_ path: String) {
-    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
-    if let url = URL(string: target) { openURL(url) }
-  }
 
-  func openPerson(_ user: PostUser) {
-    let handle = user.username ?? ""
-    if handle.isEmpty { return }
-    if user.kind == .channel {
-      push(Route.channel(username: handle))
-    } else {
-      push(Route.profile(username: handle, tab: none))
-    }
-  }
 
-  func openPlace(_ path: String) {
-    if path.hasPrefix("/@") {
-      let handle = String(path.dropFirst(2))
-      if !handle.contains("/") && !handle.isEmpty {
-        push(Route.profile(username: handle, tab: none))
-      } else {
-        openWeb(path)
-      }
-    } else if path.hasPrefix("/c/") {
-      let handle = String(path.dropFirst(3))
-      if !handle.contains("/") && !handle.isEmpty {
-        push(Route.channel(username: handle))
-      } else {
-        openWeb(path)
-      }
-    } else {
-      openWeb(path)
-    }
-  }
 
   var body: some View {
     ProfileScreen(
       username: username,
-      actions: FeedActions(
-        onOpen: { id in push(Route.p(id: id)) },
-        onProfile: { user in openPerson(user) },
-        onLink: { href in openPlace(href) },
-      ),
+      actions: appFeedActions(webOpener(openURL)),
       // The followers and following lists are still the person family's route (`connections.tsx` is not
       // family-aware yet in the original either).
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
       onAbout: { push(Route.channelAbout(username: username)) },
       onBack: { dismiss() },
       onOpen: { id in push(Route.p(id: id)) },
-      onPlace: { path in openPlace(path) },
+      onPlace: { path in openPlace(path, onWeb: webOpener(openURL)) },
       channel: true,
       onRedirect: { path in redirectProfile(path) },
     )
@@ -306,64 +212,6 @@ struct ConnectionsRoute: View {
   }
 }
 
-/// A place a post's body or a notice names, as this app's routes: a person's `/@handle`, a hashtag's or a topic's page; anything
-/// else (an address, a page with no native screen yet) on mention.org.
-func openPlace(_ path: String, onWeb: (String) -> Void) {
-  if path.hasPrefix("/@") {
-    let handle = String(path.dropFirst(2))
-    if !handle.contains("/") && !handle.isEmpty {
-      push(Route.profile(username: handle, tab: none))
-      return
-    }
-  } else if path.hasPrefix("/hashtag/") {
-    let tag = String(path.dropFirst(9))
-    if !tag.contains("/") && !tag.isEmpty {
-      push(Route.hashtag(tag: percentDecoded(tag)))
-      return
-    }
-  } else if path.hasPrefix("/t/") {
-    let name = String(path.dropFirst(3))
-    if !name.contains("/") && !name.isEmpty {
-      push(Route.t(name: percentDecoded(name)))
-      return
-    }
-  }
-  onWeb(path)
-}
-
-/// Where Search and Explore send the reader (`MentionLink`), as this app's routes; a place with no native screen
-/// yet (a feed, a list, a starter pack, a channel) opens on mention.org by its web address.
-func openMentionLink(_ link: MentionLink, onWeb: (String) -> Void) {
-  switch link {
-  case let .profile(handle, isChannel):
-    if isChannel {
-      push(Route.channel(username: handle))
-    } else {
-      push(Route.profile(username: handle, tab: none))
-    }
-  case let .topic(name):
-    push(Route.t(name: name))
-  case let .hashtag(tag):
-    push(Route.hashtag(tag: tag))
-  case .trendGraph:
-    push(Route.trendGraph)
-  case let .search(query):
-    push(Route.search(query: query))
-  case let .explore(tab):
-    replace(Route.explore(tab: tab))
-  case .exploreNewUsers:
-    push(Route.exploreNewUsers)
-  case let .post(id):
-    push(Route.p(id: id))
-  case let .topicContextStat(topicId, statId):
-    push(Route.topicContext(topicId: topicId, statId: statId))
-  case let .place(path):
-    openPlace(path, onWeb: onWeb)
-  case .feed(_), .list(_), .starterPack(_):
-    onWeb(mentionLinkPath(link))
-  }
-}
-
 /// Explore (MentionSearch's `ExploreScreen`): the ranked explore and media feeds, the trends, who to follow (and its
 /// newest people) and the starter packs; the invite banner shares the invite message (`getInviteMessage`: the reader's
 /// name, and their handle when they have one, then the app's address).
@@ -373,9 +221,6 @@ struct ExploreRoute: View {
   private let session = MentionSession.shared
   @Environment(\.openURL) private var openURL
 
-  func openWeb(_ path: String) {
-    if let url = URL(string: "https://mention.org\(path)") { openURL(url) }
-  }
 
   func inviteMessage() -> String {
     let name = session.profile?.displayName ?? "Someone"
@@ -397,7 +242,7 @@ struct ExploreRoute: View {
     ExploreScreen(
       tab: tab,
       newest: newest,
-      onOpen: { link in openMentionLink(link, onWeb: { path in openWeb(path) }) },
+      onOpen: { link in openMentionLink(link, onWeb: webOpener(openURL)) },
       onBack: { dismiss() },
       onInvite: {
         Task {
@@ -421,13 +266,9 @@ struct LinkRoute: View {
   let screen: ((MentionLink) -> Unit) -> View
   @Environment(\.openURL) private var openURL
 
-  func openWeb(_ path: String) {
-    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
-    if let url = URL(string: target) { openURL(url) }
-  }
 
   var body: some View {
-    screen({ link in openMentionLink(link, onWeb: { path in openWeb(path) }) })
+    screen({ link in openMentionLink(link, onWeb: webOpener(openURL)) })
   }
 }
 
@@ -436,14 +277,11 @@ struct SearchRoute: View {
   var query: String? = none
   @Environment(\.openURL) private var openURL
 
-  func openWeb(_ path: String) {
-    if let url = URL(string: "https://mention.org\(path)") { openURL(url) }
-  }
 
   var body: some View {
     SearchScreen(
       initialQuery: query ?? "",
-      onOpen: { link in openMentionLink(link, onWeb: { path in openWeb(path) }) },
+      onOpen: { link in openMentionLink(link, onWeb: webOpener(openURL)) },
       onBack: { dismiss() },
     )
   }
@@ -525,39 +363,14 @@ struct HomeRoute: View {
   @Environment(\.openURL) private var openURL
   private let session = MentionSession.shared
 
-  func openWeb(_ path: String) {
-    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
-    if let url = URL(string: target) { openURL(url) }
-  }
 
-  func openPerson(_ user: PostUser) {
-    let handle = user.username ?? ""
-    if handle.isEmpty { return }
-    if user.kind == .channel {
-      openWeb("/c/\(handle)")
-    } else {
-      push(Route.profile(username: handle, tab: none))
-    }
-  }
 
-  func openPlace(_ path: String) {
-    if path.hasPrefix("/@") {
-      let handle = String(path.dropFirst(2))
-      if !handle.contains("/") && !handle.isEmpty {
-        push(Route.profile(username: handle, tab: none))
-      } else {
-        openWeb(path)
-      }
-    } else {
-      openWeb(path)
-    }
-  }
 
   var body: some View {
     HomeScreen(
       onOpen: { id in push(Route.p(id: id)) },
       onProfile: { user in openPerson(user) },
-      onLink: { href in openPlace(href) },
+      onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },
       onSearch: { push(Route.search(query: none)) },
       onNotifications: { push(Route.notifications) },
       onAsk: { push(Route.signIn) },
@@ -572,33 +385,8 @@ struct PostRoute: View {
   let id: String
   @Environment(\.openURL) private var openURL
 
-  func openWeb(_ path: String) {
-    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
-    if let url = URL(string: target) { openURL(url) }
-  }
 
-  func openPerson(_ user: PostUser) {
-    let handle = user.username ?? ""
-    if handle.isEmpty { return }
-    if user.kind == .channel {
-      openWeb("/c/\(handle)")
-    } else {
-      push(Route.profile(username: handle, tab: none))
-    }
-  }
 
-  func openPlace(_ path: String) {
-    if path.hasPrefix("/@") {
-      let handle = String(path.dropFirst(2))
-      if !handle.contains("/") && !handle.isEmpty {
-        push(Route.profile(username: handle, tab: none))
-      } else {
-        openWeb(path)
-      }
-    } else {
-      openWeb(path)
-    }
-  }
 
   @Environment(\.openEngagement) private var engagement
 
@@ -618,7 +406,7 @@ struct PostRoute: View {
       id: id,
       onOpen: { target in push(Route.p(id: target)) },
       onProfile: { user in openPerson(user) },
-      onLink: { href in openPlace(href) },
+      onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },
       onBack: { dismiss() },
       onLikes: { openList("likes") },
       onReposts: { openList("reposts") },
@@ -641,34 +429,8 @@ struct FeedViewRoute: View {
   let descriptor: String
   @Environment(\.openURL) private var openURL
 
-  func openWeb(_ path: String) {
-    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
-    if let url = URL(string: target) { openURL(url) }
-  }
 
-  /// A person: a channel is `/c/<handle>` (no native screen yet), anyone else this app's profile, in the panel the feed is drawn in.
-  func openPerson(_ user: PostUser) {
-    let handle = user.username ?? ""
-    if handle.isEmpty { return }
-    if user.kind == .channel {
-      openWeb("/c/\(handle)")
-    } else {
-      push(Route.profile(username: handle, tab: none))
-    }
-  }
 
-  func openPlace(_ path: String) {
-    if path.hasPrefix("/@") {
-      let handle = String(path.dropFirst(2))
-      if !handle.contains("/") && !handle.isEmpty {
-        push(Route.profile(username: handle, tab: none))
-      } else {
-        openWeb(path)
-      }
-    } else {
-      openWeb(path)
-    }
-  }
 
   func title() -> String {
     if descriptor == "following" {
@@ -687,7 +449,7 @@ struct FeedViewRoute: View {
       personal: descriptor == "following",
       onOpen: { id in push(Route.p(id: id)) },
       onProfile: { user in openPerson(user) },
-      onLink: { href in openPlace(href) },
+      onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },
       onSignIn: { push(Route.signIn) },
     )
   }
@@ -699,40 +461,15 @@ struct QuotesRoute: View {
   let id: String
   @Environment(\.openURL) private var openURL
 
-  func openWeb(_ path: String) {
-    let target = path.hasPrefix("/") ? "https://mention.org\(path)" : path
-    if let url = URL(string: target) { openURL(url) }
-  }
 
-  func openPerson(_ user: PostUser) {
-    let handle = user.username ?? ""
-    if handle.isEmpty { return }
-    if user.kind == .channel {
-      openWeb("/c/\(handle)")
-    } else {
-      push(Route.profile(username: handle, tab: none))
-    }
-  }
 
-  func openPlace(_ path: String) {
-    if path.hasPrefix("/@") {
-      let handle = String(path.dropFirst(2))
-      if !handle.contains("/") && !handle.isEmpty {
-        push(Route.profile(username: handle, tab: none))
-      } else {
-        openWeb(path)
-      }
-    } else {
-      openWeb(path)
-    }
-  }
 
   var body: some View {
     QuotesScreen(
       id: id,
       onOpen: { target in push(Route.p(id: target)) },
       onProfile: { user in openPerson(user) },
-      onLink: { href in openPlace(href) },
+      onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },
       onBack: { dismiss() },
     )
   }
@@ -743,11 +480,6 @@ struct EngagementRoute: View {
   let id: String
   let kind: String
 
-  func openPerson(_ user: PostUser) {
-    let handle = user.username ?? ""
-    if handle.isEmpty { return }
-    push(Route.profile(username: handle, tab: none))
-  }
 
   var body: some View {
     EngagementScreen(postId: id, kind: kind, onProfile: { user in openPerson(user) })
