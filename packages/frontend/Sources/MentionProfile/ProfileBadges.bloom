@@ -1,8 +1,8 @@
 // What a profile says about the account under its name: its category (`AccountCategoryLine.bloom`),
 // the Private badge (`PrivateBadge.bloom`), the Community label and what a federated account's origin
 // says about it (Memorial, Locked), as pure views: the same file on the web and on Android. Each draws
-// nothing, no empty line and no spacer, when it has nothing to say, so the margin below travels with
-// the text and is never left behind as a gap.
+// nothing, no empty line and no spacer, when it has nothing to say; the column that holds them says the
+// room between them (no margins of their own).
 
 /// Whether the account withholds its posts from non-followers (`isProfilePrivate`). `followers_only`
 /// counts: the profile-visibility gate the feed applies is the same for both values, so a surface that
@@ -30,13 +30,11 @@ public struct AccountCategoryLine: View {
         .font(.sm)
         .textAlign(.center)
         .lineLimit(1)
-        .margin(.top, .xs)
       } else {
         Text(accountCategoryLabel(primary))
         .foreground(.muted)
         .font(.sm)
         .lineLimit(1)
-        .margin(.bottom, .md)
       }
     }
   }
@@ -66,8 +64,6 @@ public struct PrivateBadge: View {
     .padding(.vertical, "2xs")
     .background(.mutedFill)
     .corner(.md)
-    .margin(.top, .xs)
-    .margin(.bottom, .xs)
   }
 }
 
@@ -81,7 +77,6 @@ public struct CommunityLabel: View {
       .size("label-small")
       .style(.subtle)
     }
-    .margin(.bottom, .md)
   }
 }
 
@@ -108,7 +103,6 @@ public struct RemoteAccountStates: View {
         }
       }
       .wrap()
-      .margin(.bottom, .md)
     }
   }
 }

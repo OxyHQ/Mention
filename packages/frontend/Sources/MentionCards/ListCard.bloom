@@ -30,15 +30,14 @@ public struct ListCardData: Equatable {
 public struct ListCard: View {
   let list: ListCardData
   var onPress: (() -> Unit)? = none
-  /// Reserves the pin button's slot (none is drawn yet, as on React).
-  var showPinButton: Bool = false
   /// `card` or `row`.
   var variant: String = "card"
 
   var body: some View {
     let isRow = variant == "row"
     let purposeLabel = list.purpose == "modlist" ? "Moderation list" : "List"
-    VStack(spacing: isRow ? .xs : .md) {
+    // A card's lines are 16 apart (the TS's 12 and the 4 over the description and the counts), a row's 4.
+    VStack(spacing: isRow ? .xs : .lg) {
       HStack(spacing: .md) {
         Avatar(none).size(.xl)
         VStack(spacing: .xs) {
@@ -55,7 +54,6 @@ public struct ListCard: View {
           }
         }
         .flex("1")
-        if showPinButton { VStack {}.frame(minWidth: "80") }
       }
       .align(.center)
       if let description = list.description, !description.isEmpty {
@@ -64,7 +62,6 @@ public struct ListCard: View {
         .leading("20px")
         .foreground(.muted)
         .lines(isRow ? 2 : 3)
-        .margin(.top, isRow ? .none : .xs)
       }
       if list.itemCount != none || list.subscriberCount != none {
         HStack(spacing: .md) {
@@ -90,7 +87,6 @@ public struct ListCard: View {
           }
         }
         .align(.center)
-        .margin(.top, isRow ? .none : .xs)
       }
     }
     .frame(width: .full)

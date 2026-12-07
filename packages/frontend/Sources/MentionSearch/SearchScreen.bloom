@@ -544,14 +544,13 @@ public struct SearchScreen: View {
         .frame(width: .xl, height: .xl)
         .background("primary/10")
         .corner(.full)
-        VStack {
+        VStack(spacing: .xxs) {
           Text("#\(hashtag.tag)").font(.md).weight(.semibold).lines(1)
           Text(
             "\(formatCompactNumber(hashtag.count)) \(String(localized: "search.posts", defaultValue: "posts"))",
           )
           .font(.sm)
           .foreground(.muted)
-          .margin(.top, .xxs)
         }
         .flex("1")
       }

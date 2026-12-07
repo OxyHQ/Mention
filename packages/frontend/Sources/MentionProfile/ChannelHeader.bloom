@@ -36,7 +36,8 @@ public struct ChannelHeader: View {
   var onAvatarPress: (() -> Void)? = none
 
   var body: some View {
-    VStack(alignment: .center, spacing: .none) {
+    // The avatar, then the name 12 under it and the lines under the name 4 apart.
+    VStack(alignment: .center, spacing: .md) {
       ProfileAvatar(
         avatarUri: avatarUri,
         name: name,
@@ -44,7 +45,8 @@ public struct ChannelHeader: View {
         ring: CHANNEL_AVATAR_RING,
         onPress: onAvatarPress,
       )
-      // The name carries `marginTop: 12, marginBottom: 4`, and the handle sits straight under it.
+      // The name (the TS's `marginTop: 12, marginBottom: 4`), the handle, what the channel is, the Private badge.
+      VStack(alignment: .center, spacing: .xs) {
       HStack(alignment: .center, spacing: .none) {
         Text(name).font("24").weight(.bold).lineLimit(1).shrink(.normal)
         AccountMarks(
@@ -57,8 +59,6 @@ public struct ChannelHeader: View {
         )
       }
       .justify(.center)
-      .margin(.top, .md)
-      .margin(.bottom, .xs)
       Text("@\(handle)")
       .font(.md)
       .leading("20px")
@@ -71,7 +71,8 @@ public struct ChannelHeader: View {
       // starting inside it and being centred are the same position.
       if profileVisibilityIsPrivate(privacy) {
         VStack(alignment: .center, spacing: .none) { PrivateBadge(privacy: privacy) }
-        .margin(.top, .xs)
+        .padding(.vertical, .xs)
+      }
       }
     }
     .frame(width: .full)

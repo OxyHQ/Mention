@@ -101,12 +101,11 @@ public struct ExploreWhoToFollow: View {
       .frame(width: whoToFollowSizes.space.inviteMark, height: whoToFollowSizes.space.inviteMark)
       .background(.primary)
       .corner(.full)
-      VStack {
+      VStack(spacing: .xxs) {
         Text(String(localized: "settings.inviteContacts.inviteBannerTitle"))
         .font("14")
         .weight(.bold)
         .leading("24px")
-        .margin(.bottom, .xxs)
         Text(String(localized: "settings.inviteContacts.inviteBannerSubtitle"))
         .font(.xs)
         .weight(.medium)
@@ -121,9 +120,6 @@ public struct ExploreWhoToFollow: View {
     .background(.card)
     .border(.border, .thin, .all)
     .corner(.xl)
-    .margin(.horizontal, .lg)
-    .margin(.top, .md)
-    .margin(.bottom, .sm)
     .role(.button)
     .onPress { onInvite() }
   }
@@ -134,7 +130,8 @@ public struct ExploreWhoToFollow: View {
     } else if row.id == "\u{0}tabs" {
       VStack { if let tabs { tabs } }.frame(width: .full)
     } else if row.id == "\u{0}banner" {
-      banner()
+      // The banner's room in its row: 16 at the sides, 12 above, 8 under.
+      VStack { banner() }.padding(.horizontal, .lg).padding(.top, .md).padding(.bottom, .sm)
     } else if row.id == "\u{0}loading" {
       ProfileCardSkeletonList(count: whoToFollowSkeletonRows, showFollowButton: true)
     } else if row.id == "\u{0}failed" {

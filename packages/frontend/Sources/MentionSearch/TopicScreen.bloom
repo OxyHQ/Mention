@@ -142,7 +142,7 @@ struct TopicWidgets: View {
   }
 
   var body: some View {
-    // The widgets 16 apart, and 24 under the last.
+    // The widgets 16 apart, and 8 under the last (the column they are in keeps its own gap after them).
     VStack(spacing: .lg) {
       if topic.updatedAt != none {
         if !topic.topAuthors.isEmpty { people() }
@@ -150,7 +150,7 @@ struct TopicWidgets: View {
         if !topic.related.isEmpty { related() }
       }
     }
-    .padding(.bottom, "2xl")
+    .padding(.bottom, .sm)
   }
 }
 

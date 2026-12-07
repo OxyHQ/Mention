@@ -45,7 +45,6 @@ public struct WhoToFollowWidget: View {
         .onPress { onOpen(.explore(tab: "who-to-follow")) }
       }
     }
-    .margin(.bottom, .lg)
     .task(id: locale.identifier) {
       do {
         let page = try await fetchRecommendations(

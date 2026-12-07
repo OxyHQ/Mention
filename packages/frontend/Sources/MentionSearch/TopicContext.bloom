@@ -40,8 +40,10 @@ public struct TopicContextCard: View {
 
   var body: some View {
     let stats = Array(topic.stats.prefix(shownTopicStats))
+    // The text, then the figures 8 under it; what follows the figures is 20 under them (the TS's 12 under the figures and the column's 8), and 8 apart.
     VStack(alignment: .leading, spacing: .sm) {
       Text(topic.body).font("14").leading("20px").foreground(.foreground)
+      VStack(alignment: .leading, spacing: .xl) {
       if !stats.isEmpty {
         HStack {
           for stat in stats {
@@ -54,8 +56,8 @@ public struct TopicContextCard: View {
         .wrap()
         .horizontalSpacing(.xl)
         .verticalSpacing(.sm)
-        .margin(.bottom, .md)
       }
+      VStack(alignment: .leading, spacing: .sm) {
       if let asOf = topic.asOf {
         Text(
           String(
@@ -75,6 +77,8 @@ public struct TopicContextCard: View {
           .onPress { onOpen(.place(path: statement.source.url)) }
           .id(statement.source.url)
         }
+      }
+      }
       }
     }
     .padding(.vertical, .xs)

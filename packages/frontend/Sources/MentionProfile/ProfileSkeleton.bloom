@@ -54,23 +54,20 @@ struct ProfileStatsSkeleton: View {
     }
     .wrap()
     .verticalSpacing(.sm)
-    .margin(.bottom, .md)
   }
 }
 
 /// The bio (two lines) and the meta line under the counts.
 struct ProfileBioSkeleton: View {
   var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
+    VStack(alignment: .leading, spacing: .md) {
       VStack(alignment: .leading, spacing: .sm) {
         Skeleton("box").frame(width: profileSkeletonSizes.space.bioA, height: "14").corner("6")
         Skeleton("box").frame(width: profileSkeletonSizes.space.bioB, height: "14").corner("6")
       }
-      .margin(.bottom, .md)
       Skeleton("box")
       .frame(width: SK_BIO_META_W, height: SK_BIO_META_H)
       .corner("6")
-      .margin(.bottom, .md)
     }
   }
 }
@@ -82,14 +79,13 @@ struct ProfileTabsSkeleton: View {
   var body: some View {
     HStack(alignment: .center, spacing: .none) {
       for (index, width) in widths.enumerated() {
-        VStack(alignment: .center, spacing: .none) {
+        VStack(alignment: .center, spacing: .sm) {
           Skeleton("box").frame(width: width, height: "14").corner("6")
           if index == 0 {
             VStack(spacing: .none) {}
             .frame(width: width, height: .xs)
             .background(.primary)
             .corner(.xs)
-            .margin(.top, .sm)
           }
         }
         .padding(.horizontal, .md)
@@ -123,7 +119,8 @@ struct PersonSkeletonBody: View {
     VStack(spacing: .none) {
       ZStack {
         Skeleton("box").frame(width: .full, height: PROFILE_BANNER_HEIGHT)
-        VStack(alignment: .leading, spacing: .none) {
+        // The header and the summary 6 apart, as `ProfileSummary` draws them.
+        VStack(alignment: .leading, spacing: "6") {
           HStack(alignment: .bottom, spacing: .none) {
             ZStack {
               Skeleton("circle")
@@ -142,25 +139,28 @@ struct PersonSkeletonBody: View {
             }
           }
           .justify(.between)
-          .margin(.bottom, "6")
           .padding(.horizontal, .lg)
+          // The name and the handle 4 apart with the identity's room (4 above, 10 under); the counts and the bio 12 apart, 20 under the last.
           VStack(alignment: .leading, spacing: .none) {
-            VStack(alignment: .leading, spacing: .none) {
+            VStack(alignment: .leading, spacing: .xs) {
+              VStack(alignment: .leading, spacing: .none) {
+                Skeleton("box")
+                .frame(width: profileSkeletonSizes.space.name, height: SK_NAME_H)
+                .corner("6")
+              }
               Skeleton("box")
-              .frame(width: profileSkeletonSizes.space.name, height: SK_NAME_H)
+              .frame(width: profileSkeletonSizes.space.handle, height: "14")
               .corner("6")
             }
-            .margin(.top, .xs)
-            .margin(.bottom, .xs)
-            Skeleton("box")
-            .frame(width: profileSkeletonSizes.space.handle, height: "14")
-            .corner("6")
-            .margin(.bottom, "10")
-            ProfileStatsSkeleton(widths: PERSON_STAT_WIDTHS)
-            ProfileBioSkeleton()
+            .padding(.top, .xs)
+            .padding(.bottom, "10")
+            VStack(alignment: .leading, spacing: .md) {
+              ProfileStatsSkeleton(widths: PERSON_STAT_WIDTHS)
+              ProfileBioSkeleton()
+            }
           }
           .padding(.horizontal, .lg)
-          .padding(.bottom, .sm)
+          .padding(.bottom, .xl)
         }
         .frame(width: .full)
         .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)
@@ -180,38 +180,39 @@ struct ChannelSkeletonBody: View {
 
   var body: some View {
     VStack(spacing: .none) {
-      VStack(alignment: .leading, spacing: .none) {
+      // The masthead, the follow control 16 under it and 16 over the counts, the counts and the bio 12 apart; 20 under the last.
+      VStack(alignment: .leading, spacing: .lg) {
         // Each bar is drawn shorter than the line it stands in, centred inside a wrapper of the line's TRUE
         // height (28 for the 24 name, 20 for the 15 handle), or the masthead would come out short and
         // everything under it would jump when the data lands.
-        VStack(alignment: .center, spacing: .none) {
+        VStack(alignment: .center, spacing: .md) {
           Skeleton("circle").frame(width: CHANNEL_AVATAR_SIZE, height: CHANNEL_AVATAR_SIZE)
+          VStack(alignment: .center, spacing: .xs) {
           VStack(alignment: .center, spacing: .none) {
             Skeleton("box").frame(width: SK_CHANNEL_NAME_W, height: SK_NAME_H).corner("6")
           }
           .frame(height: "28")
           .justify(.center)
-          .margin(.top, .md)
-          .margin(.bottom, .xs)
           VStack(alignment: .center, spacing: .none) {
             Skeleton("box").frame(width: SK_CHANNEL_HANDLE_W, height: "14").corner("6")
           }
           .frame(height: SK_HANDLE_LINE)
           .justify(.center)
+          }
         }
         .frame(width: .full)
         HStack(alignment: .center, spacing: .none) {
           Skeleton("pill").frame(width: SK_FOLLOW_W, height: "36")
         }
         .justify(.center)
-        .margin(.top, .lg)
-        .margin(.bottom, .lg)
         .frame(width: .full)
-        ProfileStatsSkeleton(widths: CHANNEL_STAT_WIDTHS)
-        ProfileBioSkeleton()
+        VStack(alignment: .leading, spacing: .md) {
+          ProfileStatsSkeleton(widths: CHANNEL_STAT_WIDTHS)
+          ProfileBioSkeleton()
+        }
       }
       .padding(.horizontal, .lg)
-      .padding(.bottom, .sm)
+      .padding(.bottom, .xl)
       ProfileTabsSkeleton(widths: CHANNEL_TAB_WIDTHS)
     }
     .padding(.top, top + CHANNEL_CONTENT_OFFSET)

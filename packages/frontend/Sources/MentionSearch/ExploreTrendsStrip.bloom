@@ -54,11 +54,10 @@ public struct ExploreTrendsStrip: View {
     // A settled read with nothing to show draws nothing: the feed under it closes up.
     VStack {
       if !settled || !shown.isEmpty {
-        let strip = VStack {
+        let strip = VStack(spacing: .xs) {
           Text(String(localized: "discovery.trending", defaultValue: "Trending"))
           .font(.md)
           .weight(.bold)
-          .margin(.bottom, .xs)
           VStack(spacing: .sm) {
             if !settled {
               SkeletonGroup {
@@ -69,10 +68,12 @@ public struct ExploreTrendsStrip: View {
               Skeleton("pill")
               .frame(width: stripSkeleton.space.showMoreW, height: stripSkeleton.space.showMoreH)
             } else {
-              VStack {
+              // The summary 4 over the rows, which touch (each has its own hairline).
+              VStack(spacing: .xs) {
                 if !summary.isEmpty {
-                  Text(summary).font(.caption1).foreground(.muted).lines(2).margin(.bottom, .xs)
+                  Text(summary).font(.caption1).foreground(.muted).lines(2)
                 }
+                VStack {
                 for (index, trend) in shown.enumerated() {
                   TrendItemRow(
                     trend: trend,
@@ -88,6 +89,7 @@ public struct ExploreTrendsStrip: View {
                     ordinal: index + 1,
                   )
                   .id(trend.id)
+                }
                 }
               }
               Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))

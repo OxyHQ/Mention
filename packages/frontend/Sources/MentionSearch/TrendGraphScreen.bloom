@@ -63,14 +63,13 @@ public struct TrendGraphScreen: View {
 
   /// One term: its name first, the measurement trailing.
   func termRow(_ leaf: TrendTreeLeaf, emphasis: Bool) -> View {
-    HStack(alignment: .firstTextBaseline) {
+    HStack(alignment: .firstTextBaseline, spacing: .md) {
       Text(leaf.node.displayName ?? leaf.node.term)
       .font(emphasis ? "16" : "14")
       .leading("24px")
       .weight(emphasis ? .bold : .regular)
       .lines(1)
       .shrink(.normal)
-      .margin(.trailing, .md)
       Text(
         "\(String(localized: "trendGraph.node.posts", count: Int(leaf.node.volume), args: ["count": "\(Int(leaf.node.volume))"], defaultValue: "{count} posts")) · \(String(localized: "trendGraph.node.authors", count: Int(leaf.node.authorCount), args: ["count": "\(Int(leaf.node.authorCount))"], defaultValue: "{count} authors"))",
       )
@@ -115,8 +114,8 @@ public struct TrendGraphScreen: View {
         .lines(2)
       }
     }
-      .margin(.leading, .xs)
-      .padding(.leading, .md)
+      // In line with the merged terms: the trunk's 4 and their 12.
+      .padding(.leading, .lg)
       .padding(.bottom, .xs)
   }
 
@@ -125,12 +124,15 @@ public struct TrendGraphScreen: View {
     VStack(spacing: .none) {
       termRow(entry.root, emphasis: true)
       if !entry.children.isEmpty {
+        // The trunk is 4 in from the root's start, and the terms 12 past it.
         VStack(spacing: .none) {
-          for child in entry.children { termRow(child, emphasis: false).id(child.node.term) }
+          VStack(spacing: .none) {
+            for child in entry.children { termRow(child, emphasis: false).id(child.node.term) }
+          }
+          .padding(.leading, .md)
+          .border(.border, .thin, .leading)
         }
-        .margin(.leading, .xs)
-        .padding(.leading, .md)
-        .border(.border, .thin, .leading)
+        .padding(.leading, .xs)
       }
       relatedLine(entry)
     }
@@ -150,7 +152,7 @@ public struct TrendGraphScreen: View {
       VStack(spacing: .none) { for entry in entries { branch(entry).id(entry.root.node.term) } }
       .padding(.horizontal, .lg)
     }
-    .margin(.bottom, .sm)
+    .padding(.bottom, .sm)
   }
 
   /// The tree's rows in their own geometry while the first read is out, so nothing shifts when it lands.

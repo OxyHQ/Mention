@@ -25,7 +25,8 @@ public struct HashtagScreen: View {
         .leading("32px")
         .weight(.bold)
         .flex("1")
-        .margin(.bottom, .xs)
+        // The title's own room under its line (the TS's `mb-1`), which the row centres the button against.
+        .padding(.bottom, .xs)
         EntityFollowButton(
           entityType: .hashtag,
           entityId: hashtag(),

@@ -92,10 +92,19 @@ public struct ProfileIdentity: View, Equatable {
         }
       }
       .padding(.bottom, "10")
-      AccountCategoryLine(accountCategories: accountCategories)
-      if kind == "community" { CommunityLabel() }
-      RemoteAccountStates(memorial: memorial, locked: locked)
-      if profileVisibilityIsPrivate(privacy) { PrivateBadge(privacy: privacy) }
+      // What the account is, 12 apart and 12 over what follows (the TS's `mb-3` on each).
+      if primaryAccountCategoryId(accountCategories) != none || kind == "community" || memorial || locked {
+        VStack(alignment: .leading, spacing: .md) {
+          AccountCategoryLine(accountCategories: accountCategories)
+          if kind == "community" { CommunityLabel() }
+          RemoteAccountStates(memorial: memorial, locked: locked)
+        }
+        .padding(.bottom, .md)
+      }
+      // The Private badge's room: 4 above and under it.
+      if profileVisibilityIsPrivate(privacy) {
+        VStack(alignment: .leading, spacing: .none) { PrivateBadge(privacy: privacy) }.padding(.vertical, .xs)
+      }
     }
   }
 

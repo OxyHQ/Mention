@@ -271,12 +271,15 @@ public struct ExploreTrending: View {
               }
               .padding(.horizontal, .lg)
             } else {
-              Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
-              .style(.plain)
-              .size(.sm)
-              .alignSelf(.center)
-              .margin(.vertical, .md)
-              .onPress { Task { await loadMore() } }
+              // The button's room in the column: 12 above and under it.
+              VStack(alignment: .center) {
+                Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+                .style(.plain)
+                .size(.sm)
+                .onPress { Task { await loadMore() } }
+              }
+              .frame(width: .full)
+              .padding(.vertical, .md)
             }
           }
         }

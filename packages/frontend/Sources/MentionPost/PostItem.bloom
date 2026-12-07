@@ -1156,20 +1156,24 @@ struct PostPollCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      VStack(alignment: .leading, spacing: .none) {
-        Text(poll.question).font("16").leading("24px").weight(.bold).padding(.bottom, .md)
+      // The question, the options 12 under it and 8 apart; 24 under the last (the TS's 16 and each option's 8).
+      VStack(alignment: .leading, spacing: .md) {
+        Text(poll.question).font("16").leading("24px").weight(.bold)
+        VStack(alignment: .leading, spacing: .sm) {
         for option in poll.options {
           VStack(alignment: .leading, spacing: .none) { Text(option).font("14").leading("20px") }
           .padding(.all, .md)
           .background(.card)
           .border(.border, .thin)
           .corner(.lg)
-          .margin(.bottom, .sm)
           // Each option spans the card (a column's items stretch).
           .alignSelf(.stretch)
         }
+        }
       }
-      .padding(.all, .lg)
+      .padding(.horizontal, .lg)
+      .padding(.top, .lg)
+      .padding(.bottom, "2xl")
       .background(.mutedFill)
       .alignSelf(.stretch)
     }
@@ -1415,8 +1419,8 @@ struct PostLocation: View {
 
   var body: some View {
     if location.shown {
-      HStack(alignment: .center, spacing: .none) {
-        Icon(.mapPin).size("14").foregroundStyle(.muted).margin(.trailing, .xs)
+      HStack(alignment: .center, spacing: .xs) {
+        Icon(.mapPin).size("14").foregroundStyle(.muted)
         Text(location.text).foregroundStyle(.muted).font(.sm).lineLimit(1).grow()
       }
       .padding(.vertical, .xs)
