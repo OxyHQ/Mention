@@ -126,7 +126,7 @@ let package = Package(
     // `MentionFeed`: the feed's row model (`buildFeedRows`: slices into rows with their thread
     // flags, repost lines and recommendation cards), pure Bloom, so Home and a profile's tabs draw
     // threads and reposts the same way on the web and in the native app.
-    .module("MentionFeed", dependencies: ["MentionCore", "MentionPost", "MentionTypes"]),
+    .module("MentionFeed", dependencies: ["MentionCore", "MentionPost", "MentionSession", "MentionTypes"]),
     // `MentionInterstitials`: the recommendation bands a feed carries between its rows (suggested people, feeds and
     // starter packs, trending topics, similar accounts), with the suggestions they share and the reports of what
     // the reader did. Above MentionSearch and MentionProfile, whose reads and types they use, so MentionFeed stays

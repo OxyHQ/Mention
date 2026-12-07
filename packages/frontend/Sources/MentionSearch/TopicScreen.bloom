@@ -16,6 +16,7 @@
 
 import MentionCards
 import MentionCore
+import MentionFeed
 import MentionPost
 import MentionProfile
 import MentionTypes
@@ -296,14 +297,14 @@ public struct TopicScreen: View {
   }
 
   var body: some View {
-    PostFeed(
+    Feed(
       feedKey: "trend:\(term):\(sort)",
       descriptor: descriptor(),
       type: FeedType.trend,
       read: descriptorFeedRead(client, descriptor()),
+      actions: feedLinkActions(onOpen),
       header: summary(),
-      sticky: sortTabs(),
-      onOpen: onOpen,
+      strip: sortTabs(),
     )
     .frame(width: .full)
     .topToolbar(

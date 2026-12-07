@@ -1,6 +1,7 @@
 // A profile tab's posts: the author's feed (`GET /feed/mtn` with `authorFeedDescriptor`), a page at
 // a time, each item MentionTypes' `HydratedPost`. The same file on the web and on Android.
 
+import MentionFeed
 import MentionTypes
 
 /// A post of a profile's list. VirtualList's rows are Identifiable, and `HydratedPost` is not
@@ -287,4 +288,19 @@ public func postEngagersPage(
   page.hasMore = body.object?["hasMore"]?.bool ?? false
   page.nextCursor = page.hasMore ? body.object?["nextCursor"]?.string : none
   return page
+}
+
+/// A page of a feed as `Feed` reads it: the posts, and the server's grouping of them when it sent one.
+public func feedPageContent(_ page: ProfileFeedPage) -> FeedPageContent {
+  FeedPageContent(
+    items: page.posts.map { $0.post },
+    slices: page.slices,
+    interstitials: page.interstitials,
+    next: page.nextCursor,
+  )
+}
+
+/// The pages of the feed `descriptor` (`GET /feed/mtn`), read as the reader: what Home, a Deck's feed panel, Explore and a topic give `Feed`.
+public func descriptorFeedRead(_ client: HTTPClient, _ descriptor: String) -> FeedPageRead {
+  { cursor in feedPageContent(try await descriptorFeedPage(client, descriptor, after: cursor)) }
 }

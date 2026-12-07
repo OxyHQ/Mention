@@ -321,12 +321,12 @@ public struct TopicStatScreen: View {
     ZStack {
       if let info = detail {
         if let descriptor = info.feedDescriptor {
-          PostFeed(
+          Feed(
             feedKey: "topicstat:\(info.topicId):\(info.id)",
             descriptor: descriptor,
             read: descriptorFeedRead(client, descriptor),
+            actions: feedLinkActions(onOpen),
             header: above(info),
-            onOpen: onOpen,
           )
           .frame(width: .full)
         } else {

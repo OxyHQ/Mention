@@ -10,6 +10,7 @@
 // (`ExploreStarterPacks`). A pull reads the first page again; the screen's reselect (`useReselectReloadKey`) waits on the DOM
 // renderer drawing `.onReselect`.
 
+import MentionFeed
 import MentionProfile
 import MentionTypes
 
@@ -70,14 +71,14 @@ public struct ExploreScreen: View {
     ZStack {
       // A list tab scrolls itself, the tab bar at its head (React's screen scroll moves both).
       if active == "all" || active == "media" {
-        PostFeed(
+        Feed(
           feedKey: "explore:\(active)",
           descriptor: active == "all" ? "explore" : "media",
           type: active == "all" ? FeedType.explore : FeedType.media,
           read: descriptorFeedRead(client, active == "all" ? "explore" : "media"),
-          sticky: tabBar(active),
+          actions: feedLinkActions(onOpen),
+          strip: tabBar(active),
           after: ExploreTrendsStrip(onOpen: onOpen),
-          onOpen: onOpen,
         )
         .frame(width: .full)
       } else if active == "people" {

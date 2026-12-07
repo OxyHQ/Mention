@@ -1,7 +1,8 @@
 // A feed by its descriptor (`app/(app)/feeds/view`, what a Deck's Trending and Following panels hold): the screen's toolbar with the feed's name at its
-// start, and the feed's posts as MentionPost's rows (`GET /feed/mtn?descriptor=…`, the read Home and the profile share). A feed that is the reader's own
+// start, and the feed under it: MentionFeed's `Feed`, the one Home and every other list of posts use (`GET /feed/mtn?descriptor=…`). A feed that is the reader's own
 // (Following) says "Sign in to view this feed" signed out, as the original does. One source for the web and Android.
 
+import MentionFeed
 import MentionPost
 import MentionProfile
 import MentionTypes
@@ -19,29 +20,6 @@ public struct FeedViewScreen: View {
   let onSignIn: () -> Void
 
   @Environment(\.profileClient) private var client
-  @State private var posts: [ProfilePost] = []
-  @State private var next: String? = none
-  @State private var ended: Bool = false
-  @State private var reading: Bool = false
-
-  func read(fresh: Bool) async {
-    if reading || personal { return }
-    if !fresh && ended { return }
-    reading = true
-    do {
-      let page = try await descriptorFeedPage(
-        client,
-        descriptor,
-        after: fresh ? none : next,
-        limit: HOME_FEED_PAGE,
-      )
-      let all = fresh ? page.posts : posts + page.posts
-      posts = all
-      next = page.nextCursor
-      ended = page.nextCursor == none
-    } catch { print("BLOOM_NATIVE feed error \(error.message)") }
-    reading = false
-  }
 
   var body: some View {
     ZStack {
@@ -62,18 +40,15 @@ public struct FeedViewScreen: View {
         .contentGrows()
         .frame(width: .full)
       } else {
-        VirtualList(
-          posts,
-          {
-            entry in
-            PostItem(post: entry.item.post, onOpen: onOpen, onProfile: onProfile, onLink: onLink)
-          },
+        Feed(
+          feedKey: descriptor,
+          descriptor: descriptor,
+          read: descriptorFeedRead(client, descriptor),
+          actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
         )
-        .onEndReached { Task { await read(fresh: false) } }
         .frame(width: .full)
       }
     }
     .topToolbar(TopToolbar(title).presentation(.floating).inPage())
-    .task(id: descriptor) { await read(fresh: true) }
   }
 }

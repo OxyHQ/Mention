@@ -41,17 +41,19 @@ public struct FeedActions {
   public var onMute: () -> Void = {}
 }
 
-/// What the list's rows are, when it has a strip: the strip pinned first, then the empty state when there
+/// What the list's rows are: the strip pinned first and the row under it, then the empty state when there
 /// are no rows, else the feed's rows. The strip is a row (not the list's header) so `.stickyIndices` can
 /// pin it, as a profile's tabs and Search's band are.
 enum FeedListItem {
   case strip
+  case after
   case empty
   case row(FeedRow)
 }
 
-func feedListItems(_ rows: [FeedRow], strip: Bool, empty: Bool) -> [FeedListItem] {
+func feedListItems(_ rows: [FeedRow], strip: Bool, after: Bool, empty: Bool) -> [FeedListItem] {
   var items: [FeedListItem] = strip ? [FeedListItem.strip] : []
+  if after { items.append(FeedListItem.after) }
   if rows.isEmpty {
     if empty { items.append(FeedListItem.empty) }
   } else {
@@ -64,6 +66,8 @@ func feedListItemKey(_ item: FeedListItem) -> String {
   switch item {
   case .strip:
     return "\u{0}strip"
+  case .after:
+    return "\u{0}after"
   case .empty:
     return "\u{0}empty"
   case let .row(row):
@@ -75,6 +79,8 @@ func feedListItemType(_ item: FeedListItem) -> String {
   switch item {
   case .strip:
     return "strip"
+  case .after:
+    return "after"
   case .empty:
     return "empty"
   case let .row(row):
@@ -104,6 +110,8 @@ public struct FeedList: View {
   /// The strip of feeds (Home's tabs): the list's first row, which docks under the toolbar and stays there
   /// while the rows scroll under it.
   var strip: View? = none
+  /// Under the strip, scrolling away with the rows (Explore's trends).
+  var after: View? = none
   /// What a list with no rows draws: its skeleton, its error or its empty copy.
   var empty: View? = none
   /// Under the rows.
@@ -113,14 +121,19 @@ public struct FeedList: View {
   /// A pull to refresh (native; `.refreshable` draws nothing on the DOM).
   var onRefresh: () -> Void = {}
 
+  /// The empty state is a row under the strip and the row after it; without them it is the list's own.
+  func emptyIsRow() -> Bool { strip != none || after != none }
+
   var body: some View {
     VirtualList(
-      feedListItems(rows, strip: strip != none, empty: strip != none && empty != none),
+      feedListItems(rows, strip: strip != none, after: after != none, empty: emptyIsRow() && empty != none),
       {
         entry in
         switch entry.item {
         case .strip:
           if let strip { strip }
+        case .after:
+          if let after { after }
         case .empty:
           if let empty { empty }
         case let .row(row):
@@ -140,8 +153,7 @@ public struct FeedList: View {
     .onEndReached(onMore, FEED_LOAD_MORE_THRESHOLD)
     .refreshable({ refreshing: refreshing, onRefresh: onRefresh })
     .headerContent(header ?? VStack(spacing: .none) {})
-    // With a strip the empty state is a row under it; without one it is the list's own.
-    .emptyState(strip == none ? (empty ?? VStack(spacing: .none) {}) : VStack(spacing: .none) {})
+    .emptyState(emptyIsRow() ? VStack(spacing: .none) {} : (empty ?? VStack(spacing: .none) {}))
     .footerContent(footer ?? VStack(spacing: .none) {})
   }
 }

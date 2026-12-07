@@ -3,10 +3,8 @@
 // the reader's pinned feeds (`Tabs`, underline, 38 high) and the feed under it, a page at a time, each post
 // MentionPost's `PostItem`. One source for the web and for Android, pure: what a press does is the host's.
 //
-// The feed is MentionFeed's: `FeedModel` reads it (the first page with its retries, "Try again", the page
-// again on a pull or on the destination's reselect, the next page two viewports before the end, empty
-// pages read past) and `FeedList` draws the server's slices as threads, repost lines and "Liked by" lines,
-// with the skeleton, the empty and error states and the footer around the rows.
+// The feed is MentionFeed's `Feed`, the one every screen that lists posts uses: Home gives it the feed to read, the strip
+// above the posts and its recommendation cards.
 //
 // Signed out the strip is the one feed anonymous readers get (`PRESET_FEEDS` without `requiresAuth`: For You);
 // the pinned feeds of a signed-in reader (`GET /feed/preferences`) come with the session.
@@ -17,23 +15,6 @@ import MentionInterstitials
 import MentionPost
 import MentionProfile
 import MentionTypes
-
-/// How many posts a page asks for (`Feed`'s `limit`).
-public let HOME_FEED_PAGE = 20
-
-/// A read of the feed `descriptor`'s pages for `FeedModel` (`GET /feed/mtn`): the posts, the slices that
-/// group them into threads and reposts, and the placements of the recommendation cards.
-func homeFeedRead(_ client: HTTPClient, _ descriptor: String) -> FeedPageRead {
-  { cursor in
-    let page = try await descriptorFeedPage(client, descriptor, after: cursor, limit: HOME_FEED_PAGE)
-    return FeedPageContent(
-      items: page.posts.map { $0.post },
-      slices: page.slices,
-      interstitials: page.interstitials,
-      next: page.nextCursor,
-    )
-  }
-}
 
 public struct HomeScreen: View {
   private let shell = ShellState.shared
@@ -57,21 +38,14 @@ public struct HomeScreen: View {
   @Environment(\.profileClient) private var client
   /// The feed in front (the strip's selection): the only one signed out.
   @State private var feed: String = "for_you"
-  @State private var model = FeedModel(feedType: FeedType.forYou)
-
-  /// The feed's pages, read as the reader.
-  func read() -> FeedPageRead { homeFeedRead(client, feed) }
-
-  /// The first page again, the rows kept until it lands (a pull, the destination's reselect).
-  func refresh() { Task { await model.reload(read(), keepRows: true) } }
-
-  func loadMore() { Task { await model.more(read()) } }
 
   var body: some View {
-    FeedList(
-      rows: model.rows,
+    Feed(
+      feedKey: feed,
+      descriptor: feed,
+      type: FeedType.forYou,
+      read: descriptorFeedRead(client, feed),
       actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
-      feedDescriptor: feed,
       // The server plans a band between the rows for a signed-in reader; each reads its own suggestions.
       card: { slot, ordinal in
         FeedInterstitialCard(
@@ -81,7 +55,6 @@ public struct HomeScreen: View {
           host: InterstitialHost(viewer: viewerId, onOpen: onLink),
         )
       },
-      onMore: feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none,
       // The strip is the list's first row, pinned under the toolbar once the rows scroll up to it
       // (`.stickyIndices`, as a profile's tabs): the list pins it and Bloom paints it, so the rows pass under it.
       strip: Tabs($feed) {
@@ -94,25 +67,6 @@ public struct HomeScreen: View {
         .frame(minWidth: "76", height: "38")
         .padding(.horizontal, .md)
       }.style(.underline).frame(height: "38"),
-      empty: FeedEmptyState(
-        loading: model.loading,
-        failure: model.failure,
-        type: FeedType.forYou,
-        onRetry: { await model.reload(read()) },
-      ),
-      footer: FeedFooter(
-        kind: feedFooterKind(
-          rowCount: model.rows.count,
-          hasMore: model.hasMore,
-          loading: model.loading,
-          failed: model.failure != none,
-          descriptor: feed,
-          signedIn: viewerId != none,
-        ),
-        onLoadMore: loadMore,
-      ),
-      refreshing: model.refreshing,
-      onRefresh: refresh,
     )
     .topToolbar(
       // `MentionHomeHeader` (`components/navigation/MentionHomeHeader.bloom`): the brand mark as the title, in the middle; Search (and the
@@ -161,7 +115,6 @@ public struct HomeScreen: View {
         )
         .inPage(),
     )
-    .task { await model.reload(read()) }
     .task(id: viewerId) { InterstitialStore.shared.switchViewer(viewerId ?? "") }
   }
 }
