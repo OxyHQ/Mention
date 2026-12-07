@@ -1,7 +1,6 @@
 import { SettingsSkeleton } from "@/components/loading/ContentSkeleton"
 import { useSettingsRouter as useRouter } from "@/context/MentionSettingsContext"
 import { useViewerSettingsSection } from "@/hooks/useViewerSettings"
-import { toast } from "@oxy.so/bloom/toast"
 import { logger } from "@oxy.so/core/logger"
 import { useAuth } from "@oxy.so/services/ui/client"
 import { useTranslation } from "react-i18next"
