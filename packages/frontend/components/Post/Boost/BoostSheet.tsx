@@ -23,7 +23,8 @@ import {
 import { OXY_BOOST_TERMS_URL } from '@/constants/mentionLegal';
 import { Link } from '@/lib/navigation/router';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
-import { BoostControls } from './BoostControls';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { BoostControls } from './BoostControls.bloom';
 import type {
   BoostCheckoutResponse,
   BoostCheckoutReview,
@@ -400,9 +401,9 @@ export default function BoostSheet({
           </Button>
         )}
       </View>
-      <BoostControls
-        removal={
-          canRemove
+      {toElement(
+        BoostControls({
+          removal: canRemove
             ? {
                 endpoint: `${endpoint}/remove`,
                 onRemoved: () => {
@@ -412,29 +413,27 @@ export default function BoostSheet({
                   onBalance(remaining);
                 },
               }
-            : undefined
-        }
-        withdrawals={details.withdrawableContributions ?? []}
-        getSignal={() => signal}
-        moreWithdrawals={
-          details.withdrawalsNextCursor
+            : undefined,
+          withdrawals: details.withdrawableContributions ?? [],
+          getSignal: () => signal,
+          moreWithdrawals: details.withdrawalsNextCursor
             ? {
                 load: () => void loadMore('withdrawals'),
                 busy: !!withdrawalPagination && !withdrawalPagination.failed,
                 failed: !!withdrawalPagination?.failed,
               }
-            : undefined
-        }
-        onWithdraw={(id) => {
-          setDetails((current) => ({
-            ...current,
-            withdrawableContributions: current.withdrawableContributions?.filter(
-              (contribution) => contribution.id !== id,
-            ),
-          }));
-          void refreshDetails().catch(() => undefined);
-        }}
-      />
+            : undefined,
+          onWithdraw: (id) => {
+            setDetails((current) => ({
+              ...current,
+              withdrawableContributions: current.withdrawableContributions?.filter(
+                (contribution) => contribution.id !== id,
+              ),
+            }));
+            void refreshDetails().catch(() => undefined);
+          },
+        }),
+      )}
       {eligible ? (
         <View className="gap-3">
           <Text accessibilityRole="header" className="font-semibold">

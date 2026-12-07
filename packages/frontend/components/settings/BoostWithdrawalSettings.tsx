@@ -2,7 +2,8 @@ import { useLayoutEffect, useRef } from 'react';
 import { useAuth, useOxy } from '@oxy.so/services/ui/client';
 import { type InfiniteData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { BoostControls } from '@/components/Post/Boost/BoostControls';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { BoostControls } from '@/components/Post/Boost/BoostControls.bloom';
 import { viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import type { WithdrawableBoostPage } from '@/types/boost';
 import { authenticatedClient, isNotFoundError } from '@/utils/api';
@@ -47,22 +48,19 @@ export function BoostWithdrawalSettings() {
   });
   if (!canUsePrivateApi || !withdrawals.data || withdrawals.data.pages.includes(null)) return null;
 
-  return (
-    <BoostControls
-      key={JSON.stringify([viewerId, activeSessionId])}
-      title={t('promotion.withdrawalsTitle')}
-      withdrawals={withdrawals.data.pages.flatMap((page) => page?.withdrawableContributions ?? [])}
-      moreWithdrawals={
-        withdrawals.hasNextPage
-          ? {
-              load: () => void withdrawals.fetchNextPage({ cancelRefetch: false }),
-              busy: withdrawals.isFetchingNextPage,
-              failed: withdrawals.isFetchNextPageError,
-            }
-          : undefined
-      }
-      getSignal={() => scope.current?.signal}
-      onWithdraw={(id) => {
+  return toElement(
+    BoostControls({
+      title: t('promotion.withdrawalsTitle'),
+      withdrawals: withdrawals.data.pages.flatMap((page) => page?.withdrawableContributions ?? []),
+      moreWithdrawals: withdrawals.hasNextPage
+        ? {
+            load: () => void withdrawals.fetchNextPage({ cancelRefetch: false }),
+            busy: withdrawals.isFetchingNextPage,
+            failed: withdrawals.isFetchNextPageError,
+          }
+        : undefined,
+      getSignal: () => scope.current?.signal,
+      onWithdraw: (id) => {
         client.setQueryData<InfiniteData<WithdrawableBoostPage | null>>(queryKey, (current) =>
           current
             ? {
@@ -80,7 +78,8 @@ export function BoostWithdrawalSettings() {
               }
             : current,
         );
-      }}
-    />
+      },
+    }),
+    JSON.stringify([viewerId, activeSessionId]),
   );
 }
