@@ -12,11 +12,14 @@ import { toElement } from '@oxy.so/bloom-language/core';
 import { videoCardText, videoPublicationDate, videoViewCount } from './videoMetadata';
 import { isPostWarned } from '@/utils/postWarning';
 import type { VideoPreview } from './watchVideo';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { VideoPreviewGrid as VideoPreviewGridView } from './VideoPreviewGrid.bloom';
 
 // The grid lives in its own module: Watch's rail (VideoSuggestions, in the boot
 // chunk) lays out its cards with it, and importing it from here pulled this
 // card into the web boot chunk.
-export { VideoPreviewGrid } from './VideoPreviewGrid';
+export const VideoPreviewGrid = (props: Parameters<typeof VideoPreviewGridView>[0]) =>
+  toElement(VideoPreviewGridView(props));
 
 export function VideoPreviewCard({
   video,
