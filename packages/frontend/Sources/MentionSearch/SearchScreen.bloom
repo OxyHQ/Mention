@@ -734,7 +734,6 @@ public struct SearchScreen: View {
       .frame(width: .full, height: .xxs)
       .background(refreshing ? "primary/60" : .transparent)
     }
-    .background(.surfaceFill)
     .border(.border, .thin, .bottom)
   }
 

@@ -87,7 +87,7 @@ public struct ExploreScreen: View {
         ScrollView {
           VStack {
             // Held under the toolbar while the tab's content scrolls (the scroll's own `.sticky`).
-            tabBar(active).sticky(.top).background(.surfaceFill)
+            tabBar(active).sticky(.top)
             if active == "trending" { ExploreTrending(onOpen: onOpen) }
             if active == "starter-packs" { ExploreStarterPacks() }
           }

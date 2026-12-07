@@ -235,7 +235,6 @@ public struct TopicScreen: View {
     .pressOpenTab(.reselect)
     .style(.underline)
     .label(String(localized: "trend.topic.order", defaultValue: "Order"))
-    .background(.surfaceFill)
   }
 
   var body: some View {

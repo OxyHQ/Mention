@@ -121,30 +121,25 @@ public func profileTabs(
 /// The strip's tab height (Bloom's underline Tabs).
 public let PROFILE_TAB_HEIGHT = 38.0
 
-/// The tab strip (`ProfileTabBarRow`): Bloom's underline Tabs on the surface fill (its own
-/// sideways scroll), a thin rule under it. Choosing a tab calls `onSelect` with its key.
+/// The tab strip (`ProfileTabBarRow`): Bloom's underline Tabs (its own sideways scroll). Choosing a tab calls `onSelect` with its key.
 public struct ProfileTabStrip: View, Equatable {
   let tabs: [ProfileTabItem]
   let active: String
   let onSelect: (String) -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
-      // Bloom's Tabs owns its sideways scroll and centres the chosen tab (React Native's Tabs,
-      // Kotlin's since Bloom #1478). In a horizontal ScrollArea it was measured unbounded, so
-      // neither scroll moved and the chosen tab stayed where it was.
-      Tabs(Binding(get: active, set: { key in onSelect(key) })) {
-        for tab in tabs {
-          // Bloom's underline trigger is already 10 across (ProfileTabBarRow's); on Kotlin a
-          // `.padding` here added 10 more outside the press (the 8a strip ran 26 px in, 64 apart).
-          TabItem(tab.key, tab.label).frame(height: PROFILE_TAB_HEIGHT)
-        }
+    // Bloom's Tabs owns its sideways scroll and centres the chosen tab (React Native's Tabs,
+    // Kotlin's since Bloom #1478). The strip is as wide as its container with its own baseline,
+    // and the list that pins it paints it on the surface: nothing here decides either.
+    Tabs(Binding(get: active, set: { key in onSelect(key) })) {
+      for tab in tabs {
+        // Bloom's underline trigger is already 10 across (ProfileTabBarRow's); on Kotlin a
+        // `.padding` here added 10 more outside the press (the 8a strip ran 26 px in, 64 apart).
+        TabItem(tab.key, tab.label).frame(height: PROFILE_TAB_HEIGHT)
       }
-      .style(.underline)
-      .frame(height: PROFILE_TAB_HEIGHT)
     }
-    .background(.surfaceFill)
-    .border(.border, .thin, .bottom)
+    .style(.underline)
+    .frame(height: PROFILE_TAB_HEIGHT)
   }
 
   static func == (a: Self, b: Self) -> Bool { a.tabs == b.tabs && a.active == b.active }
