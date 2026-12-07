@@ -121,25 +121,32 @@ struct InterstitialSeeMore: View {
 }
 
 /// The X on a suggestion (`DismissButton`). Dismissal lasts the life of the feed: a refresh brings the
-/// suggestion back, so this never talks to the backend. With `overlay` it lifts over a card that has no
-/// slot for it.
+/// suggestion back, so this never talks to the backend. With `overlay` it is a layer of the card's ZStack (drawn after the card, so over
+/// it): a column that fills the card and holds the X at its top trailing corner, 8 in.
 public struct InterstitialDismiss: View {
   let label: String
   var overlay: Bool = false
   let onPress: () -> Void
 
   var body: some View {
-    VStack(spacing: .none) { Icon(.close).size("14").foreground(.muted) }
+    let button = VStack(spacing: .none) { Icon(.close).size("14").foreground(.muted) }
       .frame(width: .xxl, height: .xxl)
       .corner(.full)
       .align(.center)
       .justify(.center)
-      .when(overlay) { v in v.background("background/80").zIndex("floating").position(right: "sm", top: "sm") }
+      .when(overlay) { v in v.background("background/80") }
       .onPress { onPress() }
       .hitSlop(.md)
       .role(.button)
       .label(label)
       .hint(String(localized: "feed.interstitial.dismissHint", defaultValue: "Removes this suggestion until the feed refreshes"))
       .pressFade("60")
+    if overlay {
+      VStack(alignment: .trailing, spacing: .none) { button }
+      .frame(maxWidth: .full, maxHeight: .full)
+      .padding(.all, .sm)
+    } else {
+      button
+    }
   }
 }

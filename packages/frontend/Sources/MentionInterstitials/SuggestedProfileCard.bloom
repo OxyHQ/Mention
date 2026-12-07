@@ -48,6 +48,8 @@ public struct SuggestedProfileCard: View {
     let handle = profileCardHandle(profile)
     let name = suggestedProfileName(profile)
     let bio = profile.description?.trimmed() ?? ""
+    // The tile and, over it, the accessory (a layer of the same cell, drawn after the tile).
+    ZStack {
     VStack(spacing: .md) {
       VStack(alignment: .center, spacing: .sm) {
         Avatar(oxyImageURL(profile.avatar, variant: "thumb") ?? "", { name: name })
@@ -84,9 +86,11 @@ public struct SuggestedProfileCard: View {
       .role(onPress != none ? .link : .none)
       .onPress { if let onPress { onPress() } }
       if let follow { follow }
-      if let accessory { accessory }
     }
     .padding(.all, .md)
+    .frame(maxWidth: .full, maxHeight: .full)
+    if let accessory { accessory }
+    }
     .background(.card)
     .border(.border, .thin)
     .corner(.md)
