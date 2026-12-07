@@ -119,14 +119,15 @@ public struct StarterPackCard: View {
 public struct StarterPackCardSkeleton: View {
   var body: some View {
     VStack(spacing: "10") {
-      HStack {
+      // Six faces, each 8 under the next (32 wide, 24 apart): one cell, each face's slot padded to its place.
+      ZStack {
         for index in 0..<6 {
-          Skeleton("circle")
-          .frame(width: .xxxl, height: .xxxl)
-          .margin(.leading, index > 0 ? "-sm" : "none")
+          VStack(spacing: .none) { Skeleton("circle").frame(width: .xxxl, height: .xxxl) }
+          .padding(.leading, Double(index) * 24.0)
           .id(index)
         }
       }
+      .alignment(.topLeading)
       .padding(.vertical, .xs)
       VStack(spacing: "6") {
         Skeleton("text").frame(width: "160")
