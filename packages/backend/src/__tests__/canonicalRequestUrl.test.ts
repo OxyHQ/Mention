@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
+
+describe('canonicalRequestUrl', () => {
+  it.each([
+    ['/%40user%40server', '/@user@server'],
+    ['/@user%40server', '/@user@server'],
+    ['/@user%40server/media', '/@user@server/media'],
+    ['/@user%40server?x=1', '/@user@server?x=1'],
+    ['/@user%40SERVER', '/@user@server'],
+    ['/@User%2540server/', '/@User%2540server'],
+    ['/%40user%40server/', '/@user@server'],
+    ['/@Hukl@Chaos.Social', '/@hukl@chaos.social'],
+    ['/@Elixyr/', '/@Elixyr'],
+    ['/@Hukl@chaos.social/', '/@hukl@chaos.social'],
+    ['/@Hukl@chaos.social/media?tab=1', '/@hukl@chaos.social/media?tab=1'],
+    ['/explore/', '/explore'],
+    ['/explore//', '/explore'],
+    ['/explore/?q=a%20b', '/explore?q=a%20b'],
+    ['/p/abc/', '/p/abc'],
+    ['/hashtag/Mediatek', '/hashtag/mediatek'],
+    ['/hashtag/Mediatek/', '/hashtag/mediatek'],
+    ['/hashtag/%23Foo', '/hashtag/foo'],
+    ['/notifications', '/activity'],
+    ['/notifications/', '/activity'],
+    ['/notifications?utm_source=x', '/activity'],
+    ['/watch/abc?mediaIndex=0', '/watch/abc'],
+    ['/watch/abc?mediaIndex=0&t=5', '/watch/abc?t=5'],
+    ['/@nate?utm_source=x&tab=media&fbclid=abc', '/@nate?tab=media'],
+    ['/p/1?utm_medium=social', '/p/1'],
+    // One hop for every deviation at once.
+    ['/%40Hukl%40Chaos.Social/?utm_source=x&a=1', '/@hukl@chaos.social?a=1'],
+  ])('%s -> %s', (from, to) => {
+    expect(canonicalRequestUrl(from)).toBe(to);
+    // A fixed point: the target answers null, so no rule pair can loop.
+    expect(canonicalRequestUrl(to)).toBeNull();
+  });
+
+  it.each([
+    '/',
+    '/?q=1',
+    '/explore',
+    '/@nate',
+    '/@Elixyr',
+    '/@Elixyr/media',
+    '/@alice@remote.example/media',
+    '/p/abc',
+    '/hashtag/mediatek',
+    '/hashtag/caf%C3%A9',
+    '/watch/abc',
+    '/watch/abc?t=5',
+    '/activity',
+    '/search?q=a%20b',
+    '/p/abc?x=a+b',
+  ])('leaves %s alone', (url) => {
+    expect(canonicalRequestUrl(url)).toBeNull();
+  });
+
+  it('leaves federation, media and build output paths as written', () => {
+    for (const url of [
+      '/ap/users/nate/',
+      '/ap/users/a%40b',
+      '/.well-known/webfinger?resource=acct%3Aa%40b',
+      '/nodeinfo/2.1/',
+      '/xrpc/com.atproto.sync.getRepo/',
+      '/media/a%40b/',
+      '/_expo/static/js/web/a%40b.js',
+    ]) {
+      expect(canonicalRequestUrl(url)).toBeNull();
+    }
+  });
+
+  it('keeps the query byte for byte unless a parameter goes', () => {
+    expect(canonicalRequestUrl('/%40a%40b?x=a+b&y=%40')).toBe('/@a@b?x=a+b&y=%40');
+  });
+
+  it('never treats a protocol-relative path as a page', () => {
+    expect(canonicalRequestUrl('//evil.example/%40x')).toBeNull();
+  });
+
+  it('exempts only the four exact legal paths, not /terms-x or /privacyfoo', () => {
+    // Exact paths must return null so the redirect route sees them as written.
+    for (const p of ['/terms', '/terms/', '/privacy', '/privacy/']) {
+      expect(canonicalRequestUrl(p)).toBeNull();
+    }
+    // Similar-looking paths are still canonicalised — the exemption is exact,
+    // not a prefix match. Trailing-slash deviations on these paths are still
+    // normalised even though they contain the word "terms" or "privacy".
+    expect(canonicalRequestUrl('/terms-x/')).toBe('/terms-x');
+    expect(canonicalRequestUrl('/privacyfoo/')).toBe('/privacyfoo');
+    expect(canonicalRequestUrl('/terms/foo/')).toBe('/terms/foo');
+  });
+});

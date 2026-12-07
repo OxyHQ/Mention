@@ -9,6 +9,7 @@ import {
   injectPrerender,
   prerenderPost,
   prerenderStyle,
+  renderPostList,
   renderPrerenderPost,
   shellRemovesFirstFrame,
 } from '../services/webshell/prerender';
@@ -75,6 +76,8 @@ describe('the first frame of a post', () => {
     expect(html).toContain('<time datetime="2026-11-21T11:04:00.000Z">');
     expect(html).toContain('<b>3</b> likes');
     expect(html).toContain('<b>1</b> repost');
+    // The reply count the structured data states (`CommentAction`) is printed too.
+    expect(html).toContain('<b>2</b> replies');
     expect(html).not.toContain('quotes');
   });
 });
@@ -163,6 +166,9 @@ describe('the frame is for signed-out readers', () => {
     expect(runGate(null)).toBe(false);
     expect(runGate('not json')).toBe(false);
     expect(frameGateHtml()).toContain(
+      `<style id="seo-prerender-hide">#mention-prerender{display:none!important}</style>`,
+    );
+    expect(frameGateHtml()).toContain(
       '[data-mention-signed-in] #mention-prerender{display:none!important}',
     );
   });
@@ -173,5 +179,46 @@ describe('the frame is for signed-out readers', () => {
     expect(frameGateHtml()).toContain(
       `<script data-mention-frame-gate>${FRAME_GATE_SCRIPT}</script>`,
     );
+  });
+});
+
+describe('the replies of a post frame', () => {
+  it('live inside the prerender container, so hiding it hides them and nothing else paints', () => {
+    const reply = {
+      path: '/p/r1',
+      author: { name: 'Ana', handle: 'ana', profilePath: '/@ana' },
+      text: 'a reply',
+      createdAt: '2026-12-01T10:00:00.000Z',
+    };
+    const html = renderPrerenderPost(prerenderPost(post), '/p/p1', [reply]);
+
+    const open = html.indexOf('<div id="mention-prerender"');
+    const heading = html.indexOf('<h2 class="mp-heading">Replies</h2>');
+    expect(open).toBe(0);
+    expect(heading).toBeGreaterThan(open);
+    expect(html.endsWith('</main></div>')).toBe(true);
+    // One container, nothing rendered after it.
+    expect(html.match(/<div id="mention-prerender"/g)).toHaveLength(1);
+  });
+});
+
+describe('a list of posts', () => {
+  const item = (path: string, indexed?: boolean) => ({
+    path,
+    author: { name: 'Nate', handle: 'nate', profilePath: '/@nate', avatar: null },
+    text: 'hello',
+    createdAt: '2026-12-01T10:00:00.000Z',
+    ...(indexed === undefined ? {} : { indexed }),
+  });
+
+  it('never gives a crawler a followable link to a post whose page is noindex', () => {
+    const html = renderPostList(
+      [item('/p/indexed'), item('/p/explicit', true), item('/p/thin', false)],
+      'Posts',
+    );
+
+    expect(html).toContain('<a href="/p/indexed">');
+    expect(html).toContain('<a href="/p/explicit">');
+    expect(html).toContain('<a href="/p/thin" rel="nofollow">');
   });
 });

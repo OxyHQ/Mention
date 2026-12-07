@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { parseDocument } from 'yaml';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const workflowsDirectory = resolve(repositoryRoot, '.github/workflows');
+// The override exists for test-validate-workflows.mjs, which points it at a mutated copy.
+const workflowsDirectory = process.env.VALIDATE_WORKFLOWS_DIR
+  ? resolve(process.env.VALIDATE_WORKFLOWS_DIR)
+  : resolve(repositoryRoot, '.github/workflows');
 const workflowNames = (await readdir(workflowsDirectory))
   .filter((name) => /\.ya?ml$/i.test(name))
   .sort();
@@ -46,6 +49,40 @@ for (const workflowName of workflowNames) {
 
   if (document.errors.length === 0) {
     const workflow = document.toJS();
+    /**
+     * `concurrency` takes only `group`, `cancel-in-progress` and `queue`, and
+     * GitHub rejects the whole file ("workflow file issue", no jobs) for
+     * anything else. `queue: max` is accepted only as the literal `max` next to
+     * a literal `cancel-in-progress: false`: it was rejected beside an
+     * expression-valued one (Mention#2364 on ci.yml), and a queue that cancels
+     * its own members is contradictory anyway.
+     */
+    const concurrencies = [
+      ['workflow', workflow?.concurrency],
+      ...Object.entries(workflow?.jobs || {}).map(([jobName, job]) => [
+        `job ${jobName}`,
+        job?.concurrency,
+      ]),
+    ];
+    for (const [where, concurrency] of concurrencies) {
+      if (concurrency == null || typeof concurrency !== 'object' || Array.isArray(concurrency)) {
+        continue;
+      }
+      for (const key of Object.keys(concurrency)) {
+        if (!['group', 'cancel-in-progress', 'queue'].includes(key)) {
+          failures.push(
+            `${workflowName}: ${where} concurrency has unknown key '${key}'; GitHub accepts only group, cancel-in-progress and queue and rejects the whole file otherwise`,
+          );
+        }
+      }
+      if ('queue' in concurrency) {
+        if (concurrency.queue !== 'max' || concurrency['cancel-in-progress'] !== false) {
+          failures.push(
+            `${workflowName}: ${where} concurrency queue must be 'max' with a literal cancel-in-progress: false; GitHub rejects it beside an expression-valued cancel-in-progress`,
+          );
+        }
+      }
+    }
     /**
      * A secret may not be REMOVED and OVERRIDDEN in the same deploy step.
      *

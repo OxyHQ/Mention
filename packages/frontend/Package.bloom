@@ -46,7 +46,7 @@ let package = Package(
     ],
   ),
   targets: [
-    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionFeedSession", "MentionFollows", "MentionLive", "MentionMedia", "MentionProfile", "MentionTypes"]),
+    .app("Mention", path: ".", dependencies: ["MentionCards", "MentionCore", "MentionFeedRules", "MentionFeedSession", "MentionFollows", "MentionLive", "MentionMedia", "MentionProfile", "MentionTypes"]),
     // `MentionCore`: what every Mention module shares (the servers' base URLs and public clients,
     // compact numbers, a profile colour's hex), pure Bloom for the web and for Android.
     .module("MentionCore"),
@@ -140,5 +140,8 @@ let package = Package(
     .tests("MentionPostTests", dependencies: ["MentionCore", "MentionPost", "MentionTypes"]),
     // `MentionInterstitialsTests`: which suggestions a band shows.
     .tests("MentionInterstitialsTests", dependencies: ["MentionInterstitials", "MentionTypes"]),
+    // `MentionFeedRules`: the viewer's feed rules as `@Observable` signals (`SafetyFilters.shared`),
+    // pure Bloom for the web and Android; `stores/safetyInvalidation.ts` is its TS facade.
+    .module("MentionFeedRules"),
   ]
 )

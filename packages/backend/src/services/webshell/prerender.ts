@@ -48,7 +48,13 @@ export interface PrerenderPost {
   lang?: string;
   media: { url: string; alt?: string; width?: number; height?: number; video?: boolean }[];
   createdAt?: string;
-  counts: { likes?: number; reposts?: number; quotes?: number; saves?: number };
+  counts: {
+    likes?: number;
+    reposts?: number;
+    replies?: number;
+    quotes?: number;
+    saves?: number;
+  };
   /** A remote account's post: its page on the origin server, linked visibly. */
   originUrl?: string;
 }
@@ -85,6 +91,12 @@ export interface PrerenderListPost {
   text: string;
   lang?: string;
   createdAt?: string;
+  /**
+   * False for a post whose own page is `noindex` (a thin remote one): its link
+   * is `rel="nofollow"`, so a list never points a crawler at a page it must not
+   * index. Absent reads as indexed.
+   */
+  indexed?: boolean;
 }
 
 /** How much of a post a list shows; its page has all of it. */
@@ -142,6 +154,7 @@ export function prerenderPost(post: HydratedPost, originUrl?: string): Prerender
     counts: {
       likes: count(engagement?.likes),
       reposts: count(engagement?.reposts),
+      replies: count(engagement?.replies),
       quotes: count(engagement?.quotes),
       saves: count(engagement?.saves),
     },
@@ -223,7 +236,7 @@ export function renderPostList(posts: readonly PrerenderListPost[], heading: str
         : 'Post';
       return (
         `<article class="mp-item"${post.lang ? ` lang="${escapeHtml(post.lang)}"` : ''}>` +
-        `<p class="mp-item-by"><b>${name}</b>${author.handle ? ` @${escapeHtml(author.handle)}` : ''} · <a href="${escapeHtml(post.path)}">${time}</a></p>` +
+        `<p class="mp-item-by"><b>${name}</b>${author.handle ? ` @${escapeHtml(author.handle)}` : ''} · <a href="${escapeHtml(post.path)}"${post.indexed === false ? ' rel="nofollow"' : ''}>${time}</a></p>` +
         (post.text ? `<p class="mp-item-text">${richText(post.text)}</p>` : '') +
         `</article>`
       );
@@ -286,6 +299,7 @@ export function renderPrerenderPost(
     : '';
   const counts = [
     countLabel(page.counts.likes, 'like', 'likes'),
+    countLabel(page.counts.replies, 'reply', 'replies'),
     countLabel(page.counts.reposts, 'repost', 'reposts'),
     // Quotes are counted on read (an extra statement per page), so the card's
     // hydration leaves them out; the app adds them to this row.
@@ -403,9 +417,19 @@ export const FRAME_GATE_SOURCES: readonly string[] = [
   `'sha256-${createHash('sha256').update(FRAME_GATE_SCRIPT, 'utf8').digest('base64')}'`,
 ];
 
-/** The gate script and the rule that hides the frame for a signed-in reader. */
+/**
+ * The unconditional hide style for JS-enabled browsers: the prerender is never
+ * seen (it paints hidden, the app boots on top). The noscript fallback keeps it
+ * visible for non-JS readers (crawlers that parse the static HTML).
+ */
+const SEO_PRERENDER_HIDE_STYLE =
+  `<style id="seo-prerender-hide">#${PRERENDER_ELEMENT_ID}{display:none!important}</style>` +
+  `<noscript><style>#${PRERENDER_ELEMENT_ID}{display:block!important}</style></noscript>`;
+
+/** The gate script and the rules that hide the frame. */
 export function frameGateHtml(): string {
   return (
+    SEO_PRERENDER_HIDE_STYLE +
     `<script data-mention-frame-gate>${FRAME_GATE_SCRIPT}</script>` +
     `<style>[data-mention-signed-in] #${PRERENDER_ELEMENT_ID}{display:none!important}</style>`
   );

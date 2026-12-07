@@ -1,0 +1,47 @@
+import { useJobVocabulary } from "@/utils/jobVocabulary"
+import { useTranslation } from "react-i18next"
+import { COUNTRY_CODES, isCountryCode } from "@mention/shared-types/job"
+import { CodePickerDialog } from "@/components/Jobs/CodePickerDialog.bloom"
+
+/// Pick the billing country for the Plus checkout. Opens a searchable list.
+public struct CountryPicker: View {
+  let selected: String?
+  let onSelect: (String) -> Unit
+  let vocabulary = useJobVocabulary()
+  let { t } = useTranslation()
+
+  let options: [{ code: String, name: String? }] = {
+    COUNTRY_CODES.map { code in ({
+      code: code,
+      name: vocabulary.countryName(code) == code ? none : vocabulary.countryName(code),
+    })}
+  }()
+
+  var body: some View {
+    let title = String(localized: "plus.payment.billingCountryChoose", defaultValue: "Choose a country")
+    VStack {
+      Row(selected != none ? "\(selected) – \(vocabulary.countryName(selected))" : t("plus.payment.billingCountryChoose"))
+      .onPress { open = true }
+      .subtitle(t("plus.payment.billingCountry"))
+      CodePickerDialog(
+        open: open,
+        title: title,
+        searchLabel: String(localized: "jobs.create.countrySearchLabel", defaultValue: "Search countries"),
+        options: options,
+        selected: selected,
+        onSelect: { code in
+          if (isCountryCode(code)) {
+            onSelect(code)
+          }
+          open = false
+        },
+        onClose: { open = false },
+      )
+    }
+    .background(.card)
+    .border(.border, .thin)
+    .corner("14")
+  }
+
+  @State private var open = false
+}

@@ -1,3 +1,4 @@
+import { handlePathSegment } from '@mention/shared-types/handle';
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import { profileBasePath, type ProfileRouteFamily } from '@/components/Profile/profileRoute';
 import { WEB_BASE_URL } from '@/config';
@@ -15,7 +16,7 @@ export function galleryProfilePermalink(
   const handle = getNormalizedUserHandle({ username: canonicalUsername });
   if (!handle) return undefined;
   try {
-    const path = profileBasePath(family, encodeURIComponent(handle));
+    const path = profileBasePath(family, handlePathSegment(handle));
     return `${WEB_BASE_URL.replace(/\/$/, '')}${path}`;
   } catch {
     return undefined;

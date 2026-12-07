@@ -304,7 +304,10 @@
       },
       "cadenceYearShort": "Annual",
       "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "Ouvrir le paiement"
+      "openCheckout": "Ouvrir le paiement",
+      "billingCountry": "Pays de facturation",
+      "billingCountryChoose": "Choisir un pays",
+      "unavailableInCountry": "Nous ne pouvons pas encore vendre au Royaume-Uni. Nous l'ouvrirons dès que notre enregistrement fiscal britannique sera terminé."
     },
     "freeBenefitSocial": "Publiez, suivez et discutez dans tout le fédivers",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",

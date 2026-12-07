@@ -14,6 +14,7 @@
  */
 import { getNormalizedUserHandle } from '@oxy.so/core';
 import type { AccountKind } from '@oxy.so/core';
+import { handlePathSegment } from '@mention/shared-types/handle';
 import { profileRouteFamily } from '@mention/shared-types/profileUrls';
 import type { HydratedPost } from '@mention/shared-types';
 import type { RemoteProfileStats } from '@mention/shared-types/profile';
@@ -42,6 +43,12 @@ export interface OgData {
   lang?: string;
   /** Search indexing policy. Public entity pages default to index/follow. */
   robots?: 'index,follow' | 'noindex,follow' | 'noindex,nofollow';
+  /**
+   * Leave the `<link rel="canonical">` out: a `noindex` page that repeats
+   * another one (a profile's tab) must not also name that page as its canonical,
+   * which tells a search engine the two are one.
+   */
+  omitCanonical?: boolean;
   /** JSON-LD entity represented by the public profile or post. */
   jsonLd?: Record<string, unknown>;
   /**
@@ -192,19 +199,6 @@ export function isFederatedProfile(
 }
 
 /**
- * A handle as one URL path segment, with its `@` left literal.
- *
- * `@` is a legal path character (RFC 3986 `pchar`), and `/@user@instance` is
- * the URL the app routes, the address bar shows and people share. Encoding it
- * made every federated profile's canonical a SECOND spelling of the page
- * (`/@user%40instance`), one that no link pointed at — and a search engine does
- * not treat a percent-encoded reserved character as the same URL.
- */
-export function handlePathSegment(handle: string): string {
-  return encodeURIComponent(handle).replace(/%40/g, '@');
-}
-
-/**
  * Escape a string for safe interpolation into HTML attribute / text contexts.
  * Handles the minimum dangerous set (`& < > "`), matching the retired worker.
  */
@@ -242,7 +236,7 @@ export function buildOgMetaHtml(og: OgData): string {
     `<meta name="twitter:description" content="${description}">` +
     `<meta name="description" content="${description}">` +
     `<meta name="robots" content="${robots}">` +
-    `<link rel="canonical" href="${url}">`;
+    (og.omitCanonical ? '' : `<link rel="canonical" href="${url}">`);
 
   const card = og.image ? og : BRAND_IMAGE;
   const image = escapeHtml(card.image ?? BRAND_IMAGE.image);
@@ -400,8 +394,19 @@ function homeCrumb(): Crumb {
   return { name: config.deployment?.branding.name ?? 'Mention', url: `${WEB_ORIGIN}/` };
 }
 
-/** A schema.org `InteractionCounter` for one action type, or nothing when the count is unknown. */
-function interactionCounter(action: 'FollowAction' | 'WriteAction', count: number | undefined) {
+/** The schema.org actions an `InteractionCounter` here counts. */
+export type InteractionAction =
+  | 'FollowAction'
+  | 'WriteAction'
+  | 'LikeAction'
+  | 'ShareAction'
+  | 'CommentAction';
+
+/**
+ * A schema.org `InteractionCounter` for one action type, or nothing when the
+ * count is unknown or the author hid it (`null`).
+ */
+export function interactionCounter(action: InteractionAction, count: number | null | undefined) {
   return typeof count === 'number' && Number.isFinite(count) && count >= 0
     ? [
         {
@@ -693,8 +698,9 @@ export function mapPostOg(
   // What the author chose to hide is `null` and stays unsaid.
   const engagement = post.engagement;
   const interactionStatistic = [
-    ...countOf('LikeAction', engagement?.likes),
-    ...countOf('ShareAction', engagement?.reposts),
+    ...interactionCounter('LikeAction', engagement?.likes),
+    ...interactionCounter('ShareAction', engagement?.reposts),
+    ...interactionCounter('CommentAction', engagement?.replies),
   ];
   const replies = engagement?.replies;
 
@@ -805,30 +811,30 @@ function authorJsonLd(
 
 /**
  * A public reply as a `Comment` on the post it answers — the `comment` a
- * discussion page is read by. Null for a reply with no author to name or
- * nothing to say: Google needs both.
+ * discussion page is read by: its permalink, who wrote it, when, and what it
+ * says. Null for a reply with no author to name, nothing to say or no date: Google
+ * needs all three.
  *
- * The caller decides WHICH replies are shown here (public, ungated, by an
- * author who is visible and indexable); this only describes one.
+ * `text` is the words the page shows for the reply (`prerenderListPost`), so the
+ * structured data says exactly what a reader sees; it defaults to the reply's own.
+ * The caller decides WHICH replies are shown here (`selectIndexableReplies`); this
+ * only describes one.
  */
-export function mapReplyComment(reply: HydratedPost, id: string): Record<string, unknown> | null {
+export function mapReplyComment(
+  reply: HydratedPost,
+  id: string,
+  text: string = cardText(reply.content?.text),
+): Record<string, unknown> | null {
   const handle = getNormalizedUserHandle(reply.user);
-  if (!handle) return null;
-  const text = cardText(reply.content?.text);
-  const images = (reply.content?.media ?? [])
-    .filter((item) => item.type !== 'video')
-    .map((item) => item.url || item.thumbUrl)
-    .filter((value): value is string => Boolean(value));
-  if (!text && !images.length) return null;
+  const published = new Date(reply.metadata?.createdAt ?? Number.NaN);
+  if (!handle || !text || Number.isNaN(published.getTime())) return null;
 
   const name = reply.user.name?.displayName?.trim() || `@${handle}`;
-  const createdAt = reply.metadata?.createdAt;
   return {
     '@type': 'Comment',
     url: `${WEB_ORIGIN}/p/${encodeURIComponent(id)}`,
-    ...(text ? { text } : {}),
-    ...(images.length ? { image: images } : {}),
-    ...(createdAt ? { datePublished: createdAt } : {}),
+    text,
+    datePublished: published.toISOString(),
     author: authorJsonLd(reply.user, name, handle, ogImageForAvatar(reply.user.avatar)),
   };
 }
@@ -859,17 +865,4 @@ export function cutAtWord(text: string, max: number): string {
   const cut = codePointPrefix(text, room);
   const lastSpace = cut.lastIndexOf(' ');
   return `${(lastSpace > room * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
-}
-
-/** A schema.org `InteractionCounter`, or nothing when the count is unknown or hidden. */
-function countOf(action: 'LikeAction' | 'ShareAction', count: number | null | undefined) {
-  return typeof count === 'number' && Number.isFinite(count) && count >= 0
-    ? [
-        {
-          '@type': 'InteractionCounter',
-          interactionType: `https://schema.org/${action}`,
-          userInteractionCount: count,
-        },
-      ]
-    : [];
 }

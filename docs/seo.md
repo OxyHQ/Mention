@@ -139,12 +139,23 @@ to the author and gets a generated description. Its JSON-LD is a
 among them), videos as `VideoObject` (poster as thumbnail; described by
 its alt text, else the post, else who posted it), the author as a `Person` (a
 channel's as an `Organization`) linked to their canonical profile, likes and
-boosts as `interactionStatistic` and replies as `commentCount` (the row's
-count, read on every request). A count the
-author hid is `null` and omitted. An indexed post also lists its newest 20
-public replies as `comment`s — read fresh on every request, never from the card
-cache, and only those without a content warning by authors who are public and
-indexable. An author who fails to resolve for one request makes it a 503, not
+boosts and replies as `interactionStatistic` (`LikeAction`, `ShareAction`,
+`CommentAction`) and `commentCount`: the number of replies a search engine may
+see, read on every request and never from the cached card. An indexed post also
+lists its first 10 of them, in thread order (oldest first), as `comment`s — each
+a `Comment` with its permalink, author (`Person`, linked to their profile),
+`datePublished` (ISO 8601) and `text`. A reply is eligible by the post page's own
+indexing rule: the sitemaps' row rule (`indexablePost`: public and published, no
+content warning, an author who has not opted out of search engines, and for a
+federated author an origin that allows indexing, which many Mastodon accounts do
+not) and `postMayBeIndexed` (not sensitive or adult, the author public and
+indexable). A reply that fails it is neither listed nor counted, and a reply with
+no words, no author to name or no date is not shown. The same list is the first
+frame's `Replies` section, inside the prerender container, and its counts row
+prints the same number, so the JSON-LD says what a crawler without JavaScript
+reads (`postPageReplies.ts`). A post with no eligible reply has no `comment` and a
+`commentCount` and `CommentAction` of 0; a comment is never made
+up. An author who fails to resolve for one request makes it a 503, not
 an hour-cached "Unknown user" card with no profile to link. `og:image` is always an image — a video's poster, never its
 file. Every card is `summary_large_image`; a page with no image of its own
 (a gated post included) shares the brand image.
@@ -192,6 +203,20 @@ A handle's `@` stays literal in every URL Mention writes —
 and it is the URL the app routes and people share; a percent-encoded canonical
 is a second URL for the same page. `canonicalProfilePath` is the one place a
 profile URL is spelled, for the canonical, the sitemap and the channel redirect.
+`handlePathSegment` (`@mention/shared-types/handle`) writes the segment, for the
+app's links and share permalinks as well as the server's.
+
+Every other spelling of a page is answered by ONE permanent redirect to the
+canonical one (`canonicalRequestUrl`, before any page route; apex hosts, GET and
+HEAD, never an ActivityPub request, `/ap/`, `/.well-known/`, `/nodeinfo`, `/xrpc`
+or `/media`). It decodes `%40` to `@` (no other escape), drops a trailing slash
+(not the root's), lowercases a federated handle (`user@domain` is stored
+lowercase, `normalizeFederatedAcct`; a local handle keeps its stored spelling, and
+one account has capitals), puts a hashtag in its `normalizeHashtag` form,
+sends `/notifications` to `/activity`, and drops click-tracking parameters and a
+watch page's `mediaIndex`; other parameters stay, in order. All of them combine
+into a single hop, and the target is a fixed point, so there is no chain and no
+loop.
 
 ## Crawlable links
 
@@ -240,7 +265,11 @@ when:
   since it records `indexable` (`INDEXABLE_RECORDED_SINCE`, until its next
   refresh);
 - Mention holds no actor row for it;
-- a profile sub-tab (`/@user@server/media`): only the profile root is indexed.
+- a profile sub-tab (`/@user@server/media`): only the profile root is indexed. A
+  sub-tab is `noindex,follow` WITHOUT a canonical (it is a page of its own, not a
+  copy of the root), and `robots.txt` disallows every screen of a profile
+  (`PROFILE_SUBPATHS`, `@mention/shared-types/profileUrls`). A segment after the
+  handle that is none of them (`/@user@server/zzz`) is a real `404`.
 
 **The default for an unknown `indexable`**: an actor that was read, states no
 `indexable` and is `discoverable` is indexable. An actor never read since the
@@ -324,10 +353,19 @@ next scheduled run rebuild every sitemap, remote ones included.
 Another server's page is `noindex,follow` and not listed when it says too little
 (`indexability.ts`); Mention's own pages never are.
 
-- **Post:** nobody replied, and neither its words (the longest rendition and its
-  title) nor its media's alt text reach 40 words. Links do not count; two
-  characters of a script written without spaces count as a word.
-- **Profile:** no bio and fewer than three stored posts.
+- **Post:** no media (any attachment, with or without alt text), nobody replied,
+  and its words (the longest rendition and its title) do not reach 12. Links do
+  not count; two characters of a script written without spaces count as a word.
+  Replies are counted by every record of them (`replyCount`): Mention's own
+  counter and the total the origin reported (`post_origin_engagement.replies`),
+  the larger. The page, the lists and the sitemap all count them the same way, so
+  a thread answered on its own server is never thin here.
+- **Profile:** no bio and fewer than three stored posts. A bio is Oxy's or the
+  actor's own summary, the one the profile sitemap reads: a page the sitemap lists
+  is never `noindex` for having none.
+
+A list on a page (a hashtag's, an account's, a post's replies) links a thin post
+`rel="nofollow"`, so a crawler is never sent to a page that is `noindex`.
 
 A hashtag's or an account's list still shows short posts, and a hashtag still
 counts them; `/explore` links only indexed pages.
@@ -337,21 +375,26 @@ counts them; `/explore` links only indexed pages.
 Every apex path the web shell does not render itself is answered with the
 app's `index.html`. `appRoutePolicy` (in the apex proxy) says what it is: a path
 whose first segment no app route starts with is a real `404` (the body is still
-the app, which shows its not-found screen), and a signed-in tool or form
-(settings, compose, notifications, search, `…/edit`, `…/create`, a post's
-reposts or quotes) carries `X-Robots-Tag: noindex`. Every other route is left
-to its in-app `<SEO>`. The route list is checked against
+the app, which shows its not-found screen). Every other app route is `noindex`
+(`X-Robots-Tag`) unless the web shell renders it with its own content: `/`,
+`/explore`, `/p/<id>`, `/c/<handle>` and `/hashtag/<tag>`. A route is `noindex`
+until someone gives it a first frame. `/watch/<id>` is answered by the shell with
+its post's verdict (`postMayBeIndexed`, thin, visibility): when `/p/<id>` is
+indexed it names that page as its canonical and is `index,follow`, so a search
+engine consolidates onto it; when not, it is `noindex,follow` with no canonical.
+Never `noindex` with a canonical elsewhere. Bare `/watch` is `noindex`. Signed-in tools, forms and a
+post's lists of reposts or quotes are `noindex` by the same rule. The route list is checked against
 `packages/frontend/app` by `appRoutePolicy.test.ts`: a new top-level route must
 be added there, or its page answers 404.
 
 `robots.txt` disallows the unbounded URL spaces: search results, a post's
-reposts, quotes, boosts and corrections, a profile's followers, following and
-suggestion lists, and the signed-in tools. It names no search engine: Google,
+reposts, quotes, boosts and corrections, every screen of a profile (its tabs,
+followers, following and suggestion lists), and the signed-in tools. It names no search engine: Google,
 Bing (and so DuckDuckGo, Yahoo and Ecosia), Yandex, Naver, Seznam, Qwant, Brave
 and Applebot all read the `*` group. On the API hosts the SEO tools (AhrefsBot)
 are blocked entirely. A page request with click-tracking parameters (`utm_*`,
 `fbclid`, `gclid`, …) is sent with one `301` to the same URL without them,
-other parameters kept.
+other parameters kept (see URLs).
 
 ## Discovery and operations
 

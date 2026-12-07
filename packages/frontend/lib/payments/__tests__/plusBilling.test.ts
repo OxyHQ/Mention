@@ -70,6 +70,27 @@ it('sends the account-bound reviewed price and accepts only a valid checkout ope
   await expect(startPlusCheckout(request)).rejects.toThrow();
 });
 
+it('omits country when not provided', async () => {
+  const request = {
+    expectedSubjectAccountId: 'account-a',
+    offerId: 'mention_plus_monthly',
+    offerVersion: 1,
+    idempotencyKey: 'operation-c',
+    review: {
+      immediateStart: true as const,
+      termsVersion: review.termsVersion,
+      amountMinorUnits: 599,
+      currency: 'USD',
+      renewalDate: review.renewalDates.month,
+    },
+  };
+  const operation = { state: 'pending', intentId: 'fixture_plus' };
+  mockPost.mockResolvedValue(operation);
+  await expect(startPlusCheckout(request)).resolves.toEqual(operation);
+  // country is optional and absent from the type when not provided.
+  expect(mockPost).toHaveBeenCalledWith('/billing/mention-plus/checkout', request);
+});
+
 it('scopes withdrawal reads and requests to the signed-in account and names the source', async () => {
   const withdrawals = [{ sourceId: 'source-a', requestedAt: null }];
   mockGet.mockResolvedValue({ withdrawals });

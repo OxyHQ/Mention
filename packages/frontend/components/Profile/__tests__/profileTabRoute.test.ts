@@ -174,7 +174,7 @@ test.each([
   ['/@nate/connections', 'followers'],
   ['/@nate/following', 'following'],
   ['/@alice@mastodon.social/in-common', 'in-common'],
-  ['/%40alice%40mastodon.social/who-may-know', 'who-may-know'],
+  ['/@alice@mastodon.social/who-may-know', 'who-may-know'],
   ['/@nate/followers/other', null],
   ['/@nate/about', null],
   ['/@nate', null],

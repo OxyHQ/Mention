@@ -529,6 +529,11 @@ describe('mapPostOg for search', () => {
           interactionType: 'https://schema.org/ShareAction',
           userInteractionCount: 3,
         },
+        {
+          '@type': 'InteractionCounter',
+          interactionType: 'https://schema.org/CommentAction',
+          userInteractionCount: 4,
+        },
       ],
       commentCount: 4,
     });
@@ -727,6 +732,10 @@ describe('mapReplyComment', () => {
         url: 'https://mention.earth/@ana',
       },
     });
+  });
+
+  it('says the words the page shows when it is handed them', () => {
+    expect(mapReplyComment(reply({}), 'r1', 'nice\npost')).toMatchObject({ text: 'nice\npost' });
   });
 
   it('leaves out a reply with no author to name or nothing to say', () => {

@@ -46,6 +46,7 @@ import {
   findFederatedVisibilityOptOuts,
 } from '../../db/federation/actorRepository';
 import { federatedActorFields, federatedActors } from '../../db/schema/federation';
+import { postOriginEngagement } from '../../db/schema/engagement';
 import { posts } from '../../db/schema/posts';
 import { userSettings } from '../../db/schema/userProfile';
 import { discoverySafeSql } from '../../mtn/feed/feedSafety';
@@ -72,6 +73,7 @@ import {
   isAdultPost,
   isThinRemotePost,
   isThinRemoteProfile,
+  replyCount,
   searchPostOfRow,
   type SearchPostRow,
 } from './indexability';
@@ -112,7 +114,7 @@ const CATALOG_KEY = `${SITEMAP_CACHE_PREFIX}catalog`;
  * Bumped when what may be listed changes: a catalog built under another one is
  * due at once, remote pages included, while it keeps serving until then.
  */
-export const SITEMAP_POLICY = 5;
+export const SITEMAP_POLICY = 6;
 /** How old the catalog may get before the leader rebuilds Mention's own pages. */
 export const SITEMAP_REFRESH_MS = 6 * 60 * 60 * 1000;
 /** How old the remote pages and the hashtags may get before they are read again. */
@@ -956,7 +958,10 @@ interface WalkRow extends SearchPostRow {
   id: string;
   oxyUserId: string | null;
   local: boolean;
+  /** Mention's own reply counter. */
   replies: number;
+  /** The total the post's origin reported, when it did. */
+  originReplies: number | null;
   createdAt: Date | string;
   modifiedAt: string;
 }
@@ -1024,6 +1029,7 @@ async function walkPosts(
         oxyUserId: posts.oxyUserId,
         local: sql<boolean>`${posts.federationActorUri} is null and ${posts.federationActivityId} is null`,
         replies: posts.statsCommentsCount,
+        originReplies: postOriginEngagement.replies,
         createdAt: posts.createdAt,
         modifiedAt: postModifiedAt(),
         hashtags: posts.hashtags,
@@ -1035,6 +1041,7 @@ async function walkPosts(
         contentArticleTitle: posts.contentArticleTitle,
       })
       .from(posts)
+      .leftJoin(postOriginEngagement, eq(postOriginEngagement.postId, posts.id))
       .where(
         and(
           afterId === null ? undefined : gt(posts.id, afterId),
@@ -1083,7 +1090,7 @@ async function walkPosts(
       if (!sample) authors.set(author, (sample = []));
       addToSample(sample, createdAt, adult);
       if (adult) continue;
-      const id = isThinRemotePost(post, row.replies) ? null : row.id;
+      const id = isThinRemotePost(post, replyCount(row.replies, row.originReplies)) ? null : row.id;
       if (id || tags.length) held.push({ id, author, modified, tags });
     }
     if (page.length < POST_WALK_BATCH) break;

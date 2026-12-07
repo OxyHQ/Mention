@@ -38,6 +38,23 @@ describe('isAllowedOrigin', () => {
     expect(isAllowedOrigin('https://mention.org')).toBe(true);
   });
 
+  it('allows the temporary beta host exactly, in and out of production, and no neighbour', async () => {
+    for (const isProduction of [true, false]) {
+      const { isAllowedOrigin } = await loadFor(isProduction);
+      expect(isAllowedOrigin('https://beta.mention.org')).toBe(true);
+      for (const origin of [
+        'https://evil.mention.org',
+        'https://beta2.mention.org',
+        'http://beta.mention.org',
+        'https://beta.mention.org:8443',
+        'https://beta.mention.org.evil.example',
+        'https://beta.gemies.ai',
+      ]) {
+        expect(isAllowedOrigin(origin)).toBe(false);
+      }
+    }
+  });
+
   it('refuses look-alikes of the alias and every development origin in production', async () => {
     const { isAllowedOrigin } = await loadFor(true);
     for (const origin of [

@@ -1,3 +1,5 @@
+// The bench builds' boot, before any module can read the network (a no-op module elsewhere).
+import '@/components/bench/benchBoot';
 // Import Reanimated early so it initializes before other modules.
 import 'react-native-reanimated';
 import { enableFreeze } from 'react-native-screens';
@@ -5,7 +7,7 @@ import { registerChunkErrorRecovery } from '@/lib/chunkReload';
 import NetInfo from '@react-native-community/netinfo';
 import { focusManager, onlineManager } from '@tanstack/react-query';
 import { preventNativeSplashAutoHide } from '@oxy.so/expo-splash';
-import { useEffect, useState } from 'react';
+import { type ComponentType, useEffect, useState } from 'react';
 import { AppState, Platform, type AppStateStatus } from 'react-native';
 import { BloomProvider } from '@oxy.so/bloom/provider';
 import { BloomNativeWindTheme } from '@/components/BloomNativeWindTheme';
@@ -51,6 +53,7 @@ import { initializeWebTelemetry } from '@/lib/webTelemetry';
 import { registerPendingDocuments } from '@/stores/pendingDocuments';
 import { installTrafficTransport } from '@/lib/trafficTransport';
 import { startHomeFeedBootRead } from '@/lib/bootFeedRead';
+import { BENCH_FEED } from '@/config';
 
 // Styles
 import '../global.css';
@@ -69,6 +72,13 @@ startHomeFeedBootRead();
 // and register web chunk recovery before the first route can lazy-load.
 enableFreeze(true);
 registerChunkErrorRecovery();
+
+// The feed bench's overlay (`components/bench/FeedBenchEntry`). The flag is compared inline so a
+// production bundle folds the `require` away (see `components/bench/benchBoot`).
+const FeedBenchEntry: ComponentType | null =
+  process.env.EXPO_PUBLIC_BLOOM_FIXTURE === 'feed'
+    ? require('../components/bench/FeedBenchEntry').FeedBenchEntry
+    : null;
 
 // Anonymous traffic reports (#2371) reach the API through this; each one still
 // waits on the device's analytics consent (`lib/analyticsConsent.ts`).
@@ -202,7 +212,8 @@ export default function RootLayout() {
           <AppProviders oxyServices={oxyServices} queryClient={queryClient} onAskAlia={openAlia}>
             {appIsReady ? (
               <>
-                {Platform.OS !== 'web' && (
+                {/* The feed bench asks nothing of the device: no permission prompt. */}
+                {Platform.OS !== 'web' && !BENCH_FEED && (
                   <NotificationPermissionGate
                     permission={notificationPermission}
                     storage={AsyncStorage}
@@ -226,7 +237,10 @@ export default function RootLayout() {
                       sits beside the inert boundary, not in it, and portals into
                       the outlet below. */}
                     <MentionAskProvider askRef={aliaRef}>
-                      <OverlayInertBoundary>{toElement(AuthRouter())}</OverlayInertBoundary>
+                      <OverlayInertBoundary>
+                        {toElement(AuthRouter())}
+                        {FeedBenchEntry ? <FeedBenchEntry /> : null}
+                      </OverlayInertBoundary>
                     </MentionAskProvider>
                     <PortalOutlet />
                     {/* The shared media surface that carries a playing video across a

@@ -61,16 +61,27 @@ permissions:
 # would cancel the runs that gate a merge — and a cancelled queue run is a pull
 # request kicked out of the queue. The event test fails toward NOT cancelling,
 # which costs runner minutes and never a release. Each queue entry has its own
-# ref, so its group is its own and nothing in the queue ever cancels another;
-# the queue itself abandons a run when it rebuilds a group.
+# ref, so its group is its own and nothing in the queue ever cancels another.
+# The queue does NOT cancel a run when it rebuilds or drops a group: the old run
+# keeps its runners until it finishes. merge-queue-sweep.yml cancels those.
 #
-# The group deliberately still collapses every main push into one lane. That is
-# what bounds the cost: GitHub cancels a previously *pending* run when a new one
-# queues, so main holds at most one running plus one pending run rather than a
-# thundering herd, and the pending one that survives is always the newest
-# commit. Superseded commits are not stranded — deployment-scope.sh diffs
-# against the `deployed/<target>` marker tag, not against the previous commit,
-# so the next successful release carries the whole backlog.
+# Every main push has a group of its own (its commit SHA), so a push run is
+# never replaced while pending and never cancelled: GitHub keeps only ONE
+# pending run per group and cancels the previous pending one when another queues
+# behind it. On 2026-12-01 four commits reached main in two minutes by an admin
+# bypass of the merge queue (21:18-21:20Z); the shared lane cancelled the pending
+# push runs of the middle two before they created a job, so #2324's own commit
+# (4fa917a0e) never ran `Frontend bundle baseline`, which enforces the absolute
+# bundle ceilings on push, and nothing attributed main going 3,027 B over to it.
+# (`queue: max` would serialize them instead, but GitHub rejects it next to this
+# expression-valued `cancel-in-progress`: "workflow file issue", 0 jobs.)
+# Cost: push runs may overlap. A queue-verified push runs one job (`provenance`
+# skips the suites); an unverified one, the case that needs checking, gets its
+# full run. The baseline job inherits the previous commit's cache when it is
+# already saved and otherwise measures the commit itself, so overlap costs
+# minutes, never correctness. Deploys stay ordered on their own: deploy-aws.yml
+# skips a commit main has moved past (require-current-main.sh) and diffs from
+# the `deployed/<target>` marker, so an older run never releases over a newer one.
 # A draft's run and a ready pull request's run sit in separate groups. A push
 # and "Ready for review" seconds apart fire two events, and the run created
 # last cancels the other. On 2026-11-30 (#2254, run 46408436086), the run that
@@ -78,7 +89,7 @@ permissions:
 # failed, and re-running it reused that payload. A new push still cancels its
 # own group's stale run.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.draft == true && 'draft' || 'ready' }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}-${{ github.event.pull_request.draft == true && 'draft' || 'ready' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:

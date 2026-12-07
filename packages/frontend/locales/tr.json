@@ -304,7 +304,10 @@
       },
       "cadenceYearShort": "Annual",
       "annualDiscount": "Save 20% with annual billing.",
-      "openCheckout": "Ödemeyi aç"
+      "openCheckout": "Ödemeyi aç",
+      "billingCountry": "Fatura ülkesi",
+      "billingCountryChoose": "Ülke seçin",
+      "unavailableInCountry": "Henüz Birleşik Krallık'ta satış yapamıyoruz. İngiltere vergi kayıt işlemlerimiz tamamlandığında açacağız."
     },
     "freeBenefitSocial": "Fediverse genelinde paylaş, takip et ve sohbet et",
     "plusSubtitle": "Subscribe to Plus on its own, or access it with Oxy One.",

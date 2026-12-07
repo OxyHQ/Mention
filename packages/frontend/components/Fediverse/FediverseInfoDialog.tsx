@@ -1,44 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
-import { Dialog, useDialogControl, useDialogFrame } from '@oxy.so/bloom/dialog';
-import { Button } from '@oxy.so/bloom/button';
-import { IllustrationSlot, lazyIllustration } from '@/assets/illustrations/ThemedIllustration';
+import { createLogger } from '@oxy.so/core/logger';
 
-type SheetStep = 0 | 1 | 2;
-
-/**
- * The three explainer steps, each with the illustration that belongs to it. Kept in
- * ONE table rather than a parallel array of artwork: a step and its picture drifting
- * apart is the failure this shape makes impossible.
- */
-const STEP_KEYS: readonly {
-  title: string;
-  body: string;
-  Illustration: ReturnType<typeof lazyIllustration>;
-}[] = [
-  {
-    title: 'fediverse.sheet.step1.title',
-    body: 'fediverse.sheet.step1.body',
-    Illustration: lazyIllustration(
-      () => import('@/assets/illustrations/fediverse/fediverse-network.svg.json'),
-    ),
-  },
-  {
-    title: 'fediverse.sheet.step2.title',
-    body: 'fediverse.sheet.step2.body',
-    Illustration: lazyIllustration(
-      () => import('@/assets/illustrations/fediverse/fediverse-visibility.svg.json'),
-    ),
-  },
-  {
-    title: 'fediverse.sheet.step3.title',
-    body: 'fediverse.sheet.step3.body',
-    Illustration: lazyIllustration(
-      () => import('@/assets/illustrations/fediverse/fediverse-control.svg.json'),
-    ),
-  },
-];
+const logger = createLogger('FediverseInfoDialog');
 
 export interface FediverseInfoOptions {
   /**
@@ -49,6 +12,29 @@ export interface FediverseInfoOptions {
   showEnableCta?: boolean;
   /** Runs the enable flow when the final-step CTA is pressed (with showEnableCta). */
   onEnable?: () => void;
+}
+
+type ContentModule = typeof import('./FediverseInfoDialogContent');
+
+// The explainer is drawn only after a badge or the settings button asks for it,
+// so it loads then, through this one `import()`, and stays out of the web boot
+// chunk (AppProviders mounts the host on every page). A failed load is not kept:
+// the next request retries.
+let loadedContent: ContentModule | undefined;
+let loadingContent: Promise<ContentModule> | undefined;
+
+function loadContent(): Promise<ContentModule> {
+  loadingContent ??= import('./FediverseInfoDialogContent').then(
+    (module) => {
+      loadedContent = module;
+      return module;
+    },
+    (error: unknown) => {
+      loadingContent = undefined;
+      throw error;
+    },
+  );
+  return loadingContent;
 }
 
 let globalShowFediverseInfo: ((options: FediverseInfoOptions) => void) | null = null;
@@ -76,15 +62,25 @@ export function showFediverseInfo(options: FediverseInfoOptions = {}) {
  * screen with no error. So the host owns ONLY the request store and renders
  * NOTHING until `showFediverseInfo` is called — which also defers the Dialog's
  * reanimated bottom-sheet, so nothing heavy mounts at boot. All translation- and
- * dialog-dependent UI lives in `FediverseInfoDialogContent`, mounted on demand,
+ * dialog-dependent UI lives in `FediverseInfoDialogContent`, loaded and mounted on demand,
  * by which point i18n is long ready.
  */
 export function FediverseInfoDialogProvider() {
   const [options, setOptions] = useState<FediverseInfoOptions | null>(null);
+  const [content, setContent] = useState(loadedContent);
 
   useEffect(() => {
     globalShowFediverseInfo = (opts) => {
       setOptions(opts);
+      if (loadedContent) {
+        setContent(loadedContent);
+        return;
+      }
+      loadContent().then(setContent, (error: unknown) => {
+        // Nothing opens; the next request loads it again.
+        logger.warn('The fediverse explainer did not load', { error });
+        setOptions(null);
+      });
     };
     return () => {
       globalShowFediverseInfo = null;
@@ -95,172 +91,10 @@ export function FediverseInfoDialogProvider() {
     setOptions(null);
   }, []);
 
-  // No pending request → render nothing. Crucially this returns BEFORE any
-  // suspenseful hook exists in this component, keeping app boot safe.
-  if (!options) return null;
+  // No pending request, or its explainer still loading → render nothing.
+  // Crucially this returns BEFORE any suspenseful hook exists in this component,
+  // keeping app boot safe.
+  if (!options || !content) return null;
 
-  return <FediverseInfoDialogContent options={options} onClose={handleClose} />;
-}
-
-/**
- * The educational flow's actual UI: Bloom's adaptive `Dialog` — a bottom-sheet on
- * narrow viewports, a centered card on desktop — stepping through the three
- * explainer cards (what it is, how sharing works, staying in control). Mounted
- * ONLY once a request exists, so `useTranslation` here is always safe (i18n is
- * initialized well before any badge/settings tap).
- *
- * It owns its own `control` and OPENS ITSELF on mount: the Dialog's imperative
- * handle binds `control` during the commit's layout phase, before this passive
- * mount effect runs, so `control.open()` always reaches a bound handle — no
- * `setTimeout` and no dependency on how the request was triggered (badge tap,
- * settings button, or a programmatic call).
- */
-function FediverseInfoDialogContent({
-  options,
-  onClose,
-}: {
-  options: FediverseInfoOptions;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const control = useDialogControl();
-  const [step, setStep] = useState<SheetStep>(0);
-
-  useEffect(() => {
-    control.open();
-  }, [control]);
-
-  const isFirstStep = step === 0;
-  const isLastStep = step === 2;
-  const showEnableCta = options.showEnableCta ?? false;
-
-  const onPrimary = useCallback(() => {
-    if (!isLastStep) {
-      setStep((current) => (current + 1) as SheetStep);
-      return;
-    }
-    if (showEnableCta) {
-      options.onEnable?.();
-    }
-    control.close();
-  }, [control, isLastStep, options, showEnableCta]);
-
-  const onSecondary = useCallback(() => {
-    if (isFirstStep) {
-      control.close();
-      return;
-    }
-    setStep((current) => (current - 1) as SheetStep);
-  }, [control, isFirstStep]);
-
-  return (
-    <Dialog
-      control={control}
-      onClose={onClose}
-      placement={{ base: 'bottom', md: 'center' }}
-      label={t('fediverse.badge.a11yLabel')}
-    >
-      <FediverseInfoSteps
-        step={step}
-        showEnableCta={showEnableCta}
-        onPrimary={onPrimary}
-        onSecondary={onSecondary}
-      />
-    </Dialog>
-  );
-}
-
-/**
- * The stepped content, and the declaration of WHICH step is on screen.
- *
- * `useDialogFrame` is why this is its own component rather than JSX inlined
- * above: the frame channel is published by Bloom's `DialogMorphContent`, which
- * wraps the surface's CHILDREN, so a caller that declares the frame from the
- * component rendering `<Dialog>` itself sits outside the provider and the hook
- * quietly no-ops. Advancing a step changes the key while the surface stays
- * open, which is exactly the in-place swap the morph exists for: Bloom animates
- * the panel from the outgoing step's height to the incoming one's (260ms) and
- * fades the incoming content in over a deliberately shorter 150ms, so the new
- * step has landed by the time the panel finishes settling. We declare identity
- * and nothing else — no local height measurement, no opacity shared value, no
- * `entering` animation. Reimplementing any of that here would fight the morph
- * for the same two properties.
- */
-function FediverseInfoSteps({
-  step,
-  showEnableCta,
-  onPrimary,
-  onSecondary,
-}: {
-  step: SheetStep;
-  showEnableCta: boolean;
-  onPrimary: () => void;
-  onSecondary: () => void;
-}) {
-  const { t } = useTranslation();
-  const { Illustration } = STEP_KEYS[step];
-
-  useDialogFrame({ key: `fediverse-info#${step}` });
-
-  const isFirstStep = step === 0;
-  const isLastStep = step === 2;
-  const primaryLabel = isLastStep
-    ? showEnableCta
-      ? t('fediverse.sheet.enable')
-      : t('fediverse.sheet.done')
-    : t('fediverse.sheet.next');
-  const secondaryLabel = isFirstStep ? t('fediverse.sheet.cancel') : t('fediverse.sheet.back');
-
-  return (
-    <>
-      <View className="items-center gap-4 py-4">
-        <IllustrationSlot art={Illustration} size={168} />
-        <Text className="text-foreground text-xl font-bold text-center">
-          {t(STEP_KEYS[step].title)}
-        </Text>
-        <Text className="text-muted-foreground text-base leading-6 text-center">
-          {t(STEP_KEYS[step].body)}
-        </Text>
-      </View>
-
-      <View className="flex-row items-center justify-center gap-2 py-4">
-        {STEP_KEYS.map((entry, index) => (
-          <View
-            key={entry.title}
-            className={
-              index === step ? 'w-2 h-2 rounded-full bg-primary' : 'w-2 h-2 rounded-full bg-border'
-            }
-          />
-        ))}
-      </View>
-
-      {/* One navigation row: the way back on the left, the way forward on the
-          right, matching both the reading order and the direction the progress
-          dots advance in.
-
-          The widths are deliberately asymmetric. `Back`/`Cancel` is short in
-          every language we ship, while the primary carries the longest label on
-          the sheet (`Attiva la condivisione`), so the secondary takes only the
-          width of its own text and the primary takes everything left over —
-          which puts the free pixels exactly where the overflow risk is. `shrink`
-          lets the secondary give way first if even that is not enough.
-
-          These are Bloom Buttons as they come — a variant and a layout class,
-          no wrapper element. */}
-      <View className="flex-row items-center gap-3">
-        <Button
-          appearance="plain"
-          tone="neutral"
-          size="lg"
-          style={{ flexShrink: 1 }}
-          onPress={onSecondary}
-        >
-          {secondaryLabel}
-        </Button>
-        <Button appearance="solid" tone="accent" size="lg" style={{ flex: 1 }} onPress={onPrimary}>
-          {primaryLabel}
-        </Button>
-      </View>
-    </>
-  );
+  return <content.FediverseInfoDialogContent options={options} onClose={handleClose} />;
 }

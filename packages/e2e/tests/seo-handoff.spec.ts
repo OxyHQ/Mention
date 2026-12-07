@@ -575,11 +575,13 @@ test('a post page shows its first frame before the app, then hands over to the s
   });
   await page.goto(`${APP_ORIGIN}${path}`, { waitUntil: 'commit' });
   await expect.poll(() => blocked).toBe(true);
-  // Before any application code: the post's own words, author and link.
+  // Before any application code: the post's own words, author and link
+  // are present in the HTML. The prerender is hidden by default
+  // (seo-prerender-hide style) so JS-enabled browsers never see it flash.
   const frame = page.locator('#mention-prerender');
-  await expect(frame).toBeVisible();
+  await expect(frame).toHaveCount(1);
   await expect(frame).toContainText('Public SEO navigation fixture');
-  await expect(frame.locator(`a[href="/@${PROFILE_HANDLE}"]`).first()).toBeVisible();
+  await expect(frame.locator(`a[href="/@${PROFILE_HANDLE}"]`).first()).toHaveCount(1);
   // The app's own root is never hidden.
   await expect(page.locator('#root')).toHaveCSS('visibility', 'visible');
   release();

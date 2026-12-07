@@ -13,13 +13,21 @@ const isProduction = config.runtime.isProduction;
 const FRONTEND_URL = config.frontendUrl ?? 'https://mention.earth';
 
 /**
+ * TEMPORARY: the beta host of the new Bloom web app, served before it moves to
+ * `mention.org`. An exact origin, not an alias: it is no web host of this
+ * backend (no apex proxy, no cache purge), it only calls the API. Remove this
+ * constant, and its spread below, when the beta host is retired.
+ */
+const TEMPORARY_BETA_ORIGINS: readonly string[] = ['https://beta.mention.org'];
+
+/**
  * Production origins that are always allowed regardless of environment: the
  * frontend, and every alias origin this same web app is served on
  * (`MENTION_WEB_ALIAS_ORIGINS`, `https://mention.org`). The fallback
  * `Access-Control-Allow-Origin` for anything else stays FRONTEND_URL (`app.ts`).
  */
 const PRODUCTION_ORIGINS: readonly string[] = [
-  ...new Set([FRONTEND_URL, ...config.web.aliasOrigins]),
+  ...new Set([FRONTEND_URL, ...config.web.aliasOrigins, ...TEMPORARY_BETA_ORIGINS]),
 ];
 
 /**

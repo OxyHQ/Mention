@@ -22,6 +22,7 @@
     "The video replies panel loads when a video is open (LazyVideoReplies)": "/packages/frontend/components/videos/VideoReplies\\.(tsx|bloom)$",
     "The open profile hover card's content (web) loads when the page is idle, never with it: the activity heatmap is only drawn there": "(/node_modules/@oxy\\.so/bloom/lib/module/activity-heatmap/|/packages/frontend/(components/ProfileHoverCard/ProfileHoverPreview\\.tsx|hooks/usePostActivity\\.ts)$)",
     "The insights dashboard loads when /insights or /c/<handle>/insights opens (LazyInsightsView)": "/packages/frontend/components/insights/InsightsView\\.tsx$",
+    "The trust and fediverse explainers load with their first open request (TrustInfoDialog and FediverseInfoDialog keep only the hosts AppProviders mounts)": "/packages/frontend/components/(Trust/TrustInfoDialog|Fediverse/FediverseInfoDialog)Content\\.tsx$",
     "The settings dialog and its pages load on the first open request": "/packages/frontend/components/settings/(MentionSettingsModal|settingsPages)\\.(tsx|bloom)$",
     "LiveKit and the Syra rooms engine load with the first live-room request (LiveFeatureProviders)": "/node_modules/(livekit-client/|@syra\\.fm/sdk/lib/module/live/)",
     "Bloom's settings dialog loads with Mention's (screens outside it use settings-modal/rows)": "/node_modules/@oxy\\.so/bloom/lib/module/settings-modal/SettingsModalBase\\.js$",

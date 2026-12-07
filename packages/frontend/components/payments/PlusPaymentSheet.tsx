@@ -19,6 +19,7 @@ import {
   checkoutProviderFailureOf,
   checkoutProviderMessageKey,
 } from '@/lib/payments/checkoutProviderError';
+import { defaultCountryFrom } from '@/lib/payments/billingCountry';
 import type { getPlusCheckoutReview } from '@/lib/payments/plusBilling';
 import { publicQueryKeys, viewerQueryKeys } from '@/lib/viewerQueryKeys';
 import {
@@ -31,6 +32,8 @@ import {
 } from '@/lib/payments/plusCheckout';
 import { OXY_ANNEX_D_TERMS_URL, OXY_PAID_SERVICES_TERMS_URL } from '@/constants/mentionLegal';
 import { Link } from '@/lib/navigation/router';
+import { toElement } from '@oxy.so/bloom-language/core';
+import { CountryPicker } from './CountryPicker.bloom';
 
 type Outcome = 'pending' | 'fulfilled' | 'closed' | 'review' | null;
 
@@ -90,6 +93,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
     review?.renewalDates[cadence],
   ]);
   const accepted = acceptedReview === reviewKey;
+  const [country, setCountry] = useState<string | null>(() => defaultCountryFrom(i18n.language));
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [settled, setSettled] = useState(false);
   const scope = useRef({ active: false });
@@ -98,6 +102,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
   const started = useRef(false);
   const ownsBrowser = useRef(false);
   const reportedUnavailable = useRef(false);
+
   useLayoutEffect(() => {
     const current = { active: canUsePrivateApi };
     scope.current = current;
@@ -172,6 +177,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
           offerId: offer.offerId,
           offerVersion: offer.offerVersion,
           idempotencyKey: key,
+          country: country?.toUpperCase(),
           review: {
             immediateStart: true,
             termsVersion: review.termsVersion,
@@ -240,6 +246,20 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
       );
     } catch (error) {
       if (!isCurrent()) return;
+
+      // Handle the country-block error before falling through to provider errors.
+      // Oxy blocks GB before any idempotency lookup, so retry with another country
+      // is safe. The SDK shows SheetPreparationError.message via setError; only
+      // 'not_created' unlocks the sheet — 'unknown' keeps it locked, which is
+      // the correct fail-soft behaviour here.
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'PURCHASES_UNAVAILABLE_IN_COUNTRY'
+      ) {
+        throw new SheetPreparationError(t('plus.payment.unavailableInCountry'), 'unknown');
+      }
+
       if (error instanceof SheetPreparationError) throw error;
       const reviewRequired =
         error instanceof Error &&
@@ -346,6 +366,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
                 )}
               </>
             )}
+            {toElement(CountryPicker({ selected: country, onSelect: setCountry }))}
             <View className="flex-row items-start gap-2">
               <Checkbox
                 accessibilityLabel={t('plus.payment.immediateStart', { terms: termsLabel })}
@@ -383,6 +404,7 @@ function PaymentContent({ onClose, cadence }: { onClose(): void; cadence: PlusCa
           canUsePrivateApi &&
           !!review &&
           accepted &&
+          !!country &&
           (operation !== null || (purchaseAvailable && !hasAccess)),
         createSession: async (_details, { signal }) => {
           const result = await purchase(true, signal);

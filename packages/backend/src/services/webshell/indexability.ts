@@ -25,8 +25,8 @@ const ADULT_SHARE_LIMIT = 0.3;
  */
 const ADULT_ACCOUNT_MIN_POSTS = 3;
 
-/** A remote post saying less than this, that nobody answered, is not worth listing. */
-const THIN_POST_WORDS = 40;
+/** A remote post saying less than this, with no media, that nobody answered, is not worth listing. */
+const THIN_POST_WORDS = 12;
 /** A remote account with no bio needs this many posts to be worth listing. */
 const THIN_PROFILE_POSTS = 3;
 
@@ -106,6 +106,17 @@ export function isAdultRecord(record: PostRecord): boolean {
   return isAdultPost(searchPostOf(record));
 }
 
+/**
+ * Whether a post's own page may be indexed, given what its author's policy says
+ * (`authorSeoPolicy`: public on Mention and Oxy, not opted out of search engines,
+ * not an adult account) — the ONE rule the post page's robots and the replies
+ * its structured data lists as `comment`s both answer by. A post that is
+ * sensitive or adult in itself is served `noindex,nofollow` whoever wrote it.
+ */
+export function postMayBeIndexed(record: PostRecord, author: { indexable: boolean }): boolean {
+  return author.indexable && !isAdultRecord(record);
+}
+
 /** Scripts written without spaces: two characters read as about one word. */
 const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/gu;
 /** Links and mention placeholders say nothing a search could use. */
@@ -121,15 +132,27 @@ function wordCount(text: Text): number {
 }
 
 /**
- * Whether a REMOTE post is too thin to be a search result: nobody replied, and
- * neither its words (the longest rendition with its title) nor its media's alt
- * text reach {@link THIN_POST_WORDS}. Mention's own posts are never thin.
+ * How many replies a post has, by every record of them: Mention's own counter
+ * and the total its origin reported (`post_origin_engagement.replies`), the
+ * larger. A remote post's local counter only counts the replies Mention holds,
+ * so a thread answered elsewhere reads zero there. The page head, the first
+ * frame and the sitemaps ALL count replies through here.
+ */
+export function replyCount(local: number | null | undefined, origin?: number | null): number {
+  return Math.max(local ?? 0, origin ?? 0);
+}
+
+/**
+ * Whether a REMOTE post is too thin to be a search result: no media (every
+ * attachment, with or without alt text, has a row in `alts`), nobody replied
+ * (`replies`, see {@link replyCount}), and its words (the longest rendition
+ * with its title) do not reach {@link THIN_POST_WORDS}. Mention's own posts are
+ * never thin.
  */
 export function isThinRemotePost(post: SearchPost, replies: number): boolean {
-  if (replies > 0) return false;
+  if (replies > 0 || post.alts.length > 0) return false;
   const longest = (texts: readonly Text[]) => Math.max(0, ...texts.map(wordCount));
-  if (longest(post.bodies) + longest(post.titles) >= THIN_POST_WORDS) return false;
-  return post.alts.reduce((total, alt) => total + wordCount(alt), 0) < THIN_POST_WORDS;
+  return longest(post.bodies) + longest(post.titles) < THIN_POST_WORDS;
 }
 
 /**
@@ -141,11 +164,14 @@ export function isFederatedPost(post: Pick<PostRecord, 'federation'>): boolean {
   return Boolean(post.federation?.activityId || post.federation?.actorUri);
 }
 
-/** {@link isThinRemotePost} of a stored post; false for Mention's own. */
-export function isThinRecord(record: PostRecord): boolean {
+/**
+ * {@link isThinRemotePost} of a stored post; false for Mention's own.
+ * `originReplies` is the total its origin reported, when it did.
+ */
+export function isThinRecord(record: PostRecord, originReplies?: number | null): boolean {
   return (
     isFederatedPost(record) &&
-    isThinRemotePost(searchPostOf(record), record.stats?.commentsCount ?? 0)
+    isThinRemotePost(searchPostOf(record), replyCount(record.stats?.commentsCount, originReplies))
   );
 }
 

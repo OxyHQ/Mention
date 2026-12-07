@@ -13,6 +13,7 @@ export async function arrangeVideoPost(
     rankedReady?: Promise<void>;
     otherRankedPost?: boolean;
     missingTarget?: boolean;
+    hlsOnly?: boolean;
     thirdMedia?: boolean;
     replyCount?: number;
   } = {},
@@ -76,7 +77,7 @@ export async function arrangeVideoPost(
     {
       id: 'playback-first',
       type: 'video',
-      url: `${MEDIA_ORIGIN}/clip.mp4`,
+      url: `${MEDIA_ORIGIN}/${options.hlsOnly ? 'clip.m3u8' : 'clip.mp4'}`,
       ...(format === 'hls' ? { hlsUrl: `${MEDIA_ORIGIN}/clip.m3u8` } : {}),
     },
     {

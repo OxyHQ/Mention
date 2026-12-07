@@ -238,13 +238,25 @@ describe('direct Peable Boost gateway', () => {
       checkoutAmountMinorUnits: 600,
     });
     expect(sessions.create).toHaveBeenCalledOnce();
-    expect(sessions.create.mock.calls[0]?.[0]).toMatchObject({
+    const createPayload = sessions.create.mock.calls[0]?.[0];
+    expect(createPayload).toMatchObject({
       mode: 'payment',
       ui_mode: 'embedded',
       automatic_tax: { enabled: true },
       line_items: [{ price_data: { unit_amount: '600', tax_behavior: 'inclusive' } }],
     });
-    expect(sessions.create.mock.calls[0]?.[0]).not.toHaveProperty('connected_account');
+    expect(createPayload.metadata).toMatchObject({
+      mention_post_id: postId,
+      oxy_product_id: 'mention_boost',
+      oxy_offer_id: 'mention_boost',
+    });
+    expect(createPayload.payment_intent_data?.metadata).toMatchObject({
+      mention_boost_key: key,
+      mention_post_id: postId,
+      oxy_product_id: 'mention_boost',
+      oxy_offer_id: 'mention_boost',
+    });
+    expect(createPayload).not.toHaveProperty('connected_account');
     expect(vi.mocked(credit.consumeCredit).mock.invocationCallOrder[0]).toBeLessThan(
       sessions.create.mock.invocationCallOrder[0],
     );

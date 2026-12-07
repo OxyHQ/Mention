@@ -279,6 +279,9 @@
       "annexD": "Anexo D (Oxy One)",
       "termsLink": "Términos",
       "immediateStart": "Acepto los {{terms}} y quiero empezar ya; si desisto en 14 días me devuelven la parte no usada.",
+      "billingCountry": "País de facturación",
+      "billingCountryChoose": "Elegir un país",
+      "unavailableInCountry": "Todavía no vendemos en el Reino Unido. Lo abriremos en cuanto terminemos nuestro registro fiscal allí.",
       "taxInclusiveSuffix": {
         "month": "/ mes, impuestos incluidos",
         "year": "/ año, impuestos incluidos"
