@@ -66,7 +66,7 @@ jest.mock('@/services/feedService', () => ({
 jest.mock('@/components/Feed/postInteractions', () => ({
   usePostInteractions: () => mockCommands,
 }));
-jest.mock('@/components/Feed/showRepostMenu', () => ({
+jest.mock('@/components/Feed/showRepostMenu.bloom', () => ({
   showRepostMenu: (args: unknown) => mockRepostMenu(args),
 }));
 jest.mock('@/components/Feed/Feed', () => ({

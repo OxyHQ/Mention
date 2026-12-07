@@ -1,6 +1,6 @@
 import { showActionMenu } from '@/components/common/ActionMenu.bloom';
 import { buildMenuGroups } from '@/components/common/actionMenuGroups';
-import { showRepostMenu } from '../showRepostMenu';
+import { showRepostMenu } from '../showRepostMenu.bloom';
 
 jest.mock('@/components/common/ActionMenu.bloom', () => ({ showActionMenu: jest.fn() }));
 // The menu localizes through the app's i18n when it opens; here it echoes each label's fallback.

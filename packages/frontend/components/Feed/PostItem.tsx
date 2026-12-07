@@ -25,10 +25,10 @@ import PostContentText from '../Post/PostContentText';
 import PostLaneChip from '../Post/PostLaneChip';
 import { PostCrosspostRow } from '../Post/PostCrosspostRow.bloom';
 import PostCommunityRow from '../Post/PostCommunityRow';
-import ContentWarning from '../Post/ContentWarning';
+import { ContentWarning } from '../Post/ContentWarning.bloom';
 import { postContentWarning } from '@/utils/postWarning';
 import { CommunityNoteCard } from '@/components/CommunityNotes/CommunityNoteCard.bloom';
-import PostCorrectionNotice from '../Post/PostCorrectionNotice';
+import { PostCorrectionNotice } from '../Post/PostCorrectionNotice.bloom';
 import PostActions from '../Post/PostActions';
 import { BoostAction } from '../Post/Boost/BoostAction';
 import type { PromotionPost } from '@/types/boost';
@@ -41,7 +41,7 @@ import { Text as BloomText } from '@oxy.so/bloom/typography';
 import { useTranslation } from 'react-i18next';
 import { usePostInteractions } from './postInteractions';
 import { noteProfileVisitOrigin } from '@/lib/trafficReporter';
-import { showRepostMenu } from './showRepostMenu';
+import { showRepostMenu } from './showRepostMenu.bloom';
 import { RiPushpinLine } from '@oxy.so/bloom/icons/RiPushpinLine';
 import { RiRepeat2Line } from '@oxy.so/bloom/icons/RiRepeat2Line';
 import { useColorTokens } from '@oxy.so/bloom/theme';
@@ -127,6 +127,16 @@ const EMPTY_CONTENT: PostContent = {};
 
 /** Vertical inset of the nested (quote) card — see `styles.nestedPostContainer`. */
 const NESTED_CARD_PADDING = 12;
+
+// The row's `.bloom` children, drawn as JSX. A plain call in the row's render
+// (`toElement(View({ … }))`) is, to the React Compiler, a function that may mutate
+// what it is handed, so the post's metadata could change after the row memoized it:
+// the compiler then skips PostItemContent entirely and every row runs its ~36
+// hand-written hooks (rowCost's hooksPerRow). JSX props are frozen, so it compiles.
+const ContentWarningView = (props: Parameters<typeof ContentWarning>[0]) =>
+  toElement(ContentWarning(props));
+const PostCorrectionNoticeView = (props: Parameters<typeof PostCorrectionNotice>[0]) =>
+  toElement(PostCorrectionNotice(props));
 
 interface PostItemProps {
   post: PromotionPost;
@@ -1050,7 +1060,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
   const postBody = (
     <>
       {spoilerText ? (
-        <ContentWarning
+        <ContentWarningView
           text={spoilerText}
           revealed={isContentWarningOpen}
           onToggle={toggleContentWarning}
@@ -1094,7 +1104,7 @@ const PostItemContent: React.FC<PostItemProps> = ({
         />
       ) : null}
       {corrections && viewPostId && !isContentGated ? (
-        <PostCorrectionNotice postId={viewPostId} count={corrections.count} />
+        <PostCorrectionNoticeView postId={viewPostId} count={corrections.count} />
       ) : null}
     </>
   );

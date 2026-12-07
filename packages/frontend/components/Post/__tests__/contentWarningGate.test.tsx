@@ -1,7 +1,8 @@
 import { Text } from 'react-native';
 import TestRenderer, { act } from 'react-test-renderer';
 
-import ContentWarning from '../ContentWarning';
+import { ContentWarning } from '../ContentWarning.bloom';
+import { toElement } from '@oxy.so/bloom-language/core';
 
 /**
  * A content warning is a gate: closed, it states the warning and offers to show
@@ -29,9 +30,7 @@ const texts = (tree: TestRenderer.ReactTestRenderer) =>
 function render(revealed: boolean, onToggle = jest.fn()) {
   let tree!: TestRenderer.ReactTestRenderer;
   act(() => {
-    tree = TestRenderer.create(
-      <ContentWarning text="Spoilers" revealed={revealed} onToggle={onToggle} />,
-    );
+    tree = TestRenderer.create(toElement(ContentWarning({ text: 'Spoilers', revealed, onToggle })));
   });
   return tree;
 }
