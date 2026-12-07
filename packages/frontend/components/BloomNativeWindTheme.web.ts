@@ -1,4 +1,4 @@
-import type React from 'react';
+import type { ReactNode } from 'react';
 
 /**
  * The web half of `./BloomNativeWindTheme`: its children, as they are.
@@ -12,6 +12,6 @@ import type React from 'react';
  * plus a second set of Bloom's font files in the export. Nothing on web reads
  * the context that copy provided, so this renders the same tree without it.
  */
-export function BloomNativeWindTheme({ children }: { children: React.ReactNode }) {
-  return <>{children}</>;
+export function BloomNativeWindTheme({ children }: { children: ReactNode }) {
+  return children;
 }

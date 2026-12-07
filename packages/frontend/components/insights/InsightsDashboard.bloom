@@ -1,0 +1,643 @@
+import {
+  buildInsightsSeries,
+  buildWeekdayInteractions,
+  buildPublishingSummary,
+} from "./insightsSeries"
+import { default as PostItem } from "@/components/Feed/PostItem"
+import { useOpenPostEngagement } from "@/components/Post/postEngagementContext"
+import { useRouter } from "@/lib/navigation/router"
+import { type AccountInsights, type EngagementRatios } from "@/services/insightsService"
+import { formatCompactNumber } from "@/utils/formatNumber"
+import { type HydratedPost } from "@mention/shared-types"
+import { toElement } from "@oxy.so/bloom-language/core"
+import {
+  Accordion,
+  AccordionItem,
+  AccordionTrigger,
+  AccordionContent,
+} from "@oxy.so/bloom/accordion"
+import { Button } from "@oxy.so/bloom/button"
+import {
+  type BarListItem,
+  BarListCard,
+  ChartCardSurface,
+  ChartHeadline,
+  LineChartCard,
+  HeatmapChartCard,
+  StageBarsCard,
+  SleepScoreCard,
+  StepsCard,
+  Sparkline,
+  ChartStatTiles,
+  RadarChartCard,
+  ContributionsCard,
+} from "@oxy.so/bloom/chart-cards"
+import { RiCalendarEventLine } from "@oxy.so/bloom/icons/RiCalendarEventLine"
+import { RiChat3Line } from "@oxy.so/bloom/icons/RiChat3Line"
+import { RiHeart3Line } from "@oxy.so/bloom/icons/RiHeart3Line"
+import { RiRepeat2Line } from "@oxy.so/bloom/icons/RiRepeat2Line"
+import { RiUpload2Line } from "@oxy.so/bloom/icons/RiUpload2Line"
+import { createTokenStyles, useTheme } from "@oxy.so/bloom/theme"
+import { Number, Object } from "js"
+import { useTranslation } from "react-i18next"
+
+let useTextStyles = createTokenStyles {
+  t in
+  ({
+    quietSmall: { fontSize: 12, lineHeight: 16, color: t.mutedForeground },
+    quiet: { fontSize: 14, lineHeight: 20, color: t.mutedForeground },
+  })
+}
+
+let PERIOD_OPTIONS = [
+  { labelKey: "insights.period.7days", value: 7 },
+  { labelKey: "insights.period.30days", value: 30 },
+  { labelKey: "insights.period.90days", value: 90 },
+]
+
+struct PeriodSelector: View {
+  let selected: Float
+  let onSelect: (Float) -> Unit
+  let t: (String) -> String
+  var body: some View {
+    VStack {
+      VStack {
+        Segmented(Binding(get: "\(selected)", set: { value in onSelect(Number(value)) })) {
+          for opt in PERIOD_OPTIONS { Option("\(opt.value)", t(opt.labelKey)) }
+        }
+        .label(t("insights.title"))
+      }
+      .align("start")
+    }
+    .margin("bottom", "xs")
+  }
+}
+
+public struct InsightsDashboardProps {
+  let stats: AccountInsights
+  let engagementRatios: EngagementRatios
+  let topPostsData: [HydratedPost]
+  var accountId: String? = none
+  let selectedPeriod: Float
+  let handlePeriodChange: (Float) -> Unit
+  let activeTab: "overview" | "engagement" | "publishing"
+  let isFetching: Bool
+}
+
+let INTERACTIONS_VIEWS = ["interactions", "views"]
+
+let LIKES_REPLIES_BOOSTS_SHARES = ["likes", "replies", "boosts", "shares"]
+
+public struct InsightsDashboard: View {
+  let stats: AccountInsights
+  let engagementRatios: EngagementRatios
+  let topPostsData: [HydratedPost]
+  var accountId: String? = none
+  let selectedPeriod: Float
+  let handlePeriodChange: (Float) -> Unit
+  let activeTab: "overview" | "engagement" | "publishing"
+  let isFetching: Bool
+  let textStyles = useTextStyles()
+  let { colors } = useTheme()
+  let router = useRouter()
+  let openPostEngagement = useOpenPostEngagement()
+  let { t, i18n } = useTranslation()
+  @State private var expanded: Foreign<"string | string[]">? = none
+  let { formatNumber, formatDecimal, formatPercent, formatDate } = {
+    let numberFormat = {
+      value: Float in
+      value.formatted(fractionDigits: 0...0, locale: i18n.language)
+    }
+    let decimalFormat = {
+      value: Float in
+      value.formatted(fractionDigits: 0...1, locale: i18n.language)
+    }
+    let dateFormat = {
+      date: Date in
+      date.formatted(.dateTime.month(.abbreviated).day(), locale: i18n.language, timeZone: "UTC")
+    }
+    {
+      formatNumber: { value: Float in numberFormat(value) },
+      formatDecimal: { value: Float in decimalFormat(value) },
+      formatPercent: { value: Float in "\(decimalFormat(value))%" },
+      formatDate: {
+        date: String in
+        dateFormat(((try? Date(date, strategy: .iso8601)) ?? Date(millisecondsSince1970: .nan)))
+      },
+    }
+  }()
+
+  let series = buildInsightsSeries(stats, i18n.language)
+  let publishing = buildPublishingSummary(stats)
+  let formats = stats.postsByType.entries
+    .filter { arg in
+      let (_, count) = arg
+      return count > 0
+    }
+    .sorted { lhs, rhs in rhs.1 < lhs.1 }
+  let leadingFormat = formats.first?.0
+  let weekdayInteractions = buildWeekdayInteractions(stats, i18n.language)
+  let range = "\(formatDate(stats.period.startDate)) – \(formatDate(stats.period.endDate))"
+  let interactions: [BarListItem] = [
+    {
+      label: t("insights.post.likes"),
+      value: stats.interactions.likes,
+      icon: toElement(Icon(RiHeart3Line).size("sm").foreground("foreground")),
+    },
+    {
+      label: t("insights.post.replies"),
+      value: stats.interactions.replies,
+      icon: toElement(Icon(RiChat3Line).size("sm").foreground("foreground")),
+    },
+    {
+      label: t("insights.post.reposts"),
+      value: stats.interactions.boosts,
+      icon: toElement(Icon(RiRepeat2Line).size("sm").foreground("foreground")),
+    },
+    {
+      label: t("insights.post.shares"),
+      value: stats.interactions.shares,
+      icon: toElement(Icon(RiUpload2Line).size("sm").foreground("foreground")),
+    },
+  ]
+  let calendarDays = publishing.weekdays.total + publishing.weekends.total
+  let coverage = calendarDays != 0 ? (publishing.activeDays / calendarDays) * 100 : 0
+  let topInteraction = [..interactions].sorted { a, b in b.value < a.value }[0]
+  let peakViews = [..series].sorted { a, b in b.value < a.value }[0]
+  let weekdayTotals: [{ label: String, value: Double }] = weekdayInteractions.columns.map {
+    label, index in
+    ({
+      label: label,
+      value: Object
+        .values(weekdayInteractions.values)
+        .reduce({ sum, values in sum + values[index] }, 0),
+    })
+  }
+  let strongestWeekday = [..weekdayTotals].sorted { a, b in b.value < a.value }[0]
+  let interactionStats = [
+    {
+      label: t("insights.post.interactions"),
+      value: formatNumber(stats.overview.totalInteractions),
+    },
+    {
+      label: t("insights.mainInteraction"),
+      value: topInteraction.value > 0 ? topInteraction.label : "—",
+    },
+    {
+      label: t("insights.interactionsPerPostShort"),
+      value: formatDecimal(stats.overview.averageEngagementPerPost),
+    },
+  ]
+  let viewStats = [
+    {
+      label: t("insights.viewsPerPost"),
+      value: formatDecimal(engagementRatios.averages.viewsPerPost),
+    },
+    {
+      label: t("insights.topViewDate"),
+      value: (peakViews?.value ?? 0) > 0 ? peakViews.label : "—",
+    },
+    { label: t("insights.topDateViews"), value: formatNumber(peakViews?.value ?? 0) },
+  ]
+  let consistencyStats = [
+    {
+      label: t("insights.longestStreak"),
+      value: t("insights.dayCount", count: publishing.longestStreak),
+    },
+    {
+      label: t("insights.postsPerActiveDay"),
+      value: formatDecimal(
+        publishing.activeDays != 0 ? stats.overview.totalPosts / publishing.activeDays : 0,
+      ),
+    },
+    { label: t("insights.publishingCoverage"), value: formatPercent(coverage) },
+  ]
+  let chartProps = {
+    testID: "insights-views-detail",
+    data: series,
+    title: t("insights.post.views"),
+    headline: stats.overview.totalViews,
+    stats: viewStats,
+    format: formatNumber,
+    getPointTitle: {
+      _point: { label: String, value: Float }, index: Float in
+      series[Int(index)].fullLabel
+    },
+    accessibilityLabel: t("insights.viewsByPublicationDate"),
+  }
+  let publishingCard = ContributionsCard(
+    testID: "insights-contributions",
+    initialScrollPosition: "end",
+    title: t("insights.publishingDays"),
+    total: publishing.activeDays,
+    format: formatNumber,
+    periods: [],
+    months: [],
+    activityLabel: t("insights.publishingScope"),
+    stats: [
+      { label: t("insights.publishingCoverage"), value: formatPercent(coverage) },
+      { label: t("insights.posts"), value: formatNumber(stats.overview.totalPosts) },
+      {
+        label: t("insights.longestStreak"),
+        value: t("insights.dayCount", count: publishing.longestStreak),
+      },
+      {
+        label: t("insights.postsPerActiveDay"),
+        value: formatDecimal(
+          publishing.activeDays != 0 ? stats.overview.totalPosts / publishing.activeDays : 0,
+        ),
+      },
+    ],
+    columns: publishing.columns,
+    cells: publishing.cells,
+    getCellLabel: {
+      cell in
+      cell.date != none &&
+        !cell.date.isEmpty ? "\(formatDate(cell.date)): \(cell.count != 0 ? t("insights.published") : t("insights.noPublications"))" : t(
+        "insights.outsidePeriod",
+      )
+    },
+  )
+  let strongestDates = BarListCard(
+    testID: "insights-top-dates",
+    metricLabel: t("insights.publicationDates"),
+    metric: "value",
+    format: formatNumber,
+    limit: 5,
+    tabs: INTERACTIONS_VIEWS.map {
+      metric in
+      ({
+        id: metric,
+        label: t("insights.post.\(metric)"),
+        items: [..stats.dailyBreakdown]
+          .sorted { a, b in b[metric] < a[metric] }
+          .map { day in ({ label: formatDate(day.date), value: day[metric] }) },
+      })
+    },
+    stats: [
+      { label: t("insights.activeDaysShort"), value: formatNumber(publishing.activeDays) },
+      { label: t("insights.post.views"), value: formatNumber(stats.overview.totalViews) },
+      {
+        label: t("insights.post.interactions"),
+        value: formatNumber(stats.overview.totalInteractions),
+      },
+    ],
+  )
+  let body_ = Group {
+    VStack {
+      HStack {
+        PeriodSelector(selected: selectedPeriod, onSelect: handlePeriodChange, t: t)
+        if (accountId == none || accountId.isEmpty) {
+          Button(
+            appearance: "subtle",
+            tone: "neutral",
+            size: "sm",
+            leading: Icon(RiCalendarEventLine).size("sm").foreground("foreground"),
+            onPress: { router.push("/insights/weekly_recap") },
+          ) { t("insights.weeklyRecap.title") }
+        }
+      }
+      .wrap()
+      .align("center")
+      .justify("between")
+      .spacing("sm")
+      Text(isFetching ? t("insights.updating") : "\(range) · UTC")
+      .font("xs")
+      .leading("16px")
+      .foreground("muted")
+      .liveRegion("polite")
+    }
+    .spacing("sm")
+    Text(t("insights.periodScope")).font("14").leading("20px").foreground("muted")
+    if activeTab == "overview" {
+      Group {
+        Grid {
+          ChartCardSurface(height: "auto", testID: "insights-views-summary") {
+            HStack {
+              ChartHeadline(
+                label: t("insights.post.views"),
+                value: stats.overview.totalViews,
+                format: formatNumber,
+                caption: range,
+              )
+              Sparkline(
+                data: series.map { point in point.value },
+                width: 96,
+                height: 40,
+                shape: "sharp",
+                accessibilityLabel: t("insights.viewsByPublicationDate"),
+              )
+            }
+            .align("center")
+            .justify("between")
+            .spacing("md")
+            ChartStatTiles(
+              items: [
+                { label: t("insights.posts"), value: formatNumber(stats.overview.totalPosts) },
+                {
+                  label: t("insights.post.interactions"),
+                  value: formatNumber(stats.overview.totalInteractions),
+                },
+                {
+                  label: t("insights.post.engagementRate"),
+                  value: formatPercent(stats.overview.engagementRate),
+                },
+                {
+                  label: t("insights.viewsPerPost"),
+                  value: formatDecimal(engagementRatios.averages.viewsPerPost),
+                },
+                {
+                  label: t("insights.interactionsPerPostShort"),
+                  value: formatDecimal(stats.overview.averageEngagementPerPost),
+                },
+                {
+                  label: t("insights.activeDaysShort"),
+                  value: formatNumber(publishing.activeDays),
+                },
+              ],
+            )
+          }
+          BarListCard(
+            title: t("insights.post.interactions"),
+            metricLabel: t("insights.post.totalInteractions"),
+            items: interactions,
+            showShares: true,
+            stats: interactionStats,
+            metric: "value",
+            format: formatNumber,
+          )
+        }
+        .stretchItems()
+        .testID("insights-summary-grid")
+        Accordion(value: expanded, onValueChange: { next in expanded = next }) {
+          AccordionItem(value: "views") {
+            AccordionTrigger() { t("insights.exploreViews") }
+            AccordionContent() {
+              if stats.period.days <= 7 {
+                StepsCard(
+                  ..chartProps,
+                  range: range,
+                  totalSuffix: t("insights.post.views").lowercased(),
+                  pointSuffix: t("insights.post.views").lowercased(),
+                )
+                .id(stats.period.days)
+              } else {
+                LineChartCard(..chartProps, shape: "sharp", formatAxisValue: formatCompactNumber)
+                .id(stats.period.days)
+              }
+              Text(t("insights.viewsByPublicationDate")).font("caption-1")
+            }
+          }
+        }
+        if stats.topPosts.count > 0 {
+          Grid {
+            VStack {
+              Text(t("insights.topPerformingPosts")).font("headline").weight("medium")
+              if topPostsData.count > 0 {
+                for (index, post) in topPostsData.enumerated() {
+                  Group {
+                    PostItem(post: post, openPostEngagement: openPostEngagement)
+                    if index < topPostsData.count - 1 { Divider() }
+                  }
+                  .id(post.id)
+                }
+              } else {
+                Text(t("insights.unableToLoadPosts"))
+              }
+            }
+            .spacing("md")
+            VStack {
+              publishingCard
+              strongestDates
+              Text(t("insights.strongestDatesScope")).font("caption-1")
+            }
+            .spacing("lg")
+          }
+          .testID("insights-posts-grid")
+        }
+      }
+    } else if activeTab == "engagement" {
+      Group {
+        Grid {
+          ChartCardSurface(height: "auto") {
+            ChartHeadline(
+              label: t("insights.post.engagementRate"),
+              value: engagementRatios.ratios.engagementRate,
+              format: formatPercent,
+              caption: t("insights.rateExplanation"),
+            )
+            ChartStatTiles(
+              items: [
+                { label: t("insights.post.views"), value: formatNumber(stats.overview.totalViews) },
+                { label: t("insights.posts"), value: formatNumber(stats.overview.totalPosts) },
+                {
+                  label: t("insights.mainInteraction"),
+                  value: topInteraction.value > 0 ? topInteraction.label : "—",
+                },
+              ],
+            )
+          }
+          ChartCardSurface(height: "auto") {
+            ChartHeadline(
+              label: t("insights.engagementPerPost"),
+              value: engagementRatios.averages.engagementPerPost,
+              format: { value in formatDecimal(value) },
+              caption: range,
+            )
+            ChartStatTiles(
+              items: [
+                {
+                  label: t("insights.post.interactions"),
+                  value: formatNumber(engagementRatios.totals.interactions),
+                },
+                {
+                  label: t("insights.activeDaysShort"),
+                  value: formatNumber(publishing.activeDays),
+                },
+                {
+                  label: t("insights.viewsPerPost"),
+                  value: formatDecimal(engagementRatios.averages.viewsPerPost),
+                },
+              ],
+            )
+          }
+        }
+        .stretchItems()
+        Grid {
+          RadarChartCard(
+            title: t("insights.engagementProfile"),
+            variant: "filled",
+            tiles: true,
+            range: range,
+            headline: engagementRatios.ratios.engagementRate,
+            format: formatPercent,
+            data: [
+              { label: t("insights.post.likes"), rate: engagementRatios.ratios.likeRate },
+              { label: t("insights.post.replies"), rate: engagementRatios.ratios.replyRate },
+              { label: t("insights.post.reposts"), rate: engagementRatios.ratios.boostRate },
+              { label: t("insights.post.shares"), rate: engagementRatios.ratios.shareRate },
+            ],
+            series: [{ key: "rate", label: t("insights.ofViews") }],
+          )
+          HeatmapChartCard(
+            title: t("insights.interactionsByWeekday"),
+            range: range,
+            stats: [
+              {
+                label: t("insights.topWeekday"),
+                value: strongestWeekday.value > 0 ? strongestWeekday.label : "—",
+              },
+              {
+                label: t("insights.topWeekdayInteractions"),
+                value: formatNumber(strongestWeekday.value),
+              },
+              { label: t("insights.activeDaysShort"), value: formatNumber(publishing.activeDays) },
+            ],
+            headline: stats.overview.totalInteractions,
+            columns: weekdayInteractions.columns,
+            rows: LIKES_REPLIES_BOOSTS_SHARES.map {
+              kind in
+              ({
+                label: t("insights.post.\(kind == "boosts" ? "reposts" : kind)"),
+                values: weekdayInteractions.values[kind],
+              })
+            },
+            format: formatNumber,
+            legendLabels: (t("insights.fewer"), t("insights.more")),
+          )
+        }
+        .stretchItems()
+        .testID("insights-engagement-grid")
+        Text(t("insights.weekdayScope")).font("xs").leading("16px").foreground("muted")
+        Grid {
+          BarListCard(
+            title: t("insights.engagementRatios"),
+            stats: [
+              { label: t("insights.post.views"), value: formatNumber(stats.overview.totalViews) },
+              {
+                label: t("insights.post.interactions"),
+                value: formatNumber(stats.overview.totalInteractions),
+              },
+            ],
+            metricLabel: t("insights.ofViews"),
+            metric: "value",
+            format: formatPercent,
+            items: [
+              { label: t("insights.likeRate"), value: engagementRatios.ratios.likeRate },
+              { label: t("insights.replyRate"), value: engagementRatios.ratios.replyRate },
+              { label: t("insights.repostRate"), value: engagementRatios.ratios.boostRate },
+              { label: t("insights.shareRate"), value: engagementRatios.ratios.shareRate },
+            ],
+          )
+          BarListCard(
+            title: t("insights.engagementPerPost"),
+            stats: [
+              { label: t("insights.posts"), value: formatNumber(stats.overview.totalPosts) },
+              {
+                label: t("insights.viewsPerPost"),
+                value: formatDecimal(engagementRatios.averages.viewsPerPost),
+              },
+            ],
+            metricLabel: t("insights.perPost"),
+            metric: "value",
+            format: { value in formatDecimal(value) },
+            items: interactions.map {
+              item in
+              ({
+                label: item.label,
+                icon: item.icon,
+                value: stats.overview.totalPosts != 0 ? item.value / stats.overview.totalPosts : 0,
+              })
+            },
+          )
+        }
+        .stretchItems()
+      }
+    } else {
+      Group {
+        Grid {
+          publishingCard
+          if Object.keys(stats.postsByType).count > 0 {
+            StageBarsCard(
+              title: t("insights.publishingMix"),
+              range: range,
+              headline: stats.overview.totalPosts,
+              percentageBase: "total",
+              stats: [
+                { label: t("insights.formatsUsed"), value: "\(formats.count)" },
+                {
+                  label: t("insights.leadingFormat"),
+                  value: leadingFormat != none && !leadingFormat.isEmpty ? t(
+                    "insights.postType.\(leadingFormat)",
+                    defaultValue: leadingFormat,
+                  ) : "—",
+                },
+                {
+                  label: t("insights.postsPerDay"),
+                  value: formatDecimal(
+                    stats.period.days > 0 ? stats.overview.totalPosts / stats.period.days : 0,
+                  ),
+                },
+              ],
+              stages: formats.map { arg in
+                let (type_, value) = arg
+                return ({
+                  label: t("insights.postType.\(type_)", defaultValue: type_),
+                  value: value,
+                })
+              },
+              format: formatNumber,
+            )
+          }
+        }
+        .stretchItems()
+        .testID("insights-publishing-grid")
+        Grid {
+          SleepScoreCard(
+            testID: "publishing-consistency",
+            title: t("insights.publishingConsistency"),
+            range: range,
+            stats: consistencyStats,
+            scoreLabel: t(
+              "insights.publishedDayRatio",
+              count: publishing.activeDays,
+              total: publishing.weekdays.total + publishing.weekends.total,
+            ),
+            accessibilityLabel: t(
+              "insights.publishedDayRatio",
+              count: publishing.activeDays,
+              total: publishing.weekdays.total + publishing.weekends.total,
+            ),
+            metrics: [
+              {
+                label: t("insights.weekdays"),
+                detail: t("insights.publishedDays"),
+                score: publishing.weekdays.active,
+                max: publishing.weekdays.total,
+              },
+              {
+                label: t("insights.weekends"),
+                detail: t("insights.publishedDays"),
+                score: publishing.weekends.active,
+                max: publishing.weekends.total,
+              },
+            ],
+          )
+          strongestDates
+        }
+        .stretchItems()
+        .testID("insights-publishing-detail-grid")
+        Text(t("insights.strongestDatesScope")).font("caption-1")
+      }
+    }
+  }
+
+  var body: some View {
+    VStack { body_ }
+    .padding("top", "lg")
+    .padding("left", "lg")
+    .padding("right", "lg")
+    .padding("bottom", "4xl")
+    .spacing("lg")
+  }
+}
