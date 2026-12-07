@@ -222,7 +222,7 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node runtime
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -505,7 +505,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node test runtime
         if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -657,7 +657,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node test runtime
         if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -815,7 +815,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node bundle runtime
         if: ${{ !steps.restore_baseline.outputs.cache-hit && !steps.inherit_baseline.outputs.cache-hit }}
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -891,7 +891,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node bundle runtime
         if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       # The commit the queue built this entry on, through the same
@@ -1055,7 +1055,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up the pinned Node runtime for the browser gate
         if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -1119,7 +1119,7 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up the pinned Node runtime for the browser gate
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -1220,7 +1220,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up the pinned Node runtime for the browser gate
         if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
@@ -1374,7 +1374,7 @@ jobs:
           bun-version: ${{ env.BUN_VERSION }}
       - name: Set up pinned Node test runtime
         if: steps.scope.outputs.run == 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install exact dependency graph
