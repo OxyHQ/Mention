@@ -157,8 +157,8 @@ struct TopicRailPublisher: View {
   let term: String
   var body: some View {
     ZStack {}
-    .onAppear { TopicRailState.shared.term = term }
-    .onDisappear { if TopicRailState.shared.term == term { TopicRailState.shared.term = none } }
+    .onAppear { TopicRailState.shared.open(term) }
+    .onDisappear { TopicRailState.shared.close(term) }
   }
 }
 
