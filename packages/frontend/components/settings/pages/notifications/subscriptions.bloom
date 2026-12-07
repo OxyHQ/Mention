@@ -1,0 +1,260 @@
+import { Error as ErrorComponent } from "@/components/Error.bloom"
+import { ProfileCard, ProfileCardSkeletonList } from "@/components/ProfileCard"
+import { SEO } from "@/components/SEO"
+import { EmptyState } from "@/components/common/EmptyState.bloom"
+import { SignInEmptyState } from "@/components/common/SignInEmptyState.bloom"
+import { ListSkeleton } from "@/components/loading/ContentSkeleton"
+import { currentAccountId, subscribeAccount } from "@/lib/accountScope"
+import { viewerQueryKeys } from "@/lib/viewerQueryKeys"
+import { subscriptionService } from "@/services/subscriptionService"
+import { notifyFeedRankingChanged } from "@/stores/feedRankingInvalidation"
+import { normalizeApiError } from "@/utils/apiError"
+import { type PostSubscriptionItem, type PostSubscriptionListResponse } from "@mention/shared-types"
+import { RiNotification3Fill } from "@oxy.so/bloom/icons/RiNotification3Fill"
+import { toast } from "@oxy.so/bloom/toast"
+import { getNormalizedUserHandle } from "@oxy.so/core"
+import { useAuth } from "@oxy.so/services/ui/client"
+import { nextUnvisitedCursor } from "@oxy.so/utils/paging"
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query"
+import { AbortController, Error } from "js"
+import { useTranslation } from "react-i18next"
+
+/// Activity notification subscriptions — the accounts the viewer asked to be
+/// notified about ("notify me when this account posts").
+///
+/// Portions adapted from bluesky-social/social-app, MIT © 2023–2026 Bluesky
+/// Social PBC (`ActivityNotificationSettings.tsx`, commit 92ec563f9): the screen's
+/// layout — an explanatory settings header above the list, the empty state that
+/// teaches the bell affordance instead of just saying "nothing here", and the
+/// per-row toggle — is theirs. The primitives are Mention's (Bloom
+/// `GroupedSection`/`GroupedSectionItem`, `ProfileCard`, `useTranslation`, React Query).
+let PAGE_LIMIT = 50
+
+let SKELETON_ROWS = 6
+
+typealias SubscriptionPages = InfiniteData<PostSubscriptionListResponse>
+
+struct UnsubscribeAction {
+  let authorId: String
+  let viewerId: String?
+}
+
+public struct ActivitySubscriptionsScreen: View {
+  let { t } = useTranslation()
+
+  let queryClient = useQueryClient()
+  let { user, canUsePrivateApi, isPrivateApiPending } = useAuth()
+
+  let subscriptionsKey = viewerQueryKeys.subscriptions(user?.id)
+
+  let { data, isLoading, error, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteQuery(
+    queryKey: subscriptionsKey,
+    queryFn: { page in
+      let pageParam = page.pageParam
+      return try await subscriptionService.list(pageParam, PAGE_LIMIT)
+    },
+    initialPageParam: none,
+    getNextPageParam: {
+      lastPage, _pages, _pageParam, pageParams in
+      nextUnvisitedCursor(lastPage.nextCursor, pageParams)
+    },
+    enabled: canUsePrivateApi,
+  )
+
+  let subscriptions = data?.pages?.flatMap { page in page.subscriptions } ?? []
+
+  let unsubscribeMutation = useMutation(
+    mutationFn: { arg: UnsubscribeAction in
+      let { authorId, viewerId } = arg
+      // onMutate can await cancellation while the account changes. Read the
+      // SDK runtime at dispatch, rather than the render that created this action.
+      let controller = AbortController()
+      let cancelIfViewerChanged = {
+        if viewerId == none || viewerId.isEmpty || currentAccountId() != viewerId {
+          controller.abort()
+        }
+      }
+      let stopWatching = subscribeAccount(cancelIfViewerChanged)
+      defer { stopWatching() }
+      cancelIfViewerChanged()
+      if controller.signal.aborted { throw Error(t("subscription.error")) }
+
+      // Also cancel an SDK auth preflight or queued request if the account
+      // changes after dispatch. Already completed writes remain viewer-scoped.
+      return try await subscriptionService.unsubscribe(authorId, signal: controller.signal)
+    },
+    // Optimistically drop the row from every loaded page so the list responds
+    // instantly. `onError` restores the exact snapshot rather than re-inserting,
+    // which would put the row back in the wrong position.
+    onMutate: { arg: UnsubscribeAction in
+      let { authorId, viewerId } = arg
+      let queryKey = viewerQueryKeys.subscriptions(viewerId)
+      try await queryClient.cancelQueries(queryKey: queryKey)
+      let previous: SubscriptionPages = queryClient.getQueryData(queryKey)
+      queryClient
+      .setQueryData(
+        queryKey,
+        { prev in
+          if !prev { return prev }
+          return {
+            ..prev,
+            pages: prev.pages.map {
+              page in
+              ({
+                ..page,
+                subscriptions: page.subscriptions.filter { item in item.author.id != authorId },
+              })
+            },
+          }
+        },
+      )
+      return { previous: previous, viewerId: viewerId, queryKey: queryKey }
+    },
+    onError: { mutationError, _authorId, context in
+      if context?.previous { queryClient.setQueryData(context.queryKey, context.previous) }
+      toast(
+        (normalizeApiError(mutationError).message).isEmpty ? t(
+          "subscription.error",
+        ) : (normalizeApiError(mutationError).message),
+        type: "error",
+      )
+    },
+    onSuccess: { _data, _authorId, context in
+      notifyFeedRankingChanged(context?.viewerId, true)
+      toast(t("subscription.unsubscribed"), type: "success")
+    },
+    // Re-sync with the server either way: a success may have shifted the cursor
+    // boundary, and a failed rollback still needs the authoritative list.
+    onSettled: {
+      _data, _error, _authorId, context in
+      queryClient.invalidateQueries(queryKey: context?.queryKey ?? subscriptionsKey)
+    },
+  )
+
+  let unsubscribe = unsubscribeMutation.mutate
+  let isUnsubscribing = unsubscribeMutation.isPending
+
+  func handleLoadMore() {
+    if isFetchingNextPage || !hasNextPage { return }
+    task { try await fetchNextPage() }
+  }
+
+  func renderRow(_ item: PostSubscriptionItem) -> View {
+    let handle = getNormalizedUserHandle(item.author) ?? ""
+    let label = !handle.isEmpty ? t(
+      "subscription.list.turnOffFor",
+      handle: handle,
+      defaultValue: "Turn off notifications for @{{handle}}",
+    ) : t("subscription.list.turnOff", defaultValue: "Turn off notifications")
+    ProfileCard(
+      profile: item.author,
+      accessory: Button(Icon(RiNotification3Fill))
+        .shape("circle")
+        .style("subtle")
+        .tint("neutral")
+        .onPress { unsubscribe(authorId: item.author.id, viewerId: user?.id) }
+        .disabled(isUnsubscribing)
+        .label(label),
+    )
+    .id(item.author.id)
+  }
+
+  let listHeader = (SettingsSection(
+    none,
+    GroupedSection(
+      GroupedSectionItem(t("subscription.list.intro.title", defaultValue: "Activity from others"))
+        .wrapControl()
+        .description(
+          t(
+            "subscription.list.intro.description",
+            defaultValue: "Get notified when these accounts post.",
+          ),
+        )
+        .trailing(Group {}),
+    ),
+  ))
+
+  let listEmpty = (VStack {
+    EmptyState(
+      title: t("subscription.list.empty.title", defaultValue: "No activity notifications"),
+      subtitle: t(
+        "subscription.list.empty.subtitle",
+        defaultValue: "Open someone's profile and tap the bell to get notified whenever they post.",
+      ),
+      illustration: "notifications",
+    )
+  }.padding("vertical", "2xl"))
+
+  let listFooter = isFetchingNextPage ? ListSkeleton(
+    // The shared modal owns scrolling; the explicit action below loads more.
+    count: 2,
+  ) : VStack().frame(height: "3xl")
+
+  func renderContent() -> View {
+    if isPrivateApiPending {
+      ListSkeleton()
+    } else if !canUsePrivateApi {
+      SignInEmptyState(
+        illustration: "activity",
+        label: t(
+          "subscription.list.signInRequired",
+          defaultValue: "Sign in to manage activity notifications",
+        ),
+        description: t(
+          "subscription.list.signInRequiredDesc",
+          defaultValue: "Choose which accounts notify you when they post.",
+        ),
+      )
+    } else if error && subscriptions.count == 0 {
+      ErrorComponent(
+        title: t(
+          "subscription.list.error.title",
+          defaultValue: "Failed to load your subscriptions",
+        ),
+        message: t(
+          "subscription.list.error.message",
+          defaultValue: "We couldn't load the accounts you're notified about. Please try again.",
+        ),
+        onRetry: { task { try await refetch() } },
+        hideBackButton: true,
+        style: { flex: 1 },
+      )
+    } else if isLoading && subscriptions.count == 0 {
+      VStack {
+        listHeader
+        ProfileCardSkeletonList(count: SKELETON_ROWS)
+      }
+    } else {
+      VStack {
+        listHeader
+        if subscriptions.count == 0 { listEmpty } else { subscriptions.map(renderRow) }
+        listFooter
+        if hasNextPage {
+          Button(Text(t("common.loadMore", defaultValue: "Load more")))
+          .style("subtle")
+          .tint("neutral")
+          .loading(isFetchingNextPage)
+          .onPress(handleLoadMore)
+        }
+      }
+    }
+  }
+
+  var body: some View {
+    Group {
+      SEO(
+        title: t("subscription.list.seo.title", defaultValue: "Activity notifications"),
+        description: t(
+          "subscription.list.seo.description",
+          defaultValue: "Manage the accounts that notify you when they post.",
+        ),
+      )
+      VStack { Embed(renderContent()) }.spacing("lg")
+    }
+  }
+}
