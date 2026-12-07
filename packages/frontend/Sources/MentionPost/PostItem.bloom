@@ -2282,9 +2282,8 @@ public struct PostItem: View, Equatable {
     } else {
       // PostItem's Pressable: the header (the avatar and the text column), then the blocks under
       // it from the row's own edge (`contentLeftOffset` 64, not the text column's), so a strip
-      // scrolls under the avatar's column as the original's does. A feed row's root is its line (a
-      // wrapper around it shifts how Chrome rasterizes the pictures in it by a pixel against the TSX).
-      VStack(alignment: .leading, spacing: .none) {
+      // scrolls under the avatar's column as the original's does.
+      let content = VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .top, spacing: .none) {
           PostAvatarRail(
             top: top + ITEM_CONTEXT_DROP * Double(lines),
@@ -2314,27 +2313,32 @@ public struct PostItem: View, Equatable {
             top: row.runs.isEmpty && row.title.isEmpty ? 4.0 : 12.0,
           )
         }
-        // The thread line on under the avatar (`isThreadParent`): from 4 under the avatar to the row's
-        // bottom, the avatar's centre (12 + 18) less half its 2.
-        if thread.below {
-          VStack(spacing: .none) {}
-          .frame(width: ITEM_THREAD_LINE)
-          .background(.border)
-          .corner(.full)
-          .position(
-            {
-              top: top + ITEM_CONTEXT_DROP * Double(lines) + ITEM_AVATAR + ITEM_THREAD_GAP,
-              bottom: "none",
-              leading: ITEM_ROW_PAD + ITEM_AVATAR / 2.0 - ITEM_THREAD_LINE / 2.0,
-            },
-          )
-        }
       }
       .padding(.bottom, thread.closed ? 0.0 : ITEM_ROW_PAD)
-      .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
-      // The row is the Pressable (`goToPost`): a press anywhere on it that no child took (the text, the
-      // gap between cells, the room under the actions) opens the post; the innermost press wins.
-      .onPress { onOpen(row.id) }
+      if thread.below {
+        // The thread line on under the avatar (`isThreadParent`): a layer of the row that fills its height, the line
+        // growing in it from 4 under the avatar to the row's bottom, at the avatar's centre (12 + 18) less half its 2.
+        ZStack {
+          content
+          VStack(alignment: .leading, spacing: .none) {
+            VStack(spacing: .none) {}.frame(width: ITEM_THREAD_LINE).grow().background(.border).corner(.full)
+          }
+          .padding(.top, top + ITEM_CONTEXT_DROP * Double(lines) + ITEM_AVATAR + ITEM_THREAD_GAP)
+          .padding(.leading, ITEM_ROW_PAD + ITEM_AVATAR / 2.0 - ITEM_THREAD_LINE / 2.0)
+          .frame(maxWidth: .full, maxHeight: .full)
+        }
+        .alignment(.topLeading)
+        .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
+        // The row is the Pressable (`goToPost`): a press anywhere on it that no child took opens the post.
+        .onPress { onOpen(row.id) }
+      } else {
+        // A feed row's root is its content (a wrapper around it shifts how Chrome rasterizes the pictures in it by a pixel against the TSX).
+        content
+        .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
+        // The row is the Pressable (`goToPost`): a press anywhere on it that no child took (the text, the
+        // gap between cells, the room under the actions) opens the post; the innermost press wins.
+        .onPress { onOpen(row.id) }
+      }
     }
   }
 

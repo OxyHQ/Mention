@@ -183,7 +183,8 @@ struct FeedPostCell: View {
     // last row, and its trunks (the lines of the conversations above it that go on below) run its height.
     let indent = branch == none ? 0.0 : FEED_REPLY_INDENT * Double(row.nestingDepth)
     let groupEnd = branch?.endsGroup ?? false
-    VStack(alignment: .leading, spacing: .none) {
+    let trunks = branch?.continuingDepths ?? []
+    let content = VStack(alignment: .leading, spacing: .none) {
       PostItem(
         post: row.item,
         thread: PostThread(
@@ -225,20 +226,27 @@ struct FeedPostCell: View {
           onPress: { actions.onOpen(shown.id) },
         )
       }
-      // `nestedThreadLine`: from the row's top to its bottom, at the avatar's centre of the depth it belongs to,
-      // measured from the row's own edge (the indent is the padding the row takes inside it).
-      for depth in branch?.continuingDepths ?? [] {
-        VStack(spacing: .none) {}
-        .frame(width: FEED_LINE)
-        .background(.border)
-        .position(
-          { top: 0.0, bottom: 0.0, leading: FEED_TRUNK_AT + Double(depth) * FEED_REPLY_INDENT },
-        )
-        .id(depth)
-      }
     }
     .padding(.leading, indent)
-    .border(groupEnd ? .border : .transparent, .hairline, .bottom)
+    if trunks.isEmpty {
+      content.border(groupEnd ? .border : .transparent, .hairline, .bottom)
+    } else {
+      // `nestedThreadLine`: from the row's top to its bottom, at the avatar's centre of the depth it belongs to, measured from the row's own
+      // edge: each a layer of the row that fills its height, padded to its place.
+      ZStack {
+        content
+        for depth in trunks {
+          VStack(alignment: .leading, spacing: .none) {
+            VStack(spacing: .none) {}.frame(width: FEED_LINE).grow().background(.border)
+          }
+          .padding(.leading, FEED_TRUNK_AT + Double(depth) * FEED_REPLY_INDENT)
+          .frame(maxWidth: .full, maxHeight: .full)
+          .id(depth)
+        }
+      }
+      .alignment(.topLeading)
+      .border(groupEnd ? .border : .transparent, .hairline, .bottom)
+    }
   }
 }
 
