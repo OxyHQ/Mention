@@ -118,7 +118,8 @@ public struct ChannelSummary: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      VStack(alignment: .center, spacing: .none) {
+      // The masthead and its actions, 16 apart, and 16 under them.
+      VStack(alignment: .center, spacing: .lg) {
         ChannelHeader(
           avatarUri: profileImageURL(user.avatar, variant: "thumb"),
           name: profileDisplayName(user.name, user.username),
@@ -128,9 +129,10 @@ public struct ChannelSummary: View {
           accountCategories: user.accountCategories,
           privacy: design?.privacy,
         )
-        ChannelActions(controls: follow(), moreMenu: menu).margin(.top, .lg).margin(.bottom, .lg)
+        ChannelActions(controls: follow(), moreMenu: menu)
       }
       .padding(.horizontal, .lg)
+      .padding(.bottom, .lg)
       .frame(width: .full)
       ProfileContent(
         user: user,

@@ -27,17 +27,17 @@ public struct ProfileCommunities: View {
 
   var body: some View {
     if !communities.isEmpty {
-      VStack(alignment: .leading, spacing: .none) {
+      // The heading and the cards, 12 apart; the section keeps 16 more above it than the summary's sections do (the TS's `mt-4`).
+      VStack(alignment: .leading, spacing: .md) {
         Text(String(localized: "profile.communities", defaultValue: "Communities"))
         .font("14")
         .weight(.bold)
         .foreground(.foreground)
-        .margin(.bottom, .md)
         for (index, community) in communities.enumerated() {
           ProfileCommunityCard(community: community, onOpen: onOpen).id(community.id ?? "\(index)")
         }
       }
-      .margin(.top, .lg)
+      .padding(.top, .lg)
     }
   }
 }
@@ -48,7 +48,8 @@ struct ProfileCommunityCard: View {
   let onOpen: (String) -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
+    // The community and its View button, 24 apart (the TS has 12 under the row and 10 above the button: 22 is not on the space scale).
+    VStack(alignment: .leading, spacing: "2xl") {
       HStack(alignment: .top, spacing: .md) {
         if let icon = community.icon {
           if !icon.isEmpty {
@@ -60,15 +61,16 @@ struct ProfileCommunityCard: View {
             .clipped()
           }
         }
-        VStack(alignment: .leading, spacing: .none) {
+        // The name, then the description and the members 8 apart, 4 under the name.
+        VStack(alignment: .leading, spacing: .xs) {
           Text(community.name ?? "")
           .font("16")
           .weight(.bold)
           .foreground(.foreground)
-          .margin(.bottom, .xs)
+          VStack(alignment: .leading, spacing: .sm) {
           if let description = community.description {
             if !description.isEmpty {
-              Text(description).font("14").leading("18px").foreground(.muted).margin(.bottom, .sm)
+              Text(description).font("14").leading("18px").foreground(.muted)
             }
           }
           if let members = community.memberCount {
@@ -82,13 +84,12 @@ struct ProfileCommunityCard: View {
               )
               .font(.sm)
               .foreground(.muted)
-              .margin(.bottom, .md)
             }
+          }
           }
         }
         .grow()
       }
-      .margin(.bottom, .md)
       Text(String(localized: "profile.view", defaultValue: "View"))
       .font(.md)
       .weight(.semibold)
@@ -97,13 +98,11 @@ struct ProfileCommunityCard: View {
       .textAlign(.center)
       .padding(.horizontal, .lg)
       .padding(.vertical, "6")
-      .margin(.top, "10")
       .onPress { if let id = community.id { onOpen("/community/\(id)") } }
     }
     .padding(.md)
     .background(.mutedFill)
     .border(.border)
     .corner(.md)
-    .margin(.bottom, .md)
   }
 }

@@ -50,7 +50,6 @@ public struct ProfileMeta: View {
         }
       }
       .wrap()
-      .margin(.bottom, .md)
       .horizontalSpacing(.lg)
       .verticalSpacing(.xs)
     }

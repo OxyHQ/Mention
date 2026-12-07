@@ -107,7 +107,7 @@ public struct ProfileHeader: View {
   var liveAvatar: View? = none
 
   var body: some View {
-    HStack(alignment: .bottom) {
+    HStack(alignment: .bottom, spacing: .md) {
       ZStack {
         if let live = liveAvatar {
           // The live avatar is 90 across inside its 4 ring (`LiveAvatar size={90}` in a bordered
@@ -168,9 +168,7 @@ public struct ProfileHeader: View {
         }
       }
       .grow()
-      .margin(.leading, .md)
     }
     .justify(.between)
-    .margin(.bottom, "6")
   }
 }

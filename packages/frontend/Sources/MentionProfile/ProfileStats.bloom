@@ -114,7 +114,6 @@ public struct ProfileStats: View {
     .wrap()
     .horizontalSpacing(.xl)
     .verticalSpacing(.sm)
-    .margin(.bottom, .md)
     .testID("profile-stats")
   }
 }

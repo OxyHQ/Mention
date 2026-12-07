@@ -94,7 +94,6 @@ public struct TrendItemRow: View {
       badge.tone == "hot" ? "destructive/10" : badge.tone == "new" ? "primary/10" : "mutedFill",
     )
     .corner(.full)
-    .margin(.leading, .sm)
   }
 
   var body: some View {
@@ -119,71 +118,69 @@ public struct TrendItemRow: View {
       )
     } : []
     let title = trend.displayName.isEmpty ? trend.text : trend.displayName
-    let row = HStack {
+    // The text block's gaps, as the TS row's margins between its lines: the label row and the title 2, the handle 2 under a large title, the description 4 (2 small), the faces 6.
+    let text = VStack(spacing: "6") {
+      VStack(spacing: isLarge ? .xs : .xxs) {
+        VStack(spacing: .xxs) {
+          HStack(spacing: .sm) {
+            Text(trendLabel(trend)).font(isLarge ? .sm : .xs).foreground(.muted)
+            if let badge { badgeView(badge) }
+          }
+          .align(.center)
+          VStack(spacing: isLarge ? .xxs : .none) {
+            // Wraps to a second line rather than cutting a long name mid-word in the narrow rail; two
+            // lines is the cap.
+            Text(title).font(isLarge ? "16" : "14").weight(.bold).foreground(.foreground).lines(2)
+            if let personHandle {
+              Text("@\(personHandle)").font(isLarge ? .sm : .xs).foreground(.muted).lines(1)
+            }
+          }
+        }
+        if !trend.description.isEmpty {
+          Text(trend.description).font(isLarge ? .sm : .xs).foreground(.muted).lines(isLarge ? 2 : 1)
+        }
+      }
+      if !faces.isEmpty {
+        HStack {
+          AvatarGroup(faces).size(trendSizes.avatarSize.face).max(faces.count).variant("avatar")
+        }
+      }
+    }
+    let row = HStack(spacing: .sm) {
       // Top-aligned, not centred: the title may wrap to two lines, and a centred ordinal would float
       // against the middle of the text instead of beside the row it numbers.
-      HStack {
+      HStack(spacing: .sm) {
         if let ordinal {
           Text("\(ordinal)")
           .font(isLarge ? .md : .sm)
           .weight(.semibold)
           .foreground(.muted)
           .monospacedDigit()
-          .margin(.trailing, .sm)
         }
-        VStack {
-          HStack {
-            Text(trendLabel(trend)).font(isLarge ? .sm : .xs).foreground(.muted)
-            if let badge { badgeView(badge) }
-          }
-          .align(.center)
-          .margin(.bottom, .xxs)
-          // Wraps to a second line rather than cutting a long name mid-word in the narrow rail; two
-          // lines is the cap.
-          Text(title).font(isLarge ? "16" : "14").weight(.bold).foreground(.foreground).lines(2)
-          if let personHandle {
-            Text("@\(personHandle)")
-            .font(isLarge ? .sm : .xs)
-            .foreground(.muted)
-            .lines(1)
-            .margin(.top, isLarge ? .xxs : .none)
-          }
-          if !trend.description.isEmpty {
-            Text(trend.description)
-            .font(isLarge ? .sm : .xs)
-            .foreground(.muted)
-            .lines(isLarge ? 2 : 1)
-            .margin(.top, isLarge ? .xs : .xxs)
-          }
-          if !faces.isEmpty {
-            HStack {
-              AvatarGroup(faces).size(trendSizes.avatarSize.face).max(faces.count).variant("avatar")
+        HStack(spacing: .md) {
+          text.flex("1")
+          if let series {
+            VStack {
+              Sparkline(series, { width: trendSizes.space.trendW, height: trendSizes.space.trendH })
+              .shape(.sharp)
+              .tint(.accent)
             }
-            .margin(.top, "6")
+            .align(.end)
+          } else if trend.direction != "flat" {
+            VStack {
+              Icon(trend.direction == "up" ? arrowUpGlyph : arrowDownGlyph)
+              .size(.sm)
+              .foreground(.muted)
+            }
+            .align(.end)
           }
         }
         .flex("1")
-        .margin(.trailing, .md)
-        if let series {
-          VStack {
-            Sparkline(series, { width: trendSizes.space.trendW, height: trendSizes.space.trendH })
-            .shape(.sharp)
-            .tint(.accent)
-          }
-          .align(.end)
-        } else if trend.direction != "flat" {
-          VStack {
-            Icon(trend.direction == "up" ? arrowUpGlyph : arrowDownGlyph)
-            .size(.sm)
-            .foreground(.muted)
-          }
-          .align(.end)
-        }
+        .align(.start)
+        .justify(.between)
       }
       .flex("1")
       .align(.start)
-      .justify(.between)
-      .margin(.trailing, .sm)
       if let getMenuActions { WidgetItemMenu(label: title, actions: getMenuActions(trend)) }
     }
       .align(.center)
@@ -210,14 +207,13 @@ public struct TrendItemRowSkeleton: View {
   var showBorder: Bool = false
 
   var body: some View {
-    let row = HStack {
-      VStack {
-        // The gap is the label row's own 2px, on a wrapper as the TS has it (a Skeleton takes no layers).
-        VStack { Skeleton("text").frame(width: "120").leading("16px") }.margin(.bottom, .xxs)
+    let row = HStack(spacing: .sm) {
+      // The label line and the title, 2 apart as the row's label and title are; the label's line is a box of its own, as tall as the label row.
+      VStack(spacing: .xxs) {
+        VStack { Skeleton("text").frame(width: "120").leading("16px") }
         Skeleton("text").frame(width: "160").leading("16px")
       }
       .flex("1")
-      .margin(.trailing, .sm)
       VStack { Skeleton("circle").frame(width: trendSizes.space.dot, height: trendSizes.space.dot) }
       .padding(.all, .xs)
     }

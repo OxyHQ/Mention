@@ -127,7 +127,6 @@ struct ProfileSong: View {
       .label("\(song.title) · \(song.artist ?? "")")
       if isOwnProfile, let edit = onEdit { ProfileMediaEdit(onEdit: edit) }
     }
-    .margin(.bottom, .md)
     .onChange(of: playing) { _, now in if now { starting = false } }
     .onChange(of: ended) {
       _, done in
@@ -157,7 +156,7 @@ struct ProfilePodcast: View {
         .background(.card)
         .corner(.md)
       }
-      VStack(alignment: .leading, spacing: .none) {
+      VStack(alignment: .leading, spacing: "2xs") {
         Text(show.title).font(.md).weight(.bold).foreground(.foreground).lineLimit(2)
         HStack(alignment: .center, spacing: "6") {
           Text(
@@ -174,7 +173,6 @@ struct ProfilePodcast: View {
             }
           }
         }
-        .margin(.top, "2xs")
       }
       .grow()
       .shrink(.normal)
@@ -187,7 +185,6 @@ struct ProfilePodcast: View {
     .padding(.md)
     .background(.mutedFill)
     .corner(.lg)
-    .margin(.bottom, .md)
     .onPress { if let url = show.showUrl { onOpen(url) } }
     .onLongPress(isOwnProfile ? onEdit : none)
     .role(.button)

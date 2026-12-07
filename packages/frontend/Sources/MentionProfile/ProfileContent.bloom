@@ -169,6 +169,8 @@ public struct ProfileContent: View {
         onExplainNetwork: onExplainNetwork,
       )
       }
+      // The sections, 12 apart (`mb-3` on each in the TS); the room under the last one is the summary's own.
+      VStack(alignment: .leading, spacing: .md) {
       if !isPrivate || isOwnProfile {
         ProfileStats(
           followingCount: facts.followingCount,
@@ -218,9 +220,10 @@ public struct ProfileContent: View {
           onOpen: onLink,
         )
       }
+      }
     }
     .padding(.horizontal, .lg)
-    .padding(.bottom, .sm)
+    .padding(.bottom, .xl)
   }
 }
 
@@ -272,6 +275,5 @@ struct ProfileBio: View {
         onRun: { r in if r.kind == "more" { expanded = !expanded } else { onLink(r.href) } },
       )
     }
-    .padding(.bottom, .md)
   }
 }

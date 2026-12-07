@@ -179,13 +179,15 @@ struct ProfileAboutContent: View {
       user.connectedVia != none
     VStack(alignment: .leading, spacing: .lg) {
       // A classic centred identity header: the avatar, the display name with its marks, the muted handle.
-      VStack(alignment: .center, spacing: .xs) {
+      // The avatar, then the name and the handle 4 apart, 16 under it.
+      VStack(alignment: .center, spacing: .lg) {
         ProfileAvatar(
           avatarUri: profileImageURL(user.avatar, variant: "thumb"),
           name: profileDisplayName(user.name, user.username),
           size: PROFILE_ABOUT_AVATAR,
           ring: 0.0,
         )
+        VStack(alignment: .center, spacing: .xs) {
         HStack(alignment: .center, spacing: .none) {
           Text(profileDisplayName(user.name, user.username))
           .font("24")
@@ -204,8 +206,8 @@ struct ProfileAboutContent: View {
           )
         }
         .justify(.center)
-        .margin(.top, .md)
         Text("@\(user.username)").font(.md).foregroundStyle(.muted).textAlign(.center).lineLimit(1)
+        }
       }
       .frame(width: .full)
       .padding(.top, .lg)

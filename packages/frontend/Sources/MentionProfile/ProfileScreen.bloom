@@ -799,6 +799,8 @@ struct ProfileSummary: View {
         .background(.popover)
       }
       VStack(alignment: .leading, spacing: .none) {
+        // The header and the summary, 6 apart (the TS header's `mb-1.5`).
+        VStack(alignment: .leading, spacing: "6") {
         ProfileHeader(
           avatarUri: profileImageURL(user.avatar, variant: "thumb"),
           name: profileDisplayName(user.name, user.username),
@@ -837,6 +839,7 @@ struct ProfileSummary: View {
           mutuals: mutuals,
           onMutualsPress: { onConnections(.inCommon) },
         )
+        }
         if let more = below { more(user) }
       }
       // The summary is the card's whole width (`ProfileShell`'s column is a `flex-1` box): a `ZStack` centres a child that sizes to

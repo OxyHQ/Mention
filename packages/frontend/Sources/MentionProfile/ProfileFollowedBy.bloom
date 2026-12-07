@@ -107,7 +107,6 @@ public struct ProfileFollowedBy: View {
         .total(mutuals.total)
         Text(label).foreground(.muted).font(.md).shrink(.normal).lineLimit(1)
       }
-      .margin(.bottom, .md)
       .onPress { onPress() }
       .role(.button)
       .label(label)

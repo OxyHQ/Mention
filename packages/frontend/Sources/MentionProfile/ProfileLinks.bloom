@@ -68,7 +68,6 @@ public struct ProfileLinkChips: View {
       }
       .lines(2)
       .label(String(localized: "profile.links.title", defaultValue: "Links"))
-      .margin(.bottom, .md)
       .sheet(
         holding,
         {
