@@ -10,10 +10,10 @@
       "packages/*"
     ],
     "catalog": {
-      "@oxy.so/bloom": "24.4.0",
+      "@oxy.so/bloom": "24.5.0",
       "@oxy.so/bloom-data": "0.5.0",
-      "@oxy.so/contracts": "7.20.0",
-      "@oxy.so/core": "7.74.0",
+      "@oxy.so/contracts": "7.21.0",
+      "@oxy.so/core": "7.77.0",
       "@oxy.so/mcp": "1.5.1",
       "@oxy.so/services": "15.3.0",
       "@oxy.so/utils": "^1.5.2",
@@ -139,7 +139,7 @@
     "metro-transform-worker": "0.87.1",
     "ob1": "0.87.1",
     "@oxy.so/bloom": "catalog:",
-    "@oxy.so/core": "7.74.0",
+    "@oxy.so/core": "7.77.0",
     "@oxy.so/services": "15.3.0",
     "fast-uri": "3.1.9",
     "fast-xml-parser": "5.12.0",
