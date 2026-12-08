@@ -481,6 +481,8 @@ struct ClipVideo: View {
   let overlay: View
 
   @State private var player = VideoPlayer(url: url)
+  /// A wide window (`isWideWindow`, the desktop): the reel drawn whole in its column (`frameMedia`'s `contain`).
+  private let viewport = Viewport.shared
   /// Paused by the reader (a tap), until the next tap or until the page leaves the front.
   @State private var paused: Bool = false
   /// The double tap's heart, shown for a moment each time (`hearts` counts them).
@@ -497,7 +499,9 @@ struct ClipVideo: View {
       ZStack {
         Video(player: player)
         .poster(poster)
-        .videoGravity(wide ? .fit : .fill)
+        // A wide reel is drawn whole on the black; on a wide window a tall one is too (`frameMedia`: a 9:16 clip is far from
+        // the column's shape), centred with the black at its sides, else it fills the page.
+        .videoGravity(wide || viewport.wide ? .fit : .fill)
         .frame(width: .full, height: .full)
         .onPress {
           if muted {
