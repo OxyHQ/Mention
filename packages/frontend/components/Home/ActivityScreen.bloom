@@ -2,6 +2,8 @@
 // (`notification.signInRequired`). A signed-in reader's list (grouped notifications, the For you / Mentions tabs,
 // mark all read) needs the session's private API and comes with it. One source for the web and Android.
 
+import Illustrations
+
 public struct ActivityScreen: View {
   let onSignIn: () -> Void
 
@@ -16,6 +18,7 @@ public struct ActivityScreen: View {
           localized: "notification.signInRequiredDesc",
           defaultValue: "Mentions, follows, likes, and more will appear here once you sign in.",
         ),
+        illustration: ActivityIllustration(size: EMPTY_STATE_ART),
         onSignIn: onSignIn,
       )
     }

@@ -456,6 +456,7 @@ public struct ProfileScreen: View {
               localized: "profile.private.subtext",
               defaultValue: "Follow this account to see their posts",
             ),
+            art: .privacy,
           ),
         ),
       )
@@ -703,8 +704,8 @@ struct ProfileListCell: View {
       // The first row keeps the 12 above the cards (VideosGrid's `h-3` header) as its own room.
       ProfileVideoRow(videos: videos, onPlace: onPlace).padding(.top, item.id == "videos:0" ? .md : .none)
     } else if let empty = item.empty {
-      // React's `EmptyState` (VideosGrid, MediaGrid, ProfileTabs): the title centred, the line under it.
-      EmptyState(empty.title).description(empty.subtitle)
+      // React's `EmptyState` (VideosGrid, MediaGrid, ProfileTabs): the art, the title centred, the line under it.
+      ProfileEmptyState(empty: empty)
     } else if let note = item.note {
       VStack(alignment: .leading, spacing: .md) {
         Text(note).font(.md).foregroundStyle(.muted)

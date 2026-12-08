@@ -5,6 +5,7 @@
 
 import Cards
 import Core
+import Illustrations
 
 /// The tabs drawn as cards of the account's collections.
 public let profileCollectionTabs: [String] = ["feeds", "lists", "starter_packs"]
@@ -346,10 +347,44 @@ public func profileCollectionCards(
   return await profileStarterPackCards(client, userId)
 }
 
-/// A tab's empty state as React's `EmptyState` draws it: the title and the line under it.
+/// The art over a profile tab's empty state (React's `illustration`; `general` when the tab names none).
+public enum ProfileEmptyArt: Equatable {
+  case general
+  case media
+  case privacy
+  case discover
+  case collections
+}
+
+/// A tab's empty state as React's `EmptyState` draws it: the art, the title and the line under it.
 public struct ProfileEmpty: Equatable {
   public let title: String
   public let subtitle: String
+  public var art: ProfileEmptyArt = .general
+}
+
+/// A profile tab's empty state (`EmptyState` with its `illustration`): centred in the room it is given.
+public struct ProfileEmptyState: View, Equatable {
+  let empty: ProfileEmpty
+
+  func art() -> View {
+    switch empty.art {
+    case .general:
+      GeneralIllustration(size: EMPTY_STATE_ART)
+    case .media:
+      MediaIllustration(size: EMPTY_STATE_ART)
+    case .privacy:
+      PrivacyIllustration(size: EMPTY_STATE_ART)
+    case .discover:
+      DiscoverIllustration(size: EMPTY_STATE_ART)
+    case .collections:
+      CollectionsIllustration(size: EMPTY_STATE_ART)
+    }
+  }
+
+  var body: some View {
+    EmptyState(empty.title).illustration(art()).description(empty.subtitle)
+  }
 }
 
 /// A collection tab's empty state (ProfileTabs' Feeds, Lists and Starter Packs `EmptyState`).
@@ -361,6 +396,7 @@ public func profileCollectionEmpty(_ tab: String) -> ProfileEmpty {
         localized: "profile.feeds.emptyDescription",
         defaultValue: "Feeds published by this account will appear here.",
       ),
+      art: .discover,
     )
   }
   if tab == "lists" {
@@ -370,6 +406,7 @@ public func profileCollectionEmpty(_ tab: String) -> ProfileEmpty {
         localized: "profile.lists.emptyDescription",
         defaultValue: "Public lists created by this account will appear here.",
       ),
+      art: .collections,
     )
   }
   return ProfileEmpty(
@@ -378,6 +415,7 @@ public func profileCollectionEmpty(_ tab: String) -> ProfileEmpty {
       localized: "profile.starterPacks.emptyDescription",
       defaultValue: "Starter packs shared by this account will appear here.",
     ),
+    art: .collections,
   )
 }
 
@@ -389,6 +427,7 @@ public func profileVideosEmpty() -> ProfileEmpty {
       localized: "profile.videos.empty.subtitle",
       defaultValue: "Videos shared by this account will appear here.",
     ),
+    art: .media,
   )
 }
 
@@ -400,6 +439,7 @@ public func profileMediaEmpty() -> ProfileEmpty {
       localized: "profile.media.empty.subtitle",
       defaultValue: "Photos and videos you share will appear here.",
     ),
+    art: .media,
   )
 }
 

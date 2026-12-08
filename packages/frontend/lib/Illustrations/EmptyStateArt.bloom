@@ -1,0 +1,8 @@
+// Mention's empty-state art (`assets/illustrations/empty-states`, `lib/emptyStateIllustrations.ts`): every other file here is
+// `bloom gen illustrations assets/illustrations/empty-states --out lib/Illustrations`, one view per SVG, each its own module so
+// a page carries only the art it draws. An empty state draws one above its title (`EmptyState(…).illustration(…)`), in the
+// theme of the place it is in.
+
+/// The art's square in an empty state (`EmptyStateArt`'s `IllustrationSlot`): 120, or 76 in a constrained layout.
+public let EMPTY_STATE_ART = 120.0
+public let EMPTY_STATE_ART_COMPACT = 76.0

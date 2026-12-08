@@ -1,6 +1,8 @@
 // Saved Posts (`app/(app)/saved.tsx`): the toolbar's title, the search field and the "All" tab under it, and the posts the account saved. Signed out the original
 // draws exactly this with its empty state ("No saved posts yet", "Posts you save are kept here, private to you."): the saved posts are the session's.
 
+import Illustrations
+
 public struct SavedScreen: View {
   @State private var query: String = ""
   @State private var folder: String = "all"
@@ -17,13 +19,16 @@ public struct SavedScreen: View {
           TabItem("all", String(localized: "saved.allBookmarks", defaultValue: "All"))
         }
         .style(.underline)
+        // `illustration: 'collections'`, 60 above it (`containerStyle: { paddingTop: 60 }`).
         EmptyState(String(localized: "saved.empty.title", defaultValue: "No saved posts yet"))
+        .illustration(CollectionsIllustration(size: EMPTY_STATE_ART))
         .description(
           String(
             localized: "saved.empty.subtitle",
             defaultValue: "Posts you save are kept here, private to you.",
           ),
         )
+        .padding(.top, "5xl")
       }
       .frame(width: .full)
     }
