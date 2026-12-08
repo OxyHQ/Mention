@@ -13,6 +13,7 @@ import AppShell
 import Deck
 import Core
 import Home
+import OxyAccountSheet
 import Search
 import Session
 import Sidebar
@@ -350,17 +351,68 @@ struct MentionComposeButton: View {
   }
 }
 
-/// The sidebar's foot (`MentionSidebar`'s `footer` of `useMentionSidebar`): the compose action, a `Fab` (`md` extended, `xs` as a circle collapsed), and under it, 12 apart, the account block.
+/// The sidebar's foot (`MentionSidebar`'s `footer` of `useMentionSidebar`): the compose action, a `Fab` (`md` extended, `xs` as a circle collapsed), and under it, 12 apart, the account block
+/// (`MentionSidebarFooter`): signed out once the session has said so, Create account and Sign in; else Oxy's `ProfileButton` (its skeleton while the session is said), whose menu
+/// carries Mention's own actions and whose profile is the reader's own.
 struct MentionSidebarFooter: View {
   let collapsed: Bool
-  let signedIn: Bool
   let onCompose: () -> Unit
   let onSignIn: () -> Unit
+  /// A destination of the sidebar (`selectDestination`): the reader's profile, the settings.
+  let onGo: (String) -> Unit
+  let onClose: () -> Unit
+  private let session = MentionSession.shared
+
+  /// Mention's own rows in the account menu (`menuItems`): its settings, memberships and Plus, each closing the drawer first.
+  func menuItems() -> [OxyAccountMenuItem] {
+    [
+      OxyAccountMenuItem(
+        key: "mention-settings",
+        label: String(localized: "sidebar.accountMenu.settings", defaultValue: "Mention settings"),
+        icon: .settings3,
+        onPress: {
+          onClose()
+          onGo("settings")
+        },
+      ),
+      OxyAccountMenuItem(
+        key: "mention-memberships",
+        label: String(localized: "memberships.title", defaultValue: "Memberships"),
+        icon: .group,
+        onPress: {
+          onClose()
+          push(href: "/memberships")
+        },
+      ),
+      OxyAccountMenuItem(
+        key: "mention-plus",
+        label: String(localized: "sidebar.accountMenu.plus", defaultValue: "Mention Plus"),
+        icon: .vipCrown,
+        onPress: {
+          onClose()
+          push(href: "/plus")
+        },
+      ),
+    ]
+  }
 
   var body: some View {
     VStack(alignment: collapsed ? .center : .leading, spacing: .md) {
       MentionComposeButton(collapsed: collapsed, onCompose: onCompose)
-      if !signedIn { SignedOutSidebarAccount(collapsed: collapsed, onSignIn: onSignIn) }
+      if !session.resolving && !session.signedIn {
+        SignedOutSidebarAccount(collapsed: collapsed, onSignIn: onSignIn)
+      } else {
+        ProfileButton(
+          account: session.account,
+          expanded: !collapsed,
+          menuItems: menuItems(),
+          onNavigateProfile: {
+            onClose()
+            onGo("you")
+          },
+          onBeforeAddAccount: { onClose() },
+        )
+      }
     }
     .frame(width: .full)
   }
@@ -399,7 +451,7 @@ public struct MentionSidebar: View {
       onModeChange: { mode in shell.setDeck(mode == "deck") },
       onClose: { shell.closeDrawer() },
       footer: { collapsed in
-        MentionSidebarFooter(collapsed: collapsed, signedIn: session.signedIn, onCompose: onCompose, onSignIn: onSignIn)
+        MentionSidebarFooter(collapsed: collapsed, onCompose: onCompose, onSignIn: onSignIn, onGo: onGo, onClose: { shell.closeDrawer() })
       },
       form: form,
     )
