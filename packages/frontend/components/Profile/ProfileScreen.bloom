@@ -637,22 +637,16 @@ public struct ProfileScreen: View {
             if !isOwn() {
               // A channel's toolbar carries the host's own actions only (the bell): no Ask Alia.
               if !channel {
-                // "Ask Alia about @ada" (`Button appearance="outline" tone="neutral" iconOnly leadingIcon={RiSparklingLine}`): the
-                // toolbar's glass circle with the sparkle, presenting Alia's one sheet with the question already sent.
-                Button(Icon(.sparkling))
-                  .shape(.circle)
-                  .style(.glass)
-                  .tint(.neutral)
-                  .onPress {
-                    AskAlia.shared.ask(prompt: String(localized: "profile.askAlia.prompt", args: ["handle": account.username]))
-                  }
-                  .label(
-                    String(
-                      localized: "profile.actions.askAlia",
-                      args: ["handle": account.username],
-                      defaultValue: "Ask Alia about @{handle}",
-                    ),
-                  )
+                // Alia's launcher, only her mark here, sending the question about the account as her sheet opens.
+                AskAliaButton(
+                  label: String(
+                    localized: "profile.actions.askAlia",
+                    args: ["handle": account.username],
+                    defaultValue: "Ask Alia about @{handle}",
+                  ),
+                  prompt: String(localized: "profile.askAlia.prompt", args: ["handle": account.username]),
+                  compact: true,
+                )
               }
               if let actions = headerActions { actions(account) }
             }

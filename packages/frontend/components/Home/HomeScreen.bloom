@@ -71,7 +71,7 @@ public struct HomeScreen: View {
     )
     .topToolbar(
       // `MentionHomeHeader` (`components/navigation/MentionHomeHeader.bloom`): the brand mark as the title, in the middle; Search (and the
-      // drawer's button below `lg`) at the start; Ask and Notifications at the end, in ONE button group (`TSButton.Group`).
+      // drawer's button below `lg`) at the start; at the end Alia's launcher, a control of its own, beside Notifications' group.
       TopToolbar("")
         .titleVisual(MentionMark(size: 28.0).role(.button).label("Mention"))
         .presentation(.floating)
@@ -94,18 +94,10 @@ public struct HomeScreen: View {
             .label(String(localized: "common.search", defaultValue: "Search")),
         )
         .toolbar(
+          // Alia's launcher (the Gemies SDK's `AskAliaButton`): its own glass pill lit by her spectrum, reading her suggestions,
+          // beside the group, never a segment of it. It opens her sheet out of its glass; signed out, the sign-in.
+          AskAliaButton(label: String(localized: "header.askAlia", defaultValue: "Ask Alia")),
           ButtonGroup {
-            // "Ask Alia", a segment of the group like the bell (`TSButton(leadingIcon: GemieAvatarIcon) { "Ask Alia" }`): her
-            // likeness and her name, no surface of its own. It presents her one sheet (`useAskGemie().ask()`); signed out, the sign-in.
-            Button {
-              GemieAvatarIcon()
-              // A toolbar segment's label: 16/22, medium (`TSButton` md in a top toolbar).
-              Text(String(localized: "header.askAlia", defaultValue: "Ask Alia")).font("16").leading("22px").weight(.medium)
-            }
-              .style(.subtle)
-              .tint(.neutral)
-              .onPress { AskAlia.shared.ask() }
-              .label(String(localized: "header.askAlia", defaultValue: "Ask Alia"))
             Button(Icon(.notification3))
               .shape(.circle)
               .style(.subtle)
