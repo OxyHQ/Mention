@@ -246,6 +246,7 @@ public struct ClipsScreen: View {
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
     .topToolbar(
+      // The original's `PageHeader` is `tone="onImage"` with a black linear scrim; the DOM renderer draws none of the three yet (Bloom gap).
       TopToolbar(tabs())
         .presentation(.floating)
         .titleAlign(.center)
@@ -377,8 +378,20 @@ struct ClipOverlay: View {
           Action(.bookmark, String(localized: "videos.save", defaultValue: "Save"))
           .active(reel.isSaved)
           .onPress { postToggleSave(post) }
-          Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post) }
         }
+        // `PostActions`' video `trailing`: "More" (a plain large button, its glyph 28), whose menu holds Share.
+        .trailing(
+          Menu(
+            Button(Icon(.moreFill).size(.xl).foregroundStyle(.white))
+            .iconOnly()
+            .style(.plain)
+            .tint(.neutral)
+            .size(.lg)
+            .label(String(localized: "videos.more", defaultValue: "More")),
+          ) {
+            Item(String(localized: "videos.share", defaultValue: "Share")).icon(.share).onPress { postShare(post) }
+          },
+        )
         .size(.lg)
         .axis(.vertical)
         .tint(.onImage)
@@ -431,7 +444,17 @@ struct ClipCaption: View {
       HStack(alignment: .center, spacing: "10") {
         Avatar(reel.avatar ?? "").size(.md)
         VStack(alignment: .leading, spacing: .xxs) {
-          Text(reel.name).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
+          // `UserName` (`styles.userFullName`): the name in the text's colour, then its marks (the trust seal, the account's kind).
+          HStack(alignment: .center, spacing: .none) {
+            Text(reel.name).font(.sm).weight(.semibold).foregroundStyle(.foreground).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
+            AccountMarks(
+              trustScore: reel.post.user.trustScore,
+              accountId: reel.post.user.id,
+              isFederated: reel.post.user.isFederated ?? false,
+              kind: reel.post.user.kind?.rawValue,
+              size: 13,
+            )
+          }
           HStack(alignment: .center, spacing: "6") {
             Icon(.music2).size("13").foregroundStyle(.white)
             Text(reel.handle.isEmpty ? audio : "\(audio) · @\(reel.handle)")
