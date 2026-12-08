@@ -109,7 +109,7 @@ struct RootLayout: View {
     case let .explore(tab):
       push(Route.explore(tab: tab))
     case let .search(query):
-      push(Route.search(query: query))
+      push(Route.search(query: none, q: query))
     case let .topic(name):
       push(Route.t(name: name))
     case let .hashtag(tag):
@@ -133,7 +133,7 @@ struct RootLayout: View {
       onCompose: { push(Route.compose) },
       onSignIn: { push(Route.signIn) },
       onOpen: { link in open(link) },
-      onSearch: { term in push(Route.search(query: term.isEmpty ? none : term)) },
+      onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
     )
     // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
     .environment(profileClient, session.client(language: ""))

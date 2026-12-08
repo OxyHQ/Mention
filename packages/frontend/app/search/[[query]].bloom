@@ -2,15 +2,18 @@ import Core
 import Routing
 import Search
 
-/// Search (MentionSearch's `SearchScreen`): the query the address carries, then people, feeds, hashtags and lists.
+/// Search (MentionSearch's `SearchScreen`): the query the address carries, then people, feeds, hashtags and lists. The original's
+/// address is `/search?q=<query>` (`useLocalSearchParams().q`); `/search/<query>` is the same page with the query filled in.
 struct Search: View {
   let query: String?
+  /// `?q=`: the query as the original's links and its own field write it (`/search?q=news`), the app's own pushes too.
+  let q: String?
   @Environment(\.openURL) private var openURL
 
 
   var body: some View {
     SearchScreen(
-      initialQuery: query ?? "",
+      initialQuery: q ?? query ?? "",
       onOpen: { link in openMentionLink(link, onWeb: webOpener(openURL)) },
       onBack: { dismiss() },
     )

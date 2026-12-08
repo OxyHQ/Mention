@@ -18,7 +18,7 @@ struct Home: View {
       onOpen: { id in push(Route.p(id: id)) },
       onProfile: { user in openPerson(user) },
       onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },
-      onSearch: { push(Route.search(query: none)) },
+      onSearch: { push(Route.search(query: none, q: none)) },
       onNotifications: { push(Route.notifications) },
       viewerId: session.accountId,
     )

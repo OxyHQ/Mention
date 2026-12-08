@@ -120,7 +120,7 @@ public func openMentionLink(_ link: MentionLink, onWeb: (String) -> Void) {
   case .trendGraph:
     push(Route.trendGraph)
   case let .search(query):
-    push(Route.search(query: query))
+    push(Route.search(query: none, q: query))
   case let .explore(tab):
     replace(Route.explore(tab: tab))
   case .exploreNewUsers:
