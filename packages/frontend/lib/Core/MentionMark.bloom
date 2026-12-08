@@ -12,7 +12,7 @@ public struct MentionMark: View {
       "0 0 67.65 74.16",
     )
     .frame(width: size, height: size)
-    // The light scheme's colour is the text's, which the mark takes from where it is drawn (the toolbar's, the sidebar's); the dark one names its own.
+    .foregroundStyle(.foreground)
     .when(.dark) { v in v.foregroundStyle(.tertiary) }
   }
 }
