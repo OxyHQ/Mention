@@ -4,7 +4,12 @@
 // (`profileConnections`). In common and who may know are the signed-in reader's: signed out, they
 // ask to sign in.
 
+import Cards
 import Core
+import Illustrations
+
+/// The skeleton rows while a list loads (`SKELETON_ROW_COUNT`).
+let CONNECTIONS_SKELETON_ROWS = 8
 
 /// The tab's label.
 public func connectionListLabel(_ list: ConnectionList) -> String {
@@ -24,47 +29,22 @@ public func connectionListLabel(_ list: ConnectionList) -> String {
 struct ConnectionRow: Identifiable, Equatable {
   let id: String
   var user: ConnectionUser? = none
+  /// The list's empty state: its title and explanation.
   var note: String? = none
+  var detail: String? = none
 }
 
-/// An account in a list (`ProfileCard`): the avatar, the name with its marks over the handle. A press
-/// opens it.
-public struct ProfileCardRow: View, Equatable {
-  let user: ConnectionUser
-  let onPress: () -> Void
-
-  var body: some View {
-    HStack(alignment: .center, spacing: .md) {
-      Avatar(
-        profileImageURL(user.avatar, variant: "thumb") ?? "",
-        { name: profileDisplayName(user.name, user.username) },
-      )
-      .size(.md)
-      VStack(alignment: .leading, spacing: .none) {
-        HStack(alignment: .center, spacing: .none) {
-          Text(profileDisplayName(user.name, user.username))
-          .font(.md)
-          .weight(.bold)
-          .lineLimit(1)
-          .shrink(.normal)
-          AccountMarks(
-            trustScore: user.trustScore,
-            accountId: user.id,
-            isFederated: user.isFederated ?? false,
-            kind: user.kind,
-          )
-        }
-        Text("@\(user.username ?? "")").font(.md).foregroundStyle(.muted).lineLimit(1)
-      }
-      .grow()
-      .shrink(.normal)
-    }
-    .padding(.horizontal, .lg)
-    .padding(.vertical, .md)
-    .onPress { onPress() }
-  }
-
-  static func == (a: Self, b: Self) -> Bool { a.user == b.user }
+/// A person of the list as the shared row reads it (`toProfileCardData`): the handle, the display name only when the account has one, the
+/// avatar and the fediverse marker. Like the original's, it carries no trust score or kind, so the row draws no seal.
+func connectionCardData(_ user: ConnectionUser) -> ProfileCardData {
+  ProfileCardData(
+    id: user.id,
+    username: user.username,
+    displayName: user.name?.displayName,
+    avatar: user.avatar,
+    color: user.color,
+    isFederated: user.isFederated,
+  )
 }
 
 /// An account's followers or following by handle, on the `list` tab.
@@ -145,19 +125,29 @@ public struct ConnectionsScreen: View {
     var out = [ConnectionRow(id: "\u{0}tabs")]
     let which = active()
     if which != .followers && which != .following {
+      // In common and who may know are the signed-in reader's: signed out the list stays empty (`renderEmpty`).
       out
       .append(
-        ConnectionRow(
+        which == .inCommon ? ConnectionRow(
           id: "\u{0}note",
-          note: String(
+          note: String(localized: "connections.emptyInCommon", defaultValue: "No mutual followers"),
+          detail: String(
             localized: "connections.emptyInCommonSubtitle",
             defaultValue: "People you follow who also follow this account will appear here.",
+          ),
+        ) : ConnectionRow(
+          id: "\u{0}note",
+          note: String(localized: "connections.emptyRecommendations", defaultValue: "No recommendations available"),
+          detail: String(
+            localized: "connections.emptyRecommendationsSubtitle",
+            defaultValue: "Check back later for suggestions.",
           ),
         ),
       )
     } else if shownList == which {
       for u in people { out.append(ConnectionRow(id: u.id, user: u)) }
       if people.isEmpty && ended {
+        let name = account?.name?.displayName ?? ""
         out
         .append(
           ConnectionRow(
@@ -169,6 +159,15 @@ public struct ConnectionsScreen: View {
               localized: "connections.emptyFollowing",
               defaultValue: "Not following anyone yet",
             ),
+            detail: name.isEmpty ? none : (which == .followers ? String(
+              localized: "connections.emptyFollowersSubtitle",
+              args: ["name": name],
+              defaultValue: "When people follow {{name}}, they'll appear here.",
+            ) : String(
+              localized: "connections.emptyFollowingSubtitle",
+              args: ["name": name],
+              defaultValue: "When {{name}} follows people, they'll appear here.",
+            )),
           ),
         )
       }
@@ -211,6 +210,9 @@ public struct ConnectionsScreen: View {
       }
     }
     .title(title())
+    // The account's own colour, as its profile wears it (`ProfileShell`'s `resolveProfileColor`, the connections screen's `colorPreset` / `seed`).
+    .colorPreset(profilePreset(account?.color))
+    .seed(profileSeed(account?.color))
     .task(id: username) { await readAccount() }
   }
 }
@@ -225,26 +227,12 @@ struct ConnectionCell: View {
 
   var body: some View {
     if let u = item.user {
-      ProfileCardRow(user: u, onPress: { onProfile(u.username ?? u.id) })
+      ProfileCard(profile: connectionCardData(u), onPress: { onProfile(u.username ?? u.id) })
     } else if let note = item.note {
-      VStack(alignment: .leading, spacing: .md) {
-        Text(note).font(.md).foregroundStyle(.muted)
-        if active == .inCommon || active == .whoMayKnow {
-          Button(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
-          .style(.subtle)
-          .tint(.neutral)
-          .onPress { onSignIn() }
-        }
-      }
-      .padding(.horizontal, .lg)
-      .padding(.vertical, .xl)
+      EmptyState(note).illustration(PeopleIllustration(size: EMPTY_STATE_ART)).description(item.detail ?? "")
     } else if item.id == "\u{0}loading" {
-      HStack(spacing: .none) {
-        Spacer()
-        ProgressView()
-        Spacer()
-      }
-      .padding(.vertical, .xl)
+      // Both waits (the account, then its page) paint the rows' skeletons, never a spinner the list then replaces.
+      ProfileCardSkeletonList(count: CONNECTIONS_SKELETON_ROWS, showFollowButton: true)
     } else {
       ProfileTabStrip(
         tabs: [
