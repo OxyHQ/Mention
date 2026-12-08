@@ -10,7 +10,7 @@ let package = Package(
     .package("Bloom", from: "23.13.0"),
     // BloomUI's `AppShell` (written in `.bloom`: sidebar, main and context panels, bottom bar, drawer). Temporary path: the
     // scratch Bloom that merges claude/dom-gaps-mention and claude/web-app6; Bloom's checkout when it lands on main.
-    .package("BloomUI", path: "../../../../../Bloom/.worktrees/mention-shell/packages/bloom-ui"),
+    .package("BloomUI", path: "../../../../../Bloom/packages/bloom-ui"),
     // The Oxy account, as Bloom packages of oxy's checkout (`packages/core/bloom`: OxyCore, OxyDeviceSession and
     // OxyClient; `packages/core/bloom-android`: OxyHost's `OxyAccount` and Android's OxyAndroidHost). A path
     // dependency is read relative to this directory, so the checkouts sit side by side: `OxyHQ/Mention` and `OxyHQ/oxy` (docs/bloom-migration-plan.md, section 9).
