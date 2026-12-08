@@ -1,0 +1,22 @@
+// The reel in front on the Clips screen (`components/videos/videoContextRailState.ts`'s `useActiveVideo`), so the context panel can
+// suggest videos like it (`VideoSuggestions`).
+//
+// Only the post's id is shared: the panel reads its own suggestions by id, and the screen never reaches into the panel. The screen takes
+// its id away when it goes, so the suggestions cannot outlive the reel.
+
+@Observable
+public final class ActiveVideoState {
+  public static let shared = ActiveVideoState()
+
+  /// The post of the reel in front, none when no reel is.
+  public private(set) var postId: String? = none
+
+  /// The reel that comes to the front publishes its post. (Written through a method: an assignment through `.shared` from another
+  /// module is dropped by the compiler.)
+  public func publish(_ id: String) { postId = id }
+
+  /// The reel that goes takes its post away, unless another reel has already published its own.
+  public func withdraw(_ id: String) {
+    if postId == id { postId = none }
+  }
+}

@@ -6,9 +6,11 @@
 // heart). The feed is read with `descriptorFeedPage` (`feedService.getFeed({ type, limit: 20 })`) through MentionFeed's
 // `FeedModel`; the actions are PostItem's own (`PostInteractions`). One source for the web and Android.
 //
-// Not drawn yet: the repost bubble, the scrubber, picture in picture and the OS transport, the follow button, the wide
-// window's backdrop, the replies panel beside the reel (a reply opens the post) and the opening at a given post
-// (`?postId=`).
+// The toolbar lays over the reel (`headerPlacement="overlay"`), the reel's progress runs along its foot (the scrubber's track and
+// fill), and the reel in front is published (`ActiveVideoState`) for the suggestions beside it (`VideoSuggestions`).
+//
+// Not drawn yet: the repost bubble, seeking on the progress bar, picture in picture and the OS transport, the follow button, the
+// wide window's backdrop, the replies panel beside the reel (a reply opens the post) and the opening at a given post (`?postId=`).
 
 import Core
 import Feed
@@ -158,6 +160,9 @@ public struct ClipsScreen: View {
 
   func loadMore() { Task { await model.more(read()) } }
 
+  /// The reel in front: the one the list settled on, else the first.
+  func front(_ list: [ClipReel]) -> String? { current ?? list.first?.id }
+
   /// The title's place: the two feeds as plain labels over the video, the selected one white.
   func tabs() -> View {
     HStack(alignment: .center, spacing: .xl) {
@@ -238,6 +243,8 @@ public struct ClipsScreen: View {
     }
     .frame(width: .full, height: .full)
     .background(list.isEmpty ? .background : .black)
+    // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
+    .topToolbarPlacement(.overlay)
     .topToolbar(
       TopToolbar(tabs())
         .presentation(.floating)
@@ -254,6 +261,13 @@ public struct ClipsScreen: View {
         .inPage(),
     )
     .task(id: feed.rawValue) { await model.reload(read()) }
+    // The reel in front, for the suggestions beside it (`usePublishVideoSuggestions`); taken away when the screen goes.
+    .task(id: front(list) ?? "") {
+      if let id = front(list) { ActiveVideoState.shared.publish(id) }
+    }
+    .onDisappear {
+      if let id = front(reels()) { ActiveVideoState.shared.withdraw(id) }
+    }
   }
 }
 
@@ -285,12 +299,18 @@ struct ClipPage: View, Equatable {
   let onOpen: () -> Void
   let onSend: () -> Void
 
+  /// What lies over the reel: the author and caption, the actions.
+  func overlay() -> View {
+    ClipOverlay(reel: reel, onOpen: onOpen, onProfile: onProfile, onSend: onSend)
+  }
+
   var body: some View {
     let post = reel.post
     ZStack {
       if reel.concealed {
-        // `ReelMediaGate`: while the reel is behind its warning nothing of its video is mounted.
+        // `ReelMediaGate`: while the reel is behind its warning nothing of its video is mounted, and it has no progress.
         ClipCover(warning: reel.warning, onReveal: onReveal)
+        overlay()
       } else if let url = URL.parse(reel.url) {
         ClipVideo(
           url: url,
@@ -300,55 +320,11 @@ struct ClipPage: View, Equatable {
           muted: muted,
           onMute: onMute,
           onDoubleTap: { if !reel.isLiked { postToggleLike(post) } },
+          overlay: overlay(),
         )
-      }
-      ZStack {
-        // `VideoItem`'s shade (`GRADIENT_COLORS` at `GRADIENT_LOCATIONS`), as tall as the overlay. It has no press, so taps
-        // reach the video.
-        LinearGradient(
-          stops: [
-            Gradient.Stop(color: .clear, location: 0),
-            Gradient.Stop(color: .black.opacity(0.3), location: 0.4),
-            Gradient.Stop(color: .black.opacity(0.8), location: 0.7),
-            Gradient.Stop(color: .black, location: 1),
-          ],
-          startPoint: .top,
-          endPoint: .bottom
-        )
-        HStack(alignment: .bottom, spacing: .lg) {
-          ClipCaption(reel: reel, onProfile: onProfile).grow()
-          ActionBar {
-            Action(.like, String(localized: "videos.like", defaultValue: "Like"))
-            .count(reel.likes)
-            .active(reel.isLiked)
-            .tint(.error)
-            .onPress { postToggleLike(post) }
-            if reel.canReply {
-              Action(.reply, String(localized: "common.reply", defaultValue: "Reply")).count(reel.replies).onPress { onOpen() }
-            }
-            Action(.repost, String(localized: "videos.repost", defaultValue: "Repost"))
-            .count(reel.reposts)
-            .active(reel.isReposted)
-            .tint(.success)
-            .onPress { postOpenRepostMenu(post) }
-            Action(.sendPlane, String(localized: "videos.sendInAllo", defaultValue: "Send in Allo")).onPress { onSend() }
-            Action(.bookmark, String(localized: "videos.save", defaultValue: "Save"))
-            .active(reel.isSaved)
-            .onPress { postToggleSave(post) }
-            Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post) }
-          }
-          .size(.lg)
-          .axis(.vertical)
-          .tint(.onImage)
-          .showZeroCounts()
-          .countFormat(clipsCount)
-        }
-        .padding(.horizontal, .lg)
-        .padding(.top, .xl)
-        .padding(.bottom, .xl)
       }
     }
-    // The overlay at the page's foot; the video fills the page.
+    // The overlay at the page's foot, across the whole page; the video fills it.
     .alignment(.bottom)
     .frame(width: .full, height: .full)
     .background(.black)
@@ -356,6 +332,65 @@ struct ClipPage: View, Equatable {
 
   static func == (a: Self, b: Self) -> Bool {
     a.reel == b.reel && a.active == b.active && a.muted == b.muted
+  }
+}
+
+/// What lies over a reel (`VideoItem`'s overlay): across the whole page at its foot, on `VideoItem`'s shade, the author and the caption
+/// at the start and `PostActions`' video column at the end.
+struct ClipOverlay: View {
+  let reel: ClipReel
+  let onOpen: () -> Void
+  let onProfile: () -> Void
+  let onSend: () -> Void
+
+  var body: some View {
+    let post = reel.post
+    ZStack {
+      // `VideoItem`'s shade (`GRADIENT_COLORS` at `GRADIENT_LOCATIONS`), as tall as the overlay.
+      LinearGradient(
+        stops: [
+          Gradient.Stop(color: .clear, location: 0),
+          Gradient.Stop(color: .black.opacity(0.3), location: 0.4),
+          Gradient.Stop(color: .black.opacity(0.8), location: 0.7),
+          Gradient.Stop(color: .black, location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      HStack(alignment: .bottom, spacing: .lg) {
+        ClipCaption(reel: reel, onProfile: onProfile).grow()
+        ActionBar {
+          Action(.like, String(localized: "videos.like", defaultValue: "Like"))
+          .count(reel.likes)
+          .active(reel.isLiked)
+          .tint(.error)
+          .onPress { postToggleLike(post) }
+          if reel.canReply {
+            Action(.reply, String(localized: "common.reply", defaultValue: "Reply")).count(reel.replies).onPress { onOpen() }
+          }
+          Action(.repost, String(localized: "videos.repost", defaultValue: "Repost"))
+          .count(reel.reposts)
+          .active(reel.isReposted)
+          .tint(.success)
+          .onPress { postOpenRepostMenu(post) }
+          Action(.sendPlane, String(localized: "videos.sendInAllo", defaultValue: "Send in Allo")).onPress { onSend() }
+          Action(.bookmark, String(localized: "videos.save", defaultValue: "Save"))
+          .active(reel.isSaved)
+          .onPress { postToggleSave(post) }
+          Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post) }
+        }
+        .size(.lg)
+        .axis(.vertical)
+        .tint(.onImage)
+        .showZeroCounts()
+        .countFormat(clipsCount)
+      }
+      // `styles.overlay`: 16 at the sides, 20 above and below.
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .xl)
+      .frame(width: .full)
+    }
+    .frame(width: .full)
   }
 }
 
@@ -413,9 +448,9 @@ struct ClipCaption: View {
       .onPress { onProfile() }
       if !reel.caption.isEmpty {
         if expanded {
-          Text(reel.caption).font(.sm).leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+          Text(reel.caption).font("14").leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
         } else {
-          Text(reel.caption).font(.sm).leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1)
+          Text(reel.caption).font("14").leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1)
         }
         if reel.expandable {
           Text(expanded ? String(localized: "videos.less", defaultValue: "less") : String(localized: "videos.more", defaultValue: "more"))
@@ -432,7 +467,8 @@ struct ClipCaption: View {
 
 /// The reel's video and the gestures on it (`useReelChrome`): only the page in front plays. While the sound is off a tap
 /// turns it on; with sound, a tap pauses or resumes (the play disc shows while paused), and a double tap likes (never
-/// unlikes) with the heart.
+/// unlikes) with the heart. Over it, at its foot, the page's overlay and under that the progress along the page's edge (the
+/// scrubber's track, white at a quarter, and its white fill), over the shade as the original's is.
 struct ClipVideo: View {
   let url: URL
   let poster: URL?
@@ -441,6 +477,8 @@ struct ClipVideo: View {
   let muted: Bool
   let onMute: () -> Void
   let onDoubleTap: () -> Void
+  /// The page's overlay (`ClipOverlay`), above the progress.
+  let overlay: View
 
   @State private var player = VideoPlayer(url: url)
   /// Paused by the reader (a tap), until the next tap or until the page leaves the front.
@@ -455,35 +493,52 @@ struct ClipVideo: View {
 
   var body: some View {
     ZStack {
-      Video(player: player)
-      .poster(poster)
-      .videoGravity(wide ? .fit : .fill)
-      .frame(width: .full, height: .full)
-      .onPress {
-        if muted {
-          onMute()
-        } else {
-          let next = !paused
-          paused = next
-          sync(front: active, held: next)
+      // The picture, the play disc and the heart, centred on the page.
+      ZStack {
+        Video(player: player)
+        .poster(poster)
+        .videoGravity(wide ? .fit : .fill)
+        .frame(width: .full, height: .full)
+        .onPress {
+          if muted {
+            onMute()
+          } else {
+            let next = !paused
+            paused = next
+            sync(front: active, held: next)
+          }
+        }
+        .onDoubleTap {
+          onDoubleTap()
+          heart = true
+          hearts = hearts + 1
+        }
+        // The disc and the heart take no touches (neither has a press), so taps reach the video.
+        if paused {
+          ZStack { Icon(.playFill).size("44").foregroundStyle(.white) }
+          .frame(width: CLIPS_PLAY_DISC, height: CLIPS_PLAY_DISC)
+          .background(.black.opacity(0.55))
+          .corner(.full)
+        }
+        if heart {
+          Icon(.likeFill).size("96").foregroundStyle(.error)
         }
       }
-      .onDoubleTap {
-        onDoubleTap()
-        heart = true
-        hearts = hearts + 1
+      .frame(width: .full, height: .full)
+      // The overlay, then the progress at the page's very edge, across the page.
+      VStack(spacing: .none) {
+        overlay
+        if player.duration > 0 {
+          ProgressBar(player.currentTime, player.duration)
+          .tint(.white)
+          .trackTint(.white.opacity(0.25))
+          .thickness("3")
+          .decorative()
+        }
       }
-      // The disc and the heart take no touches (neither has a press), so taps reach the video.
-      if paused {
-        ZStack { Icon(.playFill).size("44").foregroundStyle(.white) }
-        .frame(width: CLIPS_PLAY_DISC, height: CLIPS_PLAY_DISC)
-        .background(.black.opacity(0.55))
-        .corner(.full)
-      }
-      if heart {
-        Icon(.likeFill).size("96").foregroundStyle(.error)
-      }
+      .frame(width: .full)
     }
+    .alignment(.bottom)
     .frame(width: .full, height: .full)
     .background(.black)
     .onChange(of: active) { _, front in

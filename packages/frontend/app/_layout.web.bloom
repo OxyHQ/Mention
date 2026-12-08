@@ -51,6 +51,7 @@ struct RootLayout: View {
   private let session = MentionSession.shared
   private let viewport = Viewport.shared
   @Environment(\.pathname) private var pathname
+  @Environment(\.openURL) private var openURL
 
   /// The place a destination of the sidebar or the bar is.
   func place(_ id: String) -> Route {
@@ -124,6 +125,9 @@ struct RootLayout: View {
       main: AppStack(settings: true),
       signedOutBar: SignInBanner(),
       deckScreen: { part in AppStack() },
+      // Clips is immersive and has its own context panel, the videos like the reel in front (`app/(app)/_layout.tsx`'s `onVideosRoute`).
+      context: pathname == "/videos" ? VideoSuggestions(onPlace: { path in openPlace(path, onWeb: webOpener(openURL)) }) : none,
+      immersive: pathname == "/videos",
       onGo: { id in go(id) },
       onCompose: { push(Route.compose) },
       onSignIn: { push(Route.signIn) },
