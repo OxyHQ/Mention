@@ -360,7 +360,8 @@ func mentionPreview(_ run: LinkRun) -> String? {
   return handle.isEmpty || handle.contains("/") ? none : handle
 }
 
-/// The body, as runs: links, mentions and tags in the primary ink, each opening its own place.
+/// The body, as runs: links, mentions and tags in the primary ink, each opening its own place; the prose between them is inline
+/// Markdown (PostContentText's `InlineMarkdown`: `**strong**`, `*emphasis*`, `~~strike~~`, `` `code` ``), Bloom's own parser and runs.
 struct PostBody: View, Equatable {
   let runs: [LinkRun]
   let onRun: (LinkRun) -> Void
@@ -401,7 +402,7 @@ struct PostBody: View, Equatable {
             r.text,
           )
             .foregroundStyle(.primary)
-            .onPress { onRun(r) } : Text(r.text)
+            .onPress { onRun(r) } : InlineMarkdown(r.text)
         },
       )
       .font(.lg)
@@ -421,7 +422,7 @@ struct PostBody: View, Equatable {
             r.text,
           )
             .foregroundStyle(.primary)
-            .onPress { onRun(r) } : Text(r.text)
+            .onPress { onRun(r) } : InlineMarkdown(r.text)
         },
       )
       // PostContentText's 15/20.
@@ -1869,8 +1870,9 @@ public struct PostItem: View, Equatable {
             threadPosition != none ||
             row.corrections > 0) {
           // PostHeader's children sit in one View: no gap between the title, the body and the
-          // correction notice.
-          VStack(alignment: .leading, spacing: .none) {
+          // correction notice. The View stretches across the column and them across it (the body's width is the column's, so a
+          // long link breaks inside it), where a leading stack would size each to its longest word.
+          VStack(spacing: .none) {
             if !row.title.isEmpty {
               PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) })
             }
@@ -1888,11 +1890,13 @@ public struct PostItem: View, Equatable {
               )
             }
           }
+          .alignSelf(.stretch)
         }
       }
       .padding(.leading, .md)
-      .shrink(.normal)
-      .grow()
+      // `flex-1`: grows into the row and shrinks below its content, so a long unbroken link wraps in the column instead of
+      // widening it past the screen.
+      .flex("1")
       // Level with the name, under the context lines (PostItem's `menuColumn`).
       PostMenuButton(
         post: post,
@@ -2003,7 +2007,8 @@ public struct PostItem: View, Equatable {
         // first block (a picture) 36 below the header's top, not under the name line alone (`PostHeader`'s `flex-row items-start`).
         .frame(minHeight: minHeight ? ITEM_AVATAR : 0.0)
         .padding(.top, lines > 0 ? 0.0 : top)
-        .grow()
+        // `flex-1` (PostHeader's content column), never wider than the row a long link would make it.
+        .flex("1")
       }
       // Across the row, so the menu sits at its end (the stack sets its children at their leading edge).
       .frame(width: .full)
@@ -2246,7 +2251,7 @@ public struct PostItem: View, Equatable {
           .padding(.horizontal, .md)
           if !row.title.isEmpty {
             // The body's title, then its text, no gap between them.
-            VStack(alignment: .leading, spacing: .none) {
+            VStack(spacing: .none) {
               PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) })
               if !row.runs.isEmpty {
                 PostBody(
@@ -2309,6 +2314,8 @@ public struct PostItem: View, Equatable {
                 large: true,
                 position: threadPosition,
               )
+              // Across the column, so a long link breaks inside it.
+              .alignSelf(.stretch)
             }
             if !closed && row.corrections > 0 {
               PostCorrectionNotice(
