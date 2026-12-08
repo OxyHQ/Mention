@@ -11,9 +11,9 @@ let package = Package(
     // BloomUI's `AppShell` (written in `.bloom`: sidebar, main and context panels, bottom bar, drawer). Temporary path: the
     // scratch Bloom that merges claude/dom-gaps-mention and claude/web-app6; Bloom's checkout when it lands on main.
     .package("BloomUI", path: "../../../../../Bloom/.worktrees/mention-shell/packages/bloom-ui"),
-    // The Oxy session, as Bloom packages of oxy's checkout (`packages/core/bloom`: OxyCore and OxyDeviceSession;
-    // `packages/core/bloom-android`: OxyHost). A path dependency is read relative to this directory, so the
-    // checkouts sit side by side: `OxyHQ/Mention` and `OxyHQ/oxy` (docs/bloom-migration-plan.md, section 9).
+    // The Oxy account, as Bloom packages of oxy's checkout (`packages/core/bloom`: OxyCore, OxyDeviceSession and
+    // OxyClient; `packages/core/bloom-android`: OxyHost's `OxyAccount` and Android's OxyAndroidHost). A path
+    // dependency is read relative to this directory, so the checkouts sit side by side: `OxyHQ/Mention` and `OxyHQ/oxy` (docs/bloom-migration-plan.md, section 9).
     .package("OxyCore", path: "../../../oxy/packages/core/bloom"),
     .package("OxyHost", path: "../../../oxy/packages/core/bloom-android"),
   ],
@@ -115,10 +115,10 @@ let package = Package(
     // the sidebar) and its right rail, pure Bloom. No target depends on it yet: the DOM and Kotlin backends do not
     // draw `AppLayout` (docs/bloom-web-port.md); it is checked, and adopted by the host as they do.
     .module("MentionShell", dependencies: ["BloomUI", "MentionCards", "MentionCore", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"]),
-    // `MentionSession`: whether the reader is signed in and who (the Oxy session on Android, over OxyHost; nobody
-    // on the web and in tests), and Mention's API as the reader. `nativeExclude`: the Android build compiles
-    // `SessionBackend.native.bloom` and leaves out the stub (both declare `SessionBackend`).
-    .module("MentionSession", dependencies: ["MentionCore", "OxyCore", "OxyHost"], nativeExclude: ["SessionBackend.bloom"]),
+    // `MentionSession`: whether the reader is signed in and who, and Mention's API as the reader: a thin face over
+    // one `OxyAccount` (OxyHost; `OxyNativeHost` of OxyAndroidHost on Android, `OxyWebHost` on the web), with
+    // OxyClient's wire and typed user.
+    .module("MentionSession", dependencies: ["MentionCore", "OxyCore", "OxyHost"]),
     // `MentionPost`: the post row every list shares (feed, profile, search, explore, Post detail's
     // replies), pure Bloom over MentionTypes' `HydratedPost`: one source for the web and the native
     // app. Its presses are the caller's closures.

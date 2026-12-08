@@ -26,17 +26,17 @@ public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(p
 /// returns false; here it only returns false, until the web has toasts. The original's other text, "Your session is
 /// loading. Try again in a moment.", is for a reader who is authenticated but whose session cannot make a private
 /// call yet: `MentionSession.signedIn` is true only once it can, so the sign-in text is the only one left.
-public func postRequireSession() -> Bool { MentionSession.shared.signedIn }
+@MainActor public func postRequireSession() -> Bool { MentionSession.shared.signedIn }
 
 /// Like or unlike: the session check; the write is act-like's.
-public func postToggleLike(_ post: HydratedPost) { if !postRequireSession() { return } }
+@MainActor public func postToggleLike(_ post: HydratedPost) { if !postRequireSession() { return } }
 
 /// Save or unsave: the session check; the write is act-save's.
-public func postToggleSave(_ post: HydratedPost) { if !postRequireSession() { return } }
+@MainActor public func postToggleSave(_ post: HydratedPost) { if !postRequireSession() { return } }
 
 /// The repost options (Repost / Undo repost / Quote, `showRepostMenu`) come after the session check; the menu and
 /// its writes are act-repost-menu's and act-repost's.
-public func postOpenRepostMenu(_ post: HydratedPost) { if !postRequireSession() { return } }
+@MainActor public func postOpenRepostMenu(_ post: HydratedPost) { if !postRequireSession() { return } }
 
 /// The author's handle as a share names it (`getNormalizedUserHandle`): a federated account's is
 /// `username@instance` unless its username already names the instance; a route-like value is none.

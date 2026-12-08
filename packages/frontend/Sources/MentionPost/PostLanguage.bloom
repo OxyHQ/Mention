@@ -238,7 +238,7 @@ public final class PostLanguageStore {
   /// under the tag the SERVER stored it under (`es` asked may come back `es-ES`), and the selection follows it. A refused or failed
   /// translation puts the post back on its own body; the original says so in a toast ("Translation failed. Try again later.",
   /// `translation.failed`; "Too many translation requests. Please wait.", `translation.rateLimited`, for a 429).
-  func translate(_ postId: String, _ tag: String, language: String) async {
+  @MainActor func translate(_ postId: String, _ tag: String, language: String) async {
     patch(postId) { previous in
       var next = previous
       next.translating = true
