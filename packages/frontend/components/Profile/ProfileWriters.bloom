@@ -73,6 +73,7 @@ struct ProfileWriterRow: View {
     ProfileCard(
       profile: profileWriterCard(entry.writer),
       onPress: { onOpen(entry.writer) },
+      showFollowButton: true,
       meta: ProfileCardMeta(
         text: String(
           localized: "channels.writers.lastWrote",

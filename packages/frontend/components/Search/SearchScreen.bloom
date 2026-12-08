@@ -775,6 +775,7 @@ public struct SearchScreen: View {
           ProfileCard(
             profile: profileCardData(user),
             onPress: { openPerson(profileCardData(user)) },
+            showFollowButton: true,
           )
         }
       } else if row.kind == "externalUser" {

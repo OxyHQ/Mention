@@ -32,6 +32,7 @@ public struct WhoToFollowWidget: View {
             ProfileCard(
               profile: recommendationCardData(person),
               onPress: { open(recommendationCardData(person)) },
+              showFollowButton: true,
               showDivider: false,
               size: "sm",
             )

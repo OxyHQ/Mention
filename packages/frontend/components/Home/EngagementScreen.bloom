@@ -111,6 +111,7 @@ public struct EngagementScreen: View {
             instance: user.instance,
           ),
           onPress: { onProfile(user) },
+          showFollowButton: true,
           size: "sm",
         )
       },

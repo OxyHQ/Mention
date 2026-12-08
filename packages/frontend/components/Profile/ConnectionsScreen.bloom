@@ -227,7 +227,7 @@ struct ConnectionCell: View {
 
   var body: some View {
     if let u = item.user {
-      ProfileCard(profile: connectionCardData(u), onPress: { onProfile(u.username ?? u.id) })
+      ProfileCard(profile: connectionCardData(u), onPress: { onProfile(u.username ?? u.id) }, showFollowButton: true)
     } else if let note = item.note {
       EmptyState(note).illustration(PeopleIllustration(size: EMPTY_STATE_ART)).description(item.detail ?? "")
     } else if item.id == "\u{0}loading" {

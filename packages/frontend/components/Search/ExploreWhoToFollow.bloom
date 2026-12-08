@@ -126,7 +126,14 @@ public struct ExploreWhoToFollow: View {
 
   func cell(_ row: WhoToFollowRow) -> View {
     if let person = row.person {
-      ProfileCard(profile: person, onPress: { open(person) })
+      // Recommendations never hold an account the reader follows (Oxy's contract), so each button starts at Follow;
+      // the newest people may (`excludesFollowed`).
+      ProfileCard(
+        profile: person,
+        onPress: { open(person) },
+        showFollowButton: true,
+        initiallyFollowing: newest ? none : false,
+      )
     } else if row.id == "\u{0}tabs" {
       VStack { if let tabs { tabs } }.frame(width: .full)
     } else if row.id == "\u{0}banner" {
