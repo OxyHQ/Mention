@@ -14,19 +14,15 @@ import Profile
 import Search
 import Trends
 import MentionTypes
+import OxyFollow
+import Session
 
-/// What the host gives the bands: the reader, the way into a place, and the two controls Bloom has no
-/// source for yet (a Follow button and a "Follow all" for a pack: no follow action or store exists in the
-/// Bloom app), which a band leaves out when the host has none.
+/// What the host gives the bands: the reader and the way into a place.
 public struct InterstitialHost {
   /// The signed-in reader's id, none signed out.
   public var viewer: String? = none
   /// A place opened by the app's path (`/@x`, `/explore/who-to-follow`, `/starter-packs/:id`).
   public var onOpen: (String) -> Void = { _ in }
-  /// The Follow button of an account; it calls back with whether the reader now follows.
-  public var follow: ((ProfileCardData, (Bool) -> Void) -> View)? = none
-  /// "Follow all" of a starter pack, by its id; it calls back once the reader has used the pack.
-  public var followAll: ((String, () -> Void) -> View)? = none
 }
 
 /// The reporter of one band, bound to its feed, slot and kind (`useInterstitialReporter`).
@@ -108,15 +104,8 @@ struct PersonSuggestionItem: View {
     SuggestedProfileCard(
       profile: profile,
       onPress: open,
-      follow: host.follow.map { follow in
-        follow(
-          profile,
-          { following in
-            // An unfollow is not a follow: the band measures accounts GAINED.
-            if following { report(.follow, position) }
-          },
-        )
-      },
+      // An unfollow is not a follow: the band measures accounts GAINED.
+      onFollowChange: { following in if following { report(.follow, position) } },
       accessory: InterstitialDismiss(
         label: dismissLabel,
         overlay: true,
@@ -402,7 +391,16 @@ struct SuggestedStarterPackItem: View {
           )
         }
         .flex("1")
-        if let followAll = host.followAll { followAll(pack.id, { onUse(pack.id) }) }
+        // Oxy's "Follow all" (the original's multi-mode `FollowButton`): it leaves out the reader and draws nothing
+        // when no one is left to follow; following them is the button's, recording that the pack was used is ours.
+        OxyFollowAllButton(
+          account: MentionSession.shared.account,
+          userIds: pack.memberIds,
+          idleLabel: String(localized: "feed.interstitial.starterPacks.followAll", defaultValue: "Follow all"),
+          activeLabel: String(localized: "feed.interstitial.starterPacks.followingAll", defaultValue: "Following all"),
+          size: .sm,
+          onFollowChange: { following in if following { onUse(pack.id) } },
+        )
       }
       .flex("1")
     }

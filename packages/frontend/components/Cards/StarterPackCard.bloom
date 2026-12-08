@@ -37,6 +37,8 @@ public struct StarterPackCardData: Equatable {
   public var memberAvatars: [String] = []
   /// The member total for the `+N` chip (the member count when absent).
   public var totalMembers: Int? = none
+  /// The members' Oxy ids (`memberOxyUserIds`), which "Follow all" follows.
+  public var memberIds: [String] = []
 }
 
 public struct StarterPackCard: View {

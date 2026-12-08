@@ -3,11 +3,13 @@
 // put in their "Who to follow" rows, which the feed's suggestion carousels draw. Lists of people keep
 // MentionCards' `ProfileCard` row. The Follow button and the accessory are siblings of the pressable
 // region, never inside it, so a press on either does not open the profile.
-//
-// The Follow button is the host's (`follow`): Bloom has no follow control or store yet.
+// The Follow button is Oxy's (`OxyFollowButton`, oxy's services package, as the original's `FollowButton`), stretched
+// across the tile.
 
 import Cards
 import Core
+import OxyFollow
+import Session
 
 // The type: the original sets the name at 15 and the handle and bio at 13; the font scale has neither
 // (9 11 12.5 14 16 18), so they are 16 and 12.5.
@@ -39,8 +41,8 @@ public struct SuggestedProfileCard: View {
   let profile: ProfileCardData
   /// A press on the account (its profile); none where there is nowhere to go (a degraded profile).
   var onPress: (() -> Void)? = none
-  /// The Follow button of the account.
-  var follow: View? = none
+  /// The Follow button's report of a follow or an unfollow (the band measures accounts gained).
+  var onFollowChange: ((Bool) -> Void)? = none
   /// Overlaid in the top-right corner (the dismiss X).
   var accessory: View? = none
 
@@ -85,7 +87,14 @@ public struct SuggestedProfileCard: View {
       .flex("1")
       .role(onPress != none ? .link : .none)
       .onPress { if let onPress { onPress() } }
-      if let follow { follow }
+      OxyFollowButton(
+        account: MentionSession.shared.account,
+        userId: profile.id,
+        username: profileCardHandle(profile),
+        size: .sm,
+        onFollowChange: onFollowChange,
+      )
+      .alignSelf(.stretch)
     }
     .padding(.all, .md)
     .frame(maxWidth: .full, maxHeight: .full)

@@ -321,6 +321,7 @@ public func profileStarterPackCard(_ item: JSONValue) -> ProfileCollectionCard? 
       useCount: pack.useCount ?? 0,
       memberAvatars: pack.memberAvatars ?? [],
       totalMembers: members,
+      memberIds: pack.memberOxyUserIds ?? [],
     ),
     path: "/starter-packs/\(percentEncoded(id))",
   )
