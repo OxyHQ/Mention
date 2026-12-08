@@ -47,7 +47,8 @@ public struct ProfileRoute: View {
         onProfile: { user in push(href: personAddress(user)) },
         onLink: { href in push(href: href) },
       ),
-      onConnections: { list in push(href: "/connections/\(username)/\(list.rawValue)") },
+      // The original's address for a list of an account's people: `/@user/followers`, `/@user/following`.
+      onConnections: { list in push(href: "/@\(username)/\(list.rawValue)") },
       onAbout: { push(href: "/@\(username)/about") },
       onOpen: { id in push(href: "/p/\(id)") },
       // The live room an account is in has no screen of its own yet: the same page on mention.org.
@@ -93,6 +94,8 @@ public struct ConnectionsRoute: View {
       username: username,
       list: ConnectionList(rawValue: list) ?? .followers,
       onProfile: { handle in push(href: "/@\(handle)") },
+      // Each tab is the list's own address (`/@user/following`), as the original's.
+      onList: { which in push(href: "/@\(username)/\(which.rawValue)") },
     )
   }
 }
