@@ -222,65 +222,60 @@ public struct TopicScreen: View {
     if let name = category {
       categoryLabel = String(localized: "trend.category.\(name)", defaultValue: "")
     }
-    // The heading's lines: the label 4 over the title, the notices and the update time 8 under it, the numbers 12 under those, then the description and the
-    // widgets 8 apart; 16 under the last.
-    let header = VStack(alignment: .leading, spacing: .sm) {
-      VStack(alignment: .leading, spacing: .xs) {
+    // `topicSummary` (`px-4 pb-2`): each line keeps its own room under it as the original's text styles do (the label 4, the heading 8,
+    // the update time 12, the numbers and the description 8), and the block 8 under the last; a line that is not there takes none.
+    let header = VStack(alignment: .leading, spacing: .none) {
+      Text(
+        categoryLabel.isEmpty ? String(
+          localized: "trend.trendingLabel",
+          defaultValue: "Trending",
+        ) : categoryLabel,
+      )
+      .font(.xs)
+      .leading("16px")
+      .weight(.medium)
+      .tracking(.wide)
+      .textCase(.uppercase)
+      .foreground(.muted)
+      .padding(.bottom, .xs)
+      Text(heading()).font("28").leading("32px").weight(.bold).padding(.bottom, .sm)
+      TopicContextNotices(surface: .trend, query: term, onOpen: onOpen)
+      if let updated = topic?.updatedAt {
         Text(
-          categoryLabel.isEmpty ? String(
-            localized: "trend.trendingLabel",
-            defaultValue: "Trending",
-          ) : categoryLabel,
+          String(
+            localized: "trend.topic.updated",
+            args: ["time": timeAgo(updated, now: Date.now)],
+            defaultValue: "Updated {time}",
+          ),
         )
         .font(.xs)
         .leading("16px")
-        .weight(.medium)
-        .tracking(.wide)
-        .textCase(.uppercase)
         .foreground(.muted)
-        Text(heading()).font("28").leading("32px").weight(.bold)
+        .padding(.bottom, .md)
       }
-      VStack(alignment: .leading, spacing: .md) {
-        VStack(alignment: .leading, spacing: .none) {
-          TopicContextNotices(surface: .trend, query: term, onOpen: onOpen)
-          if let updated = topic?.updatedAt {
-            Text(
-              String(
-                localized: "trend.topic.updated",
-                args: ["time": timeAgo(updated, now: Date.now)],
-                defaultValue: "Updated {time}",
-              ),
-            )
-            .font(.xs)
-            .leading("16px")
-            .foreground(.muted)
-          }
-        }
-        VStack(alignment: .leading, spacing: .sm) {
-          if let numbers = topic, let authors = numbers.authorCount, let posts = numbers.volume {
-            Text(
-              String(
-                localized: "trend.topic.stats",
-                args: [
-                  "authors": "\(Int(authors))",
-                  "posts": "\(Int(posts))",
-                  "hours": "\(Int(numbers.windowHours ?? 0))",
-                ],
-                defaultValue: "{authors} people, {posts} posts in the last {hours} h",
-              ),
-            )
-            .font("14")
-            .leading("20px")
-          }
-          if let description = detail?.description, !description.isEmpty {
-            Text(description).font("14").leading("20px").foreground(.muted)
-          }
-          if let numbers = topic, !widgetsInRail { TopicWidgets(topic: numbers, onOpen: onOpen) }
-        }
+      if let numbers = topic, let authors = numbers.authorCount, let posts = numbers.volume {
+        Text(
+          String(
+            localized: "trend.topic.stats",
+            args: [
+              "authors": "\(Int(authors))",
+              "posts": "\(Int(posts))",
+              "hours": "\(Int(numbers.windowHours ?? 0))",
+            ],
+            defaultValue: "{authors} people, {posts} posts in the last {hours} h",
+          ),
+        )
+        .font("14")
+        .leading("20px")
+        .padding(.bottom, .sm)
       }
+      if let description = detail?.description, !description.isEmpty {
+        Text(description).font("14").leading("20px").foreground(.muted).padding(.bottom, .sm)
+      }
+      if let numbers = topic, !widgetsInRail { TopicWidgets(topic: numbers, onOpen: onOpen) }
     }
       .padding(.horizontal, .lg)
-      .padding(.bottom, .lg)
+      .padding(.bottom, .sm)
       .frame(width: .full)
     return TopicRailPublisher(term: term, content: header)
   }

@@ -18,20 +18,42 @@ private struct TrendFilterRow: View {
   let selected: String?
   let onSelect: (String?) -> Unit
 
+  /// All (none), then each value.
+  func options() -> [String?] {
+    var all: [String?] = [none]
+    for value in values { all.append(value) }
+    return all
+  }
+
   var body: some View {
     if !values.isEmpty {
-      FilterChips(
-        chips: [
-          FilterChip(
-            id: "\u{0}all",
-            label: String(localized: "trendGraph.filters.all", defaultValue: "All"),
-            isOn: selected == none,
-          ),
-        ] +
-          values.map { FilterChip(id: $0, label: $0, isOn: selected == $0) },
-        onToggle: { id in onSelect(id == "\u{0}all" ? none : id) },
-      )
-      .padding(.bottom, .md)
+      // `FilterRow`: not the kit's chips but pills of its own, 8 apart, 16 in and 12 above what follows: `px-3 py-1.5`, `bg-primary`
+      // with the primary's text once chosen and `bg-muted` otherwise, the label 13 on 24, medium.
+      ScrollArea {
+        HStack(spacing: .sm) {
+          for value in options() {
+            Text(value ?? String(localized: "trendGraph.filters.all", defaultValue: "All"))
+            .font(.sm)
+            .leading("24px")
+            .weight(.medium)
+            .foreground(value == selected ? .onPrimary : .foreground)
+            .padding(.horizontal, .md)
+            .padding(.vertical, "6")
+            .background(value == selected ? .primary : .muted)
+            .corner(.full)
+            .role(.button)
+            .pressFade("70")
+            .cursor(.pointer)
+            .onPress { onSelect(value) }
+            .id(value ?? "\u{0}all")
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .md)
+      }
+      .axis(.horizontal)
+      .scrollbar(.never)
+      .alignSelf(.stretch)
     }
   }
 }
@@ -64,7 +86,8 @@ public struct TrendGraphScreen: View {
   func termRow(_ leaf: TrendTreeLeaf, emphasis: Bool) -> View {
     HStack(alignment: .firstTextBaseline, spacing: .md) {
       Text(leaf.node.displayName ?? leaf.node.term)
-      .font(emphasis ? "16" : "14")
+      // `labelEmphasis` 15 bold, `labelPlain` 14, both on 24.
+      .font(emphasis ? .md : "14")
       .leading("24px")
       .weight(emphasis ? .bold : .regular)
       .lines(1)
@@ -227,7 +250,8 @@ public struct TrendGraphScreen: View {
             defaultValue: "Which terms share posts, and which of them the detector merged into one story.",
           ),
         )
-        .font("14")
+        // `textStyles.subtitle`: 13 on 24.
+        .font(.sm)
         .leading("24px")
         .foreground(.muted)
         .padding(.horizontal, .lg)

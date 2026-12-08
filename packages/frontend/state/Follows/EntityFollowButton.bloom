@@ -2,8 +2,8 @@
 // viewer follows it once and changes it at once, putting it back if the server refuses. The labels are the caller's ("Subscribe"
 // and "Subscribed" for a hashtag), else Follow and Following.
 //
-// The original draws Bloom's `FollowButton`; the DOM renderer does not draw it yet (Bloom gap), so this is Bloom's own `Button`: the
-// solid one to follow, the subtle one once followed.
+// The original draws Bloom's `FollowButton`; the DOM renderer does not draw it yet (Bloom gap), so this is Bloom's own `Button` painted
+// as that one is: subtle in the support tone (`appearance = 'subtle'`, `tone = 'support'`), its label semibold, in both states.
 
 public struct EntityFollowButton: View {
   let entityType: EntityFollowType
@@ -23,9 +23,11 @@ public struct EntityFollowButton: View {
         isFollowing ? (followingLabel ??
           String(localized: "common.following", defaultValue: "Following")) : (label ??
           String(localized: "common.follow", defaultValue: "Follow")),
-      ),
+      )
+      .weight(.semibold),
     )
-    .style(isFollowing ? .subtle : .solid)
+    .style(.subtle)
+    .tint(.support)
     .size(small ? .sm : .md)
     .disabled(isLoading)
     .onPress { Task { await store.toggleFollow(entityType, entityId) } }
