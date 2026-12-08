@@ -86,9 +86,6 @@ public struct ProfileScreen: View {
   /// Edit profile, Analytics and Settings in place of the follow.
   var viewerId: String? = none
   var viewerUsername: String? = none
-  /// Another's profile, read by a signed-in host: the header's follow, drawn with the reader's
-  /// session. None: the signed-out header.
-  var controls: ((ProfileUser) -> View)? = none
   /// Under the summary, another's profile only (the suggestions a follow brings up).
   var belowSummary: ((ProfileUser) -> View)? = none
   /// The top bar's actions after Ask Alia on another's profile (the web's bell and Allo message).
@@ -388,7 +385,6 @@ public struct ProfileScreen: View {
       ChannelSummary(
         user: account,
         design: design,
-        controls: controls,
         below: belowSummary,
         mutuals: mutuals,
         menu: headerMenu(account),
@@ -411,7 +407,6 @@ public struct ProfileScreen: View {
         design: design,
         isOwnProfile: isOwn(),
         isSelf: isOwn() && viewerUsername == account.username,
-        controls: isOwn() ? none : controls,
         below: isOwn() ? none : belowSummary,
         mutuals: mutuals,
         menu: headerMenu(account),
@@ -731,7 +726,6 @@ struct ProfileSummary: View {
   var design: ProfileDesign? = none
   var isOwnProfile: Bool = false
   var isSelf: Bool = false
-  var controls: ((ProfileUser) -> View)? = none
   var below: ((ProfileUser) -> View)? = none
   /// The reader's mutual followers with the account: the "Followed by" row.
   var mutuals: ProfileMutuals? = none
@@ -774,7 +768,6 @@ struct ProfileSummary: View {
           onInsights: onInsights,
           onSettings: onSettings,
           moreMenu: menu,
-          controls: controls,
           account: user,
           liveAvatar: live.roomId(user.id) == none ? none : LiveAvatar(
             uri: profileImageURL(user.avatar, variant: "thumb"),

@@ -82,7 +82,7 @@ public struct ChannelHeader: View {
 /// The follow control under a channel's header, centred as the last element of the masthead above it, with the
 /// "…" menu beside it (`ChannelActions`). There is no poke and no self view: a channel can never be signed in as.
 public struct ChannelActions: View {
-  /// The follow control of a host with the reader's session, none signed out.
+  /// The reader's follow (`ProfileViewerControls`), which draws nothing signed out.
   var controls: View? = none
   var moreMenu: View? = none
 
@@ -101,7 +101,6 @@ public struct ChannelActions: View {
 public struct ChannelSummary: View {
   let user: ProfileUser
   var design: ProfileDesign? = none
-  var controls: ((ProfileUser) -> View)? = none
   var below: ((ProfileUser) -> View)? = none
   var mutuals: ProfileMutuals? = none
   var menu: View? = none
@@ -110,12 +109,6 @@ public struct ChannelSummary: View {
   var onTab: (String) -> Void = { _ in }
   var onLink: (String) -> Void = { _ in }
   @Environment(\.safeAreaInsets) private var insets
-
-  /// The follow control of a host with the reader's session, none signed out.
-  func follow() -> View? {
-    if let own = controls { return own(user) }
-    return none
-  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
@@ -130,7 +123,7 @@ public struct ChannelSummary: View {
           accountCategories: user.accountCategories,
           privacy: design?.privacy,
         )
-        ChannelActions(controls: follow(), moreMenu: menu)
+        ChannelActions(controls: ProfileViewerControls(user: user), moreMenu: menu)
       }
       .padding(.horizontal, .lg)
       .padding(.bottom, .lg)

@@ -4,8 +4,8 @@
 // profile, Analytics, Settings and the "…" menu on the reader's own profile; on another's, the
 // follow and the "…" menu (#2325 moved the poke into that menu).
 //
-// The screen gives it values and actions, not hooks: whether the account is live, the follow
-// button (Mention's `FollowButton`) and the menu as views.
+// The screen gives it values and actions: whether the account is live and the menu as a view. The follow is
+// `ProfileViewerControls` (Oxy's follow button).
 
 /// The banner band's height (`PROFILE_BANNER_HEIGHT`).
 public let PROFILE_BANNER_HEIGHT = 170.0
@@ -91,14 +91,10 @@ public struct ProfileHeader: View {
   var onInsights: () -> Void = {}
   var onSettings: () -> Void = {}
   var onAvatarPress: (() -> Void)? = none
-  /// The follow button (`FollowButtonComponent`).
-  var followButton: View? = none
   /// The "…" button with the profile's menu (`moreAction`): last in the owner's group, after the
   /// follow on another's profile.
   var moreMenu: View? = none
-  /// Another's profile: the host's own controls for `account` in place of the follow (the web's,
-  /// drawn with the reader's session); the menu follows them.
-  var controls: ((ProfileUser) -> View)? = none
+  /// Another's profile: the account the reader's controls act on (`ProfileViewerControls`); the menu follows them.
   var account: ProfileUser? = none
   /// The live presence dot at the avatar's corner (`PresenceIndicator`), another's profile only.
   var presence: View? = none
@@ -155,11 +151,7 @@ public struct ProfileHeader: View {
           .frame(width: .full)
         } else {
           HStack(alignment: .center, spacing: .sm) {
-            if let own = controls, let shown = account {
-              own(shown)
-            } else if hasAccount {
-              if let follow = followButton { follow }
-            }
+            if hasAccount, let shown = account { ProfileViewerControls(user: shown) }
             if let more = moreMenu { more }
           }
           .wrap()
