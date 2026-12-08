@@ -15,7 +15,7 @@ struct PostActionRow: View, Equatable {
   let onShare: () -> Void
   let onSave: () -> Void
   /// The translate action (PostActions' `onTranslate`): drawn only when the reader can translate; active while the body is the
-  /// reader's translation, and not pressable while one is being asked for (`busy` is not on Bloom's `Action` yet).
+  /// reader's translation, and spinning without a press while one is being asked for (`busy`).
   var canTranslate: Bool = false
   var isTranslated: Bool = false
   var translating: Bool = false
@@ -58,7 +58,7 @@ struct PostActionRow: View, Equatable {
           String(localized: "compose.languages.overwriteConfirm", defaultValue: "Translate"),
         )
         .active(isTranslated)
-        .disabled(translating)
+        .loading(translating)
         .onPress { onTranslate() }
       }
       if let insights = onInsights {

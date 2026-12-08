@@ -28,7 +28,8 @@ struct ProfileSongButton: View {
   var body: some View {
     ZStack {
       if loading {
-        ProgressView().foreground(.onPrimary)
+        // `SpinnerIcon(size: 20, color: colors.primaryForeground)`: the icon scale's md.
+        SpinnerIcon().size(.md).foreground(.onPrimary)
       } else {
         Icon(playing ? .pauseFill : .playFill).size(.sm).foreground(.onPrimary)
       }
