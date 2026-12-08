@@ -54,11 +54,13 @@ public struct ExploreTrendsStrip: View {
     // A settled read with nothing to show draws nothing: the feed under it closes up.
     VStack {
       if !settled || !shown.isEmpty {
-        let strip = VStack(spacing: .xs) {
-          // Inline (Explore), `title-3-bold`; the rail's card keeps its widget title.
-          Text(String(localized: "discovery.trending", defaultValue: "Trending"))
-          .font(widget ? .md : .title3)
-          .weight(.bold)
+        // The rail's card (`BaseWidget`: `.spacing(.sm)`, its title 15/24 bold) or, inline (Explore), `title-3-bold` 4 over the rows.
+        let strip = VStack(spacing: widget ? .sm : .xs) {
+          if widget {
+            Text(String(localized: "discovery.trending", defaultValue: "Trending")).font(.md).leading("24px").weight(.bold)
+          } else {
+            Text(String(localized: "discovery.trending", defaultValue: "Trending")).font(.title3).weight(.bold)
+          }
           VStack(spacing: .sm) {
             if !settled {
               SkeletonGroup {
