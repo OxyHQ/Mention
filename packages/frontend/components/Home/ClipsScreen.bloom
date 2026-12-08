@@ -499,12 +499,13 @@ struct ClipVideo: View {
       ZStack {
         // `MediaBackdrop`: behind a reel drawn whole, its poster fills the page enlarged and blurred (24 on the web), dimmed by the black under it
         // at 0.3 (the original's `rgba(0, 0, 0, 0.3)` over it), so the bands at its sides are the picture's colours. A still, never a blur over the
-        // video. (The original enlarges it by 48 on each side so the blur's fade is outside the page; the DOM does not draw `.scale` yet.)
+        // video. Enlarged (the original's 48 on each side, a fifth of a phone's page) so the blur's fade is outside the page, which clips it.
         if let still = poster, wide || viewport.wide {
           Image(still.absoluteString)
           .contentFit(.cover)
           .frame(width: .full, height: .full)
           .blur(24)
+          .scale(.swell)
           .opacity("70")
           .accessibilityHidden(true)
         }
