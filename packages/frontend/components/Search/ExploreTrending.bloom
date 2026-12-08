@@ -239,15 +239,13 @@ public struct ExploreTrending: View {
         } else {
           for section in all {
             VStack {
-              Text(section.title)
-              .font(.xs)
-              .weight(.medium)
-              .foreground(.muted)
+              // The band (`px-4 py-2` on the surface's fill) stretches across the list as the TSX heading's View does in its column.
+              VStack {
+                Text(section.title).font(.xs).weight(.medium).foreground(.muted)
+              }
               .padding(.horizontal, .lg)
               .padding(.vertical, .sm)
               .background(.surface)
-              // The band spans the list (the TSX heading's View stretches in its column).
-              .frame(width: .full)
               for (index, trend) in section.trends.enumerated() {
                 TrendItemRow(
                   trend: trend,

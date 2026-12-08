@@ -78,6 +78,8 @@ public struct TrendItemRow: View {
   var showBorder: Bool = false
   /// `compact` or `large`.
   var size: String = "compact"
+  /// The faces at any size (`showAvatars`: Explore's inline strip), not only on a large row or a person's.
+  var showAvatars: Bool = false
   /// The 1-based position in the RENDERED list (not `trend.rank`, which counts the whole batch and
   /// shows gaps once a trend is hidden); none where an ordinal means nothing.
   var ordinal: Int? = none
@@ -108,13 +110,14 @@ public struct TrendItemRow: View {
     let personHandle: String? = isPerson ? trend.actors?.first.flatMap {
       normalizedUserHandle($0)
     } : none
-    let faces: [TrendFace] = isLarge || isPerson ? (trend.actors ?? []).map {
+    let faces: [TrendFace] = isLarge || isPerson || showAvatars ? (trend.actors ?? []).map {
       actor in
       TrendFace(
         id: actor.id,
         displayName: actor.name.displayName,
         username: normalizedUserHandle(actor),
-        uri: actor.avatar,
+        // A bare Oxy file id is its image's address in Oxy's cloud (`MEDIA_VARIANT_AVATAR`'s rendition); an absolute URL stays.
+        uri: oxyImageURL(actor.avatar, variant: "w96"),
       )
     } : []
     let title = trend.displayName.isEmpty ? trend.text : trend.displayName

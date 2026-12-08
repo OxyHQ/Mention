@@ -55,8 +55,9 @@ public struct ExploreTrendsStrip: View {
     VStack {
       if !settled || !shown.isEmpty {
         let strip = VStack(spacing: .xs) {
+          // Inline (Explore), `title-3-bold`; the rail's card keeps its widget title.
           Text(String(localized: "discovery.trending", defaultValue: "Trending"))
-          .font(.md)
+          .font(widget ? .md : .title3)
           .weight(.bold)
           VStack(spacing: .sm) {
             if !settled {
@@ -86,6 +87,8 @@ public struct ExploreTrendsStrip: View {
                       )
                     },
                     showBorder: index < shown.count - 1,
+                    // Inline, every row shows its faces (`showAvatars={variant === 'inline'}`).
+                    showAvatars: !widget,
                     ordinal: index + 1,
                   )
                   .id(trend.id)
