@@ -19,7 +19,9 @@ public struct FilterChips: View {
     ScrollArea {
       HStack(spacing: .sm) {
         for chip in chips {
+          // `Chip variant="subtle"`: the tint at rest, the accent's tint once on.
           Chip(Text(chip.label))
+          .style(.subtle)
           .toggle(Binding(get: chip.isOn, set: { _ in onToggle(chip.id) }))
           .id(chip.id)
         }

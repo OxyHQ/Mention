@@ -25,6 +25,8 @@ let WATCH_CLIPS_PAGE = 32
 let WATCH_SHELF = 8
 /// A clip card's width on the shelf (`w-[138px]`).
 let WATCH_CLIP_WIDTH = 138.0
+/// The shelf's room at its sides (`styles.clipTrack`: `WATCH_INSET - 3`, the card's own 3 making the page's 16).
+let WATCH_CLIP_INSET = 13.0
 /// The skeleton's two lines (`height: 16`, `height: 12`).
 let WATCH_SKELETON_TITLE = 16.0
 let WATCH_SKELETON_META = 12.0
@@ -131,7 +133,8 @@ public struct WatchScreen: View {
           HStack(alignment: .center, spacing: .md) {
             HStack(alignment: .center, spacing: .sm) {
               Icon(.video).size(.lg).foregroundStyle(.primary)
-              Text(String(localized: "videos.clips", defaultValue: "Clips")).font(.lg).weight(.bold).headingLevel(2)
+              // `text-lg font-bold`: 18 on 28.
+              Text(String(localized: "videos.clips", defaultValue: "Clips")).font("18").leading("28px").weight(.bold).headingLevel(2)
             }
             .grow()
             Button(String(localized: "videos.openClips", defaultValue: "Open clips"))
@@ -143,12 +146,13 @@ public struct WatchScreen: View {
           .frame(width: .full)
           .padding(.horizontal, .lg)
           ScrollArea {
-            HStack(alignment: .top, spacing: "2xs") {
+            // `styles.clipTrack`: the cards 4 apart, 13 in from the sides (`WATCH_INSET - 3`), each its 3 round its poster.
+            HStack(alignment: .top, spacing: .xs) {
               for clip in clips {
                 ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: WATCH_CLIP_WIDTH).id(clip.postId)
               }
             }
-            .padding(.horizontal, .sm)
+            .padding(.horizontal, WATCH_CLIP_INSET)
           }
           .axis(.horizontal)
           .scrollbar(.never)
@@ -158,10 +162,10 @@ public struct WatchScreen: View {
         // The page's width (`min-w-0`, the track `w-full min-w-0`): the clips scroll inside it, they never widen it.
         .frame(width: .full)
       } else if filter == .clips && clipsLoading {
-        HStack(alignment: .top, spacing: "2xs") {
+        HStack(alignment: .top, spacing: .xs) {
           for key in 0..<4 { WatchCardSkeleton(clip: true).frame(width: WATCH_CLIP_WIDTH).id(key) }
         }
-        .padding(.horizontal, .sm)
+        .padding(.horizontal, WATCH_CLIP_INSET)
       } else if filter == .clips {
         EmptyState(
           clipsFailed ? String(localized: "videos.load_failed", defaultValue: "Couldn’t load videos") : String(
@@ -182,6 +186,8 @@ public struct WatchScreen: View {
       }
     }
     .padding(.top, .sm)
+    // The page's `gap-4`: the grid starts 16 under what is above it.
+    .padding(.bottom, .lg)
   }
 
   /// Under the grid: the skeleton while a page is read, the empty state, and Try again after a failed read.
