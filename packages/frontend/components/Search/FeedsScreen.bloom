@@ -1,9 +1,9 @@
 // The feeds directory (`app/(app)/feeds.tsx` with no TS): `/feeds`. The built-in feeds, the live trends as feeds under
 // them, the public custom feeds with their search, and the reader's own feeds. One source for the web and Android.
 //
-// Every row is MentionCards' `FeedCard` as a flush row: a built-in feed or a trend with its icon in the avatar's place, a
-// custom feed as the card the profile's Feeds tab reads (MentionProfile's `customFeedCards`). A row opens the feed: a
-// built-in feed or a trend by its descriptor (`/feeds/view`), a custom feed at `/feeds/<id>`.
+// Its rows are the screen's own (`PresetRow`, `TrendFeedRow`, `FeedRow`): the 36 glyph or avatar, the title over its muted lines, 12
+// above and below and a hairline under, in the page's 16 inset. A row opens the feed: a built-in feed or a trend by its descriptor
+// (`/feeds/view`), a custom feed at `/feeds/<id>`.
 //
 // Signed in only, so not here until the session carries them: the pin buttons and the create button (`canEdit`: the
 // reader's feed preferences, `GET /feed/preferences`). The original hides both from a signed-out reader. Also not here:
@@ -20,6 +20,9 @@ import Trends
 /// How many live trends the directory offers (`TREND_FEED_LIMIT`): enough to say what is happening, the trending
 /// page is one tap away for the rest.
 private let feedsTrendLimit = 5
+
+/// The rows' glyph circle and avatar (`w-9 h-9`, `size={36}`).
+private let feedsRowSizes = defineTokens({ space: { glyph: 36, lastHeading: 28, endRoom: 80 }, avatarSize: { row: 36 } })
 
 /// A built-in feed's glyph (`PRESET_ICONS`), in a 36 circle: Bloom's Remix icons, the catalog's Lucide names mapped.
 func presetFeedIcon(_ id: String) -> View {
@@ -40,9 +43,31 @@ func presetFeedIcon(_ id: String) -> View {
       Icon(.sparkling).size(.md).foreground(.primary)
     }
   }
-  .frame(width: "36", height: "36")
-  .background(.surface)
+  .frame(width: feedsRowSizes.space.glyph, height: feedsRowSizes.space.glyph)
+  .background(.mutedFill)
   .corner(.full)
+}
+
+/// A row of the directory (`styles.feedRow`): the leading 36, 12 from the text, 12 above and below, a hairline under.
+func feedsRow(_ leading: View, _ text: View, onPress: () -> Unit) -> View {
+  HStack(alignment: .center, spacing: .md) {
+    leading
+    text.flex("1")
+  }
+  .padding(.vertical, .md)
+  .border(.border, "0.5", .bottom)
+  .role(.button)
+  .onPress { onPress() }
+}
+
+/// A row's title (`text-[15px] font-semibold`, one line).
+func feedsRowTitle(_ title: String) -> View {
+  Text(title).font(.md).weight(.semibold).lines(1)
+}
+
+/// A row's muted line (`text-[13px] leading-[18px] text-muted-foreground`).
+func feedsRowLine(_ text: String, lines: Int = 1) -> View {
+  Text(text).font(.sm).leading("18px").foreground(.muted).lines(lines)
 }
 
 public struct FeedsScreen: View {
@@ -108,24 +133,41 @@ public struct FeedsScreen: View {
     return String(localized: "feeds.trending.subtitle", defaultValue: "A live conversation")
   }
 
-  /// A section's heading (`text-[15px] font-bold`), aligned with the rows' content.
-  func heading(_ title: String) -> View {
-    Text(title)
-    .font(.md)
-    .weight(.bold)
-    .padding(.horizontal, .md)
-    .padding(.top, .xl)
-    .padding(.bottom, .xs)
+  /// A section's heading (`text-[15px] font-bold`, `mt-2`/`mt-6`/`mt-7 mb-1`), in the page's inset with the rows.
+  func heading(_ title: String, place: Int = 1) -> View {
+    let text = Text(title).font(.md).weight(.bold).padding(.bottom, .xs)
+    if place == 0 {
+      text.padding(.top, .sm)
+    } else if place == 2 {
+      text.padding(.top, feedsRowSizes.space.lastHeading)
+    } else {
+      text.padding(.top, "2xl")
+    }
   }
 
+  /// A custom feed's line (`FeedRow`): `@owner`, its members and its likes.
+  func customByline(_ feed: FeedCardData) -> String {
+    var line = ""
+    if let owner = feed.creator?.username { line = "@\(owner)" }
+    if let members = feed.memberCount, members > 0 {
+      line += " · \(formatCompactNumber(Double(members))) members"
+    }
+    if let likes = feed.likeCount, likes > 0 { line += " · \(formatCompactNumber(Double(likes))) likes" }
+    return line
+  }
+
+  /// A custom feed (`FeedRow`): its avatar, the title, the owner's line and, under it, the description on up to two lines.
   func customRow(_ card: ProfileCollectionCard) -> View {
     VStack(spacing: .none) {
       if let feed = card.feed {
-        FeedCard(
-          feed: feed,
+        feedsRow(
+          Avatar(oxyImageURL(feed.avatar, variant: "thumb") ?? "", { name: feed.displayName }).size(feedsRowSizes.avatarSize.row),
+          VStack(alignment: .leading, spacing: .xxs) {
+            feedsRowTitle(feed.displayName)
+            Text(customByline(feed)).font(.sm).foreground(.muted).lines(1)
+            if let description = feed.description, !description.isEmpty { feedsRowLine(description, lines: 2) }
+          },
           onPress: { onOpen(.place(path: card.path)) },
-          showLikes: true,
-          variant: "row",
         )
       }
     }
@@ -138,8 +180,8 @@ public struct FeedsScreen: View {
       Search($query)
       .label(String(localized: "feeds.searchPlaceholder", defaultValue: "Search feeds"))
       .onClearText { query = "" }
-      .padding(.horizontal, .md)
-      .padding(.vertical, .sm)
+      .padding(.top, .sm)
+      .padding(.bottom, .xs)
       if loading && publicFeeds.isEmpty {
         ProfileCollectionSkeleton(tab: "feeds")
       } else if failed && publicFeeds.isEmpty {
@@ -174,13 +216,15 @@ public struct FeedsScreen: View {
     let offered = presets()
     ScrollView {
       VStack(spacing: .none) {
-        heading(String(localized: "feeds.presets.title", defaultValue: "Built-in feeds"))
+        heading(String(localized: "feeds.presets.title", defaultValue: "Built-in feeds"), place: 0)
         for preset in offered {
-          FeedCard(
-            feed: FeedCardData(id: preset.id, displayName: preset.label, description: preset.description),
+          feedsRow(
+            presetFeedIcon(preset.id),
+            VStack(alignment: .leading, spacing: .xxs) {
+              feedsRowTitle(preset.label)
+              feedsRowLine(preset.description, lines: 2)
+            },
             onPress: { openDescriptor(preset.id) },
-            leading: presetFeedIcon(preset.id),
-            variant: "row",
           )
           .id(preset.id)
         }
@@ -188,21 +232,26 @@ public struct FeedsScreen: View {
         if !trends.isEmpty {
           heading(String(localized: "feeds.trending.title", defaultValue: "Trending now"))
           for (index, trend) in trends.enumerated() {
-            FeedCard(
-              feed: FeedCardData(id: "trend-\(trend.id)", displayName: trend.displayName, description: trendLine(trend)),
+            feedsRow(
+              presetFeedIcon("trend"),
+              VStack(alignment: .leading, spacing: .xxs) {
+                feedsRowTitle(trend.displayName)
+                feedsRowLine(trendLine(trend))
+              },
               onPress: { openTrend(trend, rank: index + 1) },
-              leading: presetFeedIcon("trend"),
-              variant: "row",
             )
             .id(trend.id)
           }
         }
         discover()
         if !myFeeds.isEmpty {
-          heading(String(localized: "feeds.yourFeeds.title", defaultValue: "Your Feeds"))
+          heading(String(localized: "feeds.yourFeeds.title", defaultValue: "Your Feeds"), place: 2)
           for card in myFeeds { customRow(card).id("mine-\(card.path)") }
         }
       }
+      // `scrollContent`'s 16 at the sides, and the `h-20` room after the last row.
+      .padding(.horizontal, .lg)
+      .padding(.bottom, feedsRowSizes.space.endRoom)
       .frame(width: .full)
     }
     .frame(width: .full)
