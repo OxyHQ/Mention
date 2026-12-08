@@ -25,10 +25,13 @@ struct PostActionRow: View, Equatable {
 
   var body: some View {
     ActionBar {
+      // Only the like pops as a press turns it on and rolls its count (`popOnActivate`, `rollCount`).
       Action(.like, String(localized: "videos.like", defaultValue: "Like"))
       .count(row.likes)
       .active(row.isLiked)
       .tint(.error)
+      .popOnActivate()
+      .rollCount()
       .onPress { onLike() }
       if row.canReply {
         Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
