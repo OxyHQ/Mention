@@ -32,6 +32,7 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 - Do not regenerate `bun.lock` from scratch; use `.github/scripts/verify-lockfile.sh origin/main`. Why: it prints the minimal correct delta.
 - Compose UI from Bloom and put shared behaviour in Bloom or the Oxy packages, not in app-local copies ([Bloom app conventions](https://github.com/OxyHQ/Bloom/blob/main/docs/app-conventions.mdx)).
 - Screens declare content and Bloom lays it out: `VStack`/`HStack(spacing:)` and padding only. No `.margin`, `.offset`, `.position`, `.zIndex`, empty spacer boxes or room for chrome in app code; a missing layout goes into Bloom.
+- A ported screen is done only when it matches the original on `main` side by side on the phone and on desktop (screenshots and element geometry), not when it compiles. Port from the original's code, never from screenshots.
 - Biome formats and lints; its rules and the ESLint that remains are in [lint-and-format](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/lint-and-format.md). Run `bun run lint:fix` instead of hand-formatting.
 - Build and runtime traps shared by every Oxy app: [build-and-runtime-traps](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/build-and-runtime-traps.md). Write new gates per [gate-writing](https://github.com/OxyHQ/oxy/blob/main/docs/engineering/gate-writing.md).
 - Mention-specific rules: [federation-behaviors](./docs/federation-behaviors.md).
