@@ -6,7 +6,7 @@
 # Cloudflare token can create a custom domain in the `mention.org` zone. Nothing here deploys by itself.
 #
 # The new Mention web app: pure Bloom, compiled by `bloom build web --renderer dom` to static files.
-# A Worker, not a Pages project, for the reason `packages/frontend/wrangler.toml` gives (a Pages project
+# A Worker, not a Pages project, for the reason `main:packages/frontend/wrangler.toml` gives (a Pages project
 # always serves `<project>.pages.dev`, which Cloudflare cannot switch off).
 #
 # `mention-web`, never `mention-frontend` (the production shell Worker on `shell.mention.earth`, behind the

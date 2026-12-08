@@ -210,7 +210,7 @@ type StarterPackMember = PostUser;
  * `starter_pack_uses`, a junction whose whole point is that it never has to
  * be read in full, and shipping it would mean loading every user who has ever
  * used every pack on the page. Nothing consumes it — `StarterPackSummary` in
- * `packages/frontend/services/starterPacksService.ts` does not declare it and no
+ * `main:packages/frontend/services/starterPacksService.ts` does not declare it and no
  * call site in this repo reads it off a response; `useCount` carries the same
  * cardinality it was ever read for.
  */

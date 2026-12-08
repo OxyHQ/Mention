@@ -166,24 +166,10 @@ origins. Unless separately configured, the WebSocket origin derives from that AP
 origin and the web OAuth redirect derives from the configured web origin.
 Do not distribute a per-tenant native binary for this initial contract.
 
-Generate safe public inputs:
-
-```sh
-bun scripts/managed-frontend.ts --print-env
-```
-
-This prints JSON, not shell commands. It includes no administrators, invitation
-lists, workload secrets, internal shell origin or server manifest. Do not
-`eval` configuration. Build the tenant's web artifact with:
-
-```sh
-bun scripts/managed-frontend.ts --build
-```
-
-The build requires the registered tenant's `EXPO_PUBLIC_OXY_CLIENT_ID`, sets
-production mode and passes only public Expo variables and basic build environment
-keys to Expo. Server credentials and the manifest are not inherited by the child.
-It changes no native bundle identifiers and creates no fork of Mention.
+The tenant web build was the Expo export's (`main:scripts/managed-frontend.ts`,
+which printed the deployment's public inputs and built with them). The Bloom web
+app has no tenant build yet; until it does, a tenant's web artifact is built from
+`main`.
 
 The welcome and About surfaces use configured branding. About keeps Mention/Oxy
 attribution and links to source at the reported revision. The browser PWA title

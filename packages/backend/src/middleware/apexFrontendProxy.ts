@@ -62,7 +62,7 @@ const FRONTEND_CDN_ORIGIN = config.web.shellOrigin;
 
 /**
  * Header the shell Worker requires before it serves a byte
- * (`packages/frontend/worker/index.js`). Defined beside the shell document cache
+ * (`main:packages/frontend/worker/index.js`). Defined beside the shell document cache
  * that also presents it, and re-exported here, where callers import it from.
  */
 export { SHELL_ACCESS_HEADER };

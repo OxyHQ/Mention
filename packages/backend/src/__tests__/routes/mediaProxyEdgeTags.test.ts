@@ -125,7 +125,7 @@ describe('the URLs Mention emits for federated media', () => {
     ['the avatar variant', resolveAvatarUrl(REMOTE) ?? '', REMOTE],
     ['a video', video.url ?? '', VIDEO],
     ['a video poster', video.posterUrl ?? '', VIDEO],
-    // The frontend's own wrappers (`packages/frontend/utils/mediaUrls.ts`).
+    // The frontend's own wrappers (`main:packages/frontend/utils/mediaUrls.ts`).
     [
       'the web proxyExternalUrl',
       `https://api.mention.org/media/proxy?url=${encodeURIComponent(REMOTE)}`,
