@@ -1,0 +1,8 @@
+import Settings
+
+/// The settings (`/settings`, `/settings/<page>`): the stack's screens on native; on the web the address opens the settings dialog.
+struct Settings: View {
+  let page: String?
+
+  var body: some View { SettingsScreen(page: page) }
+}

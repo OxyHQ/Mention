@@ -1,0 +1,17 @@
+import Home
+import Routes
+
+/// The reader's lists: they need a signed-in reader.
+struct Lists: View {
+  var body: some View {
+    SignedOutPage(
+      title: String(localized: "lists.title", defaultValue: "Lists"),
+      label: String(localized: "lists.signInRequired", defaultValue: "Sign in to use lists"),
+      description: String(
+        localized: "lists.signInRequiredDesc",
+        defaultValue: "Lists group the accounts you want to read together.",
+      ),
+      onSignIn: { push(Route.signIn) },
+    )
+  }
+}

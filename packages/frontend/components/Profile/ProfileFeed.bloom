@@ -1,0 +1,335 @@
+// A profile tab's posts: the author's feed (`GET /feed/mtn` with `authorFeedDescriptor`), a page at
+// a time, each item MentionTypes' `HydratedPost`. The same file on the web and on Android.
+
+import Feed
+import MentionTypes
+
+/// A post of a profile's list. VirtualList's rows are Identifiable, and `HydratedPost` is not
+/// (yet): the post with its id.
+public struct ProfilePost: Identifiable, Equatable {
+  public let id: String
+  public let post: HydratedPost
+
+  static func == (a: Self, b: Self) -> Bool { a.id == b.id }
+}
+
+/// A page of a tab's posts, and the cursor of the next (none: the last page).
+public struct ProfileFeedPage: Equatable {
+  public var posts: [ProfilePost] = []
+  /// The server's grouping of those posts into threads and reposts (`slices`), each decoded on its
+  /// own, and the placements of the recommendation cards (`interstitials`): what `MentionFeed`
+  /// builds a feed's rows from. A feed that sends none draws one row per post.
+  public var slices: [FeedPostSlice] = []
+  public var interstitials: [FeedInterstitialSlot] = []
+  public var nextCursor: String? = none
+  /// Items the page carried that did not decode as a `HydratedPost`, left out of `posts`.
+  public var skipped: Int = 0
+  /// Slices that did not decode, left out of `slices`.
+  public var skippedSlices: Int = 0
+  /// Why the first of them did not decode (the decoder's path and what it found).
+  public var firstError: String? = none
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.posts == b.posts &&
+      a.slices.map { $0._sliceKey } == b.slices.map { $0._sliceKey } &&
+      a.interstitials.map { $0.key } == b.interstitials.map { $0.key } &&
+      a.nextCursor == b.nextCursor &&
+      a.skipped == b.skipped &&
+      a.firstError == b.firstError
+  }
+}
+
+/// How many posts a page asks for (the feed's `limit`).
+public let PROFILE_FEED_PAGE = 20
+
+/// A page of the feed `descriptor` after `cursor` (none: the first): `GET /feed/mtn`, each item a
+/// `HydratedPost`, decoded on its own: an item the types don't read yet (a value the wire grew) is
+/// skipped and counted, never the whole page lost. The profile's tabs, Home and Watch read the same endpoint.
+public func descriptorFeedPage(
+  _ client: HTTPClient,
+  _ descriptor: String,
+  after cursor: String? = none,
+  limit: Int = PROFILE_FEED_PAGE,
+  orientation: String? = none,
+) async throws -> ProfileFeedPage {
+  var query: [String: String] = ["descriptor": descriptor, "limit": "\(limit)"]
+  if let c = cursor { query = query.setting("cursor", c) }
+  // Watch's catalog asks for wide videos only (`getMtnFeed`'s `orientation`).
+  if let o = orientation { query = query.setting("orientation", o) }
+  let response = try await client.send(.get, "/feed/mtn", query: query)
+  let body = try response.json()
+  let data = body.object?["data"]?.object
+  var page = ProfileFeedPage()
+  for item in data?["items"]?.array ?? [] {
+    do {
+      let post = try HydratedPost.decode(item, "HydratedPost")
+      page.posts.append(ProfilePost(id: post.id, post: post))
+    } catch {
+      page.skipped += 1
+      if page.firstError == none { page.firstError = error.message }
+    }
+  }
+  for item in data?["slices"]?.array ?? [] {
+    do { page.slices.append(try FeedPostSlice.decode(item, "FeedPostSlice")) } catch {
+      page.skippedSlices += 1
+    }
+  }
+  for item in data?["interstitials"]?.array ?? [] {
+    do { page.interstitials.append(try FeedInterstitialSlot.decode(item, "FeedInterstitialSlot")) } catch {}
+  }
+  let more = data?["hasMore"]?.bool ?? false
+  page.nextCursor = more ? data?["nextCursor"]?.string : none
+  return page
+}
+
+/// A page of the author's posts for `filter` (`posts`, `replies`, `likes`, `reposts`, `mentions`)
+/// after `cursor` (none: the first).
+public func profileFeedPage(
+  _ client: HTTPClient,
+  _ userId: String,
+  _ filter: String,
+  after cursor: String? = none,
+  limit: Int = PROFILE_FEED_PAGE,
+  lane: String? = none,
+) async throws -> ProfileFeedPage {
+  // A lane is its own feed (`lane|<id>`): it knows its publisher, so the id is the whole descriptor.
+  let descriptor = lane.map { "lane|\($0)" } ?? authorFeedDescriptor(userId, filter)
+  return try await descriptorFeedPage(client, descriptor, after: cursor, limit: limit)
+}
+
+/// The profile's pinned post as the reader is served it (`GET /feed/user/:id/pinned`,
+/// feedService.getPinnedPost), or none. The posts tab draws it first; it carries
+/// `metadata.isPinned`, so the row says "Pinned". No pinned post, or a failed read, is none.
+public func profilePinnedPost(_ client: HTTPClient, _ userId: String) async -> ProfilePost? {
+  if userId.isEmpty { return none }
+  do {
+    let response = try await client.send(.get, "/feed/user/\(userId)/pinned")
+    let body = try response.json()
+    guard let item = body.object?["item"], item.object != none else { return none }
+    let post = try HydratedPost.decode(item, "HydratedPost")
+    return ProfilePost(id: post.id, post: post)
+  } catch { return none }
+}
+
+/// A lane of a publisher that has a tab (`Lane`, `GET /lanes?ownerId=`): the id it routes by and
+/// the name its tab shows.
+public struct ProfileLane: Codable, Equatable {
+  public let id: String
+  public let name: String
+}
+
+/// `GET /lanes`'s answer: the lanes, in the success envelope.
+struct ProfileLanesAnswer: Codable, Equatable {
+  var data: [ProfileLane]? = none
+}
+
+/// The publisher's lanes that have a tab (`lanesService.listForOwner`), newest first. The same for
+/// every reader (the host's client is signed out on Android); a failed read is no lane tabs, never
+/// an error.
+public func profileLanes(_ client: HTTPClient, _ ownerId: String) async -> [ProfileLane] {
+  if ownerId.isEmpty { return [] }
+  do {
+    let answer = try await client.get(
+      "/lanes",
+      as: ProfileLanesAnswer.self,
+      query: ["ownerId": ownerId],
+    )
+    return answer.data ?? []
+  } catch { return [] }
+}
+
+/// A post as the reader is served it (`GET /posts/:id`), or none when there is none or it does not decode.
+public func postByID(_ client: HTTPClient, _ id: String) async -> ProfilePost? {
+  if id.isEmpty { return none }
+  do {
+    let response = try await client.send(.get, "/posts/\(id)")
+    let post = try HydratedPost.decode(try response.json(), "HydratedPost")
+    return ProfilePost(id: post.id, post: post)
+  } catch { return none }
+}
+
+/// The replies under a post (`GET /feed/replies/:id`, feedService's replies feed), a page at a time after
+/// `cursor`, each item a `HydratedPost` decoded on its own, as `descriptorFeedPage` reads them. `sort` is the
+/// API's (`best`, `oldest`, `recent`), none: the server's own; `nested` asks for the replies of replies too
+/// (`includeNestedReplies=1`), which a threaded view draws as a tree. The endpoint answers `items`, `hasMore`
+/// and `nextCursor` (not the `data` envelope).
+public func repliesFeedPage(
+  _ client: HTTPClient,
+  _ id: String,
+  after cursor: String? = none,
+  limit: Int = PROFILE_FEED_PAGE,
+  sort: String? = none,
+  nested: Bool = false,
+) async throws -> ProfileFeedPage {
+  var query: [String: String] = ["limit": "\(limit)"]
+  if let c = cursor { query = query.setting("cursor", c) }
+  if let s = sort { query = query.setting("sort", s) }
+  if nested { query = query.setting("includeNestedReplies", "1") }
+  let response = try await client.send(.get, "/feed/replies/\(id)", query: query)
+  let body = try response.json()
+  var page = ProfileFeedPage()
+  for item in body.object?["items"]?.array ?? [] {
+    do {
+      let post = try HydratedPost.decode(item, "HydratedPost")
+      page.posts.append(ProfilePost(id: post.id, post: post))
+    } catch {
+      page.skipped += 1
+      if page.firstError == none { page.firstError = error.message }
+    }
+  }
+  let more = body.object?["hasMore"]?.bool ?? false
+  page.nextCursor = more ? body.object?["nextCursor"]?.string : none
+  return page
+}
+
+/// The posts quoting the post `id` (`GET /feed/quotes/:id`, behind the detail screen's "N quotes"), a page at a time after
+/// `cursor`, each item a `HydratedPost` decoded on its own. The endpoint answers `items`, `hasMore` and `nextCursor`, as the replies do.
+public func quotesFeedPage(
+  _ client: HTTPClient,
+  _ id: String,
+  after cursor: String? = none,
+  limit: Int = PROFILE_FEED_PAGE,
+) async throws -> ProfileFeedPage {
+  var query: [String: String] = ["limit": "\(limit)"]
+  if let c = cursor { query = query.setting("cursor", c) }
+  let response = try await client.send(.get, "/feed/quotes/\(id)", query: query)
+  let body = try response.json()
+  var page = ProfileFeedPage()
+  for item in body.object?["items"]?.array ?? [] {
+    do {
+      let post = try HydratedPost.decode(item, "HydratedPost")
+      page.posts.append(ProfilePost(id: post.id, post: post))
+    } catch {
+      page.skipped += 1
+      if page.firstError == none { page.firstError = error.message }
+    }
+  }
+  let more = body.object?["hasMore"]?.bool ?? false
+  page.nextCursor = more ? body.object?["nextCursor"]?.string : none
+  return page
+}
+
+/// The posts a reply chain climbs through above the post `id` (`GET /posts/:id/ancestors`,
+/// `feedService.getPostAncestors`), root first and the immediate parent last, in one read: it stops at the
+/// first ancestor this reader may not read. A failed read is no ancestors (`loadPostAncestors` keeps what it
+/// had and shows the post alone).
+public func postAncestors(_ client: HTTPClient, _ id: String) async -> [HydratedPost] {
+  if id.isEmpty { return [] }
+  do {
+    let response = try await client.send(.get, "/posts/\(id)/ancestors")
+    var chain: [HydratedPost] = []
+    for item in try response.json().object?["items"]?.array ?? [] {
+      do { chain.append(try HydratedPost.decode(item, "HydratedPost")) } catch {}
+    }
+    return chain
+  } catch { return [] }
+}
+
+/// The author's own thread below a self-thread's root (`GET /feed/thread-continuations/:rootId`,
+/// `feedService.getThreadContinuations`): the continuations in order, `c1` first. A failed read is none.
+public func threadContinuations(_ client: HTTPClient, _ rootId: String) async -> [HydratedPost] {
+  if rootId.isEmpty { return [] }
+  do {
+    let response = try await client.send(.get, "/feed/thread-continuations/\(rootId)")
+    var chain: [HydratedPost] = []
+    for item in try response.json().object?["items"]?.array ?? [] {
+      do { chain.append(try HydratedPost.decode(item, "HydratedPost")) } catch {}
+    }
+    return chain
+  } catch { return [] }
+}
+
+/// A page of the posts carrying `tag` (the hashtag feed of `feedService.getFeed`): newest first, each item a `HydratedPost` decoded on its own, as
+/// the other feeds' pages are. The endpoint answers `items`, `hasMore` and `nextCursor` at the top.
+public func hashtagFeedPage(
+  _ client: HTTPClient,
+  _ tag: String,
+  after cursor: String? = none,
+  limit: Int = PROFILE_FEED_PAGE,
+) async throws -> ProfileFeedPage {
+  var query: [String: String] = ["limit": "\(limit)"]
+  if let cursor { query["cursor"] = cursor }
+  let response = try await client.send(.get, "/posts/hashtag/\(percentEncoded(tag))", query: query)
+  let body = try response.json()
+  var page = ProfileFeedPage()
+  for item in body.object?["items"]?.array ?? [] {
+    do {
+      let post = try HydratedPost.decode(item, "HydratedPost")
+      page.posts.append(ProfilePost(id: post.id, post: post))
+    } catch {
+      page.skipped += 1
+      if page.firstError == none { page.firstError = error.message }
+    }
+  }
+  let more = body.object?["hasMore"]?.bool ?? false
+  page.nextCursor = more ? body.object?["nextCursor"]?.string : none
+  return page
+}
+
+/// A page of the accounts that liked or reposted a post (`GET /posts/:id/likes` and `.../reposts`: `users`, `hasMore`, `nextCursor`; the endpoints need a
+/// session, signed out they answer 401): each `users` item a `PostUser`, decoded on its own.
+public struct EngagersPage {
+  public var users: [PostUser] = []
+  public var nextCursor: String? = none
+  public var hasMore: Bool = false
+}
+
+public func postEngagersPage(
+  _ client: HTTPClient,
+  _ id: String,
+  _ kind: String,
+  after cursor: String? = none,
+) async throws -> EngagersPage {
+  var query: [String: String] = ["limit": "\(PROFILE_FEED_PAGE)"]
+  if let c = cursor { query = query.setting("cursor", c) }
+  let response = try await client.send(.get, "/posts/\(id)/\(kind)", query: query)
+  let body = try response.json()
+  var page = EngagersPage()
+  for item in body.object?["users"]?.array ?? [] {
+    do { page.users.append(try PostUser.decode(item, "PostUser")) } catch {}
+  }
+  page.hasMore = body.object?["hasMore"]?.bool ?? false
+  page.nextCursor = page.hasMore ? body.object?["nextCursor"]?.string : none
+  return page
+}
+
+/// A page of a feed as `Feed` reads it: the posts, and the server's grouping of them when it sent one.
+public func feedPageContent(_ page: ProfileFeedPage) -> FeedPageContent {
+  FeedPageContent(
+    items: page.posts.map { $0.post },
+    slices: page.slices,
+    interstitials: page.interstitials,
+    next: page.nextCursor,
+  )
+}
+
+/// The pages of the feed `descriptor` (`GET /feed/mtn`), read as the reader: what Home, a Deck's feed panel, Explore and a topic give `Feed`.
+public func descriptorFeedRead(_ client: HTTPClient, _ descriptor: String) -> FeedPageRead {
+  { cursor in feedPageContent(try await descriptorFeedPage(client, descriptor, after: cursor)) }
+}
+
+/// The pages of a profile's feed tab (`posts`, `replies`, `likes`, `reposts`, `mentions`, a lane's `lane:<id>`), as `Feed` reads
+/// them. The posts tab leads with the pinned post (ProfileTabs' `listLeadingComponent`); the feed's own copy of it is left out by
+/// the merge, which keeps a post once.
+public func profileFeedRead(_ client: HTTPClient, _ userId: String, _ tab: String) -> FeedPageRead {
+  { cursor in
+    let surface = profileTabSurface(tab)
+    let pin = cursor == none && tab == "posts" ? await profilePinnedPost(client, userId) : none
+    let page = try await profileFeedPage(
+      client,
+      userId,
+      surface,
+      after: cursor,
+      lane: surface == "posts" ? profileTabLane(tab) : none,
+    )
+    var content = feedPageContent(page)
+    if let pinned = pin {
+      content.items = [pinned.post] + content.items
+      if !content.slices.isEmpty {
+        let lead = FeedSliceItem(post: pinned.post, isThreadParent: false, isThreadChild: false, isThreadLastChild: false)
+        content.slices = [FeedPostSlice(_sliceKey: "pinned:\(pinned.id)", items: [lead], isIncompleteThread: false)] + content.slices
+      }
+    }
+    return content
+  }
+}

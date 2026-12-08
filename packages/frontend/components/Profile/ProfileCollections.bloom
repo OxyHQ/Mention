@@ -1,0 +1,444 @@
+// A profile's Feeds, Lists and Starter Packs tabs (`ProfileTabs.tsx`'s `ProfileFeeds`,
+// `ProfileLists` and `ProfileStarterPacks`), as pure Bloom: the same file on the web and on
+// Android. Each tab reads the account's collections once and draws MentionCards' cards. Every
+// read fails soft, as React's do: an outage draws the tab's empty line, never a blank.
+
+import Cards
+import Core
+
+/// The tabs drawn as cards of the account's collections.
+public let profileCollectionTabs: [String] = ["feeds", "lists", "starter_packs"]
+
+/// A collection's owner (`owner`, `createdBy`, `creator`): the fields a card's byline reads.
+public struct ProfileCollectionOwner: Codable, Equatable {
+  public var id: String? = none
+  public var username: String? = none
+  public var handle: String? = none
+  public var displayName: String? = none
+  public var name: ProfileName? = none
+  public var avatar: String? = none
+  public var kind: String? = none
+  public var character: String? = none
+  public var color: String? = none
+}
+
+/// A native custom feed (`GET /feeds`), a synced feed generator (`GET /feeds/generators`, which
+/// carries a `descriptor`) or a search result (`GET /search/overview`): the fields a feed's card reads.
+public struct ProfileFeedItem: Codable, Equatable {
+  public var id: String? = none
+  public var _id: String? = none
+  public var uri: String? = none
+  /// A feed generator's: it opens through the MTN engine (`/feeds/view`), not `/feeds/:id`.
+  public var descriptor: String? = none
+  public var title: String? = none
+  /// The name when there is no title.
+  public var displayName: String? = none
+  public var description: String? = none
+  public var avatar: String? = none
+  /// The owner, as `owner` or `creator`.
+  public var owner: ProfileCollectionOwner? = none
+  public var creator: ProfileCollectionOwner? = none
+  public var likeCount: Int? = none
+  public var memberCount: Int? = none
+  public var memberOxyUserIds: [String]? = none
+  public var topicCount: Int? = none
+  public var keywords: [String]? = none
+  public var memberAvatars: [String]? = none
+  /// What `GET /feeds/marketplace` adds to a feed: its subscribers, the reader's subscription and its rating.
+  public var subscriberCount: Int? = none
+  public var isLiked: Bool? = none
+  public var averageRating: Double? = none
+  public var ratingsCount: Int? = none
+}
+
+/// A list (`GET /lists`), the fields the Lists tab reads.
+public struct ProfileListItem: Codable, Equatable {
+  public var id: String? = none
+  public var _id: String? = none
+  public var uri: String? = none
+  public var title: String? = none
+  public var description: String? = none
+  public var owner: ProfileCollectionOwner? = none
+  public var createdBy: ProfileCollectionOwner? = none
+  public var creator: ProfileCollectionOwner? = none
+  public var purpose: String? = none
+  public var memberOxyUserIds: [String]? = none
+}
+
+/// A starter pack (`GET /starter-packs`), the fields the Starter Packs tab reads.
+public struct ProfileStarterPackItem: Codable, Equatable {
+  public var id: String? = none
+  public var _id: String? = none
+  public var name: String? = none
+  public var description: String? = none
+  public var creator: ProfileCollectionOwner? = none
+  public var memberOxyUserIds: [String]? = none
+  public var useCount: Int? = none
+  public var memberAvatars: [String]? = none
+}
+
+/// One card of a collection tab, with the place it opens (a web path the host maps to its route).
+public struct ProfileCollectionCard: Equatable {
+  public var feed: FeedCardData? = none
+  public var list: ListCardData? = none
+  public var pack: StarterPackCardData? = none
+  public let path: String
+}
+
+/// The owner's byline handle: an unresolved owner has none (the ghost-handle rule).
+func ownerHandle(_ owner: ProfileCollectionOwner?) -> String? {
+  guard let o = owner else { return none }
+  let handle = o.username ?? o.handle ?? ""
+  return handle.isEmpty ? none : handle
+}
+
+/// A collection `path` (`/feeds`, `/lists`, `/starter-packs`) read with `query` (an account's `userId`, or the
+/// feeds screen's `publicOnly` and `mine`), each item decoded on its own so one the types don't know drops
+/// alone; none when the read failed.
+func readCollection(
+  _ client: HTTPClient,
+  _ path: String,
+  _ query: [String: String],
+) async -> [JSONValue]? {
+  do {
+    let response = try await client.send(.get, path, query: query)
+    if response.status >= 400 { return none }
+    let body = try response.json()
+    return body.object?["items"]?.array ?? []
+  } catch {
+    print("BLOOM_NATIVE profile \(path) error \(error.message)")
+    return none
+  }
+}
+
+/// A feed's card: every list of feeds (a profile's tabs, the feeds screen, the marketplace, Search) draws
+/// it from this. None for a feed with no id.
+public func feedCardData(_ feed: ProfileFeedItem) -> FeedCardData? {
+  let id = feed.id ?? feed._id ?? ""
+  if id.isEmpty { return none }
+  let owner = feed.creator ?? feed.owner
+  let creator = ownerHandle(owner).map {
+    handle in
+    FeedCardCreator(
+      username: handle,
+      displayName: owner?.name?.displayName ?? owner?.displayName,
+      avatar: owner?.avatar,
+      kind: owner?.kind,
+      character: owner?.character,
+      color: owner?.color,
+    )
+  }
+  let title = feed.title ?? ""
+  let name = title.isEmpty ? feed.displayName ?? "" : title
+  return FeedCardData(
+    id: id,
+    uri: feed.uri ?? "feed:\(id)",
+    displayName: name.isEmpty ? "Untitled" : name,
+    description: feed.description,
+    avatar: feed.avatar,
+    creator: creator,
+    likeCount: feed.likeCount,
+    memberCount: feed.memberCount ?? (feed.memberOxyUserIds ?? []).count,
+    subscriberCount: feed.subscriberCount,
+    topicCount: feed.topicCount ?? (feed.keywords ?? []).count,
+    memberAvatars: feed.memberAvatars ?? [],
+  )
+}
+
+/// A feed's card (and the place it opens) from one item of `GET /feeds`, `/feeds/generators` or
+/// `/feeds/marketplace`, decoded on its own; none for an item the types don't know or that has no id.
+public func profileFeedCard(_ item: JSONValue) -> ProfileCollectionCard? {
+  guard let feed = try? ProfileFeedItem.decode(item, "ProfileFeedItem") else { return none }
+  guard let card = feedCardData(feed) else { return none }
+  let path = feed.descriptor.map {
+    d in
+    "/feeds/view?descriptor=\(percentEncoded(d))&title=\(percentEncoded(feed.title ?? ""))"
+  } ??
+    "/feeds/\(percentEncoded(card.id))"
+  return ProfileCollectionCard(feed: card, path: path)
+}
+
+/// The cards of `GET /feeds` read with `query` (`customFeedsService.list`): the feeds screen's public feeds
+/// (`publicOnly`) and the reader's own (`mine`). None when the read failed, so the screen can say so.
+public func customFeedCards(
+  _ client: HTTPClient,
+  _ query: [String: String],
+) async -> [ProfileCollectionCard]? {
+  guard let items = await readCollection(client, "/feeds", query) else { return none }
+  return items.compactMap { profileFeedCard($0) }
+}
+
+/// The Feeds tab's cards: the account's custom feeds, then its feed generators (a federated
+/// account has only generators, a native one only custom feeds).
+public func profileFeedCards(
+  _ client: HTTPClient,
+  _ userId: String,
+) async -> [ProfileCollectionCard] {
+  async let custom = readCollection(client, "/feeds", ["userId": userId])
+  async let generators = readCollection(client, "/feeds/generators", ["userId": userId])
+  let items = (await custom ?? []) + (await generators ?? [])
+  return items.compactMap { profileFeedCard($0) }
+}
+
+/// A feed as `GET /feeds/marketplace` sends it (`MarketplaceFeed`): its card, the reader's subscription
+/// (`isLiked`), its subscribers and its rating. The marketplace and the feed's suggested-feeds band read it.
+public struct MarketplaceFeed: Equatable {
+  public let card: ProfileCollectionCard
+  public var isLiked: Bool = false
+  public var subscriberCount: Int = 0
+  public var averageRating: Double = 0.0
+  public var ratingsCount: Int = 0
+
+  public var id: String { card.feed?.id ?? "" }
+}
+
+/// One item of `GET /feeds/marketplace`, decoded on its own; none for one the types don't know.
+public func marketplaceFeed(_ item: JSONValue) -> MarketplaceFeed? {
+  guard let card = profileFeedCard(item) else { return none }
+  let feed = try? ProfileFeedItem.decode(item, "ProfileFeedItem")
+  return MarketplaceFeed(
+    card: card,
+    isLiked: feed?.isLiked ?? false,
+    subscriberCount: feed?.subscriberCount ?? 0,
+    averageRating: feed?.averageRating ?? 0.0,
+    ratingsCount: feed?.ratingsCount ?? 0,
+  )
+}
+
+/// One page of `GET /feeds/marketplace` (`customFeedsService.getMarketplace`): its feeds and how many match in all.
+public struct MarketplacePage: Equatable {
+  public var feeds: [MarketplaceFeed] = []
+  public var total: Int = 0
+}
+
+private struct MarketplaceTotal: Codable {
+  var total: Int? = none
+}
+
+/// Reads one page of the marketplace with `query` (`page`, `limit`, `sortBy`, `category`, `search`,
+/// `excludeSubscribed`); none when the read failed. The marketplace screen and the suggested-feeds band read it.
+public func marketplacePage(_ client: HTTPClient, _ query: [String: String]) async -> MarketplacePage? {
+  do {
+    let response = try await client.send(.get, "/feeds/marketplace", query: query)
+    if response.status >= 400 { return none }
+    let body = try response.json()
+    let feeds = (body.object?["items"]?.array ?? []).compactMap { marketplaceFeed($0) }
+    let total = (try? MarketplaceTotal.decode(body, "MarketplaceTotal"))?.total ?? feeds.count
+    return MarketplacePage(feeds: feeds, total: total)
+  } catch {
+    return none
+  }
+}
+
+/// The reader's subscription to a feed, as `POST` and `DELETE /feeds/:id/like` answer it.
+private struct FeedLikeState: Codable {
+  var liked: Bool? = none
+  var likeCount: Int? = none
+}
+
+/// Subscribes the reader to a feed or ends the subscription (`customFeedsService.likeFeed` and `unlikeFeed`):
+/// a subscription is a like of the feed. The subscription the server answers with; none when it failed.
+public func setFeedSubscription(_ client: HTTPClient, _ id: String, _ subscribed: Bool) async -> Bool? {
+  let path = "/feeds/\(percentEncoded(id))/like"
+  do {
+    let method: HTTPMethod = subscribed ? .post : .delete
+    let response = try await client.send(method, path)
+    if response.status >= 400 { return none }
+    let state = try FeedLikeState.decode(try response.json(), "FeedLikeState")
+    return state.liked ?? subscribed
+  } catch {
+    return none
+  }
+}
+
+/// The Lists tab's cards. Signed out the server asks for a token: no lists, as React shows.
+public func profileListCards(
+  _ client: HTTPClient,
+  _ userId: String,
+) async -> [ProfileCollectionCard] {
+  var out: [ProfileCollectionCard] = []
+  for item in await readCollection(client, "/lists", ["userId": userId]) ?? [] {
+    guard let list = try? ProfileListItem.decode(item, "ProfileListItem") else { continue }
+    let id = list._id ?? list.id ?? ""
+    if id.isEmpty { continue }
+    let owner = list.owner ?? list.createdBy ?? list.creator
+    let title = list.title ?? ""
+    out
+    .append(
+      ProfileCollectionCard(
+        list: ListCardData(
+          id: id,
+          uri: list.uri ?? "list:\(id)",
+          name: title.isEmpty ? "Untitled List" : title,
+          description: list.description,
+          creator: owner.map {
+            o in
+            ListCardCreator(
+              username: o.username ?? "",
+              displayName: o.displayName ?? o.name?.displayName,
+              avatar: o.avatar,
+            )
+          },
+          purpose: list.purpose == "modlist" ? "modlist" : "curatelist",
+          itemCount: (list.memberOxyUserIds ?? []).count,
+        ),
+        path: "/lists/\(percentEncoded(id))",
+      ),
+    )
+  }
+  return out
+}
+
+/// A starter pack's card (and the place it opens) from one item of `GET /starter-packs`, decoded on its
+/// own; none for an item the types don't know or that has no id.
+public func profileStarterPackCard(_ item: JSONValue) -> ProfileCollectionCard? {
+  guard let pack = try? ProfileStarterPackItem.decode(item, "ProfileStarterPackItem") else {
+    return none
+  }
+  let id = pack._id ?? pack.id ?? ""
+  if id.isEmpty { return none }
+  let members = (pack.memberOxyUserIds ?? []).count
+  let name = pack.name ?? ""
+  return ProfileCollectionCard(
+    pack: StarterPackCardData(
+      id: id,
+      name: name.isEmpty ? "Untitled Pack" : name,
+      description: pack.description,
+      creator: pack.creator.map {
+        c in
+        StarterPackCreator(
+          id: c.id,
+          username: c.username ?? c.handle ?? "",
+          displayName: c.displayName ?? c.name?.displayName,
+          avatar: c.avatar,
+        )
+      },
+      memberCount: members,
+      useCount: pack.useCount ?? 0,
+      memberAvatars: pack.memberAvatars ?? [],
+      totalMembers: members,
+    ),
+    path: "/starter-packs/\(percentEncoded(id))",
+  )
+}
+
+/// The Starter Packs tab's cards.
+public func profileStarterPackCards(
+  _ client: HTTPClient,
+  _ userId: String,
+) async -> [ProfileCollectionCard] {
+  (await readCollection(client, "/starter-packs", ["userId": userId]) ?? []).compactMap {
+    profileStarterPackCard($0)
+  }
+}
+
+/// The cards of a collection tab.
+public func profileCollectionCards(
+  _ client: HTTPClient,
+  _ userId: String,
+  _ tab: String,
+) async -> [ProfileCollectionCard] {
+  if tab == "feeds" { return await profileFeedCards(client, userId) }
+  if tab == "lists" { return await profileListCards(client, userId) }
+  return await profileStarterPackCards(client, userId)
+}
+
+/// A tab's empty state as React's `EmptyState` draws it: the title and the line under it.
+public struct ProfileEmpty: Equatable {
+  public let title: String
+  public let subtitle: String
+}
+
+/// A collection tab's empty state (ProfileTabs' Feeds, Lists and Starter Packs `EmptyState`).
+public func profileCollectionEmpty(_ tab: String) -> ProfileEmpty {
+  if tab == "feeds" {
+    return ProfileEmpty(
+      title: String(localized: "profile.feeds.empty", defaultValue: "No feeds yet"),
+      subtitle: String(
+        localized: "profile.feeds.emptyDescription",
+        defaultValue: "Feeds published by this account will appear here.",
+      ),
+    )
+  }
+  if tab == "lists" {
+    return ProfileEmpty(
+      title: String(localized: "profile.lists.empty", defaultValue: "No lists yet"),
+      subtitle: String(
+        localized: "profile.lists.emptyDescription",
+        defaultValue: "Public lists created by this account will appear here.",
+      ),
+    )
+  }
+  return ProfileEmpty(
+    title: String(localized: "profile.starterPacks.empty", defaultValue: "No starter packs yet"),
+    subtitle: String(
+      localized: "profile.starterPacks.emptyDescription",
+      defaultValue: "Starter packs shared by this account will appear here.",
+    ),
+  )
+}
+
+/// The Videos tab's empty state (VideosGrid's `EmptyState`).
+public func profileVideosEmpty() -> ProfileEmpty {
+  ProfileEmpty(
+    title: String(localized: "profile.videos.empty.title", defaultValue: "No videos yet"),
+    subtitle: String(
+      localized: "profile.videos.empty.subtitle",
+      defaultValue: "Videos shared by this account will appear here.",
+    ),
+  )
+}
+
+/// The Media tab's empty state (MediaGrid's `EmptyState`).
+public func profileMediaEmpty() -> ProfileEmpty {
+  ProfileEmpty(
+    title: String(localized: "profile.media.empty.title", defaultValue: "No media posts yet"),
+    subtitle: String(
+      localized: "profile.media.empty.subtitle",
+      defaultValue: "Photos and videos you share will appear here.",
+    ),
+  )
+}
+
+/// One card of a collection tab, in React's `p-4 gap-3` column: 16 at the sides, 12 between.
+/// The marketplace's cards (`MarketplaceFeedCard`) are the same row, with a feed's Subscribe button on its right
+/// (`headerRight`) and its rating and subscribers under the card (`below`).
+public struct ProfileCollectionRow: View {
+  let card: ProfileCollectionCard
+  let onPlace: (String) -> Void
+  var headerRight: View? = none
+  var below: View? = none
+
+  var body: some View {
+    VStack(spacing: .none) {
+      if let feed = card.feed {
+        FeedCard(feed: feed, onPress: { onPlace(card.path) }, headerRight: headerRight)
+        if let below { below }
+      } else if let list = card.list {
+        ListCard(list: list, onPress: { onPlace(card.path) })
+      } else if let pack = card.pack {
+        StarterPackCard(
+          pack: pack,
+          onPress: { onPlace(card.path) },
+          onCreatorPress: { handle in onPlace("/@\(handle)") },
+        )
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+  }
+}
+
+/// The loading rows of a collection tab (React's `ListSkeleton`, or three pack skeletons).
+public struct ProfileCollectionSkeleton: View {
+  let tab: String
+
+  var body: some View {
+    VStack(spacing: .md) {
+      for _ in 0..<3 {
+        if tab == "starter_packs" { StarterPackCardSkeleton() } else { FeedCardSkeleton() }
+      }
+    }
+    .padding(.lg)
+  }
+}

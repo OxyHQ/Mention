@@ -1,0 +1,22 @@
+import Core
+import Home
+import Routes
+import Routing
+import Session
+
+/// Clips (MentionHome's `ClipsScreen`): a reel's post and its author open as the app's routes, "Following" signed out asks to
+/// sign in, and Upload opens where its address leads (on mention.org while it has no native screen).
+struct Videos: View {
+  private let session = MentionSession.shared
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    ClipsScreen(
+      signedIn: session.signedIn,
+      onOpen: { id in push(Route.p(id: id)) },
+      onProfile: { user in openPerson(user) },
+      onUpload: { webOpener(openURL)("/video-upload") },
+      onSignIn: { push(Route.signIn) },
+    )
+  }
+}

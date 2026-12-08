@@ -1,0 +1,9 @@
+import Routing
+
+/// A person's profile at the web's own address (`/@user`) and its tabs (`/@user/media`, `/@user/followers`, `/@user/about`…).
+struct Profile: View {
+  let username: String
+  let tab: String?
+
+  var body: some View { ProfileRoute(username: username, tab: tab) }
+}

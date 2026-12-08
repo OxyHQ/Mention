@@ -1,0 +1,9 @@
+import Routing
+
+/// One of a publisher's lanes as a tab of the profile (`/@user/lane/<id>`).
+struct LaneScreen: View {
+  let username: String
+  let laneId: String
+
+  var body: some View { ProfileRoute(username: username, tab: "posts", laneId: laneId) }
+}

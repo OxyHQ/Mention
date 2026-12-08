@@ -1,0 +1,11 @@
+import Routing
+import Search
+
+/// A hashtag's page (MentionSearch's `HashtagScreen`).
+struct Hashtag: View {
+  let tag: String
+
+  var body: some View {
+    LinkRoute(screen: { open in HashtagScreen(tag: tag, onOpen: open, onBack: { dismiss() }) })
+  }
+}

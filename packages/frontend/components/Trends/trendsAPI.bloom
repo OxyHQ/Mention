@@ -1,0 +1,141 @@
+// Mention's trends read (`GET /trending`, `stores/trendsStore.ts`'s fetch and mapping) and a trend's
+// addresses (`hooks/useTrendNavigation.ts`), TS-free: one reader for the rail, Explore's trending
+// tab and Search's idle trends, on the web and Android.
+
+import Core
+
+/// One trend as `GET /trending` sends it. The per-batch `_id` is deliberately not read: a trend's
+/// identity is `type:name`.
+private struct TrendApiItem: Codable {
+  let name: String
+  var type: String? = none
+  var description: String? = none
+  var volume: Double? = none
+  var momentum: Double? = none
+  var displayName: String? = none
+  var category: String? = none
+  var startedAt: String? = none
+  var firstSeenAt: String? = none
+  var status: String? = none
+  var authorCount: Double? = none
+  var actors: [TrendActor]? = none
+  /// Recent `volume`, oldest first; one that does not decode drops the read.
+  var series: [Double]? = none
+  var score: Double? = none
+  var rank: Double? = none
+  var calculatedAt: String? = none
+  var updatedAt: String? = none
+}
+
+private struct TrendsApiResponse: Codable {
+  var trending: [TrendApiItem]? = none
+  var summary: String? = none
+  /// The batch token, at the top level because it names the batch.
+  var recId: String? = none
+}
+
+/// One read of the trends: the list, the batch's summary line and its token.
+public struct TrendsPage: Equatable {
+  public let trends: [Trend]
+  public var summary: String = ""
+  public var recId: String? = none
+}
+
+/// `momentum` as the arrow a row without a series shows.
+public func trendDirection(_ momentum: Double) -> String {
+  if momentum > 0.3 { return "up" }
+  if momentum < -0.1 { return "down" }
+  return "flat"
+}
+
+/// The wire's trend as the rows read it: the label resolved once here, so no renderer needs a
+/// fallback of its own, and the batch's token stamped on each.
+private func trendOf(_ item: TrendApiItem, recId: String?) -> Trend {
+  // A kind the client does not know reads as a hashtag, as the store's `item.type || 'hashtag'`.
+  let type = TrendType(rawValue: item.type ?? "hashtag") ?? .hashtag
+  let label = item.displayName?.trimmed() ?? ""
+  return Trend(
+    id: "\(type.rawValue):\(item.name)",
+    type: type,
+    text: item.name,
+    displayName: label.isEmpty ? item.name : label,
+    category: item.category,
+    startedAt: item.startedAt,
+    firstSeenAt: item.firstSeenAt,
+    status: item.status,
+    authorCount: item.authorCount,
+    actors: (item.actors ?? []).isEmpty ? none : item.actors,
+    description: item.description ?? "",
+    volume: item.volume ?? 0,
+    momentum: item.momentum ?? 0,
+    direction: trendDirection(item.momentum ?? 0),
+    recId: recId,
+    series: item.series,
+    hashtag: type == .hashtag ? "#\(item.name)" : item.name,
+    score: item.score ?? 0,
+    rank: item.rank ?? 0,
+    // `calculatedAt || updatedAt`: an empty one falls through, as the store's does.
+    created_at: (item.calculatedAt ?? "").isEmpty ? item.updatedAt ?? "" : item.calculatedAt ?? "",
+  )
+}
+
+/// `GET /trending` (`limit`, and the reader's content `languages` when there are any), mapped.
+public func fetchTrends(
+  client: HTTPClient,
+  limit: Int? = none,
+  languages: [String] = [],
+) async throws -> TrendsPage {
+  var query: [String: String] = [:]
+  if let limit { query["limit"] = "\(limit)" }
+  if !languages.isEmpty { query["lang"] = languages.joined(separator: ",") }
+  let response = try await client.get("trending", as: TrendsApiResponse.self, query: query)
+  return TrendsPage(
+    trends: (response.trending ?? []).map { trendOf($0, recId: response.recId) },
+    summary: response.summary ?? "",
+    recId: response.recId,
+  )
+}
+
+/// A person trend's account handle (`trendPersonHandle`): the actor whose id the trend's text is.
+public func trendPersonHandle(_ trend: Trend) -> String? {
+  if trend.type != .person { return none }
+  guard let account = trend.actors?.first(where: { $0.id == trend.text }) else { return none }
+  return normalizedUserHandle(account)
+}
+
+/// A trend's address on the web (`buildTrendUrl`): the person's profile, else the term's feed.
+public func trendURL(_ trend: Trend) -> String {
+  if let handle = trendPersonHandle(trend) { return "\(mentionWebBase)/@\(handle)" }
+  return "\(mentionWebBase)/t/\(percentEncoded(trend.text))"
+}
+
+/// A press on a trend (`POST /trending/events`).
+private struct TrendPressInput: Codable {
+  let event: String
+  let type: String
+  let surface: String
+  var rank: Int? = none
+  var recId: String? = none
+}
+
+/// Counts what the reader did with a trend (`reportTrendEvent`): `click`, or `seen` for a trend a surface showed
+/// (the in-feed band reports each of its trends seen when the band is). Its kind (`unclassified` for a term the detector
+/// never filed), the surface, the position the reader saw and the batch. It never blocks the
+/// navigation: it is sent on its own and its failure is dropped.
+public func reportTrendPress(
+  client: HTTPClient,
+  type: String,
+  surface: String,
+  rank: Int? = none,
+  recId: String? = none,
+  event: String = "click",
+) {
+  let input = TrendPressInput(
+    event: event,
+    type: type,
+    surface: surface,
+    rank: rank,
+    recId: recId,
+  )
+  Task { try? await client.perform(.post, "trending/events", json: TrendPressInput.encode(input)) }
+}

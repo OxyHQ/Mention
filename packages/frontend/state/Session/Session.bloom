@@ -1,0 +1,145 @@
+// Whether the reader is signed in, and who: Mention's one session, on Android and on the web.
+// A thin face over ONE `OxyAccount` (oxy's `OxyHost` package): the account boots, signs in with Oxy, signs out,
+// refreshes the bearer and loads `GET /users/me`; this store only names it as Mention's screens read it.
+// On Android the account runs on `OxyNativeHost` (the Keystore, Commons' identity, the device session the other
+// Oxy apps share); on the web on `OxyWebHost` (this origin's credential), where "Sign in with Oxy" is not there yet
+// (oxy's docs/auth/bloom-client-sign-in.md: no popup, `postMessage` or secure random in pure Bloom), so the account
+// says `commonsMissing` and nobody is signed in by pretence.
+//
+// The calls to Mention's API as the reader are `client()`: the account's `client(_:)`, which asks the session for
+// its bearer on every request and, on a 401, for a new one once. It is what the pure screens read as
+// `\.profileClient`, so a bearer that expires and is refreshed never leaves them holding a stale one.
+
+import Core
+import OxyCore
+import OxyClient
+import OxyHost
+
+/// Mention's application on Oxy: the client id the React app's `OxyProvider` uses (`app.config.js`'s committed
+/// `OXY_CLIENT_ID`), which Oxy's registry classifies before any stored secret is read.
+public let mentionOxyClientId = "oxy_dk_ba07b16e89bd180d2b58c09b02db550e727fa598ed73e2f2"
+
+/// Where the session is. `resolving` is the cold boot, before anything is known: screens draw their
+/// skeleton, never a spinner.
+public enum SessionPhase: Equatable {
+  case resolving
+  case signedOut
+  case signedIn(String)
+}
+
+/// Who the signed-in account is, as `GET /users/me` says it (the account's `OxyUser`).
+public struct SessionProfile: Equatable {
+  public let id: String
+  public let username: String?
+  /// The account's name when it has one; the screen falls back to the handle.
+  public let displayName: String?
+
+  public init(id: String, username: String?, displayName: String?) {
+    self.id = id
+    self.username = username
+    self.displayName = displayName
+  }
+}
+
+/// The account's name without the handle fallback of `accountDisplayName` (the screens add the handle themselves):
+/// `name.displayName`, else `name.full`, else first and last, else a plain `name`.
+func profileName(_ user: OxyUser) -> String? {
+  if let parts = user.name {
+    if let shown = parts.displayName { return shown }
+    if let full = parts.full { return full }
+    let composed = "\(parts.first ?? "") \(parts.last ?? "")".trimmed()
+    return composed.isEmpty ? none : composed
+  }
+  return user.plainName
+}
+
+@Observable
+@MainActor
+public final class MentionSession {
+  /// The app's one session.
+  public static let shared = MentionSession()
+
+  /// The Oxy account every read and verb below hands to.
+  public let account = OxyAccount(clientId: mentionOxyClientId)
+
+  public var phase: SessionPhase {
+    switch account.phase {
+    case .resolving:
+      return .resolving
+    case .signedOut:
+      return .signedOut
+    case let .signedIn(id):
+      return .signedIn(id)
+    }
+  }
+
+  /// The signed-in account, once `GET /users/me` answered.
+  public var profile: SessionProfile? {
+    guard let user = account.user else { return none }
+    return SessionProfile(id: user.id, username: user.username, displayName: profileName(user))
+  }
+
+  /// A call is running: nothing else may be sent.
+  public var pending: Bool {
+    account.pending
+  }
+
+  /// The device has no way into "Sign in with Oxy" (no Commons, or the web).
+  public var commonsMissing: Bool {
+    account.commonsMissing
+  }
+
+  /// What went wrong, as a catalog key of the screen's one error line.
+  public var error: String? {
+    guard let failure = account.error else { return none }
+    return failure.code == SIGN_OUT_FAILED ? "account.signOutFailed" : "account.signInFailed"
+  }
+
+  /// Someone is signed in.
+  public var signedIn: Bool {
+    account.isSignedIn
+  }
+
+  /// The signed-in account's id, or none.
+  public var accountId: String? {
+    if case let .signedIn(id) = account.phase { return id }
+    return none
+  }
+
+  public var resolving: Bool {
+    account.phase == OxyAccountPhase.resolving
+  }
+
+  /// The cold boot: the account this app or the device holds, or nobody. It never signs in by itself.
+  public func start() async {
+    await account.start()
+  }
+
+  /// "Sign in with Oxy".
+  public func signIn() async {
+    await account.signInWithOxy()
+  }
+
+  /// Signs the account out of the device. The screen changes once it has ended.
+  public func signOut() async {
+    await account.signOut()
+  }
+
+  /// Mention's API as the reader: every request carries the session's bearer (read anew each time, the session
+  /// refreshes it when it is due), and a 401 asks the session for a new one once. With nobody signed in the
+  /// requests carry none, which is what the signed-out screens send.
+  public func client(language: String) -> HTTPClient {
+    account.client(mentionPublicClient(language: language))
+  }
+
+  /// Oxy's API as the reader (the account's follows and mutual followers): the same bearer, since Oxy's API
+  /// is what issued it.
+  public func oxyClient(language: String) -> HTTPClient {
+    account.client(oxyPublicClient(language: language))
+  }
+
+  /// Syra's API as the reader (who is live in a room): the same bearer, which authenticates across apps.
+  public func syraClient(language: String) -> HTTPClient {
+    account.client(syraPublicClient(language: language))
+  }
+}

@@ -1,0 +1,161 @@
+// A channel's profile header (`components/Profile/ChannelHeader.bloom`), as pure views: the same file on the web
+// and on Android. A CENTRED masthead: the avatar on top, then the name, then the handle, then what the channel
+// is, each centred under the last, and under it the follow control (`ChannelActions`).
+//
+// The centring is composed for what a channel page IS and not inherited from the person page: a person's header
+// is asymmetric because it has a banner to hang off (the avatar pinned left and pulled up over the band, the
+// controls beside it). A channel has no banner (`UpdateAccountInput` has no banner field), so the avatar is the
+// top of the page, and the top of a page with no other anchor is its centre. What is centred stops at the follow
+// control: below it the bio, the counts, the links stay left-aligned, sharing one gutter with the tab strip.
+//
+// No live badge and no presence dot, and neither is an omission: both report on a session, and
+// `isDelegatedActAsEligibleKind` refuses `channel`, so no session can ever have one as its subject. No poke and
+// no self view for the same reason: an operator configures a channel from `/c/<handle>/settings`.
+
+import Core
+
+/// The avatar's edge-to-edge footprint: `ProfileSkeleton` draws the placeholder it replaces, and a skeleton holds
+/// the EXACT box the real content lands in, so the two read this one number.
+public let CHANNEL_AVATAR_SIZE = 96.0
+/// The avatar's ring in the surface fill: a channel overlaps no banner, so the ring stays 3.
+public let CHANNEL_AVATAR_RING = 3.0
+
+public struct ChannelHeader: View {
+  var avatarUri: String? = none
+  let name: String
+  let handle: String
+  /// Oxy's reputation percentage, valid: the trust seal inline beside the channel marker.
+  var trustScore: Double? = none
+  var accountId: String? = none
+  var accountCategories: [String]? = none
+  var privacy: ProfilePrivacy? = none
+  /// The channel's own page opts the marker in: a reader who wants to know what a channel is has room for
+  /// the answer here, everywhere else the marker sits in a row that is already a tap.
+  var onExplainChannel: (() -> Void)? = none
+  var onExplainTrust: (() -> Void)? = none
+  var onAvatarPress: (() -> Void)? = none
+
+  var body: some View {
+    // The avatar, then the name 12 under it and the lines under the name 4 apart.
+    VStack(alignment: .center, spacing: .md) {
+      ProfileAvatar(
+        avatarUri: avatarUri,
+        name: name,
+        size: CHANNEL_AVATAR_SIZE,
+        ring: CHANNEL_AVATAR_RING,
+        onPress: onAvatarPress,
+      )
+      // The name (the TS's `marginTop: 12, marginBottom: 4`), the handle, what the channel is, the Private badge.
+      VStack(alignment: .center, spacing: .xs) {
+      HStack(alignment: .center, spacing: .none) {
+        Text(name).font("24").weight(.bold).lineLimit(1).shrink(.normal)
+        AccountMarks(
+          trustScore: trustScore,
+          accountId: accountId,
+          kind: "channel",
+          size: 24,
+          onExplainTrust: onExplainTrust,
+          onExplainChannel: onExplainChannel,
+        )
+      }
+      .justify(.center)
+      Text("@\(handle)")
+      .font(.md)
+      .leading("20px")
+      .foregroundStyle(.muted)
+      .textAlign(.center)
+      .lineLimit(1)
+      // What the channel IS, under its handle: nothing at all when there is no primary category to name.
+      AccountCategoryLine(accountCategories: accountCategories, center: true)
+      // `PrivateBadge` starts at the edge of its column; the wrapper shrinks to the badge's own width, so
+      // starting inside it and being centred are the same position.
+      if profileVisibilityIsPrivate(privacy) {
+        VStack(alignment: .center, spacing: .none) { PrivateBadge(privacy: privacy) }
+        .padding(.vertical, .xs)
+      }
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The follow control under a channel's header, centred as the last element of the masthead above it, with the
+/// "…" menu beside it (`ChannelActions`). There is no poke and no self view: a channel can never be signed in as.
+public struct ChannelActions: View {
+  /// The follow control of a host with the reader's session, none signed out.
+  var controls: View? = none
+  var moreMenu: View? = none
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      if let follow = controls { follow }
+      if let more = moreMenu { more }
+    }
+    .justify(.center)
+  }
+}
+
+/// A channel's whole header (`ChannelScreen`'s identity and summary): the centred masthead, the follow control
+/// under it with an equal gap on both sides, and then the left-aligned body (counts, bio, links) the person's
+/// profile has, which starts at the counts. It sits under the top inset and the toolbar's room.
+public struct ChannelSummary: View {
+  let user: ProfileUser
+  var design: ProfileDesign? = none
+  var controls: ((ProfileUser) -> View)? = none
+  var below: ((ProfileUser) -> View)? = none
+  var mutuals: ProfileMutuals? = none
+  var menu: View? = none
+  var onConnections: (ConnectionList) -> Void = { _ in }
+  var onAbout: (() -> Void)? = none
+  var onTab: (String) -> Void = { _ in }
+  var onLink: (String) -> Void = { _ in }
+  @Environment(\.safeAreaInsets) private var insets
+
+  /// The follow control of a host with the reader's session, none signed out.
+  func follow() -> View? {
+    if let own = controls { return own(user) }
+    return none
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      // The masthead and its actions, 16 apart, and 16 under them.
+      VStack(alignment: .center, spacing: .lg) {
+        ChannelHeader(
+          avatarUri: profileImageURL(user.avatar, variant: "thumb"),
+          name: profileDisplayName(user.name, user.username),
+          handle: user.username,
+          trustScore: asTrustScore(user.trustScore),
+          accountId: user.id,
+          accountCategories: user.accountCategories,
+          privacy: design?.privacy,
+        )
+        ChannelActions(controls: follow(), moreMenu: menu)
+      }
+      .padding(.horizontal, .lg)
+      .padding(.bottom, .lg)
+      .frame(width: .full)
+      ProfileContent(
+        user: user,
+        design: design,
+        isPrivate: profileVisibilityIsPrivate(design?.privacy),
+        // A channel has no honest replies count, and no replies tab to open.
+        showReplies: false,
+        onFollowingPress: { onConnections(.following) },
+        onFollowersPress: { onConnections(.followers) },
+        onPostsPress: { onTab("posts") },
+        onRepostsPress: { onTab("reposts") },
+        onRepliesPress: { onTab("posts") },
+        onAboutPress: onAbout,
+        onLink: onLink,
+        mutuals: mutuals,
+        onMutualsPress: { onConnections(.inCommon) },
+        showsIdentity: false,
+      )
+      if let more = below { more(user) }
+    }
+    .frame(width: .full)
+    .padding(.top, insets.top + CHANNEL_CONTENT_OFFSET)
+    .background(.surfaceFill)
+  }
+}

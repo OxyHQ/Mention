@@ -1,0 +1,120 @@
+// Home (`app/(app)/(tabs)/index.tsx`): the screen's top toolbar (`MentionHomeHeader`: the menu and Search
+// at the leading edge, the brand in the middle, Ask and Notifications at the trailing edge), the strip of
+// the reader's pinned feeds (`Tabs`, underline, 38 high) and the feed under it, a page at a time, each post
+// MentionPost's `PostItem`. One source for the web and for Android, pure: what a press does is the host's.
+//
+// The feed is MentionFeed's `Feed`, the one every screen that lists posts uses: Home gives it the feed to read, the strip
+// above the posts and its recommendation cards.
+//
+// Signed out the strip is the one feed anonymous readers get (`PRESET_FEEDS` without `requiresAuth`: For You);
+// the pinned feeds of a signed-in reader (`GET /feed/preferences`) come with the session.
+
+import Core
+import Feed
+import Interstitials
+import Post
+import Profile
+import MentionTypes
+
+public struct HomeScreen: View {
+  private let shell = ShellState.shared
+  /// A post opened, by id.
+  var onOpen: (String) -> Void = { _ in }
+  /// A person opened (the caller routes by `kind`).
+  var onProfile: (PostUser) -> Void = { _ in }
+  /// A body link: an address, or the app's path (`/@x`, `/hashtag/x`).
+  var onLink: (String) -> Void = { _ in }
+  /// The toolbar's Search.
+  var onSearch: () -> Void = {}
+  /// The toolbar's Notifications.
+  var onNotifications: () -> Void = {}
+  /// The toolbar's Ask (`useAskGemie`: a sheet; signed out, the sign-in).
+  var onAsk: () -> Void = {}
+
+  /// The signed-in reader's id (the host's session), none signed out: "You're all caught up" and the
+  /// recommendation bands between the rows are for them.
+  var viewerId: String? = none
+
+  @Environment(\.profileClient) private var client
+  /// The feed in front (the strip's selection): the only one signed out.
+  @State private var feed: String = "for_you"
+
+  var body: some View {
+    Feed(
+      feedKey: feed,
+      descriptor: feed,
+      type: FeedType.forYou,
+      read: descriptorFeedRead(client, feed),
+      actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
+      // The server plans a band between the rows for a signed-in reader; each reads its own suggestions.
+      card: { slot, ordinal in
+        FeedInterstitialCard(
+          slot: slot,
+          ordinal: ordinal,
+          feedDescriptor: feed,
+          host: InterstitialHost(viewer: viewerId, onOpen: onLink),
+        )
+      },
+      // The strip is the list's first row, pinned under the toolbar once the rows scroll up to it
+      // (`.stickyIndices`, as a profile's tabs): the list pins it and Bloom paints it, so the rows pass under it.
+      strip: Tabs($feed) {
+        // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
+        TabItem(
+          "for_you",
+          String(localized: "feeds.presets.for_you.label", defaultValue: "For You"),
+        )
+        .weight(feed == "for_you" ? .bold : .medium)
+        .frame(minWidth: "76", height: "38")
+        .padding(.horizontal, .md)
+      }.style(.underline).frame(height: "38"),
+    )
+    .topToolbar(
+      // `MentionHomeHeader` (`components/navigation/MentionHomeHeader.bloom`): the brand mark as the title, in the middle; Search (and the
+      // drawer's button below `lg`) at the start; Ask and Notifications at the end, in ONE button group (`TSButton.Group`).
+      TopToolbar("")
+        .titleVisual(MentionMark(size: 28.0).role(.button).label("Mention"))
+        .presentation(.floating)
+        .titleAlign(.center)
+        .toolbarLeading(
+          // The drawer's button: a close while the drawer is open (the page it is on has slid aside), hidden once the sidebar is docked (from 768).
+          Button(shell.drawerOpen ? Icon(.close) : Icon(.menu))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { shell.toggleDrawer() }
+            .label(shell.drawerOpen ? String(localized: "navigation.close", defaultValue: "Close navigation") : String(localized: "navigation.menu", defaultValue: "Navigation menu"))
+            .when(.md) { v in v.hidden() },
+          Button(Icon(.search))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { onSearch() }
+            .label(String(localized: "common.search", defaultValue: "Search")),
+        )
+        .toolbar(
+          ButtonGroup {
+            // `leadingIcon: GemieAvatarIcon` (`@gemies/sdk/avatar`): Alia's likeness in Bloom's character renderer, at icon size
+            // (20): `ALIA_AVATAR` = `{ preset: 'blue_beret', accessory: 'none', color: 'orchid' }` (`packages/sdk/src/lib/alia-character.ts`).
+            Button(
+              HStack(spacing: .xs) {
+                AgentAvatar({ preset: "blue_beret", accessory: "none", color: "orchid" }).size(.xs)
+                Text(String(localized: "header.askAlia", defaultValue: "Ask Alia"))
+              },
+            )
+              .style(.subtle)
+              .tint(.neutral)
+              .onPress { onAsk() }
+              .label(String(localized: "header.askAlia", defaultValue: "Ask Alia"))
+            Button(Icon(.notification3))
+              .shape(.circle)
+              .style(.subtle)
+              .tint(.neutral)
+              .onPress { onNotifications() }
+              .label(String(localized: "notifications.title", defaultValue: "Notifications"))
+          },
+        )
+        .inPage(),
+    )
+    .task(id: viewerId) { InterstitialStore.shared.switchViewer(viewerId ?? "") }
+  }
+}

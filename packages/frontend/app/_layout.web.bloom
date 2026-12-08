@@ -1,0 +1,164 @@
+// Mention's root on the web (Expo's root layout): the shell (sidebar, main, context, bar) around the routed screens of `app/`, Mention's
+// colour and the session, as BloomUI's `AppShell` draws it. Android's root is `_layout.native.bloom`.
+
+import Core
+import Deck
+import Follows
+import Live
+import Profile
+import Search
+import Home
+import Routes
+import Routing
+import Session
+import Settings
+import SettingsDialog
+import Shell
+
+/// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
+/// second stack beside it); each saved column of the Deck draws the same stack inside its own `NavigationPanel`, with a history of its own. In a Deck panel (`deckHosted`) the
+/// likes of a post open under the post, in the same panel (the panel's split, as the original's panel host); anywhere else a page.
+private struct AppStack: View {
+  /// The shell's main stack (built once) also holds the settings dialog: one for the app, never one per Deck column.
+  var settings: Bool = false
+  @Environment(\.deckHosted) private var hosted
+  @Environment(\.deckOpenSplit) private var split
+  @Environment(\.deckChannel) private var channel
+
+  /// A column is built inside the Deck: its own split. The main screen is built once, outside every layout (the shell moves it between the standard shell, the Deck and the compact
+  /// window), so it asks the shell's channel, which says whether a Deck draws it now.
+  func openBeside(_ path: String) -> Bool {
+    if hosted {
+      split(path)
+      return true
+    }
+    return channel.split(path)
+  }
+
+  var body: some View {
+    // A group, no box of its own: the stack is the panel's as it is alone, and the dialog takes no room until it opens over the page.
+    Group {
+      NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
+      .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
+      // The settings (`MentionSettingsModal`): a dialog over the page, opened by `mentionSettings` from the sidebar, a settings link or a page.
+      if settings { MentionSettingsDialog() }
+    }
+  }
+}
+
+/// The app: the shell (sidebar, main, context, bar) around the routed screens, Mention's colour, and the session.
+struct RootLayout: View {
+  private let session = MentionSession.shared
+  private let viewport = Viewport.shared
+  @Environment(\.pathname) private var pathname
+
+  /// The place a destination of the sidebar or the bar is.
+  func place(_ id: String) -> Route {
+    switch id {
+    case "index":
+      return Route.home
+    case "videos":
+      return Route.videos
+    case "activity":
+      return Route.notifications
+    case "you":
+      return Route.you
+    case "explore":
+      return Route.explore(tab: none)
+    case "watch":
+      return Route.watch
+    case "live-rooms":
+      return Route.liveRooms
+    case "channels":
+      return Route.channels
+    case "saved":
+      return Route.saved
+    case "feeds":
+      return Route.feeds
+    case "lists":
+      return Route.lists
+    default:
+      return Route.settings(page: none)
+    }
+  }
+
+  /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
+  func liveClient() -> HTTPClient? {
+    session.signedIn ? session.syraClient(language: "") : none
+  }
+
+  /// A press on a destination (`selectDestination`): it goes there as a new entry of the browser's history, so Back returns to where the press was
+  /// made; pressing the destination already in front is a reselect, not a visit.
+  func go(_ id: String) {
+    // Settings is a dialog over the page here (the original's sheet), not a place: the address stays where it is.
+    if id == "settings" {
+      mentionSettings.open()
+      return
+    }
+    let route = place(id)
+    if href(route) != pathname { push(route) }
+  }
+
+  /// The right rail's presses: a person's profile, a topic, an Explore tab; the places with no screen yet open on mention.org.
+  func open(_ link: MentionLink) {
+    switch link {
+    case let .profile(handle, _):
+      push(Route.profile(username: handle, tab: none))
+    case let .explore(tab):
+      push(Route.explore(tab: tab))
+    case let .search(query):
+      push(Route.search(query: query))
+    case let .topic(name):
+      push(Route.t(name: name))
+    case let .hashtag(tag):
+      push(Route.hashtag(tag: tag))
+    case .trendGraph:
+      push(Route.trendGraph)
+    default:
+      break
+    }
+  }
+
+  var body: some View {
+    MentionShell(
+      main: AppStack(settings: true),
+      signedOutBar: SignInBanner(),
+      deckScreen: { part in AppStack() },
+      onGo: { id in go(id) },
+      onCompose: { push(Route.compose) },
+      onSignIn: { push(Route.signIn) },
+      onOpen: { link in open(link) },
+      onSearch: { term in push(Route.search(query: term.isEmpty ? none : term)) },
+    )
+    // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
+    .environment(profileClient, session.client(language: ""))
+    .environment(profileOxyClient, session.oxyClient(language: ""))
+    // The web's profile tabs are routes of their own (a history entry each); Android switches the list in place.
+    .environment(profileTabsAreRoutes, true)
+    // A topic's widgets are the right rail's on the web (the rail draws them for the open topic); Android, with no rail, draws them under the heading.
+    .environment(topicWidgetsInRail, true)
+    // What a person's hover card shows (`ProfileHoverCard`): the pointer resting on an avatar, a name or a @handle. Android has no hover and provides none.
+    .environment(profilePreview, appProfilePreview())
+    // Mention's colour, the one the app paints before anyone chooses (`APP_DEFAULT_COLOR_PRESET` in
+    // `lib/colorEntitlement.ts`, a free Bloom preset): the same recipe for Android and the web. The reader's own
+    // (`useAccountThemeSync`) replaces it once their account is read.
+    .colorPreset(.blue)
+    .task {
+      // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
+      EntityFollowStore.shared.connect(session.client(language: ""))
+      await session.start()
+    }
+    // The app's one poll of who is live in a Syra room, while an avatar shows presence.
+    .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
+    // `DeckHomeEntry`: opening the root with Deck as the home screen turns Deck mode on, where Deck is available and the session has said who is in front.
+    .task(id: "\(pathname)|\(session.resolving)") {
+      if pathname == "/" &&
+        viewport.wide &&
+        !session.resolving &&
+        ShellState.shared.homeScreen &&
+        !ShellState.shared.deck {
+        ShellState.shared.setDeck(true)
+      }
+    }
+  }
+}

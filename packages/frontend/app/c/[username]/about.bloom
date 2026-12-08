@@ -1,0 +1,8 @@
+import Routing
+
+/// A channel's about page (`/c/<handle>/about`).
+struct ChannelAbout: View {
+  let username: String
+
+  var body: some View { AboutRoute(username: username, channel: true) }
+}

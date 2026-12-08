@@ -1,0 +1,343 @@
+// The feed's list: the rows `buildFeedRows` makes, drawn as `feedRows.tsx`'s `renderFeedRow` draws
+// them. A post row is MentionPost's PostItem in its place in a thread, with "Show this thread"
+// under an incomplete thread and "View conversation" under a reply whose replies are cut. A reply
+// of Post detail is indented by its depth (its trunks are not drawn yet: Home and the profile's
+// tabs have none). A card is the caller's. One source for the web (React, DOM) and the native app (Kotlin).
+//
+// It is pure: what a press does is the caller's (`FeedActions`), and so is what a card draws.
+
+import Post
+import MentionTypes
+
+/// PostItem's geometry the feed draws around it: the row's side room (`HPAD`), the avatar, the
+/// thread line's width, a nested reply's indent (`REPLY_BRANCH_INDENT`) and the text's column
+/// (`AVATAR_OFFSET`).
+let FEED_ROW_SIDE = 12.0
+let FEED_AVATAR = 36.0
+let FEED_LINE = 2.0
+let FEED_REPLY_INDENT = 24.0
+let FEED_TEXT_COLUMN = 64.0
+/// Where the thread's line starts across: the avatar's centre, less half the line.
+let FEED_TRUNK_AT = FEED_ROW_SIDE + FEED_AVATAR / 2.0 - FEED_LINE / 2.0
+
+/// How many viewports before the end the next page is asked for (`LOAD_MORE_THRESHOLD`): a feed page
+/// runs the whole gather-rank-hydrate pipeline server-side, and at one screen of lead a steady scroll
+/// reached the spinner before the page arrived.
+let FEED_LOAD_MORE_THRESHOLD = 2.0
+
+/// What the reader's presses do, by post (the post a row draws: a repost's original).
+public struct FeedActions {
+  /// A post opened, by id: a thread's row opens its thread's subject.
+  public var onOpen: (String) -> Void = { _ in }
+  public var onProfile: (PostUser) -> Void = { _ in }
+  public var onLink: (String) -> Void = { _ in }
+  /// A picture or a video pressed: the post and the media's index.
+  public var onMedia: (HydratedPost, Int) -> Void = { _, _ in }
+  /// Reply, once the reader is signed in. The other actions and the ⋯ menu are PostItem's own (`PostInteractions`,
+  /// `PostMenu`).
+  public var onReply: (HydratedPost) -> Void = { _ in }
+  /// The "Liked by" / "Reposted by" line pressed: the post's likes or reposts.
+  public var onSocial: (HydratedPost, FeedPostSliceSocialContext) -> Void = { _, _ in }
+  public var onMute: () -> Void = {}
+}
+
+/// What the list's rows are: the strip pinned first and the row under it, then the empty state when there
+/// are no rows, else the feed's rows. The strip is a row (not the list's header) so `.stickyIndices` can
+/// pin it, as a profile's tabs and Search's band are.
+enum FeedListItem {
+  case strip
+  case after
+  case empty
+  case row(FeedRow)
+}
+
+func feedListItems(_ rows: [FeedRow], strip: Bool, after: Bool, empty: Bool) -> [FeedListItem] {
+  var items: [FeedListItem] = strip ? [FeedListItem.strip] : []
+  if after { items.append(FeedListItem.after) }
+  if rows.isEmpty {
+    if empty { items.append(FeedListItem.empty) }
+  } else {
+    items.append(contentsOf: rows.map { FeedListItem.row($0) })
+  }
+  return items
+}
+
+func feedListItemKey(_ item: FeedListItem) -> String {
+  switch item {
+  case .strip:
+    return "\u{0}strip"
+  case .after:
+    return "\u{0}after"
+  case .empty:
+    return "\u{0}empty"
+  case let .row(row):
+    return feedRowKey(row)
+  }
+}
+
+func feedListItemType(_ item: FeedListItem) -> String {
+  switch item {
+  case .strip:
+    return "strip"
+  case .after:
+    return "after"
+  case .empty:
+    return "empty"
+  case let .row(row):
+    return feedRowType(row)
+  }
+}
+
+/// The feed: its rows in a virtual list, keyed and recycled by `feedRowKey` and `feedRowType`, with what
+/// `components/Feed/Feed.web.tsx` and `Feed.native.tsx` put around them: the caller's header, a strip of
+/// feeds pinned under the toolbar, the empty state (the skeleton included) when there are no rows, the
+/// footer and pull to refresh. The next page is asked for two viewports before the end
+/// (`onEndReachedThreshold`).
+public struct FeedList: View {
+  let rows: [FeedRow]
+  var actions: FeedActions = FeedActions()
+  /// Whether videos play without sound (the reader's choice; `onMute` toggles it).
+  var muted: Bool = true
+  /// The feed this list is (`lane|<id>` leaves out its own lane's chip).
+  var feedDescriptor: String? = none
+  /// A recommendation card, by its placement and its ordinal among the feed's cards. None: the feed
+  /// draws no cards (a placement it was sent is left out).
+  var card: ((FeedInterstitialSlot, Int) -> View)? = none
+  /// The end is near: the next page. None: there is no more.
+  var onMore: (() -> Void)? = none
+  /// Above the rows, scrolling with them (a thread's subject, a topic's context).
+  var header: View? = none
+  /// The strip of feeds (Home's tabs): the list's first row, which docks under the toolbar and stays there
+  /// while the rows scroll under it.
+  var strip: View? = none
+  /// Under the strip, scrolling away with the rows (Explore's trends).
+  var after: View? = none
+  /// What a list with no rows draws: its skeleton, its error or its empty copy.
+  var empty: View? = none
+  /// Under the rows.
+  var footer: View? = none
+  /// The first page is being read again with the rows kept: the pull's spinner (native).
+  var refreshing: Bool = false
+  /// A pull to refresh (native; `.refreshable` draws nothing on the DOM).
+  var onRefresh: () -> Void = {}
+
+  /// The empty state is a row under the strip and the row after it; without them it is the list's own.
+  func emptyIsRow() -> Bool { strip != none || after != none }
+
+  var body: some View {
+    VirtualList(
+      feedListItems(rows, strip: strip != none, after: after != none, empty: emptyIsRow() && empty != none),
+      {
+        entry in
+        switch entry.item {
+        case .strip:
+          if let strip { strip }
+        case .after:
+          if let after { after }
+        case .empty:
+          if let empty { empty }
+        case let .row(row):
+          FeedRowView(
+            row: row,
+            actions: actions,
+            muted: muted,
+            feedDescriptor: feedDescriptor,
+            card: card,
+          )
+        }
+      },
+    )
+    .itemKey { item, _ in feedListItemKey(item) }
+    .itemType { item, _ in feedListItemType(item) }
+    .stickyIndices(strip != none ? [0] : none)
+    .onEndReached(onMore, FEED_LOAD_MORE_THRESHOLD)
+    .refreshable({ refreshing: refreshing, onRefresh: onRefresh })
+    .headerContent(header ?? VStack(spacing: .none) {})
+    .emptyState(emptyIsRow() ? VStack(spacing: .none) {} : (empty ?? VStack(spacing: .none) {}))
+    .footerContent(footer ?? VStack(spacing: .none) {})
+  }
+}
+
+/// One row of the feed: a post in its place, or a card.
+public struct FeedRowView: View {
+  let row: FeedRow
+  var actions: FeedActions = FeedActions()
+  var muted: Bool = true
+  var feedDescriptor: String? = none
+  var card: ((FeedInterstitialSlot, Int) -> View)? = none
+
+  var body: some View {
+    switch row {
+    case let .interstitial(slot, ordinal):
+      if let card { card(slot, ordinal) }
+    case let .post(post):
+      FeedPostCell(row: post, actions: actions, muted: muted, feedDescriptor: feedDescriptor)
+    }
+  }
+}
+
+/// A post row: PostItem, the thread's links under it, and a nested reply's indent.
+struct FeedPostCell: View {
+  let row: FeedPostRow
+  let actions: FeedActions
+  var muted: Bool = true
+  var feedDescriptor: String? = none
+
+  var body: some View {
+    // A repost draws its original: what a press acts on is the post shown.
+    let shown = feedShownPost(row.item)
+    let showThread = row.isIncompleteThread && row.isThreadLastChild
+    let showMore = row.isIncompleteThread && row.truncatedChildCount > 0
+    let branch = row.replyBranch
+    let attached = showThread || (branch.map { !$0.endsGroup } ?? false)
+    let closed = row.isThreadParent || (row.isThreadChild && !row.isThreadLastChild) || attached
+    // A reply of a conversation is indented by its depth, the separator under the conversation's
+    // last row, and its trunks (the lines of the conversations above it that go on below) run its height.
+    let indent = branch == none ? 0.0 : FEED_REPLY_INDENT * Double(row.nestingDepth)
+    let groupEnd = branch?.endsGroup ?? false
+    let trunks = branch?.continuingDepths ?? []
+    let content = VStack(alignment: .leading, spacing: .none) {
+      PostItem(
+        post: row.item,
+        thread: PostThread(
+          fromAbove: row.isThreadChild,
+          below: row.isThreadParent,
+          closed: closed,
+          separator: branch == none,
+        ),
+        muted: muted,
+        feedDescriptor: feedDescriptor,
+        onOpen: { id in actions.onOpen(feedOpenTarget(row, id)) },
+        onProfile: actions.onProfile,
+        onLink: actions.onLink,
+        onMedia: { i in actions.onMedia(shown, i) },
+        onReply: { actions.onReply(shown) },
+        onMute: actions.onMute,
+        // A reposted reply's "Reposted by" heads its slice, on the parent; the repost row under it
+        // draws no second line.
+        repostedBy: row.headReposter,
+        repostPlacement: row.headReposter !=
+          none ? .headOnly : row.repostShownAbove ? .shownAbove : .full,
+        social: row.socialContext.map { feedItemSocial($0) },
+        onSocial: { if let context = row.socialContext { actions.onSocial(shown, context) } },
+        replyBranch: branch != none && row.nestingDepth > 0,
+        indent: indent,
+        prebuilt: row.prebuilt,
+      )
+      // The links under the post are indented as it is.
+      VStack(alignment: .leading, spacing: .none) {
+      if showThread {
+        FeedThreadLink(
+          // English only, as feedRows.tsx writes it (no catalog key yet).
+          text: "Show this thread",
+          separator: true,
+          onPress: { actions.onOpen(shown.id) },
+        )
+      }
+      if showMore {
+        FeedThreadLink(
+          text: String(localized: "post.viewConversation", defaultValue: "View conversation"),
+          trunk: row.isThreadParent,
+          onPress: { actions.onOpen(shown.id) },
+        )
+      }
+      }
+      .padding(.leading, indent)
+    }
+    if trunks.isEmpty {
+      content.border(groupEnd ? .border : .transparent, .hairline, .bottom)
+    } else {
+      // `nestedThreadLine`: from the row's top to its bottom, at the avatar's centre of the depth it belongs to, measured from the row's own
+      // edge: each a layer of the row that fills its height, padded to its place.
+      ZStack {
+        // The row's content fills the cell (the trunks are placed in it from its top leading corner).
+        content.frame(maxWidth: .full)
+        for depth in trunks {
+          VStack(alignment: .leading, spacing: .none) {
+            VStack(spacing: .none) {}.frame(width: FEED_LINE).grow().background(.border)
+          }
+          .padding(.leading, FEED_TRUNK_AT + Double(depth) * FEED_REPLY_INDENT)
+          .frame(maxWidth: .full, maxHeight: .full)
+          .id(depth)
+        }
+      }
+      .alignment(.topLeading)
+      .frame(width: .full)
+      .border(groupEnd ? .border : .transparent, .hairline, .bottom)
+    }
+  }
+}
+
+/// The post a row draws: a repost's original, else the row's own.
+public func feedShownPost(_ post: HydratedPost) -> HydratedPost {
+  guard let original = post.repost?.originalPost else { return post }
+  return HydratedPost(
+    id: original.id,
+    content: original.content,
+    attachments: original.attachments,
+    documents: original.documents,
+    documentsPending: original.documentsPending,
+    user: original.user,
+    authors: original.authors,
+    authorship: original.authorship,
+    engagement: original.engagement,
+    viewerState: original.viewerState,
+    permissions: original.permissions,
+    metadata: original.metadata,
+    crosspost: original.crosspost,
+    importedFrom: original.importedFrom,
+    lane: original.lane,
+    community: original.community,
+    parentPostId: original.parentPostId,
+    replyContext: original.replyContext,
+    communityNote: original.communityNote,
+  )
+}
+
+/// The social evidence as PostItem's line takes it.
+public func feedItemSocial(_ context: FeedPostSliceSocialContext) -> ItemSocial {
+  ItemSocial(
+    reposted: context.type == .boostedBy,
+    postId: context.postId,
+    actors: context.actors,
+    total: context.total,
+  )
+}
+
+/// Where opening a post goes: a thread's row opens the thread's subject, any other post itself.
+public func feedOpenTarget(_ row: FeedPostRow, _ id: String) -> String {
+  guard let subject = row.threadOpenId else { return id }
+  return id == feedDisplayedPostId(row.item) ? subject : id
+}
+
+/// "Show this thread" or "View conversation" under a post, at the text's column; the latter keeps
+/// the thread's line going past it when the post's thread goes on.
+struct FeedThreadLink: View, Equatable {
+  let text: String
+  var separator: Bool = false
+  var trunk: Bool = false
+  let onPress: () -> Void
+
+  var body: some View {
+    // The text at the post's text column; under a thread that goes on, the thread's line (a drawn rule, not room) at the avatar's
+    // centre, down the link's height, and the text the rest of the column after it.
+    HStack(alignment: .top, spacing: .none) {
+      if trunk { VStack(spacing: .none) {}.frame(width: FEED_LINE).alignSelf(.stretch).background(.border) }
+      Text(text)
+      .font(.sm)
+      .weight(.medium)
+      .foregroundStyle(.primary)
+      .padding(.vertical, "10")
+      .padding(.leading, trunk ? FEED_TEXT_COLUMN - FEED_TRUNK_AT - FEED_LINE : 0.0)
+    }
+    .padding(.leading, trunk ? FEED_TRUNK_AT : FEED_TEXT_COLUMN)
+    .padding(.trailing, FEED_ROW_SIDE)
+    .frame(width: .full)
+    .border(separator ? .border : .transparent, .hairline, .bottom)
+    .onPress { onPress() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.text == b.text && a.separator == b.separator && a.trunk == b.trunk
+  }
+}

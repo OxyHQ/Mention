@@ -1,0 +1,81 @@
+import Profile
+import MentionTypes
+
+func account(_ username: String, kind: String? = none, federated: Bool = false) -> ProfileUser {
+  ProfileUser(id: "id-\(username)", username: username, kind: kind, isFederated: federated)
+}
+
+test("a channel of this server is the channel family, everyone else the person family") {
+  #expect(profileRouteFamily(account("news", kind: "channel")) == "channel")
+  #expect(profileRouteFamily(account("nate", kind: "personal")) == "person")
+  // A remote channel (a PeerTube channel) is a person-family page.
+  #expect(
+    profileRouteFamily(account("c@peertube.org", kind: "channel", federated: true)) == "person",
+  )
+}
+
+test("each family serves a handle and its sub-surfaces at its own address") {
+  #expect(profileBasePath("channel", "news") == "/c/news")
+  #expect(profileBasePath("person", "nate") == "/@nate")
+  #expect(profileSubPath("channel", "news", "about") == "/c/news/about")
+  #expect(profileSubPath("person", "ana@mastodon.social", "about") == "/@ana@mastodon.social/about")
+}
+
+test("a reader on the wrong family goes where the account belongs, keeping the sub-surface") {
+  let channel = account("news", kind: "channel")
+  #expect(profileCanonicalPath(routedFamily: "person", account: channel) == "/c/news")
+  #expect(
+    profileCanonicalPath(routedFamily: "person", account: channel, subpath: "about") ==
+      "/c/news/about",
+  )
+  #expect(profileCanonicalPath(routedFamily: "channel", account: channel) == none)
+  let person = account("nate")
+  #expect(profileCanonicalPath(routedFamily: "channel", account: person) == "/@nate")
+  #expect(profileCanonicalPath(routedFamily: "person", account: person) == none)
+}
+
+test("a federated handle has one spelling") {
+  #expect(normalizedFederatedAcct("@Ana@Mastodon.Social") == "ana@mastodon.social")
+  #expect(normalizedFederatedAcct("acct:ana@mastodon.social") == "ana@mastodon.social")
+  #expect(normalizedFederatedAcct("ana") == none)
+  #expect(normalizedFederatedAcct("ana@") == none)
+  #expect(normalizedFederatedAcct(none) == none)
+}
+
+test("a moved account redirects to its verified destination only") {
+  let move = RemoteProfileMove(handle: "Ana@new.example", actorUri: "https://new.example/ana")
+  #expect(
+    profileMovedPath(
+      routedHandle: "ana@old.example",
+      currentHandle: "ana@old.example",
+      move: move,
+    ) ==
+      "/@ana@new.example",
+  )
+  // Already there, or no destination, or a malformed one: no redirect.
+  #expect(
+    profileMovedPath(
+      routedHandle: "ana@new.example",
+      currentHandle: "ana@old.example",
+      move: move,
+    ) ==
+      none,
+  )
+  #expect(
+    profileMovedPath(
+      routedHandle: "ana@old.example",
+      currentHandle: "ana@old.example",
+      move: none,
+    ) ==
+      none,
+  )
+  let bad = RemoteProfileMove(handle: "ana@new.example/evil", actorUri: "x")
+  #expect(
+    profileMovedPath(
+      routedHandle: "ana@old.example",
+      currentHandle: "ana@old.example",
+      move: bad,
+    ) ==
+      none,
+  )
+}

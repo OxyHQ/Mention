@@ -1,0 +1,604 @@
+// The attachment cards a post row draws that read a provider or the post's own denormalized summary:
+// Homiio's case (`components/Post/Attachments/HomiioCaseCard.bloom`), Vibbr's event
+// (`VibbrEventCard.bloom`), the Mention job (`components/Post/JobCard.tsx`) and Mercaria's item
+// (`CommerceCard.tsx`, its view `PostCommerceCard` in PostCommerce.bloom). Converted from them;
+// where they read through TS (`VisibleReferenceStore`, the providers' SDKs, `oxyServices`) they read the
+// provider's own public API with the standard library's `HTTPClient`, as the SDKs do.
+//
+// A card's state is the store's: `loading`, `unavailable` or `ready`. The TS cards subscribe only
+// while `useViewableVisible`; a view here reads when it is built, and a list builds only what it shows.
+
+import Core
+import MentionTypes
+
+/// What a reference's read says (`ReferenceState`): still reading, nothing to show, or the value.
+enum ReferenceStatus: Equatable {
+  case loading
+  case unavailable
+  case ready
+}
+
+// ---- Homiio -------------------------------------------------------------------------------------
+
+/// One public case (`PublicCase`): what the card shows of it. The public SDK has no exact address field.
+private struct HomiioCase: Codable {
+  let id: String
+  let title: String
+  let area: HomiioArea
+  let scheduledAt: String
+  let status: String
+}
+
+private struct HomiioArea: Codable {
+  let label: String
+}
+
+private struct HomiioBatch: Codable {
+  var items: [HomiioCase]
+  var unavailableIds: [String]
+}
+
+private struct HomiioBatchInput: Codable {
+  let ids: [String]
+}
+
+/// `HomiioClient.getPublicCases`: `POST /cases/batch` of Homiio's API.
+private let homiioAPI = "https://api.homiio.com/api/v1"
+
+/// A case's page (`getHomiioCaseUrl`).
+func homiioCaseURL(_ id: String) -> String { "https://homiio.com/evictions/\(percentEncoded(id))" }
+
+/// `HomiioCaseCard`: every state occupies the same box. A card `height` tall (the row's) on the card
+/// fill with a hairline and 16 corners, "Homiio" over the case's title, its area, when, its status
+/// and "Open case in Homiio" (which opens the case's page).
+struct HomiioCaseCard: View {
+  let caseId: String
+  var height: Double = 200.0
+  var onOpen: (String) -> Void = { _ in }
+  @State private var value: HomiioCase? = none
+  @State private var status: ReferenceStatus = .loading
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text("Homiio").font("14").leading("20px").foregroundStyle(.muted)
+      if let found = value {
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(found.title).font("14").leading(.close).weight(.semibold).lineLimit(2)
+          Text(found.area.label).font("14").leading(.close).foregroundStyle(.muted).lineLimit(1)
+          Text(
+            Date.parse(iso8601: found.scheduledAt)?.formatted(date: .numeric, time: .standard) ??
+              "Invalid Date",
+          )
+          .font("14")
+          .leading(.close)
+          .foregroundStyle(.muted)
+          Text(String(localized: "homiio.status.\(found.status)", defaultValue: found.status))
+          .font("14")
+          .leading(.close)
+          .foregroundStyle(.muted)
+          Text(String(localized: "homiio.open", defaultValue: "Open case in Homiio"))
+          .font("14")
+          .leading(.close)
+          .foregroundStyle(.primary)
+        }
+        .justify(.center)
+        .grow()
+        .label(String(localized: "homiio.open", defaultValue: "Open case in Homiio"))
+        .role(.link)
+        .onPress { onOpen(homiioCaseURL(caseId)) }
+      } else {
+        VStack(spacing: .none) {
+          Text(
+            status == .loading ? String(
+              localized: "homiio.loading",
+              defaultValue: "Loading Homiio case…",
+            ) : String(
+              localized: "homiio.unavailable",
+              defaultValue: "This Homiio case is unavailable",
+            ),
+          )
+          .font("14")
+          .leading(.close)
+          .foregroundStyle(.muted)
+        }
+        .justify(.center)
+        .grow()
+      }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full, height: height)
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.lg)
+    .clipped()
+    .task(id: caseId) {
+      status = .loading
+      do {
+        let client = HTTPClient(baseURL: URL.parse(homiioAPI) ?? fatal("Homiio's API base URL"))
+        let response = try await client.send(
+          .post,
+          "/cases/batch",
+          json: HomiioBatchInput.encode(HomiioBatchInput(ids: [caseId])),
+        )
+        if response.status >= 400 {
+          status = .unavailable
+        } else {
+          let batch = try HomiioBatch.decode(try response.json(), "HomiioBatch")
+          let next = batch.items.first(where: { $0.id == caseId })
+          value = next
+          status = next == none ? .unavailable : .ready
+        }
+      } catch { status = .unavailable }
+    }
+  }
+}
+
+// ---- Vibbr --------------------------------------------------------------------------------------
+
+private struct VibbrPrice: Codable {
+  let amount: String
+  let currency: String
+}
+
+/// One event card (`EventCard`): what the card shows of it.
+private struct VibbrEvent: Codable {
+  let id: String
+  let title: String
+  let startsAt: String
+  let timeZone: String
+  let status: String
+  var venueName: String? = none
+  var city: String? = none
+  let organizerName: String
+  var priceFrom: VibbrPrice? = none
+  let free: Bool
+  let soldOut: Bool
+}
+
+private struct VibbrBatch: Codable {
+  var items: [VibbrEvent]
+}
+
+/// `VibbrClient.getEventCards`: `GET /v1/events/cards?ids=` of Vibbr's API.
+private let vibbrAPI = "https://api.vibbr.co"
+
+/// An event's page (`getEventUrl`).
+func vibbrEventURL(_ id: String) -> String { "https://vibbr.co/e/\(id)" }
+
+/// `VibbrEventCard`: every state occupies the same box, so a card never shifts the feed when it
+/// resolves. As the Homiio card: "Vibbr" over the title, the place (the organizer when it has none),
+/// when (in the event's own time zone), its price (or Cancelled, Sold out, Free) and "Open event in Vibbr".
+struct VibbrEventCard: View {
+  let eventId: String
+  var height: Double = 200.0
+  var onOpen: (String) -> Void = { _ in }
+  @Environment(\.locale) private var locale
+  @State private var value: VibbrEvent? = none
+  @State private var status: ReferenceStatus = .loading
+
+  func placeLine(_ event: VibbrEvent) -> String {
+    let place = [event.venueName ?? "", event.city ?? ""].filter { !$0.isEmpty }.joined(" · ")
+    return place.isEmpty ? event.organizerName : place
+  }
+
+  func priceLine(_ event: VibbrEvent) -> String {
+    if event.status == "cancelled" {
+      return String(localized: "vibbr.cancelled", defaultValue: "Cancelled")
+    } else if event.soldOut {
+      return String(localized: "vibbr.soldOut", defaultValue: "Sold out")
+    } else if event.free {
+      return String(localized: "vibbr.free", defaultValue: "Free")
+    } else if let from = event.priceFrom {
+      return ((Double(from.amount) ?? 0.0) / 100.0).formatted(
+        currency: from.currency,
+        locale: locale.identifier,
+      )
+    }
+    return ""
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text("Vibbr").font("14").leading("20px").foregroundStyle(.muted)
+      if let found = value {
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(found.title).font("14").leading(.close).weight(.semibold).lineLimit(2)
+          Text(placeLine(found)).font("14").leading(.close).foregroundStyle(.muted).lineLimit(1)
+          Text(
+            Date
+              .parse(iso8601: found.startsAt)
+              ?.formatted(
+                date: .abbreviated,
+                time: .shortened,
+                locale: locale.identifier,
+                timeZone: found.timeZone,
+              ) ??
+              "",
+          )
+          .font("14")
+          .leading(.close)
+          .foregroundStyle(.muted)
+          Text(priceLine(found)).font("14").leading(.close).foregroundStyle(.muted)
+          Text(String(localized: "vibbr.open", defaultValue: "Open event in Vibbr"))
+          .font("14")
+          .leading(.close)
+          .foregroundStyle(.primary)
+        }
+        .justify(.center)
+        .grow()
+        .label(String(localized: "vibbr.open", defaultValue: "Open event in Vibbr"))
+        .role(.link)
+        .onPress { onOpen(vibbrEventURL(eventId)) }
+      } else {
+        VStack(spacing: .none) {
+          Text(
+            status == .loading ? String(
+              localized: "vibbr.loading",
+              defaultValue: "Loading Vibbr event…",
+            ) : String(
+              localized: "vibbr.unavailable",
+              defaultValue: "This Vibbr event is no longer available",
+            ),
+          )
+          .font("14")
+          .leading(.close)
+          .foregroundStyle(.muted)
+        }
+        .justify(.center)
+        .grow()
+      }
+    }
+    .padding(.all, .lg)
+    .frame(width: .full, height: height)
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.lg)
+    .clipped()
+    .task(id: eventId) {
+      status = .loading
+      do {
+        let client = HTTPClient(baseURL: URL.parse(vibbrAPI) ?? fatal("Vibbr's API base URL"))
+        let response = try await client.send(.get, "/v1/events/cards", query: ["ids": eventId])
+        if response.status >= 400 {
+          status = .unavailable
+        } else {
+          let batch = try VibbrBatch.decode(try response.json(), "VibbrBatch")
+          let next = batch.items.first(where: { $0.id == eventId })
+          value = next
+          status = next == none ? .unavailable : .ready
+        }
+      } catch { status = .unavailable }
+    }
+  }
+}
+
+// ---- Job ----------------------------------------------------------------------------------------
+
+/// `WORKPLACE_LABELS`, `EMPLOYMENT_LABELS` and `STATUS_LABELS`: English words, as the TSX writes them.
+func jobWorkplaceLabel(_ type: MentionJobWorkplaceType) -> String? {
+  switch type {
+  case .onsite:
+    return "On-site"
+  case .hybrid:
+    return "Hybrid"
+  case .remote:
+    return "Remote"
+  default:
+    return none
+  }
+}
+
+func jobEmploymentLabel(_ type: MentionJobEmploymentType) -> String? {
+  switch type {
+  case .fullTime:
+    return "Full-time"
+  case .partTime:
+    return "Part-time"
+  case .contractCase:
+    return "Contract"
+  case .temporary:
+    return "Temporary"
+  case .internship:
+    return "Internship"
+  case .other:
+    return "Other"
+  default:
+    return none
+  }
+}
+
+func jobStatusLabel(_ status: MentionJobStatus) -> String {
+  switch status {
+  case .paused:
+    return "Paused"
+  case .closed:
+    return "Closed"
+  case .expired:
+    return "Expired"
+  case .draft:
+    return "Draft"
+  default:
+    return status.rawValue
+  }
+}
+
+/// `formatMentionJobLocation`: the city, the region and the country, each once, joined by ", ". The
+/// country is its ISO code: the platform's name for it (`Intl.DisplayNames`) has no Bloom API yet.
+func jobLocationText(_ location: MentionJobLocation) -> String {
+  var parts: [String] = []
+  for part in [location.city ?? "", location.region ?? "", location.countryCode.rawValue] {
+    let value = part.trimmingStart().trimmingEnd()
+    if !value.isEmpty && !parts.contains(value) { parts.append(value) }
+  }
+  return parts.joined(", ")
+}
+
+/// `openEmployer`: the employer's handle, resolved on the tap (`oxyServices.users.get`: `GET /users/:id` of Oxy's
+/// API), none when it cannot be read. A post only ever opens a profile by its `@handle`.
+func jobEmployerHandle(_ userId: String, language: String) async -> String? {
+  do {
+    let client = oxyPublicClient(language: language)
+    let response = try await client.send(.get, "/users/\(percentEncoded(userId))")
+    if response.status >= 400 { return none }
+    let body = try response.json()
+    let user = body.object?["data"]?.object ?? body.object
+    let handle = user?["username"]?.string ?? ""
+    return handle.isEmpty ? none : handle
+  } catch { return none }
+}
+
+/// `JobCard`: the denormalized summary of a Mention job (it never reads the job): "JOB" and, when it
+/// is not published, its status as a badge; the title (15 bold, two lines), the employer (a link to
+/// their profile) and the location, workplace and employment as outlined badges. Its press opens the
+/// job's page by its path (`canonicalUrl`, else `/jobs/<id>`).
+struct PostJobCard: View {
+  let job: PostJobContent
+  var onOpen: (String) -> Void = { _ in }
+  var onEmployer: (String) -> Void = { _ in }
+
+  func jobPath() -> String {
+    let path = URL.parse(job.canonicalUrl)?.path ?? ""
+    return path.isEmpty ? "/jobs/\(job.mentionJobId)" : path
+  }
+
+  func badges() -> [String] {
+    var out: [String] = []
+    if let location = job.location { out.append(jobLocationText(location)) }
+    if let type = job.workplaceType, let label = jobWorkplaceLabel(type) { out.append(label) }
+    if let type = job.employmentType, let label = jobEmploymentLabel(type) { out.append(label) }
+    return out.filter { !$0.isEmpty }
+  }
+
+  var body: some View {
+    let negative = job.status == .closed || job.status == .expired
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .sm) {
+        Text(String(localized: "post.job.label", defaultValue: "Job"))
+        .font("11")
+        .weight(.semibold)
+        .textCase(.uppercase)
+        .tracking(.wide)
+        .foregroundStyle(.muted)
+        .grow()
+        if job.status != .published {
+          Badge(jobStatusLabel(job.status))
+          .style(.subtle)
+          .tint(negative ? .danger : .warning)
+          .size(.sm)
+        }
+      }
+      Text(job.title).font(.md).leading(.close).weight(.bold).lineLimit(2).padding(.top, .xs)
+      Text(job.employerName)
+      .font(.sm)
+      .leading(.close)
+      .foregroundStyle(.primary)
+      .lineLimit(1)
+      .padding(.top, "2xs")
+      .onPress { onEmployer(job.employerOxyUserId) }
+      if !badges().isEmpty {
+        HStack(spacing: "6") {
+          for label in badges() { Badge(label).style(.outlined).size(.sm).id(label) }
+        }
+        .wrap()
+        .padding(.top, "10")
+      }
+    }
+    .padding(.all, .md)
+    .background(.mutedFill)
+    .border(.border, .thin)
+    .corner("14")
+    .clipped()
+    .label(job.title)
+    .role(.button)
+    .onPress { onOpen(jobPath()) }
+  }
+}
+
+// ---- Commerce -----------------------------------------------------------------------------------
+
+/// `CURRENCY_PRECISION` and `CURRENCY_SYMBOLS` of Mercaria's money (`@mercaria.co/sdk/money`).
+func commercePrecision(_ currency: String) -> Int {
+  switch currency {
+  case "FAIR":
+    return 8
+  case "JPY":
+    return 0
+  default:
+    return 2
+  }
+}
+
+func commerceSymbol(_ currency: String) -> String {
+  switch currency {
+  case "FAIR":
+    return "\u{229C}"
+  case "USD":
+    return "$"
+  case "EUR":
+    return "\u{20AC}"
+  case "GBP":
+    return "\u{00A3}"
+  case "CAD":
+    return "CA$"
+  case "AUD":
+    return "A$"
+  case "JPY":
+    return "\u{00A5}"
+  case "CHF":
+    return "Fr"
+  case "CNY":
+    return "CN\u{00A5}"
+  case "SEK", "NOK", "DKK":
+    return "kr"
+  case "PLN":
+    return "z\u{0142}"
+  case "MXN":
+    return "MX$"
+  case "BRL":
+    return "R$"
+  case "INR":
+    return "\u{20B9}"
+  case "NZD":
+    return "NZ$"
+  case "ZAR":
+    return "R"
+  case "SGD":
+    return "S$"
+  case "HKD":
+    return "HK$"
+  case "AED":
+    return "\u{062F}.\u{0625}"
+  default:
+    return currency
+  }
+}
+
+/// `formatMoney`: the symbol, then the amount in major units to two places, the whole isolated for
+/// bidirectional text (`isolateBidi`: first-strong isolate … pop isolate).
+func commerceMoney(_ amount: Double, _ currency: String, locale: String) -> String {
+  var radix = 1.0
+  var i = 0
+  while i < commercePrecision(currency) {
+    radix = radix * 10.0
+    i = i + 1
+  }
+  let figure = (amount / radix).formatted(digits: 2, locale: locale)
+  return "\u{2068}\(commerceSymbol(currency))\(figure)\u{2069}"
+}
+
+/// `parseMercariaRefString` for a product or a collection: `mercaria:<kind>:<id>` (the id URI-encoded),
+/// as the `CommerceReference` the API takes; none for any other ref.
+private struct CommerceRefInput: Codable {
+  let kind: String
+  let id: String
+}
+
+private struct CommerceHydrateInput: Codable {
+  let refs: [CommerceRefInput]
+}
+
+private func commerceRef(_ id: String) -> CommerceRefInput? {
+  let parts = id.split(":")
+  if parts.count != 3 || parts[0] != "mercaria" { return none }
+  if parts[1] != "product" && parts[1] != "collection" { return none }
+  let decoded = percentDecoded(parts[2])
+  if decoded.trimmingStart().trimmingEnd().isEmpty { return none }
+  return CommerceRefInput(kind: parts[1], id: decoded)
+}
+
+/// What `POST /commerce/hydrate` answers for a ref (`CommerceAttachmentHydration`): `available` with the
+/// product or the collection and its page, else a state that says nothing to show.
+private struct CommerceMoney: Codable {
+  let amount: Double
+  let currency: String
+}
+
+private struct CommerceImage: Codable {
+  let url: String
+}
+
+private struct CommerceProduct: Codable {
+  let title: String
+  var price: CommerceMoney? = none
+  var availability: String = "in_stock"
+  var primaryImage: CommerceImage? = none
+}
+
+private struct CommerceCollection: Codable {
+  let title: String
+  var image: CommerceImage? = none
+}
+
+private struct CommerceEntry: Codable {
+  let state: String
+  var url: String? = none
+  var product: CommerceProduct? = none
+  var collection: CommerceCollection? = none
+}
+
+private struct CommerceHydration: Codable {
+  var items: [CommerceEntry]
+}
+
+/// `CommerceCard`: a product or a collection of Mercaria's, read (`POST /commerce/hydrate`) while its
+/// post is drawn: price and availability disappear as soon as the read fails. `height` is the row's.
+/// "Continue on Mercaria" opens the item's page.
+struct PostCommerceCell: View {
+  let referenceId: String
+  var height: Double = 260.0
+  var onOpen: (String) -> Void = { _ in }
+  @Environment(\.locale) private var locale
+  @State private var item: ItemCommerce? = none
+  @State private var status: ReferenceStatus = .loading
+
+  var body: some View {
+    PostCommerceCard(
+      item: item,
+      loading: status == .loading,
+      height: height,
+      onContinue: { if let found = item { onOpen(found.url) } },
+    )
+    .task(id: referenceId) {
+      status = .loading
+      guard let ref = commerceRef(referenceId) else {
+        status = .unavailable
+        return
+      }
+      do {
+        let client = mentionPublicClient(language: locale.identifier)
+        let response = try await client.send(
+          .post,
+          "/commerce/hydrate",
+          json: CommerceHydrateInput.encode(CommerceHydrateInput(refs: [ref])),
+        )
+        if response.status >= 400 {
+          status = .unavailable
+          return
+        }
+        let hydration = try CommerceHydration.decode(try response.json(), "CommerceHydration")
+        guard let entry = hydration.items.first, entry.state == "available" else {
+          status = .unavailable
+          return
+        }
+        let url = entry.url ?? ""
+        if let product = entry.product {
+          item = ItemCommerce(
+            title: product.title,
+            image: product.primaryImage?.url,
+            price: product.price.map {
+              commerceMoney($0.amount, $0.currency, locale: locale.identifier)
+            },
+            availability: product.availability,
+            url: url,
+          )
+          status = .ready
+        } else if let collection = entry.collection {
+          item = ItemCommerce(title: collection.title, image: collection.image?.url, url: url)
+          status = .ready
+        } else {
+          status = .unavailable
+        }
+      } catch { status = .unavailable }
+    }
+  }
+}

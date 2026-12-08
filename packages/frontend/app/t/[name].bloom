@@ -1,0 +1,11 @@
+import Routing
+import Search
+
+/// A topic's page (MentionSearch's `TopicScreen`).
+struct T: View {
+  let name: String
+
+  var body: some View {
+    LinkRoute(screen: { open in TopicScreen(term: name, onOpen: open, onBack: { dismiss() }) })
+  }
+}

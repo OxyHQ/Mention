@@ -1,0 +1,532 @@
+// A post's ⋯ menu (`components/Feed/PostMenuContent.tsx`, `postMenuActions.tsx` and `PostMenuSubmenus.bloom`):
+// "Post options", an anchored dropdown of up to 21 rows in groups, built only while it is open.
+//
+// WHICH rows a post has is `postMenuGroups`, the original's rules, pure: signed out a reader is offered what reads
+// (View article, Sources, Copy link, and Post info of a promoted post); every row that writes on the reader's
+// account (save, edit, pin, lanes, hide counts, reply options, stop sharing, delete, lists, notes, moderation,
+// less like this, mute, report) waits for the session, as the original's `canUsePrivateApi` and server-computed
+// `isOwner` leave them out. WHAT a row does beyond what it does by itself (copy the link, open a source, open the
+// article) is `PostMenuHandlers`: the host's writes, one per row. A row whose write is not bound is not drawn, as
+// ProfileMenu draws no Copy link without `onCopyLink`; each write is its own item (act-menu-*), and a row appears
+// when its item binds it.
+
+import Core
+import Session
+import MentionTypes
+
+/// A post's menu rows, in the order the original builds them (`PostMenuContent`'s `groups`).
+public enum PostMenuRow: String, CaseIterable {
+  /// Who paid for a promoted post and why it is shown.
+  case postInfo
+  case insights
+  case save
+  case edit
+  case pin
+  case moveToLane
+  case hideCounts
+  case replyOptions
+  case stopSharing
+  case delete
+  case article
+  case sources
+  case addToList
+  case communityNote
+  case communityRemove
+  case communityBan
+  case lessLikeThis
+  case muteLane
+  case muteUser
+  case report
+  case copyLink
+}
+
+/// What the rules read besides the post: the reader and the places the menu is opened from.
+public struct PostMenuContext {
+  /// The reader can write (`canUsePrivateApi`).
+  public var signedIn: Bool = false
+  /// The reader's own account id, for the one row that is never offered against oneself (ban).
+  public var viewerId: String = ""
+  /// The clock the edit window is read against; none: now.
+  public var now: Date? = none
+  /// How long after posting an owner may edit (`FREE_POST_EDIT_MINUTES`; Mention Plus lengthens it).
+  public var editWindowMinutes: Int = 30
+  /// The reader moderates the community this post is written in (an active member of it).
+  public var moderatesCommunity: Bool = false
+  /// The feed the menu was opened on (its descriptor), for "Show less like this".
+  public var source: String? = none
+  /// The server offers "Show less like this" to this reader (`useLessLikeThisAvailable`).
+  public var lessLikeThisAvailable: Bool = false
+  /// CrowdSource offers the reader to write a note (`noteSheets.canWrite`).
+  public var canWriteNote: Bool = false
+}
+
+/// The feeds that put posts in front of a reader who did not choose them (`RECOMMENDATION_FEED_SOURCES`): the
+/// ones "Show less like this" is offered on. A descriptor's source is what comes before its first `|`.
+public func postIsRecommendationFeed(_ descriptor: String?) -> Bool {
+  guard let descriptor else { return false }
+  let source = descriptor.components(separatedBy: "|").first ?? ""
+  return ["for_you", "explore", "videos", "media", "trending", "friends_popular"].contains(source)
+}
+
+/// Whether a post is still inside its author's edit window: it was created, and not more than
+/// `editWindowMinutes` ago.
+func postWithinEditWindow(_ post: HydratedPost, _ context: PostMenuContext) -> Bool {
+  guard let created = Date.parse(iso8601: post.metadata.createdAt) else { return false }
+  let createdMs = created.millisecondsSince1970
+  if createdMs <= 0.0 { return false }
+  return (context.now ?? Date.now).millisecondsSince1970 - createdMs <=
+    Double(context.editWindowMinutes) * 60000.0
+}
+
+/// A post's menu rows in their groups (`buildPostMenuActions` and `PostMenuContent`): the groups that have a row, in
+/// the original's order. A separator goes between two groups.
+public func postMenuGroups(_ post: HydratedPost, _ context: PostMenuContext) -> [[PostMenuRow]] {
+  let isOwner = post.viewerState.isOwner
+  let signedIn = context.signedIn
+  var groups: [[PostMenuRow]] = []
+
+  groups.append(post.paidPromotion == none ? [] : [.postInfo])
+  groups.append((post.permissions.canViewInsights ?? isOwner) ? [.insights] : [])
+
+  // Save, then what the owner does with the post: every write on the reader's account.
+  var own: [PostMenuRow] = []
+  if signedIn { own.append(.save) }
+  if isOwner {
+    // A channel's posts stay editable for their whole life (the correction trail is public); a personal
+    // post inside the edit window.
+    if post.user.kind == .channel || postWithinEditWindow(post, context) { own.append(.edit) }
+    own.append(.pin)
+    // A reply or a repost cannot carry a lane.
+    if (post.parentPostId ?? "").isEmpty && post.repost == none { own.append(.moveToLane) }
+    own.append(.hideCounts)
+    own.append(.replyOptions)
+  }
+  groups.append(own)
+
+  groups.append((post.permissions.canStopSharing ?? false) ? [.stopSharing] : [])
+  groups.append(isOwner ? [.delete] : [])
+  groups.append(post.attachments.article == none ? [] : [.article])
+  groups.append((post.attachments.sources ?? []).isEmpty ? [] : [.sources])
+  groups.append(!isOwner && !post.user.id.isEmpty && signedIn ? [.addToList] : [])
+  groups.append(context.canWriteNote && !isOwner ? [.communityNote] : [])
+
+  // A community moderator's two actions: removing the post from the community, and banning its author (never the
+  // moderator's own account).
+  var moderation: [PostMenuRow] = []
+  if let community = post.community {
+    if context.moderatesCommunity && !community.id.isEmpty {
+      moderation.append(.communityRemove)
+      if !post.user.id.isEmpty && post.user.id != context.viewerId {
+        moderation.append(.communityBan)
+      }
+    }
+  }
+  groups.append(moderation)
+
+  var mute: [PostMenuRow] = []
+  if postIsRecommendationFeed(context.source) &&
+    context.lessLikeThisAvailable &&
+    !isOwner &&
+    signedIn &&
+    post.metadata.visibility == .PUBLIC {
+    mute.append(.lessLikeThis)
+  }
+  if !isOwner && signedIn {
+    if post.lane != none { mute.append(.muteLane) }
+    mute.append(.muteUser)
+    mute.append(.report)
+  }
+  groups.append(mute)
+
+  groups.append([.copyLink])
+  return groups.filter { !$0.isEmpty }
+}
+
+/// The radio value of "no lane"; no lane id can collide with it.
+let postNoLane = ""
+
+/// The lane a radio value names. "No lane" is none to the API (an absent field would leave the post where it is).
+func postLaneIdOf(_ value: String) -> String? { value == postNoLane ? none : value }
+
+/// The lanes of the post's author, for "Move to lane" (`PostLaneSubmenu`): the lanes, "No lane" first, and a way to
+/// manage them. `current` is the lane the post is in (empty: none).
+public struct PostMenuLanes {
+  public var lanes: [LaneSummary] = []
+  public var loading: Bool = false
+  public var move: (String?) -> Void = { _ in }
+  public var manage: () -> Void = {}
+
+  public init() {}
+}
+
+/// "Reply options" (`PostReplySettingsSubmenu`): who can reply and whether the post can be quoted; each change is
+/// written at once, and a refused write puts it back.
+public struct PostMenuReplySettings {
+  public var change: ([ReplyPermission], Bool) -> Void = { _, _ in }
+
+  public init() {}
+}
+
+/// What the menu's rows write, as the host binds them (`PostMenuDeps` and the `onPress` of each
+/// `buildPostMenuActions` entry): by row, the post it was opened on. Without one a row is not drawn.
+public struct PostMenuHandlers {
+  public var actions: [String: (HydratedPost) -> Void] = [:]
+  public var lanes: PostMenuLanes? = none
+  public var replySettings: PostMenuReplySettings? = none
+
+  public init() {}
+
+  /// The row's write, replacing any bound before.
+  public func binding(_ row: PostMenuRow, _ run: (HydratedPost) -> Void) -> PostMenuHandlers {
+    var next = self
+    next.actions[row.rawValue] = run
+    return next
+  }
+
+  /// The row can be drawn: its write is bound.
+  public func offers(_ row: PostMenuRow) -> Bool {
+    switch row {
+    case .moveToLane:
+      return lanes != none
+    case .replyOptions:
+      return replySettings != none
+    case .article, .sources, .copyLink:
+      // Rows that act by themselves (the host's `onArticle`/`onLink`, the clipboard).
+      return true
+    default:
+      return actions[row.rawValue] != none
+    }
+  }
+
+  func run(_ row: PostMenuRow, _ post: HydratedPost) {
+    if let action = actions[row.rawValue] { action(post) }
+  }
+}
+
+/// The menu's writes the app binds (`PostInteractionsBinder`): provided at the app's root, so every PostItem finds
+/// them. None are bound yet.
+public let postMenuHandlers = EnvironmentKey("postMenuHandlers", default: PostMenuHandlers())
+
+/// The text a post's own row reads as the author's name in a menu label ("Mute @name").
+func postMenuHandle(_ post: HydratedPost) -> String {
+  let handle = postHandle(post.user)
+  if !handle.isEmpty { return handle }
+  let named = (post.user.name.displayName ?? "").trimmingStart().trimmingEnd()
+  return named.isEmpty ? "user" : named
+}
+
+/// A source's row reads as its title, or as the site it links to (`sourceLabel`).
+func postSourceLabel(_ source: PostSourceLink) -> String {
+  let title = (source.title ?? "").trimmingStart().trimmingEnd()
+  if !title.isEmpty { return title }
+  guard let url = URL(string: source.url) else { return source.url }
+  return url.host.hasPrefix("www.") ? String(url.host.dropFirst(4)) : url.host
+}
+
+/// A row's label (`i18n.t(...)` of each `buildPostMenuActions` entry).
+func postMenuLabel(_ row: PostMenuRow, _ post: HydratedPost) -> String {
+  let handle = postMenuHandle(post)
+  switch row {
+  case .postInfo:
+    return String(localized: "promotion.postInfo", defaultValue: "Post info")
+  case .insights:
+    return String(localized: "postActions.insights", defaultValue: "Insights")
+  case .save:
+    if post.viewerState.isSaved {
+      return String(localized: "postActions.unsave", defaultValue: "Unsave")
+    }
+    return String(localized: "postActions.save", defaultValue: "Save")
+  case .edit:
+    return String(localized: "postActions.edit", defaultValue: "Edit")
+  case .pin:
+    if post.metadata.isPinned ?? false {
+      return String(localized: "postActions.unpinFromProfile", defaultValue: "Unpin from profile")
+    }
+    return String(localized: "postActions.pinToProfile", defaultValue: "Pin to your profile")
+  case .moveToLane:
+    return String(localized: "lanes.postActions.moveToLane", defaultValue: "Move to lane")
+  case .hideCounts:
+    if post.metadata.hideEngagementCounts ?? false {
+      return String(
+        localized: "postActions.showEngagementCounts",
+        defaultValue: "Show like and share counts",
+      )
+    }
+    return String(
+      localized: "postActions.hideEngagementCounts",
+      defaultValue: "Hide like and share counts",
+    )
+  case .replyOptions:
+    return String(localized: "postActions.replyOptions", defaultValue: "Reply options")
+  case .stopSharing:
+    return String(localized: "collab.stopSharing", defaultValue: "Stop sharing")
+  case .delete:
+    return String(localized: "postActions.delete", defaultValue: "Delete")
+  case .article:
+    return String(localized: "post.viewArticle", defaultValue: "View article")
+  case .sources:
+    return String(localized: "post.sources", defaultValue: "Sources")
+  case .addToList:
+    return String(localized: "lists.addTo.menuItem", defaultValue: "Add/remove from lists")
+  case .communityNote:
+    return String(localized: "communityNotes.menu.add", defaultValue: "Add community note")
+  case .communityRemove:
+    return String(
+      localized: "communities.postActions.remove",
+      args: ["community": post.community.map { postHandle($0) } ?? ""],
+      defaultValue: "Remove from !{community}",
+    )
+  case .communityBan:
+    return String(
+      localized: "communities.postActions.ban",
+      args: ["username": handle, "community": post.community.map { postHandle($0) } ?? ""],
+      defaultValue: "Ban @{username} from !{community}",
+    )
+  case .lessLikeThis:
+    return String(localized: "postActions.lessLikeThis", defaultValue: "Show less like this")
+  case .muteLane:
+    return String(
+      localized: "lanes.postActions.muteLane",
+      args: ["lane": post.lane?.name ?? "", "username": handle],
+      defaultValue: "Mute «{lane}» from @{username}",
+    )
+  case .muteUser:
+    return String(
+      localized: "postActions.muteUser",
+      args: ["username": handle],
+      defaultValue: "Mute @{username}",
+    )
+  case .report:
+    return String(localized: "postActions.reportPost", defaultValue: "Report post")
+  case .copyLink:
+    return String(localized: "postActions.copyLink", defaultValue: "Copy link")
+  }
+}
+
+/// A row's glyph: the Remix icon the original draws for it.
+func postMenuGlyph(_ row: PostMenuRow, _ post: HydratedPost) -> Glyph {
+  switch row {
+  case .postInfo:
+    return .information
+  case .insights:
+    return .barChartBox
+  case .save:
+    return post.viewerState.isSaved ? .bookmarkFill : .bookmark
+  case .edit:
+    return .editBox
+  case .pin:
+    return (post.metadata.isPinned ?? false) ? .unpin : .pushpin
+  case .moveToLane:
+    return .nodeTree
+  case .hideCounts:
+    return .eyeOff
+  case .replyOptions:
+    return .chat3
+  case .stopSharing:
+    return .closeCircle
+  case .delete:
+    return .deleteBin
+  case .article:
+    return .fileList2
+  case .sources:
+    return .links
+  case .addToList:
+    return .listUnordered
+  case .communityNote:
+    return .team
+  case .communityRemove:
+    return .eyeOff
+  case .communityBan:
+    return .spam
+  case .lessLikeThis:
+    return .thumbDown
+  case .muteLane, .muteUser:
+    return .micOff
+  case .report:
+    return .spam
+  case .copyLink:
+    return .linkM
+  }
+}
+
+/// The red rows: the ones that remove something or report it.
+func postMenuDestructive(_ row: PostMenuRow) -> Bool {
+  switch row {
+  case .stopSharing, .delete, .communityBan, .report:
+    return true
+  default:
+    return false
+  }
+}
+
+/// The audiences "Who can reply" offers besides anyone and nobody (`GRANULAR_REPLY_OPTIONS`).
+let postReplyAudiences: [ReplyPermission] = [.followers, .following, .mentioned]
+
+/// The permissions after toggling one granular audience (`toggleGranularPermission`): emptying the set falls back to
+/// anyone, so a post is never left with no one who may reply by accident.
+public func postToggleAudience(
+  _ current: [ReplyPermission],
+  _ value: ReplyPermission,
+) -> [ReplyPermission] {
+  let granular = current.filter { postReplyAudiences.contains($0) }
+  let next = granular.contains(value) ? granular.filter { $0 != value } : granular + [value]
+  return next.isEmpty ? [.anyone] : next
+}
+
+/// The ⋯ button and its menu, on a post row (`PostHeader`'s menu column): "Post options". The original builds the rows
+/// only while the menu is open (`PostMenuContent`, a `MenuContent`); the DOM renderer does not draw a `MenuContent`
+/// yet, so the rows are this view's own and are built with it: the rules (`postMenuGroups`) are a handful of reads
+/// of the post, and the rows are plain data until the menu opens.
+public struct PostMenuButton: View {
+  let post: HydratedPost
+  var feedDescriptor: String? = none
+  /// The post's article opened (its id: the article's, else the post's).
+  let onArticle: (String) -> Void
+  /// A source's address opened.
+  let onLink: (String) -> Void
+  /// The button's room beside the glyph and above it (the header's menu column: level with the name line).
+  var top: Double = 0.0
+
+  @Environment(\.postMenuHandlers) private var handlers
+
+  /// A plain row chosen: the ones that act by themselves, else the host's write.
+  func choose(_ row: PostMenuRow) {
+    if row == .article {
+      onArticle(post.attachments.article?.articleId ?? post.id)
+    } else if row == .copyLink {
+      postCopyLink(post.id)
+    } else {
+      handlers.run(row, post)
+    }
+  }
+
+  var body: some View {
+    let label = String(localized: "postActions.title", defaultValue: "Post options")
+    let session = MentionSession.shared
+    let groups = postMenuGroups(
+      post,
+      PostMenuContext(
+        signedIn: session.signedIn,
+        viewerId: session.accountId ?? "",
+        source: feedDescriptor,
+      ),
+    )
+      .map { group in group.filter { handlers.offers($0) } }
+      .filter { !$0.isEmpty }
+    let permission = post.metadata.replyPermission ?? [.anyone]
+    let quotesOff = post.metadata.quotesDisabled ?? false
+    Menu(
+      VStack { Icon(.moreFill).size("18").foregroundStyle(.muted) }
+        .padding(.horizontal, .sm)
+        .padding(.top, top)
+        .role(.button)
+        .label(label)
+        .cursor(.pointer)
+        // The ⋯ is a pressable of its own, as the original's is: the innermost pressable takes the press, so opening the menu
+        // does not also open the post under it (a Menu's trigger does not take the press by itself).
+        .onPress {},
+    ) {
+      for (index, group) in groups.enumerated() {
+        if index > 0 { Divider() }
+        Section {
+          for row in group {
+            if row == .sources {
+              Submenu(postMenuLabel(row, post)) {
+                for source in post.attachments.sources ?? [] {
+                  Item(postSourceLabel(source)).icon(.linkM).onPress { onLink(source.url) }
+                }
+              }
+              .icon(postMenuGlyph(row, post))
+            } else if row == .moveToLane {
+              Submenu(postMenuLabel(row, post)) {
+                // The lanes are a radio group, "No lane" first (`DropdownMenuRadioGroup`, its value the lane's id).
+                Section {
+                  Item(String(localized: "lanes.picker.none", defaultValue: "No lane"))
+                  .tag(postNoLane)
+                  for lane in handlers.lanes?.lanes ?? [] { Item(lane.name).tag(lane.id) }
+                }
+                .selection(
+                  Binding(
+                    get: post.lane?.id ?? postNoLane,
+                    set: { value in handlers.lanes?.move(postLaneIdOf(value)) },
+                  ),
+                )
+                Divider()
+                Item(String(localized: "lanes.picker.manage", defaultValue: "Manage lanes"))
+                .onPress { handlers.lanes?.manage() }
+              }
+              .icon(postMenuGlyph(row, post))
+            } else if row == .replyOptions {
+              Submenu(postMenuLabel(row, post)) {
+                // Who can reply: anyone or nobody are a radio group (`DropdownMenuRadioGroup`); the audiences below it
+                // are checkboxes, and each keeps the menu open so several can be chosen in one visit.
+                Section {
+                  Item(String(localized: "compose.replySettings.anyone", defaultValue: "Anyone"))
+                  .tag("anyone")
+                  .keepOpen()
+                  Item(String(localized: "compose.replySettings.nobody", defaultValue: "Nobody"))
+                  .tag("nobody")
+                  .keepOpen()
+                }
+                .selection(
+                  Binding(
+                    get: permission.contains(.anyone) ? "anyone" : permission.contains(
+                      .nobody,
+                    ) ? "nobody" : none,
+                    set: {
+                      value in
+                      handlers.replySettings
+                      ?.change([value == "nobody" ? .nobody : .anyone], quotesOff)
+                    },
+                  ),
+                )
+                Divider()
+                Item("Your followers")
+                .checked(permission.contains(.followers))
+                .keepOpen()
+                .onPress {
+                  handlers.replySettings
+                  ?.change(postToggleAudience(permission, .followers), quotesOff)
+                }
+                Item("People you follow")
+                .checked(permission.contains(.following))
+                .keepOpen()
+                .onPress {
+                  handlers.replySettings
+                  ?.change(postToggleAudience(permission, .following), quotesOff)
+                }
+                Item("People you mention")
+                .checked(permission.contains(.mentioned))
+                .keepOpen()
+                .onPress {
+                  handlers.replySettings
+                  ?.change(postToggleAudience(permission, .mentioned), quotesOff)
+                }
+                Divider()
+                Item(
+                  String(
+                    localized: "compose.replySettings.allowQuotes",
+                    defaultValue: "Allow quote posts",
+                  ),
+                )
+                .checked(!quotesOff)
+                .keepOpen()
+                .onPress { handlers.replySettings?.change(permission, !quotesOff) }
+              }
+              .icon(postMenuGlyph(row, post))
+            } else if postMenuDestructive(row) {
+              Item(postMenuLabel(row, post))
+              .icon(postMenuGlyph(row, post))
+              .destructive()
+              .onPress { choose(row) }
+            } else {
+              Item(postMenuLabel(row, post)).icon(postMenuGlyph(row, post)).onPress { choose(row) }
+            }
+          }
+        }
+      }
+    }
+    .menuStyle(.dropdown)
+    .label(label)
+  }
+}

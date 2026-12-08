@@ -1,11 +1,7 @@
 {
   "name": "@mention/frontend",
   "version": "2.2.0",
-  "description": "Mention's app in Bloom's own language (Package.bloom, Sources/) for the web and Android",
+  "description": "Mention's app in Bloom's own language (bloom.json, app/, components/, lib/, state/) for the web and Android",
   "license": "UNLICENSED",
-  "private": true,
-  "scripts": {
-    "bloom-catalogs": "bun ./scripts/bloom-catalogs.ts",
-    "bloom-catalogs:check": "bun ./scripts/bloom-catalogs.ts --check"
-  }
+  "private": true
 }

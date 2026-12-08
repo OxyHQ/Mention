@@ -1,0 +1,179 @@
+// Post detail's focal post (PostItem.tsx's `isDetailMain`): the full timestamp
+// (utils/dateUtils.ts' formatFullTimestamp) and the block under its action bar
+// (components/Post/PostDetailStats.tsx).
+
+import Core
+import MentionTypes
+
+/// The timestamp line's gap (PostDetailStats' `gap: 6`).
+let ITEM_STAT_GAP = 6.0
+
+let ITEM_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+]
+
+/// "9:20 PM · Jun 11, 2026", in the device's time zone, as formatFullTimestamp writes it: English
+/// month names and AM/PM in every language. Empty for a date it can't read.
+func itemFullTimestamp(_ iso: String) -> String {
+  guard let date = Date.parse(iso8601: iso) else { return "" }
+  let p = date.components()
+  let hour = p.hour % 12 == 0 ? 12 : p.hour % 12
+  let minute = p.minute < 10 ? "0\(p.minute)" : "\(p.minute)"
+  let half = p.hour >= 12 ? "PM" : "AM"
+  return "\(hour):\(minute) \(half) · \(ITEM_MONTHS[p.month - 1]) \(p.day), \(p.year)"
+}
+
+/// One count of the stats line: the count and its word ("14 likes").
+public struct ItemStat: Equatable {
+  /// `likes`, `reposts`, `quotes` or `saves`: which list its press opens (saves opens none).
+  public let key: String
+  public let count: Int
+  public let label: String
+}
+
+/// What the focal post's block shows: the timestamp, the reply and quote restrictions the author
+/// chose, and the counts.
+public struct ItemDetail: Equatable {
+  public var time: String = ""
+  public var restrictions: [String] = []
+  public var stats: [ItemStat] = []
+}
+
+func itemStat(_ key: String, _ value: Double) -> ItemStat {
+  let n = Int(value)
+  var label = ""
+  if key == "likes" {
+    label = String(localized: "post.stats.likes", count: n, defaultValue: n == 1 ? "like" : "likes")
+  } else if key == "reposts" {
+    label = String(
+      localized: "post.stats.reposts",
+      count: n,
+      defaultValue: n == 1 ? "repost" : "reposts",
+    )
+  } else if key == "quotes" {
+    label = String(
+      localized: "post.stats.quotes",
+      count: n,
+      defaultValue: n == 1 ? "quote" : "quotes",
+    )
+  } else {
+    label = String(localized: "post.stats.saves", count: n, defaultValue: n == 1 ? "save" : "saves")
+  }
+  return ItemStat(key: key, count: n, label: label)
+}
+
+/// The block's contents for the focal post itself, a repost too (its own counts: the TSX reads
+/// `viewPost`, the post read by its id).
+///
+/// Every counter the author publishes is listed, zeroes included. A counter the author hides
+/// (`hideLikeCounts`) is `null` on the wire and is left out. The wire's `null` and absent read
+/// alike here (`none`): the likes and reposts are always on the wire, so `none` is hidden; the quotes
+/// and saves are absent from feed DTOs, so `none` is 0 until the detail's own read, as the TSX
+/// reads `undefined`. Quotes are left out when the author turned quoting off.
+func itemDetail(_ post: HydratedPost) -> ItemDetail {
+  let shown = itemParts(post)
+  var out = ItemDetail()
+  out.time = itemFullTimestamp(shown.metadata.createdAt)
+  let replies = shown.metadata.replyPermission ?? []
+  if replies.contains(.nobody) {
+    out.restrictions
+    .append(String(localized: "post.restrictions.repliesOff", defaultValue: "Replies are off"))
+  } else if !replies.isEmpty && !replies.contains(.anyone) {
+    out.restrictions
+    .append(
+      String(localized: "post.restrictions.repliesLimited", defaultValue: "Replies are limited"),
+    )
+  }
+  let quotesOff = shown.metadata.quotesDisabled ?? false
+  if quotesOff {
+    out.restrictions
+    .append(String(localized: "post.restrictions.quotesOff", defaultValue: "Quotes are off"))
+  }
+  let e = shown.engagement
+  if let n = e.likes { out.stats.append(itemStat("likes", n)) }
+  if let n = e.reposts { out.stats.append(itemStat("reposts", n)) }
+  if !quotesOff { out.stats.append(itemStat("quotes", e.quotes ?? 0.0)) }
+  out.stats.append(itemStat("saves", e.saves ?? 0.0))
+  return out
+}
+
+/// The block a focal post carries under its action bar (PostDetailStats): the caller's known-likers
+/// row, the timestamp line with the author's restrictions, and the counts. Each line has its own
+/// rule across the row, as the row's own bottom border; the row's bottom padding closes the block.
+struct PostDetailStats: View {
+  let post: HydratedPost
+  let detail: ItemDetail
+  /// The viewer's followees who liked it (KnownLikersRow), drawn first; it draws its own top rule
+  /// and 12 under it, and nothing when there is no one to show.
+  var likers: ((HydratedPost) -> View)? = none
+  var onLikes: () -> Void = {}
+  var onReposts: () -> Void = {}
+  var onQuotes: () -> Void = {}
+
+  func open(_ key: String) {
+    if key == "likes" { onLikes() } else if key == "reposts" { onReposts() } else { onQuotes() }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if let draw = likers { draw(post) }
+      if !detail.time.isEmpty || !detail.restrictions.isEmpty {
+        // The TSX's 6 gap: on each item after the first (no space token is 6).
+        HStack(alignment: .center, spacing: .none) {
+          if !detail.time.isEmpty {
+            Text(detail.time).font("14").foregroundStyle(.muted)
+            Icon(.global).size("14").foregroundStyle(.muted).padding(.leading, ITEM_STAT_GAP)
+          }
+          for (i, restriction) in detail.restrictions.enumerated() {
+            HStack(alignment: .center, spacing: .xs) {
+              Text("\u{00B7}").font("14").foregroundStyle(.muted)
+              Icon(.lock).size("13").foregroundStyle(.muted)
+              Text(restriction).font("14").foregroundStyle(.muted)
+            }
+            .padding(.leading, i == 0 && detail.time.isEmpty ? 0.0 : ITEM_STAT_GAP)
+          }
+        }
+        .wrap()
+        .padding(.horizontal, .md)
+        .padding(.vertical, .md)
+        .alignSelf(.stretch)
+        .border(.border, .hairline, .top)
+      }
+      if !detail.stats.isEmpty {
+        HStack(alignment: .center, spacing: .lg) {
+          for stat in detail.stats {
+            // The saves open no list.
+            if stat.key == "saves" {
+              HStack(alignment: .center, spacing: .xs) {
+                Text(itemCompactCount(stat.count)).font("14").weight(.bold)
+                Text(stat.label).font("14").foregroundStyle(.muted)
+              }
+            } else {
+              HStack(alignment: .center, spacing: .xs) {
+                Text(itemCompactCount(stat.count)).font("14").weight(.bold)
+                Text(stat.label).font("14").foregroundStyle(.muted)
+              }
+              .onPress { open(stat.key) }
+            }
+          }
+        }
+        .wrap()
+        .padding(.horizontal, .md)
+        .padding(.top, .md)
+        .alignSelf(.stretch)
+        .border(.border, .hairline, .top)
+      }
+    }
+  }
+}

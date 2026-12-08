@@ -1,0 +1,18 @@
+import Home
+import Routes
+
+/// Writing a post: it needs a signed-in reader.
+struct Compose: View {
+  var body: some View {
+    SignedOutPage(
+      title: String(localized: "sidebar.compose", defaultValue: "New Post"),
+      label: String(localized: "compose.signInRequired", defaultValue: "Sign in to post"),
+      description: String(
+        localized: "compose.signInRequiredDesc",
+        defaultValue: "You need to be signed in to write and publish a post.",
+      ),
+      onSignIn: { push(Route.signIn) },
+      onBack: { dismiss() },
+    )
+  }
+}

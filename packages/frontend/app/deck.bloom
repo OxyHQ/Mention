@@ -1,0 +1,4 @@
+/// `/deck`: an address, not a screen. Its entry is replaced by `/`, so it leaves none in the stack or the browser's history.
+struct DeckScreen: View {
+  var body: some View { Redirect(to: "/") }
+}

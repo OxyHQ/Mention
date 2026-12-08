@@ -1,0 +1,40 @@
+import Core
+import Home
+import Routes
+import Routing
+
+/// A post (MentionHome's `PostScreen`, the web's own source): another post or a person opened as the app's
+/// routes, a place a link names with no native screen yet on mention.org.
+struct P: View {
+  let id: String
+  @Environment(\.openURL) private var openURL
+
+
+
+
+  @Environment(\.openEngagement) private var engagement
+
+  /// A list of the post (`likes`, `reposts`): beside the post's panel when a host gives one (the original's split), else its own page.
+  func openList(_ kind: String) {
+    if let open = engagement.open, open("/p/\(id)/\(kind)") {
+      return
+    } else if kind == "likes" {
+      push(Route.likes(id: id))
+    } else {
+      push(Route.reposts(id: id))
+    }
+  }
+
+  var body: some View {
+    PostScreen(
+      id: id,
+      onOpen: { target in push(Route.p(id: target)) },
+      onProfile: { user in openPerson(user) },
+      onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },
+      onBack: { dismiss() },
+      onLikes: { openList("likes") },
+      onReposts: { openList("reposts") },
+      onQuotes: { push(Route.quotes(id: id)) },
+    )
+  }
+}

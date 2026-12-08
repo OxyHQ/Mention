@@ -1,0 +1,26 @@
+// PostItem's rows read ahead of the scroll: what each post row draws (its author, body runs, age,
+// counts, media), built when the feed's rows change rather than when a scroll brings a row in.
+// A row the feed had before keeps what it read while that still fits the post and its ages, so a
+// like or a new page reads only the rows it changed. `buildFeedRows` stays pure and reads none.
+
+import Post
+import MentionTypes
+
+/// `rows` with each post row's `prebuilt` filled: kept from `previous` (by row key) while it still
+/// fits the post at `now` (milliseconds since 1970), read anew otherwise.
+public func feedPrebuild(_ rows: [FeedRow], now: Double, previous: [FeedRow] = []) -> [FeedRow] {
+  let at = Date(millisecondsSince1970: now)
+  var kept: [String: PostItemRow] = [:]
+  for row in previous {
+    if case let .post(old) = row {
+      if let built = old.prebuilt { kept[feedRowKey(row)] = built }
+    }
+  }
+  return rows.map { row in
+    guard case let .post(post) = row else { return row }
+    if let built = kept[feedRowKey(row)] {
+      if built.fits(post.item, now: at) { return FeedRow.post(row: post.with(prebuilt: built)) }
+    }
+    return FeedRow.post(row: post.with(prebuilt: postItemRow(post.item, now: at)))
+  }
+}

@@ -1,0 +1,27 @@
+import Core
+import Home
+import Routes
+import Routing
+import Session
+
+/// Home (MentionHome's `HomeScreen`, the web's own source): a post or a person opened as the app's routes, a
+/// place a link names with no native screen yet on mention.org.
+struct Home: View {
+  @Environment(\.openURL) private var openURL
+  private let session = MentionSession.shared
+
+
+
+
+  var body: some View {
+    HomeScreen(
+      onOpen: { id in push(Route.p(id: id)) },
+      onProfile: { user in openPerson(user) },
+      onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },
+      onSearch: { push(Route.search(query: none)) },
+      onNotifications: { push(Route.notifications) },
+      onAsk: { push(Route.signIn) },
+      viewerId: session.accountId,
+    )
+  }
+}

@@ -1,0 +1,270 @@
+// A post (`components/Post/PostDetailScreen.tsx`): the top toolbar with Back and the thread preferences, the chain of posts it
+// replies to above it (one connected thread, root first), the focused post at full length (`PostItem(full:)`) and its replies
+// under it as MentionFeed's rows: a tree of conversations or a flat list, sorted as the reader chose (`ThreadPreferences`), a page
+// at a time. Read signed out (`GET /posts/:id`, `/posts/:id/ancestors`, `/feed/replies/:id`); the reply bar pinned at the foot
+// (`PostReplyFooter`, `CompactReplyComposer`) is the signed-in reader's, and the original draws nothing for anyone else. One
+// source for the web and Android.
+
+import Core
+import Feed
+import Post
+import Profile
+import MentionTypes
+
+public struct PostScreen: View {
+  let id: String
+  var onOpen: (String) -> Void = { _ in }
+  var onProfile: (PostUser) -> Void = { _ in }
+  var onLink: (String) -> Void = { _ in }
+  var onBack: () -> Void = {}
+  /// The stats under the focal post (`PostDetailStats`): who liked it, who reposted it, its quotes.
+  var onLikes: () -> Void = {}
+  var onReposts: () -> Void = {}
+  var onQuotes: () -> Void = {}
+
+  @Environment(\.profileClient) private var client
+  @State private var focal: ProfilePost? = none
+  /// The read of the post ended: until then the screen is on its skeleton, never on "not found".
+  @State private var loaded: Bool = false
+  /// The posts the focal one replies to, root first.
+  @State private var ancestors: [HydratedPost] = []
+  /// The author's own thread below a self-thread's root (`c1` first), drawn as its own group under the post; and each part's place in
+  /// the whole ("2/3"), which exists only while the thread is complete.
+  @State private var continuations: [HydratedPost] = []
+  @State private var positions: [String: PostThreadPosition] = [:]
+  /// The replies under it (or under the post it reposts): MentionFeed's model, paged and failed as every feed is.
+  @State private var model = FeedModel(feedType: FeedType.replies)
+  @State private var preferencesOpen: Bool = false
+  private let preferences = ThreadPreferences.shared
+
+  /// The post whose replies are read: a repost has none of its own, its original's are the thread (`repostOriginalId`).
+  func target(_ post: HydratedPost) -> String {
+    if let original = post.repost?.originalPost { if !original.id.isEmpty { return original.id } }
+    return id
+  }
+
+  /// What the replies are read for: the thread's post, the sort and whether the tree is asked for. A new one reads them again.
+  func repliesKey() -> String {
+    guard let shown = focal else { return "" }
+    return "\(target(shown.post))|\(preferences.sortOrder.rawValue)|\(preferences.treeView)"
+  }
+
+  /// A page of the replies of `post`, after `cursor`: the posts of the thread, nested when the tree is shown.
+  func read(_ post: String) -> FeedPageRead {
+    let sort = preferences.sortOrder.api
+    let nested = preferences.treeView
+    return { cursor in
+      let page = try await repliesFeedPage(client, post, after: cursor, sort: sort, nested: nested)
+      return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
+    }
+  }
+
+  /// A self-thread's whole spine, read even when opening one of its continuations, so "2/3" does not become "1/2" when the focal post
+  /// changes. Only the root draws the continuation group. A missing or hidden part leaves no numbering: the visible list cannot give a
+  /// trustworthy position, and a total is never invented.
+  func readThread(_ post: HydratedPost) async {
+    let root = post.context?.parentThreadId ?? id
+    let spine = await threadContinuations(client, root)
+    continuations = root == id ? spine : []
+    var ids = [root]
+    for part in spine { ids.append(part.id) }
+    var whole = !spine.isEmpty
+    for (index, part) in spine.enumerated() { if part.parentPostId != ids[index] { whole = false } }
+    if whole {
+      var next: [String: PostThreadPosition] = [:]
+      for (index, partId) in ids.enumerated() {
+        next[partId] = PostThreadPosition(index: index + 1, total: ids.count)
+      }
+      positions = next
+    }
+  }
+
+  func readPost() async {
+    focal = none
+    loaded = false
+    ancestors = []
+    continuations = []
+    positions = [:]
+    let found = await postByID(client, id)
+    focal = found
+    loaded = true
+    if let post = found?.post {
+      // The chain above a reply, in one read; a root has none.
+      if !(post.parentPostId ?? "").isEmpty { ancestors = await postAncestors(client, id) }
+      if post.metadata.isThread ?? false { await readThread(post) }
+    }
+  }
+
+  func readReplies() async {
+    guard let shown = focal else { return }
+    let post = target(shown.post)
+    model.thread(under: post, threaded: preferences.treeView)
+    await model.reload(read(post))
+  }
+
+  func loadMore() {
+    guard let shown = focal else { return }
+    Task { await model.more(read(target(shown.post))) }
+  }
+
+  /// The thread above the replies (`listHeader`): the private mention's notice, the chain of ancestors drawn as one connected
+  /// thread (each draws the line down from its avatar, and the one under the first receives it), and the focal post.
+  func thread(_ shown: ProfilePost) -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      // A private mention says who can see it before anything else in the thread.
+      if shown.post.metadata.visibility == .DIRECT {
+        Admonition {
+          Text(
+            String(
+              localized: "privateMentions.onlyMentioned",
+              defaultValue: "Only visible to the people mentioned",
+            ),
+          )
+        }
+        .style(.info)
+        .padding(.horizontal, .lg)
+        .padding(.top, .md)
+        .padding(.bottom, .xs)
+      }
+      for (index, ancestor) in ancestors.enumerated() {
+        PostItem(
+          post: ancestor,
+          thread: PostThread(fromAbove: index > 0, below: true, closed: true),
+          onOpen: onOpen,
+          onProfile: onProfile,
+          onLink: onLink,
+          threadPosition: positions[ancestor.id],
+        )
+        .id(ancestor.id)
+      }
+      PostItem(
+        post: shown.post,
+        thread: PostThread(fromAbove: !ancestors.isEmpty),
+        full: true,
+        detail: true,
+        onOpen: { target in if target != id { onOpen(target) } },
+        onProfile: onProfile,
+        onLink: onLink,
+        onLikes: onLikes,
+        onReposts: onReposts,
+        onQuotes: onQuotes,
+        threadPosition: positions[shown.post.id],
+      )
+      if !continuations.isEmpty {
+        // "Thread continuation (n)": the author's other posts of the thread, under their own label. The original folds them in an
+        // `Accordion`, which the DOM renderer does not draw yet (B0960): they stay open.
+        Text(
+          String(
+            localized: "post.threadContinuation",
+            args: ["count": "\(continuations.count)"],
+            defaultValue: "Thread continuation ({count})",
+          ),
+        )
+        .font(.sm)
+        .weight(.medium)
+        .padding(.horizontal, .md)
+        .padding(.vertical, .md)
+        .frame(width: .full)
+        .border(.border, .hairline, .bottom)
+        for (index, part) in continuations.enumerated() {
+          let last = index == continuations.count - 1
+          PostItem(
+            post: part,
+            thread: PostThread(fromAbove: index > 0, below: !last, closed: !last),
+            onOpen: onOpen,
+            onProfile: onProfile,
+            onLink: onLink,
+            threadPosition: positions[part.id],
+          )
+          .id(part.id)
+        }
+      }
+    }
+    .frame(width: .full)
+  }
+
+  /// "Thread" (as the original writes it, in English) for a post that starts one, else "Post".
+  func title() -> String {
+    if focal?.post.metadata.isThread ?? false { return "Thread" }
+    return String(localized: "screens.post.title", defaultValue: "Post")
+  }
+
+  /// Post detail's toolbar: "Post" ("Thread" for a post that starts one), Back, and the thread preferences once there is a post.
+  func toolbar(_ title: String, preferences available: Bool) -> View {
+    let back = String(localized: "common.back", defaultValue: "Back")
+    let label = String(
+      localized: "settings.threadPreferences.title",
+      defaultValue: "Thread preferences",
+    )
+    if available {
+      return TopToolbar(title)
+        .presentation(.floating)
+        .onBack { onBack() }
+        .backLabel(back)
+        .toolbar(
+          Button(Icon(.equalizer))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { preferencesOpen = true }
+            .label(label),
+        )
+    }
+    return TopToolbar(title).presentation(.floating).onBack { onBack() }.backLabel(back)
+  }
+
+  var body: some View {
+    ZStack {
+      if let shown = focal {
+        FeedList(
+          rows: model.rows,
+          actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
+          feedDescriptor: "replies",
+          onMore: feedCanAutoLoad(
+            hasMore: model.hasMore,
+            loading: model.loading,
+            loadsOnRequest: false,
+          ) ? loadMore : none,
+          header: thread(shown),
+          empty: FeedEmptyState(
+            loading: model.loading,
+            failure: model.failure,
+            type: FeedType.replies,
+            isThread: true,
+            onRetry: { await model.reload(read(target(shown.post))) },
+          ),
+          footer: FeedFooter(
+            kind: feedFooterKind(
+              rowCount: model.rows.count,
+              hasMore: model.hasMore,
+              loading: model.loading,
+              failed: model.failure != none,
+              descriptor: "replies",
+              signedIn: false,
+            ),
+            onLoadMore: loadMore,
+          ),
+        )
+        .frame(width: .full)
+      } else if loaded {
+        // `post.notFound` over what the failed read said (`post.loadFailed`), and the way out (`common.goBack`).
+        EmptyState(String(localized: "post.notFound", defaultValue: "Post not found"))
+        .description(String(localized: "post.loadFailed", defaultValue: "Failed to load post"))
+        .action(
+          Button(String(localized: "common.goBack", defaultValue: "Go Back")).onPress { onBack() },
+        )
+      } else {
+        // The post's read, drawn as the feed draws its own: the rows' skeleton, in the room the post takes.
+        ScrollView { FeedSkeleton() }
+      }
+    }
+    .topToolbar(toolbar(title(), preferences: focal != none))
+    .sheet(
+      preferencesOpen,
+      { BottomSheet { ReplyPreferencesSheet() } },
+      { onDismiss: { preferencesOpen = false } },
+    )
+    .task(id: id) { await readPost() }
+    .task(id: repliesKey()) { await readReplies() }
+  }
+}

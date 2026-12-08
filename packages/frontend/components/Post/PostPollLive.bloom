@@ -1,0 +1,168 @@
+// PostPollLive: a post's live poll (components/Post/PollCard.tsx), pure. The caller reads the poll
+// (`GET /polls/:id`, one cached answer per viewer and poll) and votes (`POST /polls/:id/vote`,
+// whose answer replaces the poll); this view only draws what it is handed and reports a press.
+// `PostPollCell` is what PostAttachmentsRow draws for a post with a poll id: it reads the poll itself
+// (PollCard's `useQuery`) and votes; a post with only its own static poll is `PostPollCard`.
+
+import Core
+import MentionTypes
+
+/// Every option's votes together.
+func pollTotalVotes(_ poll: PollDetail) -> Int {
+  var total = 0
+  for option in poll.options { total = total + option.voteCount }
+  return total
+}
+
+/// An option's share of the votes, 0 to 100, rounded as the TSX writes it (`Math.round`).
+func pollPercent(_ votes: Int, of total: Int) -> Int {
+  total > 0 ? Int((Double(votes) * 100.0 / Double(total)).rounded()) : 0
+}
+
+/// A poll as PollCard draws it: an outline card (16 corners, 12 inside), the question (16
+/// semibold, three lines at most), each option as Bloom's StatBar with its share at the end,
+/// then "N votes · Active" (or "Ended").
+public struct PostPollLive: View {
+  public let poll: PollDetail
+  /// Its end time has passed (the caller reads the clock).
+  public var ended: Bool = false
+  /// A vote is on its way: no option takes another press.
+  public var voting: Bool = false
+  /// The option's `_id` pressed.
+  public var onVote: (String) -> Void = { _ in }
+
+  public var body: some View {
+    let total = pollTotalVotes(poll)
+    // Voted once on a single-choice poll, or ended: the options are shown, not pressed.
+    let locked = ended || (!poll.viewerSelectedOptionIds.isEmpty && !poll.isMultipleChoice)
+    VStack(alignment: .leading, spacing: .none) {
+      Text(poll.question)
+      .font("16")
+      .leading("24px")
+      .weight(.semibold)
+      .lineLimit(3)
+      .padding(.bottom, .sm)
+      VStack(alignment: .leading, spacing: .xs) {
+        for option in poll.options {
+          let percent = pollPercent(option.voteCount, of: total)
+          // The bar's value is the share itself (`pct * 100`); only the label rounds it.
+          let share = total > 0 ? Double(option.voteCount) * 100.0 / Double(total) : 0.0
+          StatBar(option.text, share, 100.0)
+          .trailing(Text("\(percent)%").font("14").leading("20px").weight(.semibold))
+          // The option's tap target: 6 over and under its labelled bar; a locked poll dims it.
+          .padding(.vertical, "6")
+          .opacity(locked ? "90" : "opaque")
+          .label("\(option.text), \(percent)%")
+          .role(.button)
+          .onPress { if !locked && !voting { onVote(option._id) } }
+          .alignSelf(.stretch)
+        }
+      }
+      .alignSelf(.stretch)
+      HStack(spacing: "6") {
+        Text("\(total) votes").font(.xs).leading("16px").foregroundStyle(.muted)
+        Text("\u{00B7}").foregroundStyle(.muted)
+        Text(ended ? "Ended" : "Active").font(.xs).leading("16px").foregroundStyle(.muted)
+      }
+      .padding(.top, "10")
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    // Bloom's outline Card (`radius-16`, 12 inside), one fill level over its surface (Bloom #1455).
+    .background(.raisedFill)
+    .border(.border, .thin)
+    .corner(.lg)
+  }
+}
+
+/// PollSkeleton's boxes: the question (80% of the card), an option (full) and the votes line (35%).
+let POLL_SKELETON_QUESTION = 18.0
+let POLL_SKELETON_OPTION = 40.0
+let POLL_SKELETON_VOTES = 12.0
+
+/// Every `/polls/*` response is `{ success, data }` (`pollService`'s `unwrapPollDetail`).
+private struct PollEnvelope: Codable {
+  var data: PollDetail
+}
+
+private struct PollVoteInput: Codable {
+  let optionId: String
+}
+
+/// `PollCard` (components/Post/PollCard.tsx): the poll read by its id (`GET /polls/:id`) while its post is
+/// drawn, a skeleton in the card until it comes, nothing when it cannot be read; a press on an option
+/// votes (`POST /polls/:id/vote`), and the answer replaces the poll (`setQueryData`). A signed-out reader's
+/// vote is refused by the server and the poll stays as it was.
+public struct PostPollCell: View {
+  public let pollId: String
+  @Environment(\.locale) private var locale
+  @State private var poll: PollDetail? = none
+  @State private var loading: Bool = true
+  @State private var voting: Bool = false
+
+  /// Whether the end time has passed (`hasEnded`: the clock is read here, not in the card).
+  func ended(_ poll: PollDetail) -> Bool {
+    guard let end = Date.parse(iso8601: poll.endsAt) else { return false }
+    return end.timeIntervalSince(Date.now) < 0.0
+  }
+
+  func vote(_ optionId: String) {
+    guard let current = poll else { return }
+    let locked = ended(current) ||
+      (!current.viewerSelectedOptionIds.isEmpty && !current.isMultipleChoice)
+    if voting || locked { return }
+    voting = true
+    Task {
+      do {
+        let client = mentionPublicClient(language: locale.identifier)
+        let response = try await client.send(
+          .post,
+          "/polls/\(pollId)/vote",
+          json: PollVoteInput.encode(PollVoteInput(optionId: optionId)),
+        )
+        if response.status < 400 {
+          poll = try PollEnvelope.decode(try response.json(), "PollEnvelope").data
+        }
+      } catch {}
+      voting = false
+    }
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      if let current = poll {
+        PostPollLive(
+          poll: current,
+          ended: ended(current),
+          voting: voting,
+          onVote: { id in vote(id) },
+        )
+      } else if loading {
+        // PollSkeleton in the card's frame: the question, three options and the line of votes.
+        VStack(alignment: .leading, spacing: .md) {
+          Skeleton("box").frame(width: "4/5", height: POLL_SKELETON_QUESTION)
+          Skeleton("box").frame(width: .full, height: POLL_SKELETON_OPTION)
+          Skeleton("box").frame(width: .full, height: POLL_SKELETON_OPTION)
+          Skeleton("box").frame(width: .full, height: POLL_SKELETON_OPTION)
+          Skeleton("box").frame(width: "1/3", height: POLL_SKELETON_VOTES)
+        }
+        .padding(.all, .md)
+        .frame(width: .full)
+        .background(.raisedFill)
+        .border(.border, .thin)
+        .corner(.lg)
+      }
+    }
+    .task(id: pollId) {
+      loading = true
+      do {
+        let client = mentionPublicClient(language: locale.identifier)
+        let response = try await client.send(.get, "/polls/\(pollId)")
+        if response.status < 400 {
+          poll = try PollEnvelope.decode(try response.json(), "PollEnvelope").data
+        }
+      } catch {}
+      loading = false
+    }
+  }
+}

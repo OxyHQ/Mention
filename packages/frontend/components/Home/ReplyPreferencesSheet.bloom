@@ -1,0 +1,77 @@
+// The thread preferences of Post detail's toolbar (`components/ReplyPreferencesSheet.bloom` and `ThreadSortGroup.bloom`): how the
+// replies are shown (a flat list or a threaded tree) and how they are sorted, kept on the device (`ThreadPreferences`). A change
+// is made at once; the screen under the sheet reads the replies again.
+
+import Core
+
+/// One of the two ways to show replies: its glyph and name, and a mark when it is the one in front.
+struct ReplyViewRow: View {
+  let icon: Glyph
+  let title: String
+  let selected: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    GroupedSectionItem(title)
+    .leadingView(Icon(icon).size(.md).foreground(.muted))
+    .trailing(
+      selected ? Icon(.checkboxCircleFill).foreground(.primary) : Icon(
+        .checkboxCircleLine,
+      ).foreground(.muted),
+    )
+    .chevron(false)
+    .role(.radio)
+    .onPress { onPress() }
+  }
+}
+
+public struct ReplyPreferencesSheet: View {
+  private let preferences = ThreadPreferences.shared
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .lg) {
+      GroupedSection {
+        ReplyViewRow(
+          icon: .listUnordered,
+          title: String(localized: "replyPreferences.linear", defaultValue: "Linear"),
+          selected: !preferences.treeView,
+          onPress: { preferences.setTreeView(false) },
+        )
+        ReplyViewRow(
+          icon: .nodeTree,
+          title: String(localized: "replyPreferences.threaded", defaultValue: "Threaded"),
+          selected: preferences.treeView,
+          onPress: { preferences.setTreeView(true) },
+        )
+      }
+      .title(String(localized: "replyPreferences.showRepliesAs", defaultValue: "Show replies as"))
+      ThreadSortGroup(
+        title: String(localized: "replyPreferences.replySorting", defaultValue: "Reply sorting"),
+      )
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .sm)
+    .padding(.bottom, .xxl)
+  }
+}
+
+/// The reply-sorting row (`components/settings/ThreadSortGroup.bloom`): one row for this sheet and Settings' thread preferences.
+public struct ThreadSortGroup: View {
+  let title: String
+  private let preferences = ThreadPreferences.shared
+
+  var body: some View {
+    let sort = preferences.sortOrder
+    GroupedSection {
+      GroupedSectionItem(title)
+      .wrapControl()
+      .trailing(
+        SettingsSelect(
+          title,
+          Binding(get: sort, set: { value in preferences.setSortOrder(value) }),
+          ThreadSort.allCases.map { order in ({ value: order, label: order.label }) },
+        ),
+      )
+    }
+  }
+}

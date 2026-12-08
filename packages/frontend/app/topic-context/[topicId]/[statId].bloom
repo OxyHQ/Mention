@@ -1,0 +1,17 @@
+import Routing
+import Search
+
+/// The screen behind a stat of a topic's context notice (MentionSearch's `TopicStatScreen`).
+struct TopicContextScreen: View {
+  let topicId: String
+  let statId: String
+
+  var body: some View {
+    LinkRoute(
+      screen: {
+        open in
+        TopicStatScreen(topicId: topicId, statId: statId, onOpen: open, onBack: { dismiss() })
+      },
+    )
+  }
+}

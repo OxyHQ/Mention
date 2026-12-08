@@ -1,0 +1,19 @@
+import Core
+import Home
+import Routes
+import Routing
+
+/// Watch (MentionHome's `WatchScreen`): Open clips is the Clips screen; a card, a video's watch page or a clip, and Upload open
+/// where their addresses lead (on mention.org while they have no native screen).
+struct Watch: View {
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    WatchScreen(
+      onPlace: { path in openPlace(path, onWeb: webOpener(openURL)) },
+      onClips: { push(Route.videos) },
+      onUpload: { webOpener(openURL)("/video-upload") },
+      onBack: { dismiss() },
+    )
+  }
+}

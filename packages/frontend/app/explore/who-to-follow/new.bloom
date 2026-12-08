@@ -1,0 +1,6 @@
+import Routing
+
+/// Who to follow's newest people, a page under that tab of Explore.
+struct ExploreNewUsers: View {
+  var body: some View { ExploreRoute(tab: "who-to-follow", newest: true) }
+}

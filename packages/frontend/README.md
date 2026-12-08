@@ -1,19 +1,24 @@
 # @mention/frontend
 
-Mention's app in Bloom's own language: `Package.bloom` is the manifest and `Sources/` holds its
-modules, compiled by Bloom to the web (`MentionWeb`) and to Android (`MentionNative`, laid over
-`Native/compose/`). The wire types are `MentionTypes`, written from `@mention/shared-types`.
+Mention's app in Bloom's own language, laid out as an Expo app is (Bloom ADR 0012): `bloom.json` is the manifest,
+`app/` the screens (file routes), and every folder of `components/`, `lib/` and `state/` a module. Bloom compiles it
+to the web and to Android. The wire types are `MentionTypes`, the package `../shared-types`.
 
 ## Layout
 
-- `Package.bloom`: the app's identity (id, version, icons, permissions) and its modules.
-- `Sources/<Module>/`: the app's `.bloom` modules. `Tests/<Module>Tests/`: their `bloom test` suites.
-- `Native/compose/`: the Android host's own layer over the generated Compose project.
-- `locales/*.json`: the strings people edit. `bun run bloom-catalogs` writes them into
-  `Resources/Localizable/`, the catalogs bloomc checks `String(localized:)` keys against;
-  `bun run bloom-catalogs:check` fails when those are stale.
-- `assets/images/`: the icons and splash `Package.bloom` names. `public/`: files the web build
-  serves as they are (the share image the backend's page cards point at).
+- `bloom.json`: the app's identity (id, version, icons, permissions, platforms) and its external dependencies
+  (BloomUI, the Oxy account, `MentionTypes`). Modules and their dependencies are not listed: they are the folders and
+  their imports.
+- `app/`: one file per address (`p/[id]/index.bloom` is `/p/:id`, `@[username]/[[tab]].bloom` is `/@:username` and
+  `/@:username/:tab`). `_layout.web.bloom` is the web's root (the shell), `_layout.native.bloom` Android's (the tabs).
+  Bloom writes the `Route` enum into the module `Routes` (`import Routes`; `push(Route.p(id:))`).
+- `components/<Feature>/`: the views, a module per feature (`import Feed`, `import Profile`…). Tests sit beside
+  the code as `*.test.bloom`.
+- `lib/Core/`: servers, clients and shared helpers. `lib/Routing/`: where a press goes, and the screens several routes
+  share.
+- `state/<Store>/`: the session and the stores.
+- `locales/*.json`: the strings, read by Bloom as they are. `assets/images/`: the icons and splash `bloom.json` names.
+  `public/`: files the web build serves as they are (the share image).
 
 ## Commands
 
@@ -21,8 +26,8 @@ From this directory, with the `bloom` command:
 
 ```bash
 bloom check                                  # type-check every module
-bloom test                                   # the Tests/ suites
-bloom dev                                    # the web app, rebuilt on save
+bloom test                                   # the *.test.bloom suites
+bloom dev web                                # the web app, rebuilt on save
 ../../deploy/web/build.sh                    # the production web build
 ```
 

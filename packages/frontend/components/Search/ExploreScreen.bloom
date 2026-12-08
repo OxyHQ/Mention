@@ -1,0 +1,116 @@
+// Explore (`app/(app)/explore/_layout.tsx` and its tabs, with no TS): the Explore title, the search
+// button, the routed tab bar, and the open tab. One source for the web (React and the DOM) and
+// Android. Each tab is its own address (`/explore`, `/explore/<tab>`), so the route's case carries
+// the tab (`explore(tab: String?)`) and a press on a tab asks the host for its address.
+//
+// The tabs: All and Media (`PostFeed`: the ranked explore feed, or the media-only one, each under the
+// tab bar and the "What's trending" strip, which scroll away with the list as `listHeaderComponent`
+// does), Trending (`ExploreTrending`), Who to follow (`ExploreWhoToFollow`, a list of its own with the
+// tab bar at its head, so it reads its next page near the end) and Starter packs
+// (`ExploreStarterPacks`). A pull reads the first page again; the screen's reselect (`useReselectReloadKey`) waits on the DOM
+// renderer drawing `.onReselect`.
+
+import Feed
+import Profile
+import MentionTypes
+
+/// Every tab, once: its id, its label's key and its address segment (none for All, `/explore`).
+private struct ExploreTab {
+  let id: String
+  let label: String
+  var segment: String? = none
+}
+
+private let exploreTabs: [ExploreTab] = [
+  ExploreTab(id: "all", label: "explore.tabs.all"),
+  ExploreTab(id: "media", label: "explore.tabs.media", segment: "media"),
+  ExploreTab(id: "trending", label: "discovery.trending", segment: "trending"),
+  ExploreTab(id: "people", label: "discovery.whoToFollow", segment: "who-to-follow"),
+  ExploreTab(id: "starter-packs", label: "explore.tabs.starterPacks", segment: "starter-packs"),
+]
+
+/// The tab an address segment opens (`who-to-follow` is the `people` tab); none is All.
+public func exploreTabId(_ segment: String?) -> String {
+  guard let segment, !segment.isEmpty else { return "all" }
+  if segment == "who-to-follow" { return "people" }
+  return exploreTabs.contains(where: { $0.id == segment }) ? segment : "all"
+}
+
+public struct ExploreScreen: View {
+  /// The address's tab segment (`media`, `trending`, `who-to-follow`, `starter-packs`), none for All.
+  var tab: String? = none
+  /// Who to follow's newest people (`/explore/who-to-follow/new`): a page under that tab, which stays selected.
+  var newest: Bool = false
+  /// Opens a tab's address, Search, or what a tab shows: the host maps the link to its own route.
+  let onOpen: (MentionLink) -> Unit
+  /// Leaves Explore: the header's back button (RN's PageHeader `onBack`), the host's own pop.
+  var onBack: () -> Unit = {}
+  /// Who to follow's invite banner: the host's share sheet with Mention's invite message.
+  var onInvite: () -> Unit = {}
+
+  @Environment(\.profileClient) private var client
+
+  @State private var selected = "all"
+
+  func go(_ id: String) {
+    guard let target = exploreTabs.first(where: { $0.id == id }) else { return }
+    selected = id
+    onOpen(.explore(tab: target.segment))
+  }
+
+  func tabBar(_ active: String) -> View {
+    Tabs(Binding(get: active, set: { id in go(id) })) {
+      for item in exploreTabs { TabItem(item.id, String(localized: item.label)) }
+    }
+    .pressOpenTab(.reselect)
+    .style(.underline)
+  }
+
+  var body: some View {
+    let active = exploreTabId(tab)
+    ZStack {
+      // A list tab scrolls itself, the tab bar at its head (React's screen scroll moves both).
+      if active == "all" || active == "media" {
+        Feed(
+          feedKey: "explore:\(active)",
+          descriptor: active == "all" ? "explore" : "media",
+          type: active == "all" ? FeedType.explore : FeedType.media,
+          read: descriptorFeedRead(client, active == "all" ? "explore" : "media"),
+          actions: feedLinkActions(onOpen),
+          strip: tabBar(active),
+          after: ExploreTrendsStrip(onOpen: onOpen),
+        )
+        .frame(width: .full)
+      } else if active == "people" {
+        ExploreWhoToFollow(newest: newest, tabs: tabBar(active), onOpen: onOpen, onInvite: onInvite)
+        .frame(width: .full)
+      } else {
+        ScrollView {
+          VStack {
+            // Held under the toolbar while the tab's content scrolls (the scroll's own `.sticky`).
+            tabBar(active).sticky(.top)
+            if active == "trending" { ExploreTrending(onOpen: onOpen) }
+            if active == "starter-packs" { ExploreStarterPacks() }
+          }
+          .frame(width: .full)
+        }
+        .frame(width: .full)
+      }
+    }
+    .topToolbar(
+      TopToolbar(String(localized: "explore.title", defaultValue: "Explore"))
+        .presentation(.floating)
+        .onBack { onBack() }
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .toolbar(
+          Button(Icon(.search))
+            .shape(.circle)
+            .style(.subtle)
+            .tint(.neutral)
+            .onPress { onOpen(.search(query: none)) }
+            .label(String(localized: "common.search", defaultValue: "Search")),
+        )
+        .inPage(),
+    )
+  }
+}

@@ -1,0 +1,9 @@
+import Routing
+
+/// An account's followers or following.
+struct Connections: View {
+  let username: String
+  let list: String
+
+  var body: some View { ConnectionsRoute(username: username, list: list) }
+}

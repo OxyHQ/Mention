@@ -1,0 +1,550 @@
+// Mention's shell (`app/(app)/_layout.tsx`'s AppShell: `layout: feed`, `presentation: framed`, `drawer: reveal`)
+// as BloomUI's `AppShell` draws it, the same `.bloom` on the DOM and on Android: `.centered` (the group of
+// sidebar + main + context is centred), the sidebar a column of the group from `lg` and a drawer below it, the main
+// panel (620), the context panel (350: `RightBar`) and, below `lg` only, the bottom bar. One screen is one panel
+// is one chrome: the screens inside `main` carry their own toolbar.
+//
+// The destinations are `useMentionDestinations`' (`components/navigation/MentionNavigation.tsx`): the sidebar lists
+// every one with a label and an icon (Profile only signed in, after Home), the bottom bar is Home, Clips, Activity
+// and You. Deck mode (columns, one per panel) is the `main` slot being several columns; it comes with the Deck
+// screens.
+
+import AppShell
+import Deck
+import Core
+import Home
+import Search
+import Session
+import Sidebar
+
+/// One destination: its id (`useMentionDestinations`' name), its label key, and whether the sidebar lists it.
+struct NavDestination: Identifiable, Equatable {
+  let id: String
+  let label: String
+  var inSidebar: Bool = true
+}
+
+/// The sidebar's rows, in the code's order (`sidebarAfter: 'index'` puts Profile second).
+func mentionSidebarRows(_ signedIn: Bool) -> [NavDestination] {
+  var rows = [
+    NavDestination(id: "index", label: String(localized: "sidebar.home", defaultValue: "Home")),
+  ]
+  if signedIn {
+    rows
+    .append(
+      NavDestination(
+        id: "you",
+        label: String(localized: "sidebar.profile", defaultValue: "Profile"),
+      ),
+    )
+  }
+  rows
+  .append(
+    NavDestination(
+      id: "explore",
+      label: String(localized: "sidebar.explore", defaultValue: "Explore"),
+    ),
+  )
+  rows
+  .append(
+    NavDestination(id: "videos", label: String(localized: "videos.clips", defaultValue: "Clips")),
+  )
+  rows
+  .append(
+    NavDestination(id: "watch", label: String(localized: "sidebar.watch", defaultValue: "Watch")),
+  )
+  rows
+  .append(
+    NavDestination(
+      id: "activity",
+      label: String(localized: "sidebar.notifications", defaultValue: "Activity"),
+    ),
+  )
+  rows
+  .append(
+    NavDestination(
+      id: "live-rooms",
+      label: String(localized: "sidebar.liveRooms", defaultValue: "Live Rooms"),
+    ),
+  )
+  rows
+  .append(
+    NavDestination(
+      id: "channels",
+      label: String(localized: "sidebar.channels", defaultValue: "Channels"),
+    ),
+  )
+  rows
+  .append(
+    NavDestination(id: "saved", label: String(localized: "sidebar.saved", defaultValue: "Saved")),
+  )
+  rows
+  .append(
+    NavDestination(id: "feeds", label: String(localized: "sidebar.feeds", defaultValue: "Feeds")),
+  )
+  rows
+  .append(
+    NavDestination(id: "lists", label: String(localized: "sidebar.lists", defaultValue: "Lists")),
+  )
+  rows
+  .append(
+    NavDestination(
+      id: "settings",
+      label: String(localized: "sidebar.settings", defaultValue: "Settings"),
+    ),
+  )
+  return rows
+}
+
+/// A destination's name, for the bar's buttons (which draw no text).
+func destinationLabel(_ id: String) -> String {
+  for row in mentionSidebarRows(true) { if row.id == id { return row.label } }
+  return id
+}
+
+/// A destination's glyph: the line one, the fill one while it is in front (`icon`, `activeIcon`).
+struct DestinationIcon: View {
+  let id: String
+  let active: Bool
+  /// The glyph's box (`SIDEBAR_METRICS.md.row.icon` = 22 in the sidebar).
+  var size: IconSize = "lg"
+
+  var body: some View {
+    if id == "index" {
+      if active { Icon(.home5Fill).size(size) } else { Icon(.home5).size(size) }
+    } else if id == "explore" {
+      if active { Icon(.searchFill).size(size) } else { Icon(.search).size(size) }
+    } else if id == "videos" {
+      Icon(.video).size(size)
+    } else if id == "watch" {
+      Icon(.film).size(size)
+    } else if id == "activity" {
+      if active { Icon(.notification3Fill).size(size) } else { Icon(.notification3).size(size) }
+    } else if id == "live-rooms" {
+      Icon(.broadcast).size(size)
+    } else if id == "channels" {
+      if active { Icon(.megaphoneFill).size(size) } else { Icon(.megaphone).size(size) }
+    } else if id == "saved" {
+      if active { Icon(.bookmarkFill).size(size) } else { Icon(.bookmark).size(size) }
+    } else if id == "feeds" {
+      Icon(.hashtag).size(size)
+    } else if id == "lists" {
+      Icon(.listUnordered).size(size)
+    } else if id == "you" {
+      Icon(.accountCircle).size(size)
+    } else {
+      if active { Icon(.settings3Fill).size(size) } else { Icon(.settings3).size(size) }
+    }
+  }
+}
+
+/// The destination the path belongs to (`.activeDestination`): Home is `/` alone, the others own their subtree.
+func destinationOf(_ path: String) -> String {
+  if path == "/" || path == "" || path.hasPrefix("/deck") { return "index" }
+  if path.hasPrefix("/explore") || path.hasPrefix("/search") { return "explore" }
+  if path.hasPrefix("/videos") { return "videos" }
+  if path.hasPrefix("/watch") { return "watch" }
+  if path.hasPrefix("/activity") { return "activity" }
+  if path.hasPrefix("/live-rooms") { return "live-rooms" }
+  if path.hasPrefix("/channels") { return "channels" }
+  if path.hasPrefix("/saved") { return "saved" }
+  if path.hasPrefix("/feeds") { return "feeds" }
+  if path.hasPrefix("/lists") { return "lists" }
+  if path.hasPrefix("/settings") { return "settings" }
+  if path.hasPrefix("/@") || path.hasPrefix("/you") { return "you" }
+  return ""
+}
+
+/// The sources a Deck panel can hold (`DECK_SOURCES`: explore, trending, following, saved), as the app's route paths (`deckRouteForSource`).
+let deckSources = ["/explore", "/feeds/view?descriptor=trending", "/feeds/view?descriptor=following", "/saved"]
+
+/// A source's name (`deck.sources.*`), the panel's title (a saved panel's own title is the screen's: "Saved Posts").
+func deckTitleOf(_ source: String) -> String {
+  if source == "/" { return String(localized: "sidebar.home", defaultValue: "Home") }
+  if source == "/explore" {
+    return String(localized: "deck.sources.explore", defaultValue: "Explore")
+  }
+  if source == "/feeds/view?descriptor=trending" {
+    return String(localized: "deck.sources.trending", defaultValue: "Trending")
+  }
+  if source == "/feeds/view?descriptor=following" {
+    return String(localized: "deck.sources.following", defaultValue: "Following")
+  }
+  if source == "/saved" {
+    return String(localized: "screens.saved.title", defaultValue: "Saved Posts")
+  }
+  return source
+}
+
+/// A source as the feed pickers name it (`deck.sources.*`, the column's settings and Add panel): "Saved", where the panel's title is the screen's own ("Saved Posts").
+func deckSourceLabel(_ source: String) -> String {
+  if source == "/saved" { return String(localized: "deck.sources.saved", defaultValue: "Saved") }
+  return deckTitleOf(source)
+}
+
+/// The column's source in its settings (`DeckColumnHeaderActions`' `deck.source` row): a feed to choose; a changed source names the column and takes its screen there (`setSource`).
+struct ColumnFeedRow: View {
+  let deck: DeckState
+  let panel: DeckPanelState
+
+  var body: some View {
+    GroupedSectionItem(String(localized: "deck.source", defaultValue: "Column feed"))
+      .wrapControl()
+      .trailing(
+        SettingsSelect(
+          String(localized: "deck.source", defaultValue: "Column feed"),
+          Binding(get: panel.source, set: { value in deck.setSource(panel.id, value) }),
+          deckSources.map { value in ({ value: value, label: deckSourceLabel(value) }) },
+        ),
+      )
+  }
+}
+
+/// The colours a column may take as its base (`canUseDeckColor` of `lib/colorEntitlement.ts`: "Deck can use any non-premium panel preset independently of the account theme"): Bloom's
+/// presets in its own order, less the ones sold with a subscription. A handle's preset (`oxy`) is listed, as the original lists it.
+func deckColors() -> [String] {
+  let premium = premiumColorPresets()
+  return colorPresets().filter { name in !premium.contains(name) }
+}
+
+/// A column's feed switches (`DeckColumnHeaderActions`' second group; none for a saved column): "Update in real time" (off until chosen, and unavailable signed out) and "Pause updates
+/// while reading" (on until chosen). They are the column's own switches in the workspace (`DeckPanelState.option`), saved and synced with it.
+struct ColumnFeedSwitches: View {
+  let deck: DeckState
+  let panel: DeckPanelState
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if panel.source != "/saved" {
+      GroupedSection {
+        GroupedSectionItem(String(localized: "deck.liveUpdates", defaultValue: "Update in real time"))
+          .wrapControl()
+          .description(session.signedIn ? none : String(localized: "deck.liveRequiresSignIn", defaultValue: "Sign in to receive live feed updates"))
+          .trailing(
+            Toggle(Binding(get: panel.option("liveUpdates", false), set: { on in deck.setOption(panel.id, "liveUpdates", on) }))
+              .disabled(!session.signedIn)
+              .label(String(localized: "deck.liveUpdates", defaultValue: "Update in real time")),
+          )
+        GroupedSectionItem(String(localized: "deck.pauseWhileReading", defaultValue: "Pause updates while reading"))
+          .wrapControl()
+          .trailing(
+            Toggle(Binding(get: panel.option("pauseWhileReading", true), set: { on in deck.setOption(panel.id, "pauseWhileReading", on) }))
+              .label(String(localized: "deck.pauseWhileReading", defaultValue: "Pause updates while reading")),
+          )
+      }
+    }
+  }
+}
+
+/// `DeckAddPanel`: the column button after the last panel, a dialog with the source to choose and "Add panel".
+struct AddPanelButton: View {
+  let deck: DeckState
+  @State private var open: Bool = false
+  @State private var source: String = "/explore"
+
+  var body: some View {
+    Group {
+      Button(Icon(.insertColumnRight))
+      .shape(.circle)
+      .style(.outline)
+      .tint(.neutral)
+      .label(String(localized: "deck.addPanel", defaultValue: "Add panel"))
+      .onPress { open = true }
+      Dialog(
+        VStack {
+          SettingsSelect(
+            String(localized: "deck.source", defaultValue: "Column feed"),
+            $source,
+            deckSources.map { value in ({ value: value, label: deckSourceLabel(value) }) },
+          )
+          Button(Text(String(localized: "deck.addPanel", defaultValue: "Add panel")))
+          .onPress {
+            deck.add(source)
+            open = false
+          }
+        }
+          .padding(.all, .xl)
+          .spacing(.xl),
+      )
+      .label(String(localized: "deck.addPanel", defaultValue: "Add panel"))
+      .title(String(localized: "deck.addPanel", defaultValue: "Add panel"))
+      .frame(maxWidth: "480")
+      .presented(Binding(get: open, set: { _ in open = false }))
+    }
+  }
+}
+
+/// Whether the sidebar is collapsed (`userCollapsed` of the kit's `AppShell`): one model for the shell, which sizes its column from it, and the sidebar, which draws from it.
+let mentionSidebarState = SidebarState()
+
+/// The sidebar's destinations (`useMentionDestinations`): each row with its glyph, the line one at rest and the fill one while it is in front.
+func mentionSidebarItems(_ signedIn: Bool) -> [SidebarNavItem] {
+  mentionSidebarRows(signedIn).map { row in
+    SidebarNavItem(id: row.id, label: row.label, icon: { active, size in DestinationIcon(id: row.id, active: active, size: size) })
+  }
+}
+
+/// The signed-out account actions at the foot (`SignedOutSidebarAccount`): Create account is the primary action and Sign in stays available; collapsed, two icon buttons.
+struct SignedOutSidebarAccount: View {
+  let collapsed: Bool
+  let onSignIn: () -> Unit
+
+  var body: some View {
+    if collapsed {
+      VStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.userAddFill))
+          .shape(.circle)
+          .style(.solid)
+          .tint(.accent)
+          .size(.sm)
+          .label(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
+          .onPress { onSignIn() }
+        Button(Icon(.loginBox))
+          .shape(.circle)
+          .style(.plain)
+          .tint(.neutral)
+          .size(.sm)
+          .label(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
+          .onPress { onSignIn() }
+      }
+      .frame(width: .full)
+    } else {
+      VStack(alignment: .leading, spacing: .sm) {
+        Button(String(localized: "auth.banner.createAccount", defaultValue: "Create account"))
+          .tint(.accent)
+          .frame(width: .full)
+          .onPress { onSignIn() }
+        Button(String(localized: "auth.banner.signIn", defaultValue: "Sign in"))
+          .style(.plain)
+          .tint(.neutral)
+          .frame(width: .full)
+          .onPress { onSignIn() }
+        SignupLegalNotice()
+      }
+    }
+  }
+}
+
+/// The compose action (`MentionSidebar`'s `Fab` of `useMentionSidebar`, `colors` of `useMentionNavigationColors`): in the light scheme the text colour as the fill with the page's colour as the
+/// label, in the dark one the action tone's solid pair (`tertiary` and its label). The scheme is the stylesheet's (`.when(.dark)`), so the two are drawn and one is shown.
+struct MentionComposeButton: View {
+  let collapsed: Bool
+  let onCompose: () -> Unit
+
+  var body: some View {
+    let label = String(localized: "sidebar.compose", defaultValue: "New Post")
+    VStack(alignment: collapsed ? .center : .leading, spacing: .none) {
+      SidebarFab(icon: { side in Icon(.quillPen).frame(width: side, height: side) }, label: label, collapsed: collapsed, onPress: onCompose, colors: SidebarFabColors(background: "foreground", foreground: "background"))
+        .when(.dark) { v in v.hidden() }
+        .frame(width: .full)
+      SidebarFab(icon: { side in Icon(.quillPen).frame(width: side, height: side) }, label: label, collapsed: collapsed, onPress: onCompose, colors: SidebarFabColors(background: "tertiary", foreground: "onTertiary"))
+        .hidden()
+        .when(.dark) { v in v.hidden(false) }
+        .frame(width: .full)
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The sidebar's foot (`MentionSidebar`'s `footer` of `useMentionSidebar`): the compose action, a `Fab` (`md` extended, `xs` as a circle collapsed), and under it, 12 apart, the account block.
+struct MentionSidebarFooter: View {
+  let collapsed: Bool
+  let signedIn: Bool
+  let onCompose: () -> Unit
+  let onSignIn: () -> Unit
+
+  var body: some View {
+    VStack(alignment: collapsed ? .center : .leading, spacing: .md) {
+      MentionComposeButton(collapsed: collapsed, onCompose: onCompose)
+      if !signedIn { SignedOutSidebarAccount(collapsed: collapsed, onSignIn: onSignIn) }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// Mention's sidebar, `useMentionSidebar`: BloomUI's `Sidebar` with Mention's own parts (the `plain` surface, size `md`, the contents centred): its destinations, the mark, the Deck
+/// switch (`modes: standard | deck`, `modesPresentation: 'toggle'`, only from `lg`: `useDeckAvailable`) and the compose action and account block at the foot.
+public struct MentionSidebar: View {
+  public let state: SidebarState
+  let onGo: (String) -> Unit
+  var onCompose: () -> Unit = {}
+  var onSignIn: () -> Unit = {}
+  /// The form the shell asked for: the docked panel (from `lg`), the reveal drawer's, or the rail (768 to `lg`).
+  var form: SidebarForm = .responsive
+  @Environment(\.pathname) private var pathname
+  private let session = MentionSession.shared
+  private let shell = ShellState.shared
+
+  var body: some View {
+    Sidebar(
+      state: state,
+      items: mentionSidebarItems(session.signedIn),
+      selected: destinationOf(pathname),
+      onNavigate: onGo,
+      size: .md,
+      contentAlignment: .center,
+      logo: SidebarLogo(icon: { MentionMark(size: 28.0) }, label: "Mention", onPress: { onGo("index") }),
+      modes: [
+        SidebarMode(id: "standard", label: String(localized: "deck.mode.standard", defaultValue: "Standard"), icon: { size in Icon(.home5).size(size) }),
+        SidebarMode(id: "deck", label: "Deck", icon: { size in Icon(.dashboard).size(size) }),
+      ],
+      mode: shell.deck ? "deck" : "standard",
+      modesPresentation: .toggle,
+      modesLabel: String(localized: "deck.mode.label", defaultValue: "Deck mode"),
+      modesFromLg: true,
+      onModeChange: { mode in shell.setDeck(mode == "deck") },
+      onClose: { shell.closeDrawer() },
+      footer: { collapsed in
+        MentionSidebarFooter(collapsed: collapsed, signedIn: session.signedIn, onCompose: onCompose, onSignIn: onSignIn)
+      },
+      form: form,
+    )
+  }
+}
+
+/// The bottom bar of a window narrower than `lg` (the bar's destinations: Home, Clips, Activity, You).
+public struct MentionTabBar: View {
+  let onGo: (String) -> Unit
+  @Environment(\.pathname) private var pathname
+
+  var body: some View {
+    let current = destinationOf(pathname)
+    HStack(alignment: .center, spacing: .lg) {
+      for id in ["index", "videos", "activity", "you"] {
+        VStack { DestinationIcon(id: id, active: id == current) }
+        .padding(.horizontal, .lg)
+        .padding(.vertical, .sm)
+        .background(id == current ? "primary/10" : "transparent")
+        .corner(.full)
+        .role(.button)
+        .label(destinationLabel(id))
+        .onPress { onGo(id) }
+        .id(id)
+      }
+    }
+    .padding(.horizontal, .sm)
+    .padding(.vertical, .xs)
+    .background(.surface)
+    .corner(.full)
+  }
+}
+
+/// The shell: the routed screens in `main`, the sidebar, the context panel (`RightBar`) and the compact bar around it.
+public struct MentionShell: View {
+  let main: View
+  /// What a Deck panel draws (`screen`): the app's stack, started from the panel's source (ADR 0008).
+  let deckScreen: (DeckPartState) -> View
+  let onGo: (String) -> Unit
+  var onCompose: () -> Unit = {}
+  var onSignIn: () -> Unit = {}
+  /// The sign-in invitation of a signed-out reader, at the foot of the main panel at every width (`footer`).
+  let signedOutBar: View
+  /// The right rail's presses (a trend, a person, "Show more", the search box).
+  let onOpen: (MentionLink) -> Unit
+  var onSearch: (String) -> Unit = { _ in }
+
+  private let shell = ShellState.shared
+  private let session = MentionSession.shared
+  /// The sidebar's collapse (`userCollapsed` of the kit's shell): the column's width and the sidebar's form read the same model.
+  private let sidebarState = mentionSidebarState
+  /// The Deck's saved columns, their order, widths and history: saved by Bloom under the viewer's key (`mention:deck:workspace` keeps a record for each viewer). The main panel
+  /// is not one of them: it is the Deck's first panel, the app's own stack (`AppShell(deck:)`). The defaults are the original's (`DEFAULT_DECK_SETTINGS`: Explore, Trending, Following,
+  /// Saved), where the fixed application column replaces the untouched Explore slot (`isDefaultLeadingDeckPanel`): Trending, Following, Saved, with their ids.
+  @State private var deck = DeckState(
+    key: "mention.deck.\(ShellState.shared.viewer)",
+    defaults: [
+      DeckPanelState(id: "deck-1", source: "/feeds/view?descriptor=trending"),
+      DeckPanelState(id: "deck-2", source: "/feeds/view?descriptor=following"),
+      DeckPanelState(id: "deck-3", source: "/saved"),
+    ],
+  )
+
+  /// Whose workspace is in front: the viewer the session names (`user:<id>`, or `anonymous`), and until it has resolved the one the last session ended with.
+  func viewer() -> String {
+    if session.resolving { return shell.viewer }
+    if let id = session.accountId { return "user:\(id)" }
+    return "anonymous"
+  }
+
+  /// The account's copy of the workspace is kept for a signed-in viewer once the session has said who is in front (`useDeckSync`: `isAuthResolved && canUsePrivateApi && user?.id`).
+  func updateSync() {
+    if session.resolving { return }
+    if let id = session.accountId, session.signedIn {
+      DeckSync.shared.start(viewer: "user:\(id)", deck: deck, client: session.client(language: ""))
+    } else {
+      DeckSync.shared.stop()
+    }
+  }
+
+  /// The shell, in its two modes by what the window and the switch say, one tree: the group of sidebar, main (620) and context (350) with the document scrolling, or (Deck mode,
+  /// from `lg`) the sidebar and the Deck, whose first panel is the same `main`.
+  var body: some View {
+    // Read in the body, so the shell is drawn again when the Home toolbar's menu button toggles it.
+    let open = shell.drawerOpen
+    // Read here too, so the column takes the width of the collapsed panel (`--bloom-nav-width`) the moment it is collapsed.
+    let collapsed = sidebarState.collapsed
+    AppShell(
+      style: .centered,
+      // `presentation: framed` (`app/(app)/_layout.tsx`): main and context are cards, the sidebar stays outside them.
+      presentation: .framed,
+      // `gutter={8}` (`app/(app)/_layout.tsx`): the panels keep 8 from the window's edge.
+      gutter: .sm,
+      // The sidebar's column: 260 expanded, what the collapsed panel needs (`--bloom-nav-width`); the compact drawer is always the expanded one.
+      navWidth: sidebarWidth(.md, collapsed: collapsed && !open),
+      sidebar: MentionSidebar(
+        state: sidebarState,
+        onGo: { id in
+          shell.closeDrawer()
+          onGo(id)
+        },
+        onCompose: onCompose,
+        onSignIn: onSignIn,
+        form: .docked,
+      ),
+      // Below `lg` the shell draws the sidebar in the form the window needs: the reveal drawer's (under 768), the rail docked from 768 (`useMentionSidebar`'s collapsed panel).
+      mobileSidebar: MentionSidebar(
+        state: sidebarState,
+        onGo: { id in
+          shell.closeDrawer()
+          onGo(id)
+        },
+        onCompose: onCompose,
+        onSignIn: onSignIn,
+        form: .drawer,
+      ),
+      rail: MentionSidebar(state: sidebarState, onGo: onGo, onCompose: onCompose, onSignIn: onSignIn, form: .rail),
+      railWidth: sidebarWidth(.md, collapsed: true),
+      main: main,
+      context: RightBar(onOpen: onOpen, onSearch: onSearch),
+      // Mention's right rail is a column on the page's own fill, not a card (`contextFramed` is false by default).
+      footer: session.signedIn ? none : signedOutBar,
+      // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width.
+      bar: session.signedIn ? MentionTabBar(onGo: onGo) : none,
+      // The compact window's drawer (`drawer="reveal"`): the page slides aside as a card to uncover the sidebar, exactly as Gemies' does (BloomUI's one shell: it takes no number of ours).
+      drawer: .reveal,
+      // The gutter (`gutter={8}`): the docked page's room from 768 (the compact drawer's card keeps the theme's 12, the same as Gemies').
+      compactGutter: 8.0,
+      // Deck mode (`layout: 'deck'`): from `lg` BloomUI's `Deck` takes the room beside the sidebar (docked, no context panel), with `main` as its first panel (the page's own stack,
+      // which keeps the address bar) and the saved columns after it, each a framed card with its own toolbar, scroll and history. Below `lg` there is no Deck (`useDeckAvailable`).
+      deck: shell.deck ? { Deck(
+        state: deck,
+        title: { panel in deckTitleOf(panel.source) },
+        screen: { part in deckScreen(part) },
+        add: AddPanelButton(deck: deck),
+        settings: { panel in ColumnFeedRow(deck: deck, panel: panel) },
+        more: { panel in ColumnFeedSwitches(deck: deck, panel: panel) },
+        colors: deckColors(),
+      ) } : none,
+      drawerOpen: Binding(get: open, set: { open in shell.drawerOpen = open }),
+    )
+    // The session names the viewer (`useDeckSync`'s `activate`): their Deck mode and their columns, each kept under their own key.
+    .onChange(of: viewer()) { _, now in
+      if shell.activate(now) { deck.use("mention.deck.\(now)") }
+    }
+    // The workspace in the account (`useDeckSync`): mounted once in the shell, so the settings sync also while Deck is closed. Every save of the Deck tells the sync; a signed-in viewer's
+    // account is read and kept, nobody's otherwise. The sync switch and the home screen are the workspace's own fields.
+    .task { deck.onSave = { _ in DeckSync.shared.changed() } }
+    .task(id: "\(viewer())|\(session.signedIn)|\(session.resolving)") { updateSync() }
+    .onChange(of: "\(shell.syncEnabled)|\(shell.homeScreen)") { before, now in DeckSync.shared.changed() }
+  }
+}

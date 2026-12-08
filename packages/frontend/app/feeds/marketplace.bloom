@@ -1,0 +1,9 @@
+import Routing
+import Search
+
+/// The Feed Marketplace (MentionSearch's `FeedMarketplaceScreen`): every public feed, by category and sort.
+struct FeedMarketplace: View {
+  var body: some View {
+    LinkRoute(screen: { open in FeedMarketplaceScreen(onOpen: open, onBack: { dismiss() }) })
+  }
+}

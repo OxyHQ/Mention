@@ -1,0 +1,18 @@
+import Core
+import Routing
+import Search
+
+/// Search (MentionSearch's `SearchScreen`): the query the address carries, then people, feeds, hashtags and lists.
+struct Search: View {
+  let query: String?
+  @Environment(\.openURL) private var openURL
+
+
+  var body: some View {
+    SearchScreen(
+      initialQuery: query ?? "",
+      onOpen: { link in openMentionLink(link, onWeb: webOpener(openURL)) },
+      onBack: { dismiss() },
+    )
+  }
+}

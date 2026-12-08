@@ -1,0 +1,17 @@
+import Home
+import Routes
+
+/// Live audio rooms: they need a signed-in reader.
+struct LiveRooms: View {
+  var body: some View {
+    SignedOutPage(
+      title: String(localized: "sidebar.liveRooms", defaultValue: "Live Rooms"),
+      label: String(localized: "agora.signInRequired", defaultValue: "Sign in to join live rooms"),
+      description: String(
+        localized: "agora.signInRequiredDesc",
+        defaultValue: "Live audio conversations, and the rooms you host, appear here once you sign in.",
+      ),
+      onSignIn: { push(Route.signIn) },
+    )
+  }
+}
