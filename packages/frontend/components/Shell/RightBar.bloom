@@ -24,7 +24,8 @@ struct RailSearchBar: View {
       .onSubmit { onSearch(query.trimmed()) }
     }
     .frame(width: .full)
-    .background(.surfaceFill)
+    // Opaque in the rail's own colour: the rail is on the page, not on a panel (`SearchBar`'s "the surface it is actually on").
+    .background(.page)
     .sticky(.top)
   }
 }
