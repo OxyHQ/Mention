@@ -1,0 +1,590 @@
+// The settings pages that draw their own rows (`components/settings/pages/`): account, appearance, language, thread
+// preferences, about and the fediverse transparency page. Each is a page's content alone: the dialog gives it its toolbar.
+
+import MentionCore
+import MentionHome
+import MentionSession
+
+/// Account (`pages/account.bloom`): signed out, the line and "Sign in to Mention"; signed in, the account's name and
+/// handle and Sign out.
+public struct AccountSettingsPage: View {
+  private let session = MentionSession.shared
+
+  func signOut() {
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "settings.signOut", defaultValue: "Sign out"),
+        message: String(localized: "settings.signOutMessage", defaultValue: "Are you sure you want to sign out?"),
+        confirmLabel: String(localized: "settings.signOut", defaultValue: "Sign out"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        destructive: true,
+      )
+      if !confirmed { return }
+      await session.signOut()
+      if !session.signedIn { replace(Route.home) }
+    }
+  }
+
+  var body: some View {
+    if let profile = session.profile {
+      GroupedSection {
+        GroupedSectionItem(String(localized: "settings.profile.name", defaultValue: "Name"))
+        .value(profile.displayName ?? String(localized: "settings.editProfile.notSet", defaultValue: "Not set"))
+        GroupedSectionItem(String(localized: "settings.profile.username", defaultValue: "Username"))
+        .value(profile.username.map { "@\($0)" } ?? String(localized: "settings.editProfile.notSet", defaultValue: "Not set"))
+        GroupedSectionItem(String(localized: "settings.signOut", defaultValue: "Sign out"))
+        .wrapControl()
+        .trailing(
+          Button(String(localized: "settings.signOut", defaultValue: "Sign out"))
+            .size(.sm)
+            .buttonStyle(.subtle)
+            .tint(.danger)
+            .disabled(session.pending)
+            .onPress { signOut() },
+        )
+      }
+    } else if session.resolving {
+      VStack(spacing: .sm) {
+        Skeleton("box").frame(width: .full, height: "48")
+        Skeleton("box").frame(width: .full, height: "48")
+      }
+    } else {
+      VStack(alignment: .leading, spacing: .lg) {
+        Text(
+          String(
+            localized: "settings.account.signedOutSubtitle",
+            defaultValue: "Sign in to access your privacy, notifications, feed, and personalization settings.",
+          ),
+        )
+        Button(String(localized: "settings.account.signedOutTitle", defaultValue: "Sign in to Mention"))
+        .onPress { push(Route.signIn) }
+      }
+    }
+  }
+}
+
+/// The reading preferences of Appearance (`appearanceStore`'s `mySettings.appearance`), with the original's defaults.
+struct AppearanceReading: Codable, Equatable {
+  var postTextExpand: String = "default"
+  var postReadMoreAction: String = "openPost"
+  var collapseLongBio: Bool = true
+}
+
+/// What `PUT /profile/settings` takes for them.
+struct AppearanceUpdate: Codable {
+  let appearance: AppearanceReading
+}
+
+/// Appearance (`pages/appearance.bloom`): how posts and bios read. These are the account's settings (`PUT /profile/settings`):
+/// signed out they show the defaults, and a change does not save, as in the original. The colour mode rows are left out: the
+/// DOM renderer does not draw Bloom's theme control (`ThemeToggle`, B0960) and Oxy's account theme has no pure form yet.
+public struct AppearanceSettingsPage: View {
+  private let session = MentionSession.shared
+  @State private var reading = AppearanceReading()
+  @State private var saving = false
+  @State private var failed = false
+
+  /// `GET /profile/settings/me`: the stored appearance, or the defaults when there is none yet.
+  func load() async {
+    if !session.signedIn { return }
+    do {
+      let response = try await session.client(language: "").send(.get, "/profile/settings/me")
+      if response.status >= 400 { return }
+      let body = try response.json()
+      let doc = body.object?["data"]?.object ?? body.object
+      if let stored = doc?["appearance"]?.object {
+        var next = AppearanceReading()
+        next.postTextExpand = stored["postTextExpand"]?.string ?? next.postTextExpand
+        next.postReadMoreAction = stored["postReadMoreAction"]?.string ?? next.postReadMoreAction
+        next.collapseLongBio = stored["collapseLongBio"]?.bool ?? next.collapseLongBio
+        reading = next
+      }
+    } catch {}
+  }
+
+  /// Shows the choice at once and saves it; a save that fails (or has no account to save to) puts the stored value back.
+  func save(_ next: AppearanceReading) {
+    let previous = reading
+    reading = next
+    failed = false
+    saving = true
+    Task {
+      var saved = false
+      if session.signedIn {
+        do {
+          let response = try await session.client(language: "")
+          .send(.put, "/profile/settings", json: AppearanceUpdate.encode(AppearanceUpdate(appearance: next)))
+          saved = response.status < 400
+        } catch {}
+      }
+      if !saved {
+        reading = previous
+        failed = true
+      }
+      saving = false
+    }
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      SettingsSection(String(localized: "settings.appearance.title", defaultValue: "Appearance")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.appearance.postTextLength.title", defaultValue: "Post text length"))
+          .wrapControl()
+          .trailing(
+            SettingsSelect(
+              String(localized: "settings.appearance.postTextLength.title", defaultValue: "Post text length"),
+              Binding(
+                get: reading.postTextExpand,
+                set: { value in
+                  var next = reading
+                  next.postTextExpand = value
+                  save(next)
+                },
+              ),
+              [
+                { value: "default", label: String(localized: "settings.appearance.postTextLength.default", defaultValue: "Default") },
+                { value: "more", label: String(localized: "settings.appearance.postTextLength.more", defaultValue: "More") },
+                { value: "muchMore", label: String(localized: "settings.appearance.postTextLength.muchMore", defaultValue: "Much more") },
+                { value: "all", label: String(localized: "settings.appearance.postTextLength.all", defaultValue: "Show all") },
+              ],
+            ),
+          )
+          GroupedSectionItem(String(localized: "settings.appearance.readMoreAction.title", defaultValue: "On \"Read more\" tap"))
+          .wrapControl()
+          .trailing(
+            SettingsSelect(
+              String(localized: "settings.appearance.readMoreAction.title", defaultValue: "On \"Read more\" tap"),
+              Binding(
+                get: reading.postReadMoreAction,
+                set: { value in
+                  var next = reading
+                  next.postReadMoreAction = value
+                  save(next)
+                },
+              ),
+              [
+                { value: "openPost", label: String(localized: "settings.appearance.readMoreAction.openPost", defaultValue: "Open post") },
+                { value: "expandInline", label: String(localized: "settings.appearance.readMoreAction.expandInline", defaultValue: "Expand here") },
+              ],
+            ),
+          )
+          GroupedSectionItem(String(localized: "settings.appearance.collapseBio.title", defaultValue: "Profile bios"))
+          .wrapControl()
+          .trailing(
+            SettingsSelect(
+              String(localized: "settings.appearance.collapseBio.title", defaultValue: "Profile bios"),
+              Binding(
+                get: reading.collapseLongBio ? "collapse" : "full",
+                set: { value in
+                  var next = reading
+                  next.collapseLongBio = value == "collapse"
+                  save(next)
+                },
+              ),
+              [
+                { value: "collapse", label: String(localized: "settings.appearance.collapseBio.collapse", defaultValue: "Collapse if long") },
+                { value: "full", label: String(localized: "settings.appearance.collapseBio.full", defaultValue: "Always show full") },
+              ],
+            ),
+          )
+        }
+        if failed {
+          Text(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."))
+          .font("14")
+          .foregroundStyle(.destructive)
+          .padding(.horizontal, .lg)
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}
+
+/// Language (`pages/language.bloom`): the language the app is shown in. Choosing another is Oxy's language selector,
+/// which has no pure screen yet.
+public struct LanguageSettingsPage: View {
+  var body: some View {
+    SettingsSection(String(localized: "settings.language.selectLanguage", defaultValue: "Select Language")) {
+      GroupedSection {
+        GroupedSectionItem(String(localized: "settings.language.title", defaultValue: "Language"))
+        .description(Locale.current.identifier)
+      }
+    }
+  }
+}
+
+/// Thread preferences (`pages/thread-preferences.bloom`): reply sorting (the row Post detail's sheet shares) and the
+/// threaded tree, kept on the device (`ThreadPreferences`).
+public struct ThreadPreferencesSettingsPage: View {
+  private let preferences = ThreadPreferences.shared
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      ThreadSortGroup(title: String(localized: "settings.threadPreferences.sortReplies", defaultValue: "Sort replies"))
+      SettingsSection(String(localized: "settings.threadPreferences.display", defaultValue: "Display")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.threadPreferences.treeView", defaultValue: "Threaded tree view"))
+          .wrapControl()
+          .description(
+            String(localized: "settings.threadPreferences.treeViewDesc", defaultValue: "Show replies in a threaded tree structure"),
+          )
+          .trailing(
+            Toggle(Binding(get: preferences.treeView, set: { on in preferences.setTreeView(on) }))
+              .label(String(localized: "settings.threadPreferences.treeView", defaultValue: "Threaded tree view")),
+          )
+        }
+      }
+    }
+  }
+}
+
+/// About (`pages/about.bloom`): the mark, name and version, the legal pages, the system information, the transparency
+/// page, support and the cache.
+public struct AboutSettingsPage: View {
+  /// Opens another settings page (Transparency), as the dialog navigates.
+  var onOpenPage: (String) -> Void = { _ in }
+  @Environment(\.openURL) private var openURL
+
+  func open(_ href: String) { if let url = URL(string: href) { openURL(url) } }
+
+  func clearCache() {
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "settings.data.clearCache", defaultValue: "Clear cache"),
+        message: String(localized: "settings.data.clearCacheMessage", defaultValue: "This will clear cached files and data."),
+        confirmLabel: String(localized: "common.clear", defaultValue: "Clear"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        destructive: true,
+      )
+      if !confirmed { return }
+      await alert(
+        title: String(localized: "common.success", defaultValue: "Success"),
+        message: String(localized: "settings.data.clearCacheSuccess", defaultValue: "Cache cleared."),
+      )
+    }
+  }
+
+  func sendFeedback() {
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"),
+        message: String(localized: "settings.supportFeedback.sendFeedbackMessage", defaultValue: "Send feedback to the team."),
+        confirmLabel: String(localized: "common.sendFeedback", defaultValue: "Send"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      )
+      if confirmed {
+        await alert(
+          title: String(localized: "settings.supportFeedback.sendFeedbackThankYou", defaultValue: "Thanks for your feedback!"),
+        )
+      }
+    }
+  }
+
+  /// A row's "Open" button.
+  func openButton(_ label: String, action: () -> Void, tint: Tone = .neutral) -> View {
+    Button(String(localized: "common.open", defaultValue: "Open"))
+    .size(.sm)
+    .buttonStyle(.subtle)
+    .tint(tint)
+    .label(label)
+    .onPress { action() }
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      VStack(spacing: .xs) {
+        ZStack { MentionMark(size: 32.0).foregroundStyle(.primary) }
+        .frame(width: "64", height: "64")
+        .background("primary/10")
+        .corner(.lg)
+        .padding(.bottom, .sm)
+        Text("Mention").font(.xl).weight(.bold)
+        Text(
+          String(
+            localized: "settings.aboutMention.version",
+            args: ["version": Bundle.main.version],
+            defaultValue: "Version {version}",
+          ),
+        )
+        .font("14")
+        .foregroundStyle(.muted)
+      }
+      .frame(width: .full)
+      .padding(.vertical, .xxl)
+      SettingsSection(String(localized: "settings.aboutMention.legal", defaultValue: "Legal")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "common.legal.terms", defaultValue: "Terms of Service"))
+          .lines(0)
+          .onPress { open(mentionTermsURL) }
+          GroupedSectionItem(String(localized: "common.legal.privacy", defaultValue: "Privacy Policy"))
+          .lines(0)
+          .onPress { open(mentionPrivacyURL) }
+        }
+      }
+      SettingsSection(String(localized: "settings.aboutMention.systemInfo", defaultValue: "System information")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.aboutMention.build", defaultValue: "Build"))
+          .value("\(Bundle.main.build)")
+          GroupedSectionItem(String(localized: "settings.aboutMention.apiUrl", defaultValue: "API URL"))
+          .value(mentionAPIBase)
+        }
+      }
+      SettingsSection(none) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "transparency.title", defaultValue: "Transparency"))
+          .wrapControl()
+          .description(String(localized: "transparency.list.title", defaultValue: "Instances we do not federate with"))
+          .trailing(
+            openButton(String(localized: "transparency.title", defaultValue: "Transparency"), action: { onOpenPage("fediverse/transparency") }),
+          )
+        }
+      }
+      SettingsSection(String(localized: "settings.sections.supportFeedback", defaultValue: "Support & Feedback")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.supportFeedback.helpSupport", defaultValue: "Help & Support"))
+          .wrapControl()
+          .description(
+            String(
+              localized: "settings.supportFeedback.helpSupportDesc",
+              defaultValue: "Browse guides, FAQs, and contact options to get help with the app.",
+            ),
+          )
+          .trailing(
+            openButton(
+              String(localized: "settings.supportFeedback.helpSupport", defaultValue: "Help & Support"),
+              action: {
+                Task {
+                  await alert(
+                    title: String(localized: "settings.supportFeedback.helpSupport", defaultValue: "Help & Support"),
+                    message: String(localized: "settings.supportFeedback.helpSupportMessage", defaultValue: "Get help and support for the app."),
+                  )
+                }
+              },
+            ),
+          )
+          GroupedSectionItem(String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"))
+          .wrapControl()
+          .description(
+            String(
+              localized: "settings.supportFeedback.sendFeedbackDesc",
+              defaultValue: "Share ideas, report bugs, or suggest improvements directly to our team.",
+            ),
+          )
+          .trailing(
+            openButton(String(localized: "settings.supportFeedback.sendFeedback", defaultValue: "Send feedback"), action: { sendFeedback() }),
+          )
+        }
+      }
+      SettingsSection(String(localized: "settings.debug", defaultValue: "Debug")) {
+        GroupedSection {
+          GroupedSectionItem(String(localized: "settings.data.clearCache", defaultValue: "Clear cache"))
+          .wrapControl()
+          .description(String(localized: "settings.data.clearCacheDesc", defaultValue: "Clear cached data to free space."))
+          .trailing(
+            openButton(String(localized: "settings.data.clearCache", defaultValue: "Clear cache"), action: { clearCache() }, tint: .danger),
+          )
+        }
+      }
+    }
+  }
+}
+
+/// One published decision of `GET /federation/blocked-domains` (`PublishedFederationBlock`): a reviewed `policy` entry with
+/// its reason, or an urgent `operational` one with none yet.
+struct FederationBlock: Equatable {
+  let domain: String
+  let source: String
+  let severity: String
+  var category: String = ""
+  var reason: String = ""
+  var since: String = ""
+  var corroboratingSources: [String] = []
+}
+
+/// `severityLabel`: how far the decision goes.
+func federationSeverityLabel(_ severity: String) -> String {
+  severity == "suspend" ? String(localized: "transparency.severity.suspend", defaultValue: "Not federated") : ""
+}
+
+/// `categoryLabel`: the public name of a reason.
+func federationCategoryLabel(_ category: String) -> String {
+  switch category {
+  case "child_safety":
+    return String(localized: "transparency.category.childSafety", defaultValue: "Child safety")
+  case "hate_speech":
+    return String(localized: "transparency.category.hateSpeech", defaultValue: "Hate speech")
+  case "harassment":
+    return String(localized: "transparency.category.harassment", defaultValue: "Targeted harassment")
+  case "spam":
+    return String(localized: "transparency.category.spam", defaultValue: "Spam")
+  case "malware":
+    return String(localized: "transparency.category.malware", defaultValue: "Malware or phishing")
+  case "unmoderated":
+    return String(localized: "transparency.category.unmoderated", defaultValue: "Unmoderated")
+  default:
+    return ""
+  }
+}
+
+/// `GET /federation/blocked-domains`: the published decisions (the server's own list, read signed out on purpose); none when it
+/// could not be read.
+func federationBlocks() async -> [FederationBlock]? {
+  guard let response = try? await mentionPublicClient(language: "").send(.get, "/federation/blocked-domains") else { return none }
+  if response.status >= 400 { return none }
+  guard let body = try? response.json() else { return none }
+  var blocks: [FederationBlock] = []
+  for item in body.object?["blocks"]?.array ?? [] {
+    guard let block = item.object, let domain = block["domain"]?.string else { continue }
+    blocks
+    .append(
+      FederationBlock(
+        domain: domain,
+        source: block["source"]?.string ?? "operational",
+        severity: block["severity"]?.string ?? "",
+        category: block["category"]?.string ?? "",
+        reason: block["reason"]?.string ?? "",
+        since: block["since"]?.string ?? "",
+        corroboratingSources: (block["corroboratingSources"]?.array ?? []).compactMap { $0.string },
+      ),
+    )
+  }
+  return blocks
+}
+
+/// One instance's card (`BlockCard`): the domain and how far the block goes, then the reason, its category and date and
+/// who else published it, or the note that an operator blocked it ahead of a written entry.
+struct FederationBlockCard: View {
+  let block: FederationBlock
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .top, spacing: .md) {
+        Text(block.domain).font("16").weight(.semibold).grow()
+        Text(federationSeverityLabel(block.severity))
+        .font(.xs)
+        .weight(.medium)
+        .foregroundStyle(.muted)
+        .padding(.horizontal, "10")
+        .padding(.vertical, .xs)
+        .background(.mutedFill)
+        .corner(.full)
+      }
+      if block.source == "policy" {
+        Text(block.reason).font("16").leading("24px")
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(
+            String(
+              localized: "transparency.blockMeta",
+              args: ["category": federationCategoryLabel(block.category), "since": block.since],
+              defaultValue: "{category} · Blocked since {since}",
+            ),
+          )
+          .font(.xs)
+          .foregroundStyle(.muted)
+          Text(
+            block.corroboratingSources.isEmpty ? String(
+              localized: "transparency.decidedHere",
+              defaultValue: "Decided from reports and moderation on Mention.",
+            ) : String(
+              localized: "transparency.corroboratedBy",
+              args: ["sources": block.corroboratingSources.joined(separator: ", ")],
+              defaultValue: "Also published by {sources}",
+            ),
+          )
+          .font(.xs)
+          .foregroundStyle(.muted)
+        }
+        .padding(.top, .xs)
+      } else {
+        Text(
+          String(
+            localized: "transparency.operationalBlock",
+            defaultValue: "Blocked urgently by an operator, ahead of a written policy entry. Its reason has not been published yet.",
+          ),
+        )
+        .font("16")
+        .leading("24px")
+        .foregroundStyle(.muted)
+      }
+    }
+    .padding(.lg)
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.lg)
+  }
+}
+
+/// Transparency (`pages/fediverse/transparency.bloom`): what a block does, how a decision is taken, and the instances
+/// Mention does not federate with, as the server publishes them.
+public struct TransparencySettingsPage: View {
+  @State private var blocks: [FederationBlock]? = none
+  @State private var failed = false
+
+  func paragraph(_ text: String) -> View {
+    Text(text).font("16").leading("24px").foregroundStyle(.muted)
+  }
+
+  func heading(_ text: String) -> View {
+    Text(text).font("18").leading("28px").weight(.bold).padding(.top, .xl)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(String(localized: "transparency.heading", defaultValue: "Who we federate with"))
+      .font("24")
+      .leading("32px")
+      .weight(.bold)
+      paragraph(String(localized: "transparency.intro"))
+      paragraph(String(localized: "transparency.introSource"))
+      heading(String(localized: "transparency.whatItDoes.title", defaultValue: "What a block does"))
+      paragraph(String(localized: "transparency.whatItDoes.body"))
+      paragraph(String(localized: "transparency.whatItDoes.bluntness"))
+      paragraph(String(localized: "transparency.whatItDoes.scope"))
+      paragraph(String(localized: "transparency.whatItDoes.limits"))
+      heading(String(localized: "transparency.howWeDecide.title", defaultValue: "How a decision is taken"))
+      paragraph(String(localized: "transparency.howWeDecide.corroboration"))
+      paragraph(String(localized: "transparency.howWeDecide.judgement"))
+      paragraph(String(localized: "transparency.howWeDecide.audit"))
+      heading(String(localized: "transparency.list.title", defaultValue: "Instances we do not federate with"))
+      if let list = blocks {
+        if list.isEmpty {
+          EmptyState(
+            String(
+              localized: "transparency.list.empty",
+              defaultValue: "No instances are blocked. Mention federates with the whole network today; if that changes, every decision will appear here with its reason and the date it took effect.",
+            ),
+          )
+        } else {
+          paragraph(
+            String(
+              localized: "transparency.list.count",
+              count: list.count,
+              defaultValue: list.count == 1 ? "{count} instance is blocked." : "{count} instances are blocked.",
+            ),
+          )
+          for block in list { FederationBlockCard(block: block).id(block.domain) }
+        }
+      } else if failed {
+        paragraph(
+          String(
+            localized: "transparency.list.error",
+            defaultValue: "This list could not be loaded right now. It is served at /federation/blocked-domains if you would rather read it directly.",
+          ),
+        )
+      } else {
+        // ListSkeleton: three cards' worth of rows while the list is read.
+        VStack(spacing: .md) {
+          Skeleton("box").frame(width: .full, height: "96")
+          Skeleton("box").frame(width: .full, height: "96")
+          Skeleton("box").frame(width: .full, height: "96")
+        }
+      }
+    }
+    .task {
+      let read = await federationBlocks()
+      blocks = read
+      failed = read == none
+    }
+  }
+}

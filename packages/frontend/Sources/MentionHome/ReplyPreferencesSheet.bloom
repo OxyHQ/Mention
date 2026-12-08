@@ -29,7 +29,6 @@ public struct ReplyPreferencesSheet: View {
   private let preferences = ThreadPreferences.shared
 
   var body: some View {
-    let sort = preferences.sortOrder
     VStack(alignment: .leading, spacing: .lg) {
       GroupedSection {
         ReplyViewRow(
@@ -46,22 +45,33 @@ public struct ReplyPreferencesSheet: View {
         )
       }
       .title(String(localized: "replyPreferences.showRepliesAs", defaultValue: "Show replies as"))
-      GroupedSection {
-        GroupedSectionItem(
-          String(localized: "replyPreferences.replySorting", defaultValue: "Reply sorting"),
-        )
-        .wrapControl()
-        .trailing(
-          SettingsSelect(
-            String(localized: "replyPreferences.replySorting", defaultValue: "Reply sorting"),
-            Binding(get: sort, set: { value in preferences.setSortOrder(value) }),
-            ThreadSort.allCases.map { order in ({ value: order, label: order.label }) },
-          ),
-        )
-      }
+      ThreadSortGroup(
+        title: String(localized: "replyPreferences.replySorting", defaultValue: "Reply sorting"),
+      )
     }
     .padding(.horizontal, .lg)
     .padding(.top, .sm)
     .padding(.bottom, .xxl)
+  }
+}
+
+/// The reply-sorting row (`components/settings/ThreadSortGroup.bloom`): one row for this sheet and Settings' thread preferences.
+public struct ThreadSortGroup: View {
+  let title: String
+  private let preferences = ThreadPreferences.shared
+
+  var body: some View {
+    let sort = preferences.sortOrder
+    GroupedSection {
+      GroupedSectionItem(title)
+      .wrapControl()
+      .trailing(
+        SettingsSelect(
+          title,
+          Binding(get: sort, set: { value in preferences.setSortOrder(value) }),
+          ThreadSort.allCases.map { order in ({ value: order, label: order.label }) },
+        ),
+      )
+    }
   }
 }

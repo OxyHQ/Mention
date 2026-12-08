@@ -25,21 +25,27 @@ struct SignedOutScreen: View {
 struct ComingScreen: View {
   let title: String
   let path: String
+
+  var body: some View {
+    ScrollView { ComingNotice(path: path).padding(.md) }
+    .title(title)
+    .onBack { dismiss() }
+  }
+}
+
+/// What a place with no native content yet says: it is coming, and the same place on mention.org (a screen, or a settings page's signed-in content).
+struct ComingNotice: View {
+  let path: String
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: .md) {
-        Text("This screen is coming to the app soon.").foregroundStyle(.muted)
-        Button("Open on mention.org")
-        .onPress { if let url = URL(string: "https://mention.org\(path)") { openURL(url) } }
-        .buttonStyle(.subtle)
-        .tint(.neutral)
-      }
-      .padding(.md)
+    VStack(alignment: .leading, spacing: .md) {
+      Text("This screen is coming to the app soon.").foregroundStyle(.muted)
+      Button("Open on mention.org")
+      .onPress { webOpener(openURL)(path) }
+      .buttonStyle(.subtle)
+      .tint(.neutral)
     }
-    .title(title)
-    .onBack { dismiss() }
   }
 }
 

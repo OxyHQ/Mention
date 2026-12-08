@@ -155,7 +155,7 @@ public struct RouteScreen: View {
         onSignIn: { push(Route.signIn) },
       )
     case .settings:
-      ComingScreen(title: "Settings", path: "/settings")
+      SettingsScreen()
     case let .search(query):
       SearchRoute(query: query)
     case let .t(name):
