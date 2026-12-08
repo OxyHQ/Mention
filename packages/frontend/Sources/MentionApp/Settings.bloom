@@ -1,38 +1,25 @@
-// Settings' pages as views (`components/settings/pages/`), one public view per page, and the list of pages (id, title, glyph,
-// group: `settingsPages.bloom`'s navigation) as data. The container is Bloom's SettingsDialog (a dialog on the web, a screen
-// on native) once it lands; until then `/settings` lists the pages. Deck keeps its route (`DeckSettingsPage`).
+// Settings' pages as views (`components/settings/pages/`), one public view per page, and the list of pages (id, title, glyph, group: `settingsPages.bloom`'s
+// navigation) as data. The container is BloomUI's `SettingsDialog`: a dialog on the web (the shell's `MentionSettingsDialog`), the stack's screens on native
+// (`SettingsScreen`, the `/settings` route). Every place that opens the settings calls `mentionSettings.open(page)` (`App.bloom`, beside the routes).
 
 import MentionCore
 import MentionHome
 import MentionSession
-
-/// One page of the list: its id (`settingsRoutes.ts`' `SETTINGS_PAGE_IDS`), its title and glyph.
-public struct SettingsPageInfo: Identifiable {
-  public let id: String
-  public let title: String
-  public let icon: Glyph
-}
-
-/// A group of the list (`SettingsNavGroup`): its label and its pages, in the original's order.
-public struct SettingsPageGroup: Identifiable {
-  public let id: String
-  public let label: String
-  public let pages: [SettingsPageInfo]
-}
+import SettingsDialog
 
 /// One entry of the list, by id.
-func settingsPage(_ id: String, _ icon: Glyph) -> SettingsPageInfo {
-  SettingsPageInfo(id: id, title: settingsPageTitle(id) ?? id, icon: icon)
+func settingsPage(_ id: String, _ icon: Glyph) -> SettingsDialogPage {
+  SettingsDialogPage(id: id, title: settingsPageTitle(id) ?? id, icon: icon)
 }
 
 /// The list of pages, as the navigation groups them ("Settings", "Preferences"). Read when drawn, so the titles follow the
 /// language. The pages under a section (`privacy/blocked`, `notifications/subscriptions`, `fediverse/transparency`) are
 /// opened from their section's page and are not listed.
-public func settingsPageGroups() -> [SettingsPageGroup] {
+public func settingsPageGroups() -> [SettingsDialogGroup] {
   [
-    SettingsPageGroup(
+    SettingsDialogGroup(
       id: "personal",
-      label: String(localized: "settings.title", defaultValue: "Settings"),
+      title: String(localized: "settings.title", defaultValue: "Settings"),
       pages: [
         settingsPage("commerce", .shoppingBag3),
         settingsPage("account", .user),
@@ -44,9 +31,9 @@ public func settingsPageGroups() -> [SettingsPageGroup] {
         settingsPage("connected-ai", .sparkling),
       ],
     ),
-    SettingsPageGroup(
+    SettingsDialogGroup(
       id: "preferences",
-      label: String(localized: "settings.preferences.title", defaultValue: "Preferences"),
+      title: String(localized: "settings.preferences.title", defaultValue: "Preferences"),
       pages: [
         settingsPage("appearance", .palette),
         settingsPage("accessibility", .accessibility),
@@ -62,6 +49,14 @@ public func settingsPageGroups() -> [SettingsPageGroup] {
       ],
     ),
   ]
+}
+
+/// What the settings say themselves (`MentionSettingsModal`'s `labels`), in the reader's language.
+func settingsLabels() -> SettingsDialogLabels {
+  SettingsDialogLabels(
+    close: String(localized: "common.close", defaultValue: "Close settings"),
+    back: String(localized: "common.back", defaultValue: "Back"),
+  )
 }
 
 /// A page's title (`useMentionSettingsPages`' entries); none for an id that is no settings page.
@@ -206,43 +201,34 @@ public struct SettingsPageView: View {
   }
 }
 
-/// `/settings` until Bloom's SettingsDialog lands: the list of pages, the same page on mention.org, and Deck's own page.
-public struct SettingsScreen: View {
+/// The settings dialog of the web (`MentionSettingsModal`): drawn once by the shell, shown while `mentionSettings` says. On native it draws nothing (the settings are
+/// the `/settings` route's screens).
+public struct MentionSettingsDialog: View {
   var body: some View {
-    ScrollView {
-      VStack(spacing: .lg) {
-        ComingNotice(path: "/settings")
-        for group in settingsPageGroups() {
-          SettingsSection(group.label) {
-            GroupedSection {
-              for page in group.pages {
-                if page.id == "deck" {
-                  GroupedSectionItem(page.title)
-                  .leadingView(Icon(page.icon).size(.md).foreground(.muted))
-                  .chevron()
-                  .role(.link)
-                  .onPress { push(Route.settingsDeck) }
-                  .id(page.id)
-                } else {
-                  GroupedSectionItem(page.title)
-                  .leadingView(Icon(page.icon).size(.md).foreground(.muted))
-                  .id(page.id)
-                }
-              }
-            }
-          }
-          .id(group.id)
-        }
-      }
-      .padding(.horizontal, .lg)
-      .padding(.vertical, .md)
-    }
-    .topToolbar(
-      TopToolbar(String(localized: "settings.title", defaultValue: "Settings"))
-        .presentation(.floating)
-        .onBack { dismiss() }
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
-        .inPage(),
+    SettingsDialog(
+      state: mentionSettings,
+      title: String(localized: "settings.title", defaultValue: "Settings"),
+      groups: settingsPageGroups(),
+      page: { id in SettingsPageView(id: id, onOpenPage: { next in mentionSettings.show(next) }) },
+      pageTitle: { id in settingsPageTitle(id) },
+      labels: settingsLabels(),
+    )
+  }
+}
+
+/// `/settings` and `/settings/<page>`: on native the list or the page, a screen of the stack; on the web the address opens the dialog at its page and goes back.
+public struct SettingsScreen: View {
+  let page: String?
+
+  var body: some View {
+    SettingsDialogScreen(
+      state: mentionSettings,
+      page: page,
+      title: String(localized: "settings.title", defaultValue: "Settings"),
+      groups: settingsPageGroups(),
+      content: { id in SettingsPageView(id: id, onOpenPage: { next in mentionSettings.show(next) }) },
+      pageTitle: { id in settingsPageTitle(id) },
+      labels: settingsLabels(),
     )
   }
 }

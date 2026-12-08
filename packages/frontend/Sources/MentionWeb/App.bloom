@@ -11,11 +11,14 @@ import MentionProfile
 import MentionSearch
 import MentionSession
 import MentionShell
+import SettingsDialog
 
 /// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
 /// second stack beside it); each saved column of the Deck draws the same stack inside its own `NavigationPanel`, with a history of its own. In a Deck panel (`deckHosted`) the
 /// likes of a post open under the post, in the same panel (the panel's split, as the original's panel host); anywhere else a page.
 struct AppStack: View {
+  /// The shell's main stack (built once) also holds the settings dialog: one for the app, never one per Deck column.
+  var settings: Bool = false
   @Environment(\.deckHosted) private var hosted
   @Environment(\.deckOpenSplit) private var split
   @Environment(\.deckChannel) private var channel
@@ -31,8 +34,13 @@ struct AppStack: View {
   }
 
   var body: some View {
-    NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
-    .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
+    // A group, no box of its own: the stack is the panel's as it is alone, and the dialog takes no room until it opens over the page.
+    Group {
+      NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
+      .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
+      // The settings (`MentionSettingsModal`): a dialog over the page, opened by `mentionSettings` from the sidebar, a settings link or a page.
+      if settings { MentionSettingsDialog() }
+    }
   }
 }
 
@@ -68,7 +76,7 @@ public struct MentionWebApp: View {
     case "lists":
       return Route.lists
     default:
-      return Route.settings
+      return Route.settings(page: none)
     }
   }
 
@@ -80,6 +88,11 @@ public struct MentionWebApp: View {
   /// A press on a destination (`selectDestination`): it goes there as a new entry of the browser's history, so Back returns to where the press was
   /// made; pressing the destination already in front is a reselect, not a visit.
   func go(_ id: String) {
+    // Settings is a dialog over the page here (the original's sheet), not a place: the address stays where it is.
+    if id == "settings" {
+      mentionSettings.open()
+      return
+    }
     let route = place(id)
     if href(route) != pathname { push(route) }
   }
@@ -106,7 +119,7 @@ public struct MentionWebApp: View {
 
   var body: some View {
     MentionShell(
-      main: AppStack(),
+      main: AppStack(settings: true),
       signedOutBar: SignInBanner(),
       deckScreen: { part in AppStack() },
       onGo: { id in go(id) },

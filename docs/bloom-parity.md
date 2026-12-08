@@ -1657,7 +1657,7 @@ Each row: the original reference, the status verified by opening the new app (ho
 | `/settings/appearance` | `app/(app)/settings/appearance.bloom` 7 | - | redirect | blank | browser, run 1 | missing | S | no Route case |
 | `/settings/commerce` | `app/(app)/settings/commerce.bloom` 7 | - | redirect | blank | browser, run 1 | missing | S | no Route case |
 | `/settings/connected-ai` | `app/(app)/settings/connected-ai.bloom` 7 | - | redirect | blank | browser, run 1 | missing | S | no Route case |
-| `/settings/deck` | `app/(app)/settings/deck.bloom` 7 | `settingsDeck` (screen) | redirect | content | browser, run 1 | done |  |  |
+| `/settings/deck` | `app/(app)/settings/deck.bloom` 7 | `settings(page: "deck")` (BloomUI `SettingsDialog`) | redirect | content | browser, run 1 | done |  |  |
 | `/settings/external-media` | `app/(app)/settings/external-media.bloom` 7 | - | redirect | blank | browser, run 1 | missing | S | no Route case |
 | `/settings/fediverse` | `app/(app)/settings/fediverse/index.bloom` 7 | - | redirect | blank | browser, run 1 | missing | S | no Route case |
 | `/settings/fediverse/transparency` | `app/(app)/settings/fediverse/transparency.bloom` 7 | - | redirect | content | browser, run 1 | missing | S | no Route case |

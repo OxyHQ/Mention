@@ -1,4 +1,5 @@
-// The Deck page of the settings (`components/settings/pages/deck.bloom`): Deck as the home screen, where Deck is available (a window from `lg`). The workspace's sync switch and its status
+// The Deck page of the settings (`components/settings/pages/deck.bloom`): Deck as the home screen, where Deck is available (a window from `lg`). A plain page: the
+// settings (BloomUI's `SettingsDialog`) give it its scroll, its title and Back. The workspace's sync switch and its status
 // belong to the account's copy of the workspace (`deckSync.ts`), which this app does not keep yet: they come with it.
 
 import MentionCore
@@ -25,44 +26,40 @@ public struct DeckSettingsPage: View {
   }
 
   var body: some View {
-    ScrollView {
-      SettingsSection(String(localized: "deck.workspace.title", defaultValue: "Deck")) {
-        GroupedSection {
-          if viewport.wide {
-            GroupedSectionItem(String(localized: "deck.workspace.homeScreen", defaultValue: "Open Deck as the home screen"))
-              .wrapControl()
-              .description(
-                String(
-                  localized: "deck.workspace.homeScreenDescription",
-                  defaultValue: "Opening Mention at its home goes straight to your Deck on large screens.",
-                ),
-              )
-              .trailing(
-                Toggle(Binding(get: shell.homeScreen, set: { on in shell.setHomeScreen(on) }))
-                  .label(String(localized: "deck.workspace.homeScreen", defaultValue: "Open Deck as the home screen")),
-              )
-          }
-          GroupedSectionItem(String(localized: "deck.workspace.sync", defaultValue: "Sync across devices"))
+    SettingsSection(String(localized: "deck.workspace.title", defaultValue: "Deck")) {
+      GroupedSection {
+        if viewport.wide {
+          GroupedSectionItem(String(localized: "deck.workspace.homeScreen", defaultValue: "Open Deck as the home screen"))
             .wrapControl()
             .description(
               String(
-                localized: "deck.workspace.description",
-                defaultValue: "Save your panels, pages, navigation history and reading positions to your account.",
+                localized: "deck.workspace.homeScreenDescription",
+                defaultValue: "Opening Mention at its home goes straight to your Deck on large screens.",
               ),
             )
             .trailing(
-              Toggle(Binding(get: shell.syncEnabled, set: { on in shell.setSyncEnabled(on) }))
-                .disabled(!session.signedIn)
-                .label(String(localized: "deck.workspace.sync", defaultValue: "Sync across devices")),
+              Toggle(Binding(get: shell.homeScreen, set: { on in shell.setHomeScreen(on) }))
+                .label(String(localized: "deck.workspace.homeScreen", defaultValue: "Open Deck as the home screen")),
             )
         }
-        Text(syncNote())
-          .padding(.horizontal, .lg)
-          .foregroundStyle(.muted)
-          .font("14")
+        GroupedSectionItem(String(localized: "deck.workspace.sync", defaultValue: "Sync across devices"))
+          .wrapControl()
+          .description(
+            String(
+              localized: "deck.workspace.description",
+              defaultValue: "Save your panels, pages, navigation history and reading positions to your account.",
+            ),
+          )
+          .trailing(
+            Toggle(Binding(get: shell.syncEnabled, set: { on in shell.setSyncEnabled(on) }))
+              .disabled(!session.signedIn)
+              .label(String(localized: "deck.workspace.sync", defaultValue: "Sync across devices")),
+          )
       }
+      Text(syncNote())
+        .padding(.horizontal, .lg)
+        .foregroundStyle(.muted)
+        .font("14")
     }
-    .title(String(localized: "deck.workspace.title", defaultValue: "Deck"))
-    .onBack { dismiss() }
   }
 }

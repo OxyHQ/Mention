@@ -6,6 +6,7 @@ import MentionHome
 import MentionProfile
 import MentionSearch
 import MentionSession
+import SettingsDialog
 
 /// The app's screens. A case's path is the web app's for the same screen, so a mention.org link
 /// opens it here (`/p/<id>` is a post, `/you` the reader's profile); `href` writes the same paths.
@@ -29,7 +30,8 @@ public enum Route: Routable {
   @route("/feeds/marketplace")
   case feedMarketplace
   case lists
-  case settings
+  // The settings (`/settings`, `/settings/<page>`): the stack's screens on native; on the web the address opens the settings dialog (`SettingsScreen`).
+  case settings(page: String?)
   // Search and Explore's screens (native-screens-search-1).
   case search(query: String?)
   case t(name: String)
@@ -67,14 +69,15 @@ public enum Route: Routable {
   // A feed by its descriptor (`/feeds/view?descriptor=trending`, the original's address): what a Deck's feed panels hold. The descriptor is the address's query.
   @route("/feeds/view")
   case feedView(descriptor: String)
-  // The Deck page of the settings (`app/(app)/settings/deck.tsx`): Deck as the home screen.
-  @route("/settings/deck")
-  case settingsDeck
   // `/deck` (`app/(app)/deck.tsx`: `<Redirect href="/" />`): an address, not a screen. It turns Deck mode on (`DeckEntry`) and its entry is replaced by `/`, so it leaves no entry
   // in the stack or the browser's history.
   @redirect("/")
   case deck
 }
+
+/// Mention's settings (BloomUI's `SettingsDialog`): whether the web's dialog is open and at which page, and the route the native stack shows them at (`/settings`,
+/// `/settings/<page>`). Beside the routes, so `Route.home` exists when it is made.
+public let mentionSettings = SettingsDialogState(route: { page in Route.settings(page: page) }, home: Route.home)
 
 /// One route's screen: what the stack draws for it, in the web's (shell) host and in Android's (tabs).
 public struct RouteScreen: View {
@@ -151,8 +154,8 @@ public struct RouteScreen: View {
         ),
         onSignIn: { push(Route.signIn) },
       )
-    case .settings:
-      SettingsScreen()
+    case let .settings(page):
+      SettingsScreen(page: page)
     case let .search(query):
       SearchRoute(query: query)
     case let .t(name):
@@ -190,8 +193,6 @@ public struct RouteScreen: View {
       FeedViewRoute(descriptor: descriptor)
     case .deck:
       DeckEntry()
-    case .settingsDeck:
-      DeckSettingsPage()
     }
   }
 }
