@@ -4,7 +4,6 @@
 // draws its target alone. The follow action is the reader's session's, which the host draws for another's account (`ProfileScreen`'s `controls`); the signed-out
 // app draws none, as the profile's header does.
 
-import Address
 import Core
 
 /// What draws the card a hover opens, for the app's routes.
@@ -16,7 +15,7 @@ public func appProfilePreview() -> ProfilePreviewHost {
         username: username,
         onProfile: { user in
           close()
-          go(profileBasePath(profileRouteFamily(user), user.username))
+          push(href: profileBasePath(profileRouteFamily(user), user.username))
         },
       )
     },

@@ -1,7 +1,7 @@
-import Address
 import Core
 import Feed
 import Home
+import Profile
 import Routes
 import Session
 
@@ -24,8 +24,8 @@ struct FeedView: View {
       title: title(),
       personal: presetFeed(descriptor)?.requiresAuth ?? false,
       onOpen: { id in push(Route.p(id: id)) },
-      onProfile: { user in go(personAddress(user)) },
-      onLink: { href in go(href) },
+      onProfile: { user in push(href: personAddress(user)) },
+      onLink: { href in push(href: href) },
       onSignIn: { MentionSession.shared.signIn() },
     )
   }

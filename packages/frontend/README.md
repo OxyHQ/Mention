@@ -14,8 +14,8 @@ to the web and to Android. The wire types are `MentionTypes`, the package `../sh
   Bloom writes the `Route` enum into the module `Routes` (`import Routes`; `push(Route.p(id:))`).
 - `components/<Feature>/`: the views, a module per feature (`import Feed`, `import Profile`…). Tests sit beside
   the code as `*.test.bloom`.
-- `lib/Core/`: servers, clients and shared helpers. `lib/Address/`: `go("/@nate")`, going somewhere by its address
-  (the app's route, else mention.org) until Bloom's DOM draws `push(href:)`.
+- `lib/Core/`: servers, clients and shared helpers. Going somewhere by its address is Bloom's `push(href: "/@nate")`
+  (the app's route; a URL with a scheme opens outside the app).
 - `state/<Store>/`: the session and the stores.
 - `locales/*.json`: the strings, read by Bloom as they are. `assets/images/`: the icons and splash `bloom.json` names.
   `public/`: files the web build serves as they are (the share image).

@@ -1,6 +1,6 @@
-import Address
 import Core
 import Home
+import Profile
 import Routes
 import Session
 
@@ -13,8 +13,8 @@ struct Videos: View {
     ClipsScreen(
       signedIn: session.signedIn,
       onOpen: { id in push(Route.p(id: id)) },
-      onProfile: { user in go(personAddress(user)) },
-      onUpload: { go("/video-upload") },
+      onProfile: { user in push(href: personAddress(user)) },
+      onUpload: { push(href: "/video-upload") },
       onSignIn: { MentionSession.shared.signIn() },
     )
   }

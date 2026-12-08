@@ -1,6 +1,6 @@
-import Address
 import Core
 import Home
+import Profile
 import Routes
 
 /// A post (MentionHome's `PostScreen`, the web's own source): another post or a person opened as the app's
@@ -25,8 +25,8 @@ struct P: View {
     PostScreen(
       id: id,
       onOpen: { target in push(Route.p(id: target)) },
-      onProfile: { user in go(personAddress(user)) },
-      onLink: { href in go(href) },
+      onProfile: { user in push(href: personAddress(user)) },
+      onLink: { href in push(href: href) },
       onBack: { dismiss() },
       onLikes: { openList("likes") },
       onReposts: { openList("reposts") },

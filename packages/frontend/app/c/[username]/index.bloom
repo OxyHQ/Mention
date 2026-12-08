@@ -1,4 +1,3 @@
-import Address
 import Core
 import Feed
 import Profile
@@ -12,16 +11,16 @@ struct ChannelScreen: View {
   var body: some View {
     ProfileScreen(
       username: username,
-      actions: FeedActions(onOpen: { id in go("/p/\(id)") }, onProfile: { user in go(personAddress(user)) }, onLink: { href in go(href) }),
+      actions: FeedActions(onOpen: { id in push(href: "/p/\(id)") }, onProfile: { user in push(href: personAddress(user)) }, onLink: { href in push(href: href) }),
       // The followers and following lists are still the person family's route (`connections.tsx` is not
       // family-aware yet in the original either).
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
       onAbout: { push(Route.channelAbout(username: username)) },
       onBack: { dismiss() },
       onOpen: { id in push(Route.p(id: id)) },
-      onPlace: { path in go(path) },
+      onPlace: { path in push(href: path) },
       channel: true,
-      onRedirect: { path in go(path, replace: true) },
+      onRedirect: { path in replace(href: path) },
     )
   }
 }

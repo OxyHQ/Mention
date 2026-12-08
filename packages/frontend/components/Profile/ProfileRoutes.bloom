@@ -91,3 +91,10 @@ public func profileMovedPath(
   }
   return profileBasePath(PROFILE_FAMILY_PERSON, target)
 }
+
+/// The address of a person a post names: a channel's `/c/<handle>`, anyone else's `/@<handle>`; empty without a handle.
+public func personAddress(_ user: PostUser) -> String {
+  let handle = user.username ?? ""
+  if handle.isEmpty { return "" }
+  return user.kind == .channel ? "/c/\(handle)" : "/@\(handle)"
+}

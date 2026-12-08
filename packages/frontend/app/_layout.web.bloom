@@ -1,7 +1,6 @@
 // Mention's root on the web (Expo's root layout): the shell (sidebar, main, context, bar) around the routed screens of `app/`, Mention's
 // colour and the session, as BloomUI's `AppShell` draws it. Android's root is `_layout.native.bloom`.
 
-import Address
 import AskAlia
 import Core
 import Deck
@@ -129,7 +128,7 @@ struct RootLayout: View {
         signedOutBar: SignInBanner(),
         deckScreen: { part in AppStack() },
         // Clips is immersive and has its own context panel, the videos like the reel in front (`app/(app)/_layout.tsx`'s `onVideosRoute`).
-        context: pathname == "/videos" ? VideoSuggestions(onPlace: { path in go(path) }) : none,
+        context: pathname == "/videos" ? VideoSuggestions(onPlace: { path in push(href: path) }) : none,
         immersive: pathname == "/videos",
         onGo: { id in go(id) },
         onCompose: { push(Route.compose) },
@@ -157,8 +156,6 @@ struct RootLayout: View {
     .task {
       // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
       EntityFollowStore.shared.connect(session.client(language: ""))
-      // A settings address (`go("/settings/feed")`) opens the settings at that page; one they do not have opens nothing here.
-      AddressHost.shared.settings = openSettingsAddress
       // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
       AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()

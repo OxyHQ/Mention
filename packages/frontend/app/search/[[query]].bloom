@@ -1,4 +1,3 @@
-import Address
 import Core
 import Search
 
@@ -12,7 +11,7 @@ struct Search: View {
   var body: some View {
     SearchScreen(
       initialQuery: q ?? query ?? "",
-      onOpen: { link in go(mentionLinkPath(link), replace: mentionLinkReplaces(link)) },
+      onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } },
       onBack: { dismiss() },
     )
   }

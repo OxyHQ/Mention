@@ -1,4 +1,3 @@
-import Address
 import Search
 
 /// The screen behind a stat of a topic's context notice (MentionSearch's `TopicStatScreen`).
@@ -10,7 +9,7 @@ struct TopicContextScreen: View {
     TopicStatScreen(
       topicId: topicId,
       statId: statId,
-      onOpen: { link in go(mentionLinkPath(link), replace: mentionLinkReplaces(link)) },
+      onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } },
       onBack: { dismiss() },
     )
   }

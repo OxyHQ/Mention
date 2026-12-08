@@ -1,6 +1,6 @@
-import Address
 import Core
 import Home
+import Profile
 import Routes
 import Session
 
@@ -12,8 +12,8 @@ struct Home: View {
   var body: some View {
     HomeScreen(
       onOpen: { id in push(Route.p(id: id)) },
-      onProfile: { user in go(personAddress(user)) },
-      onLink: { href in go(href) },
+      onProfile: { user in push(href: personAddress(user)) },
+      onLink: { href in push(href: href) },
       onSearch: { push(Route.search(query: none, q: none)) },
       onNotifications: { push(Route.notifications) },
       viewerId: session.accountId,

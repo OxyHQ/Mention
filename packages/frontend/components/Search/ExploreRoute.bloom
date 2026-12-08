@@ -1,7 +1,6 @@
 // Explore as its routes draw it (`app/explore/[[tab]]`, `app/explore/who-to-follow/new`): each place it names goes by its
-// address (`go`, lib/Address).
+// address (`push(href:)`).
 
-import Address
 import Core
 import Session
 
@@ -33,7 +32,7 @@ public struct ExploreRoute: View {
     ExploreScreen(
       tab: tab,
       newest: newest,
-      onOpen: { link in go(mentionLinkPath(link), replace: mentionLinkReplaces(link)) },
+      onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } },
       onBack: { dismiss() },
       onInvite: {
         Task {

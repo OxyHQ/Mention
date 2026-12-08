@@ -1,8 +1,7 @@
 // The profile's screens as the routes draw them (`app/@[username]`, `app/you`, `app/c/[username]/about`, `app/connections`): a
 // person's profile with its address's tabs, a lane and the reader's own, an account's about page and its connections. Every
-// press goes by its address (`go`, lib/Address).
+// press goes by its address (`push(href:)`).
 
-import Address
 import Core
 import Feed
 
@@ -19,9 +18,9 @@ public struct ProfileRoute: View {
   /// `/@user/lane/<id>`, every other tab `/@user/<tab>`. A new history entry, as `RouterTabs` pushes.
   func openTab(_ key: String) {
     if let lane = profileTabLane(key) {
-      go("/@\(username)/lane/\(lane)")
+      push(href: "/@\(username)/lane/\(lane)")
     } else {
-      go(key == "posts" ? "/@\(username)" : "/@\(username)/\(key)")
+      push(href: key == "posts" ? "/@\(username)" : "/@\(username)/\(key)")
     }
   }
 
@@ -44,19 +43,19 @@ public struct ProfileRoute: View {
       tab: tab,
       laneId: laneId,
       actions: FeedActions(
-        onOpen: { id in go("/p/\(id)") },
-        onProfile: { user in go(personAddress(user)) },
-        onLink: { href in go(href) },
+        onOpen: { id in push(href: "/p/\(id)") },
+        onProfile: { user in push(href: personAddress(user)) },
+        onLink: { href in push(href: href) },
       ),
-      onConnections: { list in go("/connections/\(username)/\(list.rawValue)") },
-      onAbout: { go("/@\(username)/about") },
+      onConnections: { list in push(href: "/connections/\(username)/\(list.rawValue)") },
+      onAbout: { push(href: "/@\(username)/about") },
       onBack: { dismiss() },
-      onOpen: { id in go("/p/\(id)") },
+      onOpen: { id in push(href: "/p/\(id)") },
       // The live room an account is in has no screen of its own yet: the same page on mention.org.
-      onJoinLive: { room in go("/live-rooms/live/\(room)") },
-      onPlace: { path in go(path) },
+      onJoinLive: { room in push(href: "/live-rooms/live/\(room)") },
+      onPlace: { path in push(href: path) },
       onSelectTab: tabsAreRoutes ? { key in openTab(key) } : none,
-      onRedirect: { path in go(path, replace: true) },
+      onRedirect: { path in replace(href: path) },
     )
   }
 }
@@ -67,7 +66,7 @@ struct ProfileBoostsRedirect: View {
   let username: String
 
   var body: some View {
-    EmptyView().task { go("/@\(username)/reposts", replace: true) }
+    EmptyView().task { replace(href: "/@\(username)/reposts") }
   }
 }
 
@@ -81,7 +80,7 @@ public struct AboutRoute: View {
       username: username,
       channel: channel,
       onBack: { dismiss() },
-      onRedirect: { path in go(path, replace: true) },
+      onRedirect: { path in replace(href: path) },
     )
   }
 }
@@ -95,7 +94,7 @@ public struct ConnectionsRoute: View {
     ConnectionsScreen(
       username: username,
       list: ConnectionList(rawValue: list) ?? .followers,
-      onProfile: { handle in go("/@\(handle)") },
+      onProfile: { handle in push(href: "/@\(handle)") },
       onBack: { dismiss() },
     )
   }

@@ -1,4 +1,3 @@
-import Address
 import Core
 import Home
 import Routes
@@ -9,9 +8,9 @@ struct Watch: View {
 
   var body: some View {
     WatchScreen(
-      onPlace: { path in go(path) },
+      onPlace: { path in push(href: path) },
       onClips: { push(Route.videos) },
-      onUpload: { go("/video-upload") },
+      onUpload: { push(href: "/video-upload") },
       onBack: { dismiss() },
     )
   }
