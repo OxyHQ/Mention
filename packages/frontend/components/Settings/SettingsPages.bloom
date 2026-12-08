@@ -6,6 +6,7 @@ import Home
 import Session
 import Routes
 import SettingsDialog
+import OxyHost
 
 /// Account (`pages/account.bloom`): signed out, the line and "Sign in to Mention"; signed in, the account's name and
 /// handle and Sign out.
@@ -38,6 +39,17 @@ public struct AccountSettingsPage: View {
         .value(profile.displayName ?? String(localized: "settings.editProfile.notSet", defaultValue: "Not set"))
         GroupedSectionItem(String(localized: "settings.profile.username", defaultValue: "Username"))
         .value(profile.username.map { "@\($0)" } ?? String(localized: "settings.editProfile.notSet", defaultValue: "Not set"))
+        // Manage account (`showBottomSheet("ManageAccount")`): Oxy's account center, over the settings.
+        GroupedSectionItem(String(localized: "settings.account.manageAccount", defaultValue: "Manage account"))
+        .wrapControl()
+        .description(String(localized: "settings.account.oxyDescription", defaultValue: "Manage your shared Oxy identity, profile and security."))
+        .trailing(
+          Button(String(localized: "common.manage", defaultValue: "Manage"))
+            .size(.sm)
+            .buttonStyle(.subtle)
+            .tint(.neutral)
+            .onPress { session.account.showScreen("ManageAccount") },
+        )
         GroupedSectionItem(String(localized: "settings.signOut", defaultValue: "Sign out"))
         .wrapControl()
         .trailing(
@@ -337,6 +349,15 @@ public struct AboutSettingsPage: View {
           .value("\(Bundle.main.build)")
           GroupedSectionItem(String(localized: "settings.aboutMention.apiUrl", defaultValue: "API URL"))
           .value(mentionAPIBase)
+          // The Oxy SDK's App information (`afterClose { showBottomSheet("AppInfo") }`): the settings close first.
+          GroupedSectionItem(String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"))
+          .wrapControl()
+          .trailing(
+            openButton(String(localized: "settings.aboutMention.oxySDK", defaultValue: "Oxy SDK"), action: {
+              mentionSettings.close()
+              MentionSession.shared.account.showScreen("AppInfo")
+            }),
+          )
         }
       }
       SettingsSection(none) {
