@@ -714,12 +714,8 @@ struct ProfileListCell: View {
       .padding(.horizontal, .lg)
       .padding(.vertical, .xl)
     } else if item.id == "\u{0}loading" {
-      HStack(spacing: .none) {
-        Spacer()
-        ProgressView()
-        Spacer()
-      }
-      .padding(.vertical, .xl)
+      // A tab's first page paints its rows' skeleton (the feed's), never a spinner the list then replaces.
+      SkeletonGroup { FeedSkeleton(count: PROFILE_SKELETON_ROWS) }.frame(width: .full)
     } else {
       ProfileTabStrip(tabs: tabs, active: active, onSelect: onSelect)
     }
