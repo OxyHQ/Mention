@@ -1,6 +1,0 @@
-/// The web address of the `for-you` settings page: it opens the shared settings modal there.
-public struct SettingsForYouRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "for-you").ownScreen()
-  }
-}

@@ -1,53 +1,24 @@
-# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
-
 # dependencies
 node_modules/
 
-# Expo
-.expo/
-dist/
-web-build/
-expo-env.d.ts
+# Bloom's own language: the `bloom` command keeps its build, cache and module interfaces in `.bloom/`.
+.bloom/
 
-# Native
+# A native project generated at the package root (`bloom-native emit --android-project`), never source.
+/android/
+/ios/
 .kotlin/
-*.orig.*
+
+# Signing material
 *.jks
 *.p8
 *.p12
 *.key
 *.mobileprovision
-
-# Metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
+*.pem
 
 # macOS
 .DS_Store
-*.pem
 
 # local env files
 .env*.local
-
-# typescript
-*.tsbuildinfo
-
-app-example
-
-# CNG prebuild output — the generated native projects at the PACKAGE ROOT only.
-# Anchored with a leading slash on purpose: an unanchored `android/` matches at
-# any depth, which would also swallow the hand-written native source of the local
-# Expo modules under `modules/*/android/` (that source is checked in — it is the
-# input to prebuild, not its output).
-/android/
-/ios/
-
-# Bloom's own language: `bloom-lang-dts` writes `X.d.bloom.ts` beside each `X.bloom` (the
-# declarations `tsc` reads; `bun run typecheck` regenerates them), and the `bloom` command
-# keeps its build, cache and module interfaces in `.bloom/`.
-*.d.bloom.ts
-.bloom/

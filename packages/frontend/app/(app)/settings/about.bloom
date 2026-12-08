@@ -1,6 +1,0 @@
-/// The web address of the `about` settings page: it opens the shared settings modal there.
-public struct SettingsAboutRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "about").ownScreen()
-  }
-}

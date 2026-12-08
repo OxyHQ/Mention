@@ -10,12 +10,10 @@ FROM oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c4
 WORKDIR /app
 
 COPY package.json bun.lock bunfig.toml tsconfig.json ./
-COPY patches/ patches/
 COPY packages/shared-types/package.json packages/shared-types/
 COPY packages/backend/package.json packages/backend/
 COPY packages/mcp/package.json packages/mcp/
 COPY packages/frontend/package.json packages/frontend/
-COPY packages/e2e/package.json packages/e2e/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/sdk/package.json packages/sdk/
 RUN bun install --frozen-lockfile --ignore-scripts --lockfile-only
@@ -43,19 +41,17 @@ RUN addgroup -g 1001 -S appgroup && adduser -u 1001 -S appuser -G appgroup
 ENV NODE_ENV=production
 
 COPY --from=manifests /app/package.json /app/bun.lock /app/bunfig.toml ./
-COPY --from=manifests /app/patches/ patches/
 COPY --from=manifests /app/packages/shared-types/package.json packages/shared-types/
 COPY --from=manifests /app/packages/backend/package.json packages/backend/
 COPY --from=manifests /app/packages/mcp/package.json packages/mcp/
 COPY --from=manifests /app/packages/frontend/package.json packages/frontend/
-COPY --from=manifests /app/packages/e2e/package.json packages/e2e/
 COPY --from=manifests /app/packages/contracts/package.json packages/contracts/
 COPY --from=manifests /app/packages/sdk/package.json packages/sdk/
 
 RUN --mount=type=cache,target=/root/.bun/install/cache \
   bun install --frozen-lockfile --omit=dev --omit=peer --omit=optional --ignore-scripts \
     --filter @mention/shared-types --filter @mention/backend
-RUN rm -rf packages/frontend packages/mcp packages/e2e packages/sdk
+RUN rm -rf packages/frontend packages/mcp packages/sdk
 
 COPY --from=builder /app/packages/shared-types/dist/ packages/shared-types/dist/
 COPY --from=builder /app/packages/backend/dist/ packages/backend/dist/

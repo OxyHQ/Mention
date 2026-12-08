@@ -16,12 +16,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openBrowser } from './lib/bloom-parity-browser.mjs';
-import { originalRoutes } from './lib/bloom-parity-inventory.mjs';
+import { originalCheckout, originalRoutes } from './lib/bloom-parity-inventory.mjs';
 import { stringify } from './lib/bloom-parity-json.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
-const frontend = path.join(root, 'packages/frontend');
+/** The original app's routes are read from `main`, which keeps it. */
+const frontend = originalCheckout(root);
 
 function arg(name, fallback) {
   const i = process.argv.indexOf(`--${name}`);

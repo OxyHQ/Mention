@@ -1,6 +1,0 @@
-/// Compatibility address: Edit profile is a Settings page, not a screen.
-public struct EditProfileRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "edit-profile").ownScreen()
-  }
-}

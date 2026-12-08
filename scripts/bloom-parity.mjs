@@ -21,6 +21,8 @@ import { stringify } from './lib/bloom-parity-json.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
 const frontend = path.join(root, 'packages/frontend');
+/** The original app, from `main` (this branch has only the Bloom app). */
+const original = inv.originalCheckout(root);
 const dataDir = path.join(root, 'docs/bloom-parity');
 const docFile = path.join(root, 'docs/bloom-parity.md');
 const START = '<!-- parity:generated:start -->';
@@ -95,10 +97,10 @@ function classify(visit, label, requested = '') {
 // ------------------------------------------------------------------------------------------------ enumerate
 
 const surface = inv.newSurface(frontend);
-const origRoutes = inv.originalRoutes(frontend);
+const origRoutes = inv.originalRoutes(original);
 const newRoutes = inv.newRoutes(frontend);
 const stubs = inv.newStubs(frontend);
-const settingsPages = inv.originalSettingsPages(frontend);
+const settingsPages = inv.originalSettingsPages(original);
 const overrides = readJson('route-notes.json', {});
 const matrixDir = path.join(dataDir, 'matrix');
 const matrix = fs.existsSync(matrixDir)
@@ -369,7 +371,7 @@ function settingsSection() {
 }
 
 function componentsSection() {
-  const groups = inv.originalComponents(frontend, surface);
+  const groups = inv.originalComponents(original, surface);
   const lines = ['### Components: `components/**` against the types of `Sources/`', ''];
   lines.push(
     'A component counts as present when `Sources/` declares a type with one of its exported names. That is a name match, not a behaviour check, and the new app is a rewrite, not a file-by-file port: a component rebuilt under another name counts as not present here, and one with the same name can still lack behaviour. Read the percentage as a rough size of the work; the verified statuses are the area matrix. The per-file list is in `docs/bloom-parity/inventory.json`.',
@@ -408,7 +410,7 @@ function componentsSection() {
   lines.push(
     table(
       ['Directory', 'Files', 'Lines'],
-      inv.originalLogicDirs(frontend).map((d) => [d.name, d.files, d.loc]),
+      inv.originalLogicDirs(original).map((d) => [d.name, d.files, d.loc]),
     ),
   );
   return { text: lines.join('\n'), groups };
@@ -519,8 +521,8 @@ const MODULE_MAP = {
 };
 
 function nativeSection() {
-  const modules = inv.originalNativeModules(frontend);
-  const platform = inv.platformFiles(frontend);
+  const modules = inv.originalNativeModules(original);
+  const platform = inv.platformFiles(original);
   const rows = modules.map((m) => {
     const map = MODULE_MAP[m.name] ?? {
       std: null,
@@ -573,9 +575,9 @@ function i18nSection() {
 }
 
 function signalsSection() {
-  const filterOriginal = inv.originalSourceFilter(frontend);
+  const filterOriginal = inv.originalSourceFilter(original);
   const rows = inv.SIGNALS.map((sig) => {
-    const o = inv.countSignal(frontend, sig.orig, filterOriginal);
+    const o = inv.countSignal(original, sig.orig, filterOriginal);
     const n = inv.countSignal(path.join(frontend, 'Sources'), sig.next);
     return [
       sig.area,

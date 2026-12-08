@@ -6,10 +6,10 @@
  * neither Android nor iOS could verify `mention.earth`. This pins three things:
  * the documents are JSON from the backend, an unknown well-known path is a 404
  * and never reaches the SPA, and the ids in the documents are the ids the app
- * is actually built with (`packages/frontend/app.config.js`).
+ * is actually built with (`packages/frontend/Package.bloom`).
  */
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
 import request from 'supertest';
@@ -36,30 +36,10 @@ const APEX = 'mention.earth';
 const RN_TEMPLATE_DEBUG_CERT =
   'FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C';
 
-interface ExpoIntentFilter {
-  autoVerify?: boolean;
-  data: Array<{ scheme: string; host: string }>;
-}
-
-function loadProductionAppConfig() {
-  const require = createRequire(import.meta.url);
-  const configPath = path.resolve(__dirname, '../../../frontend/app.config.js');
-  const saved = { env: process.env.EXPO_PUBLIC_ENV, variant: process.env.APP_VARIANT };
-  process.env.EXPO_PUBLIC_ENV = 'production';
-  delete process.env.APP_VARIANT;
-  try {
-    const factory = require(configPath) as (config: unknown) => {
-      expo: {
-        ios: { bundleIdentifier: string; associatedDomains?: string[] };
-        android: { package: string; intentFilters: ExpoIntentFilter[] };
-      };
-    };
-    return factory({}).expo;
-  } finally {
-    if (saved.env === undefined) delete process.env.EXPO_PUBLIC_ENV;
-    else process.env.EXPO_PUBLIC_ENV = saved.env;
-    if (saved.variant !== undefined) process.env.APP_VARIANT = saved.variant;
-  }
+/** `app: App(id:)` of the Bloom app's manifest: the package Android installs. */
+function bloomAppId(): string | undefined {
+  const manifest = readFileSync(path.resolve(__dirname, '../../../frontend/Package.bloom'), 'utf8');
+  return /app:\s*App\(\s*id:\s*"([^"]+)"/.exec(manifest)?.[1];
 }
 
 const passThrough: RequestHandler = (_req, _res, next) => next();
@@ -241,20 +221,7 @@ describe('app association documents', () => {
     expect(apexProxy).not.toHaveBeenCalled();
   });
 
-  it('names the package and bundle id the app is built with, and verifies only hosts it serves', () => {
-    const expo = loadProductionAppConfig();
-    expect(expo.android.package).toBe(MENTION_APP_ID);
-    expect(expo.ios.bundleIdentifier).toBe(MENTION_APP_ID);
-    expect(expo.ios.associatedDomains).toEqual([`applinks:${APEX}`]);
-
-    // Every https host in an autoVerify filter must serve our assetlinks.json.
-    // This backend serves it for the apex only, so any other host (it once
-    // claimed all of `https://oxy.so`) is a verification that cannot pass.
-    const verifiedHttpsHosts = expo.android.intentFilters
-      .filter((filter) => filter.autoVerify)
-      .flatMap((filter) => filter.data)
-      .filter((data) => data.scheme === 'https')
-      .map((data) => data.host);
-    expect(verifiedHttpsHosts).toEqual([APEX]);
+  it('names the package the app is built with', () => {
+    expect(bloomAppId()).toBe(MENTION_NATIVE_APP_ID);
   });
 });

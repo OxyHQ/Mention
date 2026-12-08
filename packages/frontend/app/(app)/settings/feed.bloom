@@ -1,6 +1,0 @@
-/// The web address of the `feed` settings page: it opens the shared settings modal there.
-public struct SettingsFeedRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "feed").ownScreen()
-  }
-}

@@ -1,25 +1,18 @@
 /**
- * The two web Workers own their names and their hostnames, and no hostname belongs to two Workers.
+ * The web Worker owns its name and its hostname.
  *
- * `packages/frontend/wrangler.toml` is the production shell Worker (`mention-frontend`,
- * `shell.mention.earth`, reached through the backend's `apexFrontendProxy`). `deploy/web/wrangler.toml`
- * is the Bloom web app (`mention-web`), served at `beta.mention.org` and later at `mention.org`.
- * `wrangler deploy` replaces whatever Worker has the configured name and claims whatever custom
- * domain is configured, with no error from Cloudflare, so a config that named the other's Worker or
- * host would overwrite it. Static: it reads the files the deploy workflows deploy from.
+ * `deploy/web/wrangler.toml` is the Bloom web app (`mention-web`), served at `beta.mention.org` and
+ * later at `mention.org`. `wrangler deploy` replaces whatever Worker has the configured name and
+ * claims whatever custom domain is configured, with no error from Cloudflare, so a config that named
+ * another Worker or host would overwrite it. Static: it reads the file the deploy workflow deploys from.
  *
- * The Bloom web app's host is the only line meant to change when it leaves the beta: it may be
- * `beta.mention.org` or `mention.org`, and the apex only once no other config claims it.
+ * The host is the only line meant to change when the app leaves the beta: it may be
+ * `beta.mention.org` or `mention.org`.
  */
 
 import { readFileSync } from 'node:fs';
 
 const EXPECTED = [
-  {
-    file: 'packages/frontend/wrangler.toml',
-    name: 'mention-frontend',
-    routes: ['shell.mention.earth'],
-  },
   {
     file: 'deploy/web/wrangler.toml',
     name: 'mention-web',

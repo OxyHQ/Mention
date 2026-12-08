@@ -1,6 +1,0 @@
-/// The web address of the `interests` settings page: it opens the shared settings modal there.
-public struct SettingsInterestsRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "interests").ownScreen()
-  }
-}

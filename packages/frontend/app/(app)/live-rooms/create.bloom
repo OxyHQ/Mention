@@ -1,7 +1,0 @@
-import { Redirect } from "@/lib/navigation/router"
-
-public struct CreateRoomRedirect: Screen {
-  var body: some View {
-    Redirect(href: "/live-rooms").ownScreen()
-  }
-}

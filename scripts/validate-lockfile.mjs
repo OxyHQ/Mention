@@ -125,16 +125,15 @@ const OXY_RUNTIME_SINGLETONS = [
  * too, so this cannot rot into a list of claims nothing tests.
  */
 const ACCEPTED_OVERRIDE_RANGE_VIOLATIONS = {
-  '@tailwindcss/node -> lightningcss@1.33.0':
-    'lightningcss is pinned to 1.30.1: react-native-css 3.1.0-rc.1 still fails native bundling on 1.33.0 ("failed to deserialize ... Specifier"), and the pin keeps its linux-x64 gnu/musl native binaries on a single version through the image build.',
-  'vite -> lightningcss@^1.33.0': 'Same single-copy native-binary pin as @tailwindcss/node.',
+  'vite -> lightningcss@^1.33.0':
+    'lightningcss is pinned to 1.30.1, which keeps its linux-x64 gnu/musl native binaries on a single version through the image build.',
 };
 
 /**
  * Vacuity floor: a parser that silently produced an empty package map would
- * otherwise pass every assertion below. Current tree resolves 1955 entries.
+ * otherwise pass every assertion below. Current tree resolves 1134 entries.
  */
-const MINIMUM_PACKAGES = 1200;
+const MINIMUM_PACKAGES = 900;
 
 const failures = [];
 

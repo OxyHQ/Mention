@@ -1,6 +1,0 @@
-/// The web address of the `commerce` settings page: it opens the shared settings modal there.
-public struct SettingsCommerceRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "commerce").ownScreen()
-  }
-}

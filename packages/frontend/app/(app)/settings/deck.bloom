@@ -1,6 +1,0 @@
-/// The web address of the `deck` settings page: it opens the shared settings modal there.
-public struct SettingsDeckRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "deck").ownScreen()
-  }
-}

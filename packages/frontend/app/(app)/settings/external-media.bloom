@@ -1,6 +1,0 @@
-/// The web address of the `external-media` settings page: it opens the shared settings modal there.
-public struct SettingsExternalMediaRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "external-media").ownScreen()
-  }
-}

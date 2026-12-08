@@ -2,10 +2,33 @@
 // `app.config.js`, `locales/`) and the NEW one written in Bloom (`Sources/**`: the `Route` enum, `RouteScreen`,
 // the stubs) from the files of `packages/frontend`. Pure functions over the file tree: no network, no
 // install, no absolute path (everything is relative to the frontend directory the caller names).
+// The original lives on `main` only (`originalCheckout`); the new app is this checkout's.
 // Used by `scripts/bloom-parity.mjs` (the matrix) and `scripts/bloom-parity-crawl.mjs` (the live check).
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+
+/**
+ * The original app's `packages/frontend`, read from git (`MENTION_ORIGINAL_REF`, default `main`): the Bloom
+ * branch deleted it, and `main` keeps it as the reference. Extracted once into a temporary directory that is
+ * removed when the process exits.
+ */
+export function originalCheckout(root, ref = process.env.MENTION_ORIGINAL_REF || 'main') {
+  const archive = spawnSync('git', ['archive', '--format=tar', ref, 'packages/frontend'], {
+    cwd: root,
+    maxBuffer: 1 << 30,
+  });
+  if (archive.status !== 0) {
+    throw new Error(`git archive ${ref} packages/frontend failed: ${archive.stderr}`);
+  }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mention-original-'));
+  process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
+  const untar = spawnSync('tar', ['-x', '-C', dir], { input: archive.stdout });
+  if (untar.status !== 0) throw new Error(`tar -x failed: ${untar.stderr}`);
+  return path.join(dir, 'packages/frontend');
+}
 
 export function walk(dir, filter = () => true, out = []) {
   if (!fs.existsSync(dir)) return out;

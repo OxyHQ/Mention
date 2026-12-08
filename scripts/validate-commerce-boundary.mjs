@@ -62,9 +62,7 @@ const NON_PRODUCTION =
   /(?:^|\/)(?:__tests__|__mocks__|tests?|fixtures?|dist|coverage|node_modules)(?:\/|$)|\.(?:test|spec)\.(?:tsx|ts|jsx|js|mjs|cjs)$|(?:^|\/)test-[^/]*\.(?:tsx|ts|jsx|js|mjs|cjs)$/;
 
 /** Minimum production files per package; measured at landing, set a little under. */
-const PACKAGE_FLOORS = fixtureMode
-  ? {}
-  : { backend: 500, frontend: 650, mcp: 30, 'shared-types': 30 };
+const PACKAGE_FLOORS = fixtureMode ? {} : { backend: 500, mcp: 30, 'shared-types': 30 };
 
 const SDK_PACKAGE_LITERAL = '@mercaria.co/sdk';
 

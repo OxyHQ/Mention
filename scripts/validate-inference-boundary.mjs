@@ -18,7 +18,7 @@ const repositoryRoot = process.env.INFERENCE_BOUNDARY_ROOT
 const kaanaClientFile = 'packages/backend/src/utils/kaana.ts';
 const fixtureMode = process.env.INFERENCE_BOUNDARY_FIXTURE === '1';
 
-const productionSourceRoots = ['packages/backend/src/', 'packages/frontend/', 'packages/mcp/'];
+const productionSourceRoots = ['packages/backend/src/', 'packages/mcp/'];
 const sourceExtension = /\.(?:ts|tsx|js|jsx|mjs|cjs)$/;
 const nonProductionSource =
   /(?:^|\/)(?:__tests__|__mocks__|tests?|fixtures?|dist|coverage)(?:\/|$)|\.(?:test|spec)\.(?:ts|tsx|js|jsx|mjs|cjs)$|(?:^|\/)test-[^/]*\.(?:ts|tsx|js|jsx|mjs|cjs)$/;
@@ -124,13 +124,12 @@ const sourceFiles = trackedFiles
   .filter((file) => sourceExtension.test(file) && !nonProductionSource.test(file));
 
 const failures = [];
-if (sourceFiles.length < (fixtureMode ? 1 : 1_100)) {
+if (sourceFiles.length < (fixtureMode ? 1 : 1_000)) {
   failures.push(`production source listing is unexpectedly small (${sourceFiles.length} files)`);
 }
 if (!fixtureMode) {
   for (const [root, minimum] of [
     ['packages/backend/src/', 450],
-    ['packages/frontend/', 600],
     ['packages/mcp/', 25],
   ]) {
     const count = sourceFiles.filter((file) => file.startsWith(root)).length;
@@ -211,8 +210,6 @@ for (const relativePath of [
 for (const relativePath of [
   'packages/backend/.env.example',
   'packages/backend/Dockerfile',
-  'packages/frontend/.env.example',
-  'packages/frontend/Dockerfile',
   'packages/mcp/.env.example',
   'packages/mcp/Dockerfile',
 ]) {
@@ -336,5 +333,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Validated Mention's Oxy/Kaana inference boundary across ${sourceFiles.length} backend/frontend/MCP production source files.`,
+  `Validated Mention's Oxy/Kaana inference boundary across ${sourceFiles.length} backend/MCP production source files.`,
 );

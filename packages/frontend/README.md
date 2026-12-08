@@ -1,109 +1,35 @@
 # @mention/frontend
 
-Universal Mention client for Android, iOS, and the web. It uses Expo Router,
-React Native, React Query, Zustand, Bloom, Socket.IO, and the shared
-`@mention/shared-types` contracts.
+Mention's app in Bloom's own language: `Package.bloom` is the manifest and `Sources/` holds its
+modules, compiled by Bloom to the web (`MentionWeb`) and to Android (`MentionNative`, laid over
+`Native/compose/`). The wire types are `MentionTypes`, written from `@mention/shared-types`.
 
-## Runtime boundaries
+## Layout
 
-- Oxy owns authentication and canonical user identity.
-- React Query owns server-state fetching and request cancellation.
-- `stores/` contains client state; private stores and persisted queries are
-  scoped to the current viewer.
-- `db/` provides the native SQLite cache and the bounded in-memory web
-  implementation. Persisted post rows accept only canonical hydrated DTOs.
-- `services/socketService.ts` owns the single Socket.IO connection for the
-  active `{viewerId, token}` identity.
-- LiveKit/Syra runtime code loads only when a live feature is entered.
-
-## Setup
-
-Use the versions pinned at the monorepo root (Bun 1.4.4 and Node 24.21.0):
-
-```bash
-cp packages/frontend/.env.example packages/frontend/.env
-bun install --frozen-lockfile
-bun run doctor
-bun run dev:frontend
-```
-
-Only `EXPO_PUBLIC_*` values are exposed to the client. Never put secrets in the
-frontend environment file. The available variables and production defaults are
-documented in `.env.example`.
-
-Metro development must start from this workspace. The root scripts already use
-the correct working directory.
+- `Package.bloom`: the app's identity (id, version, icons, permissions) and its modules.
+- `Sources/<Module>/`: the app's `.bloom` modules. `Tests/<Module>Tests/`: their `bloom test` suites.
+- `Native/compose/`: the Android host's own layer over the generated Compose project.
+- `locales/*.json`: the strings people edit. `bun run bloom-catalogs` writes them into
+  `Resources/Localizable/`, the catalogs bloomc checks `String(localized:)` keys against;
+  `bun run bloom-catalogs:check` fails when those are stale.
+- `assets/images/`: the icons and splash `Package.bloom` names. `public/`: files the web build
+  serves as they are (the share image the backend's page cards point at).
 
 ## Commands
 
-From the repository root:
+From this directory, with the `bloom` command:
 
 ```bash
-bun run dev:frontend
-bun run build:frontend
-bun run test:frontend
-bun run lint:frontend
-bun run --cwd packages/frontend typecheck
+bloom check                                  # type-check every module
+bloom test                                   # the Tests/ suites
+bloom dev                                    # the web app, rebuilt on save
+../../deploy/web/build.sh                    # the production web build
 ```
-
-From this directory:
-
-```bash
-bun run start
-bun run start:local
-bun run android
-bun run ios
-bun run web
-bun run build
-bun run build:analyze
-bun run analyze-bundle
-bun run test
-bun run test:coverage
-bun run lint
-bun run typecheck
-```
-
-`analyze-bundle` measures `dist/`, exporting it first when it is missing. It
-takes four flags:
-
-| Flag                | Effect                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------- |
-| `--ci`              | Exit non-zero when a `bundle-budgets.json` ceiling is breached. The only hard gate. |
-| `--json <path>`     | Write the full JSON report.                                                         |
-| `--baseline <path>` | Compare against a previously written JSON report.                                   |
-| `--markdown <path>` | Write a Markdown summary, which CI appends to the job step summary.                 |
-
-Run it with `--source-maps external` output (`bun run build:analyze`), otherwise
-the per-source attribution is empty. The `--baseline` comparison is advisory: a
-missing, unreadable or differently-versioned baseline prints a note and the run
-still succeeds, because a branch with no baseline on record is a normal state
-and only the absolute ceilings decide pass or fail. CI restores that baseline
-from an Actions cache the `main` branch populates; see `.github/workflows/ci.yml`.
-
-Web minification preserves UTF-8 text instead of expanding translated characters
-into Unicode escapes. This reduces locale chunks without changing their strings.
-Hermes native builds skip this JavaScript minifier and use their own bytecode
-compiler.
-
-The coverage gate freezes the current untested-code baseline and applies
-stricter per-file thresholds to the account-switch and viewer-query-key
-boundaries. Jest excludes files with their own thresholds from its reported
-`global` gate, so those residual global values intentionally differ from the
-all-files summary printed above them.
-
-## Native release APK
-
-For the standalone arm64 Android release command and the required
-`NODE_ENV=production` setting, use the repository `AGENTS.md`. A release APK
-must contain `assets/index.android.bundle`; otherwise it is a development
-client that still depends on Metro.
 
 ## Related documentation
 
-- [Repository overview](../../README.md)
-- [User mentions](../../docs/mentions.md)
-- [Theming](../../docs/THEMING.md)
+- [Bloom migration plan](../../docs/bloom-migration-plan.md)
+- [Bloom web port](../../docs/bloom-web-port.md)
 - [Compose intent URL](docs/INTENT_URL.md)
-- [MCP OAuth and linked accounts](../mcp/README.md)
 
 The repository is available under [the Breathe License 1.0](../../LICENSE) — source available, not open source. See the [root README](../../README.md#license).

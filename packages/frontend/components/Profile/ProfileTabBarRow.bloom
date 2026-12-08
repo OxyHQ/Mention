@@ -1,8 +1,0 @@
-/// Opaque surface for the profile's scrollable Bloom tab bar.
-public struct ProfileTabBarRow: View {
-  let children: View
-
-  var body: some View {
-    VStack { Embed(children) }.background(.surfaceFill).border(.border, .thin, .bottom)
-  }
-}

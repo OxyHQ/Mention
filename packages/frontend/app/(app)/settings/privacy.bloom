@@ -1,6 +1,0 @@
-/// The web address of the `privacy` settings page: it opens the shared settings modal there.
-public struct SettingsPrivacyRoute: Screen {
-  var body: some View {
-    SettingsRoute(page: "privacy").ownScreen()
-  }
-}
