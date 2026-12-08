@@ -1,12 +1,14 @@
 // A person's hover card (`components/ProfileHoverCard/ProfileHoverPreview.bloom`): the content of the card MentionCore's `ProfileHoverCard` opens, as pure Bloom
 // for the web. It is Bloom's `UserHoverCard`: the avatar, the name and `@handle` with the account's marks, its bio, its follower and following counts, the
-// follow action the host gives it and the activity graph. It wears the person's own colour. While the person is read the card is its skeleton, in the card's own
+// follow button (Oxy's) and the activity graph. It wears the person's own colour. While the person is read the card is its skeleton, in the card's own
 // geometry, so nothing jumps when they arrive; a person that cannot be read leaves it as it is, as the original does (`loading: !profile || loading`).
 //
 // The person is read with the profile's own source (`profileByHandle`, and `profileDesign` for a federated account's counts), and the activity with
 // `GET /statistics/user/:id/activity?days=365` (`usePostActivity`); a card opened again within five minutes shows what was read, not a skeleton.
 
 import Core
+import OxyFollow
+import Session
 
 /// A day of a person's authored posts (`ActivityHeatmapDay`): `date` is `YYYY-MM-DD`, in UTC.
 public struct ProfileActivityDay: Codable, Equatable {
@@ -97,12 +99,11 @@ public final class ProfilePreviewStore {
   }
 }
 
-/// The card's content for `username`. `onProfile` opens the person (the card's own press: the host's route), `action` is the follow button the host draws with
-/// the reader's session (the app signed out draws none, as the profile's header does).
+/// The card's content for `username`. `onProfile` opens the person (the card's own press: the host's route); its action is Oxy's follow
+/// button at `sm` (`ProfileHoverPreview`'s `FollowButton`), which draws nothing signed out or on the reader's own card.
 public struct ProfilePreview: View {
   let username: String
   var onProfile: (ProfileUser) -> Void = { _ in }
-  var action: ((ProfileUser) -> View)? = none
   @Environment(\.profileClient) private var client
   private let store = ProfilePreviewStore.shared
 
@@ -155,7 +156,9 @@ public struct ProfilePreview: View {
         ],
         onPressProfile: { if let shown = user { onProfile(shown) } },
         badge: user.map { marks($0) },
-        action: user.flatMap { shown in action.map { make in make(shown) } },
+        action: user.map { shown in
+          OxyFollowButton(account: MentionSession.shared.account, userId: shown.id, username: shown.username, size: .sm)
+        },
         footer: days.isEmpty ? none : graph(days),
       },
     )
