@@ -139,7 +139,7 @@ private let maxOperatorValueSuggestions = 6
 private let searchSkeletonRows = 8
 
 /// The list skeleton's avatar (40).
-private let searchSkeletonSizes = defineTokens({ avatarSize: { row: 40 } })
+private let searchSkeletonSizes = defineTokens({ avatarSize: { row: 40 }, space: { hashtagBadge: 40 } })
 
 /// One row of Search's list. `kind` doubles as the list's recycle bucket, so a post card is never recycled into a profile row.
 /// Module-internal: a private row type leaks into the emitted list row's type.
@@ -410,10 +410,12 @@ public struct SearchScreen: View {
 
   func sectionHeader(_ title: String, action: String? = none, onAction: () -> Unit = {}) -> View {
     HStack {
-      Text(title).font(.lg).weight(.bold)
+      // `text-lg font-bold`, the action `text-sm font-semibold`: the original's type scale (18/28, 14/20), not Bloom's tokens.
+      Text(title).font("18").leading("28px").weight(.bold)
       if let action {
         Text(action)
-        .font(.sm)
+        .font("14")
+        .leading("20px")
         .weight(.semibold)
         .foreground(.primary)
         .role(.button)
@@ -432,7 +434,7 @@ public struct SearchScreen: View {
     HStack {
       HStack(spacing: .md) {
         Icon(.time).foreground(.muted)
-        Text(term).font(.md).lines(1).flex("1")
+        Text(term).font("16").leading("24px").lines(1).flex("1")
       }
       .align(.center)
       .flex("1")
@@ -520,7 +522,8 @@ public struct SearchScreen: View {
           defaultValue: "Go to @{handle}",
         ),
       )
-      .font(.md)
+      .font("16")
+      .leading("24px")
       .lines(1)
       .flex("1")
     }
@@ -535,19 +538,17 @@ public struct SearchScreen: View {
   func hashtagRow(_ hashtag: SearchHashtag) -> View {
     HStack {
       HStack(spacing: .md) {
-        Text("#")
-        .font(.xl)
-        .weight(.bold)
-        .foreground(.primary)
-        .frame(width: .xl, height: .xl)
+        ZStack { Text("#").font(.xl).leading("28px").weight(.bold).foreground(.primary) }
+        .frame(width: searchSkeletonSizes.space.hashtagBadge, height: searchSkeletonSizes.space.hashtagBadge)
         .background("primary/10")
         .corner(.full)
         VStack(spacing: .xxs) {
-          Text("#\(hashtag.tag)").font(.md).weight(.semibold).lines(1)
+          Text("#\(hashtag.tag)").font("16").leading("24px").weight(.semibold).lines(1)
           Text(
             "\(formatCompactNumber(hashtag.count)) \(String(localized: "search.posts", defaultValue: "posts"))",
           )
-          .font(.sm)
+          .font("14")
+          .leading("20px")
           .foreground(.muted)
         }
         .flex("1")
