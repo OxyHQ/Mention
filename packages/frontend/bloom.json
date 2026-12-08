@@ -41,11 +41,10 @@
   },
   "dependencies": {
     "Bloom": "23.13.0",
-    // BloomUI (AppShell, Deck, Sidebar, SettingsDialog) and the Oxy account (OxyCore, OxyClient, OxyHost) from the
+    // BloomUI (AppShell, Deck, Sidebar, SettingsDialog) and the Oxy account (oxy's core package: OxyCore, OxyClient, OxyHost) from the
     // checkouts beside this one: OxyHQ/Bloom and OxyHQ/oxy.
     "BloomUI": { "path": "../../../../../Bloom/packages/bloom-ui" },
-    "OxyCore": { "path": "../../../oxy/packages/core/bloom" },
-    "OxyHost": { "path": "../../../oxy/packages/core/bloom-host" },
+    "OxyCore": { "path": "../../../oxy/packages/core" },
     // The wire types the backend and the frontend share (`scripts/generateBloomTypes.mjs` writes them).
     "MentionTypes": { "path": "../shared-types" },
   },
