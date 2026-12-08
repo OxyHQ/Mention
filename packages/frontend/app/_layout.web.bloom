@@ -138,6 +138,8 @@ struct RootLayout: View {
         // Clips is immersive and has its own context panel, the videos like the reel in front (`app/(app)/_layout.tsx`'s `onVideosRoute`).
         context: pathname == "/videos" ? VideoSuggestions(onPlace: { path in push(href: path) }) : none,
         immersive: pathname == "/videos",
+        // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen.
+        fullScreen: ["/compose", "/welcome"].contains(where: { route in pathname == route || pathname.hasPrefix("\(route)/") }),
         onGo: { id in go(id) },
         onCompose: { push(Route.compose) },
         onSignIn: { MentionSession.shared.signIn() },

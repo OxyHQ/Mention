@@ -8,16 +8,20 @@ public struct SignedOutPage: View {
   /// The prompt's title and explanation (`lists.signInRequired`, `lists.signInRequiredDesc`).
   let label: String
   var description: String? = none
+  /// The prompt's art (the original's `illustration`); `AccessIllustration` when none.
+  var illustration: View? = none
+  /// What Back says to a screen reader (`common.back`; the composer's "Close composer").
+  var backLabel: String? = none
   let onSignIn: () -> Void
 
   var body: some View {
     // The screen's scroller holds the prompt, so Bloom keeps it clear of the floating toolbar and centres it when it is short.
-    ScrollView { SignInEmptyState(label: label, description: description, onSignIn: onSignIn) }
+    ScrollView { SignInEmptyState(label: label, description: description, illustration: illustration, onSignIn: onSignIn) }
     .contentGrows()
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
-        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .backLabel(backLabel ?? String(localized: "common.back", defaultValue: "Back"))
         .inPage(),
     )
   }

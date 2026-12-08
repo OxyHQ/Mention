@@ -448,6 +448,8 @@ public struct MentionShell: View {
   /// The route in front is immersive (Clips, `bottomBarContent`'s `/videos`): a signed-out reader keeps the bar, and the invitation
   /// does not cover the reel.
   var immersive: Bool = false
+  /// The route in front is full screen (`hidesBottomBar`: `/compose`, `/welcome`): neither the bar nor the invitation.
+  var fullScreen: Bool = false
 
   private let shell = ShellState.shared
   private let session = MentionSession.shared
@@ -523,10 +525,11 @@ public struct MentionShell: View {
       main: main,
       context: context ?? RightBar(onOpen: onOpen, onSearch: onSearch),
       // Mention's right rail is a column on the page's own fill, not a card (`contextFramed` is false by default).
-      footer: session.signedIn || immersive ? none : signedOutBar,
+      // Only once the session has resolved (`bottomBarContent`: a restoring session would flash the invitation), never on a full-screen route.
+      footer: session.signedIn || immersive || fullScreen || session.resolving ? none : signedOutBar,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width; on an
       // immersive route the bar stays instead (`bottomBarContent`: public immersive video keeps navigation available).
-      bar: session.signedIn || immersive ? MentionTabBar(onGo: onGo, onCompose: onCompose) : none,
+      bar: (session.signedIn || immersive) && !fullScreen ? MentionTabBar(onGo: onGo, onCompose: onCompose) : none,
       // The compact window's drawer (`drawer="reveal"`): the page slides aside as a card to uncover the sidebar, exactly as Gemies' does (BloomUI's one shell: it takes no number of ours).
       drawer: .reveal,
       // The gutter (`gutter={8}`): the docked page's room from 768 (the compact drawer's card keeps the theme's 12, the same as Gemies').

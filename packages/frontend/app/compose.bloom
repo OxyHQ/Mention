@@ -1,16 +1,20 @@
 import Home
+import Illustrations
 import Session
 
 /// Writing a post: it needs a signed-in reader.
 struct Compose: View {
   var body: some View {
+    // `ComposeScreen` signed out: `compose.newPost` over `SignInEmptyState` with the journal's art, Back closing the composer.
     SignedOutPage(
-      title: String(localized: "sidebar.compose", defaultValue: "New Post"),
+      title: String(localized: "compose.newPost", defaultValue: "New post"),
       label: String(localized: "compose.signInRequired", defaultValue: "Sign in to post"),
       description: String(
         localized: "compose.signInRequiredDesc",
         defaultValue: "You need to be signed in to write and publish a post.",
       ),
+      illustration: JournalIllustration(size: EMPTY_STATE_ART),
+      backLabel: String(localized: "compose.close.a11y", defaultValue: "Close composer"),
       onSignIn: { MentionSession.shared.signIn() },
     )
   }
