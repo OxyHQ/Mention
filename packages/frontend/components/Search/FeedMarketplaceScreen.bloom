@@ -20,6 +20,58 @@ private let marketplacePageLimit = 20
 /// The pill that filters nothing (`ALL_CATEGORY`).
 private let allCategory = "All"
 
+/// `styles.pill` (14 across, 7 down) and the sort tab's `py-2.5`.
+private let marketplaceSizes = defineTokens({ space: { pillX: 14, pillY: 7, sortY: 10 } })
+
+/// A category pill (`styles.pill`): the primary fill with white words when chosen, else a hairline round the words; `text-sm font-medium`.
+struct MarketplacePill: View {
+  let name: String
+  let active: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    Text(name)
+    .font("14")
+    .leading("20px")
+    .weight(.medium)
+    .foreground(active ? .white : .foreground)
+    .padding(.horizontal, marketplaceSizes.space.pillX)
+    .padding(.vertical, marketplaceSizes.space.pillY)
+    .background(active ? .primary : .transparent)
+    .border(active ? .transparent : .border, .thin)
+    .corner(.xl)
+    .role(.button)
+    .onPress { onPress() }
+  }
+}
+
+/// A sort tab (`flex-1 items-center py-2.5`): `text-sm`, bold in the primary colour when chosen (with the 2 high mark under its middle half), else
+/// medium and muted.
+struct MarketplaceSortTab: View {
+  let label: String
+  let active: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    ZStack {
+      Text(label)
+      .font("14")
+      .leading("20px")
+      .weight(active ? .bold : .medium)
+      .foreground(active ? .primary : .muted)
+      .padding(.vertical, marketplaceSizes.space.sortY)
+      if active {
+        ZStack { VStack(spacing: .none) {}.frame(width: "1/2", height: "2xs").background(.primary).corner(.xs) }
+        .alignment(.bottom)
+        .frame(width: .full, height: .full)
+      }
+    }
+    .flex("1")
+    .role(.button)
+    .onPress { onPress() }
+  }
+}
+
 /// `GET /feeds/marketplace/categories`: each category and how many public feeds sit in it.
 private struct MarketplaceCategory: Codable {
   let category: String
@@ -155,19 +207,35 @@ public struct FeedMarketplaceScreen: View {
         .onClearText { query = "" }
         .padding(.horizontal, .lg)
       }
-      Tabs(Binding(get: category, set: { id in category = id })) {
-        for name in [allCategory] + categories { TabItem(name, name) }
+      // The pills (`pillsContent`: 16 at the sides, 8 apart), 12 under the search; the sort row 12 under them, a line across its foot.
+      ScrollArea {
+        HStack(spacing: .sm) {
+          for name in [allCategory] + categories {
+            MarketplacePill(name: name, active: name == category, onPress: { category = name }).id(name)
+          }
+        }
+        .padding(.horizontal, .lg)
       }
-      .style(.pill)
-      Tabs(Binding(get: sort, set: { id in sort = id })) {
-        TabItem("trending", String(localized: "feeds.marketplace.trending", defaultValue: "Trending"))
-        TabItem("top_rated", String(localized: "feeds.marketplace.topRated", defaultValue: "Top Rated"))
-        TabItem("newest", String(localized: "feeds.marketplace.newest", defaultValue: "Newest"))
+      HStack(spacing: .none) {
+        MarketplaceSortTab(
+          label: String(localized: "feeds.marketplace.trending", defaultValue: "Trending"),
+          active: sort == "trending",
+          onPress: { sort = "trending" },
+        )
+        MarketplaceSortTab(
+          label: String(localized: "feeds.marketplace.topRated", defaultValue: "Top Rated"),
+          active: sort == "top_rated",
+          onPress: { sort = "top_rated" },
+        )
+        MarketplaceSortTab(
+          label: String(localized: "feeds.marketplace.newest", defaultValue: "Newest"),
+          active: sort == "newest",
+          onPress: { sort = "newest" },
+        )
       }
-      .style(.underline)
-      .fullWidth()
+      .border(.border, .thin, .bottom)
     }
-    .padding(.top, .sm)
+    .padding(.top, searchVisible ? .sm : .md)
     .frame(width: .full)
   }
 
