@@ -21,18 +21,6 @@ struct SignedOutScreen: View {
   }
 }
 
-/// A place whose native screen is still to come: its title, and the same place on mention.org.
-struct ComingScreen: View {
-  let title: String
-  let path: String
-
-  var body: some View {
-    ScrollView { ComingNotice(path: path).padding(.md) }
-    .title(title)
-    .onBack { dismiss() }
-  }
-}
-
 /// What a place with no native content yet says: it is coming, and the same place on mention.org (a screen, or a settings page's signed-in content).
 struct ComingNotice: View {
   let path: String
@@ -499,6 +487,23 @@ struct WatchRoute: View {
       onClips: { push(Route.videos) },
       onUpload: { webOpener(openURL)("/video-upload") },
       onBack: { dismiss() },
+    )
+  }
+}
+
+/// Clips (MentionHome's `ClipsScreen`): a reel's post and its author open as the app's routes, "Following" signed out asks to
+/// sign in, and Upload opens where its address leads (on mention.org while it has no native screen).
+struct ClipsRoute: View {
+  private let session = MentionSession.shared
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    ClipsScreen(
+      signedIn: session.signedIn,
+      onOpen: { id in push(Route.p(id: id)) },
+      onProfile: { user in openPerson(user) },
+      onUpload: { webOpener(openURL)("/video-upload") },
+      onSignIn: { push(Route.signIn) },
     )
   }
 }

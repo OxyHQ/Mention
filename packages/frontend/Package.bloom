@@ -90,13 +90,11 @@ let package = Package(
     .module("ProfileIsland", dependencies: ["FeedIsland"], native: .island),
     // `NotificationsIsland`: the Notifications tab's rows (`NotificationItem`), on the feed's intents.
     .module("NotificationsIsland", dependencies: ["FeedIsland"], native: .island),
-    // `VideosIsland`: the Videos tab's reels as full-screen pages (`VideoItem`), on the feed's intents.
-    .module("VideosIsland", dependencies: ["FeedIsland"], native: .island),
     // `MentionNative`: Mention on Android without React Native (Bloom ADR 0004, N-P2): the native
     // host's routes and screens, on the islands' views. Built only by the native host
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
-    .module("MentionNative", dependencies: ["FeedIsland", "MentionApp", "MentionFollows", "MentionLive", "MentionProfile", "MentionSession", "VideosIsland"]),
+    .module("MentionNative", dependencies: ["FeedIsland", "MentionApp", "MentionFollows", "MentionLive", "MentionProfile", "MentionSession"]),
     // `MentionApp`: Mention's app as pure Bloom for the web and for Android: the shell around the routed screens.
     .module("MentionApp", dependencies: ["MentionCore", "MentionFeed", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"], nativeExclude: ["ProfilePreviewHost.bloom"]),
     // `MentionWeb`: the shell around `MentionApp`'s routes, for the web (its `App`).
@@ -108,8 +106,8 @@ let package = Package(
     // `.search` and `.explore` to them). Its post lists (Explore's All and Media, a topic, a hashtag, the
     // Posts tab) are MentionPost's rows over MentionProfile's feed read.
     .module("MentionSearch", dependencies: ["MentionCards", "MentionCore", "MentionFeed", "MentionFollows", "MentionPost", "MentionProfile", "MentionSession", "MentionTrends", "MentionTypes"]),
-    // `MentionHome`: Home (the toolbar, the strip of feeds, the feed's posts as MentionPost's rows) and Watch (its chips
-    // are MentionSearch's), pure Bloom for the web and for Android.
+    // `MentionHome`: Home (the toolbar, the strip of feeds, the feed's posts as MentionPost's rows), Watch (its chips
+    // are MentionSearch's) and Clips (the videos feed as full-screen reels), pure Bloom for the web and for Android.
     .module("MentionHome", dependencies: ["MentionCards", "MentionCore", "MentionFeed", "MentionInterstitials", "MentionPost", "MentionProfile", "MentionSearch", "MentionTypes"]),
     // `MentionShell`: the app's shell as the panel system will draw it (destinations, the `main` and `context` panels,
     // the sidebar) and its right rail, pure Bloom. No target depends on it yet: the DOM and Kotlin backends do not

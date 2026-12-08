@@ -564,6 +564,12 @@ func itemCluster(_ byline: [ItemByline], author: String?, reposter: PostUser?) -
 /// A count off the wire (a JS number, null for none).
 func itemCount(_ n: Double?) -> Int { Int(n ?? 0.0) }
 
+/// `postAcceptsReplies`: the post's own `replyPermission`, never `permissions.canReply` (viewer-resolved: false for a
+/// signed-out reader, who must still see the reply action and be asked to sign in).
+public func postAcceptsReplies(_ metadata: PostMetadataState) -> Bool {
+  !(metadata.replyPermission ?? []).contains(.nobody)
+}
+
 /// The row a post is drawn as (PostItem.tsx's `viewPost`): a repost draws its original under the
 /// reposter's line. `full`: the whole body (Post detail). `record`: the post as it is, a repost too
 /// (Post detail's focal post, which PostItem.tsx draws from the post read by its id): the reposter's
@@ -625,9 +631,7 @@ func itemData(
   row.isLiked = shown.viewerState.isLiked
   row.isReposted = shown.viewerState.isReposted
   row.isSaved = shown.viewerState.isSaved
-  // `postAcceptsReplies`: the post's own `replyPermission`, never `permissions.canReply` (viewer-resolved: false for
-  // a signed-out reader, who must still see the reply action and be asked to sign in).
-  row.canReply = !(shown.metadata.replyPermission ?? []).contains(.nobody)
+  row.canReply = postAcceptsReplies(shown.metadata)
   row.warning = (shown.metadata.spoilerText ?? "").trimmingStart().trimmingEnd()
   row.sensitive = shown.metadata.isSensitive ?? false
   row.byline = shown.authors.map {

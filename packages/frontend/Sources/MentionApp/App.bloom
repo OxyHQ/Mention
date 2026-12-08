@@ -77,18 +77,16 @@ public enum Route: Routable {
   case deck
 }
 
-/// One route's screen: what the stack draws for it, in the web's (shell) host and in Android's (tabs). `clips` is the host's
-/// Clips screen (a Compose island on Android); the web opens mention.org.
+/// One route's screen: what the stack draws for it, in the web's (shell) host and in Android's (tabs).
 public struct RouteScreen: View {
   let route: Route
-  var clips: View? = none
 
   var body: some View {
     switch route {
     case .home:
       HomeRoute()
     case .videos:
-      if let screen = clips { screen } else { ComingScreen(title: "Clips", path: "/videos") }
+      ClipsRoute()
     case .notifications:
       ActivityScreen(onSignIn: { push(Route.signIn) })
     case .you:

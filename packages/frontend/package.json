@@ -113,7 +113,6 @@
       "!Sources/PostDetailIsland/**",
       "!Sources/ProfileIsland/**",
       "!Sources/NotificationsIsland/**",
-      "!Sources/VideosIsland/**",
       "!dist/**",
       "!.expo/**",
       "!node_modules/**"

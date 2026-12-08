@@ -1,6 +1,6 @@
 // Mention's API as the server sends it (`HydratedPost`, the fields a row or a reel draws), and the
-// author as the islands draw it: shared by the native host's feeds (MentionNative's `ApiRows`) and
-// the Videos tab's reels (`VideosIsland`'s `VideosReel`), which read the same page (`GET /feed/mtn`).
+// author as the islands draw it: shared by the native host's feeds (MentionNative's `ApiRows`), which read
+// `GET /feed/mtn`.
 
 /// `name` of an Oxy user: the structured name.
 public struct ApiName: Codable, Equatable {

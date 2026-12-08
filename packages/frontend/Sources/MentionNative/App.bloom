@@ -1,6 +1,5 @@
-// Mention on Android without React Native (Bloom ADR 0004): the routed screens of `MentionApp` (the web's own source) in
-// the native host's NavigationStack with its tabs and the signed-out banner, and the one screen that is Android's: Clips,
-// `VideosIsland`'s reels (a Compose island). The sidebar and the context panel are the shell's (`MentionApp`); Android's
+// Mention on Android without React Native (Bloom ADR 0004): the routed screens of `MentionApp` (the web's own source, Clips
+// included) in the native host's NavigationStack with its tabs and the signed-out banner. The sidebar and the context panel are the shell's (`MentionApp`); Android's
 // shell is the native stack until the Kotlin backend draws BloomUI's `AppShell`.
 
 import MentionApp
@@ -8,7 +7,6 @@ import MentionFollows
 import MentionLive
 import MentionProfile
 import MentionSession
-import VideosIsland
 
 public struct NativeApp: View {
   private let session = MentionSession.shared
@@ -28,7 +26,7 @@ public struct NativeApp: View {
         Tab(route: Route.you, title: "Profile", icon: "avatar"),
       ],
     ) { route in
-      RouteScreen(route: route, clips: VideosScreen())
+      RouteScreen(route: route)
       // `placement: "overlay"`: the banner paints over the page and the posts run under it, faded into the page by the bottom toolbar's own edge (the one every bottom
       // toolbar has); the content runs under it and keeps its room at the end, instead of stopping where the banner starts.
       .bottomToolbar(SignedOutFooter(), { placement: "overlay", foot: "bleed" })
