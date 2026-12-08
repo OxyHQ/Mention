@@ -698,7 +698,7 @@ struct ProfileListCell: View {
     } else if let tab = item.skeleton {
       ProfileCollectionSkeleton(tab: tab)
     } else if let cells = item.cells {
-      ProfileMediaRow(cells: cells, onOpen: onOpen)
+      ProfileMediaRow(cells: cells, onOpen: onOpen, onPlace: onPlace)
     } else if let videos = item.videos {
       // The first row keeps the 12 above the cards (VideosGrid's `h-3` header) as its own room.
       ProfileVideoRow(videos: videos, onPlace: onPlace).padding(.top, item.id == "videos:0" ? .md : .none)

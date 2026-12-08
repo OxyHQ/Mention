@@ -27,6 +27,9 @@ public struct ProfileMediaCell: Equatable {
   /// The post is warned (sensitive or a content warning): covered until opened.
   public var concealed: Bool = false
   public var index: Int = 0
+  /// A video's: the play count of the post whose media it is (`views`, the original's when borrowed) and its own length.
+  public var views: Double? = none
+  public var durationSec: Double? = none
 }
 
 /// Whether a post is warned (`isPostWarned`): sensitive, or with a content warning.
@@ -36,7 +39,7 @@ func postWarned(_ metadata: PostMetadataState) -> Bool {
 }
 
 /// The cells of one post's media (`MediaGrid`'s `pushUris`), each media id once.
-func mediaCells(_ media: [MediaItem], postId: String, concealed: Bool) -> [ProfileMediaCell] {
+func mediaCells(_ media: [MediaItem], postId: String, concealed: Bool, views: Double? = none) -> [ProfileMediaCell] {
   var out: [ProfileMediaCell] = []
   var seen: [String: Bool] = [:]
   for (i, item) in media.enumerated() {
@@ -53,6 +56,8 @@ func mediaCells(_ media: [MediaItem], postId: String, concealed: Bool) -> [Profi
           isCarousel: carousel,
           concealed: concealed,
           index: i,
+          views: views,
+          durationSec: (item.durationSec ?? 0) > 0 ? item.durationSec : none,
         ),
       )
     } else if let uri = item.thumbUrl ?? item.url {
@@ -79,7 +84,7 @@ public func profileMediaCells(_ posts: [ProfilePost]) -> [ProfileMediaCell] {
     let p = shown.post
     let own = p.content.media ?? []
     if !own.isEmpty {
-      out = out + mediaCells(own, postId: p.id, concealed: postWarned(p.metadata))
+      out = out + mediaCells(own, postId: p.id, concealed: postWarned(p.metadata), views: p.engagement.views)
       continue
     }
     let embedded = p.repost?.originalPost ?? p.quotedPost ?? p.originalPost
@@ -91,6 +96,7 @@ public func profileMediaCells(_ posts: [ProfilePost]) -> [ProfileMediaCell] {
             media,
             postId: p.id,
             concealed: postWarned(e.metadata) || postWarned(p.metadata),
+            views: e.engagement.views,
           )
       }
     }
@@ -173,7 +179,7 @@ public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
           createdAt: p.metadata.createdAt,
           landscape: ratio > 0 ? ratio > 1 : item.orientation == .landscape,
           author: author.isEmpty ? none : author,
-          avatar: oxyImageURL(p.user.avatar, variant: "thumb"),
+          avatar: oxyImageURL(p.user.avatar, variant: "w96"),
         ),
       )
     }
@@ -253,72 +259,104 @@ public func profileMediaPage(
   try await profileFeedPage(client, userId, filter, after: cursor, limit: PROFILE_MEDIA_PAGE)
 }
 
-/// One cell: the picture (or the video's poster, with the play mark), the stack mark on a post of
-/// several, and the covered tile for a warned post. A press opens the post. Its row gives it a third.
+/// A video's foot (`VideoPosterCell`'s metadata row): the play mark with the play count, the length at the other end, in
+/// white with a shadow over whatever the poster is. The media grid's cells and a profile's video cards draw it alike.
+public struct VideoPosterFoot: View, Equatable {
+  var views: Double? = none
+  var durationSec: Double? = none
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      HStack(alignment: .center, spacing: "2xs") {
+        Icon(.playFill).size(.xs).foregroundStyle(.white)
+        if let count = views {
+          if count > 0 {
+            Text(formatCompactNumber(count))
+            .font(.xs)
+            .leading("16px")
+            .weight(.semibold)
+            .foregroundStyle(.white)
+            .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+          }
+        }
+      }
+      .grow()
+      if let length = durationSec {
+        if length > 0 {
+          Text(profileDuration(length))
+          .font(.xs)
+          .leading("16px")
+          .weight(.semibold)
+          .foregroundStyle(.white)
+          .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+        }
+      }
+    }
+    .frame(width: .full)
+    .padding(.horizontal, .xs)
+    .padding(.bottom, .xs)
+  }
+}
+
+/// One cell (`MediaGrid`'s `renderCell`): the picture, or the video's poster (`VideoPosterCell` with its scrim: darkened, the
+/// play count and the length along its foot), the covered tile for a warned post, and the stack chip at the top corner on a
+/// post of several. A picture that does not load leaves the muted square; a poster that does not, the film mark. A press
+/// opens the post, a video's the reels at it. Its row gives it a third.
 public struct ProfileMediaTile: View, Equatable {
   let cell: ProfileMediaCell
-  /// The gap after it (none after a row's last cell).
-  var gap: Double = 0.0
   let onOpen: (String) -> Void
+  var onPlace: (String) -> Void = { _ in }
+  @State private var failed = false
 
   var body: some View {
     ZStack {
       if cell.concealed {
-        ZStack { Icon(.eyeOff).size(.lg).foregroundStyle(.muted) }
-        .frame(width: .full, height: .full)
-        .background(.mutedFill)
-      } else if let uri = cell.uri {
-        Image(uri).contentFit(.cover).frame(width: .full, height: .full).background(.mutedFill)
-      } else {
-        VStack(spacing: .none) {}.frame(width: .full, height: .full).background(.mutedFill)
+        Icon(.eyeOff).size(.xl).foregroundStyle(.muted)
+      } else if let uri = cell.uri, !failed {
+        Image(uri).contentFit(.cover).onError { _ in failed = true }.frame(width: .full, height: .full)
+      } else if cell.isVideo {
+        Icon(.film).size(.xl).foregroundStyle(.muted)
       }
       if cell.isVideo {
-        ZStack { Icon(.playFill).size(.lg).foregroundStyle(.white) }
+        ZStack { VideoPosterFoot(views: cell.views, durationSec: cell.durationSec) }
+        .alignment(.bottom)
         .frame(width: .full, height: .full)
+        .background("black/20")
       }
       if cell.isCarousel {
-        VStack(spacing: .none) {
-          HStack(spacing: .none) {
-            Spacer()
-            Icon(.stack).size(.xs).foregroundStyle(.white).padding(.xs)
-          }
-          Spacer()
+        ZStack {
+          Icon(.stack).size(.xs).foregroundStyle(.white).padding(.all, "2xs").background("black/half").corner(.xs)
         }
+        .alignment(.topTrailing)
         .frame(width: .full, height: .full)
+        .padding(.all, .xs)
       }
     }
+    .frame(width: .full)
     .aspectRatio(1.0)
-    .onPress { onOpen(cell.postId) }
-    .padding(.trailing, gap)
+    .background(.mutedFill)
+    .clipped()
+    .onPress { if cell.isVideo { onPlace("/videos?postId=\(cell.postId)") } else { onOpen(cell.postId) } }
   }
 
   static func == (a: Self, b: Self) -> Bool { a.cell == b.cell }
 }
 
-/// A row of the grid: up to three cells, 1 apart; a short last row keeps its cells' width.
+/// A row of the grid (`ProfileGridList`, `defaultProfileGridLayout`): three equal square cells, 1 apart, and 1 under the row;
+/// a short last row keeps its cells a third wide, its empty cells drawn as nothing.
 public struct ProfileMediaRow: View, Equatable {
   let cells: [ProfileMediaCell]
   let onOpen: (String) -> Void
+  var onPlace: (String) -> Void = { _ in }
 
   var body: some View {
-    HStack(alignment: .top, spacing: .none) {
-      for (i, cell) in cells.enumerated() {
-        ProfileMediaTile(
-          cell: cell,
-          gap: i + 1 < PROFILE_GRID_COLUMNS ? PROFILE_GRID_GAP : 0.0,
-          onOpen: onOpen,
-        )
-        // The row's share is the row's to give: a grow inside the tile's own body has no row to
-        // grow in on Kotlin (Compose's weight is a RowScope modifier), so the first tile took the row.
-        .grow()
+    HStack(alignment: .top, spacing: "1") {
+      // Equal shares (`.flex("1")`: no basis of its own, Compose's weight): a picture's own width never widens its cell.
+      for cell in cells {
+        ProfileMediaTile(cell: cell, onOpen: onOpen, onPlace: onPlace).flex("1").id("\(cell.postId):\(cell.index)")
       }
       if cells.count < PROFILE_GRID_COLUMNS {
-        for i in cells.count..<PROFILE_GRID_COLUMNS {
-          VStack(spacing: .none) {}
-          .aspectRatio(1.0)
-          .padding(.trailing, i + 1 < PROFILE_GRID_COLUMNS ? PROFILE_GRID_GAP : 0.0)
-          .grow()
-        }
+        for i in cells.count..<PROFILE_GRID_COLUMNS { VStack(spacing: .none) {}.flex("1").id("empty:\(i)") }
       }
     }
     .padding(.bottom, PROFILE_GRID_GAP)
@@ -376,28 +414,8 @@ public struct ProfileVideoCard: View, Equatable {
         .frame(width: .full, height: .full)
       }
       if kind == .profile {
-        VStack(spacing: .none) {
-          Spacer()
-          HStack(alignment: .center, spacing: .xs) {
-            HStack(alignment: .center, spacing: "2xs") {
-              Icon(.playFill).size(.xs).foregroundStyle(.white)
-              if let views = video.views {
-                if views > 0 {
-                  Text(formatCompactNumber(views))
-                  .font(.xs)
-                  .weight(.semibold)
-                  .foregroundStyle(.white)
-                }
-              }
-            }
-            Spacer()
-            if let length = video.durationSec {
-              Text(profileDuration(length)).font(.xs).weight(.semibold).foregroundStyle(.white)
-            }
-          }
-          .padding(.horizontal, .xs)
-          .padding(.bottom, .xs)
-        }
+        ZStack { VideoPosterFoot(views: video.views, durationSec: video.durationSec) }
+        .alignment(.bottom)
         .frame(width: .full, height: .full)
       } else if kind == .watch, let length = video.durationSec {
         // The length on its dark tab at the bottom corner.
@@ -443,7 +461,7 @@ public struct ProfileVideoCard: View, Equatable {
       } else {
         HStack(alignment: .top, spacing: .sm) {
           if kind == .watch {
-            Avatar(video.avatar ?? "", { name: video.author ?? "" }).size(.sm)
+            Avatar(video.avatar ?? "", { name: video.author ?? "" }).size(.md)
           }
           VStack(alignment: .leading, spacing: .xs) {
             Text(heading)
