@@ -9,8 +9,6 @@ Oxy's own source-available license. See [License](#license) for usage terms.
 <p align="center">
   <a href="https://mention.earth"><img alt="mention.earth" src="https://img.shields.io/badge/mention.earth-440151?style=flat-square"></a>
   <a href="./LICENSE"><img alt="License Breathe 1.0" src="https://img.shields.io/badge/license-Breathe%201.0-informational?style=flat-square"></a>
-  <img alt="Expo SDK 57" src="https://img.shields.io/badge/Expo-SDK%2057-000020?style=flat-square&logo=expo&logoColor=white">
-  <img alt="React Native 0.86" src="https://img.shields.io/badge/React%20Native-0.86-61DAFB?style=flat-square&logo=react&logoColor=black">
   <img alt="TypeScript 6" src="https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white">
   <img alt="Bun 1.4.4" src="https://img.shields.io/badge/Bun-1.4.4-000000?style=flat-square&logo=bun&logoColor=white">
 </p>
@@ -23,7 +21,7 @@ Oxy's own source-available license. See [License](#license) for usage terms.
 
 ### What is in this repository
 
-One Bun workspace holding the whole product: an Expo client that targets iOS, Android and the web from a single codebase, an Express API that also serves the web shell and the federation endpoints, the shared type contracts both sides compile against, and a remote MCP server so an AI assistant can read and post with your permission.
+One Bun workspace holding the whole product: a client written in Bloom's own language that compiles to the web and Android from a single codebase, an Express API that also serves the web shell and the federation endpoints, the shared type contracts both sides compile against, and a remote MCP server so an AI assistant can read and post with your permission.
 
 Mention owns posts, feeds, engagement, notifications, its own mutes and its federation state. It does not own you.
 
@@ -32,9 +30,9 @@ Mention owns posts, feeds, engagement, notifications, its own mutes and its fede
 
 ### How it fits the Oxy platform
 
-Identity, sessions and the social graph come from [**oxy**](https://github.com/OxyHQ/oxy), the platform every Oxy app stands on. The client mounts one `OxyProvider` from `@oxy.so/services`, the backend verifies requests with `@oxy.so/core/server`, and neither side hand rolls a token parser.
+Identity, sessions and the social graph come from [**oxy**](https://github.com/OxyHQ/oxy), the platform every Oxy app stands on. The client reads one `OxyAccount` from oxy's Bloom packages, the backend verifies requests with `@oxy.so/core/server`, and neither side hand rolls a token parser.
 
-The interface is built with [**Bloom**](https://github.com/OxyHQ/Bloom). Live audio rooms come from `@syra.fm/sdk`, the engine behind [**Syra**](https://github.com/OxyHQ/Syra), and load only when a room is opened.
+The interface is built with [**Bloom**](https://github.com/OxyHQ/Bloom).
 
 </td>
 </tr>
@@ -44,37 +42,33 @@ The interface is built with [**Bloom**](https://github.com/OxyHQ/Bloom). Live au
 
 | Package                 | Path                                               | What it holds                                                                                                                   |
 | ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `@mention/frontend`     | [`packages/frontend`](./packages/frontend)         | Expo Router app for iOS, Android and web. Expo 57, React Native 0.86, React 19, NativeWind, TanStack Query, Zustand             |
+| `@mention/frontend`     | [`packages/frontend`](./packages/frontend)         | The app in Bloom's own language (`Package.bloom`, `Sources/`), compiled to the web and Android                                  |
 | `@mention/backend`      | [`packages/backend`](./packages/backend)           | Express 5 API over PostgreSQL (Drizzle ORM) and Valkey, Socket.IO, background workers, ActivityPub federation and the web shell |
 | `@mention/shared-types` | [`packages/shared-types`](./packages/shared-types) | The request and response contracts that both sides compile against                                                              |
 | `@mention/mcp`          | [`packages/mcp`](./packages/mcp)                   | Model Context Protocol server, remote over HTTP and local over stdio                                                            |
-| `@mention/e2e`          | [`packages/e2e`](./packages/e2e)                   | Real browser release gate that exercises a candidate web build before it is promoted                                            |
 
 ## Quick start
 
-You need [Bun](https://bun.sh) 1.4.4, Node.js 24.21.0 for the Expo and Jest toolchains, and Docker with Compose for the local data plane. Xcode or Android Studio are needed only when you run the matching native target.
+You need [Bun](https://bun.sh) 1.4.4, Node.js 24.21.0 for the test runners, and Docker with Compose for the local data plane. The app needs the `bloom` command (see [`packages/frontend`](./packages/frontend)).
 
 ```bash
 bun install --frozen-lockfile
 bun run doctor
 ```
 
-`doctor` checks the runtime, the workspace links and the pinned Expo, React, React Native, Bloom and shared types versions. It is worth running before you believe any other failure.
+`doctor` checks the runtime, the workspace links and the pinned Bloom and shared types versions. It is worth running before you believe any other failure.
 
 ```bash
 bun run dev              # every workspace
-bun run dev:frontend     # Expo dev server
 bun run dev:backend      # API in watch mode
 bun run dev:mcp          # MCP over stdio
 bun run dev:mcp:http     # MCP over streamable HTTP, as production runs it
 ```
 
-Run a specific native target from the frontend workspace:
+Run the app from the frontend workspace:
 
 ```bash
-bun run --cwd packages/frontend ios
-bun run --cwd packages/frontend android
-bun run --cwd packages/frontend web
+cd packages/frontend && bloom dev
 ```
 
 <details>
@@ -109,9 +103,8 @@ Outside production the backend runs its own migrations before it reports ready.
 ```bash
 bun run check            # workspace validators, then build, then type checks
 bun run build            # shared-types, backend, MCP
-bun run build:frontend   # static Expo web export
 bun run test             # every workspace
-bun run lint             # Biome (format + lint), type checks, frontend Expo ESLint
+bun run lint             # Biome (format + lint), type checks
 bun run lint:fix         # apply Biome's safe fixes and formatting
 bun run format           # format with Biome
 ```
@@ -157,12 +150,10 @@ Reports go to [**CrowdSource**](https://github.com/OxyHQ/CrowdSource), which dra
 | [Channels and lanes](./docs/channels-and-lanes.md)             | Channel-as-account design, disclosure, correction trail, lane curation                     |
 | [Moderation (CrowdSource)](./docs/moderation-crowdsource.md)   | Report intake, enforcement modes, the subject-provider seam, known gaps                    |
 | [Feed ranking](./docs/feed-ranking.md)                         | Content classification, safety gating, ranking signals, interstitials                      |
-| [Frontend compiler notes](./docs/frontend-compiler-notes.md)   | React Compiler ref-write findings, web feed virtualization                                 |
 | [Product positioning](./docs/PRODUCT_POSITIONING.md)           | What Mention is (and is not) as a product category                                         |
 | [Performance budgets](./docs/PERFORMANCE_BUDGETS.md)           | What is measured today, what is instrumented but unheld, what is missing                   |
 | [Compose intent URLs](./docs/compose-intent.mdx)               | Linking into the composer from outside the app                                             |
 | [User mentions](./docs/mentions.md)                            | How handles resolve, local and federated                                                   |
-| [Theming](./docs/THEMING.md)                                   | Bloom and NativeWind in this app                                                           |
 | [MCP server](./packages/mcp/README.md)                         | Connecting Claude through central Oxy OAuth, account binding, and the tool list            |
 | [Compatibility retirement](./docs/COMPATIBILITY_RETIREMENT.md) | What we removed and why                                                                    |
 

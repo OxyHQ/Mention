@@ -31,7 +31,7 @@ theme tokens, as a fixed layer over `#root` — never inside it, because React's
 first commit clears its container and the app first draws its loading states.
 
 The app boots underneath, untouched. When the route has committed the same
-content (`<SEO ready>`) and its own `<h1>` is on screen, `packages/frontend/lib/prerender.ts`
+content (`<SEO ready>`) and its own `<h1>` is on screen, `main:packages/frontend/lib/prerender.ts`
 fades the layer out (160 ms) and removes it; navigating elsewhere first, or
 eight seconds after the app mounts, removes it too. A reader without
 JavaScript keeps the layer. Measured on a local production export through the
@@ -87,7 +87,7 @@ handover is the flash #1211 removed. Change the post screen's layout, and change
 ## Theme before JavaScript
 
 The exported `index.html` starts with Bloom's theme bootstrap
-(`packages/frontend/scripts/web-theme-prepaint.mjs`: `getThemeBootstrap`, the default preset in
+(`main:packages/frontend/scripts/web-theme-prepaint.mjs`: `getThemeBootstrap`, the default preset in
 light and dark plus a 1.5 KB script that reads the saved theme), and the
 provider adopts it (`prepaintTheme={THEME_PREPAINT}`). `global.css` no longer
 paints a fixed `#0b0b0f`, and the web splash stays light on a light document.
@@ -99,7 +99,7 @@ backend change, and a missing hash only leaves the OS preference to decide.
 
 A post page preloads its first image at the exact URL the media card requests
 (`<link rel="preload" as="image" fetchpriority="high" data-mention-lcp>`), and
-that card loads it eagerly at high priority (`packages/frontend/lib/lcpImage.ts`) instead of
+that card loads it eagerly at high priority (`main:packages/frontend/lib/lcpImage.ts`) instead of
 expo-image's default `loading="lazy"`. Every image without author alt text is
 labelled "Image".
 
@@ -246,7 +246,7 @@ and that it is gone once the route is ready.
 Assert a single title/canonical/robots/description after readiness, no transient
 home pathname on deep-link loads, and removal of stale metadata after navigation,
 and that a profile renders one `<h1>` and anchors to its posts
-(`packages/e2e/tests/seo-handoff.spec.ts`).
+(`main:packages/e2e/tests/seo-handoff.spec.ts`).
 
 ## Eligibility
 

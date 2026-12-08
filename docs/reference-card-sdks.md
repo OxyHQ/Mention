@@ -11,7 +11,7 @@ providers produce unavailable cards without blocking feed reads.
 
 Neither SDK is in the startup JavaScript, and neither brings Zod: zod's one way
 into the app is `lib/notificationValidation`, and a second consumer would make
-Metro hoist it into `__common`. `lib/references/homiioCases.ts` imports
+Metro hoist it into `__common`. `main:packages/frontend/lib/references/homiioCases.ts` imports
 `@oxy.so/homiio-sdk/client` (checks responses by hand) on first use, and the URL
 and case-ID helpers in `@mention/shared-types/homiio` come from
 `@oxy.so/homiio-contracts/links`. `@syra.fm/sdk` 0.21.1's client entry carries

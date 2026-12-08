@@ -29,6 +29,10 @@ import { resolve } from 'node:path';
  *    to whoever touches it next.
  *  - prose. A sentence's truth is not decidable here, and a gate that guesses
  *    gets disabled by the first person it blocks wrongly.
+ *  - `docs/bloom-parity.md`. `scripts/bloom-parity.mjs` writes it from the
+ *    Expo app on `main` against the Bloom app here, so most of its paths are
+ *    the original's, which this branch deleted. A hand-written doc names one
+ *    as `main:<path>` instead, which this check reads as history.
  *  - `docs/handoff/` and `docs/superpowers/`. Both are explicitly historical
  *    working notes (`docs/README.md` says so), never mirrored into
  *    `AGENTS.md`, and were never in this gate's scope even before the cut —
@@ -42,10 +46,13 @@ const REPO_ROOT = resolve(__dirname, '../../../..');
  * Every document a rule from `AGENTS.md` can land in, enumerated by
  * directory rather than hardcoded by name — a new doc file added under one
  * of these directories is scanned automatically, the same self-maintaining
- * shape as `packages/frontend/scripts/coverage-policy.mjs`'s domain globs.
+ * shape as a glob.
  * A hardcoded list rots the day someone adds `docs/whatever.md` and nobody
  * remembers to extend it.
  */
+/** Generated from the original app on `main` (see the note at the top). */
+const NOT_SCANNED: ReadonlySet<string> = new Set(['docs/bloom-parity.md']);
+
 const DOC_SOURCES: ReadonlyArray<{ dir: string; pattern: RegExp }> = [
   { dir: '.', pattern: /^AGENTS\.md$/ },
   { dir: 'docs', pattern: /\.(?:md|mdx)$/ },
@@ -58,8 +65,9 @@ function scannedFiles(): string[] {
   for (const { dir, pattern } of DOC_SOURCES) {
     const dirPath = resolve(REPO_ROOT, dir);
     for (const entry of readdirSync(dirPath, { withFileTypes: true })) {
-      if (entry.isFile() && pattern.test(entry.name)) {
-        files.push(dir === '.' ? entry.name : `${dir}/${entry.name}`);
+      const file = dir === '.' ? entry.name : `${dir}/${entry.name}`;
+      if (entry.isFile() && pattern.test(entry.name) && !NOT_SCANNED.has(file)) {
+        files.push(file);
       }
     }
   }
@@ -89,14 +97,6 @@ const UNRESOLVABLE_BY_DESIGN: ReadonlyMap<string, string> = new Map([
     'Generated ECS reconciliation diagnostic artifact, never a tracked source file',
   ],
   ['__common.js', "Metro's generated shared chunk — an output artifact, never a repo file"],
-  [
-    'X.web.tsx',
-    "packages/frontend/docs/TESTING-POLICY.md's illustrative example name for a `.web` fork, not a real file",
-  ],
-  [
-    'coverage-baseline.json',
-    'History: the single-file frontend coverage baseline that packages/frontend/coverage-baseline/ replaced; TESTING-POLICY.md names it to explain the split and how a rebase removes a leftover copy',
-  ],
 ]);
 
 /**

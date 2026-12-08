@@ -1353,11 +1353,11 @@ an HLS row from Oxy.
 
 HLS playback is HALF backend, half frontend: Safari/iOS decode HLS, desktop
 Chrome/Firefox do not, so on web the source goes to hls.js over MSE
-(`packages/frontend/lib/hlsPlayback.web.ts`, matched by `utils/hlsSource.ts`
+(`main:packages/frontend/lib/hlsPlayback.web.ts`, matched by `main:packages/frontend/utils/hlsSource.ts`
 recognising the PROXIED spelling). It attaches to the same `<video>`
 expo-video renders (`VideoView.nativeRef`), so play/pause/mute/timeUpdate
 keep coming from expo-video and hls.js only supplies bytes; the source is
-withheld from `useVideoPlayer` while hls.js is active. `hlsPlayback.native.ts`
+withheld from `useVideoPlayer` while hls.js is active. `main:packages/frontend/lib/hlsPlayback.native.ts`
 is inert — ExoPlayer/AVPlayer decode HLS natively.
 
 **Never gate HLS support on `canPlayType`** — Chromium answers `"maybe"` for

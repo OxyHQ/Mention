@@ -210,12 +210,12 @@ Nothing is stored: a binding is sent again on a later request after a day, and a
 
 **Still read from Oxy** until scoring is active:
 
-| Read                                                                              | Used for                           |
-| --------------------------------------------------------------------------------- | ---------------------------------- |
-| `trustScore` in `services/accounts/goldReputationCheck.ts`                        | The Plus gold check                |
-| `reputationTotal` in `services/accounts/publicReputationTotal.ts`                 | The profile's reputation figure    |
-| `trustScore`, `reputationTier` in `services/posts/postHydration/userSummaries.ts` | Badges beside names; feed ranking  |
-| `oxyServices.reputation.rules()` in `components/Trust/TrustInfoDialog.tsx`        | The "what earns reputation" dialog |
+| Read                                                                                              | Used for                           |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `trustScore` in `services/accounts/goldReputationCheck.ts`                                        | The Plus gold check                |
+| `reputationTotal` in `services/accounts/publicReputationTotal.ts`                                 | The profile's reputation figure    |
+| `trustScore`, `reputationTier` in `services/posts/postHydration/userSummaries.ts`                 | Badges beside names; feed ranking  |
+| `oxyServices.reputation.rules()` in `main:packages/frontend/components/Trust/TrustInfoDialog.tsx` | The "what earns reputation" dialog |
 
 ## Known gaps (deliberate, not oversights)
 

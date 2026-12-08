@@ -27,7 +27,7 @@ account (see below); otherwise it is ordinary text in the composer.
 
 ## Composer and picker
 
-`packages/frontend/components/MentionTextInput.tsx` owns the input
+`main:packages/frontend/components/MentionTextInput.tsx` owns the input
 transformation, but not mention state. Its parent passes controlled
 storage-format `value` + `mentions` and receives one atomic
 `onValueChange({ text, mentions })` candidate update. The parent reconciles that
@@ -36,10 +36,10 @@ child registry drifting from compose, threads, variants, drafts, or edit mode.
 When the cursor is inside an `@` token without a space or newline, it opens
 `MentionPicker`.
 
-`hooks/useMentionSearchResults.ts` waits 300 ms after at least one query
+`main:packages/frontend/hooks/useMentionSearchResults.ts` waits 300 ms after at least one query
 character, then searches Oxy profiles with a limit of ten through the composer
-session's search cache (`utils/mentionSearch.ts`, provided by
-`context/MentionSearchContext.tsx`); a query the session already searched is
+session's search cache (`main:packages/frontend/utils/mentionSearch.ts`, provided by
+`main:packages/frontend/context/MentionSearchContext.tsx`); a query the session already searched is
 answered at once, and one still pending never shows the previous query's
 accounts. `packages/frontend/components/MentionPicker.bloom` is Bloom's
 `SuggestionList` (`kind="mention"`, from `@oxy.so/bloom/chat-composer`): Bloom
@@ -73,7 +73,7 @@ cache alone, without a request.
 
 Shared helpers
 in `@mention/shared-types/mentions` and
-`packages/frontend/utils/mentions.ts` preserve body order, deduplicate IDs and
+`main:packages/frontend/utils/mentions.ts` preserve body order, deduplicate IDs and
 intersect metadata with placeholders that are still present. A placeholder
 typed by hand never authorizes a recipient.
 
@@ -119,7 +119,7 @@ An undeclared or unresolved placeholder is not linked and is left unchanged
 rather than inventing an identity. Consumers must render hydrated DTOs, not raw
 post rows.
 
-`packages/frontend/components/common/LinkifiedText.tsx` recognizes the hydrated
+`main:packages/frontend/components/common/LinkifiedText.tsx` recognizes the hydrated
 form, renders its label with link styling, normalizes the handle, and navigates
 to `/@<handle>`. It does not turn arbitrary plain `@text` into a profile link.
 

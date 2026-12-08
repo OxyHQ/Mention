@@ -60,29 +60,29 @@ Cloudflare's API and with `curl`.
   (`services/webshell/webShellRenderer.ts`, `seoSitemap.ts`). `robots.txt` names
   `Sitemap: https://mention.earth/sitemap.xml`. Switching the canonical is a configuration change
   plus the alias.
-- **The client-side canonical.** `packages/frontend/components/SEO.tsx` builds `canonical`,
+- **The client-side canonical.** `main:packages/frontend/components/SEO.tsx` builds `canonical`,
   `og:url` and `twitter:url` from `window.location.origin`. On mention.org that would rewrite the
   canonical to mention.org after hydration, and Googlebot renders JavaScript. Phase 1 pins it to
   `WEB_BASE_URL`.
-- **Sign-in redirect.** `packages/frontend/config.ts`: `OXY_AUTH_REDIRECT_URI` is a build-time
+- **Sign-in redirect.** `main:packages/frontend/config.ts`: `OXY_AUTH_REDIRECT_URI` is a build-time
   constant (`https://mention.earth`). On web it must follow the page's origin when that origin is
   a known Mention origin.
 - **Single-host constants.** The frontend hard-codes `https://mention.earth` in
-  `utils/postPermalink.ts`, `components/SEO.tsx`, `ChannelScreen.tsx`, `WhoToFollowTab.tsx`,
-  `Profile/ConnectionsScreen.tsx`, `Profile/hooks/usePersonProfileView.tsx`, `lists/[id].tsx`,
-  `live-rooms/[id].tsx` and `CommunityNotes/useCommunityNoteSheets.tsx`. Everything else reads
+  `main:packages/frontend/utils/postPermalink.ts`, `main:packages/frontend/components/SEO.tsx`, `main:packages/frontend/components/ChannelScreen.tsx`, `main:packages/frontend/components/WhoToFollowTab.tsx`,
+  `main:packages/frontend/components/Profile/ConnectionsScreen.tsx`, `main:packages/frontend/components/Profile/hooks/usePersonProfileView.tsx`, `lists/[id].tsx`,
+  `live-rooms/[id].tsx` and `main:packages/frontend/components/CommunityNotes/useCommunityNoteSheets.tsx`. Everything else reads
   `WEB_BASE_URL` (`EXPO_PUBLIC_WEB_BASE_URL`). These links still work after Phase 2 because the
   301 sends them to mention.org. Phase 2 moves them to `WEB_BASE_URL`.
 - **The fediverse handle shown in settings** is `@user@${WEB_BASE_URL host}`
   (`components/settings/pages/fediverse/index.bloom`). It must read the federation domain before
   `WEB_BASE_URL` changes, or people would be shown `@user@mention.org`, which WebFinger refused
   until Phase 1.
-- **Own-link recognition.** `utils/ownProfileLinks.ts` (frontend) and `OWN_DOMAINS`
+- **Own-link recognition.** `main:packages/frontend/utils/ownProfileLinks.ts` (frontend) and `OWN_DOMAINS`
   (`connectors/activitypub/ownDomain.ts`), `utils/clarityDocuments.ts` (backend) know one host.
   Both hosts must count as "ours", or a pasted mention.org link would be fetched as a remote
   instance.
 - **Web shell origin.** `shell.mention.earth` (`packages/frontend/wrangler.toml`,
-  `worker/index.js`) is reached only by the backend. Nothing changes.
+  `main:packages/frontend/worker/index.js`) is reached only by the backend. Nothing changes.
 - **Post-page edge purge** (#2103, open) purges `${config.web.origin}/p/<id>` in **one zone**
   (`config.edgePurge.zoneId` = mention.earth) with a token that can purge **mention.earth only**
   (runbook 73). Consequence: mention.org does not get the `/p/*` edge-cache rule in Phase 1. In
@@ -91,7 +91,7 @@ Cloudflare's API and with `curl`.
   `FEDERATION_DOMAIN`, `ACTOR_DOMAIN`, `MENTION_WEB_ORIGIN` and `FRONTEND_URL` to share one host.
   Production does not set `MENTION_DEPLOYMENT_CONFIG`, but this must be decoupled before anyone
   does.
-- **Workflows and smoke scripts** default to mention.earth (`deploy-frontends.yml`
+- **Workflows and smoke scripts** default to mention.earth (`main:.github/workflows/deploy-frontends.yml`
   `EXPO_PUBLIC_API_URL`, `smoke-mention.sh`, `smoke-frontend.sh`). They stay valid, since
   mention.earth keeps serving. Phase 2 adds mention.org checks.
 
@@ -245,7 +245,7 @@ Sources:
 ### Apps
 
 - **Android**
-  - `app.config.js` has an `autoVerify` intent filter for `https://mention.earth` only. The
+  - `main:packages/frontend/app.config.js` has an `autoVerify` intent filter for `https://mention.earth` only. The
     package moves to `org.mention.app` (#2061, open), and `earth.mention.app` stays in every Oxy
     allowlist and in `/.well-known/assetlinks.json` (`RETIRING_MENTION_APP_IDS`) until the owner's phones move.
   - Live `/.well-known/assetlinks.json` names only `earth.mention.app` with one fingerprint. The repository
@@ -462,7 +462,7 @@ profile):
 | Area                                           | Today                                                                                                                                                                                                       | Phase 2 target                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 301s                                           | none (no other host existed)                                                                                                                                                                                | one edge hop, path and query kept, exemptions above. Measured as `curl -I` = one 301, then 200                                                                                                                                                                                                                                                                                                               |
-| Canonical                                      | server-rendered on `/p/<id>`, `/@u`, `/`, `/hashtag/<t>` (`data-mention-seo`). The client `SEO.tsx` rewrote it from `window.location` (fixed in Phase 1)                                                    | `https://mention.org/...` from config on server and client. Self-canonical, never through a redirect                                                                                                                                                                                                                                                                                                         |
+| Canonical                                      | server-rendered on `/p/<id>`, `/@u`, `/`, `/hashtag/<t>` (`data-mention-seo`). The client `main:packages/frontend/components/SEO.tsx` rewrote it from `window.location` (fixed in Phase 1)                  | `https://mention.org/...` from config on server and client. Self-canonical, never through a redirect                                                                                                                                                                                                                                                                                                         |
 | hreflang                                       | none                                                                                                                                                                                                        | Mention serves one URL per page in the viewer's language, so there are no language variants to link. Emit `hreflang="x-default"` only once per-language URLs exist. Do not invent alternates (a wrong hreflang is worse than none)                                                                                                                                                                           |
 | Sitemaps                                       | index plus 128 post shards (40,000 URLs each) and 64 profile shards. Profile shards list **federated** profiles (`/@x@mastodon.social`, about 4,200 of about 4,260 in shard 00)                             | index plus per-type shards on mention.org (posts, local profiles, channels, hashtags), submitted on the mention.org property. Federated profiles removed from sitemaps: they are copies of other servers' pages, and they spend crawl budget                                                                                                                                                                 |
 | Structured data                                | `SocialMediaPosting` with Person author and `InteractionCounter` on posts; `ProfilePage` + Person on profiles; `WebSite` + `Organization` on home; `CollectionPage` on hashtags. **No `SearchAction`**      | the same with mention.org `@id`s; `WebSite.potentialAction` = `SearchAction` to `/search?q={search_term_string}`; `DiscussionForumPosting` for threads with replies; `Organization` with `sameAs`. Validate with the Rich Results Test                                                                                                                                                                       |

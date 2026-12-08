@@ -1,8 +1,8 @@
 # Mention's web and Android as one `.bloom` source: the port, read from the code (2026-12-05)
 
-Source read: `packages/frontend/app/_layout.tsx`, `app/(app)/_layout.tsx`, `app/(app)/(tabs)/*`,
-`components/navigation/{MentionNavigation,useMentionSidebar,MentionHomeHeader}`, `components/shell/bottomBarRoutes.ts`,
-`components/RightBar.tsx`, `lib/colorEntitlement.ts`, `styles/*`, `Native/compose/.../Appearance.kt`, `docs/bloom-language-nodes.mdx` of Bloom.
+Source read: `main:packages/frontend/app/_layout.tsx`, `app/(app)/_layout.tsx`, `app/(app)/(tabs)/*`,
+`components/navigation/{MentionNavigation,useMentionSidebar,MentionHomeHeader}`, `main:packages/frontend/components/shell/bottomBarRoutes.ts`,
+`main:packages/frontend/components/RightBar.tsx`, `main:packages/frontend/lib/colorEntitlement.ts`, `styles/*`, `Native/compose/.../Appearance.kt`, `docs/bloom-language-nodes.mdx` of Bloom.
 Nothing here is copied from a screenshot (mention.org answers headless Chrome with a Cloudflare challenge, so no production capture was possible).
 
 ## 1. Route -> panel map (what the code does)
@@ -38,12 +38,12 @@ Routes -> screen (all inside `main`, one screen = one panel = one chrome):
 
 ## 2. Theme, from the code
 
-Mention declares no palette of its own: `BloomProvider defaultColorPreset={APP_DEFAULT_COLOR_PRESET}` (`lib/colorEntitlement.ts`: `'blue'`,
-a free Bloom preset), `defaultMode="system"`, Bloom's default font family (`styles/typography.ts` only holds a size scale), the reader's own
+Mention declares no palette of its own: `BloomProvider defaultColorPreset={APP_DEFAULT_COLOR_PRESET}` (`main:packages/frontend/lib/colorEntitlement.ts`: `'blue'`,
+a free Bloom preset), `defaultMode="system"`, Bloom's default font family (`main:packages/frontend/styles/typography.ts` only holds a size scale), the reader's own
 colour from their account (`useAccountThemeSync`). The one fixed colour is the LIVE red `#FF4458`.
 So the theme as Bloom tokens is `.colorPreset(.blue)` at the root of `App`: done in `MentionApp` (one source: Android no longer relies on
 `Appearance.kt` for the default, and the DOM page is now blue, not Bloom's pink). The reader's preset and scheme (`.colorScope`) come with the account.
-Not ported: the brand mark (`assets/logo.tsx`, one SVG path in `LogoIcon`): there is no vector/tintable-path node in the language.
+Not ported: the brand mark (`main:packages/frontend/assets/logo.tsx`, one SVG path in `LogoIcon`): there is no vector/tintable-path node in the language.
 
 ## 2a. Update 2026-12-06: the shell is adopted (web)
 
@@ -186,7 +186,7 @@ resize, close, add, per-panel history (a599's `shell-deck.mjs` checks them in Bl
 
 - Shell: `scroll: .bounded` with `deck:`, `Deck(screen:)` takes a `DeckPartState` and Bloom wraps it in `NavigationPanel`, `contextFramed` is false (the rail is a column), the
   sign-in invitation is the shell's `footer` at every width (no per-screen bottom toolbar, the shell's bar is none signed out), the sidebar's mark is `SVGIcon` with the path of
-  `assets/logo.tsx` (`MentionMark`). Removed: the explicit `showBorder`/`tab` arguments that worked around views called with no props (the call now works).
+  `main:packages/frontend/assets/logo.tsx` (`MentionMark`). Removed: the explicit `showBorder`/`tab` arguments that worked around views called with no props (the call now works).
 - Measured in Mention (mdeck2.mjs, dev server): panels are innerHeight - 16 high at 1280x800 (784), 1920x1000 (984), 2560x1300 (1284) and 1280x500 (484); the page does not scroll;
   adding a panel from the add slot works. Against the original's Deck at 1280x800 (:4325, the sidebar's "Deck mode" button): the same boxes, panels at x 260 and 658, 390 wide,
   784 high, 8 apart, radius 28.

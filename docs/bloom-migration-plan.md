@@ -83,7 +83,7 @@ By class (non-test source, 1,571 files with tests):
 | 2 Logic: utils, lib, services, db, stores, types, helpers beside views, context | 399 | 40,849 | Pure functions, API clients, SQLite, observable stores |
 | 3 Native and Expo | see 4 | | |
 | 4 Tooling: tests (`.ts`, `.tsx`, `.js`) | 674 | 116,562 | Jest (`react-test-renderer`), not shipped |
-| 4 Tooling: config, scripts, Expo modules | 28 | 6,263 | Metro, Jest, `app.config.js`, tailwind, Cloudflare `worker/`, build scripts |
+| 4 Tooling: config, scripts, Expo modules | 28 | 6,263 | Metro, Jest, `main:packages/frontend/app.config.js`, tailwind, Cloudflare `worker/`, build scripts |
 
 Frontend-wide dependency weight, counted in files that import the thing (tests, scripts excluded):
 `@oxy.so/core` 256, `@oxy.so/services` 228, i18next 200, `@/lib/navigation/router` 165, react-query
@@ -204,7 +204,7 @@ alive until it is closed in Bloom.
 | G9 | Missing stdlib for the native integrations (section 5, wave 5). | No `WebSocket`, `Permissions`, `Camera`, `Audio`, `Notifications`, `SQLite`, `SecureStore`, `ShareIntent`, `Location`, `Haptics`, `WebView`, `Lottie`, `LiveKit`, reachability in the pinned stdlib (it has Core, Math, Time, URL, JSON, HTTP, Storage, Pasteboard, Image, Video, Splash, Island, Concurrency, Regex, Logger, Localization, Navigation, Dialogs, Data, Documents) | `Bloom`'s new line (`claude/toolbar-rename`, PR #1692) already adds `Audio`, `Camera`, `Permissions`, `WebSocket`, `Media`, `Viewport`; not used here. Notifications, SQLite, SecureStore, ShareIntent, Location, WebView, Lottie and LiveKit are in neither |
 | G10 | No TSX to `.bloom` step in the pinned toolchain (section 3). | `bloomc migrate --from 0.x x.tsx` is B0103 on the first `import` | The coordinator allowed Bloom `main`'s codemod as a tool (section 3.1); its output needs review |
 | G11 | The Kotlin backend does not draw `Skeleton`, `SkeletonGroup`, `EmptyState`, `Sparkline`, `StatBar`, `Chip`, `CappedChipRow`. | `bloom-native emit … --module MentionNative` with the profile wired: 16 constructs not covered; on #2309's `MentionSearch`: 30 | The profile, its connections, Search and Explore stay web fallbacks in `MentionNative`. `docs/bloom-gaps/g11-kotlin-backend-nodes.md`, with the patch |
-| G12 | `bloom migrate` (Bloom `main`) rewrites a react-query `useQuery`/`useMutation` into BloomData's `@Query`/`Mutation` and keeps calling `queryClient.invalidateQueries`. | `hidden-words.tsx`: the list would not refresh after adding a word (a different cache) | Never accept its output for a file that reads a query; port by hand with `useQuery({…})`, as `transparency` does |
+| G12 | `bloom migrate` (Bloom `main`) rewrites a react-query `useQuery`/`useMutation` into BloomData's `@Query`/`Mutation` and keeps calling `queryClient.invalidateQueries`. | `main:packages/frontend/components/settings/pages/privacy/hidden-words.tsx`: the list would not refresh after adding a word (a different cache) | Never accept its output for a file that reads a query; port by hand with `useQuery({…})`, as `transparency` does |
 | G14 | No lazy boundary: `lazy(() => import())` + `Suspense`, and a chunk the `deferredSources` gate can name. | `MentionSettingsProvider`: `migrate` refuses it (`import:dynamic`) | Stay TypeScript. `docs/bloom-gaps/g14-lazy-loading.md` |
 | G13 | `HTTPClient` carries fixed headers: no authorizer for a token that expires, no on-401 retry. | `HTTPClient(...).adding(header: "Authorization", value: bearer)` is stale once the bearer is refreshed; `profileClient` is an `EnvironmentKey<HTTPClient>` | Section 9.4 (3): an authorizer `() async -> String?` and an on-401 hook `() async -> Bool` (what `OxySession` offers), or the interim of re-providing the client on each token change |
 
@@ -218,13 +218,13 @@ its reason is here.
 
 | Provisional or TSX (today) | Pure twin | Callers | Waits for |
 |---|---|---|---|
-| `components/ListCard.bloom`, `FeedCard.bloom`, `ProfileCard.tsx`, `StarterPackCard.tsx`, `SuggestedProfileCard.bloom` (988 lines) | `Sources/MentionCards` | ~30 files: the Profile tabs (#2358), Search (#2309), `lists.tsx`, `feeds/marketplace`, interstitials, WhoToFollow | #2358 and #2309 merging (three of the five callers' files go with them). Then an adapter: the pure cards take an `onPress` closure where the TSX pushes `/lists/<id>` by default, and lack two things the TSX has (press scale, the web's hover card on the byline) |
-| `components/Feed/PostItem.tsx` (1,519), `feedRows.tsx` (687), `Feed.{native,web}.tsx`, `postMenuActions` | `MentionPost/PostItem`, `MentionFeed` (`FeedList`, `FeedRows`) | every feed, search, saved, post detail | A feed-wide adapter (likes, reposts, menu, translation, reader state, row-cost budget): its own series of PRs, H risk. Not a batch |
+| `components/ListCard.bloom`, `FeedCard.bloom`, `main:packages/frontend/components/ProfileCard.tsx`, `main:packages/frontend/components/StarterPackCard.tsx`, `SuggestedProfileCard.bloom` (988 lines) | `Sources/MentionCards` | ~30 files: the Profile tabs (#2358), Search (#2309), `main:packages/frontend/app/(app)/lists.tsx`, `feeds/marketplace`, interstitials, WhoToFollow | #2358 and #2309 merging (three of the five callers' files go with them). Then an adapter: the pure cards take an `onPress` closure where the TSX pushes `/lists/<id>` by default, and lack two things the TSX has (press scale, the web's hover card on the byline) |
+| `main:packages/frontend/components/Feed/PostItem.tsx` (1,519), `main:packages/frontend/components/Feed/feedRows.tsx` (687), `Feed.{native,web}.tsx`, `postMenuActions` | `MentionPost/PostItem`, `MentionFeed` (`FeedList`, `FeedRows`) | every feed, search, saved, post detail | A feed-wide adapter (likes, reposts, menu, translation, reader state, row-cost budget): its own series of PRs, H risk. Not a batch |
 | `components/Post/Attachments/*` (Article, Link, Nested, Room, Poll, ExternalEmbed), `PostCommunityRow`, `ContentWarning` | `MentionPost/PostEmbed`, `PostReferenceCard`, `PostPollLive`, `PostCommerce`, `PostItem` | `PostAttachmentsRow` | The PostItem swap above: converting them to provisional `.bloom` first would be wasted work, so **batch 50 as first drafted is dropped** |
 | `components/Profile/*`, `ProfileScreen*`, `ConnectionsScreen` | `MentionProfile` | the `[username]` routes | #2358 (W6) |
 | Search, Explore, the rail's trends | `MentionSearch`, `MentionTrends` | `app/(app)/search`, `explore`, `RightBar` | #2309, #2307 |
 | the content skeletons | `ContentSkeleton` TS-free | 128 importers | #2337 |
-| Settings pages (`transparency`, `muted-lanes`, `connected-ai`, `hidden-words` done), `MentionSettingsProvider`, `settingsPages.tsx` | none: no pure settings module | the settings modal | Provisional is the only path now (section 5.1) |
+| Settings pages (`transparency`, `muted-lanes`, `connected-ai`, `hidden-words` done), `MentionSettingsProvider`, `main:packages/frontend/components/settings/settingsPages.tsx` | none: no pure settings module | the settings modal | Provisional is the only path now (section 5.1) |
 
 ### 5.1 Provisional by react-query: the settings pages
 
@@ -240,7 +240,7 @@ by hand.
 | `fediverse/transparency`, `privacy/muted-lanes` | 48 | muted-lanes has its own suite now |
 | `connected-ai`, `privacy/hidden-words` | 50 | the revoke and the add/remove keep invalidating through the `QueryClient`; two suites assert the list is read again |
 | `MentionSettingsProvider` | stays `.tsx` | not react-query: a `lazy()` chunk (the dialog and its pages load on the first open) behind `Suspense`; the language has no lazy boundary (`migrate` refuses `import()`). Gap **G14**, `docs/bloom-gaps/g14-lazy-loading.md`; the 38 `Lazy*`/`*Loader` files wait on it too |
-| `settingsPages` | 51: `.bloom` | now `settingsPages.bloom`, a hook returning the pages and the nav groups (Bloom's `toElement` at the TS boundary is the compiler's). Provisional by `useTranslation` (the titles follow the Language page) and because the settings modal is TypeScript. The gate entry in `bundle-budgets.json` names the substitute source (section 7). Its new suite checks routes, pages and rows agree |
+| `settingsPages` | 51: `.bloom` | now `settingsPages.bloom`, a hook returning the pages and the nav groups (Bloom's `toElement` at the TS boundary is the compiler's). Provisional by `useTranslation` (the titles follow the Language page) and because the settings modal is TypeScript. The gate entry in `main:packages/frontend/bundle-budgets.json` names the substitute source (section 7). Its new suite checks routes, pages and rows agree |
 
 **When a clean `@Query`/BloomData exists** (one cache the app owns: the `QueryClient`'s keys visible to it,
 or the app on BloomData end to end, with `invalidateQueries` becoming `QueryCache.shared.invalidate`):
@@ -264,12 +264,12 @@ H (hot path with a perf budget, or a contract other Oxy apps rely on).
 |---|---|---|---|---|---|
 | `components/` leaves: TopicStatReports, StatsRow, PresenceIndicator, NotFoundPage, `common/AccountPickerSearchFeedback`, `ui/AccountAvatar{,Group}`, `Profile/ProfileUnavailable`, `videos/WatchPlayerSurface{,.web}` | ~20 `.tsx` | 1a | Link `asChild` + hover state; `.web` pairs share types with the base, so migrate both; Profile ones wait for #2358 | 49 | L-M |
 | `components/Post/Attachments` (Article, Link, Nested, Room, Poll, CommerceCard) and `Post/PostCommunityRow`, `ContentWarning` (#2415) | 8 | 1a | feed row-cost harness (`test:perf`, "no headroom" in the poll fallback); `PostReferenceCard.bloom` is the pure twin | dropped (5.0) | H |
-| `components/settings` rest: `connected-ai`, `hidden-words`, `BoostWithdrawalSettings` (after #2493), `MentionSettingsProvider`, then `settingsPages.tsx` (323) | 5 | 1a | react-query queries and mutations (`useQuery({…})` works); `@oxy.so/services` `useAuth` | 51 | M |
+| `components/settings` rest: `connected-ai`, `hidden-words`, `BoostWithdrawalSettings` (after #2493), `MentionSettingsProvider`, then `main:packages/frontend/components/settings/settingsPages.tsx` (323) | 5 | 1a | react-query queries and mutations (`useQuery({…})` works); `@oxy.so/services` `useAuth` | 51 | M |
 | `components/Feed/interstitials` (5), `FeedInterstitialSlot{,.web}`, `Feed/*` | 19 | 1a | web `VirtualList` vs FlashList fork (`Feed.native`, `Feed.web`), `useFeedCore` is TS | 52 (interstitials), later the Feed core with `MentionFeed` | M-H |
 | `components/Profile` (24 tsx, 22 ts) | 46 | 1a/2 | #2358 replaces the TSX with `MentionProfile`; do not touch before it merges | none; verify after #2358 | H |
 | `components/Compose` (9 tsx 7.7k LOC incl. ComposeScreen 3.6k), `Camera` (2 + 3 ts), `payments`, `Commerce`, `Jobs`, `deck`, `insights`, `notifications`, `feeds` (FeedBuilder 1.2k) | ~35 | 1a | camera (`expo-camera`, gap G9), `react-native-keyboard-controller`, `expo-location`; each is a screen with its own state | 53 onward, one screen per batch | M-H |
 | `app/` real screens (51 tsx, 17.6k LOC) | 51 | 1a | `useLocalSearchParams`, `useRouter` (165 files use the router facade), list screens use `VirtualList`; the 88 `.bloom` routes already show the pattern | by feature: lists, starter-packs, memberships, jobs (7 files 2.3k), moderation, live-rooms, watch, activity, saved, lanes, search, videos | M-H |
-| `app/` wrappers (92) and `_layout.tsx` (2) | 94 | 1b | Gone with the router: `Routable` enum + `NavigationStack` (`MentionNative` already declares the routes) | wave 6 | H |
+| `app/` wrappers (92) and `main:packages/frontend/app/(app)/_layout.tsx` (2) | 94 | 1b | Gone with the router: `Routable` enum + `NavigationStack` (`MentionNative` already declares the routes) | wave 6 | H |
 | `hooks/` | 120 | 2 | react-query (`@Query`/`Mutation` in `bloom-data` 0.5.0, `QueryCache`), `@oxy.so/core` | wave 4, with the screen that uses each | M |
 | `stores/` (26) | 26 | 2 | Pattern already on `main`: observable store in `Sources/<Module>` with a TS facade (`feedScrollStore`, `entityFollowStore`, `livePresenceStore`, `videoMuteStore`); ~8 more are open PRs | wave 4 | L-M |
 | `utils/` (95), `lib/` (87), `services/` (46), `db/` (13), `constants`, `types`, `interfaces`, `styles` | 247 | 2 | Pure functions port 1:1 (`Linkify`, `TimeAgo`, `apiRows` did); API clients to `HTTPClient` (stdlib has `HTTP`); `db/` to a SQLite binding (G9); types to `MentionTypes` (generated) | wave 4 | L-M, db H |
@@ -279,7 +279,7 @@ H (hot path with a perf budget, or a contract other Oxy apps rely on).
 | Tests (674), scripts, config, `worker/` | | 4 | Not shipped, do not count for the rule "no tsx in the compiled app". Jest suites follow their subject (a suite of a deleted TS module is rewritten against the `.bloom` module, as `*Bloom.test.ts` did); Playwright e2e (`packages/e2e`, 76 ts) drives the web build and stays | with each batch | L |
 
 Native and Expo integrations, by files that import the library (non-test): `expo-notifications` 2 files
-plus `app.config.js` (push token, opener, badge; FCM), `expo-camera` 3, `expo-sqlite` 5,
+plus `main:packages/frontend/app.config.js` (push token, opener, badge; FCM), `expo-camera` 3, `expo-sqlite` 5,
 `expo-share-intent` 2, `@oxy.so/expo-splash` 2 (Bloom has `Splash`), `expo-web-browser` 2,
 `expo-location` 2, `expo-document-picker` 3 (Bloom has `DocumentPickerNative`), `expo-file-system` 3,
 `expo-audio` 2, `livekit` 3, `react-native-webview` 2 (the external embed player),
@@ -302,7 +302,7 @@ already in `Package.bloom`.
    (OxyCore, BloomData, `String(localized:)`) before the bulk of `hooks/`, `services/` and `utils/`
    can leave TypeScript.
 6. **Integrations** (G9), then **navigation and shell**: `Routable`, `NavigationStack`, the providers,
-   and finally the boot (`app/_layout.tsx`, splash, push registration, share intent). This is where
+   and finally the boot (`main:packages/frontend/app/_layout.tsx`, splash, push registration, share intent). This is where
    the APK check starts to pass; until then it fails on every line of section 1.
 
 ## 6. What the frontend takes from the other packages
@@ -322,9 +322,9 @@ instead. No public API of another Oxy app changes in this plan.
 | 47: reference cards | `HomiioCaseCard`, `VibbrEventCard` | 209 to 207 |
 | 48: settings pages | `transparency`, `muted-lanes` | 207 to 205 |
 
-| 49: the media proxy in pure Bloom | `MentionCore/MediaURLs.bloom`; `PostEmbed` and `utils/mediaUrls.ts` call it | pure Sources with a TS import 1 to 0; `.tsx` and provisional unchanged |
+| 49: the media proxy in pure Bloom | `MentionCore/MediaURLs.bloom`; `PostEmbed` and `main:packages/frontend/utils/mediaUrls.ts` call it | pure Sources with a TS import 1 to 0; `.tsx` and provisional unchanged |
 | 50: Connected AI and Muted words | `connected-ai`, `hidden-words`, by hand, react-query kept | `.tsx` -2, provisional +2 (provisional-por-react-query) |
-| 51: the settings pages hook | `settingsPages.tsx` to `.bloom`; `bundle-budgets.json` names the substitute | `.tsx` -1, provisional +1 |
+| 51: the settings pages hook | `main:packages/frontend/components/settings/settingsPages.tsx` to `.bloom`; `main:packages/frontend/bundle-budgets.json` names the substitute | `.tsx` -1, provisional +1 |
 
 Frontend `.tsx`: 365 to 356 non-test files; provisional `.bloom` 299 to 309 (batches 46 to 48: -7 `.tsx`,
 +7 provisional, made before the pure-first rule; batch 50: -2, +2; batch 51: -1, +1); pure `Sources/` files 61 to 62. Typecheck 0 errors,
@@ -368,10 +368,10 @@ in November; Mention should take that solution, not write another.
 | follow, like, repost, translate on any row | writes on Mention's API | the closures are no-ops |
 | `signIn` | "Sign in with Oxy" | `SignedOutScreen` ("Signing in comes to this app soon"); the banner's button pushes it |
 
-The contract with the backend is what the React Native app already has: `lib/oxyServices.ts` builds
+The contract with the backend is what the React Native app already has: `main:packages/frontend/lib/oxyServices.ts` builds
 `oxyServices.createLinkedClient({ baseURL: API_URL })`, so every call to `api.mention.org` carries the
 **Oxy access token as the bearer**, refreshed through the Oxy session, with one retry after a 401
-(`utils/api.ts` `authenticatedClient`). Nothing on the backend changes: the native client sends the same
+(`main:packages/frontend/utils/api.ts` `authenticatedClient`). Nothing on the backend changes: the native client sends the same
 bearer.
 
 ### 9.2 How Gemies solved it

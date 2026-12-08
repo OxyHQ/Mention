@@ -421,7 +421,7 @@ tells its client to reconnect.
 ### Frontend UI
 
 - `auth.oxy.so` — central account selection and consent for external MCP clients
-- `packages/frontend/components/settings/pages/connected-ai.tsx` — the account's connectors for this MCP resource, read from and revoked through Oxy
+- `main:packages/frontend/components/settings/pages/connected-ai.tsx` — the account's connectors for this MCP resource, read from and revoked through Oxy
 
 ## Environment variables
 

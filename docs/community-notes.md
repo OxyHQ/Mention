@@ -20,11 +20,11 @@ sensitive-media blur does not ask a second time. The state is per mounted row.
 
 ### Media outside the post body
 
-`packages/frontend/utils/postWarning.ts` is the one predicate for whether a
+`main:packages/frontend/utils/postWarning.ts` is the one predicate for whether a
 post's media may be drawn uncovered: the sensitive flag OR a content warning,
 each enough on its own. Every surface that paints a post's media asks it,
 including thumbnails of a boosted or quoted original, which are covered when
-either post is warned. `components/common/SensitiveMediaCover.tsx` holds both
+either post is warned. `main:packages/frontend/components/common/SensitiveMediaCover.tsx` holds both
 forms: the tap-to-reveal cover where the media opens in place, and the covered
 thumbnail, which requests nothing, in grids.
 

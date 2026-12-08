@@ -5,7 +5,7 @@ main application. Bloom owns the layout, header/footer composition, responsive
 panel geometry, scrollbars and panel histories. Mention owns screen data,
 authentication, workspace storage and synchronization policy. Read Bloom's
 [Compose application layouts](https://github.com/OxyHQ/Bloom/blob/main/docs/compose-layouts.mdx)
-guide alongside [Frontend rules](./frontend-rules.md).
+guide.
 
 ## Rendering contract
 
