@@ -111,7 +111,7 @@ public struct RouteScreen: View {
     case .exploreNewUsers:
       ExploreRoute(tab: "who-to-follow", newest: true)
     case .watch:
-      ComingScreen(title: "Watch", path: "/watch")
+      WatchRoute()
     case .liveRooms:
       SignedOutPage(
         title: String(localized: "sidebar.liveRooms", defaultValue: "Live Rooms"),
