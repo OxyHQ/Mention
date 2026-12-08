@@ -10,7 +10,7 @@
 // fill), and the reel in front is published (`ActiveVideoState`) for the suggestions beside it (`VideoSuggestions`).
 //
 // Not drawn yet: the repost bubble, seeking on the progress bar, picture in picture and the OS transport, the follow button, the
-// wide window's backdrop, the replies panel beside the reel (a reply opens the post) and the opening at a given post (`?postId=`).
+// replies panel beside the reel (a reply opens the post) and the opening at a given post (`?postId=`).
 
 import Core
 import Feed
@@ -497,12 +497,25 @@ struct ClipVideo: View {
     ZStack {
       // The picture, the play disc and the heart, centred on the page.
       ZStack {
+        // `MediaBackdrop`: behind a reel drawn whole, its poster fills the page enlarged and blurred (24 on the web), dimmed by the black under it
+        // at 0.3 (the original's `rgba(0, 0, 0, 0.3)` over it), so the bands at its sides are the picture's colours. A still, never a blur over the
+        // video. (The original enlarges it by 48 on each side so the blur's fade is outside the page; the DOM does not draw `.scale` yet.)
+        if let still = poster, wide || viewport.wide {
+          Image(still.absoluteString)
+          .contentFit(.cover)
+          .frame(width: .full, height: .full)
+          .blur(24)
+          .opacity("70")
+          .accessibilityHidden(true)
+        }
         Video(player: player)
         .poster(poster)
         // A wide reel is drawn whole on the black; on a wide window a tall one is too (`frameMedia`: a 9:16 clip is far from
         // the column's shape), centred with the black at its sides, else it fills the page.
         .videoGravity(wide || viewport.wide ? .fit : .fill)
         .frame(width: .full, height: .full)
+        // No fill of its own: the bands beside a reel drawn whole are the backdrop over the page's black.
+        .background(.transparent)
         .onPress {
           if muted {
             onMute()
@@ -529,6 +542,8 @@ struct ClipVideo: View {
         }
       }
       .frame(width: .full, height: .full)
+      // The enlarged backdrop stays inside the page.
+      .clipped()
       // The overlay, then the progress at the page's very edge, across the page.
       VStack(spacing: .none) {
         overlay
