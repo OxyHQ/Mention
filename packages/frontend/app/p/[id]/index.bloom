@@ -1,16 +1,12 @@
+import Address
 import Core
 import Home
 import Routes
-import Routing
 
 /// A post (MentionHome's `PostScreen`, the web's own source): another post or a person opened as the app's
 /// routes, a place a link names with no native screen yet on mention.org.
 struct P: View {
   let id: String
-  @Environment(\.openURL) private var openURL
-
-
-
 
   @Environment(\.openEngagement) private var engagement
 
@@ -29,8 +25,8 @@ struct P: View {
     PostScreen(
       id: id,
       onOpen: { target in push(Route.p(id: target)) },
-      onProfile: { user in openPerson(user) },
-      onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },
+      onProfile: { user in go(personAddress(user)) },
+      onLink: { href in go(href) },
       onBack: { dismiss() },
       onLikes: { openList("likes") },
       onReposts: { openList("reposts") },

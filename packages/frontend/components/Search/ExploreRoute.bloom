@@ -1,0 +1,52 @@
+// Explore as its routes draw it (`app/explore/[[tab]]`, `app/explore/who-to-follow/new`): each place it names goes by its
+// address (`go`, lib/Address).
+
+import Address
+import Core
+import Session
+
+/// Explore (`ExploreScreen`): the ranked explore and media feeds, the trends, who to follow (and its
+/// newest people) and the starter packs; the invite banner shares the invite message (`getInviteMessage`: the reader's
+/// name, and their handle when they have one, then the app's address).
+public struct ExploreRoute: View {
+  var tab: String? = none
+  var newest: Bool = false
+  private let session = MentionSession.shared
+
+  func inviteMessage() -> String {
+    let name = session.profile?.displayName ?? "Someone"
+    if let handle = session.profile?.username, !handle.isEmpty {
+      return String(
+        localized: "settings.inviteContacts.shareMessageWithHandle",
+        args: ["name": name, "handle": handle, "url": mentionWebBase],
+        defaultValue: "Hey! {name} (@{handle}) invited you to join Mention - a new social platform where conversations matter. Join me at {url}",
+      )
+    }
+    return String(
+      localized: "settings.inviteContacts.shareMessage",
+      args: ["name": name, "url": mentionWebBase],
+      defaultValue: "Hey! {name} invited you to join Mention - a new social platform where conversations matter. Join me at {url}",
+    )
+  }
+
+  public var body: some View {
+    ExploreScreen(
+      tab: tab,
+      newest: newest,
+      onOpen: { link in go(mentionLinkPath(link), replace: mentionLinkReplaces(link)) },
+      onBack: { dismiss() },
+      onInvite: {
+        Task {
+          await shareLink(
+            title: String(
+              localized: "settings.inviteContacts.inviteTitle",
+              defaultValue: "Join Mention",
+            ),
+            url: mentionWebBase,
+            message: inviteMessage(),
+          )
+        }
+      },
+    )
+  }
+}

@@ -1,30 +1,27 @@
+import Address
 import Core
+import Feed
 import Profile
 import Routes
-import Routing
 
 /// A channel's page (MentionProfile's `ProfileScreen` on the channel family, `ChannelScreen`): a centred masthead, no
 /// banner, tabs of its own as local state (`/c/<handle>` has no sub-tabs), and its about page at `/c/<handle>/about`.
 struct ChannelScreen: View {
   let username: String
-  @Environment(\.openURL) private var openURL
-
-
-
 
   var body: some View {
     ProfileScreen(
       username: username,
-      actions: appFeedActions(webOpener(openURL)),
+      actions: FeedActions(onOpen: { id in go("/p/\(id)") }, onProfile: { user in go(personAddress(user)) }, onLink: { href in go(href) }),
       // The followers and following lists are still the person family's route (`connections.tsx` is not
       // family-aware yet in the original either).
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
       onAbout: { push(Route.channelAbout(username: username)) },
       onBack: { dismiss() },
       onOpen: { id in push(Route.p(id: id)) },
-      onPlace: { path in openPlace(path, onWeb: webOpener(openURL)) },
+      onPlace: { path in go(path) },
       channel: true,
-      onRedirect: { path in redirectProfile(path) },
+      onRedirect: { path in go(path, replace: true) },
     )
   }
 }

@@ -1,11 +1,11 @@
+import Address
 import Home
-import Routing
 
 /// Who reposted a post (MentionHome's `EngagementScreen`): a person opens as their profile.
 struct Reposts: View {
   let id: String
 
   var body: some View {
-    EngagementScreen(postId: id, kind: "reposts", onProfile: { user in openPerson(user) })
+    EngagementScreen(postId: id, kind: "reposts", onProfile: { user in go(personAddress(user)) })
   }
 }

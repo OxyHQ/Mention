@@ -1,4 +1,4 @@
-import Routing
+import Profile
 
 /// A channel's about page (`/c/<handle>/about`).
 struct ChannelAbout: View {

@@ -1,4 +1,4 @@
-import Routing
+import Address
 import Search
 
 /// The screen behind a stat of a topic's context notice (MentionSearch's `TopicStatScreen`).
@@ -7,11 +7,11 @@ struct TopicContextScreen: View {
   let statId: String
 
   var body: some View {
-    LinkRoute(
-      screen: {
-        open in
-        TopicStatScreen(topicId: topicId, statId: statId, onOpen: open, onBack: { dismiss() })
-      },
+    TopicStatScreen(
+      topicId: topicId,
+      statId: statId,
+      onOpen: { link in go(mentionLinkPath(link), replace: mentionLinkReplaces(link)) },
+      onBack: { dismiss() },
     )
   }
 }

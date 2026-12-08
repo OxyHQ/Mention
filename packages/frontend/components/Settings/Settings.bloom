@@ -12,6 +12,14 @@ import SettingsDialog
 /// `/settings/<page>`).
 public let mentionSettings = SettingsDialogState(route: { page in Route.settings(page: page) }, home: Route.home)
 
+/// A settings address reached (`/settings`, `/settings/<page>`): the settings opened at the page, and whether they were (a page
+/// they do not have is not opened). What `go` of lib/Address is handed at the app's root.
+public func openSettingsAddress(_ page: String?) -> Bool {
+  if let name = page, settingsPageTitle(name) == none { return false }
+  mentionSettings.open(page)
+  return true
+}
+
 /// One entry of the list, by id.
 func settingsPage(_ id: String, _ icon: Glyph) -> SettingsDialogPage {
   SettingsDialogPage(id: id, title: settingsPageTitle(id) ?? id, icon: icon)

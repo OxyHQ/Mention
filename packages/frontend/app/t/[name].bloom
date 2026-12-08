@@ -1,4 +1,4 @@
-import Routing
+import Address
 import Search
 
 /// A topic's page (MentionSearch's `TopicScreen`).
@@ -6,6 +6,6 @@ struct T: View {
   let name: String
 
   var body: some View {
-    LinkRoute(screen: { open in TopicScreen(term: name, onOpen: open, onBack: { dismiss() }) })
+    TopicScreen(term: name, onOpen: { link in go(mentionLinkPath(link), replace: mentionLinkReplaces(link)) }, onBack: { dismiss() })
   }
 }

@@ -1,9 +1,9 @@
-import Routing
+import Address
 import Search
 
 /// The trend graph (MentionSearch's `TrendGraphScreen`).
 struct TrendGraph: View {
   var body: some View {
-    LinkRoute(screen: { open in TrendGraphScreen(onOpen: open, onBack: { dismiss() }) })
+    TrendGraphScreen(onOpen: { link in go(mentionLinkPath(link), replace: mentionLinkReplaces(link)) }, onBack: { dismiss() })
   }
 }

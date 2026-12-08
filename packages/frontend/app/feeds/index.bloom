@@ -1,9 +1,9 @@
-import Routing
+import Address
 import Search
 
 /// The feeds (MentionSearch's `FeedsScreen`): a feed, a list or a place opens as the app's routes.
 struct Feeds: View {
   var body: some View {
-    LinkRoute(screen: { open in FeedsScreen(onOpen: open, onBack: { dismiss() }) })
+    FeedsScreen(onOpen: { link in go(mentionLinkPath(link), replace: mentionLinkReplaces(link)) }, onBack: { dismiss() })
   }
 }

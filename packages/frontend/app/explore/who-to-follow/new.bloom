@@ -1,4 +1,4 @@
-import Routing
+import Search
 
 /// Who to follow's newest people, a page under that tab of Explore.
 struct ExploreNewUsers: View {

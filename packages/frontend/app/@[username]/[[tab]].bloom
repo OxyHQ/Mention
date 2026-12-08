@@ -1,4 +1,4 @@
-import Routing
+import Profile
 
 /// A person's profile at the web's own address (`/@user`) and its tabs (`/@user/media`, `/@user/followers`, `/@user/about`…).
 struct Profile: View {

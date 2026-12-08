@@ -1,4 +1,4 @@
-import Routing
+import Profile
 
 /// An account's followers or following.
 struct Connections: View {
