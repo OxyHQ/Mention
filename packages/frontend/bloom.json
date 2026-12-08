@@ -45,7 +45,7 @@
     // checkouts beside this one: OxyHQ/Bloom and OxyHQ/oxy.
     "BloomUI": { "path": "../../../../../Bloom/packages/bloom-ui" },
     "OxyCore": { "path": "../../../oxy/packages/core/bloom" },
-    "OxyHost": { "path": "../../../oxy/packages/core/bloom-android" },
+    "OxyHost": { "path": "../../../oxy/packages/core/bloom-host" },
     // The wire types the backend and the frontend share (`scripts/generateBloomTypes.mjs` writes them).
     "MentionTypes": { "path": "../shared-types" },
   },
