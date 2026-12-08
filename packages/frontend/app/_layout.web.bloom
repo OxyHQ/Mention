@@ -172,6 +172,10 @@ struct RootLayout: View {
     .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
     // `DeckHomeEntry`: opening the root with Deck as the home screen turns Deck mode on, where Deck is available and the session has said who is in front.
     .task(id: "\(pathname)|\(session.resolving)") {
+      // `/deck` (`app/(app)/deck.web.tsx`): where Deck is available it turns Deck mode on, then the address goes home.
+      if pathname == "/deck" && viewport.wide && !ShellState.shared.deck {
+        ShellState.shared.setDeck(true)
+      }
       if pathname == "/" &&
         viewport.wide &&
         !session.resolving &&
