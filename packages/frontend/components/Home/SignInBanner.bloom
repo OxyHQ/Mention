@@ -33,7 +33,7 @@ public struct SignInBanner: View {
           .foregroundStyle(.muted)
           .textAlign(.center)
           .frame(width: .full)
-          SignupLegalNotice()
+          SignupLegalNotice(lineHeight: "20px")
         }
       }
       Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))

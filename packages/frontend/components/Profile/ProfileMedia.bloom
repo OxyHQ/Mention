@@ -443,7 +443,9 @@ public struct ProfileVideoCard: View, Equatable {
   var body: some View {
     let heading = title()
     let meta = profileVideoMeta(video, withDate: kind != .clip)
-    VStack(alignment: .leading, spacing: .sm) {
+    // Watch's and a clip's card (`VideoPreviewCard`): the poster, then the text 10 under it (`gap-2.5`); a profile's, 8.
+    let gap: Space = kind == .profile ? .sm : "10"
+    VStack(alignment: .leading, spacing: gap) {
       poster()
       if kind == .profile {
         VStack(alignment: .leading, spacing: .xs) {
@@ -464,16 +466,18 @@ public struct ProfileVideoCard: View, Equatable {
             Avatar(video.avatar ?? "", { name: video.author ?? "" }).size(.md)
           }
           VStack(alignment: .leading, spacing: .xs) {
+            // `text-base` (16 on 24) on Watch, `text-sm` (14 on 20) on a clip; the author `text-sm`, the line under it `text-xs` (12 on 16).
             Text(heading)
             .font(kind == .watch ? "16" : "14")
+            .leading(kind == .watch ? "24px" : "20px")
             .weight(.semibold)
             .foregroundStyle(.foreground)
             .lineLimit(2)
             if kind == .watch, let author = video.author, author != heading {
-              Text(author).font("14").foregroundStyle(.muted).lineLimit(1)
+              Text(author).font("14").leading("20px").foregroundStyle(.muted).lineLimit(1)
             }
             if !meta.isEmpty {
-              Text(meta).font(.xs).foregroundStyle(.muted).lineLimit(1)
+              Text(meta).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
             }
           }
           .grow()
@@ -482,7 +486,9 @@ public struct ProfileVideoCard: View, Equatable {
       }
     }
     .padding(.bottom, kind == .profile ? .sm : .none)
-    .padding(.all, kind == .profile ? .none : .xs)
+    // `px-1 py-1` round Watch's card, `px-[3px] py-1` round a clip's.
+    .padding(.horizontal, kind == .profile ? 0.0 : kind == .clip ? 3.0 : 4.0)
+    .padding(.vertical, kind == .profile ? 0.0 : 4.0)
     .onPress { onPlace(profileVideoPath(video)) }
     .role(.link)
     .label(accessibleLabel(heading))

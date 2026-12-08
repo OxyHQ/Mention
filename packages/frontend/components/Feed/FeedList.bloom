@@ -323,8 +323,10 @@ struct FeedThreadLink: View, Equatable {
     // centre, down the link's height, and the text the rest of the column after it.
     HStack(alignment: .top, spacing: .none) {
       if trunk { VStack(spacing: .none) {}.frame(width: FEED_LINE).alignSelf(.stretch).background(.border) }
+      // `text-primary text-sm font-medium`: 14 on a 20 line.
       Text(text)
-      .font(.sm)
+      .font("14")
+      .leading("20px")
       .weight(.medium)
       .foregroundStyle(.primary)
       .padding(.vertical, "10")

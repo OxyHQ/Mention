@@ -6,6 +6,10 @@ public let mentionTermsURL: String = "https://oxy.so/transparency/legal/terms/#s
 public let mentionPrivacyURL: String = "https://oxy.so/transparency/legal/privacy/#section-11"
 
 public struct SignupLegalNotice: View {
+  /// Its line's height: 16 alone (the sidebar), 20 in the invitation, where the original nests it in the description's paragraph
+  /// (`BottomPromo`'s `body-regular` Text), whose 20 line it takes.
+  var lineHeight: Leading = "16px"
+
   @Environment(\.openURL) private var openURL
 
   func openLegal(_ href: String) { if let url = URL(string: href) { openURL(url) } }
@@ -37,7 +41,7 @@ public struct SignupLegalNotice: View {
       Text(text[2]),
     )
     .font(.xs)
-    .leading("16px")
+    .leading(lineHeight)
     .foregroundStyle(.muted)
     .textAlign(.center)
     .frame(width: .full)
