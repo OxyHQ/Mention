@@ -93,7 +93,8 @@ public struct ProfileMenu: View {
       args: ["handle": handle],
       defaultValue: "More options for @{handle}",
     )
-    Menu(Button(Icon(.more)).style(.subtle).label(label)) {
+    // `Button appearance="subtle" iconOnly leadingIcon={RiMoreFill}`: an icon-only button is a circle.
+    Menu(Button(Icon(.moreFill)).shape(.circle).style(.subtle).label(label)) {
       Item(String(localized: "profile.actions.share", defaultValue: "Share…")).onPress { share() }
       Item(String(localized: "postActions.copyLink", defaultValue: "Copy link"))
       .onPress {

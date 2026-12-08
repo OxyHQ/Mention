@@ -131,7 +131,9 @@ public struct ProfileTabStrip: View, Equatable {
     // Bloom's Tabs owns its sideways scroll and centres the chosen tab (React Native's Tabs,
     // Kotlin's since Bloom #1478). The strip is as wide as its container with its own baseline,
     // and the list that pins it paints it on the surface: nothing here decides either.
-    Tabs(Binding(get: active, set: { key in onSelect(key) })) {
+    // A route whose tab the strip does not list (another person's `/likes`) keeps the first tab marked, as the original's strip does.
+    let marked = tabs.contains { $0.key == active } ? active : (tabs.first?.key ?? active)
+    Tabs(Binding(get: marked, set: { key in onSelect(key) })) {
       for tab in tabs {
         // Bloom's underline trigger is already 10 across (ProfileTabBarRow's); on Kotlin a
         // `.padding` here added 10 more outside the press (the 8a strip ran 26 px in, 64 apart).
