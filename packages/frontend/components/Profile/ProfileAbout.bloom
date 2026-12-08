@@ -177,8 +177,8 @@ struct ProfileAboutContent: View {
       user.connectedVia != none
     VStack(alignment: .leading, spacing: .lg) {
       // A classic centred identity header: the avatar, the display name with its marks, the muted handle.
-      // The avatar, then the name and the handle 4 apart, 16 under it.
-      VStack(alignment: .center, spacing: .lg) {
+      // The avatar, then the name 12 under it (`marginTop: 12`) and the 15/20 handle 4 under the name; 20 under the handle (`.padding(.bottom, .xl)`).
+      VStack(alignment: .center, spacing: .md) {
         ProfileAvatar(
           avatarUri: profileImageURL(user.avatar, variant: "thumb"),
           name: profileDisplayName(user.name, user.username),
@@ -204,9 +204,10 @@ struct ProfileAboutContent: View {
           )
         }
         .justify(.center)
-        Text("@\(user.username)").font(.md).foregroundStyle(.muted).textAlign(.center).lineLimit(1)
+        Text("@\(user.username)").font(.md).leading("20px").foregroundStyle(.muted).textAlign(.center).lineLimit(1)
         }
       }
+      .padding(.bottom, .xs)
       .frame(width: .full)
       .padding(.top, .lg)
       // Categories: the WHOLE ordered list, first the primary; the header names only the primary.
