@@ -175,7 +175,8 @@ struct ProfileAboutContent: View {
       website != none ||
       changes > 0 ||
       user.connectedVia != none
-    VStack(alignment: .leading, spacing: .lg) {
+    // The sections are as wide as the page (the original's `GroupedSection`s fill it): a value sits at the row's end, not after its label.
+    VStack(spacing: .lg) {
       // A classic centred identity header: the avatar, the display name with its marks, the muted handle.
       // The avatar, then the name 12 under it (`marginTop: 12`) and the 15/20 handle 4 under the name; 20 under the handle (`.padding(.bottom, .xl)`).
       VStack(alignment: .center, spacing: .md) {
