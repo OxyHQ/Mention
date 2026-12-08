@@ -4,6 +4,7 @@
 import MentionCore
 import MentionHome
 import MentionSession
+import SettingsDialog
 
 /// Account (`pages/account.bloom`): signed out, the line and "Sign in to Mention"; signed in, the account's name and
 /// handle and Sign out.
@@ -21,7 +22,11 @@ public struct AccountSettingsPage: View {
       )
       if !confirmed { return }
       await session.signOut()
-      if !session.signedIn { replace(Route.home) }
+      // Signed out, the settings close (the web's dialog) and home is in front.
+      if !session.signedIn {
+        mentionSettings.close()
+        replace(Route.home)
+      }
     }
   }
 
@@ -57,7 +62,7 @@ public struct AccountSettingsPage: View {
           ),
         )
         Button(String(localized: "settings.account.signedOutTitle", defaultValue: "Sign in to Mention"))
-        .onPress { push(Route.signIn) }
+        .onPress { mentionSettings.leave(Route.signIn) }
       }
     }
   }

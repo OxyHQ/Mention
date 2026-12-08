@@ -244,7 +244,7 @@ struct SettingsSignInPage: View {
     if session.signedIn {
       ComingNotice(path: "/settings/\(page)")
     } else {
-      SignInEmptyState(label: label, description: description, onSignIn: { push(Route.signIn) })
+      SignInEmptyState(label: label, description: description, onSignIn: { mentionSettings.leave(Route.signIn) })
     }
   }
 }
