@@ -2,10 +2,10 @@
 // `FeedSkeleton`), what it says when there is nothing to show (`components/Feed/FeedEmptyState.bloom`),
 // its footer (`FeedFooter.bloom`: the next page's skeleton, "Load more" after a page failed, "You're all
 // caught up") and the "N new posts" pill (`NewPostsPill.bloom`). Pure: what a press does is the caller's.
-//
-// Not drawn yet: the empty state's illustration (Mention's `feed`, `media`, `offline`… art): the DOM
-// renderer does not draw Bloom's `Illustration` (B0960), so the state is the title and the line.
+// An empty state draws Mention's art above its words (`feedEmptyIllustration`): media, conversation, discover,
+// collections or feed by the kind of feed, and the connection art when the device is offline.
 
+import Illustrations
 import MentionTypes
 
 /// The skeleton row's measures (`FeedSkeleton`): the avatar (`POST_ITEM_SPACING.AVATAR_SIZE`), a line's
@@ -132,6 +132,22 @@ public func feedEmptyCopy(_ type: FeedType?, isThread: Bool = false) -> FeedEmpt
   }
 }
 
+/// The art of an empty feed, a profile's tab or a thread (`feedEmptyIllustration`), at the empty state's 120.
+func feedEmptyIllustration(_ type: FeedType?) -> View {
+  switch type ?? FeedType.other {
+  case .media, .videos:
+    return MediaIllustration(size: EMPTY_STATE_ART)
+  case .replies, .mentions, .likes:
+    return ConversationIllustration(size: EMPTY_STATE_ART)
+  case .explore:
+    return DiscoverIllustration(size: EMPTY_STATE_ART)
+  case .saved:
+    return CollectionsIllustration(size: EMPTY_STATE_ART)
+  default:
+    return FeedIllustration(size: EMPTY_STATE_ART)
+  }
+}
+
 /// A feed with no rows: its skeleton while a read is in flight, "Couldn't load posts" with "Try again"
 /// when the read failed and there is nothing to show, else the copy of its kind (`FeedEmptyState`).
 ///
@@ -154,6 +170,8 @@ public struct FeedEmptyState: View {
       FeedSkeleton()
     } else if let failure {
       EmptyState(String(localized: "feed.empty.title"))
+        // The connection art only offline, the one failure the reader can act on; a passing failure draws none.
+        .illustration(failure == .offline ? OfflineIllustration(size: EMPTY_STATE_ART) : none)
         .description(
           failure == .offline ? String(
             localized: "common.errors.offline",
@@ -176,7 +194,7 @@ public struct FeedEmptyState: View {
         )
     } else {
       let copy = feedEmptyCopy(type, isThread: isThread)
-      EmptyState(copy.title).description(copy.subtitle)
+      EmptyState(copy.title).illustration(feedEmptyIllustration(type)).description(copy.subtitle)
     }
   }
 }
