@@ -35,10 +35,13 @@ public struct AccountSettingsPage: View {
   var body: some View {
     if let profile = session.profile {
       GroupedSection {
+        // The name and the username are the shared Oxy account's (`useOxyIdentityRows`): each row opens Oxy's editor of that field.
         GroupedSectionItem(String(localized: "settings.profile.name", defaultValue: "Name"))
         .value(profile.displayName ?? String(localized: "settings.editProfile.notSet", defaultValue: "Not set"))
+        .onPress { session.account.showScreen("EditProfileField", props: ["fieldType": "displayName"]) }
         GroupedSectionItem(String(localized: "settings.profile.username", defaultValue: "Username"))
         .value(profile.username.map { "@\($0)" } ?? String(localized: "settings.editProfile.notSet", defaultValue: "Not set"))
+        .onPress { session.account.showScreen("EditProfileField", props: ["fieldType": "username"]) }
         // Manage account (`showBottomSheet("ManageAccount")`): Oxy's account center, over the settings.
         GroupedSectionItem(String(localized: "settings.account.manageAccount", defaultValue: "Manage account"))
         .wrapControl()
