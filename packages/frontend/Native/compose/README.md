@@ -1,7 +1,7 @@
 # Mention on Android without React Native (Compose)
 
 Bloom ADR 0004, N-P2. Mention as a Compose app: the root is Bloom's host, and the screens are
-`.bloom` compiled to Kotlin (`Sources/MentionNative`, built on the islands' views). The
+`.bloom` compiled to Kotlin (`Sources/MentionNative`, on `MentionApp`'s screens). The
 application ID is the real one:
 
 - `org.mention.app` for a store build;

@@ -1,7 +1,6 @@
 // Mention on Android without React Native (Bloom ADR 0004, N-P2; lang-native-host-1): the app's
 // root is Bloom's Compose host, and every screen is `.bloom` compiled to Kotlin. The routes are
-// the app's screens; the islands' views (FeedIsland, PostDetailIsland) draw them, here fed by the
-// screens' own data instead of React Native's props.
+// the app's screens, the same pure screens the web draws.
 
 import MentionHome
 import MentionProfile

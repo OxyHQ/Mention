@@ -110,8 +110,6 @@
       "!ios/**",
       "!Sources/MentionNative/**",
       "!Sources/FeedIsland/**",
-      "!Sources/PostDetailIsland/**",
-      "!Sources/ProfileIsland/**",
       "!Sources/NotificationsIsland/**",
       "!dist/**",
       "!.expo/**",

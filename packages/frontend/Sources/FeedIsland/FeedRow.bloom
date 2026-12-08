@@ -5,10 +5,10 @@
 
 /// The gutter the blocks under the text start at (`AVATAR_OFFSET`: 12 + 40 + 12).
 public let GUTTER = 64.0
-/// The repost line's height, and how far its glyph hangs into the avatar's column.
+/// The repost line's height. The context lines start 44 in (the text's 60 less the glyph's 16 hang).
 public let CONTEXT_LINE = 18.0
-public let CONTEXT_HANG = -16.0
-/// How far the avatar moves down for each context line (its height and the 4 under it).
+let CONTEXT_IN = 44.0
+/// A context line's height and the 4 under it.
 public let CONTEXT_DROP = 22.0
 /// PostItem's media box: at most 420 tall, at least 100 wide; a strip's cells 200 tall.
 let MEDIA_MAX = 420.0
@@ -19,9 +19,9 @@ let STRIP_HEIGHT = 200.0
 /// VideoPlayer's preview mute button: its side, and its inset from the video's corner.
 let MUTE_SIZE = 32.0
 let MUTE_INSET = 10.0
-/// The repost pair: each 24 bubble 5.4 off the 36 box's centre (Bloom's cluster layout for two).
-let PAIR_SHIFT = 5.4
-let PAIR_BACK = -5.4
+/// The repost pair: each 24 bubble 5.4 off the 36 box's centre (Bloom's cluster layout for two),
+/// placed by twice that on its far sides.
+let PAIR_PAD = 10.8
 let PAIR_BOX = 36.0
 /// A link card's cover height (Bloom's `LinkPreviewCard`), and its cell's width in the carousel.
 let LINK_COVER = 160.0
@@ -37,11 +37,11 @@ let COMPOSER_HEIGHT = 56.0
 /// above it (`xs`).
 public let ROW_PAD = 12.0
 public let THREAD_PAD = 4.0
-/// The avatar's column: the 36 avatar, 12 in. A thread's line is 2 wide down its middle, and
-/// starts 4 under the avatar.
+/// The avatar's column: the 36 avatar, 12 in. A thread's line is 2 wide down its middle (29 in),
+/// and starts 4 under the avatar.
 public let AVATAR = 36.0
 public let THREAD_LINE = 2.0
-public let THREAD_GAP = 4.0
+let LINE_IN = 29.0
 /// The blocks under the text start 16 past the avatar's column (12 + 36 + 16 = `GUTTER`).
 let BLOCK_INSET = 16.0
 
@@ -177,8 +177,8 @@ public struct AvatarPair: View, Equatable {
 
   var body: some View {
     ZStack {
-      Avatar(booster).size(.sm).border(.background, .thin).corner(.full).offset(x: PAIR_SHIFT, y: PAIR_BACK)
-      Avatar(author).size(.sm).border(.background, .thin).corner(.full).offset(x: PAIR_BACK, y: PAIR_SHIFT)
+      Avatar(booster).size(.sm).border(.background, .thin).corner(.full).padding(.leading, PAIR_PAD).padding(.bottom, PAIR_PAD)
+      Avatar(author).size(.sm).border(.background, .thin).corner(.full).padding(.trailing, PAIR_PAD).padding(.top, PAIR_PAD)
     }
     .frame(width: PAIR_BOX, height: PAIR_BOX)
   }
@@ -386,13 +386,9 @@ public struct QuoteCard: View, Equatable {
   }
 }
 
-/// The avatar's column (PostItem's): room for the context lines above it, then the avatar; in a
-/// thread, the line in from the post above (to the avatar's top) and the line on under it (from
-/// 4 under the avatar to the row's bottom: the column stretches to the row's height).
+/// The avatar's column (PostItem's): the avatar and, in a thread, the line on under it (from 4
+/// under the avatar to the row's bottom: the column stretches to the row's height).
 public struct AvatarRail: View, Equatable {
-  /// The room above the avatar: the row's own and its context lines'.
-  let top: Double
-  var fromAbove: Bool = false
   var below: Bool = false
   let avatar: String
   var name: String = ""
@@ -400,13 +396,7 @@ public struct AvatarRail: View, Equatable {
   let onPress: () -> Void
 
   public var body: some View {
-    // The lines down the avatar's middle.
-    VStack(alignment: .center, spacing: .none) {
-      if fromAbove {
-        VStack(spacing: .none) {}.frame(width: THREAD_LINE, height: top).background(.border).corner(.full)
-      } else {
-        VStack(spacing: .none) {}.frame(height: top)
-      }
+    VStack(alignment: .center, spacing: .xs) {
       if let pair = booster {
         AvatarPair(author: avatar, booster: pair).onPress { onPress() }
       } else {
@@ -414,7 +404,6 @@ public struct AvatarRail: View, Equatable {
         Avatar(avatar).size(.lg).onPress { onPress() }
       }
       if below {
-        VStack(spacing: .none) {}.frame(height: THREAD_GAP)
         VStack(spacing: .none) {}.frame(width: THREAD_LINE).grow().background(.border).corner(.full)
       }
     }
@@ -424,8 +413,32 @@ public struct AvatarRail: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.top == b.top && a.fromAbove == b.fromAbove && a.below == b.below && a.avatar == b.avatar
-      && a.name == b.name && a.booster == b.booster
+    a.below == b.below && a.avatar == b.avatar && a.name == b.name && a.booster == b.booster
+  }
+}
+
+/// What a row draws above its avatar: the thread's line in from the post above, and the context
+/// lines, their glyphs hung into the avatar's column. Two layers, each placed by its padding.
+struct RowLead: View {
+  let top: Double
+  let lines: Int
+  let fromAbove: Bool
+  let contexts: View
+
+  var body: some View {
+    ZStack {
+      if fromAbove {
+        VStack(spacing: .none) {}
+          .frame(width: THREAD_LINE, height: top + CONTEXT_DROP * Double(lines))
+          .background(.border)
+          .corner(.full)
+          .padding(.leading, LINE_IN)
+      }
+      if lines > 0 {
+        contexts.padding(.leading, CONTEXT_IN).padding(.top, top).padding(.bottom, .xs)
+      }
+    }
+    .alignment(.topLeading)
   }
 }
 
@@ -450,7 +463,6 @@ public struct ContextLine: View, Equatable {
       Text(text).font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1)
     }
     .frame(height: CONTEXT_LINE)
-    .offset(x: CONTEXT_HANG)
     .onPress { onPress() }
   }
 
@@ -477,19 +489,15 @@ public struct FeedRow: View, Equatable {
 
   var body: some View {
     let top = thread.fromAbove ? THREAD_PAD : ROW_PAD
-    HStack(alignment: .top, spacing: .none) {
-      AvatarRail(
-        top: top + CONTEXT_DROP * Double(contextLines(post)),
-        fromAbove: thread.fromAbove,
-        below: thread.below,
-        avatar: post.author.avatar ?? "",
-        name: post.author.name,
-        booster: post.boosterAvatar,
-        onPress: { send("profile") },
-      )
-      VStack(alignment: .leading, spacing: .none) {
-        HStack(alignment: .top, spacing: .none) {
-          VStack(alignment: .leading, spacing: .xs) {
+    let lines = contextLines(post)
+    let lead = thread.fromAbove || lines > 0
+    VStack(alignment: .leading, spacing: .none) {
+      if lead {
+        RowLead(
+          top: top,
+          lines: lines,
+          fromAbove: thread.fromAbove,
+          contexts: VStack(alignment: .leading, spacing: .xs) {
             if let by = post.repostedBy {
               ContextLine(reply: false, text: "Reposted by \(by)", onPress: { send("reposter") })
             }
@@ -499,71 +507,89 @@ public struct FeedRow: View, Equatable {
             if let to = post.replyingTo {
               ContextLine(reply: true, text: "Replying to \(to)", onPress: { send("parent") })
             }
-            NameLine(
-              author: post.author,
-              time: post.time,
-              edited: post.isEdited,
-              boost: post.isBoost,
-              nameOpens: true,
-              onName: { send("profile") },
-            )
-            if !post.warning.isEmpty || post.warningOpen {
-              WarningGate(warning: post.warning, open: post.warningOpen, labels: post.warningLabels, onToggle: { send("warning") })
-            }
-            if !post.runs.isEmpty {
-              Body(runs: post.runs, onLink: { r in
-                onIntent(FeedIntent(kind: r.kind == "more" ? "open" : "link", postId: post.id, href: r.href))
-              })
-            } else if !post.text.isEmpty {
-              Text(post.text).font(.md)
-            }
           }
-          .padding(.leading, .md)
-          .shrink(.normal)
-          .grow()
-          // Level with the name, under the context lines (PostItem's `menuColumn`).
-          Icon(.moreFill).size("18").foregroundStyle(.muted).padding(.horizontal, .sm)
-            .padding(.top, CONTEXT_DROP * Double(contextLines(post)))
-            .onPress { send("menu") }
-        }
-        .padding(.trailing, .md)
-        .onPress { send("open") }
-        VStack(alignment: .leading, spacing: .md) {
-          if post.media.count == 1 && post.link == none {
-            MediaBox(
-              media: post.media[0],
-              muted: muted,
-              mutable: true,
-              onMute: { send("mute") },
-              onReveal: { onIntent(FeedIntent(kind: "reveal", postId: post.id, index: 0, href: post.media[0].key)) },
-            )
-              .onPress { onIntent(FeedIntent(kind: "media", postId: post.id, index: 0)) }
-          } else if post.media.count > 0 {
-            // Beside media a link is one more cell of the carousel, not a card under it.
-            MediaStrip(
-              media: post.media,
-              link: post.link,
-              onTap: { i in onIntent(FeedIntent(kind: "media", postId: post.id, index: i)) },
-              onLink: { onIntent(FeedIntent(kind: "link", postId: post.id, href: post.link?.url ?? "")) },
-              onReveal: { i in onIntent(FeedIntent(kind: "reveal", postId: post.id, index: i, href: post.media[i].key)) },
-            )
-          } else if let link = post.link {
-            LinkCard(link: link).onPress { onIntent(FeedIntent(kind: "link", postId: post.id, href: link.url)) }
-          }
-          if let quote = post.quote {
-            // The quoted post opens itself (React Native's nested row).
-            QuoteCard(quote: quote, onOpen: { onIntent(FeedIntent(kind: "quote", postId: quote.id)) })
-          }
-          PostActions(post: post, onIntent: onIntent)
-        }
-        .padding(.leading, BLOCK_INSET)
-        .padding(.trailing, .md)
-        .padding(.top, post.text.isEmpty ? 4.0 : 12.0)
+          .onPress { send("open") },
+        )
       }
-      .padding(.top, top)
-      .padding(.bottom, thread.closed ? 0.0 : ROW_PAD)
-      .grow()
+      HStack(alignment: .top, spacing: .none) {
+        AvatarRail(
+          below: thread.below,
+          avatar: post.author.avatar ?? "",
+          name: post.author.name,
+          booster: post.boosterAvatar,
+          onPress: { send("profile") },
+        )
+        VStack(alignment: .leading, spacing: .none) {
+          HStack(alignment: .top, spacing: .none) {
+            VStack(alignment: .leading, spacing: .xs) {
+              NameLine(
+                author: post.author,
+                time: post.time,
+                edited: post.isEdited,
+                boost: post.isBoost,
+                nameOpens: true,
+                onName: { send("profile") },
+              )
+              if !post.warning.isEmpty || post.warningOpen {
+                WarningGate(warning: post.warning, open: post.warningOpen, labels: post.warningLabels, onToggle: { send("warning") })
+              }
+              if !post.runs.isEmpty {
+                Body(runs: post.runs, onLink: { r in
+                  onIntent(FeedIntent(kind: r.kind == "more" ? "open" : "link", postId: post.id, href: r.href))
+                })
+              } else if !post.text.isEmpty {
+                Text(post.text).font(.md)
+              }
+            }
+            .padding(.leading, .md)
+            .shrink(.normal)
+            .grow()
+            // Level with the name (PostItem's `menuColumn`).
+            Icon(.moreFill).size("18").foregroundStyle(.muted).padding(.horizontal, .sm)
+              .onPress { send("menu") }
+          }
+          .padding(.trailing, .md)
+          .onPress { send("open") }
+          VStack(alignment: .leading, spacing: .md) {
+            if post.media.count == 1 && post.link == none {
+              MediaBox(
+                media: post.media[0],
+                muted: muted,
+                mutable: true,
+                onMute: { send("mute") },
+                onReveal: { onIntent(FeedIntent(kind: "reveal", postId: post.id, index: 0, href: post.media[0].key)) },
+              )
+                .onPress { onIntent(FeedIntent(kind: "media", postId: post.id, index: 0)) }
+            } else if post.media.count > 0 {
+              // Beside media a link is one more cell of the carousel, not a card under it.
+              MediaStrip(
+                media: post.media,
+                link: post.link,
+                onTap: { i in onIntent(FeedIntent(kind: "media", postId: post.id, index: i)) },
+                onLink: { onIntent(FeedIntent(kind: "link", postId: post.id, href: post.link?.url ?? "")) },
+                onReveal: { i in onIntent(FeedIntent(kind: "reveal", postId: post.id, index: i, href: post.media[i].key)) },
+              )
+            } else if let link = post.link {
+              LinkCard(link: link).onPress { onIntent(FeedIntent(kind: "link", postId: post.id, href: link.url)) }
+            }
+            if let quote = post.quote {
+              // The quoted post opens itself (React Native's nested row).
+              QuoteCard(quote: quote, onOpen: { onIntent(FeedIntent(kind: "quote", postId: quote.id)) })
+            }
+            PostActions(post: post, onIntent: onIntent)
+          }
+          .padding(.leading, BLOCK_INSET)
+          .padding(.trailing, .md)
+          .padding(.top, post.text.isEmpty ? 4.0 : 12.0)
+        }
+        .padding(.bottom, thread.closed ? 0.0 : ROW_PAD)
+        .grow()
+      }
+      // Across the row, so the menu sits at its end; with nothing above the avatar, the row's own room above.
+      .frame(width: .full)
+      .padding(.top, lead ? 0.0 : top)
     }
+    .frame(width: .full)
     .border(thread.separator && !thread.closed ? .border : .transparent, .hairline, .bottom)
     .onChange(of: post.isLiked) { _, now in
       // Bench: a like drawn (the composition that draws it).

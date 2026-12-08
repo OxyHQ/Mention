@@ -154,9 +154,6 @@ public struct FeedHeader: Codable, Equatable {
 /// What the island is drawn from.
 public struct FeedIslandProps: Codable, Equatable {
   public let posts: [FeedPost]
-  /// The room the screen's chrome takes over the list: its header and its bottom bar.
-  public var topInset: Double = 0.0
-  public var bottomInset: Double = 0.0
   public var header: FeedHeader? = none
 }
 

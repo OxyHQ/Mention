@@ -8,8 +8,10 @@ import FeedIsland
 let N_AVATAR = 40.0
 /// The action badge on the avatar: 20 across, its glyph 12 in white, a thick ring of the page.
 let N_BADGE = 20.0
-/// How far the badge hangs past the avatar's corner (`-2xs`).
+/// How far the badge hangs past the avatar's corner (`-2xs`), and the avatar's gap to the text
+/// past it (12 from the avatar).
 let N_BADGE_OUT = 2.0
+let N_AVATAR_GAP = 10.0
 let N_THUMB = 48.0
 let N_DOT = 8.0
 /// A group's avatars (`STACK_AVATAR_SIZE`), in the strip and the opened list.
@@ -25,8 +27,6 @@ let N_POKES_TILE = 32.0
 let N_STICKER = 120.0
 let N_EMPTY_PAD = 48.0
 let N_EMPTY_TEXT = 360.0
-/// The room under the last row.
-let N_END = 100.0
 
 /// The notifications, drawn natively.
 public struct NotificationsIsland: View {
@@ -36,8 +36,6 @@ public struct NotificationsIsland: View {
   var labels: NotificationLabels = NotificationLabels()
   var empty: NotificationEmpty = NotificationEmpty()
   var refreshing: Bool = false
-  var topInset: Double = 0
-  var bottomInset: Double = 0
   let onIntent: (FeedIntent) -> Void
 
   public var body: some View {
@@ -45,9 +43,8 @@ public struct NotificationsIsland: View {
       NotificationCell(row: row.item, labels: labels, onIntent: onIntent)
     })
     .headerContent(
-      NotificationsHeader(tabs: tabs, active: activeTab, labels: labels, topInset: topInset, onIntent: onIntent)
+      NotificationsHeader(tabs: tabs, active: activeTab, labels: labels, onIntent: onIntent)
     )
-    .footerContent(VStack(spacing: .none) {}.frame(height: N_END + bottomInset))
     .emptyState(NotificationsEmpty(empty: empty))
     .refreshable({ refreshing: refreshing, onRefresh: { onIntent(FeedIntent(kind: "refresh", postId: "")) } })
     .onEndReached({ onIntent(FeedIntent(kind: "more", postId: "")) }, 2)
@@ -55,17 +52,15 @@ public struct NotificationsIsland: View {
 }
 
 /// The list's header, which scrolls with it: the filter tabs with their unread counts, and on the
-/// Pokes tab its header row.
+/// Pokes tab its header row. The chrome's room is the host's.
 struct NotificationsHeader: View, Equatable {
   let tabs: [NotificationTab]
   let active: String
   let labels: NotificationLabels
-  let topInset: Double
   let onIntent: (FeedIntent) -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {
-      VStack(spacing: .none) {}.frame(height: topInset)
       if tabs.count > 0 {
         ScrollArea {
           Tabs(Binding(get: active, set: { key in onIntent(FeedIntent(kind: "tab", postId: "", href: key)) })) {
@@ -106,7 +101,7 @@ struct NotificationsHeader: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.tabs == b.tabs && a.active == b.active && a.labels == b.labels && a.topInset == b.topInset
+    a.tabs == b.tabs && a.active == b.active && a.labels == b.labels
   }
 }
 
@@ -119,8 +114,6 @@ struct NotificationsEmpty: View, Equatable {
     VStack(alignment: .center, spacing: .lg) {
       if let s = empty.sticker {
         Image(s).contentFit(.contain).frame(width: N_STICKER, height: N_STICKER)
-      } else {
-        VStack(spacing: .none) {}.frame(width: N_STICKER, height: N_STICKER)
       }
       VStack(alignment: .center, spacing: "6") {
         Text(empty.title).font(.headline).weight(.semibold).textAlign(.center)
@@ -174,12 +167,15 @@ struct NotificationItemRow: View, Equatable {
 
   var body: some View {
     HStack(alignment: .top, spacing: .none) {
+      // The avatar placed by its padding, the badge in the stack's corner past it.
       ZStack {
         Avatar(row.avatar ?? "", { name: row.name }).frame(width: N_AVATAR, height: N_AVATAR).corner(.full)
-        NotificationBadge(type: row.type).offset(x: N_BADGE_OUT, y: N_BADGE_OUT)
+          .padding(.trailing, N_BADGE_OUT)
+          .padding(.bottom, N_BADGE_OUT)
+        NotificationBadge(type: row.type)
       }
       .alignment(.bottomTrailing)
-      .padding(.trailing, .md)
+      .padding(.trailing, N_AVATAR_GAP)
       .onPress { send("actor") }
       .onLongPress { send("menu") }
       VStack(alignment: .leading, spacing: .xs) {
@@ -269,23 +265,14 @@ struct NotificationItemRow: View, Equatable {
 }
 
 /// A group's collapsed strip (`AvatarStrip`): up to three avatars, each in a thick ring of the page
-/// and over the next by 8, then "+N" on the primary fill.
+/// and over the next by 8, then "+N" on the primary fill. Layers placed by their padding, 20 apart,
+/// the first on top.
 struct NotificationStrip: View, Equatable {
   let actors: [NotificationActor]
   let extra: Int
 
   var body: some View {
-    HStack(spacing: .none) {
-      for (i, a) in actors.enumerated() {
-        ZStack {
-          Avatar(a.avatar ?? "", { name: a.name }).frame(width: N_STACK, height: N_STACK).corner(.full)
-        }
-        .frame(width: N_STACK_DISC, height: N_STACK_DISC)
-        .background(.background)
-        .corner(.full)
-        .offset(x: -8.0 * Double(i))
-        .zIndex(actors.count - i)
-      }
+    ZStack {
       if extra > 0 {
         ZStack {
           Text("+\(extra)").font("9").weight(.bold).foregroundStyle(.onPrimary)
@@ -294,9 +281,19 @@ struct NotificationStrip: View, Equatable {
         .background(.primary)
         .border(.background, .thick)
         .corner(.full)
-        .offset(x: -8.0 * Double(actors.count))
+        .padding(.leading, N_STACK_STEP * Double(actors.count))
+      }
+      for (i, a) in actors.enumerated().reversed() {
+        ZStack {
+          Avatar(a.avatar ?? "", { name: a.name }).frame(width: N_STACK, height: N_STACK).corner(.full)
+        }
+        .frame(width: N_STACK_DISC, height: N_STACK_DISC)
+        .background(.background)
+        .corner(.full)
+        .padding(.leading, N_STACK_STEP * Double(i))
       }
     }
+    .alignment(.leading)
   }
 
   static func == (a: Self, b: Self) -> Bool { a.actors == b.actors && a.extra == b.extra }

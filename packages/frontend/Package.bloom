@@ -83,18 +83,13 @@ let package = Package(
     // `FeedIsland`: the feed drawn as a Compose island (Bloom ADR 0003), compiled to Kotlin by the
     // native backend into the build's `:bloom-islands` library. Its sources are pure Bloom.
     .module("FeedIsland", native: .island),
-    // `PostDetailIsland`: Post detail's thread (the focused post in the list's header slot, its
-    // replies as rows), on FeedIsland's rows.
-    .module("PostDetailIsland", dependencies: ["FeedIsland"], native: .island),
-    // `ProfileIsland`: a person's Profile (posts tab), on the feed's rows.
-    .module("ProfileIsland", dependencies: ["FeedIsland"], native: .island),
     // `NotificationsIsland`: the Notifications tab's rows (`NotificationItem`), on the feed's intents.
     .module("NotificationsIsland", dependencies: ["FeedIsland"], native: .island),
     // `MentionNative`: Mention on Android without React Native (Bloom ADR 0004, N-P2): the native
     // host's routes and screens, on the islands' views. Built only by the native host
     // (`Native/compose/`, laid over the generated Compose project); the React Native app never
     // imports it.
-    .module("MentionNative", dependencies: ["FeedIsland", "MentionApp", "MentionFollows", "MentionLive", "MentionProfile", "MentionSession"]),
+    .module("MentionNative", dependencies: ["MentionApp", "MentionFollows", "MentionLive", "MentionProfile", "MentionSession"]),
     // `MentionApp`: Mention's app as pure Bloom for the web and for Android: the shell around the routed screens.
     .module("MentionApp", dependencies: ["MentionCore", "MentionFeed", "MentionHome", "MentionPost", "MentionProfile", "MentionSearch", "MentionSession", "MentionTypes"], nativeExclude: ["ProfilePreviewHost.bloom"]),
     // `MentionWeb`: the shell around `MentionApp`'s routes, for the web (its `App`).
