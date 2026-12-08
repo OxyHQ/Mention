@@ -40,6 +40,9 @@ struct RootLayout: View {
     .environment(profileClient, session.client(language: ""))
     .environment(profileOxyClient, session.oxyClient(language: ""))
     .colorPreset(.blue)
+    // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with
+    // `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
+    .sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })
     .task {
       // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
       EntityFollowStore.shared.connect(session.client(language: ""))

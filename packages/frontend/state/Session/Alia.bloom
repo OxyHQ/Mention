@@ -1,6 +1,7 @@
-// Mention's Alia: the Gemies SDK's `AskAlia` (one launcher, one sheet, one conversation for the whole app) on the reader's
-// Oxy account. The calls to the Gemies API carry the account's bearer (`client(_:)` refreshes it and answers a 401 once),
-// Alia is told she is in Mention (`alia.clientContext`), and asking signed out opens the sign-in the host names.
+// Mention's Alia: the Gemies SDK's `AskAlia` (one sheet, one conversation for the whole app: `MentionAskProvider`) on the
+// reader's Oxy account. The calls to the Gemies API carry the account's bearer (`client(_:)` refreshes it and answers a 401
+// once), Alia is told she is in Mention (`alia.clientContext`), greets the reader by name, offers Mention's three lines over her
+// empty composer (`welcomeSuggestions`), and asking signed out opens the sign-in the host names.
 
 import Api
 import AskAlia
@@ -25,5 +26,13 @@ public func mentionAlia(signIn: () -> Void) -> AskAliaHost {
     },
     locale: { Locale.current.identifier },
     context: { String(localized: "alia.clientContext") },
+    name: { session.profile.flatMap { $0.displayName ?? $0.username } },
+    welcome: {
+      [
+        String(localized: "alia.suggestion.news"),
+        String(localized: "alia.suggestion.write"),
+        String(localized: "alia.suggestion.discover"),
+      ]
+    },
   )
 }

@@ -95,9 +95,17 @@ public struct HomeScreen: View {
         )
         .toolbar(
           ButtonGroup {
-            // Alia's launcher (the Gemies SDK's `AskAliaButton`, the original's `useAskGemie().ask()`): it reads her suggestions,
-            // opens her sheet, and signed out the sign-in.
-            AskAliaButton(label: String(localized: "header.askAlia", defaultValue: "Ask Alia"))
+            // "Ask Alia", a segment of the group like the bell (`TSButton(leadingIcon: GemieAvatarIcon) { "Ask Alia" }`): her
+            // likeness and her name, no surface of its own. It presents her one sheet (`useAskGemie().ask()`); signed out, the sign-in.
+            Button {
+              GemieAvatarIcon()
+              // A toolbar segment's label: 16/22, medium (`TSButton` md in a top toolbar).
+              Text(String(localized: "header.askAlia", defaultValue: "Ask Alia")).font("16").leading("22px").weight(.medium)
+            }
+              .style(.subtle)
+              .tint(.neutral)
+              .onPress { AskAlia.shared.ask() }
+              .label(String(localized: "header.askAlia", defaultValue: "Ask Alia"))
             Button(Icon(.notification3))
               .shape(.circle)
               .style(.subtle)
