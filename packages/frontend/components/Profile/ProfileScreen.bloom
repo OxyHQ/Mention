@@ -5,6 +5,7 @@
 // the screen's own rows. The screen reads the profile itself (`profileClient`); the caller gives it
 // what a post's presses do (`actions`) and the presses that leave the screen.
 
+import AskAlia
 import Cards
 import Core
 import Feed
@@ -77,8 +78,6 @@ public struct ProfileScreen: View {
   var onOpen: (String) -> Void = { _ in }
   /// Join the live room the account is in (its id), from the live avatar.
   var onJoinLive: (String) -> Void = { _ in }
-  /// Ask Alia about the account (its handle).
-  var onAsk: (String) -> Void = { _ in }
   /// The host's share sheet for the profile's address; none copies the message and the link.
   var onShare: ((String) -> Void)? = none
   /// Open a place a card names (`/feeds/:id`, `/lists/:id`, `/starter-packs/:id`, `/@handle`), a
@@ -637,15 +636,16 @@ public struct ProfileScreen: View {
             if !isOwn() {
               // A channel's toolbar carries the host's own actions only (the bell): no Ask Alia.
               if !channel {
-                Button(Icon(.sparkling))
-                .label(
-                  String(
+                // Alia's launcher, only her mark here, sending the question about the account as her sheet opens.
+                AskAliaButton(
+                  label: String(
                     localized: "profile.actions.askAlia",
                     args: ["handle": account.username],
                     defaultValue: "Ask Alia about @{handle}",
                   ),
+                  prompt: String(localized: "profile.askAlia.prompt", args: ["handle": account.username]),
+                  compact: true,
                 )
-                .onPress { onAsk(account.username) }
               }
               if let actions = headerActions { actions(account) }
             }

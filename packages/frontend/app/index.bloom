@@ -20,7 +20,6 @@ struct Home: View {
       onLink: { href in openPlace(href, onWeb: webOpener(openURL)) },
       onSearch: { push(Route.search(query: none)) },
       onNotifications: { push(Route.notifications) },
-      onAsk: { push(Route.signIn) },
       viewerId: session.accountId,
     )
   }

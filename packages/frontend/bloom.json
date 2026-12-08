@@ -45,6 +45,8 @@
     // checkouts beside this one: OxyHQ/Bloom and OxyHQ/oxy.
     "BloomUI": { "path": "../../../../../Bloom/packages/bloom-ui" },
     "OxyCore": { "path": "../../../oxy/packages/core" },
+    // Alia (the Gemies SDK's Bloom package: `AskAlia`, the API client and the chat model) from the Gemies checkout beside these.
+    "GemiesSDK": { "path": "../../../../../Gemies/packages/sdk/bloom" },
     // The wire types the backend and the frontend share (`scripts/generateBloomTypes.mjs` writes them).
     "MentionTypes": { "path": "../shared-types" },
   },

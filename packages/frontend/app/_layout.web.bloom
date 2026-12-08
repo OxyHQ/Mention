@@ -1,15 +1,16 @@
 // Mention's root on the web (Expo's root layout): the shell (sidebar, main, context, bar) around the routed screens of `app/`, Mention's
 // colour and the session, as BloomUI's `AppShell` draws it. Android's root is `_layout.native.bloom`.
 
+import AskAlia
 import Core
 import Deck
 import Follows
+import Home
 import Live
 import Profile
-import Search
-import Home
 import Routes
 import Routing
+import Search
 import Session
 import Settings
 import SettingsDialog
@@ -150,6 +151,8 @@ struct RootLayout: View {
     .task {
       // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
       EntityFollowStore.shared.connect(session.client(language: ""))
+      // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
+      AskAlia.shared.configure(mentionAlia(signIn: { push(Route.signIn) }))
       await session.start()
     }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.
