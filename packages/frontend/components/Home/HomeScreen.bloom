@@ -75,17 +75,18 @@ public struct HomeScreen: View {
         .presentation(.floating)
         .titleAlign(.center)
         .toolbarLeading(
-          // The drawer's button: a close while the drawer is open (the page it is on has slid aside), hidden once the sidebar is docked (from 768).
+          // The drawer's button: a close while the drawer is open (the page it is on has slid aside), hidden once the sidebar is docked (from 768). It and Search
+          // are the toolbar's own islands, glass circles over the posts (`TSButton(appearance: "outline")` and the `TSButton.Group` round Search).
           Button(shell.drawerOpen ? Icon(.close) : Icon(.menu))
             .shape(.circle)
-            .style(.subtle)
+            .style(.glass)
             .tint(.neutral)
             .onPress { shell.toggleDrawer() }
             .label(shell.drawerOpen ? String(localized: "navigation.close", defaultValue: "Close navigation") : String(localized: "navigation.menu", defaultValue: "Navigation menu"))
             .when(.md) { v in v.hidden() },
           Button(Icon(.search))
             .shape(.circle)
-            .style(.subtle)
+            .style(.glass)
             .tint(.neutral)
             .onPress { onSearch() }
             .label(String(localized: "common.search", defaultValue: "Search")),
