@@ -7,6 +7,7 @@
 // packs in one), as the TS screen runs them. Posts and saved are behind the authenticated API: a
 // signed-out reader never asks for them (`searchAllSources(false)`).
 import MentionCore
+import MentionProfile
 
 /// How many rows a single-category tab asks for per page (`SEARCH_PAGE_LIMIT`).
 public let searchPageLimit = 20
@@ -69,24 +70,6 @@ public struct SearchHashtag: Codable, Equatable {
   public var count: Double = 0
 }
 
-/// One feed (`SearchFeedResult`).
-public struct SearchFeed: Codable, Equatable {
-  public var id: String? = none
-  public var _id: String? = none
-  public var uri: String? = none
-  public var title: String? = none
-  public var displayName: String? = none
-  public var description: String? = none
-  public var avatar: String? = none
-  public var creator: SearchOwner? = none
-  public var owner: SearchOwner? = none
-  public var likeCount: Int? = none
-  public var subscriberCount: Int? = none
-  public var memberCount: Int? = none
-  public var memberAvatars: [String]? = none
-  public var memberProfiles: [SearchFace]? = none
-}
-
 /// One list (`SearchListResult`).
 public struct SearchList: Codable, Equatable {
   public var id: String? = none
@@ -130,7 +113,7 @@ public struct SearchHashtagLane: Codable, Equatable {
 
 public struct SearchFeedLane: Codable, Equatable {
   public var status: String = "ok"
-  public var items: [SearchFeed] = []
+  public var items: [ProfileFeedItem] = []
 }
 
 public struct SearchListLane: Codable, Equatable {
@@ -163,7 +146,8 @@ public struct SearchResults: Equatable {
   public var saved: [SearchPost] = []
   public var users: [SearchUser] = []
   public var hashtags: [SearchHashtag] = []
-  public var feeds: [SearchFeed] = []
+  /// Feeds as every list of feeds reads them (MentionProfile's `ProfileFeedItem`).
+  public var feeds: [ProfileFeedItem] = []
   public var lists: [SearchList] = []
   public var starterPacks: [SearchStarterPack] = []
 }
@@ -193,7 +177,7 @@ private struct HashtagsSearchResponse: Codable {
 }
 
 private struct FeedsSearchResponse: Codable {
-  var items: [SearchFeed]? = none
+  var items: [ProfileFeedItem]? = none
   var pagination: SearchOffsetPagination? = none
 }
 

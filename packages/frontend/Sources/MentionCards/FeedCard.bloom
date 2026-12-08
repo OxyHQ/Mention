@@ -66,6 +66,8 @@ public struct FeedCard: View {
   /// A control on the right when the feed has no member faces.
   var headerRight: View? = none
   var showDescription: Bool = true
+  /// The topic and profile counts under the description.
+  var showStats: Bool = true
   var showLikes: Bool = false
   /// `card` (a surface) or `row` (a flush result row).
   var variant: String = "card"
@@ -109,7 +111,7 @@ public struct FeedCard: View {
       if showDescription, let description = feed.description, !description.isEmpty {
         Text(description).font("14").leading("20px").foreground(.muted).lines(isRow ? 2 : 3)
       }
-      if !stats.isEmpty { Text(stats).font("14").leading("18px").foreground(.muted).lines(1) }
+      if showStats && !stats.isEmpty { Text(stats).font("14").leading("18px").foreground(.muted).lines(1) }
       if showLikes, let likes = feed.likeCount, likes > 0 {
         Text("Pinned by \(formatCompactNumber(Double(likes))) \(likes == 1 ? "user" : "users")")
         .font("14")

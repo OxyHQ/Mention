@@ -157,7 +157,7 @@ struct SearchRow: Identifiable, Equatable {
   var user: SearchUser? = none
   var external: ExternalActor? = none
   var post: SearchPost? = none
-  var feed: SearchFeed? = none
+  var feed: ProfileFeedItem? = none
   var hashtag: SearchHashtag? = none
   var list: SearchList? = none
   var pack: SearchStarterPack? = none
@@ -789,7 +789,8 @@ public struct SearchScreen: View {
         if let entry = row.post { postRow(entry) }
       } else if row.kind == "feed" {
         if let feed = row.feed, let data = feedCardData(feed) {
-          FeedCard(feed: data, onPress: { openFeed(data.id) }, variant: "row")
+          // Search's rows draw no topic and profile counts (the original's `toFeedCardData`).
+          FeedCard(feed: data, onPress: { openFeed(data.id) }, showStats: false, variant: "row")
         }
       } else if row.kind == "hashtag" {
         if let hashtag = row.hashtag { hashtagRow(hashtag) }
@@ -1214,32 +1215,6 @@ func profileCardData(_ user: SearchUser) -> ProfileCardData {
     kind: user.kind,
     character: user.character,
     instance: user.instance ?? user.federation?.domain,
-  )
-}
-
-func feedCardData(_ feed: SearchFeed) -> FeedCardData? {
-  let id = feed.id ?? feed._id ?? ""
-  if id.isEmpty { return none }
-  let owner = feed.creator ?? feed.owner
-  return FeedCardData(
-    id: id,
-    uri: feed.uri ?? "feed:\(id)",
-    displayName: feed.title ?? feed.displayName ?? "Untitled Feed",
-    description: feed.description,
-    avatar: feed.avatar,
-    creator: owner.map {
-      FeedCardCreator(
-        username: ownerHandle($0),
-        displayName: $0.name?.displayName,
-        avatar: $0.avatar,
-        kind: $0.kind,
-        character: $0.character,
-        color: $0.color,
-      )
-    },
-    likeCount: feed.likeCount,
-    subscriberCount: feed.subscriberCount ?? feed.memberCount,
-    memberAvatars: feed.memberAvatars,
   )
 }
 

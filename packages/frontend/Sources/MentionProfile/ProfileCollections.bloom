@@ -22,17 +22,22 @@ public struct ProfileCollectionOwner: Codable, Equatable {
   public var color: String? = none
 }
 
-/// A native custom feed (`GET /feeds`) or a synced feed generator (`GET /feeds/generators`, which
-/// carries a `descriptor`), the fields the Feeds tab reads.
+/// A native custom feed (`GET /feeds`), a synced feed generator (`GET /feeds/generators`, which
+/// carries a `descriptor`) or a search result (`GET /search/overview`): the fields a feed's card reads.
 public struct ProfileFeedItem: Codable, Equatable {
   public var id: String? = none
   public var _id: String? = none
+  public var uri: String? = none
   /// A feed generator's: it opens through the MTN engine (`/feeds/view`), not `/feeds/:id`.
   public var descriptor: String? = none
   public var title: String? = none
+  /// The name when there is no title.
+  public var displayName: String? = none
   public var description: String? = none
   public var avatar: String? = none
+  /// The owner, as `owner` or `creator`.
   public var owner: ProfileCollectionOwner? = none
+  public var creator: ProfileCollectionOwner? = none
   public var likeCount: Int? = none
   public var memberCount: Int? = none
   public var memberOxyUserIds: [String]? = none
@@ -106,44 +111,51 @@ func readCollection(
   }
 }
 
+/// A feed's card: every list of feeds (a profile's tabs, the feeds screen, the marketplace, Search) draws
+/// it from this. None for a feed with no id.
+public func feedCardData(_ feed: ProfileFeedItem) -> FeedCardData? {
+  let id = feed.id ?? feed._id ?? ""
+  if id.isEmpty { return none }
+  let owner = feed.creator ?? feed.owner
+  let creator = ownerHandle(owner).map {
+    handle in
+    FeedCardCreator(
+      username: handle,
+      displayName: owner?.name?.displayName ?? owner?.displayName,
+      avatar: owner?.avatar,
+      kind: owner?.kind,
+      character: owner?.character,
+      color: owner?.color,
+    )
+  }
+  let title = feed.title ?? ""
+  let name = title.isEmpty ? feed.displayName ?? "" : title
+  return FeedCardData(
+    id: id,
+    uri: feed.uri ?? "feed:\(id)",
+    displayName: name.isEmpty ? "Untitled" : name,
+    description: feed.description,
+    avatar: feed.avatar,
+    creator: creator,
+    likeCount: feed.likeCount,
+    memberCount: feed.memberCount ?? (feed.memberOxyUserIds ?? []).count,
+    subscriberCount: feed.subscriberCount,
+    topicCount: feed.topicCount ?? (feed.keywords ?? []).count,
+    memberAvatars: feed.memberAvatars ?? [],
+  )
+}
+
 /// A feed's card (and the place it opens) from one item of `GET /feeds`, `/feeds/generators` or
 /// `/feeds/marketplace`, decoded on its own; none for an item the types don't know or that has no id.
 public func profileFeedCard(_ item: JSONValue) -> ProfileCollectionCard? {
   guard let feed = try? ProfileFeedItem.decode(item, "ProfileFeedItem") else { return none }
-  let id = feed.id ?? feed._id ?? ""
-  if id.isEmpty { return none }
-  let creator = ownerHandle(feed.owner).map {
-    handle in
-    FeedCardCreator(
-      username: handle,
-      displayName: feed.owner?.name?.displayName ?? feed.owner?.displayName,
-      avatar: feed.owner?.avatar,
-      kind: feed.owner?.kind,
-      character: feed.owner?.character,
-      color: feed.owner?.color,
-    )
-  }
-  let title = feed.title ?? ""
+  guard let card = feedCardData(feed) else { return none }
   let path = feed.descriptor.map {
     d in
-    "/feeds/view?descriptor=\(percentEncoded(d))&title=\(percentEncoded(title))"
+    "/feeds/view?descriptor=\(percentEncoded(d))&title=\(percentEncoded(feed.title ?? ""))"
   } ??
-    "/feeds/\(percentEncoded(id))"
-  return ProfileCollectionCard(
-    feed: FeedCardData(
-      id: id,
-      displayName: title.isEmpty ? "Untitled" : title,
-      description: feed.description,
-      avatar: feed.avatar,
-      creator: creator,
-      likeCount: feed.likeCount,
-      memberCount: feed.memberCount ?? (feed.memberOxyUserIds ?? []).count,
-      subscriberCount: feed.subscriberCount,
-      topicCount: feed.topicCount ?? (feed.keywords ?? []).count,
-      memberAvatars: feed.memberAvatars ?? [],
-    ),
-    path: path,
-  )
+    "/feeds/\(percentEncoded(card.id))"
+  return ProfileCollectionCard(feed: card, path: path)
 }
 
 /// The cards of `GET /feeds` read with `query` (`customFeedsService.list`): the feeds screen's public feeds
