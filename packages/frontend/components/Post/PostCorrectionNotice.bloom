@@ -1,0 +1,37 @@
+// A post's correction trail marker (components/Post/PostCorrectionNotice.tsx).
+
+
+/// `PostCorrectionNotice`: "Corrected 3 times · View history", a quiet line after the body (6 under it):
+/// a pencil glyph, the count (13 muted), a dot and the action (13 semibold in the primary ink). The
+/// whole line is the target; it opens the post's history (`/p/<id>/corrections`).
+struct PostCorrectionNotice: View, Equatable {
+  let count: Int
+  let onPress: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .xs) {
+      Icon(.editBox).size("13").foregroundStyle(.muted)
+      Text(
+        String(
+          localized: "post.corrections.marker",
+          count: count,
+          args: ["count": "\(count)"],
+          defaultValue: "Corrected {count} times",
+        ),
+      )
+      .font(.sm)
+      .foregroundStyle(.muted)
+      .lineLimit(1)
+      Text("\u{00B7}").font(.sm).foregroundStyle(.muted)
+      Text(String(localized: "post.corrections.viewHistory", defaultValue: "View history"))
+      .font(.sm)
+      .weight(.semibold)
+      .foregroundStyle(.primary)
+      .lineLimit(1)
+    }
+    .padding(.top, "6")
+    .onPress { onPress() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.count == b.count }
+}

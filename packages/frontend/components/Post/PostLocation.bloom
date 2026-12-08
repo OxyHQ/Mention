@@ -1,0 +1,18 @@
+// Where a post was written (components/Post/PostLocation.bloom on main).
+
+
+/// `PostLocation`: where a post was written, its address or its coordinates, a pin before it, muted
+/// 13 on one line. Nothing when either coordinate is 0 (or not a number).
+struct PostLocation: View {
+  let location: ItemLocation
+
+  var body: some View {
+    if location.shown {
+      HStack(alignment: .center, spacing: .xs) {
+        Icon(.mapPin).size("14").foregroundStyle(.muted)
+        Text(location.text).foregroundStyle(.muted).font(.sm).lineLimit(1).grow()
+      }
+      .padding(.vertical, .xs)
+    }
+  }
+}

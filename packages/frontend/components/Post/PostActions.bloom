@@ -1,0 +1,85 @@
+// A post's action bar (components/Post/PostActions.tsx over Bloom's EngagementBar): like, reply, repost, send and share, then
+// save, translate and the owner's insights at the far end.
+
+import Core
+import MentionTypes
+
+/// Bloom's engagement bar, as PostItem's `PostActions`: like, reply, repost, send and share, and
+/// save at the end.
+struct PostActionRow: View, Equatable {
+  let row: ItemData
+  let onLike: () -> Void
+  let onReply: () -> Void
+  let onRepost: () -> Void
+  let onSend: () -> Void
+  let onShare: () -> Void
+  let onSave: () -> Void
+  /// The translate action (PostActions' `onTranslate`): drawn only when the reader can translate; active while the body is the
+  /// reader's translation, and not pressable while one is being asked for (`busy` is not on Bloom's `Action` yet).
+  var canTranslate: Bool = false
+  var isTranslated: Bool = false
+  var translating: Bool = false
+  var onTranslate: () -> Void = {}
+  /// The owner's insights on their focal post (PostActions' `onInsightsPress`), after the translate.
+  var onInsights: (() -> Void)? = none
+
+  var body: some View {
+    ActionBar {
+      Action(.like, String(localized: "videos.like", defaultValue: "Like"))
+      .count(row.likes)
+      .active(row.isLiked)
+      .tint(.error)
+      .onPress { onLike() }
+      if row.canReply {
+        Action(.reply, String(localized: "common.reply", defaultValue: "Reply"))
+        .count(row.replies)
+        .onPress { onReply() }
+      }
+      Action(.repost, String(localized: "post.repostOptions", defaultValue: "Repost options"))
+      .count(row.reposts)
+      .active(row.isReposted)
+      .tint(.success)
+      .onPress { onRepost() }
+      Action(.sendPlane, String(localized: "videos.sendInAllo", defaultValue: "Send in Allo"))
+      .onPress { onSend() }
+      Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { onShare() }
+    }
+    .trailing {
+      Action(.bookmark, String(localized: "postActions.save", defaultValue: "Save"))
+      .count(row.saves)
+      .active(row.isSaved)
+      .onPress { onSave() }
+      if canTranslate {
+        Action(
+          .translate2,
+          String(localized: "compose.languages.overwriteConfirm", defaultValue: "Translate"),
+        )
+        .active(isTranslated)
+        .disabled(translating)
+        .onPress { onTranslate() }
+      }
+      if let insights = onInsights {
+        Action(.barChartBox, String(localized: "postActions.insights", defaultValue: "Insights"))
+        .onPress { insights() }
+      }
+    }
+    .countFormat(itemCompactCount)
+    // EngagementBar spans the column (it is stretched, its own -6 margins outside it): the save
+    // and translate sit at its end.
+    .alignSelf(.stretch)
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.row.likes == b.row.likes &&
+      a.row.replies == b.row.replies &&
+      a.row.reposts == b.row.reposts &&
+      a.row.saves == b.row.saves &&
+      a.row.isLiked == b.row.isLiked &&
+      a.row.isReposted == b.row.isReposted &&
+      a.row.isSaved == b.row.isSaved &&
+      a.canTranslate == b.canTranslate &&
+      a.isTranslated == b.isTranslated &&
+      a.translating == b.translating &&
+      (a.onInsights == none) == (b.onInsights == none)
+  }
+}

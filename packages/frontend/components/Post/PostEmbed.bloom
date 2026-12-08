@@ -385,8 +385,7 @@ struct PostEmbedPoster: View, Equatable {
 struct PostEmbedCard: View, Equatable {
   let link: ItemLink
   let embed: ItemEmbed
-  /// The caller's player (and its consent); none: the play button opens the address.
-  var player: ((ItemEmbed) -> View)? = none
+  /// The play button: the address opened (the inline player and its consent are not drawn yet).
   var onOpen: () -> Void = {}
 
   var body: some View {
@@ -398,16 +397,12 @@ struct PostEmbedCard: View, Equatable {
         .frame(width: .full)
         .aspectRatio(16.0 / 9.0)
       } else {
-        if let draw = player {
-          draw(embed)
-        } else {
-          PostEmbedPoster(
-            thumb: link.image,
-            ratio: itemEmbedAspect(embed.kind, thumb: link.image != none),
-            height: itemEmbedHeight(embed.kind),
-            onPlay: onOpen,
-          )
-        }
+        PostEmbedPoster(
+          thumb: link.image,
+          ratio: itemEmbedAspect(embed.kind, thumb: link.image != none),
+          height: itemEmbedHeight(embed.kind),
+          onPlay: onOpen,
+        )
         if !embed.hideDetails {
           VStack(alignment: .leading, spacing: .xs) {
             if link.titled {

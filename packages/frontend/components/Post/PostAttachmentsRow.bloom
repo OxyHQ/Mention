@@ -1,0 +1,285 @@
+// What a post attached, under its header (components/Post/PostAttachmentsRow.tsx): one cell alone across the column, or two
+// and more in a horizontal strip that scrolls under the avatar's column, every cell one height and its kind's width; the
+// quoted post its own block under them.
+
+import Core
+import MentionTypes
+
+/// A strip's cells: 200 tall, 264 when a poll is among them (`TALL_ROW_HEIGHT`); a link's, a poll's, a shop item's and a
+/// job's cell 280 wide.
+let ITEM_STRIP_HEIGHT = 200.0
+let ITEM_STRIP_TALL = 264.0
+let ITEM_LINK_CELL = 280.0
+
+/// A strip cell's width (`PostAttachmentsRow`'s `renderItem`): a picture at its own aspect (100 at the
+/// least, `min-w-[100px]`), a link, poll, shop item or job 280, an article 200, an event 240, a room
+/// 260, a Homiio case, a Vibbr event or a podcast 340.
+func itemCellWidth(_ cell: ItemCell, _ media: [ItemMedia], height: Double) -> Double {
+  switch cell.kind {
+  case "media":
+    return max(height * media[cell.media].aspect, ITEM_MEDIA_MIN)
+  case "article":
+    return 200.0
+  case "event":
+    return 240.0
+  case "room":
+    return 260.0
+  case "homiioCase", "vibbrEvent", "podcast":
+    return 340.0
+  default:
+    return ITEM_LINK_CELL
+  }
+}
+
+/// `PostAttachmentsRow` (components/Post/PostAttachmentsRow.tsx): what the post attached, under its
+/// header. One cell is drawn alone, `pr-3` and the gutter in from the row's edge; two or more are a
+/// horizontal `ScrollView` whose content container is the gutter (`leftOffset`), 12 of `paddingRight`
+/// and a 12 `gap` (`styles.scroller`), every cell one height (200, or 264 when a poll is among them,
+/// `TALL_ROW_HEIGHT`) and its kind's width (`itemCellWidth`); the quote is its own block under them.
+/// A podcast, whose card is not drawn yet, is a link that opens the post.
+struct PostAttachmentsRow: View {
+  let row: ItemData
+  /// `leftOffset`: where the cells start from the row's edge (`gutterStyle`'s `paddingLeft`). The row
+  /// spans the post, so a strip scrolls under the avatar's column: PostItem's `contentLeftOffset`, 64
+  /// in a feed row and the row's 12 in Post detail.
+  var leftOffset: Double = 0.0
+  /// Which media cells are behind the sensitive cover, by media index.
+  var concealed: [Bool] = []
+  /// A picture or a video alone in the row (`hasSingleMedia`): its volume.
+  var muted: Bool = true
+  var onMute: () -> Void = {}
+  let onTap: (Int) -> Void
+  /// A link cell's press, with its address.
+  var onLink: (String) -> Void = { _ in }
+  var onReveal: (Int) -> Void = { _ in }
+  var onArticle: () -> Void = {}
+  /// An event's or a room's route (`/events/<post id>`, `/live-rooms/live/<id>`), when it has one.
+  var onEvent: (String) -> Void = { _ in }
+  /// A post opened: the row's own (a card not drawn yet), or the quoted one.
+  var onOpen: (String) -> Void = { _ in }
+  /// The job card's employer (`openEmployer`), by their Oxy user id.
+  var onEmployer: (String) -> Void = { _ in }
+  /// The nested post (`PostAttachmentNested`'s `renderPost`): the quoted post drawn as a PostItem.
+  var renderNestedPost: ((HydratedPostSummary) -> View)? = none
+
+  /// `renderItem(item, idx)`: one cell, at its width in a strip (`cardCellStyle(width)`), across the
+  /// row alone (`isSingleItem`).
+  func renderItem(_ cell: ItemCell, _ isSingleItem: Bool, _ rowHeight: Double) -> View? {
+    let width = itemCellWidth(cell, row.media, height: rowHeight)
+    if cell.kind == "media" {
+      let i = cell.media
+      let covered = i < concealed.count && concealed[i]
+      if isSingleItem {
+        if row.media[i].video != none && row.media[i].kind == "gif" {
+          // A native gif: no reels, no lightbox (`PostAttachmentGif` has no press): the row's press opens the post.
+          PostMediaBox(
+            media: row.media[i],
+            concealed: covered,
+            muted: muted,
+            mutable: true,
+            onMute: { onMute() },
+            onReveal: { onReveal(i) },
+          )
+          .alignSelf(.stretch)
+        } else {
+          PostMediaBox(
+            media: row.media[i],
+            concealed: covered,
+            muted: muted,
+            mutable: true,
+            onMute: { onMute() },
+            onReveal: { onReveal(i) },
+          )
+          .onPress { onTap(i) }
+          // The press wraps the box: across the column, so the box's own cap is what narrows it.
+          .alignSelf(.stretch)
+        }
+      } else if covered {
+        PostMediaCover(onReveal: { onReveal(i) })
+        .frame(width: width, height: rowHeight)
+        .corner("15")
+      } else if row.media[i].kind == "gif" && row.media[i].video != none {
+        // A native gif (`PostAttachmentGif`): a looping muted video, not tappable: the row's press opens the post.
+        PostStripVideo(media: row.media[i], muted: muted, onMute: onMute)
+        .frame(width: width, height: rowHeight)
+        .background(.surface)
+        .corner("15")
+      } else if row.media[i].video != none {
+        // A video plays in its cell as it does alone (`PostAttachmentVideo`).
+        PostStripVideo(media: row.media[i], muted: muted, onMute: onMute)
+        .frame(width: width, height: rowHeight)
+        .background(.surface)
+        .corner("15")
+        .onPress { onTap(i) }
+      } else {
+        ZStack {
+          Image(row.media[i].url).contentFit(.cover).frame(width: width, height: rowHeight)
+          PostInsetRule()
+          if !row.media[i].alt.isEmpty { PostAltBadge() }
+        }
+        .frame(width: width, height: rowHeight)
+        .background(.surface)
+        .corner("15")
+        .onPress { onTap(i) }
+      }
+    } else if cell.kind == "link" {
+      if cell.link < row.links.count {
+        let link = row.links[cell.link]
+        if isSingleItem {
+          if let embed = row.embed {
+            // A link a provider plays (`primaryEmbedIndex`): its player's frame.
+            PostEmbedCard(link: link, embed: embed, onOpen: { onLink(link.url) })
+          } else {
+            PostLinkCard(link: link, onPress: { onLink(link.url) })
+          }
+        } else {
+          PostLinkCard(link: link, fill: true, onPress: { onLink(link.url) })
+          .frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "article" {
+      if let article = row.article {
+        if isSingleItem {
+          PostArticleCard(
+            title: (article.title ?? "").trimmingStart().trimmingEnd(),
+            text: (article.body ?? "").trimmingStart().trimmingEnd(),
+            onPress: { onArticle() },
+          )
+        } else {
+          PostArticleCard(
+            title: (article.title ?? "").trimmingStart().trimmingEnd(),
+            text: (article.body ?? "").trimmingStart().trimmingEnd(),
+            height: rowHeight,
+            onPress: { onArticle() },
+          )
+          .frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "poll" {
+      // PostAttachmentPoll: a live poll (`pollId`) draws PollCard, which reads it; else the post's own
+      // static poll.
+      if let pollId = row.pollId {
+        if isSingleItem {
+          PostPollCell(pollId: pollId)
+        } else {
+          PostPollCell(pollId: pollId).frame(width: width, height: rowHeight)
+        }
+      } else if let poll = row.poll {
+        if isSingleItem {
+          PostPollCard(poll: poll)
+        } else {
+          PostPollCard(poll: poll).frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "event" {
+      if let event = row.event {
+        if isSingleItem {
+          PostEventCard(event: event, onOpen: { onEvent(event.route) }).frame(width: .full)
+        } else {
+          PostEventCard(event: event, height: rowHeight, onOpen: { onEvent(event.route) })
+          .frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "room" {
+      if let room = row.room {
+        if isSingleItem {
+          PostRoomCard(room: room, onOpen: { onEvent(room.route) })
+        } else {
+          PostRoomCard(room: room, height: rowHeight, onOpen: { onEvent(room.route) })
+          .frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "homiioCase" {
+      if isSingleItem {
+        HomiioCaseCard(caseId: row.homiioCaseId, height: rowHeight, onOpen: onLink)
+      } else {
+        HomiioCaseCard(caseId: row.homiioCaseId, height: rowHeight, onOpen: onLink)
+        .frame(width: width, height: rowHeight)
+      }
+    } else if cell.kind == "vibbrEvent" {
+      if isSingleItem {
+        VibbrEventCard(eventId: row.vibbrEventId, height: rowHeight, onOpen: onLink)
+      } else {
+        VibbrEventCard(eventId: row.vibbrEventId, height: rowHeight, onOpen: onLink)
+        .frame(width: width, height: rowHeight)
+      }
+    } else if cell.kind == "job" {
+      if let job = row.job {
+        if isSingleItem {
+          PostJobCard(job: job, onOpen: onLink, onEmployer: onEmployer)
+        } else {
+          PostJobCard(job: job, onOpen: onLink, onEmployer: onEmployer)
+          .frame(width: width, height: rowHeight)
+        }
+      }
+    } else if cell.kind == "commerce" {
+      if isSingleItem {
+        PostCommerceCell(referenceId: cell.ref, height: rowHeight, onOpen: onLink)
+      } else {
+        PostCommerceCell(referenceId: cell.ref, height: rowHeight, onOpen: onLink)
+        .frame(width: width, height: rowHeight)
+      }
+    } else if isSingleItem {
+      PostCardFallback(onOpen: { onOpen(row.id) })
+    } else {
+      PostCardFallback(onOpen: { onOpen(row.id) }).frame(width: width, height: rowHeight)
+    }
+  }
+
+  var body: some View {
+    let isSingleItem = row.cells.count == 1
+    let rowHeight = row.cells.contains(
+      where: { $0.kind == "poll" },
+    ) ? ITEM_STRIP_TALL : ITEM_STRIP_HEIGHT
+    VStack(alignment: .leading, spacing: .none) {
+      if isSingleItem, let cell = row.cells.first {
+        // `<View className="pr-3" style={gutterStyle}>`.
+        VStack(alignment: .leading, spacing: .none) { renderItem(cell, true, rowHeight) }
+        .padding(.leading, leftOffset)
+        .padding(.trailing, .md)
+        .alignSelf(.stretch)
+      }
+      if row.cells.count > 1 {
+        // The horizontal `ScrollView`: its `contentContainerStyle` is `[styles.scroller, gutterStyle]`
+        // (`paddingRight: 12, gap: 12`, the gutter's `paddingLeft`); no scrollbar
+        // (`showsHorizontalScrollIndicator={false}`). On the web a mouse drags it (the original's
+        // `useEffect`: ScrollArea's `dragToScroll`).
+        ScrollArea {
+          HStack(spacing: .md) { for cell in row.cells { renderItem(cell, false, rowHeight) } }
+          .padding(.leading, leftOffset)
+          .padding(.trailing, .md)
+        }
+        .axis(.horizontal)
+        .scrollbar(.never)
+        .alignSelf(.stretch)
+      }
+      if let quote = row.quote, let renderPost = renderNestedPost {
+        // `<View className="pr-3 mt-2" style={gutterStyle}>` (`pr-3` alone when nothing is above it).
+        renderPost(quote)
+        .padding(.top, row.cells.isEmpty ? 0.0 : 8.0)
+        .padding(.leading, leftOffset)
+        .padding(.trailing, .md)
+        .alignSelf(.stretch)
+      }
+    }
+  }
+}
+
+/// Where a card not drawn yet would be (a podcast's): one bordered row that opens the post.
+struct PostCardFallback: View {
+  let onOpen: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Icon(.externalLink).size("14").foregroundStyle(.muted)
+      Text(String(localized: "post.openPost", defaultValue: "Open the post"))
+      .font(.sm)
+      .foregroundStyle(.primary)
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .border(.border, .thin)
+    .corner(.lg)
+    .onPress { onOpen() }
+  }
+}

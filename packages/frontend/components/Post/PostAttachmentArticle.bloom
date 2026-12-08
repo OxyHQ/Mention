@@ -1,0 +1,37 @@
+// A post's article (components/Post/Attachments/PostAttachmentArticle.tsx).
+
+
+/// The card's least height (`min-h-[140px]`).
+let ITEM_ARTICLE_MIN = 140.0
+
+/// `PostAttachmentArticle`: a card at least 140 tall, its title (18 bold, two lines) at the top and
+/// its body (13/18, three lines) at the bottom. Its press opens the article.
+struct PostArticleCard: View {
+  let title: String
+  let text: String
+  /// The card's least height: 140 alone, the row's in a strip.
+  var height: Double = ITEM_ARTICLE_MIN
+  let onPress: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(title.isEmpty ? "Untitled article" : title)
+      .font("18")
+      .leading("28px")
+      .weight(.bold)
+      .lineLimit(2)
+      .padding(.bottom, .md)
+      if !text.isEmpty { Text(text).font(.sm).leading("18px").foregroundStyle(.muted).lineLimit(3) }
+    }
+    // `justify-between`: the title at the top, the body at the bottom of the 140 (or the strip's
+    // row; its 16 padding and 1 border inside it).
+    .justify(.between)
+    .frame(minHeight: height - 34.0)
+    .padding(.all, .lg)
+    .frame(width: .full)
+    .background(.card)
+    .border(.border, .thin)
+    .corner("14")
+    .onPress { onPress() }
+  }
+}

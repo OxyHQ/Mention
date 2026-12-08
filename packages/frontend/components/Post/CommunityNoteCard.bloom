@@ -1,0 +1,84 @@
+// A post's community note (components/CommunityNotes/CommunityNoteCard.tsx, its `post` variant).
+
+import Core
+import MentionTypes
+
+/// A note longer than this is collapsed to three lines (`COLLAPSED_NOTE_CHARS`).
+let ITEM_NOTE_CHARS = 140
+
+/// `CommunityNoteCard` (the post variant): "Community note" over its byline, the note (three lines
+/// and "Show more" past 140 characters until the reader opens it), and its chips: the source (or
+/// "Sources (n)") and "About this note".
+struct PostNoteCard: View {
+  let note: CommunityNoteSummary
+  let onSource: (String) -> Void
+  let onAbout: () -> Void
+  @State private var expanded: Bool = false
+
+  var body: some View {
+    let collapsed = !expanded && note.text.characters.count > ITEM_NOTE_CHARS
+    VStack(alignment: .leading, spacing: .sm) {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(String(localized: "communityNotes.card.title", defaultValue: "Community note"))
+        .font("14")
+        .weight(.bold)
+        Text(
+          String(
+            localized: "communityNotes.card.byline",
+            defaultValue: "Written by people on Mention",
+          ),
+        )
+        .font(.xs)
+        .foregroundStyle(.muted)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        if collapsed {
+          Text(note.text).font("14").leading("20px").lineLimit(3)
+          Text(String(localized: "communityNotes.card.more", defaultValue: "Show more"))
+          .font("14")
+          .weight(.semibold)
+          .foregroundStyle(.primary)
+        } else {
+          Text(note.text).font("14").leading("20px")
+        }
+      }
+      .onPress { if collapsed { expanded = true } }
+      HStack(spacing: .sm) {
+        if let first = note.sourceUrls.first {
+          HStack(alignment: .center, spacing: .xs) {
+            Icon(.linkM).size("14")
+            Text(
+              note.sourceUrls.count
+                > 1 ? "\(String(localized: "communityNotes.card.sources", defaultValue: "Sources")) (\(note.sourceUrls.count))" : String(
+                localized: "communityNotes.card.source",
+                defaultValue: "Source",
+              ),
+            )
+            .font(.sm)
+            .weight(.semibold)
+          }
+          .padding(.horizontal, .md)
+          .padding(.vertical, "6")
+          .background(.background)
+          .corner(.full)
+          .onPress { onSource(first) }
+        }
+        HStack(alignment: .center, spacing: .xs) {
+          Icon(.information).size("14")
+          Text(String(localized: "communityNotes.card.about", defaultValue: "About this note"))
+          .font(.sm)
+          .weight(.semibold)
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, "6")
+        .background(.background)
+        .corner(.full)
+        .onPress { onAbout() }
+      }
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .corner(.lg)
+  }
+}

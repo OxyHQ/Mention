@@ -1,0 +1,71 @@
+// The context rows above a post's name (PostItem.tsx's `contextRows`: Reposted by, Liked by, Pinned, the community, the
+// networks it was published to, Replying to), each `POST_CONTEXT_ROW_HEIGHT` tall, its 13 glyph hung into the avatar's
+// column and its 13 semibold muted words where the name starts. The crosspost row is components/Post/PostCrosspostRow.bloom
+// on main, the community row PostCommunityRow.tsx.
+
+import Core
+import MentionTypes
+
+/// A context line above the name, its glyph hung in the avatar's column: "Replying to" (the corner
+/// arrow), "Pinned" (the pushpin) or "Reposted by" (the repost glyph).
+struct PostContextLine: View, Equatable {
+  let glyph: String
+  let text: String
+  var onPress: () -> Void = {}
+  /// The handle the line previews on hover, the whole row of it (the glyph too): the reposter, the community, the author replied to. None: no card.
+  var preview: String? = none
+
+  var body: some View {
+    ProfileHoverCard(username: preview) {
+      HStack(alignment: .center, spacing: "3") {
+        if glyph == "reply" {
+          Icon(.cornerDownRight).size("13").foregroundStyle(.muted)
+        } else if glyph == "pin" {
+          Icon(.pushpin).size("13").foregroundStyle(.muted)
+        } else if glyph == "like" {
+          Icon(.heartFill).size("13").foregroundStyle(.muted)
+        } else if glyph == "community" {
+          Icon(.group).size("13").foregroundStyle(.muted)
+        } else {
+          Icon(.repeat2).size("13").foregroundStyle(.muted)
+        }
+        Text(text).font(.sm).weight(.semibold).foregroundStyle(.muted).lineLimit(1)
+      }
+    }
+    .frame(height: POST_CONTEXT_ROW_HEIGHT)
+    .onPress { onPress() }
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.glyph == b.glyph && a.text == b.text && a.preview == b.preview
+  }
+}
+/// `PostCrosspostRow`: `Instagram · Threads`, one piece of writing published to two networks, named
+/// on the card that renders it. The rendered variant is plain text and the others are underlined
+/// links to their own posts (`/p/<id>`); the row says nothing below two variants. A context row of
+/// its own height, its glyph hung into the avatar's column like the others.
+struct PostCrosspostLine: View {
+  let variants: [CrosspostVariant]
+  let onVariant: (String) -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: "3") {
+      Icon(.exchange).size("13").foregroundStyle(.muted)
+      Text(
+        ..variants
+          .enumerated()
+          .flatMap { (index, variant) in
+            let named = variant.rendered ? Text(variant.label) : Text(variant.label)
+              .underline()
+              .onPress { onVariant(variant.postId) }
+            return index > 0 ? [Text(" · "), named] : [named]
+          },
+      )
+      .font(.sm)
+      .weight(.semibold)
+      .foregroundStyle(.muted)
+      .lineLimit(1)
+    }
+    .frame(height: POST_CONTEXT_ROW_HEIGHT)
+  }
+}

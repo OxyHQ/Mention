@@ -9,17 +9,6 @@
 import Post
 import MentionTypes
 
-/// PostItem's geometry the feed draws around it: the row's side room (`HPAD`), the avatar, the
-/// thread line's width, a nested reply's indent (`REPLY_BRANCH_INDENT`) and the text's column
-/// (`AVATAR_OFFSET`).
-let FEED_ROW_SIDE = 12.0
-let FEED_AVATAR = 36.0
-let FEED_LINE = 2.0
-let FEED_REPLY_INDENT = 24.0
-let FEED_TEXT_COLUMN = 64.0
-/// Where the thread's line starts across: the avatar's centre, less half the line.
-let FEED_TRUNK_AT = FEED_ROW_SIDE + FEED_AVATAR / 2.0 - FEED_LINE / 2.0
-
 /// How many viewports before the end the next page is asked for (`LOAD_MORE_THRESHOLD`): a feed page
 /// runs the whole gather-rank-hydrate pipeline server-side, and at one screen of lead a steady scroll
 /// reached the spinner before the page arrived.
@@ -193,7 +182,7 @@ struct FeedPostCell: View {
     let closed = row.isThreadParent || (row.isThreadChild && !row.isThreadLastChild) || attached
     // A reply of a conversation is indented by its depth, the separator under the conversation's
     // last row, and its trunks (the lines of the conversations above it that go on below) run its height.
-    let indent = branch == none ? 0.0 : FEED_REPLY_INDENT * Double(row.nestingDepth)
+    let indent = branch == none ? 0.0 : REPLY_BRANCH_INDENT * Double(row.nestingDepth)
     let groupEnd = branch?.endsGroup ?? false
     let trunks = branch?.continuingDepths ?? []
     let content = VStack(alignment: .leading, spacing: .none) {
@@ -254,9 +243,9 @@ struct FeedPostCell: View {
         content.frame(maxWidth: .full)
         for depth in trunks {
           VStack(alignment: .leading, spacing: .none) {
-            VStack(spacing: .none) {}.frame(width: FEED_LINE).grow().background(.border)
+            VStack(spacing: .none) {}.frame(width: THREAD_LINE_WIDTH).grow().background(.border)
           }
-          .padding(.leading, FEED_TRUNK_AT + Double(depth) * FEED_REPLY_INDENT)
+          .padding(.leading, THREAD_LINE_AT + Double(depth) * REPLY_BRANCH_INDENT)
           .frame(maxWidth: .full, maxHeight: .full)
           .id(depth)
         }
@@ -322,7 +311,7 @@ struct FeedThreadLink: View, Equatable {
     // The text at the post's text column; under a thread that goes on, the thread's line (a drawn rule, not room) at the avatar's
     // centre, down the link's height, and the text the rest of the column after it.
     HStack(alignment: .top, spacing: .none) {
-      if trunk { VStack(spacing: .none) {}.frame(width: FEED_LINE).alignSelf(.stretch).background(.border) }
+      if trunk { VStack(spacing: .none) {}.frame(width: THREAD_LINE_WIDTH).alignSelf(.stretch).background(.border) }
       // `text-primary text-sm font-medium`: 14 on a 20 line.
       Text(text)
       .font("14")
@@ -330,10 +319,10 @@ struct FeedThreadLink: View, Equatable {
       .weight(.medium)
       .foregroundStyle(.primary)
       .padding(.vertical, "10")
-      .padding(.leading, trunk ? FEED_TEXT_COLUMN - FEED_TRUNK_AT - FEED_LINE : 0.0)
+      .padding(.leading, trunk ? POST_AVATAR_OFFSET - THREAD_LINE_AT - THREAD_LINE_WIDTH : 0.0)
     }
-    .padding(.leading, trunk ? FEED_TRUNK_AT : FEED_TEXT_COLUMN)
-    .padding(.trailing, FEED_ROW_SIDE)
+    .padding(.leading, trunk ? THREAD_LINE_AT : POST_AVATAR_OFFSET)
+    .padding(.trailing, POST_HPAD)
     .frame(width: .full)
     .border(separator ? .border : .transparent, .hairline, .bottom)
     .onPress { onPress() }

@@ -1,0 +1,23 @@
+// PostItem's geometry, the original's tokens by their names: styles/shared.ts (`POST_ITEM_SPACING`, `POST_AVATAR_SIZE`,
+// `REPLY_BRANCH_INDENT`), components/Post/postContextRowLayout.ts and components/Compose/composeLayout.ts (`THREAD_LINE_WIDTH`).
+// The feed draws its thread lines and indents from the same values.
+
+/// The row's room on each side (`HPAD`) and above and below it (`VPAD`).
+public let POST_HPAD = 12.0
+public let POST_VPAD = 12.0
+/// A thread child's room above its avatar (`paddingTop: 4`), the thread line's room under the avatar too.
+public let POST_THREAD_CHILD_TOP = 4.0
+/// The avatar (`POST_AVATAR_SIZE`).
+public let POST_AVATAR_SIZE = 36.0
+/// Where the blocks under the header start from the row's edge (`AVATAR_OFFSET`: `HPAD` + 40 + `AVATAR_GAP` 12).
+public let POST_AVATAR_OFFSET = 64.0
+/// A nested reply's indent under its parent (`REPLY_BRANCH_INDENT`).
+public let REPLY_BRANCH_INDENT = 32.0
+/// The gap between the context rows, the name row and the body (`HEADER_CONTENT_GAP`), and a context row's height.
+public let HEADER_CONTENT_GAP = 4.0
+public let POST_CONTEXT_ROW_HEIGHT = 18.0
+/// How far a context row's glyph hangs into the avatar's column (`contextRowIcon`'s `marginLeft: -16`).
+let POST_CONTEXT_HANG = 16.0
+/// The thread line (`THREAD_LINE_WIDTH`), down the avatar's middle.
+public let THREAD_LINE_WIDTH = 2.0
+public let THREAD_LINE_AT = POST_HPAD + POST_AVATAR_SIZE / 2.0 - THREAD_LINE_WIDTH / 2.0
