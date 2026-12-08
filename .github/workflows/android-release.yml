@@ -1,42 +1,23 @@
 name: Android release
 
-# Builds and releases the signed React Native Android app on Oxy's build machine
-# whenever packages/frontend's `version` has no GitHub release yet
-# (`android-v<version>`); any other push ends after reading the version, because a
-# JS-only change ships as an OTA update (publish-update.yml). The build environment is the eas.json
-# `production` profile's `env`. oxy docs/engineering/build-and-deploy.md#native-android-releases.
+# Builds and releases Mention for Android on Oxy's build machine: Bloom's Kotlin/Compose host from
+# `.bloom` (`bloomc build android --target native --store`), as `org.mention.app`, on Play's open
+# testing track `beta` (anyone joins from the store listing or the opt-in link; Play reviews each
+# release), with no APK on the GitHub release: testers get every update from Play. Its version is
+# Package.bloom's `app: App(version:, build:)`, its tags `android-native-v<version>`. It runs ONLY when
+# someone dispatches this workflow: a push to main, even one that bumps Package.bloom's version, never
+# uploads to Play (.github/scripts/test-android-release-triggers.mjs checks this).
+# oxy docs/engineering/build-and-deploy.md#native-android-releases.
 #
-# Two apps release from here, one job each:
-# - `release`: the React Native app (Expo build), app config `version` 2.x, on Play's
-#   internal testing track, with public per-ABI APKs on the GitHub release.
-# - `release-native`: Mention with no React Native (Bloom's Kotlin/Compose host from `.bloom`,
-#   `bloomc build android --target native --store`), as `org.mention.app`, on Play's open
-#   testing track `beta` (anyone joins from the store listing or the opt-in link; Play reviews
-#   each release), with no APK on the GitHub release: testers get every update from Play. Its
-#   version is Package.bloom's `app: App(version:, build:)`, its tags `android-native-v<version>`.
-#   It runs ONLY when someone dispatches this workflow with `app: native`: a push to main,
-#   even one that bumps Package.bloom's version, never uploads to Play
-#   (.github/scripts/test-android-release-triggers.mjs checks this).
-#
-# Version policy: versionCode = major * 1,000,000 + minor * 1,000 + patch for both apps. The
-# native app starts at 3.0.0 (3000000), above everything Play holds for org.mention.app (the
-# owner's 2.2.0-pre bootstrap, 2001900); the React Native app stays 2.x until the native app
-# replaces it. Every beta is a new version (3.0.1, 3.0.2, …) with `version` and `build` bumped
-# together; oxy's workflow refuses a build number that isn't the version's, and a versionCode
-# that isn't above every one Play holds for the package.
+# Version policy: versionCode = major * 1,000,000 + minor * 1,000 + patch. Every beta is a new version
+# with `version` and `build` bumped together; oxy's workflow refuses a build number that isn't the
+# version's, and a versionCode that isn't above every one Play holds for the package.
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
-      app:
-        description: Which app to release.
-        type: choice
-        options: [react-native, native]
-        default: react-native
       native-track:
-        description: The native app's Play track (`none` builds and archives on seldon only).
+        description: The Play track (`none` builds and archives on seldon only).
         type: choice
         options: [beta, none]
         default: beta
@@ -45,16 +26,8 @@ permissions:
   contents: read
 
 jobs:
-  release:
-    if: github.event_name == 'push' || inputs.app == 'react-native'
-    permissions:
-      contents: write
-    uses: OxyHQ/oxy/.github/workflows/android-release.yml@main
-    with:
-      app-dir: packages/frontend
-
   release-native:
-    if: github.event_name == 'workflow_dispatch' && inputs.app == 'native'
+    if: github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
     uses: OxyHQ/oxy/.github/workflows/android-release.yml@main

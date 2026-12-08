@@ -5,9 +5,9 @@ target="${1:-}"
 sha="${DEPLOY_SHA:-HEAD}"
 
 case "$target" in
-  backend | frontend | mcp | web) ;;
+  backend | mcp | web) ;;
   *)
-    echo "usage: deployment-scope.sh <backend|frontend|mcp|web>" >&2
+    echo "usage: deployment-scope.sh <backend|mcp|web>" >&2
     exit 2
     ;;
 esac
@@ -59,21 +59,11 @@ for path in "${changed_paths[@]}"; do
     mcp:.github/scripts/merge-queue-verified.sh | \
     mcp:.github/scripts/smoke-mcp.sh | \
     mcp:.github/scripts/mcp-expected-scopes.json | \
-    frontend:packages/frontend/* | \
-    frontend:packages/shared-types/* | \
-    frontend:.github/scripts/require-current-main.sh | \
-    frontend:.github/scripts/release-provenance.sh | \
-    frontend:.github/scripts/merge-queue-verified.sh | \
-    frontend:.github/scripts/capture-live-static.sh | \
-    frontend:.github/scripts/expo-static-names.sh | \
-    frontend:.github/scripts/archive-retired-static.sh | \
-    frontend:.github/scripts/carry-previous-static.sh | \
-    frontend:.github/scripts/wait-for-frontend-assets.sh | \
-    frontend:.github/scripts/smoke-frontend.sh | \
-    frontend:.github/scripts/validate-frontend-static-output.mjs | \
     web:packages/frontend/Sources/* | \
     web:packages/frontend/Resources/* | \
     web:packages/frontend/Package.bloom | \
+    web:packages/frontend/public/* | \
+    web:packages/frontend/assets/* | \
     web:packages/shared-types/* | \
     web:deploy/web/* | \
     web:.github/workflows/deploy-web.yml | \
@@ -83,8 +73,7 @@ for path in "${changed_paths[@]}"; do
       break
       ;;
     backend:package.json | backend:bun.lock | backend:bunfig.toml | backend:tsconfig.json | backend:.dockerignore | backend:patches/* | \
-    mcp:package.json | mcp:bun.lock | mcp:bunfig.toml | mcp:tsconfig.json | mcp:.dockerignore | mcp:patches/* | \
-    frontend:package.json | frontend:bun.lock | frontend:bunfig.toml | frontend:tsconfig.json | frontend:patches/*)
+    mcp:package.json | mcp:bun.lock | mcp:bunfig.toml | mcp:tsconfig.json | mcp:.dockerignore | mcp:patches/*)
       deploy=true
       break
       ;;

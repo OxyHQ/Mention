@@ -387,91 +387,8 @@ for (const workflowName of workflowNames) {
           );
         }
       }
-
-      if (workflowName === 'deploy-frontends.yml') {
-        const buildIndex = source.indexOf('Build frontend');
-        const staticValidationIndex = source.indexOf('validate-frontend-static-output.mjs');
-        const productionChangesIndex = source.indexOf(
-          'Verify current main before production changes',
-        );
-        if (
-          buildIndex < 0 ||
-          staticValidationIndex < buildIndex ||
-          productionChangesIndex < staticValidationIndex
-        ) {
-          failures.push(
-            `${workflowName}: static hosting contract validation must run after export and before production changes`,
-          );
-        }
-
-        const productionSmokeIndex = source.indexOf('id: production_smoke');
-        const apexSmokeIndex = source.indexOf('Smoke test the apex after the backend rollout');
-        const rollbackIndex = source.indexOf(
-          'Roll back the shell Worker after a failed production smoke',
-        );
-        if (
-          productionSmokeIndex < 0 ||
-          apexSmokeIndex < productionSmokeIndex ||
-          rollbackIndex < apexSmokeIndex
-        ) {
-          failures.push(
-            `${workflowName}: exact deployment smoke, apex convergence and rollback must remain separate and ordered`,
-          );
-        }
-        if (!source.includes("steps.production_smoke.outcome == 'failure'")) {
-          failures.push(
-            `${workflowName}: an apex/backend race must not roll back a validated deployment`,
-          );
-        }
-
-        // The web shell is a WORKER. A Pages project always serves
-        // `<project>.pages.dev` with no way to switch it off, and for Mention that
-        // duplicate was load bearing — it was the origin the apex proxied to, and
-        // it served the app to anyone who found the name. Promoting to Pages again
-        // would restore exactly that, so the shape is asserted rather than trusted
-        // to stay put. The preview leg is still Pages on purpose (it is the release
-        // gate's candidate origin) and is matched narrowly enough not to trip it.
-        if (source.includes('pages deploy') && source.includes('--branch=main')) {
-          failures.push(
-            `${workflowName}: the web shell must be promoted to the Worker, not to a Cloudflare Pages production branch`,
-          );
-        }
-        if (!source.includes('Promote the validated assets to the shell Worker')) {
-          failures.push(
-            `${workflowName}: the production promotion step must deploy the shell Worker`,
-          );
-        }
-        // Without `--secrets-file` the upload carries no access key, and a Worker
-        // without one answers 503 to the backend — the whole web plane down, with
-        // the deploy reporting success.
-        //
-        // Matched adjacent to `deploy` rather than on its own, because the flag is
-        // named in the comment above that step too: a bare substring check passed
-        // this file with the flag deleted from the command and only the prose left.
-        if (!source.includes('deploy --secrets-file')) {
-          failures.push(
-            `${workflowName}: the Worker deploy must upload the shell access key with the code, or a deployed version can exist without it`,
-          );
-        }
-        // THE CHECK THAT MEASURES THE POINT OF THE MIGRATION. Every other check
-        // here authenticates, so none of them would notice the Worker serving the
-        // app to anyone — which is what a lost `run_worker_first`, a dropped
-        // access gate or a re-enabled `workers_dev` would each cause, silently.
-        if (!source.includes('The shell Worker refuses an unauthenticated caller')) {
-          failures.push(
-            `${workflowName}: the deploy must assert that shell.mention.earth answers 403 without a key — nothing else would catch the app becoming publicly readable again`,
-          );
-        }
-      }
     }
 
-    // The frontend coverage policy is a STEP inside the test matrix, so deleting
-    // the step deletes the gate silently: the suite stays green and no check
-    // reports itself missing. Asserting it from a different job — `quality`,
-    // which always runs — is what makes the deletion loud. Ordering matters as
-    // well, because the policy reads the report `test:coverage` writes: a step
-    // placed above the suite would measure the previous run's artefacts, or
-    // nothing at all.
     if (workflowName === 'ci.yml') {
       /**
        * The backend suite is sharded, so the two whole-suite judgements — the
@@ -534,7 +451,7 @@ for (const workflowName of workflowNames) {
         );
       }
       const completeNeeds = workflow?.jobs?.['ci-complete']?.needs ?? [];
-      for (const job of ['provenance', 'quality', 'tests', 'backend-test', 'e2e-build', 'e2e']) {
+      for (const job of ['provenance', 'quality', 'tests', 'backend-test']) {
         if (!completeNeeds.includes(job)) {
           failures.push(`${workflowName}: CI complete must need ${job}`);
         }
@@ -593,103 +510,6 @@ for (const workflowName of workflowNames) {
           `${workflowName}: pull_request must include ready_for_review, which runs the suites a draft skipped`,
         );
       }
-      // The browser gate and the bundle budget are left to the merge queue:
-      // skipped on pull_request, never on the queue entry that gates main.
-      // The gate is two jobs: e2e-build exports the candidate once, and the e2e
-      // shards each run their share of the suite against that one export.
-      if (
-        String(workflow?.jobs?.['e2e-build']?.if ?? '') !==
-        `\${{ ${provenanceCondition} && github.event_name != 'pull_request' }}`
-      ) {
-        failures.push(
-          `${workflowName}: e2e-build may be skipped only on a queue-verified push or a pull request; its if: must be exactly the provenance condition plus github.event_name != 'pull_request'`,
-        );
-      }
-      // The shards may additionally be skipped only when e2e-build succeeded
-      // and its scope answered that the web build did not change, and CI
-      // complete must accept that skip on exactly those terms.
-      if (
-        String(workflow?.jobs?.e2e?.if ?? '') !==
-        `\${{ !cancelled() && needs.e2e-build.result == 'success' && needs.e2e-build.outputs.run == 'true' && needs.provenance.outputs.verified != 'true' && github.event_name != 'pull_request' }}`
-      ) {
-        failures.push(
-          `${workflowName}: the e2e shards may be skipped only on a queue-verified push, a pull request, or when e2e-build succeeded and found no web change; their if: must be exactly that condition`,
-        );
-      }
-      if (
-        String(workflow?.jobs?.['e2e-build']?.outputs?.run ?? '') !==
-        `\${{ steps.scope.outputs.run }}`
-      ) {
-        failures.push(
-          `${workflowName}: e2e-build must output its ci-scope.sh frontend answer as run, which the shards and CI complete read`,
-        );
-      }
-      const e2eShards = workflow?.jobs?.e2e?.strategy?.matrix?.shard;
-      const e2eRuns = (workflow?.jobs?.e2e?.steps || []).map((step) =>
-        typeof step?.run === 'string' ? step.run : '',
-      );
-      if (
-        !Array.isArray(e2eShards) ||
-        e2eShards.length < 1 ||
-        e2eShards.some((shard, index) => Number(shard) !== index + 1) ||
-        workflow?.jobs?.e2e?.strategy?.['fail-fast'] !== false
-      ) {
-        failures.push(
-          `${workflowName}: the e2e shard list must be 1..N with fail-fast: false, so every shard of the suite runs and reports`,
-        );
-      }
-      if (
-        !e2eRuns.some(
-          (run) =>
-            run.includes('packages/e2e test') &&
-            run.includes('--shard="$SHARD_INDEX/$SHARD_TOTAL"'),
-        )
-      ) {
-        failures.push(
-          `${workflowName}: every e2e shard must run its share of the suite with --shard="$SHARD_INDEX/$SHARD_TOTAL"`,
-        );
-      }
-      if (
-        !mergeRuns.some(
-          (run) =>
-            run.includes('"e2e-build".result') &&
-            run.includes('"e2e-build".outputs.run // ""') &&
-            run.includes('= false ]'),
-        )
-      ) {
-        failures.push(
-          `${workflowName}: CI complete may accept skipped e2e shards only when e2e-build succeeded and answered exactly false`,
-        );
-      }
-      // The pull request's browser gate is informational: it runs on
-      // pull_request alone and nothing required waits on it, so it can never
-      // block a merge or stand in for the queue's gate.
-      if (workflow?.jobs?.['e2e-pr']) {
-        if (
-          String(workflow.jobs['e2e-pr'].if ?? '') !==
-          `\${{ github.event_name == 'pull_request' && ${draftCondition} }}`
-        ) {
-          failures.push(
-            `${workflowName}: e2e-pr must run on a pull request that is not a draft, alone`,
-          );
-        }
-        for (const [name, job] of Object.entries(workflow.jobs)) {
-          if ([job?.needs ?? []].flat().includes('e2e-pr')) {
-            failures.push(
-              `${workflowName}: ${name} needs e2e-pr, which is informational and must gate nothing`,
-            );
-          }
-        }
-      }
-      if (
-        String(workflow?.jobs?.['frontend-bundle']?.if ?? '') !==
-        "github.event_name == 'merge_group'"
-      ) {
-        failures.push(
-          `${workflowName}: the frontend bundle budget must run on merge_group, the tree that ships`,
-        );
-      }
-
       /**
        * The lockfile gate is a step of `quality`, not a job: deleting it
        * would remove the gate with every check still green. It must run on a
@@ -736,7 +556,7 @@ for (const workflowName of workflowNames) {
           scopeOwners.set(scope, (scopeOwners.get(scope) ?? 0) + 1);
         }
       }
-      for (const scope of ['frontend', 'shared-types', 'mcp']) {
+      for (const scope of ['shared-types', 'mcp']) {
         if (scopeOwners.get(scope) !== 1) {
           failures.push(
             `${workflowName}: exactly one tests matrix entry must list ${scope} in its scopes (found ${scopeOwners.get(scope) ?? 0})`,
@@ -752,22 +572,6 @@ for (const workflowName of workflowNames) {
             `${workflowName}: tests must have a "Run complete package test suite (${scope})" step gated on steps.scope.outputs.${scope}`,
           );
         }
-      }
-
-      const suiteIndex = source.indexOf('Run complete package test suite (frontend)');
-      const policyIndex = source.indexOf('Enforce the frontend coverage policy');
-      if (policyIndex < 0) {
-        failures.push(
-          `${workflowName}: the frontend test leg must run \`coverage:check\` — without it the critical-path floor and the no-regression ratchet enforce nothing`,
-        );
-      } else if (suiteIndex < 0 || policyIndex < suiteIndex) {
-        failures.push(
-          `${workflowName}: the coverage policy step must come after the suite that writes the report it reads`,
-        );
-      } else if (!source.includes('COVERAGE_POLICY_BASE')) {
-        failures.push(
-          `${workflowName}: the coverage policy step must be given a base revision, or a pull request can lower the recorded baseline in the same commit that removed the tests`,
-        );
       }
     }
   }
@@ -874,9 +678,7 @@ for (const workflowName of workflowNames) {
  * Both halves are asserted, because each can regress alone: a step that writes
  * SSM again, and a workflow that starts reading app secrets out of GitHub again.
  * The allowlist is what CI itself spends, per workflow; every workflow not named
- * may read no repo secret but GITHUB_TOKEN. MENTION_SHELL_ACCESS_KEY is the
- * Cloudflare shell Worker's own key, which deploy-frontends.yml uploads with the
- * Worker code; the backend reads its copy from SSM.
+ * may read no repo secret but GITHUB_TOKEN.
  */
 {
   // The bun-autoupdate GitHub App (oxy-infra docs/bun-autoupdate.md): the bot
@@ -884,14 +686,8 @@ for (const workflowName of workflowNames) {
   // nothing done with GITHUB_TOKEN starts a workflow, merge_group included.
   const BOT_APP = ['BUN_BOT_CLIENT_ID', 'BUN_BOT_PRIVATE_KEY'];
   const CI_SECRET_ALLOWLIST = {
-    'deploy-frontends.yml': [
-      'CLOUDFLARE_ACCOUNT_ID',
-      'CLOUDFLARE_API_TOKEN',
-      'MENTION_SHELL_ACCESS_KEY',
-    ],
     // The Bloom web app's Worker (public static files: no access key).
     'deploy-web.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
-    'coverage-reanchor.yml': BOT_APP,
     'oxy-autobump.yml': BOT_APP,
   };
   let secretReads = 0;
@@ -980,160 +776,6 @@ for (const workflowName of workflowNames) {
         );
       }
     }
-  }
-}
-
-/**
- * The frontend release promotes the export the merge queue's browser gate
- * tested instead of rebuilding it (deploy-frontends.yml, `candidate`). That is
- * only the same release while both were built the same way, so the two
- * "Build frontend" steps must carry an identical env, and the bytes must be
- * checked at each hand-off: every e2e shard and the release recompute
- * tree-digest.sh, and the promotion job builds nothing of its own.
- */
-{
-  const load = async (name) =>
-    parseDocument(await readFile(resolve(workflowsDirectory, name), 'utf8')).toJS();
-  const ci = await load('ci.yml');
-  const deploy = await load('deploy-frontends.yml');
-  const buildEnv = (job) =>
-    (job?.steps || []).find((step) => step?.name === 'Build frontend')?.env ?? null;
-  const ciEnv = buildEnv(ci?.jobs?.['e2e-build']);
-  const deployEnv = buildEnv(deploy?.jobs?.candidate);
-  const canonical = (env) =>
-    JSON.stringify(
-      Object.fromEntries(Object.entries(env ?? {}).sort(([a], [b]) => a.localeCompare(b))),
-    );
-  if (!ciEnv || !deployEnv || canonical(ciEnv) !== canonical(deployEnv)) {
-    failures.push(
-      `deploy-frontends.yml: candidate's "Build frontend" env must be identical to ci.yml e2e-build's, or a promoted export is not the one the release would have built`,
-    );
-  }
-  const runsOf = (job) =>
-    (job?.steps || []).map((step) => (typeof step?.run === 'string' ? step.run : ''));
-  const e2eBuild = ci?.jobs?.['e2e-build'];
-  const upload = (e2eBuild?.steps || []).find(
-    (step) =>
-      typeof step?.uses === 'string' &&
-      step.uses.startsWith('actions/upload-artifact@') &&
-      String(step?.with?.name ?? '').startsWith('mention-e2e-candidate-'),
-  );
-  if (
-    !runsOf(e2eBuild).some((run) => run.includes('tree-digest.sh')) ||
-    String(upload?.with?.name ?? '') !==
-      `mention-e2e-candidate-\${{ github.sha }}-\${{ steps.digest.outputs.digest }}`
-  ) {
-    failures.push(
-      `ci.yml: e2e-build must fingerprint the candidate with tree-digest.sh and upload it as mention-e2e-candidate-<sha>-<digest>, the name gate-candidate.sh promotes`,
-    );
-  }
-  if (
-    !(ci?.jobs?.e2e?.steps || []).some(
-      (step) =>
-        typeof step?.run === 'string' &&
-        step.run.includes('tree-digest.sh') &&
-        String(step?.env?.TESTED_DIGEST ?? '') === `\${{ needs.e2e-build.outputs.digest }}`,
-    )
-  ) {
-    failures.push(
-      `ci.yml: every e2e shard must recompute the candidate's tree digest against e2e-build's before it tests`,
-    );
-  }
-  const candidateRuns = runsOf(deploy?.jobs?.candidate);
-  if (
-    !candidateRuns.some((run) => run.includes('gate-candidate.sh')) ||
-    !(deploy?.jobs?.candidate?.steps || []).some(
-      (step) =>
-        typeof step?.run === 'string' &&
-        step.run.includes('tree-digest.sh') &&
-        String(step?.env?.TESTED_DIGEST ?? '') === `\${{ steps.gate.outputs.digest }}`,
-    )
-  ) {
-    failures.push(
-      `deploy-frontends.yml: candidate must find the gated export through gate-candidate.sh and refuse one whose tree digest is not the tested one`,
-    );
-  }
-  const promotion = Object.entries(deploy?.jobs || {}).find(([, job]) =>
-    (job?.steps || []).some(
-      (step) => step?.name === 'Promote the validated assets to the shell Worker',
-    ),
-  );
-  const promotionSteps = promotion?.[1]?.steps || [];
-  const digestIndex = promotionSteps.findIndex(
-    (step) =>
-      typeof step?.run === 'string' &&
-      step.run.includes('tree-digest.sh') &&
-      String(step?.env?.TESTED_DIGEST ?? '') === `\${{ needs.candidate.outputs.digest }}`,
-  );
-  const promoteIndex = promotionSteps.findIndex(
-    (step) => step?.name === 'Promote the validated assets to the shell Worker',
-  );
-  const promotionNeeds = [promotion?.[1]?.needs ?? []].flat();
-  if (
-    !promotion ||
-    digestIndex < 0 ||
-    digestIndex > promoteIndex ||
-    promotionSteps.some((step) => step?.name === 'Build frontend') ||
-    !promotionNeeds.includes('preview-gate') ||
-    !promotionNeeds.includes('candidate')
-  ) {
-    failures.push(
-      `deploy-frontends.yml: the promotion job must need candidate and preview-gate, build nothing, and check the export's tree digest against candidate's before it promotes`,
-    );
-  }
-  // Monotonic promotion: the last guard before the Worker deploy reads what
-  // production serves (inside the lane) and refuses anything not strictly
-  // newer, and the deploy tags the version with its commit so the next
-  // release can read it back. Without the tag every later release would fall
-  // back to the marker; without the guard production could move backwards.
-  const liveIndex = promotionSteps.findIndex(
-    (step) => typeof step?.run === 'string' && step.run.includes('live-frontend-sha.sh'),
-  );
-  const guardIndex = promotionSteps.findIndex(
-    (step) =>
-      typeof step?.run === 'string' &&
-      step.run.includes('require-current-main.sh') &&
-      step?.env?.STALE_RELEASE === 'monotonic' &&
-      String(step?.env?.LIVE_SHA ?? '') ===
-        `\${{ steps.${promotionSteps[liveIndex]?.id}.outputs.live }}`,
-  );
-  const promoteRun = String(promotionSteps[promoteIndex]?.run ?? '');
-  if (
-    liveIndex < 0 ||
-    guardIndex < liveIndex ||
-    guardIndex > promoteIndex ||
-    !/deploy --secrets-file "\$secrets_file" \\\s*--tag "\$DEPLOY_SHA"/.test(promoteRun)
-  ) {
-    failures.push(
-      `deploy-frontends.yml: the promotion must read the live commit (live-frontend-sha.sh), refuse anything not newer with STALE_RELEASE=monotonic before deploying, and deploy with --tag "$DEPLOY_SHA"`,
-    );
-  }
-  // Promotions reach the lane out of commit order (the preview gates run
-  // outside it), so the lane must queue every one: GitHub's default keeps one
-  // pending job and lets the next replace it, and a late older release would
-  // evict the pending newer one.
-  if (
-    promotion?.[1]?.concurrency?.queue !== 'max' ||
-    promotion?.[1]?.concurrency?.['cancel-in-progress'] !== false
-  ) {
-    failures.push(
-      `deploy-frontends.yml: the release lane must be cancel-in-progress: false with queue: max, or a late stale release evicts the pending current one`,
-    );
-  }
-  const previewGate = deploy?.jobs?.['preview-gate'];
-  const previewShards = previewGate?.strategy?.matrix?.shard;
-  if (
-    !Array.isArray(previewShards) ||
-    previewShards.some((shard, index) => Number(shard) !== index + 1) ||
-    previewGate?.strategy?.['fail-fast'] !== false ||
-    !runsOf(previewGate).some(
-      (run) =>
-        run.includes('packages/e2e test') && run.includes('--shard="$SHARD_INDEX/$SHARD_TOTAL"'),
-    )
-  ) {
-    failures.push(
-      `deploy-frontends.yml: preview-gate must run the browser gate in shards 1..N with fail-fast: false`,
-    );
   }
 }
 

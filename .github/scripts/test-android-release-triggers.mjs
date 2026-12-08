@@ -1,6 +1,5 @@
-// The native Mention (`release-native`) reaches Play only when someone dispatches
-// android-release.yml with `app: native`; a push to main never uploads it, and its
-// release tags never collide with the React Native app's.
+// Mention for Android (`release-native`) reaches Play only when someone dispatches
+// android-release.yml; a push to main never uploads it.
 // Run: bun .github/scripts/test-android-release-triggers.mjs
 
 const path = new URL('../workflows/android-release.yml', import.meta.url);
@@ -34,31 +33,23 @@ const runs = (job, { event, app }) => {
 
 const triggers = Object.keys(workflow.on ?? {});
 check(
-  triggers.every((name) => name === 'push' || name === 'workflow_dispatch'),
-  `only push and workflow_dispatch trigger it, found: ${triggers.join(', ')}`,
+  triggers.length === 1 && triggers[0] === 'workflow_dispatch',
+  `only workflow_dispatch triggers it, found: ${triggers.join(', ')}`,
 );
 
 check(!runs('release-native', { event: 'push' }), 'release-native must not run on a push');
 check(
-  !runs('release-native', { event: 'workflow_dispatch', app: 'react-native' }),
-  'release-native must not run when the React Native app is dispatched',
+  runs('release-native', { event: 'workflow_dispatch' }),
+  'release-native runs when dispatched',
 );
 check(
-  runs('release-native', { event: 'workflow_dispatch', app: 'native' }),
-  'release-native runs when dispatched with app: native',
+  Object.keys(workflow.jobs).length === 1,
+  `release-native is the only job, found: ${Object.keys(workflow.jobs).join(', ')}`,
 );
-check(runs('release', { event: 'push' }), 'release (React Native) still runs on a push');
 check(
-  !runs('release', { event: 'workflow_dispatch', app: 'native' }),
-  'release (React Native) does not run when the native app is dispatched',
-);
-
-const prefix = (job) => workflow.jobs[job].with?.['tag-prefix'] ?? 'android';
-check(
-  prefix('release-native') === 'android-native',
+  workflow.jobs['release-native'].with?.['tag-prefix'] === 'android-native',
   'release-native tags android-native-v<version>',
 );
-check(prefix('release') !== prefix('release-native'), 'the two apps never share a release tag');
 check(
   workflow.jobs['release-native'].with?.['play-track'] !== 'production',
   'release-native never targets production',
