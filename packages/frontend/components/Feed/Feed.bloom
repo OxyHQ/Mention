@@ -20,11 +20,11 @@ public struct Feed: View {
   var actions: FeedActions = FeedActions()
   /// A recommendation card, by its placement and its ordinal among the feed's cards. None: the feed draws no cards.
   var card: ((FeedInterstitialSlot, Int) -> View)? = none
-  /// Above the posts, scrolling away with them (a hashtag's title, a topic's summary).
+  /// Above the posts, scrolling away with them (a hashtag's title, a topic's summary, Home's and Explore's tabs).
   var header: View? = none
-  /// A row that docks under the toolbar once the list scrolls to it (Home's feeds, a tab bar).
+  /// A row that docks under the toolbar once the list scrolls to it (a profile's tabs, a topic's order).
   var strip: View? = none
-  /// Under the strip, scrolling away with the posts (Explore's trends).
+  /// Under the header and the strip, scrolling away with the posts (Explore's trends).
   var after: View? = none
 
   private let session = MentionSession.shared

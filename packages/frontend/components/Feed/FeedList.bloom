@@ -89,8 +89,8 @@ func feedListItemType(_ item: FeedListItem) -> String {
 }
 
 /// The feed: its rows in a virtual list, keyed and recycled by `feedRowKey` and `feedRowType`, with what
-/// `components/Feed/Feed.web.tsx` and `Feed.native.tsx` put around them: the caller's header, a strip of
-/// feeds pinned under the toolbar, the empty state (the skeleton included) when there are no rows, the
+/// `components/Feed/Feed.web.tsx` and `Feed.native.tsx` put around them: the caller's header, a strip
+/// pinned under the toolbar, the empty state (the skeleton included) when there are no rows, the
 /// footer and pull to refresh. The next page is asked for two viewports before the end
 /// (`onEndReachedThreshold`).
 public struct FeedList: View {
@@ -107,10 +107,10 @@ public struct FeedList: View {
   var onMore: (() -> Void)? = none
   /// Above the rows, scrolling with them (a thread's subject, a topic's context).
   var header: View? = none
-  /// The strip of feeds (Home's tabs): the list's first row, which docks under the toolbar and stays there
+  /// A strip (a profile's tabs, a topic's order): the list's first row, which docks under the toolbar and stays there
   /// while the rows scroll under it.
   var strip: View? = none
-  /// Under the strip, scrolling away with the rows (Explore's trends).
+  /// Under the header and the strip, scrolling away with the rows (Explore's trends).
   var after: View? = none
   /// What a list with no rows draws: its skeleton, its error or its empty copy.
   var empty: View? = none

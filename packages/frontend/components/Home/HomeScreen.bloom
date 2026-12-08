@@ -1,6 +1,6 @@
 // Home (`app/(app)/(tabs)/index.tsx`): the screen's top toolbar (`MentionHomeHeader`: the menu and Search
 // at the leading edge, the brand in the middle, Alia's launcher and Notifications at the trailing edge), the strip of
-// the reader's pinned feeds (`Tabs`, underline, 38 high) and the feed under it, a page at a time, each post
+// the reader's pinned feeds (`Tabs`, underline, 38 high, scrolling away with the posts) and the feed under it, a page at a time, each post
 // MentionPost's `PostItem`. One source for the web and for Android, pure: what a press does is the host's.
 //
 // The feed is MentionFeed's `Feed`, the one every screen that lists posts uses: Home gives it the feed to read, the strip
@@ -54,14 +54,16 @@ public struct HomeScreen: View {
           host: InterstitialHost(viewer: viewerId, onOpen: onLink),
         )
       },
-      // The strip is the list's first row, pinned under the toolbar once the rows scroll up to it
-      // (`.stickyIndices`, as a profile's tabs): the list pins it and Bloom paints it, so the rows pass under it.
-      strip: Tabs($feed) {
+      // The strip heads the list and scrolls away with the posts (the original's `Tabs` is the screen's first child, not a sticky
+      // section): only the floating toolbar stays, the posts passing under it.
+      header: Tabs($feed) {
         // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
         TabItem(
           "for_you",
           String(localized: "feeds.presets.for_you.label", defaultValue: "For You"),
         )
+        .font(.md)
+        .leading("18px")
         .weight(feed == "for_you" ? .bold : .medium)
         .frame(minWidth: "76", height: "38")
         .padding(.horizontal, .md)

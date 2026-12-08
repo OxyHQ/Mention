@@ -69,7 +69,7 @@ public struct ExploreScreen: View {
   var body: some View {
     let active = exploreTabId(tab)
     ZStack {
-      // A list tab scrolls itself, the tab bar at its head (React's screen scroll moves both).
+      // A list tab scrolls itself, the tab bar at its head, scrolling away with it (React's screen scroll moves both; no tab pins it).
       if active == "all" || active == "media" {
         Feed(
           feedKey: "explore:\(active)",
@@ -77,7 +77,7 @@ public struct ExploreScreen: View {
           type: active == "all" ? FeedType.explore : FeedType.media,
           read: descriptorFeedRead(client, active == "all" ? "explore" : "media"),
           actions: feedLinkActions(onOpen),
-          strip: tabBar(active),
+          header: tabBar(active),
           after: ExploreTrendsStrip(onOpen: onOpen),
         )
         .frame(width: .full)
@@ -87,8 +87,8 @@ public struct ExploreScreen: View {
       } else {
         ScrollView {
           VStack {
-            // Held under the toolbar while the tab's content scrolls (the scroll's own `.sticky`).
-            tabBar(active).sticky(.top)
+            // Scrolls away with the tab's content, as on every tab (the layout's `Tabs` above its `Slot`).
+            tabBar(active)
             if active == "trending" { ExploreTrending(onOpen: onOpen) }
             if active == "starter-packs" { ExploreStarterPacks() }
           }
