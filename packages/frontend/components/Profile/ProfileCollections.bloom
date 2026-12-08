@@ -44,6 +44,8 @@ public struct ProfileFeedItem: Codable, Equatable {
   public var topicCount: Int? = none
   public var keywords: [String]? = none
   public var memberAvatars: [String]? = none
+  /// The members' identities (`memberProfiles`, `AvatarIdentitySummary`): the faces when there are no `memberAvatars`.
+  public var memberProfiles: [ProfileCollectionOwner]? = none
   /// What `GET /feeds/marketplace` adds to a feed: its subscribers, the reader's subscription and its rating.
   public var subscriberCount: Int? = none
   public var isLiked: Bool? = none
@@ -141,7 +143,8 @@ public func feedCardData(_ feed: ProfileFeedItem) -> FeedCardData? {
     memberCount: feed.memberCount ?? (feed.memberOxyUserIds ?? []).count,
     subscriberCount: feed.subscriberCount,
     topicCount: feed.topicCount ?? (feed.keywords ?? []).count,
-    memberAvatars: feed.memberAvatars ?? [],
+    // `FeedCard`'s `avatarItems`: the member profiles' faces, else the bare avatars.
+    memberAvatars: feed.memberProfiles.map { profiles in profiles.map { $0.avatar ?? "" } } ?? feed.memberAvatars ?? [],
   )
 }
 

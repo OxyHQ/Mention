@@ -4,7 +4,7 @@
 //
 // A card is the profile's Feeds tab card (MentionProfile's `ProfileCollectionRow`, `mx-4 mt-3`) with the feed's Subscribe
 // button on its right and its rating and subscribers under it; the page is MentionProfile's `marketplacePage`, which the
-// suggested-feeds band reads too. Subscribing needs a reader: signed out the button is not drawn.
+// suggested-feeds band reads too. The button is drawn signed out too, as the original's; a press then asks to sign in.
 //
 // Not here: the toast when a subscription fails (the web runtime has no `toast` yet; the button goes back to what it
 // was), pull to refresh.
@@ -118,6 +118,10 @@ public struct FeedMarketplaceScreen: View {
 
   /// Subscribes or unsubscribes at once, and goes back if the server refused.
   func toggle(_ entry: MarketplaceFeed) {
+    if !session.signedIn {
+      Task { await session.signIn() }
+      return
+    }
     if subscribing != none { return }
     let was = entry.isLiked
     subscribing = entry.id
@@ -133,11 +137,11 @@ public struct FeedMarketplaceScreen: View {
     ProfileCollectionRow(
       card: entry.card,
       onPlace: { path in onOpen(.place(path: path)) },
-      headerRight: session.signedIn ? FeedSubscribeButton(
+      headerRight: FeedSubscribeButton(
         isSubscribed: entry.isLiked,
         isSubscribing: subscribing == entry.id,
         onPress: { toggle(entry) },
-      ) : none,
+      ),
       below: entry.averageRating > 0 || entry.subscriberCount > 0 ? MarketplaceFeedStats(feed: entry) : none,
     )
   }

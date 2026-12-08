@@ -77,13 +77,14 @@ public struct FeedCard: View {
     let stats = feedStats(feed)
     let memberFaces = (feed.memberAvatars ?? [])
       .enumerated()
-      .map { (index, uri) in FeedCardFace(id: "member-\(index)", uri: uri) }
+      .map { (index, uri) in FeedCardFace(id: "member-\(index)", uri: oxyImageURL(uri, variant: "w96")) }
     VStack(spacing: isRow ? .xs : .sm) {
       HStack(spacing: .md) {
         if let leading {
           leading
         } else {
-          Avatar(feed.avatar ?? feed.creator?.avatar).size(.lg).shape(.squircle)
+          // `AccountAvatar(variant: MEDIA_VARIANT_AVATAR)`: the feed's own picture, else its creator's, at Oxy's `w96`.
+          Avatar(oxyImageURL(feed.avatar ?? feed.creator?.avatar, variant: "w96")).size(.lg).shape(.squircle)
         }
         VStack {
           Text(feed.displayName).font("14").leading("18px").weight(.semibold).lines(1)
@@ -125,7 +126,7 @@ public struct FeedCard: View {
     .padding(.horizontal, isRow ? .md : .lg)
     .padding(.vertical, isRow ? .md : .lg)
     .background(isRow ? .transparent : .card)
-    .corner(isRow ? .none : .lg)
+    .corner(isRow ? .none : .md)
     .border(isRow ? .border : .transparent, .thin, .bottom)
     .role(.button)
     .testID("feed-\(feed.id)")
@@ -134,9 +135,9 @@ public struct FeedCard: View {
 }
 
 /// A feed's Subscribe toggle (`components/FeedSubscribeButton.bloom`), shared by the marketplace's cards and the
-/// suggested-feeds band. The original is Bloom's animated `FollowButton`,
-/// which the DOM renderer does not draw yet (B0960), so this is Bloom's `Button`, pressed once subscribed:
-/// the same two labels and the same busy state, without the toggle's animation.
+/// suggested-feeds band. The original is Bloom's animated `FollowButton`, which the DOM renderer does not draw yet (B0960),
+/// so this is the `Button` it wraps with its defaults (`appearance: subtle`, `tone: support`, `size: sm`), pressed once
+/// subscribed: the same two labels and the same busy state, without the labels' slide.
 public struct FeedSubscribeButton: View {
   let isSubscribed: Bool
   let isSubscribing: Bool
@@ -149,10 +150,13 @@ public struct FeedSubscribeButton: View {
           localized: "feeds.subscribe",
           defaultValue: "Subscribe",
         ),
-      ),
+      )
+      // `FollowLabel`: the label semibold.
+      .weight(.semibold),
     )
     .size(.sm)
-    .style(isSubscribed ? .subtle : .solid)
+    .style(.subtle)
+    .tint(.support)
     .pressed(isSubscribed)
     .loading(isSubscribing)
     .disabled(isSubscribing)
@@ -178,6 +182,6 @@ public struct FeedCardSkeleton: View {
     .frame(width: .full)
     .padding(.all, .lg)
     .background(.card)
-    .corner(.lg)
+    .corner(.md)
   }
 }
