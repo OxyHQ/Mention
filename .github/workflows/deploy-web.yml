@@ -1,12 +1,12 @@
 name: Deploy Web (Bloom)
 
 # DRAFT, NOT MERGEABLE until its prerequisites are met (the draft PR lists them): the Bloom web app on
-# main with a `Package.bloom` that builds on a clean checkout, a published Bloom compiler and Bloom's
+# main with a `bloom.json` package that builds on a clean checkout, a published Bloom compiler and Bloom's
 # `bloom-ui` (AppShell, Deck, Sidebar) on its main, oxy's `bloom-android` package on oxy's main, and the
 # API's CORS list admitting `https://beta.mention.org`. Until then the two pins below are placeholders
 # and the first step of the release job fails on purpose.
 #
-# Releases the new Mention web app, pure Bloom (`MentionWebApp`) built with
+# Releases the new Mention web app, pure Bloom (`App`, app/_layout.web.bloom) built with
 # `bloom build web --renderer dom`, to the Worker `mention-web` (`deploy/web/wrangler.toml`): today
 # `beta.mention.org`, later `mention.org`, by the one route line of that file. It is not
 # `deploy-frontends.yml`, which releases the Expo export through `shell.mention.earth` and stays as it is.
@@ -40,10 +40,10 @@ env:
   # One pin for Bloom: the release of `@oxy.so/bloom-language-compiler` (npm; its platform package carries
   # the prebuilt `bloomc`). The checkout of OxyHQ/Bloom below is the tag Bloom's release writes for that
   # version, so the compiler and the `bloom-ui` package the app reads by path are the same release. It must
-  # be the first version with `build web --renderer dom`, the DOM `MentionWebApp` needs, and `bloom-ui`
+  # be the first version with `build web --renderer dom`, the DOM app needs, and `bloom-ui`
   # with AppShell, Deck and Sidebar (1.23.0 on npm predates both).
   BLOOM_COMPILER_VERSION: PIN-ME-the-compiler-version-bloom-publishes
-  # The oxy checkout `Package.bloom` reads by path (`../../../oxy`: OxyCore and OxyHost), as a commit of
+  # The oxy checkout `bloom.json` reads by path (`../../../oxy`: OxyCore and OxyHost), as a commit of
   # OxyHQ/oxy's main that has `packages/core/bloom-android`.
   OXY_SHA: PIN-ME-a-commit-of-oxy-main-with-bloom-android
   WRANGLER_VERSION: '4.130.0'
@@ -130,7 +130,7 @@ jobs:
               exit 1
             fi
           done
-      # `Package.bloom` reads Bloom's `bloom-ui` and oxy by path from `packages/frontend`
+      # `bloom.json` reads Bloom's `bloom-ui` and oxy by path from `packages/frontend`
       # (`../../../Bloom`, `../../../oxy`), so the three checkouts are siblings of one directory.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

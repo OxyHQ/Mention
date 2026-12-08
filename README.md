@@ -42,7 +42,7 @@ The interface is built with [**Bloom**](https://github.com/OxyHQ/Bloom).
 
 | Package                 | Path                                               | What it holds                                                                                                                   |
 | ----------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `@mention/frontend`     | [`packages/frontend`](./packages/frontend)         | The app in Bloom's own language (`Package.bloom`, `Sources/`), compiled to the web and Android                                  |
+| `@mention/frontend`     | [`packages/frontend`](./packages/frontend)         | The app in Bloom's own language (`bloom.json`, `app/`, `components/`), compiled to the web and Android                          |
 | `@mention/backend`      | [`packages/backend`](./packages/backend)           | Express 5 API over PostgreSQL (Drizzle ORM) and Valkey, Socket.IO, background workers, ActivityPub federation and the web shell |
 | `@mention/shared-types` | [`packages/shared-types`](./packages/shared-types) | The request and response contracts that both sides compile against                                                              |
 | `@mention/mcp`          | [`packages/mcp`](./packages/mcp)                   | Model Context Protocol server, remote over HTTP and local over stdio                                                            |

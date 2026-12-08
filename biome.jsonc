@@ -20,8 +20,6 @@
       // scripts/validate-i18n.mjs requires every catalog to be exactly
       // JSON.stringify(catalog, null, 2) + "\n".
       "!packages/frontend/locales",
-      // Generated from locales/ by `bun run bloom-catalogs` (Bloom's catalogs, the same form).
-      "!packages/frontend/Resources/Localizable",
       // Not a project file. Sandboxed agent runs bind-mount an EMPTY file at
       // this path (see .gitignore), which is not valid JSON and would fail
       // `biome ci` inside the sandbox.
@@ -98,5 +96,15 @@
         "useValidLang": "warn"
       }
     }
-  }
+  },
+  // Bloom's manifest is JSONC (comments and trailing commas), as its schema says (Bloom ADR 0012).
+  "overrides": [
+    {
+      "includes": ["**/bloom.json"],
+      "json": {
+        "parser": { "allowComments": true, "allowTrailingCommas": true },
+        "formatter": { "trailingCommas": "all" }
+      }
+    }
+  ]
 }

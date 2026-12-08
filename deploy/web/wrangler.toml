@@ -1,6 +1,6 @@
 # DRAFT, NOT MERGEABLE until its prerequisites are met (draft PR "Deploy the Bloom web app to beta.mention.org"):
-# the Bloom web app (`MentionWebApp`: Sources/MentionWeb and what it imports) is on main with a
-# `Package.bloom` that builds on a clean checkout; Bloom has published a compiler and has `bloom-ui`'s
+# the Bloom web app (`App`: app/ and what it imports) is on main with a
+# `bloom.json` package that builds on a clean checkout; Bloom has published a compiler and has `bloom-ui`'s
 # AppShell, Deck and Sidebar on its main; oxy's `bloom-android` package is on oxy's main (or the app no
 # longer needs it to build for the web); the API's CORS list admits `https://beta.mention.org`; the
 # Cloudflare token can create a custom domain in the `mention.org` zone. Nothing here deploys by itself.

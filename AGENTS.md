@@ -19,7 +19,7 @@ Setup and local services: [README](./README.md) and [docs/development.md](./docs
 
 ## Map
 
-- `packages/frontend`: the app, in Bloom's own language (`Package.bloom`, `Sources/`). See `packages/frontend/AGENTS.md`.
+- `packages/frontend`: the app, in Bloom's own language (`bloom.json`, `app/`, `components/`). See `packages/frontend/AGENTS.md`.
 - `packages/backend`: Express 5, PostgreSQL/Drizzle, Redis. See `packages/backend/AGENTS.md`.
 - `packages/shared-types`, `packages/contracts`, `packages/sdk`: shared types and clients, consumed through their built `dist`.
 - `packages/mcp`: remote MCP server for Claude and ChatGPT.

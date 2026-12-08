@@ -61,7 +61,7 @@ The native apps ship outside AWS:
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------- |
 | Android app (`org.mention.app`) | Bloom's native host built on Oxy's build machine, Play beta track, only when someone dispatches the workflow | `.github/workflows/android-release.yml` (calls oxy's) |
 
-Its version is `Package.bloom`'s `app: App(version:, build:)`.
+Its version is `bloom.json`'s `app.version` and `app.build`.
 
 GitHub Actions assumes the OIDC role `oxy-github-deploy` to push images and
 deploy. Runtime secrets live only in SSM `/oxy/mention/*` and
