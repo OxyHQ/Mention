@@ -1,6 +1,8 @@
-// Mention's brand mark (`assets/logo.tsx`'s `LogoIcon`): one vector path in a 67.65 x 74.16 box, tinted by the foreground colour.
+// Mention's brand mark (`assets/logo.tsx`'s `LogoIcon`): one vector path in a 67.65 x 74.16 box, in the navigation's colour
+// (`MentionNavigationLogo`'s `useMentionNavigationColors().background`).
 
-/// The mark at a side, in the colour the surrounding text takes.
+/// The mark at a side, in the navigation's colour: the text colour in the light scheme, the action tone's solid fill (`tertiary`, Mention's yellow)
+/// in the dark one. The scheme is the stylesheet's (`.when(.dark)`), as the compose action's is.
 public struct MentionMark: View {
   var size: Double = 28.0
 
@@ -10,6 +12,7 @@ public struct MentionMark: View {
       "0 0 67.65 74.16",
     )
     .frame(width: size, height: size)
-    .foregroundStyle(.foreground)
+    // The light scheme's colour is the text's, which the mark takes from where it is drawn (the toolbar's, the sidebar's); the dark one names its own.
+    .when(.dark) { v in v.foregroundStyle(.tertiary) }
   }
 }
