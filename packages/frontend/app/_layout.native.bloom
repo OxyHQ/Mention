@@ -19,6 +19,15 @@ struct RootLayout: View {
     session.signedIn ? session.syraClient(language: "") : none
   }
 
+  /// Profile is the reader's own `/@<handle>`, no page of its own: signed out (or while the session is said) a press opens Oxy's sign-in in place, or
+  /// waits, and selects nothing.
+  func profileTab() -> Tab<Route> {
+    let username = session.profile?.username ?? ""
+    let tab = Tab(route: Route.profile(username: username, tab: none), title: "Profile", icon: "avatar")
+    if !username.isEmpty { return tab }
+    return tab.onSelect { if !MentionSession.shared.resolving { MentionSession.shared.signIn() } }
+  }
+
   var body: some View {
     // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`MentionSession.signIn()`).
     OxyAccountSheet(account: session.account) {
@@ -28,7 +37,7 @@ struct RootLayout: View {
           Tab(route: Route.home, title: "Home", icon: "home"),
           Tab(route: Route.videos, title: "Clips", icon: "video"),
           Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
-          Tab(route: Route.you, title: "Profile", icon: "avatar"),
+          profileTab(),
         ],
       ) { route in
         RouteScreen(route: route)

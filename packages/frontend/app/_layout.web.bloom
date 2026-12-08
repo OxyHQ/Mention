@@ -62,8 +62,6 @@ struct RootLayout: View {
       return Route.videos
     case "activity":
       return Route.notifications
-    case "you":
-      return Route.you
     case "explore":
       return Route.explore(tab: none)
     case "watch":
@@ -94,6 +92,16 @@ struct RootLayout: View {
     // Settings is a dialog over the page here (the original's sheet), not a place: the address stays where it is.
     if id == "settings" {
       mentionSettings.open()
+      return
+    }
+    // Profile is the reader's own `/@<handle>`, no page of its own: signed out it opens Oxy's sign-in in place, and it waits while the session is said.
+    if id == "you" {
+      if let username = session.profile?.username {
+        let route = Route.profile(username: username, tab: none)
+        if href(route) != pathname { push(route) }
+      } else if !session.resolving {
+        session.signIn()
+      }
       return
     }
     let route = place(id)

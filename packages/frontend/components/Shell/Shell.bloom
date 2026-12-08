@@ -132,8 +132,17 @@ struct DestinationIcon: View {
   }
 }
 
-/// The destination the path belongs to (`.activeDestination`): Home is `/` alone, the others own their subtree.
-func destinationOf(_ path: String) -> String {
+/// Whether the path is the reader's own profile (`/@<me>` and its tabs): Profile's destination, where another person's profile is none.
+func isOwnProfile(_ path: String, _ me: String?) -> Bool {
+  guard let handle = me, !handle.isEmpty, path.hasPrefix("/@") else { return false }
+  let rest = path.dropFirst(2).lowercased()
+  let own = handle.lowercased()
+  return rest == own || rest.hasPrefix("\(own)/") || rest.hasPrefix("\(own)?")
+}
+
+/// The destination the path belongs to (`.activeDestination`): Home is `/` alone, the others own their subtree; Profile is the reader's own
+/// `/@<me>` (`me`: their handle), there being no `/you` page.
+func destinationOf(_ path: String, me: String? = none) -> String {
   if path == "/" || path == "" || path.hasPrefix("/deck") { return "index" }
   if path.hasPrefix("/explore") || path.hasPrefix("/search") { return "explore" }
   if path.hasPrefix("/videos") { return "videos" }
@@ -145,7 +154,7 @@ func destinationOf(_ path: String) -> String {
   if path.hasPrefix("/feeds") { return "feeds" }
   if path.hasPrefix("/lists") { return "lists" }
   if path.hasPrefix("/settings") { return "settings" }
-  if path.hasPrefix("/@") || path.hasPrefix("/you") { return "you" }
+  if isOwnProfile(path, me) { return "you" }
   return ""
 }
 
@@ -373,7 +382,7 @@ public struct MentionSidebar: View {
     Sidebar(
       state: state,
       items: mentionSidebarItems(session.signedIn),
-      selected: destinationOf(pathname),
+      selected: destinationOf(pathname, me: session.profile?.username),
       onNavigate: onGo,
       size: .md,
       contentAlignment: .center,
@@ -403,6 +412,7 @@ public struct MentionTabBar: View {
   let onGo: (String) -> Unit
   var onCompose: () -> Unit = {}
   @Environment(\.pathname) private var pathname
+  private let session = MentionSession.shared
 
   var body: some View {
     BottomBar(
@@ -411,7 +421,7 @@ public struct MentionTabBar: View {
       Tab(route: "activity", title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3"),
       Tab(route: "you", title: String(localized: "sidebar.profile", defaultValue: "Profile"), icon: "accountCircle"),
     )
-    .selection(Binding(get: destinationOf(pathname), set: { id in onGo(id) }))
+    .selection(Binding(get: destinationOf(pathname, me: session.profile?.username), set: { id in onGo(id) }))
     .action(
       FAB(Icon(.quillPen))
         .label(String(localized: "sidebar.compose", defaultValue: "New Post"))
