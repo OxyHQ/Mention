@@ -96,12 +96,6 @@ func mentionSidebarRows(_ signedIn: Bool) -> [NavDestination] {
   return rows
 }
 
-/// A destination's name, for the bar's buttons (which draw no text).
-func destinationLabel(_ id: String) -> String {
-  for row in mentionSidebarRows(true) { if row.id == id { return row.label } }
-  return id
-}
-
 /// A destination's glyph: the line one, the fill one while it is in front (`icon`, `activeIcon`).
 struct DestinationIcon: View {
   let id: String
@@ -402,30 +396,27 @@ public struct MentionSidebar: View {
   }
 }
 
-/// The bottom bar of a window narrower than `lg` (the bar's destinations: Home, Clips, Activity, You).
+/// The bottom bar of a window narrower than `lg` (`AppShell`'s `bottomBar` with `primaryAction`, `app/(app)/_layout.tsx`): Bloom's `BottomBar` in its glass
+/// composition, the bar's destinations (Home, Clips, Activity, Profile) in one floating capsule, each its glyph over its label, and the compose action beside it,
+/// a FAB of the bar's height. As the page scrolls down the capsule folds to its glyphs and the action steps aside; up, they come back (Bloom's own).
 public struct MentionTabBar: View {
   let onGo: (String) -> Unit
+  var onCompose: () -> Unit = {}
   @Environment(\.pathname) private var pathname
 
   var body: some View {
-    let current = destinationOf(pathname)
-    HStack(alignment: .center, spacing: .lg) {
-      for id in ["index", "videos", "activity", "you"] {
-        VStack { DestinationIcon(id: id, active: id == current) }
-        .padding(.horizontal, .lg)
-        .padding(.vertical, .sm)
-        .background(id == current ? "primary/10" : "transparent")
-        .corner(.full)
-        .role(.button)
-        .label(destinationLabel(id))
-        .onPress { onGo(id) }
-        .id(id)
-      }
-    }
-    .padding(.horizontal, .sm)
-    .padding(.vertical, .xs)
-    .background(.surface)
-    .corner(.full)
+    BottomBar(
+      Tab(route: "index", title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home5"),
+      Tab(route: "videos", title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video"),
+      Tab(route: "activity", title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3"),
+      Tab(route: "you", title: String(localized: "sidebar.profile", defaultValue: "Profile"), icon: "accountCircle"),
+    )
+    .selection(Binding(get: destinationOf(pathname), set: { id in onGo(id) }))
+    .action(
+      FAB(Icon(.quillPen))
+        .label(String(localized: "sidebar.compose", defaultValue: "New Post"))
+        .onPress { onCompose() },
+    )
   }
 }
 
@@ -525,7 +516,7 @@ public struct MentionShell: View {
       footer: session.signedIn || immersive ? none : signedOutBar,
       // Signed out the bar is none: the invitation is each screen's own bottom toolbar (`SignedOutFooter`), at every width; on an
       // immersive route the bar stays instead (`bottomBarContent`: public immersive video keeps navigation available).
-      bar: session.signedIn || immersive ? MentionTabBar(onGo: onGo) : none,
+      bar: session.signedIn || immersive ? MentionTabBar(onGo: onGo, onCompose: onCompose) : none,
       // The compact window's drawer (`drawer="reveal"`): the page slides aside as a card to uncover the sidebar, exactly as Gemies' does (BloomUI's one shell: it takes no number of ours).
       drawer: .reveal,
       // The gutter (`gutter={8}`): the docked page's room from 768 (the compact drawer's card keeps the theme's 12, the same as Gemies').
