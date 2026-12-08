@@ -1,9 +1,10 @@
 import Home
 import Routes
+import Session
 
 /// Activity (MentionHome's `ActivityScreen`), at `/activity`: the case keeps the name the tab bar gives it, `Route.notifications`.
 struct Notifications: View {
   var body: some View {
-    ActivityScreen(onSignIn: { push(Route.signIn) })
+    ActivityScreen(onSignIn: { MentionSession.shared.signIn() })
   }
 }

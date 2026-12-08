@@ -1,5 +1,5 @@
 import Home
-import Routes
+import Session
 
 /// The reader's channels: they need a signed-in reader.
 struct Channels: View {
@@ -11,7 +11,7 @@ struct Channels: View {
         localized: "channels.signInRequiredDesc",
         defaultValue: "A channel is an account people follow without following the people who write for it.",
       ),
-      onSignIn: { push(Route.signIn) },
+      onSignIn: { MentionSession.shared.signIn() },
     )
   }
 }

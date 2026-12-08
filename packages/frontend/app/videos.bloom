@@ -16,7 +16,7 @@ struct Videos: View {
       onOpen: { id in push(Route.p(id: id)) },
       onProfile: { user in openPerson(user) },
       onUpload: { webOpener(openURL)("/video-upload") },
-      onSignIn: { push(Route.signIn) },
+      onSignIn: { MentionSession.shared.signIn() },
     )
   }
 }

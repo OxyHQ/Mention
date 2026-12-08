@@ -119,7 +119,7 @@ public struct FeedMarketplaceScreen: View {
   /// Subscribes or unsubscribes at once, and goes back if the server refused.
   func toggle(_ entry: MarketplaceFeed) {
     if !session.signedIn {
-      Task { await session.signIn() }
+      session.signIn()
       return
     }
     if subscribing != none { return }

@@ -1,5 +1,5 @@
 import Home
-import Routes
+import Session
 
 /// Live audio rooms: they need a signed-in reader.
 struct LiveRooms: View {
@@ -11,7 +11,7 @@ struct LiveRooms: View {
         localized: "agora.signInRequiredDesc",
         defaultValue: "Live audio conversations, and the rooms you host, appear here once you sign in.",
       ),
-      onSignIn: { push(Route.signIn) },
+      onSignIn: { MentionSession.shared.signIn() },
     )
   }
 }

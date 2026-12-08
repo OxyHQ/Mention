@@ -1,6 +1,5 @@
 // The signed-out banner: what a reader with no session sees under the page (the web's shell and Android's bottom toolbar), with its way in.
 
-import Routes
 import Session
 
 /// The signed-out banner (React Native's `SignInBanner`, Bloom's `BottomPromo`): the title, the
@@ -38,7 +37,7 @@ public struct SignInBanner: View {
         }
       }
       Button(String(localized: "auth.banner.continueWithOxy", defaultValue: "Continue with Oxy"))
-      .onPress { push(Route.signIn) }
+      .onPress { MentionSession.shared.signIn() }
       .tint(.neutral)
       .inverted()
       .size(.lg)

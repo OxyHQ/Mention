@@ -1,5 +1,5 @@
 import Home
-import Routes
+import Session
 
 /// Writing a post: it needs a signed-in reader.
 struct Compose: View {
@@ -11,7 +11,7 @@ struct Compose: View {
         localized: "compose.signInRequiredDesc",
         defaultValue: "You need to be signed in to write and publish a post.",
       ),
-      onSignIn: { push(Route.signIn) },
+      onSignIn: { MentionSession.shared.signIn() },
       onBack: { dismiss() },
     )
   }

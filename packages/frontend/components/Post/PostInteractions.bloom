@@ -21,12 +21,20 @@ import MentionTypes
 /// hands out.
 public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(postId)" }
 
-/// Whether the reader may write now (`requireSession`'s `canUsePrivateApi`). When not, the original toasts
-/// "Sign in to interact with posts." (`postActions.signInRequired`, `id: post-session-required`, type info) and
-/// returns false; here it only returns false, until the web has toasts. The original's other text, "Your session is
-/// loading. Try again in a moment.", is for a reader who is authenticated but whose session cannot make a private
-/// call yet: `MentionSession.signedIn` is true only once it can, so the sign-in text is the only one left.
-@MainActor public func postRequireSession() -> Bool { MentionSession.shared.signedIn }
+/// Whether the reader may write now (`requireSession`'s `canUsePrivateApi`). When not, it toasts "Sign in to
+/// interact with posts." (`postActions.signInRequired`, `id: post-session-required`, type info) and returns false,
+/// as the original does. The original's other text, "Your session is loading. Try again in a moment.", is for a
+/// reader who is authenticated but whose session cannot make a private call yet: `MentionSession.signedIn` is true
+/// only once it can, so the sign-in text is the only one left.
+@MainActor public func postRequireSession() -> Bool {
+  if MentionSession.shared.signedIn { return true }
+  toast(
+    String(localized: "postActions.signInRequired", defaultValue: "Sign in to interact with posts."),
+    type: "info",
+    id: "post-session-required",
+  )
+  return false
+}
 
 /// Like or unlike: the session check; the write is act-like's.
 @MainActor public func postToggleLike(_ post: HydratedPost) { if !postRequireSession() { return } }

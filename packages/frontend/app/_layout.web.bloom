@@ -7,6 +7,7 @@ import Deck
 import Follows
 import Home
 import Live
+import OxyAccountSheet
 import Profile
 import Routes
 import Routing
@@ -122,19 +123,22 @@ struct RootLayout: View {
   }
 
   var body: some View {
-    MentionShell(
-      main: AppStack(settings: true),
-      signedOutBar: SignInBanner(),
-      deckScreen: { part in AppStack() },
-      // Clips is immersive and has its own context panel, the videos like the reel in front (`app/(app)/_layout.tsx`'s `onVideosRoute`).
-      context: pathname == "/videos" ? VideoSuggestions(onPlace: { path in openPlace(path, onWeb: webOpener(openURL)) }) : none,
-      immersive: pathname == "/videos",
-      onGo: { id in go(id) },
-      onCompose: { push(Route.compose) },
-      onSignIn: { push(Route.signIn) },
-      onOpen: { link in open(link) },
-      onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
-    )
+    // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`MentionSession.signIn()`).
+    OxyAccountSheet(account: session.account) {
+      MentionShell(
+        main: AppStack(settings: true),
+        signedOutBar: SignInBanner(),
+        deckScreen: { part in AppStack() },
+        // Clips is immersive and has its own context panel, the videos like the reel in front (`app/(app)/_layout.tsx`'s `onVideosRoute`).
+        context: pathname == "/videos" ? VideoSuggestions(onPlace: { path in openPlace(path, onWeb: webOpener(openURL)) }) : none,
+        immersive: pathname == "/videos",
+        onGo: { id in go(id) },
+        onCompose: { push(Route.compose) },
+        onSignIn: { MentionSession.shared.signIn() },
+        onOpen: { link in open(link) },
+        onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
+      )
+    }
     // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
     .environment(profileClient, session.client(language: ""))
     .environment(profileOxyClient, session.oxyClient(language: ""))
@@ -152,7 +156,7 @@ struct RootLayout: View {
       // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
       EntityFollowStore.shared.connect(session.client(language: ""))
       // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
-      AskAlia.shared.configure(mentionAlia(signIn: { push(Route.signIn) }))
+      AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()
     }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.

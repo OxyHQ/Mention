@@ -2,9 +2,9 @@
 // A thin face over ONE `OxyAccount` (oxy's `OxyHost` package): the account boots, signs in with Oxy, signs out,
 // refreshes the bearer and loads `GET /users/me`; this store only names it as Mention's screens read it.
 // On Android the account runs on `OxyNativeHost` (the Keystore, Commons' identity, the device session the other
-// Oxy apps share); on the web on `OxyWebHost` (this origin's credential), where "Sign in with Oxy" is not there yet
-// (oxy's docs/auth/bloom-client-sign-in.md: no popup, `postMessage` or secure random in pure Bloom), so the account
-// says `commonsMissing` and nobody is signed in by pretence.
+// Oxy apps share); on the web on `OxyWebHost` (this origin's credential). Every "Sign in" opens Oxy's account
+// dialog (`signIn()`: `useAuth().signIn` → `openAccountDialog('signin')`), which the root draws once
+// (OxyServices' `OxyAccountSheet`): the browser bridge from the press, then Commons, the QR or the email.
 //
 // The calls to Mention's API as the reader are `client()`: the account's `client(_:)`, which asks the session for
 // its bearer on every request and, on a 401, for a new one once. It is what the pure screens read as
@@ -115,9 +115,10 @@ public final class MentionSession {
     await account.start()
   }
 
-  /// "Sign in with Oxy".
-  public func signIn() async {
-    await account.signInWithOxy()
+  /// Opens Oxy's sign-in dialog, from the press (`useAccountEntry().signInAccount`): the browser bridge starts
+  /// in the press, and a sign-in closes the dialog.
+  public func signIn() {
+    account.openSignIn()
   }
 
   /// Signs the account out of the device. The screen changes once it has ended.

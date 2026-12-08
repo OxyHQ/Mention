@@ -63,7 +63,10 @@ public struct AccountSettingsPage: View {
           ),
         )
         Button(String(localized: "settings.account.signedOutTitle", defaultValue: "Sign in to Mention"))
-        .onPress { mentionSettings.leave(Route.signIn) }
+        .onPress {
+          mentionSettings.close()
+          MentionSession.shared.signIn()
+        }
       }
     }
   }

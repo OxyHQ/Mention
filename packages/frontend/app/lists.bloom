@@ -1,5 +1,5 @@
 import Home
-import Routes
+import Session
 
 /// The reader's lists: they need a signed-in reader.
 struct Lists: View {
@@ -11,7 +11,7 @@ struct Lists: View {
         localized: "lists.signInRequiredDesc",
         defaultValue: "Lists group the accounts you want to read together.",
       ),
-      onSignIn: { push(Route.signIn) },
+      onSignIn: { MentionSession.shared.signIn() },
     )
   }
 }
