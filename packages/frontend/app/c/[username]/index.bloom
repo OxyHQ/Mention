@@ -16,7 +16,6 @@ struct ChannelScreen: View {
       // family-aware yet in the original either).
       onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
       onAbout: { push(Route.channelAbout(username: username)) },
-      onBack: { dismiss() },
       onOpen: { id in push(Route.p(id: id)) },
       onPlace: { path in push(href: path) },
       channel: true,

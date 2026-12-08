@@ -43,8 +43,6 @@ public struct ExploreScreen: View {
   var newest: Bool = false
   /// Opens a tab's address, Search, or what a tab shows: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
-  /// Leaves Explore: the header's back button (RN's PageHeader `onBack`), the host's own pop.
-  var onBack: () -> Unit = {}
   /// Who to follow's invite banner: the host's share sheet with Mention's invite message.
   var onInvite: () -> Unit = {}
 
@@ -100,7 +98,6 @@ public struct ExploreScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "explore.title", defaultValue: "Explore"))
         .presentation(.floating)
-        .onBack { onBack() }
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .toolbar(
           Button(Icon(.search))

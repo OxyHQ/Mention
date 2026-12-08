@@ -16,7 +16,6 @@ public struct PostScreen: View {
   var onOpen: (String) -> Void = { _ in }
   var onProfile: (PostUser) -> Void = { _ in }
   var onLink: (String) -> Void = { _ in }
-  var onBack: () -> Void = {}
   /// The stats under the focal post (`PostDetailStats`): who liked it, who reposted it, its quotes.
   var onLikes: () -> Void = {}
   var onReposts: () -> Void = {}
@@ -199,7 +198,6 @@ public struct PostScreen: View {
     if available {
       return TopToolbar(title)
         .presentation(.floating)
-        .onBack { onBack() }
         .backLabel(back)
         .toolbar(
           Button(Icon(.equalizer))
@@ -210,7 +208,7 @@ public struct PostScreen: View {
             .label(label),
         )
     }
-    return TopToolbar(title).presentation(.floating).onBack { onBack() }.backLabel(back)
+    return TopToolbar(title).presentation(.floating).backLabel(back)
   }
 
   var body: some View {
@@ -251,7 +249,7 @@ public struct PostScreen: View {
         EmptyState(String(localized: "post.notFound", defaultValue: "Post not found"))
         .description(String(localized: "post.loadFailed", defaultValue: "Failed to load post"))
         .action(
-          Button(String(localized: "common.goBack", defaultValue: "Go Back")).onPress { onBack() },
+          Button(String(localized: "common.goBack", defaultValue: "Go Back")).onPress { dismiss() },
         )
       } else {
         // The post's read, drawn as the feed draws its own: the rows' skeleton, in the room the post takes.

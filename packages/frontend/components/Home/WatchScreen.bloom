@@ -36,7 +36,6 @@ public struct WatchScreen: View {
   let onClips: () -> Void
   /// Upload (`/video-upload`).
   let onUpload: () -> Void
-  var onBack: () -> Void = {}
 
   @Environment(\.profileClient) private var client
   private let viewport = Viewport.shared
@@ -231,7 +230,6 @@ public struct WatchScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "sidebar.videos", defaultValue: "Videos"))
         .presentation(.floating)
-        .onBack { onBack() }
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .toolbar(
           Button(String(localized: "videos.upload", defaultValue: "Upload video")).size(.sm).onPress { onUpload() },

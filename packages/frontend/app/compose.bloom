@@ -12,7 +12,6 @@ struct Compose: View {
         defaultValue: "You need to be signed in to write and publish a post.",
       ),
       onSignIn: { MentionSession.shared.signIn() },
-      onBack: { dismiss() },
     )
   }
 }

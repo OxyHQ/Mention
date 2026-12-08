@@ -48,7 +48,6 @@ func presetFeedIcon(_ id: String) -> View {
 public struct FeedsScreen: View {
   /// Opens a feed, a trend's feed or the feed settings: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
-  var onBack: () -> Unit = {}
 
   @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
@@ -210,7 +209,6 @@ public struct FeedsScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "feeds.title", defaultValue: "Feeds"))
         .presentation(.floating)
-        .onBack { onBack() }
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .toolbar(
           Button(Icon(.settings3))

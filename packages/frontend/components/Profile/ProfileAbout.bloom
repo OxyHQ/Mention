@@ -95,7 +95,6 @@ struct ProfileDetailSkeleton: View {
 public struct ProfileAboutScreen: View {
   let username: String
   var channel: Bool = false
-  var onBack: () -> Void = {}
   /// Where this reader belongs instead (the other family's about page): the host replaces its entry with the path.
   var onRedirect: ((String) -> Void)? = none
   @Environment(\.profileClient) private var client
@@ -141,7 +140,7 @@ public struct ProfileAboutScreen: View {
         ProfileUnavailable(
           notFound: true,
           onRetry: { Task { await readAccount() } },
-          onBack: onBack,
+          onBack: { dismiss() },
         )
       } else if load == .failed {
         ProfileUnavailable(notFound: false, onRetry: { Task { await readAccount() } })
@@ -150,7 +149,6 @@ public struct ProfileAboutScreen: View {
       }
     }
     .title(String(localized: "profile.about.title", defaultValue: "About"))
-    .onBack { onBack() }
     .colorPreset(profilePreset(user?.color))
     .seed(profileSeed(user?.color))
     .task(id: username) { await readAccount() }

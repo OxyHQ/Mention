@@ -76,7 +76,6 @@ public struct ConnectionsScreen: View {
   /// Another tab: the caller's route (`/@handle/<list>`), or in place when none.
   var onList: ((ConnectionList) -> Void)? = none
   var onSignIn: () -> Void = {}
-  var onBack: () -> Void = {}
 
   @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
@@ -212,7 +211,6 @@ public struct ConnectionsScreen: View {
       }
     }
     .title(title())
-    .onBack { onBack() }
     .task(id: username) { await readAccount() }
   }
 }

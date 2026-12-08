@@ -217,7 +217,6 @@ public struct TopicStatScreen: View {
   let topicId: String
   let statId: String
   let onOpen: (MentionLink) -> Unit
-  var onBack: () -> Unit = {}
 
   @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
@@ -371,7 +370,6 @@ public struct TopicStatScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "topicContext.label", defaultValue: "Context from Mention"))
         .presentation(.floating)
-        .onBack { onBack() }
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .inPage(),
     )

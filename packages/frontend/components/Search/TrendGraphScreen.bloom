@@ -38,7 +38,6 @@ private struct TrendFilterRow: View {
 
 public struct TrendGraphScreen: View {
   let onOpen: (MentionLink) -> Unit
-  var onBack: () -> Unit = {}
 
   @Environment(\.locale) private var locale
   @State private var graph: TrendGraph? = none
@@ -254,7 +253,6 @@ public struct TrendGraphScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "trendGraph.title", defaultValue: "Trend relations"))
         .presentation(.floating)
-        .onBack { onBack() }
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .inPage(),
     )

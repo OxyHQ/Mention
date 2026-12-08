@@ -14,7 +14,6 @@ struct Quotes: View {
       onOpen: { target in push(Route.p(id: target)) },
       onProfile: { user in push(href: personAddress(user)) },
       onLink: { href in push(href: href) },
-      onBack: { dismiss() },
     )
   }
 }

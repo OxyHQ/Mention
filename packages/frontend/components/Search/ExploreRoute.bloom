@@ -33,7 +33,6 @@ public struct ExploreRoute: View {
       tab: tab,
       newest: newest,
       onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } },
-      onBack: { dismiss() },
       onInvite: {
         Task {
           await shareLink(

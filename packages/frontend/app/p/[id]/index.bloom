@@ -27,7 +27,6 @@ struct P: View {
       onOpen: { target in push(Route.p(id: target)) },
       onProfile: { user in push(href: personAddress(user)) },
       onLink: { href in push(href: href) },
-      onBack: { dismiss() },
       onLikes: { openList("likes") },
       onReposts: { openList("reposts") },
       onQuotes: { push(Route.quotes(id: id)) },

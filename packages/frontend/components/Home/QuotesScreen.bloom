@@ -11,7 +11,6 @@ public struct QuotesScreen: View {
   var onOpen: (String) -> Void = { _ in }
   var onProfile: (PostUser) -> Void = { _ in }
   var onLink: (String) -> Void = { _ in }
-  var onBack: () -> Void = {}
 
   @Environment(\.profileClient) private var client
   @State private var model = FeedModel(feedType: FeedType.quotes)
@@ -58,7 +57,6 @@ public struct QuotesScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "post.quotes.title", defaultValue: "Quotes"))
         .presentation(.floating)
-        .onBack { onBack() }
         .backLabel(String(localized: "common.back", defaultValue: "Back")),
     )
     .task(id: id) { await model.reload(read()) }

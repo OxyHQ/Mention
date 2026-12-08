@@ -201,7 +201,6 @@ public struct TopicScreen: View {
   /// The term, the address's whole content.
   let term: String
   let onOpen: (MentionLink) -> Unit
-  var onBack: () -> Unit = {}
 
   @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
@@ -310,7 +309,6 @@ public struct TopicScreen: View {
     .topToolbar(
       TopToolbar(heading())
         .presentation(.floating)
-        .onBack { onBack() }
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .toolbar(
           Button(Icon(.share2))

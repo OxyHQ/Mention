@@ -9,7 +9,6 @@ public struct SignedOutPage: View {
   let label: String
   var description: String? = none
   let onSignIn: () -> Void
-  var onBack: (() -> Void)? = none
 
   var body: some View {
     // The screen's scroller holds the prompt, so Bloom keeps it clear of the floating toolbar and centres it when it is short.
@@ -18,7 +17,6 @@ public struct SignedOutPage: View {
     .topToolbar(
       TopToolbar(title)
         .presentation(.floating)
-        .onBack { if let back = onBack { back() } }
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .inPage(),
     )

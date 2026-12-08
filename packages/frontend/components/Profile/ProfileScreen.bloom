@@ -73,7 +73,6 @@ public struct ProfileScreen: View {
   var onAbout: (() -> Void)? = none
   /// Follow with no reader: ask to sign in.
   var onSignIn: () -> Void = {}
-  var onBack: () -> Void = {}
   /// Open a post (a grid cell's).
   var onOpen: (String) -> Void = { _ in }
   /// Join the live room the account is in (its id), from the live avatar.
@@ -593,7 +592,7 @@ public struct ProfileScreen: View {
         ProfileUnavailable(
           notFound: true,
           onRetry: { Task { await readProfile() } },
-          onBack: onBack,
+          onBack: { dismiss() },
         )
       } else if load == .failed {
         ProfileUnavailable(notFound: false, onRetry: { Task { await readProfile() } })
@@ -605,8 +604,7 @@ public struct ProfileScreen: View {
     // ProfilePageHeader (ProfileShell's `headerPlacement`): at rest it floats over the banner with its
     // buttons only; once the tab strip docks under it, it turns opaque with the name by Back, as RN's
     // `titleReveal="onDock"` header does. A drawn account always has the band; while it loads or
-    // fails the header keeps its room. A Header node of the screen's own takes its own Back and
-    // toolbar (a screen's `.toolbar`/`.onBack` only compose the default header).
+    // fails the header keeps its room. Its Back is the stack's (Bloom draws it where there is a screen to go back to).
     // The account's own colour (`ProfileShell`'s `Screen colorPreset` / `seed`, `resolveProfileColor`): this screen, its panel and, outside Deck, the
     // shell around it, until it leaves.
     .colorPreset(profilePreset(user?.color))
@@ -627,7 +625,6 @@ public struct ProfileScreen: View {
         },
       )
         .titleReveal(.onDock)
-        .onBack { onBack() }
         .toolbar {
           // ProfilePageHeader's actions (`usePersonProfileView`, #2325): Ask Alia about the account, then
           // the host's own (the web's bell and Allo message, with the reader's session). Share, copy

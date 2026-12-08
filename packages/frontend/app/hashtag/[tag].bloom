@@ -5,6 +5,6 @@ struct Hashtag: View {
   let tag: String
 
   var body: some View {
-    HashtagScreen(tag: tag, onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } }, onBack: { dismiss() })
+    HashtagScreen(tag: tag, onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } })
   }
 }
