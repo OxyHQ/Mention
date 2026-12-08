@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the Bloom parity matrix: the ORIGINAL Mention app (Expo Router, React Native) against the NEW one (Bloom,
-// `Sources/`). Everything the files can say is enumerated here (routes, settings pages, components, native modules,
+// `app/`, `components/`, `lib/`, `state/`). Everything the files can say is enumerated here (routes, settings pages, components, native modules,
 // locales, signals); what only a person or a browser can say lives in `docs/bloom-parity/*.json` (the area matrix, the
 // backlog, the Bloom gaps, per-route notes) and in `docs/bloom-parity/crawl.json` (the live check of every route, from
 // `scripts/bloom-parity-crawl.mjs`). No network, no install, no absolute path.
@@ -310,7 +310,7 @@ function routesSection() {
     `${routes.length} URLs from \`app/**\` (a \`.tsx\` wrapper over a provisional \`.bloom\` counts once; layouts and \`+html\` are not URLs). ` +
       `Status: ${STATUSES.map((s) => `${s} ${c[s]}`).join(', ')}. ` +
       (crawl
-        ? `Browser check: ${crawl.browser} (\`crawl.json\`, ${crawl.viewport}, signed out). Columns **Orig** and **New** are what each app drew (content, gate = sign-in page, stub = ComingScreen, notfound, redirect, blank, error); **Verified** says which run, or \`code only\`. The status itself comes from the Route enum and RouteScreen of \`Sources/\` (code); the browser run can only take a \`done\` away (a route the enum names that draws a stub, a not-found or nothing). Runs: ${Object.entries(
+        ? `Browser check: ${crawl.browser} (\`crawl.json\`, ${crawl.viewport}, signed out). Columns **Orig** and **New** are what each app drew (content, gate = sign-in page, stub = ComingScreen, notfound, redirect, blank, error); **Verified** says which run, or \`code only\`. The status itself comes from the Route enum bloom generates from \`app/\` and each route file (code); the browser run can only take a \`done\` away (a route the enum names that draws a stub, a not-found or nothing). Runs: ${Object.entries(
             crawl.runs ?? {},
           )
             .map(([k, v]) => `run ${k}: ${v}`)
@@ -372,9 +372,9 @@ function settingsSection() {
 
 function componentsSection() {
   const groups = inv.originalComponents(original, surface);
-  const lines = ['### Components: `components/**` against the types of `Sources/`', ''];
+  const lines = ['### Components: `components/**` against the types of the new app', ''];
   lines.push(
-    'A component counts as present when `Sources/` declares a type with one of its exported names. That is a name match, not a behaviour check, and the new app is a rewrite, not a file-by-file port: a component rebuilt under another name counts as not present here, and one with the same name can still lack behaviour. Read the percentage as a rough size of the work; the verified statuses are the area matrix. The per-file list is in `docs/bloom-parity/inventory.json`.',
+    'A component counts as present when the new app (`app/`, `components/`, `lib/`, `state/`) declares a type with one of its exported names. That is a name match, not a behaviour check, and the new app is a rewrite, not a file-by-file port: a component rebuilt under another name counts as not present here, and one with the same name can still lack behaviour. Read the percentage as a rough size of the work; the verified statuses are the area matrix. The per-file list is in `docs/bloom-parity/inventory.json`.',
   );
   lines.push('');
   const rows = [...groups].map(([name, files]) => {
@@ -417,7 +417,7 @@ function componentsSection() {
 }
 
 // What each native module of the original becomes in Bloom: the std module that covers it today and whether it is wired
-// into `Sources/`. `std` is a module of Bloom's standard library as pinned (`.bloom/std/Bloom`); null when there is none.
+// into the new app. `std` is a module of Bloom's standard library as pinned (`.bloom/std/Bloom`); null when there is none.
 const MODULE_MAP = {
   'expo-router': { std: 'Navigation', status: 'done', note: 'NavigationStack + Route enum' },
   'expo-image': { std: 'Image', status: 'done', note: '' },
@@ -429,7 +429,7 @@ const MODULE_MAP = {
   'expo-audio': {
     std: 'Audio',
     status: 'missing',
-    note: 'std module exists; not used by Sources (dictation, voice, podcasts)',
+    note: 'std module exists; not used by the new app (dictation, voice, podcasts)',
   },
   'expo-camera': { std: 'Camera', status: 'missing', note: 'std module exists; no capture screen' },
   'expo-image-picker': {
@@ -553,10 +553,10 @@ function nativeSection() {
 }
 
 function i18nSection() {
-  const s = inv.localeStats(frontend);
+  const s = inv.localeStats(frontend, original);
   const lines = ['### Locales', ''];
   lines.push(
-    `Original: ${Object.keys(s.original).length} locales (\`locales/*.json\`), ${s.originalEnKeys} English keys. New app: \`String(localized:)\` asks for ${s.usedKeys} keys (${s.usedKeysInOriginalEn} are the original's own keys, ${s.usedWithDefault} carry an English default); resource files in \`Resources/\`: ${
+    `Original: ${Object.keys(s.original).length} locales (\`locales/*.json\`), ${s.originalEnKeys} English keys. New app: \`String(localized:)\` asks for ${s.usedKeys} keys (${s.usedKeysInOriginalEn} are the original's own keys, ${s.usedWithDefault} carry an English default); its own catalogs in \`locales/\`: ${
       Object.keys(s.resources).length
         ? Object.entries(s.resources)
             .map(([k, v]) => `${k} ${v}`)
@@ -578,7 +578,7 @@ function signalsSection() {
   const filterOriginal = inv.originalSourceFilter(original);
   const rows = inv.SIGNALS.map((sig) => {
     const o = inv.countSignal(original, sig.orig, filterOriginal);
-    const n = inv.countSignal(path.join(frontend, 'Sources'), sig.next);
+    const n = inv.countSignal(frontend, sig.next, inv.newSourceFilter(frontend));
     return [
       sig.area,
       o.files,
@@ -591,7 +591,7 @@ function signalsSection() {
     ];
   });
   return [
-    '### Behaviour signals (regex counts, original source against `Sources/`)',
+    '### Behaviour signals (regex counts, original source against the new app)',
     '',
     'How often each concern appears in non-test source: files and matches. A different spelling on each side (`accessibilityLabel` against `.accessibilityLabel(`), so read a zero as "look here", not as proof. The patterns are `SIGNALS` in `scripts/lib/bloom-parity-inventory.mjs`.',
     '',
@@ -600,7 +600,7 @@ function signalsSection() {
 }
 
 function stubsSection() {
-  const lines = ['### Explicit stubs in `Sources/`', ''];
+  const lines = ['### Explicit stubs in the new app', ''];
   lines.push(
     table(
       ['Kind', 'Title', 'Path', 'Where'],
@@ -719,7 +719,7 @@ function gapsSection() {
     '',
   ];
   lines.push(
-    'Each gap is a Bloom PR. `Needed by` is the original code that cannot be ported until it exists; `Blocks` counts the matrix rows that name it (a row can name several). `Status` is open until the pinned Bloom has it and `Sources/` uses it.',
+    'Each gap is a Bloom PR. `Needed by` is the original code that cannot be ported until it exists; `Blocks` counts the matrix rows that name it (a row can name several). `Status` is open until the pinned Bloom has it and the new app uses it.',
   );
   lines.push('');
   lines.push(

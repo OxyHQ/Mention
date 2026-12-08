@@ -1,6 +1,7 @@
 // Enumerates the ORIGINAL Mention app (Expo Router: `app/**`, `components/**`, `package.json`,
-// `app.config.js`, `locales/`) and the NEW one written in Bloom (`Sources/**`: the `Route` enum, `RouteScreen`,
-// the stubs) from the files of `packages/frontend`. Pure functions over the file tree: no network, no
+// `app.config.js`, `locales/`) and the NEW one written in Bloom (a `bloom.json` package laid out by its folders,
+// Bloom ADR 0012: the routes `app/`, the modules `components/`, `lib/` and `state/`, the strings `locales/`; the
+// `Route` enum and `RouteScreen` bloom generates from `app/`, the stubs) from the files of `packages/frontend`. Pure functions over the file tree: no network, no
 // install, no absolute path (everything is relative to the frontend directory the caller names).
 // The original lives on `main` only (`originalCheckout`); the new app is this checkout's.
 // Used by `scripts/bloom-parity.mjs` (the matrix) and `scripts/bloom-parity-crawl.mjs` (the live check).
@@ -204,24 +205,88 @@ export function originalSettingsPages(frontend) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// NEW: the Bloom app (`Sources/`).
+// NEW: the Bloom app (`app/`, `components/`, `lib/`, `state/`).
 // ---------------------------------------------------------------------------------------------
 
 const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 
-/** The `Route` enum of `MentionApp/App.bloom`, each case as the URL pattern it serves, and what `RouteScreen` draws for it. */
+/** The new app's folders of Bloom source: the routes and the source roots whose folders are its modules. */
+export const NEW_SOURCE_DIRS = ['app', 'components', 'lib', 'state'];
+
+/** Whether `file` (relative to the frontend) is source of the new app: under its folders, not a test. */
+const isNewSource = (file) =>
+  NEW_SOURCE_DIRS.some((dir) => file.startsWith(`${dir}/`)) && !isTest(file);
+
+/** The new app's `.bloom` files (its tests, `*.test.bloom` beside the code, aside). */
+export function newBloomFiles(frontend) {
+  return NEW_SOURCE_DIRS.flatMap((dir) =>
+    walk(path.join(frontend, dir), (f) => f.endsWith('.bloom') && !isTest(rel(frontend, f))),
+  );
+}
+
+/** For `countSignal(frontend, …)`: the new app's source, as `originalSourceFilter` is the original's. */
+export function newSourceFilter(frontend) {
+  return (f) => isNewSource(rel(frontend, f));
+}
+
+/** `bloom.json` (JSON with full-line comments and trailing commas) as an object. */
+function readBloomJson(frontend) {
+  const text = read(path.join(frontend, 'bloom.json'))
+    .replace(/^\s*\/\/.*$/gm, '')
+    .replace(/,(\s*[}\]])/g, '$1');
+  return JSON.parse(text);
+}
+
+/** A folder's name as Bloom's module name: `feed` is `Feed`, `post-card` is `PostCard`. */
+const moduleName = (folder) =>
+  folder
+    .split(/[-_ .]/)
+    .filter(Boolean)
+    .map((part) => part[0].toUpperCase() + part.slice(1))
+    .join('');
+
+/** A file of the new app by its name (`ProfileTabs.bloom`), wherever its module's folder is. */
+function newFile(frontend, name) {
+  const found = newBloomFiles(frontend).find((f) => path.basename(f) === name);
+  if (!found) throw new Error(`no ${name} under ${NEW_SOURCE_DIRS.join('/, ')}/`);
+  return found;
+}
+
+/** The `Route` enum and `RouteScreen` bloom writes from `app/` (any `bloom check` or build writes them). */
+const ROUTE_FILE = '.bloom/routes/Routes/Route.bloom';
+const SCREEN_FILE = '.bloom/routes/Screens/RouteScreen.bloom';
+
+/**
+ * The `Route` enum bloom generates from `app/`, each case as the URL pattern it serves, the route file it comes
+ * from (`ref`) and what that file draws: a screen, a sign-in gate, a `ComingScreen` stub or a redirect.
+ */
 export function newRoutes(frontend) {
-  const file = path.join(frontend, 'Sources/MentionApp/App.bloom');
+  const file = path.join(frontend, ROUTE_FILE);
+  if (!fs.existsSync(file)) {
+    throw new Error(
+      `${ROUTE_FILE} is not there: run \`bloom check\` in packages/frontend (it writes the routes from app/)`,
+    );
+  }
   const text = read(file);
   const enumMatch = /public enum Route: Routable \{([\s\S]*?)\n\}\n/.exec(text);
   if (!enumMatch) return [];
   const cases = [];
   let pending = null;
-  const startLine = text.slice(0, enumMatch.index).split('\n').length;
-  enumMatch[1].split('\n').forEach((line, i) => {
+  let source = null;
+  let redirect = false;
+  enumMatch[1].split('\n').forEach((line) => {
+    const from = /^\s*\/\/\/ (app\/\S+\.bloom)/.exec(line);
+    if (from) {
+      source = from[1];
+      return;
+    }
     const route = /@route\("([^"]+)"\)/.exec(line);
     if (route) {
       pending = route[1];
+      return;
+    }
+    if (/@redirect\(/.test(line)) {
+      redirect = true;
       return;
     }
     const declared = /^\s*case\s+(\w+)(?:\(([^)]*)\))?/.exec(line);
@@ -238,53 +303,37 @@ export function newRoutes(frontend) {
       if (declared[1] === 'home') url = '/';
       for (const param of params) if (!param.optional) url += `/:${param.name}`;
     }
-    cases.push({
-      name: declared[1],
-      url,
-      params,
-      ref: `${rel(frontend, file)}:${startLine + i + 1}`,
-    });
+    cases.push({ name: declared[1], url, params, ref: source ?? ROUTE_FILE, redirect });
     pending = null;
+    source = null;
+    redirect = false;
   });
 
-  // RouteScreen: `case ...:` arms of its `switch route`.
-  const screenStart = text.indexOf('switch route {');
-  const arms = text
-    .slice(screenStart)
-    .split(/\n {4}case /)
-    .slice(1);
+  // RouteScreen: the view each `case` of its `switch route` draws (the route file's screen).
+  const screen = path.join(frontend, SCREEN_FILE);
+  const screenText = fs.existsSync(screen) ? read(screen) : '';
   const drawn = new Map();
-  for (const arm of arms) {
+  for (const arm of screenText.split(/\n {4}case /).slice(1)) {
     const head = /^(?:let )?\.?(\w+)/.exec(arm);
-    if (!head) continue;
-    const body = arm;
-    let kind = 'screen';
-    let detail = '';
-    if (/ComingScreen\(/.test(body)) {
-      kind = 'stub';
-      detail = 'ComingScreen';
-    } else if (/SignedOutPage\(/.test(body)) {
-      kind = 'gate';
-      detail = 'SignedOutPage';
-    } else if (/EmptyView\(\)/.test(body)) {
-      kind = 'redirect';
-      detail = 'EmptyView';
-    } else {
-      const view = /\n\s+([A-Z]\w+)\(/.exec(body);
-      detail = view ? view[1] : '';
-      if (/if let screen = clips/.test(body)) {
-        kind = 'host-only';
-        detail = 'clips island (native), ComingScreen (web)';
-      }
-    }
-    drawn.set(head[1], { kind, detail });
+    const view = /\n\s+([A-Z]\w+)\(/.exec(arm);
+    if (head) drawn.set(head[1], view ? view[1] : '');
   }
-  return cases.map((c) => ({ ...c, ...(drawn.get(c.name) ?? { kind: 'unknown', detail: '' }) }));
+  // What the route file draws.
+  const kindOf = (route) => {
+    if (route.redirect) return { kind: 'redirect', detail: '@redirect' };
+    const file = path.join(frontend, route.ref);
+    const body = fs.existsSync(file) ? read(file) : '';
+    if (/ComingScreen\(/.test(body)) return { kind: 'stub', detail: 'ComingScreen' };
+    if (/SignedOutPage\(/.test(body)) return { kind: 'gate', detail: 'SignedOutPage' };
+    if (/\bRedirect\(to:/.test(body)) return { kind: 'redirect', detail: 'Redirect' };
+    return { kind: 'screen', detail: drawn.get(route.name) ?? '' };
+  };
+  return cases.map(({ redirect, ...c }) => ({ ...c, ...kindOf({ ...c, redirect }) }));
 }
 
-/** Every use of the explicit stubs in `Sources/`: `ComingScreen(title:, path:)` and `SignedOutPage`. */
+/** Every use of the explicit stubs in the new app: `ComingScreen(title:, path:)` and `SignedOutPage`. */
 export function newStubs(frontend) {
-  const files = walk(path.join(frontend, 'Sources'), (f) => f.endsWith('.bloom'));
+  const files = newBloomFiles(frontend);
   const out = [];
   for (const file of files) {
     const lines = read(file).split('\n');
@@ -309,15 +358,33 @@ export function newStubs(frontend) {
   return out;
 }
 
-/** The new app's declared Bloom surface: modules (targets) of `Package.bloom`, structs, std imports and permissions. */
+/**
+ * The new app's Bloom surface: its targets (the app, `bloom.json`'s `name`, and a module per folder of `components/`,
+ * `lib/` and `state/`, or per source root with loose files), structs, std imports and `bloom.json`'s permissions.
+ */
 export function newSurface(frontend) {
-  const manifest = read(path.join(frontend, 'Package.bloom'));
-  const targets = [...manifest.matchAll(/\.(?:module|app)\("(\w+)"/g)].map((m) => m[1]);
-  const permissions = (/permissions:\s*\[([^\]]*)\]/.exec(manifest)?.[1] ?? '')
-    .split(',')
-    .map((s) => s.trim().replace(/^"|"$/g, ''))
-    .filter(Boolean);
-  const files = walk(path.join(frontend, 'Sources'), (f) => f.endsWith('.bloom'));
+  const manifest = readBloomJson(frontend);
+  const targets = [manifest.name];
+  for (const root of NEW_SOURCE_DIRS.filter((dir) => dir !== 'app')) {
+    const dir = path.join(frontend, root);
+    if (!fs.existsSync(dir)) continue;
+    const entries = fs
+      .readdirSync(dir, { withFileTypes: true })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      const bloom = (f) => f.endsWith('.bloom') && !isTest(f);
+      if (
+        entry.isDirectory() &&
+        !entry.name.startsWith('.') &&
+        walk(path.join(dir, entry.name), bloom).length
+      )
+        targets.push(moduleName(entry.name));
+    }
+    if (entries.some((e) => e.isFile() && e.name.endsWith('.bloom') && !isTest(e.name)))
+      targets.push(moduleName(root));
+  }
+  const permissions = manifest.app?.permissions ?? [];
+  const files = newBloomFiles(frontend);
   const structs = new Map();
   const imports = new Map();
   let lines = 0;
@@ -340,8 +407,8 @@ export function newSurface(frontend) {
  * old name of `reposts`).
  */
 export function newProfileSegments(frontend) {
-  const tabs = read(path.join(frontend, 'Sources/MentionProfile/ProfileTabs.bloom'));
-  const source = read(path.join(frontend, 'Sources/MentionProfile/ProfileSource.bloom'));
+  const tabs = read(newFile(frontend, 'ProfileTabs.bloom'));
+  const source = read(newFile(frontend, 'ProfileSource.bloom'));
   const out = new Set();
   const labels = /func profileTabLabel[\s\S]*?\n\}\n/.exec(tabs)?.[0] ?? '';
   for (const m of labels.matchAll(/case "([a-z_]+)":/g)) out.add(m[1]);
@@ -387,7 +454,7 @@ function componentNames(text, file) {
   return [...names];
 }
 
-/** `components/**` grouped by top-level directory, each file with its component names and whether `Sources/` holds a type of that name. */
+/** `components/**` grouped by top-level directory, each file with its component names and whether the new app holds a type of that name. */
 export function originalComponents(frontend, surface) {
   const dir = path.join(frontend, 'components');
   const files = walk(dir, (f) => isSource(f) && !isTest(rel(frontend, f)) && !f.endsWith('.d.ts'));
@@ -471,10 +538,13 @@ function flatten(obj, prefix = '', out = {}) {
   return out;
 }
 
-/** The original's locales (`locales/*.json`) and the new app's (`Resources/*.json`), as key counts, plus the keys `Sources/` asks for. */
-export function localeStats(frontend) {
+/**
+ * The original's locales (`locales/*.json` of `originalFrontend`) and the new app's (its own `locales/*.json`, i18next's
+ * nested form), as key counts, plus the keys the new app's source asks for.
+ */
+export function localeStats(frontend, originalFrontend = frontend) {
   const original = {};
-  const dir = path.join(frontend, 'locales');
+  const dir = path.join(originalFrontend, 'locales');
   for (const file of walk(dir, (f) => f.endsWith('.json'))) {
     try {
       original[path.basename(file, '.json')] = Object.keys(flatten(JSON.parse(read(file)))).length;
@@ -483,18 +553,17 @@ export function localeStats(frontend) {
     }
   }
   const resources = {};
-  const resDir = path.join(frontend, 'Resources');
+  const resDir = path.join(frontend, 'locales');
   for (const file of walk(resDir, (f) => f.endsWith('.json'))) {
     try {
-      const data = JSON.parse(read(file));
-      resources[path.basename(file, '.json')] = Object.keys(data.strings ?? data).length;
+      resources[path.basename(file, '.json')] = Object.keys(flatten(JSON.parse(read(file)))).length;
     } catch {
       resources[path.basename(file, '.json')] = -1;
     }
   }
   const used = new Set();
   const withDefault = new Set();
-  for (const file of walk(path.join(frontend, 'Sources'), (f) => f.endsWith('.bloom'))) {
+  for (const file of newBloomFiles(frontend)) {
     for (const m of read(file).matchAll(/String\(\s*localized:\s*"([^"]+)"/g)) used.add(m[1]);
     for (const m of read(file).matchAll(/String\(\s*localized:\s*"([^"]+)",\s*defaultValue:/g))
       withDefault.add(m[1]);
