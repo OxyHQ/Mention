@@ -140,6 +140,8 @@ public struct WatchScreen: View {
             .style(.subtle)
             .onPress { onClips() }
           }
+          // Across the shelf (`flex-row justify-between`): "Open clips" at the far end.
+          .frame(width: .full)
           .padding(.horizontal, .lg)
           ScrollArea {
             HStack(alignment: .top, spacing: "2xs") {
@@ -154,6 +156,8 @@ public struct WatchScreen: View {
           .alignSelf(.stretch)
           .label(String(localized: "videos.clips", defaultValue: "Clips"))
         }
+        // The page's width (`min-w-0`, the track `w-full min-w-0`): the clips scroll inside it, they never widen it.
+        .frame(width: .full)
       } else if filter == .clips && clipsLoading {
         HStack(alignment: .top, spacing: "2xs") {
           for key in 0..<4 { WatchCardSkeleton(clip: true).frame(width: WATCH_CLIP_WIDTH).id(key) }
