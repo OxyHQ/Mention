@@ -13,8 +13,15 @@ public struct SignInBanner: View {
     return max(20.0, inset)
   }
 
+  private let session = MentionSession.shared
+
   var body: some View {
-    // The fade of the posts that run under the banner is the bottom toolbar's own edge (Bloom draws it for every bottom toolbar): the banner is only its block.
+    // Only once the session has said nobody is signed in (`bottomBarContent`'s `isAuthResolved`): a restoring session never flashes it.
+    if !session.resolving && !session.signedIn { block() }
+  }
+
+  /// The fade of the posts that run under the banner is the bottom toolbar's own edge (Bloom draws it for every bottom toolbar): the banner is only its block.
+  func block() -> View {
     VStack(spacing: .lg) {
       VStack(spacing: .xs) {
         Text(String(localized: "auth.banner.title", defaultValue: "Don’t miss what’s happening"))
