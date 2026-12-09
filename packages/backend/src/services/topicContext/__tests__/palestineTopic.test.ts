@@ -88,6 +88,34 @@ describe('the published Palestine topic', () => {
     }
   });
 
+  it('matches genocide, Netanyahu and the IDF as terms and hashtags, in either language', async () => {
+    const context = createTopicContext({ topics: [palestine], snapshots: snapshotsOf(api) });
+    for (const term of ['Genocide', 'Genocidio', 'Netanyahu', 'IDF']) {
+      for (const query of [term, term.toUpperCase(), term.toLowerCase(), `#${term}`]) {
+        expect(await context.match({ surface: 'search', query })).toHaveLength(1);
+        expect(await context.match({ surface: 'trend', query })).toHaveLength(1);
+        expect(await context.match({ surface: 'hashtag', hashtag: query })).toHaveLength(1);
+      }
+    }
+    for (const query of ['news about the idf today', 'el genocidio en curso', 'ver #Netanyahu']) {
+      expect(await context.match({ surface: 'search', query })).toHaveLength(1);
+    }
+    for (const locale of ['es', 'en']) {
+      const [topic] = await context.match({ surface: 'search', query: 'IDF', locale });
+      expect(topic?.id).toBe('palestine');
+    }
+  });
+
+  it('matches whole terms only, so a term inside another word does not match', async () => {
+    const context = createTopicContext({ topics: [palestine], snapshots: snapshotsOf(api) });
+    for (const query of ['midfield', 'idfa', 'genocides', 'genocidal', 'netanyahus', 'pre-idfx']) {
+      expect(await context.match({ surface: 'search', query })).toEqual([]);
+    }
+    for (const hashtag of ['midfield', 'IDFA', 'Genocides', '#Netanyahus']) {
+      expect(await context.match({ surface: 'hashtag', hashtag })).toEqual([]);
+    }
+  });
+
   it('never matches a religious or ethnic term, or an identity, on its own', async () => {
     const context = createTopicContext({ topics: [palestine], snapshots: snapshotsOf(api) });
     for (const query of [
