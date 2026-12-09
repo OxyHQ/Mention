@@ -9,6 +9,10 @@
     "build": 2002000,
     "displayName": "Mention",
     "schemes": ["mention"],
+    // Android App Links: these hosts' https links (`/@handle`, `/p/<id>`, `/clips/<id>`, …) open the app, verified against
+    // each host's /.well-known/assetlinks.json (mention.org: the backend; beta.mention.org: deploy/web/worker.js). On
+    // Android 11 and below one host that fails verification fails them all, so each listed host must serve it.
+    "links": ["mention.org", "beta.mention.org"],
     "icon": "assets/images/mention-icon.png",
     // Android's adaptive icon, one source for every Android build (Bloom scales each layer to the launcher's densities).
     "adaptiveIcon": {

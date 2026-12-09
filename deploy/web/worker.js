@@ -1,6 +1,8 @@
+import ASSET_LINKS from './assetlinks.json';
+
 /**
  * What the Worker adds to the static files of the Bloom web app (`bloom build web --renderer dom`):
- * cache headers, `noindex` while the app is on a `beta.` host, and an address that stays as typed.
+ * cache headers, `noindex` while the app is on a `beta.` host, an address that stays as typed, and the App Links document.
  * Everything else, including the single-page fallback, is the asset binding's (`wrangler.toml`).
  */
 
@@ -20,6 +22,20 @@ const IMMUTABLE = 'public, max-age=31536000, immutable';
  */
 const APP_ROUTE_WITH_RESERVED_CHARACTER = /^\/@/;
 
+/**
+ * Android App Links: the app (`org.mention.app`, `bloom.json`'s `links`) opens this host's https links only once Android
+ * reads this document here, at exactly this path, as JSON and with no redirect. It names the Oxy ecosystem release key, the
+ * same fingerprint the backend's `/.well-known/assetlinks.json` names for mention.org (`appAssociation.routes.ts` on main).
+ * Answered before the assets, whose single-page fallback would answer the shell (200, HTML), which Android refuses.
+ */
+const ASSET_LINKS_PATH = '/.well-known/assetlinks.json';
+
+function assetLinks(request) {
+  return new Response(request.method === 'HEAD' ? null : JSON.stringify(ASSET_LINKS), {
+    headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600' },
+  });
+}
+
 async function appShell(request, env, url) {
   const shell = await env.ASSETS.fetch(new Request(new URL('/', url), request));
   return new Response(shell.body, shell);
@@ -29,6 +45,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const isDocumentRequest = request.method === 'GET' || request.method === 'HEAD';
+    if (isDocumentRequest && url.pathname === ASSET_LINKS_PATH) return assetLinks(request);
     const response =
       isDocumentRequest && APP_ROUTE_WITH_RESERVED_CHARACTER.test(url.pathname)
         ? await appShell(request, env, url)
