@@ -478,6 +478,21 @@ export const laneWriteRateLimiter = rateLimit({
 });
 
 /**
+ * `PUT /watch/history/:postId`: a player reports where the reader is every few seconds. The row
+ * itself is written at most once per few seconds (`watchHistory.ts`); this bounds the requests.
+ */
+export const watchHistoryWriteRateLimiter = rateLimit({
+  store: new RedisStore({ prefix: 'rate-limit:watch-history-write:', windowMs: 60 * 1000 }),
+  ...complianceOptions(120, 'Too many watch position updates. Please slow down.'),
+});
+
+/** Writes on the playlists router: create, edit, delete, add, remove and reorder. */
+export const playlistWriteRateLimiter = rateLimit({
+  store: new RedisStore({ prefix: 'rate-limit:playlists-write:', windowMs: 60 * 1000 }),
+  ...complianceOptions(120, 'Too many playlist changes. Please slow down.'),
+});
+
+/**
  * `GET /channels/:oxyUserId/writers` — anonymously reachable, and the one route
  * here whose cost scales with a channel's whole publishing history: the writers
  * list is an aggregation over every public post that channel has published.

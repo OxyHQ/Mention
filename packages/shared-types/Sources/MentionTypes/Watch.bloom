@@ -1,0 +1,157 @@
+// Generated from `src/watch.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// `POST /playlists/:id/items`.
+public struct AddPlaylistItemRequest: Codable {
+    public var postId: String
+  /// Where to put it, from 0; the end when left out.
+    public var position: Int? = none
+}
+
+/// `POST /playlists`.
+public struct CreatePlaylistRequest: Codable {
+    public var title: String
+    @jsNull public var description: String? = none
+    public var visibility: PlaylistVisibility? = none
+    @jsNull public var coverPostId: String? = none
+}
+
+public let MAX_PLAYLIST_DESCRIPTION_LENGTH = 5000
+
+/// How many posts one playlist holds.
+public let MAX_PLAYLIST_ITEMS = 5000
+
+public let MAX_PLAYLIST_TITLE_LENGTH = 150
+
+/// `GET /playlists/:id`: the playlist and one page of its posts.
+public struct PlaylistDetailResponse: Codable {
+    public var playlist: Playlist
+    public var items: [PlaylistItem]
+    public var hasMore: Bool
+    public var nextCursor: String? = none
+}
+
+public struct PlaylistListResponse: Codable {
+    public var playlists: [Playlist]
+    public var hasMore: Bool
+    public var nextCursor: String? = none
+}
+
+public struct PlaylistResponse: Codable {
+    public var playlist: Playlist
+}
+
+/// `GET /playlists/containing/:postId`: which of the reader's playlists hold a post.
+public struct PlaylistsContainingPostResponse: Codable {
+    public var playlistIds: [String]
+}
+
+/// `PATCH /playlists/:id/items`: move one post (`postId` + `position`), or give the whole order
+/// (`postIds`, every post of the playlist exactly once).
+public struct ReorderPlaylistItemsRequest: Codable {
+    public var postId: String? = none
+    public var position: Int? = none
+    public var postIds: [String]? = none
+}
+
+/// `PUT /playlists/:id`: any of the fields; one left out is unchanged.
+public struct UpdatePlaylistRequest: Codable {
+    public var title: String? = none
+    @jsNull public var description: String? = none
+    public var visibility: PlaylistVisibility? = none
+    @jsNull public var coverPostId: String? = none
+}
+
+/// `PUT /watch/history/:postId`: where the reader is in a post's video.
+public struct UpdateWatchPositionRequest: Codable {
+  /// Seconds from the start (a fraction is kept; answers carry whole seconds).
+    public var position: Int
+  /// Which of the post's videos, from 0. Defaults to 0.
+    public var mediaIndex: Int? = none
+  /// The video's length in seconds, when the player knows it.
+    public var duration: Double? = none
+}
+
+/// `PUT /watch/history/:postId`'s answer. `recorded: false` = history is paused, or the write was throttled.
+public struct UpdateWatchPositionResponse: Codable {
+    public var recorded: Bool
+}
+
+/// The path id that stands for the reader's own "Watch later" (`/playlists/watch-later`).
+public let WATCH_LATER_PLAYLIST_ID = "watch-later"
+
+public struct WatchHistoryPage: Codable {
+    public var items: [WatchHistoryEntry]
+    public var hasMore: Bool
+    public var nextCursor: String? = none
+}
+
+/// `GET|PUT /watch/history/settings`.
+public struct WatchHistorySettings: Codable {
+  /// While paused nothing new is recorded; what is already there stays until it is cleared.
+    public var paused: Bool
+}
+
+/// `GET /watch/history/positions?postIds=`: where the reader stopped in each of these posts, in
+/// whole seconds. A post they have no history of is absent.
+public struct WatchPositionsResponse: Codable {
+    public var positions: [String: WatchPositionsResponsePositions]
+}
+
+public struct WatchPositionsResponsePositions: Codable {
+    public var position: Int
+    public var mediaIndex: Int
+}
+
+@unknownCase(other) public enum PlaylistVisibility: String, Codable, CaseIterable {
+  case publicCase = "public"
+  case privateCase = "private"
+  case unlisted
+  case other
+}
+
+/// A playlist without its posts.
+public struct Playlist: Codable, Identifiable {
+    public var id: String
+    public var ownerId: String
+    public var kind: PlaylistKind
+    public var title: String
+    @jsNull public var description: String?
+    public var visibility: PlaylistVisibility
+  /// The post whose picture is the cover: the one the owner chose, else the first item. Null when empty.
+    @jsNull public var coverPostId: String?
+    public var itemCount: Int
+  /// ISO 8601.
+    public var createdAt: String
+    public var updatedAt: String
+}
+
+/// One post in a playlist, in playlist order.
+public struct PlaylistItem: Codable {
+    public var postId: String
+  /// Its place, from 0.
+    public var position: Int
+  /// ISO 8601.
+    public var addedAt: String
+  /// The post as this reader may see it; absent when it is no longer readable.
+    public var post: HydratedPost? = none
+}
+
+/// One post the reader watched, newest first in `GET /watch/history`.
+public struct WatchHistoryEntry: Codable {
+    public var postId: String
+    public var mediaIndex: Int
+  /// Whole seconds from the start where the reader stopped.
+    public var position: Int
+  /// The video's length in seconds, when known.
+    @jsNull public var duration: Double?
+  /// ISO 8601: when the reader last watched it.
+    public var updatedAt: String
+  /// The post as this reader may see it; absent when it is no longer readable.
+    public var post: HydratedPost? = none
+}
+
+@unknownCase(other) public enum PlaylistKind: String, Codable, CaseIterable {
+  case playlist
+  case watchLater = "watch_later"
+  case other
+}

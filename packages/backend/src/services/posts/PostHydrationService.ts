@@ -88,6 +88,32 @@ export {
   resolveUserSummaries,
 } from './postHydration/userSummaries';
 
+/**
+ * Whether a post may carry a video, from its own row: a `video` post, or a video among its shared
+ * media or any rendition's. Only these are asked for the viewer's resume position, so a page of
+ * text posts costs no watch-history read.
+ */
+function carriesVideo(post: RawPost): boolean {
+  if (post.type === 'video') return true;
+  const content = post.content;
+  if (content?.media?.some((media) => media?.type === 'video')) return true;
+  return (content?.variants ?? []).some((variant) =>
+    variant?.media?.some((media) => media?.type === 'video'),
+  );
+}
+
+/**
+ * Whether this hydration may carry the viewer's watch progress: only their own session (a
+ * verified bearer). An MCP connection, a capability ticket or a service acting for them is
+ * granted posts, not the reader's private history, so it gets none.
+ */
+function readsOwnWatchProgress(options: HydrationOptions): boolean {
+  const requester = options.safetyRequester;
+  return Boolean(
+    options.viewerId && requester && 'accessToken' in requester && requester.accessToken,
+  );
+}
+
 /** A community-note read {@link startCommunityNotes} began, and the posts it asked about. */
 interface StartedCommunityNotes {
   asked: ReadonlySet<string>;
@@ -294,7 +320,15 @@ export class PostHydrationService {
       importMap,
       originMap,
     ] = await Promise.all([
-      populateViewerInteractions(postIds, viewerContext),
+      populateViewerInteractions(
+        postIds,
+        viewerContext,
+        readsOwnWatchProgress(options)
+          ? postsForHydration
+              .filter(({ post }) => carriesVideo(post))
+              .map(({ post }) => resolveId(post))
+          : [],
+      ),
       (async () => {
         // The reply-parent lookup runs BESIDE the replier projection, not after
         // it: both only need the collected graph, and both feed the SAME user

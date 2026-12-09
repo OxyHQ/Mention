@@ -198,6 +198,11 @@
       "types": "./dist/membership.d.ts",
       "import": "./dist/membership.js",
       "require": "./dist/membership.js"
+    },
+    "./watch": {
+      "types": "./dist/watch.d.ts",
+      "import": "./dist/watch.js",
+      "require": "./dist/watch.js"
     }
   },
   "scripts": {

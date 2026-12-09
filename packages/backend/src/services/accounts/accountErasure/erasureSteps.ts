@@ -29,6 +29,7 @@ import {
   storyReactions,
   storyViews,
 } from '../../../db/schema/stories';
+import { playlists, watchHistory, watchHistorySettings } from '../../../db/schema/watch';
 /**
  * THE STEPS: the one place an erasure-map entry's Postgres shape is written down.
  *
@@ -180,6 +181,43 @@ export async function deleteInBatches(table: PgTable, pk: PgColumn, where: SQL):
       db
         .delete(table)
         .where(inArray(pk, db.select({ pk }).from(table).where(where).limit(ERASURE_DELETE_BATCH)))
+        .returning({ one: sql<number>`1` }),
+    );
+    total += removed.length;
+    if (removed.length < ERASURE_DELETE_BATCH) return total;
+  }
+}
+
+/**
+ * {@link deleteInBatches} for a table whose primary key is (account, `key`): each statement takes
+ * up to `ERASURE_DELETE_BATCH` of the account's rows by the other half of the key, and repeats
+ * the account term outside the subquery, so a batch is bounded and never reaches another
+ * account's row with the same `key`.
+ */
+async function deleteAccountKeyedInBatches(
+  table: PgTable,
+  accountColumn: PgColumn,
+  key: PgColumn,
+  oxyUserId: string,
+): Promise<number> {
+  let total = 0;
+  for (;;) {
+    const removed = await bounded((db) =>
+      db
+        .delete(table)
+        .where(
+          and(
+            eq(accountColumn, oxyUserId),
+            inArray(
+              key,
+              db
+                .select({ key })
+                .from(table)
+                .where(eq(accountColumn, oxyUserId))
+                .limit(ERASURE_DELETE_BATCH),
+            ),
+          ),
+        )
         .returning({ one: sql<number>`1` }),
     );
     total += removed.length;
@@ -765,6 +803,30 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     storyMutes,
     storyMutes.mutedId,
     accountIs(storyMutes.mutedId),
+  ),
+  // One row per watched post, so a heavy viewer's history is thousands of rows: batched by post.
+  'watch_history.oxyUserId': {
+    phase: 'account',
+    count: (ctx) => countRows(watchHistory, eq(watchHistory.oxyUserId, ctx.oxyUserId)),
+    apply: (ctx) =>
+      deleteAccountKeyedInBatches(
+        watchHistory,
+        watchHistory.oxyUserId,
+        watchHistory.postId,
+        ctx.oxyUserId,
+      ),
+  },
+  'watch_history_settings.oxyUserId': deleteRows(
+    'account',
+    watchHistorySettings,
+    watchHistorySettings.oxyUserId,
+    accountIs(watchHistorySettings.oxyUserId),
+  ),
+  'playlists.ownerOxyUserId': deleteRows(
+    'account',
+    playlists,
+    playlists.id,
+    accountIs(playlists.ownerOxyUserId),
   ),
   'bookmark_folders.userId': deleteRows(
     'account',

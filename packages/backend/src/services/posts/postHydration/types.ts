@@ -265,6 +265,11 @@ export interface ViewerContext {
   downvotedPosts: Set<string>;
   savedPosts: Set<string>;
   boostedPosts: Set<string>;
+  /**
+   * Where the viewer stopped in each video post they have watch history of (`watch_history`),
+   * filled by `populateViewerInteractions`. Absent before it ran and for a signed-out viewer.
+   */
+  resumePositions?: Map<string, { position: number; mediaIndex: number }>;
   /** Author IDs with private or followers_only profile visibility */
   privateProfileIds: Set<string>;
   /**

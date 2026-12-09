@@ -242,6 +242,31 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       '`ON DELETE CASCADE` on `posts.id`.',
   },
   {
+    table: 'watch_history',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: "Somebody's place in a channel video. Nothing is left to resume. `ON DELETE CASCADE` on `posts.id`.",
+  },
+  {
+    table: 'playlist_items',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why:
+      "A channel post in somebody's playlist. The entry goes, the playlist stays. `ON DELETE CASCADE` on " +
+      '`posts.id`.',
+  },
+  {
+    table: 'playlists',
+    column: 'coverPostId',
+    scope: 'channel-posts',
+    action: 'database',
+    why:
+      "A channel post as the cover of somebody's playlist. The playlist falls back to its first item's " +
+      'picture. `ON DELETE SET NULL` on `posts.id`.',
+  },
+  {
     table: 'post_evaluations',
     column: 'postId',
     scope: 'channel-posts',
@@ -1081,6 +1106,27 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     scope: 'channel-account',
     action: 'delete-row',
     why: 'Bookmarks owned by the channel.',
+  },
+  {
+    table: 'watch_history',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: 'What the channel watched while somebody acted as it. It exists only for the channel.',
+  },
+  {
+    table: 'watch_history_settings',
+    column: 'oxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "Whether the channel's watch history was paused.",
+  },
+  {
+    table: 'playlists',
+    column: 'ownerOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "The channel's playlists. Their items cascade from the playlist.",
   },
   {
     table: 'bookmark_folders',
@@ -1943,6 +1989,7 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
   ['user_settings.profileMediaSyraPodcastId', 'a Syra podcast id'],
   ['user_settings.profileMediaSyraTrackId', 'a Syra track id'],
   ['user_settings_label_actions.labelerId', 'a subscribed Labeler service'],
+  ['playlist_items.playlistId', 'a playlist; it cascades from the playlist'],
   [
     'user_settings_label_actions.settingsId',
     'the UserSettings row a label action belongs to; it cascades from the row',

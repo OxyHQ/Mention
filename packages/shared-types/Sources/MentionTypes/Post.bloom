@@ -539,6 +539,10 @@ public struct PostViewerState: Codable {
     public var isReposted: Bool
     public var isBoosted: Bool? = none
     public var isSaved: Bool
+  /// Whole seconds into the post's video where this reader stopped (`watch_history`), when they
+  /// watched part of it. Absent for a reader with no history of it and for a signed-out one.
+    public var resumePosition: Double? = none
+    public var resumeMediaIndex: Int? = none
 }
 
 public struct PostPermissions: Codable {
