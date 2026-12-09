@@ -32,8 +32,14 @@ public struct HomeStories: View {
     return [store.own(me)] + store.following()
   }
 
+  /// The reader's own stories (an empty "Your story" until they post one).
+  func ownStories() -> StoryUser? { reader.map { store.own($0) } }
+
   public var body: some View {
-    VStack(spacing: .none) { if shown(), let me = reader { tray(me) } }
+    // The branch is a yes or no, and the tray reads the reader and the people through its arguments: a branch that bound the reader
+    // (`if let me = reader`) would draw the tray again each time the store changed (the reader comes as a new value each read), and
+    // the viewer it holds open would go with it.
+    VStack(spacing: .none) { if shown() { tray() } }
     .frame(width: .full)
     .task(id: reader?.id ?? "") {
       store.switchReader(reader?.id ?? "")
@@ -41,16 +47,16 @@ public struct HomeStories: View {
     }
   }
 
-  func tray(_ me: SessionReader) -> View {
+  func tray() -> View {
     StoryViewersHost(
       content: StoriesTray(
         users: store.following(),
-        own: store.own(me),
+        own: ownStories(),
         loading: !store.trayLoaded,
         menu: storyMenu(),
         ownMenu: storyOwnMenu(),
         onAdd: { composing = true },
-        onSeen: { user, item in if user != me.id { store.seen(client, item) } },
+        onSeen: { user, item in if user != reader?.id { store.seen(client, item) } },
         onReply: { _, item, words in Task { await store.reply(client, item, words) } },
         onReact: { _, item, emoji in Task { await store.react(client, item, emoji) } },
         onLike: { _, item in Task { await store.toggleLike(client, item) } },

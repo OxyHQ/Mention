@@ -124,6 +124,21 @@ public func storySeenBatch(_ pending: [String]) -> (send: [String], rest: [Strin
   return (Array(pending.prefix(cut)), Array(pending.dropFirst(cut)))
 }
 
+/// The people with stories up the reader may see, in the tray or read for their profile, by id and in order.
+public func storyPeopleWithStories(
+  _ tray: [StoryTrayUser],
+  _ people: [String: StoryTrayUser],
+) -> [String] {
+  var ids: [String] = []
+  for entry in tray {
+    if !entry.items.isEmpty && !ids.contains(entry.user.id) { ids.append(entry.user.id) }
+  }
+  for (_, entry) in people {
+    if !entry.items.isEmpty && !ids.contains(entry.user.id) { ids.append(entry.user.id) }
+  }
+  return ids.sorted()
+}
+
 /// What the store knows of the reader's stories and the people they follow.
 @Observable
 @MainActor
@@ -137,6 +152,9 @@ public final class StoryStore {
   public private(set) var trayLoaded: Bool = false
   /// A person's stories as their profile reads them, by their id (none: they have none the reader may see).
   public private(set) var people: [String: StoryTrayUser] = [:]
+  /// Who has stories up (`storyPeopleWithStories`), changed only when someone gains or loses theirs: a profile's ring reads it,
+  /// so a seen mark or a heart, which changes `tray` and `people`, does not draw the ring and the viewer it holds open again.
+  public private(set) var storied: [String] = []
 
   /// Who the store is for: an answer for a previous reader is dropped.
   @ObservationIgnored private var reader: String = ""
@@ -151,7 +169,17 @@ public final class StoryStore {
     trayLoaded = false
     people = [:]
     pendingSeen = []
+    noteStoried()
   }
+
+  /// `storied` again, written only when it changed.
+  private func noteStoried() {
+    let next = storyPeopleWithStories(tray, people)
+    if next != storied { storied = next }
+  }
+
+  /// Whether `id` has stories up the reader may see (`storied`).
+  public func hasStories(_ id: String) -> Bool { storied.contains(id) }
 
   /// `GET /stories/tray`. Signed out there is no tray.
   public func loadTray(_ client: HTTPClient) async {
@@ -167,6 +195,7 @@ public final class StoryStore {
       )
       if asked != reader { return }
       tray = reply.users
+      noteStoried()
     } catch { if asked != reader { return } }
     trayLoaded = true
   }
@@ -185,6 +214,7 @@ public final class StoryStore {
       var next = people.filter { $0.key != id }
       if let found = reply.stories { next[id] = found }
       people = next
+      noteStoried()
     } catch { return }
   }
 
@@ -211,6 +241,7 @@ public final class StoryStore {
       if let marked = storyEntriesMarking([entry], itemId, change).first { next[id] = marked }
     }
     people = next
+    noteStoried()
   }
 
   /// An item the viewer showed: seen at once here, sent with the others shown in the next moment.
@@ -332,6 +363,7 @@ public final class StoryStore {
         if let kept = storyEntriesRemoving([entry], itemId).first { next[id] = kept }
       }
       people = next
+      noteStoried()
     } catch {
       toast(
         String(
@@ -348,6 +380,7 @@ public final class StoryStore {
     do {
       let _ = try await client.send(.post, "/stories/mutes/\(percentEncoded(userId))")
       tray = tray.filter { $0.user.id != userId }
+      noteStoried()
       toast(
         String(
           localized: "stories.muted",

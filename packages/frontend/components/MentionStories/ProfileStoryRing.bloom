@@ -1,5 +1,8 @@
 // A profile's avatar while its person has stories up: the avatar in its story ring (BloomSocial's `StoryRingButton`), whose press
 // opens their stories full screen, unfolding from it. The tray's same handlers: seen, heart, emoji, reply, the menus, "Seen by".
+//
+// It takes the person's id and reads their stories itself: a ring handed the stories as a value would be drawn again with each seen
+// mark or heart (each a new value), and the viewer it holds open would close. The profile shows it while `StoryStore.hasStories`.
 
 import Core
 import MentionTypes
@@ -15,7 +18,8 @@ public func profileStories(_ userId: String) -> StoryUser? {
 public struct ProfileStoryRing: View {
   /// Mention's API as the reader (the profile's `profileClient`).
   let client: HTTPClient
-  let user: StoryUser
+  /// The person whose stories it opens.
+  let userId: String
   /// The picture's diameter (the ring adds its gap and stroke).
   let size: Double
   /// The reader (their own stories are not marked seen, and carry "Seen by").
@@ -26,10 +30,13 @@ public struct ProfileStoryRing: View {
   private let store = StoryStore.shared
   @State private var viewersOf: String = ""
 
+  /// Their stories as the store has them now (none read yet: the avatar alone, which takes no press).
+  func stories() -> StoryUser { profileStories(userId) ?? StoryUser(id: userId, name: "") }
+
   public var body: some View {
     StoryViewersHost(
       content: StoryRingButton(
-        user: user,
+        user: stories(),
         size: size,
         menu: storyMenu(),
         ownMenu: storyOwnMenu(),
@@ -44,7 +51,12 @@ public struct ProfileStoryRing: View {
         onViewers: { _, item in viewersOf = item },
         onOverlay: {
           person, item, overlay in
-          if let target = storyOverlayTarget([user], user: person, item: item, overlay: overlay) {
+          if let target = storyOverlayTarget(
+            [stories()],
+            user: person,
+            item: item,
+            overlay: overlay,
+          ) {
             onLink(target)
           }
         },

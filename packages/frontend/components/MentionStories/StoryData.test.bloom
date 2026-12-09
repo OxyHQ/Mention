@@ -57,6 +57,20 @@ test("a deleted item leaves, and a person with none left leaves the tray") {
   #expect(storyEntriesRemoving(one, "ana-2").isEmpty)
 }
 
+test("who has stories up is the tray's and the profiles' people with items, once each, and a seen mark leaves it as it was") {
+  let tray = [trayEntry("bo"), trayEntry("ana")]
+  let people: [String: StoryTrayUser] = ["ana": trayEntry("ana"), "cy": trayEntry("cy")]
+  #expect(storyPeopleWithStories(tray, people) == ["ana", "bo", "cy"])
+  let seen = storyEntriesMarking(tray, "ana-1") { item in
+    var next = item
+    next.seen = true
+    return next
+  }
+  #expect(storyPeopleWithStories(seen, people) == ["ana", "bo", "cy"])
+  let gone = storyEntriesRemoving(storyEntriesRemoving(tray, "bo-1"), "bo-2")
+  #expect(storyPeopleWithStories(gone, [:]) == ["ana"])
+}
+
 test("what was seen is sent a hundred at a time") {
   var ids: [String] = []
   for index in 0..<130 { ids.append("s\(index)") }

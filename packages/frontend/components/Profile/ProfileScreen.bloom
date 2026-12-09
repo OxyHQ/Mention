@@ -874,12 +874,13 @@ struct ProfileSummary: View {
   /// A bio's link, mention or tag (an address, or the app's path).
   var onLink: (String) -> Void = { _ in }
 
-  /// The avatar in its story ring while the account has stories up the reader may see.
+  /// The avatar in its story ring while the account has stories up the reader may see. It asks only whether they have some
+  /// (`hasStories`): the ring reads the stories itself, so a seen mark or a heart does not draw it, and its open viewer, again.
   func storyRing() -> View? {
-    guard let stories = profileStories(user.id) else { return none }
+    guard StoryStore.shared.hasStories(user.id) else { return none }
     return ProfileStoryRing(
       client: client,
-      user: stories,
+      userId: user.id,
       size: PROFILE_STORY_AVATAR,
       readerId: session.accountId ?? "",
       onLink: onLink,
