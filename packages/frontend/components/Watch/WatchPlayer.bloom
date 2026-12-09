@@ -5,8 +5,9 @@
 //
 // The controls are Bloom's player (`.controls(.automatic)`): the progress bar over a toolbar of glass islands, the speed in its
 // settings, full screen. Its autoplay switch is the reader's (`WatchState.autoplay`, kept): on, the end of the video offers the
-// suggestion the page gives (`upNext`) with a countdown, and `onAutoplayNext` goes there. The original also kept the picture playing
-// in the context panel's dock once it scrolled away; Bloom has no dock yet.
+// suggestion the page gives (`upNext`) with a countdown, and `onAutoplayNext` goes there. The chapters the description writes split
+// its bar (`WatchVideoSource.chapters`). The original also kept the picture playing in the context panel's dock once it scrolled
+// away; Bloom has no dock yet.
 
 import Post
 
@@ -36,6 +37,7 @@ public struct WatchPlayer: View {
         .autoplayNext(Binding(get: state.autoplay, set: { on in state.setAutoplay(on) }))
         .upNext(upNext)
         .onAutoplayNext { onAutoplayNext() }
+        .chapters(video.chapters)
         .frame(width: .full, height: .full)
         .id("\(video.postId):\(video.mediaIndex)")
       }
