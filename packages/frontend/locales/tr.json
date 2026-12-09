@@ -830,6 +830,7 @@
   },
   "navigation": {
     "menu": "Gezinme menüsü",
+    "close": "Gezinmeyi kapat",
     "profile": "Profil"
   },
   "error": {
@@ -2534,6 +2535,9 @@
   "replyPreferences": {
     "linear": "Düz",
     "replySorting": "Yanıt sıralaması",
+    "sortTop": "Önce öne çıkan yanıtlar",
+    "sortOldest": "Önce en eski yanıtlar",
+    "sortNewest": "Önce en yeni yanıtlar",
     "showRepliesAs": "Yanıtları şöyle göster",
     "threaded": "İç içe"
   },
@@ -2959,6 +2963,14 @@
     "unsave": "Kaydedilenlerden çıkar",
     "share": "Paylaş",
     "sendInAllo": "Allo'da gönder",
+    "askAlia": "Alia'ya bu video hakkında sor",
+    "askAliaPrompt": "Mention'daki bu videoyu bana anlat: “{{title}}” ({{link}})",
+    "fromAuthor": "{{name}} tarafından",
+    "related": "İlgili",
+    "followerCount_one": "{{formattedCount}} takipçi",
+    "followerCount_other": "{{formattedCount}} takipçi",
+    "boostCount_one": "{{formattedCount}} Boost",
+    "boostCount_other": "{{formattedCount}} Boost",
     "tabs": {
       "forYou": "Sana özel",
       "following": "Takip ediliyor"

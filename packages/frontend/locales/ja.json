@@ -830,6 +830,7 @@
   },
   "navigation": {
     "menu": "ナビゲーションメニュー",
+    "close": "ナビゲーションを閉じる",
     "profile": "プロフィール"
   },
   "error": {
@@ -2534,6 +2535,9 @@
   "replyPreferences": {
     "linear": "時系列",
     "replySorting": "返信の並び順",
+    "sortTop": "注目の返信を先に表示",
+    "sortOldest": "古い返信を先に表示",
+    "sortNewest": "新しい返信を先に表示",
     "showRepliesAs": "返信の表示形式",
     "threaded": "スレッド形式"
   },
@@ -2959,6 +2963,14 @@
     "unsave": "保存を解除",
     "share": "共有",
     "sendInAllo": "Allo で送信",
+    "askAlia": "この動画についてAliaに聞く",
+    "askAliaPrompt": "Mentionのこの動画について教えて：「{{title}}」（{{link}}）",
+    "fromAuthor": "{{name}} の動画",
+    "related": "関連",
+    "followerCount_one": "フォロワー {{formattedCount}} 人",
+    "followerCount_other": "フォロワー {{formattedCount}} 人",
+    "boostCount_one": "{{formattedCount}} 件の Boost",
+    "boostCount_other": "{{formattedCount}} 件の Boost",
     "tabs": {
       "forYou": "おすすめ",
       "following": "フォロー中"

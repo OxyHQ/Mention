@@ -886,6 +886,7 @@
   },
   "navigation": {
     "menu": "قائمة التنقل",
+    "close": "إغلاق التنقل",
     "profile": "الملف الشخصي"
   },
   "error": {
@@ -2638,6 +2639,9 @@
   "replyPreferences": {
     "linear": "خطّي",
     "replySorting": "ترتيب الردود",
+    "sortTop": "الردود الأبرز أولًا",
+    "sortOldest": "الردود الأقدم أولًا",
+    "sortNewest": "الردود الأحدث أولًا",
     "showRepliesAs": "عرض الردود بشكل",
     "threaded": "متشعّب"
   },
@@ -3067,6 +3071,22 @@
     "unsave": "إزالة من المحفوظات",
     "share": "مشاركة",
     "sendInAllo": "إرسال عبر Allo",
+    "askAlia": "اسأل Alia عن هذا الفيديو",
+    "askAliaPrompt": "حدّثني عن هذا الفيديو على Mention: «{{title}}» ({{link}})",
+    "fromAuthor": "من {{name}}",
+    "related": "ذات صلة",
+    "followerCount_zero": "{{formattedCount}} متابِع",
+    "followerCount_one": "{{formattedCount}} متابِع",
+    "followerCount_two": "{{formattedCount}} متابِعان",
+    "followerCount_few": "{{formattedCount}} متابِعين",
+    "followerCount_many": "{{formattedCount}} متابِعًا",
+    "followerCount_other": "{{formattedCount}} متابِع",
+    "boostCount_zero": "{{formattedCount}} Boost",
+    "boostCount_one": "{{formattedCount}} Boost",
+    "boostCount_two": "{{formattedCount}} Boost",
+    "boostCount_few": "{{formattedCount}} Boost",
+    "boostCount_many": "{{formattedCount}} Boost",
+    "boostCount_other": "{{formattedCount}} Boost",
     "tabs": {
       "forYou": "لك",
       "following": "أتابعه"

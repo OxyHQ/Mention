@@ -830,6 +830,7 @@
   },
   "navigation": {
     "menu": "Navigation menu",
+    "close": "Close navigation",
     "profile": "Profile"
   },
   "error": {
@@ -2534,6 +2535,9 @@
   "replyPreferences": {
     "linear": "Linear",
     "replySorting": "Reply sorting",
+    "sortTop": "Top replies first",
+    "sortOldest": "Oldest replies first",
+    "sortNewest": "Newest replies first",
     "showRepliesAs": "Show replies as",
     "threaded": "Threaded"
   },

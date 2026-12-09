@@ -830,6 +830,7 @@
   },
   "navigation": {
     "menu": "导航菜单",
+    "close": "关闭导航",
     "profile": "个人资料"
   },
   "error": {
@@ -2534,6 +2535,9 @@
   "replyPreferences": {
     "linear": "平铺",
     "replySorting": "回复排序",
+    "sortTop": "热门回复优先",
+    "sortOldest": "最早的回复优先",
+    "sortNewest": "最新的回复优先",
     "showRepliesAs": "回复显示方式",
     "threaded": "嵌套"
   },
@@ -2959,6 +2963,14 @@
     "unsave": "取消收藏",
     "share": "分享",
     "sendInAllo": "通过 Allo 发送",
+    "askAlia": "向 Alia 询问这个视频",
+    "askAliaPrompt": "跟我讲讲 Mention 上的这个视频：“{{title}}”（{{link}}）",
+    "fromAuthor": "来自 {{name}}",
+    "related": "相关",
+    "followerCount_one": "{{formattedCount}} 位粉丝",
+    "followerCount_other": "{{formattedCount}} 位粉丝",
+    "boostCount_one": "{{formattedCount}} 次 Boost",
+    "boostCount_other": "{{formattedCount}} 次 Boost",
     "tabs": {
       "forYou": "为你推荐",
       "following": "已关注"

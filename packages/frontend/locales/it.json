@@ -844,6 +844,7 @@
   },
   "navigation": {
     "menu": "Menu di navigazione",
+    "close": "Chiudi la navigazione",
     "profile": "Profilo"
   },
   "error": {
@@ -2560,6 +2561,9 @@
   "replyPreferences": {
     "linear": "Lineare",
     "replySorting": "Ordinamento delle risposte",
+    "sortTop": "Prima le risposte migliori",
+    "sortOldest": "Prima le risposte meno recenti",
+    "sortNewest": "Prima le risposte più recenti",
     "showRepliesAs": "Mostra le risposte come",
     "threaded": "A thread"
   },
@@ -2986,6 +2990,16 @@
     "unsave": "Rimuovi dai salvati",
     "share": "Condividi",
     "sendInAllo": "Invia su Allo",
+    "askAlia": "Chiedi ad Alia di questo video",
+    "askAliaPrompt": "Parlami di questo video su Mention: «{{title}}» ({{link}})",
+    "fromAuthor": "Di {{name}}",
+    "related": "Correlati",
+    "followerCount_one": "{{formattedCount}} follower",
+    "followerCount_other": "{{formattedCount}} follower",
+    "followerCount_many": "{{formattedCount}} di follower",
+    "boostCount_one": "{{formattedCount}} Boost",
+    "boostCount_other": "{{formattedCount}} Boost",
+    "boostCount_many": "{{formattedCount}} di Boost",
     "tabs": {
       "forYou": "Per te",
       "following": "Seguito"

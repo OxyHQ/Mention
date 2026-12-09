@@ -830,6 +830,7 @@
   },
   "navigation": {
     "menu": "नेविगेशन मेन्यू",
+    "close": "नेविगेशन बंद करें",
     "profile": "प्रोफ़ाइल"
   },
   "error": {
@@ -2534,6 +2535,9 @@
   "replyPreferences": {
     "linear": "सीधी",
     "replySorting": "जवाबों का क्रम",
+    "sortTop": "शीर्ष जवाब पहले",
+    "sortOldest": "सबसे पुराने जवाब पहले",
+    "sortNewest": "सबसे नए जवाब पहले",
     "showRepliesAs": "जवाब ऐसे दिखाएँ",
     "threaded": "थ्रेड में"
   },
@@ -2959,6 +2963,14 @@
     "unsave": "सहेजे गए से हटाएँ",
     "share": "साझा करें",
     "sendInAllo": "Allo में भेजें",
+    "askAlia": "इस वीडियो के बारे में Alia से पूछें",
+    "askAliaPrompt": "Mention पर इस वीडियो के बारे में बताओ: “{{title}}” ({{link}})",
+    "fromAuthor": "{{name}} से",
+    "related": "संबंधित",
+    "followerCount_one": "{{formattedCount}} फ़ॉलोअर",
+    "followerCount_other": "{{formattedCount}} फ़ॉलोअर्स",
+    "boostCount_one": "{{formattedCount}} Boost",
+    "boostCount_other": "{{formattedCount}} Boost",
     "tabs": {
       "forYou": "आपके लिए",
       "following": "फ़ॉलो कर रहे हैं"

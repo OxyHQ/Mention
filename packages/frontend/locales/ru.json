@@ -858,6 +858,7 @@
   },
   "navigation": {
     "menu": "Меню навигации",
+    "close": "Закрыть навигацию",
     "profile": "Профиль"
   },
   "error": {
@@ -2586,6 +2587,9 @@
   "replyPreferences": {
     "linear": "Линейно",
     "replySorting": "Сортировка ответов",
+    "sortTop": "Сначала лучшие ответы",
+    "sortOldest": "Сначала старые ответы",
+    "sortNewest": "Сначала новые ответы",
     "showRepliesAs": "Показывать ответы",
     "threaded": "Ветками"
   },
@@ -3013,6 +3017,18 @@
     "unsave": "Убрать из сохранённого",
     "share": "Поделиться",
     "sendInAllo": "Отправить в Allo",
+    "askAlia": "Спросить Алию об этом видео",
+    "askAliaPrompt": "Расскажи об этом видео в Mention: «{{title}}» ({{link}})",
+    "fromAuthor": "От {{name}}",
+    "related": "Связанное",
+    "followerCount_one": "{{formattedCount}} подписчик",
+    "followerCount_few": "{{formattedCount}} подписчика",
+    "followerCount_many": "{{formattedCount}} подписчиков",
+    "followerCount_other": "{{formattedCount}} подписчика",
+    "boostCount_one": "{{formattedCount}} Boost",
+    "boostCount_few": "{{formattedCount}} Boost",
+    "boostCount_many": "{{formattedCount}} Boost",
+    "boostCount_other": "{{formattedCount}} Boost",
     "tabs": {
       "forYou": "Для вас",
       "following": "Подписки"
