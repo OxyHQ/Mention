@@ -4,7 +4,8 @@
  * In production ONLY explicitly allowlisted production origins pass.
  * Development origins (localhost / 127.0.0.1 / LAN IPs) are gated behind
  * NODE_ENV !== 'production' so they can never be honoured in production,
- * even if an attacker spoofs the Origin header.
+ * even if an attacker spoofs the Origin header. The one exception is
+ * `LOCAL_BLOOM_DEV_ORIGINS`, a single exact origin, never a pattern.
  */
 
 import { config } from '../config';
@@ -21,13 +22,25 @@ const FRONTEND_URL = config.frontendUrl ?? 'https://mention.earth';
 const TEMPORARY_BETA_ORIGINS: readonly string[] = ['https://beta.mention.org'];
 
 /**
+ * The Bloom web app's local dev server (`bloom dev web --port 4350`), allowed
+ * in production too so a working copy can call `api.mention.org` directly. One
+ * exact origin: no other port, no `127.0.0.1`, no LAN address.
+ */
+const LOCAL_BLOOM_DEV_ORIGINS: readonly string[] = ['http://localhost:4350'];
+
+/**
  * Production origins that are always allowed regardless of environment: the
  * frontend, and every alias origin this same web app is served on
  * (`MENTION_WEB_ALIAS_ORIGINS`, `https://mention.org`). The fallback
  * `Access-Control-Allow-Origin` for anything else stays FRONTEND_URL (`app.ts`).
  */
 const PRODUCTION_ORIGINS: readonly string[] = [
-  ...new Set([FRONTEND_URL, ...config.web.aliasOrigins, ...TEMPORARY_BETA_ORIGINS]),
+  ...new Set([
+    FRONTEND_URL,
+    ...config.web.aliasOrigins,
+    ...TEMPORARY_BETA_ORIGINS,
+    ...LOCAL_BLOOM_DEV_ORIGINS,
+  ]),
 ];
 
 /**
