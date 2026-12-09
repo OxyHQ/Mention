@@ -278,9 +278,10 @@ public struct ClipsScreen: View {
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
     .topToolbar(
-      // The original's `PageHeader` is `tone="onImage"` with a black linear scrim; the DOM renderer draws none of the three yet (Bloom gap).
+      // The original's header is `tone="onImage"` over the reel: no blurred edge over the picture as the page scrolls (its black scrim is a Bloom gap).
       TopToolbar(tabs())
         .presentation(.floating)
+        .scrollEdge(.none)
         .titleAlign(.center)
         .onBack(none)
         .toolbar(
@@ -557,10 +558,11 @@ struct ClipVideo: View {
     ZStack {
       // The picture, the play disc and the heart, centred on the page.
       ZStack {
-        // `MediaBackdrop`: behind a reel drawn whole, its poster fills the page enlarged and blurred (24 on the web), dimmed by the black under it
-        // at 0.3 (the original's `rgba(0, 0, 0, 0.3)` over it), so the bands at its sides are the picture's colours. A still, never a blur over the
-        // video. Enlarged (the original's 48 on each side, a fifth of a phone's page) so the blur's fade is outside the page, which clips it.
-        if let still = poster, wide || viewport.wide {
+        // `MediaBackdrop`: behind a reel drawn whole on a wide window (`nearBackdrop`: only when `wideSlideWidth` is set), its poster fills the page
+        // enlarged and blurred (24 on the web), dimmed by the black under it at 0.3 (the original's `rgba(0, 0, 0, 0.3)` over it), so the bands at its
+        // sides are the picture's colours. A still, never a blur over the video. Enlarged (the original's 48 on each side, a fifth of a phone's page) so
+        // the blur's fade is outside the page, which clips it. On a phone a wide reel is drawn whole on the page's black, with no backdrop.
+        if let still = poster, viewport.wide {
           Image(still.absoluteString)
           .contentFit(.cover)
           .frame(width: .full, height: .full)
