@@ -13,9 +13,6 @@ public final class WatchState {
   /// The videos opened behind their warning, for as long as their page stays (`revealVideo`, `concealVideo`).
   public private(set) var revealed: [String] = []
 
-  /// The published post as a list of none or one, for a keyed list to draw.
-  public var shown: [HydratedPost] { post.map { [$0] } ?? [] }
-
   /// The page publishes its post when its details move to the panel. (Written through methods: an assignment through `.shared`
   /// from another module is dropped by the compiler.)
   public func publish(_ next: HydratedPost) { post = next }
