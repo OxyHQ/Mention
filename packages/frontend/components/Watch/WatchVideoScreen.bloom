@@ -1,7 +1,7 @@
 // A video's watch page as the owner's reference lays it out (YouTube's watch page in Mention's pieces), inside the app's own shell: the
 // player, the details under it (`WatchVideoDetails`: the title, the channel row, the actions, the description card, the
-// replies) and the suggested videos (`WatchSuggestions`: the chips and the cards). On a phone the player runs edge to edge and the
-// rest follows it down the page; on a wide window the player and the details are the main panel's and the suggestions the context
+// replies) and the suggested videos (`WatchSuggestions`: the chips and the cards). The player runs across the column from its top,
+// edge to edge and square, the screen's toolbar floating over its black; the rest follows it down the page; on a wide window the player and the details are the main panel's and the suggestions the context
 // panel's (the shell's own rail, its width and its surface, sticky in the document), published through `WatchState`. In Deck mode (no context panel) the suggestions
 // follow the details. The post is read as the reader is served it (`GET /posts/:id`); `mediaIndex` picks which of its videos plays
 // (none: its first wide one). While it is read, the skeleton; a post with no playable video, or none at all, says "Video
@@ -47,8 +47,6 @@ public struct WatchVideoScreen: View {
   var body: some View {
     let video = post.flatMap { watchVideoSource($0, index: mediaIndex) }
     let sidebar = hasSidebar()
-    // A column (a wide window, Deck mode) keeps room round the player; a phone's runs edge to edge.
-    let framed = viewport.wide
     ScrollView {
       if let shown = post, let playing = video {
         VStack(alignment: .leading, spacing: .lg) {
@@ -57,24 +55,27 @@ public struct WatchVideoScreen: View {
             concealed: watchWarned(shown) && !state.isRevealed(shown.id),
             warning: watchWarning(shown),
             onReveal: { state.reveal(shown.id) },
-            rounded: framed,
+            rounded: false,
           )
-          .padding(.horizontal, framed ? .md : .none)
           WatchVideoDetails(post: shown, onOpen: onOpen, onLink: onPlace).id(shown.id)
           if !sidebar { WatchSuggestions(post: shown, onPlace: onPlace).id("suggestions:\(shown.id)") }
         }
-        .padding(.top, framed ? .md : .none)
         .padding(.bottom, "3xl")
       } else if !loaded {
-        WatchVideoSkeleton(framed: framed)
+        WatchVideoSkeleton()
       } else {
         EmptyState(String(localized: "videos.unavailable", defaultValue: "Video unavailable"))
       }
     }
     .frame(width: .full)
+    // The player is the page's first view, across the column from its top, and the toolbar floats over its black (Clips' way): it
+    // reserves no room.
+    .topToolbarPlacement(.overlay)
     .topToolbar(
       TopToolbar(String(localized: "videos.reel", defaultValue: "Video"))
         .presentation(.floating)
+        // Over the picture only Back's island; the title comes once the page has scrolled the player away.
+        .titleReveal(.onScroll)
         .backLabel(String(localized: "common.back", defaultValue: "Back")),
     )
     .task(id: id) { await readPost() }
@@ -96,14 +97,13 @@ let WATCH_SKELETON_ACTIONS = 36.0
 /// The channel row's avatar (`.lg`, 40).
 let WATCH_SKELETON_AVATAR = 40.0
 
-/// The page's skeleton: the 16:9 player (edge to edge on a phone, rounded 16 in a column), then the title, the channel row and the
+/// The page's skeleton: the 16:9 player across the column, then the title, the channel row and the
 /// actions.
 struct WatchVideoSkeleton: View {
-  let framed: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: .lg) {
-      Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0).corner(framed ? .lg : .none).padding(.horizontal, framed ? .md : .none)
+      Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0)
       VStack(alignment: .leading, spacing: .md) {
         Skeleton("box").frame(width: "3/4", height: WATCH_SKELETON_HEADING).corner("6")
         HStack(alignment: .center, spacing: .md) {
@@ -114,7 +114,6 @@ struct WatchVideoSkeleton: View {
       }
       .padding(.horizontal, .md)
     }
-    .padding(.top, framed ? .md : .none)
     .padding(.bottom, "3xl")
     .frame(width: .full)
   }

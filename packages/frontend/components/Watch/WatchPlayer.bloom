@@ -16,7 +16,7 @@ public struct WatchPlayer: View {
   var concealed: Bool = false
   var warning: String = ""
   var onReveal: () -> Void = {}
-  /// Rounded 16 in a column (a wide window, Deck mode); a phone's player runs edge to edge, square, as the reference's does.
+  /// Rounded 16 where it sits in a card of its own; the watch page's runs across its column, square, under the floating toolbar.
   var rounded: Bool = true
 
   var body: some View {

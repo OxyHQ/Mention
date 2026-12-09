@@ -223,6 +223,8 @@ public struct WatchSuggestion: Identifiable, Equatable {
   public let id: String
   public let video: ProfileVideoEntry
   public var author: String = ""
+  /// The author's handle, for their Videos tab.
+  public var handle: String = ""
   public var authorId: String = ""
   public var trustScore: Double? = none
   public var isFederated: Bool = false
@@ -241,6 +243,7 @@ public func watchSuggestions(_ posts: [ProfilePost], except: String) -> [WatchSu
         id: video.postId,
         video: video,
         author: video.author ?? "",
+        handle: user?.username ?? "",
         authorId: user?.id ?? "",
         trustScore: user?.trustScore,
         isFederated: user?.isFederated ?? false,
@@ -373,6 +376,8 @@ public struct WatchSuggestions: View {
             WatchSuggestionCard(item: item, row: rows, onPlace: onPlace).id(item.id)
           }
         }
+        // As wide as the column, never as wide as a title on one line: the cards fit it and their titles wrap.
+        .frame(width: .full)
         .padding(.horizontal, rows ? .sm : .lg)
       }
     }
@@ -389,10 +394,9 @@ public struct WatchSuggestionsRail: View {
   private let state = WatchState.shared
 
   var body: some View {
-    // A keyed list of the one post, never `if let`: the column keeps the post it was drawn with while the panel lets it go.
     VStack(alignment: .leading, spacing: .none) {
-      for post in state.shown {
-        WatchSuggestions(post: post, rows: true, onPlace: onPlace).id(post.id)
+      if let post = state.post {
+        WatchSuggestions(post: post, rows: true, onPlace: onPlace)
       }
     }
     .padding(.top, .md)
@@ -434,7 +438,8 @@ struct WatchSuggestionCard: View, Equatable {
     VStack(alignment: .leading, spacing: .xs) {
       Text(heading).font(row ? .sm : .md).leading(row ? "20px" : "22px").weight(.bold).foregroundStyle(.foreground).lineLimit(2)
       if !item.author.isEmpty {
-        HStack(alignment: .center, spacing: .none) {
+        let videos = watchAuthorVideosAddress(item.handle)
+        let byline = HStack(alignment: .center, spacing: .none) {
           Text(item.author).font(.xs).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
           AccountMarks(
             trustScore: item.trustScore,
@@ -444,6 +449,8 @@ struct WatchSuggestionCard: View, Equatable {
             size: 12,
           )
         }
+        // The author opens their Videos tab, the card around it the video.
+        if videos.isEmpty { byline } else { byline.onPress { onPlace(videos) }.role(.link).label(item.author) }
       }
       if !meta.isEmpty { Text(meta).font(.xs).foregroundStyle(.muted).lineLimit(1) }
     }
@@ -467,6 +474,7 @@ struct WatchSuggestionCard: View, Equatable {
         poster()
         words(heading)
       }
+      .frame(width: .full)
       .onPress { onPlace(profileVideoPath(item.video)) }
       .role(.link)
       .label(label)
