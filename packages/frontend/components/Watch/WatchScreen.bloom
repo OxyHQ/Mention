@@ -3,6 +3,7 @@
 // `GET /feed/mtn?descriptor=videos&orientation=landscape`, and the shelf of clips (the tall ones) after the first row.
 // One source for the web and Android; a card opens where its address leads (`onPlace`).
 
+import MediaParts
 import Profile
 import Search
 
@@ -133,38 +134,18 @@ public struct WatchScreen: View {
         ProfileVideoRow(videos: row, onPlace: onPlace, columns: columns(), kind: .watch, alone: true)
       }
       if hasShelf() {
-        VStack(alignment: .leading, spacing: .sm) {
-          HStack(alignment: .center, spacing: .md) {
-            HStack(alignment: .center, spacing: .sm) {
-              Icon(.video).size(.lg).foregroundStyle(.primary)
-              // `text-lg font-bold`: 18 on 28.
-              Text(String(localized: "videos.clips", defaultValue: "Clips")).font("18").leading("28px").weight(.bold).headingLevel(2)
-            }
-            .grow()
-            Button(String(localized: "videos.openClips", defaultValue: "Open clips"))
-            .size(.sm)
-            .style(.subtle)
-            .onPress { onClips() }
+        // `styles.clipTrack`: the cards 4 apart, 13 in from the sides (`WATCH_INSET - 3`), each its 3 round its poster.
+        MediaShelf(
+          title: String(localized: "videos.clips", defaultValue: "Clips"),
+          icon: .video,
+          action: String(localized: "videos.openClips", defaultValue: "Open clips"),
+          onAction: { onClips() },
+          cardInset: WATCH_CLIP_INSET,
+        ) {
+          for clip in clips {
+            ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId)
           }
-          // Across the shelf (`flex-row justify-between`): "Open clips" at the far end.
-          .frame(width: .full)
-          .padding(.horizontal, .lg)
-          ScrollArea {
-            // `styles.clipTrack`: the cards 4 apart, 13 in from the sides (`WATCH_INSET - 3`), each its 3 round its poster.
-            HStack(alignment: .top, spacing: .xs) {
-              for clip in clips {
-                ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId)
-              }
-            }
-            .padding(.horizontal, WATCH_CLIP_INSET)
-          }
-          .axis(.horizontal)
-          .scrollbar(.never)
-          .alignSelf(.stretch)
-          .label(String(localized: "videos.clips", defaultValue: "Clips"))
         }
-        // The page's width (`min-w-0`, the track `w-full min-w-0`): the clips scroll inside it, they never widen it.
-        .frame(width: .full)
       } else if filter == .clips && clipsLoading {
         HStack(alignment: .top, spacing: .xs) {
           for key in 0..<4 { VideoCardSkeleton(kind: .clip).frame(width: clipWidth()).id(key) }
