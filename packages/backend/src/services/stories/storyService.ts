@@ -28,11 +28,11 @@ import {
   STORY_KINDS,
   STORY_LIFETIME_SECONDS,
   STORY_OVERLAY_KINDS,
-  type CreateStoryOverlay,
+  type CreateStoryLayer,
   type CreateStoryRequest,
   type PostUser,
-  type StoryItem,
-  type StoryOverlay,
+  type HydratedStory,
+  type StoryLayer,
   type StoryTrayUser,
   type StoryViewersResponse,
 } from '@mention/shared-types';
@@ -150,7 +150,7 @@ async function visibleStory(reader: StoryReader, storyId: string): Promise<Story
   return row;
 }
 
-function toOverlay(row: StoryOverlayRow): StoryOverlay {
+function toOverlay(row: StoryOverlayRow): StoryLayer {
   return {
     id: row.id,
     kind: row.kind,
@@ -168,7 +168,7 @@ function toItem(
   row: StoryRow,
   overlays: StoryOverlayRow[],
   state: { seen: boolean; liked: boolean; viewerCount?: number },
-): StoryItem {
+): HydratedStory {
   const [media] =
     row.kind !== 'text' && row.mediaId
       ? resolveMediaItems([
@@ -341,7 +341,7 @@ function oneOf<T extends string>(value: unknown, allowed: readonly T[], field: s
 }
 
 /** One overlay of a create request, checked and normalized. */
-export function parseOverlay(input: CreateStoryOverlay, index: number): NewStoryOverlay {
+export function parseOverlay(input: CreateStoryLayer, index: number): NewStoryOverlay {
   const field = `overlays[${index}]`;
   const kind = oneOf(input?.kind, STORY_OVERLAY_KINDS, `${field}.kind`);
   const rotation = input.rotation ?? 0;
@@ -422,7 +422,7 @@ export function parseCreateStory(
 export async function createStory(
   reader: StoryReader,
   input: CreateStoryRequest,
-): Promise<StoryItem> {
+): Promise<HydratedStory> {
   const parsed = parseCreateStory(reader.viewerId, input);
   if ((await countActiveStories(reader.viewerId)) >= MAX_ACTIVE_STORIES) {
     throw new ApiError(429, 'Too many stories up at once', 'STORY_LIMIT');

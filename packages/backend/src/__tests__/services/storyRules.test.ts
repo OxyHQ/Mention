@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'bun:test';
-import type { StoryItem, StoryTrayUser } from '@mention/shared-types';
+import type { HydratedStory, StoryTrayUser } from '@mention/shared-types';
 import { orderTray, parseCreateStory, parseOverlay } from '../../services/stories/storyService';
 
 const NOW = new Date('2026-12-09T12:00:00.000Z');
@@ -131,7 +131,7 @@ describe('parseOverlay', () => {
 });
 
 function trayUser(id: string, createdAt: string, opts: Partial<StoryTrayUser> = {}): StoryTrayUser {
-  const item = { id: `${id}-1`, createdAt } as StoryItem;
+  const item = { id: `${id}-1`, createdAt } as HydratedStory;
   return {
     user: { id, name: { displayName: id } },
     items: [item],
