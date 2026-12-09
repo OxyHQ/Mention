@@ -1587,7 +1587,15 @@
     "accessibility": {
       "interaction": "इंटरैक्शन",
       "title": "सुगम्यता",
-      "media": "मीडिया"
+      "media": "मीडिया",
+      "haptics": "हैप्टिक फ़ीडबैक",
+      "hapticsDescription": "इंटरैक्शन पर कंपन",
+      "hapticsUnavailable": "मोबाइल ऐप में उपलब्ध।",
+      "videoAutoplay": "वीडियो अपने-आप चलाएँ",
+      "videoAutoplayDescription": "आप जो वीडियो खुद शुरू करते हैं वे हमेशा चलते हैं।",
+      "autoplayAlways": "हमेशा",
+      "autoplayWifi": "केवल Wi-Fi पर",
+      "autoplayNever": "कभी नहीं"
     },
     "debug": "डिबग",
     "interests": {

@@ -1587,7 +1587,15 @@
     "accessibility": {
       "interaction": "操作",
       "title": "アクセシビリティ",
-      "media": "メディア"
+      "media": "メディア",
+      "haptics": "触覚フィードバック",
+      "hapticsDescription": "操作時の振動",
+      "hapticsUnavailable": "モバイルアプリで利用できます。",
+      "videoAutoplay": "動画の自動再生",
+      "videoAutoplayDescription": "自分で再生した動画は常に再生されます。",
+      "autoplayAlways": "常に",
+      "autoplayWifi": "Wi-Fi 接続時のみ",
+      "autoplayNever": "しない"
     },
     "debug": "デバッグ",
     "interests": {

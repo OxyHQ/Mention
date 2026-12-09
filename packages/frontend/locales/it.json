@@ -1607,7 +1607,15 @@
     "accessibility": {
       "interaction": "Interazione",
       "title": "Accessibilità",
-      "media": "Contenuti multimediali"
+      "media": "Contenuti multimediali",
+      "haptics": "Feedback aptico",
+      "hapticsDescription": "Vibrazione durante le interazioni",
+      "hapticsUnavailable": "Disponibile nell'app mobile.",
+      "videoAutoplay": "Riproduzione automatica dei video",
+      "videoAutoplayDescription": "I video che avvii tu si riproducono sempre.",
+      "autoplayAlways": "Sempre",
+      "autoplayWifi": "Solo con Wi-Fi",
+      "autoplayNever": "Mai"
     },
     "debug": "Debug",
     "interests": {

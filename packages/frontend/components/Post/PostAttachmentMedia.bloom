@@ -3,6 +3,7 @@
 
 import Core
 import MentionTypes
+import SettingsDialog
 
 /// PostAttachmentMedia's box: at most 420 tall, at least 100 wide.
 let ITEM_MEDIA_MAX = 420.0
@@ -149,7 +150,8 @@ struct PostVideoBox: View, Equatable {
       .contentFit(.contain)
       .muted(muted || gif)
       .loops()
-      .autoplay()
+      // Settings' Accessibility: never starts it by itself when the viewer said so (`useMediaAutoplay`).
+      .autoplay(BloomPreferences.shared.autoplaysMedia)
       .frame(minWidth: ITEM_MEDIA_MIN, maxHeight: ITEM_MEDIA_MAX)
       // The server's shape when it has one (0: none, the video's own once it loads).
       .aspectRatio(media.shaped ? media.aspect : 0.0)
@@ -186,7 +188,7 @@ struct PostStripVideo: View {
         .contentFit(.contain)
         .muted(muted || gif)
         .loops()
-        .autoplay()
+        .autoplay(BloomPreferences.shared.autoplaysMedia)
         .frame(width: .full, height: .full)
         PostInsetRule()
         if !gif { PostMuteButton(muted: muted, onPress: onMute) }

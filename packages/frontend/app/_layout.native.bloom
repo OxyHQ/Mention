@@ -13,6 +13,7 @@ import Profile
 import Routes
 import Session
 import Settings
+import SettingsDialog
 import Shell
 import Sidebar
 
@@ -20,6 +21,8 @@ struct RootLayout: View {
   private let session = MentionSession.shared
   /// The colour mode the reader chose (Settings' Appearance: light, dark or the system's), kept across launches.
   private let appearance = Appearance.shared
+  /// The viewer's haptics and autoplay preferences (Settings' Accessibility), kept on the device.
+  private let preferences = BloomPreferences.shared
   /// The Home toolbar's menu button opens and closes the drawer (`ShellState.toggleDrawer`); an edge swipe and the scrim do too.
   private let shell = ShellState.shared
   @State private var sidebarState = SidebarState()
@@ -103,6 +106,7 @@ struct RootLayout: View {
     .environment(profileOxyClient, session.oxyClient(language: ""))
     .colorPreset(session.colorPreset)
     .colorScope(appearance.scheme)
+    .haptics(preferences.haptics)
     // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with
     // `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
     .sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })

@@ -1587,7 +1587,15 @@
     "accessibility": {
       "interaction": "Etkileşim",
       "title": "Erişilebilirlik",
-      "media": "Medya"
+      "media": "Medya",
+      "haptics": "Dokunsal geri bildirim",
+      "hapticsDescription": "Etkileşimlerde titreşim",
+      "hapticsUnavailable": "Mobil uygulamada kullanılabilir.",
+      "videoAutoplay": "Videoları otomatik oynat",
+      "videoAutoplayDescription": "Kendi başlattığın videolar her zaman oynar.",
+      "autoplayAlways": "Her zaman",
+      "autoplayWifi": "Yalnızca Wi-Fi'da",
+      "autoplayNever": "Asla"
     },
     "debug": "Hata ayıklama",
     "interests": {

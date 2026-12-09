@@ -471,11 +471,38 @@ public struct CommerceSettingsPage: View {
   }
 }
 
-/// Accessibility (`pages/accessibility.bloom`): Interaction (haptics) and Media (video autoplay). Those rows are Bloom's own preference
-/// rows (`useHapticsSettingRow`, `useVideoAutoplaySettingRow`: Bloom keeps the preference, persists it with the theme and every component
-/// honours it), which the Bloom language has no form of yet: the page on mention.org meanwhile.
+/// The preference rows' words (the kit's `PREFERENCES_MESSAGES`) in the reader's language.
+func preferenceLabels() -> BloomPreferencesLabels {
+  var labels = BloomPreferencesLabels()
+  labels.haptics = String(localized: "settings.accessibility.haptics", defaultValue: "Haptic feedback")
+  labels.hapticsDescription = String(localized: "settings.accessibility.hapticsDescription", defaultValue: "Vibration feedback on interactions")
+  labels.hapticsUnavailable = String(localized: "settings.accessibility.hapticsUnavailable", defaultValue: "Available in the mobile app.")
+  labels.videoAutoplay = String(localized: "settings.accessibility.videoAutoplay", defaultValue: "Autoplay videos")
+  labels.videoAutoplayDescription = String(
+    localized: "settings.accessibility.videoAutoplayDescription",
+    defaultValue: "Videos you start yourself always play.",
+  )
+  labels.autoplayAlways = String(localized: "settings.accessibility.autoplayAlways", defaultValue: "Always")
+  labels.autoplayWifi = String(localized: "settings.accessibility.autoplayWifi", defaultValue: "On Wi-Fi only")
+  labels.autoplayNever = String(localized: "settings.accessibility.autoplayNever", defaultValue: "Never")
+  return labels
+}
+
+/// Accessibility (`pages/accessibility.bloom`): Interaction (haptics) and Media (video autoplay), the viewer's preferences, which are Bloom's
+/// (`BloomPreferences`, kept on the device; the roots give `.haptics` its value and a post's video reads `autoplaysMedia`): this page only places
+/// the rows.
 public struct AccessibilitySettingsPage: View {
   var body: some View {
-    ComingNotice(path: "/settings/accessibility")
+    let labels = preferenceLabels()
+    // The kit's `SettingsGeneralPage`: its sections 24 apart.
+    VStack(spacing: "2xl") {
+      SettingsSection(String(localized: "settings.accessibility.interaction", defaultValue: "Interaction")) {
+        GroupedSection { HapticsSettingRow(labels: labels) }
+      }
+      SettingsSection(String(localized: "settings.accessibility.media", defaultValue: "Media")) {
+        GroupedSection { VideoAutoplaySettingRow(labels: labels) }
+      }
+    }
+    .frame(width: .full)
   }
 }

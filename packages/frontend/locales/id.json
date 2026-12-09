@@ -1587,7 +1587,15 @@
     "accessibility": {
       "interaction": "Interaksi",
       "title": "Aksesibilitas",
-      "media": "Media"
+      "media": "Media",
+      "haptics": "Umpan balik haptik",
+      "hapticsDescription": "Getaran saat berinteraksi",
+      "hapticsUnavailable": "Tersedia di aplikasi seluler.",
+      "videoAutoplay": "Putar video otomatis",
+      "videoAutoplayDescription": "Video yang kamu mulai sendiri selalu diputar.",
+      "autoplayAlways": "Selalu",
+      "autoplayWifi": "Hanya di Wi-Fi",
+      "autoplayNever": "Tidak pernah"
     },
     "debug": "Debug",
     "interests": {

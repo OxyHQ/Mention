@@ -1627,7 +1627,15 @@
     "accessibility": {
       "interaction": "Взаимодействие",
       "title": "Доступность",
-      "media": "Медиа"
+      "media": "Медиа",
+      "haptics": "Тактильный отклик",
+      "hapticsDescription": "Вибрация при взаимодействии",
+      "hapticsUnavailable": "Доступно в мобильном приложении.",
+      "videoAutoplay": "Автовоспроизведение видео",
+      "videoAutoplayDescription": "Видео, которые вы запускаете сами, воспроизводятся всегда.",
+      "autoplayAlways": "Всегда",
+      "autoplayWifi": "Только по Wi-Fi",
+      "autoplayNever": "Никогда"
     },
     "debug": "Отладка",
     "interests": {

@@ -1607,7 +1607,15 @@
     "accessibility": {
       "interaction": "Interacció",
       "title": "Accessibilitat",
-      "media": "Multimèdia"
+      "media": "Multimèdia",
+      "haptics": "Resposta hàptica",
+      "hapticsDescription": "Vibració en interactuar",
+      "hapticsUnavailable": "Disponible a l'app mòbil.",
+      "videoAutoplay": "Reprodueix vídeos automàticament",
+      "videoAutoplayDescription": "Els vídeos que inicies tu sempre es reprodueixen.",
+      "autoplayAlways": "Sempre",
+      "autoplayWifi": "Només amb Wi-Fi",
+      "autoplayNever": "Mai"
     },
     "debug": "Depuració",
     "interests": {

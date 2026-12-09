@@ -1587,7 +1587,15 @@
     "accessibility": {
       "interaction": "交互",
       "title": "无障碍",
-      "media": "媒体"
+      "media": "媒体",
+      "haptics": "触感反馈",
+      "hapticsDescription": "交互时振动",
+      "hapticsUnavailable": "可在移动应用中使用。",
+      "videoAutoplay": "自动播放视频",
+      "videoAutoplayDescription": "你自己开始播放的视频始终会播放。",
+      "autoplayAlways": "始终",
+      "autoplayWifi": "仅限 Wi-Fi",
+      "autoplayNever": "从不"
     },
     "debug": "调试",
     "interests": {

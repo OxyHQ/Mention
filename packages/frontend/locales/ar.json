@@ -1667,7 +1667,15 @@
     "accessibility": {
       "interaction": "التفاعل",
       "title": "إمكانية الوصول",
-      "media": "الوسائط"
+      "media": "الوسائط",
+      "haptics": "الاستجابة اللمسية",
+      "hapticsDescription": "اهتزاز عند التفاعل",
+      "hapticsUnavailable": "متاح في تطبيق الهاتف.",
+      "videoAutoplay": "التشغيل التلقائي للفيديو",
+      "videoAutoplayDescription": "تُشغَّل مقاطع الفيديو التي تبدؤها بنفسك دائمًا.",
+      "autoplayAlways": "دائمًا",
+      "autoplayWifi": "على Wi-Fi فقط",
+      "autoplayNever": "أبدًا"
     },
     "debug": "تصحيح الأخطاء",
     "interests": {

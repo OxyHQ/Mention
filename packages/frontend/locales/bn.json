@@ -1587,7 +1587,15 @@
     "accessibility": {
       "interaction": "মিথস্ক্রিয়া",
       "title": "অ্যাক্সেসিবিলিটি",
-      "media": "মিডিয়া"
+      "media": "মিডিয়া",
+      "haptics": "হ্যাপটিক ফিডব্যাক",
+      "hapticsDescription": "ইন্টারঅ্যাকশনে কম্পন",
+      "hapticsUnavailable": "মোবাইল অ্যাপে পাওয়া যায়।",
+      "videoAutoplay": "ভিডিও স্বয়ংক্রিয়ভাবে চালান",
+      "videoAutoplayDescription": "আপনি নিজে যে ভিডিও চালু করেন তা সবসময় চলে।",
+      "autoplayAlways": "সবসময়",
+      "autoplayWifi": "শুধু Wi-Fi-তে",
+      "autoplayNever": "কখনো না"
     },
     "debug": "ডিবাগ",
     "interests": {
