@@ -7,7 +7,7 @@
 // above the posts and its recommendation cards.
 //
 // Signed out the strip is the one feed anonymous readers get (`PRESET_FEEDS` without `requiresAuth`: For You);
-// the pinned feeds of a signed-in reader (`GET /feed/preferences`) come with the session.
+// a signed-in reader's is their pinned feeds (`GET /feed/preferences`), read when the session names them.
 
 import AskAlia
 import Core
@@ -16,6 +16,47 @@ import Interstitials
 import Post
 import Profile
 import MentionTypes
+
+/// A tab of the strip (`HomeTabModel`): a pinned feed's key, the descriptor it reads and its label.
+struct HomeTab: Equatable {
+  let key: String
+  let descriptor: String
+  let label: String
+}
+
+/// For You alone: the strip of an anonymous reader, and of a signed-in one until their layout has loaded (`FOR_YOU_TAB`).
+func forYouTabs() -> [HomeTab] {
+  [HomeTab(key: "for_you", descriptor: "for_you", label: String(localized: "feeds.presets.for_you.label", defaultValue: "For You"))]
+}
+
+/// `homeTabs`: the reader's pinned feeds in their order (`GET /feed/preferences`, `useFeedPreferences`' `pinnedFeeds`), a
+/// preset under its label and a custom feed under its title (`customFeedTitles`, "Feed" when the server names none).
+func homeTabs(_ client: HTTPClient) async -> [HomeTab] {
+  do {
+    let reply = try (try await client.send(.get, "/feed/preferences")).json()
+    // The API's envelope (`{ data: … }`), which the original's client unwraps.
+    let body = reply.object?["data"]?.object ?? reply.object ?? [:]
+    let titles = body["customFeedTitles"]?.object ?? [:]
+    let presets = presetFeeds()
+    var pinned: [(Double, HomeTab)] = []
+    for item in body["savedFeeds"]?.array ?? [] {
+      guard let feed = item.object, feed["pinned"]?.bool ?? false else { continue }
+      guard let key = feed["key"]?.string, let descriptor = feed["descriptor"]?.string else { continue }
+      let label: String
+      if descriptor.hasPrefix("custom|") {
+        let id = String(descriptor.dropFirst(7))
+        label = titles[id]?.string ?? String(localized: "feeds.untitled", defaultValue: "Feed")
+      } else {
+        label = presets.first(where: { $0.id == key })?.label ?? descriptor
+      }
+      pinned.append((feed["order"]?.number ?? 0.0, HomeTab(key: key, descriptor: descriptor, label: label)))
+    }
+    let tabs = pinned.sorted(by: { $0.0 < $1.0 }).map { $0.1 }
+    return tabs.isEmpty ? forYouTabs() : tabs
+  } catch {
+    return forYouTabs()
+  }
+}
 
 public struct HomeScreen: View {
   private let shell = ShellState.shared
@@ -35,22 +76,28 @@ public struct HomeScreen: View {
   var viewerId: String? = none
 
   @Environment(\.profileClient) private var client
-  /// The feed in front (the strip's selection): the only one signed out.
+  /// The tab in front (the strip's selection), by its key: For You, the only one signed out.
   @State private var feed: String = "for_you"
+  /// The strip's tabs: For You until a signed-in reader's pinned feeds have loaded.
+  @State private var tabs: [HomeTab] = forYouTabs()
+
+  /// The descriptor the tab in front reads (`currentTab`, For You while its key is not among the tabs).
+  func descriptor() -> String { tabs.first(where: { $0.key == feed })?.descriptor ?? "for_you" }
 
   var body: some View {
+    let reading = descriptor()
     Feed(
-      feedKey: feed,
-      descriptor: feed,
-      type: FeedType.forYou,
-      read: descriptorFeedRead(client, feed),
+      feedKey: reading,
+      descriptor: reading,
+      type: FeedType(rawValue: reading) ?? FeedType.custom,
+      read: descriptorFeedRead(client, reading),
       actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
       // The server plans a band between the rows for a signed-in reader; each reads its own suggestions.
       card: { slot, ordinal in
         FeedInterstitialCard(
           slot: slot,
           ordinal: ordinal,
-          feedDescriptor: feed,
+          feedDescriptor: reading,
           host: InterstitialHost(viewer: viewerId, onOpen: onLink),
         )
       },
@@ -58,15 +105,14 @@ public struct HomeScreen: View {
       // section): only the floating toolbar stays, the posts passing under it.
       header: Tabs($feed) {
         // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
-        TabItem(
-          "for_you",
-          String(localized: "feeds.presets.for_you.label", defaultValue: "For You"),
-        )
-        .font(.md)
-        .leading("18px")
-        .weight(feed == "for_you" ? .bold : .medium)
-        .frame(minWidth: "76", height: "38")
-        .padding(.horizontal, .md)
+        for tab in tabs {
+          TabItem(tab.key, tab.label)
+          .font(.md)
+          .leading("18px")
+          .weight(feed == tab.key ? .bold : .medium)
+          .frame(minWidth: "76", height: "38")
+          .padding(.horizontal, .md)
+        }
       }.style(.underline).frame(height: "38"),
     )
     .topToolbar(
@@ -108,6 +154,13 @@ public struct HomeScreen: View {
         )
         .inPage(),
     )
-    .task(id: viewerId) { InterstitialStore.shared.switchViewer(viewerId ?? "") }
+    // The account in front: its recommendation bands, and its strip, the pinned feeds (For You alone signed out). A tab the new
+    // strip does not list falls back to the first (logging out drops Following and the custom feeds).
+    .task(id: viewerId ?? "") {
+      InterstitialStore.shared.switchViewer(viewerId ?? "")
+      let loaded = viewerId == none ? forYouTabs() : await homeTabs(client)
+      tabs = loaded
+      if !loaded.contains(where: { $0.key == feed }) { feed = loaded.first?.key ?? "for_you" }
+    }
   }
 }
