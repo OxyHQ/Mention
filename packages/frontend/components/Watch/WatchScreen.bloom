@@ -349,26 +349,13 @@ public struct WatchScreen: View {
     let featured = filter == .all && hasShelf()
     let list = rows(featured: featured)
     let empty = firstVideoEntries(posts, landscape: true).isEmpty
-    // The grid spans the page: a list's rows keep to a reading column (664, Bloom's `VirtualList`), narrower than the wide page's
-    // three or four columns, so the grid is the page's own scroll, and the next page is asked for at its foot (Load more).
-    ScrollView {
-      VStack(alignment: .leading, spacing: .none) {
-        header()
-        for row in list { ProfileVideoRow(videos: row.videos, onPlace: onPlace, columns: columns(), kind: .watch).id(row.id) }
-        footer(empty: empty)
-        if filter != .clips && hasMore && !videosFailed && !loadingVideos && !posts.isEmpty {
-          VStack(alignment: .center, spacing: .none) {
-            Button(String(localized: "common.loadMore", defaultValue: "Load more"))
-            .style(.subtle)
-            .tint(.neutral)
-            .onPress { Task { await readVideos(first: false) } }
-          }
-          .frame(width: .full)
-          .padding(.bottom, .xl)
-        }
-      }
-      .frame(width: .full)
-    }
+    // The grid's rows take the list's whole width (Bloom's `VirtualList`: the column the page gives it, three or four cards
+    // across on a wide window), and the next page is read as its end comes near.
+    VirtualList(list, { row in ProfileVideoRow(videos: row.item.videos, onPlace: onPlace, columns: columns(), kind: .watch) })
+    .itemKey { row, _ in row.id }
+    .onEndReached(filter != .clips && hasMore && !videosFailed ? { Task { await readVideos(first: false) } } : none, 2)
+    .headerContent(header())
+    .footerContent(footer(empty: empty))
     .frame(width: .full)
     .topToolbar(
       TopToolbar(String(localized: "sidebar.videos", defaultValue: "Videos"))
