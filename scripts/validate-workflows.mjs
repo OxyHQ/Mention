@@ -688,6 +688,8 @@ for (const workflowName of workflowNames) {
   const CI_SECRET_ALLOWLIST = {
     // The Bloom web app's Worker (public static files: no access key).
     'deploy-web.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
+    // The same Worker's beta, from every push to `bloom`.
+    'deploy-web-beta.yml': ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
     'oxy-autobump.yml': BOT_APP,
   };
   let secretReads = 0;

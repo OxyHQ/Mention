@@ -1,0 +1,202 @@
+name: Deploy Web Beta (Bloom)
+
+# Every push to `bloom` publishes the Bloom web app (`packages/frontend`, `bloom build web --renderer dom`)
+# to https://beta.mention.org: the Worker `mention-web` of `deploy/web/wrangler.toml`. The production
+# path (`deploy-frontends.yml` on main, and the draft `deploy-web.yml` that will release this app from
+# `main`) is not touched.
+#
+# Why `push` and not `workflow_run` of CI: GitHub starts a `workflow_run` (and `schedule`,
+# `repository_dispatch`) workflow only from the file on the DEFAULT branch, and `ci.yml` runs on `main`,
+# pull requests and the merge queue, never on a push to `bloom`. So this file lives on `bloom`, starts on
+# the push itself, and its gate is the checks of the code it ships, run in the same job before anything
+# is uploaded: the Worker target guard, `bloom check` and `bloom test` of `packages/frontend`, and the build.
+#
+# What it builds with: the app at the pushed commit, and the repositories `packages/frontend/bloom.json`
+# reads by path at the HEAD of their own `bloom` branch at that moment (OxyHQ/Bloom: the compiler and
+# `ui/`; OxyHQ/oxy: OxyCore and OxyServices; OxyHQ/Gemies: the SDK's Bloom package). The compiler is built
+# FROM SOURCE here (no compiler with the DOM the app needs is published), cached by Bloom's commit. The
+# job summary records the four SHAs. A push to Bloom's, oxy's or Gemies' `bloom` alone does not redeploy:
+# the next push here, or a manual run (`gh workflow run deploy-web-beta.yml --ref bloom`), picks up
+# their latest `bloom`.
+#
+# `vars.BLOOM_BETA_DEPLOY` is the switch: nothing deploys unless that repository variable is `true`.
+# `vars.OXY_1519_ROLLOUT_HOLD` holds it like every other frontend rollout.
+
+on:
+  push:
+    branches: [bloom]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BUN_VERSION: '1.4.4'
+  RELEASE_SHA: ${{ github.sha }}
+  # The compiler's pinned toolchain, as Bloom's own CI pins it (language-compiler-binaries.yml).
+  RUST_TOOLCHAIN: 1.99.0
+  WRANGLER_VERSION: '4.130.0'
+
+jobs:
+  deploy:
+    if: >-
+      vars.BLOOM_BETA_DEPLOY == 'true' && vars.OXY_1519_ROLLOUT_HOLD != 'true' &&
+      github.repository == 'OxyHQ/Mention' &&
+      github.ref == 'refs/heads/bloom'
+    # One Worker upload at a time, shared with deploy-web.yml (the same Worker); never cancelled
+    # mid-upload. A newer push waits behind the running one, and only the newest waiting push runs
+    # next, so the beta always ends on the newest commit and never goes back to an older one.
+    concurrency:
+      group: deploy-mention-web
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      # `packages/frontend/bloom.json` reads its siblings by the paths of the owner's checkout, where the
+      # app is a worktree of Mention: `../../../oxy` (Mention/.worktrees/oxy, a link to oxy),
+      # `../../../../../Bloom/ui` and `../../../../../Gemies/packages/sdk/bloom`. The same tree is laid
+      # out here: Mention/.worktrees/app, Bloom, oxy, Gemies, and the link Mention/.worktrees/oxy.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+          path: Mention/.worktrees/app
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/Bloom
+          ref: bloom
+          path: Bloom
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/oxy
+          ref: bloom
+          path: oxy
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: OxyHQ/Gemies
+          ref: bloom
+          path: Gemies
+          persist-credentials: false
+      - name: Lay out the owner's tree and record what is built
+        id: sources
+        run: |
+          set -euo pipefail
+          ln -s ../../oxy Mention/.worktrees/oxy
+          bloom_sha="$(git -C Bloom rev-parse HEAD)"
+          oxy_sha="$(git -C oxy rev-parse HEAD)"
+          gemies_sha="$(git -C Gemies rev-parse HEAD)"
+          echo "bloom=$bloom_sha" >>"$GITHUB_OUTPUT"
+          {
+            echo "### Mention web beta"
+            echo
+            echo "| repository | branch | commit |"
+            echo "| --- | --- | --- |"
+            echo "| OxyHQ/Mention | bloom | \`$RELEASE_SHA\` |"
+            echo "| OxyHQ/Bloom | bloom | \`$bloom_sha\` |"
+            echo "| OxyHQ/oxy | bloom | \`$oxy_sha\` |"
+            echo "| OxyHQ/Gemies | bloom | \`$gemies_sha\` |"
+          } >>"$GITHUB_STEP_SUMMARY"
+      # The DOM build bundles with bun, and `bloom test` runs on it.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      # The compiler binaries of this exact Bloom commit; a hit skips cargo entirely.
+      - name: Restore the compiler of this Bloom commit
+        id: bloom-bin
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bloom-bin
+          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
+      # On a miss, cargo's registry and the compiled dependencies, keyed by Bloom's Cargo.lock (they
+      # change with it, not with every Bloom commit), so only Bloom's own crates are rebuilt.
+      - name: Restore cargo's cache
+        id: cargo-cache
+        if: steps.bloom-bin.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Bloom/target
+          key: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Bloom/Cargo.lock') }}
+          restore-keys: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-
+      - name: Build the Bloom compiler from source
+        if: steps.bloom-bin.outputs.cache-hit != 'true'
+        working-directory: Bloom
+        run: |
+          set -euo pipefail
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          cargo build -p bloomc --bins --locked --release
+          mkdir -p "$RUNNER_TEMP/bloom-bin"
+          install -m 755 target/release/bloom target/release/bloomc "$RUNNER_TEMP/bloom-bin/"
+      - name: Save cargo's cache
+        if: steps.bloom-bin.outputs.cache-hit != 'true' && steps.cargo-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            Bloom/target
+          key: bloomc-cargo-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Bloom/Cargo.lock') }}
+      - name: Save the compiler of this Bloom commit
+        if: steps.bloom-bin.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/bloom-bin
+          key: bloomc-bin-${{ runner.os }}-${{ env.RUST_TOOLCHAIN }}-${{ steps.sources.outputs.bloom }}
+      - name: Put the compiler on PATH
+        run: echo "$RUNNER_TEMP/bloom-bin" >>"$GITHUB_PATH"
+      # The gate: nothing is uploaded unless the target is Mention's own Worker and the app checks,
+      # passes its tests and builds.
+      - name: Check the Worker target
+        working-directory: Mention/.worktrees/app
+        run: node .github/scripts/check-web-worker-targets.mjs
+      - name: Check the app
+        working-directory: Mention/.worktrees/app/packages/frontend
+        run: bloom check
+      - name: Test the app
+        working-directory: Mention/.worktrees/app/packages/frontend
+        run: bloom test
+      - name: Build the web app
+        working-directory: Mention/.worktrees/app
+        env:
+          BLOOM_CMD: bloom
+        run: deploy/web/build.sh
+      # wrangler from npm at a pinned version, never `cloudflare/wrangler-action` (forbidden
+      # fleet-wide). Run from an empty directory with `--config`, so npm reads no workspace manifest
+      # (Mention's bun-style `overrides` make npm refuse); wrangler resolves `main` and the assets
+      # directory from the config's own folder.
+      - name: Deploy the Worker
+        working-directory: ${{ runner.temp }}
+        run: |
+          npm exec --yes --package="wrangler@$WRANGLER_VERSION" -- wrangler deploy \
+            --config "$GITHUB_WORKSPACE/Mention/.worktrees/app/deploy/web/wrangler.toml" \
+            --tag "$RELEASE_SHA" --message "Mention web beta $RELEASE_SHA"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+      # The host is read from the config that was just deployed. A deep link must answer the shell
+      # with its entry script, and a missing chunk must not.
+      - name: Smoke the deployment
+        working-directory: Mention/.worktrees/app/deploy/web
+        run: |
+          set -euo pipefail
+          host="$(sed -n 's/^pattern = "\(.*\)"/\1/p' wrangler.toml | head -n 1)"
+          for attempt in $(seq 1 12); do
+            code="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/p/smoke" || true)"
+            [[ "$code" == 200 ]] && break
+            if [[ "$attempt" -eq 12 ]]; then echo "::error::https://$host/p/smoke answered $code"; exit 1; fi
+            sleep 10
+          done
+          curl --silent --show-error --max-time 20 "https://$host/p/smoke" | grep -q '/entry.js'
+          missing="$(curl --silent --max-time 20 --output /dev/null --write-out '%{http_code}' "https://$host/chunk-notthere.js")"
+          [[ "$missing" == 404 ]]
+          echo "Deployed to https://$host" >>"$GITHUB_STEP_SUMMARY"
