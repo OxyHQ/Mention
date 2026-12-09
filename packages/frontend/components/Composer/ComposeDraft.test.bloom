@@ -214,3 +214,27 @@ test("the count is the focused box's") {
   #expect(composeCharCount([box("Hello"), box("Hi", id: "t1")], focused: "t1") == 2)
   #expect(composeCharCount([box("Hello")], focused: COMPOSE_MAIN_ID) == 5)
 }
+
+test("a custom schedule reads a day and a time, and refuses what does not read") {
+  let at = composeDateTime("2026-12-31", "09:05")
+  #expect(at?.components().year == 2026)
+  #expect(at?.components().month == 12)
+  #expect(at?.components().day == 31)
+  #expect(at?.components().hour == 9)
+  #expect(at?.components().minute == 5)
+  #expect(composeDateTime("2026-13-01", "09:00") == none)
+  #expect(composeDateTime("2026-12-31", "24:00") == none)
+  #expect(composeDateTime("tomorrow", "09:00") == none)
+  #expect(composeDateTime("2026-12-31", "") == none)
+}
+
+test("the quick picks are 15 minutes, an hour, three hours and tomorrow at 9, with later today only while it is ahead") {
+  let morning = Date.parse(iso8601: "2026-12-09T08:00:00.000Z") ?? Date.now
+  let picks = composeScheduleOptions(now: morning)
+  #expect(picks[0].key == "15m")
+  #expect(picks[0].date.timeIntervalSince(morning) == 900.0)
+  #expect(picks[1].date.timeIntervalSince(morning) == 3600.0)
+  #expect(picks[2].date.timeIntervalSince(morning) == 10800.0)
+  #expect(picks[3].key == "tomorrow")
+  #expect(picks[3].date.components().hour == 9)
+}
