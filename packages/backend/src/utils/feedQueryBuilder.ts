@@ -50,6 +50,22 @@ export interface VideosQueryOptions {
 }
 
 /**
+ * A post that carries a video: a `video` post, or one with a video among its media. The two
+ * shapes `videoOnlyFilter.keep` recognizes and no attachment branch (that predicate has none), so
+ * a page is never spent on posts the filter then drops. Shared by the profile's videos tab and
+ * Subscriptions (`following_videos`).
+ */
+export function carriesVideoSql(): SQL {
+  return or(
+    eq(posts.type, PostType.VIDEO),
+    sql`exists ${getDb()
+      .select({ one: sql`1` })
+      .from(postMedia)
+      .where(and(eq(postMedia.postId, posts.id), eq(postMedia.type, 'video')))}`,
+  ) as SQL;
+}
+
+/**
  * "This post is not a boost."
  *
  * A column is always present (there is no separate "missing field" state), so the disjunction collapses to one `IS NULL` — and unlike

@@ -204,3 +204,45 @@ export async function findPostSearchPage(
     return findPostRecords(inArray(posts.id, ids), { orderBy: chronoOrderBy() }, tx);
   });
 }
+
+/** Most viewed first: `stats_views_count`, then `id`, both descending. */
+export function viewsOrderBy(): SQL[] {
+  return [sql`${posts.statsViewsCount} desc`, sql`${posts.id} desc`];
+}
+
+/**
+ * {@link findPostSearchPage} ordered by views (`GET /search?sort=views`), under the same planner
+ * settings and execution bound.
+ *
+ * Not read one time window at a time: the windows exist so a NEWEST-first text match stops at
+ * the first window that fills the page, and a views order has no such early stop — every match
+ * is a candidate. The text match therefore runs once over every rendition, through the GIN
+ * index, and the statement is still bounded by `config.search.maxTimeMS`; a match too broad for
+ * that answers 503 like any other timed-out search. The `sort=views` caller narrows it first
+ * with the video and upload-date filters it is offered beside.
+ */
+export async function findPostSearchPageByViews(
+  where: SQL | undefined,
+  limit: number,
+  text?: { query: string },
+): Promise<PostRecord[]> {
+  return getDb().transaction(async (tx) => {
+    const parsedQuery = await applyPostSearchPlanner(tx, text?.query);
+    const matched = text ? and(where, postTextMatchSql(parsedQuery)) : where;
+    const page = await tx
+      .select({ id: posts.id })
+      .from(posts)
+      .where(matched)
+      .orderBy(...viewsOrderBy())
+      .limit(limit);
+    if (page.length === 0) return [];
+    return findPostRecords(
+      inArray(
+        posts.id,
+        page.map((row) => row.id),
+      ),
+      { orderBy: viewsOrderBy() },
+      tx,
+    );
+  });
+}
