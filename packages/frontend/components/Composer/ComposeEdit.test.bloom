@@ -1,0 +1,39 @@
+// Editing a post, held to the original's `buildEditPost`, `feedService.editPost` and the composer's edit-source reader.
+
+import Composer
+
+test("an edit source opens as the author wrote it: the primary rendition, its mentions by handle, the files with ALT") {
+  let source = composeEditSource(
+    JSON.parse(
+      "{\"id\":\"p1\",\"content\":{\"text\":\"reader text\",\"variants\":[{\"source\":\"author\",\"text\":\"Hi [mention:u1]\"}],\"media\":[{\"id\":\"f\",\"type\":\"image\",\"alt\":\"cat\"}]},\"mentions\":[\"u1\"],\"mentionUsers\":[{\"id\":\"u1\",\"username\":\"alice\",\"name\":{\"displayName\":\"Alice\"}}],\"status\":\"scheduled\",\"scheduledFor\":\"2026-12-24T09:00:00.000Z\",\"editWindowMinutes\":30}",
+    ),
+    postId: "p1",
+  )
+  #expect(source.box.text == "Hi @alice")
+  #expect(source.box.mentions.first?.userId == "u1")
+  #expect(source.box.media.first?.alt == "cat")
+  #expect(source.scheduled)
+  #expect(source.scheduledAt?.iso8601 == "2026-12-24T09:00:00.000Z")
+  #expect(!source.serverDraft)
+  let plain = composeEditSource(JSON.parse("{\"content\":{\"text\":\"Just text\"},\"mentions\":[],\"mentionUsers\":[],\"status\":\"published\",\"authorKind\":\"channel\"}"), postId: "p2")
+  #expect(plain.box.text == "Just text")
+  #expect(plain.channel)
+  #expect(plain.scheduledAt == none)
+}
+
+test("an edit is PUT /posts/:id with only the body, its files and mentions, and a scheduled post's time") {
+  var box = ComposeBox(id: COMPOSE_MAIN_ID)
+  box.text = "  Hi @alice  "
+  box.mentions = [ComposeMention(userId: "u1", username: "alice")]
+  box.media = [ComposeMedia(id: "f", kind: .image, alt: " cat ")]
+  let at = Date.parse(iso8601: "2026-12-24T09:00:00.000Z")
+  let request = composeEditRequest(box, postId: "p1", scheduledAt: at)
+  #expect(request.put)
+  #expect(request.path == "/posts/p1")
+  #expect(request.body["content"]?["text"]?.string == "Hi [mention:u1]")
+  #expect(request.body["content"]?["media"]?.array?.first?["alt"]?.string == "cat")
+  #expect(request.body["mentions"]?.array?.map { $0.string ?? "" } == ["u1"])
+  #expect(request.body["hashtags"] == none)
+  #expect(request.body["scheduledFor"]?.string == "2026-12-24T09:00:00.000Z")
+  #expect(composeEditRequest(box, postId: "p1", scheduledAt: none).body["scheduledFor"] == none)
+}

@@ -1,0 +1,11 @@
+import Composer
+
+/// `/compose/edit/<postId>`: an existing post edited (the original's `/compose?editPostId=`): its body, files and mentions read
+/// from `GET /posts/:id/edit-source`, saved with `PUT /posts/:id`.
+struct ComposeEdit: View {
+  let postId: String
+
+  var body: some View {
+    ComposeScreen(context: .edit(postId))
+  }
+}

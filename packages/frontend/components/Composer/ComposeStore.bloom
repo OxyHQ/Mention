@@ -13,6 +13,8 @@ public enum ComposeContext: Equatable {
   case fresh
   case reply(String)
   case quote(String)
+  /// An existing post edited (the original's `editPostId`).
+  case edit(String)
 }
 
 /// The composer: the boxes, the batch's settings, the post it answers or quotes, and publishing.
@@ -57,7 +59,11 @@ public final class ComposeStore {
   public var charCount: Int { composeCharCount(boxes, focused: focused) }
 
   /// A private mention may be chosen (`audienceEligible`): only for a new original post.
-  public var audienceEligible: Bool { context.replyId == none }
+  public var audienceEligible: Bool { context.replyId == none && editing == none && context.editId == none }
+
+  /// The post under edit, once its source is read (`isEditMode`), and while it is read (`editLoading`).
+  public private(set) var editing: ComposeEditSource? = none
+  public private(set) var editLoading: Bool = false
 
   public var direct: Bool { audienceEligible && audience == .direct }
 
@@ -293,7 +299,8 @@ public final class ComposeStore {
   /// The debounced save (`autoSave`): idle for a composer that holds nothing and has no draft yet; once a draft exists, emptying
   /// the composer deletes it.
   public func autosave(_ viewer: String) {
-    if posting || viewer.isEmpty { return }
+    // An edit is not a draft: it is saved to its post.
+    if posting || viewer.isEmpty || context.editId != none { return }
     if !hasContent {
       if let id = draftId {
         ComposeDraftShelf.shared.delete(viewer, id)
@@ -340,6 +347,28 @@ public final class ComposeStore {
         let link = "\(mentionWebBase)/p/\(id)"
         if !root.text.contains(link) { setText(COMPOSE_MAIN_ID, root.text.isEmpty ? link : "\(root.text) \(link)") }
       }
+    case let .edit(id):
+      editLoading = true
+      defer { editLoading = false }
+      do {
+        let response = try await client.send(.get, "/posts/\(percentEncoded(id))/edit-source")
+        let source = composeEditSource(try response.json(), postId: id)
+        editing = source
+        boxes = [source.box]
+        focused = COMPOSE_MAIN_ID
+        scheduledAt = source.scheduledAt
+      } catch let failure as HTTPError {
+        let answer = try? JSON.parse(failure.body)
+        let code = answer?["code"]?.string ?? answer?["error"]?["code"]?.string ?? ""
+        toast(
+          code == "MENTION_PLUS_REQUIRED"
+            ? String(localized: "compose.schedule.requiresPlus", defaultValue: "Scheduling posts requires Mention+")
+            : String(localized: "compose.edit.loadForEditFailed", defaultValue: "Failed to load post for editing"),
+          type: "error",
+        )
+      } catch {
+        toast(String(localized: "compose.edit.loadForEditFailed", defaultValue: "Failed to load post for editing"), type: "error")
+      }
     case .fresh:
       break
     }
@@ -356,7 +385,11 @@ public final class ComposeStore {
 
   /// What publishing would send now (`composeRequest`).
   public func request(now: Date = Date.now) -> ComposeRequest? {
-    composeRequest(
+    if let edit = editing {
+      // Only a still-scheduled post may carry a time: the API refuses one on a published post.
+      return composeEditRequest(root, postId: edit.postId, scheduledAt: edit.scheduled ? scheduledAt : none)
+    }
+    return composeRequest(
       boxes,
       mode: mode,
       options: ComposeRootOptions(quotedPostId: quoted?.id, scheduledAt: scheduledAt, direct: direct),
@@ -367,8 +400,20 @@ public final class ComposeStore {
 
   /// Publishes (`handlePost`): refuses empty or overlong work and a private mention that mentions nobody, sends the one request,
   /// and says how it went as the original does. True once the server confirmed it; the composer then closes.
-  public func publish(_ client: HTTPClient, viewer: String = "") async -> Bool {
+  public func publish(_ client: HTTPClient, viewer: String = "", publishNow: Bool = false) async -> Bool {
     if posting { return false }
+    if context.editId != none && editing == none { return false }
+    // Editing a scheduled post: "Post now", or clearing its time, publishes it; the author is asked first.
+    let goesOutNow = (editing?.scheduled ?? false) && (publishNow || scheduledAt == none)
+    if goesOutNow {
+      let sure = await confirm(
+        title: String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"),
+        message: String(localized: "compose.scheduled.publishNowConfirm", defaultValue: "This post goes out immediately instead of at its scheduled time."),
+        confirmLabel: String(localized: "compose.scheduled.publishNow", defaultValue: "Post now"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      )
+      if !sure { return false }
+    }
     if !hasContent {
       toast(String(localized: "compose.emptyHint", defaultValue: "Add text, an image, a poll, or an article"), type: "error")
       return false
@@ -383,8 +428,18 @@ public final class ComposeStore {
     posting = true
     defer { posting = false }
     do {
-      let response = try await client.send(.post, sending.path, json: sending.body)
+      let response = try await client.send(sending.put ? .put : .post, sending.path, json: sending.body)
       let answer = try? response.json()
+      if let edit = editing {
+        // An edit answers the updated post.
+        if answer?["id"]?.string == none && answer?["data"]?["id"]?.string == none && answer?["success"]?.bool != true {
+          toast(composeUnconfirmed(), type: "error")
+          return false
+        }
+        if goesOutNow { let _ = try await client.send(.post, "/posts/\(percentEncoded(edit.postId))/publish") }
+        toast(composeEditSuccess(edit, publishedNow: goesOutNow), type: "success")
+        return true
+      }
       if answer?["success"]?.bool != true {
         toast(composeUnconfirmed(), type: "error")
         return false
@@ -418,6 +473,12 @@ public final class ComposeStore {
 }
 
 extension ComposeContext {
+  /// The post an edit changes, none otherwise.
+  public var editId: String? {
+    if case let .edit(id) = self { return id }
+    return none
+  }
+
   /// The post a reply answers, none otherwise.
   public var replyId: String? {
     if case let .reply(id) = self { return id }
@@ -431,6 +492,13 @@ func composeUnconfirmed() -> String {
     localized: "compose.publishUnconfirmed",
     defaultValue: "Could not confirm the result. Check whether the change took effect before trying again.",
   )
+}
+
+/// The toast once an edit is saved (`successMessage`): an account draft stays one, a scheduled post published now, else updated.
+public func composeEditSuccess(_ edit: ComposeEditSource, publishedNow: Bool) -> String {
+  if edit.serverDraft { return String(localized: "compose.serverDrafts.saved", defaultValue: "Draft saved") }
+  if publishedNow { return String(localized: "compose.scheduled.published", defaultValue: "Post published") }
+  return String(localized: "compose.updated", defaultValue: "Post updated successfully")
 }
 
 /// The toast once a post is out (`successMessage`): a reply, a scheduled post, or a post.

@@ -269,10 +269,84 @@ public struct ComposeRequest: Equatable {
   /// The API's path (relative to Mention's API).
   public let path: String
   public let body: JSONValue
+  /// An edit replaces (`PUT`); everything else is a `POST`.
+  public var put: Bool = false
 
   public static func == (a: Self, b: Self) -> Bool {
-    a.path == b.path && JSON.stringify(a.body) == JSON.stringify(b.body)
+    a.path == b.path && a.put == b.put && JSON.stringify(a.body) == JSON.stringify(b.body)
   }
+}
+
+/// What an edit sends (`buildEditPost`, `feedService.editPost`: `PUT /posts/:id`): only what an edit may touch, the body, its
+/// files and its mentions, and a still-scheduled post's time on every save. No `hashtags`: the API keeps the stored tags and adds
+/// the new body's.
+public func composeEditRequest(_ box: ComposeBox, postId: String, scheduledAt: Date?) -> ComposeRequest {
+  let storage = composeStorageText(box.text, box.mentions)
+  var out: [String: JSONValue] = [
+    "content": jsonObject([
+      "text": String.encode(storage.trimmed()),
+      "media": Array.encode(box.media, { item in
+        var entry: [String: JSONValue] = ["id": String.encode(item.id), "type": String.encode(item.kind.rawValue)]
+        if item.kind == .image && hasText(item.alt) { entry["alt"] = String.encode(item.alt.trimmed()) }
+        return jsonObject(entry)
+      }),
+    ]),
+    "mentions": Array.encode(composeMentionIds(storage, box.mentions), { String.encode($0) }),
+  ]
+  if let at = scheduledAt { out["scheduledFor"] = String.encode(at.iso8601) }
+  return ComposeRequest(path: "/posts/\(postId)", body: jsonObject(out), put: true)
+}
+
+/// A post being edited (`getPostEditSource`: `GET /posts/:id/edit-source`): its box, and what the screen says about it.
+public struct ComposeEditSource: Equatable {
+  public let postId: String
+  public var box: ComposeBox
+  /// Still scheduled: no edit window, its time can move (`editingScheduledPost`).
+  public var scheduled: Bool = false
+  public var scheduledAt: Date? = none
+  /// An account draft: saving keeps it a draft (`editingServerDraft`).
+  public var serverDraft: Bool = false
+  /// Published by a channel: no window, a public correction trail (`editingChannelPost`).
+  public var channel: Bool = false
+  /// The window's minutes (`editWindowMinutes`, 30 unless Mention Plus).
+  public var windowMinutes: Int = 30
+}
+
+/// The edit source read (`ComposeScreen`'s edit effect): the author's primary text (`primaryTextFromPost`: the first author
+/// rendition, else the text), its mentions named by the accounts the server resolved, the files with their ALT.
+public func composeEditSource(_ json: JSONValue, postId: String) -> ComposeEditSource {
+  let content = json["content"] ?? JSONValue.null
+  let authored = (content["variants"]?.array ?? []).first(where: { $0["source"]?.string == "author" })
+  let text = authored?["text"]?.string ?? content["text"]?.string ?? ""
+  var users: [String: JSONValue] = [:]
+  for user in json["mentionUsers"]?.array ?? [] {
+    if let id = user["id"]?.string { users[id] = user }
+  }
+  let mentions: [ComposeMention] = (json["mentions"]?.array ?? []).compactMap { entry in
+    guard let id = entry.string else { return none }
+    let user = users[id]
+    let handle = user?["username"]?.string ?? ""
+    let name = (user?["name"]?["displayName"]?.string ?? "").trimmed()
+    return ComposeMention(userId: id, username: handle, displayName: name.isEmpty ? handle : name)
+  }
+  var box = ComposeBox(id: COMPOSE_MAIN_ID)
+  box.mentions = mentions
+  box.text = composeDisplayText(text, mentions)
+  box.media = (content["media"]?.array ?? []).compactMap { m in
+    guard let id = m["id"]?.string else { return none }
+    let type = m["type"]?.string ?? "image"
+    return ComposeMedia(id: id, kind: type == "video" ? .video : type == "gif" ? .gif : .image, alt: m["alt"]?.string ?? "")
+  }
+  let status = json["status"]?.string ?? ""
+  return ComposeEditSource(
+    postId: postId,
+    box: box,
+    scheduled: status == "scheduled",
+    scheduledAt: status == "scheduled" ? json["scheduledFor"]?.string.flatMap { Date.parse(iso8601: $0) } : none,
+    serverDraft: status == "draft",
+    channel: json["authorKind"]?.string == "channel",
+    windowMinutes: json["editWindowMinutes"]?.int ?? 30,
+  )
 }
 
 /// What publishing sends (`handlePost`), from the boxes in order (the root first), `none` when nothing would be published:

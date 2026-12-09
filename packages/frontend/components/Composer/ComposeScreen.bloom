@@ -43,7 +43,8 @@ public struct ComposeScreen: View {
 
 /// What the toolbar says (`compose.newPost`, or `common.reply` for a reply).
 func composeTitle(_ context: ComposeContext) -> String {
-  context.replyId != none
+  if context.editId != none { return String(localized: "compose.edit.title", defaultValue: "Edit post") }
+  return context.replyId != none
     ? String(localized: "common.reply", defaultValue: "Reply")
     : String(localized: "compose.newPost", defaultValue: "New post")
 }
@@ -87,6 +88,8 @@ func composeContextKey(_ context: ComposeContext) -> String {
     return "reply:\(id)"
   case let .quote(id):
     return "quote:\(id)"
+  case let .edit(id):
+    return "edit:\(id)"
   case .fresh:
     return ""
   }
@@ -112,7 +115,8 @@ struct ComposeEditor: View {
   /// Back (`discardControl`): work in the composer is not lost without asking. "Save draft?": Save draft keeps it and leaves,
   /// Discard deletes its stored copy and leaves, Keep editing stays.
   func leave() {
-    if !store.hasContent {
+    // An edit is not a draft: Back leaves it (`!isEditMode`).
+    if !store.hasContent || context.editId != none {
       dismiss()
       return
     }
@@ -159,9 +163,9 @@ struct ComposeEditor: View {
     }
   }
 
-  func publish() {
+  func publish(now: Bool = false) {
     Task {
-      if await store.publish(client, viewer: viewerId()) { dismiss() }
+      if await store.publish(client, viewer: viewerId(), publishNow: now) { dismiss() }
     }
   }
 
@@ -208,6 +212,7 @@ struct ComposeEditor: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: .none) {
+        if context.editId != none { ComposeEditNotice(store: store) }
         if store.showModes { ComposeModeRow(store: store) }
         // The post a reply answers, as the feed draws it (`PostItem`), under a rule; the row's skeleton while it is read.
         if context.replyId != none {
@@ -228,14 +233,14 @@ struct ComposeEditor: View {
           )
           .id(box.id)
         }
-        ComposeAddRow(store: store)
+        if context.editId == none { ComposeAddRow(store: store) }
       }
       .frame(width: .full)
     }
     .documentTitle(composeTitle(context))
     .topToolbar(toolbar())
     .bottomToolbar(
-      ComposeFooter(store: store, onSchedule: { scheduling = true }, onPublish: { publish() }),
+      ComposeFooter(store: store, onSchedule: { scheduling = true }, onPublish: { publish() }, onPublishNow: { publish(now: true) }),
       { placement: "inline", keyboard: "follow" },
     )
     .replacesBottomBar()
@@ -324,6 +329,51 @@ struct ComposeMediaRef: Equatable {
   let media: ComposeMedia
 }
 
+/// The editing notice under the toolbar (`isEditMode`'s band): loading, or which rule the edit is under: a scheduled post and an
+/// account draft have no window, a channel's post keeps a public correction trail, else the window's minutes.
+struct ComposeEditNotice: View {
+  let store: ComposeStore
+
+  func words() -> String {
+    if store.editLoading { return String(localized: "compose.edit.loading", defaultValue: "Loading post...") }
+    guard let edit = store.editing else { return String(localized: "compose.edit.loading", defaultValue: "Loading post...") }
+    if edit.scheduled {
+      return String(
+        localized: "compose.scheduled.editingNotice",
+        defaultValue: "Editing a scheduled post — nobody has seen it yet, so there is no time limit. You can change when it publishes.",
+      )
+    }
+    if edit.serverDraft {
+      return String(
+        localized: "compose.serverDrafts.editingNotice",
+        defaultValue: "Editing a draft saved to your account — nobody has seen it yet, so there is no time limit. Saving keeps it a draft; publish it from your drafts.",
+      )
+    }
+    if edit.channel {
+      return String(
+        localized: "compose.channel.editingNotice",
+        defaultValue: "Editing a published post. There is no time limit, and your change is recorded in this post’s public correction history.",
+      )
+    }
+    if edit.windowMinutes == 1440 {
+      return String(localized: "compose.edit.plusEditingNotice", defaultValue: "Editing post. Save your changes within 24 hours of creation.")
+    }
+    return String(localized: "compose.editingNotice", defaultValue: "Editing post — changes must be saved within 30 minutes of creation.")
+  }
+
+  var body: some View {
+    Text(words())
+      .font(.sm)
+      .weight(.semibold)
+      .foregroundStyle(.primary)
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+      .frame(width: .full)
+      .background(.mutedFill)
+      .border(.border, .thin, .bottom)
+  }
+}
+
 /// The posting modes (`showModeToggle`): "Thread, post as linked thread" and "Beast, post all at once" either side of a switch,
 /// the chosen one in the primary colour, on the muted band under the toolbar.
 struct ComposeModeRow: View {
@@ -401,8 +451,15 @@ struct ComposeFooter: View {
   let store: ComposeStore
   let onSchedule: () -> Void
   let onPublish: () -> Void
+  /// An edited scheduled post's "Post now" beside Save.
+  var onPublishNow: () -> Void = {}
 
   func submitLabel() -> String {
+    if let edit = store.editing {
+      return edit.scheduled && store.scheduledAt == none
+        ? String(localized: "compose.scheduled.publishNow", defaultValue: "Post now")
+        : String(localized: "common.save", defaultValue: "Save")
+    }
     if store.scheduledAt != none { return String(localized: "compose.schedule.apply", defaultValue: "Schedule") }
     if store.context.replyId != none { return String(localized: "common.reply", defaultValue: "Reply") }
     return String(localized: "compose.submit", defaultValue: "Post")
@@ -443,6 +500,14 @@ struct ComposeFooter: View {
         .label(String(localized: "compose.batchSettings.a11y", defaultValue: "Post settings"))
         HStack(alignment: .center, spacing: .sm) {
           ComposeCharacterCount(count: store.charCount)
+          if (store.editing?.scheduled ?? false) && store.scheduledAt != none {
+            Button(Text(String(localized: "compose.scheduled.publishNow", defaultValue: "Post now")))
+              .style(.outline)
+              .tint(.neutral)
+              .disabled(!store.canPost)
+              .testID("compose-publish-now")
+              .onPress { onPublishNow() }
+          }
           Button(Text(submitLabel()))
             .tint(.action)
             .disabled(!store.canPost)
