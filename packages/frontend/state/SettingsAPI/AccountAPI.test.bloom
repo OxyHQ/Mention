@@ -125,7 +125,8 @@ test("the account's colour and theme are written to the Oxy account's portable t
   let theme = accountThemeUpdate(mode: "dark", colorPreset: "blue")
   #expect(theme["themePreference"]?["mode"]?.string == "dark")
   #expect(theme.object?.count == 1)
-  #expect(colorPresetLabel("forest-fire") == "Forest Fire")
+  #expect(colorPresetLabel("forest-fire") == "Forest + Crimson + Marigold")
+  #expect(colorPresetLabel("amethyst-current") == "Amethyst + Ochre + Emerald")
   #expect(colorPresetLabel("blue") == "Blue")
 }
 
