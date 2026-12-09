@@ -1,0 +1,34 @@
+// The card every widget of the right rail is (`components/widgets/BaseWidget.bloom`): a plain, square card, its title
+// (15 on 24, bold) and an optional icon at the title's end, the content 8 under it, and, when the widget is one of a
+// stacked rail (`divider`), the rule 16 under the content. The rail keeps 16 between its widgets.
+
+public struct BaseWidget: View {
+  var title: String? = none
+  /// Drawn at the title's end (Live Rooms' broadcast glyph).
+  var icon: View? = none
+  /// The rule under the widget in a stacked rail.
+  var divider: Bool = false
+  let content: View
+
+  var body: some View {
+    Card {
+      VStack(spacing: .sm) {
+        if let title, !title.isEmpty {
+          HStack {
+            // `useTextStyles`' `title`.
+            Text(title).font(.md).leading("24px").weight(.bold)
+            if let icon { icon }
+          }
+          .justify(.between)
+          .align(.center)
+        }
+        content
+      }
+      if divider { Divider() }
+    }
+    .style(.plain)
+    .radius(.none)
+    // The content's 8 and the rule's own 8 (`Divider(style: { marginTop: 8 })`): the rule sits 16 under the content.
+    .spacing(.lg)
+  }
+}
