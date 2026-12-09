@@ -579,6 +579,27 @@ export const ACCOUNT_ERASURE_MAP: readonly ErasureMapEntry[] = [
     why: 'Other people muting the account. Nothing is left to mute.',
   },
   {
+    table: 'watch_history',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'What the account watched and where it stopped. It exists only for the account.',
+  },
+  {
+    table: 'watch_history_settings',
+    column: 'oxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: 'Whether the account paused its watch history.',
+  },
+  {
+    table: 'playlists',
+    column: 'ownerOxyUserId',
+    disposition: 'delete-row',
+    phase: 'account',
+    why: "The account's playlists and its Watch later. Their items cascade from the playlist.",
+  },
+  {
     table: 'mute_words',
     column: 'userId',
     disposition: 'delete-row',

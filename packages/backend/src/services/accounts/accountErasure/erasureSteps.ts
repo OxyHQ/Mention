@@ -20,6 +20,7 @@ import { accountStorefronts } from '../../../db/schema/commerce';
 import { deckWorkspaces } from '../../../db/schema/deck';
 import { profileDailyMetrics } from '../../../db/schema/traffic';
 import { eventAttendance } from '../../../db/schema/events';
+import { playlists, watchHistory, watchHistorySettings } from '../../../db/schema/watch';
 /**
  * THE STEPS: the one place an erasure-map entry's Postgres shape is written down.
  *
@@ -706,6 +707,26 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
   'mutes.userId': deleteRows('account', mutes, mutes.id, accountIs(mutes.userId)),
   'mutes.mutedId': deleteRows('account', mutes, mutes.id, accountIs(mutes.mutedId)),
   'mute_words.userId': deleteRows('account', muteWords, muteWords.id, accountIs(muteWords.userId)),
+  // `watch_history` has a composite key: the account's own column is the batch key, so a batch
+  // never reaches another person's row.
+  'watch_history.oxyUserId': deleteRows(
+    'account',
+    watchHistory,
+    watchHistory.oxyUserId,
+    accountIs(watchHistory.oxyUserId),
+  ),
+  'watch_history_settings.oxyUserId': deleteRows(
+    'account',
+    watchHistorySettings,
+    watchHistorySettings.oxyUserId,
+    accountIs(watchHistorySettings.oxyUserId),
+  ),
+  'playlists.ownerOxyUserId': deleteRows(
+    'account',
+    playlists,
+    playlists.id,
+    accountIs(playlists.ownerOxyUserId),
+  ),
   'bookmark_folders.userId': deleteRows(
     'account',
     bookmarkFolders,

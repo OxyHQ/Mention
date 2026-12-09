@@ -68,6 +68,8 @@ import recommendationsRoutes from './routes/recommendations';
 import webShellRoutes from './routes/webShell.routes';
 import webTelemetryRoutes from './routes/webTelemetry.routes';
 import importsRoutes from './routes/imports';
+import watchRoutes from './routes/watch.routes';
+import playlistsRoutes, { publicPlaylistsRouter } from './routes/playlists.routes';
 import {
   apexFrontendProxy,
   isApexHost,
@@ -191,6 +193,9 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // an event spends only its own limiter, not that router's as well.
   publicApi.use('/statistics', optionalAuth, trafficEventsRouter);
   publicApi.use('/statistics', optionalAuth, publicStatisticsRouter);
+  // A playlist and someone's public playlists open signed out; the rest of `/playlists` falls
+  // through to the authenticated mount below.
+  publicApi.use('/playlists', optionalAuth, publicPlaylistsRouter);
 
   const authenticatedApi = express.Router();
   if (config.deployment) authenticatedApi.use(createDeploymentAdmission(config.deployment, false));
@@ -244,6 +249,8 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // route here, and then narrowed much further inside: only Move's service token
   // acting for a user passes (`requireMoveServiceCaller`), never a session.
   authenticatedApi.use('/imports', importsRoutes);
+  authenticatedApi.use('/watch', watchRoutes);
+  authenticatedApi.use('/playlists', playlistsRoutes);
 
   return {
     health: healthRoutes,

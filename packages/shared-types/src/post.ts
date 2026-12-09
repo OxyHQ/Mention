@@ -1208,6 +1208,13 @@ export interface PostViewerState {
   /** @deprecated Same value as `isReposted`, emitted for clients shipped before the rename. */
   isBoosted?: boolean;
   isSaved: boolean;
+  /**
+   * Whole seconds into the post's video where this reader stopped (`watch_history`), when they
+   * watched part of it. Absent for a reader with no history of it and for a signed-out one.
+   */
+  resumePosition?: number;
+  /** Which of the post's videos {@link resumePosition} is in, from 0. */
+  resumeMediaIndex?: number;
 }
 
 export interface PostPermissions {

@@ -54,3 +54,5 @@ export * from './memberships';
 export * from './membershipBilling';
 
 export * from './traffic';
+
+export * from './watch';

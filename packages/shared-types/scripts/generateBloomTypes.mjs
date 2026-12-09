@@ -77,6 +77,24 @@ const ROOTS = [
   'PrivateMentionConversation',
   'RemoteProfileMove',
   'UpdateMentionJobRequest',
+  // Watch history and playlists (`watch.ts`).
+  'AddPlaylistItemRequest',
+  'CreatePlaylistRequest',
+  'MAX_PLAYLIST_DESCRIPTION_LENGTH',
+  'MAX_PLAYLIST_ITEMS',
+  'MAX_PLAYLIST_TITLE_LENGTH',
+  'PlaylistDetailResponse',
+  'PlaylistListResponse',
+  'PlaylistResponse',
+  'PlaylistsContainingPostResponse',
+  'ReorderPlaylistItemsRequest',
+  'UpdatePlaylistRequest',
+  'UpdateWatchPositionRequest',
+  'UpdateWatchPositionResponse',
+  'WATCH_LATER_PLAYLIST_ID',
+  'WatchHistoryPage',
+  'WatchHistorySettings',
+  'WatchPositionsResponse',
 ];
 
 const src = path.join(pkg, 'src');
@@ -221,7 +239,7 @@ const caseName = (raw) => {
 };
 const fieldName = (n) => (KEYWORDS.has(n) ? `${n}_` : n);
 const INT_FIELD =
-  /(^|[a-z])(count|Count|total|Total)s?$|Count$|^(limit|page|position|rank|index|order|version|attempts)$/;
+  /(^|[a-z])(count|Count|total|Total)s?$|Count$|[a-z]Index$|^(limit|page|position|rank|index|order|version|attempts)$/;
 
 const literalCases = (type) => {
   const parts = type.isUnion() ? type.types : [type];

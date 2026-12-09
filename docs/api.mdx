@@ -75,6 +75,8 @@ as metric labels.
 | `/pokes` | Authenticated | Pokes |
 | `/entity-follows` | Authenticated | Non-user entity follows |
 | `/mcp/bundles` | Authenticated | The accounts an MCP connection may act as (Oxy's), and switching between them |
+| `/watch` | Authenticated | Watch history: resume positions, the history page, pausing and clearing it |
+| `/playlists` | Mixed | Playlists and Watch later; a playlist and someone's public playlists read signed out |
 
 Some `/posts` read paths such as drafts, scheduled posts, and saved posts sit
 on the public-read router but enforce the current viewer themselves.
@@ -521,3 +523,60 @@ complete private document. The channel-content deletion cascade also removes a
 workspace owned by that channel account; other accounts' workspaces remain intact
 even when their history references the channel. Migration `0079_deck_workspaces`
 is additive and runs before deploying the image that serves these endpoints.
+
+## Watch history
+
+Where a reader stopped in each post's video, one row per (reader, post) in
+`watch_history`. Every route is signed in (`401` otherwise); the types are in
+`@mention/shared-types` (`watch.ts`).
+
+| Method | Path | Meaning |
+| --- | --- | --- |
+| PUT | `/watch/history/:postId` | `{ position, mediaIndex?, duration? }` (seconds; `mediaIndex` from 0) → `{ recorded }`. `404` for a post that does not exist |
+| GET | `/watch/history` | The history, last watched first (`?cursor`, `limit` up to 50): `{ items: [{ postId, mediaIndex, position, duration, updatedAt, post? }], hasMore, nextCursor? }` |
+| GET | `/watch/history/positions?postIds=a,b` | Up to 100 posts: `{ positions: { [postId]: { position, mediaIndex } } }` |
+| DELETE | `/watch/history/:postId` | Forget one post (`204`) |
+| DELETE | `/watch/history` | Clear the whole history (`204`) |
+| GET / PUT | `/watch/history/settings` | `{ paused }`. While paused nothing new is recorded; what is there stays until cleared |
+
+A player reports its position every few seconds. A row is rewritten at most
+every 5 seconds unless the reader moved to another of the post's videos, so a
+throttled or paused report answers `{ recorded: false }`; requests are also rate
+limited per account. A history item carries `post` only while the reader may
+still read it. Answers carry whole seconds.
+
+Every post response (feeds, post detail, search, replies) carries the reader's
+place in a video post they watched part of as `viewerState.resumePosition`
+(whole seconds) and `viewerState.resumeMediaIndex`, read in the same hydration
+pass as likes and saves, only for posts that carry a video.
+
+## Playlists
+
+An owner's ordered collections of posts (`playlists`, `playlist_items`).
+Visibility is `public` (listed on the profile), `unlisted` (anyone with the
+link) or `private` (new playlists default to it). Each account has one Watch
+later, always private, which cannot be renamed or deleted; it is made the first
+time it is used, and the path id `watch-later` names it in every route below.
+
+| Method | Path | Access | Meaning |
+| --- | --- | --- | --- |
+| GET | `/playlists` | Signed in | The reader's playlists, newest first (`?cursor`, `limit` up to 50) |
+| GET | `/playlists/users/:userId` | Optional viewer | Someone's public playlists |
+| GET | `/playlists/:id` | Optional viewer | `{ playlist, items: [{ postId, position, addedAt, post? }], hasMore, nextCursor? }` in playlist order (`limit` up to 100) |
+| GET | `/playlists/containing/:postId` | Signed in | `{ playlistIds }`: the reader's playlists that hold the post |
+| POST | `/playlists` | Signed in | `{ title, description?, visibility?, coverPostId? }` → `201 { playlist }` |
+| PUT | `/playlists/:id` | Owner | Any of those fields → `{ playlist }` |
+| DELETE | `/playlists/:id` | Owner | `204` |
+| POST | `/playlists/:id/items` | Owner | `{ postId, position? }` (the end when left out) → `201`, or `200` when it was already there |
+| DELETE | `/playlists/:id/items` | Owner | `{ postId }` (or `?postId=`, or `/playlists/:id/items/:postId`) → `{ playlist, removed }` |
+| PATCH | `/playlists/:id/items` | Owner | Move one post (`{ postId, position }`) or set the whole order (`{ postIds }`, each post exactly once) → `{ playlist }` |
+
+A playlist answers `404` to anyone but its owner when it is private, is a
+Watch later, or its owner's profile is private and the reader does not follow
+it. A post inside a readable playlist carries `post` only when the reader may
+read that post. Positions are dense from 0; every change runs holding the
+playlist row. `playlist.coverPostId` is the cover the owner chose, else the
+first item. Limits: 500 playlists per account, 5000 posts per playlist,
+titles of 1 to 150 characters, descriptions up to 5000. Account erasure and
+channel deletion remove an account's playlists and history; a deleted post
+leaves every history row and playlist it was in.
