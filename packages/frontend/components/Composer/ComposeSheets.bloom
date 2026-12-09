@@ -67,12 +67,12 @@ struct ComposeScheduleSheet: View {
   let onClear: () -> Void
   let onClose: () -> Void
 
-  @State private var day: String = ""
-  @State private var time: String = ""
+  @State private var day: Date? = none
+  @State private var time: String? = none
   @State private var started: Bool = false
 
   func apply() {
-    guard let picked = composeDateTime(day, time) else {
+    guard let date = day, let clock = time, let picked = composeDateTime(composeDayInput(date), clock) else {
       toast(String(localized: "compose.schedule.invalidDate", defaultValue: "Enter a valid date and time"), type: "error")
       return
     }
@@ -111,15 +111,18 @@ struct ComposeScheduleSheet: View {
         .padding(.bottom, .lg)
       }
       caption(String(localized: "compose.schedule.quickPick", defaultValue: "Quick picks"))
-      Grid {
+      // Three to a row, wrapping (`HStack.wrap()` of cards 31% wide, 1.6 to 1).
+      HStack(alignment: .top, spacing: "10") {
         for option in composeScheduleOptions(now: now) {
           VStack(alignment: .leading, spacing: "6") {
             Text(option.label).font(.md).weight(.semibold)
-            Text(composeScheduleLabel(option.date)).font("11").foregroundStyle(.muted)
+            Text(composeScheduleLabel(option.date)).font("11").leading("14px").foregroundStyle(.muted)
           }
           .padding(.all, "10")
-          .frame(width: .full)
-          .border(.border, .thin)
+          .frame(width: "31%")
+          .aspectRatio(1.6)
+          .justify(.center)
+          .border(.border, .hairline)
           .corner(.lg)
           .role(.button)
           .label("\(option.label), \(composeScheduleLabel(option.date))")
@@ -127,24 +130,21 @@ struct ComposeScheduleSheet: View {
           .id(option.key)
         }
       }
-      .columns(3)
-      .minCellWidth("80")
-      .spacing("10")
+      .wrap()
       .padding(.bottom, .xl)
       caption(String(localized: "compose.schedule.pickCustom", defaultValue: "Pick custom time"))
       HStack(alignment: .bottom, spacing: .md) {
         VStack(alignment: .leading, spacing: .xs) {
           Text(String(localized: "compose.schedule.dateLabel", defaultValue: "Date")).font(.sm).weight(.medium)
-          // "YYYY-MM-DD" (the DOM draws no `DatePicker` yet).
-          TextField($day, String(localized: "compose.schedule.dateLabel", defaultValue: "Date")).placeholder("2026-12-31")
+          DatePicker($day)
+            // From today (`minDate: today`), a local-midnight day.
+            .bounds(Calendar.current.startOfDay(Date.now), none)
+            .placeholder(String(localized: "compose.schedule.dateLabel", defaultValue: "Date"))
         }
         .grow()
         VStack(alignment: .leading, spacing: .xs) {
           Text(String(localized: "compose.schedule.timeLabel", defaultValue: "Time")).font(.sm).weight(.medium)
-          // "HH:MM", as the time field writes it (the DOM draws no `TimeField` yet).
-          TextField($time, String(localized: "compose.schedule.timeLabel", defaultValue: "Time"))
-            .placeholder("09:00")
-            .inputMode(.numeric)
+          TimeField($time).step(5).placeholder("09:00")
         }
         .frame(width: COMPOSE_TIME_FIELD)
       }
@@ -161,7 +161,7 @@ struct ComposeScheduleSheet: View {
       if !started {
         started = true
         let start = scheduledAt ?? Date.now.addingTimeInterval(15.0 * 60.0)
-        day = composeDayInput(start)
+        day = Calendar.current.startOfDay(start)
         time = composeTimeInput(start)
       }
     }
