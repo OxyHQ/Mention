@@ -4056,5 +4056,19 @@
     "published": "Video pubblicato. È in elaborazione e a breve sarà riproducibile in qualità piena.",
     "processing": "Elaborazione…",
     "processingNotice": "Elaborazione… Per ora viene riprodotto così come è stato caricato, e in qualità piena appena sarà pronto."
+  },
+  "watch": {
+    "watchLater": "Guarda più tardi",
+    "playlists": {
+      "public": "Pubblica",
+      "unlisted": "Non in elenco",
+      "private": "Privata",
+      "noVideos": "Nessun video",
+      "videoCount_one": "{{count}} video",
+      "videoCount_many": "{{count}} video",
+      "videoCount_other": "{{count}} video"
+    },
+    "resumingAt": "Riprende da {{time}}",
+    "startOver": "Ricomincia"
   }
 }

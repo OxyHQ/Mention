@@ -4020,5 +4020,18 @@
     "published": "视频已发布。正在处理中，稍后即可以最高画质播放。",
     "processing": "处理中…",
     "processingNotice": "处理中… 目前按上传时的画质播放，处理完成后将以最高画质播放。"
+  },
+  "watch": {
+    "watchLater": "稍后观看",
+    "playlists": {
+      "public": "公开",
+      "unlisted": "不公开列出",
+      "private": "私享",
+      "noVideos": "没有视频",
+      "videoCount_one": "{{count}} 个视频",
+      "videoCount_other": "{{count}} 个视频"
+    },
+    "resumingAt": "从 {{time}} 继续播放",
+    "startOver": "从头开始"
   }
 }

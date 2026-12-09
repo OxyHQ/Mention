@@ -4092,5 +4092,20 @@
     "published": "Видео опубликовано. Оно обрабатывается и скоро будет доступно в полном качестве.",
     "processing": "Обработка…",
     "processingNotice": "Обработка… Пока видео воспроизводится в том виде, в котором было загружено, а в полном качестве — когда будет готово."
+  },
+  "watch": {
+    "watchLater": "Смотреть позже",
+    "playlists": {
+      "public": "Открытый",
+      "unlisted": "Доступ по ссылке",
+      "private": "Закрытый",
+      "noVideos": "Нет видео",
+      "videoCount_one": "{{count}} видео",
+      "videoCount_few": "{{count}} видео",
+      "videoCount_many": "{{count}} видео",
+      "videoCount_other": "{{count}} видео"
+    },
+    "resumingAt": "Продолжение с {{time}}",
+    "startOver": "Начать сначала"
   }
 }

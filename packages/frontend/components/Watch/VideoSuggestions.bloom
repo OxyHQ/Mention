@@ -6,7 +6,6 @@
 // cards that add "views · when". A video opens its watch page (`onPlace`). One source for the web and Android.
 
 import Core
-import MediaParts
 import MentionTypes
 import Post
 import Profile
@@ -136,22 +135,7 @@ struct VideoSuggestionCard: View, Equatable {
   func title() -> String { video.title ?? video.author ?? String(localized: "videos.reel", defaultValue: "Video") }
 
   func poster() -> View {
-    ZStack {
-      if video.concealed {
-        Icon(.eyeOff).size(.md).foregroundStyle(.muted)
-      } else if let uri = video.posterUri {
-        Image(uri).contentFit(.cover).frame(width: .full).aspectRatio(16.0 / 9.0)
-      } else {
-        Icon(.video).size(.md).foregroundStyle(.muted)
-      }
-      if let length = video.durationSec { DurationBadge(seconds: length).padding(.all, .xs) }
-    }
-    .alignment(.bottomTrailing)
-    .frame(width: grid ? .full : CLIP_SUGGESTION_POSTER)
-    .aspectRatio(16.0 / 9.0)
-    .background(.mutedFill)
-    .corner(.sm)
-    .clipped()
+    VideoThumbnail(video: video, round: .small).frame(width: grid ? .full : CLIP_SUGGESTION_POSTER)
   }
 
   func words(_ heading: String) -> View {
@@ -417,22 +401,7 @@ struct WatchSuggestionCard: View, Equatable {
   func title() -> String { item.video.title ?? String(localized: "videos.reel", defaultValue: "Video") }
 
   func poster() -> View {
-    ZStack {
-      if item.video.concealed {
-        Icon(.eyeOff).size(.md).foregroundStyle(.muted)
-      } else if let uri = item.video.posterUri {
-        Image(uri).contentFit(.cover).frame(width: .full).aspectRatio(16.0 / 9.0)
-      } else {
-        Icon(.video).size(.md).foregroundStyle(.muted)
-      }
-      if let length = item.video.durationSec { DurationBadge(seconds: length).padding(.all, .sm) }
-    }
-    .alignment(.bottomTrailing)
-    .frame(width: row ? WATCH_SUGGESTION_ROW_POSTER : .full)
-    .aspectRatio(16.0 / 9.0)
-    .background(.mutedFill)
-    .corner(row ? .md : .lg)
-    .clipped()
+    VideoThumbnail(video: item.video, round: row ? .medium : .large).frame(width: row ? WATCH_SUGGESTION_ROW_POSTER : .full)
   }
 
   func words(_ heading: String) -> View {

@@ -10,11 +10,14 @@ struct WatchVideo: View {
   let id: String
   /// Which of the post's media plays (none: its first wide video).
   let mediaIndex: Int?
+  /// Where it starts, in seconds (`?t=192`, YouTube's: a time is no part of the video's identity, so it is a query, never the path).
+  let t: Int?
 
   var body: some View {
     WatchVideoScreen(
       id: id,
       mediaIndex: mediaIndex,
+      startAt: t,
       onOpen: { target in push(Route.p(id: target)) },
       onPlace: { path in push(href: path) },
     )

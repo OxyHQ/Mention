@@ -4020,5 +4020,18 @@
     "published": "Video published. It’s processing and will play in full quality shortly.",
     "processing": "Processing…",
     "processingNotice": "Processing… It plays as uploaded for now and in full quality once it’s ready."
+  },
+  "watch": {
+    "watchLater": "Watch later",
+    "playlists": {
+      "public": "Public",
+      "unlisted": "Unlisted",
+      "private": "Private",
+      "noVideos": "No videos",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} videos"
+    },
+    "resumingAt": "Resuming at {{time}}",
+    "startOver": "Start over"
   }
 }

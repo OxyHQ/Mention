@@ -1,0 +1,112 @@
+// Where the reader stopped in each video, as the app shows it and reports it (YouTube's resume point and the red line under a
+// poster). A post the server hands over carries where this reader stopped in it (`viewerState.resumePosition`, every video post
+// hydrated for a signed-in reader), so a grid, a shelf or the suggestions need no request of their own; what the reader watches
+// after the post was read is this store's, newer than the post: the watch page reports the player's position here, and every card
+// reads `resumeSeconds` through it, so going back to a grid shows the line where the reader left the video.
+//
+// The position goes to the server (`PUT /watch/history/:postId`) at most every `WATCH_REPORT_SECONDS` while it plays, and once more
+// when the video goes (`finish`): the server keeps a row at most every five seconds and admits 120 writes a minute. While the
+// reader's history is paused (`GET /watch/history/settings`, read once per reader) nothing is sent and nothing is kept here; a post
+// taken out of the history, or the whole history cleared, starts again from the beginning everywhere at once.
+
+import MentionTypes
+
+/// How often a playing video's position is reported, in seconds of the reader's time.
+public let WATCH_REPORT_SECONDS = 10.0
+
+/// Where the reader stopped in one post: its video and the seconds into it (0: taken out of the history).
+public struct WatchSpot: Equatable {
+  public let mediaIndex: Int
+  public let position: Double
+}
+
+@Observable
+@MainActor
+public final class WatchProgress {
+  public static let shared = WatchProgress()
+
+  /// What the reader watched since the posts were read, newer than their `resumePosition`.
+  public private(set) var spots: [String: WatchSpot] = [:]
+  /// The reader's history is paused: nothing is recorded, and the cards show what the server had.
+  public private(set) var paused: Bool = false
+  /// The whole history was cleared in this session: every post's own `resumePosition` is out of date.
+  public private(set) var cleared: Bool = false
+
+  /// The reader whose settings were read (`""`: nobody yet).
+  @ObservationIgnored private var settingsFor: String = ""
+  /// The video playing now, the last position the player gave and when it was last sent (the reader's clock, in seconds).
+  @ObservationIgnored private var playingPost: String = ""
+  @ObservationIgnored private var playingIndex: Int = 0
+  @ObservationIgnored private var playingAt: Double = 0
+  @ObservationIgnored private var playingLength: Double = 0
+  @ObservationIgnored private var sentAt: Double = 0
+  @ObservationIgnored private var sentPosition: Double = -1
+
+  public init() {}
+
+  /// Where the reader stopped in the post's video `mediaIndex`, as a card shows it: this session's spot, else what the post carried
+  /// (`hydrated`, its `viewerState.resumePosition` when `hydratedIndex` is that video); none when nothing was watched.
+  public func resumeSeconds(_ postId: String, mediaIndex: Int, hydrated: Double? = none, hydratedIndex: Int? = none) -> Double? {
+    if let spot = spots[postId] {
+      return spot.mediaIndex == mediaIndex && spot.position > 0 ? spot.position : none
+    }
+    if cleared { return none }
+    guard let seconds = hydrated, (hydratedIndex ?? 0) == mediaIndex, seconds > 0 else { return none }
+    return seconds
+  }
+
+  /// Reads once per reader whether their history is paused (`""`: nobody signed in, nothing to read).
+  public func prepare(_ client: HTTPClient, reader: String) async {
+    if reader.isEmpty || reader == settingsFor { return }
+    settingsFor = reader
+    spots = [:]
+    cleared = false
+    if let isPaused = await readWatchHistoryPaused(client) { paused = isPaused }
+  }
+
+  /// The history paused or recording again (the Library's switch, once the server took it).
+  public func setPaused(_ on: Bool) { paused = on }
+
+  /// The player of the post's video `mediaIndex` is at `seconds` (`.onTimeUpdate`), `duration` long when known: sent when the last
+  /// report is `WATCH_REPORT_SECONDS` old.
+  public func played(_ client: HTTPClient, postId: String, mediaIndex: Int, seconds: Double, duration: Double = 0, now: Double = ContinuousClock.now.milliseconds / 1000) {
+    if paused || postId.isEmpty { return }
+    if postId != playingPost || mediaIndex != playingIndex {
+      playingPost = postId
+      playingIndex = mediaIndex
+      sentAt = now
+      sentPosition = -1
+    }
+    playingAt = seconds
+    if duration > 0 { playingLength = duration }
+    if now - sentAt >= WATCH_REPORT_SECONDS { send(client, now: now) }
+  }
+
+  /// The video went (the page left, another took its place, it ended): its last position sent, and kept for the cards.
+  public func finish(_ client: HTTPClient, postId: String, now: Double = ContinuousClock.now.milliseconds / 1000) {
+    if paused || postId.isEmpty || postId != playingPost { return }
+    send(client, now: now)
+    playingPost = ""
+  }
+
+  /// Sends the position playing now, when it moved since the last report, and keeps it for the cards.
+  func send(_ client: HTTPClient, now: Double) {
+    sentAt = now
+    if playingAt == sentPosition || playingPost.isEmpty { return }
+    sentPosition = playingAt
+    let request = watchPositionRequest(playingPost, position: playingAt, mediaIndex: playingIndex, duration: playingLength)
+    spots = spots.setting(playingPost, WatchSpot(mediaIndex: playingIndex, position: playingAt))
+    Task { let _ = await sendWatchWrite(client, request) }
+  }
+
+  /// The post taken out of the history (`DELETE /watch/history/:postId` succeeded): it starts from the beginning everywhere.
+  public func forget(_ postId: String) {
+    spots = spots.setting(postId, WatchSpot(mediaIndex: 0, position: 0))
+  }
+
+  /// The whole history cleared: every video starts from the beginning.
+  public func forgetAll() {
+    spots = [:]
+    cleared = true
+  }
+}

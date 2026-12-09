@@ -4,6 +4,8 @@
 // When the tab's feed is empty, the posts tab's media stand in (`useProfileMediaFeed`'s fallback).
 
 import Core
+import Media
+import MediaParts
 import MentionTypes
 import Post
 
@@ -151,6 +153,9 @@ public struct ProfileVideoEntry: Equatable {
   public var avatar: String? = none
   /// Just uploaded, its adaptive stream still being made (`MediaItem.processing`): the card says "Processing…".
   public var processing: Bool = false
+  /// Where the reader stopped in it when the post was read (`viewerState.resumePosition`, when it names this video); the card reads
+  /// it through `WatchProgress`, which knows what was watched since.
+  public var resume: Double? = none
 }
 
 /// How a video card is drawn: a profile's Videos tab (`ProfileVideoCard`), Watch's catalog (`VideoPreviewCard`) or its
@@ -206,6 +211,7 @@ public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
           author: author.isEmpty ? none : author,
           avatar: oxyImageURL(p.user.avatar, variant: "w96"),
           processing: item.processing ?? false,
+          resume: (p.viewerState.resumeMediaIndex ?? 0) == i ? p.viewerState.resumePosition : none,
         ),
       )
     }
@@ -442,6 +448,96 @@ public func profileMediaRows(_ cells: [ProfileMediaCell]) -> [[ProfileMediaCell]
   return rows
 }
 
+/// What a video's poster carries at its foot: its length on a dark tab at the corner (Watch's cards, the suggestions), the play
+/// count and the length along it (a profile's), or nothing (`bare`: a clip's).
+public enum VideoThumbnailFoot: Equatable {
+  case length
+  case stats
+  case bare
+}
+
+/// How round a poster's corners are: a row's small one (`sm`), a profile's or a panel's (`md`), a card's (`lg`).
+public enum VideoThumbnailRound: Equatable {
+  case small
+  case medium
+  case large
+}
+
+/// A video's poster, as every card draws it (Watch's grid and shelves, a profile's tabs, the suggestions, the Library and a
+/// playlist): the picture in the video's box (16:9, a clip's 9:16), the eye for a warned post, the film mark with no picture; its
+/// foot (`VideoThumbnailFoot`); how far the reader got along its very foot (BloomUI's `ResumeBar`, YouTube's red line, read
+/// through `WatchProgress`); and "Processing…" over a video just uploaded. The caller gives it its width.
+public struct VideoThumbnail: View, Equatable {
+  let video: ProfileVideoEntry
+  var tall: Bool = false
+  var foot: VideoThumbnailFoot = .length
+  var round: VideoThumbnailRound = .large
+  var placeholder: Glyph = .video
+
+  var body: some View {
+    let ratio = tall ? 9.0 / 16.0 : 16.0 / 9.0
+    ZStack {
+      if video.concealed {
+        ZStack { Icon(.eyeOff).size(foot == .stats ? .lg : .md).foregroundStyle(.muted) }
+        .frame(width: .full, height: .full)
+      } else if let uri = video.posterUri {
+        // The picture takes the box's shape itself: a poster taller than the box never stretches it.
+        Image(uri)
+        .contentFit(.cover)
+        .frame(width: .full)
+        .aspectRatio(ratio)
+      } else {
+        ZStack { Icon(placeholder).size(foot == .stats ? .lg : .md).foregroundStyle(.muted) }
+        .frame(width: .full, height: .full)
+      }
+      if foot == .stats {
+        ZStack { VideoPosterFoot(views: video.views, durationSec: video.durationSec) }
+        .alignment(.bottom)
+        .frame(width: .full, height: .full)
+      } else if foot == .length, let length = video.durationSec {
+        // The length on its dark tab at the bottom corner (BloomUI's `DurationBadge`), clear of the red line under it.
+        ZStack { DurationBadge(seconds: length) }
+        .alignment(.bottomTrailing)
+        .frame(width: .full, height: .full)
+        .padding(.all, .xs)
+      }
+      if let length = video.durationSec, let watched = WatchProgress.shared.resumeSeconds(video.postId, mediaIndex: video.index, hydrated: video.resume) {
+        // How far the reader got (YouTube's red line), along the poster's foot.
+        ZStack { ResumeBar(position: watched, duration: length) }
+        .alignment(.bottom)
+        .frame(width: .full, height: .full)
+      }
+      if video.processing {
+        // Just uploaded: "Processing…" on a dimmed poster until the adaptive stream is ready.
+        ZStack {
+          Text(String(localized: "videoUpload.processing", defaultValue: "Processing…"))
+          .font(.xs)
+          .weight(.semibold)
+          .foregroundStyle(.white)
+          .padding(.horizontal, .sm)
+          .padding(.vertical, "2xs")
+          .background("black/80")
+          .corner(.full)
+        }
+        .alignment(.center)
+        .frame(width: .full, height: .full)
+        .background("black/40")
+        .testID("video-card-processing")
+      }
+    }
+    // `aspect-video w-full` (a clip's `aspect-[9/16]`): the height is the width's, whatever the poster's own shape.
+    .frame(width: .full)
+    .aspectRatio(ratio)
+    .background(.mutedFill)
+    .corner(round == .small ? .sm : round == .medium ? .md : .lg)
+    .clipped()
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.video == b.video && a.tall == b.tall && a.foot == b.foot && a.round == b.round
+  }
+}
+
 /// A video's card. A profile's (`ProfileVideoCard`): the 16:9 poster with the play mark, the views and the length along its
 /// foot, then the title on up to two lines and "views · when". Watch's (`VideoPreviewCard`): the poster with the length at its
 /// corner, then the avatar beside the title, the author and "views · when"; a clip is 9:16 with the title and views alone. A
@@ -467,68 +563,13 @@ public struct ProfileVideoCard: View, Equatable {
   }
 
   func poster() -> View {
-    ZStack {
-      if video.concealed {
-        ZStack { Icon(.eyeOff).size(.lg).foregroundStyle(.muted) }
-        .frame(width: .full, height: .full)
-      } else if let uri = video.posterUri {
-        // The picture takes the box's shape itself: a poster taller than the box never stretches it.
-        Image(uri)
-        .contentFit(.cover)
-        .frame(width: .full)
-        .aspectRatio(kind == .clip ? 9.0 / 16.0 : 16.0 / 9.0)
-      } else {
-        ZStack {
-          Icon(kind == .profile ? .film : .video)
-          .size(kind == .profile ? .lg : .md)
-          .foregroundStyle(.muted)
-        }
-        .frame(width: .full, height: .full)
-      }
-      if kind == .profile {
-        ZStack { VideoPosterFoot(views: video.views, durationSec: video.durationSec) }
-        .alignment(.bottom)
-        .frame(width: .full, height: .full)
-      } else if kind == .watch, let length = video.durationSec {
-        // The length on its dark tab at the bottom corner.
-        VStack(alignment: .trailing, spacing: .none) {
-          Spacer()
-          Text(profileDuration(length))
-          .font(.xs)
-          .weight(.semibold)
-          .foregroundStyle(.white)
-          .padding(.horizontal, .xs)
-          .padding(.vertical, "2xs")
-          .background("black/80")
-          .corner(.xs)
-        }
-        .frame(width: .full, height: .full)
-        .padding(.all, .xs)
-      }
-      if video.processing {
-        // Just uploaded: "Processing…" on a dimmed poster until the adaptive stream is ready.
-        ZStack {
-          Text(String(localized: "videoUpload.processing", defaultValue: "Processing…"))
-          .font(.xs)
-          .weight(.semibold)
-          .foregroundStyle(.white)
-          .padding(.horizontal, .sm)
-          .padding(.vertical, "2xs")
-          .background("black/80")
-          .corner(.full)
-        }
-        .alignment(.center)
-        .frame(width: .full, height: .full)
-        .background("black/40")
-        .testID("video-card-processing")
-      }
-    }
-    // `aspect-video w-full` (a clip's `aspect-[9/16]`): the height is the width's, whatever the poster's own shape.
-    .frame(width: .full)
-    .aspectRatio(kind == .clip ? 9.0 / 16.0 : 16.0 / 9.0)
-    .background(.mutedFill)
-    .corner(kind == .profile ? .md : .lg)
-    .clipped()
+    VideoThumbnail(
+      video: video,
+      tall: kind == .clip,
+      foot: kind == .profile ? .stats : kind == .watch ? .length : .bare,
+      round: kind == .profile ? .medium : .large,
+      placeholder: kind == .profile ? .film : .video,
+    )
   }
 
   var body: some View {

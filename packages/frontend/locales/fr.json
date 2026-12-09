@@ -4056,5 +4056,19 @@
     "published": "Vidéo publiée. Elle est en cours de traitement et sera bientôt lisible en qualité maximale.",
     "processing": "Traitement…",
     "processingNotice": "Traitement… Pour l’instant, elle est lue telle qu’importée, puis en qualité maximale une fois prête."
+  },
+  "watch": {
+    "watchLater": "À regarder plus tard",
+    "playlists": {
+      "public": "Publique",
+      "unlisted": "Non répertoriée",
+      "private": "Privée",
+      "noVideos": "Aucune vidéo",
+      "videoCount_one": "{{count}} vidéo",
+      "videoCount_many": "{{count}} vidéos",
+      "videoCount_other": "{{count}} vidéos"
+    },
+    "resumingAt": "Reprise à {{time}}",
+    "startOver": "Recommencer"
   }
 }

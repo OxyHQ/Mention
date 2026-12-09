@@ -4020,5 +4020,18 @@
     "published": "Video diterbitkan. Video sedang diproses dan sebentar lagi bisa diputar dalam kualitas penuh.",
     "processing": "Memproses…",
     "processingNotice": "Memproses… Untuk sementara diputar seperti saat diunggah, dan dalam kualitas penuh setelah siap."
+  },
+  "watch": {
+    "watchLater": "Tonton nanti",
+    "playlists": {
+      "public": "Publik",
+      "unlisted": "Tidak publik",
+      "private": "Pribadi",
+      "noVideos": "Tidak ada video",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} video"
+    },
+    "resumingAt": "Melanjutkan dari {{time}}",
+    "startOver": "Mulai dari awal"
   }
 }

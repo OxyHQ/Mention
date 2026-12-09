@@ -4020,5 +4020,18 @@
     "published": "Video veröffentlicht. Es wird verarbeitet und ist in Kürze in voller Qualität abspielbar.",
     "processing": "Wird verarbeitet …",
     "processingNotice": "Wird verarbeitet … Vorerst wird es so abgespielt, wie es hochgeladen wurde, und in voller Qualität, sobald es fertig ist."
+  },
+  "watch": {
+    "watchLater": "Später ansehen",
+    "playlists": {
+      "public": "Öffentlich",
+      "unlisted": "Nicht gelistet",
+      "private": "Privat",
+      "noVideos": "Keine Videos",
+      "videoCount_one": "{{count}} Video",
+      "videoCount_other": "{{count}} Videos"
+    },
+    "resumingAt": "Fortsetzen bei {{time}}",
+    "startOver": "Von vorn"
   }
 }

@@ -4056,5 +4056,19 @@
     "published": "Vídeo publicado. Está a ser processado e em breve será reproduzido com a qualidade máxima.",
     "processing": "A processar…",
     "processingNotice": "A processar… Por agora é reproduzido tal como foi carregado, e com a qualidade máxima quando estiver pronto."
+  },
+  "watch": {
+    "watchLater": "Assistir mais tarde",
+    "playlists": {
+      "public": "Pública",
+      "unlisted": "Não listada",
+      "private": "Privada",
+      "noVideos": "Nenhum vídeo",
+      "videoCount_one": "{{count}} vídeo",
+      "videoCount_many": "{{count}} vídeos",
+      "videoCount_other": "{{count}} vídeos"
+    },
+    "resumingAt": "Retomando em {{time}}",
+    "startOver": "Recomeçar"
   }
 }

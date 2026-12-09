@@ -4020,5 +4020,18 @@
     "published": "Video yayınlandı. İşleniyor; kısa süre içinde tam kalitede oynatılacak.",
     "processing": "İşleniyor…",
     "processingNotice": "İşleniyor… Şimdilik yüklendiği gibi oynatılıyor, hazır olduğunda tam kalitede oynatılacak."
+  },
+  "watch": {
+    "watchLater": "Daha sonra izle",
+    "playlists": {
+      "public": "Herkese açık",
+      "unlisted": "Liste dışı",
+      "private": "Gizli",
+      "noVideos": "Video yok",
+      "videoCount_one": "{{count}} video",
+      "videoCount_other": "{{count}} video"
+    },
+    "resumingAt": "{{time}} noktasından devam ediliyor",
+    "startOver": "Baştan başla"
   }
 }

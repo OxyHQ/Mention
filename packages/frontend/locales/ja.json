@@ -4020,5 +4020,18 @@
     "published": "動画を公開しました。現在処理中で、まもなく最高画質で再生できるようになります。",
     "processing": "処理中…",
     "processingNotice": "処理中… 現在はアップロードされたままの画質で再生されます。準備ができると最高画質で再生されます。"
+  },
+  "watch": {
+    "watchLater": "後で見る",
+    "playlists": {
+      "public": "公開",
+      "unlisted": "限定公開",
+      "private": "非公開",
+      "noVideos": "動画はありません",
+      "videoCount_one": "{{count}} 本の動画",
+      "videoCount_other": "{{count}} 本の動画"
+    },
+    "resumingAt": "{{time}} から再開",
+    "startOver": "最初から"
   }
 }

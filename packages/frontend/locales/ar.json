@@ -4163,5 +4163,22 @@
     "published": "تم نشر الفيديو. تجري معالجته وسيُعرض بأعلى جودة قريبًا.",
     "processing": "جارٍ المعالجة…",
     "processingNotice": "جارٍ المعالجة… يُعرض حاليًا كما رُفع، وبأعلى جودة عندما يصبح جاهزًا."
+  },
+  "watch": {
+    "watchLater": "المشاهدة لاحقًا",
+    "playlists": {
+      "public": "عامة",
+      "unlisted": "غير مدرجة",
+      "private": "خاصة",
+      "noVideos": "لا توجد فيديوهات",
+      "videoCount_zero": "{{count}} فيديو",
+      "videoCount_one": "فيديو واحد",
+      "videoCount_two": "فيديوهان",
+      "videoCount_few": "{{count}} فيديوهات",
+      "videoCount_many": "{{count}} فيديو",
+      "videoCount_other": "{{count}} فيديو"
+    },
+    "resumingAt": "الاستئناف من {{time}}",
+    "startOver": "البدء من جديد"
   }
 }

@@ -11,8 +11,13 @@
 //
 // What the reader watches is reported (`WatchPlaybackVideo`'s `useVideoPlaybackMetrics`, surface `watch`, feed `videos`): from the
 // moment the video is shown to the moment it goes, its first-pass progress from the player's positions; and the view of the post.
+// Where the reader is goes to their watch history (`WatchProgress`: every ten seconds while it plays, and as it goes), unless they
+// paused it; the player starts where the page says (`WatchState.startAt`: a resume point, a link's time, a time pressed).
 
+import Media
 import Post
+import Profile
+import Session
 import Telemetry
 
 public struct WatchPlayer: View {
@@ -27,6 +32,7 @@ public struct WatchPlayer: View {
   var upNext: VideoUpNext? = none
   var onAutoplayNext: () -> Void = {}
 
+  @Environment(\.profileClient) private var client
   private let state = WatchState.shared
   /// The playback measured while the video is shown, for a signed-in reader.
   @State private var playback: PlaybackSession? = none
@@ -46,7 +52,12 @@ public struct WatchPlayer: View {
         .upNext(upNext)
         .onAutoplayNext { onAutoplayNext() }
         .chapters(video.chapters)
-        .onTimeUpdate { seconds in playback?.position(seconds) }
+        .startAt(state.startAt(video.postId))
+        .onTimeUpdate { seconds in
+          playback?.position(seconds)
+          state.playing(video.postId, at: seconds)
+          WatchProgress.shared.played(client, postId: video.postId, mediaIndex: video.mediaIndex, seconds: seconds, duration: video.durationSec ?? 0)
+        }
         .onEnded { playback?.ended() }
         // One player for every video the page shows: the next one (autoplay, a suggestion) is a new source in the same view, so a
         // player in full screen stays there (never an `.id` that would build it again and drop its full screen).
@@ -64,9 +75,15 @@ public struct WatchPlayer: View {
       if concealed { return }
       let session = PlaybackSession.start(surface: .watch, feedDescriptor: "videos", durationSec: video.durationSec)
       playback = session
-      // Reported as the task ends: a cancelled task does not run past its `await`, its `defer` does.
-      defer { session?.finish() }
+      // Reported as the task ends: a cancelled task does not run past its `await`, its `defer` does. The history keeps the last position.
+      let watching = video.postId
+      defer {
+        session?.finish()
+        WatchProgress.shared.finish(client, postId: watching)
+      }
       Telemetry.shared.recordPostView(video.postId)
+      // Whether the reader's history is paused, read once per reader.
+      await WatchProgress.shared.prepare(client, reader: MentionSession.shared.accountId ?? "")
       await Task.cancellation
     }
   }
