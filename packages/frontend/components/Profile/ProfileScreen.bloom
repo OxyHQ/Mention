@@ -12,6 +12,7 @@
 import AskAlia
 import Cards
 import Core
+import CoverHeader
 import Feed
 import Live
 import MentionTypes
@@ -43,9 +44,17 @@ struct ProfileRow: Identifiable, Equatable {
   var divider: Bool = true
 
   static func == (a: Self, b: Self) -> Bool {
-    a.id == b.id && a.note == b.note && a.empty == b.empty && a.cells == b.cells &&
-      a.videos == b.videos && a.web == b.web && a.card == b.card && a.skeleton == b.skeleton &&
-      a.writer?.writer.id == b.writer?.writer.id && a.caption == b.caption && a.more == b.more &&
+    a.id == b.id &&
+      a.note == b.note &&
+      a.empty == b.empty &&
+      a.cells == b.cells &&
+      a.videos == b.videos &&
+      a.web == b.web &&
+      a.card == b.card &&
+      a.skeleton == b.skeleton &&
+      a.writer?.writer.id == b.writer?.writer.id &&
+      a.caption == b.caption &&
+      a.more == b.more &&
       a.divider == b.divider
   }
 }
@@ -233,12 +242,19 @@ public struct ProfileScreen: View {
   ) async {
     guard let account = read ?? user else { return }
     let filter = key ?? active()
-    if !profileGridTabs.contains(filter) || (hidden ?? withholds(account, design?.privacy)) { return }
+    if !profileGridTabs.contains(filter) || (hidden ?? withholds(account, design?.privacy)) {
+      return
+    }
     if !fresh && (ended || reading || postsTab != filter) { return }
     reading = true
     do {
       let source = fresh ? filter : paging
-      var page = try await profileMediaPage(reader(), account.id, source, after: fresh ? none : next)
+      var page = try await profileMediaPage(
+        reader(),
+        account.id,
+        source,
+        after: fresh ? none : next,
+      )
       var paged = source
       if fresh && page.posts.isEmpty && page.nextCursor == none {
         page = try await profileFeedPage(reader(), account.id, "posts", limit: 60)
@@ -266,7 +282,9 @@ public struct ProfileScreen: View {
   func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
     guard let account = read ?? user else { return }
     let key = tab ?? active()
-    if !profileCollectionTabs.contains(key) || (hidden ?? withholds(account, design?.privacy)) { return }
+    if !profileCollectionTabs.contains(key) || (hidden ?? withholds(account, design?.privacy)) {
+      return
+    }
     let found = await profileCollectionCards(reader(), account.id, key)
     if (tab ?? active()) == key {
       cards = found
@@ -320,9 +338,7 @@ public struct ProfileScreen: View {
       writers = more ? writers + page.writers : page.writers
       writersNext = page.nextCursor
       writersDisclosed = true
-    } catch {
-      if !more { writersDisclosed = false }
-    }
+    } catch { if !more { writersDisclosed = false } }
     writersSettled = true
     writersReading = false
   }
@@ -414,11 +430,7 @@ public struct ProfileScreen: View {
         onTab: { key in select(key) },
         onLink: {
           href in
-          if href.hasPrefix("/") {
-            open(href)
-          } else if let url = URL(string: href) {
-            openURL(url)
-          }
+          if href.hasPrefix("/") { open(href) } else if let url = URL(string: href) { openURL(url) }
         },
       )
     } else {
@@ -443,11 +455,7 @@ public struct ProfileScreen: View {
         // An address opens outside; a mention or a tag is the app's own place.
         onLink: {
           href in
-          if href.hasPrefix("/") {
-            open(href)
-          } else if let url = URL(string: href) {
-            openURL(url)
-          }
+          if href.hasPrefix("/") { open(href) } else if let url = URL(string: href) { openURL(url) }
         },
       )
     }
@@ -563,9 +571,7 @@ public struct ProfileScreen: View {
   }
 
   /// The list's head: the summary under the banner, once the account is read.
-  func head() -> View {
-    if let account = user { summary(account) } else { EmptyView() }
-  }
+  func head() -> View { if let account = user { summary(account) } else { EmptyView() } }
 
   /// The tab strip, marking the tab shown; a press opens the tab (`select`).
   func strip() -> View {
@@ -624,11 +630,7 @@ public struct ProfileScreen: View {
   var body: some View {
     ZStack {
       // The routed page in front draws its list with the head and the strip built here, once (`routedTabs`, below).
-      if let tab = page {
-        tab
-      } else {
-        tabList(active(), head(), strip())
-      }
+      if let tab = page { tab } else { tabList(active(), head(), strip()) }
     }
     .environment(
       routedTabs,
@@ -679,7 +681,10 @@ public struct ProfileScreen: View {
                     args: ["handle": account.username],
                     defaultValue: "Ask Alia about @{handle}",
                   ),
-                  prompt: String(localized: "profile.askAlia.prompt", args: ["handle": account.username]),
+                  prompt: String(
+                    localized: "profile.askAlia.prompt",
+                    args: ["handle": account.username],
+                  ),
                   compact: true,
                 )
               }
@@ -736,7 +741,8 @@ struct ProfileListCell: View {
       ProfileMediaRow(cells: cells, onOpen: onOpen, onPlace: onPlace)
     } else if let videos = item.videos {
       // The first row keeps the 12 above the cards (VideosGrid's `h-3` header) as its own room.
-      ProfileVideoRow(videos: videos, onPlace: onPlace).padding(.top, item.id == "videos:0" ? .md : .none)
+      ProfileVideoRow(videos: videos, onPlace: onPlace)
+      .padding(.top, item.id == "videos:0" ? .md : .none)
     } else if let empty = item.empty {
       // React's `EmptyState` (VideosGrid, MediaGrid, ProfileTabs): the art, the title centred, the line under it.
       ProfileEmptyState(empty: empty)
@@ -785,20 +791,15 @@ struct ProfileSummary: View {
   var onLink: (String) -> Void = { _ in }
 
   var body: some View {
-    ZStack {
-      if let banner = profileImageURL(design?.profileHeaderImage, variant: "w1280") {
-        Image(banner)
-        .contentFit(.cover)
-        .frame(width: .full, height: PROFILE_BANNER_HEIGHT)
-        .background(.popover)
-      } else {
-        VStack(spacing: .none) {}
-        .frame(width: .full, height: PROFILE_BANNER_HEIGHT)
-        .background(.popover)
-      }
-      VStack(alignment: .leading, spacing: .none) {
-        // The header and the summary, 6 apart (the TS header's `mb-1.5`).
-        VStack(alignment: .leading, spacing: "6") {
+    // ProfileShell's `CoverHeader` (Bloom's): the banner band across the column (its picture, or the popover fill) and the
+    // summary rising 45 into it, the skeleton's same header, so nothing moves when the account lands.
+    CoverHeader(
+      image: profileImageURL(design?.profileHeaderImage, variant: "w1280"),
+      height: PROFILE_BANNER_HEIGHT,
+      overlap: PROFILE_AVATAR_OVERLAP,
+    ) {
+      // The header and the summary, 6 apart (the TS header's `mb-1.5`).
+      VStack(alignment: .leading, spacing: "6") {
         ProfileHeader(
           avatarUri: profileImageURL(user.avatar, variant: "thumb"),
           avatarZoomUri: profileImageURL(user.avatar, variant: "w2048"),
@@ -838,15 +839,9 @@ struct ProfileSummary: View {
           mutuals: mutuals,
           onMutualsPress: { onConnections(.inCommon) },
         )
-        }
-        if let more = below { more(user) }
       }
-      // The summary is the card's whole width (`ProfileShell`'s column is a `flex-1` box): a `ZStack` centres a child that sizes to
-      // its content, so without `width: .full` the column was 522 wide and 49 in from the card's edge.
-      .frame(width: .full)
-      .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)
+      if let more = below { more(user) }
     }
-    .alignment(.top)
     .background(.surfaceFill)
     // A profile header reads presence, which keeps the app's poll of the live list running.
     .onAppear { live.addReader() }

@@ -7,6 +7,7 @@
 //
 // Bloom owns the shimmer and the announcement (`SkeletonGroup`); every block is its shape sized by its frame.
 
+import CoverHeader
 import Feed
 
 /// Representative widths of the counts' labels, a person's and a channel's (no replies).
@@ -30,6 +31,9 @@ let SK_HANDLE_LINE = 20.0
 /// The room a channel's content keeps under the page's top inset, for the floating toolbar
 /// (`CHANNEL_CONTENT_OFFSET`).
 let CHANNEL_CONTENT_OFFSET = 60.0
+/// A tab's room at its sides and the indicator's height (Bloom's underline Tabs).
+let PROFILE_TAB_INSET = 10.0
+let PROFILE_TAB_INDICATOR = 3.0
 /// The post rows under the tab strip.
 let PROFILE_SKELETON_ROWS = 4
 
@@ -65,30 +69,34 @@ struct ProfileBioSkeleton: View {
         Skeleton("box").frame(width: profileSkeletonSizes.space.bioA, height: "14").corner("6")
         Skeleton("box").frame(width: profileSkeletonSizes.space.bioB, height: "14").corner("6")
       }
-      Skeleton("box")
-      .frame(width: SK_BIO_META_W, height: SK_BIO_META_H)
-      .corner("6")
+      Skeleton("box").frame(width: SK_BIO_META_W, height: SK_BIO_META_H).corner("6")
     }
   }
 }
 
-/// The tab strip: a label bar per tab, the first with the active indicator's hint under it.
+/// The tab strip as Bloom's underline Tabs draws it: each tab its label with 10 at its sides, 4 apart, on the strip's baseline;
+/// the first marked by the indicator, half the tab's width, centred, 3 tall on the baseline.
 struct ProfileTabsSkeleton: View {
   let widths: [Double]
 
   var body: some View {
-    HStack(alignment: .center, spacing: .none) {
+    HStack(alignment: .center, spacing: .xs) {
       for (index, width) in widths.enumerated() {
-        VStack(alignment: .center, spacing: .sm) {
-          Skeleton("box").frame(width: width, height: "14").corner("6")
+        VStack(alignment: .center, spacing: .none) {
+          VStack(alignment: .center, spacing: .none) {
+            Skeleton("box").frame(width: width, height: "14").corner("6")
+          }
+          .justify(.center)
+          .grow()
           if index == 0 {
             VStack(spacing: .none) {}
-            .frame(width: width, height: .xs)
+            .frame(width: (width + PROFILE_TAB_INSET * 2.0) / 2.0, height: PROFILE_TAB_INDICATOR)
             .background(.primary)
             .corner(.xs)
           }
         }
-        .padding(.horizontal, .md)
+        .padding(.horizontal, PROFILE_TAB_INSET)
+        .frame(height: PROFILE_TAB_HEIGHT - 1.0)
         .id(index)
       }
     }
@@ -113,15 +121,38 @@ public struct ProfileSkeleton: View {
   }
 }
 
-/// A person's header: the same stack `ProfileSummary` draws, so the avatar lands where it will.
+/// A bar standing in for a line of text, centred in a box as tall as that line: the line is drawn, unseen, beside it, so the
+/// box is the loaded line's own height on every platform (a name at 24 is its face's line, not a number written here).
+struct SkeletonLine: View {
+  let width: Space
+  let height: Double
+  /// The loaded line itself (its size, weight and leading), drawn unseen: the room the bar holds.
+  let line: View
+
+  var body: some View {
+    ZStack {
+      line.opacity("transparent")
+      Skeleton("box").frame(width: width, height: height).corner("6")
+    }
+    .alignment(.leading)
+    .frame(width: .full)
+  }
+}
+
+/// A person's header: the loaded profile's own `CoverHeader` (`ProfileSummary`'s, Bloom's), the banner band across the column
+/// and the summary rising into it, so the avatar, the controls and every line land where they will.
 struct PersonSkeletonBody: View {
   var body: some View {
     VStack(spacing: .none) {
-      ZStack {
-        Skeleton("box").frame(width: .full, height: PROFILE_BANNER_HEIGHT)
+      CoverHeader(
+        cover: Skeleton("box").frame(width: .full, height: .full),
+        height: PROFILE_BANNER_HEIGHT,
+        overlap: PROFILE_AVATAR_OVERLAP,
+      ) {
         // The header and the summary 6 apart, as `ProfileSummary` draws them.
         VStack(alignment: .leading, spacing: "6") {
-          HStack(alignment: .bottom, spacing: .none) {
+          // `ProfileHeader`'s row: the avatar, then the controls at the far end of the rest of the row.
+          HStack(alignment: .bottom, spacing: .md) {
             ZStack {
               Skeleton("circle")
               .frame(
@@ -137,35 +168,38 @@ struct PersonSkeletonBody: View {
               Skeleton("pill").frame(width: SK_FOLLOW_W, height: "36")
               Skeleton("circle").frame(width: SK_ICON, height: SK_ICON)
             }
+            .justify(.end)
+            .frame(width: .full)
+            .grow()
           }
           .justify(.between)
           .padding(.horizontal, .lg)
-          // The name and the handle 4 apart with the identity's room (4 above, 10 under); the counts and the bio 12 apart, 20 under the last.
+          // `ProfileIdentity`: the name's line with 4 above and under it, the handle's 20 line with 10 under it; then the counts and the
+          // bio 12 apart, 20 under the last.
           VStack(alignment: .leading, spacing: .none) {
-            VStack(alignment: .leading, spacing: .xs) {
-              VStack(alignment: .leading, spacing: .none) {
-                Skeleton("box")
-                .frame(width: profileSkeletonSizes.space.name, height: SK_NAME_H)
-                .corner("6")
-              }
-              Skeleton("box")
-              .frame(width: profileSkeletonSizes.space.handle, height: "14")
-              .corner("6")
-            }
-            .padding(.top, .xs)
+            SkeletonLine(
+              width: profileSkeletonSizes.space.name,
+              height: SK_NAME_H,
+              line: Text(" ").font("24").weight(.bold),
+            )
+            .padding(.vertical, .xs)
+            SkeletonLine(
+              width: profileSkeletonSizes.space.handle,
+              height: 14.0,
+              line: Text(" ").font(.md).leading("20px"),
+            )
             .padding(.bottom, "10")
             VStack(alignment: .leading, spacing: .md) {
               ProfileStatsSkeleton(widths: PERSON_STAT_WIDTHS)
               ProfileBioSkeleton()
             }
+            .frame(width: .full)
           }
+          .frame(width: .full)
           .padding(.horizontal, .lg)
           .padding(.bottom, .xl)
         }
-        .frame(width: .full)
-        .padding(.top, PROFILE_BANNER_HEIGHT - PROFILE_AVATAR_OVERLAP)
       }
-      .alignment(.top)
       .background(.surfaceFill)
       ProfileTabsSkeleton(widths: PERSON_TAB_WIDTHS)
     }
@@ -188,16 +222,16 @@ struct ChannelSkeletonBody: View {
         VStack(alignment: .center, spacing: .md) {
           Skeleton("circle").frame(width: CHANNEL_AVATAR_SIZE, height: CHANNEL_AVATAR_SIZE)
           VStack(alignment: .center, spacing: .xs) {
-          VStack(alignment: .center, spacing: .none) {
-            Skeleton("box").frame(width: SK_CHANNEL_NAME_W, height: SK_NAME_H).corner("6")
-          }
-          .frame(height: "28")
-          .justify(.center)
-          VStack(alignment: .center, spacing: .none) {
-            Skeleton("box").frame(width: SK_CHANNEL_HANDLE_W, height: "14").corner("6")
-          }
-          .frame(height: SK_HANDLE_LINE)
-          .justify(.center)
+            VStack(alignment: .center, spacing: .none) {
+              Skeleton("box").frame(width: SK_CHANNEL_NAME_W, height: SK_NAME_H).corner("6")
+            }
+            .frame(height: "28")
+            .justify(.center)
+            VStack(alignment: .center, spacing: .none) {
+              Skeleton("box").frame(width: SK_CHANNEL_HANDLE_W, height: "14").corner("6")
+            }
+            .frame(height: SK_HANDLE_LINE)
+            .justify(.center)
           }
         }
         .frame(width: .full)
