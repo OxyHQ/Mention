@@ -51,6 +51,12 @@ export interface VideoFacts {
   views?: number | null;
   likes?: number | null;
   lang?: string;
+  /**
+   * Whether the watch page plays this video: it plays a post's first wide video
+   * (`isLandscapeVideo`), so a tall-only post, or a boost, has none there and
+   * its video's page is the post's (`/p/<id>`).
+   */
+  watchable: boolean;
 }
 
 /** Google reads a video title up to about this many characters. */
@@ -74,6 +80,9 @@ export function embedUrl(id: string): string {
 /** The page a post's video is canonically found at. */
 export const CANONICAL_VIDEO_KIND: VideoPageKind = 'watch';
 
+/** The width of the poster rendition (`MEDIA_VARIANT_VIDEO_POSTER`), which an oEmbed thumbnail is sized to. */
+const POSTER_WIDTH = 1280;
+
 /** The video's size, or a usual one (wide) when unknown. */
 export function playerSize(facts: Pick<VideoFacts, 'width' | 'height'>): {
   width: number;
@@ -82,19 +91,38 @@ export function playerSize(facts: Pick<VideoFacts, 'width' | 'height'>): {
   return facts.width && facts.height ? { width: facts.width, height: facts.height } : DEFAULT_SIZE;
 }
 
+/** A media item's width over its height, as the app reads it (`readMediaAspectRatio`); undefined when unknown. */
+function aspectRatioOf(item: MediaItem): number | undefined {
+  if (typeof item.aspectRatio === 'number' && item.aspectRatio > 0) return item.aspectRatio;
+  return item.width && item.height && item.width > 0 && item.height > 0
+    ? item.width / item.height
+    : undefined;
+}
+
+/** Wider than tall, or said landscape when its size is unknown (the app's `isLandscapeVideo`). */
+function isLandscapeVideo(item: MediaItem): boolean {
+  const ratio = aspectRatioOf(item);
+  return ratio === undefined ? item.orientation === 'landscape' : ratio > 1;
+}
+
+function isPlayableVideo(item: MediaItem | undefined): item is MediaItem & { url: string } {
+  return item?.type === 'video' && Boolean(item.url) && Boolean(item.posterUrl || item.thumbUrl);
+}
+
 /**
- * The video facts of a hydrated post: its first playable video with a still
- * frame. A boost's body is empty, so a boost carries its original's video, by
- * its original's author. Null for a post with no such video.
+ * The video facts of a hydrated post: the video its watch page plays (its first
+ * wide one), else its first playable video with a still frame. A boost's body is
+ * empty, so a boost carries its original's video, by its original's author. Null
+ * for a post with no such video.
  */
 export function videoFactsOf(post: HydratedPost, id: string): VideoFacts | null {
   const source: HydratedPostSummary =
     !post.content?.media?.length && post.originalPost ? post.originalPost : post;
-  const video = (source.content?.media ?? []).find(
-    (item): item is MediaItem & { url: string } =>
-      item.type === 'video' && Boolean(item.url) && Boolean(item.posterUrl || item.thumbUrl),
-  );
-  if (!video) return null;
+  const media = source.content?.media ?? source.attachments?.media ?? [];
+  const wide = media.find((item) => item.type === 'video' && isLandscapeVideo(item));
+  const watchable = source === post && isPlayableVideo(wide);
+  const video = watchable ? wide : media.find(isPlayableVideo);
+  if (!isPlayableVideo(video)) return null;
 
   const user = source.user;
   const handle = getNormalizedUserHandle(user);
@@ -129,7 +157,15 @@ export function videoFactsOf(post: HydratedPost, id: string): VideoFacts | null 
     ...(source.metadata?.createdAt ? { uploadDate: source.metadata.createdAt } : {}),
     ...(engagement ? { views: engagement.views, likes: engagement.likes } : {}),
     ...(source.content?.textLang ? { lang: source.content.textLang } : {}),
+    watchable,
   };
+}
+
+/** Where a post's video is watched on Mention: its watch page, or its post's page when the watch page has no video of it. */
+export function videoHomeUrl(facts: Pick<VideoFacts, 'postId' | 'watchable'>): string {
+  return facts.watchable
+    ? `${config.web.origin}${videoPagePath(CANONICAL_VIDEO_KIND, facts.postId)}`
+    : `${config.web.origin}/p/${encodeURIComponent(facts.postId)}`;
 }
 
 /** A whole-second duration as ISO 8601 (`PT1M5S`). */
@@ -158,9 +194,11 @@ export function mapVideoPageOg(
   kind: VideoPageKind,
   options: { indexed: boolean },
 ): OgData {
+  // A watch page that cannot play the video is no page of it to index.
+  const indexed = options.indexed && facts.watchable;
   const canonical = `${config.web.origin}${videoPagePath(CANONICAL_VIDEO_KIND, facts.postId)}`;
   const own = `${config.web.origin}${videoPagePath(kind, facts.postId)}`;
-  const url = options.indexed ? canonical : own;
+  const url = indexed ? canonical : own;
   const title = `${facts.title} — ${facts.author} on ${brand()}`;
   const description = facts.text
     ? cutAtWord(facts.text, DESCRIPTION_LENGTH)
@@ -179,8 +217,8 @@ export function mapVideoPageOg(
     url,
     type: 'video.other',
     ...(facts.lang ? { lang: facts.lang } : {}),
-    robots: options.indexed ? 'index,follow' : 'noindex,follow',
-    ...(options.indexed ? {} : { omitCanonical: true }),
+    robots: indexed ? 'index,follow' : 'noindex,follow',
+    ...(indexed ? {} : { omitCanonical: true }),
     video: {
       url: facts.url,
       ...(facts.mime ? { type: facts.mime } : {}),
@@ -223,6 +261,8 @@ export function videoOembed(
   const width = Math.max(1, Math.round(natural.width * scale));
   const height = Math.max(1, Math.round(natural.height * scale));
   const title = `${facts.title} — ${facts.author}`;
+  // The poster is a rendition at most POSTER_WIDTH wide, in the video's shape.
+  const thumb = Math.min(1, POSTER_WIDTH / natural.width);
   const html =
     `<iframe src="${escapeHtml(embedUrl(facts.postId))}" width="${width}" height="${height}" ` +
     `title="${escapeHtml(title)}" frameborder="0" ` +
@@ -239,9 +279,8 @@ export function videoOembed(
     width,
     height,
     thumbnail_url: facts.poster,
-    ...(facts.width && facts.height
-      ? { thumbnail_width: facts.width, thumbnail_height: facts.height }
-      : {}),
+    thumbnail_width: Math.round(natural.width * thumb),
+    thumbnail_height: Math.round(natural.height * thumb),
     cache_age: 3600,
   };
 }
@@ -258,9 +297,11 @@ export function oembedPostId(raw: string | undefined): string | null {
   } catch {
     return null;
   }
-  const origin = new URL(config.web.origin);
-  const host = url.hostname.replace(/^www\./, '');
-  if (host !== origin.hostname || !/^https?:$/.test(url.protocol)) return null;
+  // Any host of the web app, its aliases included (`config.web.hosts`), or its `www.` spelling.
+  const onOrigin = config.web.hosts.some(
+    (host) => url.hostname === host || url.hostname === `www.${host}`,
+  );
+  if (!onOrigin || !/^https?:$/.test(url.protocol)) return null;
   const match = /^\/(?:watch|clips|embed|p)\/([^/]+)\/?$/.exec(url.pathname);
   if (!match) return null;
   try {
@@ -305,7 +346,7 @@ function embedDocument(title: string, body: string): string {
  * Mention, and nothing of the app. No script runs in it.
  */
 export function renderEmbedPage(facts: VideoFacts): string {
-  const page = `${config.web.origin}${videoPagePath(CANONICAL_VIDEO_KIND, facts.postId)}`;
+  const page = videoHomeUrl(facts);
   const label = facts.alt || facts.title;
   return embedDocument(
     `${facts.title} — ${facts.author} on ${brand()}`,

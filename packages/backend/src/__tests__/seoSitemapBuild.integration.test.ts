@@ -582,7 +582,18 @@ describe('SEO sitemaps', () => {
       createdAt,
       content: {
         variants: [{ source: 'author', text: 'a video & its words', tag: 'en' }],
-        media: [{ id: 'sitemap-video-file', type: 'video', durationSec: 42 }],
+        media: [
+          { id: 'sitemap-video-file', type: 'video', durationSec: 42, width: 1920, height: 1080 },
+        ],
+      },
+    });
+    // The watch page plays a post's first wide video: a tall-only post has none there.
+    const tall = await seedPost(scope, {
+      oxyUserId: AUTHOR,
+      authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+      content: {
+        variants: [{ source: 'author', text: 'a tall video', tag: 'en' }],
+        media: [{ id: 'sitemap-tall-file', type: 'video', width: 1080, height: 1920 }],
       },
     });
     const plain = await seedPost(scope, {
@@ -606,6 +617,7 @@ describe('SEO sitemaps', () => {
       `<video:publication_date>${createdAt.toISOString()}</video:publication_date>`,
     );
     expect(videos.text).not.toContain(plain.id);
+    expect(videos.text).not.toContain(tall.id);
     const index = await request(app).get('/sitemap.xml');
     expect(index.text).toContain('https://mention.earth/sitemaps/videos.xml');
   });

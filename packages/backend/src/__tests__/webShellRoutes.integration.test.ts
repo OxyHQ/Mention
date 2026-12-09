@@ -599,13 +599,23 @@ describe('webShell routes (integration)', () => {
     });
 
     it('names the watch page as the canonical of the clips page', async () => {
-      const postId = await seedVideoPost([{ ...VIDEO, width: 1080, height: 1920 }]);
+      const postId = await seedVideoPost();
       const res = await request(makeApp()).get(`/clips/${postId}`).set('Host', host);
       expect(res.status).toBe(200);
       expect(res.text).toContain(
         `<link data-mention-seo="true" rel="canonical" href="https://mention.earth/watch/${postId}">`,
       );
+    });
+
+    it('is noindex for a tall-only video, which the watch page does not play', async () => {
+      const postId = await seedVideoPost([{ ...VIDEO, width: 1080, height: 1920 }]);
+      const res = await request(makeApp()).get(`/clips/${postId}`).set('Host', host);
+      expect(res.text).toContain('name="robots" content="noindex,follow"');
+      expect(res.text).not.toContain('rel="canonical"');
       expect(res.text).toContain('property="og:video:height" content="1920"');
+
+      const embed = await request(makeApp()).get(`/embed/${postId}`).set('Host', host);
+      expect(embed.text).toContain(`href="https://mention.earth/p/${postId}"`);
     });
 
     it('is noindex with no canonical for a missing post or one with no video', async () => {

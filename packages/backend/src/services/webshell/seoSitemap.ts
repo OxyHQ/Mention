@@ -436,6 +436,12 @@ export interface SitemapVideo {
   publishedAt?: Date | string;
 }
 
+/** What an author wrote, as XML text: escaped, without the characters XML 1.0 forbids. */
+function xmlText(value: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: these are exactly the characters removed.
+  return xmlEscape(value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, ''));
+}
+
 /** Google's limits on a video's title and description. */
 const VIDEO_TITLE_LENGTH = 100;
 const VIDEO_DESCRIPTION_LENGTH = 2048;
@@ -454,8 +460,8 @@ export function renderVideoUrlSet(videos: readonly SitemapVideo[]): string {
         `<url><loc>${xmlEscape(video.loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}` +
         '<video:video>' +
         `<video:thumbnail_loc>${xmlEscape(video.thumbnail)}</video:thumbnail_loc>` +
-        `<video:title>${xmlEscape(video.title)}</video:title>` +
-        `<video:description>${xmlEscape(video.description)}</video:description>` +
+        `<video:title>${xmlText(video.title)}</video:title>` +
+        `<video:description>${xmlText(video.description)}</video:description>` +
         `<video:content_loc>${xmlEscape(video.content)}</video:content_loc>` +
         `<video:player_loc>${xmlEscape(video.player)}</video:player_loc>` +
         (duration ? `<video:duration>${duration}</video:duration>` : '') +
@@ -726,7 +732,7 @@ interface PostStreamRow {
   created_at: Date | string | null;
   /** The post's image media ids, in order (withheld ones excluded). */
   image_refs: string[] | null;
-  /** The post's first video (withheld ones excluded), or null. */
+  /** The video the post's watch page plays (its first wide one, withheld ones excluded), or null. */
   video: { ref: string; duration: number | null } | null;
   hashtags: string[] | null;
   content_title: string | null;
@@ -784,7 +790,7 @@ async function buildPostSitemaps(
       video: sql<{
         ref: string;
         duration: number | null;
-      } | null>`(select json_build_object('ref', pm.media_id, 'duration', pm.duration_sec) from post_media pm where pm.post_id = ${posts.id} and pm.type = 'video' and pm.withheld is null order by pm.position limit 1)`.as(
+      } | null>`(select json_build_object('ref', pm.media_id, 'duration', pm.duration_sec) from post_media pm where pm.post_id = ${posts.id} and pm.type = 'video' and pm.withheld is null and ${WIDE_VIDEO} order by pm.position limit 1)`.as(
         'video',
       ),
       hashtags: posts.hashtags,
@@ -852,6 +858,15 @@ async function buildPostSitemaps(
   }
   return { pages: await writer.finish(), rows, videos: await writeVideoSitemap(videos) };
 }
+
+/**
+ * A wide video, as the watch page picks the one it plays (`isLandscapeVideo`):
+ * wider than tall by its stored ratio or size, or said landscape when neither
+ * is known. A tall-only post has no video on its watch page, so none here.
+ */
+const WIDE_VIDEO = sql.raw(
+  `(case when pm.aspect_ratio > 0 then pm.aspect_ratio > 1 when pm.width > 0 and pm.height > 0 then pm.width > pm.height else pm.orientation = 'landscape' end)`,
+);
 
 /** A post's video as the video sitemap lists it, or nothing when it has no playable file. */
 function sitemapVideo(row: PostStreamRow, body: string | undefined): SitemapVideo | undefined {

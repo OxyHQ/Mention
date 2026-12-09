@@ -63,7 +63,22 @@ describe('videoFactsOf', () => {
       uploadDate: '2026-12-01T10:00:00.000Z',
       views: 340,
       likes: 12,
+      watchable: true,
     });
+  });
+
+  it('reads the video the watch page plays: the first wide one, else the first, which the watch page has not', () => {
+    const tall = {
+      ...VIDEO,
+      id: 'm0',
+      url: 'https://cloud.oxy.so/tall',
+      width: 1080,
+      height: 1920,
+    };
+    const mixed = videoFactsOf(post({ content: { media: [tall, VIDEO] } } as never), 'p1');
+    expect([mixed?.url, mixed?.watchable]).toEqual([VIDEO.url, true]);
+    const tallOnly = videoFactsOf(post({ content: { media: [tall] } } as never), 'p1');
+    expect([tallOnly?.url, tallOnly?.watchable]).toEqual(['https://cloud.oxy.so/tall', false]);
   });
 
   it('is null for a post with no video, or a video with no still frame', () => {
@@ -87,6 +102,8 @@ describe('videoFactsOf', () => {
     const read = videoFactsOf(boost, 'b1');
     expect(read?.author).toBe('@ana');
     expect(read?.url).toBe(VIDEO.url);
+    // The watch page plays the post's own media, which a boost has none of.
+    expect(read?.watchable).toBe(false);
   });
 });
 
@@ -117,9 +134,7 @@ describe('mapVideoPageOg', () => {
     expect(html).toContain('property="og:video:type" content="video/mp4"');
     expect(html).toContain('property="og:video:width" content="1920"');
     expect(html).toContain('property="og:video:height" content="1080"');
-    expect(html).toContain(
-      `property="og:image" content="${VIDEO.posterUrl.replace('&', '&amp;')}"`,
-    );
+    expect(html).toContain(`property="og:image" content="${VIDEO.posterUrl}"`);
     expect(html).toContain('name="twitter:card" content="player"');
     expect(html).toContain(`name="twitter:player" content="${ORIGIN}/embed/p1"`);
     expect(html).toContain('name="twitter:player:width" content="1920"');
@@ -155,10 +170,17 @@ describe('mapVideoPageOg', () => {
     });
   });
 
-  it('names the watch page as the canonical of the clips page, for a tall video too', () => {
-    const clips = mapVideoPageOg(facts({ width: 1080, height: 1920 }), 'clips', { indexed: true });
+  it('names the watch page as the canonical of the clips page', () => {
+    const clips = mapVideoPageOg(facts(), 'clips', { indexed: true });
     expect(clips.url).toBe(`${ORIGIN}/watch/p1`);
     expect(buildOgMetaHtml(clips)).toContain(`rel="canonical" href="${ORIGIN}/watch/p1"`);
+  });
+
+  it('is noindex for a video the watch page cannot play, still with its player', () => {
+    const tall = facts({ width: 1080, height: 1920, watchable: false });
+    const clips = mapVideoPageOg(tall, 'clips', { indexed: true });
+    expect(clips.robots).toBe('noindex,follow');
+    expect(buildOgMetaHtml(clips)).not.toContain('rel="canonical"');
     expect(clips.player).toEqual({ url: `${ORIGIN}/embed/p1`, width: 1080, height: 1920 });
   });
 
@@ -198,8 +220,8 @@ describe('videoOembed', () => {
       width: 1920,
       height: 1080,
       thumbnail_url: VIDEO.posterUrl,
-      thumbnail_width: 1920,
-      thumbnail_height: 1080,
+      thumbnail_width: 1280,
+      thumbnail_height: 720,
       cache_age: 3600,
     });
   });
@@ -221,7 +243,9 @@ describe('oembedPostId', () => {
   });
 
   it('refuses another host, another path and anything that is no URL', () => {
+    expect(oembedPostId(`https://www.${new URL(ORIGIN).hostname}/watch/abc`)).toBe('abc');
     expect(oembedPostId('https://evil.example/watch/abc')).toBeNull();
+    expect(oembedPostId(`https://evil.${new URL(ORIGIN).hostname}.example/watch/abc`)).toBeNull();
     expect(oembedPostId(`${ORIGIN}/@nate`)).toBeNull();
     expect(oembedPostId(`${ORIGIN}/watch/abc/more`)).toBeNull();
     expect(oembedPostId('javascript:alert(1)')).toBeNull();
@@ -239,6 +263,8 @@ describe('the player page', () => {
     expect(html).toContain('Watch on Mention');
     expect(html).toContain('name="robots" content="noindex"');
     expect(html).not.toContain('<script');
+    // A video the watch page has not is watched on its post's page.
+    expect(renderEmbedPage(facts({ watchable: false }))).toContain(`href="${ORIGIN}/p/p1"`);
   });
 
   it('may be framed by anyone, and loads nothing but media and images', () => {
