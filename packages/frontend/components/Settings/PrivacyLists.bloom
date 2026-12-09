@@ -1,62 +1,824 @@
 // The privacy pages that are lists of accounts or words (`pages/privacy/*.tsx`): blocked, restricted and muted accounts, muted
-// lanes and hidden words.
+// lanes and hidden words. What each sends and reads is `state/SettingsAPI/PrivacyListsAPI` (Oxy's blocks and restrictions,
+// Mention's mutes, lane mutes and muted words).
+//
+// Left out, with nothing in this app to tell: the original's `setPrivacyListMembership` (the feeds' held Oxy block list; this
+// app holds none, the server filters) and `muteService`'s `notifyFeedRankingChanged` (no feed ranking signal here yet).
 
 import Core
 import Home
 import Session
 import SettingsDialog
+import SettingsAPI
+import Illustrations
+import FeedRules
 
-/// `pages/privacy/blocked.bloom` signed out.
+/// The signed-out prompt these pages draw (`SignInEmptyState`); signing in closes the settings first.
+struct PrivacyListSignIn: View {
+  let label: String
+  let description: String
+
+  var body: some View {
+    SignInEmptyState(label: label, description: description, onSignIn: {
+      mentionSettings.close()
+      MentionSession.shared.signIn()
+    })
+  }
+}
+
+let PRIVACY_LIST_AVATAR = 40.0
+let PRIVACY_LIST_TITLE = 16.0
+let PRIVACY_LIST_LINE = 12.0
+
+/// `ListSkeleton` (`components/loading/ContentSkeleton.tsx`): a row per placeholder, a 40 circle and two lines (55% and 80%, 16
+/// and 12 tall), 16 in, each row with its hairline.
+struct PrivacyListSkeleton: View {
+  var count: Int = 5
+
+  var body: some View {
+    SkeletonGroup {
+      for index in 0..<count {
+        HStack(spacing: .md) {
+          Skeleton("circle").frame(width: PRIVACY_LIST_AVATAR, height: PRIVACY_LIST_AVATAR)
+          VStack(alignment: .leading, spacing: .sm) {
+            Skeleton("box").frame(width: "55%", height: PRIVACY_LIST_TITLE).corner("6")
+            Skeleton("box").frame(width: "80%", height: PRIVACY_LIST_LINE).corner("6")
+          }
+          .grow()
+        }
+        .align(.center)
+        .padding(.lg)
+        .border(.border, "0.5", .bottom)
+        .id(index)
+      }
+    }
+    .frame(width: .full)
+  }
+}
+
+/// Mention's empty state as these lists draw it (`EmptyState.bloom`): the art (smaller when `compact`), the title and its line,
+/// and for a failed read, the retry (`common.retry`).
+struct PrivacyListEmpty: View {
+  let title: String
+  var subtitle: String? = none
+  let art: View
+  var compact: Bool = false
+  var onRetry: (() async -> Void)? = none
+  @State private var retrying = false
+
+  var body: some View {
+    if let retry = onRetry {
+      EmptyState(title)
+      .style(compact ? .compact : .comfortable)
+      .illustration(art)
+      .description(subtitle ?? "")
+      .action(
+        Button {
+          Icon(.refresh)
+          Text(String(localized: "common.retry", defaultValue: "Try again"))
+        }
+        .loading(retrying)
+        .onPress {
+          if retrying { return }
+          retrying = true
+          Task {
+            await retry()
+            retrying = false
+          }
+        },
+      )
+    } else {
+      EmptyState(title)
+      .style(compact ? .compact : .comfortable)
+      .illustration(art)
+      .description(subtitle ?? "")
+    }
+  }
+}
+
+/// Blocked (`pages/privacy/blocked.tsx`): signed out, the sign-in prompt (a skeleton while the session is resolved); signed in,
+/// a search of Oxy's people to block, its results with their add button, and the blocked accounts with Unblock (asked first).
 public struct BlockedSettingsPage: View {
   var body: some View {
-    SettingsSignInPage(
-      page: "privacy/blocked",
-      label: String(localized: "settings.privacy.blocked.signInRequired", defaultValue: "Sign in to manage blocked accounts"),
-      description: String(localized: "settings.privacy.blocked.signInRequiredDesc", defaultValue: "You can block or unblock people once signed in."),
-    )
+    PrivacyRelationPage(relation: .blocked)
   }
 }
 
-/// `pages/privacy/restricted.bloom` signed out.
+/// Restricted (`pages/privacy/restricted.tsx`): what a restriction does, a search of people to restrict (300 ms after the last
+/// key) and the restricted accounts with Unrestrict (asked first).
 public struct RestrictedSettingsPage: View {
   var body: some View {
-    SettingsSignInPage(
-      page: "privacy/restricted",
-      label: String(localized: "settings.privacy.restricted.signInRequired", defaultValue: "Sign in to manage restricted accounts"),
-      description: String(localized: "settings.privacy.restricted.signInRequiredDesc", defaultValue: "Restricted accounts can interact with you but their replies are hidden by default."),
-    )
+    PrivacyRelationPage(relation: .restricted)
   }
 }
 
-/// `pages/privacy/muted-accounts.bloom` signed out.
+/// The page of one of Oxy's relations, blocked or restricted (the two originals are the same page with their own strings; the
+/// restricted one adds its explanation, waits 300 ms before searching and never lists the viewer).
+struct PrivacyRelationPage: View {
+  let relation: PrivacyRelation
+  private let session = MentionSession.shared
+  @State private var ids: [String] = []
+  @State private var users: [PrivacyAccount] = []
+  @State private var loading = true
+  @State private var loadFailed = false
+  @State private var query = ""
+  @State private var results: [PrivacyAccount] = []
+  @State private var searching = false
+  /// The account being blocked or restricted from the results.
+  @State private var acting: String? = none
+
+  func isBlocked() -> Bool { relation == .blocked }
+  /// The viewer, never listed nor offered.
+  func viewerId() -> String? { session.profile?.id ?? session.accountId }
+
+  func send(_ request: PrivacyListRequest) async throws -> JSONValue {
+    try await privacyListSend(request, mention: session.client(language: ""), oxy: session.oxyClient(language: ""))
+  }
+
+  /// `loadBlockedUsers`/`loadRestrictedUsers`: the relation's ids from Oxy, then their accounts in one bulk lookup, in the list's
+  /// order (the restricted list without the viewer).
+  func load() async {
+    if !session.signedIn { return }
+    loading = true
+    loadFailed = false
+    do {
+      var found = privacyRelationIds(try await send(privacyRelationReadRequest(relation)), relation)
+      if !isBlocked(), let me = viewerId() { found = found.filter { $0 != me } }
+      ids = found
+      users = found.isEmpty ? [] : privacyResolved(found, await privacyLookup(found, oxy: session.oxyClient(language: "")))
+    } catch {
+      loadFailed = true
+    }
+    loading = false
+  }
+
+  /// `handleSearch`/`performSearch`: Oxy's people matching `text`, without those already listed and the viewer.
+  func search(_ text: String) async {
+    if text.trimmed().isEmpty {
+      results = []
+      searching = false
+      return
+    }
+    if !isBlocked() {
+      do { try await sleep(for: .milliseconds(300.0)) } catch { return }
+    }
+    searching = true
+    do {
+      let found = privacyAccounts(try await send(privacyPeopleSearchRequest(text)))
+      if text != query { return }
+      results = found.filter { !ids.contains($0.id) && $0.id != viewerId() }
+    } catch {}
+    if text == query { searching = false }
+  }
+
+  /// `handleBlock`/`handleRestrict`: listed at once and out of the results, written to Oxy, Mention told (best-effort), the list
+  /// read again, the search emptied and a success alert; a refusal takes the account back out and says why.
+  func add(_ user: PrivacyAccount) {
+    if acting == user.id { return }
+    if user.id == viewerId() {
+      Task {
+        await alert(
+          title: String(localized: "common.error", defaultValue: "Error"),
+          message: isBlocked()
+            ? String(localized: "settings.privacy.cannotBlockYourself", defaultValue: "You cannot block yourself")
+            : String(localized: "settings.privacy.cannotRestrictYourself", defaultValue: "You cannot restrict yourself"),
+        )
+      }
+      return
+    }
+    acting = user.id
+    ids.append(user.id)
+    users.append(user)
+    results = results.filter { $0.id != user.id }
+    Task {
+      do {
+        let _ = try await send(privacyRelationWriteRequest(relation, user.id, on: true))
+        let _ = try? await send(privacyRefreshRequest())
+        await load()
+        query = ""
+        acting = none
+        await alert(
+          title: String(localized: "common.success", defaultValue: "Success"),
+          message: isBlocked()
+            ? String(localized: "settings.privacy.userBlocked", defaultValue: "User blocked successfully")
+            : String(localized: "settings.privacy.userRestricted", defaultValue: "User restricted successfully"),
+        )
+      } catch {
+        ids = ids.filter { $0 != user.id }
+        users = users.filter { $0.id != user.id }
+        acting = none
+        let fallback = isBlocked()
+          ? String(localized: "settings.privacy.failedToBlockUser", defaultValue: "Failed to block user")
+          : String(localized: "settings.privacy.failedToRestrictUser", defaultValue: "Failed to restrict user")
+        await alert(title: String(localized: "common.error", defaultValue: "Error"), message: privacyErrorMessage(error, fallback, messageToo: false))
+      }
+    }
+  }
+
+  /// `handleUnblock`/`handleUnrestrict`: asked first; then out of the list at once, removed on Oxy, Mention told, the list read
+  /// again and a success alert; a refusal puts the account back and says why.
+  func remove(_ user: PrivacyAccount) {
+    Task {
+      let confirmed = await confirm(
+        title: isBlocked()
+          ? String(localized: "settings.privacy.unblockUser", defaultValue: "Unblock User")
+          : String(localized: "settings.privacy.unrestrictUser", defaultValue: "Unrestrict User"),
+        message: isBlocked()
+          ? String(localized: "settings.privacy.unblockUserConfirm", defaultValue: "Are you sure you want to unblock this user?")
+          : String(localized: "settings.privacy.unrestrictUserConfirm", defaultValue: "Are you sure you want to unrestrict this user?"),
+        confirmLabel: isBlocked()
+          ? String(localized: "settings.privacy.unblock", defaultValue: "Unblock")
+          : String(localized: "settings.privacy.unrestrict", defaultValue: "Unrestrict"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        destructive: true,
+      )
+      if !confirmed { return }
+      ids = ids.filter { $0 != user.id }
+      users = users.filter { $0.id != user.id }
+      do {
+        let _ = try await send(privacyRelationWriteRequest(relation, user.id, on: false))
+        let _ = try? await send(privacyRefreshRequest())
+        await load()
+        await alert(
+          title: String(localized: "common.success", defaultValue: "Success"),
+          message: isBlocked()
+            ? String(localized: "settings.privacy.userUnblocked", defaultValue: "User unblocked successfully")
+            : String(localized: "settings.privacy.userUnrestricted", defaultValue: "User unrestricted successfully"),
+        )
+      } catch {
+        ids.append(user.id)
+        users.append(user)
+        let fallback = isBlocked()
+          ? String(localized: "settings.privacy.failedToUnblockUser", defaultValue: "Failed to unblock user")
+          : String(localized: "settings.privacy.failedToUnrestrictUser", defaultValue: "Failed to unrestrict user")
+        await alert(title: String(localized: "common.error", defaultValue: "Error"), message: privacyErrorMessage(error, fallback, messageToo: false))
+      }
+    }
+  }
+
+  func searchLabel() -> String {
+    isBlocked()
+      ? String(localized: "settings.privacy.searchUsersToBlock", defaultValue: "Search users to block")
+      : String(localized: "settings.privacy.searchUsersToRestrict", defaultValue: "Search users to restrict")
+  }
+
+  /// A search result: the name and handle, and the add button (its spinner while that account is being added).
+  func resultRow(_ user: PrivacyAccount) -> View {
+    GroupedSectionItem(user.displayName ?? "")
+    .wrapControl()
+    .description("@\(privacyPlainHandle(user))")
+    .trailing(
+      Button { Icon(.addCircle).foregroundStyle(.primary) }
+      .iconOnly()
+      .iconSize("22")
+      .size(.sm)
+      .buttonStyle(.subtle)
+      .tint(.neutral)
+      .loading(acting == user.id)
+      .disabled(acting == user.id)
+      .label(user.displayName ?? "")
+      .onPress { add(user) },
+    )
+  }
+
+  /// A listed account: the name and handle, and Unblock or Unrestrict.
+  func listedRow(_ user: PrivacyAccount) -> View {
+    GroupedSectionItem(user.displayName ?? "")
+    .wrapControl()
+    .description("@\(privacyPlainHandle(user))")
+    .trailing(
+      Button(
+        isBlocked()
+          ? String(localized: "settings.privacy.unblock", defaultValue: "Unblock")
+          : String(localized: "settings.privacy.unrestrict", defaultValue: "Unrestrict"),
+      )
+      .size(.sm)
+      .buttonStyle(.subtle)
+      .tint(.danger)
+      .onPress { remove(user) },
+    )
+  }
+
+  func list() -> View {
+    GroupedSection {
+      if loading {
+        PrivacyListSkeleton()
+      } else if loadFailed {
+        PrivacyListEmpty(
+          title: isBlocked()
+            ? String(localized: "settings.privacy.failedToLoadBlockedUsers", defaultValue: "Failed to load blocked users")
+            : String(localized: "settings.privacy.failedToLoadRestrictedUsers", defaultValue: "Failed to load restricted users"),
+          subtitle: String(localized: "emptyStates.tryAgain", defaultValue: "Check your connection and try again."),
+          art: UnavailableIllustration(size: EMPTY_STATE_ART),
+          onRetry: { await load() },
+        )
+      } else if users.isEmpty {
+        PrivacyListEmpty(
+          title: isBlocked()
+            ? String(localized: "settings.privacy.noBlockedUsers", defaultValue: "No blocked users")
+            : String(localized: "settings.privacy.noRestrictedUsers", defaultValue: "No restricted users"),
+          subtitle: isBlocked()
+            ? String(
+              localized: "emptyStates.noBlocked",
+              defaultValue: "Accounts you block will appear here. You can unblock them from this list.",
+            )
+            : none,
+          art: PrivacyIllustration(size: EMPTY_STATE_ART),
+        )
+        .padding(.vertical, .lg)
+      } else {
+        for user in users {
+          if user.displayName != none { listedRow(user).id(user.id) }
+        }
+      }
+    }
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      if session.resolving {
+        SettingsSkeleton()
+      } else if !session.signedIn {
+        if isBlocked() {
+          PrivacyListSignIn(
+            label: String(localized: "settings.privacy.blocked.signInRequired", defaultValue: "Sign in to manage blocked accounts"),
+            description: String(localized: "settings.privacy.blocked.signInRequiredDesc", defaultValue: "You can block or unblock people once signed in."),
+          )
+        } else {
+          PrivacyListSignIn(
+            label: String(localized: "settings.privacy.restricted.signInRequired", defaultValue: "Sign in to manage restricted accounts"),
+            description: String(
+              localized: "settings.privacy.restricted.signInRequiredDesc",
+              defaultValue: "Restricted accounts can interact with you but their replies are hidden by default.",
+            ),
+          )
+        }
+      } else {
+        if !isBlocked() {
+          SettingsSection(none) {
+            GroupedSection {
+              HStack(spacing: .md) {
+                Icon(.informationFill).size(.md).foregroundStyle(.primary)
+                Text(
+                  String(
+                    localized: "settings.privacy.restrictedUsersDescription",
+                    defaultValue: "Restricted users can see your posts but have limited interaction. They cannot see when you're online or comment on your posts.",
+                  ),
+                )
+                .font("body-2")
+                .grow()
+              }
+              .align(.center)
+              .padding(.horizontal, .lg)
+              .padding(.vertical, "14")
+            }
+          }
+        }
+        SettingsSection(searchLabel()) {
+          GroupedSection {
+            HStack(spacing: .md) {
+              Icon(.search).size(.md).foregroundStyle(.muted)
+              Search($query)
+              .placeholder(searchLabel())
+              .label(searchLabel())
+              .autocapitalize(.none)
+              .autocorrect(false)
+              .onClearText { query = "" }
+              .grow()
+              if searching { PrivacyListSkeleton(count: 2) }
+            }
+            .align(.center)
+            .padding(.horizontal, .lg)
+            .padding(.vertical, .md)
+          }
+        }
+        if !query.isEmpty && !results.isEmpty {
+          SettingsSection(none) {
+            GroupedSection {
+              for user in results {
+                if user.displayName != none { resultRow(user).id(user.id) }
+              }
+            }
+          }
+        }
+        if !query.isEmpty && !searching && results.isEmpty {
+          PrivacyListEmpty(
+            title: String(localized: "settings.privacy.noUsersFound", defaultValue: "No users found"),
+            subtitle: String(localized: "emptyStates.accountsSearch", defaultValue: "Try a different name or the exact username."),
+            art: SearchIllustration(size: EMPTY_STATE_ART_COMPACT),
+            compact: true,
+          )
+        }
+        SettingsSection(
+          isBlocked()
+            ? String(localized: "settings.privacy.blockedUsers", defaultValue: "Blocked Users")
+            : String(localized: "settings.privacy.restrictedUsers", defaultValue: "Restricted Users"),
+        ) {
+          list()
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+    .task(id: query) { await search(query) }
+  }
+}
+
+/// Muted accounts (`pages/privacy/muted-accounts.tsx`): what a mute does, then every muted account (one Oxy no longer resolves
+/// shows as unavailable and can still be unmuted), each with Unmute. Read again each time the page opens, so a mute made from a
+/// post or a profile shows.
 public struct MutedAccountsSettingsPage: View {
-  var body: some View {
-    SettingsSignInPage(
-      page: "privacy/muted-accounts",
-      label: String(localized: "settings.privacy.mutedAccounts.signInRequired", defaultValue: "Sign in to manage muted accounts"),
-      description: String(localized: "settings.privacy.mutedAccounts.description", defaultValue: "Posts from muted accounts stay out of your feeds. They are not told, and you keep following them."),
+  private let session = MentionSession.shared
+  @State private var entries: [MutedAccountEntry] = []
+  @State private var loaded = false
+  @State private var failed = false
+  @State private var unmuting = false
+
+  /// `GET /mute`, then the accounts in one bulk lookup on Oxy.
+  func read() async {
+    if !session.signedIn { return }
+    do {
+      let response = try await session.client(language: "").send(mutedAccountsReadRequest().method, mutedAccountsReadRequest().path)
+      let ids = mutedAccountIds(try response.json())
+      entries = ids.isEmpty ? [] : mutedAccountEntries(ids, await privacyLookup(ids, oxy: session.oxyClient(language: "")))
+      loaded = true
+      failed = false
+    } catch {
+      failed = true
+    }
+  }
+
+  /// `DELETE /mute/:id` as the viewer who pressed it (a switch of account meanwhile counts as a failure); a toast either way, and
+  /// the list read again after it.
+  func unmute(_ id: String) {
+    unmuting = true
+    let viewer = session.accountId
+    Task {
+      var done = false
+      do {
+        let request = unmuteAccountRequest(id)
+        let _ = try await session.client(language: "").send(request.method, request.path)
+        done = viewer != none && session.accountId == viewer
+      } catch {}
+      unmuting = false
+      if done {
+        toast(String(localized: "settings.privacy.mutedAccounts.unmuted", defaultValue: "Account unmuted"), type: "success")
+        await read()
+      } else {
+        toast(String(localized: "settings.privacy.mutedAccounts.unmuteFailed", defaultValue: "Failed to unmute account"), type: "error")
+      }
+    }
+  }
+
+  func row(_ entry: MutedAccountEntry) -> View {
+    let name = entry.account?.displayName ?? String(localized: "settings.privacy.mutedAccounts.unknown", defaultValue: "Unavailable account")
+    let handle = entry.account.flatMap { privacyNormalizedHandle($0) }
+    let unmuteLabel = String(localized: "settings.privacy.mutedAccounts.unmute", defaultValue: "Unmute")
+    return GroupedSectionItem(name)
+    .wrapControl()
+    .description(handle.map { "@\($0)" } ?? "")
+    .trailing(
+      Button(unmuteLabel)
+      .size(.sm)
+      .buttonStyle(.subtle)
+      .tint(.neutral)
+      .disabled(unmuting)
+      .label("\(unmuteLabel) \(name)")
+      .onPress { unmute(entry.id) },
     )
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        PrivacyListSignIn(
+          label: String(localized: "settings.privacy.mutedAccounts.signInRequired", defaultValue: "Sign in to manage muted accounts"),
+          description: String(
+            localized: "settings.privacy.mutedAccounts.description",
+            defaultValue: "Posts from muted accounts stay out of your feeds. They are not told, and you keep following them.",
+          ),
+        )
+      } else {
+        Admonition {
+          Text(
+            String(
+              localized: "settings.privacy.mutedAccounts.description",
+              defaultValue: "Posts from muted accounts stay out of your feeds. They are not told, and you keep following them.",
+            ),
+          )
+        }
+        .style(.info)
+        SettingsSection(String(localized: "settings.privacy.mutedAccounts.title", defaultValue: "Muted accounts")) {
+          GroupedSection {
+            if failed {
+              PrivacyListEmpty(
+                title: String(localized: "settings.privacy.mutedAccounts.loadFailed", defaultValue: "Failed to load muted accounts"),
+                subtitle: String(localized: "common.tryAgain", defaultValue: "Try again"),
+                art: UnavailableIllustration(size: EMPTY_STATE_ART),
+                onRetry: { await read() },
+              )
+              .padding(.vertical, .lg)
+            } else if !loaded {
+              PrivacyListSkeleton()
+            } else if entries.isEmpty {
+              PrivacyListEmpty(
+                title: String(localized: "settings.privacy.mutedAccounts.empty", defaultValue: "No muted accounts"),
+                subtitle: String(
+                  localized: "emptyStates.noMuted",
+                  defaultValue: "Accounts you mute will appear here. You can unmute them from this list.",
+                ),
+                art: PrivacyIllustration(size: EMPTY_STATE_ART),
+              )
+              .padding(.vertical, .lg)
+            } else {
+              for entry in entries { row(entry).id(entry.id) }
+            }
+          }
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await read() }
   }
 }
 
-/// `pages/privacy/muted-lanes.bloom` signed out.
+/// Muted lanes (`pages/privacy/muted-lanes.tsx`): what muting a lane does (feeds only, unlike a muted word), then each muted
+/// lane with its author's handle and Unmute.
 public struct MutedLanesSettingsPage: View {
-  var body: some View {
-    SettingsSignInPage(
-      page: "privacy/muted-lanes",
-      label: String(localized: "lanes.muted.signInRequired", defaultValue: "Sign in to manage muted lanes"),
-      description: String(localized: "lanes.muted.description", defaultValue: "A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you."),
+  private let session = MentionSession.shared
+  @State private var lanes: [MutedLaneEntry] = []
+  @State private var loaded = false
+  @State private var failed = false
+
+  /// `GET /lanes/muted`.
+  func read() async {
+    if !session.signedIn { return }
+    do {
+      let request = mutedLanesReadRequest()
+      let response = try await session.client(language: "").send(request.method, request.path)
+      lanes = mutedLaneEntries(try response.json())
+      loaded = true
+      failed = false
+    } catch {
+      failed = true
+    }
+  }
+
+  /// `DELETE /lanes/:id/mute`: the list read again, every feed told (an unmute reaches as far as the mute did) and a toast; a
+  /// refusal says why.
+  func unmute(_ laneId: String) {
+    Task {
+      do {
+        let request = unmuteLaneRequest(laneId)
+        let _ = try await session.client(language: "").send(request.method, request.path)
+        LaneEdits.shared.changed(.mute)
+        toast(String(localized: "lanes.muted.unmuted", defaultValue: "Lane unmuted"), type: "success")
+        await read()
+      } catch {
+        toast(
+          privacyErrorMessage(error, String(localized: "lanes.muted.unmuteFailed", defaultValue: "Failed to unmute lane")),
+          type: "error",
+        )
+      }
+    }
+  }
+
+  func row(_ lane: MutedLaneEntry) -> View {
+    let unmuteLabel = String(localized: "lanes.muted.unmute", defaultValue: "Unmute")
+    return GroupedSectionItem(lane.name)
+    .wrapControl()
+    .description(lane.ownerHandle.map { "@\($0)" } ?? "")
+    .trailing(
+      Button(unmuteLabel)
+      .size(.sm)
+      .buttonStyle(.subtle)
+      .tint(.danger)
+      .label(unmuteLabel)
+      .onPress { unmute(lane.id) },
     )
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        PrivacyListSignIn(
+          label: String(localized: "lanes.muted.signInRequired", defaultValue: "Sign in to manage muted lanes"),
+          description: String(
+            localized: "lanes.muted.description",
+            defaultValue: "A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.",
+          ),
+        )
+      } else {
+        Admonition {
+          Text(
+            String(
+              localized: "lanes.muted.description",
+              defaultValue: "A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.",
+            ),
+          )
+        }
+        .style(.info)
+        .padding(.bottom, .lg)
+        SettingsSection(String(localized: "lanes.muted.title", defaultValue: "Muted lanes")) {
+          GroupedSection {
+            if failed {
+              PrivacyListEmpty(
+                title: String(localized: "lanes.muted.loadFailed", defaultValue: "Failed to load muted lanes"),
+                subtitle: String(localized: "common.tryAgain", defaultValue: "Try again"),
+                art: UnavailableIllustration(size: EMPTY_STATE_ART),
+                onRetry: { await read() },
+              )
+              .padding(.vertical, .lg)
+            } else if !loaded {
+              PrivacyListSkeleton()
+            } else if lanes.isEmpty {
+              PrivacyListEmpty(
+                title: String(localized: "lanes.muted.empty", defaultValue: "No muted lanes"),
+                art: PrivacyIllustration(size: EMPTY_STATE_ART),
+              )
+              .padding(.vertical, .lg)
+            } else {
+              for lane in lanes { row(lane).id(lane.id) }
+            }
+          }
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await read() }
   }
 }
 
-/// `pages/privacy/hidden-words.bloom` signed out.
+/// Hidden words (`pages/privacy/hidden-words.tsx`): what muting a word does, the field to add a word or a `#hashtag`, then the
+/// muted entries (a hashtag shown with its `#`), each with Remove (asked first). Both writes tell the safety filters, since the
+/// server decides with them what every feed, search and notification holds.
 public struct HiddenWordsSettingsPage: View {
-  var body: some View {
-    SettingsSignInPage(
-      page: "privacy/hidden-words",
-      label: String(localized: "settings.privacy.hiddenWordsSignInRequired", defaultValue: "Sign in to manage muted words"),
-      description: String(localized: "settings.privacy.hiddenWordsSignInRequiredDesc", defaultValue: "Muted words and hashtags hide matching posts from your feeds."),
+  private let session = MentionSession.shared
+  @State private var words: [MuteWordEntry] = []
+  @State private var loaded = false
+  @State private var failed = false
+  @State private var input = ""
+  @State private var adding = false
+
+  /// `GET /mute-words`.
+  func read() async {
+    if !session.signedIn { return }
+    do {
+      let request = muteWordsReadRequest()
+      let response = try await session.client(language: "").send(request.method, request.path)
+      words = muteWordEntries(try response.json())
+      loaded = true
+      failed = false
+    } catch {
+      failed = true
+    }
+  }
+
+  /// `handleAdd`: `POST /mute-words` with the trimmed entry; the field emptied, the list read again, the safety filters told
+  /// and a toast; a refusal says why.
+  func add() {
+    let value = input.trimmed()
+    if value.isEmpty || adding { return }
+    adding = true
+    Task {
+      do {
+        let request = muteWordCreateRequest(value)
+        let _ = try await session.client(language: "").send(request.method, request.path, json: request.body)
+        adding = false
+        input = ""
+        SafetyFilters.shared.changed()
+        toast(String(localized: "settings.privacy.wordMuted", defaultValue: "Word muted"), type: "success")
+        await read()
+      } catch {
+        adding = false
+        toast(
+          privacyErrorMessage(error, String(localized: "settings.privacy.failedToMuteWord", defaultValue: "Failed to mute word")),
+          type: "error",
+        )
+      }
+    }
+  }
+
+  /// `handleRemove`: asked first, then `DELETE /mute-words/:id`, the list read again, the safety filters told and a toast.
+  func remove(_ word: MuteWordEntry) {
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "settings.privacy.removeMutedWord", defaultValue: "Remove muted word"),
+        message: String(
+          localized: "settings.privacy.removeMutedWordConfirm",
+          args: ["value": word.displayValue],
+          defaultValue: "Stop hiding posts containing \"{value}\"?",
+        ),
+        confirmLabel: String(localized: "common.remove", defaultValue: "Remove"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        destructive: true,
+      )
+      if !confirmed { return }
+      do {
+        let request = muteWordRemoveRequest(word.id)
+        let _ = try await session.client(language: "").send(request.method, request.path)
+        SafetyFilters.shared.changed()
+        toast(String(localized: "settings.privacy.wordUnmuted", defaultValue: "Word unmuted"), type: "success")
+        await read()
+      } catch {
+        toast(
+          privacyErrorMessage(error, String(localized: "settings.privacy.failedToUnmuteWord", defaultValue: "Failed to unmute word")),
+          type: "error",
+        )
+      }
+    }
+  }
+
+  func row(_ word: MuteWordEntry) -> View {
+    let removeLabel = String(localized: "settings.privacy.removeMutedWord", defaultValue: "Remove muted word")
+    return GroupedSectionItem(word.displayValue)
+    .wrapControl()
+    .description(
+      word.isHashtag
+        ? String(localized: "settings.privacy.mutedWordTypeHashtag", defaultValue: "Hashtag")
+        : String(localized: "settings.privacy.mutedWordTypeWord", defaultValue: "Word"),
     )
+    .trailing(
+      Button(String(localized: "common.remove", defaultValue: "Remove"))
+      .size(.sm)
+      .buttonStyle(.subtle)
+      .tint(.danger)
+      .label(removeLabel)
+      .onPress { remove(word) },
+    )
+  }
+
+  var body: some View {
+    VStack(spacing: .lg) {
+      if !session.signedIn {
+        PrivacyListSignIn(
+          label: String(localized: "settings.privacy.hiddenWordsSignInRequired", defaultValue: "Sign in to manage muted words"),
+          description: String(
+            localized: "settings.privacy.hiddenWordsSignInRequiredDesc",
+            defaultValue: "Muted words and hashtags hide matching posts from your feeds.",
+          ),
+        )
+      } else {
+        Admonition {
+          Text(
+            String(
+              localized: "settings.privacy.hiddenWordsDescription",
+              defaultValue: "Posts containing these words or hashtags are hidden from your feeds. Start an entry with # to mute a hashtag.",
+            ),
+          )
+        }
+        .style(.info)
+        .padding(.bottom, .lg)
+        SettingsSection(String(localized: "settings.privacy.addMutedWord", defaultValue: "Add a word or hashtag")) {
+          GroupedSection {
+            HStack(spacing: .md) {
+              Icon(.eyeOff).size(.md).foregroundStyle(.muted)
+              TextField($input, String(localized: "settings.privacy.addWordPlaceholder", defaultValue: "Word or #hashtag"))
+              .placeholder(String(localized: "settings.privacy.addWordPlaceholder", defaultValue: "Word or #hashtag"))
+              .autocapitalize(.none)
+              .autocorrect(false)
+              .editable(!adding)
+              .submitLabel(.done)
+              .onSubmit { add() }
+              .grow()
+              Button { Icon(.addCircle).foregroundStyle(input.trimmed().isEmpty ? .muted : .primary) }
+              .iconOnly()
+              .iconSize(.lg)
+              .size(.sm)
+              .buttonStyle(.subtle)
+              .tint(.neutral)
+              .loading(adding)
+              .disabled(input.trimmed().isEmpty)
+              .label(String(localized: "settings.privacy.addMutedWord", defaultValue: "Add a word or hashtag"))
+              .onPress { add() }
+            }
+            .align(.center)
+            .padding(.horizontal, .lg)
+            .padding(.vertical, .md)
+          }
+        }
+        SettingsSection(String(localized: "settings.privacy.mutedWords", defaultValue: "Muted words and hashtags")) {
+          GroupedSection {
+            if failed {
+              PrivacyListEmpty(
+                title: String(localized: "settings.privacy.failedToLoadMutedWords", defaultValue: "Failed to load muted words"),
+                subtitle: String(localized: "common.tryAgain", defaultValue: "Try again"),
+                art: UnavailableIllustration(size: EMPTY_STATE_ART),
+                onRetry: { await read() },
+              )
+              .padding(.vertical, .lg)
+            } else if !loaded {
+              PrivacyListSkeleton()
+            } else if words.isEmpty {
+              PrivacyListEmpty(
+                title: String(localized: "settings.privacy.mutedWordsEmpty", defaultValue: "No muted words yet"),
+                art: PrivacyIllustration(size: EMPTY_STATE_ART),
+              )
+              .padding(.vertical, .lg)
+            } else {
+              for word in words { row(word).id(word.id) }
+            }
+          }
+        }
+      }
+    }
+    .task(id: session.accountId ?? "") { await read() }
   }
 }
