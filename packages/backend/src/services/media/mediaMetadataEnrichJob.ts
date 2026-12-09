@@ -2,6 +2,12 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/postgres';
 import { postMedia } from '../../db/schema/postContent';
 import { applyFileMediaMetadata } from './mediaMetadataPersistence';
+import {
+  fileCaptionSets,
+  findFileCaptions,
+  replaceFileCaptions,
+  sameCaptions,
+} from '../../db/oxyFiles/fileCaptionsRepository';
 import { invalidate as invalidatePostDetailCache } from '../posts/postDetailCache';
 import {
   mediaMetadataChanged,
@@ -25,13 +31,40 @@ export async function patchPostMediaMetadata(postId: string): Promise<boolean> {
     .where(eq(postMedia.postId, postId))
     .orderBy(postMedia.position);
   if (rows.length === 0) return false;
-  const current = rows.map((row) => ({
-    id: row.mediaId,
-    type: row.type,
-    ...readPersistedMediaFields({ ...row, hlsReadyAt: row.hlsReadyAt?.toISOString() }),
-  }));
+  // The tracks already stored for the videos, so an answer with none clears them.
+  const storedCaptions = await findFileCaptions(
+    getDb(),
+    rows.filter((row) => row.type === 'video').map((row) => row.mediaId),
+  );
+  const current = rows.map((row) => {
+    const captions = row.type === 'video' ? storedCaptions.get(row.mediaId) : undefined;
+    return {
+      id: row.mediaId,
+      type: row.type,
+      ...readPersistedMediaFields({
+        ...row,
+        hlsReadyAt: row.hlsReadyAt?.toISOString(),
+        posterRevision: row.posterRevision?.toISOString(),
+      }),
+      ...(captions ? { captions } : {}),
+    };
+  });
   const { items: enriched, rejectedHls } =
     await mediaMetadataService.enrichFromOxyWithRejections(current);
+
+  // The videos' caption tracks belong to their files: replace a file's set
+  // only when Oxy's answer differs from what is stored.
+  const captionSets = fileCaptionSets(enriched);
+  let captionsChanged = false;
+  if (captionSets.length > 0) {
+    const changedSets = captionSets.filter(
+      (set) => !sameCaptions(storedCaptions.get(set.fileId), set.captions),
+    );
+    if (changedSets.length > 0) {
+      await getDb().transaction((tx) => replaceFileCaptions(tx, changedSets));
+      captionsChanged = true;
+    }
+  }
 
   if (mediaMetadataChanged(current, enriched)) {
     const writes = rows.flatMap((row, index) => {
@@ -49,8 +82,9 @@ export async function patchPostMediaMetadata(postId: string): Promise<boolean> {
       ];
     });
     const changed = await applyFileMediaMetadata(postMedia, writes);
-    if (changed.size) await invalidatePostDetailCache(postId);
+    if (changed.size && !captionsChanged) await invalidatePostDetailCache(postId);
   }
+  if (captionsChanged) await invalidatePostDetailCache(postId);
 
   return mediaMetadataService.needsOxyRetry(enriched);
 }

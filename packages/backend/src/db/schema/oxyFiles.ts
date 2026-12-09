@@ -312,6 +312,41 @@ export const oxyFileStates = pgTable(
   ],
 );
 
+/**
+ * `oxy_file_captions` — a video's caption tracks as Oxy last reported them
+ * (`POST /assets/service/by-ids` `captions`), one row per language.
+ *
+ * Keyed by the FILE, not by a media row: a track belongs to the Oxy file, so
+ * every post that shows the video shows the same tracks, and an edit (which
+ * deletes and re-inserts a post's media rows) keeps them. The post read
+ * (`readPostChildTables`) loads the tracks of its video rows in the same
+ * statement; `MediaItem.captions` carries them to the resolver, which builds
+ * each track's URL from `ready_at`, the revision Oxy serves it at.
+ *
+ * Written only from an Oxy answer for the file (`replaceFileCaptions`): the
+ * whole set is replaced, so a track removed on Oxy goes here too. An answer
+ * that never came changes nothing.
+ */
+export const oxyFileCaptions = pgTable(
+  'oxy_file_captions',
+  {
+    fileId: text().notNull(),
+    /** Canonical BCP 47 tag, as Oxy spells it. */
+    lang: text().notNull(),
+    label: text().notNull(),
+    /** True when speech-to-text wrote the track. */
+    auto: boolean().notNull(),
+    /** When Oxy stored this version: the revision of its URL. */
+    readyAt: timestamptz().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    primaryKey({ name: 'oxy_file_captions_pkey', columns: [t.fileId, t.lang] }),
+    check('oxy_file_captions_lang_check', sql`length(${t.lang}) between 1 and 35`),
+    check('oxy_file_captions_label_check', sql`length(${t.label}) between 1 and 200`),
+  ],
+);
+
 /** `gif_cache_file_retirements.state`. */
 export const GIF_CACHE_RETIREMENT_STATES = ['pending', 'deleted', 'not_found', 'kept'] as const;
 

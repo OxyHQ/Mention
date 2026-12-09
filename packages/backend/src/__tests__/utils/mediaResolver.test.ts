@@ -409,6 +409,73 @@ describe('resolveMediaItems', () => {
     expect(items[0].url).toBeTruthy();
   });
 
+  /**
+   * Captions and a custom poster (Watch/Clips 1.7, 1.8): Oxy's tracks reach the
+   * wire as `{ lang, label, auto, url }`, each URL at the revision Oxy stored
+   * the track at; a poster the owner chose revisions both stills.
+   */
+  it('serves caption tracks with their revisioned URL and without their stored revision', () => {
+    const [item] = resolveMediaItems([
+      {
+        id: 'video-file',
+        type: 'video',
+        captions: [
+          { lang: 'es', label: 'Español', auto: false, readyAt: '2026-12-09T10:00:00.000Z' },
+          { lang: 'en', label: 'English', auto: true, readyAt: '2026-12-09T11:00:00.000Z' },
+          { lang: 'fr', label: 'Français', auto: false },
+        ],
+      },
+    ]);
+
+    expect(item.captions).toEqual([
+      {
+        lang: 'es',
+        label: 'Español',
+        auto: false,
+        url: `${CLOUD_BASE}/video-file?variant=captions_es&revision=2026-12-09T10%3A00%3A00.000Z`,
+      },
+      {
+        lang: 'en',
+        label: 'English',
+        auto: true,
+        url: `${CLOUD_BASE}/video-file?variant=captions_en&revision=2026-12-09T11%3A00%3A00.000Z`,
+      },
+    ]);
+  });
+
+  it('omits captions for a video without tracks and for federated video', () => {
+    expect(resolveMediaItems([{ id: 'video-file', type: 'video' }])[0]).not.toHaveProperty(
+      'captions',
+    );
+    expect(
+      resolveMediaItems([
+        {
+          id: 'https://external.test/v.mp4',
+          type: 'video',
+          captions: [
+            { lang: 'es', label: 'Español', auto: false, readyAt: '2026-12-09T10:00:00.000Z' },
+          ],
+        },
+      ])[0],
+    ).not.toHaveProperty('captions');
+  });
+
+  it("revisions both stills with the owner's poster, and keeps the revision off the wire", () => {
+    const [chosen] = resolveMediaItems([
+      { id: 'video-file', type: 'video', posterRevision: '2026-12-09T12:00:00.000Z' },
+    ]);
+    const [automatic] = resolveMediaItems([{ id: 'video-file', type: 'video' }]);
+
+    expect(chosen.posterUrl).toBe(
+      `${CLOUD_BASE}/video-file?variant=w1280&revision=2026-12-09T12%3A00%3A00.000Z`,
+    );
+    expect(chosen.thumbUrl).toBe(
+      `${CLOUD_BASE}/video-file?variant=w320&revision=2026-12-09T12%3A00%3A00.000Z`,
+    );
+    expect(chosen).not.toHaveProperty('posterRevision');
+    expect(automatic.posterUrl).toBe(`${CLOUD_BASE}/video-file?variant=w1280`);
+  });
+
   it('does not populate hlsUrl for a federated (absolute-URL) video item', () => {
     const items = resolveMediaItems([{ id: 'https://external.test/v.mp4', type: 'video' }]);
 
