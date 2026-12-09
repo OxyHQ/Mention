@@ -87,6 +87,12 @@ import {
 } from '../middleware/security';
 import { getPostDocuments, resolveLinkPreviews } from '../controllers/posts/linkDocuments';
 import { getPostAncestors, getPostsBatch } from '../controllers/posts/postBatchReads';
+import {
+  heartPostReply,
+  pinPostReply,
+  unheartPostReply,
+  unpinPostReply,
+} from '../controllers/posts/replyHighlights';
 
 const router = Router();
 
@@ -255,6 +261,11 @@ router.post('/:id/less-like-this', ...lessLikeThisRateLimiters, sayLessLikeThis)
 router.delete('/:id/less-like-this', ...lessLikeThisRateLimiters, takeBackLessLikeThis);
 router.post('/:id/save', savePost);
 router.delete('/:id/save', unsavePost);
+// The post author's pinned reply (`:id` is the post) and creator heart (`:id` is the reply).
+router.post('/:id/pin-reply', pinPostReply);
+router.delete('/:id/pin-reply', unpinPostReply);
+router.post('/:id/creator-heart', heartPostReply);
+router.delete('/:id/creator-heart', unheartPostReply);
 router.post('/:id/translate', ...translationRateLimiters, translatePost);
 
 // Reply controls (threadgate) and quote controls (postgate). Reading one is an

@@ -1761,6 +1761,17 @@ export interface HydratedPost extends HydratedPostSummary {
 }
 
 /**
+ * One item of `GET /feed/replies/:parentId`: a post, with what the parent's author marked on it.
+ * Kept off {@link HydratedPost} because no other surface carries these.
+ */
+export interface ReplyFeedItem extends HydratedPost {
+  /** The reply the parent's author pinned. It leads the first page, whatever the sort. */
+  pinned?: boolean;
+  /** The parent's author hearted this reply. */
+  creatorHeart?: boolean;
+}
+
+/**
  * One private-mention conversation in `GET /posts/private-mentions`: the direct
  * posts the viewer wrote or was sent, grouped by thread root. Open it with the
  * ordinary thread reads (`GET /posts/:rootId`, `GET /feed/replies/:rootId`),

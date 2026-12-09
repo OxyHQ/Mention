@@ -364,6 +364,79 @@ public struct PrivateMentionConversation: Codable {
     public var latestPost: HydratedPost
 }
 
+public struct ReplyFeedItem: Codable, Identifiable {
+  /// The reply the parent's author pinned. It leads the first page, whatever the sort.
+    public var pinned: Bool? = none
+  /// The parent's author hearted this reply.
+    public var creatorHeart: Bool? = none
+    @jsNull public var originalPost: HydratedPostSummary? = none
+    @jsNull public var quotedPost: HydratedPostSummary? = none
+  /// A quote's subject cannot be shown. Reveals no target identity or reason.
+    public var quotedPostUnavailable: Bool? = none
+  /// The URLs that name the quoted post (its federation URL, AP id, our `/p/<id>`).
+  /// A body link to one is the quote embed itself, so no link card is drawn for it.
+    public var quotedPostUrls: [String]? = none
+    @jsNull public var repost: HydratedRepostContext? = none
+    @jsNull public var boost: HydratedRepostContext? = none
+    public var context: PostFeedContext? = none
+    public var paidPromotion: PaidPromotion? = none
+    public var promotionBalance: PromotionBalance? = none
+    public var id: String
+    public var content: PostContent
+    public var attachments: PostAttachmentBundle
+    public var documents: [Document]? = none
+    public var documentsPending: Bool? = none
+  /// Primary author (owner) — backward-compatible single-author field.
+    public var user: PostUser
+  /// Everyone the byline NAMES, for multi-author header rendering: the owner,
+  /// then each accepted collaborator, then — on a post published by a `channel`
+  /// account that sets `signPosts` — the human who wrote it (`role: 'writer'`).
+  /// 
+  /// The writer is disclosed HERE or not at all: there is deliberately no
+  /// `writtenByOxyUserId` on this DTO. Shipping the raw id whenever the column
+  /// holds one would end the anonymity of every channel that did NOT opt in,
+  /// whatever a renderer then chose to draw — so the decision is made once, on
+  /// the server, and an undisclosed writer never crosses the wire.
+  /// 
+  /// `user` stays the CHANNEL either way. The channel is the signature; the
+  /// writer is a second author, never the primary.
+    public var authors: [HydratedAuthor]
+  /// Full authorship state when the viewer is a participant.
+    public var authorship: [PostAuthorshipEntry]? = none
+    public var engagement: PostEngagementSummary
+    public var viewerState: PostViewerState
+    public var permissions: PostPermissions
+    public var metadata: PostMetadataState
+    public var crosspost: CrosspostProvenance? = none
+    public var importedFrom: PostImportProvenance? = none
+  /// The author's lane for this post, when it has one — what the name row renders
+  /// as a `› Lane name` chip after the time.
+  /// 
+  /// It rides on the DTO rather than arriving as a render prop on purpose: a
+  /// recycled row that kept the previous row's lane is a class of bug the DTO
+  /// makes unreachable.
+    public var lane: LaneSummary? = none
+  /// The community this post was published in — a federated ActivityPub `Group`
+  /// (a Lemmy, PieFed or Mbin community), resolved like any other account. `user`
+  /// stays the post's writer; the card renders this as an "in !community"
+  /// context row. ABSENT for every post written outside a community.
+    public var community: PostUser? = none
+  /// There is deliberately NO `channel` field here.
+  /// 
+  /// A channel is an Oxy account, so a channel post is authored BY it: `user` IS
+  /// the channel, with its real avatar, name and `/c/<handle>` identity. The
+  /// previous shape carried the channel alongside a DELIBERATELY DEGRADED `user`,
+  /// because Oxy owns identity and no `PostUser` could be fabricated from a
+  /// Mention-local channel row — which is exactly the workaround this replaced.
+  /// Anything re-adding a channel field is re-introducing a second identity for a
+  /// post, and the renderer would once again have to choose between them.
+    public var parentPostId: String? = none
+    public var replyContext: PostReplyContext? = none
+  /// The community note CrowdSource shows under this post, when it has one.
+  /// Absent for almost every post. See `communityNotes.ts` for who owns it.
+    public var communityNote: CommunityNoteSummary? = none
+}
+
 public struct HydratedRepostContext: Codable {
   /// The boosted original. `null` ONLY when the original is genuinely gone
   /// (deleted or never imported) — paired with `unavailable: true`. A boost has an
