@@ -76,6 +76,7 @@ const ROOTS = [
   'PRESET_FEEDS',
   'PrivateMentionConversation',
   'RemoteProfileMove',
+  'ReplyFeedItem',
   'StoryTrayResponse',
   'StoryUserResponse',
   'CreateStoryRequest',

@@ -14,6 +14,7 @@ import {
   PostVisibility,
   type PostContent,
   type HydratedPost,
+  type ReplyFeedItem,
 } from '@mention/shared-types';
 import { mentionTextsFromContent } from '@mention/shared-types/mentions';
 import { posts as postsTable } from '../db/schema/posts';
@@ -1125,7 +1126,7 @@ class FeedController {
       const childParent = new Map(children.map((child) => [child.id, child.parentPostId]));
       const topLevel = hydrated.filter((post) => !childParent.has(post.id));
       // Pinned first, whatever the sort.
-      const items: HydratedPost[] = [
+      const items: ReplyFeedItem[] = [
         ...topLevel.filter((post) => post.id === pinnedReplyId),
         ...topLevel.filter((post) => post.id !== pinnedReplyId),
       ];

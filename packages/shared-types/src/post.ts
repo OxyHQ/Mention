@@ -1758,12 +1758,16 @@ export interface HydratedPost extends HydratedPostSummary {
   /** @deprecated Same value as `repost`, emitted for clients shipped before the rename. */
   boost?: HydratedRepostContext | null;
   context?: PostFeedContext;
-  /**
-   * In `GET /feed/replies/:parentId` only: the reply the parent's author pinned. It leads the
-   * first page, whatever the sort.
-   */
+}
+
+/**
+ * One item of `GET /feed/replies/:parentId`: a post, with what the parent's author marked on it.
+ * Kept off {@link HydratedPost} because no other surface carries these.
+ */
+export interface ReplyFeedItem extends HydratedPost {
+  /** The reply the parent's author pinned. It leads the first page, whatever the sort. */
   pinned?: boolean;
-  /** In `GET /feed/replies/:parentId` only: the parent's author hearted this reply. */
+  /** The parent's author hearted this reply. */
   creatorHeart?: boolean;
 }
 
