@@ -387,7 +387,10 @@ oEmbed discovery link and a `VideoObject` (duration, `embedUrl`, views and
 likes). They follow the post page's verdict (`postMayBeIndexed`, thin,
 visibility; never a boost): indexed, both name `/watch/<id>` as the canonical
 (`/clips` waits for a Clips page in the app served on the apex); not indexed,
-`noindex,follow` with no canonical. A video behind a content warning shows
+`noindex,follow` with no canonical. The watch page plays a post's first wide
+video, so that is the video described; a tall-only post (or a boost) has none
+there, and its video pages are `noindex`, its player linking the post page.
+The video sitemap lists the same videos. A video behind a content warning shows
 nothing of it (`noindex,nofollow`, the brand card). Never `noindex` with a
 canonical elsewhere. Bare `/watch` is `noindex`.
 
