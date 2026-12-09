@@ -1,0 +1,53 @@
+// The account's own pages: Edit profile (`pages/edit-profile.bloom`), Plus (`pages/plus.bloom`), the shop (`pages/commerce.bloom`)
+// and Accessibility (`pages/accessibility.bloom`).
+
+import Core
+import Home
+import Session
+import SettingsDialog
+
+/// `pages/edit-profile.bloom` signed out.
+public struct EditProfileSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "edit-profile",
+      label: String(localized: "settings.editProfile.signInRequired", defaultValue: "Sign in to customize your profile"),
+      description: String(localized: "settings.editProfile.signInRequiredDesc", defaultValue: "Choose your profile layout and accent color."),
+    )
+  }
+}
+
+/// `pages/plus.bloom` signed out: its one line.
+public struct PlusSettingsPage: View {
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if session.signedIn {
+      ComingNotice(path: "/settings/plus")
+    } else {
+      Text(
+        String(
+          localized: "plus.payment.signInRequired",
+          defaultValue: "Sign in to subscribe or check whether you already have Mention Plus.",
+        ),
+      )
+    }
+  }
+}
+
+/// `pages/commerce.bloom`: the storefront is the signed-in account's; signed out the original draws nothing.
+public struct CommerceSettingsPage: View {
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if session.signedIn { ComingNotice(path: "/settings/commerce") }
+  }
+}
+
+/// `pages/accessibility.bloom`: its haptics and autoplay rows are Bloom's preference rows (`useHapticsSettingRow`,
+/// `useVideoAutoplaySettingRow`), which have no pure form yet: the page on mention.org meanwhile.
+public struct AccessibilitySettingsPage: View {
+  var body: some View {
+    ComingNotice(path: "/settings/accessibility")
+  }
+}

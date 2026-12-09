@@ -1,0 +1,62 @@
+// The feed preferences: feed ranking (`pages/feed.bloom`), For You tuning (`pages/for-you.bloom`), live presence, interests
+// and external media.
+
+import Core
+import Home
+import Session
+import SettingsDialog
+
+/// `pages/feed.bloom` signed out.
+public struct FeedSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "feed",
+      label: String(localized: "settings.feed.signInRequired", defaultValue: "Sign in to customize your feed"),
+      description: String(localized: "settings.feed.signInRequiredDesc", defaultValue: "Tune the algorithm, diversity, and recency to your taste."),
+    )
+  }
+}
+
+/// `pages/for-you.bloom` signed out.
+public struct ForYouSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "for-you",
+      label: String(localized: "feed.tuning.signInRequired", defaultValue: "Sign in to tune your For You feed"),
+      description: String(localized: "feed.tuning.signInRequiredDesc", defaultValue: "Adjust which quality, engagement, and content filters shape your discovery feed."),
+    )
+  }
+}
+
+/// `pages/live-presence.bloom` signed out.
+public struct LivePresenceSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "live-presence",
+      label: String(localized: "settings.livePresence.signInRequired", defaultValue: "Sign in to manage your live presence"),
+      description: String(localized: "settings.livePresence.signInRequiredDesc", defaultValue: "Choose when others see you live in a room."),
+    )
+  }
+}
+
+/// `pages/interests.bloom` signed out.
+public struct InterestsSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "interests",
+      label: String(localized: "settings.interests.signInRequired", defaultValue: "Sign in to choose your interests"),
+      description: String(localized: "settings.interests.signInRequiredDesc", defaultValue: "Pick topics so we can tailor your feed."),
+    )
+  }
+}
+
+/// `pages/external-media.bloom` signed out.
+public struct ExternalMediaSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "external-media",
+      label: String(localized: "settings.externalMedia.signInRequired", defaultValue: "Sign in to manage external media"),
+      description: String(localized: "settings.externalMedia.signInRequiredDesc", defaultValue: "Choose which third-party media players can load inline."),
+    )
+  }
+}

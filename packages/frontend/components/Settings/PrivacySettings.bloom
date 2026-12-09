@@ -1,0 +1,62 @@
+// Privacy (`pages/privacy.bloom`) and the pages it opens that are its own toggles and choices: profile visibility, tags and mentions,
+// online status and hidden counts.
+
+import Core
+import Home
+import Session
+import SettingsDialog
+
+/// `pages/privacy.bloom` signed out.
+public struct PrivacySettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy",
+      label: String(localized: "settings.privacy.signInRequired", defaultValue: "Sign in to manage your privacy settings"),
+      description: String(localized: "settings.privacy.signInRequiredDesc", defaultValue: "Control who can see your profile, mention you, and more."),
+    )
+  }
+}
+
+/// `pages/privacy/profile-visibility.bloom` signed out.
+public struct ProfileVisibilitySettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy/profile-visibility",
+      label: String(localized: "settings.privacy.profileVisibility.signInRequired", defaultValue: "Sign in to set profile visibility"),
+      description: String(localized: "settings.privacy.profileVisibility.signInRequiredDesc", defaultValue: "Choose who can see your profile and posts."),
+    )
+  }
+}
+
+/// `pages/privacy/tags-mentions.bloom` signed out.
+public struct TagsMentionsSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy/tags-mentions",
+      label: String(localized: "settings.privacy.tagsMentions.signInRequired", defaultValue: "Sign in to manage tags and mentions"),
+      description: String(localized: "settings.privacy.tagsMentions.signInRequiredDesc", defaultValue: "Control who can tag or mention you in posts."),
+    )
+  }
+}
+
+/// `pages/privacy/online-status.bloom` signed out.
+public struct OnlineStatusSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy/online-status",
+      label: String(localized: "settings.privacy.onlineStatus.signInRequired", defaultValue: "Sign in to manage your online status"),
+      description: String(localized: "settings.privacy.onlineStatus.signInRequiredDesc", defaultValue: "Decide whether others see when you are online."),
+    )
+  }
+}
+
+/// `pages/privacy/hide-counts.bloom` signed out.
+public struct HideCountsSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy/hide-counts",
+      label: String(localized: "settings.privacy.hideCounts.signInRequired", defaultValue: "Sign in to hide engagement counts"),
+      description: String(localized: "settings.privacy.hideCounts.signInRequiredDesc", defaultValue: "Hide likes, boosts, replies, and saves on your posts."),
+    )
+  }
+}

@@ -1,0 +1,62 @@
+// The privacy pages that are lists of accounts or words (`pages/privacy/*.tsx`): blocked, restricted and muted accounts, muted
+// lanes and hidden words.
+
+import Core
+import Home
+import Session
+import SettingsDialog
+
+/// `pages/privacy/blocked.bloom` signed out.
+public struct BlockedSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy/blocked",
+      label: String(localized: "settings.privacy.blocked.signInRequired", defaultValue: "Sign in to manage blocked accounts"),
+      description: String(localized: "settings.privacy.blocked.signInRequiredDesc", defaultValue: "You can block or unblock people once signed in."),
+    )
+  }
+}
+
+/// `pages/privacy/restricted.bloom` signed out.
+public struct RestrictedSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy/restricted",
+      label: String(localized: "settings.privacy.restricted.signInRequired", defaultValue: "Sign in to manage restricted accounts"),
+      description: String(localized: "settings.privacy.restricted.signInRequiredDesc", defaultValue: "Restricted accounts can interact with you but their replies are hidden by default."),
+    )
+  }
+}
+
+/// `pages/privacy/muted-accounts.bloom` signed out.
+public struct MutedAccountsSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy/muted-accounts",
+      label: String(localized: "settings.privacy.mutedAccounts.signInRequired", defaultValue: "Sign in to manage muted accounts"),
+      description: String(localized: "settings.privacy.mutedAccounts.description", defaultValue: "Posts from muted accounts stay out of your feeds. They are not told, and you keep following them."),
+    )
+  }
+}
+
+/// `pages/privacy/muted-lanes.bloom` signed out.
+public struct MutedLanesSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy/muted-lanes",
+      label: String(localized: "lanes.muted.signInRequired", defaultValue: "Sign in to manage muted lanes"),
+      description: String(localized: "lanes.muted.description", defaultValue: "A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you."),
+    )
+  }
+}
+
+/// `pages/privacy/hidden-words.bloom` signed out.
+public struct HiddenWordsSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "privacy/hidden-words",
+      label: String(localized: "settings.privacy.hiddenWordsSignInRequired", defaultValue: "Sign in to manage muted words"),
+      description: String(localized: "settings.privacy.hiddenWordsSignInRequiredDesc", defaultValue: "Muted words and hashtags hide matching posts from your feeds."),
+    )
+  }
+}

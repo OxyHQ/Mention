@@ -1,0 +1,28 @@
+// Notifications (`pages/notifications.bloom`) and activity notifications (`pages/notifications/subscriptions.tsx`).
+
+import Core
+import Home
+import Session
+import SettingsDialog
+
+/// `pages/notifications.bloom` signed out.
+public struct NotificationSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "notifications",
+      label: String(localized: "settings.notifications.signInRequired", defaultValue: "Sign in to manage notifications"),
+      description: String(localized: "settings.notifications.signInRequiredDesc", defaultValue: "Choose what alerts you receive and how."),
+    )
+  }
+}
+
+/// `pages/notifications/subscriptions.bloom` signed out.
+public struct ActivitySubscriptionsSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "notifications/subscriptions",
+      label: String(localized: "subscription.list.signInRequired", defaultValue: "Sign in to manage activity notifications"),
+      description: String(localized: "subscription.list.signInRequiredDesc", defaultValue: "Choose which accounts notify you when they post."),
+    )
+  }
+}

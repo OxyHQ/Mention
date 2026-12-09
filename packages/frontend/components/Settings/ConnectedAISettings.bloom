@@ -1,0 +1,17 @@
+// Connected AI (`pages/connected-ai.tsx`): the AI apps connected to the account.
+
+import Core
+import Home
+import Session
+import SettingsDialog
+
+/// `pages/connected-ai.bloom` signed out.
+public struct ConnectedAISettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "connected-ai",
+      label: String(localized: "mcp.connections.signInRequired", defaultValue: "Sign in to manage connected apps"),
+      description: String(localized: "mcp.connections.signInRequiredDesc", defaultValue: "Sign in to review and revoke AI apps connected to your Mention account."),
+    )
+  }
+}

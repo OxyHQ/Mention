@@ -1,0 +1,17 @@
+// Fediverse sharing (`pages/fediverse/index.bloom`).
+
+import Core
+import Home
+import Session
+import SettingsDialog
+
+/// `pages/fediverse/index.bloom` signed out.
+public struct FediverseSettingsPage: View {
+  var body: some View {
+    SettingsSignInPage(
+      page: "fediverse",
+      label: String(localized: "fediverse.settings.signInRequired", defaultValue: "Sign in to manage fediverse sharing"),
+      description: String(localized: "fediverse.settings.signInRequiredDesc", defaultValue: "Control whether your profile and posts are shared across the fediverse."),
+    )
+  }
+}
