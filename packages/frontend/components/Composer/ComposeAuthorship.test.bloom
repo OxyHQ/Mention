@@ -1,0 +1,60 @@
+// Who a post is by and where it goes, held to the original's `buildMainPost`, `buildThreadPost`, `buildVariantContent`,
+// `contentLanguageForLocale` and `PublishAsDialog`'s account filter.
+
+import Composer
+
+let T1 = Date.parse(iso8601: "2026-12-09T10:00:00.000Z") ?? Date.now
+
+func boxed(_ text: String, id: String = COMPOSE_MAIN_ID, lane: String? = none) -> ComposeBox {
+  var b = ComposeBox(id: id)
+  b.text = text
+  b.laneId = lane
+  return b
+}
+
+test("a post names its publisher, community, collaborators, lane and declared language") {
+  let options = ComposeRootOptions(language: "es-ES", publishAs: "acc1", community: "com1", collaborators: ["u1", "u2"])
+  let body = composeRequest([boxed("Hola", lane: "l1")], mode: .thread, options: options, now: T1)?.body
+  #expect(body?["publishAsOxyUserId"]?.string == "acc1")
+  #expect(body?["communityOxyUserId"]?.string == "com1")
+  #expect(body?["collaboratorIds"]?.array?.count == 2)
+  #expect(body?["laneId"]?.string == "l1")
+  #expect(body?["content"]?["variants"]?.array?.first?["tag"]?.string == "es-ES")
+  #expect(body?["content"]?["variants"]?.array?.first?["source"]?.string == "author")
+  #expect(body?["content"]?["variants"]?.array?.first?["text"]?.string == "Hola")
+}
+
+test("an undeclared language and no choices keep the plain payload") {
+  let body = composeRequest([boxed("Hi")], mode: .thread, options: ComposeRootOptions(), now: T1)?.body
+  #expect(body?["content"]?["variants"] == none)
+  #expect(body?["publishAsOxyUserId"] == none)
+  #expect(body?["collaboratorIds"] == none)
+  #expect(body?["laneId"] == none)
+}
+
+test("a lane rides each post of a Beast batch, never a thread's continuation") {
+  let boxes = [boxed("A", lane: "l1"), boxed("B", id: "t1", lane: "l2")]
+  let beast = composeRequest(boxes, mode: .beast, options: ComposeRootOptions(), now: T1)?.body
+  #expect(beast?["posts"]?.array?[1]["laneId"]?.string == "l2")
+  let thread = composeRequest(boxes, mode: .thread, options: ComposeRootOptions(), now: T1)?.body
+  #expect(thread?["posts"]?.array?[0]["laneId"]?.string == "l1")
+  #expect(thread?["posts"]?.array?[1]["laneId"] == none)
+}
+
+test("the language offered first is the locale's closest") {
+  #expect(composeLanguageForLocale("pt-BR") == "pt-BR")
+  #expect(composeLanguageForLocale("pt") == "pt-BR")
+  #expect(composeLanguageForLocale("fr-CA") == "fr")
+  #expect(composeLanguageForLocale("es") == "es-ES")
+  #expect(composeLanguage("xx").nativeName == "xx")
+}
+
+test("Post as offers the accounts the author operates, never themselves or a community") {
+  let payload = JSON.parse(
+    "{\"accounts\":[{\"accountId\":\"me\",\"kind\":\"personal\",\"account\":{\"username\":\"nate\"}},{\"accountId\":\"c1\",\"kind\":\"channel\",\"relationship\":\"owner\",\"account\":{\"username\":\"news\",\"name\":{\"displayName\":\"News\"}}},{\"accountId\":\"g1\",\"kind\":\"community\",\"account\":{\"username\":\"grp\"}}]}",
+  )
+  let accounts = composeAccounts(payload, me: "me")
+  #expect(accounts.map { $0.id } == ["c1"])
+  #expect(accounts[0].name == "News")
+  #expect(accounts[0].owner)
+}

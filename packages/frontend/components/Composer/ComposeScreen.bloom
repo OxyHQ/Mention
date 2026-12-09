@@ -110,6 +110,13 @@ struct ComposeEditor: View {
   /// The box the emoji and GIF pickers add to while one is open.
   @State private var emojiFor: String? = none
   @State private var gifFor: String? = none
+  /// The pickers of who and where: Post as, the community, a box's lane, collaborators, the language.
+  @State private var choosingAccount: Bool = false
+  @State private var choosingCommunity: Bool = false
+  @State private var laneFor: String? = none
+  @State private var invitingCollaborators: Bool = false
+  @State private var choosingLanguage: Bool = false
+  @Environment(\.locale) private var locale
   @Environment(\.profileClient) private var client
   private let session = MentionSession.shared
 
@@ -233,6 +240,9 @@ struct ComposeEditor: View {
             onPickMedia: { picking = box.id },
             onGif: { gifFor = box.id },
             onEmoji: { emojiFor = box.id },
+            onChooseAccount: { choosingAccount = true },
+            onCollaborators: { invitingCollaborators = true },
+            onLane: { laneFor = box.id },
             onSchedule: { scheduling = true },
             onDescribe: { media in describing = ComposeMediaRef(box: box.id, media: media) },
           )
@@ -245,7 +255,15 @@ struct ComposeEditor: View {
     .documentTitle(composeTitle(context))
     .topToolbar(toolbar())
     .bottomToolbar(
-      ComposeFooter(store: store, onSchedule: { scheduling = true }, onPublish: { publish() }, onPublishNow: { publish(now: true) }),
+      ComposeFooter(
+        store: store,
+        language: store.languageTag ?? composeLanguageForLocale(locale.identifier),
+        onSchedule: { scheduling = true },
+        onLanguage: { choosingLanguage = true },
+        onCommunity: { choosingCommunity = true },
+        onPublish: { publish() },
+        onPublishNow: { publish(now: true) },
+      ),
       { placement: "inline", keyboard: "follow" },
     )
     .replacesBottomBar()
@@ -341,6 +359,55 @@ struct ComposeEditor: View {
         }
       },
       { onDismiss: { gifFor = none } },
+    )
+    .sheet(
+      choosingAccount,
+      { BottomSheet { ComposePublishAsSheet(current: store.publishAs?.id, onSelect: { a in store.setPublishAs(a) }, onClose: { choosingAccount = false }) } },
+      { onDismiss: { choosingAccount = false } },
+    )
+    .sheet(
+      choosingCommunity,
+      { BottomSheet { ComposeCommunitySheet(current: store.community?.id, onSelect: { c in store.setCommunity(c) }, onClose: { choosingCommunity = false }) } },
+      { onDismiss: { choosingCommunity = false } },
+    )
+    .sheet(
+      laneFor != none,
+      {
+        BottomSheet {
+          if let target = laneFor {
+            ComposeLaneSheet(
+              current: store.box(target)?.laneId,
+              owner: (store.effectivePublishAs?.owner ?? false) ? store.effectivePublishAs?.id : none,
+              channel: store.effectivePublishAs != none,
+              onSelect: { lane in store.setLane(target, lane) },
+              onClose: { laneFor = none },
+            )
+          }
+        }
+      },
+      { onDismiss: { laneFor = none } },
+    )
+    .sheet(
+      invitingCollaborators,
+      {
+        BottomSheet {
+          ComposeCollaboratorsSheet(chosen: store.collaborators, onAdd: { p in store.addCollaborator(p) }, onClose: { invitingCollaborators = false })
+        }
+      },
+      { onDismiss: { invitingCollaborators = false } },
+    )
+    .sheet(
+      choosingLanguage,
+      {
+        BottomSheet {
+          ComposeLanguageSheet(
+            current: store.languageTag ?? composeLanguageForLocale(locale.identifier),
+            onSelect: { tag in store.setLanguage(tag) },
+            onClose: { choosingLanguage = false },
+          )
+        }
+      },
+      { onDismiss: { choosingLanguage = false } },
     )
     .task(id: composeContextKey(context)) { await store.open(context, client) }
     // The link cards, half a second after the addresses change (`useLinkDetection`).
@@ -483,7 +550,11 @@ struct ComposeAddRow: View {
 /// and Post in a slot of their own; under them what keeps Post from going (a private mention with nobody, a text too long).
 struct ComposeFooter: View {
   let store: ComposeStore
+  /// The tag the language chip names: the declared one, else the app's.
+  var language: String = "en"
   let onSchedule: () -> Void
+  var onLanguage: () -> Void = {}
+  var onCommunity: () -> Void = {}
   let onPublish: () -> Void
   /// An edited scheduled post's "Post now" beside Save.
   var onPublishNow: () -> Void = {}
@@ -507,6 +578,27 @@ struct ComposeFooter: View {
         ScrollArea {
           HStack(alignment: .center, spacing: .sm) {
             ComposeScheduleChip(scheduledAt: store.scheduledAt, disabled: store.posting, onPress: onSchedule)
+            // What language everything written here is in.
+            Chip(Icon(.global), Text(composeLanguage(language).nativeName), Icon(.arrowDownS))
+              .size(.xl)
+              .style(.subtle)
+              .disabled(store.posting)
+              .label(String(localized: "compose.languages.a11y", defaultValue: "Choose the language of this post"))
+              .onPress { onLanguage() }
+            // Where the post is written: a community hosted here, or none.
+            if store.communityEligible {
+              Chip(
+                Icon(.group),
+                Text(store.community.map { "!\($0.username)" } ?? String(localized: "compose.community.chip", defaultValue: "Community")),
+                Icon(.arrowDownS),
+              )
+              .size(.xl)
+              .style(.subtle)
+              .selected(store.community != none)
+              .disabled(store.posting)
+              .label(String(localized: "compose.community.a11y", defaultValue: "Choose a community to post in"))
+              .onPress { onCommunity() }
+            }
             if store.audienceEligible {
               ComposeAudienceMenu(audience: store.audience, disabled: store.posting, onChange: { next in store.setAudience(next) })
             }

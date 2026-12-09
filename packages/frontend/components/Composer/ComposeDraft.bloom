@@ -88,6 +88,8 @@ public struct ComposeBox: Equatable {
   public var quotesDisabled: Bool = false
   /// The content warning (`isSensitive`).
   public var sensitive: Bool = false
+  /// The publisher's lane this post is filed on (`laneId`): a thread's root, or any post of a Beast batch.
+  public var laneId: String? = none
   /// The accounts the text's picked handles are (`MentionData`): the text keeps `@handle`, what is sent `[mention:<id>]`.
   public var mentions: [ComposeMention] = []
   /// The cards in the author's order (`attachmentOrder`); empty: the default order.
@@ -193,7 +195,7 @@ public func composePollEnd(_ days: Int, now: Date) -> String {
 
 /// A box's `content` (`buildMainPost`'s and `buildThreadPost`'s): the trimmed text, the files (an image's ALT when it has
 /// one), the poll (its question, else the text, else "Poll"), the place, and the cards in order.
-public func composeContent(_ box: ComposeBox, now: Date) -> JSONValue {
+public func composeContent(_ box: ComposeBox, now: Date, language: String? = none) -> JSONValue {
   let text = composeStorageText(box.text, box.mentions).trimmed()
   var content: [String: JSONValue] = [
     "text": String.encode(text),
@@ -223,6 +225,12 @@ public func composeContent(_ box: ComposeBox, now: Date) -> JSONValue {
   }
   let cards = composeAttachments(composeOrder(box), box)
   if !cards.isEmpty { content["attachments"] = Array.encode(cards, { $0 }) }
+  // A declared language (`buildVariantContent`): the primary rendition, first; none leaves the language to the server's detector.
+  if let tag = language {
+    content["variants"] = Array.encode([tag], { t in
+      jsonObject(["tag": String.encode(t), "source": String.encode("author"), "text": String.encode(text)])
+    })
+  }
   return jsonObject(content)
 }
 
@@ -234,6 +242,14 @@ public struct ComposeRootOptions: Equatable {
   public var scheduledAt: Date? = none
   /// A private mention (`visibility: direct`).
   public var direct: Bool = false
+  /// The language the author declared (`primaryChosen`), none: undeclared.
+  public var language: String? = none
+  /// The account the post is published as (`publishAsOxyUserId`), none: the author.
+  public var publishAs: String? = none
+  /// The community it is written in (`communityOxyUserId`).
+  public var community: String? = none
+  /// The accounts invited to co-author it (`collaboratorIds`).
+  public var collaborators: [String] = []
 }
 
 /// The interaction settings and the warning every post of the batch carries (`buildMainPost`, `buildThreadPost`).
@@ -251,8 +267,12 @@ func composeSettings(_ box: ComposeBox, _ entries: [String: JSONValue]) -> [Stri
 /// The root post as `buildMainPost` returns it (`CreatePostRequest`), the quote named `quotedPostId`: what `POST /posts/thread`
 /// takes as its first entry.
 public func composeRootPost(_ box: ComposeBox, _ options: ComposeRootOptions, now: Date) -> [String: JSONValue] {
-  var post = composeSettings(box, ["content": composeContent(box, now: now)])
+  var post = composeSettings(box, ["content": composeContent(box, now: now, language: options.language)])
   if let quoted = options.quotedPostId { post["quotedPostId"] = String.encode(quoted) }
+  if !options.collaborators.isEmpty { post["collaboratorIds"] = Array.encode(options.collaborators, { String.encode($0) }) }
+  if let lane = box.laneId { post["laneId"] = String.encode(lane) }
+  if let account = options.publishAs { post["publishAsOxyUserId"] = String.encode(account) }
+  if let community = options.community { post["communityOxyUserId"] = String.encode(community) }
   if let at = options.scheduledAt {
     post["status"] = String.encode("scheduled")
     post["scheduledFor"] = String.encode(at.iso8601)
@@ -263,8 +283,10 @@ public func composeRootPost(_ box: ComposeBox, _ options: ComposeRootOptions, no
 
 /// A post after the first (`buildThreadPost`, `CreateThreadPostRequest`): its own content and settings, a private mention's
 /// visibility when the batch is one.
-public func composeThreadPost(_ box: ComposeBox, direct: Bool, now: Date) -> JSONValue {
-  var post = composeSettings(box, ["content": composeContent(box, now: now)])
+public func composeThreadPost(_ box: ComposeBox, direct: Bool, now: Date, language: String? = none, beast: Bool = false) -> JSONValue {
+  var post = composeSettings(box, ["content": composeContent(box, now: now, language: language)])
+  // A lane rides every post of a Beast batch, never a thread's continuation (a reply carries none: 400).
+  if beast, let lane = box.laneId { post["laneId"] = String.encode(lane) }
   if direct { post["visibility"] = String.encode(PostVisibility.DIRECT.rawValue) }
   return jsonObject(post)
 }
@@ -391,7 +413,7 @@ public func composeRequest(
     return ComposeRequest(path: "/posts", body: jsonObject(single))
   }
   var posts: [JSONValue] = [jsonObject(rootPost)]
-  for box in rest { posts.append(composeThreadPost(box, direct: options.direct, now: now)) }
+  for box in rest { posts.append(composeThreadPost(box, direct: options.direct, now: now, language: options.language, beast: mode == .beast)) }
   var thread: [String: JSONValue] = [
     "mode": String.encode(mode.rawValue),
     "posts": Array.encode(posts, { $0 }),

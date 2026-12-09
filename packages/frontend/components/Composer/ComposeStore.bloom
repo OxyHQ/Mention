@@ -42,6 +42,12 @@ public final class ComposeStore {
   public private(set) var quoteLoading: Bool = false
   /// The files' preview URLs, by id (`usePrivateMediaUrls`: Oxy's signed URLs, unpublished media being private).
   public private(set) var mediaURLs: [String: String] = [:]
+  /// The language the author declared (`primaryChosen`): none while it is only the app's (not sent).
+  public private(set) var languageTag: String? = none
+  /// The account the post goes out as (`publishAs`), the community it is written in, its collaborators.
+  public private(set) var publishAs: ComposeAccount? = none
+  public private(set) var community: ComposeCommunity? = none
+  public private(set) var collaborators: [ComposeCollaborator] = []
   /// The device draft this work is kept in (`currentDraftId`): none until the first autosave or a draft is opened.
   public private(set) var draftId: String? = none
   private var made = 0
@@ -69,6 +75,43 @@ public final class ComposeStore {
   public var direct: Bool { audienceEligible && audience == .direct }
 
   public func box(_ id: String) -> ComposeBox? { boxes.first(where: { $0.id == id }) }
+
+  // MARK: Who and where (`deriveComposeEligibility`)
+
+  var originalPost: Bool { context.replyId == none && context.editId == none && !direct }
+
+  /// The root may go out as another account: a new original post, one box or a Beast batch.
+  public var publishAsEligible: Bool { originalPost && (mode == .beast || boxes.count == 1) }
+  public var effectivePublishAs: ComposeAccount? { publishAsEligible ? publishAs : none }
+  /// It may be written in a community: one box or a thread, as the author.
+  public var communityEligible: Bool { originalPost && (boxes.count == 1 || mode == .thread) && effectivePublishAs == none }
+  /// A box may carry a lane: a thread's root, or any post of a Beast batch.
+  public func laneEligible(_ id: String) -> Bool { originalPost && (id == COMPOSE_MAIN_ID || mode == .beast) }
+  /// Collaborators: one box, never a batch (`POST /posts/thread` refuses them).
+  public var collaboratorsEligible: Bool { context.replyId == none && context.editId == none && !direct && boxes.count == 1 }
+
+  public func setLanguage(_ tag: String) { languageTag = tag }
+  public func setPublishAs(_ account: ComposeAccount?) {
+    publishAs = account
+    // A lane is the publisher's own: another publisher's is no longer offered.
+    boxes = boxes.map { b in
+      var next = b
+      next.laneId = none
+      return next
+    }
+  }
+  public func setCommunity(_ next: ComposeCommunity?) { community = next }
+  public func setLane(_ id: String, _ lane: String?) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.laneId = lane
+    put(b)
+  }
+  public func addCollaborator(_ person: ComposeCollaborator) {
+    if collaborators.count >= MAX_POST_COLLABORATORS || collaborators.contains(where: { $0.id == person.id }) { return }
+    collaborators = collaborators + [person]
+  }
+  public func removeCollaborator(_ id: String) { collaborators = collaborators.filter { $0.id != id } }
 
   /// The box `id` replaced by `next`.
   func put(_ next: ComposeBox) {
@@ -131,6 +174,8 @@ public final class ComposeStore {
     scheduledAt = none
     audience = .everyone
     recipientsError = false
+    community = none
+    collaborators = []
     if case .quote = context {
       context = .fresh
       quoted = none
@@ -486,10 +531,24 @@ public final class ComposeStore {
       // Only a still-scheduled post may carry a time: the API refuses one on a published post.
       return composeEditRequest(root, postId: edit.postId, scheduledAt: edit.scheduled ? scheduledAt : none)
     }
+    // A lane the author chose and then left behind (a private mention) does not reach the wire.
+    let sent = originalPost ? boxes : boxes.map { b in
+      var next = b
+      next.laneId = none
+      return next
+    }
     return composeRequest(
-      boxes,
+      sent,
       mode: mode,
-      options: ComposeRootOptions(quotedPostId: quoted?.id, scheduledAt: scheduledAt, direct: direct),
+      options: ComposeRootOptions(
+        quotedPostId: quoted?.id,
+        scheduledAt: scheduledAt,
+        direct: direct,
+        language: languageTag,
+        publishAs: effectivePublishAs?.id,
+        community: communityEligible ? community?.id : none,
+        collaborators: collaboratorsEligible ? collaborators.map { $0.id } : [],
+      ),
       replyTo: context.replyId,
       now: now,
     )

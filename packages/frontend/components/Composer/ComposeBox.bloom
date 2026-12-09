@@ -31,12 +31,18 @@ let COMPOSE_SKELETON_LINE = 12.0
 
 /// The reader's picture at the composer's size: their avatar, else their initial.
 struct ComposeAvatar: View {
+  /// The account the post goes out as, when it is not the reader (`publishAs`).
+  var account: ComposeAccount? = none
   private let session = MentionSession.shared
 
   var body: some View {
     let user = session.account.user
-    Avatar(oxyImageURL(user?.avatar, variant: "thumb") ?? "", { name: session.profile?.displayName ?? user?.username ?? "" })
-      .frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
+    if let other = account {
+      Avatar(oxyImageURL(other.avatar, variant: "thumb") ?? "", { name: other.name }).frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
+    } else {
+      Avatar(oxyImageURL(user?.avatar, variant: "thumb") ?? "", { name: session.profile?.displayName ?? user?.username ?? "" })
+        .frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
+    }
   }
 }
 
@@ -45,13 +51,24 @@ struct ComposeAvatar: View {
 struct ComposeAvatarColumn: View {
   let fromAbove: Bool
   let toBelow: Bool
+  var account: ComposeAccount? = none
+  /// The avatar chooses who the post is by (`publishAs`: "WHO the post is by is the box's own avatar"), where that may change.
+  var onChooseAccount: (() -> Void)? = none
 
   var body: some View {
     VStack(alignment: .center, spacing: .sm) {
       if fromAbove {
         VStack(spacing: .none) {}.frame(width: COMPOSE_LINE, height: COMPOSE_LINE_ABOVE).background(.primary.opacity(0.2)).corner(.full)
       }
-      ComposeAvatar()
+      if let choose = onChooseAccount {
+        ComposeAvatar(account: account)
+          .role(.button)
+          .label(String(localized: "compose.publishAs.title", defaultValue: "Post as"))
+          .pressFade()
+          .onPress { choose() }
+      } else {
+        ComposeAvatar(account: account)
+      }
       if toBelow {
         VStack(spacing: .none) {}.frame(width: COMPOSE_LINE).grow().background(.primary.opacity(0.2)).corner(.full)
       }
@@ -66,6 +83,7 @@ struct ComposeAvatarColumn: View {
 /// reader sees their own), and in the time's place when the batch goes out (`ComposeScheduleIndicator`: "now", or the time),
 /// which opens the schedule.
 struct ComposeIdentityLine: View {
+  var account: ComposeAccount? = none
   let scheduledAt: Date?
   let disabled: Bool
   let onSchedule: () -> Void
@@ -73,8 +91,8 @@ struct ComposeIdentityLine: View {
 
   var body: some View {
     let user = session.account.user
-    let handle = user?.username ?? ""
-    let name = session.profile?.displayName ?? handle
+    let handle = account?.username ?? user?.username ?? ""
+    let name = account?.name ?? session.profile?.displayName ?? handle
     HStack(alignment: .bottom, spacing: .sm) {
       HStack(alignment: .bottom, spacing: .none) {
         HStack(alignment: .center, spacing: .none) {
@@ -115,6 +133,9 @@ struct ComposeBoxView: View {
   var onEmoji: () -> Void = {}
   let onSchedule: () -> Void
   let onDescribe: (ComposeMedia) -> Void
+  var onChooseAccount: () -> Void = {}
+  var onCollaborators: () -> Void = {}
+  var onLane: () -> Void = {}
 
   var body: some View {
     let thread = store.mode == .thread
@@ -122,11 +143,16 @@ struct ComposeBoxView: View {
     let focused = store.focused == box.id
     let batch = store.mode == .beast && several
     HStack(alignment: .top, spacing: .md) {
-      ComposeAvatarColumn(fromAbove: thread && !first, toBelow: thread)
+      ComposeAvatarColumn(
+        fromAbove: thread && !first,
+        toBelow: thread,
+        account: first ? store.effectivePublishAs : none,
+        onChooseAccount: first && store.publishAsEligible ? onChooseAccount : none,
+      )
       VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .top, spacing: .sm) {
           VStack(alignment: .leading, spacing: .xxs) {
-            ComposeIdentityLine(scheduledAt: store.scheduledAt, disabled: store.posting, onSchedule: onSchedule)
+            ComposeIdentityLine(account: first ? store.effectivePublishAs : none, scheduledAt: store.scheduledAt, disabled: store.posting, onSchedule: onSchedule)
             ComposeTextInput(
               store: store,
               box: box,
@@ -154,6 +180,24 @@ struct ComposeBoxView: View {
         }
         if !box.media.isEmpty {
           ComposeMediaRow(store: store, box: box, onDescribe: onDescribe).padding(.top, .md)
+        }
+        if first && store.collaboratorsEligible && !store.collaborators.isEmpty {
+          // The invited co-authors (`CollaboratorPicker`'s chosen chips), each removable.
+          ScrollArea {
+            HStack(alignment: .center, spacing: .sm) {
+              for person in store.collaborators {
+                Chip(Text(person.name), Icon(.close))
+                  .size(.sm)
+                  .style(.subtle)
+                  .label("\(person.name), \(String(localized: "common.remove", defaultValue: "Remove"))")
+                  .onPress { store.removeCollaborator(person.id) }
+                  .id(person.id)
+              }
+            }
+          }
+          .axis(.horizontal)
+          .scrollbar(.never)
+          .padding(.top, .sm)
         }
         if let cards = store.linkCards[box.id], !cards.isEmpty {
           VStack(alignment: .leading, spacing: .sm) {
@@ -188,6 +232,11 @@ struct ComposeBoxView: View {
           onGif: onGif,
           onEmoji: onEmoji,
           onPoll: { store.openPoll(box.id) },
+          collaborators: first && store.collaboratorsEligible ? store.collaborators.count : none,
+          onCollaborators: onCollaborators,
+          hasLane: box.laneId != none,
+          laneEligible: store.laneEligible(box.id),
+          onLane: onLane,
           hasLocation: box.location != none,
           locating: store.locating == box.id,
           onLocation: { Task { await store.locate(box.id) } },
@@ -233,6 +282,12 @@ struct ComposeToolbar: View {
   var onGif: () -> Void = {}
   var onEmoji: () -> Void = {}
   let onPoll: () -> Void
+  /// How many collaborators the post names, none where it may name none.
+  var collaborators: Int? = none
+  var onCollaborators: () -> Void = {}
+  var hasLane: Bool = false
+  var laneEligible: Bool = false
+  var onLane: () -> Void = {}
   var hasLocation: Bool = false
   var locating: Bool = false
   var onLocation: () -> Void = {}
@@ -271,6 +326,26 @@ struct ComposeToolbar: View {
         .label(String(localized: "compose.toolbar.poll", defaultValue: "Add a poll"))
         .testID("compose-poll")
         .onPress { onPoll() }
+      if let count = collaborators {
+        Button(Icon(count > 0 ? .groupFill : .group))
+          .iconOnly()
+          .style(.plain)
+          .tint(count > 0 ? .accent : .neutral)
+          .disabled(disabled || count >= MAX_POST_COLLABORATORS)
+          .label(String(localized: "collab.inviteCollaborators", defaultValue: "Invite collaborators"))
+          .testID("compose-collaborators")
+          .onPress { onCollaborators() }
+      }
+      if laneEligible {
+        Button(Icon(.nodeTree))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasLane ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "lanes.compose.choose", defaultValue: "Choose a lane"))
+          .testID("compose-lane")
+          .onPress { onLane() }
+      }
       // The place, last on the row (`onLocationPress`): a spinner while it is read.
       Button(Icon(.mapPin))
         .iconOnly()
