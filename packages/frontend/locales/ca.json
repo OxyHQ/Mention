@@ -4113,6 +4113,7 @@
       "removeHeart": "Treu el cor",
       "pinFailed": "No s’ha pogut fixar el comentari. Torna-ho a provar.",
       "heartFailed": "No s’ha pogut canviar el cor. Torna-ho a provar."
-    }
+    },
+    "copyLinkAt": "Copia l’enllaç a {{time}}"
   }
 }

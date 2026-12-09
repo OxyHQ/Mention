@@ -10,17 +10,24 @@
 // (`/profile/by-handle`), and the card's third figure is the post's boosts (Mention's measure of a post pushed to more readers)
 // where YouTube counts hype points; with none, nothing.
 
+import ActionMenu
 import AskAlia
 import Core
 import Feed
 import OxyFollow
 import Post
+import MediaParts
 import Profile
 import Session
 import MentionTypes
 
+/// The comments sheet's share of the window on a phone: the player stays in sight above it.
+let WATCH_COMMENTS_HEIGHT = 0.7
+
 public struct WatchVideoDetails: View {
   let post: HydratedPost
+  /// Which of the post's videos the page plays (none: its first wide one), for the address Share hands out.
+  var mediaIndex: Int? = none
   /// A post (a reply) opens its page; a link, a mention or a tag of the words, and the author, open their address.
   var onOpen: (String) -> Void = { _ in }
   var onLink: (String) -> Void = { _ in }
@@ -28,24 +35,19 @@ public struct WatchVideoDetails: View {
   @Environment(\.profileClient) private var client
   private let session = MentionSession.shared
   private let state = WatchState.shared
-  @State private var showReplies: Bool = false
+  private let viewport = Viewport.shared
+  /// The comments open: inline under the details on a wide window, a sheet over the page on a phone.
+  @State private var showComments: Bool = false
   @State private var expanded: Bool = false
   @State private var followers: Int? = none
-  @State private var model = FeedModel(feedType: FeedType.replies)
+  /// The comments card's first comment (the top one, the pinned one leading), none until read or when there is none.
+  @State private var topComment: HydratedPost? = none
 
-  /// A page of the post's replies (`Feed type="replies"`, `filters: { postId, parentPostId }`).
-  func read() -> FeedPageRead {
-    let id = post.id
-    return { cursor in
-      let page = try await repliesFeedPage(client, id, after: cursor)
-      return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
-    }
-  }
-
-  func openReplies() async {
-    if !showReplies { return }
-    model.thread(under: post.id, threaded: false)
-    await model.reload(read())
+  /// The comments card's first comment: the top one (`sort=best`; the pinned one leads it).
+  func readTopComment() async {
+    topComment = none
+    if (post.engagement.replies ?? 0) <= 0 { return }
+    topComment = (try? await repliesFeedPage(client, post.id, limit: 1, sort: "best"))?.posts.first?.post
   }
 
   /// The author's followers, from their profile (a post's author carries no count).
@@ -91,9 +93,36 @@ public struct WatchVideoDetails: View {
       .label(author)
       if !post.user.id.isEmpty && post.user.id != session.accountId {
         OxyFollowButton(account: session.account, userId: post.user.id, username: handle)
+        // The bell beside Follow (YouTube's): every new post of the author notified.
+        SubscribeBell(authorId: post.user.id, name: author)
       }
     }
     .padding(.horizontal, .md)
+  }
+
+  /// Share (YouTube's, with its "Start at"): the app's action menu, the video's watch page copied as it is, or from where the
+  /// player is now (`?t=192`) once it has played a second.
+  func share() {
+    let at = state.positionOf(post.id)
+    var rows = [ActionMenuItem(id: "link", label: String(localized: "postActions.copyLink", defaultValue: "Copy link"), icon: .linkM)]
+    if at >= 1 {
+      rows.append(
+        ActionMenuItem(
+          id: "time",
+          label: String(localized: "watch.copyLinkAt", args: ["time": mediaDuration(at)], defaultValue: "Copy link at {time}"),
+          icon: .time,
+        ),
+      )
+    }
+    showActionMenu(
+      label: String(localized: "videos.share", defaultValue: "Share"),
+      groups: [rows],
+      onSelect: { id in
+        let link = watchShareLink(post.id, index: mediaIndex, at: id == "time" ? at : none)
+        Task { await Pasteboard.general.setString(link) }
+        toast(String(localized: "videos.link_copied", defaultValue: "Link copied"), type: "info", id: "watch-link-copied")
+      },
+    )
   }
 
   /// The actions as Bloom's toolbar islands (`ButtonGroup`, each a capsule of glass, a hairline between its segments): like |
@@ -124,7 +153,7 @@ public struct WatchVideoDetails: View {
         }
         ButtonGroup {
           Button(Icon(.share), Text(String(localized: "videos.share", defaultValue: "Share")))
-          .onPress { postShare(post) }
+          .onPress { share() }
         }
         // Alia's sparkle (the app's one sheet, the Gemies SDK's `AskAlia`): the question about this video sent as it opens.
         ButtonGroup {
@@ -169,14 +198,24 @@ public struct WatchVideoDetails: View {
     let stats = watchStatsLine(views: post.engagement.views, when: publication.relative, boosts: post.engagement.boosts)
     let more = String(localized: "videos.more", defaultValue: "more")
     let preview = expanded ? none : watchDescriptionPreview(text, more: more)
+    let length = watchVideoSource(post, index: mediaIndex)?.durationSec ?? 0
     VStack(alignment: .leading, spacing: .xs) {
       if !stats.isEmpty {
         Text(stats).font(.sm).leading("20px").weight(.bold).foregroundStyle(.foreground)
       }
       if !text.isEmpty {
+        // A time the words name moves the player there (YouTube's linked timestamps).
         LinkifiedText(
-          runs: preview ?? linkifyRuns(text),
-          onRun: { r in if r.kind == "more" { expanded = true } else { onLink(r.href) } },
+          runs: linkTimeRuns(preview ?? linkifyRuns(text), duration: length),
+          onRun: { r in
+            if r.kind == "more" {
+              expanded = true
+            } else if r.kind == "time" {
+              state.seek(post.id, to: Double(r.href) ?? 0)
+            } else {
+              onLink(r.href)
+            }
+          },
           style: .caption,
         )
       }
@@ -202,61 +241,52 @@ public struct WatchVideoDetails: View {
     .padding(.horizontal, .md)
   }
 
-  /// The replies card (YouTube's comments teaser): "Replies 12", opening the post's replies under it.
-  func repliesCard() -> View {
+  /// The comments card (YouTube's): "Comments 123", then the top comment (the author's avatar and two lines of the words), or
+  /// "Add a comment…" when there is none yet; pressed, the comments open.
+  func commentsCard() -> View {
     let count = Int(post.engagement.replies ?? 0)
-    HStack(alignment: .center, spacing: .sm) {
-      Text(String(localized: "videos.replies", defaultValue: "Replies")).font(.md).weight(.bold).foregroundStyle(.foreground)
-      if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
-      VStack(spacing: .none) {}.grow()
-      Icon(showReplies ? .arrowUpS : .arrowDownS).size(.md).foregroundStyle(.muted)
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        HStack(alignment: .center, spacing: .sm) {
+          Text(String(localized: "watch.comments.title", defaultValue: "Comments")).font(.md).weight(.bold).foregroundStyle(.foreground)
+          if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
+        }
+        .grow()
+        Icon(.arrowDownS).size(.md).foregroundStyle(.muted)
+      }
+      if let top = topComment {
+        HStack(alignment: .center, spacing: .sm) {
+          Avatar(oxyImageURL(top.user.avatar, variant: "thumb") ?? "", { name: top.user.name.displayName ?? "" }).size(.sm)
+          Text(postReaderText(top.content.text ?? "")).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(2).grow().shrink(.normal)
+        }
+      } else if session.signedIn && postAcceptsReplies(post.metadata) {
+        Text(String(localized: "videos.addComment", defaultValue: "Add a comment...")).font(.sm).foregroundStyle(.muted)
+      }
     }
     .padding(.all, .md)
     .frame(width: .full)
     .background(.raisedFill)
     .corner(.lg)
-    .onPress { showReplies = !showReplies }
+    .onPress { showComments = !showComments || !viewport.wide }
     .role(.button)
-    .accessibilityState(expanded: showReplies)
+    .accessibilityState(expanded: showComments)
+    .label(String(localized: "watch.comments.title", defaultValue: "Comments"))
     .padding(.horizontal, .md)
+    .testID("watch-comments-card")
   }
 
-  func replies() -> View {
-    VStack(alignment: .leading, spacing: .none) {
-      if model.rows.isEmpty {
-        FeedEmptyState(
-          loading: model.loading,
-          failure: model.failure,
-          type: FeedType.replies,
-          isThread: true,
-          onRetry: { await model.reload(read()) },
-        )
-      } else {
-        for row in model.rows {
-          FeedRowView(
-            row: row,
-            actions: FeedActions(
-              onOpen: onOpen,
-              onProfile: { user in onLink(personAddress(user)) },
-              onLink: onLink,
-            ),
-            feedDescriptor: "replies",
-          )
-          .id(feedRowKey(row))
-        }
-        FeedFooter(
-          kind: feedFooterKind(
-            rowCount: model.rows.count,
-            hasMore: model.hasMore,
-            loading: model.loading,
-            failed: model.failure != none,
-            descriptor: "replies",
-            signedIn: false,
-          ),
-          onLoadMore: { Task { await model.more(read()) } },
-        )
-      }
-    }
+  /// The comments themselves (`VideoComments`): a time a comment names moves this video's player.
+  func comments(inline: Bool) -> View {
+    VideoComments(
+      post: post,
+      count: Int(post.engagement.replies ?? 0),
+      onOpen: onOpen,
+      onLink: onLink,
+      onClose: inline ? none : { showComments = false },
+      inline: inline,
+      onTime: { seconds in state.seek(post.id, to: seconds) },
+      duration: watchVideoSource(post, index: mediaIndex)?.durationSec ?? 0,
+    )
   }
 
   var body: some View {
@@ -282,11 +312,24 @@ public struct WatchVideoDetails: View {
       if !author.isEmpty { channel(author, handle) }
       actions(heading)
       description(text.description)
-      if canReply { repliesCard() }
-      if showReplies { replies() }
+      if canReply {
+        if showComments && viewport.wide { comments(inline: true) } else { commentsCard() }
+      }
     }
     .frame(width: .full)
-    .task(id: "\(post.id)|\(showReplies)") { await openReplies() }
+    .task(id: post.id) { await readTopComment() }
+    // On a phone the comments are a sheet over the page (YouTube's panel under the player), the video playing above its backdrop.
+    .sheet(
+      showComments && !viewport.wide,
+      {
+        BottomSheet { comments(inline: false) }
+        .sizing(.fill)
+        .maxHeightRatio(WATCH_COMMENTS_HEIGHT)
+        .scrollable(false)
+        .label(String(localized: "watch.comments.title", defaultValue: "Comments"))
+      },
+      { onDismiss: { showComments = false } },
+    )
     .task(id: post.user.id) { await readFollowers() }
   }
 }

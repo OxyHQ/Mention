@@ -4076,6 +4076,7 @@
       "removeHeart": "Hapus hati",
       "pinFailed": "Tidak dapat menyematkan komentar. Coba lagi.",
       "heartFailed": "Tidak dapat mengubah hati. Coba lagi."
-    }
+    },
+    "copyLinkAt": "Salin tautan di {{time}}"
   }
 }

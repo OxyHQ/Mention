@@ -199,3 +199,11 @@ public func watchFollowerCount(_ followers: Int?) -> String {
     defaultValue: count == 1 ? "{formattedCount} follower" : "{formattedCount} followers",
   )
 }
+
+/// The address a video is shared at: its watch page on the web (`/watch/<id>`, its index when it is not the post's first wide
+/// video), and from `seconds` in when given (`?t=192`, YouTube's; whole seconds, none under one).
+public func watchShareLink(_ postId: String, index: Int? = none, at seconds: Double? = none) -> String {
+  let page = "\(mentionWebBase)\(watchAddress(postId, index: index))"
+  guard let from = seconds, from >= 1 else { return page }
+  return "\(page)?t=\(Int(from))"
+}

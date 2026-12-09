@@ -4076,6 +4076,7 @@
       "removeHeart": "Herz entfernen",
       "pinFailed": "Der Kommentar konnte nicht angeheftet werden. Versuche es erneut.",
       "heartFailed": "Das Herz konnte nicht geändert werden. Versuche es erneut."
-    }
+    },
+    "copyLinkAt": "Link bei {{time}} kopieren"
   }
 }

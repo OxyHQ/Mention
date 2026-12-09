@@ -4076,6 +4076,7 @@
       "removeHeart": "Kalbi kaldır",
       "pinFailed": "Yorum sabitlenemedi. Tekrar deneyin.",
       "heartFailed": "Kalp değiştirilemedi. Tekrar deneyin."
-    }
+    },
+    "copyLinkAt": "{{time}} anındaki bağlantıyı kopyala"
   }
 }

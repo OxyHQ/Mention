@@ -4076,6 +4076,7 @@
       "removeHeart": "Remove heart",
       "pinFailed": "Couldn’t pin the comment. Try again.",
       "heartFailed": "Couldn’t change the heart. Try again."
-    }
+    },
+    "copyLinkAt": "Copy link at {{time}}"
   }
 }

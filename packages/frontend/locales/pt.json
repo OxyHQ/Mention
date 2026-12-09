@@ -4113,6 +4113,7 @@
       "removeHeart": "Remover coração",
       "pinFailed": "Não foi possível fixar o comentário. Tente novamente.",
       "heartFailed": "Não foi possível alterar o coração. Tente novamente."
-    }
+    },
+    "copyLinkAt": "Copiar link em {{time}}"
   }
 }

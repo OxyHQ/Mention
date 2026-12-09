@@ -34,3 +34,29 @@ test("the player offers the suggestion after its own video only, with its title 
   #expect(card?.poster == "https://x/n.jpg")
   #expect(watchUpNext(none) == none)
 }
+
+test("a description's times are runs of their own, never inside a link or past the end") {
+  let runs = linkTimeRuns([LinkRun(text: "Intro 0:00, build 3:12. "), LinkRun(text: "1:00", kind: "url", href: "https://x/1:00")], duration: 600.0)
+  #expect(runs.map { $0.text } == ["Intro ", "0:00", ", build ", "3:12", ". ", "1:00"])
+  #expect(runs[3].kind == "time")
+  #expect(runs[3].href == "192")
+  #expect(runs[5].kind == "url")
+  #expect(linkTimeRuns([LinkRun(text: "at 12:00")], duration: 600.0).count == 1)
+}
+
+test("a video is shared at its watch page, from a time when one is given") {
+  #expect(watchShareLink("p1") == "\(mentionWebBase)/watch/p1")
+  #expect(watchShareLink("p1", index: 2, at: 192.6) == "\(mentionWebBase)/watch/p1/2?t=192")
+  #expect(watchShareLink("p1", at: 0.4) == "\(mentionWebBase)/watch/p1")
+}
+
+test("a comments page's marks: the first page replaces them, a later one adds its hearts") {
+  let marks = CommentMarks()
+  marks.read(ProfileFeedPage(pinnedId: "r1", hearted: ["r2"]), first: true)
+  #expect(marks.pinnedId == "r1")
+  marks.read(ProfileFeedPage(hearted: ["r3", "r2"]), first: false)
+  #expect(marks.hearted == ["r2", "r3"])
+  marks.read(ProfileFeedPage(), first: true)
+  #expect(marks.pinnedId == "")
+  #expect(marks.hearted.isEmpty)
+}

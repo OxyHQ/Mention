@@ -114,7 +114,7 @@ public struct WatchVideoScreen: View {
             .padding(.horizontal, .lg)
             .testID("watch-processing")
           }
-          WatchVideoDetails(post: shown, onOpen: onOpen, onLink: onPlace).id(shown.id)
+          WatchVideoDetails(post: shown, mediaIndex: mediaIndex, onOpen: onOpen, onLink: onPlace).id(shown.id)
           if !sidebar { WatchSuggestions(post: shown, onPlace: onPlace).id("suggestions:\(shown.id)") }
         }
         .padding(.bottom, "3xl")
