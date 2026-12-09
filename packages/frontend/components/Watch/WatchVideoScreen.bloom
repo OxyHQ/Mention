@@ -56,6 +56,10 @@ public struct WatchVideoScreen: View {
             warning: watchWarning(shown),
             onReveal: { state.reveal(shown.id) },
             rounded: false,
+            upNext: watchUpNext(state.nextAfter(shown.id)),
+            onAutoplayNext: {
+              if let next = state.nextAfter(shown.id) { onPlace(profileVideoPath(next.video)) }
+            },
           )
           WatchVideoDetails(post: shown, onOpen: onOpen, onLink: onPlace).id(shown.id)
           if !sidebar { WatchSuggestions(post: shown, onPlace: onPlace).id("suggestions:\(shown.id)") }
@@ -89,6 +93,12 @@ public struct WatchVideoScreen: View {
       state.conceal(id)
     }
   }
+}
+
+/// The player's card of the suggestion offered next: its title (or "Video") and its poster.
+public func watchUpNext(_ item: WatchSuggestion?) -> VideoUpNext? {
+  guard let next = item else { return none }
+  return VideoUpNext(title: next.video.title ?? String(localized: "videos.reel", defaultValue: "Video"), poster: next.video.posterUri)
 }
 
 /// The skeleton's heading and its lines (`height: 22`, `height: 13`).

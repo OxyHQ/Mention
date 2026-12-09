@@ -1,5 +1,6 @@
 import Core
 import Watch
+import Profile
 
 test("a short description fits closed: no preview") {
   #expect(watchDescriptionPreview("One line.", more: "more") == none)
@@ -20,4 +21,16 @@ test("a description of more than three lines keeps three") {
 
 test("the stats line leaves out what the post does not have") {
   #expect(watchStatsLine(views: none, when: "3 hours ago", boosts: 0) == "3 hours ago")
+}
+
+test("the player offers the suggestion after its own video only, with its title and poster") {
+  let state = WatchState()
+  let item = WatchSuggestion(id: "s1", video: ProfileVideoEntry(postId: "p2", title: "Next one", posterUri: "https://x/n.jpg"))
+  state.offerNext("p1", item)
+  #expect(state.nextAfter("p1")?.id == "s1")
+  #expect(state.nextAfter("p9") == none)
+  let card = watchUpNext(state.nextAfter("p1"))
+  #expect(card?.title == "Next one")
+  #expect(card?.poster == "https://x/n.jpg")
+  #expect(watchUpNext(none) == none)
 }

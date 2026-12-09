@@ -383,6 +383,8 @@ public struct WatchSuggestions: View {
     }
     .frame(width: .full)
     .task(id: post.id) { await read() }
+    // The first of the chip in front is what the player offers next when the video ends (its autoplay).
+    .onChange(of: "\(post.id)|\(list.first?.id ?? "")") { before, now in WatchState.shared.offerNext(post.id, list.first) }
   }
 }
 

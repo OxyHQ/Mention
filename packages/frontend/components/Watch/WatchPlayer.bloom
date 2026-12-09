@@ -3,10 +3,10 @@
 // controls; behind the post's warning the cover instead, and nothing of the video is requested until it is revealed. One source
 // for the web and Android.
 //
-// The original draws its own controls (`VideoPlayer`'s `controlsLayout="watch"`: the dark scrim, the speed, back and forward ten
-// seconds, the timeline with the buffered part, the times, mute and full screen) and on the web keeps the picture playing in the
-// context panel's dock once it scrolls away. Bloom has neither yet (its `VideoPlayer` has no rate, buffered position or full
-// screen, and `PlaybackProgress` has no DOM renderer), so the controls are the platform's.
+// The controls are Bloom's player (`.controls(.automatic)`): the progress bar over a toolbar of glass islands, the speed in its
+// settings, full screen. Its autoplay switch is the reader's (`WatchState.autoplay`, kept): on, the end of the video offers the
+// suggestion the page gives (`upNext`) with a countdown, and `onAutoplayNext` goes there. The original also kept the picture playing
+// in the context panel's dock once it scrolled away; Bloom has no dock yet.
 
 import Post
 
@@ -18,6 +18,11 @@ public struct WatchPlayer: View {
   var onReveal: () -> Void = {}
   /// Rounded 16 where it sits in a card of its own; the watch page's runs across its column, square, under the floating toolbar.
   var rounded: Bool = true
+  /// The suggestion offered when the video ends with autoplay on, and going there.
+  var upNext: VideoUpNext? = none
+  var onAutoplayNext: () -> Void = {}
+
+  private let state = WatchState.shared
 
   var body: some View {
     ZStack {
@@ -28,6 +33,9 @@ public struct WatchPlayer: View {
         .contentFit(.contain)
         .controls(.automatic)
         .autoplay()
+        .autoplayNext(Binding(get: state.autoplay, set: { on in state.setAutoplay(on) }))
+        .upNext(upNext)
+        .onAutoplayNext { onAutoplayNext() }
         .frame(width: .full, height: .full)
         .id("\(video.postId):\(video.mediaIndex)")
       }

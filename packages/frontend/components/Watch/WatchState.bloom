@@ -1,6 +1,8 @@
 // What the watch page shares with the context panel beside it (`components/videos/videoContextRailState.ts`'s `useWatchDetails` and
 // `videoWarning.ts`'s `useRevealedVideos`): the post whose details the panel draws while the page is in front with the panel shown,
-// and the videos the reader chose to open behind their warning, which the player and the details read in different panels.
+// and the videos the reader chose to open behind their warning, which the player and the details read in different panels; and the
+// player's autoplay: whether the next suggestion plays when a video ends (kept across launches, on by default as YouTube's), and the
+// suggestion the page offers next (the first of the suggestions' chip in front).
 
 import MentionTypes
 
@@ -12,6 +14,31 @@ public final class WatchState {
   public private(set) var post: HydratedPost? = none
   /// The videos opened behind their warning, for as long as their page stays (`revealVideo`, `concealVideo`).
   public private(set) var revealed: [String] = []
+  /// Whether the next suggestion plays when a video ends (the player's autoplay switch).
+  public private(set) var autoplay: Bool = true
+  /// The suggestion offered after the video `nextFor` (the first of its suggestions' chip in front).
+  public private(set) var nextFor: String = ""
+  public private(set) var next: WatchSuggestion? = none
+
+  private let store = KeyValueStore(name: "mention.watch")
+
+  public init() {
+    if let saved = store.bool("autoplay") { autoplay = saved }
+  }
+
+  public func setAutoplay(_ on: Bool) {
+    autoplay = on
+    store.setBool(on, for: "autoplay")
+  }
+
+  /// The suggestions of the video `postId` offer `item` next (none: nothing to go to).
+  public func offerNext(_ postId: String, _ item: WatchSuggestion?) {
+    nextFor = postId
+    next = item
+  }
+
+  /// The suggestion offered after the video `postId`, while its suggestions offer one.
+  public func nextAfter(_ postId: String) -> WatchSuggestion? { nextFor == postId ? next : none }
 
   /// The page publishes its post when its details move to the panel. (Written through methods: an assignment through `.shared`
   /// from another module is dropped by the compiler.)
