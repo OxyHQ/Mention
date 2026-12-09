@@ -10,12 +10,11 @@ public func clipAddress(_ postId: String? = none, index: Int? = none) -> String 
   return "/clips/\(percentEncoded(id))/\(at)"
 }
 
-/// A wide video's watch page (`app/watch/`): `/watch/<postId>`, and which of the post's videos when it is not its first wide one.
-/// The watch page still reads that one from the address's `?mediaIndex=`; it becomes the path's `/watch/<postId>/<index>` with
-/// the watch page's own route.
+/// A wide video's watch page (`app/watch/`): `/watch/<postId>`, and `/watch/<postId>/<index>` when the video is not the post's
+/// first wide one (`index` is its place in the post's media; a caller passes none for the default one).
 public func watchAddress(_ postId: String, index: Int? = none) -> String {
   guard let at = index else { return "/watch/\(percentEncoded(postId))" }
-  return "/watch/\(percentEncoded(postId))?mediaIndex=\(at)"
+  return "/watch/\(percentEncoded(postId))/\(at)"
 }
 
 /// A feed's page by its descriptor (`app/feeds/view/[descriptor].bloom`): `/feeds/view/trending`, `/feeds/view/trend%7Cnews`.

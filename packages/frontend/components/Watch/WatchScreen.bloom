@@ -33,7 +33,7 @@ let WATCH_SKELETON_TITLE = 16.0
 let WATCH_SKELETON_META = 12.0
 
 public struct WatchScreen: View {
-  /// A card's address: `/watch/<id>` for a video, `/videos?postId=…` for a clip.
+  /// A card's address: `/watch/<id>` for a video, `/clips/<postId>` for a clip.
   let onPlace: (String) -> Void
   /// "Open clips": the Clips screen.
   let onClips: () -> Void

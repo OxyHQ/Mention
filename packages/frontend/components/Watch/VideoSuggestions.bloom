@@ -17,7 +17,7 @@ let CLIP_SUGGESTION_POSTER = 124.0
 /// The context panel beside Clips (`VideoSuggestions`): the suggestions of the reel in front, once it has stayed there
 /// (`useDebouncedValue`): a reel flung past is never read.
 public struct VideoSuggestions: View {
-  /// A row's address: `/watch/<id>?mediaIndex=…`.
+  /// A row's address: `/watch/<id>`, `/watch/<id>/<index>`.
   let onPlace: (String) -> Void
 
   private let active = ActiveVideoState.shared

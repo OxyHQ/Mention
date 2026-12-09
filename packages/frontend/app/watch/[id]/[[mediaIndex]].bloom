@@ -1,0 +1,20 @@
+import Routes
+import Watch
+
+/// A video's watch page (`app/(app)/watch/[id].tsx`, MentionWatch's `WatchVideoScreen`) at `/watch/<id>`, and `/watch/<id>/<index>`
+/// when the video is not the post's first wide one (`watchAddress`): a reply opens its post, an address (a link, a profile, a
+/// suggested video) where it leads.
+struct WatchVideo: View {
+  let id: String
+  /// Which of the post's media plays (none: its first wide video).
+  let mediaIndex: Int?
+
+  var body: some View {
+    WatchVideoScreen(
+      id: id,
+      mediaIndex: mediaIndex,
+      onOpen: { target in push(Route.p(id: target)) },
+      onPlace: { path in push(href: path) },
+    )
+  }
+}

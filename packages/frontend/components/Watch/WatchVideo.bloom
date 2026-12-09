@@ -71,13 +71,6 @@ public func watchVideoSource(_ post: HydratedPost, index: Int? = none) -> WatchV
   )
 }
 
-/// The `mediaIndex` of the address (`?mediaIndex=`): digits only, else none.
-public func watchMediaIndex(_ value: String?) -> Int? {
-  guard let raw = value else { return none }
-  guard let digits = try? Regex("^\\d+$"), digits.isMatch(raw) else { return none }
-  return Int(raw)
-}
-
 /// Whether the post is warned (`isPostWarned`): sensitive, or with a content warning.
 public func watchWarned(_ post: HydratedPost) -> Bool {
   (post.metadata.isSensitive ?? false) || !watchWarning(post).isEmpty
