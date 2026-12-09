@@ -1,8 +1,10 @@
 // Mention's root on Android and iOS (Expo's root layout): the routed screens of `app/` in the native NavigationStack with its tabs and the
-// signed-out banner. The web's shell is `_layout.web.bloom`; Android's is the native stack until the Kotlin backend draws BloomUI's `AppShell`.
+// signed-out banner, in the reveal drawer that uncovers Mention's sidebar (Bloom's `AiChatShell`, as Gemies' native root draws it). The web's
+// shell is `_layout.web.bloom`.
 
 import ActionMenu
 import AskAlia
+import Core
 import Follows
 import Home
 import Live
@@ -11,42 +13,87 @@ import Profile
 import Routes
 import Session
 import Settings
+import Shell
+import Sidebar
 
 struct RootLayout: View {
   private let session = MentionSession.shared
+  /// The Home toolbar's menu button opens and closes the drawer (`ShellState.toggleDrawer`); an edge swipe and the scrim do too.
+  private let shell = ShellState.shared
+  @State private var sidebarState = SidebarState()
+
+  /// A press on a destination of the sidebar (the web root's `go`): its place, pushed over the page; Profile signed out opens the sign-in.
+  func go(_ id: String) {
+    shell.closeDrawer()
+    switch id {
+    case "index":
+      push(Route.home)
+    case "clips":
+      push(Route.clips(postId: none, mediaIndex: none))
+    case "activity":
+      push(Route.notifications)
+    case "explore":
+      push(Route.explore)
+    case "watch":
+      push(Route.watch)
+    case "live-rooms":
+      push(Route.liveRooms)
+    case "channels":
+      push(Route.channels)
+    case "saved":
+      push(Route.saved)
+    case "feeds":
+      push(Route.feeds)
+    case "lists":
+      push(Route.lists)
+    case "you":
+      if let username = session.profile?.username {
+        push(Route.profile(username: username))
+      } else if !session.resolving {
+        session.signIn()
+      }
+    default:
+      push(Route.settings(page: none))
+    }
+  }
 
   /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
   func liveClient() -> HTTPClient? {
     session.signedIn ? session.syraClient(language: "") : none
   }
 
-  /// Profile is the reader's own `/@<handle>`, no page of its own: signed out (or while the session is said) a press opens Oxy's sign-in in place, or
-  /// waits, and selects nothing.
-  func profileTab() -> Tab<Route> {
-    let username = session.profile?.username ?? ""
-    let tab = Tab(route: Route.profile(username: username), title: "Profile", icon: "avatar")
-    if !username.isEmpty { return tab }
-    return tab.onSelect { if !MentionSession.shared.resolving { MentionSession.shared.signIn() } }
-  }
-
   var body: some View {
     // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`MentionSession.signIn()`).
     OxyAccountSheet(account: session.account) {
-      NavigationStack(
-        root: Route.home,
-        tabs: [
-          Tab(route: Route.home, title: "Home", icon: "home"),
-          Tab(route: Route.clips(postId: none, mediaIndex: none), title: "Clips", icon: "video"),
-          Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
-          profileTab(),
-        ],
-      ) { route in
-        RouteScreen(route: route)
-        // `placement: "overlay"`: the banner paints over the page and the posts run under it, faded into the page by the bottom toolbar's own edge (the one every bottom
-        // toolbar has); the content runs under it and keeps its room at the end, instead of stopping where the banner starts.
-        .bottomToolbar(SignedOutFooter(), { placement: "overlay", foot: "bleed" })
-        .replacesBottomBar()
-      }
+      AiChatShell(
+        AppStack(),
+        {
+          // From 768 the docked sidebar; below it the reveal drawer's, which the Home toolbar's menu button and an edge swipe open.
+          sidebar: MentionSidebar(
+            state: sidebarState,
+            onGo: { id in go(id) },
+            onCompose: { push(Route.compose) },
+            onSignIn: { MentionSession.shared.signIn() },
+            form: .docked,
+          ),
+          sidebarCollapsed: sidebarState.collapsed,
+          mobileSidebar: MentionSidebar(
+            state: sidebarState,
+            onGo: { id in go(id) },
+            onCompose: {
+              shell.closeDrawer()
+              push(Route.compose)
+            },
+            onSignIn: {
+              shell.closeDrawer()
+              MentionSession.shared.signIn()
+            },
+            form: .drawer,
+          ),
+          labels: { closeNavigation: String(localized: "navigation.close", defaultValue: "Close navigation") },
+        },
+      )
+      .navOpen(Binding(get: shell.drawerOpen, set: { on in shell.drawerOpen = on }))
       // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
       .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
     }
@@ -65,5 +112,37 @@ struct RootLayout: View {
     }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.
     .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
+  }
+}
+
+/// The tabs and the screens pushed over them: what the reveal drawer's card holds.
+private struct AppStack: View {
+  private let session = MentionSession.shared
+
+  /// Profile is the reader's own `/@<handle>`, no page of its own: signed out (or while the session is said) a press opens Oxy's sign-in in place, or
+  /// waits, and selects nothing.
+  func profileTab() -> Tab<Route> {
+    let username = session.profile?.username ?? ""
+    let tab = Tab(route: Route.profile(username: username), title: "Profile", icon: "avatar")
+    if !username.isEmpty { return tab }
+    return tab.onSelect { if !MentionSession.shared.resolving { MentionSession.shared.signIn() } }
+  }
+
+  var body: some View {
+    NavigationStack(
+      root: Route.home,
+      tabs: [
+        Tab(route: Route.home, title: "Home", icon: "home"),
+        Tab(route: Route.clips(postId: none, mediaIndex: none), title: "Clips", icon: "video"),
+        Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
+        profileTab(),
+      ],
+    ) { route in
+      RouteScreen(route: route)
+      // `placement: "overlay"`: the banner paints over the page and the posts run under it, faded into the page by the bottom toolbar's own edge (the one every bottom
+      // toolbar has); the content runs under it and keeps its room at the end, instead of stopping where the banner starts.
+      .bottomToolbar(SignedOutFooter(), { placement: "overlay", foot: "bleed" })
+      .replacesBottomBar()
+    }
   }
 }
