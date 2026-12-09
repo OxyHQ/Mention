@@ -3917,5 +3917,63 @@
       "reportsError": "Impossibile caricare i rapporti al momento.",
       "unavailable": "Queste informazioni non sono disponibili."
     }
+  },
+  "stories": {
+    "actionFailed": "Non è andata a buon fine. Riprova.",
+    "close": "Chiudi",
+    "create": {
+      "add": "Aggiungi",
+      "badLink": "Non sembra un link",
+      "change": "Cambia",
+      "closeFriends": "Solo amici più stretti",
+      "failed": "Non è stato possibile condividere la tua storia. Riprova.",
+      "gallery": "Galleria",
+      "link": "Aggiungi un link",
+      "linkField": "esempio.it",
+      "mention": "Menziona qualcuno",
+      "mentionSearch": "Cerca persone",
+      "preview": "La tua storia",
+      "removeHint": "Tocca una menzione o un link per rimuoverlo",
+      "share": "Condividi",
+      "shared": "La tua storia è online",
+      "sharing": "Condivisione…",
+      "text": "Testo",
+      "title": "Nuova storia",
+      "words": "Le tue parole",
+      "wordsPlaceholder": "Inizia a scrivere…"
+    },
+    "delete": {
+      "message": "Verrà rimossa per tutti.",
+      "title": "Eliminare questa storia?"
+    },
+    "like": "Mi piace",
+    "liked": "Ti piace",
+    "live": "IN DIRETTA",
+    "menu": {
+      "delete": "Elimina storia",
+      "mute": "Silenzia storie"
+    },
+    "more": "Altro",
+    "mute": "Disattiva audio",
+    "muted": "Non vedrai più le sue storie nella barra",
+    "next": "Storia successiva",
+    "noViewers": "Nessuno ha ancora visto questa storia",
+    "now": "ora",
+    "position": "Storia {index} di {count}",
+    "previous": "Storia precedente",
+    "react": "Reagisci",
+    "reactionSent": "Reazione inviata",
+    "replySent": "Risposta inviata in privato",
+    "seenBy": "Vista da {count}",
+    "send": "Invia",
+    "sendMessage": "Invia messaggio",
+    "share": "Condividi",
+    "tileLabel": "Storia di {name}",
+    "tray": "Storie",
+    "unlike": "Non mi piace più",
+    "unmute": "Attiva audio",
+    "unseenLabel": "Storia di {name}, non vista",
+    "viewer": "Storie",
+    "yours": "La tua storia"
   }
 }

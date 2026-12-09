@@ -15,6 +15,8 @@ public let PROFILE_AVATAR_OVERLAP = 45.0
 public let PROFILE_AVATAR_RING = 4.0
 /// The avatar's box, ring included.
 public let PROFILE_AVATAR_SIZE = 90.0
+/// The picture inside a story ring (its 2.5 stroke and 2.5 gap on each side make the same 90 box).
+public let PROFILE_STORY_AVATAR = 80.0
 /// How far the profile scrolls before the avatar is fully collapsed
 /// (`LAYOUT.HEADER_HEIGHT_EXPANDED`), and how small and how low it ends.
 public let PROFILE_AVATAR_COLLAPSE_DISTANCE = 120.0
@@ -122,6 +124,9 @@ public struct ProfileHeader: View {
   /// While the account is live, its live avatar (`LiveAvatar`, 90 inside its ring) in place of the
   /// picture, collapsing the same way.
   var liveAvatar: View? = none
+  /// While the account has stories up, its avatar in its story ring (`ProfileStoryRing`, 90 across), opening them; the live
+  /// avatar wins when both are there.
+  var storyAvatar: View? = none
 
   var body: some View {
     HStack(alignment: .bottom, spacing: .md) {
@@ -133,6 +138,13 @@ public struct ProfileHeader: View {
           .background(.mutedFill)
           .border(.surfaceFill, "4")
           .corner(.full)
+          .scrollLinked(
+            over: 0...PROFILE_AVATAR_COLLAPSE_DISTANCE,
+            scale: PROFILE_AVATAR_COLLAPSE_MIN_SCALE,
+            y: PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y,
+          )
+        } else if let story = storyAvatar {
+          VStack { story }
           .scrollLinked(
             over: 0...PROFILE_AVATAR_COLLAPSE_DISTANCE,
             scale: PROFILE_AVATAR_COLLAPSE_MIN_SCALE,

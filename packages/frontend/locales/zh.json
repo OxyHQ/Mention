@@ -3881,5 +3881,63 @@
       "reportsError": "目前无法加载报告。",
       "unavailable": "此信息不可用。"
     }
+  },
+  "stories": {
+    "actionFailed": "操作未完成，请重试。",
+    "close": "关闭",
+    "create": {
+      "add": "添加",
+      "badLink": "这看起来不像链接",
+      "change": "更换",
+      "closeFriends": "仅密友",
+      "failed": "无法分享你的快拍，请重试。",
+      "gallery": "相册",
+      "link": "添加链接",
+      "linkField": "example.com",
+      "mention": "提及某人",
+      "mentionSearch": "搜索用户",
+      "preview": "你的快拍",
+      "removeHint": "点按提及或链接即可移除",
+      "share": "分享",
+      "shared": "你的快拍已发布",
+      "sharing": "正在分享…",
+      "text": "文字",
+      "title": "新快拍",
+      "words": "你的文字",
+      "wordsPlaceholder": "开始输入…"
+    },
+    "delete": {
+      "message": "将对所有人删除。",
+      "title": "删除这条快拍？"
+    },
+    "like": "赞",
+    "liked": "已赞",
+    "live": "直播",
+    "menu": {
+      "delete": "删除快拍",
+      "mute": "隐藏快拍"
+    },
+    "more": "更多",
+    "mute": "关闭声音",
+    "muted": "你将不会再在快拍栏中看到他们的快拍",
+    "next": "下一条快拍",
+    "noViewers": "还没有人看过这条快拍",
+    "now": "刚刚",
+    "position": "第 {index}/{count} 条快拍",
+    "previous": "上一条快拍",
+    "react": "回应",
+    "reactionSent": "已发送回应",
+    "replySent": "已私下发送回复",
+    "seenBy": "{count} 人看过",
+    "send": "发送",
+    "sendMessage": "发送消息",
+    "share": "分享",
+    "tileLabel": "{name}的快拍",
+    "tray": "快拍",
+    "unlike": "取消赞",
+    "unmute": "打开声音",
+    "unseenLabel": "{name}的快拍，未看",
+    "viewer": "快拍",
+    "yours": "你的快拍"
   }
 }

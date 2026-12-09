@@ -1,0 +1,391 @@
+// Stories as Mention reads and writes them (`/stories`, docs/api.mdx "Stories"): the tray and a person's stories turned into
+// BloomSocial's `StoryUser`, and the one store every story surface reads (the Home tray, a profile's ring). What the reader does in
+// the viewer goes back to the API from here: each item shown (batched into one `POST /stories/seen`), a heart, an emoji, a reply
+// (a private mention to the author), "Seen by", a mute, a delete.
+
+import Core
+import MentionTypes
+import Stories
+
+/// How long the items the reader saw wait before one `POST /stories/seen` sends them: 1.5 s.
+let STORY_SEEN_FLUSH_MS = 1500.0
+
+/// Seconds since 1970 of an ISO time, none when it does not parse.
+func storySeconds(_ iso: String) -> Double? {
+  guard let date = Date.parse(iso8601: iso) else { return none }
+  return date.millisecondsSince1970 / 1000.0
+}
+
+/// A person's name as the tray shows it: their display name, else their handle.
+public func storyName(_ user: PostUser) -> String {
+  displayNameOrHandle(user.name.displayName, user.username ?? "")
+}
+
+func storyKind(_ kind: StoryMediaKind) -> StoryKind {
+  switch kind {
+  case .video:
+    return .video
+  case .text:
+    return .text
+  default:
+    return .image
+  }
+}
+
+func storyOverlayKind(_ kind: StoryLayerKind) -> StoryOverlayKind {
+  switch kind {
+  case .sticker:
+    return .sticker
+  case .link:
+    return .link
+  case .mention:
+    return .mention
+  default:
+    return .text
+  }
+}
+
+/// One overlay as the viewer draws it. A mention's address is the person's id (`onOverlay` opens their profile).
+func storyOverlay(_ overlay: StoryLayer) -> StoryOverlay {
+  StoryOverlay(
+    id: overlay.id,
+    kind: storyOverlayKind(overlay.kind),
+    x: overlay.x,
+    y: overlay.y,
+    text: overlay.text,
+    image: overlay.image,
+    url: overlay.kind == .mention ? overlay.mentionedUserId : overlay.url,
+    rotation: overlay.rotation,
+  )
+}
+
+/// One item as the viewer draws it.
+public func storyItem(_ item: HydratedStory) -> StoryItem {
+  StoryItem(
+    id: item.id,
+    kind: storyKind(item.kind),
+    url: item.url ?? "",
+    poster: item.posterUrl,
+    duration: item.duration,
+    createdAt: storySeconds(item.createdAt),
+    seen: item.seen,
+    overlays: item.overlays.map { storyOverlay($0) },
+    text: item.text,
+    background: item.background.map { Color(hex: $0) },
+    fit: item.fit == .contain ? .contain : .cover,
+    alt: item.alt,
+    liked: item.liked,
+    viewers: item.viewerCount,
+  )
+}
+
+/// A person and their stories as the tray and the viewer draw them.
+public func storyUser(_ entry: StoryTrayUser) -> StoryUser {
+  StoryUser(
+    id: entry.user.id,
+    name: storyName(entry.user),
+    avatar: oxyImageURL(entry.user.avatar, variant: "thumb"),
+    items: entry.items.map { storyItem($0) },
+    closeFriends: entry.closeFriends,
+    isOwn: entry.isOwn,
+    viewers: entry.items.reduce(0) { total, item in max(total, item.viewerCount ?? 0) },
+  )
+}
+
+/// `entries` with `item` marked as `change` says (seen, liked), wherever it is.
+public func storyEntriesMarking(
+  _ entries: [StoryTrayUser],
+  _ itemId: String,
+  _ change: (HydratedStory) -> HydratedStory,
+) -> [StoryTrayUser] {
+  entries
+  .map { entry in
+    var next = entry
+    next.items = entry.items.map { item in item.id == itemId ? change(item) : item }
+    next.allSeen = next.items.allSatisfy { $0.seen }
+    next.closeFriends = next.items.contains(where: { !$0.seen && $0.audience == .closeFriends })
+    return next
+  }
+}
+
+/// `entries` without `itemId`, and without anybody left with no items.
+public func storyEntriesRemoving(_ entries: [StoryTrayUser], _ itemId: String) -> [StoryTrayUser] {
+  entries
+  .compactMap { entry in
+    var next = entry
+    next.items = entry.items.filter { $0.id != itemId }
+    return next.items.isEmpty ? none : next
+  }
+}
+
+/// The ids `pending` sends, at most a batch's worth (`MAX_STORY_SEEN_BATCH`, 100), and the rest.
+public func storySeenBatch(_ pending: [String]) -> (send: [String], rest: [String]) {
+  let cut = min(pending.count, 100)
+  return (Array(pending.prefix(cut)), Array(pending.dropFirst(cut)))
+}
+
+/// What the store knows of the reader's stories and the people they follow.
+@Observable
+@MainActor
+public final class StoryStore {
+  /// The app's one store.
+  public static let shared = StoryStore()
+
+  /// The tray: the reader's own first (when they have stories), then the people they follow.
+  public private(set) var tray: [StoryTrayUser] = []
+  /// The tray has been read at least once for this reader.
+  public private(set) var trayLoaded: Bool = false
+  /// A person's stories as their profile reads them, by their id (none: they have none the reader may see).
+  public private(set) var people: [String: StoryTrayUser] = [:]
+
+  /// Who the store is for: an answer for a previous reader is dropped.
+  @ObservationIgnored private var reader: String = ""
+  @ObservationIgnored private var pendingSeen: [String] = []
+  @ObservationIgnored private var flushing: Bool = false
+
+  /// A new reader (or none): forget everything.
+  public func switchReader(_ id: String) {
+    if id == reader { return }
+    reader = id
+    tray = []
+    trayLoaded = false
+    people = [:]
+    pendingSeen = []
+  }
+
+  /// `GET /stories/tray`. Signed out there is no tray.
+  public func loadTray(_ client: HTTPClient) async {
+    let asked = reader
+    if asked.isEmpty {
+      trayLoaded = true
+      return
+    }
+    do {
+      let reply = try StoryTrayResponse.decode(
+        try (try await client.send(.get, "/stories/tray")).json(),
+        "StoryTrayResponse",
+      )
+      if asked != reader { return }
+      tray = reply.users
+    } catch { if asked != reader { return } }
+    trayLoaded = true
+  }
+
+  /// `GET /stories/users/:id`: a person's stories, for their profile's ring, as `readerId` may see them.
+  public func loadPerson(_ client: HTTPClient, _ id: String, reader readerId: String) async {
+    switchReader(readerId)
+    let asked = reader
+    if asked.isEmpty || id.isEmpty { return }
+    do {
+      let reply = try StoryUserResponse.decode(
+        try (try await client.send(.get, "/stories/users/\(percentEncoded(id))")).json(),
+        "StoryUserResponse",
+      )
+      if asked != reader { return }
+      var next = people.filter { $0.key != id }
+      if let found = reply.stories { next[id] = found }
+      people = next
+    } catch { return }
+  }
+
+  /// The tray's people other than the reader, as BloomSocial draws them.
+  public func following() -> [StoryUser] { tray.filter { !$0.isOwn }.map { storyUser($0) } }
+
+  /// The reader's own stories, as BloomSocial draws them (none yet: an empty "Your story").
+  public func own(_ me: SessionReader) -> StoryUser {
+    if let mine = tray.first(where: { $0.isOwn }) { return storyUser(mine) }
+    return StoryUser(id: me.id, name: me.name, avatar: me.avatar, isOwn: true)
+  }
+
+  /// A person's stories for their profile's ring: the tray's when it has them, else their own read.
+  public func person(_ id: String) -> StoryUser? {
+    if let entry = tray.first(where: { $0.user.id == id }) { return storyUser(entry) }
+    if let entry = people[id] ?? none { return storyUser(entry) }
+    return none
+  }
+
+  private func mark(_ itemId: String, _ change: (HydratedStory) -> HydratedStory) {
+    tray = storyEntriesMarking(tray, itemId, change)
+    var next: [String: StoryTrayUser] = [:]
+    for (id, entry) in people {
+      if let marked = storyEntriesMarking([entry], itemId, change).first { next[id] = marked }
+    }
+    people = next
+  }
+
+  /// An item the viewer showed: seen at once here, sent with the others shown in the next moment.
+  public func seen(_ client: HTTPClient, _ itemId: String) {
+    mark(itemId) { item in
+      var next = item
+      next.seen = true
+      return next
+    }
+    if pendingSeen.contains(itemId) { return }
+    pendingSeen.append(itemId)
+    if flushing { return }
+    flushing = true
+    Task {
+      try? await sleep(for: .milliseconds(STORY_SEEN_FLUSH_MS))
+      await flushSeen(client)
+    }
+  }
+
+  /// Sends what was seen, a batch at a time; what fails is not retried (the next open shows it unseen again).
+  public func flushSeen(_ client: HTTPClient) async {
+    while !pendingSeen.isEmpty {
+      let batch = storySeenBatch(pendingSeen)
+      pendingSeen = batch.rest
+      let _ = try? await client.send(
+        .post,
+        "/stories/seen",
+        json: StorySeenRequest.encode(StorySeenRequest(ids: batch.send)),
+      )
+    }
+    flushing = false
+  }
+
+  /// The heart: on, or off when it was on. Put back if the server refuses.
+  public func toggleLike(_ client: HTTPClient, _ itemId: String) async {
+    let wasLiked = (tray + Array(people.values))
+      .flatMap { $0.items }
+      .first(where: { $0.id == itemId })?.liked ??
+      false
+    mark(itemId) { item in
+      var next = item
+      next.liked = !wasLiked
+      return next
+    }
+    do {
+      let _ = try await client.send(
+        wasLiked ? .delete : .post,
+        "/stories/\(percentEncoded(itemId))/like",
+      )
+    } catch {
+      mark(itemId) { item in
+        var next = item
+        next.liked = wasLiked
+        return next
+      }
+      toast(
+        String(
+          localized: "stories.actionFailed",
+          defaultValue: "That didn't go through. Try again.",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  /// A quick emoji.
+  public func react(_ client: HTTPClient, _ itemId: String, _ emoji: String) async {
+    do {
+      let _ = try await client.send(
+        .post,
+        "/stories/\(percentEncoded(itemId))/reactions",
+        json: jsonObject(["emoji": String.encode(emoji)]),
+      )
+      toast(
+        String(localized: "stories.reactionSent", defaultValue: "Reaction sent"),
+        type: "success",
+      )
+    } catch {
+      toast(
+        String(
+          localized: "stories.actionFailed",
+          defaultValue: "That didn't go through. Try again.",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  /// A reply: a private mention to the author.
+  public func reply(_ client: HTTPClient, _ itemId: String, _ text: String) async {
+    do {
+      let _ = try await client.send(
+        .post,
+        "/stories/\(percentEncoded(itemId))/replies",
+        json: jsonObject(["text": String.encode(text)]),
+      )
+      toast(
+        String(localized: "stories.replySent", defaultValue: "Reply sent privately"),
+        type: "success",
+      )
+    } catch {
+      toast(
+        String(
+          localized: "stories.actionFailed",
+          defaultValue: "That didn't go through. Try again.",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  /// The reader's own story, deleted.
+  public func delete(_ client: HTTPClient, _ itemId: String) async {
+    do {
+      let _ = try await client.send(.delete, "/stories/\(percentEncoded(itemId))")
+      tray = storyEntriesRemoving(tray, itemId)
+      var next: [String: StoryTrayUser] = [:]
+      for (id, entry) in people {
+        if let kept = storyEntriesRemoving([entry], itemId).first { next[id] = kept }
+      }
+      people = next
+    } catch {
+      toast(
+        String(
+          localized: "stories.actionFailed",
+          defaultValue: "That didn't go through. Try again.",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  /// A person's stories muted: they leave the tray (their posts stay).
+  public func mute(_ client: HTTPClient, _ userId: String) async {
+    do {
+      let _ = try await client.send(.post, "/stories/mutes/\(percentEncoded(userId))")
+      tray = tray.filter { $0.user.id != userId }
+      toast(
+        String(
+          localized: "stories.muted",
+          defaultValue: "You won't see their stories in your tray",
+        ),
+        type: "success",
+      )
+    } catch {
+      toast(
+        String(
+          localized: "stories.actionFailed",
+          defaultValue: "That didn't go through. Try again.",
+        ),
+        type: "error",
+      )
+    }
+  }
+}
+
+/// `POST /stories/seen`'s body.
+struct StorySeenRequest: Codable {
+  let ids: [String]
+}
+
+/// The reader as the tray's own tile names them.
+public struct SessionReader: Equatable {
+  public let id: String
+  public let name: String
+  public var avatar: String? = none
+}
+
+/// `GET /stories/:id/viewers`: who saw the reader's story, newest first.
+public func readStoryViewers(
+  _ client: HTTPClient,
+  _ itemId: String,
+) async throws -> StoryViewersResponse {
+  try StoryViewersResponse.decode(
+    try (try await client.send(.get, "/stories/\(percentEncoded(itemId))/viewers")).json(),
+    "StoryViewersResponse",
+  )
+}

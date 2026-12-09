@@ -3881,5 +3881,63 @@
       "reportsError": "Berichte konnten derzeit nicht geladen werden.",
       "unavailable": "Diese Informationen sind nicht verfügbar."
     }
+  },
+  "stories": {
+    "actionFailed": "Das hat nicht geklappt. Versuch es noch einmal.",
+    "close": "Schließen",
+    "create": {
+      "add": "Hinzufügen",
+      "badLink": "Das sieht nicht wie ein Link aus",
+      "change": "Ändern",
+      "closeFriends": "Nur enge Freunde",
+      "failed": "Deine Story konnte nicht geteilt werden. Versuch es noch einmal.",
+      "gallery": "Galerie",
+      "link": "Link hinzufügen",
+      "linkField": "beispiel.de",
+      "mention": "Jemanden erwähnen",
+      "mentionSearch": "Personen suchen",
+      "preview": "Deine Story",
+      "removeHint": "Tippe auf eine Erwähnung oder einen Link, um sie zu entfernen",
+      "share": "Teilen",
+      "shared": "Deine Story ist online",
+      "sharing": "Wird geteilt…",
+      "text": "Text",
+      "title": "Neue Story",
+      "words": "Deine Worte",
+      "wordsPlaceholder": "Fang an zu schreiben…"
+    },
+    "delete": {
+      "message": "Sie wird für alle entfernt.",
+      "title": "Diese Story löschen?"
+    },
+    "like": "Gefällt mir",
+    "liked": "Gefällt dir",
+    "live": "LIVE",
+    "menu": {
+      "delete": "Story löschen",
+      "mute": "Storys stummschalten"
+    },
+    "more": "Mehr",
+    "mute": "Ton aus",
+    "muted": "Du siehst ihre Storys nicht mehr in deiner Leiste",
+    "next": "Nächste Story",
+    "noViewers": "Noch niemand hat diese Story gesehen",
+    "now": "jetzt",
+    "position": "Story {index} von {count}",
+    "previous": "Vorherige Story",
+    "react": "Reagieren",
+    "reactionSent": "Reaktion gesendet",
+    "replySent": "Antwort privat gesendet",
+    "seenBy": "Gesehen von {count}",
+    "send": "Senden",
+    "sendMessage": "Nachricht senden",
+    "share": "Teilen",
+    "tileLabel": "Story von {name}",
+    "tray": "Storys",
+    "unlike": "Gefällt mir nicht mehr",
+    "unmute": "Ton an",
+    "unseenLabel": "Story von {name}, nicht gesehen",
+    "viewer": "Storys",
+    "yours": "Deine Story"
   }
 }

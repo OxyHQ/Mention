@@ -3929,5 +3929,63 @@
       "reportsError": "No se pudieron cargar los informes ahora.",
       "unavailable": "Esta información no está disponible."
     }
+  },
+  "stories": {
+    "actionFailed": "No se pudo completar. Inténtalo de nuevo.",
+    "close": "Cerrar",
+    "create": {
+      "add": "Añadir",
+      "badLink": "Eso no parece un enlace",
+      "change": "Cambiar",
+      "closeFriends": "Solo mejores amigos",
+      "failed": "No se pudo compartir tu historia. Inténtalo de nuevo.",
+      "gallery": "Galería",
+      "link": "Añadir un enlace",
+      "linkField": "ejemplo.com",
+      "mention": "Mencionar a alguien",
+      "mentionSearch": "Buscar personas",
+      "preview": "Tu historia",
+      "removeHint": "Toca una mención o un enlace para quitarlo",
+      "share": "Compartir",
+      "shared": "Tu historia está publicada",
+      "sharing": "Compartiendo…",
+      "text": "Texto",
+      "title": "Nueva historia",
+      "words": "Tus palabras",
+      "wordsPlaceholder": "Empieza a escribir…"
+    },
+    "delete": {
+      "message": "Se eliminará para todos.",
+      "title": "¿Eliminar esta historia?"
+    },
+    "like": "Me gusta",
+    "liked": "Te gusta",
+    "live": "EN VIVO",
+    "menu": {
+      "delete": "Eliminar historia",
+      "mute": "Silenciar historias"
+    },
+    "more": "Más",
+    "mute": "Quitar sonido",
+    "muted": "Ya no verás sus historias en tu bandeja",
+    "next": "Historia siguiente",
+    "noViewers": "Nadie ha visto esta historia todavía",
+    "now": "ahora",
+    "position": "Historia {index} de {count}",
+    "previous": "Historia anterior",
+    "react": "Reaccionar",
+    "reactionSent": "Reacción enviada",
+    "replySent": "Respuesta enviada en privado",
+    "seenBy": "Visto por {count}",
+    "send": "Enviar",
+    "sendMessage": "Enviar mensaje",
+    "share": "Compartir",
+    "tileLabel": "Historia de {name}",
+    "tray": "Historias",
+    "unlike": "Quitar me gusta",
+    "unmute": "Activar sonido",
+    "unseenLabel": "Historia de {name}, sin ver",
+    "viewer": "Historias",
+    "yours": "Tu historia"
   }
 }

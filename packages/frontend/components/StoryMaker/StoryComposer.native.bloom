@@ -1,0 +1,320 @@
+// Making a story, on Android and iOS (the tray's "+"): a picture or a video from the gallery, or words on a colour; people named
+// and links laid over it; shared with everyone or with close friends. The picture or the video is uploaded to the reader's Oxy
+// files, public (stories are served from the CDN), then `POST /stories`. The web never makes a story (`StoryComposer.web.bloom`).
+
+import Core
+import MentionStories
+import MentionTypes
+import OxyAccountCenter
+import Search
+import Session
+import Stories
+
+/// People offered while a mention is typed.
+let STORY_MENTION_RESULTS = 5
+/// A text story's colour swatch: 32.
+let STORY_SWATCH = 32.0
+/// A person's picture in the mention results: 32.
+let STORY_PERSON_AVATAR = 32.0
+
+/// What the controls under the preview are adding.
+enum StoryComposerTool: Equatable {
+  case closed
+  case mention
+  case link
+}
+
+public struct StoryComposer: View {
+  /// Mention's API as the reader.
+  let client: HTTPClient
+  /// Closed: shared, or given up.
+  let onDone: () -> Void
+
+  @Environment(\.locale) private var locale
+  private let session = MentionSession.shared
+  private let store = StoryStore.shared
+  @State private var draft = StoryDraft()
+  @State private var tool: StoryComposerTool = .closed
+  @State private var query: String = ""
+  @State private var people: [SearchUser] = []
+  @State private var link: String = ""
+  @State private var sharing: Bool = false
+  @State private var progress: Double = 0.0
+
+  func pick() {
+    Task { if let picked = (await PhotoPicker.pick(limit: 1)).first { draft.media = picked } }
+  }
+
+  func addLayer(_ layer: StoryDraftLayer) {
+    if draft.layers.count >= STORY_DRAFT_MAX_LAYERS { return }
+    draft.layers = draft.layers + [layer]
+    tool = .closed
+    query = ""
+    people = []
+    link = ""
+  }
+
+  func mention(_ person: SearchUser) {
+    let handle = person.username ?? person.handle ?? person.id
+    addLayer(
+      StoryDraftLayer(
+        id: "mention-\(person.id)",
+        kind: .mention,
+        text: "@\(handle)",
+        userId: person.id,
+      ),
+    )
+  }
+
+  func addLink() {
+    guard let address = storyDraftLink(link) else {
+      toast(
+        String(localized: "stories.create.badLink", defaultValue: "That doesn't look like a link"),
+        type: "error",
+      )
+      return
+    }
+    let shown = URL.parse(address)?.host ?? address
+    addLayer(
+      StoryDraftLayer(id: "link-\(draft.layers.count)", kind: .link, text: shown, url: address),
+    )
+  }
+
+  func search(_ text: String) async {
+    let term = text.trimmed()
+    if term.isEmpty {
+      people = []
+      return
+    }
+    try? await sleep(for: .milliseconds(250))
+    if term != query.trimmed() { return }
+    let found = (try? await searchPeople(
+      term,
+      limit: STORY_MENTION_RESULTS,
+      language: locale.identifier,
+    ))?.results.users ??
+      []
+    if term == query.trimmed() { people = found }
+  }
+
+  func share() {
+    if sharing || !storyDraftReady(draft) { return }
+    sharing = true
+    Task {
+      do {
+        var mediaId: String? = none
+        if let media = draft.media {
+          let file = try await uploadOxyFile(
+            session.account,
+            media,
+            visibility: "public",
+            onProgress: { share in progress = share },
+          )
+          guard let uploaded = file else { throw StoryUploadFailed() }
+          mediaId = uploaded.id
+        }
+        let request = storyDraftRequest(draft, mediaId: mediaId)
+        let _ = try await client.send(.post, "/stories", json: CreateStoryRequest.encode(request))
+        await store.loadTray(client)
+        toast(
+          String(localized: "stories.create.shared", defaultValue: "Your story is up"),
+          type: "success",
+        )
+        onDone()
+      } catch {
+        sharing = false
+        toast(
+          String(
+            localized: "stories.create.failed",
+            defaultValue: "Your story couldn't be shared. Try again.",
+          ),
+          type: "error",
+        )
+      }
+    }
+  }
+
+  func head() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      Button(Icon(.close))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(String(localized: "common.close", defaultValue: "Close"))
+      .onPress { onDone() }
+      Text(String(localized: "stories.create.title", defaultValue: "New story"))
+      .font(.lg)
+      .weight(.bold)
+      .grow()
+      Button(String(localized: "stories.create.share", defaultValue: "Share"))
+      .disabled(!storyDraftReady(draft) || sharing)
+      .onPress { share() }
+    }
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  func kindRow() -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      Button(
+        HStack(alignment: .center, spacing: .xs) {
+          Icon(.image)
+          Text(
+            draft.media == none ? String(
+              localized: "stories.create.gallery",
+              defaultValue: "Gallery",
+            ) : String(localized: "stories.create.change", defaultValue: "Change"),
+          )
+        },
+      )
+      .style(.subtle)
+      .tint(.neutral)
+      .onPress { pick() }
+      if draft.media != none {
+        Button(
+          HStack(alignment: .center, spacing: .xs) {
+            Icon(.text)
+            Text(String(localized: "stories.create.text", defaultValue: "Text"))
+          },
+        )
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { draft.media = none }
+      }
+      Spacer()
+      Button(Icon(.at))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .pressed(tool == .mention)
+      .disabled(draft.layers.count >= STORY_DRAFT_MAX_LAYERS)
+      .label(String(localized: "stories.create.mention", defaultValue: "Mention someone"))
+      .onPress { tool = tool == .mention ? .closed : .mention }
+      Button(Icon(.link))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .pressed(tool == .link)
+      .disabled(draft.layers.count >= STORY_DRAFT_MAX_LAYERS)
+      .label(String(localized: "stories.create.link", defaultValue: "Add a link"))
+      .onPress { tool = tool == .link ? .closed : .link }
+    }
+    .frame(width: .full)
+  }
+
+  func textControls() -> View {
+    VStack(alignment: .leading, spacing: .sm) {
+      TextEditor($draft.text, String(localized: "stories.create.words", defaultValue: "Your words"))
+      .placeholder(
+        String(localized: "stories.create.wordsPlaceholder", defaultValue: "Start typing…"),
+      )
+      .rows(2)
+      .autoResize(4)
+      .maxLength(MAX_STORY_TEXT_LENGTH)
+      HStack(alignment: .center, spacing: .sm) {
+        for color in STORY_TEXT_COLORS {
+          ZStack {}
+          .frame(width: STORY_SWATCH, height: STORY_SWATCH)
+          .background(Color(hex: color))
+          .corner(.full)
+          .border(draft.color == color ? .foreground : .transparent, .thick)
+          .role(.button)
+          .label(color)
+          .onPress { draft.color = color }
+          .id(color)
+        }
+      }
+    }
+  }
+
+  func toolControls() -> View {
+    VStack(alignment: .leading, spacing: .xs) {
+      if tool == .mention {
+        TextField(
+          $query,
+          String(localized: "stories.create.mentionSearch", defaultValue: "Search people"),
+        )
+        .autoFocus()
+        for person in people {
+          HStack(alignment: .center, spacing: .sm) {
+            Avatar(
+              oxyImageURL(person.avatar, variant: "thumb") ?? "",
+              { name: person.name?.displayName ?? person.username ?? "" },
+            )
+            .frame(width: STORY_PERSON_AVATAR, height: STORY_PERSON_AVATAR)
+            Text(displayNameOrHandle(person.name?.displayName, person.username ?? ""))
+            .weight(.semibold)
+            .lineLimit(1)
+            .grow()
+            Text("@\(person.username ?? "")").foregroundStyle(.muted).lineLimit(1)
+          }
+          .padding(.vertical, .xs)
+          .role(.button)
+          .onPress { mention(person) }
+          .id(person.id)
+        }
+      } else if tool == .link {
+        HStack(alignment: .center, spacing: .sm) {
+          TextField(
+            $link,
+            String(localized: "stories.create.linkField", defaultValue: "example.com"),
+          )
+          .autoFocus()
+          .submitLabel(.done)
+          .onSubmit { addLink() }
+          .grow()
+          Button(String(localized: "stories.create.add", defaultValue: "Add")).onPress { addLink() }
+        }
+      }
+    }
+  }
+
+  public var body: some View {
+    VStack(alignment: .center, spacing: .sm) {
+      head()
+      StoryPreview(
+        item: storyDraftItem(draft),
+        onOverlay: { id in draft.layers = draft.layers.filter { $0.id != id } },
+      )
+      .grow()
+      .label(String(localized: "stories.create.preview", defaultValue: "Your story"))
+      VStack(alignment: .leading, spacing: .sm) {
+        if sharing {
+          ProgressBar(progress, 1.0)
+          .label(String(localized: "stories.create.sharing", defaultValue: "Sharing…"))
+        }
+        kindRow()
+        if draft.media == none { textControls() }
+        toolControls()
+        if !draft.layers.isEmpty {
+          Text(
+            String(
+              localized: "stories.create.removeHint",
+              defaultValue: "Tap a mention or a link to remove it",
+            ),
+          )
+          .font(.xs)
+          .foregroundStyle(.muted)
+        }
+        HStack(alignment: .center, spacing: .sm) {
+          Text(String(localized: "stories.create.closeFriends", defaultValue: "Close friends only"))
+          .grow()
+          Toggle($draft.closeFriends)
+          .label(
+            String(localized: "stories.create.closeFriends", defaultValue: "Close friends only"),
+          )
+        }
+      }
+      .padding(.horizontal, .md)
+      .padding(.bottom, .md)
+      .frame(width: .full)
+    }
+    .frame(width: .full, height: .full)
+    .background(.background)
+    .task(id: query) { await search(query) }
+  }
+}
+
+/// The upload answered without a file.
+struct StoryUploadFailed: Error {}

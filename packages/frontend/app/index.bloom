@@ -1,5 +1,6 @@
 import Core
 import Home
+import MentionStories
 import Profile
 import Routes
 import Session
@@ -17,6 +18,9 @@ struct Home: View {
       onSearch: { push(Route.search(query: none, q: none)) },
       onNotifications: { push(Route.notifications) },
       viewerId: session.accountId,
+      reader: session.profile.map { me in
+        SessionReader(id: me.id, name: me.displayName ?? me.username ?? "", avatar: me.avatar)
+      },
     )
   }
 }

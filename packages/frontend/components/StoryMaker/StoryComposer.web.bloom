@@ -1,0 +1,11 @@
+// The web never makes a story: the tray has no "+" there (BloomSocial's `STORY_CREATION`), so nothing opens this. It exists so
+// the tray's one source names the same composer on every platform; `StoryComposer.native.bloom` is the real one.
+
+public struct StoryComposer: View {
+  let client: HTTPClient
+  let onDone: () -> Void
+
+  public var body: some View {
+    VStack {}.onAppear { onDone() }
+  }
+}

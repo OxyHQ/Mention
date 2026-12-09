@@ -3881,5 +3881,63 @@
       "reportsError": "Laporan tidak dapat dimuat saat ini.",
       "unavailable": "Informasi ini tidak tersedia."
     }
+  },
+  "stories": {
+    "actionFailed": "Gagal. Coba lagi.",
+    "close": "Tutup",
+    "create": {
+      "add": "Tambah",
+      "badLink": "Itu sepertinya bukan tautan",
+      "change": "Ganti",
+      "closeFriends": "Hanya teman dekat",
+      "failed": "Story kamu tidak dapat dibagikan. Coba lagi.",
+      "gallery": "Galeri",
+      "link": "Tambah tautan",
+      "linkField": "contoh.com",
+      "mention": "Sebut seseorang",
+      "mentionSearch": "Cari orang",
+      "preview": "Story kamu",
+      "removeHint": "Ketuk sebutan atau tautan untuk menghapusnya",
+      "share": "Bagikan",
+      "shared": "Story kamu sudah tayang",
+      "sharing": "Membagikan…",
+      "text": "Teks",
+      "title": "Story baru",
+      "words": "Kata-katamu",
+      "wordsPlaceholder": "Mulai mengetik…"
+    },
+    "delete": {
+      "message": "Story ini akan dihapus untuk semua orang.",
+      "title": "Hapus story ini?"
+    },
+    "like": "Suka",
+    "liked": "Disukai",
+    "live": "LIVE",
+    "menu": {
+      "delete": "Hapus story",
+      "mute": "Bisukan story"
+    },
+    "more": "Lainnya",
+    "mute": "Matikan suara",
+    "muted": "Kamu tidak akan melihat story mereka di baki",
+    "next": "Story berikutnya",
+    "noViewers": "Belum ada yang melihat story ini",
+    "now": "sekarang",
+    "position": "Story {index} dari {count}",
+    "previous": "Story sebelumnya",
+    "react": "Beri reaksi",
+    "reactionSent": "Reaksi terkirim",
+    "replySent": "Balasan dikirim secara pribadi",
+    "seenBy": "Dilihat oleh {count}",
+    "send": "Kirim",
+    "sendMessage": "Kirim pesan",
+    "share": "Bagikan",
+    "tileLabel": "Story {name}",
+    "tray": "Story",
+    "unlike": "Batal suka",
+    "unmute": "Nyalakan suara",
+    "unseenLabel": "Story {name}, belum dilihat",
+    "viewer": "Story",
+    "yours": "Story kamu"
   }
 }

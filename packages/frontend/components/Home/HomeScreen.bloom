@@ -13,6 +13,7 @@ import AskAlia
 import Core
 import Feed
 import Interstitials
+import MentionStories
 import Post
 import Profile
 import MentionTypes
@@ -74,6 +75,8 @@ public struct HomeScreen: View {
   /// The signed-in reader's id (the host's session), none signed out: "You're all caught up" and the
   /// recommendation bands between the rows are for them.
   var viewerId: String? = none
+  /// The signed-in reader as the stories tray's own tile names them (none signed out: no tray).
+  var reader: SessionReader? = none
 
   @Environment(\.profileClient) private var client
   /// The tab in front (the strip's selection), by its key: For You, the only one signed out.
@@ -101,19 +104,22 @@ public struct HomeScreen: View {
           host: InterstitialHost(viewer: viewerId, onOpen: onLink),
         )
       },
-      // The strip heads the list and scrolls away with the posts (the original's `Tabs` is the screen's first child, not a sticky
-      // section): only the floating toolbar stays, the posts passing under it.
-      header: Tabs($feed) {
-        // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
-        for tab in tabs {
-          TabItem(tab.key, tab.label)
-          .font(.md)
-          .leading("18px")
-          .weight(feed == tab.key ? .bold : .medium)
-          .frame(minWidth: "76", height: "38")
-          .padding(.horizontal, .md)
-        }
-      }.style(.underline).frame(height: "38"),
+      // The stories tray, then the strip, head the list and scroll away with the posts (the original's `Tabs` is the screen's
+      // first child, not a sticky section): only the floating toolbar stays, the posts passing under it.
+      header: VStack(spacing: .none) {
+        HomeStories(reader: reader, onLink: onLink)
+        Tabs($feed) {
+          // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
+          for tab in tabs {
+            TabItem(tab.key, tab.label)
+            .font(.md)
+            .leading("18px")
+            .weight(feed == tab.key ? .bold : .medium)
+            .frame(minWidth: "76", height: "38")
+            .padding(.horizontal, .md)
+          }
+        }.style(.underline).frame(height: "38")
+      },
     )
     .topToolbar(
       // `MentionHomeHeader` (`components/navigation/MentionHomeHeader.bloom`): the brand mark as the title, in the middle; Search (and the

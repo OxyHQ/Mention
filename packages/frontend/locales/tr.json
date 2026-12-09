@@ -3881,5 +3881,63 @@
       "reportsError": "Raporlar şu anda yüklenemedi.",
       "unavailable": "Bu bilgi mevcut değil."
     }
+  },
+  "stories": {
+    "actionFailed": "Bu işlem tamamlanamadı. Tekrar dene.",
+    "close": "Kapat",
+    "create": {
+      "add": "Ekle",
+      "badLink": "Bu bir bağlantıya benzemiyor",
+      "change": "Değiştir",
+      "closeFriends": "Yalnızca yakın arkadaşlar",
+      "failed": "Hikayen paylaşılamadı. Tekrar dene.",
+      "gallery": "Galeri",
+      "link": "Bağlantı ekle",
+      "linkField": "ornek.com",
+      "mention": "Birinden bahset",
+      "mentionSearch": "Kişi ara",
+      "preview": "Hikayen",
+      "removeHint": "Kaldırmak için bir bahsetmeye veya bağlantıya dokun",
+      "share": "Paylaş",
+      "shared": "Hikayen yayında",
+      "sharing": "Paylaşılıyor…",
+      "text": "Metin",
+      "title": "Yeni hikaye",
+      "words": "Sözlerin",
+      "wordsPlaceholder": "Yazmaya başla…"
+    },
+    "delete": {
+      "message": "Herkes için kaldırılacak.",
+      "title": "Bu hikaye silinsin mi?"
+    },
+    "like": "Beğen",
+    "liked": "Beğenildi",
+    "live": "CANLI",
+    "menu": {
+      "delete": "Hikayeyi sil",
+      "mute": "Hikayeleri sessize al"
+    },
+    "more": "Daha fazla",
+    "mute": "Sesi kapat",
+    "muted": "Bu kişinin hikayelerini artık tepside görmeyeceksin",
+    "next": "Sonraki hikaye",
+    "noViewers": "Bu hikayeyi henüz kimse görmedi",
+    "now": "şimdi",
+    "position": "Hikaye {index}/{count}",
+    "previous": "Önceki hikaye",
+    "react": "Tepki ver",
+    "reactionSent": "Tepki gönderildi",
+    "replySent": "Yanıt özel olarak gönderildi",
+    "seenBy": "{count} kişi gördü",
+    "send": "Gönder",
+    "sendMessage": "Mesaj gönder",
+    "share": "Paylaş",
+    "tileLabel": "{name} hikayesi",
+    "tray": "Hikayeler",
+    "unlike": "Beğenmekten vazgeç",
+    "unmute": "Sesi aç",
+    "unseenLabel": "{name} hikayesi, görülmedi",
+    "viewer": "Hikayeler",
+    "yours": "Hikayen"
   }
 }

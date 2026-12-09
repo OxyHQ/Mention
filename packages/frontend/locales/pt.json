@@ -3917,5 +3917,63 @@
       "reportsError": "Não foi possível carregar os relatórios agora.",
       "unavailable": "Esta informação não está disponível."
     }
+  },
+  "stories": {
+    "actionFailed": "Não deu certo. Tente de novo.",
+    "close": "Fechar",
+    "create": {
+      "add": "Adicionar",
+      "badLink": "Isso não parece um link",
+      "change": "Trocar",
+      "closeFriends": "Somente melhores amigos",
+      "failed": "Não foi possível compartilhar seu story. Tente de novo.",
+      "gallery": "Galeria",
+      "link": "Adicionar um link",
+      "linkField": "exemplo.com",
+      "mention": "Mencionar alguém",
+      "mentionSearch": "Pesquisar pessoas",
+      "preview": "Seu story",
+      "removeHint": "Toque em uma menção ou link para removê-lo",
+      "share": "Compartilhar",
+      "shared": "Seu story foi publicado",
+      "sharing": "Compartilhando…",
+      "text": "Texto",
+      "title": "Novo story",
+      "words": "Suas palavras",
+      "wordsPlaceholder": "Comece a digitar…"
+    },
+    "delete": {
+      "message": "Ele será removido para todos.",
+      "title": "Excluir este story?"
+    },
+    "like": "Curtir",
+    "liked": "Curtido",
+    "live": "AO VIVO",
+    "menu": {
+      "delete": "Excluir story",
+      "mute": "Silenciar stories"
+    },
+    "more": "Mais",
+    "mute": "Desativar som",
+    "muted": "Você não verá mais os stories dessa pessoa na sua bandeja",
+    "next": "Próximo story",
+    "noViewers": "Ninguém viu este story ainda",
+    "now": "agora",
+    "position": "Story {index} de {count}",
+    "previous": "Story anterior",
+    "react": "Reagir",
+    "reactionSent": "Reação enviada",
+    "replySent": "Resposta enviada em particular",
+    "seenBy": "Visto por {count}",
+    "send": "Enviar",
+    "sendMessage": "Enviar mensagem",
+    "share": "Compartilhar",
+    "tileLabel": "Story de {name}",
+    "tray": "Stories",
+    "unlike": "Descurtir",
+    "unmute": "Ativar som",
+    "unseenLabel": "Story de {name}, não visto",
+    "viewer": "Stories",
+    "yours": "Seu story"
   }
 }

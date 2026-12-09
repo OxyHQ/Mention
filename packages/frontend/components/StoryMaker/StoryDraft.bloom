@@ -1,0 +1,118 @@
+// A story being made, as plain data: what the composer shows (`StoryPreview` draws `storyDraftItem`) and what `POST /stories`
+// receives (`storyDraftBody`). Making a story is the native app's (`StoryComposer.native.bloom`); the web never makes one.
+
+import Core
+import MentionTypes
+import Stories
+
+/// A text story's colours, the first the default.
+public let STORY_TEXT_COLORS = ["#6d28d9", "#db2777", "#ea580c", "#16a34a", "#0284c7", "#111827"]
+
+/// Mentions and links one story carries from the composer.
+public let STORY_DRAFT_MAX_LAYERS = 6
+
+/// One mention or link the composer added.
+public struct StoryDraftLayer: Equatable, Identifiable {
+  public let id: String
+  public let kind: StoryLayerKind
+  /// A mention's `@handle`, a link's address as written.
+  public let text: String
+  /// The person a mention names.
+  public var userId: String? = none
+  /// A link's address.
+  public var url: String? = none
+}
+
+/// What the composer holds.
+public struct StoryDraft: Equatable {
+  /// A picture or a video picked from the gallery (none: a text story).
+  public var media: PickedDocument? = none
+  public var text: String = ""
+  public var color: String = STORY_TEXT_COLORS[0]
+  public var layers: [StoryDraftLayer] = []
+  public var closeFriends: Bool = false
+}
+
+/// What the draft is: a video, a picture, or words on a colour.
+public func storyDraftKind(_ draft: StoryDraft) -> StoryMediaKind {
+  guard let media = draft.media else { return .text }
+  return (media.mimeType ?? "").hasPrefix("video/") ? .video : .image
+}
+
+/// Whether the draft can be shared: a picture or a video, or some words.
+public func storyDraftReady(_ draft: StoryDraft) -> Bool {
+  draft.media != none || !draft.text.trimmed().isEmpty
+}
+
+/// Where the layer at `index` sits: mentions and links stacked in the lower half, one above the other.
+public func storyDraftPlace(_ index: Int) -> Double { 0.58 + Double(index) * 0.07 }
+
+/// A link as it is stored: `https://` added to a bare address; none for what is not one.
+public func storyDraftLink(_ written: String) -> String? {
+  let text = written.trimmed()
+  if text.isEmpty || text.contains(" ") { return none }
+  let address = text.hasPrefix("https://") ? text : text.hasPrefix("http://") ? "https://" +
+    String(text.dropFirst(7)) : "https://\(text)"
+  guard let url = URL.parse(address), url.host.contains(".") else { return none }
+  return address
+}
+
+/// The draft as the viewer would draw it, for the composer's preview.
+public func storyDraftItem(_ draft: StoryDraft) -> StoryItem {
+  var overlays: [StoryOverlay] = []
+  var index = 0
+  for layer in draft.layers {
+    overlays
+    .append(
+      StoryOverlay(
+        id: layer.id,
+        kind: layer.kind == .link ? .link : .mention,
+        x: 0.5,
+        y: storyDraftPlace(index),
+        text: layer.text,
+        url: layer.url,
+      ),
+    )
+    index += 1
+  }
+  let kind = storyDraftKind(draft)
+  return StoryItem(
+    id: "draft",
+    kind: kind == .video ? .video : kind == .image ? .image : .text,
+    url: draft.media?.url.absoluteString ?? "",
+    overlays: overlays,
+    text: kind == .text ? draft.text : none,
+    background: Color(hex: draft.color),
+    fit: .contain,
+  )
+}
+
+/// `POST /stories`'s request for the draft, its picture or video already uploaded as `mediaId`.
+public func storyDraftRequest(_ draft: StoryDraft, mediaId: String?) -> CreateStoryRequest {
+  let kind = storyDraftKind(draft)
+  var overlays: [CreateStoryLayer] = []
+  var index = 0
+  for layer in draft.layers {
+    overlays
+    .append(
+      CreateStoryLayer(
+        kind: layer.kind == .link ? .link : .mention,
+        x: 0.5,
+        y: storyDraftPlace(index),
+        text: layer.text,
+        url: layer.url,
+        mentionedUserId: layer.userId,
+      ),
+    )
+    index += 1
+  }
+  return CreateStoryRequest(
+    kind: kind,
+    mediaId: kind == .text ? none : mediaId,
+    text: kind == .text ? draft.text.trimmed() : none,
+    background: kind == .text ? draft.color : none,
+    fit: .contain,
+    audience: draft.closeFriends ? .closeFriends : .everyone,
+    overlays: overlays,
+  )
+}

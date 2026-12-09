@@ -3893,5 +3893,63 @@
       "reportsError": "Reports could not be loaded right now.",
       "unavailable": "This information is not available."
     }
+  },
+  "stories": {
+    "actionFailed": "That didn't go through. Try again.",
+    "close": "Close",
+    "create": {
+      "add": "Add",
+      "badLink": "That doesn't look like a link",
+      "change": "Change",
+      "closeFriends": "Close friends only",
+      "failed": "Your story couldn't be shared. Try again.",
+      "gallery": "Gallery",
+      "link": "Add a link",
+      "linkField": "example.com",
+      "mention": "Mention someone",
+      "mentionSearch": "Search people",
+      "preview": "Your story",
+      "removeHint": "Tap a mention or a link to remove it",
+      "share": "Share",
+      "shared": "Your story is up",
+      "sharing": "Sharing…",
+      "text": "Text",
+      "title": "New story",
+      "words": "Your words",
+      "wordsPlaceholder": "Start typing…"
+    },
+    "delete": {
+      "message": "It will be removed for everyone.",
+      "title": "Delete this story?"
+    },
+    "like": "Like",
+    "liked": "Liked",
+    "live": "LIVE",
+    "menu": {
+      "delete": "Delete story",
+      "mute": "Mute stories"
+    },
+    "more": "More",
+    "mute": "Turn sound off",
+    "muted": "You won't see their stories in your tray",
+    "next": "Next story",
+    "noViewers": "No one has seen this story yet",
+    "now": "now",
+    "position": "Story {index} of {count}",
+    "previous": "Previous story",
+    "react": "React",
+    "reactionSent": "Reaction sent",
+    "replySent": "Reply sent privately",
+    "seenBy": "Seen by {count}",
+    "send": "Send",
+    "sendMessage": "Send message",
+    "share": "Share",
+    "tileLabel": "{name}'s story",
+    "tray": "Stories",
+    "unlike": "Unlike",
+    "unmute": "Turn sound on",
+    "unseenLabel": "{name}'s story, not seen",
+    "viewer": "Stories",
+    "yours": "Your story"
   }
 }

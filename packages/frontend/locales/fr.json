@@ -3917,5 +3917,63 @@
       "reportsError": "Les rapports n'ont pas pu être chargés pour le moment.",
       "unavailable": "Cette information n'est pas disponible."
     }
+  },
+  "stories": {
+    "actionFailed": "Ça n'a pas marché. Réessaie.",
+    "close": "Fermer",
+    "create": {
+      "add": "Ajouter",
+      "badLink": "Ça ne ressemble pas à un lien",
+      "change": "Changer",
+      "closeFriends": "Amis proches uniquement",
+      "failed": "Ta story n'a pas pu être partagée. Réessaie.",
+      "gallery": "Galerie",
+      "link": "Ajouter un lien",
+      "linkField": "exemple.com",
+      "mention": "Mentionner quelqu'un",
+      "mentionSearch": "Rechercher des personnes",
+      "preview": "Ta story",
+      "removeHint": "Touche une mention ou un lien pour le retirer",
+      "share": "Partager",
+      "shared": "Ta story est en ligne",
+      "sharing": "Partage…",
+      "text": "Texte",
+      "title": "Nouvelle story",
+      "words": "Tes mots",
+      "wordsPlaceholder": "Commence à écrire…"
+    },
+    "delete": {
+      "message": "Elle sera supprimée pour tout le monde.",
+      "title": "Supprimer cette story ?"
+    },
+    "like": "J'aime",
+    "liked": "Aimé",
+    "live": "EN DIRECT",
+    "menu": {
+      "delete": "Supprimer la story",
+      "mute": "Masquer les stories"
+    },
+    "more": "Plus",
+    "mute": "Couper le son",
+    "muted": "Tu ne verras plus ses stories dans ta barre",
+    "next": "Story suivante",
+    "noViewers": "Personne n'a encore vu cette story",
+    "now": "maintenant",
+    "position": "Story {index} sur {count}",
+    "previous": "Story précédente",
+    "react": "Réagir",
+    "reactionSent": "Réaction envoyée",
+    "replySent": "Réponse envoyée en privé",
+    "seenBy": "Vu par {count}",
+    "send": "Envoyer",
+    "sendMessage": "Envoyer un message",
+    "share": "Partager",
+    "tileLabel": "Story de {name}",
+    "tray": "Stories",
+    "unlike": "Je n'aime plus",
+    "unmute": "Activer le son",
+    "unseenLabel": "Story de {name}, non vue",
+    "viewer": "Stories",
+    "yours": "Ta story"
   }
 }

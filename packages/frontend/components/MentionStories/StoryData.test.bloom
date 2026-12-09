@@ -1,0 +1,76 @@
+// Stories as the API answers them, turned into what BloomSocial draws: an item, a person, the seen and liked marks, a delete, the
+// seen batches and where a pressed overlay leads.
+
+import MentionStories
+import MentionTypes
+import Stories
+
+func trayEntry(_ id: String, own: Bool = false, seen: Bool = false) -> StoryTrayUser {
+  let json = """
+  {"user": {"id": "\(id)", "username": "\(id)", "name": {"displayName": "Name \(id)"}, "avatar": "file-\(id)"},
+   "isOwn": \(own), "closeFriends": false, "allSeen": \(seen),
+   "items": [
+     {"id": "\(id)-1", "kind": "image", "url": "https://cdn.test/\(id)-1", "fit": "cover", "audience": "everyone",
+      "overlays": [{"id": "o1", "kind": "mention", "x": 0.5, "y": 0.6, "text": "@lena", "mentionedUserId": "u-lena", "rotation": 0},
+                   {"id": "o2", "kind": "link", "x": 0.5, "y": 0.8, "text": "bloom.so", "url": "https://bloom.so/", "rotation": 0}],
+      "createdAt": "2026-12-09T10:00:00.000Z", "expiresAt": "2026-12-10T10:00:00.000Z", "seen": \(seen), "liked": false},
+     {"id": "\(id)-2", "kind": "text", "text": "Hello", "background": "#6d28d9", "fit": "cover", "audience": "close_friends",
+      "overlays": [], "createdAt": "2026-12-09T11:00:00.000Z", "expiresAt": "2026-12-10T11:00:00.000Z",
+      "seen": \(seen), "liked": false, "viewerCount": 4}
+   ]}
+  """
+  return try! JSON.decode(StoryTrayUser.self, from: json)
+}
+
+test("a person's stories become BloomSocial's, with their name, picture, kinds and times") {
+  let user = storyUser(trayEntry("ana"))
+  #expect(user.id == "ana")
+  #expect(user.name == "Name ana")
+  #expect(user.avatar == "https://cloud.oxy.so/file-ana?variant=thumb")
+  #expect(user.items.count == 2)
+  #expect(user.items[0].kind == StoryKind.image)
+  #expect(user.items[0].overlays[0].kind == StoryOverlayKind.mention)
+  #expect(user.items[1].kind == StoryKind.text)
+  #expect(user.items[1].text == "Hello")
+  #expect(user.items[1].viewers == 4)
+  #expect(user.items[0].createdAt == 1796810400.0)
+}
+
+test("an item marked seen or liked is marked wherever it is, and the rings follow") {
+  let entries = [trayEntry("ana"), trayEntry("bo")]
+  let seen = storyEntriesMarking(entries, "ana-2") { item in
+    var next = item
+    next.seen = true
+    return next
+  }
+  #expect(seen[0].items[1].seen)
+  #expect(!seen[0].items[0].seen)
+  #expect(!seen[0].allSeen)
+  #expect(!seen[0].closeFriends)
+  #expect(!seen[1].items[1].seen)
+}
+
+test("a deleted item leaves, and a person with none left leaves the tray") {
+  let one = storyEntriesRemoving([trayEntry("ana")], "ana-1")
+  #expect(one.count == 1)
+  #expect(one[0].items.count == 1)
+  #expect(storyEntriesRemoving(one, "ana-2").isEmpty)
+}
+
+test("what was seen is sent a hundred at a time") {
+  var ids: [String] = []
+  for index in 0..<130 { ids.append("s\(index)") }
+  let first = storySeenBatch(ids)
+  #expect(first.send.count == 100)
+  #expect(first.rest.count == 30)
+  #expect(storySeenBatch(first.rest).rest.isEmpty)
+}
+
+test("a link leads to its address and a mention to the person's profile") {
+  let users = [storyUser(trayEntry("ana"))]
+  #expect(
+    storyOverlayTarget(users, user: "ana", item: "ana-1", overlay: "o2") == "https://bloom.so/",
+  )
+  #expect(storyOverlayTarget(users, user: "ana", item: "ana-1", overlay: "o1") == "/@lena")
+  #expect(storyOverlayTarget(users, user: "ana", item: "ana-1", overlay: "none") == none)
+}

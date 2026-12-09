@@ -3881,5 +3881,63 @@
       "reportsError": "現在レポートを読み込めませんでした。",
       "unavailable": "この情報は利用できません。"
     }
+  },
+  "stories": {
+    "actionFailed": "うまくいきませんでした。もう一度お試しください。",
+    "close": "閉じる",
+    "create": {
+      "add": "追加",
+      "badLink": "リンクではないようです",
+      "change": "変更",
+      "closeFriends": "親しい友達のみ",
+      "failed": "ストーリーをシェアできませんでした。もう一度お試しください。",
+      "gallery": "ギャラリー",
+      "link": "リンクを追加",
+      "linkField": "example.com",
+      "mention": "メンションする",
+      "mentionSearch": "人を検索",
+      "preview": "あなたのストーリー",
+      "removeHint": "メンションやリンクをタップすると削除できます",
+      "share": "シェア",
+      "shared": "ストーリーを公開しました",
+      "sharing": "シェア中…",
+      "text": "テキスト",
+      "title": "新しいストーリー",
+      "words": "テキスト",
+      "wordsPlaceholder": "入力を始めましょう…"
+    },
+    "delete": {
+      "message": "すべての人から削除されます。",
+      "title": "このストーリーを削除しますか？"
+    },
+    "like": "いいね",
+    "liked": "いいね済み",
+    "live": "ライブ",
+    "menu": {
+      "delete": "ストーリーを削除",
+      "mute": "ストーリーをミュート"
+    },
+    "more": "その他",
+    "mute": "ミュート",
+    "muted": "この人のストーリーはトレイに表示されなくなります",
+    "next": "次のストーリー",
+    "noViewers": "まだ誰もこのストーリーを見ていません",
+    "now": "たった今",
+    "position": "ストーリー {index}/{count}",
+    "previous": "前のストーリー",
+    "react": "リアクション",
+    "reactionSent": "リアクションを送信しました",
+    "replySent": "返信を非公開で送信しました",
+    "seenBy": "{count}人が閲覧",
+    "send": "送信",
+    "sendMessage": "メッセージを送信",
+    "share": "シェア",
+    "tileLabel": "{name}のストーリー",
+    "tray": "ストーリー",
+    "unlike": "いいねを取り消す",
+    "unmute": "ミュート解除",
+    "unseenLabel": "{name}のストーリー（未読）",
+    "viewer": "ストーリー",
+    "yours": "あなたのストーリー"
   }
 }

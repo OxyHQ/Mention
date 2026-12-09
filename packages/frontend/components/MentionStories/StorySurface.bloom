@@ -1,0 +1,196 @@
+// What every surface that opens stories does with the viewer (the Home tray, a profile's ring): its "…" menus, where a link or
+// a mention leads, and "Seen by" on the reader's own story. One set of handlers, so the tray and the ring cannot drift.
+
+import Cards
+import Core
+import MentionTypes
+import Stories
+
+/// The "…" menu on other people's stories.
+public func storyMenu() -> [StoryMenuAction] {
+  [
+    StoryMenuAction(
+      id: "mute",
+      label: String(localized: "stories.menu.mute", defaultValue: "Mute stories"),
+    ),
+  ]
+}
+
+/// The "…" menu on the reader's own stories.
+public func storyOwnMenu() -> [StoryMenuAction] {
+  [
+    StoryMenuAction(
+      id: "delete",
+      label: String(localized: "stories.menu.delete", defaultValue: "Delete story"),
+      destructive: true,
+    ),
+  ]
+}
+
+/// A menu action: the reader's own story deleted (asked first), or the person's stories muted.
+@MainActor
+public func storyMenuAction(
+  _ client: HTTPClient,
+  user: String,
+  item: String,
+  action: String,
+) async {
+  let store = StoryStore.shared
+  if action == "delete" {
+    let confirmed = await confirm(
+      title: String(localized: "stories.delete.title", defaultValue: "Delete this story?"),
+      message: String(
+        localized: "stories.delete.message",
+        defaultValue: "It will be removed for everyone.",
+      ),
+      confirmLabel: String(localized: "common.delete", defaultValue: "Delete"),
+      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      destructive: true,
+    )
+    if confirmed { await store.delete(client, item) }
+  } else if action == "mute" {
+    await store.mute(client, user)
+  }
+}
+
+/// Where a pressed overlay leads: a link's address, or a mention's profile (`/@handle`, from the label the composer wrote).
+public func storyOverlayTarget(
+  _ users: [StoryUser],
+  user: String,
+  item: String,
+  overlay: String,
+) -> String? {
+  guard let person = users.first(where: { $0.id == user }) else { return none }
+  guard let story = person.items.first(where: { $0.id == item }) else { return none }
+  guard let layer = story.overlays.first(where: { $0.id == overlay }) else { return none }
+  if layer.kind == .link { return layer.url }
+  if layer.kind == .mention, let label = layer.text {
+    let handle = label.hasPrefix("@") ? String(label.dropFirst()) : label
+    return handle.isEmpty ? none : "/@\(handle)"
+  }
+  return none
+}
+
+/// "Seen by": the people who saw the reader's story, newest first, each with their heart and their emoji.
+public struct StoryViewersSheet: View {
+  let client: HTTPClient
+  let itemId: String
+  let onProfile: (String) -> Void
+  let onClose: () -> Void
+
+  @State private var viewers: [StoryViewerEntry] = []
+  @State private var total: Int = 0
+  @State private var loaded: Bool = false
+  @State private var failed: Bool = false
+
+  func read() async {
+    do {
+      let reply = try await readStoryViewers(client, itemId)
+      viewers = reply.viewers
+      total = reply.total
+      failed = false
+    } catch { failed = true }
+    loaded = true
+  }
+
+  func card(_ viewer: StoryViewerEntry) -> View {
+    ProfileCard(
+      profile: ProfileCardData(
+        id: viewer.user.id,
+        username: viewer.user.username,
+        displayName: viewer.user.name.displayName,
+        avatar: viewer.user.avatar,
+        color: viewer.user.color,
+      ),
+      onPress: { onProfile(viewer.user.username ?? viewer.user.id) },
+      accessory: storyViewerMark(viewer),
+    )
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .sm) {
+        Text(
+          String(
+            localized: "stories.seenBy",
+            args: ["count": "\(total)"],
+            defaultValue: "Seen by {count}",
+          ),
+        )
+        .font(.xl)
+        .weight(.bold)
+        .grow()
+        Button(Icon(.close))
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(String(localized: "common.close", defaultValue: "Close"))
+        .onPress { onClose() }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+      if !loaded {
+        ProfileCardSkeletonList(count: 4)
+      } else if failed {
+        EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
+        .action(
+          Button(String(localized: "common.retry", defaultValue: "Try again")).onPress {
+            Task { await read() }
+          },
+        )
+      } else if viewers.isEmpty {
+        EmptyState(
+          String(localized: "stories.noViewers", defaultValue: "No one has seen this story yet"),
+        )
+      } else {
+        ScrollView {
+          VStack(spacing: .none) { for viewer in viewers { card(viewer).id(viewer.user.id) } }
+        }
+      }
+    }
+    .frame(width: .full)
+    .task(id: itemId) { await read() }
+  }
+}
+
+/// `content` with "Seen by" over it while `itemId` names one of the reader's stories (closing it empties `itemId`); a person
+/// pressed in the list closes it and opens their profile.
+public struct StoryViewersHost: View {
+  let content: View
+  @Binding var itemId: String
+  let client: HTTPClient
+  /// The app's path a person opens (`/@handle`).
+  let onLink: (String) -> Void
+
+  public var body: some View {
+    content
+    .sheet(
+      !itemId.isEmpty,
+      {
+        BottomSheet {
+          StoryViewersSheet(
+            client: client,
+            itemId: itemId,
+            onProfile: { handle in
+              itemId = ""
+              onLink("/@\(handle)")
+            },
+            onClose: { itemId = "" },
+          )
+        }
+      },
+      { onDismiss: { itemId = "" } },
+    )
+  }
+}
+
+/// A viewer's heart or emoji at the end of their row; none when they did neither.
+func storyViewerMark(_ viewer: StoryViewerEntry) -> View? {
+  if let emoji = viewer.reaction { return Text(emoji).font(.lg) }
+  if viewer.liked {
+    return Icon(.heartFill)
+      .foregroundStyle(.error)
+      .label(String(localized: "stories.liked", defaultValue: "Liked"))
+  }
+  return none
+}

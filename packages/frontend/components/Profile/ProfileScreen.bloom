@@ -15,7 +15,9 @@ import Core
 import CoverHeader
 import Feed
 import Live
+import MentionStories
 import MentionTypes
+import Session
 
 /// A row of a profile tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line
 /// (loading, empty, private, a tab still to come).
@@ -805,6 +807,9 @@ struct ProfileListCell: View {
 struct ProfileSummary: View {
   /// Who is live in a Syra room: the header wears the live avatar while its owner is in one.
   private let live = LivePresenceStore.shared
+  @Environment(\.profileClient) private var client
+  /// The signed-in reader: the header reads the account's stories for them, and wears the ring while some are up.
+  private let session = MentionSession.shared
   let user: ProfileUser
   var design: ProfileDesign? = none
   var isOwnProfile: Bool = false
@@ -824,6 +829,18 @@ struct ProfileSummary: View {
   var onTab: (String) -> Void = { _ in }
   /// A bio's link, mention or tag (an address, or the app's path).
   var onLink: (String) -> Void = { _ in }
+
+  /// The avatar in its story ring while the account has stories up the reader may see.
+  func storyRing() -> View? {
+    guard let stories = profileStories(user.id) else { return none }
+    return ProfileStoryRing(
+      client: client,
+      user: stories,
+      size: PROFILE_STORY_AVATAR,
+      readerId: session.accountId ?? "",
+      onLink: onLink,
+    )
+  }
 
   var body: some View {
     // ProfileShell's `CoverHeader` (Bloom's): the banner band across the column (its picture, or the popover fill) and the
@@ -856,6 +873,7 @@ struct ProfileSummary: View {
             size: profileAvatarSizes.avatarSize.live,
             onJoin: onJoinLive,
           ),
+          storyAvatar: storyRing(),
         )
         .padding(.horizontal, .lg)
         ProfileContent(
@@ -878,6 +896,10 @@ struct ProfileSummary: View {
       if let more = below { more(user) }
     }
     .background(.surfaceFill)
+    // The account's stories, for the ring its avatar wears while some are up.
+    .task(id: "\(session.accountId ?? ""):\(user.id)") {
+      await StoryStore.shared.loadPerson(client, user.id, reader: session.accountId ?? "")
+    }
     // A profile header reads presence, which keeps the app's poll of the live list running.
     .onAppear { live.addReader() }
     .onDisappear { live.removeReader() }

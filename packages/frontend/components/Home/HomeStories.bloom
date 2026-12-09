@@ -1,0 +1,84 @@
+// The stories tray at the top of Home, under the toolbar and above the posts, as Instagram's: the reader's own "Your story"
+// first, then the people they follow with stories up, unseen first. Its skeleton while the tray is read. Signed out there is no
+// tray, and on the web (where no story is made) none either when nobody has stories and the reader has none.
+
+import Core
+import MentionStories
+import MentionTypes
+import Profile
+import Stories
+import StoryMaker
+
+public struct HomeStories: View {
+  /// The signed-in reader (none signed out: no tray).
+  let reader: SessionReader?
+  /// A link's address, or the app's path a mention opens (`/@handle`).
+  var onLink: (String) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  private let store = StoryStore.shared
+  /// The story whose "Seen by" is open, by id.
+  @State private var viewersOf: String = ""
+  /// The composer is open (Android and iOS only: the tray's "+").
+  @State private var composing: Bool = false
+
+  func shown() -> Bool {
+    guard reader != none else { return false }
+    return !store.trayLoaded || !store.tray.isEmpty || STORY_CREATION
+  }
+
+  func everyone() -> [StoryUser] {
+    guard let me = reader else { return [] }
+    return [store.own(me)] + store.following()
+  }
+
+  public var body: some View {
+    VStack(spacing: .none) { if shown(), let me = reader { tray(me) } }
+    .frame(width: .full)
+    .task(id: reader?.id ?? "") {
+      store.switchReader(reader?.id ?? "")
+      await store.loadTray(client)
+    }
+  }
+
+  func tray(_ me: SessionReader) -> View {
+    StoryViewersHost(
+      content: StoriesTray(
+        users: store.following(),
+        own: store.own(me),
+        loading: !store.trayLoaded,
+        menu: storyMenu(),
+        ownMenu: storyOwnMenu(),
+        onAdd: { composing = true },
+        onSeen: { user, item in if user != me.id { store.seen(client, item) } },
+        onReply: { _, item, words in Task { await store.reply(client, item, words) } },
+        onReact: { _, item, emoji in Task { await store.react(client, item, emoji) } },
+        onLike: { _, item in Task { await store.toggleLike(client, item) } },
+        onMenu: {
+          user, item, action in
+          Task { await storyMenuAction(client, user: user, item: item, action: action) }
+        },
+        onViewers: { _, item in viewersOf = item },
+        onOverlay: {
+          user, item, overlay in
+          if let target = storyOverlayTarget(everyone(), user: user, item: item, overlay: overlay) {
+            onLink(target)
+          }
+        },
+        onClose: { Task { await store.flushSeen(client) } },
+      ),
+      itemId: $viewersOf,
+      client: client,
+      onLink: onLink,
+    )
+    .sheet(
+      composing,
+      {
+        BottomSheet(StoryComposer(client: client, onDone: { composing = false }))
+        .sizing(.fullScreen)
+        .scrollable(false)
+      },
+      { onDismiss: { composing = false } },
+    )
+  }
+}

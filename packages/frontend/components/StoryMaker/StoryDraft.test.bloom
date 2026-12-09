@@ -1,0 +1,38 @@
+// A story being made: when it can be shared, what `POST /stories` receives, and how a written link is stored.
+
+import MentionTypes
+import StoryMaker
+
+test("a draft is ready with words or a picture, and is a text story without one") {
+  var draft = StoryDraft()
+  #expect(!storyDraftReady(draft))
+  draft.text = "  hi  "
+  #expect(storyDraftReady(draft))
+  #expect(storyDraftKind(draft) == StoryMediaKind.text)
+}
+
+test("a text story sends its words, its colour, its audience and its layers in order") {
+  var draft = StoryDraft(text: " Hello ", color: "#16a34a", closeFriends: true)
+  draft.layers = [
+    StoryDraftLayer(id: "m", kind: .mention, text: "@lena", userId: "u-lena"),
+    StoryDraftLayer(id: "l", kind: .link, text: "bloom.so", url: "https://bloom.so"),
+  ]
+  let request = storyDraftRequest(draft, mediaId: none)
+  #expect(request.kind == StoryMediaKind.text)
+  #expect(request.text == "Hello")
+  #expect(request.background == "#16a34a")
+  #expect(request.audience == StoryAudience.closeFriends)
+  #expect(request.mediaId == none)
+  #expect(request.overlays?.count == 2)
+  #expect(request.overlays?[0].mentionedUserId == "u-lena")
+  #expect(request.overlays?[1].url == "https://bloom.so")
+  #expect(request.overlays?[1].y == storyDraftPlace(1))
+}
+
+test("a written link is stored as https, and what is not a link is refused") {
+  #expect(storyDraftLink("bloom.so") == "https://bloom.so")
+  #expect(storyDraftLink("http://bloom.so/a") == "https://bloom.so/a")
+  #expect(storyDraftLink("https://mention.org") == "https://mention.org")
+  #expect(storyDraftLink("not a link") == none)
+  #expect(storyDraftLink("localhost") == none)
+}

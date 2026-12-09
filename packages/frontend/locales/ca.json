@@ -3917,5 +3917,63 @@
       "reportsError": "No s'han pogut carregar els informes ara.",
       "unavailable": "Aquesta informació no està disponible."
     }
+  },
+  "stories": {
+    "actionFailed": "No s'ha pogut fer. Torna-ho a provar.",
+    "close": "Tanca",
+    "create": {
+      "add": "Afegeix",
+      "badLink": "Això no sembla un enllaç",
+      "change": "Canvia",
+      "closeFriends": "Només millors amics",
+      "failed": "No s'ha pogut compartir la teva història. Torna-ho a provar.",
+      "gallery": "Galeria",
+      "link": "Afegeix un enllaç",
+      "linkField": "exemple.com",
+      "mention": "Esmenta algú",
+      "mentionSearch": "Cerca persones",
+      "preview": "La teva història",
+      "removeHint": "Toca una menció o un enllaç per treure'l",
+      "share": "Comparteix",
+      "shared": "La teva història s'ha publicat",
+      "sharing": "Compartint…",
+      "text": "Text",
+      "title": "Nova història",
+      "words": "Les teves paraules",
+      "wordsPlaceholder": "Comença a escriure…"
+    },
+    "delete": {
+      "message": "S'eliminarà per a tothom.",
+      "title": "Vols eliminar aquesta història?"
+    },
+    "like": "M'agrada",
+    "liked": "T'agrada",
+    "live": "EN DIRECTE",
+    "menu": {
+      "delete": "Elimina la història",
+      "mute": "Silencia les històries"
+    },
+    "more": "Més",
+    "mute": "Treu el so",
+    "muted": "Ja no veuràs les seves històries a la safata",
+    "next": "Història següent",
+    "noViewers": "Encara ningú no ha vist aquesta història",
+    "now": "ara",
+    "position": "Història {index} de {count}",
+    "previous": "Història anterior",
+    "react": "Reacciona",
+    "reactionSent": "Reacció enviada",
+    "replySent": "Resposta enviada en privat",
+    "seenBy": "Vist per {count}",
+    "send": "Envia",
+    "sendMessage": "Envia un missatge",
+    "share": "Comparteix",
+    "tileLabel": "Història de {name}",
+    "tray": "Històries",
+    "unlike": "Treu el m'agrada",
+    "unmute": "Activa el so",
+    "unseenLabel": "Història de {name}, no vista",
+    "viewer": "Històries",
+    "yours": "La teva història"
   }
 }
