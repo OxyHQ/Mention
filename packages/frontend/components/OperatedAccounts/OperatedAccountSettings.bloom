@@ -12,6 +12,7 @@ import OxyCore
 import OxyHost
 import Routes
 import Session
+import Settings
 import SettingsAPI
 import SettingsDialog
 
@@ -141,6 +142,7 @@ public struct OperatedAccountSettingsScreen: View {
     } else if let list = accounts {
       if let node = operatedAccount(list, kind: kind, handle: handle) {
         AccountSettings(account: session.account, accountId: node.accountId, archiveOptions: operatedAccountArchive(kind)) {
+          StorefrontSettings(accountId: node.accountId)
           if kind == "channel" { ChannelBylineSettings(accountId: node.accountId) }
         }
         .padding(.lg)
