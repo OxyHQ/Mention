@@ -20,6 +20,15 @@ import { accountStorefronts } from '../../../db/schema/commerce';
 import { deckWorkspaces } from '../../../db/schema/deck';
 import { profileDailyMetrics } from '../../../db/schema/traffic';
 import { eventAttendance } from '../../../db/schema/events';
+import {
+  stories,
+  storyCloseFriends,
+  storyLikes,
+  storyMutes,
+  storyOverlays,
+  storyReactions,
+  storyViews,
+} from '../../../db/schema/stories';
 /**
  * THE STEPS: the one place an erasure-map entry's Postgres shape is written down.
  *
@@ -706,6 +715,57 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
   'mutes.userId': deleteRows('account', mutes, mutes.id, accountIs(mutes.userId)),
   'mutes.mutedId': deleteRows('account', mutes, mutes.id, accountIs(mutes.mutedId)),
   'mute_words.userId': deleteRows('account', muteWords, muteWords.id, accountIs(muteWords.userId)),
+  'stories.oxyUserId': deleteRows('account', stories, stories.id, accountIs(stories.oxyUserId)),
+  'story_overlays.mentionedOxyUserId': deleteRows(
+    'account',
+    storyOverlays,
+    storyOverlays.id,
+    accountIs(storyOverlays.mentionedOxyUserId),
+  ),
+  // The tables below have composite keys: the account's own column is the batch key, so a batch
+  // never reaches another person's row.
+  'story_views.viewerOxyUserId': deleteRows(
+    'account',
+    storyViews,
+    storyViews.viewerOxyUserId,
+    accountIs(storyViews.viewerOxyUserId),
+  ),
+  'story_likes.oxyUserId': deleteRows(
+    'account',
+    storyLikes,
+    storyLikes.oxyUserId,
+    accountIs(storyLikes.oxyUserId),
+  ),
+  'story_reactions.oxyUserId': deleteRows(
+    'account',
+    storyReactions,
+    storyReactions.oxyUserId,
+    accountIs(storyReactions.oxyUserId),
+  ),
+  'story_close_friends.ownerOxyUserId': deleteRows(
+    'account',
+    storyCloseFriends,
+    storyCloseFriends.ownerOxyUserId,
+    accountIs(storyCloseFriends.ownerOxyUserId),
+  ),
+  'story_close_friends.memberOxyUserId': deleteRows(
+    'account',
+    storyCloseFriends,
+    storyCloseFriends.memberOxyUserId,
+    accountIs(storyCloseFriends.memberOxyUserId),
+  ),
+  'story_mutes.userId': deleteRows(
+    'account',
+    storyMutes,
+    storyMutes.userId,
+    accountIs(storyMutes.userId),
+  ),
+  'story_mutes.mutedId': deleteRows(
+    'account',
+    storyMutes,
+    storyMutes.mutedId,
+    accountIs(storyMutes.mutedId),
+  ),
   'bookmark_folders.userId': deleteRows(
     'account',
     bookmarkFolders,
