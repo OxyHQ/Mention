@@ -41,6 +41,8 @@ export function isAuthorFeedFilter(value: string | undefined): value is AuthorFe
 export type FeedDescriptor =
   | 'following'
   | 'following_direct'
+  /** Subscriptions: the Following timeline's videos only, newest first. */
+  | 'following_videos'
   | 'for_you'
   | 'explore'
   | 'videos'
@@ -70,6 +72,7 @@ export type FeedDescriptor =
 export type FeedDescriptorSource =
   | 'following'
   | 'following_direct'
+  | 'following_videos'
   | 'for_you'
   | 'explore'
   | 'videos'
@@ -144,6 +147,7 @@ export function isValidFeedDescriptor(value: string): value is FeedDescriptor {
   const simpleSources: ReadonlySet<FeedDescriptorSource> = new Set([
     'following',
     'following_direct',
+    'following_videos',
     'for_you',
     'explore',
     'videos',
@@ -182,6 +186,17 @@ export function isValidFeedDescriptor(value: string): value is FeedDescriptor {
     return params.length === 1 && isNonEmptyParam(params[0]);
   }
   return false;
+}
+
+/**
+ * How a channel's videos tab (`author|<id>|videos`) is ordered, passed as `&sort=`: newest first
+ * (`recent`, the default), most viewed first (`popular`), or oldest first (`oldest`).
+ */
+export const AUTHOR_VIDEO_SORTS = ['recent', 'popular', 'oldest'] as const;
+export type AuthorVideoSort = (typeof AUTHOR_VIDEO_SORTS)[number];
+
+export function isAuthorVideoSort(value: string | undefined): value is AuthorVideoSort {
+  return value !== undefined && (AUTHOR_VIDEO_SORTS as readonly string[]).includes(value);
 }
 
 /** Orders a trend's posts: newest first (`latest`) or ranked by engagement (`top`). */

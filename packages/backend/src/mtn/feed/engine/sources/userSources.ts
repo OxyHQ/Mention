@@ -30,7 +30,7 @@ import {
   userSettings,
 } from '../../../../db/schema';
 import { union, type PgColumn } from 'drizzle-orm/pg-core';
-import { assemblePostRecords } from '../../../../db/posts/postRepository';
+import { assemblePostRecords, authoredBy } from '../../../../db/posts/postRepository';
 import { ProfileVisibility, requiresAccessCheck } from '../../../../utils/privacyHelpers';
 import {
   excludedDisplayModesForTab,
@@ -42,7 +42,11 @@ import {
   decodeChronoCursor,
   encodeChronoCursor,
 } from '../../../../utils/chronoCursor';
-import { notARepostSql, notCollapsedCrosspostSql } from '../../../../utils/feedQueryBuilder';
+import {
+  carriesVideoSql,
+  notARepostSql,
+  notCollapsedCrosspostSql,
+} from '../../../../utils/feedQueryBuilder';
 import { trendTermMatchSql } from '../../../../services/trending/termSpace';
 import { resolveTrendStory } from '../../../../services/trending/trendStoryCache';
 import type { AuthorFeedFilter } from '@mention/shared-types';
@@ -411,17 +415,7 @@ function buildAuthoredConditions(
       // knows nothing about the author, and turn a scan bounded by one person's
       // posts into a scan of every video on the instance filtered down to them.
       // The global lane had no such index to lose; this one does.
-      conditions.push(
-        or(
-          eq(posts.type, PostType.VIDEO),
-          sql`exists ${getDb()
-            .select({ one: sql`1` })
-            .from(postMedia)
-            .where(and(eq(postMedia.postId, posts.id), eq(postMedia.type, 'video')))}`,
-        ) as SQL,
-        eq(posts.isReply, false),
-        notARepostSql(),
-      );
+      conditions.push(carriesVideoSql(), eq(posts.isReply, false), notARepostSql());
       break;
     case 'likes':
     case 'mentions':
@@ -566,6 +560,106 @@ async function gatherRelationshipPosts(
   return ordered;
 }
 
+/** Where a page of a channel's videos sorted by `popular` ended: views, then time, then id. */
+interface PopularVideoAnchor {
+  views: number;
+  createdAt: Date;
+  id: string;
+}
+
+function encodePopularVideoCursor(anchor: PopularVideoAnchor): string {
+  return `pv1.${Buffer.from(
+    JSON.stringify({ v: anchor.views, t: anchor.createdAt.getTime(), i: anchor.id }),
+    'utf8',
+  ).toString('base64url')}`;
+}
+
+function decodePopularVideoCursor(cursor: string | undefined): PopularVideoAnchor | undefined {
+  if (!cursor?.startsWith('pv1.') || cursor.length > 512) return undefined;
+  try {
+    const parsed = JSON.parse(Buffer.from(cursor.slice(4), 'base64url').toString('utf8')) as {
+      v?: unknown;
+      t?: unknown;
+      i?: unknown;
+    };
+    if (
+      typeof parsed.v !== 'number' ||
+      !Number.isInteger(parsed.v) ||
+      typeof parsed.t !== 'number' ||
+      !Number.isFinite(parsed.t) ||
+      typeof parsed.i !== 'string' ||
+      parsed.i.length === 0
+    ) {
+      return undefined;
+    }
+    return { views: parsed.v, createdAt: new Date(parsed.t), id: parsed.i };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A channel's videos most viewed first (`popular`) or oldest first (`oldest`), one page in order
+ * with the next page's cursor on its last post (the ORDERED regime, like likes). Neither order is
+ * the chronological keyset the profile scan pages on, hence its own query and cursor.
+ *
+ * ONE scan over the author's videos rather than {@link fetchAuthored}'s three branches: the
+ * branches exist so a NEWEST-first page walks an index; a popularity order has to read the
+ * author's whole video set either way, and one person's videos are a bounded set. The author
+ * term is still the same three routes: the owner column, an accepted authorship, a community.
+ */
+async function gatherAuthorVideosSorted(
+  authorId: string,
+  scope: SQL[],
+  sort: 'popular' | 'oldest',
+  ctx: FeedEngineContext,
+): Promise<CandidatePost[]> {
+  const pageLimit = ctx.pageLimit ?? 30;
+  const db = getDb();
+  const authored = or(
+    eq(posts.oxyUserId, authorId),
+    authoredBy(authorId),
+    eq(posts.communityOxyUserId, authorId),
+  ) as SQL;
+  let keyset: SQL | undefined;
+  let orderBy: SQL[];
+  if (sort === 'popular') {
+    const anchor = decodePopularVideoCursor(ctx.cursor);
+    keyset = anchor
+      ? sql`(${posts.statsViewsCount}, ${posts.createdAt}, ${posts.id}) < (${anchor.views}::integer, ${anchor.createdAt.toISOString()}::timestamptz, ${anchor.id}::text)`
+      : undefined;
+    orderBy = [
+      sql`${posts.statsViewsCount} desc`,
+      sql`${posts.createdAt} desc`,
+      sql`${posts.id} desc`,
+    ];
+  } else {
+    keyset = (await chronoCursorSql(ctx.cursor, 'asc')) ?? undefined;
+    orderBy = chronoOrderBy('asc');
+  }
+  const rows = await db
+    .select()
+    .from(posts)
+    .where(and(authored, ...scope, keyset))
+    .orderBy(...orderBy)
+    .limit(pageLimit + 1);
+  const page = rows.slice(0, pageLimit);
+  const ordered: CandidatePost[] = await assemblePostRecords(page, db);
+  const last = page.at(-1);
+  const lastPost = ordered.at(-1);
+  if (rows.length > pageLimit && last && lastPost) {
+    lastPost._feedCursor =
+      sort === 'popular'
+        ? encodePopularVideoCursor({
+            views: last.statsViewsCount,
+            createdAt: last.createdAt,
+            id: last.id,
+          })
+        : encodeChronoCursor(last.createdAt, last.id);
+  }
+  return ordered;
+}
+
 /**
  * Other people's posts that mention the profile, newest first.
  *
@@ -632,6 +726,14 @@ export const authoredSource: SourceModule = {
       });
     }
     if (filter === 'mentions') return gatherAuthorMentions(authorId, ctx, cap);
+    if (filter === 'videos' && (params.videoSort === 'popular' || params.videoSort === 'oldest')) {
+      return gatherAuthorVideosSorted(
+        authorId,
+        buildAuthoredConditions(filter, excludedLaneIds),
+        params.videoSort,
+        ctx,
+      );
+    }
     // Sorted by `created_at` — never by id — to match the chronological keyset.
     // A federated post's import-time id bears no relation to its remote
     // `createdAt`, so an id sort behind a `createdAt` cursor permanently skips

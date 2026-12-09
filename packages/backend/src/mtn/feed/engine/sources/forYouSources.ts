@@ -17,7 +17,9 @@ import { assemblePostRecords } from '../../../../db/posts/postRepository';
 import { followedAuthorsSql } from '../../../../utils/postAuthorship';
 import { topicSlugSql } from '../../../../utils/postTopicMatch';
 import {
+  carriesVideoSql,
   followedCommunitiesSql,
+  notARepostSql,
   notCollapsedCrosspostSql,
 } from '../../../../utils/feedQueryBuilder';
 import { chronoCursorSql, chronoOrderBy } from '../../CursorBuilder';
@@ -141,6 +143,7 @@ async function gatherFollowingTimeline(
   ctx: FeedEngineContext,
   cap: number,
   directOnly = false,
+  videoOnly = false,
 ): Promise<CandidatePost[]> {
   const { currentUserId, followingIds, subscribedListMemberIds, followedCommunityIds } = ctx;
   const listMemberIds = directOnly ? [] : subscribedListMemberIds;
@@ -160,6 +163,9 @@ async function gatherFollowingTimeline(
         ),
         eq(posts.status, 'published'),
         notCollapsedCrosspostSql(),
+        // Subscriptions (`following_videos`): top-level videos only, narrowed here so a page is
+        // not spent on posts the `videoOnly` filter would drop.
+        ...(videoOnly ? [carriesVideoSql(), eq(posts.isReply, false), notARepostSql()] : []),
       ],
       ctx.cursor,
       cap,
@@ -265,7 +271,12 @@ export const followingSource: SourceModule = {
   trusted: true,
   gather: async (ctx, params, cap) => {
     if (params.timeline === true) {
-      return gatherFollowingTimeline(ctx, cap, params.directOnly === true);
+      return gatherFollowingTimeline(
+        ctx,
+        cap,
+        params.directOnly === true,
+        params.videoOnly === true,
+      );
     }
     return runForYouLane(ctx, gatherFollowingLane, cap);
   },
