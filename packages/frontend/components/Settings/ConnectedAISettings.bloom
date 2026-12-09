@@ -81,21 +81,25 @@ public struct ConnectedAISettingsPage: View {
     }
   }
 
+  /// A row's trailing control: the inline spinner while it is revoked, else Revoke (waiting while another is revoked).
+  func revokeControl(_ connection: ConnectedMcpClient) -> View {
+    if revoking == connection.id {
+      Loading().style(.inline).size(.sm)
+    } else {
+      Button(String(localized: "mcp.connections.revoke", defaultValue: "Revoke"))
+      .size(.sm)
+      .buttonStyle(.subtle)
+      .tint(.neutral)
+      .disabled(revoking != none)
+      .onPress { revoke(connection) }
+    }
+  }
+
   func row(_ connection: ConnectedMcpClient) -> View {
-    let item = GroupedSectionItem(mcpConnectionLabel(connection))
+    GroupedSectionItem(mcpConnectionLabel(connection))
     .wrapControl()
     .description(mcpConnectionTimeLine(connection) ?? "")
-    if revoking == connection.id {
-      return item.trailing(Loading().style(.inline).size(.sm))
-    }
-    return item.trailing(
-      Button(String(localized: "mcp.connections.revoke", defaultValue: "Revoke"))
-        .size(.sm)
-        .buttonStyle(.subtle)
-        .tint(.neutral)
-        .disabled(revoking != none)
-        .onPress { revoke(connection) },
-    )
+    .trailing(revokeControl(connection))
   }
 
   var body: some View {
