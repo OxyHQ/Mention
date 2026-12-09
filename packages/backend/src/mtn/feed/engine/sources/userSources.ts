@@ -30,7 +30,7 @@ import {
   userSettings,
 } from '../../../../db/schema';
 import { union, type PgColumn } from 'drizzle-orm/pg-core';
-import { assemblePostRecords, authoredBy } from '../../../../db/posts/postRepository';
+import { assemblePostRecords } from '../../../../db/posts/postRepository';
 import { ProfileVisibility, requiresAccessCheck } from '../../../../utils/privacyHelpers';
 import {
   excludedDisplayModesForTab,
@@ -603,10 +603,18 @@ function decodePopularVideoCursor(cursor: string | undefined): PopularVideoAncho
  * with the next page's cursor on its last post (the ORDERED regime, like likes). Neither order is
  * the chronological keyset the profile scan pages on, hence its own query and cursor.
  *
- * ONE scan over the author's videos rather than {@link fetchAuthored}'s three branches: the
- * branches exist so a NEWEST-first page walks an index; a popularity order has to read the
- * author's whole video set either way, and one person's videos are a bounded set. The author
- * term is still the same three routes: the owner column, an accepted authorship, a community.
+ * The author is reached down {@link fetchAuthored}'s three indexed routes (the owner column, an
+ * accepted authorship, a community), each a branch bounded by that one author, merged with
+ * `union` and cut to the page. NEVER one scan with the three routes as an `or(...)`: the
+ * authorship route is an `EXISTS`, so no index can serve the disjunction, and with an ORDER BY
+ * and a LIMIT the planner walks every post on the instance in that order (or scans the table)
+ * filtering for this author. That was this feed's first shape, and it ran into the statement
+ * timeout in production (`FEED_SOURCE_UNAVAILABLE` after 15 s) for popular and oldest alike.
+ *
+ * Every branch takes the same `limit` and order, so the page overall is among each branch's
+ * first rows. Oldest first walks each route's chronological index backwards; most viewed has no
+ * index on one author's views, so each branch reads that author's videos and keeps the top of
+ * them: a set bounded by one account, never by the instance.
  */
 async function gatherAuthorVideosSorted(
   authorId: string,
@@ -615,14 +623,12 @@ async function gatherAuthorVideosSorted(
   ctx: FeedEngineContext,
 ): Promise<CandidatePost[]> {
   const pageLimit = ctx.pageLimit ?? 30;
+  const limit = pageLimit + 1;
   const db = getDb();
-  const authored = or(
-    eq(posts.oxyUserId, authorId),
-    authoredBy(authorId),
-    eq(posts.communityOxyUserId, authorId),
-  ) as SQL;
   let keyset: SQL | undefined;
   let orderBy: SQL[];
+  let authorshipOrderBy: SQL[];
+  let pageOrderBy: SQL[];
   if (sort === 'popular') {
     const anchor = decodePopularVideoCursor(ctx.cursor);
     keyset = anchor
@@ -633,16 +639,57 @@ async function gatherAuthorVideosSorted(
       sql`${posts.createdAt} desc`,
       sql`${posts.id} desc`,
     ];
+    authorshipOrderBy = orderBy;
+    pageOrderBy = [sql`stats_views_count desc`, sql`created_at desc`, sql`id desc`];
   } else {
     keyset = (await chronoCursorSql(ctx.cursor, 'asc')) ?? undefined;
     orderBy = chronoOrderBy('asc');
+    // The authorship row's copy of the timestamp, so the branch walks
+    // `post_authorships_author_chrono_idx` (backwards), as fetchAuthored's does forwards.
+    authorshipOrderBy = [
+      sql`${postAuthorships.postCreatedAt} asc nulls first`,
+      sql`${postAuthorships.postId} asc nulls first`,
+    ];
+    pageOrderBy = [sql`created_at asc nulls first`, sql`id asc nulls first`];
   }
+  const where = keyset ? [...scope, keyset] : scope;
+  const key = { id: posts.id, createdAt: posts.createdAt, views: posts.statsViewsCount };
+
+  const ownerBranch = db
+    .select(key)
+    .from(posts)
+    .where(and(eq(posts.oxyUserId, authorId), ...where))
+    .orderBy(...orderBy)
+    .limit(limit);
+  const authorshipBranch = db
+    .select(key)
+    .from(postAuthorships)
+    .innerJoin(posts, eq(posts.id, postAuthorships.postId))
+    .where(
+      and(
+        eq(postAuthorships.oxyUserId, authorId),
+        eq(postAuthorships.status, 'accepted'),
+        ...where,
+      ),
+    )
+    .orderBy(...authorshipOrderBy)
+    .limit(limit);
+  const communityBranch = db
+    .select(key)
+    .from(posts)
+    .where(and(eq(posts.communityOxyUserId, authorId), ...where))
+    .orderBy(...orderBy)
+    .limit(limit);
+  const merged = union(ownerBranch, authorshipBranch, communityBranch)
+    .orderBy(...pageOrderBy)
+    .limit(limit)
+    .as('sorted_videos_page');
+  const pageIds = db.select({ id: merged.id }).from(merged);
   const rows = await db
     .select()
     .from(posts)
-    .where(and(authored, ...scope, keyset))
-    .orderBy(...orderBy)
-    .limit(pageLimit + 1);
+    .where(sql`${posts.id} = any(array(${pageIds}))`)
+    .orderBy(...orderBy);
   const page = rows.slice(0, pageLimit);
   const ordered: CandidatePost[] = await assemblePostRecords(page, db);
   const last = page.at(-1);
