@@ -4182,6 +4182,9 @@
       "visibility": "Visibilitat",
       "unavailable": "Aquesta llista no està disponible",
       "unavailableDetail": "Pot ser privada o s’ha suprimit."
+    },
+    "home": {
+      "continue": "Continua mirant"
     }
   }
 }

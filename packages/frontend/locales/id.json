@@ -4145,6 +4145,9 @@
       "visibility": "Visibilitas",
       "unavailable": "Playlist ini tidak tersedia",
       "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus."
+    },
+    "home": {
+      "continue": "Lanjutkan menonton"
     }
   }
 }

@@ -182,6 +182,8 @@ struct RootLayout: View {
               onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
             ),
             immersive: onClips(),
+            // Watch's home is YouTube's grid across the context panel's room too.
+            wideMain: pathname == "/watch",
             // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the
             // video upload, whose own bottom toolbar holds Publish.
             fullScreen: ["/compose", "/welcome", "/video-upload"].contains(

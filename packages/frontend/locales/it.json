@@ -4182,6 +4182,9 @@
       "visibility": "Visibilità",
       "unavailable": "Questa playlist non è disponibile",
       "unavailableDetail": "Potrebbe essere privata o è stata eliminata."
+    },
+    "home": {
+      "continue": "Continua a guardare"
     }
   }
 }

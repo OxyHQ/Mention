@@ -4145,6 +4145,9 @@
       "visibility": "Visibility",
       "unavailable": "This playlist isn’t available",
       "unavailableDetail": "It may be private, or it was deleted."
+    },
+    "home": {
+      "continue": "Continue watching"
     }
   }
 }

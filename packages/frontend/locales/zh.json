@@ -4145,6 +4145,9 @@
       "visibility": "可见性",
       "unavailable": "此播放列表不可用",
       "unavailableDetail": "它可能是私享的，或已被删除。"
+    },
+    "home": {
+      "continue": "继续观看"
     }
   }
 }

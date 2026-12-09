@@ -1,0 +1,11 @@
+// The main panel of a page that is a grid of media (Watch's home, YouTube's): it takes the context panel's room too, so the grid has
+// three columns beside the sidebar (620 + 350, Mention's two panels), and four where the window has room for a wider one.
+
+/// The main panel's width on such a page, and the wider one with the window that holds it (the sidebar's 260, the panel and the gutters).
+public let WIDE_MAIN_WIDTH = 970.0
+public let WIDEST_MAIN_WIDTH = 1240.0
+public let WIDEST_MAIN_FROM = 1516.0
+
+/// The main panel's width for a grid of media in a window of the viewport's size.
+@MainActor
+public func wideMainWidth() -> Double { Viewport.shared.fits(WIDEST_MAIN_FROM) ? WIDEST_MAIN_WIDTH : WIDE_MAIN_WIDTH }

@@ -4145,6 +4145,9 @@
       "visibility": "公開設定",
       "unavailable": "この再生リストは利用できません",
       "unavailableDetail": "非公開か、削除された可能性があります。"
+    },
+    "home": {
+      "continue": "続きを見る"
     }
   }
 }

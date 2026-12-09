@@ -4182,6 +4182,9 @@
       "visibility": "Visibilidad",
       "unavailable": "Esta lista no está disponible",
       "unavailableDetail": "Puede ser privada o se eliminó."
+    },
+    "home": {
+      "continue": "Seguir viendo"
     }
   }
 }

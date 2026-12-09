@@ -4145,6 +4145,9 @@
       "visibility": "Sichtbarkeit",
       "unavailable": "Diese Playlist ist nicht verfügbar",
       "unavailableDetail": "Sie ist vielleicht privat oder wurde gelöscht."
+    },
+    "home": {
+      "continue": "Weiterschauen"
     }
   }
 }

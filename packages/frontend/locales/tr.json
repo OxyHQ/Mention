@@ -4145,6 +4145,9 @@
       "visibility": "Görünürlük",
       "unavailable": "Bu oynatma listesi kullanılamıyor",
       "unavailableDetail": "Gizli olabilir ya da silinmiş."
+    },
+    "home": {
+      "continue": "İzlemeye devam et"
     }
   }
 }

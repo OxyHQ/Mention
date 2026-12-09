@@ -68,8 +68,7 @@ public struct LibraryScreen: View {
       MediaShelf(
         title: title,
         icon: .history,
-        action: String(localized: "watch.library.viewAll", defaultValue: "View all"),
-        onAction: { onPlace("/library/history") },
+        action: MediaShelfAction(label: String(localized: "watch.library.viewAll", defaultValue: "View all"), onPress: { onPlace("/library/history") }),
         gap: .md,
       ) {
         for item in history {
@@ -92,8 +91,7 @@ public struct LibraryScreen: View {
       MediaShelf(
         title: title,
         icon: .time,
-        action: String(localized: "watch.library.viewAll", defaultValue: "View all"),
-        onAction: { onPlace(playlistAddress(WATCH_LATER_PLAYLIST_ID)) },
+        action: MediaShelfAction(label: String(localized: "watch.library.viewAll", defaultValue: "View all"), onPress: { onPlace(playlistAddress(WATCH_LATER_PLAYLIST_ID)) }),
         gap: .md,
       ) {
         for item in later {
