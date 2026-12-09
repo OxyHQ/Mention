@@ -37,6 +37,9 @@ func itemCellWidth(_ cell: ItemCell, _ media: [ItemMedia], height: Double) -> Do
 /// and a 12 `gap` (`styles.scroller`), every cell one height (200, or 264 when a poll is among them,
 /// `TALL_ROW_HEIGHT`) and its kind's width (`itemCellWidth`); the quote is its own block under them.
 /// A podcast, whose card is not drawn yet, is a link that opens the post.
+///
+/// A picture pressed opens Bloom's media viewer on the row's pictures (`LazyZoomableGallery`, mounted on the first press:
+/// a `Gallery` presented by `.fullScreenCover`), at the media card's corner with the dots; a video goes to `onTap`.
 struct PostAttachmentsRow: View {
   let row: ItemData
   /// `leftOffset`: where the cells start from the row's edge (`gutterStyle`'s `paddingLeft`). The row
@@ -48,7 +51,10 @@ struct PostAttachmentsRow: View {
   /// A picture or a video alone in the row (`hasSingleMedia`): its volume.
   var muted: Bool = true
   var onMute: () -> Void = {}
+  /// A video pressed, by its media index (and a picture when the row opens no viewer: a quoted post's opens the post).
   let onTap: (Int) -> Void
+  /// Whether a picture opens the media viewer (`galleryImages.length > 0` on the outer row).
+  var opensGallery: Bool = true
   /// A link cell's press, with its address.
   var onLink: (String) -> Void = { _ in }
   var onReveal: (Int) -> Void = { _ in }
@@ -61,6 +67,44 @@ struct PostAttachmentsRow: View {
   var onEmployer: (String) -> Void = { _ in }
   /// The nested post (`PostAttachmentNested`'s `renderPost`): the quoted post drawn as a PostItem.
   var renderNestedPost: ((HydratedPostSummary) -> View)? = none
+
+  @State var galleryOpen = false
+  /// The page the viewer shows, an index into `galleryMedia`.
+  @State var galleryPage = 0
+  /// The media indexes the viewer opened on.
+  @State var galleryMedia: [Int] = []
+
+  /// What the viewer pages through (`imageItems`): a picture, a remote gif drawn as one; never a video or a native gif.
+  func isPicture(_ media: ItemMedia) -> Bool { media.kind == "image" || (media.kind == "gif" && media.video == none) }
+
+  /// `handleImagePress`: the viewer on the row's pictures from the one pressed. Swiping must not reveal what a tap did not:
+  /// behind the sensitive cover, it opens on the pictures the reader uncovered.
+  func press(_ i: Int) {
+    if !opensGallery || !isPicture(row.media[i]) {
+      onTap(i)
+      return
+    }
+    let opened = row.media.indices.filter { j in
+      isPicture(row.media[j]) && (j == i || !(j < concealed.count && concealed[j]))
+    }
+    galleryMedia = opened
+    galleryPage = opened.firstIndex(of: i) ?? 0
+    galleryOpen = true
+  }
+
+  /// `galleryImages`: the large rendition over the card's, its alt text and ratio, and the post's link to share.
+  func galleryItems() -> [GalleryMedia] {
+    galleryMedia.map { j in
+      let media = row.media[j]
+      return GalleryMedia(
+        uri: media.full.isEmpty ? media.url : media.full,
+        previewUri: media.url,
+        alt: media.alt,
+        aspectRatio: media.aspect,
+        shareUrl: row.id.isEmpty ? none : postPermalink(row.id),
+      )
+    }
+  }
 
   /// `renderItem(item, idx)`: one cell, at its width in a strip (`cardCellStyle(width)`), across the
   /// row alone (`isSingleItem`).
@@ -90,7 +134,7 @@ struct PostAttachmentsRow: View {
             onMute: { onMute() },
             onReveal: { onReveal(i) },
           )
-          .onPress { onTap(i) }
+          .onPress { press(i) }
           // The press wraps the box: across the column, so the box's own cap is what narrows it.
           .alignSelf(.stretch)
         }
@@ -110,7 +154,7 @@ struct PostAttachmentsRow: View {
         .frame(width: width, height: rowHeight)
         .background(.surface)
         .corner("15")
-        .onPress { onTap(i) }
+        .onPress { press(i) }
       } else {
         ZStack {
           Image(row.media[i].url).contentFit(.cover).frame(width: width, height: rowHeight)
@@ -120,7 +164,7 @@ struct PostAttachmentsRow: View {
         .frame(width: width, height: rowHeight)
         .background(.surface)
         .corner("15")
-        .onPress { onTap(i) }
+        .onPress { press(i) }
       }
     } else if cell.kind == "link" {
       if cell.link < row.links.count {
@@ -262,6 +306,10 @@ struct PostAttachmentsRow: View {
         .alignSelf(.stretch)
       }
     }
+    .fullScreenCover(
+      $galleryOpen,
+      Gallery(galleryItems()).page($galleryPage).mediaCorner("15").pageIndicator(.dots),
+    )
   }
 }
 

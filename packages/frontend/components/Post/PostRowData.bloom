@@ -89,6 +89,8 @@ struct ItemMedia: Equatable {
   var key: String = ""
   /// A picture's alt text, trimmed (the author's; empty: none): its "ALT" chip.
   var alt: String = ""
+  /// The larger rendition the media viewer opens (`resolveMediaSrc(item, 'large')`: the server's `fullUrl`, else `url`); empty: `url`.
+  var full: String = ""
 }
 
 /// The address a post's title opens (PostItem's `titleLinkUrl`): its `linkUrl` under a title, none
@@ -237,7 +239,7 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
       if remote {
         if let url = item.url ??
           item.fullUrl ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "w640") {
-          out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, key: item.id))
+          out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, key: item.id, full: url))
         }
       } else if let url = item.url ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "w640") {
         out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, video: url, key: item.id))
@@ -252,6 +254,7 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
             aspect: aspect,
             key: item.id,
             alt: (item.alt ?? "").trimmingStart().trimmingEnd(),
+            full: item.fullUrl ?? item.url ?? itemRenderURL(item.id, variant: "w2048") ?? url,
           ),
         )
       }

@@ -432,6 +432,7 @@ public struct PostItem: View, Equatable {
           muted: muted,
           onMute: { onMute() },
           onTap: { i in onMedia(i) },
+          opensGallery: !nested,
           onLink: { url in onLink(url) },
           onReveal: { i in reveal(row.media[i].key) },
           onArticle: { onArticle(row.article?.articleId ?? row.id) },
