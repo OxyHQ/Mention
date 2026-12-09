@@ -574,6 +574,67 @@ describe('SEO sitemaps', () => {
     expect(index.text).toMatch(/<\/loc><lastmod>[0-9T:.Z-]+<\/lastmod><\/sitemap>/);
   });
 
+  it("lists Mention's own videos by their watch pages, and no post without one", async () => {
+    const createdAt = new Date('2026-09-02T10:00:00.000Z');
+    const video = await seedPost(scope, {
+      oxyUserId: AUTHOR,
+      authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+      createdAt,
+      content: {
+        variants: [{ source: 'author', text: 'a video & its words', tag: 'en' }],
+        media: [
+          { id: 'sitemap-video-file', type: 'video', durationSec: 42, width: 1920, height: 1080 },
+        ],
+      },
+    });
+    // The watch page plays a post's first wide video: a tall-only post has none there.
+    const tall = await seedPost(scope, {
+      oxyUserId: AUTHOR,
+      authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+      content: {
+        variants: [{ source: 'author', text: 'a tall video', tag: 'en' }],
+        media: [{ id: 'sitemap-tall-file', type: 'video', width: 1080, height: 1920 }],
+      },
+    });
+    const plain = await seedPost(scope, {
+      oxyUserId: AUTHOR,
+      authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+    });
+
+    await buildAllSitemaps();
+
+    const app = makeApp();
+    const videos = await request(app).get('/sitemaps/videos.xml');
+    expect(videos.status).toBe(200);
+    expect(videos.text).toContain(`<loc>https://mention.earth/watch/${video.id}</loc>`);
+    expect(videos.text).toContain('<video:title>a video &amp; its words</video:title>');
+    expect(videos.text).toContain('sitemap-video-file');
+    expect(videos.text).toContain(
+      `<video:player_loc>https://mention.earth/embed/${video.id}</video:player_loc>`,
+    );
+    expect(videos.text).toContain('<video:duration>42</video:duration>');
+    expect(videos.text).toContain(
+      `<video:publication_date>${createdAt.toISOString()}</video:publication_date>`,
+    );
+    expect(videos.text).not.toContain(plain.id);
+    expect(videos.text).not.toContain(tall.id);
+    const index = await request(app).get('/sitemap.xml');
+    expect(index.text).toContain('https://mention.earth/sitemaps/videos.xml');
+  });
+
+  it('answers 410 for the video sitemap when no video was listed', async () => {
+    await seedPost(scope, {
+      oxyUserId: AUTHOR,
+      authorship: [{ oxyUserId: AUTHOR, role: 'owner', status: 'accepted' }],
+    });
+
+    await buildAllSitemaps();
+
+    const app = makeApp();
+    expect((await request(app).get('/sitemaps/videos.xml')).status).toBe(410);
+    expect((await request(app).get('/sitemap.xml')).text).not.toContain('videos.xml');
+  });
+
   it('leaves out a post behind a content warning, which its own page serves noindex', async () => {
     const warned = await seedPost(scope, {
       oxyUserId: AUTHOR,
