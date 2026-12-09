@@ -146,6 +146,22 @@ public final class ComposeStore {
     put(b)
   }
 
+  /// A GIF made a file (`onSelectGif`): attached once, as a looping muted mp4, with the original's toast.
+  public func addGif(_ id: String, _ fileId: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    if !b.media.contains(where: { $0.id == fileId }) { b.media.append(ComposeMedia(id: fileId, kind: .gif)) }
+    put(b)
+    toast(String(localized: "compose.gif.attached", defaultValue: "GIF attached"), type: "success")
+  }
+
+  /// Text put where the author's caret is (`insertTextAtCursor`: an emoji); at the end while the caret is not known.
+  public func insertText(_ id: String, _ insert: String, caret: Int? = none) {
+    guard let found = box(id) else { return }
+    let (text, _) = composeInserting(found.text, caret: caret ?? found.text.characters.count, insert)
+    setText(id, text)
+  }
+
   public func removeMedia(_ id: String, _ mediaId: String) {
     guard let found = box(id) else { return }
     var b = found

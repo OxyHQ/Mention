@@ -107,6 +107,9 @@ struct ComposeEditor: View {
   @State private var describing: ComposeMediaRef? = none
   /// The drafts and scheduled posts sheet (`UnpublishedSheet`).
   @State private var unpublished: Bool = false
+  /// The box the emoji and GIF pickers add to while one is open.
+  @State private var emojiFor: String? = none
+  @State private var gifFor: String? = none
   @Environment(\.profileClient) private var client
   private let session = MentionSession.shared
 
@@ -228,6 +231,8 @@ struct ComposeEditor: View {
             box: box,
             first: index == 0,
             onPickMedia: { picking = box.id },
+            onGif: { gifFor = box.id },
+            onEmoji: { emojiFor = box.id },
             onSchedule: { scheduling = true },
             onDescribe: { media in describing = ComposeMediaRef(box: box.id, media: media) },
           )
@@ -312,6 +317,30 @@ struct ComposeEditor: View {
         }
       },
       { onDismiss: { unpublished = false } },
+    )
+    .sheet(
+      emojiFor != none,
+      {
+        BottomSheet {
+          ComposeEmojiSheet(
+            onSelect: { emoji in if let target = emojiFor { store.insertText(target, emoji) } },
+            onClose: { emojiFor = none },
+          )
+        }
+      },
+      { onDismiss: { emojiFor = none } },
+    )
+    .sheet(
+      gifFor != none,
+      {
+        BottomSheet {
+          ComposeGifSheet(
+            onSelect: { fileId in if let target = gifFor { store.addGif(target, fileId) } },
+            onClose: { gifFor = none },
+          )
+        }
+      },
+      { onDismiss: { gifFor = none } },
     )
     .task(id: composeContextKey(context)) { await store.open(context, client) }
     // The debounced autosave (two seconds after the last change), armed by any change to what the composer holds.
@@ -576,13 +605,22 @@ enum ComposeLeaveChoice: Equatable {
   case stay
 }
 
-/// "Save draft?" (`discardDraftDialogActions`): Save draft, Discard (destructive), Keep editing.
+/// "Save draft?" (`discardDraftDialogActions`): Save draft, Discard (destructive), Keep editing (or the dialog dismissed).
 func composeAskSaveDraft() async -> ComposeLeaveChoice {
-  let save = await confirm(
+  let answer = await choose(
     title: String(localized: "compose.saveDraftTitle", defaultValue: "Save draft?"),
     message: String(localized: "compose.saveDraftDescription", defaultValue: "Would you like to save this as a draft to edit later?"),
     confirmLabel: String(localized: "compose.saveDraft", defaultValue: "Save draft"),
-    cancelLabel: String(localized: "common.discard", defaultValue: "Discard"),
+    alternateLabel: String(localized: "common.discard", defaultValue: "Discard"),
+    cancelLabel: String(localized: "compose.keepEditing", defaultValue: "Keep editing"),
+    destructiveAlternate: true,
   )
-  return save ? .save : .discard
+  switch answer {
+  case .confirm:
+    return .save
+  case .alternate:
+    return .discard
+  case .cancel:
+    return .stay
+  }
 }

@@ -1,0 +1,20 @@
+// The GIF picker's requests, held to the original's `GifPickerSheet`.
+
+import Composer
+
+test("the GIF search asks trending without a query and searches with one, a page of 20") {
+  #expect(composeGifPath("  ") == "/gifs/trending")
+  #expect(composeGifQuery("  ") == ["page": "1", "per_page": "20"])
+  #expect(composeGifPath(" cats ") == "/gifs/search")
+  #expect(composeGifQuery(" cats ")["q"] == "cats")
+}
+
+test("a GIF answer reads, and choosing one sends it as the search described it") {
+  let gifs = composeGifs(JSON.parse("{\"gifs\":[{\"id\":\"g1\",\"klipyId\":\"263\",\"slug\":\"s\",\"title\":\"T\",\"mp4Url\":\"https://m\",\"previewUrl\":\"https://p\",\"width\":432,\"height\":240}]}"))
+  #expect(gifs.count == 1)
+  #expect(gifs[0].previewUrl == "https://p")
+  let body = composeGifUseBody(gifs[0])
+  #expect(body["klipyId"]?.string == "263")
+  #expect(body["mp4Url"]?.string == "https://m")
+  #expect(body["width"]?.number == 432.0)
+}

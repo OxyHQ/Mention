@@ -111,6 +111,8 @@ struct ComposeBoxView: View {
   let box: ComposeBox
   let first: Bool
   let onPickMedia: () -> Void
+  var onGif: () -> Void = {}
+  var onEmoji: () -> Void = {}
   let onSchedule: () -> Void
   let onDescribe: (ComposeMedia) -> Void
 
@@ -169,6 +171,8 @@ struct ComposeBoxView: View {
           hasPoll: box.showPoll,
           disabled: store.posting,
           onMedia: onPickMedia,
+          onGif: onGif,
+          onEmoji: onEmoji,
           onPoll: { store.openPoll(box.id) },
         )
         .padding(.top, .xs)
@@ -209,6 +213,8 @@ struct ComposeToolbar: View {
   let hasPoll: Bool
   let disabled: Bool
   let onMedia: () -> Void
+  var onGif: () -> Void = {}
+  var onEmoji: () -> Void = {}
   let onPoll: () -> Void
 
   var body: some View {
@@ -221,6 +227,22 @@ struct ComposeToolbar: View {
         .label(String(localized: "compose.toolbar.media", defaultValue: "Add photos or videos"))
         .testID("compose-media")
         .onPress { onMedia() }
+      Button(Icon(.fileGif))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .disabled(disabled)
+        .label(String(localized: "compose.toolbar.gif", defaultValue: "Add a GIF"))
+        .testID("compose-gif")
+        .onPress { onGif() }
+      Button(Icon(.emotionHappy))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .disabled(disabled)
+        .label(String(localized: "compose.toolbar.emoji", defaultValue: "Add an emoji"))
+        .testID("compose-emoji")
+        .onPress { onEmoji() }
       Button(Icon(.barChartHorizontal))
         .iconOnly()
         .style(.plain)
