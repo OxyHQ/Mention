@@ -42,6 +42,10 @@ public struct WatchVideoDetails: View {
   @State private var followers: Int? = none
   /// The comments card's first comment (the top one, the pinned one leading), none until read or when there is none.
   @State private var topComment: HydratedPost? = none
+  /// Save's sheet (Watch later and the reader's playlists) and what it knows: read as the page opens, so Save says whether the video
+  /// is in one.
+  @State private var saving = SavePlaylistModel()
+  @State private var showSave: Bool = false
 
   /// The comments card's first comment: the top one (`sort=best`; the pinned one leads it).
   func readTopComment() async {
@@ -131,7 +135,7 @@ public struct WatchVideoDetails: View {
   /// do not fit.
   func actions(_ heading: String) -> View {
     let likes = Int(post.engagement.likes ?? 0)
-    let saved = post.viewerState.isSaved
+    let saved = saving.saved()
     ScrollArea {
       HStack(alignment: .center, spacing: .sm) {
         ButtonGroup {
@@ -173,7 +177,8 @@ public struct WatchVideoDetails: View {
         ButtonGroup {
           Button(Icon(saved ? .bookmarkFill : .bookmark), Text(String(localized: "videos.save", defaultValue: "Save")))
           .pressed(saved)
-          .onPress { postToggleSave(post) }
+          // YouTube's Save: Watch later and the reader's playlists (the post's bookmark stays its menu's Save).
+          .onPress { if postRequireSession() { showSave = true } }
         }
         // The post's menu (PostItem's ⋯), centred in its island: a menu's trigger keeps to the top of what holds it, so a stack of its
         // own height holds it, the island centring the stack; 4 more a side make it the glyph segment's 44.
@@ -318,6 +323,15 @@ public struct WatchVideoDetails: View {
     }
     .frame(width: .full)
     .task(id: post.id) { await readTopComment() }
+    .task(id: "\(post.id)|\(session.signedIn)") { if session.signedIn { await saving.read(client, post.id) } }
+    .sheet(
+      showSave,
+      {
+        BottomSheet { SavePlaylistSheet(post: post, model: saving, onClose: { showSave = false }) }
+        .label(String(localized: "watch.save.title", defaultValue: "Save video to…"))
+      },
+      { onDismiss: { showSave = false } },
+    )
     // On a phone the comments are a sheet over the page (YouTube's panel under the player), the video playing above its backdrop.
     .sheet(
       showComments && !viewport.wide,

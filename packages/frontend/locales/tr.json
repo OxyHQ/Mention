@@ -4114,6 +4114,19 @@
       "pausedNote": "İzleme geçmişin duraklatıldı. İzlediğin videolar eklenmez ve kaldığın yerden devam etmez.",
       "remove": "İzleme geçmişinden kaldır",
       "failed": "Geçmişin değiştirilemedi. Tekrar dene."
+    },
+    "save": {
+      "title": "Videoyu şuraya kaydet…",
+      "added": "{{name}} listesine kaydedildi",
+      "removed": "{{name}} listesinden kaldırıldı",
+      "failed": "Video kaydedilemedi. Tekrar deneyin.",
+      "loadFailed": "Oynatma listeleriniz yüklenemedi",
+      "newPlaylist": "Yeni oynatma listesi",
+      "create": "Oluştur",
+      "createFailed": "Oynatma listesi oluşturulamadı. Tekrar deneyin."
+    },
+    "queue": {
+      "next": "Sıradaki: {{title}}"
     }
   }
 }

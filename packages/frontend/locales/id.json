@@ -4114,6 +4114,19 @@
       "pausedNote": "Histori tontonan dijeda. Video yang ditonton tidak ditambahkan dan tidak dilanjutkan dari posisi terakhir.",
       "remove": "Hapus dari histori tontonan",
       "failed": "Tidak dapat mengubah histori. Coba lagi."
+    },
+    "save": {
+      "title": "Simpan video ke…",
+      "added": "Disimpan ke {{name}}",
+      "removed": "Dihapus dari {{name}}",
+      "failed": "Tidak dapat menyimpan video. Coba lagi.",
+      "loadFailed": "Tidak dapat memuat playlist Anda",
+      "newPlaylist": "Playlist baru",
+      "create": "Buat",
+      "createFailed": "Tidak dapat membuat playlist. Coba lagi."
+    },
+    "queue": {
+      "next": "Berikutnya: {{title}}"
     }
   }
 }

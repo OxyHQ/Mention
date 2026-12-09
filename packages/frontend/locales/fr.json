@@ -4151,6 +4151,19 @@
       "pausedNote": "Votre historique est suspendu. Les vidéos regardées ne sont pas ajoutées et ne reprennent pas là où vous vous étiez arrêté.",
       "remove": "Retirer de l’historique",
       "failed": "Impossible de modifier votre historique. Réessayez."
+    },
+    "save": {
+      "title": "Enregistrer la vidéo dans…",
+      "added": "Enregistrée dans {{name}}",
+      "removed": "Retirée de {{name}}",
+      "failed": "Impossible d’enregistrer la vidéo. Réessayez.",
+      "loadFailed": "Impossible de charger vos playlists",
+      "newPlaylist": "Nouvelle playlist",
+      "create": "Créer",
+      "createFailed": "Impossible de créer la playlist. Réessayez."
+    },
+    "queue": {
+      "next": "Suivant : {{title}}"
     }
   }
 }

@@ -378,10 +378,13 @@ public struct WatchSuggestionsRail: View {
   let onPlace: (String) -> Void
 
   private let state = WatchState.shared
+  private let queue = WatchQueue.shared
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .none) {
+    VStack(alignment: .leading, spacing: .md) {
       if let post = state.post {
+        // The playlist played (`?list=`) heads the panel, open, as YouTube's does.
+        if queue.position(post.id) >= 0 { WatchQueuePanel(postId: post.id, onPlace: onPlace).padding(.horizontal, .sm) }
         WatchSuggestions(post: post, rows: true, onPlace: onPlace)
       }
     }

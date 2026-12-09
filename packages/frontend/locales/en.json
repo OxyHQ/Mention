@@ -4114,6 +4114,19 @@
       "pausedNote": "Your watch history is paused. Videos you watch aren’t added and don’t pick up where you left off.",
       "remove": "Remove from watch history",
       "failed": "Couldn’t change your history. Try again."
+    },
+    "save": {
+      "title": "Save video to…",
+      "added": "Saved to {{name}}",
+      "removed": "Removed from {{name}}",
+      "failed": "Couldn’t save the video. Try again.",
+      "loadFailed": "Couldn’t load your playlists",
+      "newPlaylist": "New playlist",
+      "create": "Create",
+      "createFailed": "Couldn’t create the playlist. Try again."
+    },
+    "queue": {
+      "next": "Next: {{title}}"
     }
   }
 }

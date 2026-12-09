@@ -4151,6 +4151,19 @@
       "pausedNote": "Tu historial está en pausa. Los vídeos que ves no se añaden ni se reanudan donde los dejaste.",
       "remove": "Quitar del historial",
       "failed": "No se pudo cambiar tu historial. Inténtalo de nuevo."
+    },
+    "save": {
+      "title": "Guardar vídeo en…",
+      "added": "Guardado en {{name}}",
+      "removed": "Quitado de {{name}}",
+      "failed": "No se pudo guardar el vídeo. Inténtalo de nuevo.",
+      "loadFailed": "No se pudieron cargar tus listas",
+      "newPlaylist": "Nueva lista",
+      "create": "Crear",
+      "createFailed": "No se pudo crear la lista. Inténtalo de nuevo."
+    },
+    "queue": {
+      "next": "Siguiente: {{title}}"
     }
   }
 }

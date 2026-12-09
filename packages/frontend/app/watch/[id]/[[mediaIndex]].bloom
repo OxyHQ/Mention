@@ -12,12 +12,17 @@ struct WatchVideo: View {
   let mediaIndex: Int?
   /// Where it starts, in seconds (`?t=192`, YouTube's: a time is no part of the video's identity, so it is a query, never the path).
   let t: Int?
+  /// The playlist played as its queue (`?list=<id>`, YouTube's), shuffled once with `&shuffle=1`.
+  let list: String?
+  let shuffle: Int?
 
   var body: some View {
     WatchVideoScreen(
       id: id,
       mediaIndex: mediaIndex,
       startAt: t,
+      queueId: list,
+      shuffle: shuffle == 1,
       onOpen: { target in push(Route.p(id: target)) },
       onPlace: { path in push(href: path) },
     )

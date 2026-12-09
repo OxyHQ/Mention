@@ -4114,6 +4114,19 @@
       "pausedNote": "Dein Wiedergabeverlauf ist pausiert. Angesehene Videos werden nicht gespeichert und nicht fortgesetzt.",
       "remove": "Aus dem Verlauf entfernen",
       "failed": "Dein Verlauf konnte nicht geändert werden. Versuche es erneut."
+    },
+    "save": {
+      "title": "Video speichern unter…",
+      "added": "In {{name}} gespeichert",
+      "removed": "Aus {{name}} entfernt",
+      "failed": "Das Video konnte nicht gespeichert werden. Versuche es erneut.",
+      "loadFailed": "Deine Playlists konnten nicht geladen werden",
+      "newPlaylist": "Neue Playlist",
+      "create": "Erstellen",
+      "createFailed": "Die Playlist konnte nicht erstellt werden. Versuche es erneut."
+    },
+    "queue": {
+      "next": "Als Nächstes: {{title}}"
     }
   }
 }

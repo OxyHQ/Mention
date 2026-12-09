@@ -4151,6 +4151,19 @@
       "pausedNote": "Seu histórico está pausado. Os vídeos assistidos não são adicionados nem continuam de onde você parou.",
       "remove": "Remover do histórico",
       "failed": "Não foi possível alterar seu histórico. Tente de novo."
+    },
+    "save": {
+      "title": "Salvar vídeo em…",
+      "added": "Salvo em {{name}}",
+      "removed": "Removido de {{name}}",
+      "failed": "Não foi possível salvar o vídeo. Tente novamente.",
+      "loadFailed": "Não foi possível carregar suas playlists",
+      "newPlaylist": "Nova playlist",
+      "create": "Criar",
+      "createFailed": "Não foi possível criar a playlist. Tente novamente."
+    },
+    "queue": {
+      "next": "Próximo: {{title}}"
     }
   }
 }

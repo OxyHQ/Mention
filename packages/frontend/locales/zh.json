@@ -4114,6 +4114,19 @@
       "pausedNote": "你的观看记录已暂停。观看的视频不会被加入，也不会从上次停下的位置继续。",
       "remove": "从观看记录中移除",
       "failed": "无法更改你的记录，请重试。"
+    },
+    "save": {
+      "title": "将视频保存到…",
+      "added": "已保存到 {{name}}",
+      "removed": "已从 {{name}} 移除",
+      "failed": "无法保存视频。请重试。",
+      "loadFailed": "无法加载你的播放列表",
+      "newPlaylist": "新建播放列表",
+      "create": "创建",
+      "createFailed": "无法创建播放列表。请重试。"
+    },
+    "queue": {
+      "next": "下一个：{{title}}"
     }
   }
 }

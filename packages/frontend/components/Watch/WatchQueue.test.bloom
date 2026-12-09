@@ -1,0 +1,44 @@
+import Core
+import Profile
+import Watch
+import MentionTypes
+
+/// A video post as the API sends it: one video, wide or tall.
+func queuePost(_ id: String, wide: Bool = true) -> HydratedPost {
+  let size = wide ? "\"width\": 1920, \"height\": 1080" : "\"width\": 1080, \"height\": 1920"
+  let json = """
+  {"id": "\(id)", "content": {"text": "Video \(id)", "media": [{"id": "m-\(id)", "type": "video", \(size), "durationSec": 120}]}, "attachments": {},
+   "user": {"id": "u1", "username": "ada", "name": {"displayName": "Ada"}, "kind": "personal"},
+   "authors": [], "engagement": {"likes": 0, "downvotes": 0, "reposts": 0, "replies": 0},
+   "viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+   "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true},
+   "metadata": {"visibility": "public", "createdAt": "2026-12-01T10:00:00.000Z", "updatedAt": "2026-12-01T10:00:00.000Z"}}
+  """
+  do {
+    return try HydratedPost.decode(try JSON.parse(json), "HydratedPost")
+  } catch {
+    return fatal("fixture: \(error.message)")
+  }
+}
+
+func queueItem(_ id: String, wide: Bool = true, readable: Bool = true) -> PlaylistItem {
+  PlaylistItem(postId: id, position: 0, addedAt: "", post: readable ? queuePost(id, wide: wide) : none)
+}
+
+test("a queue keeps the playlist's order, each readable video once") {
+  let items = watchQueueItems([queueItem("a"), queueItem("gone", readable: false), queueItem("b", wide: false), queueItem("a")])
+  #expect(items.map { $0.id } == ["a", "b"])
+}
+
+test("a shuffled queue holds the same videos, the one opened first") {
+  let items = watchQueueItems([queueItem("a"), queueItem("b"), queueItem("c"), queueItem("d")])
+  let mixed = watchQueueShuffled(items, first: "c")
+  #expect(mixed.first?.id == "c")
+  #expect(mixed.map { $0.id }.sorted() == ["a", "b", "c", "d"])
+}
+
+test("a queue video's address names the playlist and the shuffle; a tall one plays on the watch page by its index") {
+  let items = watchQueueItems([queueItem("a"), queueItem("b", wide: false)])
+  #expect(watchQueueAddress(items[0].video, list: "pl 1", shuffle: false) == "/watch/a?list=pl%201")
+  #expect(watchQueueAddress(items[1].video, list: "watch-later", shuffle: true) == "/watch/b/0?list=watch-later&shuffle=1")
+}

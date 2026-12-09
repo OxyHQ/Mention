@@ -4151,6 +4151,19 @@
       "pausedNote": "La cronologia è in pausa. I video guardati non vengono aggiunti e non riprendono da dove li avevi lasciati.",
       "remove": "Rimuovi dalla cronologia",
       "failed": "Impossibile modificare la cronologia. Riprova."
+    },
+    "save": {
+      "title": "Salva video in…",
+      "added": "Salvato in {{name}}",
+      "removed": "Rimosso da {{name}}",
+      "failed": "Impossibile salvare il video. Riprova.",
+      "loadFailed": "Impossibile caricare le tue playlist",
+      "newPlaylist": "Nuova playlist",
+      "create": "Crea",
+      "createFailed": "Impossibile creare la playlist. Riprova."
+    },
+    "queue": {
+      "next": "Prossimo: {{title}}"
     }
   }
 }

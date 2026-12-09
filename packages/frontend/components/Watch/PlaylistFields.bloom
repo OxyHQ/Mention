@@ -1,0 +1,29 @@
+// A playlist's fields as the reader writes them, the one form for making one (Save's "New playlist") and editing one (a playlist
+// page's Edit): its title (150 at most, `MAX_PLAYLIST_TITLE_LENGTH`) and who can open it, Private, Unlisted or Public, as chips.
+
+import Core
+import Media
+import MentionTypes
+
+/// The visibilities a reader picks from, the most private first (a new playlist is private unless chosen otherwise).
+public let PLAYLIST_VISIBILITY_CHOICES: [PlaylistVisibility] = [.privateCase, .unlisted, .publicCase]
+
+public struct PlaylistFields: View {
+  @Binding var title: String
+  @Binding var visibility: PlaylistVisibility
+
+  public var body: some View {
+    let name = String(localized: "watch.playlist.titleField", defaultValue: "Title")
+    VStack(alignment: .leading, spacing: .md) {
+      TextField($title, name)
+      .maxLength(MAX_PLAYLIST_TITLE_LENGTH)
+      .label(name)
+      FilterChips(
+        chips: PLAYLIST_VISIBILITY_CHOICES.map { v in FilterChip(id: v.rawValue, label: playlistVisibilityLabel(v), isOn: visibility == v) },
+        onToggle: { value in visibility = PlaylistVisibility(rawValue: value) ?? .privateCase },
+        label: String(localized: "watch.playlist.visibility", defaultValue: "Visibility"),
+      )
+    }
+    .frame(width: .full)
+  }
+}

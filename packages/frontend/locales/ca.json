@@ -4151,6 +4151,19 @@
       "pausedNote": "L’historial està en pausa. Els vídeos que mires no s’hi afegeixen ni es reprenen on els vas deixar.",
       "remove": "Treu de l’historial",
       "failed": "No s’ha pogut canviar l’historial. Torna-ho a provar."
+    },
+    "save": {
+      "title": "Desa el vídeo a…",
+      "added": "S’ha desat a {{name}}",
+      "removed": "S’ha tret de {{name}}",
+      "failed": "No s’ha pogut desar el vídeo. Torna-ho a provar.",
+      "loadFailed": "No s’han pogut carregar les teves llistes",
+      "newPlaylist": "Llista nova",
+      "create": "Crea",
+      "createFailed": "No s’ha pogut crear la llista. Torna-ho a provar."
+    },
+    "queue": {
+      "next": "Següent: {{title}}"
     }
   }
 }
