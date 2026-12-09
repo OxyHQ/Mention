@@ -408,7 +408,8 @@ public struct ProfileVideoCard: View, Equatable {
         ZStack { Icon(.eyeOff).size(.lg).foregroundStyle(.muted) }
         .frame(width: .full, height: .full)
       } else if let uri = video.posterUri {
-        Image(uri).contentFit(.cover).frame(width: .full, height: .full)
+        // The picture takes the box's shape itself: a poster taller than the box never stretches it.
+        Image(uri).contentFit(.cover).frame(width: .full).aspectRatio(kind == .clip ? 9.0 / 16.0 : 16.0 / 9.0)
       } else {
         ZStack { Icon(kind == .profile ? .film : .video).size(kind == .profile ? .lg : .md).foregroundStyle(.muted) }
         .frame(width: .full, height: .full)
@@ -506,6 +507,8 @@ public struct ProfileVideoRow: View, Equatable {
   let onPlace: (String) -> Void
   var columns: Int = PROFILE_VIDEO_COLUMNS
   var kind: VideoCardKind = .profile
+  /// A row alone (Watch's first row above the clips): no room under it, the rows' gap being between rows.
+  var alone: Bool = false
 
   var body: some View {
     HStack(alignment: .top, spacing: kind == .profile ? .md : "2xs") {
@@ -518,8 +521,10 @@ public struct ProfileVideoRow: View, Equatable {
       }
     }
     .padding(.horizontal, .md)
-    .padding(.bottom, kind == .profile ? .md : .xs)
+    .padding(.bottom, alone ? .none : kind == .profile ? .md : .xs)
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.videos == b.videos && a.columns == b.columns && a.kind == b.kind }
+  static func == (a: Self, b: Self) -> Bool {
+    a.videos == b.videos && a.columns == b.columns && a.kind == b.kind && a.alone == b.alone
+  }
 }

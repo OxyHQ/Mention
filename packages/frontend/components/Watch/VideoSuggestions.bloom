@@ -99,9 +99,12 @@ public struct VideoRecommendations: View {
                 for i in row.count..<grid { VStack(spacing: .none) {}.flex("1").id("pad:\(i)") }
               }
             }
+            // Across the column: a leading stack would size the row to its cards' own widths.
+            .frame(width: .full)
             .id(row.first?.postId ?? "")
           }
         }
+        .frame(width: .full)
       } else {
         VStack(alignment: .leading, spacing: .xs) {
           for video in videos {
@@ -114,6 +117,7 @@ public struct VideoRecommendations: View {
     .padding(.horizontal, grid > 0 ? 0.0 : 14.0)
     .padding(.top, grid > 0 ? .xs : .lg)
     .padding(.bottom, grid > 0 ? .none : .lg)
+    .frame(width: .full)
     .task(id: postId ?? "") { await read() }
   }
 }
@@ -132,7 +136,7 @@ struct VideoSuggestionCard: View, Equatable {
       if video.concealed {
         Icon(.eyeOff).size(.md).foregroundStyle(.muted)
       } else if let uri = video.posterUri {
-        Image(uri).contentFit(.cover).frame(width: .full, height: .full)
+        Image(uri).contentFit(.cover).frame(width: .full).aspectRatio(16.0 / 9.0)
       } else {
         Icon(.video).size(.md).foregroundStyle(.muted)
       }

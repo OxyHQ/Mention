@@ -23,8 +23,9 @@ struct WatchRow: Identifiable, Equatable {
 let WATCH_PAGE = 24
 let WATCH_CLIPS_PAGE = 32
 let WATCH_SHELF = 8
-/// A clip card's width on the shelf (`w-[138px]`).
+/// A clip card's width on the shelf (`w-[138px] sm:w-[164px]`).
 let WATCH_CLIP_WIDTH = 138.0
+let WATCH_CLIP_WIDTH_WIDE = 164.0
 /// The shelf's room at its sides (`styles.clipTrack`: `WATCH_INSET - 3`, the card's own 3 making the page's 16).
 let WATCH_CLIP_INSET = 13.0
 /// The skeleton's two lines (`height: 16`, `height: 12`).
@@ -51,10 +52,10 @@ public struct WatchScreen: View {
   @State private var clipsLoading: Bool = true
   @State private var clipsFailed: Bool = false
 
-  /// The grid's columns: the original's measured width (1 to 4), here by the window's size class.
+  /// The grid's columns: the original measures the page less its 16 sides (4 from 1120, 3 from 720, 2 from 460, else 1). The page is
+  /// the shell's 620 main panel from `lg` and about a tablet's width below it (2), a phone's under 460 (1); here by the window's size class.
   func columns() -> Int {
-    if viewport.wide { return 3 }
-    if viewport.regular { return 2 }
+    if viewport.wide || viewport.regular { return 2 }
     return 1
   }
 
@@ -112,6 +113,9 @@ public struct WatchScreen: View {
     return rest.map { row in WatchRow(id: row.first?.postId ?? "", videos: row) }
   }
 
+  /// The shelf's card width: 164 from `sm`, the window's size class here.
+  func clipWidth() -> Double { viewport.regular || viewport.wide ? WATCH_CLIP_WIDTH_WIDE : WATCH_CLIP_WIDTH }
+
   func hasShelf() -> Bool { !clips.isEmpty && filter != .videos }
 
   /// Above the grid: the chips, the first row under "All" when the shelf shows, and the shelf (or the clips' skeleton or
@@ -126,7 +130,7 @@ public struct WatchScreen: View {
         label: String(localized: "search.filters.label", defaultValue: "Filter posts"),
       )
       if featured, let row = first {
-        ProfileVideoRow(videos: row, onPlace: onPlace, columns: columns(), kind: .watch)
+        ProfileVideoRow(videos: row, onPlace: onPlace, columns: columns(), kind: .watch, alone: true)
       }
       if hasShelf() {
         VStack(alignment: .leading, spacing: .sm) {
@@ -149,7 +153,7 @@ public struct WatchScreen: View {
             // `styles.clipTrack`: the cards 4 apart, 13 in from the sides (`WATCH_INSET - 3`), each its 3 round its poster.
             HStack(alignment: .top, spacing: .xs) {
               for clip in clips {
-                ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: WATCH_CLIP_WIDTH).id(clip.postId)
+                ProfileVideoCard(video: clip, onPlace: onPlace, kind: .clip).frame(width: clipWidth()).id(clip.postId)
               }
             }
             .padding(.horizontal, WATCH_CLIP_INSET)
@@ -163,7 +167,7 @@ public struct WatchScreen: View {
         .frame(width: .full)
       } else if filter == .clips && clipsLoading {
         HStack(alignment: .top, spacing: .xs) {
-          for key in 0..<4 { WatchCardSkeleton(clip: true).frame(width: WATCH_CLIP_WIDTH).id(key) }
+          for key in 0..<4 { WatchCardSkeleton(clip: true).frame(width: clipWidth()).id(key) }
         }
         .padding(.horizontal, WATCH_CLIP_INSET)
       } else if filter == .clips {
@@ -185,7 +189,8 @@ public struct WatchScreen: View {
         )
       }
     }
-    .padding(.top, .sm)
+    // `pt-3`: the chips 12 under the toolbar.
+    .padding(.top, .md)
     // The page's `gap-4`: the grid starts 16 under what is above it.
     .padding(.bottom, .lg)
   }
