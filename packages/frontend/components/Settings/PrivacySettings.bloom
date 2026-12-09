@@ -517,6 +517,7 @@ public struct TagsMentionsSettingsPage: View {
         }
       }
     }
+    .frame(width: .full)
     .task(id: session.accountId ?? "") { await settings.load() }
   }
 }
@@ -558,6 +559,7 @@ public struct OnlineStatusSettingsPage: View {
         }
       }
     }
+    .frame(width: .full)
     .task(id: session.accountId ?? "") { await settings.load() }
   }
 }
@@ -616,6 +618,7 @@ public struct HideCountsSettingsPage: View {
         }
       }
     }
+    .frame(width: .full)
     .task(id: session.accountId ?? "") { await settings.load() }
   }
 }
