@@ -12,6 +12,7 @@ import SettingsDialog
 import ViewerSettings
 import OxyHost
 import OxyCore
+import OxyAccountCenter
 
 /// Edit profile (`pages/edit-profile.bloom`): signed out, its sign-in prompt; signed in, the identity rows (`useOxyIdentityRows(full: true)`,
 /// each opening Oxy's editor of that field) and the Oxy account, the accent colour (the Oxy account's colour, offered as Mention offers it:
@@ -103,20 +104,20 @@ public struct EditProfileSettingsPage: View {
 
 /// The profile header (`BannerSection.bloom`): its title and hint, then the banner (the viewer's settings' `profileHeaderImage`, Oxy's
 /// `banner` rendition) with Edit and its remove button, or the dashed "Upload header image" box. A removal is painted at once and put back
-/// with a toast when the save fails. Picking a new image is Oxy's file picker (`showBottomSheet({ screen: "FileManagement", props:
-/// { selectMode } })`), which this app cannot present for a result yet: it is mention.org's Edit profile meanwhile.
+/// with a toast when the save fails. Upload and Edit open Oxy's file picker in a sheet (`showBottomSheet({ screen: "FileManagement",
+/// props: { selectMode, defaultVisibility: "public" } })`): an image picked is saved as the banner, anything else is ignored.
 struct ProfileHeaderSection: View {
   private let session = MentionSession.shared
   private let settings = ViewerSettings.shared
   /// The banner just changed, shown until the save answers.
   @State private var override: String? = none
-  @Environment(\.openURL) private var openURL
+  @State private var pickerOpen = false
 
   func headerImage() -> String {
     override ?? settings.document["profileHeaderImage"]?.string ?? ""
   }
 
-  func openPicker() { webOpener(openURL)("/settings/edit-profile") }
+  func openPicker() { pickerOpen = true }
 
   func save(_ fileId: String) {
     override = fileId
@@ -130,6 +131,13 @@ struct ProfileHeaderSection: View {
       }
       override = none
     }
+  }
+
+  /// `onSelect`: one file, kept only when it is an image (a banner is public-facing: the picker makes it public).
+  func picked(_ files: [OxyFile]) {
+    pickerOpen = false
+    guard let file = files.first else { return }
+    if file.contentType.hasPrefix("image/") { save(file.id) }
   }
 
   var body: some View {
@@ -196,6 +204,21 @@ struct ProfileHeaderSection: View {
     }
     .padding(.horizontal, .xl)
     .padding(.vertical, .lg)
+    .sheet(
+      pickerOpen,
+      {
+        BottomSheet {
+          FileManagementScreen(
+            account: session.account,
+            use: .pick,
+            options: OxyFilePickOptions(disabledMimeTypes: ["video/", "audio/", "application/pdf"], defaultVisibility: "public"),
+            close: { pickerOpen = false },
+            picked: { files in picked(files) },
+          )
+        }
+      },
+      { onDismiss: { pickerOpen = false } },
+    )
   }
 }
 
