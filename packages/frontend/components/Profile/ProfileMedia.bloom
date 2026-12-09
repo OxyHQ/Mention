@@ -311,8 +311,33 @@ public func profileMediaPage(
   _ userId: String,
   _ filter: String,
   after cursor: String? = none,
+  sort: String? = none,
 ) async throws -> ProfileFeedPage {
-  try await profileFeedPage(client, userId, filter, after: cursor, limit: PROFILE_MEDIA_PAGE)
+  try await profileFeedPage(client, userId, filter, after: cursor, limit: PROFILE_MEDIA_PAGE, sort: sort)
+}
+
+/// The orders of a channel's Watch tab (`AUTHOR_VIDEO_SORTS`): the newest first (the feed's own), the most watched, the oldest.
+public let PROFILE_VIDEO_SORTS: [String] = ["recent", "popular", "oldest"]
+
+/// What a Watch tab order says (YouTube's chips: Latest, Popular, Oldest).
+public func profileVideoSortLabel(_ sort: String) -> String {
+  switch sort {
+  case "popular":
+    return String(localized: "profile.videoSort.popular", defaultValue: "Popular")
+  case "oldest":
+    return String(localized: "profile.videoSort.oldest", defaultValue: "Oldest")
+  default:
+    return String(localized: "profile.videoSort.recent", defaultValue: "Latest")
+  }
+}
+
+/// The `sort` the feed takes for an order: none for the newest, the feed's own.
+public func profileVideoSortQuery(_ sort: String) -> String? { sort == "recent" || sort.isEmpty ? none : sort }
+
+/// The pinned post's wide video as the Watch tab's featured video (YouTube's channel trailer), none when it has none.
+public func profileFeaturedVideo(_ pinned: ProfilePost?) -> ProfileVideoEntry? {
+  guard let post = pinned else { return none }
+  return firstVideoEntries([post], landscape: true).first
 }
 
 /// A video's foot (`VideoPosterCell`'s metadata row): the play mark with the play count, the length at the other end, in

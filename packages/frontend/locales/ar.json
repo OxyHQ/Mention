@@ -1056,7 +1056,8 @@
       "lists": "القوائم",
       "starter_packs": "حزم البداية",
       "jobs": "Jobs",
-      "experience": "الخبرة"
+      "experience": "الخبرة",
+      "playlists": "قوائم التشغيل"
     },
     "stats": {
       "posts_one": "منشور",
@@ -1310,6 +1311,18 @@
     },
     "connections": {
       "whoMayKnow": "قد تعرفهم"
+    },
+    "playlists": {
+      "empty": {
+        "title": "لا توجد قوائم تشغيل بعد",
+        "subtitle": "ستظهر هنا قوائم التشغيل العامة التي ينشئها هذا الحساب."
+      }
+    },
+    "videoSort": {
+      "label": "ترتيب الفيديوهات",
+      "recent": "الأحدث",
+      "popular": "الأكثر شيوعًا",
+      "oldest": "الأقدم"
     }
   },
   "podcast": {

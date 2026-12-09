@@ -1000,7 +1000,8 @@
       "lists": "Lists",
       "starter_packs": "Starter Packs",
       "jobs": "Jobs",
-      "experience": "Experience"
+      "experience": "Experience",
+      "playlists": "Playlists"
     },
     "stats": {
       "posts_one": "Post",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "Who May Know"
+    },
+    "playlists": {
+      "empty": {
+        "title": "No playlists yet",
+        "subtitle": "Public playlists made by this account will appear here."
+      }
+    },
+    "videoSort": {
+      "label": "Sort videos",
+      "recent": "Latest",
+      "popular": "Popular",
+      "oldest": "Oldest"
     }
   },
   "podcast": {

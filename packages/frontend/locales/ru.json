@@ -1028,7 +1028,8 @@
       "lists": "Списки",
       "starter_packs": "Стартовые наборы",
       "jobs": "Jobs",
-      "experience": "Опыт работы"
+      "experience": "Опыт работы",
+      "playlists": "Плейлисты"
     },
     "stats": {
       "posts_one": "Пост",
@@ -1270,6 +1271,18 @@
     },
     "connections": {
       "whoMayKnow": "Возможно, вы знакомы"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Плейлистов пока нет",
+        "subtitle": "Здесь появятся открытые плейлисты этого аккаунта."
+      }
+    },
+    "videoSort": {
+      "label": "Сортировка видео",
+      "recent": "Новые",
+      "popular": "Популярные",
+      "oldest": "Старые"
     }
   },
   "podcast": {

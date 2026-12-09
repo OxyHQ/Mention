@@ -1000,7 +1000,8 @@
       "lists": "Listeler",
       "starter_packs": "Başlangıç paketleri",
       "jobs": "Jobs",
-      "experience": "Deneyim"
+      "experience": "Deneyim",
+      "playlists": "Oynatma listeleri"
     },
     "stats": {
       "posts_one": "Gönderi",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "Tanıyor olabileceğin kişiler"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Henüz oynatma listesi yok",
+        "subtitle": "Bu hesabın herkese açık oynatma listeleri burada görünür."
+      }
+    },
+    "videoSort": {
+      "label": "Videoları sırala",
+      "recent": "En yeni",
+      "popular": "Popüler",
+      "oldest": "En eski"
     }
   },
   "podcast": {

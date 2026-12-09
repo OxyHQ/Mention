@@ -1014,7 +1014,8 @@
       "lists": "Llistes",
       "starter_packs": "Paquets d'inici",
       "jobs": "Jobs",
-      "experience": "Experiència"
+      "experience": "Experiència",
+      "playlists": "Llistes"
     },
     "stats": {
       "posts_one": "Publicació",
@@ -1250,6 +1251,18 @@
     },
     "connections": {
       "whoMayKnow": "Qui potser coneixes"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Encara no hi ha llistes",
+        "subtitle": "Les llistes públiques d’aquest compte apareixeran aquí."
+      }
+    },
+    "videoSort": {
+      "label": "Ordena els vídeos",
+      "recent": "Més recents",
+      "popular": "Populars",
+      "oldest": "Més antics"
     }
   },
   "podcast": {

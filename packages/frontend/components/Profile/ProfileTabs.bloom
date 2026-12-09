@@ -23,6 +23,8 @@ public func profileTabLabel(_ key: String) -> String {
     return String(localized: "profile.tabs.watch", defaultValue: "Watch")
   case "clips":
     return String(localized: "profile.tabs.clips", defaultValue: "Clips")
+  case "playlists":
+    return String(localized: "profile.tabs.playlists", defaultValue: "Playlists")
   case "media":
     return String(localized: "profile.tabs.media", defaultValue: "Media")
   case "likes":
@@ -49,7 +51,7 @@ public func profileTabLabel(_ key: String) -> String {
 }
 
 /// The static tabs an account's kind shows, in strip order (`profileTabsForAccountKind`, its Videos tab now two: Watch, the
-/// wide videos, and Clips, the tall ones): a
+/// wide videos, and Clips, the tall ones; then the account's public playlists, YouTube's Playlists tab): a
 /// personal account (or one with no kind) adds Experience, an organization or a project Jobs, and a
 /// channel drops replies, likes, feeds, starter packs and lists and adds Writers.
 public func profileTabKeys(_ kind: String?) -> [String] {
@@ -58,6 +60,7 @@ public func profileTabKeys(_ kind: String?) -> [String] {
     "replies",
     "watch",
     "clips",
+    "playlists",
     "media",
     "likes",
     "reposts",

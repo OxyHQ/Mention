@@ -1000,7 +1000,8 @@
       "lists": "Daftar",
       "starter_packs": "Paket Awal",
       "jobs": "Jobs",
-      "experience": "Pengalaman"
+      "experience": "Pengalaman",
+      "playlists": "Playlist"
     },
     "stats": {
       "posts_one": "Postingan",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "Mungkin Kamu Kenal"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Belum ada playlist",
+        "subtitle": "Playlist publik dari akun ini akan muncul di sini."
+      }
+    },
+    "videoSort": {
+      "label": "Urutkan video",
+      "recent": "Terbaru",
+      "popular": "Populer",
+      "oldest": "Terlama"
     }
   },
   "podcast": {

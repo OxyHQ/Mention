@@ -1000,7 +1000,8 @@
       "lists": "列表",
       "starter_packs": "入门合集",
       "jobs": "Jobs",
-      "experience": "工作经历"
+      "experience": "工作经历",
+      "playlists": "播放列表"
     },
     "stats": {
       "posts_one": "帖子",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "你可能认识的人"
+    },
+    "playlists": {
+      "empty": {
+        "title": "还没有播放列表",
+        "subtitle": "此账号的公开播放列表会显示在这里。"
+      }
+    },
+    "videoSort": {
+      "label": "视频排序",
+      "recent": "最新",
+      "popular": "热门",
+      "oldest": "最早"
     }
   },
   "podcast": {

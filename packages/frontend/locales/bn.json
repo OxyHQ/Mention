@@ -1000,7 +1000,8 @@
       "lists": "তালিকা",
       "starter_packs": "স্টার্টার প্যাক",
       "jobs": "Jobs",
-      "experience": "অভিজ্ঞতা"
+      "experience": "অভিজ্ঞতা",
+      "playlists": "প্লেলিস্ট"
     },
     "stats": {
       "posts_one": "পোস্ট",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "যাদের চিনতে পারেন"
+    },
+    "playlists": {
+      "empty": {
+        "title": "এখনও কোনো প্লেলিস্ট নেই",
+        "subtitle": "এই অ্যাকাউন্টের তৈরি সর্বজনীন প্লেলিস্ট এখানে দেখা যাবে।"
+      }
+    },
+    "videoSort": {
+      "label": "ভিডিও সাজান",
+      "recent": "সর্বশেষ",
+      "popular": "জনপ্রিয়",
+      "oldest": "পুরোনো"
     }
   },
   "podcast": {

@@ -1000,7 +1000,8 @@
       "lists": "सूचियाँ",
       "starter_packs": "स्टार्टर पैक",
       "jobs": "Jobs",
-      "experience": "अनुभव"
+      "experience": "अनुभव",
+      "playlists": "प्लेलिस्ट"
     },
     "stats": {
       "posts_one": "पोस्ट",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "जिन्हें आप जानते होंगे"
+    },
+    "playlists": {
+      "empty": {
+        "title": "अभी कोई प्लेलिस्ट नहीं",
+        "subtitle": "इस खाते की सार्वजनिक प्लेलिस्ट यहाँ दिखेंगी।"
+      }
+    },
+    "videoSort": {
+      "label": "वीडियो क्रमित करें",
+      "recent": "नवीनतम",
+      "popular": "लोकप्रिय",
+      "oldest": "सबसे पुराने"
     }
   },
   "podcast": {

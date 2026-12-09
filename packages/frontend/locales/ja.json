@@ -1000,7 +1000,8 @@
       "lists": "リスト",
       "starter_packs": "スターターパック",
       "jobs": "Jobs",
-      "experience": "職歴"
+      "experience": "職歴",
+      "playlists": "再生リスト"
     },
     "stats": {
       "posts_one": "投稿",
@@ -1230,6 +1231,18 @@
     },
     "connections": {
       "whoMayKnow": "知り合いかも"
+    },
+    "playlists": {
+      "empty": {
+        "title": "再生リストはまだありません",
+        "subtitle": "このアカウントの公開再生リストがここに表示されます。"
+      }
+    },
+    "videoSort": {
+      "label": "動画の並べ替え",
+      "recent": "最新",
+      "popular": "人気",
+      "oldest": "古い順"
     }
   },
   "podcast": {

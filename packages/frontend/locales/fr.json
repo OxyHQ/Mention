@@ -1014,7 +1014,8 @@
       "lists": "Listes",
       "starter_packs": "Packs de démarrage",
       "jobs": "Jobs",
-      "experience": "Expérience"
+      "experience": "Expérience",
+      "playlists": "Playlists"
     },
     "stats": {
       "posts_one": "Publication",
@@ -1250,6 +1251,18 @@
     },
     "connections": {
       "whoMayKnow": "Tu connais peut-être"
+    },
+    "playlists": {
+      "empty": {
+        "title": "Aucune playlist pour l’instant",
+        "subtitle": "Les playlists publiques de ce compte apparaîtront ici."
+      }
+    },
+    "videoSort": {
+      "label": "Trier les vidéos",
+      "recent": "Plus récentes",
+      "popular": "Populaires",
+      "oldest": "Plus anciennes"
     }
   },
   "podcast": {
