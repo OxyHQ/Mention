@@ -7,7 +7,17 @@ import { getDb } from '../db/postgres';
 import { QUERY_CANCELED, sqlStateOf } from '@oxy.so/db';
 import { posts } from '../db/schema/posts';
 import { postAuthorships, postMedia, postMentions } from '../db/schema/postContent';
-import { findPostSearchPage } from '../services/search/postSearch';
+import { findPostSearchPage, findPostSearchPageByViews } from '../services/search/postSearch';
+import {
+  VideoSearchFilterError,
+  decodeViewsCursor,
+  encodeViewsCursor,
+  parseVideoSearchFilters,
+  videoSearchConditions,
+  viewsKeyset,
+  type VideoSearchFilters,
+  type ViewsAnchor,
+} from '../services/search/videoSearchFilters';
 import { orderSearchPage } from '../services/quality/consume/search';
 import { collectReadable } from '../services/webshell/readablePage';
 import { logger } from '../utils/logger';
@@ -213,6 +223,18 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
     const currentUserId = req.user?.id;
     const results: { posts: unknown[]; hasMore?: boolean; nextCursor?: string } = { posts: [] };
+
+    // Duration, upload date, sort and orientation (`services/search/videoSearchFilters.ts`).
+    let videoFilters: VideoSearchFilters;
+    try {
+      videoFilters = parseVideoSearchFilters(req.query);
+    } catch (error) {
+      if (error instanceof VideoSearchFilterError) {
+        return res.status(400).json({ message: error.message });
+      }
+      throw error;
+    }
+    const byViews = videoFilters.sort === 'views';
 
     if (type === 'all' || type === 'posts') {
       // Parse search operators from query string
@@ -427,6 +449,8 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         conditions.push(mediaExists(mediaType));
       }
 
+      conditions.push(...videoSearchConditions(videoFilters));
+
       // Language filter — match the canonical multi-language array (multikey
       // index). The scalar matches any post whose `postClassification.languages` contains it.
       if (language && typeof language === 'string') {
@@ -435,13 +459,22 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
       // Cursor-based pagination. The keyset matches the `(created_at DESC, id
       // DESC)` sort below exactly; the id bound is a plain `text` comparison.
+      // `sort=views` pages on `(views, id)` with its own cursor; every other sort on `(createdAt, id)`.
       let requestCursor: { createdAt: Date; id: string } | undefined;
+      let requestViewsCursor: ViewsAnchor | undefined;
       if (cursor !== undefined) {
-        const decodedCursor = typeof cursor === 'string' ? decodeChronoCursor(cursor) : undefined;
-        if (!decodedCursor) {
-          return res.status(400).json({ message: 'Invalid search cursor' });
+        if (byViews) {
+          requestViewsCursor = typeof cursor === 'string' ? decodeViewsCursor(cursor) : undefined;
+          if (!requestViewsCursor) {
+            return res.status(400).json({ message: 'Invalid search cursor' });
+          }
+        } else {
+          const decodedCursor = typeof cursor === 'string' ? decodeChronoCursor(cursor) : undefined;
+          if (!decodedCursor) {
+            return res.status(400).json({ message: 'Invalid search cursor' });
+          }
+          requestCursor = decodedCursor;
         }
-        requestCursor = decodedCursor;
       }
       // Validate and normalize limit (max 100)
       const limitNum = resolvePageLimit(req.query.limit, {
@@ -457,6 +490,16 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       // read one time window at a time — the reasons, and the measurements, are
       // in `services/search/postSearch.ts`.
       const fetchAfter = (last: SearchRow | undefined, size: number) => {
+        if (byViews) {
+          const viewsAnchor = last
+            ? { views: last.stats.viewsCount, id: last.id }
+            : requestViewsCursor;
+          return findPostSearchPageByViews(
+            and(...conditions, ...(viewsAnchor ? [viewsKeyset(viewsAnchor)] : [])),
+            size,
+            operators.textQuery ? { query: operators.textQuery } : undefined,
+          );
+        }
         const anchor = last ?? requestCursor;
         return findPostSearchPage(
           and(...conditions, ...(anchor ? [chronoKeyset(posts, anchor)] : [])),
@@ -535,16 +578,24 @@ router.get('/', async (req: AuthRequest, res: Response) => {
       const hasMoreResults = entries.length > limitNum;
       const page = entries.slice(0, limitNum);
       const anchor = hasMoreResults ? page[page.length - 1]?.row : undefined;
-      // After the cursor is chosen: this only reorders the page, never trims it.
-      results.posts = [
-        ...(await orderSearchPage(
-          page.map((entry) => entry.item),
-          operators,
-          { id: currentUserId, oxyClient: scopedOxyClient },
-        )),
-      ];
+      // After the cursor is chosen: this only reorders the page, never trims it. `date` and
+      // `views` promise an exact order, so only `relevance` (the default) is reordered.
+      const items = page.map((entry) => entry.item);
+      results.posts =
+        videoFilters.sort === 'relevance'
+          ? [
+              ...(await orderSearchPage(items, operators, {
+                id: currentUserId,
+                oxyClient: scopedOxyClient,
+              })),
+            ]
+          : items;
       results.hasMore = hasMoreResults;
-      results.nextCursor = anchor ? encodeChronoCursor(anchor.createdAt, anchor.id) : undefined;
+      results.nextCursor = anchor
+        ? byViews
+          ? encodeViewsCursor({ views: anchor.stats.viewsCount, id: anchor.id })
+          : encodeChronoCursor(anchor.createdAt, anchor.id)
+        : undefined;
     }
 
     res.json(results);

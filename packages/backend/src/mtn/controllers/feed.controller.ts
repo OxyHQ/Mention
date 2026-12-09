@@ -17,6 +17,7 @@ import { revalidateAnonymousFeed } from '../../services/feed/revalidateAnonymous
 import type { Response } from 'express';
 import {
   BOOST_AMOUNT_PARAM,
+  isAuthorVideoSort,
   isValidFeedDescriptor,
   parseFeedDescriptor,
 } from '@mention/shared-types';
@@ -28,6 +29,7 @@ import {
   sealPromotionDelivery,
 } from '../../services/monetization/promotion/impressions';
 import type {
+  AuthorVideoSort,
   FeedDescriptor,
   FeedPostViewCounts,
   HydratedPost,
@@ -327,6 +329,22 @@ async function resolveAuthorFeedPending(
   return federatedProfileSync.syncOnProfileView(authorId, viewer);
 }
 
+/**
+ * `&sort=` on a channel's videos tab (`author|<id>|videos`): `undefined` for no sort or `recent`
+ * (the default order), `null` for a value that is not one of `AUTHOR_VIDEO_SORTS`. Ignored
+ * on every other descriptor.
+ */
+function parseAuthorVideoSort(
+  descriptor: FeedDescriptor,
+  query: AuthRequest['query'],
+): Exclude<AuthorVideoSort, 'recent'> | undefined | null {
+  const { source, params } = parseFeedDescriptor(descriptor);
+  if (source !== 'author' || params[1] !== 'videos') return undefined;
+  const sort = queryString(query.sort);
+  if (!isAuthorVideoSort(sort)) return sort === undefined ? undefined : null;
+  return sort === 'recent' ? undefined : sort;
+}
+
 function parseVideoFeedFilters(
   descriptor: FeedDescriptor,
   query: AuthRequest['query'],
@@ -406,6 +424,13 @@ class MtnFeedController {
       const videoFilters: FeedEngineContext['videoFilters'] = relatedTo
         ? { ...requestedVideoFilters, orientation: 'landscape', relatedTo }
         : requestedVideoFilters;
+      // A channel's videos tab takes `&sort=recent|popular|oldest`; another value there is a 400.
+      // Every other descriptor leaves `sort` to its own reading below (Following's).
+      const authorVideoSort = parseAuthorVideoSort(descriptor, req.query);
+      if (authorVideoSort === null) {
+        reply(400, { success: false, error: 'Invalid videos sort' });
+        return;
+      }
 
       const currentUserId = req.user?.id;
 
@@ -443,7 +468,14 @@ class MtnFeedController {
           limit,
           cursor,
           languages: requestLanguageTags,
-          ...(videoFilters ? { filters: videoFilters as Record<string, unknown> } : {}),
+          ...(videoFilters || authorVideoSort
+            ? {
+                filters: {
+                  ...(videoFilters as Record<string, unknown> | undefined),
+                  ...(authorVideoSort ? { sort: authorVideoSort } : {}),
+                },
+              }
+            : {}),
         });
       // Contextual pages depend on the anchor's current read permissions and
       // classification. Leave anonymous shared caching to the catalog pages.
@@ -586,7 +618,7 @@ class MtnFeedController {
             : undefined;
         const followingSort: 'relevance' | 'chronological' =
           (requestedSort ?? storedSort) === 'relevance' ? 'relevance' : 'chronological';
-        const resolveContext = { currentUserId, followingSort, feedProfile };
+        const resolveContext = { currentUserId, followingSort, feedProfile, authorVideoSort };
         const definition = await resolveDefinition(descriptor, resolveContext);
         // Only definitions that consume the seen set prefetch it. The hot ranked
         // presets resolve without waiting for the viewer context.

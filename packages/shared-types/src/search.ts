@@ -110,3 +110,33 @@ export const SEARCH_LANE_NAMES: readonly SearchLaneName[] = [
   'starterPacks',
   'saved',
 ] as const;
+
+/**
+ * `GET /search` video filters (docs/api.mdx "`GET /search`"). Any of `duration` and `orientation`
+ * limits the results to posts with a video that matches them; `uploadDate` and `sort` apply to
+ * every search.
+ *
+ * - `duration`: `short` under 4 minutes, `medium` 4 to 20 minutes, `long` over 20 minutes.
+ * - `uploadDate`: posted in the last hour, day (`today`), week, month or year.
+ * - `sort`: `relevance` (the default), `date` (newest first, exactly), `views` (most viewed first).
+ * - `orientation`: `landscape` or `vertical`.
+ */
+export const VIDEO_SEARCH_DURATIONS = ['short', 'medium', 'long'] as const;
+export type VideoSearchDuration = (typeof VIDEO_SEARCH_DURATIONS)[number];
+
+export const SEARCH_UPLOAD_DATES = ['hour', 'today', 'week', 'month', 'year'] as const;
+export type SearchUploadDate = (typeof SEARCH_UPLOAD_DATES)[number];
+
+export const POST_SEARCH_SORTS = ['relevance', 'date', 'views'] as const;
+export type PostSearchSort = (typeof POST_SEARCH_SORTS)[number];
+
+export const VIDEO_SEARCH_ORIENTATIONS = ['landscape', 'vertical'] as const;
+export type VideoSearchOrientation = (typeof VIDEO_SEARCH_ORIENTATIONS)[number];
+
+/** The `GET /search` query parameters these filters add. */
+export interface PostSearchVideoFilters {
+  duration?: VideoSearchDuration;
+  uploadDate?: SearchUploadDate;
+  sort?: PostSearchSort;
+  orientation?: VideoSearchOrientation;
+}

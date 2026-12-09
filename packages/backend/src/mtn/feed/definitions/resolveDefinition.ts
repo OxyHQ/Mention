@@ -12,7 +12,7 @@
  */
 
 import { isAuthorFeedFilter, parseFeedDescriptor } from '@mention/shared-types';
-import type { FeedDescriptor } from '@mention/shared-types';
+import type { AuthorVideoSort, FeedDescriptor } from '@mention/shared-types';
 import type { AgeProtections } from '@oxy.so/contracts';
 import type { FeedDefinition } from '../engine/types';
 import { loadCustomFeedDefinition } from './customFeedDefinition';
@@ -22,6 +22,7 @@ import {
   followingDefinition,
   rankedFollowingDefinition,
   directFollowingDefinition,
+  followingVideosDefinition,
   exploreDefinition,
   videosDefinition,
   mediaDefinition,
@@ -42,6 +43,8 @@ import {
 export interface ResolveDefinitionContext {
   currentUserId?: string;
   followingSort?: 'chronological' | 'relevance';
+  /** `&sort=` on a channel's videos tab (`author|<id>|videos`). Absent = `recent`. */
+  authorVideoSort?: AuthorVideoSort;
   /**
    * The viewer's feed profile, from their Oxy age band (`protectionsFor`, oxy ADR
    * 0068). `protected` is a minor's: nothing ranked by engagement is served.
@@ -107,6 +110,8 @@ async function resolveStandardDefinition(
       return ctx?.followingSort === 'relevance' ? rankedFollowingDefinition : followingDefinition;
     case 'following_direct':
       return directFollowingDefinition;
+    case 'following_videos':
+      return followingVideosDefinition;
     case 'explore':
       return exploreDefinition;
     case 'videos':
@@ -129,7 +134,7 @@ async function resolveStandardDefinition(
       // An unknown/absent filter degrades to the default profile tab rather than
       // 404ing, so a stale client can never break a profile.
       const filter = isAuthorFeedFilter(params[1]) ? params[1] : 'posts';
-      return authorDefinition(authorId, filter);
+      return authorDefinition(authorId, filter, ctx?.authorVideoSort);
     }
     case 'hashtag': {
       const tag = params[0];

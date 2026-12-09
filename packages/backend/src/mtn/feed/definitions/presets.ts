@@ -8,7 +8,7 @@
  */
 
 import { MtnConfig } from '@mention/shared-types';
-import type { AuthorFeedFilter } from '@mention/shared-types';
+import type { AuthorFeedFilter, AuthorVideoSort } from '@mention/shared-types';
 
 /** How a trend's posts are ordered: newest first, or ranked by engagement. */
 export type TrendSort = 'latest' | 'top';
@@ -265,6 +265,25 @@ export const directFollowingDefinition: FeedDefinition = {
 };
 
 /**
+ * Subscriptions — the Following timeline's videos, newest first: the same subscription boundary
+ * (follows, subscribed lists, followed communities), only top-level posts carrying a video. The
+ * source narrows in SQL so a page is not spent on posts the filter would drop; the filter stays as
+ * the declared intent and catches a video carried only by a rendition.
+ */
+export const followingVideosDefinition: FeedDefinition = {
+  ...followingDefinition,
+  id: 'following_videos',
+  title: 'Subscriptions',
+  sources: [enabled('following', { timeline: true, videoOnly: true })],
+  filters: [...followingDefinition.filters, enabled('videoOnly')],
+  execution: {
+    ...followingDefinition.execution,
+    replyContext: false,
+    threadGrouping: false,
+  },
+};
+
+/**
  * Discover (Explore) — pre-scored engagement×recency×relevance discovery
  * aggregation.
  *
@@ -466,7 +485,24 @@ export const savedDefinition: FeedDefinition = {
  * which only depth 1 hydrates. Boosts appear on BOTH the posts tab (they are
  * top-level posts) and the boosts tab, and a liked post may itself be a boost.
  */
-export function authorDefinition(authorId: string, filter: AuthorFeedFilter): FeedDefinition {
+export function authorDefinition(
+  authorId: string,
+  filter: AuthorFeedFilter,
+  videoSort: AuthorVideoSort = 'recent',
+): FeedDefinition {
+  // A channel's videos most viewed or oldest first: not the chronological keyset, so the source
+  // returns each page in order with its own cursor (ordered, like likes).
+  if (filter === 'videos' && videoSort !== 'recent') {
+    return {
+      id: `author|${authorId}|videos|${videoSort}`,
+      title: 'Author',
+      mode: 'chronological',
+      sources: [enabled('authored', { authorId, filter, videoSort })],
+      signals: [],
+      filters: [],
+      execution: { ordered: true, hydrateMaxDepth: 1 },
+    };
+  }
   const isLikes = filter === 'likes';
   const filters: ModuleRef[] =
     filter === 'media' ? [enabled('mediaOnly')] : filter === 'videos' ? [enabled('videoOnly')] : [];

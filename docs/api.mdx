@@ -103,6 +103,14 @@ The `descriptor` selects the source and pagination behavior. Examples include
 `author|<oxyUserId>|<tab>`, `hashtag|...`, `topic|...`, and `list|...`.
 Cursors are opaque to clients.
 
+`following_videos` is Subscriptions: the chronological Following timeline
+(follows, subscribed lists, followed communities) narrowed to top-level posts
+that carry a video. A channel's videos tab, `author|<oxyUserId>|videos`, takes
+`&sort=recent|popular|oldest`: `recent` (the default) is newest first,
+`popular` is most viewed first (ties newest first) and `oldest` is oldest
+first; another value answers `400`. `popular` and `oldest` page with their own
+cursor, and `sort` is ignored on the other tabs.
+
 Watch requests one page of suggestions with
 `GET /feed/mtn?descriptor=videos&orientation=landscape&relatedTo=<postId>`.
 The anchor must be readable by the requesting viewer. The response omits the
@@ -343,6 +351,22 @@ Searches only published, visible posts. It uses PostgreSQL full-text search — 
 generated `tsvector` column queried with `websearch_to_tsquery('english', …)` —
 a minimal projection, a bounded execution time, and an opaque cursor over
 `(createdAt, id)`.
+
+Video filters (`PostSearchVideoFilters` in `@mention/shared-types`), each
+optional; a value outside its set answers `400`:
+
+- `duration=short|medium|long`: a video under 4 minutes, 4 to 20 minutes, or
+  over 20 minutes. A video of unknown length matches none.
+- `orientation=landscape|vertical` (`portrait` is read as `vertical`), from the
+  recorded orientation or else the width and height. Duration and orientation
+  must hold for the same video.
+- `uploadDate=hour|today|week|month|year`: posted in the last hour, 24 hours,
+  7, 30 or 365 days.
+- `sort=relevance|date|views`: `relevance` (the default) is newest first with
+  the quality reordering of the page; `date` is exactly newest first; `views`
+  is most viewed first and pages with its own cursor. A `views` text search is
+  not read one time window at a time, so it is bounded only by the search time
+  limit (`503` when a match is too broad).
 
 Authenticated statistics routes:
 

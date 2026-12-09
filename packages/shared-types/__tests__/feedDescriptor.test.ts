@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   buildFeedDescriptor,
+  isAuthorVideoSort,
   isValidFeedDescriptor,
   parseFeedDescriptor,
 } from '../src/mtn/feedDescriptor';
@@ -9,6 +10,7 @@ describe('feed descriptors', () => {
   test('accepts simple and fully-qualified descriptors', () => {
     expect(isValidFeedDescriptor('following')).toBe(true);
     expect(isValidFeedDescriptor('following_direct')).toBe(true);
+    expect(isValidFeedDescriptor('following_videos')).toBe(true);
     expect(isValidFeedDescriptor('author|user-1')).toBe(true);
     expect(isValidFeedDescriptor('author|user-1|replies')).toBe(true);
     // Every profile tab must resolve to an author descriptor, and `videos` is a
@@ -22,6 +24,7 @@ describe('feed descriptors', () => {
     expect(isValidFeedDescriptor('author||posts')).toBe(false);
     expect(isValidFeedDescriptor('author|user-1|unknown')).toBe(false);
     expect(isValidFeedDescriptor('following|arbitrary')).toBe(false);
+    expect(isValidFeedDescriptor('following_videos|x')).toBe(false);
     expect(isValidFeedDescriptor('custom|')).toBe(false);
     expect(isValidFeedDescriptor('custom|one|two')).toBe(false);
     expect(isValidFeedDescriptor('unknown')).toBe(false);
@@ -36,5 +39,11 @@ describe('feed descriptors', () => {
     });
 
     expect(() => buildFeedDescriptor('author')).toThrow('Invalid feed descriptor');
+  });
+
+  test('names the three orders of a channel videos tab', () => {
+    expect(['recent', 'popular', 'oldest'].every((sort) => isAuthorVideoSort(sort))).toBe(true);
+    expect(isAuthorVideoSort('views')).toBe(false);
+    expect(isAuthorVideoSort(undefined)).toBe(false);
   });
 });
