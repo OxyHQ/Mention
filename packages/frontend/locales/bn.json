@@ -1637,7 +1637,9 @@
       "sortReplies": "উত্তর সাজান",
       "title": "থ্রেডের পছন্দ",
       "treeView": "থ্রেড ট্রি ভিউ",
-      "treeViewDesc": "উত্তরগুলো থ্রেড আকারের গাছের কাঠামোয় দেখান"
+      "treeViewDesc": "উত্তরগুলো থ্রেড আকারের গাছের কাঠামোয় দেখান",
+      "voteStyleHeart": "হার্ট",
+      "voteStylePill": "উপরে/নিচে ভোট"
     },
     "uploadHeader": "হেডার ছবি আপলোড করুন",
     "uploadHeaderHint": "সুপারিশকৃত: 1500x500px",

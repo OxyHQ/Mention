@@ -1717,7 +1717,9 @@
       "sortReplies": "ترتيب الردود",
       "title": "تفضيلات الخيوط",
       "treeView": "عرض شجري متشعّب",
-      "treeViewDesc": "عرض الردود في بنية شجرية متشعّبة"
+      "treeViewDesc": "عرض الردود في بنية شجرية متشعّبة",
+      "voteStyleHeart": "قلب",
+      "voteStylePill": "تصويت لأعلى/لأسفل"
     },
     "uploadHeader": "رفع صورة الرأس",
     "uploadHeaderHint": "موصى به: 1500×500 بكسل",

@@ -1657,7 +1657,9 @@
       "sortReplies": "Ordenar as respostas",
       "title": "Preferências dos tópicos",
       "treeView": "Vista em árvore",
-      "treeViewDesc": "Mostra as respostas numa estrutura em árvore"
+      "treeViewDesc": "Mostra as respostas numa estrutura em árvore",
+      "voteStyleHeart": "Coração",
+      "voteStylePill": "Voto positivo/negativo"
     },
     "uploadHeader": "Carregar imagem de cabeçalho",
     "uploadHeaderHint": "Recomendado: 1500x500px",

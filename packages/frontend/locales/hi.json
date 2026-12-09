@@ -1637,7 +1637,9 @@
       "sortReplies": "जवाब क्रमबद्ध करें",
       "title": "थ्रेड प्राथमिकताएँ",
       "treeView": "थ्रेडेड ट्री व्यू",
-      "treeViewDesc": "जवाबों को थ्रेडेड ट्री संरचना में दिखाएँ"
+      "treeViewDesc": "जवाबों को थ्रेडेड ट्री संरचना में दिखाएँ",
+      "voteStyleHeart": "दिल",
+      "voteStylePill": "ऊपर/नीचे वोट"
     },
     "uploadHeader": "हेडर इमेज अपलोड करें",
     "uploadHeaderHint": "अनुशंसित: 1500x500px",

@@ -1657,7 +1657,9 @@
       "sortReplies": "Trier les réponses",
       "title": "Préférences de fil de discussion",
       "treeView": "Vue en arborescence",
-      "treeViewDesc": "Affiche les réponses sous forme d'arborescence"
+      "treeViewDesc": "Affiche les réponses sous forme d'arborescence",
+      "voteStyleHeart": "Cœur",
+      "voteStylePill": "Vote pour/contre"
     },
     "uploadHeader": "Envoyer une image de bannière",
     "uploadHeaderHint": "Recommandé : 1500 x 500 px",

@@ -33,10 +33,17 @@ public enum ThreadSort: String, Codable, CaseIterable {
   }
 }
 
+/// How a post's like control renders (`VoteStyle`): a heart, or an up/down vote pill.
+public enum VoteStyle: String, Codable, CaseIterable {
+  case heart
+  case pill
+}
+
 /// What is kept: each preference, absent until the reader chose it (the defaults are the original's).
 struct ThreadPreferencesRecord: Codable, Equatable {
   var treeView: Bool? = none
   var sortOrder: ThreadSort? = none
+  var voteStyle: VoteStyle? = none
 }
 
 @Observable
@@ -47,6 +54,8 @@ public final class ThreadPreferences {
   public private(set) var treeView: Bool = true
   /// The order replies come in (the original's default: top).
   public private(set) var sortOrder: ThreadSort = .top
+  /// How the like control renders (the original's default: a heart).
+  public private(set) var voteStyle: VoteStyle = .heart
 
   private let store = KeyValueStore(name: "mention.thread")
 
@@ -54,6 +63,7 @@ public final class ThreadPreferences {
     if let saved = store.value(ThreadPreferencesRecord.self, for: "record") {
       treeView = saved.treeView ?? true
       sortOrder = saved.sortOrder ?? .top
+      voteStyle = saved.voteStyle ?? .heart
     }
   }
 
@@ -67,11 +77,16 @@ public final class ThreadPreferences {
     save()
   }
 
+  public func setVoteStyle(_ style: VoteStyle) {
+    voteStyle = style
+    save()
+  }
+
   private func save() {
     store
     .setValue(
       ThreadPreferencesRecord.self,
-      ThreadPreferencesRecord(treeView: treeView, sortOrder: sortOrder),
+      ThreadPreferencesRecord(treeView: treeView, sortOrder: sortOrder, voteStyle: voteStyle),
       for: "record",
     )
   }

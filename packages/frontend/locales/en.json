@@ -1637,7 +1637,9 @@
       "sortReplies": "Sort replies",
       "title": "Thread preferences",
       "treeView": "Threaded tree view",
-      "treeViewDesc": "Show replies in a threaded tree structure"
+      "treeViewDesc": "Show replies in a threaded tree structure",
+      "voteStyleHeart": "Heart",
+      "voteStylePill": "Up/down vote"
     },
     "uploadHeader": "Upload header image",
     "uploadHeaderHint": "Recommended: 1500x500px",

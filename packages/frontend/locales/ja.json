@@ -1637,7 +1637,9 @@
       "sortReplies": "返信を並べ替える",
       "title": "スレッドの設定",
       "treeView": "ツリー表示",
-      "treeViewDesc": "返信をツリー構造で表示します"
+      "treeViewDesc": "返信をツリー構造で表示します",
+      "voteStyleHeart": "ハート",
+      "voteStylePill": "アップ/ダウン投票"
     },
     "uploadHeader": "ヘッダー画像をアップロード",
     "uploadHeaderHint": "推奨サイズ: 1500x500px",

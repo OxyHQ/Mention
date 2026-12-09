@@ -1657,7 +1657,9 @@
       "sortReplies": "Ordena les respostes",
       "title": "Preferències dels fils",
       "treeView": "Vista d'arbre enfilada",
-      "treeViewDesc": "Mostra les respostes en una estructura d'arbre enfilada"
+      "treeViewDesc": "Mostra les respostes en una estructura d'arbre enfilada",
+      "voteStyleHeart": "Cor",
+      "voteStylePill": "Vot amunt/avall"
     },
     "uploadHeader": "Puja una imatge de capçalera",
     "uploadHeaderHint": "Recomanat: 1500x500 px",

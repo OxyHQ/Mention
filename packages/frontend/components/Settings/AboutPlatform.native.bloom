@@ -1,0 +1,4 @@
+// The platform About names (`Constants.platform`): the Android build.
+
+/// What About's Platform row says.
+let aboutPlatformName = "Android"

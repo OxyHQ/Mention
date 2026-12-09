@@ -1637,7 +1637,9 @@
       "sortReplies": "Yanıtları sırala",
       "title": "Konu dizisi tercihleri",
       "treeView": "İç içe ağaç görünümü",
-      "treeViewDesc": "Yanıtları iç içe bir ağaç yapısında göster"
+      "treeViewDesc": "Yanıtları iç içe bir ağaç yapısında göster",
+      "voteStyleHeart": "Kalp",
+      "voteStylePill": "Yukarı/aşağı oy"
     },
     "uploadHeader": "Başlık görseli yükle",
     "uploadHeaderHint": "Önerilen: 1500x500 piksel",

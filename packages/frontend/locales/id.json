@@ -1637,7 +1637,9 @@
       "sortReplies": "Urutkan balasan",
       "title": "Preferensi utas",
       "treeView": "Tampilan pohon berutas",
-      "treeViewDesc": "Tampilkan balasan dalam struktur pohon berutas"
+      "treeViewDesc": "Tampilkan balasan dalam struktur pohon berutas",
+      "voteStyleHeart": "Hati",
+      "voteStylePill": "Suara naik/turun"
     },
     "uploadHeader": "Unggah gambar header",
     "uploadHeaderHint": "Disarankan: 1500x500px",

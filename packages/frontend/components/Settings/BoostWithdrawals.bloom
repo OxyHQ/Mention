@@ -1,0 +1,149 @@
+// Account's boost withdrawals (`components/settings/BoostWithdrawalSettings.tsx` with `components/Post/Boost/BoostControls.tsx`): the
+// viewer's own boost purchases that can still be withdrawn, reachable here even when the boosted post cannot be opened.
+
+import Core
+import Session
+import SettingsAPI
+
+/// The withdrawable contributions (`BoostWithdrawalSettings`): read a page at a time (`GET /posts/boost/contributions/withdrawable`), each
+/// with its amount and date and Withdraw (asked first, `POST /posts/boost/contributions/:id/withdrawal`), More while there is a next page
+/// and the outcome's line. Nothing is drawn signed out, when the server has no such route (404) or when there is nothing to withdraw.
+struct BoostWithdrawalSettings: View {
+  private let session = MentionSession.shared
+  @State private var items: [WithdrawableContribution] = []
+  @State private var cursor: String? = none
+  @State private var available = false
+  @State private var loadingMore = false
+  @State private var moreFailed = false
+  @State private var busy = false
+  /// The outcome's key under `promotion.` (`withdrawn`, `withdrawFailed`, `withdrawUnavailable`).
+  @State private var feedback: String? = none
+
+  func page(_ after: String?) async throws -> WithdrawableBoostPage? {
+    let request = boostWithdrawalsRequest(cursor: after)
+    do {
+      let response = try await session.client(language: "").send(request.method, request.path, query: request.query)
+      return withdrawableBoostPage(try response.json())
+    } catch let failure as HTTPError {
+      if failure.status == 404 { return none }
+      throw failure
+    }
+  }
+
+  func load() async {
+    items = []
+    cursor = none
+    available = false
+    feedback = none
+    moreFailed = false
+    guard let id = session.accountId else { return }
+    do {
+      if let read = try await page(none) {
+        if session.accountId != id { return }
+        items = read.contributions
+        cursor = read.nextCursor
+        available = true
+      }
+    } catch {}
+  }
+
+  func loadMore() {
+    if loadingMore { return }
+    let id = session.accountId ?? ""
+    loadingMore = true
+    moreFailed = false
+    Task {
+      do {
+        if let read = try await page(cursor) {
+          if session.accountId == id {
+            items = items + read.contributions
+            cursor = read.nextCursor
+          }
+        }
+      } catch {
+        if session.accountId == id { moreFailed = true }
+      }
+      loadingMore = false
+    }
+  }
+
+  func withdraw(_ contribution: WithdrawableContribution) {
+    if busy { return }
+    busy = true
+    feedback = none
+    Task {
+      let confirmed = await confirm(
+        title: String(localized: "promotion.withdraw", defaultValue: "Withdraw"),
+        confirmLabel: String(localized: "promotion.confirmWithdrawal", defaultValue: "Confirm withdrawal"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        destructive: true,
+      )
+      if !confirmed {
+        busy = false
+        return
+      }
+      let request = boostWithdrawRequest(contribution.id)
+      do {
+        _ = try await session.client(language: "").send(request.method, request.path)
+        items = items.filter { $0.id != contribution.id }
+        feedback = "withdrawn"
+      } catch let failure as HTTPError {
+        let code = (try? JSON.parse(failure.body))?["code"]?.string
+        feedback = boostWithdrawFailureKey(status: failure.status, code: code)
+      } catch {
+        feedback = "withdrawFailed"
+      }
+      busy = false
+    }
+  }
+
+  func feedbackLine(_ key: String) -> String {
+    switch key {
+    case "withdrawn":
+      return String(localized: "promotion.withdrawn", defaultValue: "Withdrawal requested.")
+    case "withdrawUnavailable":
+      return String(localized: "promotion.withdrawUnavailable", defaultValue: "Withdrawals are unavailable right now.")
+    default:
+      return String(localized: "promotion.withdrawFailed", defaultValue: "Could not withdraw. Try again.")
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      if available && (!items.isEmpty || cursor != none || feedback != none) {
+        Text(String(localized: "promotion.withdrawalsTitle", defaultValue: "Boost withdrawals"))
+        .weight(.semibold)
+        .role(.header)
+        for contribution in items {
+          VStack(alignment: .leading, spacing: .xs) {
+            Text(
+              "\(contribution.amount.formatted(currency: contribution.currency)) · \((Date.parse(iso8601: contribution.contributedAt) ?? Date.now).formatted(date: .abbreviated))",
+            )
+            .foregroundStyle(.muted)
+            Button(String(localized: "promotion.withdraw", defaultValue: "Withdraw"))
+            .buttonStyle(.subtle)
+            .disabled(busy)
+            .onPress { withdraw(contribution) }
+          }
+          .id(contribution.id)
+        }
+        if cursor != none {
+          if moreFailed {
+            Text(String(localized: "promotion.withdrawalsLoadFailed", defaultValue: "Could not load more withdrawals."))
+          }
+          Button(
+            moreFailed ? String(localized: "common.retry", defaultValue: "Try again") : String(
+              localized: "promotion.moreWithdrawals",
+              defaultValue: "Show more",
+            ),
+          )
+          .buttonStyle(.plain)
+          .disabled(loadingMore)
+          .onPress { loadMore() }
+        }
+        if let key = feedback { Text(feedbackLine(key)).liveRegion(.polite) }
+      }
+    }
+    .task(id: session.accountId ?? "") { await load() }
+  }
+}

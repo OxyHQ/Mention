@@ -1657,7 +1657,9 @@
       "sortReplies": "Ordina le risposte",
       "title": "Preferenze dei thread",
       "treeView": "Vista ad albero",
-      "treeViewDesc": "Mostra le risposte in una struttura ad albero"
+      "treeViewDesc": "Mostra le risposte in una struttura ad albero",
+      "voteStyleHeart": "Cuore",
+      "voteStylePill": "Voto su/giù"
     },
     "uploadHeader": "Carica l'immagine di copertina",
     "uploadHeaderHint": "Consigliato: 1500x500px",

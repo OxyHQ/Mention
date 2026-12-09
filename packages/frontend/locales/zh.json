@@ -1637,7 +1637,9 @@
       "sortReplies": "回复排序",
       "title": "串文偏好",
       "treeView": "树状串联视图",
-      "treeViewDesc": "以树状串联结构展示回复"
+      "treeViewDesc": "以树状串联结构展示回复",
+      "voteStyleHeart": "爱心",
+      "voteStylePill": "赞成/反对投票"
     },
     "uploadHeader": "上传头图",
     "uploadHeaderHint": "建议尺寸：1500x500 像素",

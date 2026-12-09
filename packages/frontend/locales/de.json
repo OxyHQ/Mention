@@ -1637,7 +1637,9 @@
       "sortReplies": "Antworten sortieren",
       "title": "Thread-Einstellungen",
       "treeView": "Verschachtelte Baumansicht",
-      "treeViewDesc": "Antworten in einer verschachtelten Baumstruktur anzeigen"
+      "treeViewDesc": "Antworten in einer verschachtelten Baumstruktur anzeigen",
+      "voteStyleHeart": "Herz",
+      "voteStylePill": "Hoch-/Runter-Abstimmung"
     },
     "uploadHeader": "Header-Bild hochladen",
     "uploadHeaderHint": "Empfohlen: 1500 × 500 px",
