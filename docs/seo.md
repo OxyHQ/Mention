@@ -378,11 +378,26 @@ whose first segment no app route starts with is a real `404` (the body is still
 the app, which shows its not-found screen). Every other app route is `noindex`
 (`X-Robots-Tag`) unless the web shell renders it with its own content: `/`,
 `/explore`, `/p/<id>`, `/c/<handle>` and `/hashtag/<tag>`. A route is `noindex`
-until someone gives it a first frame. `/watch/<id>` is answered by the shell with
-its post's verdict (`postMayBeIndexed`, thin, visibility): when `/p/<id>` is
-indexed it names that page as its canonical and is `index,follow`, so a search
-engine consolidates onto it; when not, it is `noindex,follow` with no canonical.
-Never `noindex` with a canonical elsewhere. Bare `/watch` is `noindex`. Signed-in tools, forms and a
+until someone gives it a first frame. `/watch/<id>` and `/clips/<id>` are a
+post's video pages (`services/webshell/videoPage.ts`): the title is the video's
+("<words> — <author> on Mention"), the description the post's text, with
+`og:type=video.other`, `og:video`, the poster as `og:image`, a
+`twitter:card=player` whose `twitter:player` is the player `/embed/<id>`, the
+oEmbed discovery link and a `VideoObject` (duration, `embedUrl`, views and
+likes). They follow the post page's verdict (`postMayBeIndexed`, thin,
+visibility; never a boost): indexed, both name `/watch/<id>` as the canonical
+(`/clips` waits for a Clips page in the app served on the apex); not indexed,
+`noindex,follow` with no canonical. A video behind a content warning shows
+nothing of it (`noindex,nofollow`, the brand card). Never `noindex` with a
+canonical elsewhere. Bare `/watch` is `noindex`.
+
+`/embed/<id>` is the player alone (the video, its poster, "Watch on Mention"),
+no script, `noindex`, and the one page anyone may frame: its CSP is its own,
+with `frame-ancestors *`, and it drops `X-Frame-Options`. `GET
+/oembed?url=<watch, clips, embed or post URL>&format=json` (web and API hosts)
+answers a `video` oEmbed document whose `html` frames it, sized to
+`maxwidth`/`maxheight`; 404 for no video, 401 for one that may not be shown,
+501 for another format. Signed-in tools, forms and a
 post's lists of reposts or quotes are `noindex` by the same rule. The route list is checked against
 `packages/frontend/app` by `appRoutePolicy.test.ts`: a new top-level route must
 be added there, or its page answers 404.
@@ -419,6 +434,9 @@ names no file is a plain `404`.
   `image:image`) and remote ones (`posts-01-*`);
 - `hashtags-*`: `/hashtag/<tag>` carried by at least five posts of listable
   accounts that are not adult.
+- `videos.xml`: Mention's own videos (the newest 40,000), by their watch pages,
+  with Google's video extension (title, description, poster, file, player,
+  duration, publication date); only when the build listed one.
 
 A page holds at most 40,000 URLs, below the protocol's 50,000. Rows are in id
 order and post ids are UUIDv7, so new posts land on later pages. A post's

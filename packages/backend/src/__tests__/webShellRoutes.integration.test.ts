@@ -541,29 +541,156 @@ describe('webShell routes (integration)', () => {
     expect(post.status).not.toBe(301);
   });
 
-  describe('a watch page', () => {
+  describe("a post's video pages", () => {
     const host = new URL(config.web.origin).hostname;
+    const VIDEO = {
+      id: 'm1',
+      type: 'video',
+      url: 'https://cloud.oxy.so/v1',
+      posterUrl: 'https://cloud.oxy.so/v1-poster',
+      mime: 'video/mp4',
+      width: 1920,
+      height: 1080,
+      durationSec: 42,
+    };
 
-    it('is its post page indexable, naming that page as its canonical', async () => {
+    /** An indexable local post whose hydrated DTO carries `media`. */
+    async function seedVideoPost(
+      media: unknown[] = [VIDEO],
+      raw: Partial<PostRecordInput> = {},
+    ): Promise<string> {
       stubPublicAuthor();
       const postId = await seedOgPost({
         content: { variants: [{ source: 'author', text: 'a local post', tag: 'en' }] },
+        ...raw,
       });
+      mockHydrated(postId, {
+        content: { text: 'a local post', media },
+        engagement: { likes: 3, views: 90 },
+        metadata: { createdAt: '2026-12-01T10:00:00.000Z' },
+      } as unknown as Partial<HydratedPost>);
+      return postId;
+    }
+
+    it("describes the post's video on its watch page, which is its canonical", async () => {
+      const postId = await seedVideoPost();
       const res = await request(makeApp()).get(`/watch/${postId}`).set('Host', host);
 
       expect(res.status).toBe(200);
       expect(res.text).toContain(
-        `<link data-mention-seo="true" rel="canonical" href="https://mention.earth/p/${postId}">`,
+        '<title data-mention-seo="true">a local post — Nate on Mention</title>',
+      );
+      expect(res.text).toContain(
+        `<link data-mention-seo="true" rel="canonical" href="https://mention.earth/watch/${postId}">`,
       );
       expect(res.text).toContain('name="robots" content="index,follow"');
+      expect(res.text).toContain('property="og:type" content="video.other"');
+      expect(res.text).toContain('property="og:video" content="https://cloud.oxy.so/v1"');
+      expect(res.text).toContain('property="og:image" content="https://cloud.oxy.so/v1-poster"');
+      expect(res.text).toContain('name="twitter:card" content="player"');
+      expect(res.text).toContain(
+        `name="twitter:player" content="https://mention.earth/embed/${postId}"`,
+      );
+      expect(res.text).toContain('type="application/json+oembed"');
+      const jsonLd = profileJsonLd(res.text);
+      expect(jsonLd['@type']).toBe('VideoObject');
+      expect(jsonLd.duration).toBe('PT42S');
+      expect(jsonLd.embedUrl).toBe(`https://mention.earth/embed/${postId}`);
     });
 
-    it('is noindex with no canonical when its post is not indexable', async () => {
-      const missing = await request(makeApp()).get('/watch/no-such-post').set('Host', host);
+    it('names the watch page as the canonical of the clips page', async () => {
+      const postId = await seedVideoPost([{ ...VIDEO, width: 1080, height: 1920 }]);
+      const res = await request(makeApp()).get(`/clips/${postId}`).set('Host', host);
+      expect(res.status).toBe(200);
+      expect(res.text).toContain(
+        `<link data-mention-seo="true" rel="canonical" href="https://mention.earth/watch/${postId}">`,
+      );
+      expect(res.text).toContain('property="og:video:height" content="1920"');
+    });
 
+    it('is noindex with no canonical for a missing post or one with no video', async () => {
+      const missing = await request(makeApp()).get('/watch/no-such-post').set('Host', host);
       expect(missing.status).toBe(200);
       expect(missing.text).toContain('name="robots" content="noindex,follow"');
       expect(missing.text).not.toContain('rel="canonical"');
+
+      const postId = await seedVideoPost([]);
+      const text = await request(makeApp()).get(`/clips/${postId}`).set('Host', host);
+      expect(text.text).toContain('name="robots" content="noindex,follow"');
+      expect(text.text).not.toContain('rel="canonical"');
+      expect(text.text).not.toContain('og:video');
+    });
+
+    it('shows nothing of a video behind a content warning', async () => {
+      const postId = await seedVideoPost([VIDEO], { metadata: { isSensitive: true } });
+      const res = await request(makeApp()).get(`/watch/${postId}`).set('Host', host);
+
+      expect(res.text).toContain('name="robots" content="noindex,nofollow"');
+      expect(res.text).not.toContain('cloud.oxy.so/v1');
+      expectOnlyBrandImage(res.text);
+
+      const embed = await request(makeApp()).get(`/embed/${postId}`).set('Host', host);
+      expect(embed.status).toBe(403);
+      expect(embed.text).not.toContain('<video');
+
+      const oembed = await request(makeApp())
+        .get('/oembed')
+        .query({ url: `https://mention.earth/watch/${postId}` });
+      expect(oembed.status).toBe(401);
+    });
+
+    it('serves the player alone, frameable by anyone, and only the player', async () => {
+      const postId = await seedVideoPost();
+      const res = await request(makeApp()).get(`/embed/${postId}`).set('Host', host);
+
+      expect(res.status).toBe(200);
+      expect(res.headers['content-security-policy']).toContain('frame-ancestors *');
+      expect(res.headers['x-frame-options']).toBeUndefined();
+      expect(res.headers['x-robots-tag']).toBe('noindex');
+      expect(res.text).toContain('<video controls');
+      expect(res.text).toContain('src="https://cloud.oxy.so/v1"');
+      expect(res.text).toContain(`href="https://mention.earth/watch/${postId}"`);
+      expect(res.text).not.toContain('<script');
+
+      const watch = await request(makeApp()).get(`/watch/${postId}`).set('Host', host);
+      expect(watch.headers['content-security-policy'] ?? '').not.toContain('frame-ancestors *');
+    });
+
+    it('answers an oEmbed video document for a watch, clips or post URL', async () => {
+      const postId = await seedVideoPost();
+      for (const path of ['watch', 'clips', 'p']) {
+        const res = await request(makeApp())
+          .get('/oembed')
+          .query({ url: `https://mention.earth/${path}/${postId}`, format: 'json', maxwidth: 640 });
+        expect(res.status).toBe(200);
+        expect(res.headers['access-control-allow-origin']).toBe('*');
+        expect(res.body).toMatchObject({
+          version: '1.0',
+          type: 'video',
+          provider_name: 'Mention',
+          title: 'a local post',
+          author_name: 'Nate',
+          width: 640,
+          height: 360,
+          thumbnail_url: 'https://cloud.oxy.so/v1-poster',
+        });
+        expect(res.body.html).toContain(`src="https://mention.earth/embed/${postId}"`);
+      }
+    });
+
+    it('refuses an oEmbed for no video, another host or another format', async () => {
+      const missing = await request(makeApp())
+        .get('/oembed')
+        .query({ url: 'https://mention.earth/watch/no-such-post' });
+      expect(missing.status).toBe(404);
+      const elsewhere = await request(makeApp())
+        .get('/oembed')
+        .query({ url: 'https://elsewhere.example/watch/abc' });
+      expect(elsewhere.status).toBe(404);
+      const xml = await request(makeApp())
+        .get('/oembed')
+        .query({ url: 'https://mention.earth/watch/abc', format: 'xml' });
+      expect(xml.status).toBe(501);
     });
   });
 

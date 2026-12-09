@@ -1,6 +1,7 @@
 /**
  * The SEO sitemaps: `/sitemap.xml` and its children — static pages, profiles,
- * communities (`/c/*`), posts and hashtags.
+ * communities (`/c/*`), posts, hashtags and Mention's own videos
+ * (`/sitemaps/videos.xml`, Google's video extension, listing watch pages).
  *
  * ## Built off the request path (#1160)
  *
@@ -63,7 +64,9 @@ import {
   parseUrlSet,
   submitToIndexNow,
 } from './indexNow';
-import { canonicalProfilePath, isFederatedProfile } from './webShellRenderer';
+import { canonicalProfilePath, cutAtWord, isFederatedProfile } from './webShellRenderer';
+import { CANONICAL_VIDEO_KIND, embedUrl, videoPagePath } from './videoPage';
+import { toReaderText } from '@mention/shared-types/textEntities';
 import { isAdultHashtag } from '../moderation/contentClassification/adultLexicon';
 import {
   RECENT_POST_SAMPLE,
@@ -97,6 +100,8 @@ const TOP_HASHTAG_COUNT = 20;
 const TOP_HASHTAG_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 /** The pages listed whatever the database holds. */
 const STATIC_SITEMAP_PATH = '/sitemaps/static.xml';
+/** Mention's own videos, one child sitemap (Google reads 50,000 videos in one). */
+export const VIDEO_SITEMAP_PATH = '/sitemaps/videos.xml';
 const STATIC_PAGES = ['/', '/explore'] as const;
 /** Google reads at most 1,000 images per URL; a post has a handful. */
 const SITEMAP_IMAGES_PER_URL = 20;
@@ -183,6 +188,8 @@ export interface SitemapCatalog {
   /** Absent, like `hashtags`, on a catalog an earlier release wrote. */
   communities?: SitemapCatalogShard[];
   hashtags?: SitemapCatalogShard[];
+  /** The video sitemap, when the build listed any video; absent on an earlier release's catalog. */
+  videos?: { lastmod?: string };
   /** The hashtags the most accounts posted under lately, for the homepage. */
   topHashtags?: string[];
   /**
@@ -404,6 +411,7 @@ export function renderSitemapIndex(catalog: SitemapCatalog): string {
         lastmod: shard.lastmod,
       })),
     ),
+    ...(catalog.videos ? [{ path: VIDEO_SITEMAP_PATH, lastmod: catalog.videos.lastmod }] : []),
   ];
   if (entries.length > 50_000) throw new Error('Sitemap index limit exceeded');
   const body = entries
@@ -413,6 +421,72 @@ export function renderSitemapIndex(catalog: SitemapCatalog): string {
     })
     .join('');
   return `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</sitemapindex>`;
+}
+
+/** One watch page in the video sitemap: its video, as Google's video extension states one. */
+export interface SitemapVideo {
+  loc: string;
+  lastModified?: Date | string;
+  title: string;
+  description: string;
+  thumbnail: string;
+  content: string;
+  player: string;
+  durationSec?: number;
+  publishedAt?: Date | string;
+}
+
+/** Google's limits on a video's title and description. */
+const VIDEO_TITLE_LENGTH = 100;
+const VIDEO_DESCRIPTION_LENGTH = 2048;
+
+export function renderVideoUrlSet(videos: readonly SitemapVideo[]): string {
+  if (videos.length > SITEMAP_URL_LIMIT) throw new Error('Sitemap URL limit exceeded');
+  const entries = videos
+    .map((video) => {
+      const lastmod = isoDate(video.lastModified);
+      const published = isoDate(video.publishedAt);
+      const duration =
+        video.durationSec && video.durationSec > 0
+          ? Math.min(28_800, Math.max(1, Math.round(video.durationSec)))
+          : undefined;
+      return (
+        `<url><loc>${xmlEscape(video.loc)}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}` +
+        '<video:video>' +
+        `<video:thumbnail_loc>${xmlEscape(video.thumbnail)}</video:thumbnail_loc>` +
+        `<video:title>${xmlEscape(video.title)}</video:title>` +
+        `<video:description>${xmlEscape(video.description)}</video:description>` +
+        `<video:content_loc>${xmlEscape(video.content)}</video:content_loc>` +
+        `<video:player_loc>${xmlEscape(video.player)}</video:player_loc>` +
+        (duration ? `<video:duration>${duration}</video:duration>` : '') +
+        (published ? `<video:publication_date>${published}</video:publication_date>` : '') +
+        '</video:video></url>'
+      );
+    })
+    .join('');
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" ' +
+    `xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">${entries}</urlset>`
+  );
+}
+
+const VIDEO_SITEMAP_KEY = `${SITEMAP_CACHE_PREFIX}videos`;
+
+/**
+ * The video sitemap, from the cache. `absent` when the last build listed no
+ * video (the route answers 410, like a retired shard).
+ */
+export async function videoSitemap(): Promise<SitemapShardLookup> {
+  const catalog = await readSitemapCatalog();
+  if (!catalog) throw new SitemapNotReadyError();
+  if (!catalog.videos) return { status: 'absent' };
+  const cached = await sitemapCache.get<CompressedXml>(VIDEO_SITEMAP_KEY);
+  if (!cached) throw new SitemapNotReadyError();
+  if (cached.encoding !== 'gzip-base64-v1') {
+    throw new Error('Sitemap cache entry has an unexpected encoding');
+  }
+  const xml = (await gunzipAsync(Buffer.from(cached.data, 'base64'))).toString('utf8');
+  return { status: 'ok', xml, builtAt: catalog.builtAt };
 }
 
 /** The child sitemap of the pages that exist whatever the database holds. */
@@ -648,8 +722,12 @@ interface PostStreamRow {
   oxy_user_id: string | null;
   /** When the page's content last changed: its creation, or its last edit. */
   modified_at: Date | string | null;
+  /** When the post was published. */
+  created_at: Date | string | null;
   /** The post's image media ids, in order (withheld ones excluded). */
   image_refs: string[] | null;
+  /** The post's first video (withheld ones excluded), or null. */
+  video: { ref: string; duration: number | null } | null;
   hashtags: string[] | null;
   content_title: string | null;
   content_article_title: string | null;
@@ -691,16 +769,23 @@ function postLoc(id: string): string {
 async function buildPostSitemaps(
   listable: Set<string>,
   listed: Map<string, string | undefined>,
-): Promise<{ pages: SitemapCatalogShard[]; rows: number }> {
+): Promise<{ pages: SitemapCatalogShard[]; rows: number; videos?: { lastmod?: string } }> {
   const query = getDb()
     .select({
       id: posts.id,
       oxyUserId: posts.oxyUserId,
       modifiedAt: postModifiedAt(),
+      createdAt: posts.createdAt,
       imageRefs: sql<
         string[] | null
       >`(select array_agg(pm.media_id order by pm.position) from post_media pm where pm.post_id = ${posts.id} and pm.type = 'image' and pm.withheld is null)`.as(
         'image_refs',
+      ),
+      video: sql<{
+        ref: string;
+        duration: number | null;
+      } | null>`(select json_build_object('ref', pm.media_id, 'duration', pm.duration_sec) from post_media pm where pm.post_id = ${posts.id} and pm.type = 'video' and pm.withheld is null order by pm.position limit 1)`.as(
+        'video',
       ),
       hashtags: posts.hashtags,
       contentTitle: posts.contentTitle,
@@ -738,6 +823,7 @@ async function buildPostSitemaps(
   });
 
   const writer = sitemapWriter('posts', NATIVE_SITEMAP_BUCKET, listed);
+  const videos: SitemapVideo[] = [];
   for (let start = 0; start < candidates.length; start += POST_STREAM_BATCH) {
     const batch = candidates.slice(start, start + POST_STREAM_BATCH);
     const texts = await loadPostTexts(batch.map((row) => row.id));
@@ -758,9 +844,53 @@ async function buildPostSitemaps(
         lastModified: row.modified_at ?? undefined,
         ...(images ? { images } : {}),
       });
+      const video = row.video
+        ? sitemapVideo(row, texts.get(row.id)?.bodies[0] ?? undefined)
+        : undefined;
+      if (video) videos.push(video);
     }
   }
-  return { pages: await writer.finish(), rows };
+  return { pages: await writer.finish(), rows, videos: await writeVideoSitemap(videos) };
+}
+
+/** A post's video as the video sitemap lists it, or nothing when it has no playable file. */
+function sitemapVideo(row: PostStreamRow, body: string | undefined): SitemapVideo | undefined {
+  if (!row.video) return undefined;
+  const media = resolveMediaRef(row.video.ref);
+  const thumbnail = media.posterUrl || media.thumbUrl;
+  if (!/^https?:\/\//i.test(media.url) || !thumbnail) return undefined;
+  const brand = config.deployment?.branding.name ?? 'Mention';
+  const text = toReaderText(body ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return {
+    loc: `${config.web.origin}${videoPagePath(CANONICAL_VIDEO_KIND, row.id)}`,
+    lastModified: row.modified_at ?? undefined,
+    title: text ? cutAtWord(text, VIDEO_TITLE_LENGTH) : `Video on ${brand}`,
+    description: text ? cutAtWord(text, VIDEO_DESCRIPTION_LENGTH) : `A video on ${brand}.`,
+    thumbnail,
+    content: media.url,
+    player: embedUrl(row.id),
+    ...(row.video.duration ? { durationSec: row.video.duration } : {}),
+    ...(row.created_at ? { publishedAt: row.created_at } : {}),
+  };
+}
+
+/**
+ * Write the video sitemap: the newest {@link SITEMAP_URL_LIMIT} videos (rows
+ * arrive in id order, and ids are time-ordered). Undefined when there are none.
+ */
+async function writeVideoSitemap(
+  videos: SitemapVideo[],
+): Promise<{ lastmod?: string } | undefined> {
+  if (videos.length === 0) return undefined;
+  const listed = videos.slice(-SITEMAP_URL_LIMIT);
+  await sitemapCache.set(VIDEO_SITEMAP_KEY, {
+    encoding: 'gzip-base64-v1',
+    data: (await gzipAsync(renderVideoUrlSet(listed))).toString('base64'),
+  } satisfies CompressedXml);
+  const lastmod = newestLastmod(listed);
+  return lastmod ? { lastmod } : {};
 }
 
 /** A remote account's Oxy handle as `federated_actors.network_acct` caches it: `user@host`. */
@@ -1256,6 +1386,7 @@ export async function buildAllSitemaps(now: number = Date.now()): Promise<Sitema
     communities: profiles.communities,
     posts: [...postSitemaps.pages, ...remoteShards(published?.posts)],
     hashtags: published?.hashtags ?? [],
+    ...(postSitemaps.videos ? { videos: postSitemaps.videos } : {}),
     topHashtags: published?.topHashtags ?? [],
     builtAt: new Date(now).toISOString(),
     ...(remoteBuiltAt ? { remoteBuiltAt } : {}),
