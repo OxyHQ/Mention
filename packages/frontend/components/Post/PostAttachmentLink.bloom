@@ -28,7 +28,9 @@ struct PostLinkCard: View, Equatable {
       VStack(alignment: .leading, spacing: .none) {
         if let image = link.image {
           if fill {
-            Image(image).contentFit(.cover).frame(width: .full).grow().background(.popover)
+            // `coverFill`'s `flex: 1` (grow, shrink, a zero basis): the cover takes only what the text leaves of the
+            // cell, its picture's own height never counting, so the text keeps its whole block and the cover shrinks.
+            Image(image).contentFit(.cover).frame(width: .full).flex("1").background(.popover)
           } else {
             Image(image)
             .contentFit(.cover)
