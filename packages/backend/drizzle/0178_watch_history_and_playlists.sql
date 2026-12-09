@@ -1,7 +1,7 @@
 -- oxy:deploy-phase=pre
 -- Watch history and playlists (docs/api.mdx "Watch history", "Playlists"): four new, empty tables
--- and their indexes, built on zero rows. Their foreign keys to `posts` are added in 0176 (NOT
--- VALID) and validated in 0177, so this file takes no lock on any existing table.
+-- and their indexes, built on zero rows. Their foreign keys to `posts` are added in 0179 (NOT
+-- VALID) and validated in 0180, so this file takes no lock on any existing table.
 CREATE TABLE "playlist_items" (
 	"playlist_id" text NOT NULL,
 	"post_id" text NOT NULL,

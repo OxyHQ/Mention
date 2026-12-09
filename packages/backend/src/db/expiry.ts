@@ -129,6 +129,7 @@ import {
   accountQuality,
   qualitySignals,
 } from './schema/quality';
+import { STORY_RETENTION_SECONDS, stories } from './schema/stories';
 import {
   TRAFFIC_METRICS_RETENTION_SECONDS,
   postDailyLinkMetrics,
@@ -340,6 +341,15 @@ export const EXPIRY_SWEEP_TARGETS: readonly ExpirySweepTarget[] = [
     reason:
       'Anonymous daily link-click and post-started profile-visit counts per post, ' +
       'kept thirteen months like the profile counts beside them.',
+  },
+  {
+    table: stories,
+    column: stories.expiresAt,
+    retentionSeconds: STORY_RETENTION_SECONDS,
+    reason:
+      'A story is read only while it is up: every reader filters on `expires_at > now()`, so a row ' +
+      'past it is already invisible. A week after it came down the sweep deletes it, with its ' +
+      'overlays, views, likes and reactions (they cascade); a reply is a post and stays.',
   },
   {
     table: engagementOutbox,

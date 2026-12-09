@@ -1,9 +1,9 @@
 -- oxy:deploy-phase=pre
--- The three foreign keys from the watch tables (0175) to `posts`, in a migration of their own so
+-- The three foreign keys from the watch tables (0178) to `posts`, in a migration of their own so
 -- that waiting for `posts` never rolls back or redoes the tables.
 --
 -- LOCKS. Each takes SHARE ROW EXCLUSIVE on `posts` until commit: reads continue, writes to `posts`
--- wait. All are added NOT VALID (validated in `0177_validate_watch_posts_fks`), so nothing is
+-- wait. All are added NOT VALID (validated in `0180_validate_watch_posts_fks`), so nothing is
 -- scanned and it is held for the commit alone. This file waits one second, not the migrator's
 -- three, before it gives up and is retried, the same as `0161_quality_store_fks`.
 SET LOCAL lock_timeout = '1s';

@@ -1232,6 +1232,29 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
     action: 'delete-row',
     why: 'Pokes aimed at the channel.',
   },
+  // Stories are made and read as oneself, never as a channel, so these are the only places a
+  // channel can be named: someone's story mute of it, their close friends, a mention on a story.
+  {
+    table: 'story_mutes',
+    column: 'mutedId',
+    scope: 'channel-account',
+    action: 'delete-row',
+    why: "Somebody's story mute OF the channel. The row exists only to name that pair.",
+  },
+  {
+    table: 'story_close_friends',
+    column: 'memberOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-entry',
+    why: "The channel on somebody's close friends list. Only the entry goes; the list is theirs.",
+  },
+  {
+    table: 'story_overlays',
+    column: 'mentionedOxyUserId',
+    scope: 'channel-account',
+    action: 'delete-entry',
+    why: "A mention of the channel on somebody's story. The layer goes; the story is theirs and stays.",
+  },
   {
     table: 'push_tokens',
     column: 'userId',
@@ -1971,6 +1994,20 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
     'user_settings_label_actions.settingsId',
     'the UserSettings row a label action belongs to; it cascades from the row',
   ],
+  [
+    'stories.oxyUserId',
+    "a story's author, a person: a story is made as oneself, never as a channel",
+  ],
+  ['stories.mediaId', 'an Oxy file id'],
+  ['story_overlays.storyId', 'a story, which a channel never makes; it cascades from the story'],
+  ['story_views.storyId', 'a story, which a channel never makes; it cascades from the story'],
+  ['story_likes.storyId', 'a story, which a channel never makes; it cascades from the story'],
+  ['story_reactions.storyId', 'a story, which a channel never makes; it cascades from the story'],
+  ['story_views.viewerOxyUserId', 'a person who saw a story; a story is read as oneself'],
+  ['story_likes.oxyUserId', 'a person who liked a story; a story is read as oneself'],
+  ['story_reactions.oxyUserId', 'a person who reacted to a story; a story is read as oneself'],
+  ['story_close_friends.ownerOxyUserId', 'the author whose close friends list it is, a person'],
+  ['story_mutes.userId', 'the reader who muted the stories, a person'],
 ]);
 
 /**

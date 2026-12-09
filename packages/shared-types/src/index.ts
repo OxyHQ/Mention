@@ -96,5 +96,8 @@ export * from './applePodcast';
 // Anonymous daily traffic counters (profile visits, post link clicks; #2371)
 export * from './trafficInsights';
 
+// Stories: 24-hour pictures, videos and texts (`/stories`)
+export * from './story';
+
 // Watch history and playlists, "Watch later" among them (`/watch/history`, `/playlists`)
 export * from './watch';

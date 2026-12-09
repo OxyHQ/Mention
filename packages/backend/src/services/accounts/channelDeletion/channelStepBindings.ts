@@ -18,6 +18,7 @@ import {
   membershipReports,
 } from '../../../db/schema/memberships';
 import { eventAttendance } from '../../../db/schema/events';
+import { storyCloseFriends, storyMutes, storyOverlays } from '../../../db/schema/stories';
 import { playlists, watchHistory, watchHistorySettings } from '../../../db/schema/watch';
 import { deckWorkspaces } from '../../../db/schema/deck';
 import { profileDailyMetrics } from '../../../db/schema/traffic';
@@ -472,6 +473,21 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     phase: 'account',
     table: mutes,
     where: accountEq(mutes.userId),
+  },
+  'story_mutes.mutedId|channel-account': {
+    phase: 'account',
+    table: storyMutes,
+    where: accountEq(storyMutes.mutedId),
+  },
+  'story_close_friends.memberOxyUserId|channel-account': {
+    phase: 'account',
+    table: storyCloseFriends,
+    where: accountEq(storyCloseFriends.memberOxyUserId),
+  },
+  'story_overlays.mentionedOxyUserId|channel-account': {
+    phase: 'account',
+    table: storyOverlays,
+    where: accountEq(storyOverlays.mentionedOxyUserId),
   },
   'mute_words.userId|channel-account': {
     phase: 'account',

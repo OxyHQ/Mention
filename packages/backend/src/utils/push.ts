@@ -148,6 +148,10 @@ const PUSH_PREFERENCE_COLUMN = {
   boost: userSettings.notifyReposts,
   mention: userSettings.notifyMentions,
   private_mention: userSettings.notifyMentions,
+  story_reply: userSettings.notifyReplies,
+  story_like: userSettings.notifyLikes,
+  story_reaction: userSettings.notifyLikes,
+  story_mention: userSettings.notifyMentions,
   quote: userSettings.notifyQuotes,
   follow: userSettings.notifyFollows,
 } as const satisfies Partial<Record<NotificationType, unknown>>;
@@ -265,6 +269,13 @@ export async function formatPushForNotification(n: PushNotificationSource, looku
     private_mention: {
       title: 'Private mention',
       body: `${actorName} mentioned you privately`,
+    },
+    story_reply: { title: 'Story reply', body: `${actorName} replied to your story` },
+    story_like: { title: 'Story liked', body: `${actorName} liked your story` },
+    story_reaction: { title: 'Story reaction', body: `${actorName} reacted to your story` },
+    story_mention: {
+      title: 'You were mentioned',
+      body: `${actorName} mentioned you in their story`,
     },
     boost: { title: 'Post boosted', body: `${actorName} boosted your post` },
     quote: { title: 'Post quoted', body: `${actorName} quoted your post` },

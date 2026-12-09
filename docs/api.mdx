@@ -73,6 +73,7 @@ as metric labels.
 | `/communities` | Authenticated | A hosted community's moderation: post removals and bans |
 | `/community-notes` | Authenticated | Reader-written context, forwarded to CrowdSource |
 | `/pokes` | Authenticated | Pokes |
+| `/stories` | Authenticated | 24-hour stories: the tray, viewing, replies, reactions, close friends |
 | `/entity-follows` | Authenticated | Non-user entity follows |
 | `/mcp/bundles` | Authenticated | The accounts an MCP connection may act as (Oxy's), and switching between them |
 | `/watch` | Authenticated | Watch history: resume positions, the history page, pausing and clearing it |
@@ -256,6 +257,37 @@ over the posts the viewer may read (`services/webshell/readablePage.ts`): the pa
 `hasMore` and `nextCursor` never describe a raw row. `GET /posts/saved` takes
 `cursor` (the previous page's `nextCursor`); the older `page` parameter still
 works and counts readable posts from the start.
+
+## Stories
+
+A story is a picture, a video or words on a colour that a person shares for 24
+hours. Every route is signed in (`401` otherwise); the types are in
+`@mention/shared-types` (`story.ts`). A story is made only by the native app; every
+client reads, replies and reacts.
+
+A reader sees a story while it is up, when Oxy lets them see its author's profile
+(no block either way, not a private account they do not follow) and when they are in
+its audience: `everyone`, the author's `followers`, or the author's `close_friends`.
+A story the reader may not see answers `404`, like one that does not exist.
+
+| Method | Path | Meaning |
+| --- | --- | --- |
+| GET | `/stories/tray` | The reader's own stories first, then the people they follow, unseen first, newest first; muted authors (story mutes and account mutes) are left out |
+| GET | `/stories/users/:userId` | That person's stories the reader may see, or `{ stories: null }` |
+| POST | `/stories` | Make one: `{ kind: 'image' \| 'video', mediaId }` (an Oxy file the author uploaded) or `{ kind: 'text', text, background: '#RRGGBB' }`, with `audience`, `fit` and up to 20 `overlays` (`text`, `sticker`, `link`, `mention`, placed by `x`/`y` fractions of the frame) |
+| DELETE | `/stories/:id` | The author's own |
+| POST | `/stories/seen` | `{ ids }`, up to 100; stories the reader may not see are ignored |
+| GET | `/stories/:id/viewers` | "Seen by", the author's own story only, with each viewer's like and emoji |
+| POST / DELETE | `/stories/:id/like` | The heart; the author gets a `story_like` the first time |
+| POST | `/stories/:id/reactions` | `{ emoji }`; the latest replaces the last, the author gets a `story_reaction` |
+| POST | `/stories/:id/replies` | `{ text }`; becomes a private mention to the author (see Private mentions), who gets a `story_reply` about that post |
+| GET, POST / DELETE | `/stories/close-friends[/:userId]` | The reader's close friends (up to 500) |
+| GET, POST / DELETE | `/stories/mutes[/:userId]` | Authors whose stories leave the reader's tray; their posts stay |
+
+A mention overlay notifies the person it names (`story_mention`); on a
+close-friends story only when they are a close friend. The notifications about a
+story carry `entityType: 'story'`; a reply's carries the private mention's post. A
+story is deleted, with its views, likes and reactions, a week after it came down.
 
 ## Search and statistics
 
