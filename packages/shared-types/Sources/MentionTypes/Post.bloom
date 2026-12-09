@@ -262,6 +262,21 @@ public struct MediaItem: Codable, Identifiable {
   /// the video as processing and re-read the post (`GET /posts/:id`) until the
   /// field is gone; the progressive `url` stays playable the whole time.
     public var processing: Bool? = none
+  /// A native video's caption tracks, one WebVTT file per language, from Oxy
+  /// (`POST /assets/service/by-ids` reports them; the owner uploads them, or
+  /// speech-to-text writes them, `auto`).
+  /// 
+  /// Two shapes on one field, like the ladder's `hlsReadyAt`/`hlsUrl` pair:
+  /// STORED with each track's `readyAt` (the revision of its URL), SERVED by
+  /// `utils/mediaResolver.ts` with a ready-to-render `url` built from that
+  /// revision, and never with `readyAt`. Absent when the video has none.
+    public var captions: [MediaCaption]? = none
+  /// The revision of the poster the video's owner chose on Oxy, ISO-8601: the
+  /// ready time of the poster and of every image size rendered from it, which
+  /// the resolver adds to `thumbUrl`/`posterUrl` so no cache keeps showing the
+  /// previous poster. Absent for the automatic poster. Stored bookkeeping like
+  /// `hlsReadyAt`: never on the wire.
+    public var posterRevision: String? = none
 }
 
 public let MEDIA_VARIANT_AVATAR_LG = "thumb"
@@ -719,6 +734,19 @@ public struct PostReplyContext: Codable {
   /// both its existence and its writer, so the same gate that drops a post from a
   /// response drops its authorship here.
     public var parentAuthor: PostUser? = none
+}
+
+public struct MediaCaption: Codable {
+  /// Canonical BCP 47 tag (`es`, `pt-BR`).
+    public var lang: String
+  /// Human label: the language's own name unless the owner named it.
+    public var label: String
+  /// True when speech-to-text wrote it; false for a file the owner uploaded.
+    public var auto: Bool
+  /// Ready-to-render WebVTT URL. Present on the wire, never stored.
+    public var url: String? = none
+  /// When Oxy stored this version: the revision of `url`. Stored, never on the wire.
+    public var readyAt: String? = none
 }
 
 public struct PaidPromotionPayer: Codable {

@@ -1830,6 +1830,7 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
   ],
   ['oxy_file_events.eventId', 'an Oxy file-event id'],
   ['oxy_file_events.fileId', 'an Oxy file id'],
+  ['oxy_file_captions.fileId', 'an Oxy file id'],
   ['oxy_file_states.fileId', 'an Oxy file id'],
   ['oxy_file_states.lastEventId', 'an Oxy file-event id'],
   ['oxy_file_reference_reconciliations.runId', 'a reconciliation run, not an account'],

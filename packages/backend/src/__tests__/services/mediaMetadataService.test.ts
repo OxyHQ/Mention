@@ -149,6 +149,49 @@ describe('MediaMetadataService.enrichFromOxy', () => {
     });
   });
 
+  it("copies a video's caption tracks and custom poster revision from Oxy", async () => {
+    const fileId = '01a12355-5f04-73a5-bb5b-dbf6f53ce700';
+    const { getServiceOxyClient } = await import('../../utils/oxyHelpers');
+    const metadataByIds = vi.fn().mockResolvedValue([
+      {
+        id: fileId,
+        captions: [
+          {
+            lang: 'es',
+            label: ' Español ',
+            auto: false,
+            readyAt: '2026-12-09T10:00:00.000Z',
+            url: 'x',
+          },
+          { lang: 'en', auto: true, readyAt: '2026-12-09T11:00:00.000Z' },
+          { lang: 'fr', label: 'Français', auto: false, readyAt: 'not a date' },
+        ],
+        posterRevision: '2026-12-09T12:00:00.000Z',
+      },
+    ]);
+    vi.mocked(getServiceOxyClient).mockReturnValue({ assets: { metadataByIds } } as never);
+    const { mediaMetadataService } = await import('../../services/media/MediaMetadataService');
+
+    const [enriched] = await mediaMetadataService.enrichFromOxy([{ id: fileId, type: 'video' }]);
+
+    expect(enriched.captions).toEqual([
+      { lang: 'es', label: 'Español', auto: false, readyAt: '2026-12-09T10:00:00.000Z' },
+      { lang: 'en', label: 'en', auto: true, readyAt: '2026-12-09T11:00:00.000Z' },
+    ]);
+    expect(enriched.posterRevision).toBe('2026-12-09T12:00:00.000Z');
+
+    // Oxy's next answer has neither: the tracks clear to an empty set and the
+    // poster is the automatic one again.
+    metadataByIds.mockResolvedValue([{ id: fileId }]);
+    const [cleared] = await mediaMetadataService.enrichFromOxy([enriched]);
+    expect(cleared.captions).toEqual([]);
+    expect(cleared).not.toHaveProperty('posterRevision');
+
+    // A video that never had tracks does not grow the field.
+    const [plain] = await mediaMetadataService.enrichFromOxy([{ id: fileId, type: 'video' }]);
+    expect(plain).not.toHaveProperty('captions');
+  });
+
   it("copies Oxy's HLS ladder stamp, which is what lets players leave the original", async () => {
     const fileId = '01a12355-5f04-73a5-bb5b-dbf6f53ce659';
     const { getServiceOxyClient } = await import('../../utils/oxyHelpers');

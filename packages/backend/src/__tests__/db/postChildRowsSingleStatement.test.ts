@@ -1,5 +1,6 @@
 /**
- * `readPostChildTables` reads a post's ten child tables in ONE statement. This
+ * `readPostChildTables` reads a post's ten child tables, and the caption tracks
+ * of its videos' files, in ONE statement. This
  * suite proves it returns exactly what the ten per-table reads it replaced
  * returned — same rows, same values, same types, same order — on real rows.
  *
@@ -18,7 +19,8 @@
  * values, non-ASCII and quote-bearing text, and a multi-post batch.
  */
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { oxyFileCaptions } from '../../db/schema/oxyFiles';
 import {
   closePostgres,
   connectPostgres,
@@ -63,6 +65,7 @@ async function perTableReference(db: DatabaseOrTransaction, postIds: readonly st
     topicRefs,
     variantMedia,
     variantAltTexts,
+    captions,
   ] = await Promise.all([
     db
       .select()
@@ -120,6 +123,33 @@ async function perTableReference(db: DatabaseOrTransaction, postIds: readonly st
       .from(postVariantAltTexts)
       .where(inArray(postVariantAltTexts.variantId, variantIdsOfPosts))
       .orderBy(asc(postVariantAltTexts.mediaId)),
+    db
+      .select()
+      .from(oxyFileCaptions)
+      .where(
+        or(
+          inArray(
+            oxyFileCaptions.fileId,
+            db
+              .select({ id: postMedia.mediaId })
+              .from(postMedia)
+              .where(and(inArray(postMedia.postId, [...postIds]), eq(postMedia.type, 'video'))),
+          ),
+          inArray(
+            oxyFileCaptions.fileId,
+            db
+              .select({ id: postVariantMedia.mediaId })
+              .from(postVariantMedia)
+              .where(
+                and(
+                  inArray(postVariantMedia.variantId, variantIdsOfPosts),
+                  eq(postVariantMedia.type, 'video'),
+                ),
+              ),
+          ),
+        ),
+      )
+      .orderBy(asc(oxyFileCaptions.fileId), asc(oxyFileCaptions.lang)),
   ]);
   return {
     authorships,
@@ -132,6 +162,7 @@ async function perTableReference(db: DatabaseOrTransaction, postIds: readonly st
     topicRefs,
     variantMedia,
     variantAltTexts,
+    captions,
   };
 }
 
@@ -143,7 +174,7 @@ function grouped(tables: Tables): Record<string, Record<string, unknown[]>> {
   for (const [name, rows] of Object.entries(tables) as [string, Record<string, unknown>[]][]) {
     const byOwner = new Map<string, unknown[]>();
     for (const row of rows) {
-      const owner = String(row.postId ?? row.variantId);
+      const owner = String(row.postId ?? row.variantId ?? row.fileId);
       byOwner.set(owner, [...(byOwner.get(owner) ?? []), row]);
     }
     out[name] = Object.fromEntries([...byOwner].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
@@ -203,6 +234,7 @@ async function seedRichPost(postId: string, variantId: string, salt: string): Pr
       aspectRatio: 1.7777777777777777,
       mime: 'video/mp4',
       hlsReadyAt: MICROS_A as never,
+      posterRevision: MICROS_B as never,
       remoteUrl: 'https://remote.example/v.mp4?a=1&b=2',
       cachedFromFederation: true,
       withheld: null,
@@ -224,6 +256,30 @@ async function seedRichPost(postId: string, variantId: string, salt: string): Pr
       remoteUrl: null,
       cachedFromFederation: false,
       withheld: 'blocked',
+    },
+  ]);
+  // The video's caption tracks, keyed by its file; the image's id has none.
+  await db.insert(oxyFileCaptions).values([
+    {
+      fileId: `media-${salt}-0`,
+      lang: 'pt-BR',
+      label: 'Português — «BR»',
+      auto: true,
+      readyAt: MICROS_A as never,
+    },
+    {
+      fileId: `media-${salt}-0`,
+      lang: 'es',
+      label: 'Español',
+      auto: false,
+      readyAt: MICROS_B as never,
+    },
+    {
+      fileId: `media-${salt}-1`,
+      lang: 'en',
+      label: 'English',
+      auto: false,
+      readyAt: MICROS_B as never,
     },
   ]);
   await db.insert(postAttachments).values([
@@ -300,6 +356,7 @@ beforeAll(async () => {
 
 afterEach(async () => {
   await clearPostScope(scope);
+  await getDb().delete(oxyFileCaptions).where(sql`${oxyFileCaptions.fileId} like 'media-p%'`);
 });
 
 afterAll(async () => {
@@ -334,6 +391,12 @@ describe('readPostChildTables', () => {
     expect(actual.authorships[0]?.role).toBe('owner');
     expect(actual.topicRefs.map((row) => row.relevance)).toEqual([9, 3, 3, null]);
     expect(actual.media[0]?.hlsReadyAt).toBeInstanceOf(Date);
+    // A video's tracks, ordered by language; the image's id brings none.
+    expect(actual.captions.map((row) => [row.fileId, row.lang])).toEqual([
+      ['media-p0-0', 'es'],
+      ['media-p0-0', 'pt-BR'],
+    ]);
+    expect(actual.captions[0]?.readyAt).toBeInstanceOf(Date);
     expect(actual.media[0]?.aspectRatio).toBe(1.7777777777777777);
   });
 
@@ -385,6 +448,9 @@ describe('readPostChildTables', () => {
     const rich = records[0];
     expect(rich.content.variants.map((variant) => variant.tag)).toEqual(['en', 'es']);
     expect(rich.content.media?.map((item) => item.id)).toEqual(['media-p0-0', 'media-p0-1']);
+    expect(rich.content.media?.[0]?.captions?.map((track) => track.lang)).toEqual(['es', 'pt-BR']);
+    expect(rich.content.media?.[0]?.posterRevision).toBe('2025-02-03T04:05:06.999Z');
+    expect(rich.content.media?.[1]).not.toHaveProperty('captions');
     expect(rich.authorship?.[0]?.role).toBe('owner');
     expect(rich.authorship).toHaveLength(3);
     expect(rich.content.sources?.map((source) => source.url)).toEqual([

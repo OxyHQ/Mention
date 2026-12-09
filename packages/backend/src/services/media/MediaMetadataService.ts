@@ -1,4 +1,4 @@
-import type { MediaItem } from '@mention/shared-types';
+import type { MediaCaption, MediaItem } from '@mention/shared-types';
 import { normalizeInlineText, type ServiceAssetMetadata } from '@oxy.so/core';
 import { isAbsoluteHttpUrl } from '../../utils/mediaResolver';
 import { getServiceOxyClient } from '../../utils/oxyHelpers';
@@ -119,6 +119,9 @@ export function readPersistedMediaFields(raw: Record<string, unknown>): Partial<
   if (typeof raw.hlsReadyAt === 'string' && !Number.isNaN(Date.parse(raw.hlsReadyAt))) {
     out.hlsReadyAt = raw.hlsReadyAt;
   }
+  if (typeof raw.posterRevision === 'string' && !Number.isNaN(Date.parse(raw.posterRevision))) {
+    out.posterRevision = raw.posterRevision;
+  }
 
   return out;
 }
@@ -133,6 +136,8 @@ export function mergeMediaItem(existing: MediaItem, patch: Partial<MediaItem>): 
   if (patch.sizeBytes !== undefined) merged.sizeBytes = patch.sizeBytes;
   if (patch.mime !== undefined) merged.mime = patch.mime;
   if (patch.hlsReadyAt !== undefined) merged.hlsReadyAt = patch.hlsReadyAt;
+  if (patch.posterRevision !== undefined) merged.posterRevision = patch.posterRevision;
+  if (patch.captions !== undefined) merged.captions = patch.captions;
   if (patch.remoteUrl !== undefined) merged.remoteUrl = patch.remoteUrl;
   if (patch.cachedFromFederation !== undefined)
     merged.cachedFromFederation = patch.cachedFromFederation;
@@ -151,6 +156,36 @@ export function isRejectedHlsGeneration(
     rejectedAt !== undefined &&
     Date.parse(readyAt) <= Date.parse(rejectedAt)
   );
+}
+
+/**
+ * The tracks of an Oxy answer, in the stored shape: an empty array when Oxy has
+ * none (which clears the file's stored tracks), entries without a language,
+ * label or ready time dropped.
+ */
+function captionsFromOxy(asset: ServiceAssetMetadata): MediaCaption[] {
+  const raw = (asset as { captions?: unknown }).captions;
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry): MediaCaption[] => {
+    if (!entry || typeof entry !== 'object') return [];
+    const { lang, label, auto, readyAt } = entry as Record<string, unknown>;
+    if (typeof lang !== 'string' || lang.length === 0) return [];
+    if (typeof readyAt !== 'string' || Number.isNaN(Date.parse(readyAt))) return [];
+    return [
+      {
+        lang,
+        label: typeof label === 'string' && label.trim().length > 0 ? label.trim() : lang,
+        auto: auto === true,
+        readyAt,
+      },
+    ];
+  });
+}
+
+/** The custom poster's revision in an Oxy answer, or `undefined` for the automatic poster. */
+function posterRevisionFromOxy(asset: ServiceAssetMetadata): string | undefined {
+  const raw = (asset as { posterRevision?: unknown }).posterRevision;
+  return typeof raw === 'string' && !Number.isNaN(Date.parse(raw)) ? raw : undefined;
 }
 
 function copyFromOxyAsset(item: MediaItem, asset: ServiceAssetMetadata): MediaItem {
@@ -178,13 +213,26 @@ function copyFromOxyAsset(item: MediaItem, asset: ServiceAssetMetadata): MediaIt
   if (isRejectedHlsGeneration(merged.hlsReadyAt, asset.hlsRejectedReadyAt)) {
     delete merged.hlsReadyAt;
   }
+  if (item.type === 'video') {
+    // Oxy answered for this file, so what it does not report is gone. A video
+    // that had tracks and has none now carries an empty set, which clears the
+    // stored ones; one that never had any stays without the field. No poster
+    // revision is the automatic poster.
+    const captions = captionsFromOxy(asset);
+    if (captions.length > 0 || (item.captions?.length ?? 0) > 0) merged.captions = captions;
+    const posterRevision = posterRevisionFromOxy(asset);
+    if (posterRevision) merged.posterRevision = posterRevision;
+    else delete merged.posterRevision;
+  }
   return merged;
 }
 
 /**
- * True when enrichment changed anything this service writes: the intrinsic
- * fields and the ladder stamp. The ONE comparison the retry job and the
- * backfill both persist by, so a field added here is persisted by both.
+ * True when enrichment changed anything this service writes on a media row:
+ * the intrinsic fields, the ladder stamp and the custom poster's revision. The
+ * ONE comparison the retry job and the backfill both persist by, so a field
+ * added here is persisted by both. Caption tracks live on the file
+ * (`oxy_file_captions`) and are compared where they are written.
  */
 export function mediaMetadataChanged(
   previous: readonly MediaItem[],
@@ -199,7 +247,8 @@ export function mediaMetadataChanged(
       item.orientation !== prev.orientation ||
       item.aspectRatio !== prev.aspectRatio ||
       item.sizeBytes !== prev.sizeBytes ||
-      item.hlsReadyAt !== prev.hlsReadyAt
+      item.hlsReadyAt !== prev.hlsReadyAt ||
+      item.posterRevision !== prev.posterRevision
     );
   });
 }

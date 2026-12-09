@@ -366,6 +366,13 @@ export const postMedia = pgTable(
      * media's shape: only Oxy knows whether the transcode finished.
      */
     hlsReadyAt: timestamptz(),
+    /**
+     * The ready time of the poster the video's owner chose on Oxy, NULL for the
+     * automatic poster. The resolver adds it as the `revision` of `thumbUrl` and
+     * `posterUrl`, so no cache keeps the previous poster. Written from Oxy's
+     * answer (`posterRevision`), like `hls_ready_at`.
+     */
+    posterRevision: timestamptz(),
     /** The origin URL, kept when the media cache rewrote `media_id` to a file id. */
     remoteUrl: text(),
     cachedFromFederation: boolean(),
@@ -504,6 +511,8 @@ export const postVariantMedia = pgTable(
     mime: text(),
     /** Same contract as `post_media.hls_ready_at` — see the doc there. */
     hlsReadyAt: timestamptz(),
+    /** Same contract as `post_media.poster_revision` — see the doc there. */
+    posterRevision: timestamptz(),
     remoteUrl: text(),
     cachedFromFederation: boolean(),
     /** Same contract as `post_media.withheld` — see the doc there. */

@@ -182,6 +182,27 @@ re-read `GET /posts/:id` until `processing` is gone. The flag is computed at
 hydration, never stored, and the enrich job evicts the post detail cache when
 it stamps the ladder, so the next read sees it.
 
+## Captions and custom posters
+
+A video's caption tracks and the poster its owner chose live on the Oxy file
+(oxy `/assets/:id/captions`, `/assets/:id/poster`). Oxy's `POST
+/assets/service/by-ids` reports them as `captions` and `posterRevision`, and the
+media enrichment (`MediaMetadataService`) carries them:
+
+- Tracks go to `oxy_file_captions`, keyed by the file, so every post that shows
+  the video, and every edit of it, shows the same tracks. A file's set is
+  replaced only from an Oxy answer for it; an answer with none clears tracks
+  that were stored. The post read loads them with the post's other child rows.
+- `posterRevision` goes to `post_media.poster_revision` (and the variant
+  table's), like `hls_ready_at`.
+- The resolver serves `captions: [{ lang, label, auto, url }]`, each URL at the
+  revision Oxy stored the track at, and adds the poster revision to the video's
+  `thumbUrl` and `posterUrl`. Neither revision is on the wire.
+
+Mention reads them when a post is created or edited and on the enrichment
+retries. A change made on Oxy after that reaches a post the next time its media
+is enriched.
+
 ## Refresh metadata after repairing video renditions
 
 Finish Oxy's rendition repair first: the original's display dimensions and

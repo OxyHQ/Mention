@@ -1,4 +1,5 @@
 import {
+  type MediaCaption,
   type MediaItem,
   MEDIA_VARIANT_THUMB,
   MEDIA_VARIANT_FULL,
@@ -435,6 +436,28 @@ function isWithinHlsProcessingWindow(options: ResolveMediaItemsOptions | undefin
 }
 
 /**
+ * A native video's caption tracks as the wire carries them: `{ lang, label,
+ * auto, url }`, the URL being Oxy's public CDN URL of the track at the revision
+ * Oxy stored it at (`readyAt`, which stays off the wire). A track without a
+ * usable revision is dropped rather than served from a URL a cache could pin
+ * to an older version.
+ */
+function resolveCaptions(fileId: string, captions: MediaCaption[] | undefined): MediaCaption[] {
+  if (!Array.isArray(captions)) return [];
+  return captions.flatMap((caption): MediaCaption[] => {
+    if (!caption?.lang || !caption.readyAt) return [];
+    try {
+      const url = oxyCdnUrlClient.assets.publicUrl(fileId, `captions_${caption.lang}`, undefined, {
+        revision: caption.readyAt,
+      });
+      return [{ lang: caption.lang, label: caption.label, auto: caption.auto === true, url }];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
  * Enrich a list of {@link MediaItem}s with final `url`/`thumbUrl`/`posterUrl`/
  * `fullUrl`, preserving each item's `id`, `type`, `alt` (accessibility
  * description — passed through unchanged, it is not a URL and needs no
@@ -503,8 +526,20 @@ export function resolveMediaItems(
           // Two sizes, because the surfaces differ by an order of magnitude: a
           // ~130px grid cell versus a full-width player. See the MEDIA_VARIANT_*
           // block in `@mention/shared-types` for the sizing rationale.
-          const thumbUrl = oxyCdnUrlClient.assets.publicUrl(fileId, MEDIA_VARIANT_VIDEO_THUMB);
-          const posterUrl = oxyCdnUrlClient.assets.publicUrl(fileId, MEDIA_VARIANT_VIDEO_POSTER);
+          //
+          // A poster the owner chose on Oxy renders both sizes, and its ready
+          // time is their revision: without it a browser or the CDN would keep
+          // the redirect to the previous poster's render. The automatic poster
+          // carries none, exactly as before.
+          const still = (variant: string) =>
+            item.posterRevision
+              ? oxyCdnUrlClient.assets.publicUrl(fileId, variant, undefined, {
+                  revision: item.posterRevision,
+                })
+              : oxyCdnUrlClient.assets.publicUrl(fileId, variant);
+          const thumbUrl = still(MEDIA_VARIANT_VIDEO_THUMB);
+          const posterUrl = still(MEDIA_VARIANT_VIDEO_POSTER);
+          const captions = resolveCaptions(fileId, item.captions);
           // Adaptive-bitrate HLS master playlist, EMITTED ONLY WHEN IT EXISTS.
           //
           // The URL is derivable from the id, so this used to emit it for every
@@ -543,6 +578,7 @@ export function resolveMediaItems(
             ...(!hlsUrl && withinProcessingWindow && !item.cachedFromFederation
               ? { processing: true }
               : {}),
+            ...(captions.length > 0 ? { captions } : {}),
           };
         } catch (error) {
           logger.warn(

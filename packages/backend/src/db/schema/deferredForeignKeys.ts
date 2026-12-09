@@ -70,6 +70,7 @@ import {
   oxyFileReferenceReconciliations,
   oxyFileReferenceSync,
   oxyFileStates,
+  oxyFileCaptions,
 } from './oxyFiles';
 import {
   postAttachments,
@@ -317,6 +318,12 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
   {
     table: oxyFileEvents,
     column: oxyFileEvents.fileId,
+    reason:
+      'An Oxy file id. Oxy owns files (as for `mention_job_applications.resume_file_id`); there is no files table here.',
+  },
+  {
+    table: oxyFileCaptions,
+    column: oxyFileCaptions.fileId,
     reason:
       'An Oxy file id. Oxy owns files (as for `mention_job_applications.resume_file_id`); there is no files table here.',
   },
