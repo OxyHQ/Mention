@@ -343,6 +343,11 @@ struct ComposeEditor: View {
       { onDismiss: { gifFor = none } },
     )
     .task(id: composeContextKey(context)) { await store.open(context, client) }
+    // The link cards, half a second after the addresses change (`useLinkDetection`).
+    .task(id: store.linkKey) {
+      do { try await sleep(for: .milliseconds(500.0)) } catch { return }
+      await store.readLinks(client)
+    }
     // The debounced autosave (two seconds after the last change), armed by any change to what the composer holds.
     .task(id: store.draftFingerprint) {
       do { try await sleep(for: .milliseconds(2000.0)) } catch { return }

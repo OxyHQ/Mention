@@ -9,11 +9,11 @@ let ITEM_LINK_TEXT_MIN = 128.0
 
 /// A link's card (Bloom's `LinkPreviewCard`): the cover, then the site, the title and the
 /// description.
-struct PostLinkCard: View, Equatable {
-  let link: ItemLink
+public struct PostLinkCard: View, Equatable {
+  public let link: ItemLink
   /// In the carousel beside media: the cover fills what the text leaves of the cell.
-  var fill: Bool = false
-  var onPress: () -> Void = {}
+  public var fill: Bool = false
+  public var onPress: () -> Void = {}
 
   var body: some View {
     card().onPress { onPress() }
@@ -89,5 +89,5 @@ struct PostLinkCard: View, Equatable {
     .corner(.xl)
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.link == b.link && a.fill == b.fill }
+  public static func == (a: Self, b: Self) -> Bool { a.link == b.link && a.fill == b.fill }
 }

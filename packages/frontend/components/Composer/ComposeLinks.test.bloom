@@ -1,0 +1,26 @@
+// The composer's link cards, held to the original's `extractUrls`, `removeUrlFromText` and `useLinkDetection`.
+
+import Composer
+import Post
+
+test("a text's addresses are found once each, openable, four at most") {
+  let urls = composeLinkURLs("see https://a.com and https://b.com/x, https://a.com again https://c.com https://d.com https://e.com")
+  #expect(urls.count == 4)
+  #expect(urls.first == "https://a.com")
+}
+
+test("a card's address leaves the text with the space before it") {
+  #expect(composeRemovingURL("look https://a.com here", "https://a.com") == "look here")
+  #expect(composeRemovingURL("https://a.com", "https://a.com") == "")
+}
+
+test("an unfurl's documents become cards in the text's order, a failed one none") {
+  let payload = JSON.parse(
+    "{\"previews\":[{\"url\":\"https://b.com\",\"document\":{\"canonicalUrl\":\"https://b.com/\",\"title\":\"B\",\"publisher\":\"Bee\",\"imageUrl\":\"https://b.com/i.png\"}}]}",
+  )
+  let cards = composeLinkCards(payload, ["https://a.com", "https://b.com"])
+  #expect(cards.count == 1)
+  #expect(cards[0].title == "B")
+  #expect(cards[0].site == "Bee")
+  #expect(cards[0].sources == ["https://b.com"])
+}

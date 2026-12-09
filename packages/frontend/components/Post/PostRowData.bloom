@@ -59,20 +59,20 @@ func itemAuthor(_ user: PostUser) -> ItemAuthor {
 }
 
 /// A link's preview card (Bloom's `LinkPreviewCard`).
-struct ItemLink: Equatable {
-  let url: String
-  let title: String
-  var site: String = ""
-  var description: String? = none
-  var image: String? = none
+public struct ItemLink: Equatable {
+  public let url: String
+  public let title: String
+  public var site: String = ""
+  public var description: String? = none
+  public var image: String? = none
   /// Every address in the body this card shows, as the body wrote it: the body leaves them out
   /// (`withoutCardLinks`). Two addresses of one resource are one card; none for a document the body
   /// does not name.
-  var sources: [String] = []
+  public var sources: [String] = []
   /// The title is the document's own (not the address standing in for one).
-  var titled: Bool = false
+  public var titled: Bool = false
   /// The document's byline (`documentByline`): its authors' names, joined; empty when it names none.
-  var author: String = ""
+  public var author: String = ""
 }
 
 /// A picture, a GIF or a video below the text.

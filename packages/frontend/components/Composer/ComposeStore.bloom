@@ -3,6 +3,7 @@
 // composer screen; the boxes, the settings and what publishing sends are `ComposeDraft`'s pure values.
 
 import Core
+import Post
 import Profile
 import Session
 import MentionTypes
@@ -198,6 +199,41 @@ public final class ComposeStore {
     var next = mediaURLs
     for (fileId, url) in found { next[fileId] = url }
     mediaURLs = next
+  }
+
+  // MARK: The links
+
+  /// Each box's link cards (`detectedLinks`), by box id, as last unfurled.
+  public private(set) var linkCards: [String: [ItemLink]] = [:]
+
+  /// What the unfurl reads: every box's addresses.
+  public var linkKey: String { boxes.map { "\($0.id)=\(composeLinkURLs($0.text).joined(separator: " "))" }.joined(separator: "|") }
+
+  /// Unfurls every box's addresses (`useLinkDetection`), the ones already read kept.
+  public func readLinks(_ client: HTTPClient) async {
+    var known: [String: ItemLink] = [:]
+    for cards in linkCards.values { for card in cards { for source in card.sources { known[source] = card } } }
+    let wanted = boxes.flatMap { composeLinkURLs($0.text) }.filter { known[$0] == none }
+    var unique: [String] = []
+    for url in wanted { if !unique.contains(url) { unique.append(url) } }
+    if !unique.isEmpty {
+      if let response = try? await client.send(.post, "/posts/link-previews", json: jsonObject(["urls": Array.encode(unique, { String.encode($0) })])) {
+        if let payload = try? response.json() {
+          for card in composeLinkCards(payload, unique) { for source in card.sources { known[source] = card } }
+        }
+      }
+    }
+    var next: [String: [ItemLink]] = [:]
+    for b in boxes { next[b.id] = composeLinkURLs(b.text).compactMap { known[$0] } }
+    linkCards = next
+  }
+
+  /// A card's ×: its address taken out of the text.
+  public func removeLink(_ id: String, _ card: ItemLink) {
+    guard let found = box(id) else { return }
+    var text = found.text
+    for source in card.sources { text = composeRemovingURL(text, source) }
+    setText(id, text)
   }
 
   // MARK: The place

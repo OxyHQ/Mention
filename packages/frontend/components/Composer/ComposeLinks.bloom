@@ -1,0 +1,54 @@
+// The composer's link cards (`hooks/useLinkDetection.ts`, `utils/extractUrls.ts`, the carousel's `LinkPreviewCard`): half a second
+// after the author stops typing, the first four addresses of a box's text are unfurled (`POST /posts/link-previews`, the post's own
+// documents' cap) and drawn as the feed draws a link (`PostLinkCard`); a card's × takes its address out of the text. A failed
+// unfurl shows no card: it is nothing the author can act on.
+
+import Core
+import Post
+
+/// The most cards a post has (`MAX_POST_DOCUMENTS`).
+public let COMPOSE_MAX_LINKS = 4
+
+/// The addresses of a text, each once, openable, in order (`extractUrls`), at most four.
+public func composeLinkURLs(_ text: String) -> [String] {
+  var out: [String] = []
+  for run in linkifyRuns(text) {
+    if run.kind == "url" && !run.href.isEmpty && !out.contains(run.href) { out.append(run.href) }
+  }
+  return Array(out.prefix(COMPOSE_MAX_LINKS))
+}
+
+/// The text without an address (`removeUrlFromText`): each place it is written, with the spaces before it, then runs of spaces
+/// made one and the ends trimmed.
+public func composeRemovingURL(_ text: String, _ url: String) -> String {
+  var out = ""
+  for run in linkifyRuns(text) {
+    if run.kind == "url" && run.href == url {
+      while out.hasSuffix(" ") || out.hasSuffix("\t") { out = String(out.dropLast()) }
+      continue
+    }
+    out += run.text
+  }
+  let spaces = (try? Regex.compile("[^\\S\\r\\n]{2,}")) ?? Regex(pattern: "  +")
+  return spaces.replacing(in: out, with: " ").trimmed()
+}
+
+/// The cards an unfurl answered (`resolveLinkPreviews`' `previews`: each address and its document), in the text's order.
+public func composeLinkCards(_ payload: JSONValue, _ urls: [String]) -> [ItemLink] {
+  var byURL: [String: ItemLink] = [:]
+  for preview in payload["previews"]?.array ?? [] {
+    guard let asked = preview["url"]?.string, let doc = preview["document"] else { continue }
+    let canonical = doc["canonicalUrl"]?.string ?? asked
+    let title = doc["title"]?.string ?? ""
+    byURL[asked] = ItemLink(
+      url: canonical,
+      title: title.isEmpty ? canonical : title,
+      site: doc["publisher"]?.string ?? "",
+      description: doc["description"]?.string,
+      image: doc["imageUrl"]?.string,
+      sources: [asked],
+      titled: !title.isEmpty,
+    )
+  }
+  return urls.compactMap { byURL[$0] }
+}

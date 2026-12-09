@@ -155,6 +155,26 @@ struct ComposeBoxView: View {
         if !box.media.isEmpty {
           ComposeMediaRow(store: store, box: box, onDescribe: onDescribe).padding(.top, .md)
         }
+        if let cards = store.linkCards[box.id], !cards.isEmpty {
+          VStack(alignment: .leading, spacing: .sm) {
+            for card in cards {
+              ZStack {
+                PostLinkCard(link: card)
+                VStack(alignment: .leading, spacing: .none) {
+                  HStack(alignment: .center, spacing: .none) {
+                    Spacer()
+                    ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: { store.removeLink(box.id, card) })
+                  }
+                  Spacer()
+                }
+                .padding(.all, .sm)
+                .frame(width: .full, height: .full)
+              }
+              .id(card.url)
+            }
+          }
+          .padding(.top, .md)
+        }
         if box.location != none || store.locating == box.id {
           ComposeLocationCard(location: box.location, locating: store.locating == box.id, onRemove: { store.removeLocation(box.id) })
             .padding(.top, .sm)
