@@ -55,6 +55,21 @@ describe('isAllowedOrigin', () => {
     }
   });
 
+  it('allows the local Bloom dev origin exactly, in and out of production', async () => {
+    const { isAllowedOrigin } = await loadFor(true);
+    expect(isAllowedOrigin('http://localhost:4350')).toBe(true);
+    for (const origin of [
+      'https://localhost:4350',
+      'http://127.0.0.1:4350',
+      'http://localhost:4351',
+      'http://localhost',
+      'http://192.168.1.10:4350',
+    ]) {
+      expect(isAllowedOrigin(origin)).toBe(false);
+    }
+    expect((await loadFor(false)).isAllowedOrigin('http://localhost:4350')).toBe(true);
+  });
+
   it('refuses look-alikes of the alias and every development origin in production', async () => {
     const { isAllowedOrigin } = await loadFor(true);
     for (const origin of [
