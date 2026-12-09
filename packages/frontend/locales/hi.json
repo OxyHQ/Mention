@@ -686,7 +686,8 @@
       "addMoreOptions": "2 और विकल्प तक जोड़ सकते हैं",
       "create": "पोल बनाएँ",
       "minOptions": "कम से कम 2 विकल्प ज़रूरी हैं",
-      "question": "पोल का सवाल"
+      "question": "पोल का सवाल",
+      "option": "विकल्प {{index}}"
     },
     "media": {
       "imageAttached": "इमेज अटैच हुई",
@@ -713,7 +714,10 @@
       "nobody": "कोई नहीं",
       "allowQuotes": "कोट पोस्ट की अनुमति दें",
       "anyoneCanInteract": "कोई भी इंटरैक्ट कर सकता है",
-      "limited": "बातचीत सीमित"
+      "limited": "बातचीत सीमित",
+      "followers": "आपके फ़ॉलोअर",
+      "following": "जिन्हें आप फ़ॉलो करते हैं",
+      "mentioned": "जिनका आप उल्लेख करते हैं"
     },
     "audience": {
       "title": "यह पोस्ट कौन देख सकता है",
@@ -724,7 +728,8 @@
     "compactLimitHint": "संक्षिप्त जवाबों में अधिकतम {{max}} अक्षर हो सकते हैं। अधिक लिखने के लिए पूरा संपादक खोलें।",
     "characterCountLabel": "अक्षर",
     "characterCountValue": "{{max}} में से {{count}} अक्षर",
-    "expand": "पूरा कंपोज़र खोलें"
+    "expand": "पूरा कंपोज़र खोलें",
+    "mentionSuggestions": "लोग"
   },
   "post": {
     "loadFailed": "पोस्ट लोड नहीं हो सकी",
@@ -1647,7 +1652,11 @@
     },
     "reply": "जवाब दें",
     "search": "खोजें",
-    "showMore": "और दिखाएँ"
+    "showMore": "और दिखाएँ",
+    "moveLeft": "बाएँ खिसकाएँ",
+    "moveRight": "दाएँ खिसकाएँ",
+    "searching": "खोज रहे हैं…",
+    "noResults": "कोई परिणाम नहीं"
   },
   "fediverse": {
     "sheet": {

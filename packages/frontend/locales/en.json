@@ -686,7 +686,8 @@
       "addMoreOptions": "Add up to 2 more options",
       "create": "Create a poll",
       "minOptions": "Minimum 2 options required",
-      "question": "Poll question"
+      "question": "Poll question",
+      "option": "Option {{index}}"
     },
     "media": {
       "imageAttached": "Image attached",
@@ -713,7 +714,10 @@
       "nobody": "Nobody",
       "allowQuotes": "Allow quote posts",
       "anyoneCanInteract": "Anyone can interact",
-      "limited": "Interaction limited"
+      "limited": "Interaction limited",
+      "followers": "Your followers",
+      "following": "People you follow",
+      "mentioned": "People you mention"
     },
     "audience": {
       "title": "Who can see this post",
@@ -724,7 +728,8 @@
     "compactLimitHint": "Compact replies allow {{max}} characters. Expand to write more.",
     "characterCountLabel": "Characters",
     "characterCountValue": "{{count}} of {{max}} characters",
-    "expand": "Open full composer"
+    "expand": "Open full composer",
+    "mentionSuggestions": "People"
   },
   "post": {
     "loadFailed": "Failed to load post",
@@ -1647,7 +1652,11 @@
     },
     "reply": "Reply",
     "search": "Search",
-    "showMore": "Show more"
+    "showMore": "Show more",
+    "moveLeft": "Move left",
+    "moveRight": "Move right",
+    "searching": "Searching…",
+    "noResults": "No results"
   },
   "fediverse": {
     "sheet": {

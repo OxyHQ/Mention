@@ -688,7 +688,8 @@
       "addMoreOptions": "Puoi aggiungere altre 2 opzioni",
       "create": "Crea un sondaggio",
       "minOptions": "Servono almeno 2 opzioni",
-      "question": "Domanda del sondaggio"
+      "question": "Domanda del sondaggio",
+      "option": "Opzione {{index}}"
     },
     "media": {
       "imageAttached": "Immagine allegata",
@@ -715,7 +716,10 @@
       "nobody": "Nessuno",
       "allowQuotes": "Consenti i post citati",
       "anyoneCanInteract": "Chiunque può interagire",
-      "limited": "Interazioni limitate"
+      "limited": "Interazioni limitate",
+      "followers": "I tuoi follower",
+      "following": "Persone che segui",
+      "mentioned": "Persone che menzioni"
     },
     "minutesAgo_many": "{{count}} minuti fa",
     "hoursAgo_many": "{{count}} ore fa",
@@ -731,7 +735,8 @@
     "compactLimitHint": "Le risposte brevi consentono fino a {{max}} caratteri. Espandi l’editor per scrivere di più.",
     "characterCountLabel": "Caratteri",
     "characterCountValue": "{{count}} di {{max}} caratteri",
-    "expand": "Apri l’editor completo"
+    "expand": "Apri l’editor completo",
+    "mentionSuggestions": "Persone"
   },
   "post": {
     "loadFailed": "Impossibile caricare il post",
@@ -1667,7 +1672,11 @@
     },
     "reply": "Rispondi",
     "search": "Cerca",
-    "showMore": "Mostra di più"
+    "showMore": "Mostra di più",
+    "moveLeft": "Sposta a sinistra",
+    "moveRight": "Sposta a destra",
+    "searching": "Ricerca in corso…",
+    "noResults": "Nessun risultato"
   },
   "fediverse": {
     "sheet": {

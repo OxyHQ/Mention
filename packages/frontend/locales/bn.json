@@ -686,7 +686,8 @@
       "addMoreOptions": "আরও সর্বোচ্চ ২টি অপশন যোগ করতে পারেন",
       "create": "একটি পোল তৈরি করুন",
       "minOptions": "অন্তত ২টি অপশন লাগবে",
-      "question": "পোলের প্রশ্ন"
+      "question": "পোলের প্রশ্ন",
+      "option": "বিকল্প {{index}}"
     },
     "media": {
       "imageAttached": "ছবি যুক্ত হয়েছে",
@@ -713,7 +714,10 @@
       "nobody": "কেউ নয়",
       "allowQuotes": "উদ্ধৃত পোস্টের অনুমতি দিন",
       "anyoneCanInteract": "যে কেউ যোগাযোগ করতে পারবেন",
-      "limited": "যোগাযোগ সীমিত"
+      "limited": "যোগাযোগ সীমিত",
+      "followers": "আপনার অনুসারীরা",
+      "following": "যাদের আপনি অনুসরণ করেন",
+      "mentioned": "যাদের আপনি উল্লেখ করেন"
     },
     "audience": {
       "title": "এই পোস্ট কে দেখতে পাবে",
@@ -724,7 +728,8 @@
     "compactLimitHint": "সংক্ষিপ্ত উত্তরে সর্বোচ্চ {{max}}টি অক্ষর লেখা যায়। আরও লিখতে পূর্ণ সম্পাদক খুলুন।",
     "characterCountLabel": "অক্ষর",
     "characterCountValue": "{{max}}টির মধ্যে {{count}}টি অক্ষর",
-    "expand": "সম্পূর্ণ সম্পাদক খুলুন"
+    "expand": "সম্পূর্ণ সম্পাদক খুলুন",
+    "mentionSuggestions": "মানুষ"
   },
   "post": {
     "loadFailed": "পোস্ট লোড করা যায়নি",
@@ -1647,7 +1652,11 @@
     },
     "reply": "উত্তর",
     "search": "সার্চ",
-    "showMore": "আরও দেখুন"
+    "showMore": "আরও দেখুন",
+    "moveLeft": "বাঁয়ে সরান",
+    "moveRight": "ডানে সরান",
+    "searching": "খোঁজা হচ্ছে…",
+    "noResults": "কোনো ফলাফল নেই"
   },
   "fediverse": {
     "sheet": {

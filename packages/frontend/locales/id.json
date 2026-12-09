@@ -686,7 +686,8 @@
       "addMoreOptions": "Tambahkan hingga 2 opsi lagi",
       "create": "Buat polling",
       "minOptions": "Minimal 2 opsi diperlukan",
-      "question": "Pertanyaan polling"
+      "question": "Pertanyaan polling",
+      "option": "Opsi {{index}}"
     },
     "media": {
       "imageAttached": "Gambar dilampirkan",
@@ -713,7 +714,10 @@
       "nobody": "Tidak seorang pun",
       "allowQuotes": "Izinkan postingan kutipan",
       "anyoneCanInteract": "Siapa pun bisa berinteraksi",
-      "limited": "Interaksi dibatasi"
+      "limited": "Interaksi dibatasi",
+      "followers": "Pengikut Anda",
+      "following": "Orang yang Anda ikuti",
+      "mentioned": "Orang yang Anda sebut"
     },
     "audience": {
       "title": "Siapa yang dapat melihat postingan ini",
@@ -724,7 +728,8 @@
     "compactLimitHint": "Balasan ringkas dibatasi hingga {{max}} karakter. Perluas editor untuk menulis lebih banyak.",
     "characterCountLabel": "Karakter",
     "characterCountValue": "{{count}} dari {{max}} karakter",
-    "expand": "Buka editor lengkap"
+    "expand": "Buka editor lengkap",
+    "mentionSuggestions": "Orang"
   },
   "post": {
     "loadFailed": "Postingan gagal dimuat",
@@ -1647,7 +1652,11 @@
     },
     "reply": "Balas",
     "search": "Cari",
-    "showMore": "Tampilkan lebih banyak"
+    "showMore": "Tampilkan lebih banyak",
+    "moveLeft": "Geser ke kiri",
+    "moveRight": "Geser ke kanan",
+    "searching": "Mencari…",
+    "noResults": "Tidak ada hasil"
   },
   "fediverse": {
     "sheet": {

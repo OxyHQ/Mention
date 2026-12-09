@@ -686,7 +686,8 @@
       "addMoreOptions": "選択肢はあと2件まで追加できます",
       "create": "アンケートを作成",
       "minOptions": "選択肢は2件以上必要です",
-      "question": "アンケートの質問"
+      "question": "アンケートの質問",
+      "option": "選択肢 {{index}}"
     },
     "media": {
       "imageAttached": "画像を添付しました",
@@ -713,7 +714,10 @@
       "nobody": "なし",
       "allowQuotes": "引用投稿を許可",
       "anyoneCanInteract": "誰でもやり取りできます",
-      "limited": "やり取りが制限されています"
+      "limited": "やり取りが制限されています",
+      "followers": "あなたのフォロワー",
+      "following": "フォロー中のユーザー",
+      "mentioned": "メンションしたユーザー"
     },
     "audience": {
       "title": "この投稿を見られる人",
@@ -724,7 +728,8 @@
     "compactLimitHint": "簡易返信は{{max}}文字までです。さらに書くにはエディターを広げてください。",
     "characterCountLabel": "文字数",
     "characterCountValue": "{{max}}文字中{{count}}文字",
-    "expand": "全画面のエディターを開く"
+    "expand": "全画面のエディターを開く",
+    "mentionSuggestions": "ユーザー"
   },
   "post": {
     "loadFailed": "投稿を読み込めませんでした",
@@ -1647,7 +1652,11 @@
     },
     "reply": "返信",
     "search": "検索",
-    "showMore": "もっと見る"
+    "showMore": "もっと見る",
+    "moveLeft": "左へ移動",
+    "moveRight": "右へ移動",
+    "searching": "検索中…",
+    "noResults": "結果がありません"
   },
   "fediverse": {
     "sheet": {

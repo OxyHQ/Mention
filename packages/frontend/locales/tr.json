@@ -686,7 +686,8 @@
       "addMoreOptions": "En fazla 2 seçenek daha ekleyebilirsin",
       "create": "Anket oluştur",
       "minOptions": "En az 2 seçenek gerekli",
-      "question": "Anket sorusu"
+      "question": "Anket sorusu",
+      "option": "Seçenek {{index}}"
     },
     "media": {
       "imageAttached": "Görsel eklendi",
@@ -713,7 +714,10 @@
       "nobody": "Hiç kimse",
       "allowQuotes": "Alıntı gönderilere izin ver",
       "anyoneCanInteract": "Herkes etkileşime geçebilir",
-      "limited": "Etkileşim sınırlı"
+      "limited": "Etkileşim sınırlı",
+      "followers": "Takipçilerin",
+      "following": "Takip ettiğin kişiler",
+      "mentioned": "Bahsettiğin kişiler"
     },
     "audience": {
       "title": "Bu gönderiyi kimler görebilir",
@@ -724,7 +728,8 @@
     "compactLimitHint": "Kısa yanıtlar en fazla {{max}} karakter olabilir. Daha fazla yazmak için düzenleyiciyi genişletin.",
     "characterCountLabel": "Karakter",
     "characterCountValue": "{{max}} karakterden {{count}} karakter",
-    "expand": "Tam düzenleyiciyi aç"
+    "expand": "Tam düzenleyiciyi aç",
+    "mentionSuggestions": "Kişiler"
   },
   "post": {
     "loadFailed": "Gönderi yüklenemedi",
@@ -1647,7 +1652,11 @@
     },
     "reply": "Yanıtla",
     "search": "Ara",
-    "showMore": "Daha fazla göster"
+    "showMore": "Daha fazla göster",
+    "moveLeft": "Sola taşı",
+    "moveRight": "Sağa taşı",
+    "searching": "Aranıyor…",
+    "noResults": "Sonuç yok"
   },
   "fediverse": {
     "sheet": {

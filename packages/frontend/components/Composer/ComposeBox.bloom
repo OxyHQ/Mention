@@ -105,7 +105,7 @@ struct ComposeIdentityLine: View {
         }
       }
       .shrink(.normal)
-      Text("· \(scheduledAt.map { composeScheduleLabel($0) } ?? String(localized: "compose.justNow.short", defaultValue: "now"))")
+      Text("· \(scheduledAt.map { composeScheduleLabel($0) } ?? timeAgo(none, now: Date.now))")
         .font(.md)
         .leading(.close)
         .foregroundStyle(.muted)

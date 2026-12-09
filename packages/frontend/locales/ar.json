@@ -694,7 +694,8 @@
       "addMoreOptions": "يمكنك إضافة خيارين آخرين كحد أقصى",
       "create": "إنشاء استطلاع",
       "minOptions": "يلزم خياران على الأقل",
-      "question": "سؤال الاستطلاع"
+      "question": "سؤال الاستطلاع",
+      "option": "الخيار {{index}}"
     },
     "media": {
       "imageAttached": "تم إرفاق صورة",
@@ -721,7 +722,10 @@
       "nobody": "لا أحد",
       "allowQuotes": "السماح بالمنشورات المقتبسة",
       "anyoneCanInteract": "يمكن لأي شخص التفاعل",
-      "limited": "التفاعل مقيَّد"
+      "limited": "التفاعل مقيَّد",
+      "followers": "متابعوك",
+      "following": "الأشخاص الذين تتابعهم",
+      "mentioned": "الأشخاص الذين تذكرهم"
     },
     "minutesAgo_zero": "قبل أقل من دقيقة",
     "minutesAgo_two": "قبل دقيقتين",
@@ -752,7 +756,8 @@
     "compactLimitHint": "تسمح الردود المختصرة بما يصل إلى {{max}} حرفًا. وسّع المحرر لكتابة المزيد.",
     "characterCountLabel": "عدد الأحرف",
     "characterCountValue": "{{count}} من {{max}} حرفًا",
-    "expand": "فتح المحرر الكامل"
+    "expand": "فتح المحرر الكامل",
+    "mentionSuggestions": "الأشخاص"
   },
   "post": {
     "loadFailed": "تعذر تحميل المنشور",
@@ -1727,7 +1732,11 @@
     },
     "reply": "رد",
     "search": "بحث",
-    "showMore": "عرض المزيد"
+    "showMore": "عرض المزيد",
+    "moveLeft": "نقل لليسار",
+    "moveRight": "نقل لليمين",
+    "searching": "جارٍ البحث…",
+    "noResults": "لا توجد نتائج"
   },
   "fediverse": {
     "sheet": {

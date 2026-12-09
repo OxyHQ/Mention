@@ -688,7 +688,8 @@
       "addMoreOptions": "Pots afegir fins a 2 opcions més",
       "create": "Crea una enquesta",
       "minOptions": "Calen com a mínim 2 opcions",
-      "question": "Pregunta de l'enquesta"
+      "question": "Pregunta de l'enquesta",
+      "option": "Opció {{index}}"
     },
     "media": {
       "imageAttached": "Imatge adjuntada",
@@ -715,7 +716,10 @@
       "nobody": "Ningú",
       "allowQuotes": "Permet les publicacions citades",
       "anyoneCanInteract": "Qualsevol pot interaccionar",
-      "limited": "Interacció limitada"
+      "limited": "Interacció limitada",
+      "followers": "Els teus seguidors",
+      "following": "Persones que segueixes",
+      "mentioned": "Persones que mencionis"
     },
     "minutesAgo_many": "fa {{count}} de minuts",
     "hoursAgo_many": "fa {{count}} d'hores",
@@ -731,7 +735,8 @@
     "compactLimitHint": "Les respostes compactes permeten fins a {{max}} caràcters. Amplia l’editor per escriure’n més.",
     "characterCountLabel": "Caràcters",
     "characterCountValue": "{{count}} de {{max}} caràcters",
-    "expand": "Obre l’editor complet"
+    "expand": "Obre l’editor complet",
+    "mentionSuggestions": "Persones"
   },
   "post": {
     "loadFailed": "No s’ha pogut carregar la publicació",
@@ -1667,7 +1672,11 @@
     },
     "reply": "Respon",
     "search": "Cerca",
-    "showMore": "Mostra'n més"
+    "showMore": "Mostra'n més",
+    "moveLeft": "Mou a l’esquerra",
+    "moveRight": "Mou a la dreta",
+    "searching": "S’està cercant…",
+    "noResults": "Cap resultat"
   },
   "fediverse": {
     "sheet": {
