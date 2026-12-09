@@ -759,6 +759,8 @@ struct ProfileSummary: View {
         VStack(alignment: .leading, spacing: "6") {
         ProfileHeader(
           avatarUri: profileImageURL(user.avatar, variant: "thumb"),
+          avatarZoomUri: profileImageURL(user.avatar, variant: "w2048"),
+          shareUrl: user.username.isEmpty ? none : "\(mentionWebBase)\(profileBasePath(profileRouteFamily(user), user.username))",
           name: profileDisplayName(user.name, user.username),
           isOwnProfile: isOwnProfile,
           isSelf: isSelf,

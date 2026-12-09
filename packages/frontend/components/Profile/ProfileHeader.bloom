@@ -57,19 +57,37 @@ struct ProfileAvatarDisc: View {
   }
 }
 
-/// The avatar in its ring (`ProfileAvatarDisc`). A press opens it (ZoomableAvatar's gallery); with
-/// none (signed out) it takes no press and is drawn as it is, never faded as a disabled control.
+/// The avatar in its ring (`ProfileAvatarDisc`). A press opens the picture in Bloom's media viewer, a circle at every
+/// size (`ZoomableAvatar`: the same viewer a post's pictures open, `cornerRadius="circle"`), its large rendition over the
+/// resting one; with no picture it takes no press and is drawn as it is, never faded as a disabled control.
 public struct ProfileAvatar: View {
   var avatarUri: String? = none
+  /// The rendition the viewer opens (ZoomableAvatar's `zoomUri`, the 2048 one); none: `avatarUri`.
+  var zoomUri: String? = none
+  /// The profile's public address, what the viewer's Share hands on (`galleryProfilePermalink`).
+  var shareUrl: String? = none
   /// The initials disc's name when there is no picture.
   var name: String = ""
   var size: Double = PROFILE_AVATAR_SIZE
   var ring: Double = PROFILE_AVATAR_RING
+  /// A press of the host's own in place of the viewer.
   var onPress: (() -> Void)? = none
+
+  @State var viewing = false
 
   var body: some View {
     if let open = onPress {
       ProfileAvatarDisc(avatarUri: avatarUri, name: name, size: size, ring: ring).onPress { open() }
+    } else if let picture = avatarUri {
+      ProfileAvatarDisc(avatarUri: avatarUri, name: name, size: size, ring: ring)
+      .onPress { viewing = true }
+      .fullScreenCover(
+        $viewing,
+        Gallery([
+          GalleryMedia(uri: zoomUri ?? picture, previewUri: picture, aspectRatio: 1.0, shareUrl: shareUrl),
+        ])
+        .mediaCorner(.full),
+      )
     } else {
       ProfileAvatarDisc(avatarUri: avatarUri, name: name, size: size, ring: ring)
     }
@@ -79,6 +97,9 @@ public struct ProfileAvatar: View {
 /// The header row: the avatar at the start, the controls at the end, their bottoms aligned.
 public struct ProfileHeader: View {
   var avatarUri: String? = none
+  /// The avatar's rendition the media viewer opens, and the profile's address its Share hands on (`ZoomableAvatar`).
+  var avatarZoomUri: String? = none
+  var shareUrl: String? = none
   var name: String = ""
   /// The profile is the reader's (`isOwnProfile`).
   let isOwnProfile: Bool
@@ -118,7 +139,13 @@ public struct ProfileHeader: View {
             y: PROFILE_AVATAR_COLLAPSE_TRANSLATE_Y,
           )
         } else {
-          ProfileAvatar(avatarUri: avatarUri, name: name, onPress: onAvatarPress)
+          ProfileAvatar(
+            avatarUri: avatarUri,
+            zoomUri: avatarZoomUri,
+            shareUrl: shareUrl,
+            name: name,
+            onPress: onAvatarPress,
+          )
           .scrollLinked(
             over: 0...PROFILE_AVATAR_COLLAPSE_DISTANCE,
             scale: PROFILE_AVATAR_COLLAPSE_MIN_SCALE,
