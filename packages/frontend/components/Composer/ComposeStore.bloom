@@ -1,0 +1,404 @@
+// The composer's state while one is open (`ComposeScreen.tsx`'s state and its managers: `useThreadManager`, `useMediaManager`,
+// `usePollManager`, `useScheduleManager`, `useQuoteManager`), and its one write: publishing (`handlePost`). One store per
+// composer screen; the boxes, the settings and what publishing sends are `ComposeDraft`'s pure values.
+
+import Core
+import Profile
+import Session
+import MentionTypes
+import OxyAccountCenter
+
+/// The reply or quote a composer was opened for (the original's `replyToPostId` and `quote` params).
+public enum ComposeContext: Equatable {
+  case fresh
+  case reply(String)
+  case quote(String)
+}
+
+/// The composer: the boxes, the batch's settings, the post it answers or quotes, and publishing.
+@Observable
+@MainActor
+public final class ComposeStore {
+  public private(set) var boxes: [ComposeBox] = [ComposeBox(id: COMPOSE_MAIN_ID)]
+  /// The box being written in (`focusedItemId`): the others dim while there are several.
+  public private(set) var focused: String = COMPOSE_MAIN_ID
+  public private(set) var mode: ComposeMode = .thread
+  /// The posting modes' row under the toolbar (`showModeToggle`), opened by ⋯.
+  public private(set) var showModes: Bool = false
+  public private(set) var audience: ComposeAudience = .everyone
+  /// A private mention was refused for mentioning nobody (`directRecipientsError`).
+  public private(set) var recipientsError: Bool = false
+  public private(set) var scheduledAt: Date? = none
+  public private(set) var posting: Bool = false
+  public private(set) var context: ComposeContext = .fresh
+  /// The post a reply answers, drawn above the composer (`replyToPost`), and while it is read.
+  public private(set) var parent: HydratedPost? = none
+  public private(set) var parentLoading: Bool = false
+  /// The quoted post's card (`useQuoteManager`), and while it is read.
+  public private(set) var quoted: HydratedPost? = none
+  public private(set) var quoteLoading: Bool = false
+  /// The files' preview URLs, by id (`usePrivateMediaUrls`: Oxy's signed URLs, unpublished media being private).
+  public private(set) var mediaURLs: [String: String] = [:]
+  private var made = 0
+
+  public init() {}
+
+  public var root: ComposeBox { boxes.first ?? ComposeBox(id: COMPOSE_MAIN_ID) }
+
+  /// The composer holds something worth keeping (`hasDraftContent`).
+  public var hasContent: Bool { composeHasContent(boxes) }
+
+  public var canPost: Bool { composeCanPost(boxes, posting: posting) }
+
+  public var overlong: Bool { composeOverlong(boxes) }
+
+  public var charCount: Int { composeCharCount(boxes, focused: focused) }
+
+  /// A private mention may be chosen (`audienceEligible`): only for a new original post.
+  public var audienceEligible: Bool { context.replyId == none }
+
+  public var direct: Bool { audienceEligible && audience == .direct }
+
+  public func box(_ id: String) -> ComposeBox? { boxes.first(where: { $0.id == id }) }
+
+  /// The box `id` replaced by `next`.
+  func put(_ next: ComposeBox) {
+    boxes = boxes.map { b in b.id == next.id ? next : b }
+  }
+
+  // MARK: The text
+
+  public func setText(_ id: String, _ text: String) {
+    if id == COMPOSE_MAIN_ID { recipientsError = false }
+    guard let found = box(id) else { return }
+    var b = found
+    b.text = text
+    put(b)
+  }
+
+  public func focus(_ id: String) { focused = id }
+
+  // MARK: The boxes
+
+  /// Another box after the last (`addThread`): in Beast mode it takes the root's interaction settings and warning, in a thread
+  /// the defaults; it is focused.
+  public func addBox() {
+    made += 1
+    var next = ComposeBox(id: "thread-\(made)")
+    if mode == .beast {
+      next.replyPermission = root.replyPermission
+      next.reviewReplies = root.reviewReplies
+      next.quotesDisabled = root.quotesDisabled
+      next.sensitive = root.sensitive
+    }
+    boxes = boxes + [next]
+    focused = next.id
+  }
+
+  public func removeBox(_ id: String) {
+    if id == COMPOSE_MAIN_ID { return }
+    boxes = boxes.filter { $0.id != id }
+    if focused == id { focused = COMPOSE_MAIN_ID }
+  }
+
+  public func setMode(_ next: ComposeMode) { mode = next }
+
+  public func toggleModes() { showModes = !showModes }
+
+  /// Clear all (`clearComposerContent`): one empty box, no schedule, no quote; the reply it answers stays.
+  public func clearAll() {
+    boxes = [ComposeBox(id: COMPOSE_MAIN_ID)]
+    focused = COMPOSE_MAIN_ID
+    scheduledAt = none
+    audience = .everyone
+    recipientsError = false
+    if case .quote = context {
+      context = .fresh
+      quoted = none
+    }
+  }
+
+  // MARK: The files
+
+  /// Files picked from Oxy (`useMediaPicker`'s `onConfirmSelection`): images and videos, each once.
+  public func addMedia(_ id: String, _ files: [OxyFile]) {
+    let picked = files
+      .filter { $0.contentType.hasPrefix("image/") || $0.contentType.hasPrefix("video/") }
+      .map { ComposeMedia(id: $0.id, kind: composeMediaKind(contentType: $0.contentType)) }
+    if picked.count != files.count {
+      toast(String(localized: "compose.media.invalidTypes", defaultValue: "Please select only image or video files"), type: "error")
+    }
+    guard let found = box(id) else { return }
+    var b = found
+    for item in picked {
+      if !b.media.contains(where: { $0.id == item.id }) { b.media.append(item) }
+    }
+    put(b)
+  }
+
+  public func removeMedia(_ id: String, _ mediaId: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.media = b.media.filter { $0.id != mediaId }
+    put(b)
+  }
+
+  public func setAlt(_ id: String, _ mediaId: String, _ alt: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.media = b.media.map { m in m.id == mediaId ? ComposeMedia(id: m.id, kind: m.kind, alt: alt) : m }
+    put(b)
+  }
+
+  public func moveCard(_ id: String, _ key: String, left: Bool) {
+    guard let b = box(id) else { return }
+    put(composeMoving(b, key, left: left))
+  }
+
+  /// Reads the preview URLs of the files that have none yet (`assets.urls` with `context: mention-compose`, an image at `w640`:
+  /// the cards are 280 wide).
+  public func readMediaURLs(_ oxy: HTTPClient) async {
+    let wanted = boxes.flatMap { $0.media }.filter { mediaURLs[$0.id] == none }
+    if wanted.isEmpty { return }
+    let request = jsonObject([
+      "files": Array.encode(wanted, { m in
+        var entry: [String: JSONValue] = ["fileId": String.encode(m.id)]
+        if m.kind == .image { entry["variant"] = String.encode("w640") }
+        return jsonObject(entry)
+      }),
+      "context": String.encode("mention-compose"),
+    ])
+    guard let response = try? await oxy.send(.post, "/assets/batch-access", json: request) else { return }
+    guard let payload = try? response.json() else { return }
+    let found = readOxyFileURLs(payload["data"] ?? payload)
+    var next = mediaURLs
+    for (fileId, url) in found { next[fileId] = url }
+    mediaURLs = next
+  }
+
+  // MARK: The poll
+
+  /// Opens a box's poll (`focusPollCreator`): two empty options to start.
+  public func openPoll(_ id: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.showPoll = true
+    if b.pollOptions.count < COMPOSE_POLL_MIN_OPTIONS { b.pollOptions = ["", ""] }
+    put(b)
+  }
+
+  public func removePoll(_ id: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.showPoll = false
+    b.pollOptions = []
+    b.pollTitle = ""
+    b.pollDays = COMPOSE_POLL_DAYS
+    put(b)
+  }
+
+  public func setPollTitle(_ id: String, _ title: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.pollTitle = title
+    put(b)
+  }
+
+  public func setPollDays(_ id: String, _ days: Int) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.pollDays = days
+    put(b)
+  }
+
+  public func setPollOption(_ id: String, _ index: Int, _ value: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    if index < 0 || index >= b.pollOptions.count { return }
+    b.pollOptions[index] = value
+    put(b)
+  }
+
+  public func addPollOption(_ id: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    if b.pollOptions.count >= COMPOSE_POLL_MAX_OPTIONS { return }
+    b.pollOptions.append("")
+    put(b)
+  }
+
+  public func removePollOption(_ id: String, _ index: Int) {
+    guard let found = box(id) else { return }
+    var b = found
+    if b.pollOptions.count <= COMPOSE_POLL_MIN_OPTIONS || index < 0 || index >= b.pollOptions.count { return }
+    b.pollOptions.remove(at: index)
+    put(b)
+  }
+
+  // MARK: The settings
+
+  public func setReplyPermission(_ id: String, _ value: [ReplyPermission]) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.replyPermission = value
+    put(b)
+  }
+
+  public func setQuotesDisabled(_ id: String, _ value: Bool) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.quotesDisabled = value
+    put(b)
+  }
+
+  public func toggleSensitive(_ id: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.sensitive = !b.sensitive
+    put(b)
+  }
+
+  public func setAudience(_ next: ComposeAudience) {
+    audience = next
+    recipientsError = false
+  }
+
+  /// When everything written goes out (`handleScheduleSelect`, `clearSchedule`), with the original's toast.
+  public func schedule(_ at: Date?) {
+    scheduledAt = at
+    if let date = at {
+      toast(
+        String(localized: "compose.schedule.set", args: ["time": composeScheduleLabel(date)], defaultValue: "Scheduled for {time}"),
+        type: "success",
+      )
+    } else {
+      toast(String(localized: "compose.schedule.cleared", defaultValue: "Scheduling removed"), type: "success")
+    }
+  }
+
+  // MARK: The reply and the quote
+
+  /// The reply or quote this composer was opened for, read once (the original parses its params once per route entry).
+  public func open(_ next: ComposeContext, _ client: HTTPClient) async {
+    if context == next { return }
+    context = next
+    switch next {
+    case let .reply(id):
+      parentLoading = true
+      parent = (await postByID(client, id))?.post
+      parentLoading = false
+    case let .quote(id):
+      quoteLoading = true
+      quoted = (await postByID(client, id))?.post
+      quoteLoading = false
+      // A post that cannot be read is quoted by its link in the text (`quoteFallbackUrl`).
+      if quoted == none {
+        let link = "\(mentionWebBase)/p/\(id)"
+        if !root.text.contains(link) { setText(COMPOSE_MAIN_ID, root.text.isEmpty ? link : "\(root.text) \(link)") }
+      }
+    case .fresh:
+      break
+    }
+  }
+
+  /// The quoted card's ×: the post no longer quotes it (`clearQuote`).
+  public func clearQuote() {
+    quoted = none
+    quoteLoading = false
+    if case .quote = context { context = .fresh }
+  }
+
+  // MARK: Publishing
+
+  /// What publishing would send now (`composeRequest`).
+  public func request(now: Date = Date.now) -> ComposeRequest? {
+    composeRequest(
+      boxes,
+      mode: mode,
+      options: ComposeRootOptions(quotedPostId: quoted?.id, scheduledAt: scheduledAt, direct: direct),
+      replyTo: context.replyId,
+      now: now,
+    )
+  }
+
+  /// Publishes (`handlePost`): refuses empty or overlong work and a private mention that mentions nobody, sends the one request,
+  /// and says how it went as the original does. True once the server confirmed it; the composer then closes.
+  public func publish(_ client: HTTPClient) async -> Bool {
+    if posting { return false }
+    if !hasContent {
+      toast(String(localized: "compose.emptyHint", defaultValue: "Add text, an image, a poll, or an article"), type: "error")
+      return false
+    }
+    if overlong { return false }
+    // A private mention is addressed to the people it mentions; one that mentions nobody would be refused.
+    if direct && !root.text.contains("@") {
+      recipientsError = true
+      return false
+    }
+    guard let sending = request() else { return false }
+    posting = true
+    defer { posting = false }
+    do {
+      let response = try await client.send(.post, sending.path, json: sending.body)
+      let answer = try? response.json()
+      if answer?["success"]?.bool != true {
+        toast(composeUnconfirmed(), type: "error")
+        return false
+      }
+      toast(composeSuccess(context: context, scheduledAt: scheduledAt), type: "success")
+      return true
+    } catch let failure as HTTPError {
+      let answer = try? JSON.parse(failure.body)
+      let code = answer?["code"]?.string ?? answer?["error"]?["code"]?.string ?? ""
+      let detail = answer?["message"]?.string ?? answer?["error"]?["message"]?.string ?? ""
+      if code == "DIRECT_POST_WITHOUT_RECIPIENTS" {
+        recipientsError = true
+      } else if failure.status == 429 {
+        toast(String(localized: "compose.errors.rateLimited", defaultValue: "You're posting too fast. Please wait a moment and try again."), type: "error")
+      } else if failure.status >= 400 && failure.status < 500 {
+        toast(
+          String(localized: "compose.errors.publishFailedDetail", args: ["detail": detail], defaultValue: "Your post could not be published. {detail}"),
+          type: "error",
+        )
+      } else {
+        toast(String(localized: "compose.errors.publishFailed", defaultValue: "Something went wrong publishing your post. Please try again."), type: "error")
+      }
+      return false
+    } catch {
+      toast(String(localized: "common.errors.offline", defaultValue: "No connection. Check your network and try again."), type: "error")
+      return false
+    }
+  }
+}
+
+extension ComposeContext {
+  /// The post a reply answers, none otherwise.
+  public var replyId: String? {
+    if case let .reply(id) = self { return id }
+    return none
+  }
+}
+
+/// "Could not confirm the result…" (`unconfirmedMessage`): the server answered without the post.
+func composeUnconfirmed() -> String {
+  String(
+    localized: "compose.publishUnconfirmed",
+    defaultValue: "Could not confirm the result. Check whether the change took effect before trying again.",
+  )
+}
+
+/// The toast once a post is out (`successMessage`): a reply, a scheduled post, or a post.
+public func composeSuccess(context: ComposeContext, scheduledAt: Date?) -> String {
+  if context.replyId != none { return String(localized: "compose.replyPublished", defaultValue: "Your reply has been posted!") }
+  if let at = scheduledAt {
+    return String(localized: "compose.schedule.success", args: ["time": composeScheduleLabel(at)], defaultValue: "Post scheduled for {time}")
+  }
+  return String(localized: "compose.published", defaultValue: "Post published successfully")
+}
+
+/// A publish time written short (`formatScheduledShort`): the month, the day and the time, the year only when it is not this one.
+public func composeScheduleLabel(_ date: Date) -> String {
+  let thisYear = date.components().year == Date.now.components().year
+  let format = DateFormat.dateTime.month(.abbreviated).day().hour().minute(.twoDigits)
+  return date.formatted(thisYear ? format : format.year())
+}

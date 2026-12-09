@@ -1,0 +1,463 @@
+// `/compose` (`components/Compose/ComposeScreen.tsx`): the composer for a signed-in reader, the signed-out page for anyone else,
+// the composer's skeleton while the session is said. Signed in, it is the original's full screen: the top toolbar (Back, "New post"
+// or "Reply" in the middle, ⋯ for the posting modes and Clear all), the post it answers, the boxes, "Add to thread", and the
+// footer: the batch's settings (when, who can see it, who can reply, the warning), the count of the box in front and Post.
+
+import Core
+import Feed
+import Home
+import Illustrations
+import Post
+import Profile
+import Session
+import MentionTypes
+import OxyAccountCenter
+import OxyHost
+
+/// The composer for whoever is reading: the session decides, and a change of it (a sign-in in Oxy's dialog) redraws.
+public struct ComposeScreen: View {
+  var context: ComposeContext = .fresh
+  private let session = MentionSession.shared
+
+  var body: some View {
+    if session.resolving {
+      ComposeSkeleton()
+    } else if session.signedIn {
+      ComposeEditor(context: context)
+    } else {
+      // `ComposeScreen` signed out: `compose.newPost` over `SignInEmptyState` with the journal's art, Back closing the composer.
+      SignedOutPage(
+        title: String(localized: "compose.newPost", defaultValue: "New post"),
+        label: String(localized: "compose.signInRequired", defaultValue: "Sign in to post"),
+        description: String(
+          localized: "compose.signInRequiredDesc",
+          defaultValue: "You need to be signed in to write and publish a post.",
+        ),
+        illustration: JournalIllustration(size: EMPTY_STATE_ART),
+        backLabel: String(localized: "compose.close.a11y", defaultValue: "Close composer"),
+        onSignIn: { MentionSession.shared.signIn() },
+      )
+    }
+  }
+}
+
+/// What the toolbar says (`compose.newPost`, or `common.reply` for a reply).
+func composeTitle(_ context: ComposeContext) -> String {
+  context.replyId != none
+    ? String(localized: "common.reply", defaultValue: "Reply")
+    : String(localized: "compose.newPost", defaultValue: "New post")
+}
+
+/// The skeleton's field and its taller area (`FormSkeleton`).
+let COMPOSE_SKELETON_FIELD = 44.0
+let COMPOSE_SKELETON_AREA = 96.0
+
+/// The composer while the session is read (`FormSkeleton` under the toolbar): never the signed-out page flashing.
+struct ComposeSkeleton: View {
+  var body: some View {
+    ScrollView {
+      SkeletonGroup {
+        VStack(alignment: .leading, spacing: .xl) {
+          for index in 0..<4 {
+            VStack(alignment: .leading, spacing: .sm) {
+              Skeleton("box").frame(width: "34%", height: "14").corner("6")
+              Skeleton("box").frame(width: .full, height: index == 1 ? COMPOSE_SKELETON_AREA : COMPOSE_SKELETON_FIELD).corner(.md)
+            }
+            .id(index)
+          }
+        }
+        .padding(.all, .lg)
+      }
+    }
+    .topToolbar(
+      TopToolbar(String(localized: "compose.newPost", defaultValue: "New post"))
+        .presentation(.floating)
+        .titleAlign(.center)
+        .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
+        .inPage(),
+    )
+    .replacesBottomBar()
+  }
+}
+
+/// A context as a task's key.
+func composeContextKey(_ context: ComposeContext) -> String {
+  switch context {
+  case let .reply(id):
+    return "reply:\(id)"
+  case let .quote(id):
+    return "quote:\(id)"
+  case .fresh:
+    return ""
+  }
+}
+
+/// The signed-in composer.
+struct ComposeEditor: View {
+  let context: ComposeContext
+
+  @State private var store = ComposeStore()
+  /// The box Oxy's file picker adds to while it is open.
+  @State private var picking: String? = none
+  @State private var scheduling: Bool = false
+  /// The image whose description is being written (its box and id).
+  @State private var describing: ComposeMediaRef? = none
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+
+  /// Back: work in the composer is not lost without asking (the original's draft prompt; drafts are not kept yet, so it asks
+  /// whether to discard it).
+  func leave() {
+    if !store.hasContent {
+      dismiss()
+      return
+    }
+    Task {
+      let discard = await confirm(
+        title: String(localized: "compose.discardTitle", defaultValue: "Discard this post?"),
+        confirmLabel: String(localized: "common.discard", defaultValue: "Discard"),
+        cancelLabel: String(localized: "compose.keepEditing", defaultValue: "Keep editing"),
+        destructive: true,
+      )
+      if discard { dismiss() }
+    }
+  }
+
+  /// Clear all (`clearAllControl`): asked first, then a toast.
+  func clearAll() {
+    Task {
+      let clear = await confirm(
+        title: String(localized: "compose.clearAllTitle", defaultValue: "Clear all content?"),
+        message: String(
+          localized: "compose.clearAllDescription",
+          defaultValue: "This will remove all text, media, and attachments from your post.",
+        ),
+        confirmLabel: String(localized: "common.clearAll", defaultValue: "Clear all"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        destructive: true,
+      )
+      if clear {
+        store.clearAll()
+        toast(String(localized: "common.cleared", defaultValue: "Cleared"), type: "success")
+      }
+    }
+  }
+
+  func publish() {
+    Task {
+      if await store.publish(client) { dismiss() }
+    }
+  }
+
+  /// The files whose preview URL is still to be read: a change reads them.
+  func mediaKey() -> String {
+    store.boxes.flatMap { $0.media }.map { $0.id }.filter { store.mediaURLs[$0] == none }.joined(separator: ",")
+  }
+
+  func toolbar() -> View {
+    TopToolbar(composeTitle(context))
+      .presentation(.floating)
+      .titleAlign(.center)
+      .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
+      .onBack { leave() }
+      .toolbar(
+        Button(Icon(.moreFill))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .label(
+            store.showModes
+              ? String(localized: "compose.hideModeOptions.a11y", defaultValue: "Hide posting mode options")
+              : String(localized: "compose.showModeOptions.a11y", defaultValue: "Show posting mode options"),
+          )
+          .onPress { store.toggleModes() },
+        Button(Icon(.deleteBin))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .label(String(localized: "compose.clearAll.a11y", defaultValue: "Clear all content"))
+          .onPress { clearAll() },
+      )
+      .inPage()
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: .none) {
+        if store.showModes { ComposeModeRow(store: store) }
+        // The post a reply answers, as the feed draws it (`PostItem`), under a rule; the row's skeleton while it is read.
+        if context.replyId != none {
+          if store.parentLoading {
+            FeedSkeleton(count: 1)
+          } else if let parent = store.parent {
+            PostItem(post: parent, onOpen: { _ in }, onProfile: { _ in }).border(.border, .hairline, .bottom)
+          }
+        }
+        for (index, box) in store.boxes.enumerated() {
+          ComposeBoxView(
+            store: store,
+            box: box,
+            first: index == 0,
+            onPickMedia: { picking = box.id },
+            onSchedule: { scheduling = true },
+            onDescribe: { media in describing = ComposeMediaRef(box: box.id, media: media) },
+          )
+          .id(box.id)
+        }
+        ComposeAddRow(store: store)
+      }
+      .frame(width: .full)
+    }
+    .documentTitle(composeTitle(context))
+    .topToolbar(toolbar())
+    .bottomToolbar(
+      ComposeFooter(store: store, onSchedule: { scheduling = true }, onPublish: { publish() }),
+      { placement: "inline", keyboard: "follow" },
+    )
+    .replacesBottomBar()
+    // Oxy's file manager in its picker (`useMediaPicker`: images and videos, several at once, private until published).
+    .sheet(
+      picking != none,
+      {
+        FileManagementScreen(
+          account: session.account,
+          use: .pick,
+          options: OxyFilePickOptions(multiSelect: true, disabledMimeTypes: ["audio/", "application/pdf"], defaultVisibility: "private"),
+          close: { picking = none },
+          picked: { files in
+            if let target = picking { store.addMedia(target, files) }
+            picking = none
+          },
+        )
+      },
+      { onDismiss: { picking = none } },
+    )
+    .sheet(
+      scheduling,
+      {
+        BottomSheet {
+          ComposeScheduleSheet(
+            scheduledAt: store.scheduledAt,
+            onSelect: { date in
+              store.schedule(date)
+              scheduling = false
+            },
+            onClear: {
+              store.schedule(none)
+              scheduling = false
+            },
+            onClose: { scheduling = false },
+          )
+        }
+      },
+      { onDismiss: { scheduling = false } },
+    )
+    .sheet(
+      describing != none,
+      {
+        BottomSheet {
+          if let target = describing {
+            ComposeAltSheet(
+              imageURL: store.mediaURLs[target.media.id] ?? "",
+              alt: target.media.alt,
+              onSave: { alt in
+                store.setAlt(target.box, target.media.id, alt)
+                describing = none
+              },
+              onClose: { describing = none },
+            )
+          }
+        }
+      },
+      { onDismiss: { describing = none } },
+    )
+    .task(id: composeContextKey(context)) { await store.open(context, client) }
+    .task(id: mediaKey()) { await store.readMediaURLs(session.oxyClient(language: "")) }
+  }
+}
+
+/// An image of a box: what the ALT sheet describes.
+struct ComposeMediaRef: Equatable {
+  let box: String
+  let media: ComposeMedia
+}
+
+/// The posting modes (`showModeToggle`): "Thread, post as linked thread" and "Beast, post all at once" either side of a switch,
+/// the chosen one in the primary colour, on the muted band under the toolbar.
+struct ComposeModeRow: View {
+  let store: ComposeStore
+
+  func side(_ title: String, _ detail: String, _ on: Bool) -> some View {
+    VStack(alignment: .center, spacing: .xxs) {
+      Text(title).font(.md).weight(.semibold).foregroundStyle(on ? .primary : .foreground)
+      Text(detail).font(.xs).foregroundStyle(.muted).textAlign(.center)
+    }
+    .flex("1")
+  }
+
+  var body: some View {
+    let beast = store.mode == .beast
+    HStack(alignment: .center, spacing: .xl) {
+      side(
+        String(localized: "compose.thread.title", defaultValue: "Thread"),
+        String(localized: "compose.thread.postAsLinked", defaultValue: "Post as linked thread"),
+        !beast,
+      )
+      Toggle(Binding(get: beast, set: { on in store.setMode(on ? .beast : .thread) }))
+        .label(String(localized: "compose.thread.beastMode", defaultValue: "Beast"))
+      side(
+        String(localized: "compose.thread.beastMode", defaultValue: "Beast"),
+        String(localized: "compose.thread.postAllAtOnce", defaultValue: "Post all at once"),
+        beast,
+      )
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .border(.border, .thin, .bottom)
+  }
+}
+
+/// "Add to thread" (thread mode) or "Add another post" (Beast): the reader's avatar and the words, a press adds a box after the
+/// last; in a thread the line from the box above runs into it.
+struct ComposeAddRow: View {
+  let store: ComposeStore
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let thread = store.mode == .thread
+    HStack(alignment: .top, spacing: .md) {
+      ComposeAvatarColumn(fromAbove: thread, toBelow: false)
+      Text(
+        thread
+          ? String(localized: "compose.thread.addToThread", defaultValue: "Add to thread")
+          : String(localized: "compose.thread.addPost", defaultValue: "Add another post"),
+      )
+      .font(.md)
+      .foregroundStyle(.muted)
+      .padding(.top, thread ? "10" : "14")
+      .grow()
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .md)
+    .padding(.top, thread ? .none : .md)
+    .frame(width: .full)
+    .role(.button)
+    .label(
+      thread
+        ? String(localized: "compose.thread.addToThread", defaultValue: "Add to thread")
+        : String(localized: "compose.thread.addPost", defaultValue: "Add another post"),
+    )
+    .onPress { store.addBox() }
+  }
+}
+
+/// The footer (`bottomBar`): the batch's settings in a row that scrolls under its own edge, then the count of the box in front
+/// and Post in a slot of their own; under them what keeps Post from going (a private mention with nobody, a text too long).
+struct ComposeFooter: View {
+  let store: ComposeStore
+  let onSchedule: () -> Void
+  let onPublish: () -> Void
+
+  func submitLabel() -> String {
+    if store.scheduledAt != none { return String(localized: "compose.schedule.apply", defaultValue: "Schedule") }
+    if store.context.replyId != none { return String(localized: "common.reply", defaultValue: "Reply") }
+    return String(localized: "compose.submit", defaultValue: "Post")
+  }
+
+  var body: some View {
+    let root = store.root
+    let batch = store.mode == .beast && store.boxes.count > 1
+    VStack(alignment: .leading, spacing: .xs) {
+      HStack(alignment: .center, spacing: .sm) {
+        ScrollArea {
+          HStack(alignment: .center, spacing: .sm) {
+            ComposeScheduleChip(scheduledAt: store.scheduledAt, disabled: store.posting, onPress: onSchedule)
+            if store.audienceEligible {
+              ComposeAudienceMenu(audience: store.audience, disabled: store.posting, onChange: { next in store.setAudience(next) })
+            }
+            if !batch {
+              if !store.direct {
+                ComposeReplySettingsMenu(
+                  replyPermission: root.replyPermission,
+                  quotesDisabled: root.quotesDisabled,
+                  size: .xl,
+                  onChange: { permission, quotesOff in
+                    store.setReplyPermission(COMPOSE_MAIN_ID, permission)
+                    store.setQuotesDisabled(COMPOSE_MAIN_ID, quotesOff)
+                  },
+                )
+              }
+              ComposeWarningChip(on: root.sensitive, size: .xl, onPress: { store.toggleSensitive(COMPOSE_MAIN_ID) })
+            }
+          }
+          .padding(.horizontal, .lg)
+        }
+        .axis(.horizontal)
+        .scrollbar(.never)
+        .grow()
+        .shrink(.normal)
+        .label(String(localized: "compose.batchSettings.a11y", defaultValue: "Post settings"))
+        HStack(alignment: .center, spacing: .sm) {
+          ComposeCharacterCount(count: store.charCount)
+          Button(Text(submitLabel()))
+            .tint(.action)
+            .disabled(!store.canPost)
+            .loading(store.posting)
+            .testID("compose-submit")
+            .onPress { onPublish() }
+        }
+        .shrink(.never)
+        .padding(.trailing, .lg)
+      }
+      if store.direct && store.recipientsError {
+        Text(
+          String(
+            localized: "compose.audience.needsRecipient",
+            defaultValue: "Mention at least one person. Only the people you mention will see this post.",
+          ),
+        )
+        .font(.sm)
+        .foregroundStyle(.destructive)
+        .liveRegion(.polite)
+        .padding(.horizontal, .lg)
+      }
+      if store.overlong {
+        Text(
+          String(
+            localized: "compose.textTooLong",
+            args: ["limit": "\(COMPOSE_MAX_TEXT)"],
+            defaultValue: "Each post must be {limit} characters or fewer.",
+          ),
+        )
+        .font(.sm)
+        .foregroundStyle(.destructive)
+        .liveRegion(.polite)
+        .padding(.horizontal, .lg)
+      }
+    }
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+    .border(.border, .hairline, .top)
+  }
+}
+
+/// The count of the box in front against the limit (`ComposeCharacterCount`): a 20 ring, 2 thick.
+public struct ComposeCharacterCount: View {
+  let count: Int
+
+  var body: some View {
+    MeterRing(Double(count), Double(COMPOSE_MAX_TEXT))
+      .size(.xl)
+      .thickness(.xxs)
+      .label(String(localized: "compose.characterCountLabel", defaultValue: "Characters"))
+      .valueText(
+        String(
+          localized: "compose.characterCountValue",
+          args: ["count": "\(count)", "max": "\(COMPOSE_MAX_TEXT)"],
+          defaultValue: "{count} of {max} characters",
+        ),
+      )
+  }
+}

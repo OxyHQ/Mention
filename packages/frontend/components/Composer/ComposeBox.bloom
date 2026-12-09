@@ -1,0 +1,672 @@
+// One box of the composer (the root's block of `ComposeScreen.tsx` and `ComposeThreadItem.tsx`, one view for both): the identity row
+// the published post will carry (`ComposeIdentityHeader`: the reader's avatar, name, handle and, in the time's place, when the batch
+// goes out), the text, the attachments row (the files, each removable, movable and described), the poll editor, the attachment
+// toolbar, the quoted post (the root's), and in Beast mode each post's own interaction settings.
+//
+// Its geometry is the composer's (`composeLayout.ts`): 16 in, the 40 avatar, 12 to the column, so everything under the row starts at
+// 68 (`BOTTOM_LEFT_PAD`). In a thread the line runs from under the avatar to the box's foot and on into the next box, in the
+// avatar's column, by flow.
+
+import Core
+import Post
+import Session
+import MentionTypes
+import OxyClient
+import OxyHost
+
+/// The composer's avatar (`AVATAR_SIZE`) and the column's gap after it (`AVATAR_GAP`).
+let COMPOSE_AVATAR = 40.0
+let COMPOSE_AVATAR_GAP = 12.0
+/// An attachment card (`MEDIA_CARD_WIDTH`, `MEDIA_CARD_HEIGHT`, `MEDIA_CARD_RADIUS`).
+let COMPOSE_CARD_WIDTH = 280.0
+let COMPOSE_CARD_HEIGHT = 180.0
+let COMPOSE_CARD_RADIUS = 15.0
+/// The thread line (`THREAD_LINE_WIDTH`), and the part of it above a box's avatar (`itemConnectorLineAbove`: 12 of padding less
+/// the 8 of gap).
+let COMPOSE_LINE = 2.0
+let COMPOSE_LINE_ABOVE = 4.0
+/// A poll option's number and "Add option"'s plus (`w-6 h-6`), and a skeleton line of the quoted card.
+let COMPOSE_BADGE = 24.0
+let COMPOSE_SKELETON_LINE = 12.0
+
+/// The reader's picture at the composer's size: their avatar, else their initial.
+struct ComposeAvatar: View {
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let user = session.account.user
+    Avatar(oxyImageURL(user?.avatar, variant: "thumb") ?? "", { name: session.profile?.displayName ?? user?.username ?? "" })
+      .frame(width: COMPOSE_AVATAR, height: COMPOSE_AVATAR)
+  }
+}
+
+/// The avatar's column: the line from the box above (`itemConnectorLineAbove`), the avatar, and the line down to the box's foot
+/// (`itemConnectorLine`), the lines in the primary at a fifth (`bg-primary/20`).
+struct ComposeAvatarColumn: View {
+  let fromAbove: Bool
+  let toBelow: Bool
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .sm) {
+      if fromAbove {
+        VStack(spacing: .none) {}.frame(width: COMPOSE_LINE, height: COMPOSE_LINE_ABOVE).background(.primary.opacity(0.2)).corner(.full)
+      }
+      ComposeAvatar()
+      if toBelow {
+        VStack(spacing: .none) {}.frame(width: COMPOSE_LINE).grow().background(.primary.opacity(0.2)).corner(.full)
+      }
+    }
+    .padding(.top, fromAbove ? 0.0 : 12.0)
+    .alignSelf(.stretch)
+    .shrink(.never)
+  }
+}
+
+/// The identity row (`ComposeIdentityHeader` through `PostHeader`): the name and its marks, the handle (the first to give way: the
+/// reader sees their own), and in the time's place when the batch goes out (`ComposeScheduleIndicator`: "now", or the time),
+/// which opens the schedule.
+struct ComposeIdentityLine: View {
+  let scheduledAt: Date?
+  let disabled: Bool
+  let onSchedule: () -> Void
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let user = session.account.user
+    let handle = user?.username ?? ""
+    let name = session.profile?.displayName ?? handle
+    HStack(alignment: .bottom, spacing: .sm) {
+      HStack(alignment: .bottom, spacing: .none) {
+        HStack(alignment: .center, spacing: .none) {
+          Text(name).font(.md).weight(.bold).lineLimit(1).shrink(.normal)
+          AccountMarks(trustScore: asTrustScore(user?.raw.object?["trustScore"]?.number), accountId: user?.id, kind: user?.kind)
+        }
+        .shrink(.normal)
+        if !handle.isEmpty {
+          Text("\u{00A0}@\(handle)").font(.md).leading(.close).foregroundStyle(.muted).lineLimit(1).shrink(.first)
+        }
+      }
+      .shrink(.normal)
+      Text("· \(scheduledAt.map { composeScheduleLabel($0) } ?? String(localized: "compose.justNow.short", defaultValue: "now"))")
+        .font(.md)
+        .leading(.close)
+        .foregroundStyle(.muted)
+        .lineLimit(1)
+        .shrink(.never)
+        .opacity(disabled ? "half" : "opaque")
+        .role(.button)
+        .label(
+          scheduledAt.map {
+            String(localized: "compose.schedule.chipA11y", args: ["time": composeScheduleLabel($0)], defaultValue: "Scheduled for {time}. Tap to change.")
+          } ?? String(localized: "compose.schedule.a11y", defaultValue: "Schedule this post"),
+        )
+        .onPress { if !disabled { onSchedule() } }
+    }
+  }
+}
+
+/// One box.
+struct ComposeBoxView: View {
+  let store: ComposeStore
+  let box: ComposeBox
+  let first: Bool
+  let onPickMedia: () -> Void
+  let onSchedule: () -> Void
+  let onDescribe: (ComposeMedia) -> Void
+
+  var body: some View {
+    let thread = store.mode == .thread
+    let several = store.boxes.count > 1
+    let focused = store.focused == box.id
+    let batch = store.mode == .beast && several
+    HStack(alignment: .top, spacing: .md) {
+      ComposeAvatarColumn(fromAbove: thread && !first, toBelow: thread)
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .top, spacing: .sm) {
+          VStack(alignment: .leading, spacing: .xxs) {
+            ComposeIdentityLine(scheduledAt: store.scheduledAt, disabled: store.posting, onSchedule: onSchedule)
+            TextEditor(
+              Binding(get: box.text, set: { value in store.setText(box.id, value) }),
+              first
+                ? (store.context.replyId != none
+                  ? String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")
+                  : String(localized: "compose.placeholder", defaultValue: "What's new?"))
+                : String(localized: "compose.thread.placeholder", defaultValue: "Say more..."),
+            )
+            .placeholder(
+              first
+                ? (store.context.replyId != none
+                  ? String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")
+                  : String(localized: "compose.placeholder", defaultValue: "What's new?"))
+                : String(localized: "compose.thread.placeholder", defaultValue: "Say more..."),
+            )
+            .rows(first ? 2 : 1)
+            .autoResize()
+            .background(.transparent)
+            .focused(Binding(get: focused, set: { on in if on { store.focus(box.id) } }))
+            .autoFocus()
+            .testID(first ? "compose-text" : "compose-text-\(box.id)")
+          }
+          .grow()
+          .shrink(.normal)
+          if !first {
+            // `removeThreadBtn`: the box's ×, at its top end.
+            Button(Icon(.close))
+              .iconOnly()
+              .style(.plain)
+              .tint(.neutral)
+              .size(.sm)
+              .label(String(localized: "common.remove", defaultValue: "Remove"))
+              .onPress { store.removeBox(box.id) }
+          }
+        }
+        if !box.media.isEmpty {
+          ComposeMediaRow(store: store, box: box, onDescribe: onDescribe).padding(.top, .md)
+        }
+        if box.showPoll { ComposePollCreator(store: store, box: box).padding(.top, .md) }
+        ComposeToolbar(
+          hasMedia: !box.media.isEmpty,
+          hasPoll: box.showPoll,
+          disabled: store.posting,
+          onMedia: onPickMedia,
+          onPoll: { store.openPoll(box.id) },
+        )
+        .padding(.top, .xs)
+        if first {
+          if store.quoteLoading || store.quoted != none {
+            ComposeQuoteCard(post: store.quoted, loading: store.quoteLoading, onDismiss: { store.clearQuote() }).padding(.top, .md)
+          }
+        }
+        if batch {
+          ComposeInteractionPills(
+            box: box,
+            onReplySettings: { permission, quotesOff in
+              store.setReplyPermission(box.id, permission)
+              store.setQuotesDisabled(box.id, quotesOff)
+            },
+            onWarning: { store.toggleSensitive(box.id) },
+          )
+        }
+      }
+      .padding(.vertical, .md)
+      .grow()
+      .shrink(.normal)
+    }
+    .padding(.horizontal, .lg)
+    .frame(width: .full)
+    // While several boxes are written, the ones not in front dim (`unfocusedItem`); Beast posts are divided as the feed divides
+    // posts (`beastSeparator`) instead of joined by the line.
+    .opacity(several && !focused ? "40" : "opaque")
+    .when(!thread && several) { v in v.border(.border, .hairline, .bottom) }
+    .onPress { store.focus(box.id) }
+  }
+}
+
+/// The attachment toolbar (`ComposeToolbar`): the icons the composer can act on, 20 glyphs as plain neutral buttons 8 apart, the
+/// one whose attachment is on in the primary. Files and a poll exclude each other, as the original's do.
+struct ComposeToolbar: View {
+  let hasMedia: Bool
+  let hasPoll: Bool
+  let disabled: Bool
+  let onMedia: () -> Void
+  let onPoll: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Button(Icon(.mediaAttachment))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .disabled(disabled || hasPoll)
+        .label(String(localized: "compose.toolbar.media", defaultValue: "Add photos or videos"))
+        .testID("compose-media")
+        .onPress { onMedia() }
+      Button(Icon(.barChartHorizontal))
+        .iconOnly()
+        .style(.plain)
+        .tint(hasPoll ? .accent : .neutral)
+        .disabled(disabled || hasMedia)
+        .label(String(localized: "compose.toolbar.poll", defaultValue: "Add a poll"))
+        .testID("compose-poll")
+        .onPress { onPoll() }
+    }
+    .padding(.vertical, .sm)
+  }
+}
+
+/// The box's files, in the author's order, in a row that scrolls sideways (`attachmentOrder.map`).
+struct ComposeMediaRow: View {
+  let store: ComposeStore
+  let box: ComposeBox
+  let onDescribe: (ComposeMedia) -> Void
+
+  var body: some View {
+    let keys = composeOrder(box).filter { $0.hasPrefix("media:") }
+    ScrollArea {
+      HStack(alignment: .top, spacing: .md) {
+        for (index, key) in keys.enumerated() {
+          if let media = box.media.first(where: { composeMediaKey($0.id) == key }) {
+            ComposeMediaCard(
+              media: media,
+              url: store.mediaURLs[media.id] ?? "",
+              index: index,
+              total: keys.count,
+              onMove: { left in store.moveCard(box.id, key, left: left) },
+              onRemove: { store.removeMedia(box.id, media.id) },
+              onDescribe: { onDescribe(media) },
+            )
+            .id(key)
+          }
+        }
+      }
+    }
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .alignSelf(.stretch)
+  }
+}
+
+/// A round control over a card (`AttachmentCarouselItem`'s buttons): its glyph on the page's colour, 6 around it.
+struct ComposeCardButton: View {
+  let icon: Glyph
+  let label: String
+  var disabled: Bool = false
+  let onPress: () -> Void
+
+  var body: some View {
+    VStack(alignment: .center, spacing: .none) { Icon(icon).size("14").foregroundStyle(disabled ? .textTertiary : .muted) }
+      .padding(.all, "6")
+      .background(.background)
+      .corner(.full)
+      .opacity(disabled ? "40" : "opaque")
+      .role(.button)
+      .label(label)
+      .hitSlop(.sm)
+      .onPress { if !disabled { onPress() } }
+  }
+}
+
+/// One file's card (`AttachmentCarouselItem` around `ComposeMediaPreview`): 280 by 180, its corner 15 and a hairline, the picture
+/// (or the video, looping and muted) filling it; × at the top end, ALT at the foot's start (an image's, raised over the arrows
+/// when there are several), and the arrows that move it.
+struct ComposeMediaCard: View {
+  let media: ComposeMedia
+  let url: String
+  let index: Int
+  let total: Int
+  let onMove: (Bool) -> Void
+  let onRemove: () -> Void
+  let onDescribe: () -> Void
+
+  var body: some View {
+    ZStack {
+      if url.isEmpty {
+        Skeleton("box").frame(width: .full, height: .full)
+      } else if media.kind == .image {
+        Image(url).contentFit(.cover).frame(width: .full, height: .full)
+      } else if let stream = URL.parse(url) {
+        Video(url: stream).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .center, spacing: .none) {
+          Spacer()
+          ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
+        }
+        Spacer()
+        if media.kind == .image {
+          // The ALT pill (`ComposeAltButton`): filled in the primary once the image is described.
+          HStack(alignment: .center, spacing: .xxs) {
+            if !media.alt.trimmed().isEmpty { Icon(.check).size("11").foregroundStyle(.white) }
+            Text("ALT").font("11").weight(.bold).foregroundStyle(.white)
+          }
+          .padding(.horizontal, "6")
+          .padding(.vertical, .xxs)
+          .background(media.alt.trimmed().isEmpty ? .black.opacity(0.6) : .primary)
+          .corner(.xs)
+          .role(.button)
+          .label(String(localized: "compose.altText.heading", defaultValue: "Alt text"))
+          .onPress { onDescribe() }
+          .padding(.bottom, total > 1 ? .sm : .none)
+        }
+        if total > 1 {
+          HStack(alignment: .center, spacing: .none) {
+            ComposeCardButton(icon: .arrowLeft, label: String(localized: "common.moveLeft", defaultValue: "Move left"), disabled: index == 0, onPress: { onMove(true) })
+            Spacer()
+            ComposeCardButton(icon: .arrowRightS, label: String(localized: "common.moveRight", defaultValue: "Move right"), disabled: index == total - 1, onPress: { onMove(false) })
+          }
+        }
+      }
+      .padding(.all, .sm)
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: COMPOSE_CARD_WIDTH, height: COMPOSE_CARD_HEIGHT)
+    .background(.mutedFill)
+    .corner("15")
+    .border(.border, .thin)
+    .clipped()
+  }
+}
+
+/// "1 day", "3 days" (`compose.poll.days`).
+func composePollDays(_ n: Int) -> String {
+  String(localized: "compose.poll.days", count: n, args: ["count": "\(n)"], defaultValue: n == 1 ? "{count} day" : "{count} days")
+}
+
+/// The poll editor (`PollCreator`): "Create a poll" and its ×, the question (200 at most, its count), the options (two to four,
+/// each numbered, a third or fourth removable), "Add option", the length, and the hint, in a card 12 in and a hairline.
+struct ComposePollCreator: View {
+  let store: ComposeStore
+  let box: ComposeBox
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .none) {
+        HStack(alignment: .center, spacing: "6") {
+          Icon(.barChartHorizontal).size("18").foregroundStyle(.primary)
+          Text(String(localized: "compose.poll.create", defaultValue: "Create a poll")).font(.md).weight(.bold)
+        }
+        Spacer()
+        Button(Icon(.close))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .size(.sm)
+          .label(String(localized: "common.remove", defaultValue: "Remove"))
+          .onPress { store.removePoll(box.id) }
+      }
+      .frame(width: .full)
+      .padding(.bottom, "10")
+      TextEditor(
+        Binding(get: box.pollTitle, set: { value in store.setPollTitle(box.id, value) }),
+        String(localized: "compose.poll.question", defaultValue: "Poll question"),
+      )
+      .placeholder(String(localized: "compose.poll.question", defaultValue: "Poll question"))
+      .maxLength(200)
+      .rows(1)
+      .autoResize(4)
+      .frame(width: .full)
+      .padding(.bottom, "10")
+      VStack(alignment: .leading, spacing: .sm) {
+        for (index, option) in box.pollOptions.enumerated() {
+          HStack(alignment: .center, spacing: .sm) {
+            VStack(alignment: .center, spacing: .none) { Text("\(index + 1)").font(.xs).weight(.bold).foregroundStyle(.muted) }
+              .frame(width: COMPOSE_BADGE, height: COMPOSE_BADGE)
+              .background(.mutedFill)
+              .corner(.full)
+              .shrink(.never)
+            TextField(
+              Binding(get: option, set: { value in store.setPollOption(box.id, index, value) }),
+              String(localized: "compose.poll.option", args: ["index": "\(index + 1)"], defaultValue: "Option {index}"),
+            )
+            .maxLength(50)
+            .grow()
+            .shrink(.normal)
+            if box.pollOptions.count > COMPOSE_POLL_MIN_OPTIONS {
+              Button(Icon(.close))
+                .iconOnly()
+                .style(.plain)
+                .tint(.neutral)
+                .size(.sm)
+                .label(String(localized: "common.remove", defaultValue: "Remove"))
+                .onPress { store.removePollOption(box.id, index) }
+            }
+          }
+          .frame(width: .full)
+          .id(index)
+        }
+      }
+      .frame(width: .full)
+      .padding(.bottom, .sm)
+      if box.pollOptions.count < COMPOSE_POLL_MAX_OPTIONS {
+        HStack(alignment: .center, spacing: .sm) {
+          VStack(alignment: .center, spacing: .none) { Icon(.add).size(.sm).foregroundStyle(.primary) }
+            .frame(width: COMPOSE_BADGE, height: COMPOSE_BADGE)
+            .background(.mutedFill)
+            .corner(.full)
+          Text(String(localized: "compose.poll.addOption", defaultValue: "Add option")).font(.sm).weight(.semibold).foregroundStyle(.primary)
+        }
+        .padding(.vertical, "10")
+        .padding(.horizontal, .md)
+        .frame(width: .full)
+        .border(.border, .thin)
+        .corner("10")
+        .role(.button)
+        .label(String(localized: "compose.poll.addOption", defaultValue: "Add option"))
+        .onPress { store.addPollOption(box.id) }
+        .padding(.bottom, "6")
+      }
+      VStack(alignment: .leading, spacing: "6") {
+        Text(String(localized: "compose.poll.duration", defaultValue: "Poll length")).font(.xs).weight(.semibold).foregroundStyle(.muted)
+        // The offered lengths, written out (the DOM draws a `Segmented`'s options as its direct children).
+        Segmented(
+          Binding(get: "\(box.pollDays)", set: { value in store.setPollDays(box.id, Int(value) ?? COMPOSE_POLL_DAYS) }),
+          Option("1", composePollDays(1)),
+          Option("3", composePollDays(3)),
+          Option("7", composePollDays(7)),
+          Option("14", composePollDays(14)),
+        )
+        .frame(width: .full)
+        .label(String(localized: "compose.poll.duration", defaultValue: "Poll length"))
+        .size(.sm)
+      }
+      .padding(.vertical, .sm)
+      Text(
+        box.pollOptions.count == COMPOSE_POLL_MIN_OPTIONS
+          ? String(localized: "compose.poll.addMoreOptions", defaultValue: "Add up to 2 more options")
+          : String(localized: "compose.poll.minOptions", defaultValue: "Minimum 2 options required"),
+      )
+      .font("11")
+      .foregroundStyle(.textTertiary)
+      .padding(.top, .xxs)
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .border(.border, .thin)
+    .corner(.md)
+  }
+}
+
+/// The quoted post (`QuoteCard`): the author's 28 avatar, name and handle, three lines of the text, and its × at the top end; a
+/// skeleton row while it is read.
+struct ComposeQuoteCard: View {
+  let post: HydratedPost?
+  let loading: Bool
+  let onDismiss: () -> Void
+
+  var body: some View {
+    if loading {
+      VStack(alignment: .leading, spacing: .sm) {
+        SkeletonGroup {
+          HStack(alignment: .top, spacing: "10") {
+            Skeleton("circle").frame(width: "28", height: "28")
+            VStack(alignment: .leading, spacing: .sm) {
+              Skeleton("box").frame(width: "48%", height: COMPOSE_SKELETON_LINE).corner("6")
+              Skeleton("box").frame(width: .full, height: COMPOSE_SKELETON_LINE).corner("6")
+            }
+            .grow()
+          }
+        }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      .frame(width: .full)
+      .border(.border, .thin)
+      .corner(.lg)
+    } else if let quoted = post {
+      let name = (quoted.user.name.displayName ?? "").trimmed()
+      let handle = postHandle(quoted.user)
+      let text = postReaderText(quoted.content.text ?? "")
+      HStack(alignment: .top, spacing: "10") {
+        Avatar(oxyImageURL(quoted.user.avatar, variant: "thumb") ?? "", { name: name.isEmpty ? handle : name }).frame(width: "28", height: "28")
+        VStack(alignment: .leading, spacing: .xs) {
+          HStack(alignment: .center, spacing: .xs) {
+            if !name.isEmpty { Text(name).font(.sm).weight(.semibold).lineLimit(1).shrink(.normal) }
+            if !handle.isEmpty { Text("@\(handle)").font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.first) }
+          }
+          if !text.isEmpty { Text(text).font(.sm).lineLimit(3) }
+        }
+        .grow()
+        .shrink(.normal)
+        ComposeCardButton(
+          icon: .close,
+          label: String(localized: "compose.quote.dismiss", defaultValue: "Remove quoted post"),
+          onPress: onDismiss,
+        )
+      }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .md)
+      .frame(width: .full)
+      .background(.mutedFill)
+      .border(.border, .thin)
+      .corner(.lg)
+    }
+  }
+}
+
+/// Each post's own settings in Beast mode (`InteractionSettingsPills`): who can interact and the warning, as small pills.
+struct ComposeInteractionPills: View {
+  let box: ComposeBox
+  let onReplySettings: ([ReplyPermission], Bool) -> Void
+  let onWarning: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      ComposeReplySettingsMenu(replyPermission: box.replyPermission, quotesDisabled: box.quotesDisabled, size: .sm, onChange: onReplySettings)
+      ComposeWarningChip(on: box.sensitive, size: .sm, onPress: onWarning)
+    }
+    .padding(.vertical, .xs)
+  }
+}
+
+/// When the batch goes out (the footer's first chip): "Now", or the time short, the filled clock once set.
+struct ComposeScheduleChip: View {
+  let scheduledAt: Date?
+  let disabled: Bool
+  let onPress: () -> Void
+
+  var body: some View {
+    Chip(
+      Icon(scheduledAt != none ? .timeFill : .time),
+      Text(scheduledAt.map { composeScheduleLabel($0) } ?? String(localized: "compose.schedule.now", defaultValue: "Now")),
+      Icon(.arrowDownS),
+    )
+    .size(.xl)
+    .style(.subtle)
+    .selected(scheduledAt != none)
+    .disabled(disabled)
+    .label(String(localized: "compose.schedule.a11y", defaultValue: "Schedule this post"))
+    .onPress { onPress() }
+  }
+}
+
+/// Who can see it (`AudienceMenu`): everyone, or only the people it mentions.
+struct ComposeAudienceMenu: View {
+  let audience: ComposeAudience
+  let disabled: Bool
+  let onChange: (ComposeAudience) -> Void
+
+  var body: some View {
+    let direct = audience == .direct
+    let label = String(localized: "compose.audience.title", defaultValue: "Who can see this post")
+    Menu(
+      Chip(
+        Icon(direct ? .lock : .earth),
+        Text(
+          direct
+            ? String(localized: "privateMentions.badge", defaultValue: "Private mention")
+            : String(localized: "compose.audience.public", defaultValue: "Everyone"),
+        ),
+        Icon(.arrowDownS),
+      )
+      .size(.xl)
+      .style(.subtle)
+      .selected(direct)
+      .disabled(disabled)
+      .testID("compose-audience"),
+    ) {
+      Section {
+        Item(String(localized: "compose.audience.public", defaultValue: "Everyone")).tag("public")
+        Item(String(localized: "compose.audience.direct", defaultValue: "Private mention: only the people you mention")).tag("direct")
+      }
+      .selection(Binding(get: audience.rawValue, set: { value in onChange(value == "direct" ? .direct : .everyone) }))
+    }
+    .menuStyle(.dropdown)
+    .label(label)
+  }
+}
+
+/// Who can reply and whether it may be quoted (`ReplySettingsMenu` and its items): anyone or nobody, then the audiences, then
+/// quotes; every row keeps the menu open, so several are chosen in one visit.
+struct ComposeReplySettingsMenu: View {
+  let replyPermission: [ReplyPermission]
+  let quotesDisabled: Bool
+  let size: ChipSize
+  let onChange: ([ReplyPermission], Bool) -> Void
+
+  var body: some View {
+    let anyone = replyPermission.contains(.anyone) && !quotesDisabled
+    Menu(
+      Chip(
+        Icon(anyone ? .earth : .group),
+        Text(
+          anyone
+            ? String(localized: "compose.replySettings.anyoneCanInteract", defaultValue: "Anyone can interact")
+            : String(localized: "compose.replySettings.limited", defaultValue: "Interaction limited"),
+        ),
+        Icon(.arrowDownS),
+      )
+      .size(size)
+      .style(.subtle),
+    ) {
+      Section {
+        Item(String(localized: "compose.replySettings.anyone", defaultValue: "Anyone")).tag("anyone").keepOpen()
+        Item(String(localized: "compose.replySettings.nobody", defaultValue: "Nobody")).tag("nobody").keepOpen()
+      }
+      .selection(
+        Binding(
+          get: replyPermission.contains(.anyone) ? "anyone" : replyPermission.contains(.nobody) ? "nobody" : none,
+          set: { value in onChange([value == "nobody" ? .nobody : .anyone], quotesDisabled) },
+        ),
+      )
+      Divider()
+      Item(String(localized: "compose.replySettings.followers", defaultValue: "Your followers"))
+        .checked(replyPermission.contains(.followers))
+        .keepOpen()
+        .onPress { onChange(composeToggleAudience(replyPermission, .followers), quotesDisabled) }
+      Item(String(localized: "compose.replySettings.following", defaultValue: "People you follow"))
+        .checked(replyPermission.contains(.following))
+        .keepOpen()
+        .onPress { onChange(composeToggleAudience(replyPermission, .following), quotesDisabled) }
+      Item(String(localized: "compose.replySettings.mentioned", defaultValue: "People you mention"))
+        .checked(replyPermission.contains(.mentioned))
+        .keepOpen()
+        .onPress { onChange(composeToggleAudience(replyPermission, .mentioned), quotesDisabled) }
+      Divider()
+      Item(String(localized: "compose.replySettings.allowQuotes", defaultValue: "Allow quote posts"))
+        .checked(!quotesDisabled)
+        .keepOpen()
+        .onPress { onChange(replyPermission, !quotesDisabled) }
+    }
+    .menuStyle(.dropdown)
+    .label(String(localized: "compose.replySettings.title", defaultValue: "Post interaction settings"))
+  }
+}
+
+/// The content warning (`isSensitive`): "CW", "CW: On" in the error colour once on.
+struct ComposeWarningChip: View {
+  let on: Bool
+  let size: ChipSize
+  let onPress: () -> Void
+
+  var body: some View {
+    Chip(
+      Icon(on ? .alertFill : .alert),
+      Text(on ? String(localized: "compose.sensitive.on", defaultValue: "CW: On") : String(localized: "compose.sensitive.off", defaultValue: "CW")),
+    )
+    .size(size)
+    .style(.subtle)
+    .tint(on ? .danger : none)
+    .selected(on)
+    .onPress { onPress() }
+  }
+}
