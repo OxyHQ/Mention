@@ -86,3 +86,24 @@ struct PostActionRow: View, Equatable {
       (a.onInsights == none) == (b.onInsights == none)
   }
 }
+
+/// A post's action bar outside its row (Watch's details, `WatchVideoDetails`' `PostActions`): the same bar and the same commands
+/// as PostItem's (like, repost, send, share and save, each after the session check); reply is the caller's (`onReply`).
+public struct PostActionsBar: View {
+  let post: HydratedPost
+  var onReply: () -> Void = {}
+
+  @Environment(\.openURL) private var openURL
+
+  var body: some View {
+    PostActionRow(
+      row: itemData(post, now: Date.now, full: false, more: ""),
+      onLike: { postToggleLike(post) },
+      onReply: { onReply() },
+      onRepost: { postOpenRepostMenu(post) },
+      onSend: { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } },
+      onShare: { postShare(post) },
+      onSave: { postToggleSave(post) },
+    )
+  }
+}

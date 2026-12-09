@@ -1,9 +1,9 @@
 import Core
-import Home
 import Routes
+import Watch
 
-/// Watch (MentionHome's `WatchScreen`): Open clips is the Clips screen; a card, a video's watch page or a clip, and Upload open
-/// where their addresses lead (on mention.org while they have no native screen).
+/// Watch (`app/(app)/watch/index.tsx`, MentionWatch's `WatchScreen`): Open clips is the Clips screen; a card, a video's watch page
+/// or a clip, and Upload open where their addresses lead (on mention.org while they have no native screen).
 struct Watch: View {
 
   var body: some View {

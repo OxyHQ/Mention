@@ -12,14 +12,15 @@ let ITEM_MUTE_SIZE = 32.0
 let ITEM_MUTE_INSET = 10.0
 
 /// `SensitiveMediaCover` as Android draws it (no blur: opaque #191919), the media's own size: the
-/// eye, "Sensitive content" and "Tap to reveal". Its press reveals the item.
-struct PostMediaCover: View {
+/// eye, "Sensitive content" (or the post's content warning, `warning`) and "Tap to reveal". Its press reveals the item.
+public struct PostMediaCover: View {
   let onReveal: () -> Void
+  var warning: String = ""
 
   var body: some View {
     VStack(alignment: .center, spacing: .xs) {
       Icon(.eyeOff).size(.lg).foregroundStyle(.white)
-      Text(String(localized: "post.sensitiveContent", defaultValue: "Sensitive content"))
+      Text(warning.isEmpty ? String(localized: "post.sensitiveContent", defaultValue: "Sensitive content") : warning)
       .font(.md)
       .weight(.semibold)
       .foregroundStyle(.white)

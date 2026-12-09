@@ -15,6 +15,7 @@ import Session
 import Settings
 import SettingsDialog
 import Shell
+import Watch
 
 /// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
 /// second stack beside it); each saved column of the Deck draws the same stack inside its own `NavigationPanel`, with a history of its own. In a Deck panel (`deckHosted`) the
@@ -136,7 +137,11 @@ struct RootLayout: View {
         signedOutBar: SignInBanner(),
         deckScreen: { part in AppStack() },
         // Clips is immersive and has its own context panel, the videos like the reel in front (`app/(app)/_layout.tsx`'s `onVideosRoute`).
-        context: pathname == "/videos" ? VideoSuggestions(onPlace: { path in push(href: path) }) : none,
+        // A video's watch page has its details there on a wide window (`onWatchRoute`'s `WatchVideoRail`).
+        context: pathname == "/videos" ? VideoSuggestions(onPlace: { path in push(href: path) }) : pathname.hasPrefix("/watch/") ? WatchVideoRail(
+          onOpen: { id in push(Route.p(id: id)) },
+          onLink: { path in push(href: path) },
+        ) : none,
         immersive: pathname == "/videos",
         // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen.
         fullScreen: ["/compose", "/welcome"].contains(where: { route in pathname == route || pathname.hasPrefix("\(route)/") }),

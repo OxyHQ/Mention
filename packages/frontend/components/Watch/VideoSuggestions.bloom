@@ -1,0 +1,201 @@
+// The wide videos like a post's (`components/videos/VideoSuggestions.tsx`), read from
+// `GET /feed/mtn?descriptor=videos&orientation=landscape&relatedTo=…` (`getMtnFeed('videos', { limit: 16, orientation: 'landscape',
+// relatedTo })`), the post itself left out. Two forms of one list (`VideoRecommendations`): the context panel beside Clips, a column
+// of rows (the 124 poster with its length at the corner, the title on up to two lines and the author), read once the reader has
+// stayed on the reel a moment (`VideoSuggestions`, `CLIP_SUGGESTION_DELAY_MS`); and under a video's watch page, a grid of `columns`
+// cards that add "views · when". A video opens its watch page (`onPlace`). One source for the web and Android.
+
+import Core
+import Profile
+
+/// How many videos a read asks for, and how long the reel must stay in front before they are read (ms).
+let CLIP_SUGGESTIONS = 16
+let CLIP_SUGGESTION_DELAY = 300
+/// A row's poster width (`w-[124px]`).
+let CLIP_SUGGESTION_POSTER = 124.0
+
+/// The context panel beside Clips (`VideoSuggestions`): the suggestions of the reel in front, once it has stayed there
+/// (`useDebouncedValue`): a reel flung past is never read.
+public struct VideoSuggestions: View {
+  /// A row's address: `/watch/<id>?mediaIndex=…`.
+  let onPlace: (String) -> Void
+
+  private let active = ActiveVideoState.shared
+  @State private var settled: String? = none
+
+  func settle(_ postId: String?) async {
+    guard let id = postId else { return }
+    try? await sleep(for: .milliseconds(CLIP_SUGGESTION_DELAY))
+    if active.postId == id { settled = id }
+  }
+
+  var body: some View {
+    VideoRecommendations(postId: active.postId == settled ? settled : none, onPlace: onPlace)
+    .task(id: active.postId ?? "") { await settle(active.postId) }
+  }
+}
+
+/// The videos like `postId`'s (`VideoRecommendations`): a column of rows, or with `columns` the watch page's grid.
+public struct VideoRecommendations: View {
+  let postId: String?
+  /// The watch page's grid: 3 from a 600 window, else 2. None: the context panel's rows.
+  var columns: Int? = none
+  let onPlace: (String) -> Void
+
+  @Environment(\.profileClient) private var client
+  @State private var videos: [ProfileVideoEntry] = []
+  @State private var loading: Bool = false
+  @State private var failed: Bool = false
+
+  func read() async {
+    guard let id = postId else { return }
+    loading = true
+    failed = false
+    do {
+      let page = try await descriptorFeedPage(
+        client,
+        "videos",
+        limit: CLIP_SUGGESTIONS,
+        orientation: "landscape",
+        relatedTo: id,
+      )
+      videos = firstVideoEntries(page.posts, landscape: true).filter { $0.postId != id }
+    } catch {
+      failed = true
+    }
+    loading = false
+  }
+
+  var body: some View {
+    let grid = columns ?? 0
+    VStack(alignment: .leading, spacing: .sm) {
+      Text(String(localized: "videos.suggestions", defaultValue: "Suggested videos"))
+      // `pb-2 text-base font-bold`: 16 on 24.
+      .font("16")
+      .leading("24px")
+      .weight(.bold)
+      .foregroundStyle(.foreground)
+      .headingLevel(2)
+      .padding(.bottom, .sm)
+      if failed {
+        Button(String(localized: "common.retry", defaultValue: "Try again"))
+        .style(.subtle)
+        .onPress { Task { await read() } }
+      } else if !loading && videos.isEmpty && postId != none {
+        EmptyState(
+          String(localized: "videos.noSuggestions", defaultValue: "No horizontal videos to suggest yet."),
+        )
+        .style(.compact)
+      }
+      if grid > 0 {
+        // `VideoPreviewGrid`: rows of `columns`, 4 apart, the cards 2 apart, the last row padded.
+        VStack(alignment: .leading, spacing: .xs) {
+          for row in profileVideoRows(videos, columns: grid) {
+            HStack(alignment: .top, spacing: "2xs") {
+              for video in row {
+                VideoSuggestionCard(video: video, onPlace: onPlace, grid: true).flex("1").id(video.postId)
+              }
+              if row.count < grid {
+                for i in row.count..<grid { VStack(spacing: .none) {}.flex("1").id("pad:\(i)") }
+              }
+            }
+            .id(row.first?.postId ?? "")
+          }
+        }
+      } else {
+        VStack(alignment: .leading, spacing: .xs) {
+          for video in videos {
+            VideoSuggestionCard(video: video, onPlace: onPlace).id(video.postId)
+          }
+        }
+      }
+    }
+    // The grid's `gap-2 pt-1` under the page's own sides; the panel's `gap-2 px-[14px] pb-4 pt-4`.
+    .padding(.horizontal, grid > 0 ? 0.0 : 14.0)
+    .padding(.top, grid > 0 ? .xs : .lg)
+    .padding(.bottom, grid > 0 ? .none : .lg)
+    .task(id: postId ?? "") { await read() }
+  }
+}
+
+/// A suggested video (`VideoRecommendations`' card): the poster with the length at its corner, then the title and the author; a
+/// row in the panel (the 124 poster beside the words), a card in the grid (the poster across it, "views · when" under the author).
+struct VideoSuggestionCard: View, Equatable {
+  let video: ProfileVideoEntry
+  let onPlace: (String) -> Void
+  var grid: Bool = false
+
+  func title() -> String { video.title ?? video.author ?? String(localized: "videos.reel", defaultValue: "Video") }
+
+  func poster() -> View {
+    ZStack {
+      if video.concealed {
+        Icon(.eyeOff).size(.md).foregroundStyle(.muted)
+      } else if let uri = video.posterUri {
+        Image(uri).contentFit(.cover).frame(width: .full, height: .full)
+      } else {
+        Icon(.video).size(.md).foregroundStyle(.muted)
+      }
+      if let length = video.durationSec {
+        Text(profileDuration(length))
+        .font(.xs)
+        .weight(.semibold)
+        .foregroundStyle(.white)
+        .padding(.horizontal, .xs)
+        .background("black/80")
+        .corner(.xs)
+        .padding(.all, .xs)
+      }
+    }
+    .alignment(.bottomTrailing)
+    .frame(width: grid ? .full : CLIP_SUGGESTION_POSTER)
+    .aspectRatio(16.0 / 9.0)
+    .background(.mutedFill)
+    .corner(.sm)
+    .clipped()
+  }
+
+  func words(_ heading: String) -> View {
+    let meta = grid ? profileVideoMeta(video) : ""
+    VStack(alignment: .leading, spacing: .xs) {
+      // `text-sm font-semibold` (14 on 20); the author and the line under it `text-xs` (12 on 16).
+      Text(heading).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(2)
+      if let author = video.author, author != heading {
+        Text(author).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+      }
+      if !meta.isEmpty {
+        Text(meta).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+      }
+    }
+  }
+
+  var body: some View {
+    let heading = title()
+    let label = video.author.map { $0 != heading ? "\(heading), \($0)" : heading } ?? heading
+    if grid {
+      // `min-w-0 w-full gap-2 rounded-xl p-[3px]`, the words `gap-1 px-1`.
+      VStack(alignment: .leading, spacing: .sm) {
+        poster()
+        words(heading).padding(.horizontal, .xs)
+      }
+      .padding(.all, "3")
+      .corner(.md)
+      .onPress { onPlace(profileVideoPath(video)) }
+      .role(.link)
+      .label(label)
+    } else {
+      // `flex-row items-start gap-3 rounded-xl p-2`.
+      HStack(alignment: .top, spacing: .md) {
+        poster()
+        words(heading).grow()
+      }
+      .padding(.all, .sm)
+      .corner(.md)
+      .onPress { onPlace(profileVideoPath(video)) }
+      .role(.link)
+      .label(label)
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.video == b.video && a.grid == b.grid }
+}

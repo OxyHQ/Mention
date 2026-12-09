@@ -1,0 +1,216 @@
+// A video's details (`components/videos/WatchVideoDetails.bloom`): the heading (22 on 28, bold), "views · when", the description
+// closed at three lines with "Show more", the channel row (the avatar, the name and the @handle, opening the profile, and Oxy's
+// follow button), the post's actions and, opened by Reply, its replies. Under the player on a phone; on a wide window the context
+// panel's (`WatchVideoRail`). One source for the web and Android.
+//
+// The original also puts the compact reply composer above the replies (`CompactReplyComposer`) and a downvote and a boost in the
+// action bar; this app has neither component yet, so the bar is PostItem's and the replies are read only.
+
+import Core
+import Feed
+import OxyFollow
+import Post
+import Profile
+import Session
+import MentionTypes
+
+/// The context panel beside a video's watch page on a wide window (`WatchVideoRail`): the details of the post the page published,
+/// padded `px-4 pb-6 pt-3`.
+public struct WatchVideoRail: View {
+  var onOpen: (String) -> Void = { _ in }
+  var onLink: (String) -> Void = { _ in }
+
+  private let state = WatchState.shared
+
+  var body: some View {
+    // A keyed list of the one post, never `if let`: the details keep the post they were drawn with while the panel lets them go.
+    ScrollView {
+      for post in state.shown {
+        WatchVideoDetails(post: post, onOpen: onOpen, onLink: onLink)
+        .padding(.horizontal, .lg)
+        .padding(.top, .md)
+        .padding(.bottom, "2xl")
+        .id(post.id)
+      }
+    }
+  }
+}
+
+public struct WatchVideoDetails: View {
+  let post: HydratedPost
+  /// A post (a reply) opens its page; a link, a mention or a tag of the words, and the author, open their address.
+  var onOpen: (String) -> Void = { _ in }
+  var onLink: (String) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  private let state = WatchState.shared
+  @State private var showReplies: Bool = false
+  @State private var expanded: Bool = false
+  @State private var model = FeedModel(feedType: FeedType.replies)
+
+  /// A page of the post's replies (`Feed type="replies"`, `filters: { postId, parentPostId }`).
+  func read() -> FeedPageRead {
+    let id = post.id
+    return { cursor in
+      let page = try await repliesFeedPage(client, id, after: cursor)
+      return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
+    }
+  }
+
+  func openReplies() async {
+    if !showReplies { return }
+    model.thread(under: post.id, threaded: false)
+    await model.reload(read())
+  }
+
+  /// The author's channel row: the avatar (36), the name and, when it is not the name, the @handle.
+  func byline(_ author: String, _ handle: String) -> View {
+    HStack(alignment: .center, spacing: "10") {
+      Avatar(oxyImageURL(post.user.avatar, variant: "thumb") ?? "", { name: author }).size(.lg)
+      VStack(alignment: .leading, spacing: .none) {
+        Text(author).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(1)
+        if !handle.isEmpty && author != "@\(handle)" {
+          Text("@\(handle)").font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
+        }
+      }
+      .grow()
+    }
+    .padding(.vertical, .xs)
+    .grow()
+  }
+
+  func replies() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      HStack(alignment: .center, spacing: .md) {
+        Text(String(localized: "videos.replies", defaultValue: "Replies"))
+        .font("16")
+        .leading("24px")
+        .weight(.semibold)
+        .foregroundStyle(.foreground)
+        .headingLevel(2)
+        .grow()
+        Button(String(localized: "common.close", defaultValue: "Close"))
+        .size(.sm)
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { showReplies = false }
+      }
+      if model.rows.isEmpty {
+        FeedEmptyState(
+          loading: model.loading,
+          failure: model.failure,
+          type: FeedType.replies,
+          isThread: true,
+          onRetry: { await model.reload(read()) },
+        )
+      } else {
+        VStack(alignment: .leading, spacing: .none) {
+          for row in model.rows {
+            FeedRowView(
+              row: row,
+              actions: FeedActions(
+                onOpen: onOpen,
+                onProfile: { user in onLink(personAddress(user)) },
+                onLink: onLink,
+              ),
+              feedDescriptor: "replies",
+            )
+            .id(feedRowKey(row))
+          }
+        }
+        FeedFooter(
+          kind: feedFooterKind(
+            rowCount: model.rows.count,
+            hasMore: model.hasMore,
+            loading: model.loading,
+            failed: model.failure != none,
+            descriptor: "replies",
+            signedIn: false,
+          ),
+          onLoadMore: { Task { await model.more(read()) } },
+        )
+      }
+    }
+    .padding(.top, .md)
+    .border(.border, .hairline, .top)
+  }
+
+  var body: some View {
+    // Until the reader opens it, the warning stands in for the author's words.
+    let warning = state.isRevealed(post.id) ? "" : watchWarning(post)
+    let text = warning.isEmpty ? watchVideoText(title: post.content.title, text: post.content.text) : WatchVideoText(heading: "", description: "")
+    let description = text.description
+    let canExpand = description.characters.count > WATCH_DESCRIPTION_PREVIEW ||
+      watchLineCount(description) > WATCH_DESCRIPTION_LINES
+    let titleKept = !warning.isEmpty || !(post.content.title ?? "").trimmingStart().trimmingEnd().isEmpty
+    let handle = postHandle(post.user)
+    let named = post.user.name.displayName ?? ""
+    let author = !named.isEmpty ? named : (handle.isEmpty ? "" : "@\(handle)")
+    let publication = watchPublication(post.metadata.createdAt)
+    let metadata = [watchViewCount(post.engagement.views), publication.relative].filter { !$0.isEmpty }.joined(separator: " · ")
+    let canReply = postAcceptsReplies(post.metadata) || (post.engagement.replies ?? 0) > 0
+    VStack(alignment: .leading, spacing: .md) {
+      // `text-[22px] font-bold leading-7`, three lines unless the author wrote the title.
+      if !text.heading.isEmpty {
+        LinkifiedText(
+          runs: linkifyRuns(text.heading),
+          onRun: { r in onLink(r.href) },
+          style: .heading,
+          lines: titleKept ? none : 3,
+        )
+        .headingLevel(1)
+      } else {
+        let fallback = Text(warning.isEmpty ? String(localized: "videos.reel", defaultValue: "Video") : warning)
+        .font("2xl")
+        .leading("28px")
+        .weight(.bold)
+        .foregroundStyle(.foreground)
+        .headingLevel(1)
+        if titleKept { fallback } else { fallback.lineLimit(3) }
+      }
+      if !metadata.isEmpty {
+        Text(metadata).font("14").leading("20px").weight(.medium).foregroundStyle(.muted)
+      }
+      if !description.isEmpty {
+        VStack(alignment: .leading, spacing: .xs) {
+          LinkifiedText(
+            runs: linkifyRuns(description),
+            onRun: { r in onLink(r.href) },
+            style: .caption,
+            lines: expanded || !canExpand ? none : WATCH_DESCRIPTION_LINES,
+          )
+          if expanded && !publication.absolute.isEmpty && publication.absolute != publication.relative {
+            Text(publication.absolute).font(.xs).leading("16px").foregroundStyle(.muted)
+          }
+          if canExpand {
+            Text(
+              expanded ? String(localized: "common.showLess", defaultValue: "Show less") : String(
+                localized: "common.showMore",
+                defaultValue: "Show more",
+              ),
+            )
+            .font(.xs)
+            .leading("16px")
+            .weight(.semibold)
+            .foregroundStyle(.foreground)
+            .onPress { expanded = !expanded }
+            .role(.button)
+          }
+        }
+      }
+      if !author.isEmpty {
+        HStack(alignment: .center, spacing: .sm) {
+          byline(author, handle).onPress { onLink(personAddress(post.user)) }.role(.link)
+          if !post.user.id.isEmpty && post.user.id != session.accountId {
+            OxyFollowButton(account: session.account, userId: post.user.id, username: handle, size: .sm)
+          }
+        }
+      }
+      PostActionsBar(post: post, onReply: { if canReply { showReplies = !showReplies } })
+      if showReplies { replies() }
+    }
+    .frame(width: .full)
+    .task(id: "\(post.id)|\(showReplies)") { await openReplies() }
+  }
+}

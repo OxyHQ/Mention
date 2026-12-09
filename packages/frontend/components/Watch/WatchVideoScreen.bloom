@@ -1,0 +1,112 @@
+// A video's watch page (`app/(app)/watch/[id].tsx`): the toolbar "Video" with Back, then `gap-4 px-3 pb-8 pt-2` the player, the
+// details under it (on a wide window they are the context panel's, `WatchVideoRail`, published through `WatchState`) and the
+// suggested videos as a grid (3 columns from a 600 window, else 2). The post is read as the reader is served it (`GET /posts/:id`);
+// `mediaIndex` picks which of its videos plays (none: its first wide one). While it is read, the skeleton; a post with no playable
+// video, or none at all, says "Video unavailable". One source for the web and Android.
+//
+// The details move to the panel where the shell shows one: Bloom's shell from `lg` (1024) outside Deck mode, where the original
+// measured 990.
+
+import Core
+import Profile
+import MentionTypes
+
+public struct WatchVideoScreen: View {
+  let id: String
+  var mediaIndex: Int? = none
+  /// A post (a reply) opens its page; an address (a link, a profile, a suggested video) opens where it leads.
+  var onOpen: (String) -> Void = { _ in }
+  var onPlace: (String) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  private let viewport = Viewport.shared
+  private let shell = ShellState.shared
+  private let state = WatchState.shared
+  @State private var post: HydratedPost? = none
+  @State private var loaded: Bool = false
+
+  /// The details are the context panel's (`hasSidebar`): a wide window outside Deck mode.
+  func hasSidebar() -> Bool { viewport.wide && !shell.deck }
+
+  func readPost() async {
+    post = none
+    loaded = false
+    post = (await postByID(client, id))?.post
+    loaded = true
+  }
+
+  /// The panel draws the details of the post in front while it shows (`usePublishWatchDetails`); they go with the page.
+  func publish() {
+    if let shown = post, hasSidebar(), watchVideoSource(shown, index: mediaIndex) != none {
+      state.publish(shown)
+    } else {
+      state.withdraw(id)
+    }
+  }
+
+  var body: some View {
+    let video = post.flatMap { watchVideoSource($0, index: mediaIndex) }
+    let sidebar = hasSidebar()
+    ScrollView {
+      if let shown = post, let playing = video {
+        VStack(alignment: .leading, spacing: .lg) {
+          WatchPlayer(
+            video: playing,
+            concealed: watchWarned(shown) && !state.isRevealed(shown.id),
+            warning: watchWarning(shown),
+            onReveal: { state.reveal(shown.id) },
+          )
+          if !sidebar { WatchVideoDetails(post: shown, onOpen: onOpen, onLink: onPlace).id(shown.id) }
+          VideoRecommendations(postId: shown.id, columns: viewport.regular || viewport.wide ? 3 : 2, onPlace: onPlace)
+        }
+        .padding(.horizontal, .md)
+        .padding(.top, .sm)
+        .padding(.bottom, "3xl")
+      } else if !loaded {
+        WatchVideoSkeleton(showDetails: !sidebar)
+      } else {
+        EmptyState(String(localized: "videos.unavailable", defaultValue: "Video unavailable"))
+      }
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(String(localized: "videos.reel", defaultValue: "Video"))
+        .presentation(.floating)
+        .backLabel(String(localized: "common.back", defaultValue: "Back")),
+    )
+    .task(id: id) { await readPost() }
+    .onChange(of: "\(post?.id ?? "")|\(sidebar)|\(mediaIndex ?? -1)") { before, now in publish() }
+    .onAppear { publish() }
+    .onDisappear {
+      state.withdraw(id)
+      // Consent lasts as long as this page.
+      state.conceal(id)
+    }
+  }
+}
+
+/// The skeleton's heading and its lines (`height: 22`, `height: 13`).
+let WATCH_SKELETON_HEADING = 22.0
+let WATCH_SKELETON_LINE = 13.0
+
+/// The page's skeleton (`WatchVideoSkeleton`): the 16:9 player, rounded 16, and on a phone three lines of details under it.
+struct WatchVideoSkeleton: View {
+  let showDetails: Bool
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .lg) {
+      Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0).corner(.lg)
+      if showDetails {
+        VStack(alignment: .leading, spacing: .sm) {
+          Skeleton("box").frame(width: "3/4", height: WATCH_SKELETON_HEADING).corner("6")
+          Skeleton("box").frame(width: "2/5", height: WATCH_SKELETON_LINE)
+          Skeleton("box").frame(width: "4/5", height: WATCH_SKELETON_LINE)
+        }
+      }
+    }
+    .padding(.horizontal, .md)
+    .padding(.top, .sm)
+    .padding(.bottom, "3xl")
+    .frame(width: .full)
+  }
+}

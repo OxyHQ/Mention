@@ -1,0 +1,40 @@
+// The watch page's player (`components/videos/WatchPlayerSurface.tsx` and `WatchPlaybackVideo.tsx`): a 16:9 box, rounded 16, on
+// black, the video drawn whole in it (`contentFit="contain"`) and playing as the page opens (`autoPlay`), with the platform's
+// controls; behind the post's warning the cover instead, and nothing of the video is requested until it is revealed. One source
+// for the web and Android.
+//
+// The original draws its own controls (`VideoPlayer`'s `controlsLayout="watch"`: the dark scrim, the speed, back and forward ten
+// seconds, the timeline with the buffered part, the times, mute and full screen) and on the web keeps the picture playing in the
+// context panel's dock once it scrolls away. Bloom has neither yet (its `VideoPlayer` has no rate, buffered position or full
+// screen, and `PlaybackProgress` has no DOM renderer), so the controls are the platform's.
+
+import Post
+
+public struct WatchPlayer: View {
+  let video: WatchVideoSource
+  /// Behind the post's warning, until the reader reveals it.
+  var concealed: Bool = false
+  var warning: String = ""
+  var onReveal: () -> Void = {}
+
+  var body: some View {
+    ZStack {
+      if concealed {
+        PostMediaCover(onReveal: onReveal, warning: warning).frame(width: .full, height: .full)
+      } else if let url = URL.parse(video.url) {
+        Video(url: url, poster: video.poster.flatMap { URL.parse($0) })
+        .contentFit(.contain)
+        .controls(.automatic)
+        .autoplay()
+        .frame(width: .full, height: .full)
+        .id("\(video.postId):\(video.mediaIndex)")
+      }
+    }
+    // `aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-black`.
+    .frame(width: .full)
+    .aspectRatio(16.0 / 9.0)
+    .background(.black)
+    .corner(.lg)
+    .clipped()
+  }
+}

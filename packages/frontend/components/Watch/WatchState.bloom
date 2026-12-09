@@ -1,0 +1,36 @@
+// What the watch page shares with the context panel beside it (`components/videos/videoContextRailState.ts`'s `useWatchDetails` and
+// `videoWarning.ts`'s `useRevealedVideos`): the post whose details the panel draws while the page is in front with the panel shown,
+// and the videos the reader chose to open behind their warning, which the player and the details read in different panels.
+
+import MentionTypes
+
+@Observable
+public final class WatchState {
+  public static let shared = WatchState()
+
+  /// The post of the watch page in front, while its details are the context panel's (`usePublishWatchDetails`).
+  public private(set) var post: HydratedPost? = none
+  /// The videos opened behind their warning, for as long as their page stays (`revealVideo`, `concealVideo`).
+  public private(set) var revealed: [String] = []
+
+  /// The published post as a list of none or one, for a keyed list to draw.
+  public var shown: [HydratedPost] { post.map { [$0] } ?? [] }
+
+  /// The page publishes its post when its details move to the panel. (Written through methods: an assignment through `.shared`
+  /// from another module is dropped by the compiler.)
+  public func publish(_ next: HydratedPost) { post = next }
+
+  /// The page that goes takes its post away, unless another page has already published its own.
+  public func withdraw(_ id: String) {
+    if post?.id == id { post = none }
+  }
+
+  public func isRevealed(_ id: String) -> Bool { revealed.contains(id) }
+
+  public func reveal(_ id: String) {
+    if !revealed.contains(id) { revealed = revealed + [id] }
+  }
+
+  /// Consent lasts as long as the page, for this reader.
+  public func conceal(_ id: String) { revealed = revealed.filter { $0 != id } }
+}

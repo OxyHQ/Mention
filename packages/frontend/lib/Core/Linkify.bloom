@@ -317,22 +317,36 @@ public func linkifyRuns(_ text: String) -> [LinkRun] {
   return out
 }
 
-/// Runs as one text at a post body's 15/20 (`PostContentText`, the bio's too): every run with a
-/// kind in the primary ink, pressable; the rest plain.
+/// The sizes a linkified text is drawn at: a post body's and the bio's 15/20 (`post`), a video's heading, 22/28 bold (`heading`),
+/// and its description, 14/20 (`caption`).
+public enum LinkTextStyle: Equatable {
+  case post
+  case heading
+  case caption
+}
+
+/// Runs as one text (`LinkifiedText`): every run with a kind in the primary ink, pressable; the rest plain, at `style`'s size,
+/// keeping `lines` lines when given.
 public struct LinkifiedText: View, Equatable {
   let runs: [LinkRun]
   let onRun: (LinkRun) -> Void
+  var style: LinkTextStyle = .post
+  var lines: Int? = none
 
   var body: some View {
-    Text(
-      ..runs.map {
-        r in
-        r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
-      },
-    )
-    .font(.md)
-    .leading("20px")
+    let parts = runs.map {
+      r in
+      r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
+    }
+    switch style {
+    case .heading:
+      Text(..parts).font("2xl").leading("28px").weight(.bold).foregroundStyle(.foreground).lineLimit(lines)
+    case .caption:
+      Text(..parts).font("14").leading("20px").foregroundStyle(.foreground).lineLimit(lines)
+    default:
+      Text(..parts).font(.md).leading("20px").lineLimit(lines)
+    }
   }
 
-  static func == (a: Self, b: Self) -> Bool { a.runs == b.runs }
+  static func == (a: Self, b: Self) -> Bool { a.runs == b.runs && a.style == b.style && a.lines == b.lines }
 }

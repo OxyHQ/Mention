@@ -105,7 +105,7 @@ public func profileMediaCells(_ posts: [ProfilePost]) -> [ProfileMediaCell] {
 }
 
 /// `isVideoExtension`: an address ending in a video file's extension.
-func mediaVideoExtension(_ ref: String) -> Bool {
+public func mediaVideoExtension(_ ref: String) -> Bool {
   let lower = ref.lowercased()
   for ext in [".mp4", ".mov", ".m4v", ".webm", ".mpg", ".mpeg", ".avi", ".mkv"] {
     if lower.hasSuffix(ext) { return true }
@@ -434,6 +434,8 @@ public struct ProfileVideoCard: View, Equatable {
         .padding(.all, .xs)
       }
     }
+    // `aspect-video w-full` (a clip's `aspect-[9/16]`): the height is the width's, whatever the poster's own shape.
+    .frame(width: .full)
     .aspectRatio(kind == .clip ? 9.0 / 16.0 : 16.0 / 9.0)
     .background(.mutedFill)
     .corner(kind == .profile ? .md : .lg)
@@ -508,10 +510,11 @@ public struct ProfileVideoRow: View, Equatable {
   var body: some View {
     HStack(alignment: .top, spacing: kind == .profile ? .md : "2xs") {
       for video in videos {
-        ProfileVideoCard(video: video, onPlace: onPlace, kind: kind).grow().id(video.postId)
+        // `min-w-0 flex-1`: every card the same width, whatever its words.
+        ProfileVideoCard(video: video, onPlace: onPlace, kind: kind).flex("1").id(video.postId)
       }
       if videos.count < columns {
-        for i in videos.count..<columns { VStack(spacing: .none) {}.grow().id("pad:\(i)") }
+        for i in videos.count..<columns { VStack(spacing: .none) {}.flex("1").id("pad:\(i)") }
       }
     }
     .padding(.horizontal, .md)
