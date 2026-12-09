@@ -141,6 +141,10 @@ func clipsAddress(_ post: HydratedPost, _ mediaId: String) -> String {
   return clipAddress(post.id, index: index == clipDefaultMediaIndex(media) ? none : index)
 }
 
+/// The composer answering a post (the original's `/compose?replyToPostId=`), and quoting one (`/compose?quotePostId=`).
+public func postReplyAddress(_ id: String) -> String { "/compose/reply/\(percentEncoded(id))" }
+public func postQuoteAddress(_ id: String) -> String { "/compose/quote/\(percentEncoded(id))" }
+
 public struct PostItem: View, Equatable {
   let post: HydratedPost
   var thread: PostThread = PostThread()
@@ -167,9 +171,10 @@ public struct PostItem: View, Equatable {
   var onCollaborators: () -> Void = {}
   /// A picture or a video pressed, by its index.
   var onMedia: (Int) -> Void = { _ in }
-  /// Reply, once the reader is signed in: the host's compose (`PostItem`'s `onReply`). The other actions
-  /// (like, repost, send, share, save) and the ⋯ menu are the row's own: `PostInteractions` and `PostMenu`.
-  var onReply: () -> Void = {}
+  /// Reply, once the reader is signed in: the host's own (a reel's inline reply), else the composer for this post
+  /// (`handleReply`: `/compose/reply/<id>`). The other actions (like, repost, send, share, save) and the ⋯ menu are the
+  /// row's own: `PostInteractions` and `PostMenu`.
+  var onReply: (() -> Void)? = none
   var onMute: () -> Void = {}
   /// The post's article opened, by its id.
   var onArticle: (String) -> Void = { _ in }
@@ -493,7 +498,7 @@ public struct PostItem: View, Equatable {
         PostActionRow(
           row: row,
           onLike: { postToggleLike(post) },
-          onReply: { if postRequireSession() { onReply() } },
+          onReply: { if postRequireSession() { if let reply = onReply { reply() } else { push(href: postReplyAddress(post.id)) } } },
           onRepost: { postOpenRepostMenu(post) },
           onSend: { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } },
           onShare: { postShare(post) },

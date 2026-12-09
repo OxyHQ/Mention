@@ -24,7 +24,7 @@ public struct FeedActions {
   public var onMedia: (HydratedPost, Int) -> Void = { _, _ in }
   /// Reply, once the reader is signed in. The other actions and the ⋯ menu are PostItem's own (`PostInteractions`,
   /// `PostMenu`).
-  public var onReply: (HydratedPost) -> Void = { _ in }
+  public var onReply: (HydratedPost) -> Void = { post in push(href: postReplyAddress(post.id)) }
   /// The "Liked by" / "Reposted by" line pressed: the post's likes or reposts.
   public var onSocial: (HydratedPost, FeedPostSliceSocialContext) -> Void = { _, _ in }
   public var onMute: () -> Void = {}
