@@ -323,6 +323,8 @@ public enum LinkTextStyle: Equatable {
   case post
   case heading
   case caption
+  /// Over a video (a reel's caption): white on its shade, 14 on 18, the links light blue and semibold (`postText`, `postLink`).
+  case reel
 }
 
 /// Runs as one text (`LinkifiedText`): every run with a kind in the primary ink, pressable; the rest plain, at `style`'s size,
@@ -336,13 +338,17 @@ public struct LinkifiedText: View, Equatable {
   var body: some View {
     let parts = runs.map {
       r in
-      r.kind != "" ? Text(r.text).foregroundStyle(.primary).onPress { onRun(r) } : Text(r.text)
+      r.kind == "" ? Text(r.text) : style == .reel ? Text(r.text).foregroundStyle(Color(hex: "#9FD0FF")).weight(.semibold).onPress { onRun(r) } : Text(
+        r.text,
+      ).foregroundStyle(.primary).onPress { onRun(r) }
     }
     switch style {
     case .heading:
       Text(..parts).font("2xl").leading("28px").weight(.bold).foregroundStyle(.foreground).lineLimit(lines)
     case .caption:
       Text(..parts).font("14").leading("20px").foregroundStyle(.foreground).lineLimit(lines)
+    case .reel:
+      Text(..parts).font("14").leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(lines)
     default:
       Text(..parts).font(.md).leading("20px").lineLimit(lines)
     }

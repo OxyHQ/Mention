@@ -17,6 +17,7 @@
 
 import Core
 import Feed
+import MediaParts
 import OxyFollow
 import Post
 import Profile
@@ -491,7 +492,14 @@ struct ClipOverlay: View {
         endPoint: .bottom
       )
       HStack(alignment: .bottom, spacing: .lg) {
-        ClipCaption(reel: reel, onProfile: onProfile).grow()
+        ClipCaption(
+          reel: reel,
+          onProfile: onProfile,
+          onLink: { address in
+            if address.hasPrefix("/") { push(href: address) } else if let url = URL(string: address) { openURL(url) }
+          },
+        )
+        .grow()
         // The rail (`PostActions`' video column) under the author (TikTok's avatar with its "+").
         VStack(alignment: .center, spacing: .lg) {
         ClipAuthor(reel: reel)
@@ -603,6 +611,8 @@ struct ClipCover: View {
 struct ClipCaption: View {
   let reel: ClipReel
   let onProfile: () -> Void
+  /// A run of the caption pressed: its address (an app path, or a web address).
+  let onLink: (String) -> Void
 
   @State private var expanded: Bool = false
 
@@ -637,11 +647,8 @@ struct ClipCaption: View {
       }
       .onPress { onProfile() }
       if !reel.caption.isEmpty {
-        if expanded {
-          Text(reel.caption).font("14").leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
-        } else {
-          Text(reel.caption).font("14").leading("18px").foregroundStyle(.white).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1)
-        }
+        // The caption's tags, mentions and links open their place (`LinkifiedText`): a tag its page, `/hashtag/<tag>`.
+        LinkifiedText(runs: linkifyRuns((reel.post.content.text ?? "").trimmingStart().trimmingEnd()), onRun: { r in onLink(r.href) }, style: .reel, lines: expanded ? none : 1)
         if reel.expandable {
           Text(expanded ? String(localized: "videos.less", defaultValue: "less") : String(localized: "videos.more", defaultValue: "more"))
           .font(.sm)
@@ -675,9 +682,8 @@ struct ClipVideo: View {
   private let viewport = Viewport.shared
   /// Paused by the reader (a tap), until the next tap or until the page leaves the front.
   @State private var paused: Bool = false
-  /// The double tap's heart, shown for a moment each time (`hearts` counts them).
+  /// The double taps that liked, each one the heart's burst (`HeartBurst`).
   @State private var hearts: Int = 0
-  @State private var heart: Bool = false
 
   func sync(front: Bool, held: Bool) {
     if front && !held { player.play() } else { player.pause() }
@@ -719,7 +725,6 @@ struct ClipVideo: View {
         }
         .onDoubleTap {
           onDoubleTap()
-          heart = true
           hearts = hearts + 1
         }
         // The disc and the heart take no touches (neither has a press), so taps reach the video.
@@ -729,9 +734,8 @@ struct ClipVideo: View {
           .background(.black.opacity(0.55))
           .corner(.full)
         }
-        if heart {
-          Icon(.likeFill).size("96").foregroundStyle(.error)
-        }
+        // BloomUI's heart: it bursts in, holds and rises away each time, on the compositor.
+        HeartBurst(trigger: hearts)
       }
       .frame(width: .full, height: .full)
       // The enlarged backdrop stays inside the page.
@@ -758,12 +762,6 @@ struct ClipVideo: View {
       sync(front: front, held: false)
     }
     .onChange(of: muted) { _, quiet in player.isMuted = quiet }
-    .task(id: hearts) {
-      if hearts > 0 {
-        try? await sleep(for: .milliseconds(600))
-        heart = false
-      }
-    }
     .onAppear {
       player.isMuted = muted
       player.loops = true
