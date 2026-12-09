@@ -1,0 +1,119 @@
+// An account's shop (`components/Commerce/StorefrontSettings.tsx`): the Mercaria store connected to it, for the commerce page of Settings
+// and a channel's settings, each handing it the account's id.
+
+import Core
+import Session
+import SettingsAPI
+
+/// The storefront of `accountId` (`StorefrontSettings`): the title and how it works; a connected store's name, Disconnect store and its last
+/// 30 days; the store handle and Connect store; the error line of a refused change and the line of a shop that cannot be read. The state is
+/// read again every 30 seconds while shown (`refetchInterval`), and after every change with the metrics.
+public struct StorefrontSettings: View {
+  public let accountId: String
+  private let session = MentionSession.shared
+  @State private var handle = ""
+  @State private var store: StorefrontState? = none
+  @State private var storeFailed = false
+  @State private var metrics: StorefrontMetrics? = none
+  @State private var pending = false
+  @State private var changeFailed = false
+
+  func readStore() async {
+    var next: StorefrontState? = store
+    do {
+      let response = try await sendAccountRequest(storefrontReadRequest(accountId))
+      next = storefrontState(try response.json())
+      store = next
+      storeFailed = false
+    } catch {
+      storeFailed = true
+    }
+    if next?.state == "available" {
+      if let response = try? await sendAccountRequest(storefrontMetricsRequest(accountId)) {
+        metrics = storefrontMetrics(try? response.json())
+      }
+    } else {
+      metrics = none
+    }
+  }
+
+  /// `mutation`: connect with the handle or disconnect, then the store and its metrics read again.
+  func change(_ connect: Bool) {
+    if pending { return }
+    pending = true
+    changeFailed = false
+    let request = connect ? storefrontConnectRequest(accountId, handle: handle) : storefrontDisconnectRequest(accountId)
+    Task {
+      do {
+        _ = try await sendAccountRequest(request)
+        await readStore()
+      } catch {
+        changeFailed = true
+      }
+      pending = false
+    }
+  }
+
+  func metricsLine(_ read: StorefrontMetrics) -> String {
+    if read.suppressed {
+      return String(
+        localized: "commerce.metricsSuppressed",
+        args: ["count": "\(read.minimumOpens)"],
+        defaultValue: "Activity totals appear after at least {count} opens in the last 30 days.",
+      )
+    }
+    return String(
+      localized: "commerce.metricsSummary",
+      args: ["opens": "\(read.opens ?? 0)", "handoffs": "\(read.handoffs ?? 0)"],
+      defaultValue: "Last 30 days: {opens} opens · {handoffs} visits to Mercaria. Counts are interactions, not unique visitors or sales.",
+    )
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: .md) {
+      Text(String(localized: "commerce.shop", defaultValue: "Shop")).font(.lg).weight(.semibold)
+      Text(
+        String(
+          localized: "commerce.connectHelp",
+          defaultValue: "Connect a Mercaria store owned by this account. Products and checkout stay on Mercaria.",
+        ),
+      )
+      .foregroundStyle(.muted)
+      if let connected = store, connected.state == "available" {
+        Text(connected.storeName)
+        Button(String(localized: "commerce.disconnect", defaultValue: "Disconnect store"))
+        .disabled(pending)
+        .onPress { change(false) }
+        if let read = metrics { Text(metricsLine(read)).foregroundStyle(.muted) }
+      }
+      Search($handle)
+      .label(String(localized: "commerce.storeHandle", defaultValue: "Mercaria store handle"))
+      .placeholder(String(localized: "commerce.storeHandle", defaultValue: "Mercaria store handle"))
+      .autocapitalize(.none)
+      .autocorrect(false)
+      Button(String(localized: "commerce.connect", defaultValue: "Connect store"))
+      .disabled(handle.trimmed().isEmpty || pending)
+      .onPress { change(true) }
+      if changeFailed {
+        Text(
+          String(
+            localized: "commerce.connectError",
+            defaultValue: "Could not update the connection. Check the store handle and your access to this account.",
+          ),
+        )
+        .foregroundStyle(.destructive)
+        .role(.alert)
+      }
+      if storeFailed {
+        Text(String(localized: "commerce.shopUnavailable", defaultValue: "This shop is unavailable")).foregroundStyle(.muted)
+      }
+    }
+    .padding(.lg)
+    .task(id: accountId) {
+      while !Task.isCancelled {
+        await readStore()
+        try? await sleep(for: Duration.seconds(30.0))
+      }
+    }
+  }
+}
