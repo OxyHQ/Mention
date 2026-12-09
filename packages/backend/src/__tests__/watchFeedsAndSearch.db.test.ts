@@ -40,11 +40,29 @@ function video(media: Partial<MediaItem> = {}): MediaItem {
 async function seedVideo(
   oxyUserId: string,
   createdAt: Date,
-  options: { views?: number; media?: Partial<MediaItem>; text?: string } = {},
+  options: {
+    views?: number;
+    media?: Partial<MediaItem>;
+    text?: string;
+    collaborator?: string;
+    communityOxyUserId?: string;
+  } = {},
 ) {
   const record = await seedPost(scope, {
     oxyUserId,
-    authorship: [{ oxyUserId, role: 'owner', status: 'accepted' }],
+    authorship: [
+      { oxyUserId, role: 'owner', status: 'accepted' },
+      ...(options.collaborator
+        ? [
+            {
+              oxyUserId: options.collaborator,
+              role: 'collaborator' as const,
+              status: 'accepted' as const,
+            },
+          ]
+        : []),
+    ],
+    ...(options.communityOxyUserId ? { communityOxyUserId: options.communityOxyUserId } : {}),
     type: PostType.VIDEO,
     createdAt,
     content: {
@@ -142,6 +160,39 @@ describe("a channel's videos sorted", () => {
       3,
     );
     expect(ids(second)).toEqual([c]);
+  });
+
+  it("reaches the channel's videos down every route, each once", async () => {
+    // Its own (owner column and authorship row: in two branches, served once), one it is an
+    // accepted collaborator on, one posted in it as a community, and someone else's.
+    const own = await seedVideo(AUTHOR, at(-4_000), { views: 10 });
+    const collaboration = await seedVideo(OTHER, at(-3_000), { views: 30, collaborator: AUTHOR });
+    const community = await seedVideo(OTHER, at(-2_000), {
+      views: 20,
+      communityOxyUserId: AUTHOR,
+    });
+    await seedVideo(OTHER, at(-1_000), { views: 99 });
+
+    const popular = await authoredSource.gather(
+      { currentUserId: VIEWER, pageLimit: 10 },
+      { authorId: AUTHOR, filter: 'videos', videoSort: 'popular' },
+      11,
+    );
+    expect(ids(popular)).toEqual([collaboration, community, own]);
+    expect(popular.at(-1)?._feedCursor).toBeUndefined();
+
+    const oldest = await authoredSource.gather(
+      { currentUserId: VIEWER, pageLimit: 2 },
+      { authorId: AUTHOR, filter: 'videos', videoSort: 'oldest' },
+      3,
+    );
+    expect(ids(oldest)).toEqual([own, collaboration]);
+    const rest = await authoredSource.gather(
+      { currentUserId: VIEWER, pageLimit: 2, cursor: oldest.at(-1)?._feedCursor },
+      { authorId: AUTHOR, filter: 'videos', videoSort: 'oldest' },
+      3,
+    );
+    expect(ids(rest)).toEqual([community]);
   });
 });
 
