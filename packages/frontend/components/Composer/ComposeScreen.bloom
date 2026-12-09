@@ -74,6 +74,7 @@ struct ComposeSkeleton: View {
       TopToolbar(String(localized: "compose.newPost", defaultValue: "New post"))
         .presentation(.floating)
         .titleAlign(.center)
+        .titleWeight(.bold)
         .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
         .inPage(),
     )
@@ -192,6 +193,7 @@ struct ComposeEditor: View {
     TopToolbar(composeTitle(context))
       .presentation(.floating)
       .titleAlign(.center)
+      .titleWeight(.bold)
       .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
       .onBack { leave() }
       .toolbar(
