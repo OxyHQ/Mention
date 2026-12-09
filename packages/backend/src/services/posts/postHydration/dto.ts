@@ -21,7 +21,7 @@ import { networkLabel, type CrosspostVariantRow } from '../PostEquivalenceServic
 import { isFirmlySensitivePost } from '../../../mtn/feed/feedSafety';
 import type { PostImportHydration } from '../../../db/imports/postImportRepository';
 import { disclosesWriters } from '../../accounts/channelWriterDisclosure';
-import { resolveMediaItems } from '../../../utils/mediaResolver';
+import { type ResolveMediaItemsOptions, resolveMediaItems } from '../../../utils/mediaResolver';
 import { readPersistedMediaFields } from '../../media/MediaMetadataService';
 import { DEFAULT_PRIVACY } from '../../engagement/engagementCountPrivacy';
 import type { OriginEngagement } from '../../engagement/displayedEngagement';
@@ -216,6 +216,7 @@ export async function buildPostSummary(params: {
     postMentions,
     mentionCache,
     extendedContext.includeFullArticleBody !== false,
+    mediaOptionsFor(post),
   );
   const content = buildContent(post, pollMap, viewerContext, resolved, inlineVariants);
   const attachments = buildAttachments(post, pollMap, resolved);
@@ -386,6 +387,19 @@ export async function buildPostSummary(params: {
 }
 
 /**
+ * What {@link resolveMediaItems} needs from the post: its creation time, which
+ * decides whether a native video without a ladder is still `processing`. Unlike
+ * the DTO's `createdAt`, a post with no usable time does NOT fall back to now,
+ * since that would mark every such video as just uploaded.
+ */
+function mediaOptionsFor(post: RawPost): ResolveMediaItemsOptions {
+  const createdAt = post.createdAt ?? post.date;
+  return createdAt instanceof Date || typeof createdAt === 'string' || typeof createdAt === 'number'
+    ? { createdAt }
+    : {};
+}
+
+/**
  * Normalize a raw `content.media` array (strings or objects from lean docs)
  * into typed {@link MediaItem}s carrying `id`/`type` plus the optional `alt`
  * (accessibility description). URL resolution is applied separately via
@@ -439,6 +453,7 @@ export async function buildInlineVariants(
   postMentions: string[],
   mentionCache: Map<string, PostUser>,
   includeFullArticleBody: boolean,
+  mediaOptions?: ResolveMediaItemsOptions,
 ): Promise<PostContentVariant[] | undefined> {
   const switchable = readerVariants(content, servedTag);
   if (switchable.length < 2) return undefined;
@@ -455,7 +470,7 @@ export async function buildInlineVariants(
       source: variant.source,
       text: await resolveMentionText(variant.text, postMentions, mentionCache),
       ...(normalizedMedia && normalizedMedia.length > 0
-        ? { media: resolveMediaItems(normalizedMedia) }
+        ? { media: resolveMediaItems(normalizedMedia, mediaOptions) }
         : {}),
       ...(article
         ? {
@@ -484,7 +499,9 @@ export function buildContent(
   // The media the RESOLVED rendition shows: the shared set with this language's
   // alt descriptions merged in, or the set the variant replaced it with.
   const normalizedMedia = normalizeMediaItems(resolved.media);
-  const media = normalizedMedia ? resolveMediaItems(normalizedMedia) : undefined;
+  const media = normalizedMedia
+    ? resolveMediaItems(normalizedMedia, mediaOptionsFor(post))
+    : undefined;
 
   const pollId = baseContent.pollId;
   const poll = pollId ? pollMap.get(String(pollId)) : undefined;
@@ -543,7 +560,7 @@ export function buildAttachments(
   // served the Spanish body must get the Spanish alt text on the same images.
   const normalizedMedia = normalizeMediaItems(resolved.media);
   if (normalizedMedia && normalizedMedia.length > 0) {
-    attachments.media = resolveMediaItems(normalizedMedia);
+    attachments.media = resolveMediaItems(normalizedMedia, mediaOptionsFor(post));
   }
 
   const pollId = content.pollId;
