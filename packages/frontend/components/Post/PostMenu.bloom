@@ -309,9 +309,9 @@ func postMenuLabel(_ row: PostMenuRow, _ post: HydratedPost) -> String {
   case .copyLink:
     return String(localized: "postActions.copyLink", defaultValue: "Copy link")
   case .pinReply:
-    return String(localized: "watch.comments.pin", defaultValue: "Pin")
+    return String(localized: "watch.replies.pin", defaultValue: "Pin")
   case .heartReply:
-    return String(localized: "watch.comments.heart", defaultValue: "Heart")
+    return String(localized: "watch.replies.heart", defaultValue: "Heart")
   }
 }
 
@@ -414,9 +414,9 @@ public struct PostMenuButton: View {
 
   /// A row's words: Pin and Heart say Unpin and Remove heart once the reply carries them.
   func rowLabel(_ row: PostMenuRow) -> String {
-    if row == .pinReply && highlights.isPinned(post.id) { return String(localized: "watch.comments.unpin", defaultValue: "Unpin") }
+    if row == .pinReply && highlights.isPinned(post.id) { return String(localized: "watch.replies.unpin", defaultValue: "Unpin") }
     if row == .heartReply && highlights.isHearted(post.id) {
-      return String(localized: "watch.comments.removeHeart", defaultValue: "Remove heart")
+      return String(localized: "watch.replies.removeHeart", defaultValue: "Remove heart")
     }
     return postMenuLabel(row, post)
   }

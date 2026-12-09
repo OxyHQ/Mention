@@ -4079,17 +4079,16 @@
       "turnOff": "Turn off notifications for new posts",
       "turnOn": "Get notified of new posts"
     },
-    "comments": {
-      "title": "Comments",
+    "copyLinkAt": "Copy link at {{time}}",
+    "replies": {
       "pinnedBy": "Pinned by {{name}}",
       "heartedBy": "Hearted by {{name}}",
       "pin": "Pin",
       "unpin": "Unpin",
       "heart": "Heart",
       "removeHeart": "Remove heart",
-      "pinFailed": "Couldn’t pin the comment. Try again.",
+      "pinFailed": "Couldn’t pin the reply. Try again.",
       "heartFailed": "Couldn’t change the heart. Try again."
-    },
-    "copyLinkAt": "Copy link at {{time}}"
+    }
   }
 }

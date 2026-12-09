@@ -4079,17 +4079,16 @@
       "turnOff": "Yeni gönderi bildirimlerini kapat",
       "turnOn": "Yeni gönderilerden haberdar ol"
     },
-    "comments": {
-      "title": "Yorumlar",
+    "copyLinkAt": "{{time}} anındaki bağlantıyı kopyala",
+    "replies": {
       "pinnedBy": "{{name}} tarafından sabitlendi",
       "heartedBy": "{{name}} kalp verdi",
       "pin": "Sabitle",
       "unpin": "Sabitlemeyi kaldır",
       "heart": "Kalp ver",
       "removeHeart": "Kalbi kaldır",
-      "pinFailed": "Yorum sabitlenemedi. Tekrar deneyin.",
+      "pinFailed": "Yanıt sabitlenemedi. Tekrar deneyin.",
       "heartFailed": "Kalp değiştirilemedi. Tekrar deneyin."
-    },
-    "copyLinkAt": "{{time}} anındaki bağlantıyı kopyala"
+    }
   }
 }

@@ -4116,17 +4116,16 @@
       "turnOff": "Desativar avisos de novas publicações",
       "turnOn": "Receber avisos de novas publicações"
     },
-    "comments": {
-      "title": "Comentários",
+    "copyLinkAt": "Copiar link em {{time}}",
+    "replies": {
       "pinnedBy": "Fixado por {{name}}",
       "heartedBy": "Com o coração de {{name}}",
       "pin": "Fixar",
       "unpin": "Desafixar",
       "heart": "Dar coração",
       "removeHeart": "Remover coração",
-      "pinFailed": "Não foi possível fixar o comentário. Tente novamente.",
+      "pinFailed": "Não foi possível fixar a resposta. Tente novamente.",
       "heartFailed": "Não foi possível alterar o coração. Tente novamente."
-    },
-    "copyLinkAt": "Copiar link em {{time}}"
+    }
   }
 }

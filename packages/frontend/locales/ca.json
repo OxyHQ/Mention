@@ -4116,17 +4116,16 @@
       "turnOff": "Desactiva els avisos de publicacions noves",
       "turnOn": "Rep avisos de publicacions noves"
     },
-    "comments": {
-      "title": "Comentaris",
+    "copyLinkAt": "Copia l’enllaç a {{time}}",
+    "replies": {
       "pinnedBy": "Fixat per {{name}}",
       "heartedBy": "Amb el cor de {{name}}",
       "pin": "Fixa",
       "unpin": "Deixa de fixar",
       "heart": "Dona un cor",
       "removeHeart": "Treu el cor",
-      "pinFailed": "No s’ha pogut fixar el comentari. Torna-ho a provar.",
+      "pinFailed": "No s’ha pogut fixar la resposta. Torna-ho a provar.",
       "heartFailed": "No s’ha pogut canviar el cor. Torna-ho a provar."
-    },
-    "copyLinkAt": "Copia l’enllaç a {{time}}"
+    }
   }
 }

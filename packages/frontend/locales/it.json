@@ -4116,17 +4116,16 @@
       "turnOff": "Disattiva le notifiche dei nuovi post",
       "turnOn": "Ricevi notifiche dei nuovi post"
     },
-    "comments": {
-      "title": "Commenti",
+    "copyLinkAt": "Copia link a {{time}}",
+    "replies": {
       "pinnedBy": "Fissato da {{name}}",
       "heartedBy": "Cuore da {{name}}",
       "pin": "Fissa",
       "unpin": "Rimuovi dai fissati",
       "heart": "Metti un cuore",
       "removeHeart": "Rimuovi il cuore",
-      "pinFailed": "Impossibile fissare il commento. Riprova.",
+      "pinFailed": "Impossibile fissare la risposta. Riprova.",
       "heartFailed": "Impossibile modificare il cuore. Riprova."
-    },
-    "copyLinkAt": "Copia link a {{time}}"
+    }
   }
 }

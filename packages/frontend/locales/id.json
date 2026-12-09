@@ -4079,17 +4079,16 @@
       "turnOff": "Matikan notifikasi postingan baru",
       "turnOn": "Dapatkan notifikasi postingan baru"
     },
-    "comments": {
-      "title": "Komentar",
+    "copyLinkAt": "Salin tautan di {{time}}",
+    "replies": {
       "pinnedBy": "Disematkan oleh {{name}}",
       "heartedBy": "Diberi hati oleh {{name}}",
       "pin": "Sematkan",
       "unpin": "Lepas sematan",
       "heart": "Beri hati",
       "removeHeart": "Hapus hati",
-      "pinFailed": "Tidak dapat menyematkan komentar. Coba lagi.",
+      "pinFailed": "Tidak dapat menyematkan balasan. Coba lagi.",
       "heartFailed": "Tidak dapat mengubah hati. Coba lagi."
-    },
-    "copyLinkAt": "Salin tautan di {{time}}"
+    }
   }
 }

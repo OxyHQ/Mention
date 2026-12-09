@@ -38,10 +38,10 @@ public let postReplyHighlights = EnvironmentKey("postReplyHighlights", default: 
 
 /// "Pinned by {name}".
 public func postPinnedByLabel(_ author: String) -> String {
-  String(localized: "watch.comments.pinnedBy", args: ["name": author], defaultValue: "Pinned by {name}")
+  String(localized: "watch.replies.pinnedBy", args: ["name": author], defaultValue: "Pinned by {name}")
 }
 
 /// "Hearted by {name}" (YouTube's creator heart; the red heart glyph beside it).
 public func postHeartedByLabel(_ author: String) -> String {
-  String(localized: "watch.comments.heartedBy", args: ["name": author], defaultValue: "Hearted by {name}")
+  String(localized: "watch.replies.heartedBy", args: ["name": author], defaultValue: "Hearted by {name}")
 }

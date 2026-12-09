@@ -4116,17 +4116,16 @@
       "turnOff": "Désactiver les notifications des nouvelles publications",
       "turnOn": "Être averti des nouvelles publications"
     },
-    "comments": {
-      "title": "Commentaires",
+    "copyLinkAt": "Copier le lien à {{time}}",
+    "replies": {
       "pinnedBy": "Épinglé par {{name}}",
       "heartedBy": "Cœur de {{name}}",
       "pin": "Épingler",
       "unpin": "Désépingler",
       "heart": "Ajouter un cœur",
       "removeHeart": "Retirer le cœur",
-      "pinFailed": "Impossible d’épingler le commentaire. Réessayez.",
+      "pinFailed": "Impossible d’épingler la réponse. Réessayez.",
       "heartFailed": "Impossible de modifier le cœur. Réessayez."
-    },
-    "copyLinkAt": "Copier le lien à {{time}}"
+    }
   }
 }

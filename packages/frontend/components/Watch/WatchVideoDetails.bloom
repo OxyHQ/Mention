@@ -248,7 +248,7 @@ public struct WatchVideoDetails: View {
     VStack(alignment: .leading, spacing: .sm) {
       HStack(alignment: .center, spacing: .sm) {
         HStack(alignment: .center, spacing: .sm) {
-          Text(String(localized: "watch.comments.title", defaultValue: "Comments")).font(.md).weight(.bold).foregroundStyle(.foreground)
+          Text(String(localized: "videos.replies", defaultValue: "Replies")).font(.md).weight(.bold).foregroundStyle(.foreground)
           if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
         }
         .grow()
@@ -260,7 +260,7 @@ public struct WatchVideoDetails: View {
           Text(postReaderText(top.content.text ?? "")).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(2).grow().shrink(.normal)
         }
       } else if session.signedIn && postAcceptsReplies(post.metadata) {
-        Text(String(localized: "videos.addComment", defaultValue: "Add a comment...")).font(.sm).foregroundStyle(.muted)
+        Text(String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")).font(.sm).foregroundStyle(.muted)
       }
     }
     .padding(.all, .md)
@@ -270,9 +270,9 @@ public struct WatchVideoDetails: View {
     .onPress { showComments = !showComments || !viewport.wide }
     .role(.button)
     .accessibilityState(expanded: showComments)
-    .label(String(localized: "watch.comments.title", defaultValue: "Comments"))
+    .label(String(localized: "videos.replies", defaultValue: "Replies"))
     .padding(.horizontal, .md)
-    .testID("watch-comments-card")
+    .testID("watch-replies-card")
   }
 
   /// The comments themselves (`VideoComments`): a time a comment names moves this video's player.
@@ -326,7 +326,7 @@ public struct WatchVideoDetails: View {
         .sizing(.fill)
         .maxHeightRatio(WATCH_COMMENTS_HEIGHT)
         .scrollable(false)
-        .label(String(localized: "watch.comments.title", defaultValue: "Comments"))
+        .label(String(localized: "videos.replies", defaultValue: "Replies"))
       },
       { onDismiss: { showComments = false } },
     )

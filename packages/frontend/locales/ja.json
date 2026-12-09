@@ -4079,17 +4079,16 @@
       "turnOff": "新しい投稿の通知をオフにする",
       "turnOn": "新しい投稿の通知を受け取る"
     },
-    "comments": {
-      "title": "コメント",
+    "copyLinkAt": "{{time}} からのリンクをコピー",
+    "replies": {
       "pinnedBy": "{{name}} が固定",
       "heartedBy": "{{name}} がハートを付けました",
       "pin": "固定",
       "unpin": "固定を解除",
       "heart": "ハートを付ける",
       "removeHeart": "ハートを外す",
-      "pinFailed": "コメントを固定できませんでした。もう一度お試しください。",
+      "pinFailed": "返信を固定できませんでした。もう一度お試しください。",
       "heartFailed": "ハートを変更できませんでした。もう一度お試しください。"
-    },
-    "copyLinkAt": "{{time}} からのリンクをコピー"
+    }
   }
 }
