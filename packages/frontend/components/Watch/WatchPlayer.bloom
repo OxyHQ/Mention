@@ -8,8 +8,12 @@
 // suggestion the page gives (`upNext`) with a countdown, and `onAutoplayNext` goes there. The chapters the description writes split
 // its bar (`WatchVideoSource.chapters`). The original also kept the picture playing in the context panel's dock once it scrolled
 // away; Bloom has no dock yet.
+//
+// What the reader watches is reported (`WatchPlaybackVideo`'s `useVideoPlaybackMetrics`, surface `watch`, feed `videos`): from the
+// moment the video is shown to the moment it goes, its first-pass progress from the player's positions; and the view of the post.
 
 import Post
+import Telemetry
 
 public struct WatchPlayer: View {
   let video: WatchVideoSource
@@ -24,6 +28,8 @@ public struct WatchPlayer: View {
   var onAutoplayNext: () -> Void = {}
 
   private let state = WatchState.shared
+  /// The playback measured while the video is shown, for a signed-in reader.
+  @State private var playback: PlaybackSession? = none
 
   var body: some View {
     ZStack {
@@ -39,6 +45,8 @@ public struct WatchPlayer: View {
         .upNext(upNext)
         .onAutoplayNext { onAutoplayNext() }
         .chapters(video.chapters)
+        .onTimeUpdate { seconds in playback?.position(seconds) }
+        .onEnded { playback?.ended() }
         .frame(width: .full, height: .full)
         .id("\(video.postId):\(video.mediaIndex)")
       }
@@ -49,5 +57,14 @@ public struct WatchPlayer: View {
     .background(.black)
     .corner(rounded ? .lg : .none)
     .clipped()
+    // While the video is shown (revealed): its playback, reported when it goes or another takes its place; and the post's view.
+    .task(id: "\(video.postId):\(video.mediaIndex):\(concealed)") {
+      if concealed { return }
+      let session = PlaybackSession.start(surface: .watch, feedDescriptor: "videos", durationSec: video.durationSec)
+      playback = session
+      Telemetry.shared.recordPostView(video.postId)
+      await Task.cancellation
+      session?.finish()
+    }
   }
 }
