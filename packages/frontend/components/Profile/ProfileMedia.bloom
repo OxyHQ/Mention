@@ -5,6 +5,7 @@
 
 import Core
 import MentionTypes
+import Post
 
 /// How many posts a media page asks for (`PROFILE_MEDIA_FEED_LIMIT`).
 public let PROFILE_MEDIA_PAGE = 50
@@ -126,6 +127,9 @@ public struct ProfileVideoEntry: Equatable {
   public var createdAt: String = ""
   /// Wider than tall: it opens in the watch page, else in the reels.
   public var landscape: Bool = false
+  /// The index its address names (`profileVideoPath`): none when it is the video its page plays of the post by default (the watch
+  /// page's first wide one, the reel's `clipDefaultMediaIndex`), so the address is the post's alone.
+  public var addressIndex: Int? = none
   /// Who posted it (`videoCardText`'s author: the name, else the @handle) and their avatar, for Watch's cards.
   public var author: String? = none
   public var avatar: String? = none
@@ -158,14 +162,14 @@ public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
     let handle = p.user.username ?? ""
     let author = p.user.name.displayName ?? (handle.isEmpty ? "" : "@\(handle)")
     var seen: [String: Bool] = [:]
-    for (i, item) in (p.content.media ?? []).enumerated() {
+    let media = p.content.media ?? []
+    for (i, item) in media.enumerated() {
       let key = item.id.isEmpty ? (item.url ?? "") : item.id
       if key.isEmpty || (seen[key] ?? false) { continue }
       if item.type != .video && !mediaVideoExtension(key) { continue }
       seen = seen.setting(key, true)
-      let ratio = item.aspectRatio ??
-        ((item.width ?? 0) > 0 && (item.height ?? 0) > 0 ? (item.width ?? 0) /
-          (item.height ?? 1) : 0)
+      let landscape = videoWide(item)
+      let defaultIndex = landscape ? media.firstIndex(where: { $0.type == .video && videoWide($0) }) : clipDefaultMediaIndex(media)
       out
       .append(
         ProfileVideoEntry(
@@ -177,7 +181,8 @@ public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
           views: p.engagement.views,
           durationSec: (item.durationSec ?? 0) > 0 ? item.durationSec : none,
           createdAt: p.metadata.createdAt,
-          landscape: ratio > 0 ? ratio > 1 : item.orientation == .landscape,
+          landscape: landscape,
+          addressIndex: i == defaultIndex ? none : i,
           author: author.isEmpty ? none : author,
           avatar: oxyImageURL(p.user.avatar, variant: "w96"),
         ),
@@ -212,9 +217,17 @@ public func profileVideoRows(_ videos: [ProfileVideoEntry], columns: Int = PROFI
   return rows
 }
 
-/// Where a video opens (`ProfileVideoCard`'s link): the watch page for a wide one, the reels else.
+/// Wider than tall, or said landscape when its size is unknown (`isLandscapeVideo`): the video the watch page plays by default is a
+/// post's first such one.
+func videoWide(_ item: MediaItem) -> Bool {
+  let ratio = item.aspectRatio ?? ((item.width ?? 0) > 0 && (item.height ?? 0) > 0 ? (item.width ?? 0) / (item.height ?? 1) : 0)
+  return ratio > 0 ? ratio > 1 : item.orientation == .landscape
+}
+
+/// Where a video opens (`ProfileVideoCard`'s link): the watch page for a wide one (`/watch/<postId>`), the reel else
+/// (`/clips/<postId>`); each names the video's index only when it is not the one its page plays by default (`addressIndex`).
 public func profileVideoPath(_ v: ProfileVideoEntry) -> String {
-  v.landscape ? "/watch/\(v.postId)?mediaIndex=\(v.index)" : "/videos?postId=\(v.postId)&mediaIndex=\(v.index)"
+  v.landscape ? watchAddress(v.postId, index: v.addressIndex) : clipAddress(v.postId, index: v.addressIndex)
 }
 
 /// `formatDuration`: `m:ss`, or `h:mm:ss` from an hour.
@@ -336,7 +349,7 @@ public struct ProfileMediaTile: View, Equatable {
     .aspectRatio(1.0)
     .background(.mutedFill)
     .clipped()
-    .onPress { if cell.isVideo { onPlace("/videos?postId=\(cell.postId)") } else { onOpen(cell.postId) } }
+    .onPress { if cell.isVideo { onPlace(clipAddress(cell.postId)) } else { onOpen(cell.postId) } }
   }
 
   static func == (a: Self, b: Self) -> Bool { a.cell == b.cell }

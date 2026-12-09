@@ -1,0 +1,24 @@
+// The addresses of the app's pages that a module builds without its screen's `Route` (a module cannot import the routes, which import it):
+// each one names a page by its path alone, never by a query, so a link, a share and a search engine read one address per page.
+
+/// A reel's address (`app/clips/`): `/clips` for the reel, `/clips/<postId>` for the reel opened at a post's video, and
+/// `/clips/<postId>/<index>` when that video is not the one the reel plays of the post by default (`index` is its place in the
+/// post's media; a caller passes none for the default one).
+public func clipAddress(_ postId: String? = none, index: Int? = none) -> String {
+  guard let id = postId, !id.isEmpty else { return "/clips" }
+  guard let at = index else { return "/clips/\(percentEncoded(id))" }
+  return "/clips/\(percentEncoded(id))/\(at)"
+}
+
+/// A wide video's watch page (`app/watch/`): `/watch/<postId>`, and which of the post's videos when it is not its first wide one.
+/// The watch page still reads that one from the address's `?mediaIndex=`; it becomes the path's `/watch/<postId>/<index>` with
+/// the watch page's own route.
+public func watchAddress(_ postId: String, index: Int? = none) -> String {
+  guard let at = index else { return "/watch/\(percentEncoded(postId))" }
+  return "/watch/\(percentEncoded(postId))?mediaIndex=\(at)"
+}
+
+/// A feed's page by its descriptor (`app/feeds/view/[descriptor].bloom`): `/feeds/view/trending`, `/feeds/view/trend%7Cnews`.
+public func feedAddress(_ descriptor: String) -> String {
+  "/feeds/view/\(percentEncoded(descriptor))"
+}

@@ -35,7 +35,7 @@ struct RootLayout: View {
         root: Route.home,
         tabs: [
           Tab(route: Route.home, title: "Home", icon: "home"),
-          Tab(route: Route.videos(postId: none, mediaIndex: none), title: "Clips", icon: "video"),
+          Tab(route: Route.clips, title: "Clips", icon: "video"),
           Tab(route: Route.notifications, title: "Notifications", icon: "notification3"),
           profileTab(),
         ],

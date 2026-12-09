@@ -10,7 +10,7 @@
 // fill), and the reel in front is published (`ActiveVideoState`) for the suggestions beside it (`VideoSuggestions`).
 //
 // Not drawn yet: the repost bubble, seeking on the progress bar, picture in picture and the OS transport, the follow button, the
-// replies panel beside the reel (a reply opens the post) and the opening at a given post (`?postId=`).
+// replies panel beside the reel (a reply opens the post).
 
 import Core
 import Feed
@@ -74,9 +74,8 @@ struct ClipReel: Identifiable, Equatable {
 /// (the video a feed row's press opened).
 func clipReel(_ post: HydratedPost, mediaIndex: Int? = none) -> ClipReel? {
   let media = post.content.media ?? post.attachments.media ?? []
-  let videos = media.filter { $0.type == .video }
   let chosen = mediaIndex.flatMap { i in i >= 0 && i < media.count && media[i].type == .video ? media[i] : none }
-  guard let video = chosen ?? videos.first(where: { $0.orientation == .portrait }) ?? videos.first else { return none }
+  guard let video = chosen ?? clipDefaultMediaIndex(media).map({ media[$0] }) else { return none }
   guard let url = video.hlsUrl ?? video.url else { return none }
   if url.isEmpty { return none }
   let ratio = video.aspectRatio ?? ((video.width ?? 0) > 0 && (video.height ?? 0) > 0 ? (video.width ?? 0) / (video.height ?? 1) : 0)
@@ -116,7 +115,7 @@ public struct ClipsScreen: View {
   let onUpload: () -> Void
   /// "Following" pressed while signed out.
   let onSignIn: () -> Void
-  /// The post the reel opens at (`?postId=`, `useVideoFeed`'s `target`), and which of its media (`?mediaIndex=`).
+  /// The post the reel opens at (`/clips/<postId>`, `useVideoFeed`'s `target`), and which of its media (`/clips/<postId>/<index>`).
   var targetPostId: String? = none
   var targetMediaIndex: Int? = none
 
@@ -172,6 +171,22 @@ public struct ClipsScreen: View {
   }
 
   func loadMore() { Task { await model.more(read()) } }
+
+  /// The page's title (`SEO`): a post's clip is its author's, once its post is read (none until then: the head keeps what it has);
+  /// the reel is Clips' own.
+  func documentTitle() -> String? {
+    if targetPostId == none { return String(localized: "seo.videos.title", defaultValue: "Videos - Mention") }
+    return target.map { String(localized: "seo.post.title", args: ["author": $0.name], defaultValue: "{author} on Mention") }
+  }
+
+  /// The page's description: a post's clip is its caption (none for a warned one, whose caption is covered); the reel is Clips' own.
+  func documentDescription() -> String? {
+    if targetPostId == none {
+      return String(localized: "seo.videos.description", defaultValue: "Watch trending videos and discover new content on Mention.")
+    }
+    guard let reel = target, !reel.caption.isEmpty else { return none }
+    return reel.caption
+  }
 
   /// The reel in front: the one the list settled on, else the first.
   func front(_ list: [ClipReel]) -> String? { current ?? list.first?.id }
@@ -256,6 +271,10 @@ public struct ClipsScreen: View {
     }
     .frame(width: .full, height: .full)
     .background(list.isEmpty ? .background : .black)
+    // What the page says of itself: a post's clip is one page, `/clips/<postId>`, whichever of its videos the address names.
+    .documentTitle(documentTitle())
+    .documentMeta("description", documentDescription())
+    .documentLink("canonical", "\(mentionWebBase)\(clipAddress(targetPostId))")
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
     .topToolbar(

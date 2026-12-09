@@ -48,7 +48,7 @@ func mentionSidebarRows(_ signedIn: Bool) -> [NavDestination] {
   )
   rows
   .append(
-    NavDestination(id: "videos", label: String(localized: "videos.clips", defaultValue: "Clips")),
+    NavDestination(id: "clips", label: String(localized: "videos.clips", defaultValue: "Clips")),
   )
   rows
   .append(
@@ -109,7 +109,7 @@ struct DestinationIcon: View {
       if active { Icon(.home5Fill).size(size) } else { Icon(.home5).size(size) }
     } else if id == "explore" {
       if active { Icon(.searchFill).size(size) } else { Icon(.search).size(size) }
-    } else if id == "videos" {
+    } else if id == "clips" {
       Icon(.video).size(size)
     } else if id == "watch" {
       Icon(.film).size(size)
@@ -146,7 +146,7 @@ func isOwnProfile(_ path: String, _ me: String?) -> Bool {
 func destinationOf(_ path: String, me: String? = none) -> String {
   if path == "/" || path == "" || path.hasPrefix("/deck") { return "index" }
   if path.hasPrefix("/explore") || path.hasPrefix("/search") { return "explore" }
-  if path.hasPrefix("/videos") { return "videos" }
+  if path == "/clips" || path.hasPrefix("/clips/") { return "clips" }
   if path.hasPrefix("/watch") { return "watch" }
   if path.hasPrefix("/activity") { return "activity" }
   if path.hasPrefix("/live-rooms") { return "live-rooms" }
@@ -160,18 +160,19 @@ func destinationOf(_ path: String, me: String? = none) -> String {
 }
 
 /// The sources a Deck panel can hold (`DECK_SOURCES`: explore, trending, following, saved), as the app's route paths (`deckRouteForSource`).
-let deckSources = ["/explore", "/feeds/view?descriptor=trending", "/feeds/view?descriptor=following", "/saved"]
+let deckSources = ["/explore", feedAddress("trending"), feedAddress("following"), "/saved"]
 
 /// A source's name (`deck.sources.*`), the panel's title (a saved panel's own title is the screen's: "Saved Posts").
-func deckTitleOf(_ source: String) -> String {
+func deckTitleOf(_ written: String) -> String {
+  let source = deckSourceAddress(written)
   if source == "/" { return String(localized: "sidebar.home", defaultValue: "Home") }
   if source == "/explore" {
     return String(localized: "deck.sources.explore", defaultValue: "Explore")
   }
-  if source == "/feeds/view?descriptor=trending" {
+  if source == feedAddress("trending") {
     return String(localized: "deck.sources.trending", defaultValue: "Trending")
   }
-  if source == "/feeds/view?descriptor=following" {
+  if source == feedAddress("following") {
     return String(localized: "deck.sources.following", defaultValue: "Following")
   }
   if source == "/saved" {
@@ -470,7 +471,7 @@ public struct MentionTabBar: View {
   var body: some View {
     BottomBar(
       Tab(route: "index", title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home5"),
-      Tab(route: "videos", title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video"),
+      Tab(route: "clips", title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video"),
       Tab(route: "activity", title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3"),
       Tab(route: "you", title: String(localized: "sidebar.profile", defaultValue: "Profile"), icon: "accountCircle"),
     )
@@ -498,7 +499,7 @@ public struct MentionShell: View {
   var onSearch: (String) -> Unit = { _ in }
   /// The context panel of the route in front, when it has its own (Clips: the suggested videos); the right rail otherwise.
   var context: View? = none
-  /// The route in front is immersive (Clips, `bottomBarContent`'s `/videos`): a signed-out reader keeps the bar, and the invitation
+  /// The route in front is immersive (Clips, `bottomBarContent`'s `/videos`, here `/clips`): a signed-out reader keeps the bar, and the invitation
   /// does not cover the reel.
   var immersive: Bool = false
   /// The route in front is full screen (`hidesBottomBar`: `/compose`, `/welcome`): neither the bar nor the invitation.
@@ -514,8 +515,8 @@ public struct MentionShell: View {
   @State private var deck = DeckState(
     key: "mention.deck.\(ShellState.shared.viewer)",
     defaults: [
-      DeckPanelState(id: "deck-1", source: "/feeds/view?descriptor=trending"),
-      DeckPanelState(id: "deck-2", source: "/feeds/view?descriptor=following"),
+      DeckPanelState(id: "deck-1", source: feedAddress("trending")),
+      DeckPanelState(id: "deck-2", source: feedAddress("following")),
       DeckPanelState(id: "deck-3", source: "/saved"),
     ],
   )

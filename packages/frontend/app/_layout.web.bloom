@@ -59,8 +59,8 @@ struct RootLayout: View {
     switch id {
     case "index":
       return Route.home
-    case "videos":
-      return Route.videos(postId: none, mediaIndex: none)
+    case "clips":
+      return Route.clips
     case "activity":
       return Route.notifications
     case "explore":
@@ -81,6 +81,9 @@ struct RootLayout: View {
       return Route.settings(page: none)
     }
   }
+
+  /// The page in front is Clips: the reel (`/clips`) or a post's clip (`/clips/<postId>`).
+  func onClips() -> Bool { pathname == "/clips" || pathname.hasPrefix("/clips/") }
 
   /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
   func liveClient() -> HTTPClient? {
@@ -136,13 +139,13 @@ struct RootLayout: View {
         main: AppStack(settings: true),
         signedOutBar: SignInBanner(),
         deckScreen: { part in AppStack() },
-        // Clips is immersive and has its own context panel, the videos like the reel in front (`app/(app)/_layout.tsx`'s `onVideosRoute`).
-        // A video's watch page has its details there on a wide window (`onWatchRoute`'s `WatchVideoRail`).
-        context: pathname == "/videos" ? VideoSuggestions(onPlace: { path in push(href: path) }) : pathname.hasPrefix("/watch/") ? WatchVideoRail(
+        // Clips (`/clips`, a post's clip `/clips/<postId>`) is immersive and has its own context panel, the videos like the reel in front
+        // (`app/(app)/_layout.tsx`'s `onVideosRoute`). A video's watch page has its details there on a wide window (`onWatchRoute`'s `WatchVideoRail`).
+        context: onClips() ? VideoSuggestions(onPlace: { path in push(href: path) }) : pathname.hasPrefix("/watch/") ? WatchVideoRail(
           onOpen: { id in push(Route.p(id: id)) },
           onLink: { path in push(href: path) },
         ) : none,
-        immersive: pathname == "/videos",
+        immersive: onClips(),
         // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen.
         fullScreen: ["/compose", "/welcome"].contains(where: { route in pathname == route || pathname.hasPrefix("\(route)/") }),
         onGo: { id in go(id) },

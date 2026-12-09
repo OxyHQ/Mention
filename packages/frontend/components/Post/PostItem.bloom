@@ -128,12 +128,17 @@ struct ItemHead {
 
 /// One post's row: what PostItem draws for a post, a repost, a quote or a reply, in its place in a
 /// thread (`thread`).
-/// The reel a post's video opens (`handleVideoPress`): `/videos?postId=<id>&mediaIndex=<index>`, the index of the video in the
-/// post's media, or the post alone when its media does not list it.
+/// The video of a post's media its reel plays when the address names none (`toVideoPost`): its first tall video, else its first video.
+public func clipDefaultMediaIndex(_ media: [MediaItem]) -> Int? {
+  media.firstIndex(where: { $0.type == .video && $0.orientation == .portrait }) ?? media.firstIndex(where: { $0.type == .video })
+}
+
+/// The reel a post's video opens (`handleVideoPress`): `/clips/<postId>`, and the video's index in the post's media after it
+/// (`/clips/<postId>/<index>`) only when it is not the one the reel plays by default; the post alone when its media does not list it.
 func clipsAddress(_ post: HydratedPost, _ mediaId: String) -> String {
   let media = post.content.media ?? post.attachments.media ?? []
-  if let index = media.firstIndex(where: { $0.id == mediaId }) { return "/videos?postId=\(post.id)&mediaIndex=\(index)" }
-  return "/videos?postId=\(post.id)"
+  guard let index = media.firstIndex(where: { $0.id == mediaId }) else { return clipAddress(post.id) }
+  return clipAddress(post.id, index: index == clipDefaultMediaIndex(media) ? none : index)
 }
 
 public struct PostItem: View, Equatable {
@@ -439,8 +444,8 @@ public struct PostItem: View, Equatable {
           concealed: row.media.map { m in hidden(row, m) },
           muted: muted,
           onMute: { onMute() },
-          // A video opens the reel at its post and video (`handleVideoPress`: `/videos?postId=&mediaIndex=`, the index in the
-          // post's media); a quoted post's media opens the quoted post.
+          // A video opens the reel at its post and video (`handleVideoPress`: `/clips/<postId>`, `/<index>` in the post's media
+          // when it is not the reel's default); a quoted post's media opens the quoted post.
           onTap: { i in nested ? onMedia(i) : onLink(clipsAddress(post, row.media[i].key)) },
           opensGallery: !nested,
           onLink: { url in onLink(url) },

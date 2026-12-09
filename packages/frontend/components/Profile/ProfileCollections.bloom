@@ -29,7 +29,7 @@ public struct ProfileFeedItem: Codable, Equatable {
   public var id: String? = none
   public var _id: String? = none
   public var uri: String? = none
-  /// A feed generator's: it opens through the MTN engine (`/feeds/view`), not `/feeds/:id`.
+  /// A feed generator's: it opens through the MTN engine (`/feeds/view/<descriptor>`), not `/feeds/:id`.
   public var descriptor: String? = none
   public var title: String? = none
   /// The name when there is no title.
@@ -154,11 +154,7 @@ public func feedCardData(_ feed: ProfileFeedItem) -> FeedCardData? {
 public func profileFeedCard(_ item: JSONValue) -> ProfileCollectionCard? {
   guard let feed = try? ProfileFeedItem.decode(item, "ProfileFeedItem") else { return none }
   guard let card = feedCardData(feed) else { return none }
-  let path = feed.descriptor.map {
-    d in
-    "/feeds/view?descriptor=\(percentEncoded(d))&title=\(percentEncoded(feed.title ?? ""))"
-  } ??
-    "/feeds/\(percentEncoded(card.id))"
+  let path = feed.descriptor.map { feedAddress($0) } ?? "/feeds/\(percentEncoded(card.id))"
   return ProfileCollectionCard(feed: card, path: path)
 }
 

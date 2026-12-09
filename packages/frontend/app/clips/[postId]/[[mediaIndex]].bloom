@@ -1,0 +1,26 @@
+import Core
+import Home
+import Profile
+import Routes
+import Session
+
+/// A post's clip at `/clips/<postId>` (the original's `/videos?postId=&mediaIndex=`): Clips opened at the post's video, that reel first
+/// and the feed after it. `/clips/<postId>/<index>` names which of the post's media when it is not the video the reel plays by default
+/// (`clipAddress`).
+struct Clip: View {
+  let postId: String
+  let mediaIndex: Int?
+  private let session = MentionSession.shared
+
+  var body: some View {
+    ClipsScreen(
+      signedIn: session.signedIn,
+      onOpen: { id in push(Route.p(id: id)) },
+      onProfile: { user in push(href: personAddress(user)) },
+      onUpload: { push(href: "/video-upload") },
+      onSignIn: { MentionSession.shared.signIn() },
+      targetPostId: postId,
+      targetMediaIndex: mediaIndex,
+    )
+  }
+}

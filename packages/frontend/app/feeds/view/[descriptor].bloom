@@ -5,8 +5,9 @@ import Profile
 import Routes
 import Session
 
-/// A feed by its descriptor (`/feeds/view?descriptor=trending`, MentionHome's `FeedViewScreen`): a post or a person opened as the app's
-/// routes. A built-in feed relative to the account (`requiresAuth`: Following, Mutuals…) is the account's own.
+/// A feed by its descriptor at `/feeds/view/<descriptor>` (`/feeds/view/trending`; the original's `/feeds/view?descriptor=trending`,
+/// MentionHome's `FeedViewScreen`): a post or a person opened as the app's routes. A built-in feed relative to the account
+/// (`requiresAuth`: Following, Mutuals…) is the account's own.
 struct FeedView: View {
   let descriptor: String
 

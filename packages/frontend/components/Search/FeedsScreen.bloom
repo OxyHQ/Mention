@@ -3,7 +3,7 @@
 //
 // Its rows are the screen's own (`PresetRow`, `TrendFeedRow`, `FeedRow`): the 36 glyph or avatar, the title over its muted lines, 12
 // above and below and a hairline under, in the page's 16 inset. A row opens the feed: a built-in feed or a trend by its descriptor
-// (`/feeds/view`), a custom feed at `/feeds/<id>`.
+// (`/feeds/view/<descriptor>`), a custom feed at `/feeds/<id>`.
 //
 // Signed in only, so not here until the session carries them: the pin buttons and the create button (`canEdit`: the
 // reader's feed preferences, `GET /feed/preferences`). The original hides both from a signed-out reader. Also not here:
@@ -104,9 +104,9 @@ public struct FeedsScreen: View {
     }
   }
 
-  /// A feed by its descriptor (`/feeds/view`): the viewer reads it without pinning it.
+  /// A feed by its descriptor (`/feeds/view/<descriptor>`): the viewer reads it without pinning it.
   func openDescriptor(_ descriptor: String) {
-    onOpen(.place(path: "/feeds/view?descriptor=\(percentEncoded(descriptor))"))
+    onOpen(.place(path: feedAddress(descriptor)))
   }
 
   /// A trend opens as the feed of its term (`trend|<term>`), the press counted on the feeds surface.

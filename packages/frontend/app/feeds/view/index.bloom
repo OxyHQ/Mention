@@ -1,0 +1,12 @@
+import Core
+
+/// A feed's old address, `/feeds/view?descriptor=<descriptor>` (the original's, and what a saved Deck column or a shared link may still
+/// hold): it takes the reader to the feed's own address, `/feeds/view/<descriptor>`, in its place, leaving no entry of its own; with no
+/// descriptor, to the feeds.
+struct FeedViewAddress: View {
+  let descriptor: String?
+
+  var body: some View {
+    Redirect(to: descriptor.map { feedAddress($0) } ?? "/feeds")
+  }
+}

@@ -1,26 +1,12 @@
 import Core
-import Home
-import Profile
-import Routes
-import Session
 
-/// Clips (MentionHome's `ClipsScreen`): a reel's post and its author open as the app's routes, "Following" signed out asks to
-/// sign in, and Upload opens where its address leads (on mention.org while it has no native screen).
+/// The original's address of Clips, `/videos?postId=&mediaIndex=`, kept for the links already shared: it takes the reader to the same
+/// reel at its own address (`/clips`, `/clips/<postId>`, `/clips/<postId>/<index>`) in its place, leaving no entry of its own.
 struct Videos: View {
-  /// `?postId=&mediaIndex=`: the post a video press opened (a feed row's, a profile's media), and which of its media.
   let postId: String?
   let mediaIndex: String?
-  private let session = MentionSession.shared
 
   var body: some View {
-    ClipsScreen(
-      signedIn: session.signedIn,
-      onOpen: { id in push(Route.p(id: id)) },
-      onProfile: { user in push(href: personAddress(user)) },
-      onUpload: { push(href: "/video-upload") },
-      onSignIn: { MentionSession.shared.signIn() },
-      targetPostId: postId,
-      targetMediaIndex: mediaIndex.flatMap { Int($0) },
-    )
+    Redirect(to: clipAddress(postId, index: mediaIndex.flatMap { Int($0) }))
   }
 }

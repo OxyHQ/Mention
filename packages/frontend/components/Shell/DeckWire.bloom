@@ -57,13 +57,21 @@ struct WireSource {
 
 let wireSources: [WireSource] = [
   WireSource(name: "explore", path: "/explore"),
-  WireSource(name: "trending", path: "/feeds/view?descriptor=trending"),
-  WireSource(name: "following", path: "/feeds/view?descriptor=following"),
+  WireSource(name: "trending", path: feedAddress("trending")),
+  WireSource(name: "following", path: feedAddress("following")),
   WireSource(name: "saved", path: "/saved"),
 ]
 
+/// A column's source as the app addresses it now: a feed's old address (`/feeds/view?descriptor=trending`, what a column saved before
+/// a feed had a path of its own holds) is the feed's (`/feeds/view/trending`); any other is itself.
+func deckSourceAddress(_ path: String) -> String {
+  let old = "/feeds/view?descriptor="
+  return path.hasPrefix(old) ? feedAddress(percentDecoded(String(path.dropFirst(old.count)))) : path
+}
+
 func wireSource(_ path: String) -> String? {
-  for entry in wireSources { if entry.path == path { return entry.name } }
+  let address = deckSourceAddress(path)
+  for entry in wireSources { if entry.path == address { return entry.name } }
   return none
 }
 
