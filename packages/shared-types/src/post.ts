@@ -221,6 +221,39 @@ export interface MediaItem {
    * field is gone; the progressive `url` stays playable the whole time.
    */
   processing?: boolean;
+  /**
+   * A native video's caption tracks, one WebVTT file per language, from Oxy
+   * (`POST /assets/service/by-ids` reports them; the owner uploads them, or
+   * speech-to-text writes them, `auto`).
+   *
+   * Two shapes on one field, like the ladder's `hlsReadyAt`/`hlsUrl` pair:
+   * STORED with each track's `readyAt` (the revision of its URL), SERVED by
+   * `utils/mediaResolver.ts` with a ready-to-render `url` built from that
+   * revision, and never with `readyAt`. Absent when the video has none.
+   */
+  captions?: MediaCaption[];
+  /**
+   * The revision of the poster the video's owner chose on Oxy, ISO-8601: the
+   * ready time of the poster and of every image size rendered from it, which
+   * the resolver adds to `thumbUrl`/`posterUrl` so no cache keeps showing the
+   * previous poster. Absent for the automatic poster. Stored bookkeeping like
+   * `hlsReadyAt`: never on the wire.
+   */
+  posterRevision?: string;
+}
+
+/** One caption track of a video (see {@link MediaItem.captions}). */
+export interface MediaCaption {
+  /** Canonical BCP 47 tag (`es`, `pt-BR`). */
+  lang: string;
+  /** Human label: the language's own name unless the owner named it. */
+  label: string;
+  /** True when speech-to-text wrote it; false for a file the owner uploaded. */
+  auto: boolean;
+  /** Ready-to-render WebVTT URL. Present on the wire, never stored. */
+  url?: string;
+  /** When Oxy stored this version: the revision of `url`. Stored, never on the wire. */
+  readyAt?: string;
 }
 
 export type PostAttachmentType =

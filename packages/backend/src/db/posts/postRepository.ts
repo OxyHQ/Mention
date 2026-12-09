@@ -79,6 +79,7 @@ import {
 import { unionAll, type AnyPgColumn, type PgTable } from 'drizzle-orm/pg-core';
 import { PostType, PostVisibility } from '@mention/shared-types';
 import type {
+  MediaCaption,
   MediaItem,
   PostAttachmentDescriptor,
   PostAuthorshipEntry,
@@ -137,6 +138,12 @@ import {
   invalidateMany as invalidatePostDetails,
 } from '../../services/posts/postDetailCache';
 import { findRetiredGifFileRedirects } from '../oxyFiles/gifCacheRetirementRepository';
+import {
+  fileCaptionSets,
+  groupCaptions,
+  replaceFileCaptions,
+} from '../oxyFiles/fileCaptionsRepository';
+import { oxyFileCaptions } from '../schema/oxyFiles';
 
 type PostRow = typeof posts.$inferSelect;
 type PostInsert = typeof posts.$inferInsert;
@@ -211,7 +218,11 @@ function optional<T>(value: T | null): T | undefined {
  * `url`/`thumbUrl`/`posterUrl`/`fullUrl`/`hlsUrl` are deliberately absent: they
  * are RESOLVED at read time by `utils/mediaResolver.ts` and were never stored.
  */
-function toMediaItem(row: MediaRow | VariantMediaRow): MediaItem {
+function toMediaItem(
+  row: MediaRow | VariantMediaRow,
+  captions?: ReadonlyMap<string, MediaCaption[]>,
+): MediaItem {
+  const tracks = row.type === 'video' ? captions?.get(row.mediaId) : undefined;
   return compact({
     id: row.mediaId,
     type: row.type,
@@ -226,6 +237,9 @@ function toMediaItem(row: MediaRow | VariantMediaRow): MediaItem {
     // A `Date` on the row, ISO on the wire: the DTO is JSON and the resolver
     // only asks whether it is set.
     hlsReadyAt: row.hlsReadyAt ? row.hlsReadyAt.toISOString() : undefined,
+    posterRevision: row.posterRevision ? row.posterRevision.toISOString() : undefined,
+    // The file's tracks (`oxy_file_captions`), read with the post.
+    captions: tracks && tracks.length > 0 ? tracks : undefined,
     remoteUrl: optional(row.remoteUrl),
     cachedFromFederation: optional(row.cachedFromFederation),
     withheld: optional(row.withheld),
@@ -250,6 +264,11 @@ function mediaColumns(item: MediaItem, position: number) {
     // media cannot know whether a transcode that has not started yet will
     // finish, so an incoming value is accepted only when it is already there.
     hlsReadyAt: item.hlsReadyAt ? new Date(item.hlsReadyAt) : null,
+    // Oxy's answer, carried like `hlsReadyAt`; never a client's (`mediaInput.ts`).
+    posterRevision:
+      item.posterRevision && !Number.isNaN(Date.parse(item.posterRevision))
+        ? new Date(item.posterRevision)
+        : null,
     remoteUrl: item.remoteUrl ?? null,
     cachedFromFederation: item.cachedFromFederation ?? null,
   };
@@ -278,6 +297,8 @@ interface PostChildRows {
   mentions: Map<string, string[]>;
   recipients: Map<string, string[]>;
   topicRefs: Map<string, NonNullable<PostRecordClassification['topicRefs']>>;
+  /** Keyed by Oxy file id: the caption tracks of the posts' videos. */
+  captions: Map<string, MediaCaption[]>;
 }
 
 /** Group rows by a foreign key, preserving the order the query returned them in. */
@@ -380,6 +401,7 @@ const recipientColumns = getTableColumns(postRecipients);
 const topicRefColumns = getTableColumns(postClassificationTopicRefs);
 const variantMediaColumns = getTableColumns(postVariantMedia);
 const variantAltColumns = getTableColumns(postVariantAltTexts);
+const captionColumns = getTableColumns(oxyFileCaptions);
 
 /**
  * Every child table's rows for a set of post ids, in ONE statement — never one
@@ -498,7 +520,35 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
       variantAltColumns,
       inArray(postVariantAltTexts.variantId, variantIdsOfPosts),
       sql`${childColumn('mediaId')} asc`,
-    )} as variant_alt_texts`);
+    )} as variant_alt_texts,
+    ${childRowsJson(
+      db,
+      oxyFileCaptions,
+      captionColumns,
+      // The tracks of the batch's VIDEOS, shared or a variant's override.
+      or(
+        inArray(
+          oxyFileCaptions.fileId,
+          db
+            .select({ id: postMedia.mediaId })
+            .from(postMedia)
+            .where(and(ofPosts(postMedia.postId), eq(postMedia.type, 'video'))),
+        ),
+        inArray(
+          oxyFileCaptions.fileId,
+          db
+            .select({ id: postVariantMedia.mediaId })
+            .from(postVariantMedia)
+            .where(
+              and(
+                inArray(postVariantMedia.variantId, variantIdsOfPosts),
+                eq(postVariantMedia.type, 'video'),
+              ),
+            ),
+        ),
+      ) as SQL,
+      sql`${childColumn('fileId')} asc, ${childColumn('lang')} asc`,
+    )} as captions`);
   return {
     authorships: decodeChildRows(authorshipColumns, row?.authorships),
     variants: decodeChildRows(variantReadColumns, row?.variants),
@@ -510,6 +560,7 @@ export async function readPostChildTables(db: DatabaseOrTransaction, postIds: re
     topicRefs: decodeChildRows(topicRefColumns, row?.topic_refs),
     variantMedia: decodeChildRows(variantMediaColumns, row?.variant_media),
     variantAltTexts: decodeChildRows(variantAltColumns, row?.variant_alt_texts),
+    captions: decodeChildRows(captionColumns, row?.captions),
   };
 }
 
@@ -529,6 +580,7 @@ async function loadChildRows(
     topicRefs: topicRefRows,
     variantMedia: variantMediaRows,
     variantAltTexts: variantAltRows,
+    captions: captionRows,
   } = await readPostChildTables(db, postIds);
 
   return {
@@ -589,6 +641,7 @@ async function loadChildRows(
       (row) => row.postId,
       (row) => row.oxyUserId,
     ),
+    captions: groupCaptions(captionRows),
     topicRefs: groupBy(
       topicRefRows,
       (row) => row.postId,
@@ -629,7 +682,10 @@ function assembleVariants(
       source: row.source,
       text: row.body,
       alt,
-      media: overrideMedia && overrideMedia.length > 0 ? overrideMedia.map(toMediaItem) : undefined,
+      media:
+        overrideMedia && overrideMedia.length > 0
+          ? overrideMedia.map((media) => toMediaItem(media, children.captions))
+          : undefined,
       article,
       createdAt: row.variantCreatedAt?.toISOString(),
     });
@@ -703,7 +759,10 @@ function assembleContent(row: PostRow, children: PostChildRows): StoredPostConte
     variants: variantRows.length > 0 ? assembleVariants(variantRows, children) : undefined,
     title: optional(row.contentTitle),
     linkUrl: optional(row.contentLinkUrl),
-    media: mediaRows.length > 0 ? mediaRows.map(toMediaItem) : undefined,
+    media:
+      mediaRows.length > 0
+        ? mediaRows.map((media) => toMediaItem(media, children.captions))
+        : undefined,
     article,
     pollId: optional(row.contentPollId),
     location,
@@ -885,6 +944,7 @@ const NO_CHILD_ROWS: PostChildRows = {
   mentions: new Map(),
   recipients: new Map(),
   topicRefs: new Map(),
+  captions: new Map(),
 };
 
 /**
@@ -957,7 +1017,11 @@ export async function loadPostGateContent(
     (row) => row.postId,
     (row) => row,
   );
-  const mediaByPost = groupBy(media, (row) => row.postId, toMediaItem);
+  const mediaByPost = groupBy(
+    media,
+    (row) => row.postId,
+    (row) => toMediaItem(row),
+  );
   const sourcesByPost = groupBy(
     sources,
     (row) => row.postId,
@@ -1628,6 +1692,14 @@ async function insertChildRows(
       })),
     );
   }
+
+  // The tracks Oxy reported for the videos, when the enrichment that built this
+  // content asked it (`MediaMetadataService`); an item it did not ask about
+  // carries none and leaves the file's stored tracks as they are.
+  await replaceFileCaptions(
+    tx,
+    fileCaptionSets([...media, ...variants.flatMap((variant) => variant.media ?? [])]),
+  );
 
   const attachments = content.attachments ?? [];
   if (attachments.length > 0) {

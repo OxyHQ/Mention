@@ -37,6 +37,7 @@ vi.mock('../../utils/logger', () => ({
 
 import { eq } from 'drizzle-orm';
 import { postMedia } from '../../db/schema/postContent';
+import { oxyFileCaptions } from '../../db/schema/oxyFiles';
 import { closePostgres, connectPostgres, getDb } from '../../db/postgres';
 import { deletePostRecord, insertPostRecord, loadPostRecord } from '../../db/posts/postRepository';
 import {
@@ -232,6 +233,42 @@ describe('processMediaMetadataEnrichJob', () => {
     await expect(processMediaMetadataEnrichJob(postId)).rejects.not.toThrow(
       MediaMetadataPendingError,
     );
+  });
+
+  it("stores the video's caption tracks on its file and its poster revision on the row, and clears them", async () => {
+    const fileId = '019b0c4a-7a0c-7000-8000-00000000c0de';
+    const video: MediaItem = { ...probedVideo, id: fileId };
+    const postId = await seedPostWithMedia([video]);
+    const es = { lang: 'es', label: 'Español', auto: false, readyAt: '2026-12-09T10:00:00.000Z' };
+    enrichFromOxy.mockResolvedValue([
+      { ...video, captions: [es], posterRevision: '2026-12-09T12:00:00.000Z' },
+    ]);
+    needsOxyRetry.mockReturnValue(false);
+
+    try {
+      await patchPostMediaMetadata(postId);
+
+      const [stored] = await storedMedia(postId);
+      expect(stored.captions).toEqual([es]);
+      expect(stored.posterRevision).toBe('2026-12-09T12:00:00.000Z');
+
+      // The tracks belong to the FILE: a second post showing it shows them too.
+      const otherPostId = await seedPostWithMedia([video]);
+      expect((await storedMedia(otherPostId))[0].captions).toEqual([es]);
+
+      // The job reads the stored tracks back, so an answer with none clears them.
+      enrichFromOxy.mockImplementation(async (items: MediaItem[]) => {
+        expect(items[0].captions).toEqual([es]);
+        return [{ ...video, captions: [] }];
+      });
+      await patchPostMediaMetadata(postId);
+
+      const [cleared] = await storedMedia(postId);
+      expect(cleared).not.toHaveProperty('captions');
+      expect(cleared).not.toHaveProperty('posterRevision');
+    } finally {
+      await getDb().delete(oxyFileCaptions).where(eq(oxyFileCaptions.fileId, fileId));
+    }
   });
 
   it('is a no-op for a post with no media', async () => {
