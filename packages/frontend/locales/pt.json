@@ -2386,7 +2386,19 @@
   "report": {
     "contextPlaceholder": "Dá mais contexto...",
     "failed": "Falha ao enviar a denúncia.",
-    "thankYou": "Obrigado por ajudares a manter a nossa comunidade segura."
+    "thankYou": "Obrigado por ajudares a manter a nossa comunidade segura.",
+    "chooseReason": "Seleciona pelo menos um motivo para a denúncia:",
+    "details": "Detalhes adicionais (opcional)",
+    "submit": "Enviar denúncia",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discurso de ódio",
+      "harassment": "Assédio ou bullying",
+      "misinformation": "Desinformação",
+      "explicit_content": "Conteúdo explícito",
+      "child_safety": "Segurança infantil",
+      "other": "Outro"
+    }
   },
   "widgets": {
     "emptyTrends": "Não há assuntos em alta agora",
@@ -4008,5 +4020,41 @@
     "unseenLabel": "Story de {name}, não visto",
     "viewer": "Stories",
     "yours": "Seu story"
+  },
+  "videoUpload": {
+    "signIn": "Inicia sessão para carregar vídeos",
+    "signInDesc": "Tens de iniciar sessão para carregar e publicar um vídeo.",
+    "pickTitle": "Carregar um vídeo",
+    "pickDescription": "Os vídeos verticais aparecem em Clipes e os horizontais em Assistir. O teu vídeo fica privado até o publicares.",
+    "pickFailed": "Não foi possível abrir o seletor de ficheiros",
+    "notVideo": "Escolhe um ficheiro de vídeo",
+    "preview": "O teu vídeo",
+    "preparing": "A preparar… {{percent}}",
+    "sending": "A carregar… {{percent}}",
+    "checking": "A verificar o carregamento…",
+    "done": "Carregamento concluído",
+    "progress": "Progresso do carregamento",
+    "cancel": "Cancelar carregamento",
+    "retry": "Tentar novamente",
+    "failed": "O carregamento parou. Tenta novamente para o retomar.",
+    "quotaExceeded": "O teu armazenamento Oxy está cheio. Liberta algum espaço e tenta novamente.",
+    "tooLarge": "Este vídeo é demasiado grande para ser carregado.",
+    "blocked": "Este vídeo não pode ser carregado.",
+    "unreadable": "Não é possível ler este ficheiro. Escolhe outro vídeo.",
+    "titlePlaceholder": "Adiciona um título que descreva o teu vídeo",
+    "descriptionPlaceholder": "Conta aos espectadores do que trata o teu vídeo",
+    "chaptersHint": "Adiciona marcas de tempo em linhas próprias, a começar em 0:00 («0:00 Intro»), para dividir o vídeo em capítulos.",
+    "toClips": "Vídeo vertical: vai aparecer em Clipes.",
+    "toWatch": "Vídeo horizontal: vai aparecer em Assistir.",
+    "visibility": "Quem pode ver",
+    "followers": "Seguidores",
+    "onlyMe": "Só eu",
+    "thumbnail": "A miniatura é um fotograma que o Oxy retira do teu vídeo.",
+    "discardTitle": "Descartar este vídeo?",
+    "discardMessage": "O carregamento para e o que escreveste perde-se.",
+    "keepEditing": "Continuar a editar",
+    "published": "Vídeo publicado. Está a ser processado e em breve será reproduzido com a qualidade máxima.",
+    "processing": "A processar…",
+    "processingNotice": "A processar… Por agora é reproduzido tal como foi carregado, e com a qualidade máxima quando estiver pronto."
   }
 }

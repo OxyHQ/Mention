@@ -2363,7 +2363,19 @@
   "report": {
     "contextPlaceholder": "Berikan konteks tambahan...",
     "failed": "Gagal mengirim laporan.",
-    "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman."
+    "thankYou": "Terima kasih sudah membantu menjaga komunitas kita tetap aman.",
+    "chooseReason": "Pilih setidaknya satu alasan pelaporan:",
+    "details": "Detail tambahan (opsional)",
+    "submit": "Kirim laporan",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Ujaran kebencian",
+      "harassment": "Pelecehan atau perundungan",
+      "misinformation": "Misinformasi",
+      "explicit_content": "Konten eksplisit",
+      "child_safety": "Keselamatan anak",
+      "other": "Lainnya"
+    }
   },
   "widgets": {
     "emptyTrends": "Belum ada topik yang sedang tren",
@@ -3972,5 +3984,41 @@
     "unseenLabel": "Story {name}, belum dilihat",
     "viewer": "Story",
     "yours": "Story kamu"
+  },
+  "videoUpload": {
+    "signIn": "Masuk untuk mengunggah video",
+    "signInDesc": "Kamu harus masuk untuk mengunggah dan menerbitkan video.",
+    "pickTitle": "Unggah video",
+    "pickDescription": "Video vertikal muncul di Klip, video lebar di Tonton. Videomu tetap privat sampai kamu menerbitkannya.",
+    "pickFailed": "Tidak dapat membuka pemilih file",
+    "notVideo": "Pilih file video",
+    "preview": "Videomu",
+    "preparing": "Menyiapkan… {{percent}}",
+    "sending": "Mengunggah… {{percent}}",
+    "checking": "Memeriksa unggahan…",
+    "done": "Unggahan selesai",
+    "progress": "Progres unggahan",
+    "cancel": "Batalkan unggahan",
+    "retry": "Coba lagi",
+    "failed": "Unggahan terhenti. Coba lagi untuk melanjutkannya.",
+    "quotaExceeded": "Penyimpanan Oxy-mu penuh. Kosongkan sebagian ruang lalu coba lagi.",
+    "tooLarge": "Video ini terlalu besar untuk diunggah.",
+    "blocked": "Video ini tidak dapat diunggah.",
+    "unreadable": "File ini tidak dapat dibaca. Pilih video lain.",
+    "titlePlaceholder": "Tambahkan judul yang menggambarkan videomu",
+    "descriptionPlaceholder": "Ceritakan tentang videomu kepada penonton",
+    "chaptersHint": "Tambahkan stempel waktu di baris tersendiri, mulai dari 0:00 (“0:00 Intro”), untuk membagi video menjadi beberapa bab.",
+    "toClips": "Video vertikal: akan muncul di Klip.",
+    "toWatch": "Video lebar: akan muncul di Tonton.",
+    "visibility": "Siapa yang bisa menonton",
+    "followers": "Pengikut",
+    "onlyMe": "Hanya saya",
+    "thumbnail": "Thumbnail adalah bingkai yang diambil Oxy dari videomu.",
+    "discardTitle": "Buang video ini?",
+    "discardMessage": "Unggahan akan berhenti dan yang sudah kamu tulis akan hilang.",
+    "keepEditing": "Lanjut mengedit",
+    "published": "Video diterbitkan. Video sedang diproses dan sebentar lagi bisa diputar dalam kualitas penuh.",
+    "processing": "Memproses…",
+    "processingNotice": "Memproses… Untuk sementara diputar seperti saat diunggah, dan dalam kualitas penuh setelah siap."
   }
 }

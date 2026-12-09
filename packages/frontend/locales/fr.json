@@ -2386,7 +2386,19 @@
   "report": {
     "contextPlaceholder": "Donne plus de contexte…",
     "failed": "Impossible d'envoyer le signalement.",
-    "thankYou": "Merci de nous aider à garder la communauté sûre."
+    "thankYou": "Merci de nous aider à garder la communauté sûre.",
+    "chooseReason": "Sélectionne au moins un motif de signalement :",
+    "details": "Détails supplémentaires (facultatif)",
+    "submit": "Envoyer le signalement",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discours haineux",
+      "harassment": "Harcèlement ou intimidation",
+      "misinformation": "Désinformation",
+      "explicit_content": "Contenu explicite",
+      "child_safety": "Protection de l’enfance",
+      "other": "Autre"
+    }
   },
   "widgets": {
     "emptyTrends": "Aucun sujet tendance pour le moment",
@@ -4008,5 +4020,41 @@
     "unseenLabel": "Story de {name}, non vue",
     "viewer": "Stories",
     "yours": "Ta story"
+  },
+  "videoUpload": {
+    "signIn": "Connecte-toi pour importer des vidéos",
+    "signInDesc": "Tu dois te connecter pour importer et publier une vidéo.",
+    "pickTitle": "Importer une vidéo",
+    "pickDescription": "Les vidéos verticales apparaissent dans Clips, les horizontales dans À regarder. Ta vidéo reste privée jusqu’à ce que tu la publies.",
+    "pickFailed": "Impossible d’ouvrir le sélecteur de fichiers",
+    "notVideo": "Choisis un fichier vidéo",
+    "preview": "Ta vidéo",
+    "preparing": "Préparation… {{percent}}",
+    "sending": "Envoi… {{percent}}",
+    "checking": "Vérification de l’envoi…",
+    "done": "Envoi terminé",
+    "progress": "Progression de l’envoi",
+    "cancel": "Annuler l’envoi",
+    "retry": "Réessayer",
+    "failed": "L’envoi s’est interrompu. Réessaie pour le reprendre.",
+    "quotaExceeded": "Ton stockage Oxy est plein. Libère de l’espace et réessaie.",
+    "tooLarge": "Cette vidéo est trop volumineuse pour être importée.",
+    "blocked": "Cette vidéo ne peut pas être importée.",
+    "unreadable": "Impossible de lire ce fichier. Choisis une autre vidéo.",
+    "titlePlaceholder": "Ajoute un titre qui décrit ta vidéo",
+    "descriptionPlaceholder": "Présente ta vidéo aux spectateurs",
+    "chaptersHint": "Ajoute des horodatages sur des lignes séparées, en commençant par 0:00 (« 0:00 Intro »), pour découper la vidéo en chapitres.",
+    "toClips": "Vidéo verticale : elle apparaîtra dans Clips.",
+    "toWatch": "Vidéo horizontale : elle apparaîtra dans À regarder.",
+    "visibility": "Qui peut la regarder",
+    "followers": "Abonnés",
+    "onlyMe": "Moi uniquement",
+    "thumbnail": "La miniature est une image qu’Oxy extrait de ta vidéo.",
+    "discardTitle": "Abandonner cette vidéo ?",
+    "discardMessage": "L’envoi s’arrête et ce que tu as écrit est perdu.",
+    "keepEditing": "Continuer à modifier",
+    "published": "Vidéo publiée. Elle est en cours de traitement et sera bientôt lisible en qualité maximale.",
+    "processing": "Traitement…",
+    "processingNotice": "Traitement… Pour l’instant, elle est lue telle qu’importée, puis en qualité maximale une fois prête."
   }
 }

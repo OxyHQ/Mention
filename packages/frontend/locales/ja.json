@@ -2363,7 +2363,19 @@
   "report": {
     "contextPlaceholder": "詳しい状況を入力してください...",
     "failed": "報告を送信できませんでした。",
-    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。"
+    "thankYou": "コミュニティの安全を守るためのご協力ありがとうございます。",
+    "chooseReason": "報告する理由を1つ以上選択してください：",
+    "details": "詳細（任意）",
+    "submit": "報告を送信",
+    "categories": {
+      "spam": "スパム",
+      "hate_speech": "ヘイトスピーチ",
+      "harassment": "嫌がらせ・いじめ",
+      "misinformation": "誤情報",
+      "explicit_content": "露骨なコンテンツ",
+      "child_safety": "児童の安全",
+      "other": "その他"
+    }
   },
   "widgets": {
     "emptyTrends": "現在トレンドのトピックはありません",
@@ -3972,5 +3984,41 @@
     "unseenLabel": "{name}のストーリー（未読）",
     "viewer": "ストーリー",
     "yours": "あなたのストーリー"
+  },
+  "videoUpload": {
+    "signIn": "動画をアップロードするにはサインインしてください",
+    "signInDesc": "動画をアップロードして公開するには、サインインが必要です。",
+    "pickTitle": "動画をアップロード",
+    "pickDescription": "縦長の動画は「クリップ」に、横長の動画は「動画を見る」に表示されます。動画は公開するまで非公開のままです。",
+    "pickFailed": "ファイル選択画面を開けませんでした",
+    "notVideo": "動画ファイルを選択してください",
+    "preview": "あなたの動画",
+    "preparing": "準備中… {{percent}}",
+    "sending": "アップロード中… {{percent}}",
+    "checking": "アップロードを確認しています…",
+    "done": "アップロード完了",
+    "progress": "アップロードの進行状況",
+    "cancel": "アップロードをキャンセル",
+    "retry": "再試行",
+    "failed": "アップロードが停止しました。再試行すると再開できます。",
+    "quotaExceeded": "Oxyのストレージがいっぱいです。空き容量を増やしてから、もう一度お試しください。",
+    "tooLarge": "この動画はサイズが大きすぎるため、アップロードできません。",
+    "blocked": "この動画はアップロードできません。",
+    "unreadable": "このファイルを読み込めません。別の動画を選択してください。",
+    "titlePlaceholder": "動画の内容がわかるタイトルを追加",
+    "descriptionPlaceholder": "視聴者に動画の内容を伝えましょう",
+    "chaptersHint": "0:00から始まるタイムスタンプを1行ずつ追加すると（「0:00 イントロ」）、動画をチャプターに分割できます。",
+    "toClips": "縦長の動画：「クリップ」に表示されます。",
+    "toWatch": "横長の動画：「動画を見る」に表示されます。",
+    "visibility": "視聴できる人",
+    "followers": "フォロワー",
+    "onlyMe": "自分のみ",
+    "thumbnail": "サムネイルは、Oxyが動画から取得したフレームです。",
+    "discardTitle": "この動画を破棄しますか？",
+    "discardMessage": "アップロードが停止し、入力した内容は失われます。",
+    "keepEditing": "編集を続ける",
+    "published": "動画を公開しました。現在処理中で、まもなく最高画質で再生できるようになります。",
+    "processing": "処理中…",
+    "processingNotice": "処理中… 現在はアップロードされたままの画質で再生されます。準備ができると最高画質で再生されます。"
   }
 }

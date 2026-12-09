@@ -2386,7 +2386,19 @@
   "report": {
     "contextPlaceholder": "Fornisci più contesto...",
     "failed": "Impossibile inviare la segnalazione.",
-    "thankYou": "Grazie per aver contribuito a mantenere sicura la nostra comunità."
+    "thankYou": "Grazie per aver contribuito a mantenere sicura la nostra comunità.",
+    "chooseReason": "Seleziona almeno un motivo per la segnalazione:",
+    "details": "Dettagli aggiuntivi (facoltativo)",
+    "submit": "Invia segnalazione",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Incitamento all’odio",
+      "harassment": "Molestie o bullismo",
+      "misinformation": "Disinformazione",
+      "explicit_content": "Contenuti espliciti",
+      "child_safety": "Sicurezza dei minori",
+      "other": "Altro"
+    }
   },
   "widgets": {
     "emptyTrends": "Al momento nessun argomento di tendenza",
@@ -4008,5 +4020,41 @@
     "unseenLabel": "Storia di {name}, non vista",
     "viewer": "Storie",
     "yours": "La tua storia"
+  },
+  "videoUpload": {
+    "signIn": "Accedi per caricare video",
+    "signInDesc": "Devi accedere per caricare e pubblicare un video.",
+    "pickTitle": "Carica un video",
+    "pickDescription": "I video verticali compaiono in Clip, quelli orizzontali in Guarda. Il tuo video resta privato finché non lo pubblichi.",
+    "pickFailed": "Impossibile aprire il selettore di file",
+    "notVideo": "Scegli un file video",
+    "preview": "Il tuo video",
+    "preparing": "Preparazione… {{percent}}",
+    "sending": "Caricamento… {{percent}}",
+    "checking": "Verifica del caricamento…",
+    "done": "Caricamento completato",
+    "progress": "Avanzamento del caricamento",
+    "cancel": "Annulla caricamento",
+    "retry": "Riprova",
+    "failed": "Il caricamento si è interrotto. Riprova per riprenderlo.",
+    "quotaExceeded": "Il tuo spazio di archiviazione Oxy è pieno. Libera un po’ di spazio e riprova.",
+    "tooLarge": "Questo video è troppo grande per essere caricato.",
+    "blocked": "Questo video non può essere caricato.",
+    "unreadable": "Impossibile leggere questo file. Scegli un altro video.",
+    "titlePlaceholder": "Aggiungi un titolo che descriva il tuo video",
+    "descriptionPlaceholder": "Racconta agli spettatori di cosa parla il tuo video",
+    "chaptersHint": "Aggiungi i timestamp su righe separate, a partire da 0:00 («0:00 Intro»), per dividere il video in capitoli.",
+    "toClips": "Video verticale: comparirà in Clip.",
+    "toWatch": "Video orizzontale: comparirà in Guarda.",
+    "visibility": "Chi può guardarlo",
+    "followers": "Follower",
+    "onlyMe": "Solo io",
+    "thumbnail": "La miniatura è un fotogramma che Oxy estrae dal tuo video.",
+    "discardTitle": "Scartare questo video?",
+    "discardMessage": "Il caricamento si interrompe e ciò che hai scritto andrà perso.",
+    "keepEditing": "Continua a modificare",
+    "published": "Video pubblicato. È in elaborazione e a breve sarà riproducibile in qualità piena.",
+    "processing": "Elaborazione…",
+    "processingNotice": "Elaborazione… Per ora viene riprodotto così come è stato caricato, e in qualità piena appena sarà pronto."
   }
 }

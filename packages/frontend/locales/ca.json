@@ -2386,7 +2386,19 @@
   "report": {
     "contextPlaceholder": "Aporta més context...",
     "failed": "No s'ha pogut enviar la denúncia.",
-    "thankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura."
+    "thankYou": "Gràcies per ajudar-nos a mantenir la comunitat segura.",
+    "chooseReason": "Selecciona com a mínim un motiu per a la denúncia:",
+    "details": "Detalls addicionals (opcional)",
+    "submit": "Envia la denúncia",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discurs d’odi",
+      "harassment": "Assetjament o intimidació",
+      "misinformation": "Desinformació",
+      "explicit_content": "Contingut explícit",
+      "child_safety": "Seguretat infantil",
+      "other": "Altres"
+    }
   },
   "widgets": {
     "emptyTrends": "Ara no hi ha temes en tendència",
@@ -4008,5 +4020,41 @@
     "unseenLabel": "Història de {name}, no vista",
     "viewer": "Històries",
     "yours": "La teva història"
+  },
+  "videoUpload": {
+    "signIn": "Inicia la sessió per pujar vídeos",
+    "signInDesc": "Has d’iniciar la sessió per pujar i publicar un vídeo.",
+    "pickTitle": "Puja un vídeo",
+    "pickDescription": "Els vídeos verticals apareixen a Clips i els horitzontals a Mira vídeos. El teu vídeo és privat fins que el publiquis.",
+    "pickFailed": "No s’ha pogut obrir el selector de fitxers",
+    "notVideo": "Tria un fitxer de vídeo",
+    "preview": "El teu vídeo",
+    "preparing": "S’està preparant… {{percent}}",
+    "sending": "S’està pujant… {{percent}}",
+    "checking": "S’està comprovant la pujada…",
+    "done": "Pujada completada",
+    "progress": "Progrés de la pujada",
+    "cancel": "Cancel·la la pujada",
+    "retry": "Torna-ho a provar",
+    "failed": "La pujada s’ha aturat. Torna-ho a provar per reprendre-la.",
+    "quotaExceeded": "El teu emmagatzematge d’Oxy és ple. Allibera espai i torna-ho a provar.",
+    "tooLarge": "Aquest vídeo és massa gran per pujar-lo.",
+    "blocked": "Aquest vídeo no es pot pujar.",
+    "unreadable": "No es pot llegir aquest fitxer. Tria un altre vídeo.",
+    "titlePlaceholder": "Afegeix un títol que descrigui el teu vídeo",
+    "descriptionPlaceholder": "Explica als espectadors de què tracta el teu vídeo",
+    "chaptersHint": "Afegeix marques de temps en línies pròpies, començant per 0:00 («0:00 Intro»), per dividir el vídeo en capítols.",
+    "toClips": "Vídeo vertical: apareixerà a Clips.",
+    "toWatch": "Vídeo horitzontal: apareixerà a Mira vídeos.",
+    "visibility": "Qui el pot veure",
+    "followers": "Seguidors",
+    "onlyMe": "Només jo",
+    "thumbnail": "La miniatura és un fotograma que Oxy agafa del teu vídeo.",
+    "discardTitle": "Vols descartar aquest vídeo?",
+    "discardMessage": "La pujada s’atura i es perd el que has escrit.",
+    "keepEditing": "Continua editant",
+    "published": "Vídeo publicat. S’està processant i aviat es veurà amb la màxima qualitat.",
+    "processing": "S’està processant…",
+    "processingNotice": "S’està processant… De moment es reprodueix tal com s’ha pujat, i amb la màxima qualitat quan estigui a punt."
   }
 }

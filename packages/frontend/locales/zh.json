@@ -2363,7 +2363,19 @@
   "report": {
     "contextPlaceholder": "补充更多说明…",
     "failed": "提交举报失败。",
-    "thankYou": "感谢你帮助维护社区安全。"
+    "thankYou": "感谢你帮助维护社区安全。",
+    "chooseReason": "请至少选择一个举报原因：",
+    "details": "补充说明（可选）",
+    "submit": "提交举报",
+    "categories": {
+      "spam": "垃圾内容",
+      "hate_speech": "仇恨言论",
+      "harassment": "骚扰或欺凌",
+      "misinformation": "虚假信息",
+      "explicit_content": "露骨内容",
+      "child_safety": "儿童安全",
+      "other": "其他"
+    }
   },
   "widgets": {
     "emptyTrends": "暂时没有热门话题",
@@ -3972,5 +3984,41 @@
     "unseenLabel": "{name}的快拍，未看",
     "viewer": "快拍",
     "yours": "你的快拍"
+  },
+  "videoUpload": {
+    "signIn": "登录后即可上传视频",
+    "signInDesc": "你需要登录才能上传和发布视频。",
+    "pickTitle": "上传视频",
+    "pickDescription": "竖屏视频会显示在“短片”中，横屏视频会显示在“观看”中。视频在你发布之前保持私密。",
+    "pickFailed": "无法打开文件选择器",
+    "notVideo": "请选择视频文件",
+    "preview": "你的视频",
+    "preparing": "正在准备… {{percent}}",
+    "sending": "正在上传… {{percent}}",
+    "checking": "正在检查上传…",
+    "done": "上传完成",
+    "progress": "上传进度",
+    "cancel": "取消上传",
+    "retry": "重试",
+    "failed": "上传已中断。请重试以继续上传。",
+    "quotaExceeded": "你的 Oxy 存储空间已满。请释放一些空间后重试。",
+    "tooLarge": "此视频太大，无法上传。",
+    "blocked": "此视频无法上传。",
+    "unreadable": "无法读取此文件。请选择其他视频。",
+    "titlePlaceholder": "添加一个描述视频内容的标题",
+    "descriptionPlaceholder": "向观众介绍你的视频",
+    "chaptersHint": "每行添加一个时间戳，从 0:00 开始（“0:00 开场”），即可将视频分成多个章节。",
+    "toClips": "竖屏视频：将显示在“短片”中。",
+    "toWatch": "横屏视频：将显示在“观看”中。",
+    "visibility": "谁可以观看",
+    "followers": "粉丝",
+    "onlyMe": "仅自己",
+    "thumbnail": "缩略图是 Oxy 从你的视频中截取的一帧画面。",
+    "discardTitle": "要放弃这个视频吗？",
+    "discardMessage": "上传将停止，你填写的内容也会丢失。",
+    "keepEditing": "继续编辑",
+    "published": "视频已发布。正在处理中，稍后即可以最高画质播放。",
+    "processing": "处理中…",
+    "processingNotice": "处理中… 目前按上传时的画质播放，处理完成后将以最高画质播放。"
   }
 }

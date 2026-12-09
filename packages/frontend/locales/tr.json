@@ -2363,7 +2363,19 @@
   "report": {
     "contextPlaceholder": "Daha fazla ayrıntı ekle...",
     "failed": "Bildirim gönderilemedi.",
-    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler."
+    "thankYou": "Topluluğumuzu güvende tutmaya yardım ettiğin için teşekkürler.",
+    "chooseReason": "Bildirmek için en az bir neden seç:",
+    "details": "Ek ayrıntılar (isteğe bağlı)",
+    "submit": "Bildirimi gönder",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Nefret söylemi",
+      "harassment": "Taciz veya zorbalık",
+      "misinformation": "Yanlış bilgi",
+      "explicit_content": "Müstehcen içerik",
+      "child_safety": "Çocuk güvenliği",
+      "other": "Diğer"
+    }
   },
   "widgets": {
     "emptyTrends": "Şu anda gündemde konu yok",
@@ -3972,5 +3984,41 @@
     "unseenLabel": "{name} hikayesi, görülmedi",
     "viewer": "Hikayeler",
     "yours": "Hikayen"
+  },
+  "videoUpload": {
+    "signIn": "Video yüklemek için giriş yap",
+    "signInDesc": "Video yükleyip yayınlamak için giriş yapman gerekiyor.",
+    "pickTitle": "Video yükle",
+    "pickDescription": "Dikey videolar Klipler sekmesinde, yatay videolar İzle sekmesinde görünür. Videon, yayınlayana kadar gizli kalır.",
+    "pickFailed": "Dosya seçici açılamadı",
+    "notVideo": "Bir video dosyası seç",
+    "preview": "Videon",
+    "preparing": "Hazırlanıyor… {{percent}}",
+    "sending": "Yükleniyor… {{percent}}",
+    "checking": "Yükleme kontrol ediliyor…",
+    "done": "Yükleme tamamlandı",
+    "progress": "Yükleme ilerlemesi",
+    "cancel": "Yüklemeyi iptal et",
+    "retry": "Tekrar dene",
+    "failed": "Yükleme durdu. Devam ettirmek için tekrar dene.",
+    "quotaExceeded": "Oxy depolama alanın dolu. Biraz yer aç ve tekrar dene.",
+    "tooLarge": "Bu video yüklenemeyecek kadar büyük.",
+    "blocked": "Bu video yüklenemez.",
+    "unreadable": "Bu dosya okunamıyor. Başka bir video seç.",
+    "titlePlaceholder": "Videonu anlatan bir başlık ekle",
+    "descriptionPlaceholder": "İzleyicilere videonu anlat",
+    "chaptersHint": "Videoyu bölümlere ayırmak için zaman damgalarını 0:00’dan başlayarak (“0:00 Giriş”) her biri ayrı bir satırda olacak şekilde ekle.",
+    "toClips": "Dikey video: Klipler sekmesinde görünecek.",
+    "toWatch": "Yatay video: İzle sekmesinde görünecek.",
+    "visibility": "Kimler izleyebilir",
+    "followers": "Takipçiler",
+    "onlyMe": "Yalnızca ben",
+    "thumbnail": "Küçük resim, Oxy’nin videondan aldığı bir karedir.",
+    "discardTitle": "Bu videodan vazgeçilsin mi?",
+    "discardMessage": "Yükleme durur ve yazdıkların kaybolur.",
+    "keepEditing": "Düzenlemeye devam et",
+    "published": "Video yayınlandı. İşleniyor; kısa süre içinde tam kalitede oynatılacak.",
+    "processing": "İşleniyor…",
+    "processingNotice": "İşleniyor… Şimdilik yüklendiği gibi oynatılıyor, hazır olduğunda tam kalitede oynatılacak."
   }
 }

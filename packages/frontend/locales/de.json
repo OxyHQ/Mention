@@ -2363,7 +2363,19 @@
   "report": {
     "contextPlaceholder": "Gib mehr Kontext an …",
     "failed": "Meldung konnte nicht gesendet werden.",
-    "thankYou": "Danke, dass du unsere Community sicher hältst."
+    "thankYou": "Danke, dass du unsere Community sicher hältst.",
+    "chooseReason": "Wähle mindestens einen Grund für die Meldung:",
+    "details": "Weitere Details (optional)",
+    "submit": "Meldung senden",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Hassrede",
+      "harassment": "Belästigung oder Mobbing",
+      "misinformation": "Falschinformationen",
+      "explicit_content": "Explizite Inhalte",
+      "child_safety": "Kinderschutz",
+      "other": "Sonstiges"
+    }
   },
   "widgets": {
     "emptyTrends": "Derzeit keine Trendthemen",
@@ -3972,5 +3984,41 @@
     "unseenLabel": "Story von {name}, nicht gesehen",
     "viewer": "Storys",
     "yours": "Deine Story"
+  },
+  "videoUpload": {
+    "signIn": "Melde dich an, um Videos hochzuladen",
+    "signInDesc": "Du musst angemeldet sein, um ein Video hochzuladen und zu veröffentlichen.",
+    "pickTitle": "Video hochladen",
+    "pickDescription": "Hochformatige Videos erscheinen unter „Clips“, breite unter „Ansehen“. Dein Video bleibt privat, bis du es veröffentlichst.",
+    "pickFailed": "Die Dateiauswahl konnte nicht geöffnet werden",
+    "notVideo": "Wähle eine Videodatei",
+    "preview": "Dein Video",
+    "preparing": "Wird vorbereitet … {{percent}}",
+    "sending": "Wird hochgeladen … {{percent}}",
+    "checking": "Upload wird geprüft …",
+    "done": "Upload abgeschlossen",
+    "progress": "Upload-Fortschritt",
+    "cancel": "Upload abbrechen",
+    "retry": "Erneut versuchen",
+    "failed": "Der Upload wurde unterbrochen. Versuch es erneut, um ihn fortzusetzen.",
+    "quotaExceeded": "Dein Oxy-Speicher ist voll. Gib etwas Speicherplatz frei und versuch es erneut.",
+    "tooLarge": "Dieses Video ist zu groß zum Hochladen.",
+    "blocked": "Dieses Video kann nicht hochgeladen werden.",
+    "unreadable": "Diese Datei kann nicht gelesen werden. Wähle ein anderes Video.",
+    "titlePlaceholder": "Gib deinem Video einen Titel, der es beschreibt",
+    "descriptionPlaceholder": "Erzähl den Zuschauern etwas über dein Video",
+    "chaptersHint": "Füge Zeitstempel in eigenen Zeilen hinzu, beginnend bei 0:00 („0:00 Intro“), um das Video in Kapitel zu unterteilen.",
+    "toClips": "Hochformatvideo: Es erscheint unter „Clips“.",
+    "toWatch": "Breites Video: Es erscheint unter „Ansehen“.",
+    "visibility": "Wer es ansehen darf",
+    "followers": "Follower",
+    "onlyMe": "Nur ich",
+    "thumbnail": "Das Vorschaubild ist ein Einzelbild, das Oxy aus deinem Video entnimmt.",
+    "discardTitle": "Dieses Video verwerfen?",
+    "discardMessage": "Der Upload wird abgebrochen und dein Text geht verloren.",
+    "keepEditing": "Weiter bearbeiten",
+    "published": "Video veröffentlicht. Es wird verarbeitet und ist in Kürze in voller Qualität abspielbar.",
+    "processing": "Wird verarbeitet …",
+    "processingNotice": "Wird verarbeitet … Vorerst wird es so abgespielt, wie es hochgeladen wurde, und in voller Qualität, sobald es fertig ist."
   }
 }
