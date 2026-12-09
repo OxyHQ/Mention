@@ -33,11 +33,14 @@ public struct SessionProfile: Equatable {
   public let username: String?
   /// The account's name when it has one; the screen falls back to the handle.
   public let displayName: String?
+  /// The account's picture, Oxy's `thumb` rendition (`oxyImageURL`), when it has one.
+  public let avatar: String?
 
-  public init(id: String, username: String?, displayName: String?) {
+  public init(id: String, username: String?, displayName: String?, avatar: String? = none) {
     self.id = id
     self.username = username
     self.displayName = displayName
+    self.avatar = avatar
   }
 }
 
@@ -76,7 +79,12 @@ public final class MentionSession {
   /// The signed-in account, once `GET /users/me` answered.
   public var profile: SessionProfile? {
     guard let user = account.user else { return none }
-    return SessionProfile(id: user.id, username: user.username, displayName: profileName(user))
+    return SessionProfile(
+      id: user.id,
+      username: user.username,
+      displayName: profileName(user),
+      avatar: oxyImageURL(user.avatar, variant: "thumb"),
+    )
   }
 
   /// The colour last worn, kept across launches as Bloom's theme persistence keeps the preset: a cold boot paints it at once, before the
@@ -124,6 +132,14 @@ public final class MentionSession {
 
   public var resolving: Bool {
     account.phase == OxyAccountPhase.resolving
+  }
+
+  /// The reader's picture where a destination stands for them (Profile, `useMentionDestinations`' `ProfileAvatar`): their avatar, else their
+  /// initial (the name, else the handle); a skeleton disc while the session or `GET /users/me` is still being read; Bloom's empty avatar signed out.
+  public var destinationAvatar: DestinationAvatar {
+    if resolving || (signedIn && profile == none) { return DestinationAvatar(url: none, loading: true) }
+    guard let me = profile else { return DestinationAvatar(url: none) }
+    return DestinationAvatar(url: me.avatar, name: me.displayName ?? me.username)
   }
 
   /// The cold boot: the account this app or the device holds, or nobody. It never signs in by itself.

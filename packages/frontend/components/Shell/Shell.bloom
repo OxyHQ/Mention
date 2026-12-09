@@ -284,9 +284,15 @@ let mentionSidebarState = SidebarState()
 
 /// The sidebar's destinations (`useMentionDestinations`): each row with its line glyph, also on the row in front (the kit's sidebar marks that row with its fill, not
 /// with the destination's `activeIcon`, which is the bar's).
-func mentionSidebarItems(_ signedIn: Bool) -> [SidebarNavItem] {
+/// Profile's row is the reader's own picture (`avatar`, the session's `destinationAvatar`), as the original's `ProfileAvatar`.
+func mentionSidebarItems(_ signedIn: Bool, avatar: DestinationAvatar? = none) -> [SidebarNavItem] {
   mentionSidebarRows(signedIn).map { row in
-    SidebarNavItem(id: row.id, label: row.label, icon: { _, size in DestinationIcon(id: row.id, active: false, size: size) })
+    SidebarNavItem(
+      id: row.id,
+      label: row.label,
+      icon: { _, size in DestinationIcon(id: row.id, active: false, size: size) },
+      avatar: row.id == "you" ? avatar : none,
+    )
   }
 }
 
@@ -435,7 +441,7 @@ public struct MentionSidebar: View {
   var body: some View {
     Sidebar(
       state: state,
-      items: mentionSidebarItems(session.signedIn),
+      items: mentionSidebarItems(session.signedIn, avatar: session.destinationAvatar),
       selected: destinationOf(pathname, me: session.profile?.username),
       onNavigate: onGo,
       size: .md,
@@ -460,7 +466,7 @@ public struct MentionSidebar: View {
 }
 
 /// The bottom bar of a window narrower than `lg` (`AppShell`'s `bottomBar` with `primaryAction`, `app/(app)/_layout.tsx`): Bloom's `BottomBar` in its glass
-/// composition, the bar's destinations (Home, Clips, Activity, Profile) in one floating capsule, each its glyph over its label, and the compose action beside it,
+/// composition, the bar's destinations (Home, Clips, Activity, Profile: the reader's own picture) in one floating capsule, each its glyph over its label, and the compose action beside it,
 /// a FAB of the bar's height. As the page scrolls down the capsule folds to its glyphs and the action steps aside; up, they come back (Bloom's own).
 public struct MentionTabBar: View {
   let onGo: (String) -> Unit
@@ -473,7 +479,8 @@ public struct MentionTabBar: View {
       Tab(route: "index", title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home5"),
       Tab(route: "clips", title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video"),
       Tab(route: "activity", title: String(localized: "sidebar.notifications", defaultValue: "Activity"), icon: "notification3"),
-      Tab(route: "you", title: String(localized: "sidebar.profile", defaultValue: "Profile"), icon: "accountCircle"),
+      Tab(route: "you", title: String(localized: "sidebar.profile", defaultValue: "Profile"), icon: "accountCircle")
+        .avatar(session.destinationAvatar),
     )
     .selection(Binding(get: destinationOf(pathname, me: session.profile?.username), set: { id in onGo(id) }))
     .action(
