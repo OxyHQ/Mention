@@ -1,0 +1,630 @@
+// What the feed preferences pages read and write, as data (the original's `hooks/useFeedSettings.ts`, `hooks/useForYouTuning.ts`
+// with `utils/forYouTuning.ts` and `services/feedTuningService.ts`, `services/lessLikeThisService.ts`, `lib/syraApi.ts`'s presence
+// preference, `stores/externalEmbedsStore.ts` and the topic picker's `services/topicService.ts` and `services/followGraph.ts`):
+// pure builders and readers the pages send and the tests read, none of them sending anything.
+
+/// One request a feed preferences page sends, as data.
+public struct FeedPrefsRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// The object an answer carries: the API's `{ data }` envelope opened, or the body itself.
+public func feedPrefsEnvelope(_ body: JSONValue) -> [String: JSONValue] {
+  if let data = body.object?["data"]?.object { return data }
+  return body.object ?? [:]
+}
+
+// MARK: Feed ranking (`hooks/useFeedSettings.ts`)
+
+/// The viewer's feed ranking (`FeedSettings`), every field the server omitted filled with the default (`withDefaults`).
+public struct FeedRankingSettings: Equatable {
+  /// `following.sort`: `chronological` or `relevance`.
+  public var followingSort: String = "chronological"
+  public var diversityEnabled: Bool = true
+  /// 0.5 – 1.
+  public var sameAuthorPenalty: Double = 0.95
+  /// 0.5 – 1.
+  public var sameTopicPenalty: Double = 0.92
+  /// 6 – 72.
+  public var halfLifeHours: Double = 24.0
+  /// 24 – 336.
+  public var maxAgeHours: Double = 168.0
+  public var boostHighQuality: Bool = true
+
+  public init() {}
+}
+
+/// `DEFAULT_FEED_SETTINGS`.
+public let DEFAULT_FEED_RANKING = FeedRankingSettings()
+
+/// The `feedSettings` section of the viewer's settings read as the page shows it (`selectFeedSettings`).
+public func feedRankingFrom(_ section: [String: JSONValue]) -> FeedRankingSettings {
+  var settings = FeedRankingSettings()
+  let following = section["following"]?.object ?? [:]
+  let diversity = section["diversity"]?.object ?? [:]
+  let recency = section["recency"]?.object ?? [:]
+  let quality = section["quality"]?.object ?? [:]
+  settings.followingSort = following["sort"]?.string ?? settings.followingSort
+  settings.diversityEnabled = diversity["enabled"]?.bool ?? settings.diversityEnabled
+  settings.sameAuthorPenalty = diversity["sameAuthorPenalty"]?.number ?? settings.sameAuthorPenalty
+  settings.sameTopicPenalty = diversity["sameTopicPenalty"]?.number ?? settings.sameTopicPenalty
+  settings.halfLifeHours = recency["halfLifeHours"]?.number ?? settings.halfLifeHours
+  settings.maxAgeHours = recency["maxAgeHours"]?.number ?? settings.maxAgeHours
+  settings.boostHighQuality = quality["boostHighQuality"]?.bool ?? settings.boostHighQuality
+  return settings
+}
+
+/// One group of the section (`following`, `diversity`…) with `fields` laid over what `current` holds of it, so a field the page
+/// does not draw (`maxConsecutiveSameAuthor`, `minEngagementRate`) is sent back as it was (the original's `{ ..settings.x, … }`).
+func feedRankingGroup(_ current: [String: JSONValue], _ name: String, _ fields: [String: JSONValue]) -> JSONValue {
+  var members = current[name]?.object ?? [:]
+  for (key, value) in fields { members[key] = value }
+  return jsonObject(members)
+}
+
+/// The whole `feedSettings` the page saves for `next` (`save(merged(updates))`, sent as `ViewerSettings.update("feedSettings", …)`:
+/// `PUT /profile/settings` with `{ feedSettings }`): its four groups, each over the stored one.
+/// `fresh` drops what is stored (a preset and Reset start from the defaults: `{ ..DEFAULT_FEED_SETTINGS, ..preset }`).
+public func feedRankingPatch(
+  _ next: FeedRankingSettings,
+  current: [String: JSONValue] = [:],
+  fresh: Bool = false,
+) -> [String: JSONValue] {
+  let base: [String: JSONValue] = fresh ? [:] : current
+  return [
+    "following": feedRankingGroup(base, "following", ["sort": String.encode(next.followingSort)]),
+    "diversity": feedRankingGroup(
+      base,
+      "diversity",
+      [
+        "enabled": Bool.encode(next.diversityEnabled),
+        "sameAuthorPenalty": Double.encode(next.sameAuthorPenalty),
+        "sameTopicPenalty": Double.encode(next.sameTopicPenalty),
+      ],
+    ),
+    "recency": feedRankingGroup(
+      base,
+      "recency",
+      ["halfLifeHours": Double.encode(next.halfLifeHours), "maxAgeHours": Double.encode(next.maxAgeHours)],
+    ),
+    "quality": feedRankingGroup(base, "quality", ["boostHighQuality": Bool.encode(next.boostHighQuality)]),
+  ]
+}
+
+/// The presets in the order the page lists them (`PRESET_KEYS`).
+public let FEED_PRESET_KEYS: [String] = ["mostRecent", "mostEngaged", "balanced", "diverse"]
+
+/// A preset's name: the original's, as written (not translated there either).
+public func feedPresetName(_ key: String) -> String {
+  switch key {
+  case "mostRecent":
+    return "Most Recent"
+  case "mostEngaged":
+    return "Most Engaged"
+  case "balanced":
+    return "Balanced"
+  case "diverse":
+    return "Diverse"
+  default:
+    return key
+  }
+}
+
+/// What a preset saves (`applyPreset`): the defaults with the preset's groups over them and the reader's Following order kept.
+public func feedPresetSettings(_ key: String, keeping current: FeedRankingSettings) -> FeedRankingSettings {
+  var next = FeedRankingSettings()
+  next.followingSort = current.followingSort
+  switch key {
+  case "mostRecent":
+    next.diversityEnabled = false
+    next.sameAuthorPenalty = 1.0
+    next.sameTopicPenalty = 1.0
+    next.halfLifeHours = 72.0
+    next.maxAgeHours = 336.0
+    next.boostHighQuality = false
+  case "mostEngaged":
+    next.diversityEnabled = true
+    next.sameAuthorPenalty = 0.98
+    next.sameTopicPenalty = 0.98
+    next.halfLifeHours = 12.0
+    next.maxAgeHours = 168.0
+    next.boostHighQuality = true
+  case "diverse":
+    next.diversityEnabled = true
+    next.sameAuthorPenalty = 0.85
+    next.sameTopicPenalty = 0.8
+    next.halfLifeHours = 24.0
+    next.maxAgeHours = 168.0
+    next.boostHighQuality = true
+  default:
+    // `balanced` is `DEFAULT_FEED_SETTINGS` itself, Following's order included.
+    next.followingSort = DEFAULT_FEED_RANKING.followingSort
+  }
+  return next
+}
+
+// MARK: For You tuning (`utils/forYouTuning.ts`, `FOR_YOU_TUNING_MODULES`)
+
+/// One tunable For You gate module (`ForYouTuningModuleSpec`): a toggle, and a threshold when `paramKey` is set (`number-range`).
+public struct ForYouTuningModule: Equatable {
+  public let moduleId: String
+  public let category: String
+  public let defaultEnabled: Bool
+  /// The threshold's key in the module's entry; empty for a toggle-only module (`control: 'boolean'`).
+  public var paramKey: String = ""
+  public var min: Double = 0.0
+  public var max: Double = 0.0
+  public var step: Double = 1.0
+  /// The slider's start when nothing is stored (`FOR_YOU_TUNING_DEFAULT_THRESHOLDS`).
+  public var defaultThreshold: Double? = none
+
+  public var labelKey: String { "feed.tuning.\(moduleId).label" }
+  public var descriptionKey: String { "feed.tuning.\(moduleId).description" }
+  public var hasThreshold: Bool { !paramKey.isEmpty }
+}
+
+/// `FOR_YOU_TUNING_MODULES`, in the spec's order.
+public let FOR_YOU_TUNING_MODULES: [ForYouTuningModule] = [
+  ForYouTuningModule(
+    moduleId: "minLength",
+    category: "content",
+    defaultEnabled: true,
+    paramKey: "minLength",
+    min: 0.0,
+    max: 500.0,
+    step: 1.0,
+    defaultThreshold: 3.0,
+  ),
+  ForYouTuningModule(
+    moduleId: "lowEffortGate",
+    category: "quality",
+    defaultEnabled: true,
+    paramKey: "minMeaningfulTextLength",
+    min: 0.0,
+    max: 200.0,
+    step: 1.0,
+    defaultThreshold: 12.0,
+  ),
+  ForYouTuningModule(
+    moduleId: "nativeEngagement",
+    category: "engagement",
+    defaultEnabled: true,
+    paramKey: "minNativeEngagement",
+    min: 0.0,
+    max: 50.0,
+    step: 1.0,
+    defaultThreshold: 1.0,
+  ),
+  ForYouTuningModule(
+    moduleId: "minQuality",
+    category: "quality",
+    defaultEnabled: false,
+    paramKey: "minQuality",
+    min: 0.0,
+    max: 1.0,
+    step: 0.05,
+    defaultThreshold: 0.3,
+  ),
+  ForYouTuningModule(moduleId: "noContentWarning", category: "safety", defaultEnabled: true),
+]
+
+/// The categories' display order (`CATEGORY_ORDER`).
+public let FOR_YOU_TUNING_CATEGORIES: [String] = ["safety", "quality", "engagement", "content"]
+
+/// The modules of one category, in the spec's order (`groupByCategory`).
+public func forYouTuningModules(in category: String) -> [ForYouTuningModule] {
+  FOR_YOU_TUNING_MODULES.filter { $0.category == category }
+}
+
+/// A module's effective state (`ResolvedTuning`): on or off, and its threshold (none for a toggle-only module).
+public struct ForYouTuningState: Equatable {
+  public let enabled: Bool
+  public var threshold: Double? = none
+}
+
+/// A module's state from the stored tuning, else its defaults (`resolveTuning`).
+public func forYouTuningResolve(_ tuning: [String: JSONValue], _ module: ForYouTuningModule) -> ForYouTuningState {
+  let entry = tuning[module.moduleId]?.object ?? [:]
+  let enabled = entry["enabled"]?.bool ?? module.defaultEnabled
+  if !module.hasThreshold { return ForYouTuningState(enabled: enabled) }
+  return ForYouTuningState(enabled: enabled, threshold: entry[module.paramKey]?.number ?? module.defaultThreshold)
+}
+
+/// The tuning with one module's entry replaced (`updateTuning`): `{ enabled, <paramKey>: threshold }`, the threshold only for a
+/// module that has one and only when set.
+public func forYouTuningUpdated(
+  _ tuning: [String: JSONValue],
+  _ module: ForYouTuningModule,
+  _ next: ForYouTuningState,
+) -> [String: JSONValue] {
+  var entry: [String: JSONValue] = ["enabled": Bool.encode(next.enabled)]
+  if module.hasThreshold {
+    if let threshold = next.threshold { entry[module.paramKey] = Double.encode(threshold) }
+  }
+  var updated = tuning
+  updated[module.moduleId] = jsonObject(entry)
+  return updated
+}
+
+/// `GET /feed/tuning` (`feedTuningService.get`).
+public func forYouTuningReadRequest() -> FeedPrefsRequest {
+  FeedPrefsRequest(method: HTTPMethod.get, path: "/feed/tuning")
+}
+
+/// `PUT /feed/tuning` with the whole replacement tuning (`feedTuningService.update`): `{ forYou }`.
+public func forYouTuningSaveRequest(_ tuning: [String: JSONValue]) -> FeedPrefsRequest {
+  FeedPrefsRequest(method: HTTPMethod.put, path: "/feed/tuning", body: jsonObject(["forYou": jsonObject(tuning)]))
+}
+
+/// The stored tuning an answer carries (`res.data.forYou ?? {}`).
+public func forYouTuningFrom(_ body: JSONValue) -> [String: JSONValue] {
+  feedPrefsEnvelope(body)["forYou"]?.object ?? [:]
+}
+
+// MARK: Show less like this (`services/lessLikeThisService.ts`, `LessLikeThisSection`)
+
+/// Enough of a post to know it by (`EXCERPT_LENGTH`).
+public let LESS_LIKE_THIS_EXCERPT = 100
+
+/// One post the reader said it about, as the section draws it (`describe`).
+public struct LessLikeThisEntry: Equatable {
+  public let postId: String
+  /// The author's name, else `@handle`; none when the post is gone (the row then says it is unavailable).
+  public var author: String? = none
+  /// The post's first words, or its warning when it carries one; none when there is nothing to show.
+  public var excerpt: String? = none
+  /// The post is warned and its warning is not written: the row says "Sensitive content".
+  public var sensitive: Bool = false
+}
+
+/// One page of the list (`LessLikeThisPage`).
+public struct LessLikeThisPage: Equatable {
+  public var items: [LessLikeThisEntry] = []
+  public var nextCursor: String? = none
+}
+
+/// `GET /posts/less-like-this/mine`, after `cursor` (`lessLikeThisService.list`).
+public func lessLikeThisListRequest(_ cursor: String? = none) -> FeedPrefsRequest {
+  var query: [String: String] = [:]
+  if let c = cursor { if !c.isEmpty { query["cursor"] = c } }
+  return FeedPrefsRequest(method: HTTPMethod.get, path: "/posts/less-like-this/mine", query: query)
+}
+
+/// `DELETE /posts/:id/less-like-this` (`lessLikeThisService.takeBack`).
+public func lessLikeThisTakeBackRequest(_ postId: String) -> FeedPrefsRequest {
+  FeedPrefsRequest(method: HTTPMethod.delete, path: "/posts/\(percentEncoded(postId))/less-like-this")
+}
+
+/// A handle as `getNormalizedUserHandle` gives it: a federated account's `username@instance`; a route-like value is none.
+func lessLikeThisHandle(_ user: [String: JSONValue]) -> String {
+  var name = user["username"]?.string ?? ""
+  while name.hasPrefix("@") { name = name.dropFirst() }
+  if name.isEmpty || name.contains("/") || name.contains("?") || name.contains("#") { return "" }
+  let federated = user["isFederated"]?.bool ?? false
+  var instance = user["instance"]?.string ?? user["federation"]?.object?["domain"]?.string ?? ""
+  while instance.hasPrefix("@") { instance = instance.dropFirst() }
+  if federated && !instance.isEmpty && !name.contains("@") && !instance.contains("/") { return "\(name)@\(instance)" }
+  return name
+}
+
+/// One entry of the answer, described (`describe`, `excerptOf`): a warned post's words stay covered, its warning in their place.
+public func lessLikeThisEntryFrom(_ value: JSONValue) -> LessLikeThisEntry? {
+  guard let o = value.object, let postId = o["postId"]?.string else { return none }
+  guard let post = o["post"]?.object else { return LessLikeThisEntry(postId: postId) }
+  var entry = LessLikeThisEntry(postId: postId)
+  if let user = post["user"]?.object {
+    let handle = lessLikeThisHandle(user)
+    if let name = user["name"]?.object?["displayName"]?.string {
+      entry.author = name
+    } else if !handle.isEmpty {
+      entry.author = "@\(handle)"
+    }
+  }
+  let metadata = post["metadata"]?.object ?? [:]
+  let warning = (metadata["spoilerText"]?.string ?? "").trimmingStart().trimmingEnd()
+  let flagged = metadata["isSensitive"]?.bool ?? false
+  if flagged || !warning.isEmpty {
+    if warning.isEmpty { entry.sensitive = true } else { entry.excerpt = warning }
+  } else {
+    let text = post["content"]?.object?["text"]?.string ?? ""
+    let excerpt = text.prefix(LESS_LIKE_THIS_EXCERPT)
+    if !excerpt.isEmpty { entry.excerpt = excerpt }
+  }
+  return entry
+}
+
+/// A page of the answer (`{ items, nextCursor }`).
+public func lessLikeThisPageFrom(_ body: JSONValue) -> LessLikeThisPage {
+  let o = feedPrefsEnvelope(body)
+  var page = LessLikeThisPage()
+  for item in o["items"]?.array ?? [] {
+    if let entry = lessLikeThisEntryFrom(item) { page.items.append(entry) }
+  }
+  if let next = o["nextCursor"]?.string { if !next.isEmpty { page.nextCursor = next } }
+  return page
+}
+
+// MARK: Live presence (`lib/syraApi.ts`)
+
+/// The choices, in the original's order (`OPTIONS`): `active` (in a live room) and `speaking` (holding the mic).
+public let LIVE_PRESENCE_CHOICES: [String] = ["active", "speaking"]
+
+/// `GET /rooms/me/presence-preference` on Syra (`getLivePresencePreference`).
+public func livePresenceReadRequest() -> FeedPrefsRequest {
+  FeedPrefsRequest(method: HTTPMethod.get, path: "/rooms/me/presence-preference")
+}
+
+/// `PUT /rooms/me/presence-preference` with `{ liveVisibility }` (`updateLivePresencePreference`).
+public func livePresenceSaveRequest(_ visibility: String) -> FeedPrefsRequest {
+  FeedPrefsRequest(
+    method: HTTPMethod.put,
+    path: "/rooms/me/presence-preference",
+    body: jsonObject(["liveVisibility": String.encode(visibility)]),
+  )
+}
+
+/// The preference an answer carries; `active` when it names none (`preference ?? "active"`).
+public func livePresenceFrom(_ body: JSONValue) -> String {
+  let value = feedPrefsEnvelope(body)["liveVisibility"]?.string ?? "active"
+  return LIVE_PRESENCE_CHOICES.contains(value) ? value : "active"
+}
+
+// MARK: External media (`stores/externalEmbedsStore.ts`, `@mention/shared-types/externalEmbeds`)
+
+/// The providers in their display order (`EXTERNAL_EMBED_SOURCES`).
+public let EXTERNAL_EMBED_SOURCES: [String] = [
+  "youtube", "youtubeShorts", "vimeo", "twitch", "giphy", "spotify", "appleMusic", "soundcloud", "flickr", "bandcamp",
+]
+
+/// A provider's name (`externalEmbedLabels`).
+public func externalEmbedLabel(_ source: String) -> String {
+  switch source {
+  case "youtube":
+    return "YouTube"
+  case "youtubeShorts":
+    return "YouTube Shorts"
+  case "vimeo":
+    return "Vimeo"
+  case "twitch":
+    return "Twitch"
+  case "giphy":
+    return "GIPHY"
+  case "spotify":
+    return "Spotify"
+  case "appleMusic":
+    return "Apple Music"
+  case "soundcloud":
+    return "SoundCloud"
+  case "flickr":
+    return "Flickr"
+  case "bandcamp":
+    return "Bandcamp"
+  default:
+    return source
+  }
+}
+
+/// What a provider's toggle saves (`setPref(source, prefs[source] == "show" ? "hide" : "show")`): only that provider, as the
+/// `externalEmbeds` section's patch (`ViewerSettings.update("externalEmbeds", …)`: `PUT /profile/settings` with `{ externalEmbeds }`).
+public func externalEmbedTogglePatch(_ prefs: [String: JSONValue], _ source: String) -> [String: JSONValue] {
+  [source: String.encode(prefs[source]?.string == "show" ? "hide" : "show")]
+}
+
+// MARK: Interests (`components/interests/TopicPicker.tsx`, `services/topicService.ts`, `services/followGraph.ts`)
+
+/// How many chosen topics are asked for related ones, and how many chips that adds (`MAX_RELATED_SEEDS`, `MAX_RELATED_CHIPS`).
+public let TOPIC_RELATED_SEEDS = 5
+public let TOPIC_RELATED_CHIPS = 24
+/// The followed topics' sweep: its page size and how many pages at most (`FOLLOW_PAGE_SIZE`, `MAX_FOLLOW_PAGES`).
+public let TOPIC_FOLLOW_PAGE_SIZE = 100
+public let TOPIC_FOLLOW_MAX_PAGES = 20
+/// The platform kind for a topic (`OXY_TOPIC_KIND`).
+public let OXY_TOPIC_KIND = "oxy.topic"
+
+/// A topic a chip names (`Pick<TopicData, 'slug' | 'displayName'>`).
+public struct PickerTopic: Equatable {
+  public let slug: String
+  public var displayName: String = ""
+
+  /// What the chip says (`topic.displayName || topic.slug`).
+  public var label: String { displayName.isEmpty ? slug : displayName }
+}
+
+/// The grid's topics: the curated categories with no query (`GET /topics/categories`), else the catalogue's matches
+/// (`GET /topics/search?q=…&limit=40`).
+public func topicCatalogueRequest(_ query: String) -> FeedPrefsRequest {
+  let trimmed = query.trimmingStart().trimmingEnd()
+  if trimmed.isEmpty { return FeedPrefsRequest(method: HTTPMethod.get, path: "/topics/categories") }
+  return FeedPrefsRequest(method: HTTPMethod.get, path: "/topics/search", query: ["q": trimmed, "limit": "40"])
+}
+
+/// Topics the catalogue has learned are related to `slug` (`GET /topics/:slug/related?limit=12`).
+public func topicRelatedRequest(_ slug: String) -> FeedPrefsRequest {
+  FeedPrefsRequest(method: HTTPMethod.get, path: "/topics/\(percentEncoded(slug))/related", query: ["limit": "12"])
+}
+
+/// One page of what the viewer follows of topics, on Oxy (`GET /v2/me/follows?kind=oxy.topic&limit=100`).
+public func topicFollowsRequest(_ cursor: String? = none) -> FeedPrefsRequest {
+  var query: [String: String] = ["kind": OXY_TOPIC_KIND, "limit": "\(TOPIC_FOLLOW_PAGE_SIZE)"]
+  if let c = cursor { if !c.isEmpty { query["cursor"] = c } }
+  return FeedPrefsRequest(method: HTTPMethod.get, path: "/v2/me/follows", query: query)
+}
+
+/// A topic's follow target, which Oxy registers the first time anyone asks (`POST /topics/:slug/follow-target` on Oxy).
+public func topicFollowTargetRequest(_ slug: String) -> FeedPrefsRequest {
+  FeedPrefsRequest(method: HTTPMethod.post, path: "/topics/\(percentEncoded(slug))/follow-target")
+}
+
+/// The Oxy identity apex a topic's URI is made from (`OXY_IDENTITY_ORIGIN`): never a deployment's base.
+let TOPIC_URI_PREFIX = "https://oxy.so/topics/"
+
+/// A topic's follow URI (`topicFollowUri`).
+public func topicFollowUri(_ slug: String) -> String {
+  "\(TOPIC_URI_PREFIX)\(percentEncoded(slug.trimmingStart().trimmingEnd().lowercased()))"
+}
+
+/// The slug a topic's follow URI was made from, none for any other URI (`topicSlugFromFollowUri`).
+public func topicSlugFromFollowUri(_ uri: String) -> String? {
+  if !uri.hasPrefix(TOPIC_URI_PREFIX) { return none }
+  let encoded = uri.dropFirst(TOPIC_URI_PREFIX.characters.count)
+  if encoded.isEmpty || encoded.contains("/") { return none }
+  return percentDecoded(encoded)
+}
+
+/// The topics an answer of the catalogue carries (`{ topics }`).
+public func pickerTopicsFrom(_ body: JSONValue) -> [PickerTopic] {
+  var topics: [PickerTopic] = []
+  for item in feedPrefsEnvelope(body)["topics"]?.array ?? [] {
+    if let slug = item.object?["slug"]?.string {
+      if !slug.isEmpty { topics.append(PickerTopic(slug: slug, displayName: item.object?["displayName"]?.string ?? "")) }
+    }
+  }
+  return topics
+}
+
+/// One related topic and how strongly (`RelatedTopic`).
+public struct RelatedPickerTopic: Equatable {
+  public let topic: PickerTopic
+  public let score: Double
+}
+
+/// The related topics an answer carries (`{ related: [{ topic, score }] }`).
+public func relatedTopicsFrom(_ body: JSONValue) -> [RelatedPickerTopic] {
+  var related: [RelatedPickerTopic] = []
+  for item in feedPrefsEnvelope(body)["related"]?.array ?? [] {
+    guard let o = item.object, let topic = o["topic"]?.object, let slug = topic["slug"]?.string else { continue }
+    related.append(
+      RelatedPickerTopic(
+        topic: PickerTopic(slug: slug, displayName: topic["displayName"]?.string ?? ""),
+        score: o["score"]?.number ?? 0.0,
+      ),
+    )
+  }
+  return related
+}
+
+/// The related topics as one list, strongest first (`mergeRelatedTopics`): a topic related to several chosen ones adds its
+/// scores; one in `exclude` (followed, or on the grid already) is never offered; ties by slug.
+public func mergeRelatedTopics(_ sources: [[RelatedPickerTopic]], exclude: Set<String>, limit: Int) -> [PickerTopic] {
+  var order: [String] = []
+  var topics: [String: PickerTopic] = [:]
+  var scores: [String: Double] = [:]
+  for related in sources {
+    for item in related {
+      let slug = item.topic.slug
+      if exclude.contains(slug) { continue }
+      if let held = scores[slug] {
+        scores[slug] = held + item.score
+      } else {
+        order.append(slug)
+        topics[slug] = item.topic
+        scores[slug] = item.score
+      }
+    }
+  }
+  let sorted = order.sorted { a, b in
+    let sa = scores[a] ?? 0.0
+    let sb = scores[b] ?? 0.0
+    if sa != sb { return sa > sb }
+    return a < b
+  }
+  var merged: [PickerTopic] = []
+  for slug in sorted.prefix(limit) {
+    if let topic = topics[slug] { merged.append(topic) }
+  }
+  return merged
+}
+
+/// One topic the viewer follows, as the sweep reads it (`FollowedTopic`): its target and its status, composed the way the
+/// server composes it (`effectiveState`: following only while active and not switched off here).
+public struct FollowedTopicRecord: Equatable {
+  public let uri: String
+  public let targetId: String
+  public var relationshipId: String? = none
+  public var globalState: String = "none"
+  public var applicationMode: String = "inherit"
+  public var effectiveState: String = "not_following"
+  public var expiresAt: String? = none
+}
+
+/// One page of the sweep (`FollowListPage`): its records and the next cursor.
+public struct FollowedTopicsPage: Equatable {
+  public var records: [FollowedTopicRecord] = []
+  public var nextCursor: String? = none
+}
+
+/// A page of `GET /v2/me/follows` read.
+public func followedTopicsPageFrom(_ body: JSONValue) -> FollowedTopicsPage {
+  let o = feedPrefsEnvelope(body)
+  var page = FollowedTopicsPage()
+  for item in o["follows"]?.array ?? [] {
+    guard let r = item.object, let target = r["target"]?.object else { continue }
+    guard let uri = target["uri"]?.string, let id = target["id"]?.string else { continue }
+    let global = r["globalState"]?.string ?? "none"
+    let mode = r["applicationMode"]?.string ?? "inherit"
+    var record = FollowedTopicRecord(uri: uri, targetId: id)
+    record.relationshipId = r["relationshipId"]?.string
+    record.globalState = global
+    record.applicationMode = mode
+    record.effectiveState = global == "active" && mode != "disabled" ? "following" : (global == "requested" ? "requested" : "not_following")
+    record.expiresAt = r["expiresAt"]?.string
+    page.records.append(record)
+  }
+  if let next = o["nextCursor"]?.string { if !next.isEmpty { page.nextCursor = next } }
+  return page
+}
+
+/// A follow target's id out of `POST /topics/:slug/follow-target`'s answer.
+public func topicFollowTargetFrom(_ body: JSONValue) -> String? {
+  let id = feedPrefsEnvelope(body)["id"]?.string ?? ""
+  return id.isEmpty ? none : id
+}
+
+// MARK: A slider's values as a choice
+
+/// One value a slider could rest on, and its words (the original's `valueFormat`).
+public struct FeedSliderChoice: Equatable {
+  public let value: Double
+  public let label: String
+}
+
+/// A slider's values as a list of choices (Bloom's DOM renderer draws no `Slider` yet: B0960): `min` to `max` by `step`, a wider
+/// stride when that would be more than `limit` choices, and `current` kept among them when it lies between two.
+public func feedSliderChoices(
+  min: Double,
+  max: Double,
+  step: Double,
+  current: Double,
+  limit: Int = 51,
+  format: (Double) -> String,
+) -> [FeedSliderChoice] {
+  let count = ((max - min) / step).rounded() + 1.0
+  let spans = (count - 1.0) / Double(limit - 1)
+  let whole = spans.rounded()
+  let every = count > Double(limit) ? (whole < spans ? whole + 1.0 : whole) * step : step
+  var values: [Double] = []
+  var v = min
+  while v <= max + every / 1000.0 {
+    values.append((v * 10000.0).rounded() / 10000.0)
+    v = v + every
+  }
+  if values.last != max { values.append(max) }
+  let held = (current * 10000.0).rounded() / 10000.0
+  if !values.contains(held) && held >= min && held <= max {
+    values.append(held)
+    values = values.sorted()
+  }
+  return values.map { FeedSliderChoice(value: $0, label: format($0)) }
+}
+
+/// The choice nearest `value`: its index in `choices` (what the select keeps).
+public func feedSliderChoiceIndex(_ choices: [FeedSliderChoice], _ value: Double) -> Int {
+  var best = 0
+  for (i, choice) in choices.enumerated() {
+    if abs(choice.value - value) < abs(choices[best].value - value) { best = i }
+  }
+  return best
+}
