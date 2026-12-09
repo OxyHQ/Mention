@@ -10,7 +10,16 @@ import SettingsDialog
 
 /// Mention's settings (BloomUI's `SettingsDialog`): whether the web's dialog is open and at which page, and the route the native stack shows them at (`/settings`,
 /// `/settings/<page>`).
-public let mentionSettings = SettingsDialogState(route: { page in Route.settings(page: page) }, home: Route.home)
+public let mentionSettings = SettingsDialogState(route: { page in settingsRoute(page) }, home: Route.home)
+
+/// The address of a settings page: `/settings/<page>`, or `/settings/<section>/<page>` for a page under a section (`privacy/blocked`).
+public func settingsRoute(_ page: String?) -> Route {
+  if let id = page {
+    let parts = id.components(separatedBy: "/")
+    if parts.count == 2 { return Route.settingsSubpage(section: parts[0], sub: parts[1]) }
+  }
+  return Route.settings(page: page)
+}
 
 /// One entry of the list, by id.
 func settingsPage(_ id: String, _ icon: Glyph) -> SettingsDialogPage {
