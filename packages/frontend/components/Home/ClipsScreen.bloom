@@ -70,11 +70,13 @@ struct ClipReel: Identifiable, Equatable {
 }
 
 /// `toVideoPost`: a post as a reel, none when it carries no playable video. Posts that merely contain a video qualify (a
-/// video among pictures); the first tall one is preferred.
-func clipReel(_ post: HydratedPost) -> ClipReel? {
+/// video among pictures); the first tall one is preferred, or the one at `mediaIndex` of the post's media when it is a video
+/// (the video a feed row's press opened).
+func clipReel(_ post: HydratedPost, mediaIndex: Int? = none) -> ClipReel? {
   let media = post.content.media ?? post.attachments.media ?? []
   let videos = media.filter { $0.type == .video }
-  guard let video = videos.first(where: { $0.orientation == .portrait }) ?? videos.first else { return none }
+  let chosen = mediaIndex.flatMap { i in i >= 0 && i < media.count && media[i].type == .video ? media[i] : none }
+  guard let video = chosen ?? videos.first(where: { $0.orientation == .portrait }) ?? videos.first else { return none }
   guard let url = video.hlsUrl ?? video.url else { return none }
   if url.isEmpty { return none }
   let ratio = video.aspectRatio ?? ((video.width ?? 0) > 0 && (video.height ?? 0) > 0 ? (video.width ?? 0) / (video.height ?? 1) : 0)
@@ -114,6 +116,9 @@ public struct ClipsScreen: View {
   let onUpload: () -> Void
   /// "Following" pressed while signed out.
   let onSignIn: () -> Void
+  /// The post the reel opens at (`?postId=`, `useVideoFeed`'s `target`), and which of its media (`?mediaIndex=`).
+  var targetPostId: String? = none
+  var targetMediaIndex: Int? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -126,6 +131,8 @@ public struct ClipsScreen: View {
   /// Whether reels play without sound: on until the reader turns the sound on (a browser starts media with sound only
   /// after a gesture).
   @State private var muted: Bool = true
+  /// The target post's reel, read on its own (`readTarget`), first in the reel.
+  @State private var target: ClipReel? = none
 
   /// A page of the selected feed after `cursor`.
   func read() -> FeedPageRead {
@@ -138,7 +145,13 @@ public struct ClipsScreen: View {
 
   func reels() -> [ClipReel] {
     var out: [ClipReel] = []
+    if let first = target {
+      var reel = first
+      if revealed[reel.id] ?? false { reel.concealed = false }
+      out.append(reel)
+    }
     for post in model.content.items {
+      if post.id == target?.id { continue }
       if let found = clipReel(post) {
         var reel = found
         if revealed[reel.id] ?? false { reel.concealed = false }
@@ -262,6 +275,11 @@ public struct ClipsScreen: View {
         .inPage(),
     )
     .task(id: feed.rawValue) { await model.reload(read()) }
+    .task(id: "\(targetPostId ?? "")|\(targetMediaIndex ?? -1)") {
+      target = none
+      guard let id = targetPostId else { return }
+      if let found = await postByID(client, id) { target = clipReel(found.post, mediaIndex: targetMediaIndex) }
+    }
     // The reel in front, for the suggestions beside it (`usePublishVideoSuggestions`); taken away when the screen goes.
     .task(id: front(list) ?? "") {
       if let id = front(list) { ActiveVideoState.shared.publish(id) }

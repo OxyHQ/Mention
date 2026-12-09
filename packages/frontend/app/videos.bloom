@@ -7,6 +7,9 @@ import Session
 /// Clips (MentionHome's `ClipsScreen`): a reel's post and its author open as the app's routes, "Following" signed out asks to
 /// sign in, and Upload opens where its address leads (on mention.org while it has no native screen).
 struct Videos: View {
+  /// `?postId=&mediaIndex=`: the post a video press opened (a feed row's, a profile's media), and which of its media.
+  let postId: String?
+  let mediaIndex: String?
   private let session = MentionSession.shared
 
   var body: some View {
@@ -16,6 +19,8 @@ struct Videos: View {
       onProfile: { user in push(href: personAddress(user)) },
       onUpload: { push(href: "/video-upload") },
       onSignIn: { MentionSession.shared.signIn() },
+      targetPostId: postId,
+      targetMediaIndex: mediaIndex.flatMap { Int($0) },
     )
   }
 }

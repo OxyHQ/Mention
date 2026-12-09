@@ -9,7 +9,7 @@ struct Watch: View {
   var body: some View {
     WatchScreen(
       onPlace: { path in push(href: path) },
-      onClips: { push(Route.videos) },
+      onClips: { push(Route.videos(postId: none, mediaIndex: none)) },
       onUpload: { push(href: "/video-upload") },
     )
   }
