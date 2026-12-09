@@ -154,6 +154,8 @@ public struct ClipReplies: View {
               failed: model.failure != none,
               descriptor: "replies",
               signedIn: false,
+              // The sheet's own scroller does not say when its end comes near: the next page is offered ("Load more").
+              loadsOnRequest: true,
             ),
             onLoadMore: { Task { await model.more(read()) } },
           )
@@ -161,9 +163,6 @@ public struct ClipReplies: View {
       }
       .frame(width: .full)
     }
-    .onEndReached(
-      feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? { Task { await model.more(read()) } } : none,
-    )
     .grow()
     .shrink(.normal)
   }
