@@ -1,6 +1,7 @@
 // Mention's root on the web (Expo's root layout): the shell (sidebar, main, context, bar) around the routed screens of `app/`, Mention's
 // colour and the session, as BloomUI's `AppShell` draws it. Android's root is `_layout.native.bloom`.
 
+import ActionMenu
 import AskAlia
 import Core
 import Deck
@@ -189,6 +190,8 @@ struct RootLayout: View {
             onOpen: { link in open(link) },
             onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
           )
+          // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
+          .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
         }
         // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
         .environment(profileClient, session.client(language: ""))

@@ -1,6 +1,7 @@
 // Mention's root on Android and iOS (Expo's root layout): the routed screens of `app/` in the native NavigationStack with its tabs and the
 // signed-out banner. The web's shell is `_layout.web.bloom`; Android's is the native stack until the Kotlin backend draws BloomUI's `AppShell`.
 
+import ActionMenu
 import AskAlia
 import Follows
 import Home
@@ -46,6 +47,8 @@ struct RootLayout: View {
         .bottomToolbar(SignedOutFooter(), { placement: "overlay", foot: "bleed" })
         .replacesBottomBar()
       }
+      // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
+      .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
     }
     .environment(profileClient, session.client(language: ""))
     .environment(profileOxyClient, session.oxyClient(language: ""))

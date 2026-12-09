@@ -16,6 +16,7 @@
 import Core
 import Session
 import MentionTypes
+import ActionMenu
 
 /// A post's public permalink (`postPermalink`): what sharing the post, copying its link or sending it in Allo
 /// hands out.
@@ -52,17 +53,22 @@ public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(p
 @MainActor public func postOpenRepostMenu(_ post: HydratedPost) {
   if !postRequireSession() { return }
   if post.metadata.quotesDisabled ?? false { return }
-  Task {
-    let answer = await choose(
-      title: String(localized: "post.repostOptions", defaultValue: "Repost options"),
-      confirmLabel: post.viewerState.isReposted
-        ? String(localized: "post.undoRepost", defaultValue: "Undo repost")
-        : String(localized: "post.repost", defaultValue: "Repost"),
-      alternateLabel: String(localized: "post.quote", defaultValue: "Quote"),
-      cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
-    )
-    if answer == .alternate && postRequireSession() { push(href: postQuoteAddress(post.id)) }
-  }
+  // The original's `showRepostMenu`: the app's action menu (BloomUI's `ActionMenu`), Repost (Undo repost once reposted) and Quote,
+  // each its glyph, dismissed by its backdrop.
+  showActionMenu(
+    label: String(localized: "post.repostOptions", defaultValue: "Repost options"),
+    groups: [[
+      ActionMenuItem(
+        id: "repost",
+        label: post.viewerState.isReposted
+          ? String(localized: "post.undoRepost", defaultValue: "Undo repost")
+          : String(localized: "post.repost", defaultValue: "Repost"),
+        icon: .repeat2,
+      ),
+      ActionMenuItem(id: "quote", label: String(localized: "post.quote", defaultValue: "Quote"), icon: .doubleQuotesL),
+    ]],
+    onSelect: { id in if id == "quote" && postRequireSession() { push(href: postQuoteAddress(post.id)) } },
+  )
 }
 
 /// The author's handle as a share names it (`getNormalizedUserHandle`): a federated account's is
