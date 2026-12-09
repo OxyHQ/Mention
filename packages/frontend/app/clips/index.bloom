@@ -14,7 +14,11 @@ struct Clips: View {
     ClipsScreen(
       signedIn: session.signedIn,
       onOpen: { id in push(Route.p(id: id)) },
-      onProfile: { user in push(href: personAddress(user)) },
+      // The author opens their Clips (`/@<handle>/clips`), their profile when they have no handle.
+      onProfile: { user in
+        let clips = profileTabAddress(user.username ?? "", "clips")
+        push(href: clips.isEmpty ? personAddress(user) : clips)
+      },
       onUpload: { push(href: "/video-upload") },
       onSignIn: { MentionSession.shared.signIn() },
     )

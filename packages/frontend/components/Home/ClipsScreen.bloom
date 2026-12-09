@@ -11,7 +11,7 @@
 //
 // A reel's Reply opens its replies (`ClipReplies`): a sheet over the reel on a phone, the context panel beside it on a wide window.
 //
-// The author's avatar heads the rail with Oxy's follow badge; their Clips open from it.
+// The author's row has Oxy's compact follow button beside it until the reader follows them; the row opens their Clips.
 //
 // Not drawn yet: the repost bubble, seeking on the progress bar, picture in picture and the OS transport.
 
@@ -78,6 +78,21 @@ struct ClipReel: Identifiable, Equatable {
   }
 }
 
+/// The address the reel in front gives the page (`/clips/<postId>`, `/clips/<postId>/<index>` for the target's video when it is not
+/// the post's default one), or none when the page already says it: the address follows the reel, so a copied link is the clip on screen.
+public func clipFollowedAddress(
+  front: String?,
+  addressed: String?,
+  addressedIndex: Int?,
+  targetId: String?,
+  targetIndex: Int?,
+) -> String? {
+  guard let id = front, !id.isEmpty else { return none }
+  let index = id == targetId ? targetIndex : none
+  if id == addressed && index == addressedIndex { return none }
+  return clipAddress(id, index: index)
+}
+
 /// `toVideoPost`: a post as a reel, none when it carries no playable video. Posts that merely contain a video qualify (a
 /// video among pictures); the first tall one is preferred, or the one at `mediaIndex` of the post's media when it is a video
 /// (the video a feed row's press opened).
@@ -127,6 +142,8 @@ public struct ClipsScreen: View {
   /// The post the reel opens at (`/clips/<postId>`, `useVideoFeed`'s `target`), and which of its media (`/clips/<postId>/<index>`).
   var targetPostId: String? = none
   var targetMediaIndex: Int? = none
+  /// The page's address to put in place of the one it has, for the reel in front (no new history entry: Back leaves Clips).
+  var onAddress: ((String) -> Void)? = none
 
   @Environment(\.profileClient) private var client
   @Environment(\.openURL) private var openURL
@@ -139,8 +156,11 @@ public struct ClipsScreen: View {
   /// Whether reels play without sound: on until the reader turns the sound on (a browser starts media with sound only
   /// after a gesture).
   @State private var muted: Bool = true
-  /// The target post's reel, read on its own (`readTarget`), first in the reel.
+  /// The target post's reel, read on its own (`readTarget`), first in the reel, and which of its media the address named.
   @State private var target: ClipReel? = none
+  @State private var targetIndex: Int? = none
+  /// The post the screen last wrote into the address (`onAddress`): an address it wrote opens no other reel.
+  @State private var addressed: String? = none
   /// What the reader saw of the reel (`useReelImpressions`), one session per feed and reader.
   @State private var seen = ImpressionSession()
   /// The open replies (`ClipReplies`), the sheet's on a phone and the context panel's on a wide window.
@@ -224,18 +244,21 @@ public struct ClipsScreen: View {
 
   /// The page's title (`SEO`): a post's clip is its author's, once its post is read (none until then: the head keeps what it has);
   /// the reel is Clips' own.
-  func documentTitle() -> String? {
+  /// The page's title for the reel in front (`SEO`): a clip is its author's; with no reel yet, Clips' own while the address names no post (none
+  /// otherwise: the head keeps what it has).
+  func documentTitle(_ shown: ClipReel?) -> String? {
+    if let reel = shown { return String(localized: "seo.post.title", args: ["author": reel.name], defaultValue: "{author} on Mention") }
     if targetPostId == none { return String(localized: "seo.videos.title", defaultValue: "Videos - Mention") }
-    return target.map { String(localized: "seo.post.title", args: ["author": $0.name], defaultValue: "{author} on Mention") }
+    return none
   }
 
-  /// The page's description: a post's clip is its caption (none for a warned one, whose caption is covered); the reel is Clips' own.
-  func documentDescription() -> String? {
+  /// The page's description: the clip in front's caption (none for a warned one, whose caption is covered); Clips' own with no reel yet.
+  func documentDescription(_ shown: ClipReel?) -> String? {
+    if let reel = shown { return reel.caption.isEmpty ? none : reel.caption }
     if targetPostId == none {
       return String(localized: "seo.videos.description", defaultValue: "Watch trending videos and discover new content on Mention.")
     }
-    guard let reel = target, !reel.caption.isEmpty else { return none }
-    return reel.caption
+    return none
   }
 
   /// The reel in front: the one the list settled on, else the first.
@@ -304,6 +327,7 @@ public struct ClipsScreen: View {
 
   var body: some View {
     let list = reels()
+    let shown = list.first(where: { $0.id == front(list) })
     VStack(spacing: .none) {
       if list.isEmpty {
         status()
@@ -333,9 +357,9 @@ public struct ClipsScreen: View {
     .frame(width: .full, height: .full)
     .background(list.isEmpty ? .background : .black)
     // What the page says of itself: a post's clip is one page, `/clips/<postId>`, whichever of its videos the address names.
-    .documentTitle(documentTitle())
-    .documentMeta("description", documentDescription())
-    .documentLink("canonical", "\(mentionWebBase)\(clipAddress(targetPostId))")
+    .documentTitle(documentTitle(shown))
+    .documentMeta("description", documentDescription(shown))
+    .documentLink("canonical", "\(mentionWebBase)\(clipAddress(shown?.id ?? targetPostId))")
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
     .topToolbar(
@@ -371,7 +395,10 @@ public struct ClipsScreen: View {
     .task(id: feed.rawValue) { await model.reload(read()) }
     .task(id: signedIn) { lessLikeThis = signedIn ? await lessLikeThisAvailable(client) : false }
     .task(id: "\(targetPostId ?? "")|\(targetMediaIndex ?? -1)") {
+      // The address the screen wrote for the reel in front is that reel already: nothing to open.
+      if targetPostId != none && targetPostId == addressed { return }
       target = none
+      targetIndex = targetMediaIndex
       guard let id = targetPostId else { return }
       if let found = await postByID(client, id) { target = clipReel(found.post, mediaIndex: targetMediaIndex) }
     }
@@ -396,6 +423,20 @@ public struct ClipsScreen: View {
       if let id = front(list) {
         ActiveVideoState.shared.publish(id)
         if let reel = list.first(where: { $0.id == id }) { replies.follow(reel.post) }
+      }
+      // The address follows the reel in front, in place (`/clips/<postId>`): a copied address is the clip on screen.
+      if let write = onAddress {
+        let wanted = clipFollowedAddress(
+          front: front(list),
+          addressed: addressed ?? targetPostId,
+          addressedIndex: addressed == none ? targetMediaIndex : none,
+          targetId: target?.id,
+          targetIndex: targetIndex,
+        )
+        if let address = wanted {
+          addressed = front(list)
+          write(address)
+        }
       }
     }
     // What the reader saw (`useReelImpressions`): the reel in front, while it is, attributed to the feed it came from.
@@ -525,9 +566,6 @@ struct ClipOverlay: View {
           },
         )
         .grow()
-        // The rail (`PostActions`' video column) under the author (TikTok's avatar with its "+").
-        VStack(alignment: .center, spacing: .lg) {
-        ClipAuthor(reel: reel)
         ActionBar {
           Action(.like, String(localized: "videos.like", defaultValue: "Like"))
           .count(reel.likes)
@@ -572,7 +610,6 @@ struct ClipOverlay: View {
         .tint(.onImage)
         .showZeroCounts()
         .countFormat(clipsCount)
-        }
       }
       // `styles.overlay`: 16 at the sides, 20 above and below.
       .padding(.horizontal, .lg)
@@ -580,31 +617,6 @@ struct ClipOverlay: View {
       .frame(width: .full)
     }
     .frame(width: .full)
-  }
-}
-
-/// The author at the top of the rail (TikTok's): the avatar, which opens their Clips (`/@<handle>/clips`), and under it Oxy's follow badge,
-/// a round "+" until the reader follows them (none for the reader's own reels, or signed out).
-struct ClipAuthor: View {
-  let reel: ClipReel
-  private let session = MentionSession.shared
-
-  var body: some View {
-    let address = profileTabAddress(reel.handle, "clips")
-    // The badge sits on the avatar's foot: the avatar keeps half the badge's height under it, and the badge is the stack's foot.
-    ZStack {
-      VStack(alignment: .center, spacing: .none) {
-        Avatar(reel.avatar ?? "", { name: reel.name })
-        .size(.lg)
-        .ring(.white)
-        .role(.link)
-        .label(reel.name)
-        .onPress { if !address.isEmpty { push(href: address) } }
-      }
-      .padding(.bottom, .sm)
-      OxyFollowButton(account: session.account, userId: reel.post.user.id, username: reel.handle, presentation: .badge)
-    }
-    .alignment(.bottom)
   }
 }
 
@@ -632,48 +644,67 @@ struct ClipCover: View {
   }
 }
 
-/// The author (avatar, name, the music line) and the caption, one line until "more".
+/// The author (avatar, name, the music line, Oxy's compact follow button) and the caption, one line until "more".
 struct ClipCaption: View {
   let reel: ClipReel
+  /// The author's row pressed (the screen opens their Clips).
   let onProfile: () -> Void
   /// A run of the caption pressed: its address (an app path, or a web address).
   let onLink: (String) -> Void
 
   @State private var expanded: Bool = false
+  private let session = MentionSession.shared
 
   var body: some View {
     let audio = String(localized: "videos.original_audio", defaultValue: "Original audio")
     VStack(alignment: .leading, spacing: .xs) {
-      HStack(alignment: .center, spacing: "10") {
-        VStack(alignment: .leading, spacing: .xxs) {
-          // `UserName` (`styles.userFullName`): the name in the text's colour, then its marks (the trust seal, the account's kind).
-          HStack(alignment: .center, spacing: .none) {
-            Text(reel.name).font(.sm).weight(.semibold).foregroundStyle(.foreground).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
-            AccountMarks(
-              trustScore: reel.post.user.trustScore,
-              accountId: reel.post.user.id,
-              isFederated: reel.post.user.isFederated ?? false,
-              kind: reel.post.user.kind?.rawValue,
-              size: 13,
-            )
+      // `userHeaderRow`: the author's press, then the follow button beside it (`onVideoFollow`), 12 apart.
+      HStack(alignment: .center, spacing: .md) {
+        HStack(alignment: .center, spacing: "10") {
+          Avatar(reel.avatar ?? "", { name: reel.name }).size(.md)
+          VStack(alignment: .leading, spacing: .xxs) {
+            // `UserName` (`styles.userFullName`): the name in the text's colour, then its marks (the trust seal, the account's kind).
+            HStack(alignment: .center, spacing: .none) {
+              Text(reel.name).font(.sm).weight(.semibold).foregroundStyle(.foreground).textShadow("0 1px 3px rgb(0 0 0 / 0.8)").lineLimit(1).shrink(.normal)
+              AccountMarks(
+                trustScore: reel.post.user.trustScore,
+                accountId: reel.post.user.id,
+                isFederated: reel.post.user.isFederated ?? false,
+                kind: reel.post.user.kind?.rawValue,
+                size: 13,
+              )
+            }
+            HStack(alignment: .center, spacing: "6") {
+              Icon(.music2).size("13").foregroundStyle(.white)
+              Text(reel.handle.isEmpty ? audio : "\(audio) · @\(reel.handle)")
+              .font(.xs)
+              .weight(.medium)
+              .foregroundStyle(.white)
+              .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+              .lineLimit(1)
+              .shrink(.normal)
+            }
           }
-          HStack(alignment: .center, spacing: "6") {
-            Icon(.music2).size("13").foregroundStyle(.white)
-            Text(reel.handle.isEmpty ? audio : "\(audio) · @\(reel.handle)")
-            .font(.xs)
-            .weight(.medium)
-            .foregroundStyle(.white)
-            .textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
-            .lineLimit(1)
-            .shrink(.normal)
-          }
+          .grow()
         }
-        .grow()
+        .onPress { onProfile() }
+        .role(.link)
+        .label(reel.name)
+        .shrink(.normal)
+        // Gone once the reader follows them; none on the reader's own reels or signed out.
+        OxyFollowButton(account: session.account, userId: reel.post.user.id, username: reel.handle, presentation: .compact)
       }
-      .onPress { onProfile() }
+      // As wide as the caption, so a long name or handle is cut and the button stays beside it.
+      .frame(width: .full)
       if !reel.caption.isEmpty {
-        // The caption's tags, mentions and links open their place (`LinkifiedText`): a tag its page, `/hashtag/<tag>`.
-        LinkifiedText(runs: linkifyRuns((reel.post.content.text ?? "").trimmingStart().trimmingEnd()), onRun: { r in onLink(r.href) }, style: .reel, lines: expanded ? none : 1)
+        if expanded || !reel.expandable {
+          // The caption's tags, mentions and links open their place (`LinkifiedText`): a tag its page, `/hashtag/<tag>`.
+          LinkifiedText(runs: linkifyRuns((reel.post.content.text ?? "").trimmingStart().trimmingEnd()), onRun: { r in onLink(r.href) }, style: .reel)
+        } else {
+          // Closed, one line cut with an ellipsis. Its words as one text: on the DOM a text of several runs keeps wrapping under
+          // `.lineLimit(1)` (each run's own `white-space`), so the runs are pressable once it is open.
+          Text(reel.caption).font("14").leading("18px").foregroundStyle(.white).lineLimit(1).textShadow("0 1px 3px rgb(0 0 0 / 0.8)")
+        }
         if reel.expandable {
           Text(expanded ? String(localized: "videos.less", defaultValue: "less") : String(localized: "videos.more", defaultValue: "more"))
           .font(.sm)

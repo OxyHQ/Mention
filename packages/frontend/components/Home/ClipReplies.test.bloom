@@ -37,3 +37,11 @@ test("a reel's reply count adds the replies the reader wrote here") {
   #expect(state.replies(post) == 14)
   #expect(state.replies(clipPost("b", replies: 3)) == 3)
 }
+
+test("the address follows the reel in front, and names the target's video only for the target") {
+  #expect(clipFollowedAddress(front: "b", addressed: "a", addressedIndex: none, targetId: "a", targetIndex: none) == "/clips/b")
+  #expect(clipFollowedAddress(front: "a", addressed: "a", addressedIndex: 2, targetId: "a", targetIndex: 2) == none)
+  #expect(clipFollowedAddress(front: "a", addressed: "b", addressedIndex: none, targetId: "a", targetIndex: 2) == "/clips/a/2")
+  #expect(clipFollowedAddress(front: "c", addressed: none, addressedIndex: none, targetId: none, targetIndex: none) == "/clips/c")
+  #expect(clipFollowedAddress(front: none, addressed: "a", addressedIndex: none, targetId: none, targetIndex: none) == none)
+}
