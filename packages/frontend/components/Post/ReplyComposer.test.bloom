@@ -9,7 +9,8 @@ test("a reply sends its text trimmed, and nothing when it is empty or blank") {
 }
 
 test("a reply over the limit sends nothing, one at the limit sends") {
-  let full = String(repeating: "a", count: REPLY_TEXT_LIMIT)
+  var full = ""
+  for _ in 0..<REPLY_TEXT_LIMIT { full = full + "a" }
   #expect(replySendableText(full) == full)
   #expect(replySendableText(full + "a") == none)
 }

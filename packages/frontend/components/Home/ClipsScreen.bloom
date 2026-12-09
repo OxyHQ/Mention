@@ -11,12 +11,16 @@
 //
 // A reel's Reply opens its replies (`ClipReplies`): a sheet over the reel on a phone, the context panel beside it on a wide window.
 //
-// Not drawn yet: the repost bubble, seeking on the progress bar, picture in picture and the OS transport, the follow button.
+// The author's avatar heads the rail with Oxy's follow badge; their Clips open from it.
+//
+// Not drawn yet: the repost bubble, seeking on the progress bar, picture in picture and the OS transport.
 
 import Core
 import Feed
+import OxyFollow
 import Post
 import Profile
+import Session
 import MentionTypes
 
 /// How many posts a page of the reel asks for (`FEED_PAGE_LIMIT`).
@@ -488,6 +492,9 @@ struct ClipOverlay: View {
       )
       HStack(alignment: .bottom, spacing: .lg) {
         ClipCaption(reel: reel, onProfile: onProfile).grow()
+        // The rail (`PostActions`' video column) under the author (TikTok's avatar with its "+").
+        VStack(alignment: .center, spacing: .lg) {
+        ClipAuthor(reel: reel)
         ActionBar {
           Action(.like, String(localized: "videos.like", defaultValue: "Like"))
           .count(reel.likes)
@@ -532,6 +539,7 @@ struct ClipOverlay: View {
         .tint(.onImage)
         .showZeroCounts()
         .countFormat(clipsCount)
+        }
       }
       // `styles.overlay`: 16 at the sides, 20 above and below.
       .padding(.horizontal, .lg)
@@ -539,6 +547,31 @@ struct ClipOverlay: View {
       .frame(width: .full)
     }
     .frame(width: .full)
+  }
+}
+
+/// The author at the top of the rail (TikTok's): the avatar, which opens their Clips (`/@<handle>/clips`), and under it Oxy's follow badge,
+/// a round "+" until the reader follows them (none for the reader's own reels, or signed out).
+struct ClipAuthor: View {
+  let reel: ClipReel
+  private let session = MentionSession.shared
+
+  var body: some View {
+    let address = profileTabAddress(reel.handle, "clips")
+    // The badge sits on the avatar's foot: the avatar keeps half the badge's height under it, and the badge is the stack's foot.
+    ZStack {
+      VStack(alignment: .center, spacing: .none) {
+        Avatar(reel.avatar ?? "", { name: reel.name })
+        .size(.lg)
+        .ring(.white)
+        .role(.link)
+        .label(reel.name)
+        .onPress { if !address.isEmpty { push(href: address) } }
+      }
+      .padding(.bottom, .sm)
+      OxyFollowButton(account: session.account, userId: reel.post.user.id, username: reel.handle, presentation: .badge)
+    }
+    .alignment(.bottom)
   }
 }
 
@@ -577,7 +610,6 @@ struct ClipCaption: View {
     let audio = String(localized: "videos.original_audio", defaultValue: "Original audio")
     VStack(alignment: .leading, spacing: .xs) {
       HStack(alignment: .center, spacing: "10") {
-        Avatar(reel.avatar ?? "").size(.md)
         VStack(alignment: .leading, spacing: .xxs) {
           // `UserName` (`styles.userFullName`): the name in the text's colour, then its marks (the trust seal, the account's kind).
           HStack(alignment: .center, spacing: .none) {
