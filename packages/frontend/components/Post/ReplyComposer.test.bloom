@@ -1,0 +1,15 @@
+// What the compact reply composer sends (`replySendableText`, `COMPACT_REPLY_TEXT_LIMIT`).
+
+import Post
+
+test("a reply sends its text trimmed, and nothing when it is empty or blank") {
+  #expect(replySendableText("  Nice clip \n") == "Nice clip")
+  #expect(replySendableText("") == none)
+  #expect(replySendableText("   \n ") == none)
+}
+
+test("a reply over the limit sends nothing, one at the limit sends") {
+  let full = String(repeating: "a", count: REPLY_TEXT_LIMIT)
+  #expect(replySendableText(full) == full)
+  #expect(replySendableText(full + "a") == none)
+}

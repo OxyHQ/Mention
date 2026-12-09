@@ -1,0 +1,39 @@
+// The open replies of Clips (`ClipRepliesState`): which reel's are open, that they follow the reel in front, and the counts with the
+// reader's own replies.
+
+import Home
+import MentionTypes
+
+func clipPost(_ id: String, replies: Int = 0) -> HydratedPost {
+  let json = """
+  {"id": "\(id)", "content": {"text": "A clip"}, "attachments": {},
+   "user": {"id": "u1", "username": "ada", "name": {"displayName": "Ada"}, "kind": "personal"},
+   "authors": [], "engagement": {"likes": 0, "downvotes": 0, "reposts": 0, "replies": \(replies)},
+   "viewerState": {"isOwner": false, "isCollaborator": false, "isLiked": false, "isDownvoted": false, "isReposted": false, "isSaved": false},
+   "permissions": {"canReply": true, "canDelete": false, "canPin": false, "canViewSources": true, "canStopSharing": false},
+   "metadata": {"visibility": "public", "createdAt": "2026-12-06T10:00:00.000Z", "updatedAt": "2026-12-06T10:00:00.000Z"}}
+  """
+  return try! JSON.decode(HydratedPost.self, from: json)
+}
+
+test("replies open on a reel, follow the reel in front while open, and close") {
+  let state = ClipRepliesState()
+  state.follow(clipPost("a"))
+  #expect(state.post == none)
+  state.open(clipPost("a"))
+  #expect(state.post?.id == "a")
+  state.follow(clipPost("b"))
+  #expect(state.post?.id == "b")
+  state.close()
+  #expect(state.post == none)
+}
+
+test("a reel's reply count adds the replies the reader wrote here") {
+  let state = ClipRepliesState()
+  let post = clipPost("a", replies: 12)
+  #expect(state.replies(post) == 12)
+  state.wrote("a")
+  state.wrote("a")
+  #expect(state.replies(post) == 14)
+  #expect(state.replies(clipPost("b", replies: 3)) == 3)
+}

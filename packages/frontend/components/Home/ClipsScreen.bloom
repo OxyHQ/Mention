@@ -9,8 +9,9 @@
 // The toolbar lays over the reel (`headerPlacement="overlay"`), the reel's progress runs along its foot (the scrubber's track and
 // fill), and the reel in front is published (`ActiveVideoState`) for the suggestions beside it (`VideoSuggestions`).
 //
-// Not drawn yet: the repost bubble, seeking on the progress bar, picture in picture and the OS transport, the follow button, the
-// replies panel beside the reel (a reply opens the post).
+// A reel's Reply opens its replies (`ClipReplies`): a sheet over the reel on a phone, the context panel beside it on a wide window.
+//
+// Not drawn yet: the repost bubble, seeking on the progress bar, picture in picture and the OS transport, the follow button.
 
 import Core
 import Feed
@@ -24,6 +25,8 @@ let CLIPS_PAGE = 20
 let CLIPS_CAPTION_EXPAND = 80
 /// The play disc over a paused reel (`reel.space.pauseDisc`), its glyph 44.
 let CLIPS_PLAY_DISC = 88.0
+/// The replies sheet's share of the window's height on a phone.
+let CLIPS_REPLIES_HEIGHT = 0.7
 /// The skeleton's avatar, name and caption lines (`VideoSkeleton`: 40, 16, 14).
 let CLIPS_SKELETON_AVATAR = 40.0
 let CLIPS_SKELETON_NAME = 16.0
@@ -132,6 +135,9 @@ public struct ClipsScreen: View {
   @State private var muted: Bool = true
   /// The target post's reel, read on its own (`readTarget`), first in the reel.
   @State private var target: ClipReel? = none
+  /// The open replies (`ClipReplies`), the sheet's on a phone and the context panel's on a wide window.
+  private let replies = ClipRepliesState.shared
+  private let viewport = Viewport.shared
 
   /// A page of the selected feed after `cursor`.
   func read() -> FeedPageRead {
@@ -142,20 +148,20 @@ public struct ClipsScreen: View {
     }
   }
 
+  /// A reel as this screen shows it: revealed when the reader revealed it, its replies counting the ones written here.
+  func withLocalState(_ found: ClipReel) -> ClipReel {
+    var reel = found
+    if revealed[reel.id] ?? false { reel.concealed = false }
+    reel.replies = replies.replies(reel.post)
+    return reel
+  }
+
   func reels() -> [ClipReel] {
     var out: [ClipReel] = []
-    if let first = target {
-      var reel = first
-      if revealed[reel.id] ?? false { reel.concealed = false }
-      out.append(reel)
-    }
+    if let first = target { out.append(withLocalState(first)) }
     for post in model.content.items {
       if post.id == target?.id { continue }
-      if let found = clipReel(post) {
-        var reel = found
-        if revealed[reel.id] ?? false { reel.concealed = false }
-        out.append(reel)
-      }
+      if let found = clipReel(post) { out.append(withLocalState(found)) }
     }
     return out
   }
@@ -258,7 +264,7 @@ public struct ClipsScreen: View {
             onMute: { muted = !muted },
             onReveal: { revealed = revealed.setting(row.item.id, true) },
             onProfile: { onProfile(row.item.post.user) },
-            onOpen: { onOpen(row.item.id) },
+            onReplies: { replies.open(row.item.post) },
             onSend: { if let url = URL(string: postAlloShareLink(row.item.id)) { openURL(url) } },
           )
         })
@@ -302,12 +308,32 @@ public struct ClipsScreen: View {
       guard let id = targetPostId else { return }
       if let found = await postByID(client, id) { target = clipReel(found.post, mediaIndex: targetMediaIndex) }
     }
-    // The reel in front, for the suggestions beside it (`usePublishVideoSuggestions`); taken away when the screen goes.
+    // A reel's replies over it on a phone; a wide window draws them in the context panel (`ClipsContextPanel`).
+    .sheet(
+      replies.post != none && !viewport.wide,
+      {
+        BottomSheet {
+          if let post = replies.post { ClipReplies(post: post, onOpen: onOpen, onLink: { path in push(href: path) }) }
+        }
+        // Seven tenths of the window (TikTok's comments): the reel stays in sight above it, dimmed, and keeps playing.
+        .sizing(.fill)
+        .maxHeightRatio(CLIPS_REPLIES_HEIGHT)
+        .scrollable(false)
+        .label(String(localized: "videos.replies", defaultValue: "Replies"))
+      },
+      { onDismiss: { replies.close() } },
+    )
+    // The reel in front, for the suggestions beside it (`usePublishVideoSuggestions`), and for the replies open beside it, which follow it;
+    // taken away when the screen goes.
     .task(id: front(list) ?? "") {
-      if let id = front(list) { ActiveVideoState.shared.publish(id) }
+      if let id = front(list) {
+        ActiveVideoState.shared.publish(id)
+        if let reel = list.first(where: { $0.id == id }) { replies.follow(reel.post) }
+      }
     }
     .onDisappear {
       if let id = front(reels()) { ActiveVideoState.shared.withdraw(id) }
+      replies.close()
     }
   }
 }
@@ -337,12 +363,13 @@ struct ClipPage: View, Equatable {
   let onMute: () -> Void
   let onReveal: () -> Void
   let onProfile: () -> Void
-  let onOpen: () -> Void
+  /// The reel's replies opened.
+  let onReplies: () -> Void
   let onSend: () -> Void
 
   /// What lies over the reel: the author and caption, the actions.
   func overlay() -> View {
-    ClipOverlay(reel: reel, onOpen: onOpen, onProfile: onProfile, onSend: onSend)
+    ClipOverlay(reel: reel, onReplies: onReplies, onProfile: onProfile, onSend: onSend)
   }
 
   var body: some View {
@@ -380,7 +407,7 @@ struct ClipPage: View, Equatable {
 /// at the start and `PostActions`' video column at the end.
 struct ClipOverlay: View {
   let reel: ClipReel
-  let onOpen: () -> Void
+  let onReplies: () -> Void
   let onProfile: () -> Void
   let onSend: () -> Void
 
@@ -406,8 +433,9 @@ struct ClipOverlay: View {
           .active(reel.isLiked)
           .tint(.error)
           .onPress { postToggleLike(post) }
-          if reel.canReply {
-            Action(.reply, String(localized: "common.reply", defaultValue: "Reply")).count(reel.replies).onPress { onOpen() }
+          // Shown while the post takes replies, or has some to read (`postAcceptsReplies(post) || replies > 0`).
+          if reel.canReply || reel.replies > 0 {
+            Action(.reply, String(localized: "common.reply", defaultValue: "Reply")).count(reel.replies).onPress { onReplies() }
           }
           Action(.repost, String(localized: "videos.repost", defaultValue: "Repost"))
           .count(reel.reposts)

@@ -151,9 +151,9 @@ struct RootLayout: View {
           signedOutBar: SignInBanner(),
           deckScreen: { part in AppStack() },
           // Clips (`/clips`, a post's clip `/clips/<postId>`) is immersive and has its own context panel, the videos like the reel in front
-          // (`app/(app)/_layout.tsx`'s `onVideosRoute`). A video's watch page has its suggested videos there on a wide window: the player and
+          // (`app/(app)/_layout.tsx`'s `onVideosRoute`), or its replies once the reader opened them (`ClipsContextPanel`). A video's watch page has its suggested videos there on a wide window: the player and
           // the details in the main panel, the suggestions in the rail beside it (YouTube's two columns in the shell's own).
-          context: onClips() ? VideoSuggestions(onPlace: { path in push(href: path) }) : onWatch() ? WatchSuggestionsRail(
+          context: onClips() ? ClipsContextPanel(onPlace: { path in push(href: path) }) : onWatch() ? WatchSuggestionsRail(
             onPlace: { path in push(href: path) },
           ) : none,
           immersive: onClips(),
