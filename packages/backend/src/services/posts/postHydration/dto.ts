@@ -691,7 +691,17 @@ function buildViewerState(
     // Deprecated duplicate for clients shipped before the rename.
     isBoosted: viewerContext.boostedPosts.has(postId),
     isSaved: viewerContext.savedPosts.has(postId),
+    ...resumeStateOf(viewerContext, postId),
   };
+}
+
+/** `resumePosition` / `resumeMediaIndex` when the viewer has watch history of the post. */
+function resumeStateOf(
+  viewerContext: ViewerContext,
+  postId: string,
+): Pick<PostViewerState, 'resumePosition' | 'resumeMediaIndex'> {
+  const resume = viewerContext.resumePositions?.get(postId);
+  return resume ? { resumePosition: resume.position, resumeMediaIndex: resume.mediaIndex } : {};
 }
 
 function buildPermissions(

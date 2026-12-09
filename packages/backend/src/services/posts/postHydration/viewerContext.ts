@@ -3,6 +3,7 @@ import { inArray } from 'drizzle-orm';
 import { getDb, type DatabaseOrTransaction } from '../../../db/postgres';
 import { userSettings } from '../../../db/schema/userProfile';
 import { loadViewerPostInteractions } from '../../../db/posts/postRepository';
+import { loadResumePositions } from '../../watch/watchHistory';
 import { findFederatedVisibilityOptOuts } from '../../../db/federation/actorRepository';
 import { getRuntimeOxyClient } from '../../../runtime/oxyClient';
 import {
@@ -310,26 +311,44 @@ export async function loadPrivacySettings(
     .where(inArray(userSettings.oxyUserId, oxyUserIds));
 }
 
+/**
+ * The viewer's likes, saves, reposts and (for `videoPostIds`, the posts that carry a video) where
+ * they stopped watching. The two reads run side by side and fail soft independently: a post
+ * without its flags or its resume position still renders.
+ */
 export async function populateViewerInteractions(
   postIds: string[],
   viewerContext: ViewerContext,
+  videoPostIds: readonly string[] = [],
 ): Promise<void> {
   const viewerId = viewerContext.viewerId;
   if (!viewerId || postIds.length === 0) {
     return;
   }
 
-  try {
-    const flags = {
-      liked: viewerContext.likedPosts,
-      downvoted: viewerContext.downvotedPosts,
-      saved: viewerContext.savedPosts,
-      reposted: viewerContext.boostedPosts,
-    };
-    for (const { postId, kind } of await loadViewerPostInteractions(viewerId, postIds)) {
-      if (postId) flags[kind].add(postId);
-    }
-  } catch (error) {
-    logger.error('[PostHydration] Failed to populate viewer interactions:', error);
-  }
+  await Promise.all([
+    (async () => {
+      try {
+        const flags = {
+          liked: viewerContext.likedPosts,
+          downvoted: viewerContext.downvotedPosts,
+          saved: viewerContext.savedPosts,
+          reposted: viewerContext.boostedPosts,
+        };
+        for (const { postId, kind } of await loadViewerPostInteractions(viewerId, postIds)) {
+          if (postId) flags[kind].add(postId);
+        }
+      } catch (error) {
+        logger.error('[PostHydration] Failed to populate viewer interactions:', error);
+      }
+    })(),
+    (async () => {
+      if (videoPostIds.length === 0) return;
+      try {
+        viewerContext.resumePositions = await loadResumePositions(viewerId, videoPostIds);
+      } catch (error) {
+        logger.warn('[PostHydration] Failed to load resume positions:', error);
+      }
+    })(),
+  ]);
 }

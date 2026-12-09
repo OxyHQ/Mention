@@ -19,6 +19,7 @@ import {
 } from '../../../db/schema/memberships';
 import { eventAttendance } from '../../../db/schema/events';
 import { storyCloseFriends, storyMutes, storyOverlays } from '../../../db/schema/stories';
+import { playlists, watchHistory, watchHistorySettings } from '../../../db/schema/watch';
 import { deckWorkspaces } from '../../../db/schema/deck';
 import { profileDailyMetrics } from '../../../db/schema/traffic';
 /**
@@ -505,6 +506,21 @@ export const STEP_BINDINGS: Readonly<Record<string, StepBinding>> = {
     table: bookmarks,
     where: accountEq(bookmarks.userId),
     update: (targets) => removeAccountBookmarks(targets.channelOxyUserId, ENGAGEMENT_BATCH_SIZE),
+  },
+  'watch_history.oxyUserId|channel-account': {
+    phase: 'account',
+    table: watchHistory,
+    where: accountEq(watchHistory.oxyUserId),
+  },
+  'watch_history_settings.oxyUserId|channel-account': {
+    phase: 'account',
+    table: watchHistorySettings,
+    where: accountEq(watchHistorySettings.oxyUserId),
+  },
+  'playlists.ownerOxyUserId|channel-account': {
+    phase: 'account',
+    table: playlists,
+    where: accountEq(playlists.ownerOxyUserId),
   },
   'bookmark_folders.userId|channel-account': {
     phase: 'account',
