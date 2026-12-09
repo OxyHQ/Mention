@@ -74,7 +74,9 @@ public struct WatchVideoScreen: View {
     .topToolbar(
       TopToolbar(String(localized: "videos.reel", defaultValue: "Video"))
         .presentation(.floating)
-        // Over the picture only Back's island; the title comes once the page has scrolled the player away.
+        // Over the picture only the glyphs, light; the title and the glass come once the page has scrolled the player away
+        // from under the toolbar (Bloom's toolbar over media).
+        .tone(.onImage)
         .titleReveal(.onScroll)
         .backLabel(String(localized: "common.back", defaultValue: "Back")),
     )

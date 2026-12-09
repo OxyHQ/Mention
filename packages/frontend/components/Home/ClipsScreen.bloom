@@ -278,9 +278,11 @@ public struct ClipsScreen: View {
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
     .topToolbar(
-      // The original's header is `tone="onImage"` over the reel: no blurred edge over the picture as the page scrolls (its black scrim is a Bloom gap).
+      // The original's header is `tone="onImage"` over the reel: only its glyphs, light, while a reel is under it, and no blurred edge over the
+      // picture as the page scrolls (its black scrim is a Bloom gap).
       TopToolbar(tabs())
         .presentation(.floating)
+        .tone(.onImage)
         .scrollEdge(.none)
         .titleAlign(.center)
         .onBack(none)
