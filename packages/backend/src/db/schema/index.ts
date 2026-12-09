@@ -41,6 +41,7 @@ export * from './postContent';
 export * from './postEvaluations';
 export * from './postSafety';
 export * from './posts';
+export * from './stories';
 export * from './promotions';
 export * from './quality';
 export * from './events';
