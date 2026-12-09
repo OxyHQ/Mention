@@ -1,11 +1,8 @@
-// The right rail (`components/RightBar.tsx`): the search box, then the home widgets
-// (`WidgetManager screenId="home"`: live rooms, trends, who to follow) and, on the web, the footer; above them, the widgets of the topic page
-// that is open (`TopicRailState`).
-// It is the `context` panel's content: the shell hands it a column 350 wide. The widgets are a column
-// 16 apart (the TS's `mb-4` on each). Pure Bloom for the web and for Android; a press opens through
-// `onOpen`, so the host maps it to its own route.
-//
-// Not ported yet: `LiveRoomsWidget` (Syra's rooms store, a TS-typed read).
+// The right rail (`components/RightBar.tsx`): the search box, then the home widgets (`WidgetManager screenId="home"`: live rooms,
+// the open topic page's widgets (`TopicRailState`), trends and who to follow, each its own widget on the rail's card) and, on the
+// web, the footer. It is the `context` panel's content: the shell hands it a column 350 wide, 14 in on each side and 16 from its
+// top. The children are a column 16 apart (the TS's `mb-4` on each), stretched across it; a widget with nothing to show is no box
+// and keeps no room. Pure Bloom for the web and for Android; a press opens through `onOpen`, so the host maps it to its own route.
 
 import Core
 import Search
@@ -24,8 +21,9 @@ struct RailSearchBar: View {
       .onSubmit { onSearch(query.trimmed()) }
     }
     .frame(width: .full)
-    // Opaque in the rail's own colour: the rail is on the page, not on a panel (`SearchBar`'s "the surface it is actually on").
-    .background(.page)
+    // Opaque in the rail's own colour (`SearchBar`'s "the surface it is actually on"): the rail is no panel, it is on the window's
+    // background.
+    .background(.background)
     .sticky(.top)
   }
 }
@@ -88,12 +86,12 @@ public struct RightBar: View {
   var footer: Bool = true
 
   var body: some View {
-    VStack(alignment: .leading, spacing: .lg) {
+    VStack(spacing: .lg) {
       RailSearchBar(onSearch: onSearch)
+      LiveRoomsWidget(onOpen: onOpen, divider: true)
       // The open topic page's own widgets, above the shared ones (`WidgetManager`'s `topicTerm`).
       if let term = topicRail.term { TopicRailWidgets(term: term, onOpen: onOpen) }
-      ExploreTrendsStrip(onOpen: onOpen, widget: true)
-      Divider()
+      TrendsWidget(onOpen: onOpen, divider: true)
       WhoToFollowWidget(onOpen: onOpen)
       if footer { RailFooter() }
     }

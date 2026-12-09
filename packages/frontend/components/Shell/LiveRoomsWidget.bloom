@@ -1,0 +1,206 @@
+// The right rail's "Live Rooms" (`components/widgets/LiveRoomsWidget.bloom`): the first three live Syra rooms the reader has
+// not hidden, each a row (the live dot, the title, how many listen and who hosts), with the shared ⋯ menu ("Not interested",
+// "Share"), and "Show more" to Live Rooms, on the rail's widget card (`BaseWidget`) with the broadcast glyph at the title's end.
+// A signed-in reader's only: Syra's list (`GET /rooms?status=live`) is read as the reader, now and every five minutes while it is
+// shown (`useLiveRoomsStore`'s safety-net poll). While it reads, three skeleton rows hold its place; with no live room it draws
+// nothing and the rail closes up. A press opens through `onOpen`, as the rest of the rail does.
+
+import Cards
+import Core
+import Search
+import Session
+import Trends
+
+/// How many rooms the widget shows (`MAX_ROOMS_DISPLAYED`), the live dot (`w-1.5 h-1.5`, `LIVE_INDICATOR_COLOR`), and the
+/// skeleton rows' lines (`Skeleton.Text` 180 and 140 wide).
+private let maxRooms = 3
+private let liveTokens = defineTokens(
+  {
+    color: { live: "#FF4458" },
+    space: { dot: 6, titleLine: 180, detailLine: 140 },
+    leading: { titleLine: 15, detailLine: 13 },
+  },
+)
+
+/// A live room as the widget reads it (`Room` of `lib/syraApi`): what a row shows and where it goes.
+struct LiveRoom: Equatable {
+  let id: String
+  let title: String
+  let host: String
+  let listeners: Int
+}
+
+/// Syra's live rooms (`getLiveRooms`): the list under `rooms` or `data`, or the answer itself; a room missing its id, title
+/// or host, or with no known status, is dropped (`parseRoom`).
+func fetchLiveRooms(_ client: HTTPClient) async throws -> [LiveRoom] {
+  let response = try await client.send(.get, "/rooms", query: ["status": "live"])
+  let body = try response.json()
+  let list = body.object?["rooms"]?.array ?? body.object?["data"]?.array ?? body.array ?? []
+  var rooms: [LiveRoom] = []
+  for item in list {
+    guard let room = item.object,
+      let id = room["_id"]?.string,
+      let title = room["title"]?.string,
+      let host = room["host"]?.string else { continue }
+    let status = room["status"]?.string ?? ""
+    if status != "scheduled" && status != "live" && status != "ended" { continue }
+    let listeners = (room["participants"]?.array ?? []).filter { $0.string != none }.count
+    rooms.append(LiveRoom(id: id, title: title, host: host, listeners: listeners))
+  }
+  return rooms
+}
+
+/// The host as a row names them (`useUserById` of Oxy's `GET /users/:id`): `@username`, else the display name, else the id's
+/// first ten characters.
+func liveRoomHostName(_ userId: String, language: String) async -> String {
+  do {
+    let response = try await oxyPublicClient(language: language).send(.get, "/users/\(percentEncoded(userId))")
+    if response.status < 400 {
+      let body = try response.json()
+      let user = body.object?["data"]?.object ?? body.object
+      let username = user?["username"]?.string ?? ""
+      if !username.isEmpty { return "@\(username)" }
+      let name = user?["name"]?.object?["displayName"]?.string ?? ""
+      if !name.isEmpty { return name }
+    }
+  } catch {}
+  return String(userId.prefix(10))
+}
+
+/// One room (`RoomRow`): 6 above and below, the hairline under every row but the last; the live dot, the title (bold, one line)
+/// and under it the headset glyph and "N listening · host" (muted, one line), then the ⋯ menu.
+private struct LiveRoomRow: View {
+  let room: LiveRoom
+  let isLast: Bool
+  let onPress: () -> Unit
+  let actions: WidgetItemMenuActions
+  @Environment(\.locale) private var locale
+  @State private var hostName = ""
+
+  var body: some View {
+    let row = HStack {
+      HStack(spacing: .sm) {
+        VStack {}
+        .frame(width: liveTokens.space.dot, height: liveTokens.space.dot)
+        .background(liveTokens.color.live)
+        .corner(.full)
+        VStack(spacing: "1") {
+          Text(room.title).font(.body2).weight(.bold).lines(1)
+          HStack(alignment: .center, spacing: .xs) {
+            Icon(.customerService).size("11").foreground(.muted)
+            Text("\(room.listeners) listening · \(hostName.isEmpty ? String(room.host.prefix(10)) : hostName)")
+            .grow()
+            .foreground(.muted)
+            .font(.caption2)
+            .lines(1)
+          }
+        }
+        .flex("1")
+      }
+      .flex("1")
+      .align(.center)
+      WidgetItemMenu(label: room.title, actions: actions)
+    }
+      .align(.center)
+      .padding(.vertical, "6")
+    // The hairline only under a row that is not the last (`border-b-[0.5px]`).
+    ZStack {
+      if isLast {
+        row.onPress { onPress() }.pressFade("70").cursor(.pointer)
+      } else {
+        row.border(.border, "0.5", .bottom).onPress { onPress() }.pressFade("70").cursor(.pointer)
+      }
+    }
+    .task(id: room.host) { hostName = await liveRoomHostName(room.host, language: locale.identifier) }
+  }
+}
+
+/// A skeleton row: the dot and two lines (13 on 15, 11 on 13), 8 apart.
+private struct LiveRoomSkeleton: View {
+  var body: some View {
+    HStack(spacing: .sm) {
+      Skeleton("circle").frame(width: liveTokens.space.dot, height: liveTokens.space.dot)
+      VStack(spacing: .none) {
+        Skeleton("text").frame(width: liveTokens.space.titleLine).font(.sm).leading(liveTokens.leading.titleLine)
+        Skeleton("text").frame(width: liveTokens.space.detailLine).font("11").leading(liveTokens.leading.detailLine)
+      }
+    }
+    .align(.center)
+  }
+}
+
+public struct LiveRoomsWidget: View {
+  let onOpen: (MentionLink) -> Unit
+  var divider: Bool = false
+  private let session = MentionSession.shared
+  @State private var rooms: [LiveRoom] = []
+  @State private var settled = false
+  @State private var hidden: [String] = []
+
+  func actions(_ room: LiveRoom) -> WidgetItemMenuActions {
+    WidgetItemMenuActions(
+      onNotInterested: { hidden = hidden + [room.id] },
+      onShare: {
+        Task { await shareLink(title: room.title, url: "\(mentionWebBase)/live-rooms/\(room.id)") }
+      },
+    )
+  }
+
+  var body: some View {
+    let visible = rooms.filter { !hidden.contains($0.id) }
+    let shown = Array(visible.prefix(maxRooms))
+    // A `Group`, no box of its own: signed out, or settled with no room, the rail keeps no room for it.
+    Group {
+      if session.signedIn && !(settled && visible.isEmpty) {
+        BaseWidget(
+          title: "Live Rooms",
+          icon: Icon(.broadcast).size(.sm).foreground(.foreground),
+          divider: divider,
+          content: VStack {
+            if !settled {
+              SkeletonGroup {
+                VStack(spacing: "10") {
+                  for index in 0..<maxRooms { LiveRoomSkeleton().id(index) }
+                }
+                .padding(.vertical, .xs)
+              }
+            } else {
+              VStack(spacing: .sm) {
+                VStack {
+                  for (index, room) in shown.enumerated() {
+                    LiveRoomRow(
+                      room: room,
+                      isLast: index == shown.count - 1,
+                      onPress: { onOpen(.place(path: "/live-rooms/live/\(percentEncoded(room.id))")) },
+                      actions: actions(room),
+                    )
+                    .id(room.id)
+                  }
+                }
+                Button(Text(String(localized: "common.showMore", defaultValue: "Show more")))
+                .style(.plain)
+                .size(.sm)
+                .alignSelf(.start)
+                .onPress { onOpen(.place(path: "/live-rooms")) }
+              }
+            }
+          },
+        )
+      }
+    }
+    // Read now and every five minutes while signed in; a failed read settles empty (the store's `error` with no rooms), a failed
+    // refresh keeps what is shown.
+    .task(id: session.accountId ?? "") {
+      rooms = []
+      settled = false
+      if !session.signedIn { return }
+      while true {
+        do { rooms = try await fetchLiveRooms(session.syraClient(language: "")) } catch {
+          if isCancelled(error) { return }
+        }
+        settled = true
+        do { try await sleep(for: .minutes(5)) } catch { return }
+      }
+    }
+  }
+}
