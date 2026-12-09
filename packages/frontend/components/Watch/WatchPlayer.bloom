@@ -62,9 +62,10 @@ public struct WatchPlayer: View {
       if concealed { return }
       let session = PlaybackSession.start(surface: .watch, feedDescriptor: "videos", durationSec: video.durationSec)
       playback = session
+      // Reported as the task ends: a cancelled task does not run past its `await`, its `defer` does.
+      defer { session?.finish() }
       Telemetry.shared.recordPostView(video.postId)
       await Task.cancellation
-      session?.finish()
     }
   }
 }

@@ -403,8 +403,9 @@ public struct ClipsScreen: View {
       guard let id = front(list) else { return }
       let tracker = seen.tracker(feed.rawValue)
       tracker.setVisible(id, at: ContinuousClock.now.milliseconds)
+      // A cancelled task does not run past its `await`; its `defer` does.
+      defer { tracker.setHidden(id, at: ContinuousClock.now.milliseconds) }
       await Task.cancellation
-      tracker.setHidden(id, at: ContinuousClock.now.milliseconds)
     }
     .onDisappear {
       seen.end()
