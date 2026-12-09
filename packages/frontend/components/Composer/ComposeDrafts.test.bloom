@@ -1,0 +1,108 @@
+// The composer's drafts, held to the original's storage (`hooks/useDrafts.ts`' `Draft`), its list (`useDraftsList`'s
+// `mergeDrafts`) and its rows (`DraftsList`'s `getDraftPreview`, `formatDate`): a draft written in the original's shape reads back,
+// and what is stored is that shape.
+
+import Composer
+import MentionTypes
+
+let T0 = Date.parse(iso8601: "2026-12-09T10:00:00.000Z") ?? Date.now
+
+func draftWith(_ text: String, id: String = "draft_1", updated: Double = 0.0) -> ComposeSavedDraft {
+  var root = ComposeBox(id: COMPOSE_MAIN_ID)
+  root.text = text
+  return ComposeSavedDraft(id: id, boxes: [root], updatedAt: updated)
+}
+
+test("a draft is stored in the original's shape") {
+  var root = ComposeBox(id: COMPOSE_MAIN_ID)
+  root.text = "Hello"
+  root.media = [ComposeMedia(id: "f1", kind: .image, alt: "A cat")]
+  root.pollOptions = ["a", "b"]
+  root.showPoll = true
+  root.location = ComposeLocation(latitude: 41.3, longitude: 2.1, address: "Barcelona")
+  var second = ComposeBox(id: "thread-1")
+  second.text = "More"
+  let draft = ComposeSavedDraft(id: "draft_9", boxes: [root, second], mode: .beast, scheduledAt: T0, createdAt: 1.0, updatedAt: 2.0)
+  let json = composeDraftJSON(draft)
+  #expect(json["id"]?.string == "draft_9")
+  #expect(json["postContent"]?.string == "Hello")
+  #expect(json["mediaIds"]?.array?.first?["id"]?.string == "f1")
+  #expect(json["mediaIds"]?.array?.first?["type"]?.string == "image")
+  #expect(json["pollOptions"]?.array?.count == 2)
+  #expect(json["showPollCreator"]?.bool == true)
+  #expect(json["pollDurationDays"]?.int == 7)
+  #expect(json["location"]?["address"]?.string == "Barcelona")
+  #expect(json["threadItems"]?.array?.first?["text"]?.string == "More")
+  #expect(json["postingMode"]?.string == "beast")
+  #expect(json["scheduledAt"]?.string == T0.iso8601)
+  #expect(json["updatedAt"]?.number == 2.0)
+  let back = composeDraftFrom(json)
+  #expect(back == draft)
+}
+
+test("a draft an older build wrote, without the newer fields, still opens") {
+  let old = JSON.parse(
+    "{\"id\":\"draft_1\",\"postContent\":\"Hi\",\"mediaIds\":[],\"pollOptions\":[],\"showPollCreator\":false,\"location\":null,\"mentions\":[],\"threadItems\":[{\"id\":\"t\",\"text\":\"Two\",\"mediaIds\":[{\"id\":\"v\",\"type\":\"video\"}]}],\"postingMode\":\"thread\",\"createdAt\":5,\"updatedAt\":6}",
+  )
+  let draft = composeDraftFrom(old)
+  #expect(draft?.root.text == "Hi")
+  #expect(draft?.root.pollDays == COMPOSE_POLL_DAYS)
+  #expect(draft?.boxes.count == 2)
+  #expect(draft?.boxes[1].media.first?.kind == ComposeMediaKind.video)
+  #expect(draft?.scheduledAt == none)
+  #expect(composeDraftFrom(JSON.parse("{\"postContent\":\"no id\"}")) == none)
+}
+
+test("the stored list reads newest first, and saving keeps a draft's creation time") {
+  let list = composeDraftsFrom("[{\"id\":\"a\",\"postContent\":\"A\",\"updatedAt\":1},{\"id\":\"b\",\"postContent\":\"B\",\"updatedAt\":9}]")
+  #expect(list.map { $0.id } == ["b", "a"])
+  #expect(composeDraftsFrom("not json").isEmpty)
+  var first = draftWith("A", id: "a")
+  first.createdAt = 100.0
+  let saved = composeDraftsSaving([first], draftWith("A2", id: "a"), now: T0)
+  #expect(saved.count == 1)
+  #expect(saved[0].createdAt == 100.0)
+  #expect(saved[0].updatedAt == T0.millisecondsSince1970)
+  #expect(saved[0].root.text == "A2")
+  let added = composeDraftsSaving(saved, draftWith("New", id: "n"), now: T0.addingTimeInterval(60.0))
+  #expect(added.map { $0.id } == ["n", "a"])
+  #expect(added[0].createdAt == added[0].updatedAt)
+}
+
+test("a draft's row says its first hundred letters, else what it holds") {
+  #expect(composeDraftPreview(draftWith("  Short  ")) == "Short")
+  var long = ""
+  for _ in 0..<120 { long += "x" }
+  #expect(composeDraftPreview(draftWith(long)).count == 103)
+  var media = draftWith("")
+  media.boxes[0].media = [ComposeMedia(id: "f", kind: .image)]
+  #expect(composeDraftPreview(media) == "1 media")
+  #expect(composeDraftPreview(draftWith("")) == "Empty draft")
+  var thread = draftWith("")
+  thread.boxes.append(ComposeBox(id: "t"))
+  #expect(composeDraftPreview(thread) == "Thread (2 posts)")
+}
+
+test("a draft's age reads as the original's") {
+  let now = T0
+  #expect(composeDraftAge(now.millisecondsSince1970 - 10000.0, now: now) == "Just now")
+  #expect(composeDraftAge(now.millisecondsSince1970 - 5.0 * 60000.0, now: now) == "5 minutes ago")
+  #expect(composeDraftAge(now.millisecondsSince1970 - 60.0 * 60000.0, now: now) == "1 hour ago")
+  #expect(composeDraftAge(now.millisecondsSince1970 - 3.0 * 86400000.0, now: now) == "3 days ago")
+}
+
+test("a draft id is the original's draft_<ms>_<nine>") {
+  let id = composeDraftId(now: T0)
+  #expect(id.hasPrefix("draft_\(Int(T0.millisecondsSince1970))_"))
+  #expect(id.count == "draft_\(Int(T0.millisecondsSince1970))_".count + 9)
+}
+
+test("a device draft previews as a post the feed can draw") {
+  var draft = draftWith("Preview me")
+  draft.boxes[0].media = [ComposeMedia(id: "f1", kind: .image)]
+  let post = composeDraftPreviewPost(draft, author: none, fileURLs: ["f1": "https://cdn/f1.jpg"])
+  #expect(post?.id == "draft:draft_1")
+  #expect(post?.content.text == "Preview me")
+  #expect(post?.content.media?.first?.url == "https://cdn/f1.jpg")
+  #expect(post?.viewerState.isOwner == true)
+}

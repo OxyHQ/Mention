@@ -102,25 +102,41 @@ struct ComposeEditor: View {
   @State private var scheduling: Bool = false
   /// The image whose description is being written (its box and id).
   @State private var describing: ComposeMediaRef? = none
+  /// The drafts and scheduled posts sheet (`UnpublishedSheet`).
+  @State private var unpublished: Bool = false
   @Environment(\.profileClient) private var client
   private let session = MentionSession.shared
 
-  /// Back: work in the composer is not lost without asking (the original's draft prompt; drafts are not kept yet, so it asks
-  /// whether to discard it).
+  func viewerId() -> String { session.accountId ?? "" }
+
+  /// Back (`discardControl`): work in the composer is not lost without asking. "Save draft?": Save draft keeps it and leaves,
+  /// Discard deletes its stored copy and leaves, Keep editing stays.
   func leave() {
     if !store.hasContent {
       dismiss()
       return
     }
     Task {
-      let discard = await confirm(
-        title: String(localized: "compose.discardTitle", defaultValue: "Discard this post?"),
-        confirmLabel: String(localized: "common.discard", defaultValue: "Discard"),
-        cancelLabel: String(localized: "compose.keepEditing", defaultValue: "Keep editing"),
-        destructive: true,
-      )
-      if discard { dismiss() }
+      let choice = await composeAskSaveDraft()
+      if choice == .save {
+        store.saveDraft(viewerId())
+        dismiss()
+      } else if choice == .discard {
+        store.discardDraft(viewerId())
+        dismiss()
+      }
     }
+  }
+
+  /// A draft chosen in the sheet (`onLoadDraft`): the work in front is saved first (`prepareDraftSwitch`), then the draft opens.
+  func openDraft(_ draft: ComposeSavedDraft) {
+    unpublished = false
+    if store.hasContent && store.draftId != draft.id { store.saveDraft(viewerId()) }
+    guard let fresh = ComposeDraftShelf.shared.draft(viewerId(), draft.id) else {
+      toast(String(localized: "compose.draftMissing", defaultValue: "This draft is no longer available."), type: "error")
+      return
+    }
+    store.loadDraft(fresh)
   }
 
   /// Clear all (`clearAllControl`): asked first, then a toast.
@@ -145,7 +161,7 @@ struct ComposeEditor: View {
 
   func publish() {
     Task {
-      if await store.publish(client) { dismiss() }
+      if await store.publish(client, viewer: viewerId()) { dismiss() }
     }
   }
 
@@ -171,6 +187,14 @@ struct ComposeEditor: View {
               : String(localized: "compose.showModeOptions.a11y", defaultValue: "Show posting mode options"),
           )
           .onPress { store.toggleModes() },
+        Button(Icon(.draft))
+          .shape(.circle)
+          .style(.subtle)
+          .tint(.neutral)
+          .disabled(store.posting)
+          .label(String(localized: "compose.openDrafts.a11y", defaultValue: "Open drafts and scheduled posts"))
+          .testID("compose-drafts")
+          .onPress { unpublished = true },
         Button(Icon(.deleteBin))
           .shape(.circle)
           .style(.subtle)
@@ -271,7 +295,25 @@ struct ComposeEditor: View {
       },
       { onDismiss: { describing = none } },
     )
+    .sheet(
+      unpublished,
+      {
+        BottomSheet {
+          ComposeUnpublishedSheet(
+            currentDraftId: store.draftId,
+            onOpenDraft: { draft in openDraft(draft) },
+            onClose: { unpublished = false },
+          )
+        }
+      },
+      { onDismiss: { unpublished = false } },
+    )
     .task(id: composeContextKey(context)) { await store.open(context, client) }
+    // The debounced autosave (two seconds after the last change), armed by any change to what the composer holds.
+    .task(id: store.draftFingerprint) {
+      do { try await sleep(for: .milliseconds(2000.0)) } catch { return }
+      store.autosave(viewerId())
+    }
     .task(id: mediaKey()) { await store.readMediaURLs(session.oxyClient(language: "")) }
   }
 }
@@ -460,4 +502,22 @@ public struct ComposeCharacterCount: View {
         ),
       )
   }
+}
+
+/// What Back's "Save draft?" was answered.
+enum ComposeLeaveChoice: Equatable {
+  case save
+  case discard
+  case stay
+}
+
+/// "Save draft?" (`discardDraftDialogActions`): Save draft, Discard (destructive), Keep editing.
+func composeAskSaveDraft() async -> ComposeLeaveChoice {
+  let save = await confirm(
+    title: String(localized: "compose.saveDraftTitle", defaultValue: "Save draft?"),
+    message: String(localized: "compose.saveDraftDescription", defaultValue: "Would you like to save this as a draft to edit later?"),
+    confirmLabel: String(localized: "compose.saveDraft", defaultValue: "Save draft"),
+    cancelLabel: String(localized: "common.discard", defaultValue: "Discard"),
+  )
+  return save ? .save : .discard
 }

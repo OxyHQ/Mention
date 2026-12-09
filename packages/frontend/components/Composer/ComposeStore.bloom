@@ -39,6 +39,8 @@ public final class ComposeStore {
   public private(set) var quoteLoading: Bool = false
   /// The files' preview URLs, by id (`usePrivateMediaUrls`: Oxy's signed URLs, unpublished media being private).
   public private(set) var mediaURLs: [String: String] = [:]
+  /// The device draft this work is kept in (`currentDraftId`): none until the first autosave or a draft is opened.
+  public private(set) var draftId: String? = none
   private var made = 0
 
   public init() {}
@@ -84,6 +86,7 @@ public final class ComposeStore {
   /// the defaults; it is focused.
   public func addBox() {
     made += 1
+    while box("thread-\(made)") != none { made += 1 }
     var next = ComposeBox(id: "thread-\(made)")
     if mode == .beast {
       next.replyPermission = root.replyPermission
@@ -108,6 +111,7 @@ public final class ComposeStore {
   /// Clear all (`clearComposerContent`): one empty box, no schedule, no quote; the reply it answers stays.
   public func clearAll() {
     boxes = [ComposeBox(id: COMPOSE_MAIN_ID)]
+    mode = .thread
     focused = COMPOSE_MAIN_ID
     scheduledAt = none
     audience = .everyone
@@ -160,17 +164,7 @@ public final class ComposeStore {
   public func readMediaURLs(_ oxy: HTTPClient) async {
     let wanted = boxes.flatMap { $0.media }.filter { mediaURLs[$0.id] == none }
     if wanted.isEmpty { return }
-    let request = jsonObject([
-      "files": Array.encode(wanted, { m in
-        var entry: [String: JSONValue] = ["fileId": String.encode(m.id)]
-        if m.kind == .image { entry["variant"] = String.encode("w640") }
-        return jsonObject(entry)
-      }),
-      "context": String.encode("mention-compose"),
-    ])
-    guard let response = try? await oxy.send(.post, "/assets/batch-access", json: request) else { return }
-    guard let payload = try? response.json() else { return }
-    let found = readOxyFileURLs(payload["data"] ?? payload)
+    let found = await composeFileURLs(oxy, wanted)
     var next = mediaURLs
     for (fileId, url) in found { next[fileId] = url }
     mediaURLs = next
@@ -276,6 +270,56 @@ public final class ComposeStore {
     }
   }
 
+  // MARK: Drafts
+
+  /// The work as a device draft (`draftSnapshot`), under its id once it has one.
+  public func snapshot(now: Date = Date.now) -> ComposeSavedDraft {
+    ComposeSavedDraft(id: draftId ?? composeDraftId(now: now), boxes: boxes, mode: mode, scheduledAt: scheduledAt)
+  }
+
+  /// What autosave compares (`draftSnapshot` as a value): a change of it arms the two-second save.
+  public var draftFingerprint: String {
+    JSON.stringify(composeDraftJSON(ComposeSavedDraft(id: draftId ?? "", boxes: boxes, mode: mode, scheduledAt: scheduledAt)))
+  }
+
+  /// Keeps the work as a draft now (`saveNow`): created on its first save, replaced after.
+  public func saveDraft(_ viewer: String) {
+    if viewer.isEmpty { return }
+    let draft = snapshot()
+    draftId = draft.id
+    ComposeDraftShelf.shared.save(viewer, draft)
+  }
+
+  /// The debounced save (`autoSave`): idle for a composer that holds nothing and has no draft yet; once a draft exists, emptying
+  /// the composer deletes it.
+  public func autosave(_ viewer: String) {
+    if posting || viewer.isEmpty { return }
+    if !hasContent {
+      if let id = draftId {
+        ComposeDraftShelf.shared.delete(viewer, id)
+        draftId = none
+      }
+      return
+    }
+    saveDraft(viewer)
+  }
+
+  /// Back's Discard (`discard`): the stored copy of this work goes too.
+  public func discardDraft(_ viewer: String) {
+    if let id = draftId { ComposeDraftShelf.shared.delete(viewer, id) }
+    draftId = none
+  }
+
+  /// Opens a draft (`onDraftLoad`): its boxes, mode and schedule replace the work, which was saved first.
+  public func loadDraft(_ draft: ComposeSavedDraft) {
+    boxes = draft.boxes.isEmpty ? [ComposeBox(id: COMPOSE_MAIN_ID)] : draft.boxes
+    focused = COMPOSE_MAIN_ID
+    mode = draft.mode
+    scheduledAt = draft.scheduledAt
+    draftId = draft.id
+    recipientsError = false
+  }
+
   // MARK: The reply and the quote
 
   /// The reply or quote this composer was opened for, read once (the original parses its params once per route entry).
@@ -323,7 +367,7 @@ public final class ComposeStore {
 
   /// Publishes (`handlePost`): refuses empty or overlong work and a private mention that mentions nobody, sends the one request,
   /// and says how it went as the original does. True once the server confirmed it; the composer then closes.
-  public func publish(_ client: HTTPClient) async -> Bool {
+  public func publish(_ client: HTTPClient, viewer: String = "") async -> Bool {
     if posting { return false }
     if !hasContent {
       toast(String(localized: "compose.emptyHint", defaultValue: "Add text, an image, a poll, or an article"), type: "error")
@@ -346,6 +390,8 @@ public final class ComposeStore {
         return false
       }
       toast(composeSuccess(context: context, scheduledAt: scheduledAt), type: "success")
+      // The draft this post came from is spent.
+      discardDraft(viewer)
       return true
     } catch let failure as HTTPError {
       let answer = try? JSON.parse(failure.body)
