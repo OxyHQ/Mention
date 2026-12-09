@@ -75,6 +75,8 @@ private struct RouteContext: View {
 /// The app: the shell (sidebar, main, context, bar) around the routed screens, Mention's colour, and the session.
 struct RootLayout: View {
   private let session = MentionSession.shared
+  /// The colour mode the reader chose (Settings' Appearance: light, dark or the system's), kept across launches.
+  private let appearance = Appearance.shared
   private let viewport = Viewport.shared
   @Environment(\.pathname) private var pathname
 
@@ -204,6 +206,7 @@ struct RootLayout: View {
         // Mention's colour (`useAccountThemeSync`): the account's own once it is read, when the reader may wear it, else
         // the one last worn, else `APP_DEFAULT_COLOR_PRESET` (`lib/colorEntitlement.ts`); the same recipe for Android and the web.
         .colorPreset(session.colorPreset)
+        .colorScope(appearance.scheme)
         // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with
         // `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
         .sheet(
