@@ -61,6 +61,35 @@ struct ProfileRow: Identifiable, Equatable {
   }
 }
 
+/// What a tab of the screen's own rows (Media, Watch, Clips) has read: its posts, its next page, whether it has ended or is reading, the feed its
+/// next page comes from, and why its first page drew nothing. Each tab keeps its own, so a tab shown again (Bloom keeps its page) has its rows.
+struct ProfileTabRead: Equatable {
+  var posts: [ProfilePost] = []
+  /// The first page has been read.
+  var loaded: Bool = false
+  var next: String? = none
+  var ended: Bool = false
+  var reading: Bool = false
+  var paging: String = ""
+  var failure: String? = none
+}
+
+/// What each tab of a profile has read, by its key (the grid tabs' posts, the collection tabs' cards): a model, so a read that ends after another tab's
+/// writes into what is there now, and each tab keeps its rows while another is shown.
+@Observable
+final class ProfileTabReads {
+  private(set) var reads: [String: ProfileTabRead] = [:]
+  private(set) var cards: [String: [ProfileCollectionCard]] = [:]
+
+  func read(_ key: String) -> ProfileTabRead? { reads[key] }
+  func setRead(_ key: String, _ read: ProfileTabRead) { reads[key] = read }
+  func setCards(_ key: String, _ found: [ProfileCollectionCard]) { cards[key] = found }
+  func forget() {
+    reads = [:]
+    cards = [:]
+  }
+}
+
 /// What the screen has read of the account.
 enum ProfileLoad: Equatable {
   case loading
@@ -126,19 +155,8 @@ public struct ProfileScreen: View {
   /// The tab shown: the one chosen in place (a channel's, or Writers), else the routed page's (`RoutedTab`).
   @State private var chosen: String? = none
   @State private var routed: String? = none
-  @State private var posts: [ProfilePost] = []
-  /// The tab whose posts `posts` holds, its next page's cursor and whether it has ended.
-  @State private var postsTab: String = ""
-  @State private var next: String? = none
-  @State private var ended: Bool = false
-  @State private var reading: Bool = false
-  /// The feed `next` pages: the tab's, or `posts` when a grid tab's own feed was empty.
-  @State private var paging: String = ""
-  /// Why a tab's first page drew nothing though it carried posts (none decoded).
-  @State private var failure: String? = none
-  /// The Feeds, Lists or Starter Packs tab's cards, and the tab they were read for.
-  @State private var cards: [ProfileCollectionCard] = []
-  @State private var cardsTab: String = ""
+  /// What each tab has read (Media, Watch and Clips' posts, Feeds, Lists and Starter Packs' cards), by its key: a tab keeps its rows while another is shown.
+  @State private var tabReads = ProfileTabReads()
   /// The publisher's lanes that have a tab, spliced into the strip after Posts.
   @State private var lanes: [ProfileLane] = []
   /// The reader's mutual followers with the account (`useMutualFollowers`): none until read, and
@@ -247,40 +265,42 @@ public struct ProfileScreen: View {
     if !profileGridTabs.contains(filter) || (hidden ?? withholds(account, design?.privacy)) {
       return
     }
-    if !fresh && (ended || reading || postsTab != filter) { return }
-    reading = true
+    var held = tabReads.read(filter) ?? ProfileTabRead()
+    if held.reading || (!fresh && (held.ended || !held.loaded)) { return }
+    held.reading = true
+    tabReads.setRead(filter, held)
     do {
-      let source = fresh ? profileTabFeedFilter(filter) : paging
+      let source = fresh ? profileTabFeedFilter(filter) : held.paging
       var page = try await profileMediaPage(
         reader(),
         account.id,
         source,
-        after: fresh ? none : next,
+        after: fresh ? none : held.next,
       )
       var paged = source
       if fresh && page.posts.isEmpty && page.nextCursor == none {
         page = try await profileFeedPage(reader(), account.id, "posts", limit: 60)
         paged = "posts"
       }
-      if (key ?? active()) == filter {
-        posts = fresh ? page.posts : posts + page.posts
-        postsTab = filter
-        paging = paged
-        next = page.nextCursor
-        ended = page.nextCursor == none
-      }
+      held.posts = fresh ? page.posts : held.posts + page.posts
+      held.loaded = true
+      held.paging = paged
+      held.next = page.nextCursor
+      held.ended = page.nextCursor == none
       if page.skipped > 0 {
         print("BLOOM_NATIVE profile skipped \(page.skipped) item(s): \(page.firstError ?? "")")
-        if page.posts.isEmpty && fresh { failure = page.firstError }
+        if page.posts.isEmpty && fresh { held.failure = page.firstError }
       }
     } catch {
       print("BLOOM_NATIVE profile posts error \(error.message)")
-      ended = true
+      held.ended = true
+      held.loaded = true
     }
-    reading = false
+    held.reading = false
+    tabReads.setRead(filter, held)
   }
 
-  /// The active tab's collection cards (Feeds, Lists, Starter Packs), read once per visit.
+  /// The active tab's collection cards (Feeds, Lists, Starter Packs), read once: a tab shown again keeps them.
   func readCards(read: ProfileUser? = none, tab: String? = none, hidden: Bool? = none) async {
     guard let account = read ?? user else { return }
     let key = tab ?? active()
@@ -288,33 +308,26 @@ public struct ProfileScreen: View {
       return
     }
     let found = await profileCollectionCards(reader(), account.id, key)
-    if (tab ?? active()) == key {
-      cards = found
-      cardsTab = key
+    tabReads.setCards(key, found)
+  }
+
+  /// Reads `key`'s rows the first time it is shown; a tab shown again has them (each tab keeps its own).
+  func readTab(_ key: String) {
+    let posts = profileGridTabs.contains(key) && tabReads.read(key) == none
+    let collection = profileCollectionTabs.contains(key) && tabReads.cards[key] == none
+    if !posts && !collection { return }
+    Task {
+      if posts { await readPosts(fresh: true, tab: key) }
+      if collection { await readCards(tab: key) }
     }
   }
 
-  /// Forgets the rows of the tab before.
-  func resetTab() {
-    failure = none
-    posts = []
-    postsTab = ""
-    next = none
-    ended = false
-    cards = []
-    cardsTab = ""
-  }
-
-  /// The routed page in front is `key`: the strip marks it, and its rows are read once for it.
+  /// The routed page in front is `key`: the strip marks it, and its rows are read the first time it is shown.
   func showRouted(_ key: String) {
     if routed == key { return }
     routed = key
     chosen = none
-    resetTab()
-    Task {
-      await readPosts(fresh: true, tab: key)
-      await readCards(tab: key)
-    }
+    readTab(key)
   }
 
   /// A card's place: the host's route, else the same page on mention.org.
@@ -373,6 +386,8 @@ public struct ProfileScreen: View {
           return
         }
       }
+      // Another account's tabs read nothing of this one's.
+      if user?.id != found.id { tabReads.forget() }
       user = found
       design = read
       load = .loaded
@@ -409,11 +424,7 @@ public struct ProfileScreen: View {
       return
     }
     chosen = key
-    resetTab()
-    Task {
-      await readPosts(fresh: true, tab: key)
-      await readCards(tab: key)
-    }
+    readTab(key)
   }
 
   /// The list's header: a person's summary (a banner, the avatar rising into it, the counts) or a channel's
@@ -484,12 +495,14 @@ public struct ProfileScreen: View {
         ),
       )
     } else if profileCollectionTabs.contains(key) {
-      if cardsTab != key {
-        out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
-      } else if cards.isEmpty {
-        out.append(ProfileRow(id: "\u{0}empty", empty: profileCollectionEmpty(key)))
+      if let found = tabReads.cards[key] {
+        if found.isEmpty {
+          out.append(ProfileRow(id: "\u{0}empty", empty: profileCollectionEmpty(key)))
+        } else {
+          for (i, card) in found.enumerated() { out.append(ProfileRow(id: "card:\(i)", card: card)) }
+        }
       } else {
-        for (i, card) in cards.enumerated() { out.append(ProfileRow(id: "card:\(i)", card: card)) }
+        out.append(ProfileRow(id: "\u{0}skeleton", skeleton: key))
       }
     } else if key == "writers" {
       if !writersSettled {
@@ -541,7 +554,7 @@ public struct ProfileScreen: View {
           web: "https://mention.org/@\(user?.username ?? profileHandleKey(username))/\(key)",
         ),
       )
-    } else if let why = failure {
+    } else if let why = tabReads.read(key)?.failure {
       out
       .append(
         ProfileRow(
@@ -551,28 +564,28 @@ public struct ProfileScreen: View {
             "\n\(why)",
         ),
       )
-    } else if postsTab == key && key == "watch" {
+    } else if let held = tabReads.read(key), held.loaded && key == "watch" {
       // The wide videos (`isLandscapeVideo`), two cards to a row, each opening the watch page (`/watch/<id>`).
-      let videos = profileVideoEntries(posts).filter { $0.landscape }
+      let videos = profileVideoEntries(held.posts).filter { $0.landscape }
       for (i, row) in profileVideoRows(videos).enumerated() {
         out.append(ProfileRow(id: "videos:\(i * PROFILE_VIDEO_COLUMNS)", videos: row))
       }
-      if videos.isEmpty && (ended || !reading) {
+      if videos.isEmpty && (held.ended || !held.reading) {
         out.append(ProfileRow(id: "\u{0}empty", empty: profileVideosEmpty()))
       }
-    } else if postsTab == key && key == "clips" {
+    } else if let held = tabReads.read(key), held.loaded && key == "clips" {
       // The tall videos, three clip cards to a row (Watch's clip card), each opening the reel at it (`/clips/<postId>`).
-      let clips = profileVideoEntries(posts).filter { !$0.landscape }
+      let clips = profileVideoEntries(held.posts).filter { !$0.landscape }
       for (i, row) in profileVideoRows(clips, columns: PROFILE_CLIP_COLUMNS).enumerated() {
         out.append(ProfileRow(id: "clips:\(i * PROFILE_CLIP_COLUMNS)", videos: row, clips: true))
       }
-      if clips.isEmpty && (ended || !reading) {
+      if clips.isEmpty && (held.ended || !held.reading) {
         out.append(ProfileRow(id: "\u{0}empty", empty: profileClipsEmpty()))
       }
-    } else if postsTab == key && profileGridTabs.contains(key) {
-      let grid = profileMediaRows(profileMediaCells(posts))
+    } else if let held = tabReads.read(key), held.loaded && profileGridTabs.contains(key) {
+      let grid = profileMediaRows(profileMediaCells(held.posts))
       for (i, cells) in grid.enumerated() { out.append(ProfileRow(id: "grid:\(i)", cells: cells)) }
-      if grid.isEmpty && (ended || !reading) {
+      if grid.isEmpty && (held.ended || !held.reading) {
         out.append(ProfileRow(id: "\u{0}empty", empty: profileMediaEmpty()))
       }
     } else {

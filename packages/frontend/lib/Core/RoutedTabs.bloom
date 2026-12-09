@@ -27,12 +27,13 @@ public let routedTabs = EnvironmentKey(
 )
 
 /// A tab as its route draws it (`app/@[username]/(tabs)/media.bloom` is `RoutedTab(key: "media")`): the screen's list for
-/// `key`, under the head and the strip the screen handed down.
+/// `key`, under the head and the strip the screen handed down. Bloom keeps a tab's page once it is drawn, so the tab says it is the
+/// one shown each time it comes into focus (chosen, or back in front), not only when it is first drawn.
 public struct RoutedTab: View {
   let key: String
   @Environment(\.routedTabs) private var tabs
 
   public var body: some View {
-    ZStack { tabs.list(key, tabs.head, tabs.strip) }.task(id: key) { tabs.show(key) }
+    ZStack { tabs.list(key, tabs.head, tabs.strip) }.onScreenFocus { tabs.show(key) }
   }
 }
