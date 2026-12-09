@@ -833,8 +833,8 @@ public struct CrosspostVariant: Codable {
 }
 
 @unknownCase(other) public enum MediaItemType: String, Codable, CaseIterable {
-  case video
   case image
+  case video
   case gif
   case other
 }
@@ -882,8 +882,8 @@ public struct CrosspostVariant: Codable {
 }
 
 @unknownCase(other) public enum PostAttachmentDescriptorMediaType: String, Codable, CaseIterable {
-  case video
   case image
+  case video
   case gif
   case other
 }

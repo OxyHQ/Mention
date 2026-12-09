@@ -1226,6 +1226,27 @@
       "when": 1796272326461,
       "tag": "0174_casualty_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 175,
+      "version": "7",
+      "when": 1796811856854,
+      "tag": "0175_stories",
+      "breakpoints": true
+    },
+    {
+      "idx": 176,
+      "version": "7",
+      "when": 1796811871356,
+      "tag": "0176_notifications_accept_stories",
+      "breakpoints": true
+    },
+    {
+      "idx": 177,
+      "version": "7",
+      "when": 1796811881114,
+      "tag": "0177_validate_story_notification_checks",
+      "breakpoints": true
     }
   ]
 }

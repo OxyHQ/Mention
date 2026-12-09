@@ -127,6 +127,12 @@ export const NOTIFICATION_TYPES = [
   'collab_declined',
   'event_updated',
   'event_cancelled',
+  // Stories (`routes/stories.routes.ts`): a reply (its entity is the private mention it became),
+  // a heart, a quick emoji, and a mention on a story (each about the story).
+  'story_reply',
+  'story_like',
+  'story_reaction',
+  'story_mention',
   // `'channel_invite'` was here and is gone, and it needed no production
   // reading to remove — which is worth stating, because the sibling column
   // below DID.
@@ -163,8 +169,11 @@ export const NOTIFICATION_TYPES = [
  * typed `entityType: 'post' | 'reply'` and writes it for a federated reply.
  * Zero rows there is timing, not deadness — dropping it would refuse a
  * legitimate write the first time a federated reply arrived.
+ *
+ * `'story'` names a `stories.id` (a like, a reaction or a mention on a story). No foreign key,
+ * like the rest: the story is swept a week after it comes down and its notification may stay.
  */
-export const NOTIFICATION_ENTITY_TYPES = ['post', 'reply', 'profile'] as const;
+export const NOTIFICATION_ENTITY_TYPES = ['post', 'reply', 'profile', 'story'] as const;
 
 /** The entity types whose `entity_id` is a `posts.id`. */
 const POST_NOTIFICATION_ENTITY_TYPES = ['post', 'reply'] as const;

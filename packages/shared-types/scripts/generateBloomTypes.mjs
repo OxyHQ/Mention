@@ -76,6 +76,15 @@ const ROOTS = [
   'PRESET_FEEDS',
   'PrivateMentionConversation',
   'RemoteProfileMove',
+  'StoryTrayResponse',
+  'StoryUserResponse',
+  'CreateStoryRequest',
+  'CreateStoryResponse',
+  'StoryViewersResponse',
+  'StoryReplyResponse',
+  'StoryPeopleResponse',
+  'MAX_STORY_TEXT_LENGTH',
+  'MAX_STORY_OVERLAYS',
   'UpdateMentionJobRequest',
 ];
 

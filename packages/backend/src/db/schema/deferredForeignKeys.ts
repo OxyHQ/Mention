@@ -79,6 +79,7 @@ import {
   postVariantMedia,
 } from './postContent';
 import { postEngagementRanks, posts } from './posts';
+import { stories } from './stories';
 import { membershipMedia } from './memberships';
 import { userBehaviorTopics, userSettings, userSettingsLabelActions } from './userProfile';
 
@@ -188,6 +189,8 @@ const OXY_ACCOUNT_COLUMN_NAMES: ReadonlySet<string> = new Set([
   // (`quality_signals`).
   'subject_oxy_user_id',
   'actor_oxy_user_id',
+  // The account a story's mention overlay names (`story_overlays`).
+  'mentioned_oxy_user_id',
 ]);
 
 /**
@@ -559,6 +562,13 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
     reason:
       'The `post_media.media_id` this alt text describes — a media HANDLE, not a ' +
       'row id, so it cannot reference `post_media.id` either.',
+  },
+  {
+    table: stories,
+    column: stories.mediaId,
+    reason:
+      'The Oxy file id of the picture or the video a story shows — Oxy owns files, ' +
+      'and the author uploaded it to their own.',
   },
   {
     table: postAttachments,
