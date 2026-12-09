@@ -4053,6 +4053,8 @@
     "discardTitle": "¿Descartar este vídeo?",
     "discardMessage": "La subida se detiene y se pierde lo que escribiste.",
     "keepEditing": "Seguir editando",
-    "published": "Vídeo publicado. Se está procesando y pronto se verá en máxima calidad."
+    "published": "Vídeo publicado. Se está procesando y pronto se verá en máxima calidad.",
+    "processing": "Procesando…",
+    "processingNotice": "Procesando… Por ahora se reproduce tal como se subió y en máxima calidad cuando esté listo."
   }
 }

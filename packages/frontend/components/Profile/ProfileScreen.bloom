@@ -162,6 +162,8 @@ public struct ProfileScreen: View {
   @State private var routed: String? = none
   /// What each tab has read (Media, Watch and Clips' posts, Feeds, Lists and Starter Packs' cards), by its key: a tab keeps its rows while another is shown.
   @State private var tabReads = ProfileTabReads()
+  /// How many times the reader's own Watch or Clips tab was read again for a video still processing.
+  @State private var processingReads: Int = 0
   /// The publisher's lanes that have a tab, spliced into the strip after Posts.
   @State private var lanes: [ProfileLane] = []
   /// The reader's mutual followers with the account (`useMutualFollowers`): none until read, and
@@ -250,6 +252,14 @@ public struct ProfileScreen: View {
       lanes: lanes,
       manageLanes: isOwn() && onManageLanes != none,
     )
+  }
+
+  /// The reader's own Watch or Clips tab while a video of it is processing: what its read-again task is keyed by (empty: none).
+  func processingKey() -> String {
+    let key = active()
+    guard isOwn(), key == "watch" || key == "clips", let held = tabReads.read(key) else { return "" }
+    let posts = processingVideoPosts(profileVideoEntries(held.posts))
+    return posts.isEmpty ? "" : "\(key):\(processingReads):\(posts.joined(separator: ","))"
   }
 
   /// Whether the tab is a feed of posts (a lane's tab is its posts tab): `Feed` reads and draws it.
@@ -733,6 +743,14 @@ public struct ProfileScreen: View {
     )
     .scrollEdge(.auto)
     .task(id: username) { await readProfile() }
+    // A video just uploaded shows "Processing…" on the creator's own tab, which is read again every 15 seconds until the server
+    // says it is ready (its adaptive stream made).
+    .task(id: processingKey()) {
+      if processingKey().isEmpty { return }
+      do { try await sleep(for: .milliseconds(15000.0)) } catch { return }
+      await readPosts(fresh: true, tab: active())
+      processingReads += 1
+    }
   }
 }
 

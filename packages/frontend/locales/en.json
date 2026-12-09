@@ -4017,6 +4017,8 @@
     "discardTitle": "Discard this video?",
     "discardMessage": "The upload stops and what you wrote is lost.",
     "keepEditing": "Keep editing",
-    "published": "Video published. It’s processing and will play in full quality shortly."
+    "published": "Video published. It’s processing and will play in full quality shortly.",
+    "processing": "Processing…",
+    "processingNotice": "Processing… It plays as uploaded for now and in full quality once it’s ready."
   }
 }

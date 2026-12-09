@@ -1,0 +1,14 @@
+// A creator's own Watch and Clips tabs read their posts again while a video of them is processing (`MediaItem.processing`).
+
+import Profile
+
+test("the posts still processing are read again, each once; a ready video is not") {
+  let videos = [
+    ProfileVideoEntry(postId: "a", index: 0, processing: true),
+    ProfileVideoEntry(postId: "a", index: 1, processing: true),
+    ProfileVideoEntry(postId: "b"),
+    ProfileVideoEntry(postId: "c", processing: true),
+  ]
+  #expect(processingVideoPosts(videos) == ["a", "c"])
+  #expect(processingVideoPosts([ProfileVideoEntry(postId: "b")]).isEmpty)
+}

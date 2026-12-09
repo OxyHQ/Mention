@@ -24,6 +24,8 @@ public struct WatchVideoScreen: View {
   private let state = WatchState.shared
   @State private var post: HydratedPost? = none
   @State private var loaded: Bool = false
+  /// How many times a video still processing was read again.
+  @State private var processingReads: Int = 0
 
   /// The suggestions are the context panel's: a wide window outside Deck mode.
   func hasSidebar() -> Bool { viewport.wide && !shell.deck }
@@ -34,6 +36,11 @@ public struct WatchVideoScreen: View {
     loaded = false
     post = (await postByID(client, id))?.post
     loaded = true
+  }
+
+  /// A video of the post is just uploaded, its adaptive stream still being made (`MediaItem.processing`).
+  func processing() -> Bool {
+    (post?.content.media ?? []).contains(where: { $0.type == .video && ($0.processing ?? false) })
   }
 
   /// The panel draws the suggestions of the post in front while it shows; they go with the page.
@@ -62,6 +69,24 @@ public struct WatchVideoScreen: View {
               if let next = state.nextAfter(shown.id) { onPlace(profileVideoPath(next.video)) }
             },
           )
+          if processing() {
+            // Just uploaded: it plays as uploaded until its adaptive stream is ready, then the page swaps to it.
+            HStack(alignment: .center, spacing: .sm) {
+              ProgressView().size(.sm)
+              Text(
+                String(
+                  localized: "videoUpload.processingNotice",
+                  defaultValue: "Processing… It plays as uploaded for now and in full quality once it’s ready.",
+                ),
+              )
+              .font(.sm)
+              .foregroundStyle(.muted)
+              .grow()
+              .shrink(.normal)
+            }
+            .padding(.horizontal, .lg)
+            .testID("watch-processing")
+          }
           WatchVideoDetails(post: shown, onOpen: onOpen, onLink: onPlace).id(shown.id)
           if !sidebar { WatchSuggestions(post: shown, onPlace: onPlace).id("suggestions:\(shown.id)") }
         }
@@ -86,6 +111,13 @@ public struct WatchVideoScreen: View {
         .backLabel(String(localized: "common.back", defaultValue: "Back")),
     )
     .task(id: id) { await readPost() }
+    // A video still processing is read again every 10 seconds; once the server says it is ready the player takes its adaptive stream.
+    .task(id: processing() ? "\(id):\(processingReads)" : "") {
+      if !processing() { return }
+      do { try await sleep(for: .milliseconds(10000.0)) } catch { return }
+      if let fresh = (await postByID(client, id))?.post { post = fresh }
+      processingReads += 1
+    }
     .onChange(of: "\(post?.id ?? "")|\(sidebar)|\(mediaIndex ?? -1)") { before, now in publish() }
     // The panel shows the suggestions of the page in front: Bloom keeps a page under the next video's (Back returns to it as it was), so the page
     // publishes when it comes in front and withdraws when it is covered or goes, not only when it is first drawn.

@@ -149,6 +149,8 @@ public struct ProfileVideoEntry: Equatable {
   /// Who posted it (`videoCardText`'s author: the name, else the @handle) and their avatar, for Watch's cards.
   public var author: String? = none
   public var avatar: String? = none
+  /// Just uploaded, its adaptive stream still being made (`MediaItem.processing`): the card says "Processing…".
+  public var processing: Bool = false
 }
 
 /// How a video card is drawn: a profile's Videos tab (`ProfileVideoCard`), Watch's catalog (`VideoPreviewCard`) or its
@@ -203,6 +205,7 @@ public func profileVideoEntries(_ posts: [ProfilePost]) -> [ProfileVideoEntry] {
           addressIndex: i == defaultIndex ? none : i,
           author: author.isEmpty ? none : author,
           avatar: oxyImageURL(p.user.avatar, variant: "w96"),
+          processing: item.processing ?? false,
         ),
       )
     }
@@ -219,6 +222,15 @@ public func firstVideoEntries(_ posts: [ProfilePost], landscape: Bool) -> [Profi
     if entry.landscape != landscape || (seen[entry.postId] ?? false) { continue }
     seen = seen.setting(entry.postId, true)
     out.append(entry)
+  }
+  return out
+}
+
+/// The posts of `videos` still processing, each once: what a creator's own Watch and Clips tabs read again until none is.
+public func processingVideoPosts(_ videos: [ProfileVideoEntry]) -> [String] {
+  var out: [String] = []
+  for video in videos {
+    if video.processing && !out.contains(video.postId) { out.append(video.postId) }
   }
   return out
 }
@@ -492,6 +504,23 @@ public struct ProfileVideoCard: View, Equatable {
         }
         .frame(width: .full, height: .full)
         .padding(.all, .xs)
+      }
+      if video.processing {
+        // Just uploaded: "Processing…" on a dimmed poster until the adaptive stream is ready.
+        ZStack {
+          Text(String(localized: "videoUpload.processing", defaultValue: "Processing…"))
+          .font(.xs)
+          .weight(.semibold)
+          .foregroundStyle(.white)
+          .padding(.horizontal, .sm)
+          .padding(.vertical, "2xs")
+          .background("black/80")
+          .corner(.full)
+        }
+        .alignment(.center)
+        .frame(width: .full, height: .full)
+        .background("black/40")
+        .testID("video-card-processing")
       }
     }
     // `aspect-video w-full` (a clip's `aspect-[9/16]`): the height is the width's, whatever the poster's own shape.
