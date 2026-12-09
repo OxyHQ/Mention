@@ -79,6 +79,22 @@ public final class MentionSession {
     return SessionProfile(id: user.id, username: user.username, displayName: profileName(user))
   }
 
+  /// The colour last worn, kept across launches as Bloom's theme persistence keeps the preset: a cold boot paints it at once, before the
+  /// account is read.
+  private let theme = KeyValueStore(name: "mention.theme")
+
+  /// The account's colour as it stores it (oxy's `resolveAccountColor`: `color`, else `themePreference.colorPreset`), once read.
+  public var accountColor: String? {
+    guard let user = account.user else { return none }
+    return user.color ?? user.raw.object?["themePreference"]?.object?["colorPreset"]?.string
+  }
+
+  /// The colour the app wears (`useAccountThemeSync`): the account's own once read, else the one last worn, when the reader may wear it;
+  /// else Mention's baseline. The root paints with it (`.colorPreset`), so it changes everywhere at once.
+  public var colorPreset: ColorPreset {
+    appColorPreset(accountColor ?? theme.string("color"), username: account.user?.username)
+  }
+
   /// A call is running: nothing else may be sent.
   public var pending: Bool {
     account.pending
@@ -113,6 +129,9 @@ public final class MentionSession {
   /// The cold boot: the account this app or the device holds, or nobody. It never signs in by itself.
   public func start() async {
     await account.start()
+    if let color = accountColor {
+      theme.set(color, for: "color")
+    }
   }
 
   /// Opens Oxy's sign-in dialog, from the press (`useAccountEntry().signInAccount`): the browser bridge starts

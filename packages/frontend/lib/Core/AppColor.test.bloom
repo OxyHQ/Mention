@@ -1,0 +1,24 @@
+// The colour Mention wears (`colorEntitlement.test.ts`): the account's own when the reader may wear it, else the baseline.
+
+import Core
+
+test("a free preset the account stores is the one the app wears, signed in or not") {
+  #expect(isColorEntitled("amethyst-current", username: "nate"))
+  #expect(
+    appColorPreset("amethyst-current", username: "nate") == namedColorPreset("amethyst-current"),
+  )
+  #expect(appColorPreset("purple", username: none) == namedColorPreset("purple"))
+}
+
+test("a handle preset is its handle's alone, in any case, and a premium preset is nobody's here") {
+  #expect(isColorEntitled("oxy", username: "OXY"))
+  #expect(!isColorEntitled("oxy", username: "nate"))
+  #expect(!isColorEntitled("oxy", username: none))
+  #expect(!isColorEntitled("mono", username: "mono"))
+  #expect(appColorPreset("oxy", username: "nate") == namedColorPreset("blue"))
+}
+
+test("no colour, or a name no preset has, is Mention's blue") {
+  #expect(appColorPreset(none, username: "nate") == namedColorPreset("blue"))
+  #expect(appColorPreset("not-a-preset", username: "nate") == namedColorPreset("blue"))
+}

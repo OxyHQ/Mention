@@ -49,7 +49,7 @@ struct RootLayout: View {
     }
     .environment(profileClient, session.client(language: ""))
     .environment(profileOxyClient, session.oxyClient(language: ""))
-    .colorPreset(.blue)
+    .colorPreset(session.colorPreset)
     // Alia's one sheet for the whole app (`MentionAskProvider`'s `GemieAskProvider`): anything opens it with
     // `AskAlia.shared.ask()`, the toolbar's "Ask Alia" and a profile's sparkle among them.
     .sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })
