@@ -17,12 +17,14 @@ public func watchLineCount(_ text: String) -> Int {
   return breaks.split(text).count
 }
 
-/// The video the watch page plays (`watchVideo`): the post's media at `mediaIndex`, where it plays from (the HLS rendition, else
-/// the original), its poster, its length and the chapters its description writes.
+/// The video the watch page plays (`watchVideo`): the post's media at `mediaIndex`, where it plays from (`url`: the HLS rendition,
+/// else the original; `fallback`: the original when `url` is the rendition, `VideoPreview.fallbackSource`, tried once if the
+/// rendition fails, as one still transcoding does), its poster, its length and the chapters its description writes.
 public struct WatchVideoSource: Equatable {
   public let postId: String
   public let mediaIndex: Int
   public let url: String
+  public var fallback: String? = none
   public var poster: String? = none
   public var durationSec: Double? = none
   public var chapters: [VideoChapter] = []
@@ -68,6 +70,7 @@ public func watchVideoSource(_ post: HydratedPost, index: Int? = none) -> WatchV
     postId: post.id,
     mediaIndex: at,
     url: source,
+    fallback: source != original && !original.isEmpty ? original : none,
     poster: item.posterUrl ?? item.thumbUrl ?? oxyImageURL(item.id.isEmpty ? none : item.id, variant: "thumb"),
     durationSec: duration,
     chapters: watchChapters(post.content.text ?? "", durationSec: duration),

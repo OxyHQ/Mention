@@ -30,6 +30,7 @@ public struct WatchPlayer: View {
       if concealed {
         PostMediaCover(onReveal: onReveal, warning: warning).frame(width: .full, height: .full)
       } else if let url = URL.parse(video.url) {
+        // `video.fallback` (the original file behind the HLS rendition) goes here once Bloom's player takes one.
         Video(url: url, poster: video.poster.flatMap { URL.parse($0) })
         .contentFit(.contain)
         .controls(.automatic)
