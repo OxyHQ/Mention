@@ -1819,7 +1819,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Yeni gönderi",
-    "communities": "Topluluklar"
+    "communities": "Topluluklar",
+    "library": "Kitaplık"
   },
   "header": {
     "askAlia": "Alia’ya sor"
@@ -4089,6 +4090,30 @@
       "removeHeart": "Kalbi kaldır",
       "pinFailed": "Yanıt sabitlenemedi. Tekrar deneyin.",
       "heartFailed": "Kalp değiştirilemedi. Tekrar deneyin."
+    },
+    "library": {
+      "title": "Kitaplık",
+      "history": "Geçmiş",
+      "viewAll": "Tümünü gör",
+      "historyEmpty": "İzlediğin videolar burada görünür.",
+      "historyEmptyTitle": "Henüz izleme geçmişi yok",
+      "laterEmpty": "Daha sonra izlemek için video kaydet. Burada görünürler.",
+      "playlists": "Oynatma listeleri",
+      "playlistsEmpty": "Oluşturduğun oynatma listeleri burada görünür.",
+      "signedOut": "İzlediklerini takip et",
+      "signedOutDetail": "Geçmişini, daha sonra izlemek için kaydettiğin videoları ve oynatma listelerini görmek için giriş yap.",
+      "pause": "İzleme geçmişini duraklat",
+      "resume": "İzleme geçmişini aç",
+      "clearAll": "Tüm izleme geçmişini temizle",
+      "clearTitle": "Tüm izleme geçmişi temizlensin mi?",
+      "clearMessage": "İzlediğin tüm videolar kaldırılır ve hiçbiri kaldığın yerden devam etmez.",
+      "clear": "Temizle",
+      "pauseTitle": "İzleme geçmişi duraklatılsın mı?",
+      "pauseMessage": "Duraklatılmışken izlediğin videolar geçmişe eklenmez ve kaldığın yerden devam etmez.",
+      "pauseConfirm": "Duraklat",
+      "pausedNote": "İzleme geçmişin duraklatıldı. İzlediğin videolar eklenmez ve kaldığın yerden devam etmez.",
+      "remove": "İzleme geçmişinden kaldır",
+      "failed": "Geçmişin değiştirilemedi. Tekrar dene."
     }
   }
 }

@@ -1839,7 +1839,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Publicació nova",
-    "communities": "Comunitats"
+    "communities": "Comunitats",
+    "library": "Biblioteca"
   },
   "header": {
     "askAlia": "Pregunta a l’Alia"
@@ -4126,6 +4127,30 @@
       "removeHeart": "Treu el cor",
       "pinFailed": "No s’ha pogut fixar la resposta. Torna-ho a provar.",
       "heartFailed": "No s’ha pogut canviar el cor. Torna-ho a provar."
+    },
+    "library": {
+      "title": "Biblioteca",
+      "history": "Historial",
+      "viewAll": "Mostra-ho tot",
+      "historyEmpty": "Els vídeos que miris apareixeran aquí.",
+      "historyEmptyTitle": "Encara no hi ha historial",
+      "laterEmpty": "Desa vídeos per mirar-los més tard. Apareixeran aquí.",
+      "playlists": "Llistes",
+      "playlistsEmpty": "Les llistes que creïs apareixeran aquí.",
+      "signedOut": "Segueix el que mires",
+      "signedOutDetail": "Inicia la sessió per veure el teu historial, els vídeos desats per mirar més tard i les teves llistes.",
+      "pause": "Posa en pausa l’historial",
+      "resume": "Activa l’historial",
+      "clearAll": "Esborra tot l’historial",
+      "clearTitle": "Vols esborrar tot l’historial?",
+      "clearMessage": "S’eliminen tots els vídeos que has mirat i cap no es reprendrà on el vas deixar.",
+      "clear": "Esborra",
+      "pauseTitle": "Vols posar en pausa l’historial?",
+      "pauseMessage": "Els vídeos que miris amb la pausa activada no s’afegeixen a l’historial ni es reprenen on els vas deixar.",
+      "pauseConfirm": "Posa en pausa",
+      "pausedNote": "L’historial està en pausa. Els vídeos que mires no s’hi afegeixen ni es reprenen on els vas deixar.",
+      "remove": "Treu de l’historial",
+      "failed": "No s’ha pogut canviar l’historial. Torna-ho a provar."
     }
   }
 }

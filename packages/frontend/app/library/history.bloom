@@ -1,0 +1,7 @@
+import Home
+import Routes
+
+/// The reader's whole watch history (`/library/history`): remove a video, clear it all, pause it.
+struct LibraryHistory: View {
+  var body: some View { LibraryHistoryScreen(onPlace: { path in push(href: path) }) }
+}

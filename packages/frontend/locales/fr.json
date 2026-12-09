@@ -1839,7 +1839,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Nouveau post",
-    "communities": "Communautés"
+    "communities": "Communautés",
+    "library": "Bibliothèque"
   },
   "header": {
     "askAlia": "Demander à Alia"
@@ -4126,6 +4127,30 @@
       "removeHeart": "Retirer le cœur",
       "pinFailed": "Impossible d’épingler la réponse. Réessayez.",
       "heartFailed": "Impossible de modifier le cœur. Réessayez."
+    },
+    "library": {
+      "title": "Bibliothèque",
+      "history": "Historique",
+      "viewAll": "Tout afficher",
+      "historyEmpty": "Les vidéos que vous regardez apparaîtront ici.",
+      "historyEmptyTitle": "Aucun historique pour l’instant",
+      "laterEmpty": "Enregistrez des vidéos pour plus tard. Elles apparaîtront ici.",
+      "playlists": "Playlists",
+      "playlistsEmpty": "Les playlists que vous créez apparaîtront ici.",
+      "signedOut": "Retrouvez ce que vous regardez",
+      "signedOutDetail": "Connectez-vous pour voir votre historique, vos vidéos à regarder plus tard et vos playlists.",
+      "pause": "Suspendre l’historique",
+      "resume": "Activer l’historique",
+      "clearAll": "Effacer tout l’historique",
+      "clearTitle": "Effacer tout l’historique ?",
+      "clearMessage": "Toutes les vidéos regardées sont retirées et aucune ne reprendra là où vous vous étiez arrêté.",
+      "clear": "Effacer",
+      "pauseTitle": "Suspendre l’historique ?",
+      "pauseMessage": "Les vidéos regardées pendant la pause ne sont pas ajoutées à l’historique et ne reprennent pas là où vous vous étiez arrêté.",
+      "pauseConfirm": "Suspendre",
+      "pausedNote": "Votre historique est suspendu. Les vidéos regardées ne sont pas ajoutées et ne reprennent pas là où vous vous étiez arrêté.",
+      "remove": "Retirer de l’historique",
+      "failed": "Impossible de modifier votre historique. Réessayez."
     }
   }
 }

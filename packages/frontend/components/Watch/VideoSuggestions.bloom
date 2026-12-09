@@ -393,7 +393,7 @@ public struct WatchSuggestionsRail: View {
 
 /// A suggested video: the poster with its length at the corner, then the title (bold, two lines), the author with their marks, and
 /// "views · when". A card across the column, or a row (the 168 poster beside the words) in the context panel.
-struct WatchSuggestionCard: View, Equatable {
+public struct WatchSuggestionCard: View, Equatable {
   let item: WatchSuggestion
   var row: Bool = false
   let onPlace: (String) -> Void

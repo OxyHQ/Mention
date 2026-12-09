@@ -91,6 +91,8 @@ struct RootLayout: View {
       return Route.explore
     case "watch":
       return Route.watch
+    case "library":
+      return Route.library
     case "live-rooms":
       return Route.liveRooms
     case "channels":

@@ -54,6 +54,11 @@ func mentionSidebarRows(_ signedIn: Bool) -> [NavDestination] {
   .append(
     NavDestination(id: "watch", label: String(localized: "sidebar.watch", defaultValue: "Watch")),
   )
+  // The reader's Library (YouTube's): their history, Watch later and playlists.
+  rows
+  .append(
+    NavDestination(id: "library", label: String(localized: "sidebar.library", defaultValue: "Library")),
+  )
   rows
   .append(
     NavDestination(
@@ -113,6 +118,8 @@ struct DestinationIcon: View {
       Icon(.video).size(size)
     } else if id == "watch" {
       Icon(.film).size(size)
+    } else if id == "library" {
+      Icon(.playList).size(size)
     } else if id == "activity" {
       if active { Icon(.notification3Fill).size(size) } else { Icon(.notification3).size(size) }
     } else if id == "live-rooms" {
@@ -148,6 +155,7 @@ func destinationOf(_ path: String, me: String? = none) -> String {
   if path.hasPrefix("/explore") || path.hasPrefix("/search") { return "explore" }
   if path == "/clips" || path.hasPrefix("/clips/") { return "clips" }
   if path.hasPrefix("/watch") { return "watch" }
+  if path.hasPrefix("/library") || path.hasPrefix("/playlist/") { return "library" }
   if path.hasPrefix("/activity") { return "activity" }
   if path.hasPrefix("/live-rooms") { return "live-rooms" }
   if path.hasPrefix("/channels") { return "channels" }

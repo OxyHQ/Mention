@@ -1819,7 +1819,8 @@
       "plus": "Mention Plus"
     },
     "compose": "新規投稿",
-    "communities": "コミュニティ"
+    "communities": "コミュニティ",
+    "library": "ライブラリ"
   },
   "header": {
     "askAlia": "Aliaに聞く"
@@ -4089,6 +4090,30 @@
       "removeHeart": "ハートを外す",
       "pinFailed": "返信を固定できませんでした。もう一度お試しください。",
       "heartFailed": "ハートを変更できませんでした。もう一度お試しください。"
+    },
+    "library": {
+      "title": "ライブラリ",
+      "history": "履歴",
+      "viewAll": "すべて表示",
+      "historyEmpty": "視聴した動画がここに表示されます。",
+      "historyEmptyTitle": "視聴履歴はまだありません",
+      "laterEmpty": "後で見る動画を保存すると、ここに表示されます。",
+      "playlists": "再生リスト",
+      "playlistsEmpty": "作成した再生リストがここに表示されます。",
+      "signedOut": "視聴した動画をまとめて管理",
+      "signedOutDetail": "ログインすると、履歴、後で見る動画、再生リストを確認できます。",
+      "pause": "視聴履歴を一時停止",
+      "resume": "視聴履歴をオンにする",
+      "clearAll": "すべての視聴履歴を削除",
+      "clearTitle": "すべての視聴履歴を削除しますか？",
+      "clearMessage": "視聴したすべての動画が削除され、続きから再生されなくなります。",
+      "clear": "削除",
+      "pauseTitle": "視聴履歴を一時停止しますか？",
+      "pauseMessage": "一時停止中に視聴した動画は履歴に追加されず、続きから再生されません。",
+      "pauseConfirm": "一時停止",
+      "pausedNote": "視聴履歴は一時停止中です。視聴した動画は追加されず、続きから再生されません。",
+      "remove": "視聴履歴から削除",
+      "failed": "履歴を変更できませんでした。もう一度お試しください。"
     }
   }
 }

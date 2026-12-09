@@ -1819,7 +1819,8 @@
       "plus": "Mention Plus"
     },
     "compose": "发新帖",
-    "communities": "社区"
+    "communities": "社区",
+    "library": "媒体库"
   },
   "header": {
     "askAlia": "问 Alia"
@@ -4089,6 +4090,30 @@
       "removeHeart": "取消爱心",
       "pinFailed": "无法置顶回复。请重试。",
       "heartFailed": "无法更改爱心。请重试。"
+    },
+    "library": {
+      "title": "媒体库",
+      "history": "历史记录",
+      "viewAll": "查看全部",
+      "historyEmpty": "你观看的视频会显示在这里。",
+      "historyEmptyTitle": "还没有观看记录",
+      "laterEmpty": "保存视频以便稍后观看，它们会显示在这里。",
+      "playlists": "播放列表",
+      "playlistsEmpty": "你创建的播放列表会显示在这里。",
+      "signedOut": "记录你观看的内容",
+      "signedOutDetail": "登录即可查看历史记录、稍后观看的视频和你的播放列表。",
+      "pause": "暂停观看记录",
+      "resume": "开启观看记录",
+      "clearAll": "清除所有观看记录",
+      "clearTitle": "要清除所有观看记录吗？",
+      "clearMessage": "你看过的所有视频都会被移除，也不会再从上次停下的位置继续播放。",
+      "clear": "清除",
+      "pauseTitle": "要暂停观看记录吗？",
+      "pauseMessage": "暂停期间观看的视频不会加入历史记录，也不会从上次停下的位置继续。",
+      "pauseConfirm": "暂停",
+      "pausedNote": "你的观看记录已暂停。观看的视频不会被加入，也不会从上次停下的位置继续。",
+      "remove": "从观看记录中移除",
+      "failed": "无法更改你的记录，请重试。"
     }
   }
 }

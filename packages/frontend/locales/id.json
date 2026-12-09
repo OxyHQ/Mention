@@ -1819,7 +1819,8 @@
       "plus": "Mention Plus"
     },
     "compose": "Postingan Baru",
-    "communities": "Komunitas"
+    "communities": "Komunitas",
+    "library": "Koleksi"
   },
   "header": {
     "askAlia": "Tanya Alia"
@@ -4089,6 +4090,30 @@
       "removeHeart": "Hapus hati",
       "pinFailed": "Tidak dapat menyematkan balasan. Coba lagi.",
       "heartFailed": "Tidak dapat mengubah hati. Coba lagi."
+    },
+    "library": {
+      "title": "Koleksi",
+      "history": "Histori",
+      "viewAll": "Lihat semua",
+      "historyEmpty": "Video yang kamu tonton akan muncul di sini.",
+      "historyEmptyTitle": "Belum ada histori tontonan",
+      "laterEmpty": "Simpan video untuk ditonton nanti. Video akan muncul di sini.",
+      "playlists": "Playlist",
+      "playlistsEmpty": "Playlist yang kamu buat akan muncul di sini.",
+      "signedOut": "Pantau apa yang kamu tonton",
+      "signedOutDetail": "Masuk untuk melihat histori, video yang disimpan untuk ditonton nanti, dan playlist kamu.",
+      "pause": "Jeda histori tontonan",
+      "resume": "Aktifkan histori tontonan",
+      "clearAll": "Hapus semua histori tontonan",
+      "clearTitle": "Hapus semua histori tontonan?",
+      "clearMessage": "Semua video yang kamu tonton dihapus, dan tidak ada yang dilanjutkan dari posisi terakhir.",
+      "clear": "Hapus",
+      "pauseTitle": "Jeda histori tontonan?",
+      "pauseMessage": "Video yang ditonton saat dijeda tidak ditambahkan ke histori dan tidak dilanjutkan dari posisi terakhir.",
+      "pauseConfirm": "Jeda",
+      "pausedNote": "Histori tontonan dijeda. Video yang ditonton tidak ditambahkan dan tidak dilanjutkan dari posisi terakhir.",
+      "remove": "Hapus dari histori tontonan",
+      "failed": "Tidak dapat mengubah histori. Coba lagi."
     }
   }
 }
