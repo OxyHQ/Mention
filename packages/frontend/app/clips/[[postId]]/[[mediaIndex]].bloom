@@ -4,10 +4,14 @@ import Profile
 import Routes
 import Session
 
-/// Clips (MentionHome's `ClipsScreen`, the original's `/videos`) at `/clips`: the reel from its first video. A reel's post and its author
-/// open as the app's routes, "Following" signed out asks to sign in, and Upload opens where its address leads (on mention.org while it
-/// has no native screen).
+/// Clips (MentionHome's `ClipsScreen`, the original's `/videos`): `/clips` is the reel from its first video, `/clips/<postId>` opens it at the
+/// post's video (the original's `/videos?postId=&mediaIndex=`), that reel first and the feed after it, and `/clips/<postId>/<index>` names which
+/// of the post's media when it is not the video the reel plays by default (`clipAddress`). One screen at every address: the address follows the
+/// reel in front in place (a replace of the same route changes the screen's values, nothing is drawn again), and Back leaves Clips. A reel's post
+/// and its author open as the app's routes, "Following" signed out asks to sign in, and Upload opens where its address leads.
 struct Clips: View {
+  let postId: String?
+  let mediaIndex: Int?
   private let session = MentionSession.shared
 
   var body: some View {
@@ -23,6 +27,8 @@ struct Clips: View {
       onSignIn: { MentionSession.shared.signIn() },
       // The address follows the reel in front, in place of the one before: Back leaves Clips, as TikTok's and Reels' web pages do.
       onAddress: { address in replace(href: address) },
+      targetPostId: postId,
+      targetMediaIndex: mediaIndex,
     )
   }
 }

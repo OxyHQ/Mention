@@ -3,7 +3,9 @@ import Watch
 
 /// A video's watch page (`app/(app)/watch/[id].tsx`, MentionWatch's `WatchVideoScreen`) at `/watch/<id>`, and `/watch/<id>/<index>`
 /// when the video is not the post's first wide one (`watchAddress`): a reply opens its post, an address (a link, a profile, a
-/// suggested video) where it leads.
+/// suggested video) where it leads. `@reuse`: the next video (autoplay, a suggestion) is a new step Back returns from, drawn by this
+/// same screen with the new `id`, so the player stays (in full screen too) and only changes source, as YouTube's page does.
+@reuse
 struct WatchVideo: View {
   let id: String
   /// Which of the post's media plays (none: its first wide video).
