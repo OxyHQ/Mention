@@ -817,11 +817,12 @@ struct ClipVideo: View {
       VStack(spacing: .none) {
         overlay
         if player.duration > 0 {
+          // The scrubber (TikTok's, Reels'): a touch grows the bar and shows its knob, a drag moves to where the finger rests.
           ProgressBar(player.currentTime, player.duration)
           .tint(.white)
           .trackTint(.white.opacity(0.25))
           .thickness("3")
-          .decorative()
+          .onScrub { seconds in player.seek(to: seconds) }
         }
       }
       .frame(width: .full)
