@@ -179,3 +179,37 @@ public final class ImpressionTracker {
     timer = none
   }
 }
+
+/// A surface's impression session (`useFeedImpressionTracker`): one tracker for its feed and its reader, a new one when either
+/// changes. The one before is ended first, its open visits reported, unless the reader changed: one account's observations are
+/// never sent with another's credentials.
+@MainActor
+public final class ImpressionSession {
+  private var current: ImpressionTracker? = none
+  private var reader: String = ""
+
+  public init() {}
+
+  /// The tracker of `descriptor` for the reader signed in now, following the app's place in front.
+  public func tracker(_ descriptor: String) -> ImpressionTracker {
+    let queue = Telemetry.shared
+    let now = queue.currentReader
+    if let live = current, live.descriptor == descriptor, reader == now { return live }
+    current?.dispose(at: ContinuousClock.now.milliseconds, reportPending: reader == now)
+    reader = now
+    let next = ImpressionTracker(
+      descriptor: descriptor,
+      canReport: { !queue.currentReader.isEmpty },
+      report: { interaction in queue.enqueue(interaction) },
+    )
+    next.followLifecycle()
+    current = next
+    return next
+  }
+
+  /// The surface goes: its session ends and reports what it saw.
+  public func end() {
+    current?.dispose(at: ContinuousClock.now.milliseconds)
+    current = none
+  }
+}

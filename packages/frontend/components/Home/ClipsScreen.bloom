@@ -23,6 +23,7 @@ import Post
 import Profile
 import Session
 import MentionTypes
+import Telemetry
 
 /// How many posts a page of the reel asks for (`FEED_PAGE_LIMIT`).
 let CLIPS_PAGE = 20
@@ -140,6 +141,8 @@ public struct ClipsScreen: View {
   @State private var muted: Bool = true
   /// The target post's reel, read on its own (`readTarget`), first in the reel.
   @State private var target: ClipReel? = none
+  /// What the reader saw of the reel (`useReelImpressions`), one session per feed and reader.
+  @State private var seen = ImpressionSession()
   /// The open replies (`ClipReplies`), the sheet's on a phone and the context panel's on a wide window.
   private let replies = ClipRepliesState.shared
   private let viewport = Viewport.shared
@@ -291,6 +294,14 @@ public struct ClipsScreen: View {
     }
   }
 
+  /// The feed a reel's playback is reported under (`clipPlaybackFeed`): the selected one, for a signed-in reader, unless the reel is
+  /// theirs or the one the address opened at; none: not measured.
+  func playbackFeed(_ reel: ClipReel) -> String? {
+    let reader = Telemetry.shared.currentReader
+    if reader.isEmpty || reel.post.user.id == reader || reel.id == targetPostId { return none }
+    return feed.rawValue
+  }
+
   var body: some View {
     let list = reels()
     VStack(spacing: .none) {
@@ -301,6 +312,7 @@ public struct ClipsScreen: View {
           ClipPage(
             reel: row.item,
             active: current.map { $0 == row.item.id } ?? (row.index == 0),
+            playbackFeed: playbackFeed(row.item),
             muted: muted,
             onMute: { muted = !muted },
             onReveal: { revealed = revealed.setting(row.item.id, true) },
@@ -386,7 +398,16 @@ public struct ClipsScreen: View {
         if let reel = list.first(where: { $0.id == id }) { replies.follow(reel.post) }
       }
     }
+    // What the reader saw (`useReelImpressions`): the reel in front, while it is, attributed to the feed it came from.
+    .task(id: "\(feed.rawValue)|\(front(list) ?? "")") {
+      guard let id = front(list) else { return }
+      let tracker = seen.tracker(feed.rawValue)
+      tracker.setVisible(id, at: ContinuousClock.now.milliseconds)
+      await Task.cancellation
+      tracker.setHidden(id, at: ContinuousClock.now.milliseconds)
+    }
     .onDisappear {
+      seen.end()
       if let id = front(reels()) { ActiveVideoState.shared.withdraw(id) }
       replies.close()
     }
@@ -414,6 +435,8 @@ struct ClipsSkeleton: View {
 struct ClipPage: View, Equatable {
   let reel: ClipReel
   let active: Bool
+  /// The feed its playback is reported under; none: not measured.
+  var playbackFeed: String? = none
   let muted: Bool
   let onMute: () -> Void
   let onReveal: () -> Void
@@ -441,6 +464,7 @@ struct ClipPage: View, Equatable {
           poster: reel.poster.flatMap { URL.parse($0) },
           wide: reel.wide,
           active: active,
+          playbackFeed: playbackFeed,
           muted: muted,
           onMute: onMute,
           onDoubleTap: { if !reel.isLiked { postToggleLike(post) } },
@@ -455,7 +479,7 @@ struct ClipPage: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.reel == b.reel && a.active == b.active && a.muted == b.muted && a.menu == b.menu
+    a.reel == b.reel && a.active == b.active && a.playbackFeed == b.playbackFeed && a.muted == b.muted && a.menu == b.menu
   }
 }
 
@@ -671,6 +695,8 @@ struct ClipVideo: View {
   let poster: URL?
   let wide: Bool
   let active: Bool
+  /// The feed its playback is reported under (`useReelChrome`'s `clipPlayback`); none: not measured.
+  var playbackFeed: String? = none
   let muted: Bool
   let onMute: () -> Void
   let onDoubleTap: () -> Void
@@ -687,6 +713,20 @@ struct ClipVideo: View {
 
   func sync(front: Bool, held: Bool) {
     if front && !held { player.play() } else { player.pause() }
+  }
+
+  /// The reel's playback while it is in front (`useVideoPlaybackMetrics`, surface `clips`).
+  @State private var playback: PlaybackSession? = none
+
+  func startPlayback() {
+    if !active || playback != none { return }
+    if let feed = playbackFeed { playback = PlaybackSession.start(surface: .clips, feedDescriptor: feed) }
+  }
+
+  /// The reel leaves the front: its playback is reported, a swipe away when the reader moved to another reel.
+  func stopPlayback(swiped: Bool) {
+    playback?.finish(swipedAway: swiped)
+    playback = none
   }
 
   var body: some View {
@@ -708,6 +748,7 @@ struct ClipVideo: View {
         }
         Video(player: player)
         .poster(poster)
+        .onTimeUpdate { seconds in playback?.position(seconds, duration: player.duration) }
         // A wide reel is drawn whole on the black; on a wide window a tall one is too (`frameMedia`: a 9:16 clip is far from
         // the column's shape), centred with the black at its sides, else it fills the page.
         .videoGravity(wide || viewport.wide ? .fit : .fill)
@@ -760,13 +801,18 @@ struct ClipVideo: View {
       // A page that leaves the front forgets its pause.
       paused = false
       sync(front: front, held: false)
+      if front { startPlayback() } else { stopPlayback(swiped: true) }
     }
     .onChange(of: muted) { _, quiet in player.isMuted = quiet }
     .onAppear {
       player.isMuted = muted
       player.loops = true
       sync(front: active, held: paused)
+      startPlayback()
     }
-    .onDisappear { player.pause() }
+    .onDisappear {
+      player.pause()
+      stopPlayback(swiped: false)
+    }
   }
 }
