@@ -171,6 +171,17 @@ URL into the requesting person's own files (`importUserMedia`, public, Oxy's
 SSRF-safe fetcher — https only), and the same URL imported again answers the
 same file. Inline `base64` bytes are still uploaded as before.
 
+## A video still being processed
+
+A native video's media item carries `hlsUrl` once Oxy stamps `hlsReadyAt`. Until
+then, while its post is younger than the media-metadata enrich job's retry window
+(`MEDIA_HLS_PROCESSING_WINDOW_MS`, derived from the job's attempts and backoff in
+`queue/constants.ts`), it carries `processing: true` instead; past the window it
+carries neither, which means it has no ladder. Clients show "Processing…" and
+re-read `GET /posts/:id` until `processing` is gone. The flag is computed at
+hydration, never stored, and the enrich job evicts the post detail cache when
+it stamps the ladder, so the next read sees it.
+
 ## Refresh metadata after repairing video renditions
 
 Finish Oxy's rendition repair first: the original's display dimensions and
