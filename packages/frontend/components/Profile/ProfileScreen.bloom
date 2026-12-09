@@ -591,7 +591,8 @@ public struct ProfileScreen: View {
         out.append(ProfileRow(id: "\u{0}empty", empty: profileMediaEmpty()))
       }
     } else {
-      out.append(ProfileRow(id: "\u{0}loading"))
+      // A grid tab's first page paints its cells' or cards' skeleton; any other tab the feed's rows'.
+      out.append(ProfileRow(id: "\u{0}loading", skeleton: profileGridTabs.contains(key) ? key : none))
     }
     return out
   }
@@ -654,15 +655,19 @@ public struct ProfileScreen: View {
   }
 
   var body: some View {
+    // The head and the strip, built once (the head again when the account changes) and handed to every tab: one summary and
+    // one strip, which go with the tab shown, so choosing a tab draws neither again and a kept tab keeps its list.
+    let shownHead = head()
+    let shownStrip = strip()
     ZStack {
       // The routed page in front draws its list with the head and the strip built here, once (`routedTabs`, below).
-      if let tab = page { tab } else { tabList(active(), head(), strip()) }
+      if let tab = page { tab } else { tabList(active(), shownHead, shownStrip) }
     }
     .environment(
       routedTabs,
       RoutedTabs(
-        head: head(),
-        strip: strip(),
+        head: shownHead,
+        strip: shownStrip,
         list: { key, head, strip in tabList(key, head, strip) },
         show: { key in showRouted(key) },
       ),
@@ -762,7 +767,7 @@ struct ProfileListCell: View {
     } else if let card = item.card {
       ProfileCollectionRow(card: card, onPlace: onPlace)
     } else if let tab = item.skeleton {
-      ProfileCollectionSkeleton(tab: tab)
+      if profileGridTabs.contains(tab) { ProfileGridSkeleton(tab: tab) } else { ProfileCollectionSkeleton(tab: tab) }
     } else if let cells = item.cells {
       ProfileMediaRow(cells: cells, onOpen: onOpen, onPlace: onPlace)
     } else if let videos = item.videos {

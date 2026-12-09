@@ -585,3 +585,65 @@ public struct ProfileVideoRow: View, Equatable {
     a.videos == b.videos && a.columns == b.columns && a.kind == b.kind && a.alone == b.alone
   }
 }
+
+/// A video card's skeleton bars: the title's and the line's heights (`VideoPreviewSkeleton`).
+public let VIDEO_SKELETON_TITLE = 16.0
+public let VIDEO_SKELETON_META = 12.0
+
+/// A video card while it is read (`VideoPreviewSkeleton`): the poster in the card's shape (16:9, a clip's 9:16), then the
+/// title's and the line's bars. Watch's grid and shelf and a profile's Watch and Clips tabs draw it in their rows' place.
+public struct VideoCardSkeleton: View {
+  var kind: VideoCardKind = .watch
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      Skeleton("box")
+      .frame(width: .full)
+      .aspectRatio(kind == .clip ? 9.0 / 16.0 : 16.0 / 9.0)
+      .corner(kind == .profile ? .md : .lg)
+      Skeleton("box").frame(width: "4/5", height: VIDEO_SKELETON_TITLE)
+      Skeleton("box").frame(width: "1/2", height: VIDEO_SKELETON_META)
+    }
+    .padding(.all, kind == .profile ? .none : .xs)
+  }
+}
+
+/// A grid tab's first page while it is read, in its rows' own measures so nothing moves when they land: Media's square
+/// cells (`MediaGridSkeleton`: six, three to a row, 1 apart as `ProfileMediaRow`'s), Watch's cards (two rows of two, as
+/// `ProfileVideoRow`'s) and Clips' (two rows of three).
+public struct ProfileGridSkeleton: View {
+  let tab: String
+
+  var body: some View {
+    SkeletonGroup {
+      if tab == "media" {
+        VStack(spacing: .none) {
+          for row in 0..<2 {
+            HStack(alignment: .top, spacing: "1") {
+              for cell in 0..<PROFILE_GRID_COLUMNS {
+                Skeleton("box").frame(width: .full).aspectRatio(1.0).corner(.none).flex("1").id(cell)
+              }
+            }
+            .padding(.bottom, PROFILE_GRID_GAP)
+            .id(row)
+          }
+        }
+      } else {
+        VStack(spacing: .none) {
+          for row in 0..<2 {
+            HStack(alignment: .top, spacing: tab == "clips" ? "2xs" : .md) {
+              for card in 0..<(tab == "clips" ? PROFILE_CLIP_COLUMNS : PROFILE_VIDEO_COLUMNS) {
+                VideoCardSkeleton(kind: tab == "clips" ? .clip : .profile).flex("1").id(card)
+              }
+            }
+            .padding(.horizontal, .md)
+            .padding(.bottom, tab == "clips" ? .xs : .md)
+            .id(row)
+          }
+        }
+        .padding(.top, .md)
+      }
+    }
+    .frame(width: .full)
+  }
+}

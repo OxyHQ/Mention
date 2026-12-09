@@ -29,8 +29,8 @@ let WATCH_CLIP_WIDTH_WIDE = 164.0
 /// The shelf's room at its sides (`styles.clipTrack`: `WATCH_INSET - 3`, the card's own 3 making the page's 16).
 let WATCH_CLIP_INSET = 13.0
 /// The skeleton's two lines (`height: 16`, `height: 12`).
-let WATCH_SKELETON_TITLE = 16.0
-let WATCH_SKELETON_META = 12.0
+let WATCH_SKELETON_TITLE = VIDEO_SKELETON_TITLE
+let WATCH_SKELETON_META = VIDEO_SKELETON_META
 
 public struct WatchScreen: View {
   /// A card's address: `/watch/<id>` for a video, `/clips/<postId>` for a clip.
@@ -167,7 +167,7 @@ public struct WatchScreen: View {
         .frame(width: .full)
       } else if filter == .clips && clipsLoading {
         HStack(alignment: .top, spacing: .xs) {
-          for key in 0..<4 { WatchCardSkeleton(clip: true).frame(width: clipWidth()).id(key) }
+          for key in 0..<4 { VideoCardSkeleton(kind: .clip).frame(width: clipWidth()).id(key) }
         }
         .padding(.horizontal, WATCH_CLIP_INSET)
       } else if filter == .clips {
@@ -203,7 +203,7 @@ public struct WatchScreen: View {
           VStack(spacing: .xs) {
             for row in 0..<(posts.isEmpty ? 2 : 1) {
               HStack(alignment: .top, spacing: "2xs") {
-                for key in 0..<columns() { WatchCardSkeleton(clip: false).grow().id(key) }
+                for key in 0..<columns() { VideoCardSkeleton(kind: .watch).grow().id(key) }
               }
               .id(row)
             }
@@ -254,16 +254,3 @@ public struct WatchScreen: View {
   }
 }
 
-/// A card's skeleton (`VideoPreviewSkeleton`): the poster, then two lines.
-struct WatchCardSkeleton: View {
-  let clip: Bool
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: .sm) {
-      Skeleton("box").frame(width: .full).aspectRatio(clip ? 9.0 / 16.0 : 16.0 / 9.0).corner(.lg)
-      Skeleton("box").frame(width: "4/5", height: WATCH_SKELETON_TITLE)
-      Skeleton("box").frame(width: "1/2", height: WATCH_SKELETON_META)
-    }
-    .padding(.all, .xs)
-  }
-}

@@ -4,7 +4,9 @@
 // MentionPost's `PostItem`. One source for the web and for Android, pure: what a press does is the host's.
 //
 // The feed is MentionFeed's `Feed`, the one every screen that lists posts uses: Home gives it the feed to read, the strip
-// above the posts and its recommendation cards.
+// above the posts and its recommendation cards. Each tab of the strip is its own feed, kept once it is shown (Bloom's
+// `TabContent`): a tab chosen is in place in the frame after the press, its skeleton the first time and the posts it left
+// every time after, never the tab before it while its posts are read.
 //
 // Signed out the strip is the one feed anonymous readers get (`PRESET_FEEDS` without `requiresAuth`: For You);
 // a signed-in reader's is their pinned feeds (`GET /feed/preferences`), read when the session names them.
@@ -84,43 +86,48 @@ public struct HomeScreen: View {
   /// The strip's tabs: For You until a signed-in reader's pinned feeds have loaded.
   @State private var tabs: [HomeTab] = forYouTabs()
 
-  /// The descriptor the tab in front reads (`currentTab`, For You while its key is not among the tabs).
-  func descriptor() -> String { tabs.first(where: { $0.key == feed })?.descriptor ?? "for_you" }
+  /// The descriptor tab `key` reads (`currentTab`, For You while the key is not among the tabs).
+  func descriptor(_ key: String) -> String { tabs.first(where: { $0.key == key })?.descriptor ?? "for_you" }
 
   var body: some View {
-    let reading = descriptor()
-    Feed(
-      feedKey: reading,
-      descriptor: reading,
-      type: FeedType(rawValue: reading) ?? FeedType.custom,
-      read: descriptorFeedRead(client, reading),
-      actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
-      // The server plans a band between the rows for a signed-in reader; each reads its own suggestions.
-      card: { slot, ordinal in
-        FeedInterstitialCard(
-          slot: slot,
-          ordinal: ordinal,
-          feedDescriptor: reading,
-          host: InterstitialHost(viewer: viewerId, onOpen: onLink),
+    // The stories tray, then the strip, head the list and scroll away with the posts (the original's `Tabs` is the screen's
+    // first child, not a sticky section): only the floating toolbar stays, the posts passing under it. Built once and handed
+    // to each tab's feed, so it is one tray and one strip, which go with the tab shown.
+    let header = VStack(spacing: .none) {
+      HomeStories(reader: reader, onLink: onLink)
+      Tabs($feed) {
+        // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
+        for tab in tabs {
+          TabItem(tab.key, tab.label)
+          .font(.md)
+          .leading("18px")
+          .weight(feed == tab.key ? .bold : .medium)
+          .frame(minWidth: "76", height: "38")
+          .padding(.horizontal, .md)
+        }
+      }.style(.underline).frame(height: "38")
+    }
+    ZStack {
+      TabContent(of: feed) { key in
+        Feed(
+          feedKey: descriptor(key),
+          descriptor: descriptor(key),
+          type: FeedType(rawValue: descriptor(key)) ?? FeedType.custom,
+          read: descriptorFeedRead(client, descriptor(key)),
+          actions: FeedActions(onOpen: onOpen, onProfile: onProfile, onLink: onLink),
+          // The server plans a band between the rows for a signed-in reader; each reads its own suggestions.
+          card: { slot, ordinal in
+            FeedInterstitialCard(
+              slot: slot,
+              ordinal: ordinal,
+              feedDescriptor: descriptor(key),
+              host: InterstitialHost(viewer: viewerId, onOpen: onLink),
+            )
+          },
+          header: header,
         )
-      },
-      // The stories tray, then the strip, head the list and scroll away with the posts (the original's `Tabs` is the screen's
-      // first child, not a sticky section): only the floating toolbar stays, the posts passing under it.
-      header: VStack(spacing: .none) {
-        HomeStories(reader: reader, onLink: onLink)
-        Tabs($feed) {
-          // `textStyle`: 15/18, 700 on the tab in front and 500 on the others (`app/(app)/(tabs)/index.tsx`).
-          for tab in tabs {
-            TabItem(tab.key, tab.label)
-            .font(.md)
-            .leading("18px")
-            .weight(feed == tab.key ? .bold : .medium)
-            .frame(minWidth: "76", height: "38")
-            .padding(.horizontal, .md)
-          }
-        }.style(.underline).frame(height: "38")
-      },
-    )
+      }
+    }
     .topToolbar(
       // `MentionHomeHeader` (`components/navigation/MentionHomeHeader.bloom`): the brand mark as the title, in the middle; Search (and the
       // drawer's button below `lg`) at the start; at the end Alia's launcher, a control of its own, beside Notifications' group.
