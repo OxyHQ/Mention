@@ -1,0 +1,52 @@
+// The composer's article, event and sources, held to the original's `buildMainPost`, `eventContent`, `normalizeUrl` and
+// `sanitizeSourcesForSubmit`.
+
+import Composer
+
+let T2 = Date.parse(iso8601: "2026-12-09T10:00:00.000Z") ?? Date.now
+
+test("an article goes as content.article with its card, both empty is none") {
+  var b = ComposeBox(id: COMPOSE_MAIN_ID)
+  b.article = ComposeArticle(title: " Title ", body: "")
+  #expect(composeBoxHasContent(b))
+  let body = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: T2)?.body
+  #expect(body?["content"]?["article"]?["title"]?.string == "Title")
+  #expect(body?["content"]?["article"]?["body"] == none)
+  #expect(body?["content"]?["attachments"]?.array?.first?["type"]?.string == "article")
+  #expect(!composeHasArticle(ComposeArticle(title: " ", body: "")))
+}
+
+test("an event needs a name and a date, and is sent trimmed with a null capacity when unlimited") {
+  var b = ComposeBox(id: COMPOSE_MAIN_ID)
+  b.event = ComposeEvent(name: "  Launch ", date: "2026-12-24T19:00:00.000Z", location: " BCN ")
+  let body = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: T2)?.body
+  #expect(body?["content"]?["event"]?["name"]?.string == "Launch")
+  #expect(body?["content"]?["event"]?["location"]?.string == "BCN")
+  #expect(JSON.stringify(body?["content"]?["event"] ?? JSONValue.null).contains("\"capacity\":null"))
+  #expect(body?["content"]?["event"]?["description"] == none)
+  #expect(!composeCompleteEvent(ComposeEvent(name: "", date: "x")))
+  #expect(composeEventCapacity("") == (true, none))
+  #expect(composeEventCapacity("50").1 == 50)
+  #expect(!composeEventCapacity("0").0)
+  #expect(!composeEventCapacity("12a").0)
+}
+
+test("sources are links made https, each once, five at most, a title when written") {
+  #expect(composeSourceURL("example.com/a") == "https://example.com/a")
+  #expect(composeSourceURL("ftp://x.com") == none)
+  #expect(composeSourceURL("word") == none)
+  let sources = [
+    ComposeSource(id: "1", title: " Doc ", url: "example.com"),
+    ComposeSource(id: "2", title: "", url: "https://example.com/"),
+    ComposeSource(id: "3", title: "", url: "nope"),
+  ]
+  let sent = composeSourcesPayload(sources)
+  #expect(sent.count == 1)
+  #expect(sent[0]["title"]?.string == "Doc")
+  var b = ComposeBox(id: COMPOSE_MAIN_ID)
+  b.text = "With sources"
+  b.sources = sources
+  let body = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: T2)?.body
+  #expect(body?["content"]?["sources"]?.array?.count == 1)
+  #expect(body?["content"]?["attachments"]?.array?.first?["type"]?.string == "sources")
+}

@@ -246,6 +246,51 @@ public final class ComposeStore {
     mediaURLs = next
   }
 
+  // MARK: The article, the event and the sources
+
+  public func setArticle(_ id: String, _ article: ComposeArticle?) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.article = article
+    put(b)
+  }
+
+  public func setEvent(_ id: String, _ event: ComposeEvent?) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.event = event
+    put(b)
+  }
+
+  /// A new empty source (`generateSourceId`), five at most.
+  public func addSource(_ id: String) {
+    guard let found = box(id) else { return }
+    if found.sources.count >= 5 { return }
+    made += 1
+    var b = found
+    b.sources = b.sources + [ComposeSource(id: "source_\(Int(Date.now.millisecondsSince1970))_\(made)")]
+    put(b)
+  }
+
+  public func updateSource(_ id: String, _ sourceId: String, _ field: String, _ value: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.sources = b.sources.map { s in
+      if s.id != sourceId { return s }
+      var next = s
+      if field == "title" { next.title = value } else { next.url = value }
+      return next
+    }
+    put(b)
+  }
+
+  public func removeSource(_ id: String, _ sourceId: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.sources = b.sources.filter { $0.id != sourceId }
+    put(b)
+  }
+
   // MARK: The links
 
   /// Each box's link cards (`detectedLinks`), by box id, as last unfurled.

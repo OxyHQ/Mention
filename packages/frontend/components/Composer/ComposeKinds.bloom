@@ -1,0 +1,247 @@
+// The composer's longer attachments (`ArticleEditor.bloom` with `useArticleManager`, `EventEditor.tsx` with `useEventManager`,
+// `SourcesSheet.bloom`): an article (a title and a body written in its own sheet), an event (its name, day and time, place,
+// description and capacity; a name is required), and the sources a post cites (five at most, each a link with an optional title).
+// Each edits a copy and saves it to the box; the box shows each as a card that opens it again and removes it.
+
+import Core
+
+/// "Write article" (`ArticleEditor`): the title (280 at most) and the body, Save.
+struct ComposeArticleSheet: View {
+  let article: ComposeArticle?
+  let onSave: (ComposeArticle?) -> Void
+  let onClose: () -> Void
+
+  @State private var title: String = ""
+  @State private var text: String = ""
+  @State private var started: Bool = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .lg) {
+      HStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
+        Text(String(localized: "compose.article.editorTitle", defaultValue: "Write article")).font(.lg).weight(.bold).grow()
+        Button(Text(String(localized: "common.save", defaultValue: "Save")))
+          .size(.sm)
+          .testID("article-save")
+          .onPress {
+            // `saveArticle`: both empty is no article.
+            let next = ComposeArticle(title: title.trimmed(), body: text.trimmed())
+            onSave(composeHasArticle(next) ? next : none)
+            onClose()
+          }
+      }
+      TextField($title, String(localized: "compose.article.titlePlaceholder", defaultValue: "Article title")).maxLength(280)
+      TextEditor($text, String(localized: "compose.article.bodyPlaceholder", defaultValue: "Start writing…"))
+        .placeholder(String(localized: "compose.article.bodyPlaceholder", defaultValue: "Start writing…"))
+        .rows(12)
+        .autoResize(40)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xxl)
+    .task {
+      if !started {
+        started = true
+        title = article?.title ?? ""
+        text = article?.body ?? ""
+      }
+    }
+  }
+}
+
+/// An event's day and time merged into one ISO instant (`handleDateChange` and `handleTimeChange`).
+public func composeEventDate(_ day: Date, _ time: String) -> String? {
+  composeDateTime(composeDayInput(day), time)?.iso8601
+}
+
+/// A capacity typed (`invalidCapacity`): empty is unlimited, else a whole number from 1 to a million.
+public func composeEventCapacity(_ text: String) -> (Bool, Int?) {
+  let value = text.trimmed()
+  if value.isEmpty { return (true, none) }
+  guard let n = Int(value), n >= 1, n <= 1000000, "\(n)" == value else { return (false, none) }
+  return (true, n)
+}
+
+/// "Create event" (`EventEditor`): capacity, the name (required), the day and the time, where and what; Save once it has a name, a
+/// valid time and capacity.
+struct ComposeEventSheet: View {
+  let event: ComposeEvent?
+  let onSave: (ComposeEvent?) -> Void
+  let onClose: () -> Void
+
+  @State private var capacity: String = ""
+  @State private var name: String = ""
+  @State private var day: Date? = none
+  @State private var time: String? = none
+  @State private var place: String = ""
+  @State private var about: String = ""
+  @State private var started: Bool = false
+
+  var body: some View {
+    let parsedCapacity = composeEventCapacity(capacity)
+    let capacityOk = parsedCapacity.0
+    let capacityValue = parsedCapacity.1
+    let missingName = name.trimmed().isEmpty
+    let when = day.flatMap { d in time.flatMap { t in composeEventDate(d, t) } }
+    VStack(alignment: .leading, spacing: .md) {
+      HStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
+        Text(String(localized: "compose.event.editorTitle", defaultValue: "Create event")).font(.lg).weight(.bold).grow()
+        Button(Text(String(localized: "common.save", defaultValue: "Save")))
+          .size(.sm)
+          .disabled(missingName || when == none || !capacityOk)
+          .testID("event-save")
+          .onPress {
+            guard let date = when else { return }
+            onSave(ComposeEvent(name: name.trimmed(), date: date, location: place.trimmed(), description: about.trimmed(), capacity: capacityValue))
+            onClose()
+          }
+      }
+      TextField($capacity, String(localized: "events.capacity", defaultValue: "Capacity (leave empty for unlimited)")).inputMode(.numeric).invalid(!capacityOk)
+      TextField($name, String(localized: "compose.event.namePlaceholder", defaultValue: "Event name")).maxLength(100)
+      if missingName {
+        Text(String(localized: "compose.event.nameRequired", defaultValue: "Give the event a name to attach it.")).font(.xs).foregroundStyle(.muted)
+      }
+      HStack(alignment: .bottom, spacing: .md) {
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(String(localized: "compose.event.date", defaultValue: "Date")).font(.sm).weight(.medium)
+          DatePicker($day).placeholder(String(localized: "compose.event.date", defaultValue: "Date"))
+        }
+        .grow()
+        VStack(alignment: .leading, spacing: .xs) {
+          Text(String(localized: "compose.event.time", defaultValue: "Time")).font(.sm).weight(.medium)
+          TimeField($time).placeholder("HH:mm")
+        }
+        .frame(width: COMPOSE_TIME_FIELD)
+      }
+      TextField($place, String(localized: "compose.event.locationPlaceholder", defaultValue: "Location (optional)")).maxLength(200)
+      TextEditor($about, String(localized: "compose.event.descriptionPlaceholder", defaultValue: "Description (optional)"))
+        .placeholder(String(localized: "compose.event.descriptionPlaceholder", defaultValue: "Description (optional)"))
+        .rows(4)
+        .maxLength(500)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xxl)
+    .task {
+      if !started {
+        started = true
+        let at = event.flatMap { Date.parse(iso8601: $0.date) } ?? Date.now
+        capacity = event?.capacity.map { "\($0)" } ?? ""
+        name = event?.name ?? ""
+        day = Calendar.current.startOfDay(at)
+        time = composeTimeInput(at)
+        place = event?.location ?? ""
+        about = event?.description ?? ""
+      }
+    }
+  }
+}
+
+/// "Sources" (`SourcesSheet`): what they are for, each source (its number, ×, title and link, a link that does not read marked),
+/// and Add source (five at most).
+struct ComposeSourcesSheet: View {
+  let sources: [ComposeSource]
+  let onAdd: () -> Void
+  let onUpdate: (String, String, String) -> Void
+  let onRemove: (String) -> Void
+  let onClose: () -> Void
+
+  func invalid(_ source: ComposeSource) -> Bool { !source.url.trimmed().isEmpty && composeSourceURL(source.url) == none }
+
+  var body: some View {
+    let canAdd = sources.count < 5
+    VStack(alignment: .leading, spacing: .md) {
+      HStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
+        Text(String(localized: "compose.sources.heading", defaultValue: "Sources")).font(.lg).weight(.bold).textAlign(.center).grow()
+      }
+      Text(String(localized: "compose.sources.help", defaultValue: "Share links to help readers verify your post.")).font(.sm).foregroundStyle(.muted)
+      if sources.contains(where: { invalid($0) }) {
+        Text(String(localized: "compose.sources.linksInvalid", defaultValue: "Please fix the highlighted links before posting.")).font(.xs).foregroundStyle(.destructive)
+      }
+      if sources.isEmpty {
+        EmptyState(String(localized: "compose.sources.emptyTitle", defaultValue: "No sources added yet"))
+          .description(String(localized: "compose.sources.emptySubtitle", defaultValue: "Add credible references to support your post."))
+      }
+      for (index, source) in sources.enumerated() {
+        VStack(alignment: .leading, spacing: "10") {
+          HStack(alignment: .center, spacing: .none) {
+            Text(String(localized: "compose.sources.itemLabel", args: ["index": "\(index + 1)"], defaultValue: "Source {index}"))
+              .font(.xs)
+              .weight(.semibold)
+              .tracking(.wide)
+              .textCase(.uppercase)
+              .foregroundStyle(.muted)
+              .grow()
+            ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: { onRemove(source.id) })
+          }
+          TextField(
+            Binding(get: source.title, set: { v in onUpdate(source.id, "title", v) }),
+            String(localized: "compose.sources.titlePlaceholder", defaultValue: "Source title (optional)"),
+          )
+          .maxLength(200)
+          TextField(
+            Binding(get: source.url, set: { v in onUpdate(source.id, "url", v) }),
+            String(localized: "compose.sources.urlPlaceholder", defaultValue: "https://example.com/article"),
+          )
+          .keyboard(.url)
+          .autocapitalize(.none)
+          .invalid(invalid(source))
+          if invalid(source) {
+            Text(String(localized: "compose.sources.invalidUrl", defaultValue: "Enter a valid URL.")).font(.xs).foregroundStyle(.destructive)
+          }
+        }
+        .padding(.all, .md)
+        .border(invalid(source) ? .destructive : .border, .thin)
+        .corner(.lg)
+        .id(source.id)
+      }
+      if canAdd {
+        Button {
+          Icon(.add)
+          Text(
+            sources.isEmpty
+              ? String(localized: "compose.sources.add", defaultValue: "Add source")
+              : String(localized: "compose.sources.addAnother", defaultValue: "Add another source"),
+          )
+        }
+        .style(.outline)
+        .tint(.neutral)
+        .onPress { onAdd() }
+      } else {
+        Text(String(localized: "compose.sources.limit", defaultValue: "You can add up to 5 sources")).font(.xs).foregroundStyle(.muted)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .xxl)
+  }
+}
+
+/// An attached article or event in the box (the carousel's cards): its kind's glyph, what it is, a press that opens it, and ×.
+struct ComposeKindCard: View {
+  let icon: Glyph
+  let title: String
+  let detail: String
+  let onOpen: () -> Void
+  let onRemove: () -> Void
+
+  var body: some View {
+    HStack(alignment: .top, spacing: .md) {
+      Icon(icon).size(.md).foregroundStyle(.primary)
+      VStack(alignment: .leading, spacing: .xxs) {
+        Text(title).font(.md).weight(.semibold).lineLimit(2)
+        if !detail.isEmpty { Text(detail).font(.sm).foregroundStyle(.muted).lineLimit(3) }
+      }
+      .grow()
+      .shrink(.normal)
+      ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.lg)
+    .role(.button)
+    .label(title)
+    .onPress { onOpen() }
+  }
+}

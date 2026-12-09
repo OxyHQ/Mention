@@ -136,6 +136,9 @@ struct ComposeBoxView: View {
   var onChooseAccount: () -> Void = {}
   var onCollaborators: () -> Void = {}
   var onLane: () -> Void = {}
+  var onArticle: () -> Void = {}
+  var onEvent: () -> Void = {}
+  var onSources: () -> Void = {}
 
   var body: some View {
     let thread = store.mode == .thread
@@ -199,6 +202,26 @@ struct ComposeBoxView: View {
           .scrollbar(.never)
           .padding(.top, .sm)
         }
+        if composeHasArticle(box.article), let article = box.article {
+          ComposeKindCard(
+            icon: .fileList2,
+            title: article.title.isEmpty ? String(localized: "compose.draftWithArticle", defaultValue: "Draft with article") : article.title,
+            detail: String(article.body.prefix(280)),
+            onOpen: onArticle,
+            onRemove: { store.setArticle(box.id, none) },
+          )
+          .padding(.top, .md)
+        }
+        if composeCompleteEvent(box.event), let event = box.event {
+          ComposeKindCard(
+            icon: .calendarEvent,
+            title: event.name,
+            detail: [Date.parse(iso8601: event.date).map { composeScheduleLabel($0) } ?? "", event.location].filter { !$0.isEmpty }.joined(separator: " · "),
+            onOpen: onEvent,
+            onRemove: { store.setEvent(box.id, none) },
+          )
+          .padding(.top, .md)
+        }
         if let cards = store.linkCards[box.id], !cards.isEmpty {
           VStack(alignment: .leading, spacing: .sm) {
             for card in cards {
@@ -232,6 +255,13 @@ struct ComposeBoxView: View {
           onGif: onGif,
           onEmoji: onEmoji,
           onPoll: { store.openPoll(box.id) },
+          hasSources: !box.sources.isEmpty,
+          sourcesInvalid: box.sources.contains(where: { !$0.url.trimmed().isEmpty && composeSourceURL($0.url) == none }),
+          onSources: onSources,
+          hasArticle: composeHasArticle(box.article),
+          onArticle: onArticle,
+          hasEvent: composeCompleteEvent(box.event),
+          onEvent: onEvent,
           collaborators: first && store.collaboratorsEligible ? store.collaborators.count : none,
           onCollaborators: onCollaborators,
           hasLane: box.laneId != none,
@@ -282,6 +312,13 @@ struct ComposeToolbar: View {
   var onGif: () -> Void = {}
   var onEmoji: () -> Void = {}
   let onPoll: () -> Void
+  var hasSources: Bool = false
+  var sourcesInvalid: Bool = false
+  var onSources: () -> Void = {}
+  var hasArticle: Bool = false
+  var onArticle: () -> Void = {}
+  var hasEvent: Bool = false
+  var onEvent: () -> Void = {}
   /// How many collaborators the post names, none where it may name none.
   var collaborators: Int? = none
   var onCollaborators: () -> Void = {}
@@ -326,6 +363,30 @@ struct ComposeToolbar: View {
         .label(String(localized: "compose.toolbar.poll", defaultValue: "Add a poll"))
         .testID("compose-poll")
         .onPress { onPoll() }
+      Button(Icon(.links))
+        .iconOnly()
+        .style(.plain)
+        .tint(sourcesInvalid ? .danger : hasSources ? .accent : .neutral)
+        .disabled(disabled)
+        .label(String(localized: "compose.toolbar.sources", defaultValue: "Add sources"))
+        .testID("compose-sources")
+        .onPress { onSources() }
+      Button(Icon(.fileList2))
+        .iconOnly()
+        .style(.plain)
+        .tint(hasArticle ? .accent : .neutral)
+        .disabled(disabled)
+        .label(String(localized: "compose.toolbar.article", defaultValue: "Write an article"))
+        .testID("compose-article")
+        .onPress { onArticle() }
+      Button(Icon(.calendarEvent))
+        .iconOnly()
+        .style(.plain)
+        .tint(hasEvent ? .accent : .neutral)
+        .disabled(disabled)
+        .label(String(localized: "compose.toolbar.event", defaultValue: "Add an event"))
+        .testID("compose-event")
+        .onPress { onEvent() }
       if let count = collaborators {
         Button(Icon(count > 0 ? .groupFill : .group))
           .iconOnly()

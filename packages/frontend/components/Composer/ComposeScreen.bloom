@@ -116,6 +116,10 @@ struct ComposeEditor: View {
   @State private var laneFor: String? = none
   @State private var invitingCollaborators: Bool = false
   @State private var choosingLanguage: Bool = false
+  /// The box whose article, event or sources are being edited.
+  @State private var articleFor: String? = none
+  @State private var eventFor: String? = none
+  @State private var sourcesFor: String? = none
   @Environment(\.locale) private var locale
   @Environment(\.profileClient) private var client
   private let session = MentionSession.shared
@@ -243,6 +247,9 @@ struct ComposeEditor: View {
             onChooseAccount: { choosingAccount = true },
             onCollaborators: { invitingCollaborators = true },
             onLane: { laneFor = box.id },
+            onArticle: { articleFor = box.id },
+            onEvent: { eventFor = box.id },
+            onSources: { sourcesFor = box.id },
             onSchedule: { scheduling = true },
             onDescribe: { media in describing = ComposeMediaRef(box: box.id, media: media) },
           )
@@ -359,6 +366,45 @@ struct ComposeEditor: View {
         }
       },
       { onDismiss: { gifFor = none } },
+    )
+    .sheet(
+      articleFor != none,
+      {
+        BottomSheet {
+          if let target = articleFor {
+            ComposeArticleSheet(article: store.box(target)?.article, onSave: { a in store.setArticle(target, a) }, onClose: { articleFor = none })
+          }
+        }
+      },
+      { onDismiss: { articleFor = none } },
+    )
+    .sheet(
+      eventFor != none,
+      {
+        BottomSheet {
+          if let target = eventFor {
+            ComposeEventSheet(event: store.box(target)?.event, onSave: { e in store.setEvent(target, e) }, onClose: { eventFor = none })
+          }
+        }
+      },
+      { onDismiss: { eventFor = none } },
+    )
+    .sheet(
+      sourcesFor != none,
+      {
+        BottomSheet {
+          if let target = sourcesFor {
+            ComposeSourcesSheet(
+              sources: store.box(target)?.sources ?? [],
+              onAdd: { store.addSource(target) },
+              onUpdate: { id, field, value in store.updateSource(target, id, field, value) },
+              onRemove: { id in store.removeSource(target, id) },
+              onClose: { sourcesFor = none },
+            )
+          }
+        }
+      },
+      { onDismiss: { sourcesFor = none } },
     )
     .sheet(
       choosingAccount,

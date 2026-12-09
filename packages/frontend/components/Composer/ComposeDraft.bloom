@@ -20,6 +20,8 @@ public let COMPOSE_POLL_MAX_OPTIONS = 4
 
 /// The attachment card keys (`utils/composeUtils.ts`): the order the author arranges the cards in, which the post keeps.
 public let COMPOSE_POLL_KEY = "poll"
+public let COMPOSE_ARTICLE_KEY = "article"
+public let COMPOSE_EVENT_KEY = "event"
 public let COMPOSE_LOCATION_KEY = "location"
 public let COMPOSE_SOURCES_KEY = "sources"
 let COMPOSE_MEDIA_PREFIX = "media:"
@@ -44,6 +46,67 @@ public struct ComposeMedia: Equatable {
   public let id: String
   public let kind: ComposeMediaKind
   public var alt: String = ""
+}
+
+/// An article attached (`ArticleData`): its title and body, either may be empty but not both.
+public struct ComposeArticle: Equatable {
+  public var title: String = ""
+  public var body: String = ""
+}
+
+/// An event attached (`EventData`): its name, when (ISO), where, what, and how many may come (none: unlimited).
+public struct ComposeEvent: Equatable {
+  public var name: String = ""
+  public var date: String = ""
+  public var location: String = ""
+  public var description: String = ""
+  public var capacity: Int? = none
+}
+
+/// A source the post cites (`SourceItem`).
+public struct ComposeSource: Equatable, Identifiable {
+  public let id: String
+  public var title: String = ""
+  public var url: String = ""
+}
+
+/// The article holds something (`hasArticleContent`).
+public func composeHasArticle(_ article: ComposeArticle?) -> Bool {
+  guard let a = article else { return false }
+  return hasText(a.title) || hasText(a.body)
+}
+
+/// An event the server will accept (`isCompleteEvent`): a name and a date.
+public func composeCompleteEvent(_ event: ComposeEvent?) -> Bool {
+  guard let e = event else { return false }
+  return hasText(e.name) && hasText(e.date)
+}
+
+/// A source's address made a link (`normalizeUrl`): `https://` when it has no scheme, http(s) only, a bare word refused.
+public func composeSourceURL(_ raw: String) -> String? {
+  let value = raw.trimmed()
+  if value.isEmpty { return none }
+  let schemed = (try? Regex.compile("^[a-zA-Z][a-zA-Z\\d+\\-.]*:"))?.isMatch(value) ?? false
+  let full = schemed ? value : "https://\(value)"
+  guard let url = URL.parse(full) else { return none }
+  let scheme = url.scheme.lowercased()
+  if scheme != "https" && scheme != "http" { return none }
+  if !schemed && !url.host.contains(".") { return none }
+  return url.absoluteString
+}
+
+/// The sources as sent (`sanitizeSourcesForSubmit`): the ones that are links, each once, a title when written, five at most.
+public func composeSourcesPayload(_ sources: [ComposeSource]) -> [JSONValue] {
+  var seen: [String] = []
+  var out: [JSONValue] = []
+  for source in sources {
+    guard let url = composeSourceURL(source.url), !seen.contains(url) else { continue }
+    seen.append(url)
+    var entry: [String: JSONValue] = ["url": String.encode(url)]
+    if hasText(source.title) { entry["title"] = String.encode(source.title.trimmed()) }
+    out.append(jsonObject(entry))
+  }
+  return Array(out.prefix(5))
 }
 
 /// Where the author was (`LocationData`): the point and the place's name.
@@ -88,6 +151,10 @@ public struct ComposeBox: Equatable {
   public var quotesDisabled: Bool = false
   /// The content warning (`isSensitive`).
   public var sensitive: Bool = false
+  /// The article, the event and the sources attached to this post.
+  public var article: ComposeArticle? = none
+  public var event: ComposeEvent? = none
+  public var sources: [ComposeSource] = []
   /// The publisher's lane this post is filed on (`laneId`): a thread's root, or any post of a Beast batch.
   public var laneId: String? = none
   /// The accounts the text's picked handles are (`MentionData`): the text keeps `@handle`, what is sent `[mention:<id>]`.
@@ -107,7 +174,8 @@ public func composeHasPoll(_ box: ComposeBox) -> Bool { box.pollOptions.contains
 
 /// The box would publish something (`boxHasContent`): text, a file, a poll or a place.
 public func composeBoxHasContent(_ box: ComposeBox) -> Bool {
-  hasText(box.text) || !box.media.isEmpty || composeHasPoll(box) || box.location != none
+  hasText(box.text) || !box.media.isEmpty || composeHasPoll(box) || box.location != none || composeHasArticle(box.article) ||
+    composeCompleteEvent(box.event)
 }
 
 /// Any box would publish something (`hasPublishableContent`).
@@ -140,7 +208,9 @@ public func composeToggleAudience(_ current: [ReplyPermission], _ value: ReplyPe
 
 /// The cards of a box in their default order (`attachmentKeysOf`): the place, then the files.
 public func composeDefaultOrder(_ box: ComposeBox) -> [String] {
-  (box.location != none ? [COMPOSE_LOCATION_KEY] : []) + box.media.map { composeMediaKey($0.id) }
+  (composeHasArticle(box.article) ? [COMPOSE_ARTICLE_KEY] : []) + (composeCompleteEvent(box.event) ? [COMPOSE_EVENT_KEY] : []) +
+    (box.location != none ? [COMPOSE_LOCATION_KEY] : []) + (composeSourcesPayload(box.sources).isEmpty ? [] : [COMPOSE_SOURCES_KEY]) +
+    box.media.map { composeMediaKey($0.id) }
 }
 
 /// The author's order kept for the cards still there, the new ones after it (`reconcileAttachmentOrder`).
@@ -158,6 +228,9 @@ public func composeOrder(_ box: ComposeBox) -> [String] {
 public func composeAttachments(_ order: [String], _ box: ComposeBox) -> [JSONValue] {
   let poll = composeHasPoll(box)
   let located = box.location != none
+  let article = composeHasArticle(box.article)
+  let event = composeCompleteEvent(box.event)
+  let sourced = !composeSourcesPayload(box.sources).isEmpty
   var kinds: [String] = []
   var used: [String] = []
   var out: [JSONValue] = []
@@ -176,6 +249,12 @@ public func composeAttachments(_ order: [String], _ box: ComposeBox) -> [JSONVal
   for key in order {
     if key == COMPOSE_POLL_KEY {
       if poll { addKind("poll") }
+    } else if key == COMPOSE_ARTICLE_KEY {
+      if article { addKind("article") }
+    } else if key == COMPOSE_EVENT_KEY {
+      if event { addKind("event") }
+    } else if key == COMPOSE_SOURCES_KEY {
+      if sourced { addKind("sources") }
     } else if key == COMPOSE_LOCATION_KEY {
       if located { addKind("location") }
     } else if key.hasPrefix(COMPOSE_MEDIA_PREFIX) {
@@ -183,7 +262,10 @@ public func composeAttachments(_ order: [String], _ box: ComposeBox) -> [JSONVal
     }
   }
   if poll { addKind("poll") }
+  if article { addKind("article") }
+  if event { addKind("event") }
   if located { addKind("location") }
+  if sourced { addKind("sources") }
   for item in box.media { addMedia(item.id) }
   return out
 }
@@ -222,6 +304,22 @@ public func composeContent(_ box: ComposeBox, now: Date, language: String? = non
     ]
     if let address = place.address { point["address"] = String.encode(address) }
     content["location"] = jsonObject(point)
+  }
+  let sources = composeSourcesPayload(box.sources)
+  if !sources.isEmpty { content["sources"] = Array.encode(sources, { $0 }) }
+  if composeHasArticle(box.article), let a = box.article {
+    var article: [String: JSONValue] = [:]
+    if hasText(a.title) { article["title"] = String.encode(a.title.trimmed()) }
+    if hasText(a.body) { article["body"] = String.encode(a.body.trimmed()) }
+    content["article"] = jsonObject(article)
+  }
+  if composeCompleteEvent(box.event), let e = box.event {
+    // `eventContent`: trimmed, the optional fields only when set.
+    var event: [String: JSONValue] = ["name": String.encode(e.name.trimmed()), "date": String.encode(e.date)]
+    event["capacity"] = e.capacity.map { Int.encode($0) } ?? JSONValue.null
+    if hasText(e.location) { event["location"] = String.encode(e.location.trimmed()) }
+    if hasText(e.description) { event["description"] = String.encode(e.description.trimmed()) }
+    content["event"] = jsonObject(event)
   }
   let cards = composeAttachments(composeOrder(box), box)
   if !cards.isEmpty { content["attachments"] = Array.encode(cards, { $0 }) }
