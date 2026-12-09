@@ -268,9 +268,8 @@ struct PrivacyRelationPage: View {
     .wrapControl()
     .description("@\(privacyPlainHandle(user))")
     .trailing(
-      Button { Icon(.addCircle).foregroundStyle(.primary) }
+      Button { Icon(.addCircle).size("22").foregroundStyle(.primary) }
       .iconOnly()
-      .iconSize("22")
       .size(.sm)
       .buttonStyle(.subtle)
       .tint(.neutral)
@@ -366,6 +365,7 @@ struct PrivacyRelationPage: View {
                   ),
                 )
                 .font("body-2")
+                .leading("16px")
                 .grow()
               }
               .align(.center)
@@ -377,7 +377,6 @@ struct PrivacyRelationPage: View {
         SettingsSection(searchLabel()) {
           GroupedSection {
             HStack(spacing: .md) {
-              Icon(.search).size(.md).foregroundStyle(.muted)
               Search($query)
               .placeholder(searchLabel())
               .label(searchLabel())
@@ -418,6 +417,7 @@ struct PrivacyRelationPage: View {
         }
       }
     }
+    .frame(width: .full)
     .task(id: session.accountId ?? "") { await load() }
     .task(id: query) { await search(query) }
   }
@@ -536,6 +536,7 @@ public struct MutedAccountsSettingsPage: View {
         }
       }
     }
+    .frame(width: .full)
     .task(id: session.accountId ?? "") { await read() }
   }
 }
@@ -607,15 +608,18 @@ public struct MutedLanesSettingsPage: View {
           ),
         )
       } else {
-        Admonition {
-          Text(
-            String(
-              localized: "lanes.muted.description",
-              defaultValue: "A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.",
-            ),
-          )
+        // The original's `<View className="mb-4">` around it: 16 more under it than between the other sections.
+        VStack(spacing: .none) {
+          Admonition {
+            Text(
+              String(
+                localized: "lanes.muted.description",
+                defaultValue: "A muted lane stops appearing in your feeds. You keep following its author, and everything else they post still reaches you.",
+              ),
+            )
+          }
+          .style(.info)
         }
-        .style(.info)
         .padding(.bottom, .lg)
         SettingsSection(String(localized: "lanes.muted.title", defaultValue: "Muted lanes")) {
           GroupedSection {
@@ -642,6 +646,7 @@ public struct MutedLanesSettingsPage: View {
         }
       }
     }
+    .frame(width: .full)
     .task(id: session.accountId ?? "") { await read() }
   }
 }
@@ -756,20 +761,22 @@ public struct HiddenWordsSettingsPage: View {
           ),
         )
       } else {
-        Admonition {
-          Text(
-            String(
-              localized: "settings.privacy.hiddenWordsDescription",
-              defaultValue: "Posts containing these words or hashtags are hidden from your feeds. Start an entry with # to mute a hashtag.",
-            ),
-          )
+        // The original's `<View className="mb-4">` around it: 16 more under it than between the other sections.
+        VStack(spacing: .none) {
+          Admonition {
+            Text(
+              String(
+                localized: "settings.privacy.hiddenWordsDescription",
+                defaultValue: "Posts containing these words or hashtags are hidden from your feeds. Start an entry with # to mute a hashtag.",
+              ),
+            )
+          }
+          .style(.info)
         }
-        .style(.info)
         .padding(.bottom, .lg)
         SettingsSection(String(localized: "settings.privacy.addMutedWord", defaultValue: "Add a word or hashtag")) {
           GroupedSection {
             HStack(spacing: .md) {
-              Icon(.eyeOff).size(.md).foregroundStyle(.muted)
               TextField($input, String(localized: "settings.privacy.addWordPlaceholder", defaultValue: "Word or #hashtag"))
               .placeholder(String(localized: "settings.privacy.addWordPlaceholder", defaultValue: "Word or #hashtag"))
               .autocapitalize(.none)
@@ -778,9 +785,8 @@ public struct HiddenWordsSettingsPage: View {
               .submitLabel(.done)
               .onSubmit { add() }
               .grow()
-              Button { Icon(.addCircle).foregroundStyle(input.trimmed().isEmpty ? .muted : .primary) }
+              Button { Icon(.addCircle).size(.lg).foregroundStyle(input.trimmed().isEmpty ? .muted : .primary) }
               .iconOnly()
-              .iconSize(.lg)
               .size(.sm)
               .buttonStyle(.subtle)
               .tint(.neutral)
@@ -819,6 +825,7 @@ public struct HiddenWordsSettingsPage: View {
         }
       }
     }
+    .frame(width: .full)
     .task(id: session.accountId ?? "") { await read() }
   }
 }
