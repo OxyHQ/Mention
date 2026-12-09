@@ -1,0 +1,326 @@
+import Telemetry
+
+// PlaybackMeasurement (`videoPlaybackMeasurement.test.ts`'s rules).
+
+test("steady playback counts its first pass and the time it took") {
+  let m = PlaybackMeasurement(durationSec: 10)
+  m.sample(0, at: 0)
+  m.sample(0.25, at: 250)
+  m.sample(0.5, at: 500)
+  m.sample(0.75, at: 750)
+  #expect(m.summary() == PlaybackSummary(playedMs: 750, activeMs: 750, mediaDurationMs: 10000))
+}
+
+test("a seek forward, a gap and a replay add nothing") {
+  let m = PlaybackMeasurement(durationSec: 60)
+  m.sample(0, at: 0)
+  m.sample(0.25, at: 250)
+  // A seek to 30 s: far past what 250 ms can play.
+  m.sample(30, at: 500)
+  // A gap of two seconds (a hidden tab): not playback.
+  m.sample(32, at: 2500)
+  m.sample(32.25, at: 2750)
+  // Back to 0.25 and played again: already counted.
+  m.sample(0.25, at: 3000)
+  m.sample(0.5, at: 3250)
+  #expect(m.summary().playedMs == 500)
+}
+
+test("an interruption starts a new span") {
+  let m = PlaybackMeasurement()
+  m.sample(1, at: 0)
+  m.interrupt()
+  m.sample(1.25, at: 250)
+  m.sample(1.5, at: 500)
+  #expect(m.summary().playedMs == 250)
+  #expect(m.summary().mediaDurationMs == none)
+}
+
+test("the end runs the last span to the media's length, and a loop's wrap is its end") {
+  let ended = PlaybackMeasurement(durationSec: 1)
+  ended.sample(0.5, at: 0)
+  ended.sample(0.75, at: 250)
+  ended.end(at: 500)
+  #expect(ended.summary().playedMs == 500)
+
+  let looped = PlaybackMeasurement(durationSec: 1)
+  looped.sample(0.5, at: 0)
+  looped.sample(0.8, at: 300)
+  looped.sample(0.05, at: 550)
+  // Nothing counts after the end.
+  looped.sample(0.3, at: 800)
+  #expect(looped.summary().playedMs == 500)
+}
+
+test("a faster rate plays more media in the same time") {
+  let m = PlaybackMeasurement(durationSec: 10)
+  m.sample(0, at: 0, rate: 2)
+  m.sample(0.5, at: 250, rate: 2)
+  #expect(m.summary() == PlaybackSummary(playedMs: 500, activeMs: 250, mediaDurationMs: 10000))
+}
+
+// ImpressionTracker (`feedTelemetry.test.ts`'s rules). The tracker, the queue and the sessions are the main actor's, as the views that
+// drive them: each scenario runs there.
+
+final class Sink {
+  var sent: [FeedInteraction] = []
+  var allowed: Bool = true
+}
+
+@MainActor
+func tracker(_ sink: Sink, _ descriptor: String = "for_you") -> ImpressionTracker {
+  ImpressionTracker(descriptor: descriptor, canReport: { sink.allowed }, report: { sink.sent.append($0) })
+}
+
+@MainActor
+func seenOnce() -> [FeedInteraction] {
+  let sink = Sink()
+  let t = tracker(sink)
+  t.setVisible("p1", at: 0)
+  t.setHidden("p1", at: 1500)
+  // Seen again in the same session: never a second impression.
+  t.setVisible("p1", at: 2000)
+  t.setHidden("p1", at: 5000)
+  t.dispose(at: 6000)
+  return sink.sent
+}
+
+test("a post seen for a second or more is reported once, with its visible time") {
+  #expect(await seenOnce() == [FeedInteraction(feedDescriptor: "for_you", postUri: "p1", event: "impression", durationMs: 1500)])
+}
+
+@MainActor
+func visitsAddUp() -> ([FeedInteraction], [FeedInteraction]) {
+  let sink = Sink()
+  let t = tracker(sink)
+  t.setVisible("p1", at: 0)
+  t.setHidden("p1", at: 600)
+  let first = sink.sent
+  t.setVisible("p1", at: 1000)
+  t.setHidden("p1", at: 1500)
+  t.dispose(at: 2000)
+  return (first, sink.sent)
+}
+
+test("a post scrolled past under a second is not seen, until its visits add up") {
+  let (first, after) = await visitsAddUp()
+  #expect(first.isEmpty)
+  #expect(after.count == 1)
+  #expect(after.first?.durationMs == 1100)
+}
+
+@MainActor
+func leavesTheFront() -> [FeedInteraction] {
+  let sink = Sink()
+  let t = tracker(sink)
+  t.setVisible("p1", at: 0)
+  t.setActive(false, at: 2000)
+  t.setActive(true, at: 9000)
+  t.dispose(at: 12000)
+  return sink.sent
+}
+
+test("leaving the front reports what qualifies, and a return never doubles it") {
+  let sent = await leavesTheFront()
+  #expect(sent.count == 1)
+  #expect(sent.first?.durationMs == 2000)
+}
+
+@MainActor
+func reachesTheCap() -> [FeedInteraction] {
+  let sink = Sink()
+  let t = tracker(sink)
+  t.setVisible("p1", at: 0)
+  t.reachCap(at: 31000)
+  t.dispose(at: 40000)
+  return sink.sent
+}
+
+test("the visible time is capped, and the cap reports a post still on screen") {
+  let sent = await reachesTheCap()
+  #expect(sent.count == 1)
+  #expect(sent.first?.durationMs == 30000)
+}
+
+@MainActor
+func signsInLater() -> ([FeedInteraction], [FeedInteraction]) {
+  let sink = Sink()
+  sink.allowed = false
+  let t = tracker(sink, "videos")
+  t.setVisible("p1", at: 0)
+  t.setHidden("p1", at: 2000)
+  let before = sink.sent
+  sink.allowed = true
+  t.dispose(at: 3000)
+  return (before, sink.sent)
+}
+
+test("a signed-out session holds its impressions back until it may report") {
+  let (before, after) = await signsInLater()
+  #expect(before.isEmpty)
+  #expect(after == [FeedInteraction(feedDescriptor: "videos", postUri: "p1", event: "impression", durationMs: 2000)])
+}
+
+@MainActor
+func anotherViewer() -> [FeedInteraction] {
+  let sink = Sink()
+  let t = tracker(sink)
+  t.setVisible("p1", at: 0)
+  t.dispose(at: 5000, reportPending: false)
+  return sink.sent
+}
+
+test("another viewer's session sends nothing when it ends") {
+  #expect(await anotherViewer().isEmpty)
+}
+
+// The queue.
+
+final class Wire {
+  var reader: String = "u1"
+  var batches: [[FeedInteraction]] = []
+  var beacons: Int = 0
+}
+
+@MainActor
+func queue(_ wire: Wire) -> Telemetry {
+  Telemetry(reader: { wire.reader }, deliver: { batch, beacon in
+    wire.batches.append(batch)
+    if beacon { wire.beacons += 1 }
+  })
+}
+
+func impression(_ id: String) -> FeedInteraction {
+  FeedInteraction(feedDescriptor: "for_you", postUri: id, event: "impression", durationMs: 1000)
+}
+
+@MainActor
+func signedOutQueue() -> Int {
+  let wire = Wire()
+  wire.reader = ""
+  let q = queue(wire)
+  q.enqueue(impression("p1"))
+  return q.queued
+}
+
+test("nothing is queued for a signed-out reader") {
+  #expect(await signedOutQueue() == 0)
+}
+
+@MainActor
+func batches() -> ([Int], [Int], Int) {
+  let wire = Wire()
+  let q = queue(wire)
+  for i in 0..<120 { q.enqueue(impression("p\(i)")) }
+  q.sendBatch()
+  let first = wire.batches.map { $0.count }
+  q.flush()
+  return (first, wire.batches.map { $0.count }, q.queued)
+}
+
+test("a batch carries at most fifty, and a flush sends them all") {
+  let (first, all, left) = await batches()
+  #expect(first == [FEED_INTERACTION_BATCH_LIMIT])
+  #expect(all == [50, 50, 20])
+  #expect(left == 0)
+}
+
+@MainActor
+func leavingFlushes() -> Wire {
+  let wire = Wire()
+  let q = queue(wire)
+  q.enqueue(impression("p1"))
+  q.lifecycle(false)
+  return wire
+}
+
+test("leaving the front flushes the queue as a beacon") {
+  let wire = await leavingFlushes()
+  #expect(wire.beacons == 1)
+  #expect(wire.batches == [[impression("p1")]])
+}
+
+@MainActor
+func readerChanges() -> ([[FeedInteraction]], [[FeedInteraction]]) {
+  let wire = Wire()
+  let q = queue(wire)
+  q.enqueue(impression("p1"))
+  wire.reader = "u2"
+  q.flush()
+  let before = wire.batches
+  q.enqueue(impression("p2"))
+  q.flush()
+  return (before, wire.batches)
+}
+
+test("what one reader observed is never sent as another") {
+  let (before, after) = await readerChanges()
+  #expect(before.isEmpty)
+  #expect(after == [[impression("p2")]])
+}
+
+test("a batch is the body the backend reads") {
+  let body = FeedInteractionBatch.encode(FeedInteractionBatch(interactions: [
+    impression("p1"),
+    FeedInteraction(feedDescriptor: "videos", event: "video_playback", surface: "clips", playedMs: 4000, activeMs: 4100, mediaDurationMs: 9000, swipedAway: true),
+  ]))
+  #expect(JSON.stringify(body) == "{\"interactions\":[{\"feedDescriptor\":\"for_you\",\"postUri\":\"p1\",\"event\":\"impression\",\"durationMs\":1000},{\"feedDescriptor\":\"videos\",\"event\":\"video_playback\",\"surface\":\"clips\",\"playedMs\":4000,\"activeMs\":4100,\"mediaDurationMs\":9000,\"swipedAway\":true}]}")
+}
+
+// PlaybackSession.
+
+@MainActor
+func session(_ surface: PlaybackSurface, _ out: Sink, durationSec: Double? = none) -> PlaybackSession {
+  PlaybackSession(surface: surface, feedDescriptor: "videos", durationSec: durationSec, report: { out.sent.append($0) })
+}
+
+@MainActor
+func watchedClip() -> [FeedInteraction] {
+  let out = Sink()
+  let s = session(.clips, out)
+  s.position(0, at: 0, duration: 8)
+  s.position(0.25, at: 250, duration: 8)
+  s.position(0.5, at: 500, duration: 8)
+  s.finish(swipedAway: true)
+  // Once.
+  s.finish(swipedAway: true)
+  return out.sent
+}
+
+test("a watched clip reports its playback and the swipe away, once") {
+  #expect(await watchedClip() == [
+    FeedInteraction(feedDescriptor: "videos", event: "video_playback", surface: "clips", playedMs: 500, activeMs: 500, mediaDurationMs: 8000, swipedAway: true),
+  ])
+}
+
+@MainActor
+func watchedToTheEnd() -> [FeedInteraction] {
+  let out = Sink()
+  let s = session(.watch, out, durationSec: 1)
+  s.position(0.5, at: 0)
+  s.position(0.75, at: 250)
+  s.ended(at: 500)
+  s.finish(swipedAway: true)
+  return out.sent
+}
+
+test("the watch page never reports a swipe, and an ended video counts to its length") {
+  let sent = await watchedToTheEnd()
+  #expect(sent.first?.swipedAway == false)
+  #expect(sent.first?.playedMs == 500)
+  #expect(sent.first?.mediaDurationMs == 1000)
+}
+
+@MainActor
+func leftBeforePlaying() -> [FeedInteraction] {
+  let out = Sink()
+  let s = session(.clips, out)
+  s.finish(swipedAway: true)
+  return out.sent
+}
+
+test("a clip left before it could play is not a swipe away") {
+  let sent = await leftBeforePlaying()
+  #expect(sent.first?.swipedAway == false)
+  #expect(sent.first?.playedMs == 0)
+}

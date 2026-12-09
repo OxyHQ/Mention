@@ -1,0 +1,181 @@
+// Which posts a viewer saw and for how long (`utils/feedTelemetry.ts`'s `FeedImpressionTracker`): one per feed session (a feed, the
+// Clips reel). A post counts as seen once it has been on screen for `IMPRESSION_MIN_VISIBLE_MS`; its impression is sent once per
+// session, with the visible time summed across its visits and capped at `IMPRESSION_MAX_DWELL_MS`, when it leaves the screen, when the
+// app leaves the front, when the session ends or when the cap is reached, whichever comes first. A post seen again never doubles its
+// impression. The clock is given (`at:`), so the rules are tested without waiting.
+
+/// A post must be on screen at least this long before it counts as seen (`MIN_VISIBLE_MS`).
+public let IMPRESSION_MIN_VISIBLE_MS = 1000.0
+/// The longest visible time one impression measures (`MAX_MEASURED_DWELL_MS`): a post still on screen is reported when it is reached.
+public let IMPRESSION_MAX_DWELL_MS = 30_000.0
+
+/// A post's visible time in this session.
+struct ImpressionEntry {
+  var durationMs: Double = 0.0
+  /// When its current visit started, none while it is off screen.
+  var visibleSince: Double? = none
+  var qualified: Bool = false
+  var sent: Bool = false
+}
+
+/// One feed session's impressions (`FeedImpressionTracker`), handed to `report` as they are due.
+@MainActor
+public final class ImpressionTracker {
+  /// The feed the impressions are attributed to (`resolveFeedDescriptor`: `for_you`, `videos`, `author|<id>|posts`…).
+  public let descriptor: String
+  /// Whether an impression may be sent now (someone is signed in): read at each report, so a session that signs in mid-way starts
+  /// sending without a new tracker. An impression held back stays due.
+  private let canReport: () -> Bool
+  private let report: (FeedInteraction) -> Void
+  private var entries: [String: ImpressionEntry] = [:]
+  private var visible: Set<String> = Set()
+  private var active: Bool = true
+  private var disposed: Bool = false
+  /// The wait for the next post to reach the cap.
+  private var timer: Task<Void>? = none
+  private var stopLifecycle: (() -> Void)? = none
+
+  public init(descriptor: String, canReport: () -> Bool, report: (FeedInteraction) -> Void) {
+    self.descriptor = descriptor
+    self.canReport = canReport
+    self.report = report
+  }
+
+  /// The post `id` is on screen (again).
+  public func setVisible(_ id: String, at now: Double) {
+    if disposed || id.isEmpty { return }
+    visible.insert(id)
+    guard let found = entries[id] else {
+      entries[id] = ImpressionEntry(visibleSince: active ? now : none)
+      scheduleCap(at: now)
+      return
+    }
+    var entry = found
+    if active && entry.visibleSince == none && !entry.sent {
+      entry.visibleSince = now
+      entries[id] = entry
+      scheduleCap(at: now)
+    }
+  }
+
+  /// The post `id` left the screen: its visit is added, and its impression sent once it qualifies.
+  public func setHidden(_ id: String, at now: Double) {
+    if disposed || id.isEmpty { return }
+    visible.remove(id)
+    guard let found = entries[id] else { return }
+    var entry = found
+    accrue(&entry, now)
+    entries[id] = entry
+    emit(id)
+  }
+
+  /// The app came to the front (`true`) or left it: leaving ends every visit and sends what qualifies; coming back resumes the posts
+  /// still on screen.
+  public func setActive(_ front: Bool, at now: Double) {
+    if disposed || active == front { return }
+    active = front
+    for id in Array(entries.keys) {
+      guard let found = entries[id] else { continue }
+      var entry = found
+      if !front {
+        accrue(&entry, now)
+      } else if visible.contains(id) && !entry.sent {
+        entry.visibleSince = now
+      }
+      entries[id] = entry
+    }
+    if !front {
+      for id in Array(entries.keys) { emit(id) }
+      cancelCap()
+    } else {
+      scheduleCap(at: now)
+    }
+  }
+
+  /// The posts reaching the cap at `now` are sent (the safety flush), the others go on.
+  public func reachCap(at now: Double) {
+    if disposed || !active { return }
+    for id in Array(entries.keys) {
+      guard let found = entries[id], !found.sent, found.visibleSince != none else { continue }
+      var entry = found
+      accrue(&entry, now)
+      entry.visibleSince = now
+      entries[id] = entry
+      if entry.durationMs >= IMPRESSION_MAX_DWELL_MS { emit(id) }
+    }
+    // A signed-out session does not wait on the cap for ever.
+    if canReport() { scheduleCap(at: now) }
+  }
+
+  /// The session ends: the visits still open are added and what qualifies is sent (none when `reportPending` is false: another
+  /// viewer's session, whose observations are never sent with the new one's credentials).
+  public func dispose(at now: Double, reportPending: Bool = true) {
+    if disposed { return }
+    for id in Array(entries.keys) {
+      guard let found = entries[id] else { continue }
+      var entry = found
+      accrue(&entry, now)
+      entries[id] = entry
+      if reportPending { emit(id) }
+    }
+    disposed = true
+    cancelCap()
+    stopLifecycle?()
+    stopLifecycle = none
+    entries = [:]
+    visible = Set()
+  }
+
+  /// Follows the app's place in front (`useFeedVisibility`), until `dispose`: through the queue, so what leaving reports goes in
+  /// the beacon the queue sends then.
+  public func followLifecycle() {
+    if stopLifecycle != none || disposed { return }
+    stopLifecycle = Telemetry.shared.observe { front in self.setActive(front, at: ContinuousClock.now.milliseconds) }
+  }
+
+  /// The posts on screen now.
+  public var visibleIds: [String] { Array(visible) }
+
+  /// Whether the post `id`'s impression has been sent in this session.
+  public func wasSent(_ id: String) -> Bool { entries[id]?.sent ?? false }
+
+  private func accrue(_ entry: inout ImpressionEntry, _ now: Double) {
+    if let since = entry.visibleSince {
+      entry.durationMs = min(IMPRESSION_MAX_DWELL_MS, entry.durationMs + max(0.0, now - since))
+      entry.visibleSince = none
+    }
+    if entry.durationMs >= IMPRESSION_MIN_VISIBLE_MS { entry.qualified = true }
+  }
+
+  /// Sends the post's impression once, when it qualifies and the session may report.
+  private func emit(_ id: String) {
+    guard let found = entries[id], found.qualified, !found.sent else { return }
+    var entry = found
+    if !canReport() { return }
+    entry.sent = true
+    entries[id] = entry
+    report(FeedInteraction(feedDescriptor: descriptor, postUri: id, event: "impression", durationMs: Int(entry.durationMs.rounded())))
+  }
+
+  /// Waits until the first post on screen reaches the cap.
+  private func scheduleCap(at now: Double) {
+    cancelCap()
+    if disposed || !active { return }
+    var remaining = Double.infinity
+    for id in visible {
+      guard let entry = entries[id], !entry.sent, let since = entry.visibleSince else { continue }
+      remaining = min(remaining, IMPRESSION_MAX_DWELL_MS - entry.durationMs - max(0.0, now - since))
+    }
+    if !remaining.isFinite { return }
+    let wait = max(1.0, remaining)
+    timer = Task.run { signal in
+      try await sleep(for: .milliseconds(wait), cancellation: signal)
+      self.reachCap(at: ContinuousClock.now.milliseconds)
+    }
+  }
+
+  private func cancelCap() {
+    timer?.cancel()
+    timer = none
+  }
+}
