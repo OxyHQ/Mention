@@ -82,6 +82,7 @@ public struct StorefrontSettings: View {
       if let connected = store, connected.state == "available" {
         Text(connected.storeName)
         Button(String(localized: "commerce.disconnect", defaultValue: "Disconnect store"))
+        .frame(width: .full)
         .disabled(pending)
         .onPress { change(false) }
         if let read = metrics { Text(metricsLine(read)).foregroundStyle(.muted) }
@@ -91,7 +92,9 @@ public struct StorefrontSettings: View {
       .placeholder(String(localized: "commerce.storeHandle", defaultValue: "Mercaria store handle"))
       .autocapitalize(.none)
       .autocorrect(false)
+      .frame(width: .full)
       Button(String(localized: "commerce.connect", defaultValue: "Connect store"))
+      .frame(width: .full)
       .disabled(handle.trimmed().isEmpty || pending)
       .onPress { change(true) }
       if changeFailed {

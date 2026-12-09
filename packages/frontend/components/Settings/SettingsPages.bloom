@@ -325,6 +325,7 @@ public struct AppearanceSettingsPage: View {
       }
       GoldCheckSettings()
     }
+    .frame(width: .full)
     .task(id: session.accountId ?? "") { await settings.load() }
   }
 }
@@ -383,7 +384,7 @@ struct GoldCheckSettings: View {
   }
 
   var body: some View {
-    VStack {
+    VStack(spacing: .none) {
       if accountId() != none && enabled && hasPlus {
         GroupedSection {
           GroupedSectionItem(String(localized: "settings.appearance.goldReputationCheck.title", defaultValue: "Gold reputation check"))
@@ -455,13 +456,17 @@ struct VoteStyleRow: View {
     let selected = preferences.voteStyle == style
     GroupedSectionItem(label())
     .wrapControl()
+    // The original's small subtle button holding a radio mark (`RadioIndicator`, which Bloom's language has no node for: a glyph stands in).
     .trailing(
-      selected ? Icon(.checkboxCircleFill).foreground(.primary) : Icon(.checkboxCircleLine).foreground(.muted),
+      Button(selected ? Icon(.checkboxCircleFill).foreground(.primary) : Icon(.checkboxCircleLine).foreground(.muted))
+      .iconOnly()
+      .size(.sm)
+      .buttonStyle(.subtle)
+      .tint(.neutral)
+      .label(label())
+      .onPress { preferences.setVoteStyle(style) },
     )
     .chevron(false)
-    .role(.radio)
-    .label(label())
-    .onPress { preferences.setVoteStyle(style) }
   }
 }
 
@@ -550,7 +555,7 @@ public struct AboutSettingsPage: View {
   var body: some View {
     let openTitle = String(localized: "common.open", defaultValue: "Open")
     VStack(spacing: .lg) {
-      VStack(spacing: .xs) {
+      VStack(alignment: .center, spacing: .xs) {
         ZStack { MentionMark(size: 32.0).foregroundStyle(.primary) }
         .frame(width: "64", height: "64")
         .background("primary/10")
