@@ -1,0 +1,60 @@
+// Mentions and hashtags in the composer's text, held to the original's `utils/mentions.ts`, `utils/activeHashtag.ts` and
+// `MentionTextInput`'s completion.
+
+import Composer
+
+let ALICE = ComposeMention(userId: "u1", username: "alice", displayName: "Alice")
+let AL = ComposeMention(userId: "u2", username: "al", displayName: "Al")
+
+test("a picked handle is stored as its account, a longer handle or a word around it is not") {
+  #expect(composeStorageText("hi @alice!", [ALICE]) == "hi [mention:u1]!")
+  #expect(composeStorageText("@alicex and @alice", [ALICE]) == "@alicex and [mention:u1]")
+  #expect(composeStorageText("mail@alice", [ALICE]) == "mail@alice")
+  #expect(composeStorageText("@alice.bob", [ALICE]) == "@alice.bob")
+  #expect(composeStorageText("@alice. Then", [ALICE]) == "[mention:u1]. Then")
+  // The longest handle first: @alice is not @al followed by "ice".
+  #expect(composeStorageText("@al @alice", [AL, ALICE]) == "[mention:u2] [mention:u1]")
+  #expect(composeDisplayText("[mention:u2] [mention:u1]", [AL, ALICE]) == "@al @alice")
+}
+
+test("the post's mentions are the ids its text names, once, in order") {
+  let storage = composeStorageText("@alice @al @alice", [ALICE, AL])
+  #expect(composeMentionIds(storage, [ALICE, AL]) == ["u1", "u2"])
+  #expect(composeMentionIds("[mention:zz]", [ALICE]).isEmpty)
+}
+
+test("the token at the caret is a handle after @ or a tag that opens a word") {
+  #expect(composeActiveToken("hi @ali", caret: 7) == ComposeToken(kind: .mention, query: "ali", start: 3))
+  #expect(composeActiveToken("hi @ali there", caret: 13) == none)
+  #expect(composeActiveToken("hi @", caret: 4) == none)
+  #expect(composeActiveToken("go #bloo", caret: 8) == ComposeToken(kind: .hashtag, query: "bloo", start: 3))
+  #expect(composeActiveToken("a#bloo", caret: 6) == none)
+  #expect(composeActiveToken("x.com/#bloo", caret: 11) == none)
+  #expect(composeActiveToken("#bloom", caret: 3) == none)
+  #expect(composeActiveToken("#", caret: 1) == none)
+}
+
+test("choosing a suggestion completes the token and puts the caret after it") {
+  let mention = composeActiveToken("hi @ali", caret: 7)!
+  let (text, caret) = composeCompleting("hi @ali", caret: 7, token: mention, with: "alice")
+  #expect(text == "hi @alice ")
+  #expect(caret == 10)
+  let tag = composeActiveToken("go #bl now", caret: 6)!
+  let (tagged, at) = composeCompleting("go #bl now", caret: 6, token: tag, with: "bloom")
+  #expect(tagged == "go #bloom now")
+  #expect(at == 10)
+  let (emoji, after) = composeInserting("ab", caret: 1, "X")
+  #expect(emoji == "aXb")
+  #expect(after == 2)
+}
+
+test("a post sends its mentions as the original does") {
+  var root = ComposeBox(id: COMPOSE_MAIN_ID)
+  root.text = "Hi @alice"
+  root.mentions = [ALICE]
+  let body = composeRequest([root], mode: .thread, options: ComposeRootOptions(), now: Date.now)?.body
+  #expect(body?["content"]?["text"]?.string == "Hi [mention:u1]")
+  #expect(body?["mentions"]?.array?.map { $0.string ?? "" } == ["u1"])
+  let reply = composeRequest([root], mode: .thread, options: ComposeRootOptions(), replyTo: "p1", now: Date.now)?.body
+  #expect(reply?["mentions"]?.array?.map { $0.string ?? "" } == ["u1"])
+}

@@ -83,6 +83,8 @@ public struct ComposeBox: Equatable {
   public var quotesDisabled: Bool = false
   /// The content warning (`isSensitive`).
   public var sensitive: Bool = false
+  /// The accounts the text's picked handles are (`MentionData`): the text keeps `@handle`, what is sent `[mention:<id>]`.
+  public var mentions: [ComposeMention] = []
   /// The cards in the author's order (`attachmentOrder`); empty: the default order.
   public var order: [String] = []
 }
@@ -187,7 +189,7 @@ public func composePollEnd(_ days: Int, now: Date) -> String {
 /// A box's `content` (`buildMainPost`'s and `buildThreadPost`'s): the trimmed text, the files (an image's ALT when it has
 /// one), the poll (its question, else the text, else "Poll"), the place, and the cards in order.
 public func composeContent(_ box: ComposeBox, now: Date) -> JSONValue {
-  let text = box.text.trimmed()
+  let text = composeStorageText(box.text, box.mentions).trimmed()
   var content: [String: JSONValue] = [
     "text": String.encode(text),
     "media": Array.encode(box.media, { item in
@@ -232,7 +234,7 @@ public struct ComposeRootOptions: Equatable {
 /// The interaction settings and the warning every post of the batch carries (`buildMainPost`, `buildThreadPost`).
 func composeSettings(_ box: ComposeBox, _ entries: [String: JSONValue]) -> [String: JSONValue] {
   var out = entries
-  out["mentions"] = Array.encode([String](), { String.encode($0) })
+  out["mentions"] = Array.encode(composeMentionIds(composeStorageText(box.text, box.mentions), box.mentions), { String.encode($0) })
   out["hashtags"] = Array.encode([String](), { String.encode($0) })
   out["replyPermission"] = Array.encode(box.replyPermission, { String.encode($0.rawValue) })
   out["reviewReplies"] = Bool.encode(box.reviewReplies)
@@ -293,7 +295,7 @@ public func composeRequest(
       body: jsonObject([
         "postId": String.encode(parent),
         "content": rootPost["content"] ?? JSONValue.null,
-        "mentions": Array.encode([String](), { String.encode($0) }),
+        "mentions": rootPost["mentions"] ?? Array.encode([String](), { String.encode($0) }),
         "hashtags": Array.encode([String](), { String.encode($0) }),
       ]),
     )

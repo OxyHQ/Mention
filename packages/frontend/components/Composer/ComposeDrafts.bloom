@@ -39,7 +39,9 @@ func composeDraftBoxFields(_ box: ComposeBox) -> [String: JSONValue] {
     "pollTitle": String.encode(box.pollTitle),
     "pollDurationDays": Int.encode(box.pollDays),
     "showPollCreator": Bool.encode(box.showPoll),
-    "mentions": Array.encode([String](), { String.encode($0) }),
+    "mentions": Array.encode(box.mentions, { m in
+      jsonObject(["userId": String.encode(m.userId), "handle": String.encode(m.username), "name": String.encode(m.displayName)])
+    }),
     "attachmentOrder": Array.encode(box.order, { String.encode($0) }),
   ]
   if let place = box.location {
@@ -56,11 +58,11 @@ func composeDraftBoxFields(_ box: ComposeBox) -> [String: JSONValue] {
 public func composeDraftJSON(_ draft: ComposeSavedDraft) -> JSONValue {
   var out = composeDraftBoxFields(draft.root)
   out["id"] = String.encode(draft.id)
-  out["postContent"] = String.encode(draft.root.text)
+  out["postContent"] = String.encode(composeStorageText(draft.root.text, draft.root.mentions))
   out["threadItems"] = Array.encode(Array(draft.boxes.dropFirst()), { box in
     var item = composeDraftBoxFields(box)
     item["id"] = String.encode(box.id)
-    item["text"] = String.encode(box.text)
+    item["text"] = String.encode(composeStorageText(box.text, box.mentions))
     return jsonObject(item)
   })
   out["postingMode"] = String.encode(draft.mode.rawValue)
@@ -73,7 +75,13 @@ public func composeDraftJSON(_ draft: ComposeSavedDraft) -> JSONValue {
 /// A stored box read back (`DraftBox`), tolerant of a field an older draft never had.
 func composeDraftBox(_ json: JSONValue, id: String, text: String) -> ComposeBox {
   var box = ComposeBox(id: id)
-  box.text = text
+  box.mentions = (json["mentions"]?.array ?? []).compactMap { entry in
+    guard let userId = entry["userId"]?.string, !userId.isEmpty else { return none }
+    let handle = entry["handle"]?.string ?? entry["username"]?.string ?? ""
+    return ComposeMention(userId: userId, username: handle, displayName: entry["name"]?.string ?? entry["displayName"]?.string ?? handle)
+  }
+  // Stored as the post's storage text: the author reads `@handle`.
+  box.text = composeDisplayText(text, box.mentions)
   box.media = (json["mediaIds"]?.array ?? []).compactMap { entry in
     guard let fileId = entry["id"]?.string, !fileId.isEmpty else { return none }
     let kind = ComposeMediaKind(rawValue: entry["type"]?.string ?? "image") ?? .image
