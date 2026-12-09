@@ -1,0 +1,93 @@
+// What `/video-upload` sends and decides, checked as the JSON that would leave: nothing is uploaded or published here.
+
+import Composer
+import Core
+import MentionTypes
+
+let AT = Date.parse(iso8601: "2026-12-24T09:00:00.000Z") ?? Date.now
+
+func details(_ title: String, _ description: String = "") -> VideoUploadDraft {
+  var d = VideoUploadDraft()
+  d.title = title
+  d.description = description
+  return d
+}
+
+test("Publish waits for the upload and a title, and refuses while it sends") {
+  #expect(!videoUploadCanPublish(details("Trip"), fileId: none, posting: false))
+  #expect(!videoUploadCanPublish(details("   "), fileId: "f1", posting: false))
+  #expect(videoUploadCanPublish(details("Trip"), fileId: "f1", posting: false))
+  #expect(!videoUploadCanPublish(details("Trip"), fileId: "f1", posting: true))
+  var long = ""
+  for _ in 0..<(VIDEO_UPLOAD_TITLE_MAX + 1) { long += "a" }
+  #expect(!videoUploadCanPublish(details(long), fileId: "f1", posting: false))
+}
+
+test("publishing sends one post with the video, its title and description, everyone and anyone by default") {
+  let sent = videoUploadRequest(details("  My trip  ", " 0:00 Intro\n1:10 Beach "), fileId: "f1")
+  #expect(sent.path == "/posts")
+  #expect(!sent.put)
+  let body = sent.body
+  #expect(body["content"]?["title"]?.string == "My trip")
+  #expect(body["content"]?["text"]?.string == "0:00 Intro\n1:10 Beach")
+  #expect(body["content"]?["media"]?[0]?["id"]?.string == "f1")
+  #expect(body["content"]?["media"]?[0]?["type"]?.string == "video")
+  #expect(body["content"]?["attachments"]?[0]?["mediaType"]?.string == "video")
+  #expect(body["visibility"]?.string == "public")
+  #expect(body["replyPermission"]?[0]?.string == "anyone")
+  #expect(body["status"] == none)
+  #expect(body["metadata"] == none)
+}
+
+test("the details travel as the composer sends them: who sees it, who may reply, the warning, a later time") {
+  var d = details("Trip")
+  d.visibility = .followers
+  d.replyPermission = [.followers, .mentioned]
+  d.quotesDisabled = true
+  d.sensitive = true
+  d.scheduledAt = AT
+  let body = videoUploadRequest(d, fileId: "f1").body
+  #expect(body["visibility"]?.string == "followers_only")
+  #expect(body["replyPermission"]?[1]?.string == "mentioned")
+  #expect(body["quotesDisabled"]?.bool == true)
+  #expect(body["metadata"]?["isSensitive"]?.bool == true)
+  #expect(body["status"]?.string == "scheduled")
+  #expect(body["scheduledFor"]?.string == AT.iso8601)
+  d.visibility = .onlyMe
+  #expect(videoUploadRequest(d, fileId: "f1").body["visibility"]?.string == "private")
+}
+
+test("a tall video goes to Clips, a wide or unknown one to Watch, and opens there") {
+  #expect(
+    videoUploadShelf(VideoMetadata(width: 1080, height: 1920, duration: 30.0)) ==
+      VideoUploadShelf.clips,
+  )
+  #expect(
+    videoUploadShelf(VideoMetadata(width: 1920, height: 1080, duration: 300.0)) ==
+      VideoUploadShelf.watch,
+  )
+  #expect(
+    videoUploadShelf(VideoMetadata(width: 1080, height: 1080, duration: 10.0)) ==
+      VideoUploadShelf.watch,
+  )
+  #expect(videoUploadShelf(none) == VideoUploadShelf.watch)
+  #expect(videoUploadAddress("p1", shelf: .clips) == clipAddress("p1"))
+  #expect(videoUploadAddress("p1", shelf: .watch) == watchAddress("p1"))
+}
+
+test("the published post's id is read from the answer's shapes") {
+  #expect(videoUploadPostId(try? JSON.parse("{\"success\":true,\"post\":{\"id\":\"p1\"}}")) == "p1")
+  #expect(videoUploadPostId(try? JSON.parse("{\"data\":{\"id\":\"p2\"}}")) == "p2")
+  #expect(videoUploadPostId(try? JSON.parse("{\"id\":\"p3\"}")) == "p3")
+  #expect(videoUploadPostId(try? JSON.parse("{\"success\":true}")) == none)
+}
+
+test("a file's name is offered as its title, and sizes and shares read short") {
+  #expect(videoUploadTitle("my_trip-2026.mp4") == "my trip 2026")
+  #expect(videoUploadTitle(".hidden") == ".hidden")
+  #expect(videoUploadTitle("clip") == "clip")
+  #expect(videoUploadSize(512 * 1024) == "512 KB")
+  #expect(videoUploadSize(5 * 1024 * 1024 + 400 * 1024) == "5.4 MB")
+  #expect(videoUploadPercent(0.426) == "42%")
+  #expect(videoUploadPercent(1.7) == "100%")
+}

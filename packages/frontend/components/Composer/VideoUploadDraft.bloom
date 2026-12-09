@@ -1,0 +1,130 @@
+// What `/video-upload` holds and sends (`app/(app)/video-upload.bloom`, grown as Watch's roadmap asks): the details of the video
+// being published (its title, its description, who sees it, when it goes out, who may reply, its warning) and the one request
+// publishing makes, `POST /posts` with the uploaded file as the post's video. Pure values and functions, the same on the web and
+// Android, held by `VideoUploadDraft.test.bloom`.
+//
+// Where a published video is shown is the server's to say, by its shape: a tall one is a clip (Clips, a profile's Clips tab), a wide
+// one a video (Watch, a profile's Watch tab). The screen says which before publishing, from the file's own frame.
+
+import Core
+import MentionTypes
+
+/// The longest a video's title may be (`COMMUNITY_POST_TITLE_MAX_LENGTH`).
+public let VIDEO_UPLOAD_TITLE_MAX = COMMUNITY_POST_TITLE_MAX_LENGTH
+
+/// Who sees a published video (`PostVisibility`): everyone, the author's followers, or the author alone. Mention has no unlisted post.
+public enum VideoUploadVisibility: String, Equatable {
+  case everyone = "public"
+  case followers = "followers_only"
+  case onlyMe = "private"
+}
+
+/// Where a published video shows, by its shape: Clips for a tall one, Watch for a wide (or square) one.
+public enum VideoUploadShelf: String, Equatable {
+  case watch
+  case clips
+}
+
+/// The shelf a video of this frame goes to; Watch while the frame is unknown, as the server reads an unknown shape.
+public func videoUploadShelf(_ video: VideoMetadata?) -> VideoUploadShelf {
+  guard let frame = video else { return .watch }
+  return frame.isPortrait ? .clips : .watch
+}
+
+/// The details of the video being published.
+public struct VideoUploadDraft: Equatable {
+  public var title: String = ""
+  public var description: String = ""
+  public var visibility: VideoUploadVisibility = .everyone
+  /// When it goes out (`scheduledFor`); none: as soon as it is published.
+  public var scheduledAt: Date? = none
+  /// Who may reply, and whether it may be quoted (the composer's `replyPermission`, `reviewReplies`, `quotesDisabled`).
+  public var replyPermission: [ReplyPermission] = [.anyone]
+  public var reviewReplies: Bool = false
+  public var quotesDisabled: Bool = false
+  /// The content warning (`isSensitive`).
+  public var sensitive: Bool = false
+}
+
+/// Publish is pressable: the file is uploaded, the title says something and fits, the description fits, nothing is being sent.
+public func videoUploadCanPublish(
+  _ draft: VideoUploadDraft,
+  fileId: String?,
+  posting: Bool,
+) -> Bool {
+  let title = draft.title.trimmed()
+  return fileId != none &&
+    !title.isEmpty &&
+    title.count <= VIDEO_UPLOAD_TITLE_MAX &&
+    draft.description.trimmed().count <= COMPOSE_MAX_TEXT &&
+    !posting
+}
+
+/// What publishing sends (`createPost` with the video as the post's only file, as the original's `publish`): the title and the
+/// description as the post's, the visibility always named, the interaction settings and warning as the composer sends them, and a
+/// later time as a scheduled post.
+public func videoUploadRequest(_ draft: VideoUploadDraft, fileId: String) -> ComposeRequest {
+  var post: [String: JSONValue] = [
+    "content": jsonObject(
+      [
+        "title": String.encode(draft.title.trimmed()),
+        "text": String.encode(draft.description.trimmed()),
+        "media": Array.encode(
+          [fileId],
+          { id in jsonObject(["id": String.encode(id), "type": String.encode("video")]) },
+        ),
+        "attachments": Array.encode(
+          [fileId],
+          {
+            id in
+            jsonObject(
+              [
+                "type": String.encode("media"),
+                "id": String.encode(id),
+                "mediaType": String.encode("video"),
+              ],
+            )
+          },
+        ),
+      ],
+    ),
+    "visibility": String.encode(draft.visibility.rawValue),
+    "mentions": Array.encode([String](), { String.encode($0) }),
+    "hashtags": Array.encode([String](), { String.encode($0) }),
+    "replyPermission": Array.encode(draft.replyPermission, { String.encode($0.rawValue) }),
+    "reviewReplies": Bool.encode(draft.reviewReplies),
+    "quotesDisabled": Bool.encode(draft.quotesDisabled),
+  ]
+  if draft.sensitive { post["metadata"] = jsonObject(["isSensitive": Bool.encode(true)]) }
+  if let at = draft.scheduledAt {
+    post["status"] = String.encode("scheduled")
+    post["scheduledFor"] = String.encode(at.iso8601)
+  }
+  return ComposeRequest(path: "/posts", body: jsonObject(post))
+}
+
+/// The published post's id in `POST /posts`'s answer (`{ success, post: { id } }`, `{ data: { id } }` or the post itself).
+public func videoUploadPostId(_ answer: JSONValue?) -> String? {
+  answer?["post"]?["id"]?.string ??
+    answer?["data"]?["id"]?.string ??
+      answer?["data"]?["post"]?["id"]?.string ?? answer?["id"]?.string
+}
+
+/// Where a published video opens: its watch page, or its reel.
+public func videoUploadAddress(_ postId: String, shelf: VideoUploadShelf) -> String {
+  shelf == .clips ? clipAddress(postId) : watchAddress(postId)
+}
+
+/// A file's size as the upload card writes it: "820 KB", "12.4 MB", "1.2 GB".
+public func videoUploadSize(_ bytes: Int) -> String {
+  let kb = Double(bytes) / 1024.0
+  if kb < 1024.0 { return "\(Int(kb.rounded())) KB" }
+  let mb = kb / 1024.0
+  if mb < 1024.0 { return "\((mb * 10.0).rounded() / 10.0) MB" }
+  return "\((mb / 1024.0 * 10.0).rounded() / 10.0) GB"
+}
+
+/// A share as a whole percentage: "42%".
+public func videoUploadPercent(_ fraction: Double) -> String {
+  "\(Int(min(1.0, max(0.0, fraction)) * 100.0))%"
+}

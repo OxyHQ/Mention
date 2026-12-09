@@ -1,0 +1,9 @@
+import Composer
+
+/// `/video-upload` (`app/(app)/video-upload.bloom`): uploading a video in the app (Watch's and Clips' Upload, a profile's Watch and
+/// Clips tabs). Signed in the upload form, signed out the sign-in page (`VideoUploadScreen`).
+struct VideoUpload: View {
+  var body: some View {
+    VideoUploadScreen()
+  }
+}
