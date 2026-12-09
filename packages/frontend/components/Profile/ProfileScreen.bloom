@@ -45,6 +45,8 @@ struct ProfileRow: Identifiable, Equatable {
   var more: Bool = false
   /// Whether a hairline closes this writer's row (the last one sits under nothing).
   var divider: Bool = true
+  /// The reader's own Watch or Clips tab: Upload video above the cards (VideosGrid's `gridHeader`).
+  var upload: Bool = false
 
   static func == (a: Self, b: Self) -> Bool {
     a.id == b.id &&
@@ -59,7 +61,8 @@ struct ProfileRow: Identifiable, Equatable {
       a.writer?.writer.id == b.writer?.writer.id &&
       a.caption == b.caption &&
       a.more == b.more &&
-      a.divider == b.divider
+      a.divider == b.divider &&
+      a.upload == b.upload
   }
 }
 
@@ -567,7 +570,9 @@ public struct ProfileScreen: View {
         ),
       )
     } else if let held = tabReads.read(key), held.loaded && key == "watch" {
-      // The wide videos (`isLandscapeVideo`), two cards to a row, each opening the watch page (`/watch/<id>`).
+      // The wide videos (`isLandscapeVideo`), two cards to a row, each opening the watch page (`/watch/<id>`); the reader's own tab
+      // starts with Upload video.
+      if isOwn() { out.append(ProfileRow(id: "\u{0}upload", upload: true)) }
       let videos = profileVideoEntries(held.posts).filter { $0.landscape }
       for (i, row) in profileVideoRows(videos).enumerated() {
         out.append(ProfileRow(id: "videos:\(i * PROFILE_VIDEO_COLUMNS)", videos: row))
@@ -576,7 +581,9 @@ public struct ProfileScreen: View {
         out.append(ProfileRow(id: "\u{0}empty", empty: profileVideosEmpty()))
       }
     } else if let held = tabReads.read(key), held.loaded && key == "clips" {
-      // The tall videos, three clip cards to a row (Watch's clip card), each opening the reel at it (`/clips/<postId>`).
+      // The tall videos, three clip cards to a row (Watch's clip card), each opening the reel at it (`/clips/<postId>`); the reader's
+      // own tab starts with Upload video.
+      if isOwn() { out.append(ProfileRow(id: "\u{0}upload", upload: true)) }
       let clips = profileVideoEntries(held.posts).filter { !$0.landscape }
       for (i, row) in profileVideoRows(clips, columns: PROFILE_CLIP_COLUMNS).enumerated() {
         out.append(ProfileRow(id: "clips:\(i * PROFILE_CLIP_COLUMNS)", videos: row, clips: true))
@@ -785,6 +792,20 @@ struct ProfileListCell: View {
         ProfileVideoRow(videos: videos, onPlace: onPlace)
         .padding(.top, item.id == "videos:0" ? .md : .none)
       }
+    } else if item.upload {
+      // VideosGrid's `gridHeader` on the reader's own profile: Upload video at the end, 12 above it (the first row keeps the 12 under).
+      HStack(alignment: .center, spacing: .none) {
+        Spacer()
+        Button(String(localized: "videos.upload", defaultValue: "Upload video"))
+          .style(.outline)
+          .tint(.neutral)
+          .size(.sm)
+          .testID("profile-upload-video")
+          .onPress { onPlace("/video-upload") }
+      }
+      .frame(width: .full)
+      .padding(.horizontal, .md)
+      .padding(.top, .md)
     } else if let empty = item.empty {
       // React's `EmptyState` (VideosGrid, MediaGrid, ProfileTabs): the art, the title centred, the line under it.
       ProfileEmptyState(empty: empty)
