@@ -364,6 +364,29 @@ export async function blockedEitherWay(
 }
 
 /**
+ * The accounts among `accountIds` whose profile the requester may see, by Oxy's own decision
+ * (`decideProfiles`): not one a block separates from them either way, not a private account they
+ * do not follow, not one a supervision policy keeps from them. The same batch as
+ * {@link blockedEitherWay}, read for `allowed` rather than for one reason. Rejections propagate:
+ * an unanswered check is never read as "allowed".
+ */
+export async function profilesVisibleTo(
+  requester: SafetyRequester,
+  accountIds: readonly string[],
+): Promise<Set<string>> {
+  const ids = [...new Set(accountIds.filter(Boolean))];
+  const visible = new Set<string>();
+  for (let index = 0; index < ids.length; index += PROFILE_ACCESS_BATCH_MAX) {
+    const { items } = await getServiceOxyClient().safety.profileAccessBatch(
+      { subjectAccountIds: ids.slice(index, index + PROFILE_ACCESS_BATCH_MAX) },
+      requester,
+    );
+    for (const item of items) if (item.decision.allowed) visible.add(item.subjectAccountId);
+  }
+  return visible;
+}
+
+/**
  * Get restricted user IDs for the authenticated user from Oxy
  * @param client - OxyServices instance (per-request, with auth token set)
  * @param viewerId - whose list this is; keys the per-viewer cache (see

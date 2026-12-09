@@ -28,6 +28,11 @@
       "import": "./dist/applePodcast.js",
       "require": "./dist/applePodcast.js"
     },
+    "./story": {
+      "types": "./dist/story.d.ts",
+      "import": "./dist/story.js",
+      "require": "./dist/story.js"
+    },
     "./mentions": {
       "types": "./dist/mentions.d.ts",
       "import": "./dist/mentions.js",

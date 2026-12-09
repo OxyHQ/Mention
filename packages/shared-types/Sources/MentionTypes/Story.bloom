@@ -1,0 +1,166 @@
+// Generated from `src/story.ts` by scripts/generateBloomTypes.mjs: do not edit.
+
+/// `GET /stories/tray`: the reader's own first, then the people they follow, unseen first, newest first.
+public struct StoryTrayResponse: Codable {
+    public var users: [StoryTrayUser]
+}
+
+/// `GET /stories/users/:userId`: that person's stories the reader may see, `null` when none.
+public struct StoryUserResponse: Codable {
+    @jsNull public var stories: StoryTrayUser?
+}
+
+/// `POST /stories`: a picture or a video already uploaded to the author's Oxy files, or a text story.
+public struct CreateStoryRequest: Codable {
+    public var kind: StoryKind
+  /// The Oxy file id of the picture or the video.
+    public var mediaId: String? = none
+    public var width: Double? = none
+    public var height: Double? = none
+  /// A video's length, in seconds.
+    public var duration: Double? = none
+    public var alt: String? = none
+    public var text: String? = none
+    public var background: String? = none
+    public var fit: StoryFit? = none
+    public var audience: StoryAudience? = none
+    public var overlays: [CreateStoryOverlay]? = none
+}
+
+public struct CreateStoryResponse: Codable {
+    public var story: StoryItem
+}
+
+/// `GET /stories/:id/viewers`: the author's own story only, newest first.
+public struct StoryViewersResponse: Codable {
+    public var viewers: [StoryViewer]
+    public var total: Int
+}
+
+/// `POST /stories/:id/replies`: the private mention the reply became.
+public struct StoryReplyResponse: Codable {
+    public var postId: String
+}
+
+/// `GET /stories/close-friends` and `GET /stories/mutes`.
+public struct StoryPeopleResponse: Codable {
+    public var users: [PostUser]
+}
+
+/// Characters a text story, an overlay's words or a reply may hold.
+public let MAX_STORY_TEXT_LENGTH = 500
+
+/// Overlays one story may carry.
+public let MAX_STORY_OVERLAYS = 20
+
+/// A person and their stories up now, oldest first, as the tray and the viewer show them.
+public struct StoryTrayUser: Codable {
+    public var user: PostUser
+    public var items: [StoryItem]
+  /// The reader's own.
+    public var isOwn: Bool
+  /// Something unseen of theirs is shared with their close friends (the green ring).
+    public var closeFriends: Bool
+  /// Every item has been seen.
+    public var allSeen: Bool
+}
+
+@unknownCase(other) public enum StoryKind: String, Codable, CaseIterable {
+  case text
+  case image
+  case video
+  case other
+}
+
+@unknownCase(other) public enum StoryFit: String, Codable, CaseIterable {
+  case cover
+  case contain
+  case other
+}
+
+@unknownCase(other) public enum StoryAudience: String, Codable, CaseIterable {
+  case followers
+  case everyone
+  case closeFriends = "close_friends"
+  case other
+}
+
+/// A layer as `POST /stories` takes it.
+public struct CreateStoryOverlay: Codable {
+    public var kind: StoryOverlayKind
+    public var x: Double
+    public var y: Double
+    public var text: String? = none
+    public var image: String? = none
+    public var url: String? = none
+    public var mentionedUserId: String? = none
+    public var rotation: Double? = none
+}
+
+/// One story as a reader receives it.
+public struct StoryItem: Codable, Identifiable {
+    public var id: String
+    public var kind: StoryKind
+  /// The picture or the video (absent for a text story).
+    public var url: String? = none
+  /// A video's still, shown until it plays.
+    public var posterUrl: String? = none
+  /// Seconds it shows: a video's length when known; absent means the default.
+    public var duration: Double? = none
+    public var width: Double? = none
+    public var height: Double? = none
+    public var alt: String? = none
+  /// A text story's words.
+    public var text: String? = none
+  /// A text story's colour, `#RRGGBB`.
+    public var background: String? = none
+    public var fit: StoryFit
+    public var audience: StoryAudience
+    public var overlays: [StoryOverlay]
+  /// ISO time it was posted.
+    public var createdAt: String
+  /// ISO time it comes down.
+    public var expiresAt: String
+  /// Whether the reader has seen it.
+    public var seen: Bool
+  /// Whether the reader liked it.
+    public var liked: Bool
+  /// How many people have seen it: the author's own stories only.
+    public var viewerCount: Int? = none
+}
+
+/// One person who saw the author's story.
+public struct StoryViewer: Codable {
+    public var user: PostUser
+    public var viewedAt: String
+    public var liked: Bool
+  /// The emoji they reacted with, if any.
+    public var reaction: String? = none
+}
+
+@unknownCase(other) public enum StoryOverlayKind: String, Codable, CaseIterable {
+  case mention
+  case text
+  case sticker
+  case link
+  case other
+}
+
+/// A layer over a story, placed by a fraction of the frame: `x` 0 at the leading edge to 1 at the
+/// trailing, `y` 0 at the top to 1 at the bottom.
+public struct StoryOverlay: Codable, Identifiable {
+    public var id: String
+    public var kind: StoryOverlayKind
+    public var x: Double
+    public var y: Double
+  /// The words drawn: a text, a link's or a mention's label.
+    public var text: String? = none
+  /// A sticker's picture (an https address).
+    public var image: String? = none
+  /// Where a link leads (https).
+    public var url: String? = none
+  /// The account a mention names.
+    public var mentionedUserId: String? = none
+  /// Its turn, in degrees.
+    public var rotation: Double
+}

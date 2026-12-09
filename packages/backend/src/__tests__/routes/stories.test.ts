@@ -1,0 +1,377 @@
+import { lookupManyOf } from '../helpers/oxyLookup';
+/**
+ * `/stories` against real rows: who sees which story (profile access, audience, mutes, expiry),
+ * the tray's order, seen state, "Seen by", and the notifications a like, a reaction, a reply and a
+ * mention write. Oxy (follows, profile access, identities) is faked; the reply's private mention is
+ * created by `PostCreationService`, faked here and covered by `privateMentions.test.ts`.
+ */
+
+import express from 'express';
+import request from 'supertest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { eq, inArray, or } from 'drizzle-orm';
+
+import { adultSafetyFixture } from '../helpers/adultSafety';
+
+const mocks = vi.hoisted(() => ({
+  getUsersByIds: vi.fn(),
+  /** The reader's follow graph. */
+  following: vi.fn(),
+  /** The authors Oxy lets the reader see. `undefined` = all of them. */
+  hiddenProfiles: new Set<string>(),
+  createPost: vi.fn(),
+}));
+
+vi.mock('../../utils/oxyHelpers', async () => ({
+  getServiceOxyClient: () => ({
+    users: {
+      getMany: mocks.getUsersByIds,
+      lookupMany: lookupManyOf((ids: string[]) => mocks.getUsersByIds(ids)),
+    },
+    safety: adultSafetyFixture(),
+  }),
+  ...(await import('../helpers/accountAccess')).rosterMocks(() => undefined),
+  createScopedOxyClient: () => ({}),
+}));
+
+vi.mock('../../utils/privacyHelpers', () => ({
+  getFollowingIds: (viewerId: string) => mocks.following(viewerId),
+  profilesVisibleTo: async (_requester: unknown, ids: readonly string[]) =>
+    new Set(ids.filter((id) => !mocks.hiddenProfiles.has(id))),
+}));
+
+vi.mock('../../utils/push', () => ({
+  loadPushTargets: vi.fn(async () => new Map()),
+  sendPushToTokens: vi.fn(),
+  formatPushForNotification: vi.fn(),
+}));
+
+vi.mock('../../runtime/socketServer', () => ({
+  getRuntimeSocketServer: () => undefined,
+}));
+
+vi.mock('../../utils/mediaResolver', () => ({
+  resolveAvatarUrl: (value?: string) => value,
+  resolveMediaItems: (items: { id: string; type: string }[]) =>
+    items.map((item) => ({ ...item, url: `https://cdn.test/${item.id}` })),
+}));
+
+vi.mock('../../services/posts/access/postMediaVisibility', () => ({
+  ensurePostMediaPublic: vi.fn(async () => undefined),
+}));
+
+vi.mock('../../services/posts/PostCreationService', () => ({
+  postCreationService: { create: mocks.createPost },
+}));
+
+import { closePostgres, connectPostgres, type Database } from '../../db/postgres';
+import { notifications } from '../../db/schema/discovery';
+import { stories, storyCloseFriends, storyMutes, storyViews } from '../../db/schema/stories';
+import storiesRouter from '../../routes/stories.routes';
+
+let db: Database;
+const createdUserIds: string[] = [];
+
+function userId(label: string): string {
+  const id = `oxy-${label}-${randomUUID()}`;
+  createdUserIds.push(id);
+  return id;
+}
+
+function makeApp(viewer: string | undefined) {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    if (viewer) {
+      (req as typeof req & { user: { id: string } }).user = { id: viewer };
+      (req as { accessToken?: string }).accessToken = `bearer-${viewer}`;
+    }
+    next();
+  });
+  app.use('/', storiesRouter);
+  return app;
+}
+
+async function postStory(author: string, body: Record<string, unknown> = {}) {
+  const res = await request(makeApp(author))
+    .post('/')
+    .send({ kind: 'text', text: 'hello', background: '#112233', ...body })
+    .expect(201);
+  return res.body.story as { id: string; audience: string; seen: boolean };
+}
+
+beforeAll(async () => {
+  db = await connectPostgres();
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.hiddenProfiles.clear();
+  mocks.getUsersByIds.mockImplementation(async (ids: string[]) =>
+    ids.map((id) => ({ id, username: id.slice(4, 12), name: { displayName: id } })),
+  );
+  mocks.following.mockResolvedValue([]);
+  mocks.createPost.mockImplementation(async () => ({ id: `post-${randomUUID()}` }));
+});
+
+afterEach(async () => {
+  if (createdUserIds.length > 0) {
+    await db.delete(stories).where(inArray(stories.oxyUserId, createdUserIds));
+    await db
+      .delete(storyCloseFriends)
+      .where(inArray(storyCloseFriends.ownerOxyUserId, createdUserIds));
+    await db.delete(storyMutes).where(inArray(storyMutes.userId, createdUserIds));
+    await db
+      .delete(notifications)
+      .where(
+        or(
+          inArray(notifications.recipientId, createdUserIds),
+          inArray(notifications.actorId, createdUserIds),
+        ),
+      );
+    createdUserIds.length = 0;
+  }
+});
+
+afterAll(async () => {
+  await closePostgres();
+});
+
+describe('POST /stories', () => {
+  it('stores a text story that comes down in 24 hours', async () => {
+    const author = userId('author');
+    const story = await postStory(author);
+    const [row] = await db.select().from(stories).where(eq(stories.id, story.id));
+    expect(row).toMatchObject({ kind: 'text', text: 'hello', audience: 'everyone' });
+    const lifetime = row.expiresAt.getTime() - row.createdAt.getTime();
+    expect(Math.abs(lifetime - 24 * 3600 * 1000)).toBeLessThan(5000);
+  });
+
+  it('refuses a picture without its file, a bad colour and an anonymous caller', async () => {
+    const author = userId('author');
+    await request(makeApp(author)).post('/').send({ kind: 'image' }).expect(400);
+    await request(makeApp(author))
+      .post('/')
+      .send({ kind: 'text', text: 'x', background: 'red' })
+      .expect(400);
+    await request(makeApp(undefined)).post('/').send({ kind: 'text', text: 'x' }).expect(401);
+  });
+
+  it('tells the people its mention overlays name, once each', async () => {
+    const author = userId('author');
+    const named = userId('named');
+    const story = await postStory(author, {
+      overlays: [
+        { kind: 'mention', x: 0.5, y: 0.5, text: '@named', mentionedUserId: named },
+        { kind: 'mention', x: 0.2, y: 0.8, text: '@named', mentionedUserId: named },
+      ],
+    });
+    await vi.waitFor(async () => {
+      const rows = await db
+        .select()
+        .from(notifications)
+        .where(eq(notifications.recipientId, named));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        actorId: author,
+        type: 'story_mention',
+        entityId: story.id,
+        entityType: 'story',
+      });
+    });
+  });
+});
+
+describe('GET /stories/tray', () => {
+  it('puts the reader first, then unseen before seen, newest first', async () => {
+    const reader = userId('reader');
+    const seenAuthor = userId('seen');
+    const older = userId('older');
+    const newer = userId('newer');
+    mocks.following.mockResolvedValue([seenAuthor, older, newer]);
+
+    const seenStory = await postStory(seenAuthor);
+    await postStory(older);
+    await postStory(newer);
+    await postStory(reader);
+    await db
+      .update(stories)
+      .set({ createdAt: new Date(Date.now() - 3600_000) })
+      .where(eq(stories.oxyUserId, older));
+    await request(makeApp(reader))
+      .post('/seen')
+      .send({ ids: [seenStory.id] })
+      .expect(200);
+
+    const res = await request(makeApp(reader)).get('/tray').expect(200);
+    expect(res.body.users.map((entry: { user: { id: string } }) => entry.user.id)).toEqual([
+      reader,
+      newer,
+      older,
+      seenAuthor,
+    ]);
+    expect(res.body.users[0].isOwn).toBe(true);
+    expect(res.body.users[3].allSeen).toBe(true);
+  });
+
+  it('leaves out muted authors, expired stories and profiles Oxy hides', async () => {
+    const reader = userId('reader');
+    const muted = userId('muted');
+    const expired = userId('expired');
+    const blocked = userId('blocked');
+    const shown = userId('shown');
+    mocks.following.mockResolvedValue([muted, expired, blocked, shown]);
+    mocks.hiddenProfiles.add(blocked);
+    for (const author of [muted, expired, blocked, shown]) await postStory(author);
+    await db
+      .update(stories)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(stories.oxyUserId, expired));
+    await request(makeApp(reader)).post(`/mutes/${muted}`).expect(204);
+
+    const res = await request(makeApp(reader)).get('/tray').expect(200);
+    expect(res.body.users.map((entry: { user: { id: string } }) => entry.user.id)).toEqual([shown]);
+  });
+
+  it('shows a close-friends story only to the close friends, with the green ring', async () => {
+    const author = userId('author');
+    const friend = userId('friend');
+    const other = userId('other');
+    mocks.following.mockResolvedValue([author]);
+    await request(makeApp(author)).post(`/close-friends/${friend}`).expect(204);
+    await postStory(author, { audience: 'close_friends' });
+
+    const forFriend = await request(makeApp(friend)).get('/tray').expect(200);
+    expect(forFriend.body.users).toHaveLength(1);
+    expect(forFriend.body.users[0].closeFriends).toBe(true);
+    const forOther = await request(makeApp(other)).get('/tray').expect(200);
+    expect(forOther.body.users).toEqual([]);
+  });
+});
+
+describe('GET /stories/users/:userId', () => {
+  it('answers a followers-only story to a follower and null to anyone else', async () => {
+    const author = userId('author');
+    const follower = userId('follower');
+    const stranger = userId('stranger');
+    await postStory(author, { audience: 'followers' });
+
+    mocks.following.mockImplementation(async (viewerId: string) =>
+      viewerId === follower ? [author] : [],
+    );
+    const seen = await request(makeApp(follower)).get(`/users/${author}`).expect(200);
+    expect(seen.body.stories.items).toHaveLength(1);
+    const unseen = await request(makeApp(stranger)).get(`/users/${author}`).expect(200);
+    expect(unseen.body.stories).toBeNull();
+  });
+});
+
+describe('seen, viewers and likes', () => {
+  it('records a view once, lists it to the author only, and notifies a like once', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await postStory(author);
+
+    await request(makeApp(reader))
+      .post('/seen')
+      .send({ ids: [story.id, story.id] })
+      .expect(200);
+    await request(makeApp(reader))
+      .post('/seen')
+      .send({ ids: [story.id] })
+      .expect(200);
+    expect(await db.select().from(storyViews).where(eq(storyViews.storyId, story.id))).toHaveLength(
+      1,
+    );
+
+    await request(makeApp(reader)).post(`/${story.id}/like`).expect(204);
+    await request(makeApp(reader)).post(`/${story.id}/like`).expect(204);
+
+    const viewers = await request(makeApp(author)).get(`/${story.id}/viewers`).expect(200);
+    expect(viewers.body.total).toBe(1);
+    expect(viewers.body.viewers[0]).toMatchObject({ user: { id: reader }, liked: true });
+    await request(makeApp(reader)).get(`/${story.id}/viewers`).expect(404);
+
+    const liked = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.recipientId, author));
+    expect(liked).toHaveLength(1);
+    expect(liked[0]).toMatchObject({ type: 'story_like', entityType: 'story', entityId: story.id });
+
+    const own = await request(makeApp(author)).get(`/users/${author}`).expect(200);
+    expect(own.body.stories.items[0].viewerCount).toBe(1);
+  });
+
+  it('ignores a seen mark for a story the reader may not see', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await postStory(author, { audience: 'close_friends' });
+    const res = await request(makeApp(reader))
+      .post('/seen')
+      .send({ ids: [story.id] })
+      .expect(200);
+    expect(res.body.marked).toBe(0);
+    await request(makeApp(reader)).post(`/${story.id}/like`).expect(404);
+  });
+});
+
+describe('reactions and replies', () => {
+  it('stores the latest emoji and tells the author', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await postStory(author);
+    await request(makeApp(reader)).post(`/${story.id}/reactions`).send({ emoji: '🔥' }).expect(204);
+    await request(makeApp(reader)).post(`/${story.id}/reactions`).send({ emoji: '😂' }).expect(204);
+    await request(makeApp(reader)).post(`/${story.id}/reactions`).send({ emoji: 'hi' }).expect(400);
+    await request(makeApp(reader))
+      .post('/seen')
+      .send({ ids: [story.id] })
+      .expect(200);
+
+    const viewers = await request(makeApp(author)).get(`/${story.id}/viewers`).expect(200);
+    expect(viewers.body.viewers[0].reaction).toBe('😂');
+    const rows = await db.select().from(notifications).where(eq(notifications.recipientId, author));
+    expect(rows.map((row) => row.type)).toEqual(['story_reaction']);
+  });
+
+  it('turns a reply into a private mention to the author and a story_reply about it', async () => {
+    const author = userId('author');
+    const reader = userId('reader');
+    const story = await postStory(author);
+    const res = await request(makeApp(reader))
+      .post(`/${story.id}/replies`)
+      .send({ text: 'Nice!' })
+      .expect(201);
+
+    expect(mocks.createPost).toHaveBeenCalledWith(
+      expect.objectContaining({
+        oxyUserId: reader,
+        content: { text: `[mention:${author}] Nice!` },
+        mentions: [author],
+        visibility: 'direct',
+        skipNotifications: true,
+      }),
+    );
+    const rows = await db.select().from(notifications).where(eq(notifications.recipientId, author));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      type: 'story_reply',
+      entityType: 'post',
+      entityId: res.body.postId,
+    });
+    await request(makeApp(author)).post(`/${story.id}/replies`).send({ text: 'me' }).expect(400);
+  });
+});
+
+describe('DELETE /stories/:id', () => {
+  it("deletes the author's own story and refuses anyone else's", async () => {
+    const author = userId('author');
+    const other = userId('other');
+    const story = await postStory(author);
+    await request(makeApp(other)).delete(`/${story.id}`).expect(404);
+    await request(makeApp(author)).delete(`/${story.id}`).expect(204);
+    expect(await db.select().from(stories).where(eq(stories.id, story.id))).toEqual([]);
+  });
+});

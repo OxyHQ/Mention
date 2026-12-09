@@ -114,6 +114,8 @@ describe('the sweep registry', () => {
       // Anonymous daily traffic counters, kept thirteen months (#2371).
       'post_daily_link_metrics',
       'profile_daily_metrics',
+      // A story, a week after it came down; its views and reactions cascade.
+      'stories',
       // A trigger-maintained 30-day read model; the triggers only ever add.
       'topic_affinity_posts',
       // The largest rows in the schema — a whole batch of nodes and edges in two

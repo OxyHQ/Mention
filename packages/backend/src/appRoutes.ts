@@ -36,6 +36,7 @@ import profileConnectionsRoutes from './routes/profileConnections';
 import profileMediaRoutes from './routes/profileMedia';
 import subscriptionsRoutes from './routes/subscriptions';
 import pokesRoutes from './routes/pokes';
+import storiesRoutes from './routes/stories.routes';
 import starterPacksRoutes from './routes/starterPacks';
 import gifsRoutes from './routes/gifs';
 import articlesRoutes from './routes/articles';
@@ -238,6 +239,7 @@ export function createAppRoutes({ oxy, optionalAuth }: CreateAppRoutesDependenci
   // the principal. That is the whole reason this is not a public mount.
   authenticatedApi.use('/community-notes', communityNotesRoutes);
   authenticatedApi.use('/pokes', pokesRoutes);
+  authenticatedApi.use('/stories', storiesRoutes);
   authenticatedApi.use('/entity-follows', entityFollowRoutes);
   authenticatedApi.use('/mcp/bundles', mcpBundlesRoutes);
   // Oxy Move's server-to-server content import. Behind `requireAuth` like every
