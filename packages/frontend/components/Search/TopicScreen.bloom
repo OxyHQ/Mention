@@ -27,16 +27,8 @@ private struct TopicWidget: View {
   let title: String
   let content: View
 
-  var body: some View {
-    // The title and the content 8 apart, the rule 16 under them.
-    VStack(spacing: .lg) {
-      VStack(spacing: .sm) {
-        Text(title).font("16").leading("24px").weight(.bold)
-        content
-      }
-      Divider()
-    }
-  }
+  // The rail's widget card (`BaseWidget`, `divider: true`): the title 15 on 24, the content 8 under it, the rule 16 under that.
+  var body: some View { BaseWidget(title: title, divider: true, content: content) }
 }
 
 private struct TopicStat: View {
@@ -121,7 +113,7 @@ struct TopicWidgets: View {
       content: VStack(spacing: .sm) {
         for item in topic.related {
           VStack(alignment: .leading, spacing: .none) {
-            Text(item.displayName ?? item.term).font("16").weight(.bold).lines(1)
+            Text(item.displayName ?? item.term).font(.md).weight(.bold).lines(1)
             Text(
               String(
                 localized: "trend.topic.relatedPosts",
@@ -143,15 +135,15 @@ struct TopicWidgets: View {
   }
 
   var body: some View {
-    // The widgets 16 apart, and 8 under the last (the column they are in keeps its own gap after them).
-    VStack(spacing: .lg) {
+    // A `Group`, no box of its own: the widgets are children of the column that holds them (the rail's, 16 apart), and a topic
+    // that is not in the live batch keeps no room.
+    Group {
       if topic.updatedAt != none {
         if !topic.topAuthors.isEmpty { people() }
         movement()
         if !topic.related.isEmpty { related() }
       }
     }
-    .padding(.bottom, .sm)
   }
 }
 
@@ -180,7 +172,8 @@ struct TopicWidgetStack: View {
   @State private var topic: TrendTopic? = none
 
   var body: some View {
-    VStack(spacing: .none) {
+    // No box of its own (a `Group`): until the numbers land, and for a term out of the batch, the rail keeps no room.
+    Group {
       if let numbers = topic { TopicWidgets(topic: numbers, onOpen: onOpen) }
     }
     .task(id: "\(term)|\(locale.identifier)") {
@@ -272,7 +265,10 @@ public struct TopicScreen: View {
       if let description = detail?.description, !description.isEmpty {
         Text(description).font("14").leading("20px").foreground(.muted).padding(.bottom, .sm)
       }
-      if let numbers = topic, !widgetsInRail { TopicWidgets(topic: numbers, onOpen: onOpen) }
+      // Under the heading where there is no rail (`TopicInlineWidgets`): the widgets 16 apart, and 8 under the last (`pb-2`).
+      if let numbers = topic, !widgetsInRail {
+        VStack(spacing: .lg) { TopicWidgets(topic: numbers, onOpen: onOpen) }.padding(.bottom, .sm)
+      }
     }
       .padding(.horizontal, .lg)
       .padding(.bottom, .sm)
