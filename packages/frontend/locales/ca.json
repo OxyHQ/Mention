@@ -4095,6 +4095,13 @@
       "videoCount_other": "{{count}} vídeos"
     },
     "resumingAt": "Es reprèn a {{time}}",
-    "startOver": "Torna a començar"
+    "startOver": "Torna a començar",
+    "bell": {
+      "failed": "No s’han pogut canviar les notificacions. Torna-ho a provar.",
+      "on": "Rebràs avisos de les publicacions noves de {{name}}",
+      "off": "Les notificacions de {{name}} estan desactivades",
+      "turnOff": "Desactiva els avisos de publicacions noves",
+      "turnOn": "Rep avisos de publicacions noves"
+    }
   }
 }

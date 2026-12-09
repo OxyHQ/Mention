@@ -4095,6 +4095,13 @@
       "videoCount_other": "{{count}} video"
     },
     "resumingAt": "Riprende da {{time}}",
-    "startOver": "Ricomincia"
+    "startOver": "Ricomincia",
+    "bell": {
+      "failed": "Impossibile modificare le notifiche. Riprova.",
+      "on": "Riceverai notifiche dei nuovi post di {{name}}",
+      "off": "Le notifiche di {{name}} sono disattivate",
+      "turnOff": "Disattiva le notifiche dei nuovi post",
+      "turnOn": "Ricevi notifiche dei nuovi post"
+    }
   }
 }

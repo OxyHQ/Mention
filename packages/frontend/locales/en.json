@@ -4058,6 +4058,13 @@
       "videoCount_other": "{{count}} videos"
     },
     "resumingAt": "Resuming at {{time}}",
-    "startOver": "Start over"
+    "startOver": "Start over",
+    "bell": {
+      "failed": "Couldn’t change notifications. Try again.",
+      "on": "You’ll be notified of new posts from {{name}}",
+      "off": "Notifications from {{name}} are off",
+      "turnOff": "Turn off notifications for new posts",
+      "turnOn": "Get notified of new posts"
+    }
   }
 }

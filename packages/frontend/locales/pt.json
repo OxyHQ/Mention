@@ -4095,6 +4095,13 @@
       "videoCount_other": "{{count}} vídeos"
     },
     "resumingAt": "Retomando em {{time}}",
-    "startOver": "Recomeçar"
+    "startOver": "Recomeçar",
+    "bell": {
+      "failed": "Não foi possível alterar as notificações. Tente novamente.",
+      "on": "Você será avisado das novas publicações de {{name}}",
+      "off": "As notificações de {{name}} estão desativadas",
+      "turnOff": "Desativar avisos de novas publicações",
+      "turnOn": "Receber avisos de novas publicações"
+    }
   }
 }

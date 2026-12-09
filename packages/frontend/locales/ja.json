@@ -4058,6 +4058,13 @@
       "videoCount_other": "{{count}} 本の動画"
     },
     "resumingAt": "{{time}} から再開",
-    "startOver": "最初から"
+    "startOver": "最初から",
+    "bell": {
+      "failed": "通知を変更できませんでした。もう一度お試しください。",
+      "on": "{{name}} の新しい投稿を通知します",
+      "off": "{{name}} の通知をオフにしました",
+      "turnOff": "新しい投稿の通知をオフにする",
+      "turnOn": "新しい投稿の通知を受け取る"
+    }
   }
 }

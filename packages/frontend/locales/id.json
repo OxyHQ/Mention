@@ -4058,6 +4058,13 @@
       "videoCount_other": "{{count}} video"
     },
     "resumingAt": "Melanjutkan dari {{time}}",
-    "startOver": "Mulai dari awal"
+    "startOver": "Mulai dari awal",
+    "bell": {
+      "failed": "Tidak dapat mengubah notifikasi. Coba lagi.",
+      "on": "Anda akan diberi tahu tentang postingan baru dari {{name}}",
+      "off": "Notifikasi dari {{name}} dimatikan",
+      "turnOff": "Matikan notifikasi postingan baru",
+      "turnOn": "Dapatkan notifikasi postingan baru"
+    }
   }
 }

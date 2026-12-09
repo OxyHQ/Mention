@@ -4058,6 +4058,13 @@
       "videoCount_other": "{{count}} Videos"
     },
     "resumingAt": "Fortsetzen bei {{time}}",
-    "startOver": "Von vorn"
+    "startOver": "Von vorn",
+    "bell": {
+      "failed": "Benachrichtigungen konnten nicht geändert werden. Versuche es erneut.",
+      "on": "Du wirst über neue Beiträge von {{name}} benachrichtigt",
+      "off": "Benachrichtigungen von {{name}} sind aus",
+      "turnOff": "Benachrichtigungen für neue Beiträge ausschalten",
+      "turnOn": "Bei neuen Beiträgen benachrichtigen"
+    }
   }
 }

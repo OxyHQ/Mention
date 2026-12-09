@@ -4058,6 +4058,13 @@
       "videoCount_other": "{{count}} 个视频"
     },
     "resumingAt": "从 {{time}} 继续播放",
-    "startOver": "从头开始"
+    "startOver": "从头开始",
+    "bell": {
+      "failed": "无法更改通知。请重试。",
+      "on": "{{name}} 发布新帖子时会通知你",
+      "off": "已关闭 {{name}} 的通知",
+      "turnOff": "关闭新帖子通知",
+      "turnOn": "接收新帖子通知"
+    }
   }
 }
