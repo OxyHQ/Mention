@@ -6,7 +6,7 @@ import { errorResponse, respondWithApiError } from '../utils/error';
 import { threadReplyVisibilitySql } from '../db/posts/postAudience';
 import type { SafetyRequester } from '@oxy.so/contracts';
 import type { Response } from 'express';
-import { and, desc, eq, inArray, isNotNull, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, ne, notInArray, sql, type SQL } from 'drizzle-orm';
 import {
   type CreateReplyRequest,
   type CreateRepostRequest,
@@ -42,6 +42,7 @@ import { withholdSensitivePosts } from '../services/moderation/safety/sensitiveG
 import { hydrationOptionsFor } from '../utils/hydrationOptions';
 import { requestLanguageCandidates, type RequestLanguages } from '../utils/viewerLanguage';
 import { canRequestReadPost } from '../services/posts/access/postReadAccess';
+import { loadCreatorHearts, loadPinnedReplyId } from '../services/posts/replyHighlights';
 import { loadUserSettings } from '../db/userProfile/userSettingsRepository';
 import {
   checkFollowAccess,
@@ -990,12 +991,14 @@ class FeedController {
       // they run together; the relations are then threaded into hydration so it
       // does not resolve them a second time.
       const requestOxyClient = createScopedOxyClient(req);
-      const [parent, parentReadable, viewerRelations, blockedAndMutedIds] = await Promise.all([
-        getOrLoadPostRecord(parentId, () => loadPostRecord(parentId)),
-        canRequestReadPost(req, parentId),
-        resolveViewerPrivacyAndGraph(currentUserId, requestOxyClient),
-        this.getBlockedAndMutedUserIds(currentUserId, requestOxyClient),
-      ]);
+      const [parent, parentReadable, viewerRelations, blockedAndMutedIds, pinnedReplyId] =
+        await Promise.all([
+          getOrLoadPostRecord(parentId, () => loadPostRecord(parentId)),
+          canRequestReadPost(req, parentId),
+          resolveViewerPrivacyAndGraph(currentUserId, requestOxyClient),
+          this.getBlockedAndMutedUserIds(currentUserId, requestOxyClient),
+          loadPinnedReplyId(parentId),
+        ]);
       // The replies under a post are only public when the post is: a parent the
       // viewer may not read (or that does not exist) has no replies to list.
       if (!parent || !parentReadable) {
@@ -1022,6 +1025,9 @@ class FeedController {
       if (continuationIds.length > 0) {
         conditions.push(notInArray(postsTable.id, continuationIds));
       }
+      // The pinned reply leads the first page and is left out of every page after, whatever
+      // the sort, so it is never shown twice.
+      if (pinnedReplyId) conditions.push(ne(postsTable.id, pinnedReplyId));
 
       // `best` ranks by engagement and pages on `(score, id)`, which is a COMPLETE
       // keyset because `id` is unique — ties in score get an arbitrary but stable
@@ -1057,7 +1063,24 @@ class FeedController {
 
       const hasMore = page.length > limit;
       const slicedPosts = hasMore ? page.slice(0, limit) : page;
-      const filteredPosts = this.filterBlockedAndMutedPosts(slicedPosts, blockedAndMutedIds);
+      // The pinned reply, read under the same visibility as the page and only on the first
+      // page. It is still a direct reply: a pin outlives nothing but the reply itself.
+      const pinnedRecords =
+        pinnedReplyId && cursor === undefined
+          ? await findPostRecords(
+              and(
+                eq(postsTable.id, pinnedReplyId),
+                eq(postsTable.parentPostId, parentId),
+                threadReplyVisibilitySql(currentUserId, viewerRelations?.viewerGraph.followingIds),
+                eq(postsTable.status, 'published'),
+              ),
+              { orderBy: chronoOrderBy(), limit: 1 },
+            )
+          : [];
+      const filteredPosts = this.filterBlockedAndMutedPosts(
+        [...pinnedRecords, ...slicedPosts],
+        blockedAndMutedIds,
+      );
 
       // A bounded, one-level preview for the tree view. Page/cursor ownership
       // stays with the top-level replies, so expanding a branch cannot skip or
@@ -1100,9 +1123,19 @@ class FeedController {
         })
       ).filter((post) => post?.id && post.user?.id);
       const childParent = new Map(children.map((child) => [child.id, child.parentPostId]));
-      const items = hydrated.filter((post) => !childParent.has(post.id));
+      const topLevel = hydrated.filter((post) => !childParent.has(post.id));
+      // Pinned first, whatever the sort.
+      const items: HydratedPost[] = [
+        ...topLevel.filter((post) => post.id === pinnedReplyId),
+        ...topLevel.filter((post) => post.id !== pinnedReplyId),
+      ];
       const shownParentIds = new Set(items.map((post) => post.id));
       items.push(...hydrated.filter((post) => shownParentIds.has(childParent.get(post.id) ?? '')));
+      const hearted = await loadCreatorHearts(items.map((post) => post.id));
+      for (const item of items) {
+        if (item.id === pinnedReplyId) item.pinned = true;
+        if (hearted.has(item.id)) item.creatorHeart = true;
+      }
       const anchor = hasMore ? slicedPosts[slicedPosts.length - 1] : undefined;
       const nextCursor = anchor
         ? sort === 'best'

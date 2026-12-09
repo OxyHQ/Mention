@@ -52,6 +52,11 @@ public struct HydratedPost: Codable, Identifiable {
     @jsNull public var repost: HydratedRepostContext? = none
     @jsNull public var boost: HydratedRepostContext? = none
     public var context: PostFeedContext? = none
+  /// In `GET /feed/replies/:parentId` only: the reply the parent's author pinned. It leads the
+  /// first page, whatever the sort.
+    public var pinned: Bool? = none
+  /// In `GET /feed/replies/:parentId` only: the parent's author hearted this reply.
+    public var creatorHeart: Bool? = none
     public var paidPromotion: PaidPromotion? = none
     public var promotionBalance: PromotionBalance? = none
     public var id: String
