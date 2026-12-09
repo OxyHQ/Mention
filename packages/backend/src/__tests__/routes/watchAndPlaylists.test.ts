@@ -148,7 +148,8 @@ describe('watch history', () => {
       .select()
       .from(watchHistory)
       .where(eq(watchHistory.oxyUserId, reader));
-    expect(row).toMatchObject({ postId, mediaIndex: 1, positionSec: 3, durationSec: 300 });
+    // Another video's length is not carried over to it.
+    expect(row).toMatchObject({ postId, mediaIndex: 1, positionSec: 3, durationSec: null });
   });
 
   it('rewrites a row once the throttle window has passed', async () => {
@@ -160,6 +161,7 @@ describe('watch history', () => {
         oxyUserId: reader,
         postId,
         positionSec: 5,
+        durationSec: 300,
         updatedAt: new Date(Date.now() - 60_000),
       });
     const res = await request(makeApp(reader))
@@ -168,10 +170,11 @@ describe('watch history', () => {
       .expect(200);
     expect(res.body).toEqual({ recorded: true });
     const [row] = await getDb()
-      .select({ positionSec: watchHistory.positionSec })
+      .select({ positionSec: watchHistory.positionSec, durationSec: watchHistory.durationSec })
       .from(watchHistory)
       .where(eq(watchHistory.oxyUserId, reader));
-    expect(row.positionSec).toBe(40);
+    // The same video without a duration keeps the one already known.
+    expect(row).toEqual({ positionSec: 40, durationSec: 300 });
   });
 
   it('answers 400 for a bad report and 404 for a post that does not exist', async () => {
@@ -189,6 +192,13 @@ describe('watch history', () => {
       .send({ position: 1, duration: 0 })
       .expect(400);
     await request(app).put(`/watch/history/${randomUUID()}`).send({ position: 1 }).expect(404);
+    // A post the reader may not read answers exactly like one that does not exist.
+    const [hidden] = await videos(1);
+    mocks.unreadable.add(hidden);
+    await request(app).put(`/watch/history/${hidden}`).send({ position: 1 }).expect(404);
+    expect(
+      await getDb().select().from(watchHistory).where(eq(watchHistory.oxyUserId, reader)),
+    ).toEqual([]);
   });
 
   it('records nothing while paused, and keeps what is there', async () => {
@@ -530,5 +540,32 @@ describe('playlists', () => {
       .from(playlistItems)
       .where(inArray(playlistItems.playlistId, [one.id, two.id]));
     expect(items).toEqual([]);
+  });
+
+  it('closes the hole a deleted post leaves before the next change', async () => {
+    const owner = user('owner');
+    const playlist = await create(owner, { title: 'Holes' });
+    const [a, b, c, d] = await videos(4);
+    const app = makeApp(owner);
+    for (const postId of [a, b, c]) {
+      await request(app).post(`/playlists/${playlist.id}/items`).send({ postId }).expect(201);
+    }
+    await deletePostRecord(b, undefined);
+    const added = await request(app)
+      .post(`/playlists/${playlist.id}/items`)
+      .send({ postId: d })
+      .expect(201);
+    expect(added.body.item).toMatchObject({ postId: d, position: 2 });
+    const detail = await request(app).get(`/playlists/${playlist.id}`).expect(200);
+    expect(
+      detail.body.items.map((item: { postId: string; position: number }) => [
+        item.postId,
+        item.position,
+      ]),
+    ).toEqual([
+      [a, 0],
+      [c, 1],
+      [d, 2],
+    ]);
   });
 });

@@ -179,6 +179,43 @@ export async function deleteInBatches(table: PgTable, pk: PgColumn, where: SQL):
   }
 }
 
+/**
+ * {@link deleteInBatches} for a table whose primary key is (account, `key`): each statement takes
+ * up to `ERASURE_DELETE_BATCH` of the account's rows by the other half of the key, and repeats
+ * the account term outside the subquery, so a batch is bounded and never reaches another
+ * account's row with the same `key`.
+ */
+async function deleteAccountKeyedInBatches(
+  table: PgTable,
+  accountColumn: PgColumn,
+  key: PgColumn,
+  oxyUserId: string,
+): Promise<number> {
+  let total = 0;
+  for (;;) {
+    const removed = await bounded((db) =>
+      db
+        .delete(table)
+        .where(
+          and(
+            eq(accountColumn, oxyUserId),
+            inArray(
+              key,
+              db
+                .select({ key })
+                .from(table)
+                .where(eq(accountColumn, oxyUserId))
+                .limit(ERASURE_DELETE_BATCH),
+            ),
+          ),
+        )
+        .returning({ one: sql<number>`1` }),
+    );
+    total += removed.length;
+    if (removed.length < ERASURE_DELETE_BATCH) return total;
+  }
+}
+
 function deleteRows(
   phase: ErasurePhase,
   table: PgTable,
@@ -707,14 +744,18 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
   'mutes.userId': deleteRows('account', mutes, mutes.id, accountIs(mutes.userId)),
   'mutes.mutedId': deleteRows('account', mutes, mutes.id, accountIs(mutes.mutedId)),
   'mute_words.userId': deleteRows('account', muteWords, muteWords.id, accountIs(muteWords.userId)),
-  // `watch_history` has a composite key: the account's own column is the batch key, so a batch
-  // never reaches another person's row.
-  'watch_history.oxyUserId': deleteRows(
-    'account',
-    watchHistory,
-    watchHistory.oxyUserId,
-    accountIs(watchHistory.oxyUserId),
-  ),
+  // One row per watched post, so a heavy viewer's history is thousands of rows: batched by post.
+  'watch_history.oxyUserId': {
+    phase: 'account',
+    count: (ctx) => countRows(watchHistory, eq(watchHistory.oxyUserId, ctx.oxyUserId)),
+    apply: (ctx) =>
+      deleteAccountKeyedInBatches(
+        watchHistory,
+        watchHistory.oxyUserId,
+        watchHistory.postId,
+        ctx.oxyUserId,
+      ),
+  },
   'watch_history_settings.oxyUserId': deleteRows(
     'account',
     watchHistorySettings,

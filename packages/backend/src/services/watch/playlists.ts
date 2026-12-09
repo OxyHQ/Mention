@@ -10,7 +10,8 @@
  *
  * ORDER. Positions are dense, from 0. Every change to a playlist's items runs in one
  * transaction holding the playlist row (`FOR UPDATE`), so two changes at once cannot leave two
- * posts at one place or a gap.
+ * posts at one place or a gap. A deleted post leaves by cascade and can leave a gap; the next
+ * change closes it before it reads a position.
  *
  * "WATCH LATER" is one playlist per owner (`kind = 'watch_later'`), always private, which cannot
  * be renamed or deleted. It is made the first time it is used — read, or added to — through the
@@ -18,7 +19,7 @@
  * make one.
  */
 
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, max, sql, type SQL } from 'drizzle-orm';
 import {
   MAX_PLAYLIST_DESCRIPTION_LENGTH,
   MAX_PLAYLIST_ITEMS,
@@ -485,11 +486,17 @@ async function withLockedPlaylist<T>(
       .where(eq(playlists.id, row.id))
       .for('update');
     if (!locked) throw notFound();
-    const [{ items }] = await tx
-      .select({ items: count() })
+    const [{ items, last }] = await tx
+      .select({ items: count(), last: max(playlistItems.position) })
       .from(playlistItems)
       .where(eq(playlistItems.playlistId, row.id));
-    const result = await change(tx, Number(items));
+    const itemCount = Number(items);
+    // A deleted post leaves its playlists by cascade, which leaves a hole in the numbering.
+    // Close it first, so every change below reads a dense 0..n-1.
+    if (itemCount > 0 && last !== itemCount - 1) {
+      await renumber(tx, row.id, await orderedPostIds(tx, row.id));
+    }
+    const result = await change(tx, itemCount);
     await tx.update(playlists).set({ updatedAt: new Date() }).where(eq(playlists.id, row.id));
     return result;
   });

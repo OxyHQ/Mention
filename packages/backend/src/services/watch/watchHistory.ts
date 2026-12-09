@@ -103,15 +103,28 @@ export async function setWatchHistoryPaused(readerId: string, paused: boolean): 
 
 /**
  * Record where the reader is in a post's video. `false` when nothing was written: history is
- * paused, or the row was written less than {@link WATCH_POSITION_MIN_INTERVAL_MS} ago. A post
- * that does not exist is a 404.
+ * paused, or the row was written less than {@link WATCH_POSITION_MIN_INTERVAL_MS} ago.
+ *
+ * The first report of a post asks `canRead` (the post ACL), and a post the reader may not read
+ * answers 404 exactly like one that does not exist, so a report is never a way to learn that a
+ * hidden post exists. Later reports update the reader's own row and ask nothing: a player
+ * reports every few seconds, and the row already says they could read it.
  */
 export async function recordWatchPosition(
   readerId: string,
   postId: string,
   { position, mediaIndex, duration }: WatchPosition,
+  canRead: (postId: string) => Promise<boolean>,
 ): Promise<boolean> {
   if (await isWatchHistoryPaused(readerId)) return false;
+  const [known] = await getDb()
+    .select({ postId: watchHistory.postId })
+    .from(watchHistory)
+    .where(and(eq(watchHistory.oxyUserId, readerId), eq(watchHistory.postId, postId)))
+    .limit(1);
+  if (!known && !(await canRead(postId))) {
+    throw new ApiError(404, 'Post not found', 'POST_NOT_FOUND');
+  }
   const now = new Date();
   const staleBefore = new Date(now.getTime() - WATCH_POSITION_MIN_INTERVAL_MS);
   try {
@@ -130,8 +143,11 @@ export async function recordWatchPosition(
         set: {
           mediaIndex,
           positionSec: position,
-          // A report without a duration keeps the one already known.
-          durationSec: sql`coalesce(excluded.duration_sec, ${qualified(watchHistory.durationSec)})`,
+          // A report without a duration keeps the one already known for the same video; another
+          // video's length is never carried over to it.
+          durationSec: sql`case when excluded.media_index = ${qualified(watchHistory.mediaIndex)}
+            then coalesce(excluded.duration_sec, ${qualified(watchHistory.durationSec)})
+            else excluded.duration_sec end`,
           updatedAt: now,
         },
         setWhere: sql`${qualified(watchHistory.updatedAt)} <= ${staleBefore.toISOString()}::timestamptz or ${qualified(watchHistory.mediaIndex)} <> excluded.media_index`,

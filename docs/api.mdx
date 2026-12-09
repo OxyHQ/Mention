@@ -532,7 +532,7 @@ Where a reader stopped in each post's video, one row per (reader, post) in
 
 | Method | Path | Meaning |
 | --- | --- | --- |
-| PUT | `/watch/history/:postId` | `{ position, mediaIndex?, duration? }` (seconds; `mediaIndex` from 0) → `{ recorded }`. `404` for a post that does not exist |
+| PUT | `/watch/history/:postId` | `{ position, mediaIndex?, duration? }` (seconds; `mediaIndex` from 0) → `{ recorded }`. `404` for a post that does not exist or the reader may not read |
 | GET | `/watch/history` | The history, last watched first (`?cursor`, `limit` up to 50): `{ items: [{ postId, mediaIndex, position, duration, updatedAt, post? }], hasMore, nextCursor? }` |
 | GET | `/watch/history/positions?postIds=a,b` | Up to 100 posts: `{ positions: { [postId]: { position, mediaIndex } } }` |
 | DELETE | `/watch/history/:postId` | Forget one post (`204`) |
@@ -548,7 +548,9 @@ still read it. Answers carry whole seconds.
 Every post response (feeds, post detail, search, replies) carries the reader's
 place in a video post they watched part of as `viewerState.resumePosition`
 (whole seconds) and `viewerState.resumeMediaIndex`, read in the same hydration
-pass as likes and saves, only for posts that carry a video.
+pass as likes and saves, only for posts that carry a video and only in the
+reader's own session: an MCP connection, a capability ticket or a service
+acting for them is granted posts, not watch history.
 
 ## Playlists
 

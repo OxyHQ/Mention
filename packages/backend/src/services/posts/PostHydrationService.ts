@@ -102,6 +102,18 @@ function carriesVideo(post: RawPost): boolean {
   );
 }
 
+/**
+ * Whether this hydration may carry the viewer's watch progress: only their own session (a
+ * verified bearer). An MCP connection, a capability ticket or a service acting for them is
+ * granted posts, not the reader's private history, so it gets none.
+ */
+function readsOwnWatchProgress(options: HydrationOptions): boolean {
+  const requester = options.safetyRequester;
+  return Boolean(
+    options.viewerId && requester && 'accessToken' in requester && requester.accessToken,
+  );
+}
+
 /** A community-note read {@link startCommunityNotes} began, and the posts it asked about. */
 interface StartedCommunityNotes {
   asked: ReadonlySet<string>;
@@ -311,9 +323,11 @@ export class PostHydrationService {
       populateViewerInteractions(
         postIds,
         viewerContext,
-        postsForHydration
-          .filter(({ post }) => carriesVideo(post))
-          .map(({ post }) => resolveId(post)),
+        readsOwnWatchProgress(options)
+          ? postsForHydration
+              .filter(({ post }) => carriesVideo(post))
+              .map(({ post }) => resolveId(post))
+          : [],
       ),
       (async () => {
         // The reply-parent lookup runs BESIDE the replier projection, not after

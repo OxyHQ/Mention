@@ -14,6 +14,7 @@ import type {
 import { resolvePageLimit } from '@oxy.so/utils/paging';
 import { config } from '../config';
 import { watchHistoryWriteRateLimiter } from '../middleware/security';
+import { canRequestReadPost } from '../services/posts/access/postReadAccess';
 import { loadReadablePosts } from '../services/posts/postBatchReads';
 import {
   DEFAULT_WATCH_HISTORY_LIMIT,
@@ -138,7 +139,9 @@ router.put(
   handle('recording a watch position', async (readerId, req, res) => {
     const position = parseWatchPosition(req.body);
     const body: UpdateWatchPositionResponse = {
-      recorded: await recordWatchPosition(readerId, postIdParam(req), position),
+      recorded: await recordWatchPosition(readerId, postIdParam(req), position, (postId) =>
+        canRequestReadPost(req, postId),
+      ),
     };
     res.json(body);
   }),
