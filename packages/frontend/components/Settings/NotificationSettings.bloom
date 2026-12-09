@@ -2,6 +2,7 @@
 
 import Cards
 import Core
+import FeedRules
 import Home
 import Illustrations
 import Media
@@ -255,6 +256,8 @@ public struct ActivitySubscriptionsSettingsPage: View {
         return
       }
       if ok {
+        // The author's posts rank differently in For You now (`notifyFeedRankingChanged(viewerId, true)`).
+        FeedRanking.shared.changed(tuningOnly: true)
         toast(String(localized: "subscription.unsubscribed", defaultValue: "Unsubscribed from notifications"), type: "success")
       } else {
         authors = previous
