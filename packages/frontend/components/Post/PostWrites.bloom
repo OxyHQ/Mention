@@ -1,0 +1,71 @@
+// The post menu's writes that need Mention's API (`services/lessLikeThisService.ts`, `services/reportService.ts`): each takes the
+// reader's client from its host, which reads it from the environment, and answers whether the server kept it.
+
+import MentionTypes
+
+/// Whether this deployment offers "Show less like this" (`GET /posts/less-like-this/availability`, `useLessLikeThisAvailable`). Unreachable
+/// and switched off mean the same to a reader: not offered.
+public func lessLikeThisAvailable(_ client: HTTPClient) async -> Bool {
+  do {
+    let response = try await client.send(.get, "/posts/less-like-this/availability")
+    return try response.json().object?["enabled"]?.bool == true
+  } catch { return false }
+}
+
+/// "Show less like this" said about one recommended post (`POST /posts/:id/less-like-this`): it shapes the reader's own
+/// recommendations and nobody else's.
+public func postLessLikeThis(_ client: HTTPClient, _ postId: String) async -> Bool {
+  do {
+    let _ = try await client.send(.post, "/posts/\(percentEncoded(postId))/less-like-this")
+    return true
+  } catch { return false }
+}
+
+/// The reasons a post is reported for (`REPORT_CATEGORIES`).
+public let REPORT_CATEGORIES: [String] = [
+  "spam", "hate_speech", "harassment", "misinformation", "explicit_content", "child_safety", "other",
+]
+
+/// A reason's words (`REPORT_CATEGORIES`' labels).
+public func reportCategoryLabel(_ id: String) -> String {
+  switch id {
+  case "spam":
+    return String(localized: "report.categories.spam", defaultValue: "Spam")
+  case "hate_speech":
+    return String(localized: "report.categories.hate_speech", defaultValue: "Hate Speech")
+  case "harassment":
+    return String(localized: "report.categories.harassment", defaultValue: "Harassment or Bullying")
+  case "misinformation":
+    return String(localized: "report.categories.misinformation", defaultValue: "Misinformation")
+  case "explicit_content":
+    return String(localized: "report.categories.explicit_content", defaultValue: "Explicit Content")
+  case "child_safety":
+    return String(localized: "report.categories.child_safety", defaultValue: "Child Safety")
+  default:
+    return String(localized: "report.categories.other", defaultValue: "Other")
+  }
+}
+
+/// What `POST /reports` takes for a post (`reportService.reportPost`).
+struct PostReportInput: Codable {
+  var reportedType: String = "post"
+  let reportedId: String
+  let categories: [String]
+  var details: String? = none
+}
+
+/// Reports a post (`POST /reports`). A post the reader already reported (409) counts as reported, as the original treats it.
+public func postReport(_ client: HTTPClient, _ postId: String, categories: [String], details: String? = none) async -> Bool {
+  do {
+    let _ = try await client.send(
+      .post,
+      "/reports",
+      json: PostReportInput.encode(PostReportInput(reportedId: postId, categories: categories, details: details)),
+    )
+    return true
+  } catch let failure as HTTPError {
+    return failure.status == 409
+  } catch {
+    return false
+  }
+}

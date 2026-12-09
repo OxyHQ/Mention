@@ -1,0 +1,61 @@
+// Reporting a post (`components/report/ReportModal.bloom`): "Report post", the reasons (at least one), a few words more if the reader
+// wants (500 at most), then Cancel or Submit, which stays off until a reason is chosen. The host presents it in a sheet and does the
+// write (`postReport`); the sheet closes as it is submitted.
+
+public struct ReportSheet: View {
+  /// The reasons chosen and the words, once submitted.
+  let onSubmit: ([String], String?) -> Void
+  let onClose: () -> Void
+
+  @State private var chosen: [String] = []
+  @State private var details: String = ""
+
+  func toggle(_ id: String) {
+    chosen = chosen.contains(id) ? chosen.filter { $0 != id } : chosen + [id]
+  }
+
+  var body: some View {
+    let words = details.trimmingStart().trimmingEnd()
+    VStack(alignment: .leading, spacing: .lg) {
+      Text(String(localized: "postActions.reportPost", defaultValue: "Report post"))
+      .font(.lg)
+      .weight(.bold)
+      .foregroundStyle(.foreground)
+      .headingLevel(2)
+      Text(String(localized: "report.chooseReason", defaultValue: "Select at least one reason for reporting:"))
+      .font(.md)
+      .leading("20px")
+      .foregroundStyle(.muted)
+      VStack(alignment: .leading, spacing: .sm) {
+        for id in REPORT_CATEGORIES {
+          Checkbox(Binding(get: chosen.contains(id), set: { _ in toggle(id) }), reportCategoryLabel(id)).id(id)
+        }
+      }
+      TextEditor($details, String(localized: "report.details", defaultValue: "Additional details (optional)"))
+      .placeholder(String(localized: "report.contextPlaceholder", defaultValue: "Provide more context..."))
+      .rows(3)
+      .autoResize(7)
+      .maxLength(500)
+      HStack(alignment: .center, spacing: .md) {
+        Button(String(localized: "common.cancel", defaultValue: "Cancel"))
+        .style(.outline)
+        .tint(.neutral)
+        .onPress { onClose() }
+        .grow()
+        Button(String(localized: "report.submit", defaultValue: "Submit report"))
+        .tint(.danger)
+        .disabled(chosen.isEmpty)
+        .onPress {
+          if chosen.isEmpty { return }
+          onSubmit(chosen, words.isEmpty ? none : words)
+          onClose()
+        }
+        .grow()
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .sm)
+    .padding(.bottom, .xl)
+    .frame(width: .full)
+  }
+}

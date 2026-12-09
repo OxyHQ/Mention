@@ -2353,7 +2353,19 @@
   "report": {
     "contextPlaceholder": "Proporciona más contexto...",
     "failed": "No se pudo enviar el reporte.",
-    "thankYou": "Gracias por ayudar a mantener segura nuestra comunidad."
+    "thankYou": "Gracias por ayudar a mantener segura nuestra comunidad.",
+    "chooseReason": "Selecciona al menos un motivo para denunciar:",
+    "details": "Detalles adicionales (opcional)",
+    "submit": "Enviar denuncia",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Discurso de odio",
+      "harassment": "Acoso o intimidación",
+      "misinformation": "Desinformación",
+      "explicit_content": "Contenido explícito",
+      "child_safety": "Seguridad infantil",
+      "other": "Otro"
+    }
   },
   "widgets": {
     "emptyTrends": "Ahora mismo no hay temas en tendencia",

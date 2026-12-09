@@ -138,6 +138,12 @@ public struct ClipsScreen: View {
   /// The open replies (`ClipReplies`), the sheet's on a phone and the context panel's on a wide window.
   private let replies = ClipRepliesState.shared
   private let viewport = Viewport.shared
+  /// The reels the reader said "Show less like this" about: gone from this screen.
+  @State private var dismissed: [String: Bool] = [:]
+  /// The server offers "Show less like this" to this reader.
+  @State private var lessLikeThis: Bool = false
+  /// The post being reported (`ReportSheet`).
+  @State private var reporting: HydratedPost? = none
 
   /// A page of the selected feed after `cursor`.
   func read() -> FeedPageRead {
@@ -158,12 +164,42 @@ public struct ClipsScreen: View {
 
   func reels() -> [ClipReel] {
     var out: [ClipReel] = []
-    if let first = target { out.append(withLocalState(first)) }
+    if let first = target { if !(dismissed[first.id] ?? false) { out.append(withLocalState(first)) } }
     for post in model.content.items {
-      if post.id == target?.id { continue }
+      if post.id == target?.id || (dismissed[post.id] ?? false) { continue }
       if let found = clipReel(post) { out.append(withLocalState(found)) }
     }
     return out
+  }
+
+  /// "Show less like this": said to the server, and the reel leaves the screen once it is kept.
+  func showLess(_ post: HydratedPost) {
+    Task {
+      if await postLessLikeThis(client, post.id) {
+        dismissed = dismissed.setting(post.id, true)
+        toast(String(localized: "postActions.lessLikeThisDone", defaultValue: "Got it. Thanks for telling us."), type: "success")
+      } else {
+        toast(String(localized: "postActions.lessLikeThisFailed", defaultValue: "Could not save that. Try again."), type: "error")
+      }
+    }
+  }
+
+  func report(_ post: HydratedPost, _ categories: [String], _ details: String?) {
+    Task {
+      if await postReport(client, post.id, categories: categories, details: details) {
+        toast(String(localized: "report.thankYou", defaultValue: "Thank you for helping keep our community safe."), type: "success")
+      } else {
+        toast(String(localized: "report.failed", defaultValue: "Failed to submit report."), type: "error")
+      }
+    }
+  }
+
+  /// The reel menu's writes (`PostMenuHandlers`): Save, Show less like this and Report; Copy link is the menu's own.
+  func menuHandlers() -> PostMenuHandlers {
+    PostMenuHandlers()
+    .binding(.save) { post in postToggleSave(post) }
+    .binding(.lessLikeThis) { post in showLess(post) }
+    .binding(.report) { post in reporting = post }
   }
 
   func select(_ next: ClipsFeed) {
@@ -266,12 +302,14 @@ public struct ClipsScreen: View {
             onProfile: { onProfile(row.item.post.user) },
             onReplies: { replies.open(row.item.post) },
             onSend: { if let url = URL(string: postAlloShareLink(row.item.id)) { openURL(url) } },
+            menu: ClipMenu(feedDescriptor: feed.rawValue, lessLikeThis: lessLikeThis),
           )
         })
         .itemKey { row, _ in row.id }
         // A reel a page, one per fling; the page in front is `current` (none until the first settles).
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $current)
+        .environment(postMenuHandlers, menuHandlers())
         .onEndReached(feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none, 2)
       }
     }
@@ -302,7 +340,19 @@ public struct ClipsScreen: View {
         )
         .inPage(),
     )
+    // Reporting a reel's post (its menu's Report).
+    .sheet(
+      reporting != none,
+      {
+        BottomSheet {
+          if let post = reporting { ReportSheet(onSubmit: { categories, details in report(post, categories, details) }, onClose: { reporting = none }) }
+        }
+        .label(String(localized: "postActions.reportPost", defaultValue: "Report post"))
+      },
+      { onDismiss: { reporting = none } },
+    )
     .task(id: feed.rawValue) { await model.reload(read()) }
+    .task(id: signedIn) { lessLikeThis = signedIn ? await lessLikeThisAvailable(client) : false }
     .task(id: "\(targetPostId ?? "")|\(targetMediaIndex ?? -1)") {
       target = none
       guard let id = targetPostId else { return }
@@ -366,10 +416,11 @@ struct ClipPage: View, Equatable {
   /// The reel's replies opened.
   let onReplies: () -> Void
   let onSend: () -> Void
+  let menu: ClipMenu
 
   /// What lies over the reel: the author and caption, the actions.
   func overlay() -> View {
-    ClipOverlay(reel: reel, onReplies: onReplies, onProfile: onProfile, onSend: onSend)
+    ClipOverlay(reel: reel, onReplies: onReplies, onProfile: onProfile, onSend: onSend, menu: menu)
   }
 
   var body: some View {
@@ -399,8 +450,15 @@ struct ClipPage: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.reel == b.reel && a.active == b.active && a.muted == b.muted
+    a.reel == b.reel && a.active == b.active && a.muted == b.muted && a.menu == b.menu
   }
+}
+
+/// What a reel's menu reads besides its post: the feed it is on (Show less like this is a recommendation feed's) and whether the server
+/// offers Show less like this.
+struct ClipMenu: Equatable {
+  let feedDescriptor: String
+  let lessLikeThis: Bool
 }
 
 /// What lies over a reel (`VideoItem`'s overlay): across the whole page at its foot, on `VideoItem`'s shade, the author and the caption
@@ -410,6 +468,9 @@ struct ClipOverlay: View {
   let onReplies: () -> Void
   let onProfile: () -> Void
   let onSend: () -> Void
+  let menu: ClipMenu
+
+  @Environment(\.openURL) private var openURL
 
   var body: some View {
     let post = reel.post
@@ -446,19 +507,25 @@ struct ClipOverlay: View {
           Action(.bookmark, String(localized: "videos.save", defaultValue: "Save"))
           .active(reel.isSaved)
           .onPress { postToggleSave(post) }
+          Action(.share, String(localized: "videos.share", defaultValue: "Share")).onPress { postShare(post) }
         }
-        // `PostActions`' video `trailing`: "More" (a plain large button, its glyph 28), whose menu holds Share.
+        // `PostActions`' video `trailing`: "More" (a plain large button, its glyph 28), the post's own menu (`PostMenu`): Save, Show
+        // less like this, Report, and Copy link, which copies the reel's address.
         .trailing(
-          Menu(
-            Button(Icon(.moreFill).size(.xl).foregroundStyle(.white))
+          PostMenuButton(
+            post: post,
+            feedDescriptor: menu.feedDescriptor,
+            onArticle: { id in push(href: "/p/\(percentEncoded(id))") },
+            onLink: { address in if let url = URL(string: address) { openURL(url) } },
+            trigger: Button(Icon(.moreFill).size(.xl).foregroundStyle(.white))
             .iconOnly()
             .style(.plain)
             .tint(.neutral)
             .size(.lg)
             .label(String(localized: "videos.more", defaultValue: "More")),
-          ) {
-            Item(String(localized: "videos.share", defaultValue: "Share")).icon(.share).onPress { postShare(post) }
-          },
+            link: "\(mentionWebBase)\(clipAddress(post.id))",
+            lessLikeThisAvailable: menu.lessLikeThis,
+          ),
         )
         .size(.lg)
         .axis(.vertical)

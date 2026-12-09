@@ -2330,7 +2330,19 @@
   "report": {
     "contextPlaceholder": "Provide more context...",
     "failed": "Failed to submit report.",
-    "thankYou": "Thank you for helping keep our community safe."
+    "thankYou": "Thank you for helping keep our community safe.",
+    "chooseReason": "Select at least one reason for reporting:",
+    "details": "Additional details (optional)",
+    "submit": "Submit report",
+    "categories": {
+      "spam": "Spam",
+      "hate_speech": "Hate Speech",
+      "harassment": "Harassment or Bullying",
+      "misinformation": "Misinformation",
+      "explicit_content": "Explicit Content",
+      "child_safety": "Child Safety",
+      "other": "Other"
+    }
   },
   "widgets": {
     "emptyTrends": "No trending topics right now",

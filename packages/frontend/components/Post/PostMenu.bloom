@@ -386,6 +386,12 @@ public struct PostMenuButton: View {
   let onLink: (String) -> Void
   /// The button's room beside the glyph and above it (the header's menu column: level with the name line).
   var top: Double = 0.0
+  /// The host's own trigger in place of the row's ⋯ (a reel's large white "More").
+  var trigger: View? = none
+  /// The address Copy link copies, when the post is read somewhere else than its page (a reel's `/clips/<postId>`); none: the permalink.
+  var link: String? = none
+  /// The server offers "Show less like this" to this reader (`useLessLikeThisAvailable`), as the host read it.
+  var lessLikeThisAvailable: Bool = false
 
   @Environment(\.postMenuHandlers) private var handlers
 
@@ -394,7 +400,7 @@ public struct PostMenuButton: View {
     if row == .article {
       onArticle(post.attachments.article?.articleId ?? post.id)
     } else if row == .copyLink {
-      postCopyLink(post.id)
+      if let address = link { Task { await Pasteboard.general.setString(address) } } else { postCopyLink(post.id) }
     } else {
       handlers.run(row, post)
     }
@@ -409,6 +415,7 @@ public struct PostMenuButton: View {
         signedIn: session.signedIn,
         viewerId: session.accountId ?? "",
         source: feedDescriptor,
+        lessLikeThisAvailable: lessLikeThisAvailable,
       ),
     )
       .map { group in group.filter { handlers.offers($0) } }
@@ -416,7 +423,7 @@ public struct PostMenuButton: View {
     let permission = post.metadata.replyPermission ?? [.anyone]
     let quotesOff = post.metadata.quotesDisabled ?? false
     Menu(
-      VStack { Icon(.moreFill).size("18").foregroundStyle(.muted) }
+      trigger ?? VStack { Icon(.moreFill).size("18").foregroundStyle(.muted) }
         .padding(.horizontal, .sm)
         .padding(.top, top)
         .role(.button)
