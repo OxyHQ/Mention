@@ -21,6 +21,8 @@ struct Clips: View {
       },
       onUpload: { push(href: "/video-upload") },
       onSignIn: { MentionSession.shared.signIn() },
+      // The address follows the reel in front, in place of the one before: Back leaves Clips, as TikTok's and Reels' web pages do.
+      onAddress: { address in replace(href: address) },
     )
   }
 }
