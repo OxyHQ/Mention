@@ -127,27 +127,17 @@ struct ComposeBoxView: View {
         HStack(alignment: .top, spacing: .sm) {
           VStack(alignment: .leading, spacing: .xxs) {
             ComposeIdentityLine(scheduledAt: store.scheduledAt, disabled: store.posting, onSchedule: onSchedule)
-            TextEditor(
-              Binding(get: box.text, set: { value in store.setText(box.id, value) }),
-              first
+            ComposeTextInput(
+              store: store,
+              box: box,
+              placeholder: first
                 ? (store.context.replyId != none
                   ? String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")
                   : String(localized: "compose.placeholder", defaultValue: "What's new?"))
                 : String(localized: "compose.thread.placeholder", defaultValue: "Say more..."),
+              rows: first ? 2 : 1,
+              testID: first ? "compose-text" : "compose-text-\(box.id)",
             )
-            .placeholder(
-              first
-                ? (store.context.replyId != none
-                  ? String(localized: "compose.replyPlaceholder", defaultValue: "Post your reply")
-                  : String(localized: "compose.placeholder", defaultValue: "What's new?"))
-                : String(localized: "compose.thread.placeholder", defaultValue: "Say more..."),
-            )
-            .rows(first ? 2 : 1)
-            .autoResize()
-            .background(.transparent)
-            .focused(Binding(get: focused, set: { on in if on { store.focus(box.id) } }))
-            .autoFocus()
-            .testID(first ? "compose-text" : "compose-text-\(box.id)")
           }
           .grow()
           .shrink(.normal)
@@ -165,6 +155,10 @@ struct ComposeBoxView: View {
         if !box.media.isEmpty {
           ComposeMediaRow(store: store, box: box, onDescribe: onDescribe).padding(.top, .md)
         }
+        if box.location != none || store.locating == box.id {
+          ComposeLocationCard(location: box.location, locating: store.locating == box.id, onRemove: { store.removeLocation(box.id) })
+            .padding(.top, .sm)
+        }
         if box.showPoll { ComposePollCreator(store: store, box: box).padding(.top, .md) }
         ComposeToolbar(
           hasMedia: !box.media.isEmpty,
@@ -174,6 +168,9 @@ struct ComposeBoxView: View {
           onGif: onGif,
           onEmoji: onEmoji,
           onPoll: { store.openPoll(box.id) },
+          hasLocation: box.location != none,
+          locating: store.locating == box.id,
+          onLocation: { Task { await store.locate(box.id) } },
         )
         .padding(.top, .xs)
         if first {
@@ -216,6 +213,9 @@ struct ComposeToolbar: View {
   var onGif: () -> Void = {}
   var onEmoji: () -> Void = {}
   let onPoll: () -> Void
+  var hasLocation: Bool = false
+  var locating: Bool = false
+  var onLocation: () -> Void = {}
 
   var body: some View {
     HStack(alignment: .center, spacing: .sm) {
@@ -251,6 +251,16 @@ struct ComposeToolbar: View {
         .label(String(localized: "compose.toolbar.poll", defaultValue: "Add a poll"))
         .testID("compose-poll")
         .onPress { onPoll() }
+      // The place, last on the row (`onLocationPress`): a spinner while it is read.
+      Button(Icon(.mapPin))
+        .iconOnly()
+        .style(.plain)
+        .tint(hasLocation ? .accent : .neutral)
+        .disabled(disabled)
+        .loading(locating)
+        .label(String(localized: "compose.toolbar.location", defaultValue: "Add your location"))
+        .testID("compose-location")
+        .onPress { onLocation() }
     }
     .padding(.vertical, .sm)
   }
@@ -690,5 +700,30 @@ struct ComposeWarningChip: View {
     .tint(on ? .danger : none)
     .selected(on)
     .onPress { onPress() }
+  }
+}
+
+/// Where the post was written (`LocationDisplay`): the pin and the place, its ×; "Getting location..." while it is read.
+struct ComposeLocationCard: View {
+  let location: ComposeLocation?
+  let locating: Bool
+  let onRemove: () -> Void
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .sm) {
+      Icon(.mapPin).size(.sm).foregroundStyle(.primary)
+      if locating {
+        Loading().size(.sm)
+        Text(String(localized: "compose.location.getting", defaultValue: "Getting location...")).font("14").weight(.medium).foregroundStyle(.muted).grow()
+      } else {
+        Text(location?.address ?? "").font("14").weight(.medium).grow()
+        ComposeCardButton(icon: .close, label: String(localized: "compose.location.removed", defaultValue: "Location removed"), onPress: onRemove)
+      }
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.mutedFill)
+    .border(.border, .thin)
+    .corner(.sm)
   }
 }

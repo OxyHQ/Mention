@@ -238,3 +238,14 @@ test("the quick picks are 15 minutes, an hour, three hours and tomorrow at 9, wi
   #expect(picks[3].key == "tomorrow")
   #expect(picks[3].date.components().hour == 9)
 }
+
+test("a place without an address is named by its coordinates to four places, and is sent as a GeoJSON point") {
+  #expect(composePlaceName(41.385064, 2.173403) == "41.3851, 2.1734")
+  var b = box("Here")
+  b.location = ComposeLocation(latitude: 41.385064, longitude: 2.173403, address: composePlaceName(41.385064, 2.173403))
+  let body = composeRequest([b], mode: .thread, options: ComposeRootOptions(), now: NOW)?.body
+  #expect(body?["content"]?["location"]?["type"]?.string == "Point")
+  #expect(body?["content"]?["location"]?["coordinates"]?.array?.first?.number == 2.173403)
+  #expect(body?["content"]?["location"]?["address"]?.string == "41.3851, 2.1734")
+  #expect(body?["content"]?["attachments"]?.array?.first?["type"]?.string == "location")
+}

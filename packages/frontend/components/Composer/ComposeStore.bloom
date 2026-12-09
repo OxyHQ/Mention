@@ -86,6 +86,14 @@ public final class ComposeStore {
 
   public func focus(_ id: String) { focused = id }
 
+  /// An account picked from the `@` list, remembered for the box (`mergeMentionData`).
+  public func addMention(_ id: String, _ mention: ComposeMention) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.mentions = composeMergeMentions(b.mentions, [mention])
+    put(b)
+  }
+
   // MARK: The boxes
 
   /// Another box after the last (`addThread`): in Beast mode it takes the root's interaction settings and warning, in a thread
@@ -190,6 +198,43 @@ public final class ComposeStore {
     var next = mediaURLs
     for (fileId, url) in found { next[fileId] = url }
     mediaURLs = next
+  }
+
+  // MARK: The place
+
+  /// The box whose place is being read (`isGettingLocation`).
+  public private(set) var locating: String? = none
+
+  /// Attaches where the author is (`requestLocation`): Bloom's geolocation (it asks the permission), the point named by its
+  /// coordinates to four places (the original's own fallback when the place has no address), with the original's toasts.
+  public func locate(_ id: String) async {
+    if locating != none { return }
+    locating = id
+    defer { locating = none }
+    do {
+      let at = try await Geolocation.current()
+      guard let found = box(id) else { return }
+      var b = found
+      b.location = ComposeLocation(latitude: at.latitude, longitude: at.longitude, address: composePlaceName(at.latitude, at.longitude))
+      put(b)
+      toast(String(localized: "compose.location.added", defaultValue: "Location added"), type: "success")
+    } catch let failure as GeolocationError {
+      if failure == .denied {
+        toast(String(localized: "compose.location.permissionDenied", defaultValue: "Location permission denied"), type: "error")
+      } else {
+        toast(String(localized: "compose.location.failed", defaultValue: "Failed to get location"), type: "error")
+      }
+    } catch {
+      toast(String(localized: "compose.location.failed", defaultValue: "Failed to get location"), type: "error")
+    }
+  }
+
+  public func removeLocation(_ id: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.location = none
+    put(b)
+    toast(String(localized: "compose.location.removed", defaultValue: "Location removed"), type: "success")
   }
 
   // MARK: The poll

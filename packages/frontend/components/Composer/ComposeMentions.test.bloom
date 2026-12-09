@@ -58,3 +58,12 @@ test("a post sends its mentions as the original does") {
   let reply = composeRequest([root], mode: .thread, options: ComposeRootOptions(), replyTo: "p1", now: Date.now)?.body
   #expect(reply?["mentions"]?.array?.map { $0.string ?? "" } == ["u1"])
 }
+
+test("a field's UTF-16 caret and the text's characters convert both ways") {
+  let text = "a😂b"
+  #expect(composeCharIndex(text, utf16: 0) == 0)
+  #expect(composeCharIndex(text, utf16: 3) == 2)
+  #expect(composeCharIndex(text, utf16: 4) == 3)
+  #expect(composeUTF16Index(text, chars: 2) == 3)
+  #expect(composeUTF16Index(text, chars: 9) == 4)
+}

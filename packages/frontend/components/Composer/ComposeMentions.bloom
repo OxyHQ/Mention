@@ -171,3 +171,27 @@ public func composeInserting(_ text: String, caret: Int, _ insert: String) -> (S
   let at = min(max(caret, 0), chars.count)
   return (Array(chars.prefix(at)).joined(separator: "") + insert + Array(chars.dropFirst(at)).joined(separator: ""), at + insert.count)
 }
+
+/// The character index of a UTF-16 offset (a field's caret), clamped to the text.
+public func composeCharIndex(_ text: String, utf16 at: Int) -> Int {
+  var units = 0
+  var index = 0
+  for c in text.characters {
+    if units >= at { return index }
+    units += String(c).utf16.count
+    index += 1
+  }
+  return index
+}
+
+/// The UTF-16 offset of a character index (where a field's caret goes).
+public func composeUTF16Index(_ text: String, chars at: Int) -> Int {
+  var units = 0
+  var index = 0
+  for c in text.characters {
+    if index >= at { return units }
+    units += String(c).utf16.count
+    index += 1
+  }
+  return units
+}

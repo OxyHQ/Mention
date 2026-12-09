@@ -53,6 +53,11 @@ public struct ComposeLocation: Equatable {
   public var address: String? = none
 }
 
+/// A point named by its coordinates to four places, as the original names one it has no address for: "41.3851, 2.1734".
+public func composePlaceName(_ latitude: Double, _ longitude: Double) -> String {
+  "\(latitude.formatted(digits: 4, locale: "en-US")), \(longitude.formatted(digits: 4, locale: "en-US"))"
+}
+
 /// How several boxes go out (`postingMode`): a thread of replies, or each its own post at once ("Beast").
 public enum ComposeMode: String, Equatable {
   case thread
