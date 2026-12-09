@@ -1839,8 +1839,7 @@
       "plus": "Mention Plus"
     },
     "compose": "Nuovo Post",
-    "communities": "Community",
-    "library": "Raccolta"
+    "communities": "Community"
   },
   "header": {
     "askAlia": "Chiedi ad Alia"
@@ -4127,30 +4126,6 @@
       "removeHeart": "Rimuovi il cuore",
       "pinFailed": "Impossibile fissare la risposta. Riprova.",
       "heartFailed": "Impossibile modificare il cuore. Riprova."
-    },
-    "library": {
-      "title": "Raccolta",
-      "history": "Cronologia",
-      "viewAll": "Mostra tutto",
-      "historyEmpty": "I video che guardi appariranno qui.",
-      "historyEmptyTitle": "Ancora nessuna cronologia",
-      "laterEmpty": "Salva i video da guardare più tardi. Appariranno qui.",
-      "playlists": "Playlist",
-      "playlistsEmpty": "Le playlist che crei appariranno qui.",
-      "signedOut": "Tieni traccia di ciò che guardi",
-      "signedOutDetail": "Accedi per vedere la cronologia, i video salvati da guardare più tardi e le tue playlist.",
-      "pause": "Sospendi cronologia",
-      "resume": "Attiva cronologia",
-      "clearAll": "Cancella tutta la cronologia",
-      "clearTitle": "Cancellare tutta la cronologia?",
-      "clearMessage": "Tutti i video guardati vengono rimossi e nessuno riprenderà da dove l’avevi lasciato.",
-      "clear": "Cancella",
-      "pauseTitle": "Sospendere la cronologia?",
-      "pauseMessage": "I video guardati durante la pausa non vengono aggiunti alla cronologia e non riprendono da dove li avevi lasciati.",
-      "pauseConfirm": "Sospendi",
-      "pausedNote": "La cronologia è in pausa. I video guardati non vengono aggiunti e non riprendono da dove li avevi lasciati.",
-      "remove": "Rimuovi dalla cronologia",
-      "failed": "Impossibile modificare la cronologia. Riprova."
     },
     "save": {
       "title": "Salva video in…",

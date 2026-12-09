@@ -488,7 +488,7 @@ public enum VideoThumbnailRound: Equatable {
   case large
 }
 
-/// A video's poster, as every card draws it (Watch's grid and shelves, a profile's tabs, the suggestions, the Library and a
+/// A video's poster, as every card draws it (Watch's grid and shelves, a profile's tabs, the suggestions and a
 /// playlist): the picture in the video's box (16:9, a clip's 9:16), the eye for a warned post, the film mark with no picture; its
 /// foot (`VideoThumbnailFoot`); how far the reader got along its very foot (BloomUI's `ResumeBar`, YouTube's red line, read
 /// through `WatchProgress`); and "Processing…" over a video just uploaded. The caller gives it its width.

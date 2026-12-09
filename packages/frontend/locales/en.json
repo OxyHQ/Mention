@@ -1819,8 +1819,7 @@
       "plus": "Mention Plus"
     },
     "compose": "New Post",
-    "communities": "Communities",
-    "library": "Library"
+    "communities": "Communities"
   },
   "header": {
     "askAlia": "Ask Alia"
@@ -4090,30 +4089,6 @@
       "removeHeart": "Remove heart",
       "pinFailed": "Couldn’t pin the reply. Try again.",
       "heartFailed": "Couldn’t change the heart. Try again."
-    },
-    "library": {
-      "title": "Library",
-      "history": "History",
-      "viewAll": "View all",
-      "historyEmpty": "Videos you watch will show up here.",
-      "historyEmptyTitle": "No watch history yet",
-      "laterEmpty": "Save videos to watch later. They’ll show up here.",
-      "playlists": "Playlists",
-      "playlistsEmpty": "Playlists you make will show up here.",
-      "signedOut": "Keep track of what you watch",
-      "signedOutDetail": "Sign in to see your history, the videos you saved to watch later and your playlists.",
-      "pause": "Pause watch history",
-      "resume": "Turn on watch history",
-      "clearAll": "Clear all watch history",
-      "clearTitle": "Clear all watch history?",
-      "clearMessage": "Every video you watched is removed, and none picks up where you left off.",
-      "clear": "Clear",
-      "pauseTitle": "Pause watch history?",
-      "pauseMessage": "Videos you watch while it’s paused aren’t added to your history and don’t pick up where you left off.",
-      "pauseConfirm": "Pause",
-      "pausedNote": "Your watch history is paused. Videos you watch aren’t added and don’t pick up where you left off.",
-      "remove": "Remove from watch history",
-      "failed": "Couldn’t change your history. Try again."
     },
     "save": {
       "title": "Save video to…",

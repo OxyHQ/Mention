@@ -1,7 +1,0 @@
-import Home
-import Routes
-
-/// The reader's Library (`/library`, YouTube's): their history, Watch later and playlists; a card opens where its address leads.
-struct Library: View {
-  var body: some View { LibraryScreen(onPlace: { path in push(href: path) }) }
-}

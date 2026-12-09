@@ -64,7 +64,7 @@ public final class WatchProgress {
     if let isPaused = await readWatchHistoryPaused(client) { paused = isPaused }
   }
 
-  /// The history paused or recording again (the Library's switch, once the server took it).
+  /// The history paused or recording again (once the server took it).
   public func setPaused(_ on: Bool) { paused = on }
 
   /// The player of the post's video `mediaIndex` is at `seconds` (`.onTimeUpdate`), `duration` long when known: sent when the last

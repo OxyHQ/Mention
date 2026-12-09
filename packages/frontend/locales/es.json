@@ -1839,8 +1839,7 @@
       "plus": "Mention Plus"
     },
     "compose": "Nueva Publicación",
-    "communities": "Comunidades",
-    "library": "Biblioteca"
+    "communities": "Comunidades"
   },
   "header": {
     "askAlia": "Pregunta a Alia"
@@ -4127,30 +4126,6 @@
       "removeHeart": "Quitar corazón",
       "pinFailed": "No se pudo fijar la respuesta. Inténtalo de nuevo.",
       "heartFailed": "No se pudo cambiar el corazón. Inténtalo de nuevo."
-    },
-    "library": {
-      "title": "Biblioteca",
-      "history": "Historial",
-      "viewAll": "Ver todo",
-      "historyEmpty": "Los vídeos que veas aparecerán aquí.",
-      "historyEmptyTitle": "Aún no hay historial",
-      "laterEmpty": "Guarda vídeos para verlos más tarde. Aparecerán aquí.",
-      "playlists": "Listas",
-      "playlistsEmpty": "Las listas que crees aparecerán aquí.",
-      "signedOut": "Sigue lo que ves",
-      "signedOutDetail": "Inicia sesión para ver tu historial, los vídeos que guardaste para más tarde y tus listas.",
-      "pause": "Pausar historial",
-      "resume": "Activar historial",
-      "clearAll": "Borrar todo el historial",
-      "clearTitle": "¿Borrar todo el historial?",
-      "clearMessage": "Se quitan todos los vídeos que viste y ninguno se reanudará donde lo dejaste.",
-      "clear": "Borrar",
-      "pauseTitle": "¿Pausar el historial?",
-      "pauseMessage": "Los vídeos que veas mientras esté en pausa no se añaden al historial ni se reanudan donde los dejaste.",
-      "pauseConfirm": "Pausar",
-      "pausedNote": "Tu historial está en pausa. Los vídeos que ves no se añaden ni se reanudan donde los dejaste.",
-      "remove": "Quitar del historial",
-      "failed": "No se pudo cambiar tu historial. Inténtalo de nuevo."
     },
     "save": {
       "title": "Guardar vídeo en…",

@@ -1,7 +1,6 @@
-// What the reader's Library, their history and a playlist's page draw a video with: the card of a shelf (YouTube's Library: the
-// poster, BloomUI's red line of how far they got, the title and the author under it) and the row of a list (the watch page's
-// suggestion row, `WatchSuggestionCard`, with the row's own menu at its end). A video is the post's video the history or the
-// playlist names (its `mediaIndex`), else its first wide one, else its first. One source for the web and Android.
+// What a playlist's page draws a video with: the row of a list (the watch page's suggestion row, `WatchSuggestionCard`, with the
+// row's own menu at its end). A video is the post's video the playlist names (its `mediaIndex`), else its first wide one, else its
+// first. One source for the web and Android.
 
 import Core
 import MentionTypes
@@ -41,68 +40,9 @@ public func libraryVideoAddress(_ entry: ProfileVideoEntry, playlist: String? = 
   return "\(path)?list=\(percentEncoded(list))"
 }
 
-/// A shelf's heading in its skeleton (18 on 28, its bar 22), and a list row's poster (the suggestion row's 168).
+/// A page's heading in its skeleton (its bar 22), and a list row's poster (the suggestion row's 168).
 let LIBRARY_SKELETON_HEADING = 22.0
 let LIBRARY_ROW_POSTER = 168.0
-
-/// A shelf card's width: 160 on a phone, 210 from a tablet.
-public func libraryCardWidth(_ wide: Bool) -> Double { wide ? 210.0 : 160.0 }
-
-/// A shelf's card: the poster (its length, the red line), then the title on two lines and the author.
-public struct LibraryShelfCard: View, Equatable {
-  let video: ProfileVideoEntry
-  let address: String
-  let onPlace: (String) -> Void
-
-  var body: some View {
-    let title = video.title ?? video.author ?? String(localized: "videos.reel", defaultValue: "Video")
-    VStack(alignment: .leading, spacing: .sm) {
-      VideoThumbnail(video: video, round: .medium)
-      VStack(alignment: .leading, spacing: "2xs") {
-        Text(title).font("14").leading("20px").weight(.semibold).foregroundStyle(.foreground).lineLimit(2)
-        if let author = video.author, author != title {
-          Text(author).font(.xs).leading("16px").foregroundStyle(.muted).lineLimit(1)
-        }
-      }
-    }
-    .onPress { onPlace(address) }
-    .role(.link)
-    .label(title)
-  }
-
-  static func == (a: Self, b: Self) -> Bool { a.video == b.video && a.address == b.address }
-}
-
-/// A shelf's cards while they are read: `count` posters in the cards' width and their two lines.
-public struct LibraryShelfSkeleton: View {
-  let width: Double
-  var count: Int = 4
-  var inset: Double = 16.0
-
-  var body: some View {
-    SkeletonGroup {
-      VStack(alignment: .leading, spacing: .sm) {
-        Skeleton("box").frame(width: "1/3", height: LIBRARY_SKELETON_HEADING).corner("6")
-        HStack(alignment: .top, spacing: .md) {
-          for key in 0..<count {
-            VStack(alignment: .leading, spacing: .sm) {
-              Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0).corner(.md)
-              Skeleton("box").frame(width: "4/5", height: VIDEO_SKELETON_TITLE)
-              Skeleton("box").frame(width: "1/2", height: VIDEO_SKELETON_META)
-            }
-            .frame(width: width)
-            .shrink(.never)
-            .id(key)
-          }
-        }
-        .clipped()
-      }
-      .padding(.horizontal, inset)
-    }
-    .frame(width: .full)
-    .clipped()
-  }
-}
 
 /// One action of a row's menu: its id, its words, its glyph, whether it removes something.
 public struct LibraryRowAction: Equatable, Identifiable {
@@ -112,7 +52,7 @@ public struct LibraryRowAction: Equatable, Identifiable {
   public var destructive: Bool = false
 }
 
-/// A row of a list (the history, a playlist): the suggestion row (the 168 poster beside the title, the author and "views · when"),
+/// A row of a list (a playlist): the suggestion row (the 168 poster beside the title, the author and "views · when"),
 /// then its menu (⋯) of `actions`, none drawing no menu. The video opens at `address`; the author keeps their own press.
 public struct LibraryVideoRow: View, Equatable {
   let item: WatchSuggestion
@@ -177,7 +117,7 @@ public struct LibraryListSkeleton: View {
   }
 }
 
-/// What a confirmation asks (clearing the history, pausing it, deleting a playlist): its words, its confirm's label and whether it
+/// What a confirmation asks (deleting a playlist): its words, its confirm's label and whether it
 /// destroys. Bloom's `Alert` is not drawn on the DOM yet, so a `Dialog` holds it: the message, then Cancel and the confirm at the end.
 public struct LibraryConfirm: View {
   let message: String

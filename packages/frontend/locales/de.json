@@ -1819,8 +1819,7 @@
       "plus": "Mention Plus"
     },
     "compose": "Neuer Beitrag",
-    "communities": "Communities",
-    "library": "Mediathek"
+    "communities": "Communities"
   },
   "header": {
     "askAlia": "Alia fragen"
@@ -4090,30 +4089,6 @@
       "removeHeart": "Herz entfernen",
       "pinFailed": "Die Antwort konnte nicht angeheftet werden. Versuche es erneut.",
       "heartFailed": "Das Herz konnte nicht geändert werden. Versuche es erneut."
-    },
-    "library": {
-      "title": "Mediathek",
-      "history": "Verlauf",
-      "viewAll": "Alle ansehen",
-      "historyEmpty": "Videos, die du ansiehst, erscheinen hier.",
-      "historyEmptyTitle": "Noch kein Wiedergabeverlauf",
-      "laterEmpty": "Speichere Videos für später. Sie erscheinen hier.",
-      "playlists": "Playlists",
-      "playlistsEmpty": "Playlists, die du erstellst, erscheinen hier.",
-      "signedOut": "Behalte im Blick, was du schaust",
-      "signedOutDetail": "Melde dich an, um deinen Verlauf, deine „Später ansehen“-Videos und Playlists zu sehen.",
-      "pause": "Wiedergabeverlauf pausieren",
-      "resume": "Wiedergabeverlauf aktivieren",
-      "clearAll": "Gesamten Verlauf löschen",
-      "clearTitle": "Gesamten Verlauf löschen?",
-      "clearMessage": "Alle angesehenen Videos werden entfernt und keines wird dort fortgesetzt, wo du aufgehört hast.",
-      "clear": "Löschen",
-      "pauseTitle": "Wiedergabeverlauf pausieren?",
-      "pauseMessage": "Videos, die du während der Pause ansiehst, werden nicht gespeichert und nicht dort fortgesetzt, wo du aufgehört hast.",
-      "pauseConfirm": "Pausieren",
-      "pausedNote": "Dein Wiedergabeverlauf ist pausiert. Angesehene Videos werden nicht gespeichert und nicht fortgesetzt.",
-      "remove": "Aus dem Verlauf entfernen",
-      "failed": "Dein Verlauf konnte nicht geändert werden. Versuche es erneut."
     },
     "save": {
       "title": "Video speichern unter…",

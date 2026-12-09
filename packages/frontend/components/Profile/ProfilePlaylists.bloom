@@ -1,4 +1,4 @@
-// A playlist's card, as a profile's Playlists tab and the reader's Library draw it (YouTube's): its cover (the picture of the post
+// A playlist's card, as a profile's Playlists tab draws it (YouTube's): its cover (the picture of the post
 // the owner chose, else its first video's, read once the card is drawn: a playlist names its cover post, never its picture), the
 // count on a dark tab at the cover's corner with the playlist glyph, then the title on up to two lines and "Public · 12 videos".
 // A press opens the playlist's page (`/playlist/<id>`). The cards go in rows of `columns`, a short last row keeping their width.

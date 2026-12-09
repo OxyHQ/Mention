@@ -1839,8 +1839,7 @@
       "plus": "Mention Plus"
     },
     "compose": "Nova publicação",
-    "communities": "Comunidades",
-    "library": "Biblioteca"
+    "communities": "Comunidades"
   },
   "header": {
     "askAlia": "Pergunte à Alia"
@@ -4127,30 +4126,6 @@
       "removeHeart": "Remover coração",
       "pinFailed": "Não foi possível fixar a resposta. Tente novamente.",
       "heartFailed": "Não foi possível alterar o coração. Tente novamente."
-    },
-    "library": {
-      "title": "Biblioteca",
-      "history": "Histórico",
-      "viewAll": "Ver tudo",
-      "historyEmpty": "Os vídeos que você assistir aparecerão aqui.",
-      "historyEmptyTitle": "Ainda não há histórico",
-      "laterEmpty": "Salve vídeos para assistir mais tarde. Eles aparecerão aqui.",
-      "playlists": "Playlists",
-      "playlistsEmpty": "As playlists que você criar aparecerão aqui.",
-      "signedOut": "Acompanhe o que você assiste",
-      "signedOutDetail": "Entre para ver seu histórico, os vídeos salvos para mais tarde e suas playlists.",
-      "pause": "Pausar histórico",
-      "resume": "Ativar histórico",
-      "clearAll": "Limpar todo o histórico",
-      "clearTitle": "Limpar todo o histórico?",
-      "clearMessage": "Todos os vídeos assistidos são removidos e nenhum continuará de onde você parou.",
-      "clear": "Limpar",
-      "pauseTitle": "Pausar o histórico?",
-      "pauseMessage": "Os vídeos assistidos durante a pausa não entram no histórico e não continuam de onde você parou.",
-      "pauseConfirm": "Pausar",
-      "pausedNote": "Seu histórico está pausado. Os vídeos assistidos não são adicionados nem continuam de onde você parou.",
-      "remove": "Remover do histórico",
-      "failed": "Não foi possível alterar seu histórico. Tente de novo."
     },
     "save": {
       "title": "Salvar vídeo em…",
