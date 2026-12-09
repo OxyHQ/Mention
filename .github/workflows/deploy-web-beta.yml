@@ -9,7 +9,7 @@ name: Deploy Web Beta (Bloom)
 # `repository_dispatch`) workflow only from the file on the DEFAULT branch, and `ci.yml` runs on `main`,
 # pull requests and the merge queue, never on a push to `bloom`. So this file lives on `bloom`, starts on
 # the push itself, and its gate is the checks of the code it ships, run in the same job before anything
-# is uploaded: the Worker target guard, `bloom check` and `bloom test` of `packages/frontend`, and the build.
+# is uploaded: the Worker target guard, `bloom check --platform web` and `bloom test` of `packages/frontend`, and the build.
 #
 # What it builds with: the app at the pushed commit, and the repositories `packages/frontend/bloom.json`
 # reads by path at the HEAD of their own `bloom` branch at that moment (OxyHQ/Bloom: the compiler and
@@ -158,9 +158,11 @@ jobs:
       - name: Check the Worker target
         working-directory: Mention/.worktrees/app
         run: node .github/scripts/check-web-worker-targets.mjs
-      - name: Check the app
+      # Held to the web only: the platform this deploys. The Android and iOS backends have
+      # their own gaps, which are not this page's.
+      - name: Check the app for the web
         working-directory: Mention/.worktrees/app/packages/frontend
-        run: bloom check
+        run: bloom check --platform web
       - name: Test the app
         working-directory: Mention/.worktrees/app/packages/frontend
         run: bloom test
