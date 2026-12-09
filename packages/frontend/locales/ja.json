@@ -729,7 +729,31 @@
     "characterCountLabel": "文字数",
     "characterCountValue": "{{max}}文字中{{count}}文字",
     "expand": "全画面のエディターを開く",
-    "mentionSuggestions": "ユーザー"
+    "mentionSuggestions": "ユーザー",
+    "room": {
+      "title": "ルームを作成",
+      "type": "ルームの種類",
+      "talk": "トーク",
+      "talkDesc": "オープンな会話",
+      "stage": "ステージ",
+      "stageDesc": "パネルディスカッション",
+      "broadcast": "ブロードキャスト",
+      "broadcastDesc": "一対多の配信",
+      "titleLabel": "タイトル *",
+      "titlePlaceholder": "どんなルームですか？",
+      "topic": "トピック",
+      "description": "説明",
+      "descriptionPlaceholder": "どんな内容か伝えましょう...",
+      "speakers": "誰が話せますか？",
+      "speakersEveryone": "全員",
+      "speakersFollowing": "フォロー中の人",
+      "speakersInvited": "招待したスピーカーのみ",
+      "record": "自動録音",
+      "recordHint": "ルームがライブになったら音声を録音（最大1時間、6か月で期限切れ）",
+      "create": "ルームを作成",
+      "creating": "作成中...",
+      "createFailed": "ルームを作成できませんでした。接続とログイン状態を確認して、もう一度お試しください。"
+    }
   },
   "post": {
     "loadFailed": "投稿を読み込めませんでした",

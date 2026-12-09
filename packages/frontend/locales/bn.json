@@ -729,7 +729,31 @@
     "characterCountLabel": "অক্ষর",
     "characterCountValue": "{{max}}টির মধ্যে {{count}}টি অক্ষর",
     "expand": "সম্পূর্ণ সম্পাদক খুলুন",
-    "mentionSuggestions": "মানুষ"
+    "mentionSuggestions": "মানুষ",
+    "room": {
+      "title": "রুম তৈরি করুন",
+      "type": "রুমের ধরন",
+      "talk": "আলাপ",
+      "talkDesc": "খোলা আলোচনা",
+      "stage": "মঞ্চ",
+      "stageDesc": "প্যানেল আলোচনা",
+      "broadcast": "সম্প্রচার",
+      "broadcastDesc": "একজন থেকে অনেকজন",
+      "titleLabel": "শিরোনাম *",
+      "titlePlaceholder": "আপনার রুম কী নিয়ে?",
+      "topic": "বিষয়",
+      "description": "বিবরণ",
+      "descriptionPlaceholder": "কী আশা করা যায় তা জানান...",
+      "speakers": "কে কথা বলতে পারবে?",
+      "speakersEveryone": "সবাই",
+      "speakersFollowing": "আপনি যাদের অনুসরণ করেন",
+      "speakersInvited": "শুধু আমন্ত্রিত বক্তারা",
+      "record": "স্বয়ংক্রিয় রেকর্ড",
+      "recordHint": "রুম লাইভ হলে অডিও রেকর্ড করুন (সর্বোচ্চ ১ ঘণ্টা, ৬ মাসে মেয়াদ শেষ)",
+      "create": "রুম তৈরি করুন",
+      "creating": "তৈরি হচ্ছে...",
+      "createFailed": "রুম তৈরি করা যায়নি। সংযোগ এবং সাইন ইন করেছেন কিনা দেখে আবার চেষ্টা করুন।"
+    }
   },
   "post": {
     "loadFailed": "পোস্ট লোড করা যায়নি",

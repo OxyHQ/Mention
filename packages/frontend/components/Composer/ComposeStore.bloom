@@ -83,6 +83,10 @@ public final class ComposeStore {
   /// The root may go out as another account: a new original post, one box or a Beast batch.
   public var publishAsEligible: Bool { originalPost && (mode == .beast || boxes.count == 1) }
   public var effectivePublishAs: ComposeAccount? { publishAsEligible ? publishAs : none }
+  /// Each Beast post may go out as its own account (`threadPublishAsEligible`).
+  public var threadPublishAsEligible: Bool { originalPost && mode == .beast }
+  /// A box's avatar chooses who it is by: the root where `publishAsEligible`, a later box in Beast mode.
+  public func accountEligible(_ id: String) -> Bool { id == COMPOSE_MAIN_ID ? publishAsEligible : threadPublishAsEligible }
   /// It may be written in a community: one box or a thread, as the author.
   public var communityEligible: Bool { originalPost && (boxes.count == 1 || mode == .thread) && effectivePublishAs == none }
   /// A box may carry a lane: a thread's root, or any post of a Beast batch.
@@ -93,13 +97,31 @@ public final class ComposeStore {
   public func setLanguage(_ tag: String) { languageTag = tag }
   public func setPublishAs(_ account: ComposeAccount?) {
     publishAs = account
-    // A lane is the publisher's own: another publisher's is no longer offered.
+    // A lane is the publisher's own: another publisher's is no longer offered; a job is the employer's.
     boxes = boxes.map { b in
       var next = b
       next.laneId = none
+      if next.id == COMPOSE_MAIN_ID { next.job = none }
       return next
     }
   }
+
+  /// Who a box goes out as (`setThreadPublishAs`): the root is `setPublishAs`; a Beast post's lane is its publisher's, so it goes.
+  public func setAccount(_ id: String, _ account: ComposeAccount?) {
+    if id == COMPOSE_MAIN_ID {
+      setPublishAs(account)
+      return
+    }
+    guard let found = box(id) else { return }
+    var b = found
+    b.publishAs = account
+    b.laneId = none
+    put(b)
+  }
+
+  /// A community post's title (`postTitle`), 200 at most.
+  public private(set) var title: String = ""
+  public func setTitle(_ next: String) { title = String(next.prefix(COMMUNITY_POST_TITLE_MAX_LENGTH)) }
   public func setCommunity(_ next: ComposeCommunity?) { community = next }
   public func setLane(_ id: String, _ lane: String?) {
     guard let found = box(id) else { return }
@@ -175,6 +197,7 @@ public final class ComposeStore {
     audience = .everyone
     recipientsError = false
     community = none
+    title = ""
     collaborators = []
     if case .quote = context {
       context = .fresh
@@ -289,6 +312,58 @@ public final class ComposeStore {
     var b = found
     b.sources = b.sources.filter { $0.id != sourceId }
     put(b)
+  }
+
+  // MARK: The room, the show, the Mercaria items and the job
+
+  /// A room created for the post (`attachRoom`, `setThreadRoom`), or none (`removeRoom`).
+  public func setRoom(_ id: String, _ room: ComposeRoom?) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.room = room
+    put(b)
+  }
+
+  /// A Syra show (`savePodcast`, `setThreadPodcast`): only its id is kept.
+  public func setPodcast(_ id: String, _ showId: String?) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.podcastId = showId.map { $0.trimmed() }.flatMap { $0.isEmpty ? none : $0 }
+    put(b)
+  }
+
+  /// A product or a collection picked (`readCommerceReferences([...previous, ref])`): each once, four at most.
+  public func addCommerce(_ id: String, _ key: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.commerce = composeCommerceKeys(b.commerce + [key])
+    put(b)
+  }
+
+  public func removeCommerce(_ id: String, _ key: String) {
+    guard let found = box(id) else { return }
+    var b = found
+    b.commerce = b.commerce.filter { $0 != key }
+    put(b)
+  }
+
+  /// The root's job (`saveJob`, `removeJob`).
+  public func setJob(_ job: ComposeJob?) {
+    var b = root
+    b.job = job
+    put(b)
+  }
+
+  /// The root may attach a job (`canAttachJob`): it goes out as an organization or a project, the employers that have jobs.
+  public var canAttachJob: Bool {
+    guard let account = effectivePublishAs else { return false }
+    return account.kind == "organization" || account.kind == "project"
+  }
+
+  /// The account a box goes out as (`effectiveMainPublishAs`, or a Beast post's own): what its avatar and name show.
+  public func account(_ id: String) -> ComposeAccount? {
+    if id == COMPOSE_MAIN_ID { return effectivePublishAs }
+    return threadPublishAsEligible ? box(id)?.publishAs : none
   }
 
   // MARK: The links
@@ -577,9 +652,13 @@ public final class ComposeStore {
       return composeEditRequest(root, postId: edit.postId, scheduledAt: edit.scheduled ? scheduledAt : none)
     }
     // A lane the author chose and then left behind (a private mention) does not reach the wire.
-    let sent = originalPost ? boxes : boxes.map { b in
+    // A Beast post's own account left behind by a switch to a thread does not either.
+    let sent = boxes.map { b in
       var next = b
-      next.laneId = none
+      if !originalPost { next.laneId = none }
+      if b.id != COMPOSE_MAIN_ID && !threadPublishAsEligible { next.publishAs = none }
+      // A job rides the root only, and only while it goes out as the employer.
+      if b.id == COMPOSE_MAIN_ID && !canAttachJob { next.job = none }
       return next
     }
     return composeRequest(
@@ -593,6 +672,7 @@ public final class ComposeStore {
         publishAs: effectivePublishAs?.id,
         community: communityEligible ? community?.id : none,
         collaborators: collaboratorsEligible ? collaborators.map { $0.id } : [],
+        title: title,
       ),
       replyTo: context.replyId,
       now: now,

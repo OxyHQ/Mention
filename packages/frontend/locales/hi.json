@@ -729,7 +729,31 @@
     "characterCountLabel": "अक्षर",
     "characterCountValue": "{{max}} में से {{count}} अक्षर",
     "expand": "पूरा कंपोज़र खोलें",
-    "mentionSuggestions": "लोग"
+    "mentionSuggestions": "लोग",
+    "room": {
+      "title": "रूम बनाएं",
+      "type": "रूम का प्रकार",
+      "talk": "बातचीत",
+      "talkDesc": "खुली बातचीत",
+      "stage": "मंच",
+      "stageDesc": "पैनल चर्चा",
+      "broadcast": "प्रसारण",
+      "broadcastDesc": "एक से अनेक",
+      "titleLabel": "शीर्षक *",
+      "titlePlaceholder": "आपका रूम किस बारे में है?",
+      "topic": "विषय",
+      "description": "विवरण",
+      "descriptionPlaceholder": "बताएं कि क्या उम्मीद करें...",
+      "speakers": "कौन बोल सकता है?",
+      "speakersEveryone": "सभी",
+      "speakersFollowing": "जिन्हें आप फ़ॉलो करते हैं",
+      "speakersInvited": "केवल आमंत्रित वक्ता",
+      "record": "स्वतः रिकॉर्ड",
+      "recordHint": "रूम लाइव होने पर ऑडियो रिकॉर्ड करें (अधिकतम 1 घंटा, 6 महीने में समाप्त)",
+      "create": "रूम बनाएं",
+      "creating": "बनाया जा रहा है...",
+      "createFailed": "रूम नहीं बन सका। अपना कनेक्शन और साइन इन जांचें, फिर दोबारा कोशिश करें।"
+    }
   },
   "post": {
     "loadFailed": "पोस्ट लोड नहीं हो सकी",

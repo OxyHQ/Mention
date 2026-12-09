@@ -729,7 +729,31 @@
     "characterCountLabel": "Zeichen",
     "characterCountValue": "{{count}} von {{max}} Zeichen",
     "expand": "Vollständigen Editor öffnen",
-    "mentionSuggestions": "Personen"
+    "mentionSuggestions": "Personen",
+    "room": {
+      "title": "Raum erstellen",
+      "type": "Raumtyp",
+      "talk": "Gespräch",
+      "talkDesc": "Offene Unterhaltung",
+      "stage": "Bühne",
+      "stageDesc": "Podiumsdiskussion",
+      "broadcast": "Übertragung",
+      "broadcastDesc": "Einer an viele",
+      "titleLabel": "Titel *",
+      "titlePlaceholder": "Worum geht es in deinem Raum?",
+      "topic": "Thema",
+      "description": "Beschreibung",
+      "descriptionPlaceholder": "Sag, was die Leute erwartet...",
+      "speakers": "Wer darf sprechen?",
+      "speakersEveryone": "Alle",
+      "speakersFollowing": "Personen, denen du folgst",
+      "speakersInvited": "Nur eingeladene Sprecher",
+      "record": "Automatisch aufnehmen",
+      "recordHint": "Nimmt den Ton auf, wenn der Raum live geht (max. 1 Std., läuft nach 6 Monaten ab)",
+      "create": "Raum erstellen",
+      "creating": "Wird erstellt...",
+      "createFailed": "Der Raum konnte nicht erstellt werden. Prüfe deine Verbindung und ob du angemeldet bist, und versuche es erneut."
+    }
   },
   "post": {
     "loadFailed": "Der Beitrag konnte nicht geladen werden",

@@ -121,6 +121,11 @@ struct ComposeEditor: View {
   @State private var articleFor: String? = none
   @State private var eventFor: String? = none
   @State private var sourcesFor: String? = none
+  /// The box a room is being created for, whose show, Mercaria items or (the root's) job are being picked.
+  @State private var roomFor: String? = none
+  @State private var podcastFor: String? = none
+  @State private var commerceFor: String? = none
+  @State private var choosingJob: Bool = false
   @Environment(\.locale) private var locale
   @Environment(\.profileClient) private var client
   private let session = MentionSession.shared
@@ -252,6 +257,10 @@ struct ComposeEditor: View {
             onArticle: { articleFor = box.id },
             onEvent: { eventFor = box.id },
             onSources: { sourcesFor = box.id },
+            onRoom: { roomFor = box.id },
+            onCommerce: { commerceFor = box.id },
+            onPodcast: { podcastFor = box.id },
+            onJob: { choosingJob = true },
             onSchedule: { scheduling = true },
             onDescribe: { media in describing = ComposeMediaRef(box: box.id, media: media) },
           )
@@ -407,6 +416,56 @@ struct ComposeEditor: View {
         }
       },
       { onDismiss: { sourcesFor = none } },
+    )
+    .sheet(
+      roomFor != none,
+      {
+        BottomSheet {
+          if let target = roomFor {
+            ComposeRoomSheet(onCreated: { room in store.setRoom(target, room) }, onClose: { roomFor = none })
+          }
+        }
+      },
+      { onDismiss: { roomFor = none } },
+    )
+    .sheet(
+      podcastFor != none,
+      {
+        BottomSheet {
+          if let target = podcastFor {
+            ComposePodcastSheet(onSelect: { show in store.setPodcast(target, show) }, onClose: { podcastFor = none })
+          }
+        }
+      },
+      { onDismiss: { podcastFor = none } },
+    )
+    .sheet(
+      commerceFor != none,
+      {
+        BottomSheet {
+          if let target = commerceFor {
+            // The store is the box's publisher's (`target?.publishAs`, `effectiveMainPublishAs`), else the author's.
+            ComposeCommerceSheet(
+              accountId: store.account(target)?.id ?? session.accountId,
+              selected: store.box(target)?.commerce ?? [],
+              onSelect: { key in store.addCommerce(target, key) },
+              onClose: { commerceFor = none },
+            )
+          }
+        }
+      },
+      { onDismiss: { commerceFor = none } },
+    )
+    .sheet(
+      choosingJob,
+      {
+        BottomSheet {
+          if let employer = store.effectivePublishAs {
+            ComposeJobSheet(employer: employer, onSelect: { job in store.setJob(job) }, onClose: { choosingJob = false })
+          }
+        }
+      },
+      { onDismiss: { choosingJob = false } },
     )
     .sheet(
       choosingAccount,

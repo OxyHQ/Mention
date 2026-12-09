@@ -729,7 +729,31 @@
     "characterCountLabel": "Characters",
     "characterCountValue": "{{count}} of {{max}} characters",
     "expand": "Open full composer",
-    "mentionSuggestions": "People"
+    "mentionSuggestions": "People",
+    "room": {
+      "title": "Create Room",
+      "type": "Room Type",
+      "talk": "Talk",
+      "talkDesc": "Open conversation",
+      "stage": "Stage",
+      "stageDesc": "Panel discussion",
+      "broadcast": "Broadcast",
+      "broadcastDesc": "One-to-many stream",
+      "titleLabel": "Title *",
+      "titlePlaceholder": "What's your room about?",
+      "topic": "Topic",
+      "description": "Description",
+      "descriptionPlaceholder": "Tell people what to expect...",
+      "speakers": "Who can speak?",
+      "speakersEveryone": "Everyone",
+      "speakersFollowing": "People you follow",
+      "speakersInvited": "Only invited speakers",
+      "record": "Auto-record",
+      "recordHint": "Record audio when room goes live (max 1h, expires in 6 months)",
+      "create": "Create Room",
+      "creating": "Creating...",
+      "createFailed": "Couldn't create the room. Check your connection and that you're signed in, then try again."
+    }
   },
   "post": {
     "loadFailed": "Failed to load post",

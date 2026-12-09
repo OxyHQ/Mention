@@ -729,7 +729,31 @@
     "characterCountLabel": "Karakter",
     "characterCountValue": "{{max}} karakterden {{count}} karakter",
     "expand": "Tam düzenleyiciyi aç",
-    "mentionSuggestions": "Kişiler"
+    "mentionSuggestions": "Kişiler",
+    "room": {
+      "title": "Oda oluştur",
+      "type": "Oda türü",
+      "talk": "Sohbet",
+      "talkDesc": "Açık konuşma",
+      "stage": "Sahne",
+      "stageDesc": "Panel tartışması",
+      "broadcast": "Yayın",
+      "broadcastDesc": "Birden çoğa",
+      "titleLabel": "Başlık *",
+      "titlePlaceholder": "Odan ne hakkında?",
+      "topic": "Konu",
+      "description": "Açıklama",
+      "descriptionPlaceholder": "Neler bekleneceğini anlat...",
+      "speakers": "Kimler konuşabilir?",
+      "speakersEveryone": "Herkes",
+      "speakersFollowing": "Takip ettiğin kişiler",
+      "speakersInvited": "Yalnızca davetli konuşmacılar",
+      "record": "Otomatik kayıt",
+      "recordHint": "Oda canlı olduğunda sesi kaydet (en fazla 1 sa, 6 ayda sona erer)",
+      "create": "Oda oluştur",
+      "creating": "Oluşturuluyor...",
+      "createFailed": "Oda oluşturulamadı. Bağlantını ve oturum açtığını kontrol edip tekrar dene."
+    }
   },
   "post": {
     "loadFailed": "Gönderi yüklenemedi",

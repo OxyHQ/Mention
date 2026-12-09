@@ -10,10 +10,10 @@ private let roomTokens = defineTokens({ color: { live: "#FF4458" } })
 /// broadcast glyph while live, else the surface with a calendar), the title (14 semibold, one line)
 /// over its detail (12 muted, one line, 2 below), and a chevron (18 muted) when it opens. An outline
 /// card with 16 corners and 12 in; in a strip, the row's height with the content at its top.
-struct PostRoomCard: View, Equatable {
-  let room: ItemRoom
-  var height: Double? = none
-  var onOpen: () -> Void = {}
+public struct PostRoomCard: View, Equatable {
+  public let room: ItemRoom
+  public var height: Double? = none
+  public var onOpen: () -> Void = {}
 
   var body: some View {
     VStack(alignment: .leading, spacing: .none) {

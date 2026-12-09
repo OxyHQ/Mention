@@ -736,7 +736,31 @@
     "characterCountLabel": "Caratteri",
     "characterCountValue": "{{count}} di {{max}} caratteri",
     "expand": "Apri l’editor completo",
-    "mentionSuggestions": "Persone"
+    "mentionSuggestions": "Persone",
+    "room": {
+      "title": "Crea stanza",
+      "type": "Tipo di stanza",
+      "talk": "Conversazione",
+      "talkDesc": "Conversazione aperta",
+      "stage": "Palco",
+      "stageDesc": "Tavola rotonda",
+      "broadcast": "Trasmissione",
+      "broadcastDesc": "Da uno a molti",
+      "titleLabel": "Titolo *",
+      "titlePlaceholder": "Di cosa parla la tua stanza?",
+      "topic": "Argomento",
+      "description": "Descrizione",
+      "descriptionPlaceholder": "Racconta cosa aspettarsi...",
+      "speakers": "Chi può parlare?",
+      "speakersEveryone": "Tutti",
+      "speakersFollowing": "Persone che segui",
+      "speakersInvited": "Solo relatori invitati",
+      "record": "Registrazione automatica",
+      "recordHint": "Registra l'audio quando la stanza è in diretta (max 1 h, scade in 6 mesi)",
+      "create": "Crea stanza",
+      "creating": "Creazione...",
+      "createFailed": "Impossibile creare la stanza. Controlla la connessione e di aver effettuato l'accesso, poi riprova."
+    }
   },
   "post": {
     "loadFailed": "Impossibile caricare il post",

@@ -24,6 +24,9 @@ public let COMPOSE_ARTICLE_KEY = "article"
 public let COMPOSE_EVENT_KEY = "event"
 public let COMPOSE_LOCATION_KEY = "location"
 public let COMPOSE_SOURCES_KEY = "sources"
+public let COMPOSE_ROOM_KEY = "room"
+public let COMPOSE_PODCAST_KEY = "podcast"
+public let COMPOSE_JOB_KEY = "job"
 let COMPOSE_MEDIA_PREFIX = "media:"
 
 /// A media card's key (`createMediaAttachmentKey`).
@@ -109,6 +112,84 @@ public func composeSourcesPayload(_ sources: [ComposeSource]) -> [JSONValue] {
   return Array(out.prefix(5))
 }
 
+/// A live room attached (`RoomAttachmentData`): the Syra room it points at, its title, and what its card says.
+public struct ComposeRoom: Equatable {
+  public let roomId: String
+  public var title: String = ""
+  /// `scheduled`, `live` or `ended`.
+  public var status: String? = none
+  public var topic: String? = none
+  public var host: String? = none
+}
+
+/// A reference to a room that exists (`hasRoomContent`): its id and its title.
+public func composeHasRoom(_ room: ComposeRoom?) -> Bool {
+  guard let r = room else { return false }
+  return !r.roomId.isEmpty && hasText(r.title)
+}
+
+/// A room as the wire carries it (`roomContent`): the title trimmed, the rest only when set.
+func composeRoomJSON(_ room: ComposeRoom) -> JSONValue {
+  var out: [String: JSONValue] = ["roomId": String.encode(room.roomId), "title": String.encode(room.title.trimmed())]
+  if let status = room.status, !status.isEmpty { out["status"] = String.encode(status) }
+  if let topic = room.topic, hasText(topic) { out["topic"] = String.encode(topic.trimmed()) }
+  if let host = room.host, !host.isEmpty { out["host"] = String.encode(host) }
+  return jsonObject(out)
+}
+
+/// One of the composing account's Mention jobs attached to the root (`JobAttachmentData`, `PostJobContent`): only its id is sent;
+/// the rest is what its card says.
+public struct ComposeJob: Equatable {
+  public let id: String
+  public var title: String = ""
+  public var employerName: String = ""
+  public var employerOxyUserId: String = ""
+  public var status: String = "published"
+  public var canonicalUrl: String = ""
+}
+
+/// The most products and collections a post carries (`MAX_COMMERCE_ATTACHMENTS`).
+public let COMPOSE_MAX_COMMERCE = MAX_COMMERCE_ATTACHMENTS
+
+/// A Mercaria product or collection's canonical reference (`formatMercariaRef`): `mercaria:<kind>:<id>`, the id URI-encoded.
+public func composeCommerceKey(kind: String, id: String) -> String { "mercaria:\(kind):\(percentEncoded(id))" }
+
+/// A reference read back (`parseMercariaRef`, `readCommerceReferences`): a product or a collection, none otherwise.
+public func composeCommerceRef(_ key: String) -> (String, String)? {
+  let parts = key.components(separatedBy: ":")
+  if parts.count != 3 || parts[0] != "mercaria" { return none }
+  if parts[1] != "product" && parts[1] != "collection" { return none }
+  let id = percentDecoded(parts[2])
+  if !hasText(id) { return none }
+  return (parts[1], id)
+}
+
+/// The references a post keeps (`readCommerceReferences`): the ones that read, each once, four at most.
+public func composeCommerceKeys(_ keys: [String]) -> [String] {
+  var out: [String] = []
+  for key in keys {
+    if composeCommerceRef(key) == none || out.contains(key) { continue }
+    out.append(key)
+    if out.count == COMPOSE_MAX_COMMERCE { break }
+  }
+  return out
+}
+
+/// References read from the wire or a draft (`{ kind, id }` each), the ones that read.
+public func composeCommerceKeysFrom(_ json: JSONValue?) -> [String] {
+  composeCommerceKeys((json?.array ?? []).compactMap { ref in
+    guard let kind = ref["kind"]?.string, let id = ref["id"]?.string else { return none }
+    return composeCommerceKey(kind: kind, id: id)
+  })
+}
+
+/// The references as the wire carries them (`CommerceReference[]`): `{ kind, id }`.
+public func composeCommerceJSON(_ keys: [String]) -> [JSONValue] {
+  composeCommerceKeys(keys).compactMap { key in
+    composeCommerceRef(key).map { ref in jsonObject(["kind": String.encode(ref.0), "id": String.encode(ref.1)]) }
+  }
+}
+
 /// Where the author was (`LocationData`): the point and the place's name.
 public struct ComposeLocation: Equatable {
   public let latitude: Double
@@ -155,6 +236,13 @@ public struct ComposeBox: Equatable {
   public var article: ComposeArticle? = none
   public var event: ComposeEvent? = none
   public var sources: [ComposeSource] = []
+  /// The live room, the Syra show (its id), the Mercaria items (their references) attached to this post, and the root's job.
+  public var room: ComposeRoom? = none
+  public var podcastId: String? = none
+  public var commerce: [String] = []
+  public var job: ComposeJob? = none
+  /// The account this post goes out as when it is not the root (`item.publishAs`: each Beast post its own).
+  public var publishAs: ComposeAccount? = none
   /// The publisher's lane this post is filed on (`laneId`): a thread's root, or any post of a Beast batch.
   public var laneId: String? = none
   /// The accounts the text's picked handles are (`MentionData`): the text keeps `@handle`, what is sent `[mention:<id>]`.
@@ -175,8 +263,11 @@ public func composeHasPoll(_ box: ComposeBox) -> Bool { box.pollOptions.contains
 /// The box would publish something (`boxHasContent`): text, a file, a poll or a place.
 public func composeBoxHasContent(_ box: ComposeBox) -> Bool {
   hasText(box.text) || !box.media.isEmpty || composeHasPoll(box) || box.location != none || composeHasArticle(box.article) ||
-    composeCompleteEvent(box.event)
+    composeCompleteEvent(box.event) || composeHasRoom(box.room) || composeHasPodcast(box) || box.job != none || !box.commerce.isEmpty
 }
+
+/// A show attached (`hasPodcastContent`).
+public func composeHasPodcast(_ box: ComposeBox) -> Bool { !(box.podcastId ?? "").isEmpty }
 
 /// Any box would publish something (`hasPublishableContent`).
 public func composeHasContent(_ boxes: [ComposeBox]) -> Bool { boxes.contains(where: { composeBoxHasContent($0) }) }
@@ -206,9 +297,12 @@ public func composeToggleAudience(_ current: [ReplyPermission], _ value: ReplyPe
   return next.isEmpty ? [.anyone] : next
 }
 
-/// The cards of a box in their default order (`attachmentKeysOf`): the place, then the files.
+/// The cards of a box in their default order (`attachmentKeysOf`): the article, the event, the room, the show, the job, the
+/// Mercaria items, the place, the sources, then the files.
 public func composeDefaultOrder(_ box: ComposeBox) -> [String] {
   (composeHasArticle(box.article) ? [COMPOSE_ARTICLE_KEY] : []) + (composeCompleteEvent(box.event) ? [COMPOSE_EVENT_KEY] : []) +
+    (composeHasRoom(box.room) ? [COMPOSE_ROOM_KEY] : []) + (composeHasPodcast(box) ? [COMPOSE_PODCAST_KEY] : []) +
+    (box.job != none ? [COMPOSE_JOB_KEY] : []) + box.commerce +
     (box.location != none ? [COMPOSE_LOCATION_KEY] : []) + (composeSourcesPayload(box.sources).isEmpty ? [] : [COMPOSE_SOURCES_KEY]) +
     box.media.map { composeMediaKey($0.id) }
 }
@@ -231,6 +325,8 @@ public func composeAttachments(_ order: [String], _ box: ComposeBox) -> [JSONVal
   let article = composeHasArticle(box.article)
   let event = composeCompleteEvent(box.event)
   let sourced = !composeSourcesPayload(box.sources).isEmpty
+  let room = composeHasRoom(box.room)
+  let commerce = composeCommerceKeys(box.commerce)
   var kinds: [String] = []
   var used: [String] = []
   var out: [JSONValue] = []
@@ -240,6 +336,15 @@ public func composeAttachments(_ order: [String], _ box: ComposeBox) -> [JSONVal
       out.append(jsonObject(["type": String.encode(kind)]))
     }
   }
+  // A show, a job and each Mercaria item carry their id (`addPodcast`, `addJob`, `addCommerce`).
+  func addReference(_ kind: String, _ id: String) {
+    let key = "\(kind):\(id)"
+    if kinds.contains(key) { return }
+    kinds.append(key)
+    out.append(jsonObject(["type": String.encode(kind), "id": String.encode(id)]))
+  }
+  func addPodcast() { if let id = box.podcastId, !id.isEmpty, !kinds.contains(where: { $0.hasPrefix("podcast:") }) { addReference("podcast", id) } }
+  func addJob() { if let job = box.job, !kinds.contains(where: { $0.hasPrefix("job:") }) { addReference("job", job.id) } }
   func addMedia(_ id: String) {
     if used.contains(id) { return }
     guard let item = box.media.first(where: { $0.id == id }) else { return }
@@ -247,7 +352,15 @@ public func composeAttachments(_ order: [String], _ box: ComposeBox) -> [JSONVal
     out.append(jsonObject(["type": String.encode("media"), "id": String.encode(id), "mediaType": String.encode(item.kind.rawValue)]))
   }
   for key in order {
-    if key == COMPOSE_POLL_KEY {
+    if commerce.contains(key) {
+      addReference("commerce", key)
+    } else if key == COMPOSE_ROOM_KEY {
+      if room { addKind("room") }
+    } else if key == COMPOSE_PODCAST_KEY {
+      addPodcast()
+    } else if key == COMPOSE_JOB_KEY {
+      addJob()
+    } else if key == COMPOSE_POLL_KEY {
       if poll { addKind("poll") }
     } else if key == COMPOSE_ARTICLE_KEY {
       if article { addKind("article") }
@@ -266,6 +379,10 @@ public func composeAttachments(_ order: [String], _ box: ComposeBox) -> [JSONVal
   if event { addKind("event") }
   if located { addKind("location") }
   if sourced { addKind("sources") }
+  if room { addKind("room") }
+  addPodcast()
+  addJob()
+  for key in commerce { addReference("commerce", key) }
   for item in box.media { addMedia(item.id) }
   return out
 }
@@ -321,6 +438,12 @@ public func composeContent(_ box: ComposeBox, now: Date, language: String? = non
     if hasText(e.description) { event["description"] = String.encode(e.description.trimmed()) }
     content["event"] = jsonObject(event)
   }
+  if composeHasRoom(box.room), let room = box.room { content["room"] = composeRoomJSON(room) }
+  // Only the references go (`podcast: { syraPodcastId }`, `job: { mentionJobId }`): Syra and Jobs own the facts.
+  if let show = box.podcastId, !show.isEmpty { content["podcast"] = jsonObject(["syraPodcastId": String.encode(show)]) }
+  if let job = box.job { content["job"] = jsonObject(["mentionJobId": String.encode(job.id)]) }
+  let commerce = composeCommerceJSON(box.commerce)
+  if !commerce.isEmpty { content["commerce"] = Array.encode(commerce, { $0 }) }
   let cards = composeAttachments(composeOrder(box), box)
   if !cards.isEmpty { content["attachments"] = Array.encode(cards, { $0 }) }
   // A declared language (`buildVariantContent`): the primary rendition, first; none leaves the language to the server's detector.
@@ -348,6 +471,8 @@ public struct ComposeRootOptions: Equatable {
   public var community: String? = none
   /// The accounts invited to co-author it (`collaboratorIds`).
   public var collaborators: [String] = []
+  /// A community post's optional title (one plain line); ignored without a community.
+  public var title: String = ""
 }
 
 /// The interaction settings and the warning every post of the batch carries (`buildMainPost`, `buildThreadPost`).
@@ -365,7 +490,13 @@ func composeSettings(_ box: ComposeBox, _ entries: [String: JSONValue]) -> [Stri
 /// The root post as `buildMainPost` returns it (`CreatePostRequest`), the quote named `quotedPostId`: what `POST /posts/thread`
 /// takes as its first entry.
 public func composeRootPost(_ box: ComposeBox, _ options: ComposeRootOptions, now: Date) -> [String: JSONValue] {
-  var post = composeSettings(box, ["content": composeContent(box, now: now, language: options.language)])
+  var content = composeContent(box, now: now, language: options.language)
+  if options.community != none && hasText(options.title), let fields = content.object {
+    var titled = fields
+    titled["title"] = String.encode(options.title.trimmed())
+    content = jsonObject(titled)
+  }
+  var post = composeSettings(box, ["content": content])
   if let quoted = options.quotedPostId { post["quotedPostId"] = String.encode(quoted) }
   if !options.collaborators.isEmpty { post["collaboratorIds"] = Array.encode(options.collaborators, { String.encode($0) }) }
   if let lane = box.laneId { post["laneId"] = String.encode(lane) }
@@ -385,6 +516,9 @@ public func composeThreadPost(_ box: ComposeBox, direct: Bool, now: Date, langua
   var post = composeSettings(box, ["content": composeContent(box, now: now, language: language)])
   // A lane rides every post of a Beast batch, never a thread's continuation (a reply carries none: 400).
   if beast, let lane = box.laneId { post["laneId"] = String.encode(lane) }
+  // Beast posts are independent, so each may go out as its own account; a thread's continuations are replies, which a channel
+  // post cannot have (`threadPublishAsEligible`).
+  if beast, let account = box.publishAs { post["publishAsOxyUserId"] = String.encode(account.id) }
   if direct { post["visibility"] = String.encode(PostVisibility.DIRECT.rawValue) }
   return jsonObject(post)
 }
@@ -415,6 +549,8 @@ public func composeEditRequest(_ box: ComposeBox, postId: String, scheduledAt: D
         if item.kind == .image && hasText(item.alt) { entry["alt"] = String.encode(item.alt.trimmed()) }
         return jsonObject(entry)
       }),
+      // The Mercaria items an edit may change (`buildEditPost`'s `commerce`), sent whole: none left is none.
+      "commerce": Array.encode(composeCommerceJSON(box.commerce), { $0 }),
     ]),
     "mentions": Array.encode(composeMentionIds(storage, box.mentions), { String.encode($0) }),
   ]
@@ -462,6 +598,7 @@ public func composeEditSource(_ json: JSONValue, postId: String) -> ComposeEditS
     let type = m["type"]?.string ?? "image"
     return ComposeMedia(id: id, kind: type == "video" ? .video : type == "gif" ? .gif : .image, alt: m["alt"]?.string ?? "")
   }
+  box.commerce = composeCommerceKeysFrom(content["commerce"])
   let status = json["status"]?.string ?? ""
   return ComposeEditSource(
     postId: postId,

@@ -729,7 +729,31 @@
     "characterCountLabel": "Karakter",
     "characterCountValue": "{{count}} dari {{max}} karakter",
     "expand": "Buka editor lengkap",
-    "mentionSuggestions": "Orang"
+    "mentionSuggestions": "Orang",
+    "room": {
+      "title": "Buat ruang",
+      "type": "Jenis ruang",
+      "talk": "Obrolan",
+      "talkDesc": "Percakapan terbuka",
+      "stage": "Panggung",
+      "stageDesc": "Diskusi panel",
+      "broadcast": "Siaran",
+      "broadcastDesc": "Satu ke banyak",
+      "titleLabel": "Judul *",
+      "titlePlaceholder": "Ruangmu tentang apa?",
+      "topic": "Topik",
+      "description": "Deskripsi",
+      "descriptionPlaceholder": "Ceritakan apa yang bisa diharapkan...",
+      "speakers": "Siapa yang boleh bicara?",
+      "speakersEveryone": "Semua orang",
+      "speakersFollowing": "Orang yang kamu ikuti",
+      "speakersInvited": "Hanya pembicara undangan",
+      "record": "Rekam otomatis",
+      "recordHint": "Rekam audio saat ruang siaran langsung (maks. 1 jam, kedaluwarsa dalam 6 bulan)",
+      "create": "Buat ruang",
+      "creating": "Membuat...",
+      "createFailed": "Ruang tidak dapat dibuat. Periksa koneksi dan pastikan kamu sudah masuk, lalu coba lagi."
+    }
   },
   "post": {
     "loadFailed": "Postingan gagal dimuat",

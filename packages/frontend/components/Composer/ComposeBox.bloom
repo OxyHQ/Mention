@@ -139,6 +139,10 @@ struct ComposeBoxView: View {
   var onArticle: () -> Void = {}
   var onEvent: () -> Void = {}
   var onSources: () -> Void = {}
+  var onRoom: () -> Void = {}
+  var onCommerce: () -> Void = {}
+  var onPodcast: () -> Void = {}
+  var onJob: () -> Void = {}
 
   var body: some View {
     let thread = store.mode == .thread
@@ -222,6 +226,26 @@ struct ComposeBoxView: View {
           )
           .padding(.top, .md)
         }
+        if composeHasRoom(box.room), let room = box.room {
+          ComposeRoomCard(room: room, onRemove: { store.setRoom(box.id, none) }).padding(.top, .md)
+        }
+        if let show = box.podcastId, !show.isEmpty {
+          ComposePodcastCard(showId: show, onOpen: onPodcast, onRemove: { store.setPodcast(box.id, none) }).padding(.top, .md)
+        }
+        if first && store.canAttachJob, let job = box.job {
+          ComposeJobCard(job: job, onOpen: onJob, onRemove: { store.setJob(none) }).padding(.top, .md)
+        }
+        if !box.commerce.isEmpty {
+          ScrollArea {
+            HStack(alignment: .top, spacing: .md) {
+              for key in box.commerce { ComposeCommerceCard(key: key, onRemove: { store.removeCommerce(box.id, key) }).id(key) }
+            }
+          }
+          .axis(.horizontal)
+          .scrollbar(.never)
+          .alignSelf(.stretch)
+          .padding(.top, .md)
+        }
         if let cards = store.linkCards[box.id], !cards.isEmpty {
           VStack(alignment: .leading, spacing: .sm) {
             for card in cards {
@@ -262,6 +286,13 @@ struct ComposeBoxView: View {
           onArticle: onArticle,
           hasEvent: composeCompleteEvent(box.event),
           onEvent: onEvent,
+          hasRoom: composeHasRoom(box.room),
+          onRoom: onRoom,
+          onCommerce: onCommerce,
+          hasPodcast: composeHasPodcast(box),
+          onPodcast: onPodcast,
+          job: first && store.canAttachJob ? box.job != none : none,
+          onJob: onJob,
           collaborators: first && store.collaboratorsEligible ? store.collaborators.count : none,
           onCollaborators: onCollaborators,
           hasLane: box.laneId != none,
@@ -319,6 +350,14 @@ struct ComposeToolbar: View {
   var onArticle: () -> Void = {}
   var hasEvent: Bool = false
   var onEvent: () -> Void = {}
+  var hasRoom: Bool = false
+  var onRoom: () -> Void = {}
+  var onCommerce: () -> Void = {}
+  var hasPodcast: Bool = false
+  var onPodcast: () -> Void = {}
+  /// Whether the post has a job, none where it may attach none (`onJobPress` omitted: not an employer).
+  var job: Bool? = none
+  var onJob: () -> Void = {}
   /// How many collaborators the post names, none where it may name none.
   var collaborators: Int? = none
   var onCollaborators: () -> Void = {}
@@ -330,95 +369,138 @@ struct ComposeToolbar: View {
   var onLocation: () -> Void = {}
 
   var body: some View {
-    HStack(alignment: .center, spacing: .sm) {
-      Button(Icon(.mediaAttachment))
-        .iconOnly()
-        .style(.plain)
-        .tint(.neutral)
-        .disabled(disabled || hasPoll)
-        .label(String(localized: "compose.toolbar.media", defaultValue: "Add photos or videos"))
-        .testID("compose-media")
-        .onPress { onMedia() }
-      Button(Icon(.fileGif))
-        .iconOnly()
-        .style(.plain)
-        .tint(.neutral)
-        .disabled(disabled)
-        .label(String(localized: "compose.toolbar.gif", defaultValue: "Add a GIF"))
-        .testID("compose-gif")
-        .onPress { onGif() }
-      Button(Icon(.emotionHappy))
-        .iconOnly()
-        .style(.plain)
-        .tint(.neutral)
-        .disabled(disabled)
-        .label(String(localized: "compose.toolbar.emoji", defaultValue: "Add an emoji"))
-        .testID("compose-emoji")
-        .onPress { onEmoji() }
-      Button(Icon(.barChartHorizontal))
-        .iconOnly()
-        .style(.plain)
-        .tint(hasPoll ? .accent : .neutral)
-        .disabled(disabled || hasMedia)
-        .label(String(localized: "compose.toolbar.poll", defaultValue: "Add a poll"))
-        .testID("compose-poll")
-        .onPress { onPoll() }
-      Button(Icon(.links))
-        .iconOnly()
-        .style(.plain)
-        .tint(sourcesInvalid ? .danger : hasSources ? .accent : .neutral)
-        .disabled(disabled)
-        .label(String(localized: "compose.toolbar.sources", defaultValue: "Add sources"))
-        .testID("compose-sources")
-        .onPress { onSources() }
-      Button(Icon(.fileList2))
-        .iconOnly()
-        .style(.plain)
-        .tint(hasArticle ? .accent : .neutral)
-        .disabled(disabled)
-        .label(String(localized: "compose.toolbar.article", defaultValue: "Write an article"))
-        .testID("compose-article")
-        .onPress { onArticle() }
-      Button(Icon(.calendarEvent))
-        .iconOnly()
-        .style(.plain)
-        .tint(hasEvent ? .accent : .neutral)
-        .disabled(disabled)
-        .label(String(localized: "compose.toolbar.event", defaultValue: "Add an event"))
-        .testID("compose-event")
-        .onPress { onEvent() }
-      if let count = collaborators {
-        Button(Icon(count > 0 ? .groupFill : .group))
+    // A row that scrolls sideways (`ScrollView horizontal`): with more icons than the column is wide, the last ones are a
+    // scroll away, never clipped, and the last clears the edge by the composer's gutter.
+    ScrollArea {
+      HStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.mediaAttachment))
           .iconOnly()
           .style(.plain)
-          .tint(count > 0 ? .accent : .neutral)
-          .disabled(disabled || count >= MAX_POST_COLLABORATORS)
-          .label(String(localized: "collab.inviteCollaborators", defaultValue: "Invite collaborators"))
-          .testID("compose-collaborators")
-          .onPress { onCollaborators() }
-      }
-      if laneEligible {
-        Button(Icon(.nodeTree))
+          .tint(.neutral)
+          .disabled(disabled || hasPoll)
+          .label(String(localized: "compose.toolbar.media", defaultValue: "Add photos or videos"))
+          .testID("compose-media")
+          .onPress { onMedia() }
+        Button(Icon(.fileGif))
           .iconOnly()
           .style(.plain)
-          .tint(hasLane ? .accent : .neutral)
+          .tint(.neutral)
           .disabled(disabled)
-          .label(String(localized: "lanes.compose.choose", defaultValue: "Choose a lane"))
-          .testID("compose-lane")
-          .onPress { onLane() }
+          .label(String(localized: "compose.toolbar.gif", defaultValue: "Add a GIF"))
+          .testID("compose-gif")
+          .onPress { onGif() }
+        Button(Icon(.emotionHappy))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.emoji", defaultValue: "Add an emoji"))
+          .testID("compose-emoji")
+          .onPress { onEmoji() }
+        Button(Icon(.barChartHorizontal))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasPoll ? .accent : .neutral)
+          .disabled(disabled || hasMedia)
+          .label(String(localized: "compose.toolbar.poll", defaultValue: "Add a poll"))
+          .testID("compose-poll")
+          .onPress { onPoll() }
+        Button(Icon(.links))
+          .iconOnly()
+          .style(.plain)
+          .tint(sourcesInvalid ? .danger : hasSources ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.sources", defaultValue: "Add sources"))
+          .testID("compose-sources")
+          .onPress { onSources() }
+        Button(Icon(.fileList2))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasArticle ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.article", defaultValue: "Write an article"))
+          .testID("compose-article")
+          .onPress { onArticle() }
+        Button(Icon(.calendarEvent))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasEvent ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.event", defaultValue: "Add an event"))
+          .testID("compose-event")
+          .onPress { onEvent() }
+        Button(Icon(.broadcast))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasRoom ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.room", defaultValue: "Attach a live room"))
+          .testID("compose-room")
+          .onPress { onRoom() }
+        Button(Icon(.shoppingBag3))
+          .iconOnly()
+          .style(.plain)
+          .tint(.neutral)
+          .disabled(disabled)
+          .label(String(localized: "commerce.attach", defaultValue: "Add products or collections"))
+          .testID("compose-commerce")
+          .onPress { onCommerce() }
+        Button(Icon(.mic2))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasPodcast ? .accent : .neutral)
+          .disabled(disabled)
+          .label(String(localized: "compose.toolbar.podcast", defaultValue: "Add a podcast"))
+          .testID("compose-podcast")
+          .onPress { onPodcast() }
+        if let attached = job {
+          Button(Icon(.briefcase4))
+            .iconOnly()
+            .style(.plain)
+            .tint(attached ? .accent : .neutral)
+            .disabled(disabled)
+            .label(String(localized: "compose.job.add", defaultValue: "Attach a job"))
+            .testID("compose-job")
+            .onPress { onJob() }
+        }
+        if let count = collaborators {
+          Button(Icon(count > 0 ? .groupFill : .group))
+            .iconOnly()
+            .style(.plain)
+            .tint(count > 0 ? .accent : .neutral)
+            .disabled(disabled || count >= MAX_POST_COLLABORATORS)
+            .label(String(localized: "collab.inviteCollaborators", defaultValue: "Invite collaborators"))
+            .testID("compose-collaborators")
+            .onPress { onCollaborators() }
+        }
+        if laneEligible {
+          Button(Icon(.nodeTree))
+            .iconOnly()
+            .style(.plain)
+            .tint(hasLane ? .accent : .neutral)
+            .disabled(disabled)
+            .label(String(localized: "lanes.compose.choose", defaultValue: "Choose a lane"))
+            .testID("compose-lane")
+            .onPress { onLane() }
+        }
+        // The place, last on the row (`onLocationPress`): a spinner while it is read.
+        Button(Icon(.mapPin))
+          .iconOnly()
+          .style(.plain)
+          .tint(hasLocation ? .accent : .neutral)
+          .disabled(disabled)
+          .loading(locating)
+          .label(String(localized: "compose.toolbar.location", defaultValue: "Add your location"))
+          .testID("compose-location")
+          .onPress { onLocation() }
       }
-      // The place, last on the row (`onLocationPress`): a spinner while it is read.
-      Button(Icon(.mapPin))
-        .iconOnly()
-        .style(.plain)
-        .tint(hasLocation ? .accent : .neutral)
-        .disabled(disabled)
-        .loading(locating)
-        .label(String(localized: "compose.toolbar.location", defaultValue: "Add your location"))
-        .testID("compose-location")
-        .onPress { onLocation() }
+      .padding(.vertical, .sm)
+      .padding(.trailing, .lg)
     }
-    .padding(.vertical, .sm)
+    .axis(.horizontal)
+    .scrollbar(.never)
+    .alignSelf(.stretch)
+    .keyboardTaps(.handled)
   }
 }
 

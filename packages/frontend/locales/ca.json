@@ -736,7 +736,31 @@
     "characterCountLabel": "Caràcters",
     "characterCountValue": "{{count}} de {{max}} caràcters",
     "expand": "Obre l’editor complet",
-    "mentionSuggestions": "Persones"
+    "mentionSuggestions": "Persones",
+    "room": {
+      "title": "Crea una sala",
+      "type": "Tipus de sala",
+      "talk": "Xerrada",
+      "talkDesc": "Conversa oberta",
+      "stage": "Escenari",
+      "stageDesc": "Taula rodona",
+      "broadcast": "Emissió",
+      "broadcastDesc": "D'un a molts",
+      "titleLabel": "Títol *",
+      "titlePlaceholder": "De què va la teva sala?",
+      "topic": "Tema",
+      "description": "Descripció",
+      "descriptionPlaceholder": "Explica què es pot esperar...",
+      "speakers": "Qui pot parlar?",
+      "speakersEveryone": "Tothom",
+      "speakersFollowing": "Persones que segueixes",
+      "speakersInvited": "Només ponents convidats",
+      "record": "Gravació automàtica",
+      "recordHint": "Grava l'àudio quan la sala sigui en directe (màx. 1 h, caduca en 6 mesos)",
+      "create": "Crea la sala",
+      "creating": "S'està creant...",
+      "createFailed": "No s'ha pogut crear la sala. Comprova la connexió i que has iniciat la sessió, i torna-ho a provar."
+    }
   },
   "post": {
     "loadFailed": "No s’ha pogut carregar la publicació",

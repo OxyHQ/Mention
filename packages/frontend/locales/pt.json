@@ -736,7 +736,31 @@
     "characterCountLabel": "Caracteres",
     "characterCountValue": "{{count}} de {{max}} caracteres",
     "expand": "Abrir o editor completo",
-    "mentionSuggestions": "Pessoas"
+    "mentionSuggestions": "Pessoas",
+    "room": {
+      "title": "Criar sala",
+      "type": "Tipo de sala",
+      "talk": "Conversa",
+      "talkDesc": "Conversa aberta",
+      "stage": "Palco",
+      "stageDesc": "Mesa-redonda",
+      "broadcast": "Transmissão",
+      "broadcastDesc": "De um para muitos",
+      "titleLabel": "Título *",
+      "titlePlaceholder": "Sobre o que é a sua sala?",
+      "topic": "Tema",
+      "description": "Descrição",
+      "descriptionPlaceholder": "Conte o que esperar...",
+      "speakers": "Quem pode falar?",
+      "speakersEveryone": "Todos",
+      "speakersFollowing": "Pessoas que você segue",
+      "speakersInvited": "Só oradores convidados",
+      "record": "Gravação automática",
+      "recordHint": "Grava o áudio quando a sala entra ao vivo (máx. 1 h, expira em 6 meses)",
+      "create": "Criar sala",
+      "creating": "Criando...",
+      "createFailed": "Não foi possível criar a sala. Verifique a sua conexão e se você entrou, e tente de novo."
+    }
   },
   "post": {
     "loadFailed": "Não foi possível carregar a publicação",

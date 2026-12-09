@@ -58,6 +58,16 @@ func composeDraftBoxFields(_ box: ComposeBox) -> [String: JSONValue] {
       "capacity": e.capacity.map { Int.encode($0) } ?? JSONValue.null,
     ])
   } ?? JSONValue.null
+  // The room, the show (its reference only, `podcastReference`) and the Mercaria items (`readCommerceReferences`).
+  out["room"] = box.room.map { r in
+    var room: [String: JSONValue] = ["roomId": String.encode(r.roomId), "title": String.encode(r.title)]
+    if let status = r.status { room["status"] = String.encode(status) }
+    if let topic = r.topic { room["topic"] = String.encode(topic) }
+    if let host = r.host { room["host"] = String.encode(host) }
+    return jsonObject(room)
+  } ?? JSONValue.null
+  out["podcast"] = box.podcastId.map { jsonObject(["syraPodcastId": String.encode($0)]) } ?? JSONValue.null
+  out["commerce"] = Array.encode(composeCommerceJSON(box.commerce), { $0 })
   if let place = box.location {
     var point: [String: JSONValue] = ["latitude": Double.encode(place.latitude), "longitude": Double.encode(place.longitude)]
     if let address = place.address { point["address"] = String.encode(address) }
@@ -72,6 +82,17 @@ func composeDraftBoxFields(_ box: ComposeBox) -> [String: JSONValue] {
 public func composeDraftJSON(_ draft: ComposeSavedDraft) -> JSONValue {
   var out = composeDraftBoxFields(draft.root)
   out["id"] = String.encode(draft.id)
+  // The root's job (`PostJobContent`); thread items carry none.
+  out["job"] = draft.root.job.map { j in
+    jsonObject([
+      "mentionJobId": String.encode(j.id),
+      "title": String.encode(j.title),
+      "employerName": String.encode(j.employerName),
+      "employerOxyUserId": String.encode(j.employerOxyUserId),
+      "status": String.encode(j.status),
+      "canonicalUrl": String.encode(j.canonicalUrl),
+    ])
+  } ?? JSONValue.null
   out["postContent"] = String.encode(composeStorageText(draft.root.text, draft.root.mentions))
   out["threadItems"] = Array.encode(Array(draft.boxes.dropFirst()), { box in
     var item = composeDraftBoxFields(box)
@@ -122,6 +143,22 @@ func composeDraftBox(_ json: JSONValue, id: String, text: String) -> ComposeBox 
       location: e["location"]?.string ?? "",
       description: e["description"]?.string ?? "",
       capacity: e["capacity"]?.int,
+    )
+  }
+  if let r = json["room"], let roomId = r["roomId"]?.string, !roomId.isEmpty {
+    box.room = ComposeRoom(roomId: roomId, title: r["title"]?.string ?? "", status: r["status"]?.string, topic: r["topic"]?.string, host: r["host"]?.string)
+  }
+  // An older draft's show snapshot keeps only its id (`podcastReference`).
+  if let show = json["podcast"]?["syraPodcastId"]?.string?.trimmed(), !show.isEmpty, show.count <= 256 { box.podcastId = show }
+  box.commerce = composeCommerceKeysFrom(json["commerce"])
+  if let j = json["job"], let jobId = j["mentionJobId"]?.string, !jobId.isEmpty, id == COMPOSE_MAIN_ID {
+    box.job = ComposeJob(
+      id: jobId,
+      title: j["title"]?.string ?? "",
+      employerName: j["employerName"]?.string ?? "",
+      employerOxyUserId: j["employerOxyUserId"]?.string ?? "",
+      status: j["status"]?.string ?? "published",
+      canonicalUrl: j["canonicalUrl"]?.string ?? "",
     )
   }
   return box

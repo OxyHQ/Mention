@@ -743,7 +743,31 @@
     "characterCountLabel": "Символы",
     "characterCountValue": "{{count}} из {{max}} символов",
     "expand": "Открыть полный редактор",
-    "mentionSuggestions": "Люди"
+    "mentionSuggestions": "Люди",
+    "room": {
+      "title": "Создать комнату",
+      "type": "Тип комнаты",
+      "talk": "Беседа",
+      "talkDesc": "Открытый разговор",
+      "stage": "Сцена",
+      "stageDesc": "Панельная дискуссия",
+      "broadcast": "Трансляция",
+      "broadcastDesc": "Один для многих",
+      "titleLabel": "Название *",
+      "titlePlaceholder": "О чём ваша комната?",
+      "topic": "Тема",
+      "description": "Описание",
+      "descriptionPlaceholder": "Расскажите, чего ждать...",
+      "speakers": "Кто может говорить?",
+      "speakersEveryone": "Все",
+      "speakersFollowing": "Те, на кого вы подписаны",
+      "speakersInvited": "Только приглашённые спикеры",
+      "record": "Автозапись",
+      "recordHint": "Записывать звук, когда комната в эфире (до 1 ч, хранится 6 месяцев)",
+      "create": "Создать комнату",
+      "creating": "Создание...",
+      "createFailed": "Не удалось создать комнату. Проверьте подключение и что вы вошли в аккаунт, и попробуйте снова."
+    }
   },
   "post": {
     "loadFailed": "Не удалось загрузить публикацию",

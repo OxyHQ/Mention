@@ -729,7 +729,31 @@
     "characterCountLabel": "字符数",
     "characterCountValue": "{{max}} 个字符中的 {{count}} 个",
     "expand": "打开完整编辑器",
-    "mentionSuggestions": "用户"
+    "mentionSuggestions": "用户",
+    "room": {
+      "title": "创建房间",
+      "type": "房间类型",
+      "talk": "闲聊",
+      "talkDesc": "开放式对话",
+      "stage": "舞台",
+      "stageDesc": "小组讨论",
+      "broadcast": "广播",
+      "broadcastDesc": "一对多直播",
+      "titleLabel": "标题 *",
+      "titlePlaceholder": "你的房间是关于什么的？",
+      "topic": "话题",
+      "description": "描述",
+      "descriptionPlaceholder": "告诉大家可以期待什么...",
+      "speakers": "谁可以发言？",
+      "speakersEveryone": "所有人",
+      "speakersFollowing": "你关注的人",
+      "speakersInvited": "仅受邀发言人",
+      "record": "自动录音",
+      "recordHint": "房间直播时录制音频（最长 1 小时，6 个月后过期）",
+      "create": "创建房间",
+      "creating": "正在创建...",
+      "createFailed": "无法创建房间。请检查网络连接并确认已登录，然后重试。"
+    }
   },
   "post": {
     "loadFailed": "无法加载帖子",

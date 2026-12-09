@@ -736,7 +736,31 @@
     "characterCountLabel": "Caractères",
     "characterCountValue": "{{count}} sur {{max}} caractères",
     "expand": "Ouvrir le compositeur complet",
-    "mentionSuggestions": "Personnes"
+    "mentionSuggestions": "Personnes",
+    "room": {
+      "title": "Créer un salon",
+      "type": "Type de salon",
+      "talk": "Discussion",
+      "talkDesc": "Conversation ouverte",
+      "stage": "Scène",
+      "stageDesc": "Table ronde",
+      "broadcast": "Diffusion",
+      "broadcastDesc": "D'un à plusieurs",
+      "titleLabel": "Titre *",
+      "titlePlaceholder": "De quoi parle votre salon ?",
+      "topic": "Sujet",
+      "description": "Description",
+      "descriptionPlaceholder": "Dites à quoi s'attendre...",
+      "speakers": "Qui peut parler ?",
+      "speakersEveryone": "Tout le monde",
+      "speakersFollowing": "Les personnes que vous suivez",
+      "speakersInvited": "Seulement les intervenants invités",
+      "record": "Enregistrement automatique",
+      "recordHint": "Enregistre l'audio quand le salon est en direct (1 h max., expire dans 6 mois)",
+      "create": "Créer le salon",
+      "creating": "Création...",
+      "createFailed": "Impossible de créer le salon. Vérifiez votre connexion et que vous êtes connecté, puis réessayez."
+    }
   },
   "post": {
     "loadFailed": "Impossible de charger la publication",

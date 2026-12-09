@@ -543,10 +543,10 @@ private struct CommerceHydration: Codable {
 /// `CommerceCard`: a product or a collection of Mercaria's, read (`POST /commerce/hydrate`) while its
 /// post is drawn: price and availability disappear as soon as the read fails. `height` is the row's.
 /// "Continue on Mercaria" opens the item's page.
-struct PostCommerceCell: View {
-  let referenceId: String
-  var height: Double = 260.0
-  var onOpen: (String) -> Void = { _ in }
+public struct PostCommerceCell: View {
+  public let referenceId: String
+  public var height: Double = 260.0
+  public var onOpen: (String) -> Void = { _ in }
   @Environment(\.locale) private var locale
   @State private var item: ItemCommerce? = none
   @State private var status: ReferenceStatus = .loading

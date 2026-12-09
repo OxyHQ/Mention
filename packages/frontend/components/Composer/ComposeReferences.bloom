@@ -1,0 +1,811 @@
+// What a post points at in another product (`ComposeToolbar`'s room, commerce, podcast and job buttons): a live room created for it
+// on Syra (`CreateRoomSheet` in `embed` mode, `@syra.fm/sdk/live`), a Syra show (`PodcastPickerSheet.bloom`), Mercaria's products
+// and collections (`CommercePickerSheet.bloom`) and one of the composing employer's Mention jobs (`JobPickerSheet.tsx`). The post
+// keeps only each one's reference; its card in the box reads the rest (`RoomCard`, `PostPodcastAttachment`, `CommerceCard`, the
+// job's preview).
+
+import Core
+import Illustrations
+import Post
+import Profile
+import Session
+import MentionTypes
+
+/// A picker's list at its tallest (`max-h-[340px]`), the room form's, and a row's artwork (40).
+let COMPOSE_PICKER_MAX = 340.0
+let COMPOSE_ROOM_FORM_MAX = 520.0
+let COMPOSE_ART = 40.0
+
+// ---- The room ---------------------------------------------------------------------------------------------------------------
+
+/// What `POST /rooms` creates (`buildCreatePayload`): the title, its description and topic when written, who may speak (a broadcast
+/// only the invited: the backend forces it), the type, the author's own room, and whether it records.
+public func composeRoomRequest(title: String, description: String, topic: String, type: String, speakers: String, record: Bool) -> JSONValue {
+  var out: [String: JSONValue] = [
+    "title": String.encode(title.trimmed()),
+    "speakerPermission": String.encode(type == "broadcast" ? "invited" : speakers),
+    "type": String.encode(type),
+    "ownerType": String.encode("profile"),
+    "recordingEnabled": Bool.encode(record),
+  ]
+  if hasText(description) { out["description"] = String.encode(description.trimmed()) }
+  if hasText(topic) { out["topic"] = String.encode(topic.trimmed()) }
+  return jsonObject(out)
+}
+
+/// The room Syra answers (`res.room || res.data || res`, `validateRoom`): an id (`_id` too), a title, a host and its status; none
+/// when it is not one.
+public func composeCreatedRoom(_ payload: JSONValue) -> ComposeRoom? {
+  let raw = payload["room"]?.object != none ? payload["room"] ?? payload : payload["data"]?.object != none ? payload["data"] ?? payload : payload
+  guard let id = raw["id"]?.string ?? raw["_id"]?.string, !id.isEmpty, let title = raw["title"]?.string else { return none }
+  let status = raw["status"]?.string ?? ""
+  guard raw["host"]?.string != none, status == "scheduled" || status == "live" || status == "ended" else { return none }
+  return ComposeRoom(roomId: id, title: title, status: status, topic: raw["topic"]?.string, host: raw["host"]?.string)
+}
+
+/// The topics a room may take (`TOPICS`), its types (`ROOM_TYPES`) and who may speak, in the sheet's order.
+let COMPOSE_ROOM_TOPICS: [String] = [
+  "Technology", "Music", "Sports", "Gaming", "News", "Politics", "Science", "Art", "Business", "Education", "Entertainment", "Health",
+  "Culture", "Crypto", "AI",
+]
+
+func composeRoomTypeLabel(_ type: String) -> String {
+  switch type {
+  case "stage":
+    return String(localized: "compose.room.stage", defaultValue: "Stage")
+  case "broadcast":
+    return String(localized: "compose.room.broadcast", defaultValue: "Broadcast")
+  default:
+    return String(localized: "compose.room.talk", defaultValue: "Talk")
+  }
+}
+
+func composeRoomTypeDetail(_ type: String) -> String {
+  switch type {
+  case "stage":
+    return String(localized: "compose.room.stageDesc", defaultValue: "Panel discussion")
+  case "broadcast":
+    return String(localized: "compose.room.broadcastDesc", defaultValue: "One-to-many stream")
+  default:
+    return String(localized: "compose.room.talkDesc", defaultValue: "Open conversation")
+  }
+}
+
+func composeSpeakersLabel(_ value: String) -> String {
+  switch value {
+  case "everyone":
+    return String(localized: "compose.room.speakersEveryone", defaultValue: "Everyone")
+  case "followers":
+    return String(localized: "compose.room.speakersFollowing", defaultValue: "People you follow")
+  default:
+    return String(localized: "compose.room.speakersInvited", defaultValue: "Only invited speakers")
+  }
+}
+
+/// "Create Room" (`CreateRoomSheet`, `mode: embed`): the type (Talk, Stage, Broadcast as three cards), the title (100 at most, its
+/// count), a topic chip, the description, who may speak (not for a broadcast), and Auto-record; Create Room makes it on Syra and
+/// attaches it, a failure said in the sheet where the author is looking.
+struct ComposeRoomSheet: View {
+  let onCreated: (ComposeRoom) -> Void
+  let onClose: () -> Void
+
+  @State private var type: String = "talk"
+  @State private var title: String = ""
+  @State private var topic: String = ""
+  @State private var about: String = ""
+  @State private var speakers: String = "invited"
+  @State private var record: Bool = true
+  @State private var loading: Bool = false
+  @State private var failed: Bool = false
+  private let session = MentionSession.shared
+
+  func create() {
+    if !hasText(title) || loading { return }
+    failed = false
+    loading = true
+    Task {
+      defer { loading = false }
+      let body = composeRoomRequest(title: title, description: about, topic: topic, type: type, speakers: speakers, record: record)
+      let response = try? await session.syraClient(language: "").send(.post, "/rooms", json: body)
+      let payload = response.flatMap { try? $0.json() }
+      guard let room = payload.flatMap({ composeCreatedRoom($0) }) else {
+        failed = true
+        return
+      }
+      onCreated(room)
+      onClose()
+    }
+  }
+
+  func typeCard(_ value: String, _ icon: Glyph) -> some View {
+    let chosen = type == value
+    return VStack(alignment: .center, spacing: .xs) {
+      Icon(icon).size("22").foregroundStyle(chosen ? .white : .muted)
+      Text(composeRoomTypeLabel(value)).font(.sm).weight(.semibold).foregroundStyle(chosen ? .white : .foreground)
+      Text(composeRoomTypeDetail(value)).font("2xs").textAlign(.center).foregroundStyle(chosen ? .white.opacity(0.8) : .muted)
+    }
+    .padding(.vertical, "14")
+    .padding(.horizontal, .sm)
+    .flex("1")
+    .background(chosen ? .primary : .surface)
+    .border(chosen ? .primary : .border, .thin)
+    .corner(.md)
+    .role(.radio)
+    .accessibilityState(selected: chosen)
+    .label("\(composeRoomTypeLabel(value)). \(composeRoomTypeDetail(value))")
+    .onPress { type = value }
+  }
+
+  func speakerRow(_ value: String, _ icon: Glyph) -> some View {
+    let chosen = speakers == value
+    return HStack(alignment: .center, spacing: "10") {
+      Icon(icon).size("18").foregroundStyle(chosen ? .primary : .muted)
+      Text(composeSpeakersLabel(value)).font("14").foregroundStyle(chosen ? .primary : .foreground).grow()
+      Icon(chosen ? .checkboxCircleFill : .checkboxBlankCircle).size(.md).foregroundStyle(chosen ? .primary : .border)
+    }
+    .padding(.horizontal, "14")
+    .padding(.vertical, .md)
+    .frame(width: .full)
+    .background(.surface)
+    .role(.radio)
+    .accessibilityState(selected: chosen)
+    .label(composeSpeakersLabel(value))
+    .onPress { speakers = value }
+  }
+
+  func label(_ text: String) -> some View { Text(text).font(.sm).weight(.semibold) }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      HStack(alignment: .center, spacing: .sm) {
+        Button(Icon(.close)).shape(.circle).style(.subtle).tint(.neutral).size(.sm).label(String(localized: "common.close", defaultValue: "Close")).onPress { onClose() }
+        Text(String(localized: "compose.room.title", defaultValue: "Create Room")).font(.md).weight(.semibold).textAlign(.center).grow()
+      }
+      .padding(.horizontal, .md)
+      .padding(.vertical, .sm)
+      .border(.border, .hairline, .bottom)
+      if failed {
+        HStack(alignment: .top, spacing: .sm) {
+          Icon(.errorWarning).size("18").foregroundStyle(.destructive)
+          Text(
+            String(
+              localized: "compose.room.createFailed",
+              defaultValue: "Couldn't create the room. Check your connection and that you're signed in, then try again.",
+            ),
+          )
+          .font(.sm)
+          .grow()
+        }
+        .padding(.horizontal, .md)
+        .padding(.vertical, "10")
+        .background(.destructive.opacity(0.1))
+        .border(.destructive, .thin)
+        .corner(.md)
+        .role(.alert)
+        .liveRegion(.assertive)
+        .testID("create-room-error")
+        .padding(.horizontal, .lg)
+        .padding(.top, .md)
+      }
+      ScrollView {
+        VStack(alignment: .leading, spacing: .lg) {
+          VStack(alignment: .leading, spacing: "6") {
+            label(String(localized: "compose.room.type", defaultValue: "Room Type"))
+            HStack(alignment: .top, spacing: "10") {
+              typeCard("talk", .mic)
+              typeCard("stage", .userCommunity)
+              typeCard("broadcast", .broadcast)
+            }
+            .role(.radiogroup)
+            .label(String(localized: "compose.room.type", defaultValue: "Room Type"))
+          }
+          .padding(.horizontal, .lg)
+          VStack(alignment: .leading, spacing: "6") {
+            label(String(localized: "compose.room.titleLabel", defaultValue: "Title *"))
+            TextField($title, String(localized: "compose.room.titlePlaceholder", defaultValue: "What's your room about?")).maxLength(100)
+            Text("\(title.count)/100").font("11").foregroundStyle(.textTertiary)
+          }
+          .padding(.horizontal, .lg)
+          VStack(alignment: .leading, spacing: "6") {
+            label(String(localized: "compose.room.topic", defaultValue: "Topic")).padding(.horizontal, .lg)
+            ScrollArea {
+              HStack(alignment: .center, spacing: .sm) {
+                for item in COMPOSE_ROOM_TOPICS {
+                  Chip(Text(item)).style(.subtle).selected(topic == item).onPress { topic = topic == item ? "" : item }.id(item)
+                }
+              }
+              .padding(.horizontal, .lg)
+            }
+            .axis(.horizontal)
+            .scrollbar(.never)
+          }
+          VStack(alignment: .leading, spacing: "6") {
+            label(String(localized: "compose.room.description", defaultValue: "Description"))
+            TextEditor($about, String(localized: "compose.room.descriptionPlaceholder", defaultValue: "Tell people what to expect..."))
+              .placeholder(String(localized: "compose.room.descriptionPlaceholder", defaultValue: "Tell people what to expect..."))
+              .rows(3)
+              .maxLength(500)
+          }
+          .padding(.horizontal, .lg)
+          if type != "broadcast" {
+            VStack(alignment: .leading, spacing: "6") {
+              label(String(localized: "compose.room.speakers", defaultValue: "Who can speak?"))
+              VStack(alignment: .leading, spacing: "3") {
+                speakerRow("everyone", .earth)
+                speakerRow("followers", .group)
+                speakerRow("invited", .userAdd)
+              }
+              .corner(.md)
+              .clipped()
+              .role(.radiogroup)
+              .label(String(localized: "compose.room.speakers", defaultValue: "Who can speak?"))
+            }
+            .padding(.horizontal, .lg)
+          }
+          HStack(alignment: .center, spacing: "10") {
+            Icon(.radio).size(.md).foregroundStyle(record ? .destructive : .muted)
+            VStack(alignment: .leading, spacing: .none) {
+              Text(String(localized: "compose.room.record", defaultValue: "Auto-record")).font("14").weight(.medium)
+              Text(String(localized: "compose.room.recordHint", defaultValue: "Record audio when room goes live (max 1h, expires in 6 months)"))
+                .font("11")
+                .foregroundStyle(.muted)
+            }
+            .grow()
+            .shrink(.normal)
+            Toggle($record).label(String(localized: "compose.room.record", defaultValue: "Auto-record"))
+          }
+          .padding(.horizontal, "14")
+          .padding(.vertical, .md)
+          .background(.surface)
+          .corner(.md)
+          .padding(.horizontal, .lg)
+        }
+        .padding(.vertical, .lg)
+      }
+      .frame(maxHeight: COMPOSE_ROOM_FORM_MAX)
+      VStack(alignment: .leading, spacing: "10") {
+        Button {
+          Icon(.radio)
+          Text(
+            loading
+              ? String(localized: "compose.room.creating", defaultValue: "Creating...")
+              : String(localized: "compose.room.create", defaultValue: "Create Room"),
+          )
+        }
+        .size(.lg)
+        .frame(width: .full)
+        .disabled(!hasText(title) || loading)
+        .testID("create-room-submit")
+        .onPress { create() }
+      }
+      .padding(.horizontal, .lg)
+      .padding(.top, "10")
+      .padding(.bottom, "14")
+      .border(.border, .hairline, .top)
+    }
+    .frame(width: .full)
+  }
+}
+
+/// The room in the box (`RoomCard` compact): the disc, its title and what it is, and its ×.
+struct ComposeRoomCard: View {
+  let room: ComposeRoom
+  let onRemove: () -> Void
+
+  var body: some View {
+    let status = room.status ?? "scheduled"
+    let live = status == "live"
+    let topic = (room.topic ?? "").trimmed()
+    HStack(alignment: .center, spacing: .sm) {
+      PostRoomCard(room: ItemRoom(title: room.title, detail: "\(live ? "0 listening" : status)\(topic.isEmpty ? "" : " · \(topic)")", live: live))
+        .grow()
+        .shrink(.normal)
+      ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
+    }
+    .frame(width: .full)
+  }
+}
+
+// ---- The show -------------------------------------------------------------------------------------------------------------
+
+/// A show the catalog answers (`PodcastSearchResult`).
+public struct ComposeShow: Equatable, Identifiable {
+  public let id: String
+  public let title: String
+  public var author: String? = none
+  public var artworkUrl: String? = none
+}
+
+/// One page of `GET /profile/media/search?type=podcast` (`fetchCatalogPage`): its rows, whether more remain and the offset that
+/// asks for them (the page size, not the rows: a short page may still have more).
+public func composeShowsPage(_ payload: JSONValue) -> ([ComposeShow], Bool, Int) {
+  let rows = payload["data"]?.array ?? []
+  let shows: [ComposeShow] = rows.compactMap { row in
+    guard let id = row["syraPodcastId"]?.string, !id.isEmpty else { return none }
+    return ComposeShow(id: id, title: row["title"]?.string ?? "", author: row["author"]?.string, artworkUrl: row["artworkUrl"]?.string)
+  }
+  let pagination = payload["pagination"] ?? JSONValue.null
+  let next = (pagination["offset"]?.int ?? 0) + (pagination["limit"]?.int ?? rows.count)
+  return (shows, pagination["hasMore"]?.bool ?? false, next)
+}
+
+/// The shows Syra answers by id (`getPublicPodcastCards`: `POST /podcasts/public-cards`, public only, no bearer).
+public func composeShowCards(_ payload: JSONValue) -> [ComposeShow] {
+  (payload["items"]?.array ?? []).compactMap { item in
+    guard let id = item["id"]?.string else { return none }
+    return ComposeShow(id: id, title: item["title"]?.string ?? "", author: item["author"]?.string, artworkUrl: item["artworkUrl"]?.string)
+  }
+}
+
+/// A show's artwork (40 with 6 corners in the picker), the mic on the muted fill without one.
+struct ComposeShowArt: View {
+  let url: String?
+  var size: Double = COMPOSE_ART
+
+  var body: some View {
+    if let art = url, !art.isEmpty {
+      Image(art).label("").contentFit(.cover).frame(width: size, height: size).corner("6")
+    } else {
+      ZStack { Icon(.mic2).size(.md).foregroundStyle(.muted) }.frame(width: size, height: size).background(.mutedFill).corner("6")
+    }
+  }
+}
+
+/// The spinner at a list's foot that reads the next page once it is drawn (`onEndReached`, `ResultsFooter`).
+struct ComposeLoadMore: View {
+  let key: String
+  let load: () async -> Void
+
+  var body: some View {
+    Loading().size(.sm).padding(.vertical, .md).frame(width: .full).task(id: key) { await load() }
+  }
+}
+
+/// A list's skeleton rows (`ListSkeleton`).
+struct ComposeListSkeleton: View {
+  var body: some View {
+    SkeletonGroup {
+      VStack(alignment: .leading, spacing: .none) {
+        for index in 0..<4 {
+          HStack(alignment: .center, spacing: .md) {
+            Skeleton("box").frame(width: COMPOSE_ART, height: COMPOSE_ART).corner("6")
+            VStack(alignment: .leading, spacing: .xs) {
+              Skeleton("box").frame(width: "55%", height: "14").corner("6")
+              Skeleton("box").frame(width: "35%", height: COMPOSE_SKELETON_LINE).corner("6")
+            }
+            .grow()
+          }
+          .padding(.vertical, .sm)
+          .id(index)
+        }
+      }
+    }
+  }
+}
+
+/// "Add a podcast" (`PodcastPickerSheet`): the catalog searched 350 ms after the last letter, a page at a time; a row attaches
+/// the show and closes.
+struct ComposePodcastSheet: View {
+  let onSelect: (String) -> Void
+  let onClose: () -> Void
+
+  @State private var query: String = ""
+  @State private var term: String = ""
+  @State private var shows: [ComposeShow] = []
+  @State private var more: Bool = false
+  @State private var next: Int = 0
+  @State private var loading: Bool = false
+  @State private var paging: Bool = false
+  @State private var failed: Bool = false
+  @Environment(\.profileClient) private var client
+
+  func read(offset: Int) async {
+    do {
+      let response = try await client.send(.get, "/profile/media/search", query: ["type": "podcast", "q": term, "offset": "\(offset)"])
+      let page = composeShowsPage(try response.json())
+      shows = offset == 0 ? page.0 : shows + page.0.filter { s in !shows.contains(where: { $0.id == s.id }) }
+      more = page.1
+      next = page.2
+      failed = false
+    } catch {
+      if offset == 0 { failed = true }
+    }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(String(localized: "compose.podcast.title", defaultValue: "Add a podcast")).font("18").leading("28px").weight(.bold).padding(.bottom, .md)
+      Search($query)
+        .label(String(localized: "compose.podcast.searchPlaceholder", defaultValue: "Search podcasts…"))
+        .onClearText { query = "" }
+        .autocapitalize(.none)
+        .autocorrect(false)
+      VStack(alignment: .leading, spacing: .none) {
+        if loading {
+          ComposeListSkeleton()
+        } else if failed {
+          EmptyState(String(localized: "compose.podcast.searchError", defaultValue: "Couldn't search podcasts. Try again."))
+            .style(.compact)
+            .illustration(UnavailableIllustration(size: 96.0))
+            .description(String(localized: "emptyStates.tryAgain", defaultValue: "Please try again."))
+        } else if term.isEmpty {
+          EmptyState(String(localized: "compose.podcast.searchHint", defaultValue: "Search for a podcast to add"))
+            .style(.compact)
+            .illustration(MediaIllustration(size: 96.0))
+        } else if shows.isEmpty {
+          EmptyState(String(localized: "compose.podcast.empty", defaultValue: "No podcasts found"))
+            .style(.compact)
+            .illustration(SearchIllustration(size: 96.0))
+            .description(String(localized: "emptyStates.podcastSearch", defaultValue: "Try another show name or host."))
+        } else {
+          ScrollView {
+            VStack(alignment: .leading, spacing: .none) {
+              GroupedSection {
+                for show in shows {
+                  GroupedSectionItem(show.title)
+                    .chevron(false)
+                    .leadingView(ComposeShowArt(url: show.artworkUrl))
+                    .description(show.author ?? "")
+                    .onPress {
+                      onSelect(show.id)
+                      onClose()
+                    }
+                    .id(show.id)
+                }
+              }
+              .style(.plain)
+              .separator(.none)
+              if more {
+                // `onEndReached`: the next page once the list's end is in view.
+                ComposeLoadMore(key: "\(next)", load: {
+                  if paging { return }
+                  paging = true
+                  await read(offset: next)
+                  paging = false
+                })
+              }
+            }
+          }
+          .frame(maxHeight: COMPOSE_PICKER_MAX)
+          .keyboardTaps(.handled)
+        }
+      }
+      .frame(minHeight: "120")
+      .padding(.top, .sm)
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+    .task(id: query.trimmed()) {
+      let q = query.trimmed()
+      do { try await sleep(for: .milliseconds(350.0)) } catch { return }
+      term = q
+      shows = []
+      more = false
+      if q.isEmpty { return }
+      loading = true
+      await read(offset: 0)
+      loading = false
+    }
+  }
+}
+
+/// The show in the box (`PostPodcastAttachment` without its save button): its artwork, title and author as Syra answers them
+/// now, "Loading podcast…" or "Podcast unavailable" until then; a press picks another, × removes it.
+struct ComposePodcastCard: View {
+  let showId: String
+  let onOpen: () -> Void
+  let onRemove: () -> Void
+
+  @State private var show: ComposeShow? = none
+  @State private var reading: Bool = true
+  @Environment(\.locale) private var locale
+
+  var body: some View {
+    HStack(alignment: .center, spacing: .md) {
+      ComposeShowArt(url: show?.artworkUrl, size: 56.0)
+      VStack(alignment: .leading, spacing: .xxs) {
+        if let found = show {
+          Text(found.title).font(.md).weight(.bold).lineLimit(2)
+          HStack(alignment: .center, spacing: "6") {
+            Text(String(localized: "profile.media.podcastLabel", defaultValue: "Podcast").uppercased()).font("11").weight(.semibold).tracking(.wide).foregroundStyle(.muted)
+            if let author = found.author, !author.isEmpty { Text("· \(author)").font(.sm).foregroundStyle(.muted).lineLimit(1).shrink(.normal) }
+          }
+        } else {
+          Text(
+            reading
+              ? String(localized: "podcast.loading", defaultValue: "Loading podcast…")
+              : String(localized: "podcast.unavailable", defaultValue: "Podcast unavailable"),
+          )
+          .font(.sm)
+          .foregroundStyle(.muted)
+          .liveRegion(.polite)
+        }
+      }
+      .grow()
+      .shrink(.normal)
+      ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove)
+    }
+    .padding(.all, .md)
+    .frame(width: .full)
+    .background(.card)
+    .border(.border, .thin)
+    .corner(.lg)
+    .role(.button)
+    .label(show?.title ?? String(localized: "compose.toolbar.podcast", defaultValue: "Add a podcast"))
+    .testID("syra-podcast-card")
+    .onPress { onOpen() }
+    .task(id: showId) {
+      reading = true
+      defer { reading = false }
+      let body = jsonObject(["ids": Array.encode([showId], { String.encode($0) })])
+      let response = try? await syraPublicClient(language: locale.identifier).send(.post, "/podcasts/public-cards", json: body)
+      guard let payload = response.flatMap({ try? $0.json() }) else { return }
+      show = composeShowCards(payload).first(where: { $0.id == showId })
+    }
+  }
+}
+
+// ---- Mercaria ---------------------------------------------------------------------------------------------------------------
+
+/// A product or a collection a page lists (`{ ref, title }`), by its canonical reference.
+public struct ComposeCommerceItem: Equatable, Identifiable {
+  public let id: String
+  public let title: String
+}
+
+/// One page of Mercaria's catalog (`MercariaPage`): its items and the cursor of the next page.
+public func composeCommercePage(_ payload: JSONValue) -> ([ComposeCommerceItem], String?) {
+  let items: [ComposeCommerceItem] = (payload["items"]?.array ?? []).compactMap { item in
+    guard let kind = item["ref"]?["kind"]?.string, let id = item["ref"]?["id"]?.string else { return none }
+    let key = composeCommerceKey(kind: kind, id: id)
+    if composeCommerceRef(key) == none { return none }
+    return ComposeCommerceItem(id: key, title: item["title"]?.string ?? "")
+  }
+  let cursor = payload["nextCursor"]?.string
+  return (items, (cursor ?? "").isEmpty ? none : cursor)
+}
+
+/// "Add products or collections" (`CommercePickerSheet`): how many are attached, Products (Mercaria's catalog, searched 300 ms after
+/// the last letter) or the publisher's store collections; a row attaches the item and closes, one already attached or past the
+/// four is not offered.
+struct ComposeCommerceSheet: View {
+  /// The store whose collections are offered: the account the post goes out as.
+  let accountId: String?
+  let selected: [String]
+  let onSelect: (String) -> Void
+  let onClose: () -> Void
+
+  @State private var mode: String = "products"
+  @State private var query: String = ""
+  @State private var term: String = ""
+  @State private var items: [ComposeCommerceItem] = []
+  @State private var cursor: String? = none
+  @State private var loading: Bool = true
+  @State private var paging: Bool = false
+  @State private var failed: Bool = false
+  @State private var attempt: Int = 0
+  @Environment(\.profileClient) private var client
+  @Environment(\.locale) private var locale
+
+  func read(_ after: String?) async {
+    do {
+      var params: [String: String] = [:]
+      if let c = after { params["cursor"] = c }
+      let response: HTTPResponse
+      if mode == "products" {
+        if !term.isEmpty { params["query"] = term }
+        response = try await mentionPublicClient(language: locale.identifier).send(.get, "/commerce/products", query: params)
+      } else {
+        response = try await client.send(.get, "/commerce/accounts/\(percentEncoded(accountId ?? ""))/collections", query: params)
+      }
+      let page = composeCommercePage(try response.json())
+      items = after == none ? page.0 : items + page.0.filter { i in !items.contains(where: { $0.id == i.id }) }
+      cursor = page.1
+      failed = false
+    } catch {
+      if after == none { failed = true }
+    }
+  }
+
+  var body: some View {
+    let full = selected.count >= COMPOSE_MAX_COMMERCE
+    VStack(alignment: .leading, spacing: .md) {
+      VStack(alignment: .leading, spacing: .none) {
+        Text(String(localized: "commerce.attach", defaultValue: "Add products or collections")).font("18").leading("28px").weight(.bold)
+        Text(
+          String(
+            localized: "commerce.limit",
+            count: selected.count,
+            args: ["count": "\(selected.count)", "max": "\(COMPOSE_MAX_COMMERCE)"],
+            defaultValue: "{count} of {max} attached",
+          ),
+        )
+        .foregroundStyle(.muted)
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        Button(Text(String(localized: "commerce.products", defaultValue: "Products"))).style(mode == "products" ? .solid : .subtle).tint(.neutral).onPress { mode = "products" }
+        if !(accountId ?? "").isEmpty {
+          Button(Text(String(localized: "commerce.collections", defaultValue: "Your store collections")))
+            .style(mode == "collections" ? .solid : .subtle)
+            .tint(.neutral)
+            .onPress { mode = "collections" }
+        }
+      }
+      if mode == "products" {
+        Search($query).label(String(localized: "commerce.search", defaultValue: "Search Mercaria products")).onClearText { query = "" }
+      }
+      if loading {
+        ComposeListSkeleton()
+      } else if failed {
+        EmptyState(String(localized: "commerce.catalogUnavailable", defaultValue: "The catalog is temporarily unavailable. Try again shortly."))
+          .style(.compact)
+          .illustration(UnavailableIllustration(size: 96.0))
+          .action(Button(Text(String(localized: "common.retry", defaultValue: "Try again"))).onPress { attempt += 1 })
+      } else if items.isEmpty {
+        EmptyState(String(localized: "commerce.empty", defaultValue: "No items found")).style(.compact).illustration(CommerceIllustration(size: 96.0))
+      } else {
+        ScrollView {
+          VStack(alignment: .leading, spacing: .none) {
+            GroupedSection {
+              for item in items {
+                GroupedSectionItem(item.title)
+                  .chevron(false)
+                  .disabled(selected.contains(item.id) || full)
+                  .onPress {
+                    onSelect(item.id)
+                    onClose()
+                  }
+                  .id(item.id)
+              }
+            }
+            .style(.plain)
+            .separator(.none)
+            if let after = cursor {
+              ComposeLoadMore(key: after, load: {
+                if paging { return }
+                paging = true
+                await read(after)
+                paging = false
+              })
+            }
+          }
+        }
+        .frame(maxHeight: COMPOSE_PICKER_MAX)
+        .keyboardTaps(.handled)
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+    .task(id: query.trimmed()) {
+      // A plain debounce, as the original's timer: the term the list reads settles 300 ms after the last letter.
+      do { try await sleep(for: .milliseconds(300.0)) } catch { return }
+      term = query.trimmed()
+    }
+    .task(id: "\(mode)|\(term)|\(attempt)") {
+      loading = true
+      cursor = none
+      await read(none)
+      loading = false
+    }
+  }
+}
+
+/// A Mercaria item in the box (`CommerceCard` in a 280 cell): the feed's card as it reads now, and its ×.
+struct ComposeCommerceCard: View {
+  let key: String
+  let onRemove: () -> Void
+
+  var body: some View {
+    ZStack {
+      PostCommerceCell(referenceId: key, height: COMPOSE_CARD_HEIGHT)
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .center, spacing: .none) {
+          Spacer()
+          ComposeCardButton(icon: .close, label: String(localized: "commerce.remove", defaultValue: "Remove commerce attachment"), onPress: onRemove)
+        }
+        Spacer()
+      }
+      .padding(.all, .sm)
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: COMPOSE_CARD_WIDTH, height: COMPOSE_CARD_HEIGHT)
+  }
+}
+
+// ---- The job ----------------------------------------------------------------------------------------------------------------
+
+/// The employer's jobs (`GET /jobs/mine`'s `jobs`, only the ones `employer` posted), as the post attaches them
+/// (`toJobAttachmentData`).
+public func composeJobs(_ payload: JSONValue, employer: String, employerName: String) -> [ComposeJob] {
+  (payload["jobs"]?.array ?? payload["data"]?["jobs"]?.array ?? []).compactMap { job in
+    guard let id = job["id"]?.string, job["employerOxyUserId"]?.string == employer else { return none }
+    return ComposeJob(
+      id: id,
+      title: job["title"]?.string ?? "",
+      employerName: employerName,
+      employerOxyUserId: employer,
+      status: job["status"]?.string ?? "published",
+      canonicalUrl: job["canonicalUrl"]?.string ?? "",
+    )
+  }
+}
+
+/// "Attach a job" (`JobPickerSheet`): the employer's own jobs, each with its state; a row attaches it and closes.
+struct ComposeJobSheet: View {
+  let employer: ComposeAccount
+  let onSelect: (ComposeJob) -> Void
+  let onClose: () -> Void
+
+  @State private var jobs: [ComposeJob] = []
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+  @Environment(\.profileClient) private var client
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      Text(String(localized: "compose.job.title", defaultValue: "Attach a job")).font(.lg).weight(.bold).padding(.bottom, .md)
+      VStack(alignment: .leading, spacing: .none) {
+        if loading {
+          ComposeListSkeleton()
+        } else if failed {
+          EmptyState(String(localized: "compose.job.loadError", defaultValue: "Could not load your jobs")).style(.compact).illustration(UnavailableIllustration(size: 96.0))
+        } else if jobs.isEmpty {
+          EmptyState(
+            String(
+              localized: "compose.job.empty",
+              args: ["employer": employer.name],
+              defaultValue: "{employer} has no job listings yet. Create one from your Jobs dashboard first.",
+            ),
+          )
+          .style(.compact)
+          .illustration(WorkIllustration(size: 96.0))
+        } else {
+          ScrollView {
+            GroupedSection {
+              for job in jobs {
+                GroupedSectionItem(job.title)
+                  .chevron(false)
+                  .trailing(Badge(job.status).style(.subtle).tint(job.status == "published" ? .success : job.status == "paused" ? .warning : job.status == "closed" || job.status == "expired" ? .danger : .neutral).size(.sm))
+                  .onPress {
+                    onSelect(job)
+                    onClose()
+                  }
+                  .id(job.id)
+              }
+            }
+            .style(.plain)
+            .separator(.none)
+          }
+          .frame(maxHeight: COMPOSE_PICKER_MAX)
+        }
+      }
+      .frame(minHeight: "120")
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .sm)
+    .task {
+      do {
+        let response = try await client.send(.get, "/jobs/mine")
+        jobs = composeJobs(try response.json(), employer: employer.id, employerName: employer.name)
+      } catch {
+        failed = true
+      }
+      loading = false
+    }
+  }
+}
+
+/// The job in the box (not the feed's `JobCard`, which opens the job's page: a press here picks another, never leaving the
+/// draft): the briefcase, the title and the employer, and its ×.
+struct ComposeJobCard: View {
+  let job: ComposeJob
+  let onOpen: () -> Void
+  let onRemove: () -> Void
+
+  var body: some View {
+    ComposeKindCard(icon: .briefcase4, title: job.title, detail: job.employerName, onOpen: onOpen, onRemove: onRemove)
+  }
+}

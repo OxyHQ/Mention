@@ -757,7 +757,31 @@
     "characterCountLabel": "عدد الأحرف",
     "characterCountValue": "{{count}} من {{max}} حرفًا",
     "expand": "فتح المحرر الكامل",
-    "mentionSuggestions": "الأشخاص"
+    "mentionSuggestions": "الأشخاص",
+    "room": {
+      "title": "إنشاء غرفة",
+      "type": "نوع الغرفة",
+      "talk": "حديث",
+      "talkDesc": "محادثة مفتوحة",
+      "stage": "منصة",
+      "stageDesc": "حلقة نقاش",
+      "broadcast": "بث",
+      "broadcastDesc": "من واحد إلى الكثيرين",
+      "titleLabel": "العنوان *",
+      "titlePlaceholder": "عمّ تدور غرفتك؟",
+      "topic": "الموضوع",
+      "description": "الوصف",
+      "descriptionPlaceholder": "أخبر الناس بما يمكن توقعه...",
+      "speakers": "من يمكنه التحدث؟",
+      "speakersEveryone": "الجميع",
+      "speakersFollowing": "الأشخاص الذين تتابعهم",
+      "speakersInvited": "المتحدثون المدعوون فقط",
+      "record": "تسجيل تلقائي",
+      "recordHint": "سجّل الصوت عندما تصبح الغرفة مباشرة (ساعة كحد أقصى، تنتهي بعد 6 أشهر)",
+      "create": "إنشاء الغرفة",
+      "creating": "جارٍ الإنشاء...",
+      "createFailed": "تعذّر إنشاء الغرفة. تحقق من اتصالك ومن تسجيل دخولك، ثم حاول مجددًا."
+    }
   },
   "post": {
     "loadFailed": "تعذر تحميل المنشور",
