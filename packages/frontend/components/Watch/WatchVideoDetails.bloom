@@ -59,7 +59,7 @@ public struct WatchVideoDetails: View {
   }
 
   /// The channel row: the avatar (40), the name (16 bold) with the author's marks, the followers under it, opening the author's
-  /// Videos tab; then Follow.
+  /// Watch tab; then Follow.
   func channel(_ author: String, _ handle: String) -> View {
     let count = watchFollowerCount(followers)
     HStack(alignment: .center, spacing: .md) {
@@ -85,8 +85,8 @@ public struct WatchVideoDetails: View {
       }
       .grow()
       .shrink(.normal)
-      // The author's Videos tab; Follow beside it keeps its own press.
-      .onPress { onLink(watchAuthorVideosAddress(post.user.username ?? "")) }
+      // The author's Watch tab (their wide videos, `/@<handle>/watch`); Follow beside it keeps its own press.
+      .onPress { onLink(profileTabAddress(post.user.username ?? "", "watch")) }
       .role(.link)
       .label(author)
       if !post.user.id.isEmpty && post.user.id != session.accountId {

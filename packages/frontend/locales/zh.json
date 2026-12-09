@@ -961,7 +961,8 @@
       "posts": "帖子",
       "replies": "回复",
       "media": "媒体",
-      "videos": "视频",
+      "watch": "观看",
+      "clips": "短片",
       "likes": "喜欢",
       "reposts": "转发",
       "mentions": "提及",
@@ -1063,6 +1064,12 @@
       "empty": {
         "title": "暂无视频",
         "subtitle": "此账号分享的视频将显示在这里。"
+      }
+    },
+    "clips": {
+      "empty": {
+        "title": "暂无短片",
+        "subtitle": "此账号分享的竖版视频将显示在这里。"
       }
     },
     "bio": {

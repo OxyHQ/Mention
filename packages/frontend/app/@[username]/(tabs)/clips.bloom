@@ -1,0 +1,10 @@
+import Core
+
+/// The profile's Clips tab (`/@user/clips`): the author's tall videos, each opening the reel at it.
+struct ProfileClipsTab: View {
+  let username: String
+
+  var body: some View {
+    RoutedTab(key: "clips")
+  }
+}

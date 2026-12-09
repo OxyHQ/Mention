@@ -961,7 +961,8 @@
       "posts": "Postingan",
       "replies": "Balasan",
       "media": "Media",
-      "videos": "Video",
+      "watch": "Tonton",
+      "clips": "Klip",
       "likes": "Suka",
       "reposts": "Posting ulang",
       "mentions": "Sebutan",
@@ -1063,6 +1064,12 @@
       "empty": {
         "title": "Belum ada video",
         "subtitle": "Video yang dibagikan oleh akun ini akan muncul di sini."
+      }
+    },
+    "clips": {
+      "empty": {
+        "title": "Belum ada klip",
+        "subtitle": "Video vertikal yang dibagikan akun ini akan muncul di sini."
       }
     },
     "bio": {

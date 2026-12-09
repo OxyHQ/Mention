@@ -180,14 +180,6 @@ public func watchStatsLine(views: Double?, when: String, boosts: Double?) -> Str
   return parts.joined(separator: "  ")
 }
 
-/// The author's Videos tab (`/@<handle>/videos`, the profile's tab route), where the channel row and a suggestion's author lead;
-/// empty when the author has no handle.
-public func watchAuthorVideosAddress(_ handle: String) -> String {
-  var name = handle
-  while name.hasPrefix("@") { name = String(name.dropFirst()) }
-  return name.isEmpty ? "" : "/@\(percentEncoded(name))/videos"
-}
-
 /// An action's count as the feed writes one (`itemCompactCount`): 25360 as "25.4K".
 public func watchCompactCount(_ n: Int) -> String { formatCompactNumber(Double(n)) }
 

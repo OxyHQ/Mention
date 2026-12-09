@@ -961,7 +961,8 @@
       "posts": "Posts",
       "replies": "Replies",
       "media": "Media",
-      "videos": "Videos",
+      "watch": "Watch",
+      "clips": "Clips",
       "likes": "Likes",
       "reposts": "Reposts",
       "mentions": "Mentions",
@@ -1063,6 +1064,12 @@
       "empty": {
         "title": "No videos yet",
         "subtitle": "Videos shared by this account will appear here."
+      }
+    },
+    "clips": {
+      "empty": {
+        "title": "No clips yet",
+        "subtitle": "Vertical videos shared by this account will appear here."
       }
     },
     "bio": {

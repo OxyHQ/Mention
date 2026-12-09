@@ -1,0 +1,11 @@
+import Core
+
+/// The old address of the profile's Videos tab (`/@user/videos`), now its Watch tab: links already out there land on
+/// `/@user/watch`, the entry replaced, leaving none of its own.
+struct ProfileVideosRedirect: View {
+  let username: String
+
+  var body: some View {
+    Redirect(to: profileTabAddress(username, "watch"))
+  }
+}

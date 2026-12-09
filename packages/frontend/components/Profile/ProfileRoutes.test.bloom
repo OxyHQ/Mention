@@ -1,5 +1,6 @@
-import Profile
+import Core
 import MentionTypes
+import Profile
 
 func account(_ username: String, kind: String? = none, federated: Bool = false) -> ProfileUser {
   ProfileUser(id: "id-\(username)", username: username, kind: kind, isFederated: federated)
@@ -78,4 +79,25 @@ test("a moved account redirects to its verified destination only") {
     ) ==
       none,
   )
+}
+
+test("the original's Videos tab is two tabs, Watch and Clips, each at its own address beside Replies") {
+  let keys = profileTabKeys("personal")
+  #expect(!keys.contains("videos"))
+  #expect(keys.firstIndex(of: "watch") == 2)
+  #expect(keys.firstIndex(of: "clips") == 3)
+  #expect(
+    profileTabKeys("channel").contains("watch") && profileTabKeys("channel").contains("clips"),
+  )
+  #expect(profileTabLabel("watch") == "Watch")
+  #expect(profileTabLabel("clips") == "Clips")
+  // Both read the author's videos, each drawing its own shape.
+  #expect(profileTabFeedFilter("watch") == "videos")
+  #expect(profileTabFeedFilter("clips") == "videos")
+  #expect(profileTabFeedFilter("media") == "media")
+  #expect(profileGridTabs.contains("watch") && profileGridTabs.contains("clips"))
+  #expect(profileTabAddress("nate", "watch") == "/@nate/watch")
+  #expect(profileTabAddress("@nate", "clips") == "/@nate/clips")
+  #expect(profileTabAddress("nate") == "/@nate")
+  #expect(profileTabAddress("", "watch") == "")
 }

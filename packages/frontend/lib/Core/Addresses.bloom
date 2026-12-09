@@ -17,6 +17,16 @@ public func watchAddress(_ postId: String, index: Int? = none) -> String {
   return "/watch/\(percentEncoded(postId))/\(at)"
 }
 
+/// A person's profile tab (`app/@[username]/(tabs)/`): `/@<handle>/<tab>` (`watch` for their wide videos, `clips` for their tall
+/// ones, `media`…), the posts tab the bare profile, `/@<handle>`; empty when there is no handle.
+public func profileTabAddress(_ handle: String, _ tab: String = "posts") -> String {
+  var name = handle
+  while name.hasPrefix("@") { name = String(name.dropFirst()) }
+  if name.isEmpty { return "" }
+  let profile = "/@\(percentEncoded(name))"
+  return tab == "posts" ? profile : "\(profile)/\(tab)"
+}
+
 /// A feed's page by its descriptor (`app/feeds/view/[descriptor].bloom`): `/feeds/view/trending`, `/feeds/view/trend%7Cnews`.
 public func feedAddress(_ descriptor: String) -> String {
   "/feeds/view/\(percentEncoded(descriptor))"

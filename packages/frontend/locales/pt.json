@@ -975,7 +975,8 @@
       "posts": "Publicações",
       "replies": "Respostas",
       "media": "Multimédia",
-      "videos": "Vídeos",
+      "watch": "Assistir",
+      "clips": "Clipes",
       "likes": "Gostos",
       "reposts": "Republicações",
       "mentions": "Menções",
@@ -1081,6 +1082,12 @@
       "empty": {
         "title": "Ainda não há vídeos",
         "subtitle": "Os vídeos partilhados por esta conta aparecerão aqui."
+      }
+    },
+    "clips": {
+      "empty": {
+        "title": "Ainda não há clipes",
+        "subtitle": "Os vídeos verticais compartilhados por esta conta aparecerão aqui."
       }
     },
     "bio": {

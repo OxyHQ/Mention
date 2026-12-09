@@ -145,7 +145,8 @@ public func feedCardData(_ feed: ProfileFeedItem) -> FeedCardData? {
     subscriberCount: feed.subscriberCount,
     topicCount: feed.topicCount ?? (feed.keywords ?? []).count,
     // `FeedCard`'s `avatarItems`: the member profiles' faces, else the bare avatars.
-    memberAvatars: feed.memberProfiles.map { profiles in profiles.map { $0.avatar ?? "" } } ?? feed.memberAvatars ?? [],
+    memberAvatars: feed.memberProfiles.map { profiles in profiles.map { $0.avatar ?? "" } } ??
+      feed.memberAvatars ?? [],
   )
 }
 
@@ -189,7 +190,9 @@ public struct MarketplaceFeed: Equatable {
   public var averageRating: Double = 0.0
   public var ratingsCount: Int = 0
 
-  public var id: String { card.feed?.id ?? "" }
+  public var id: String {
+    card.feed?.id ?? ""
+  }
 }
 
 /// One item of `GET /feeds/marketplace`, decoded on its own; none for one the types don't know.
@@ -217,7 +220,10 @@ private struct MarketplaceTotal: Codable {
 
 /// Reads one page of the marketplace with `query` (`page`, `limit`, `sortBy`, `category`, `search`,
 /// `excludeSubscribed`); none when the read failed. The marketplace screen and the suggested-feeds band read it.
-public func marketplacePage(_ client: HTTPClient, _ query: [String: String]) async -> MarketplacePage? {
+public func marketplacePage(
+  _ client: HTTPClient,
+  _ query: [String: String],
+) async -> MarketplacePage? {
   do {
     let response = try await client.send(.get, "/feeds/marketplace", query: query)
     if response.status >= 400 { return none }
@@ -225,9 +231,7 @@ public func marketplacePage(_ client: HTTPClient, _ query: [String: String]) asy
     let feeds = (body.object?["items"]?.array ?? []).compactMap { marketplaceFeed($0) }
     let total = (try? MarketplaceTotal.decode(body, "MarketplaceTotal"))?.total ?? feeds.count
     return MarketplacePage(feeds: feeds, total: total)
-  } catch {
-    return none
-  }
+  } catch { return none }
 }
 
 /// The reader's subscription to a feed, as `POST` and `DELETE /feeds/:id/like` answer it.
@@ -238,7 +242,11 @@ private struct FeedLikeState: Codable {
 
 /// Subscribes the reader to a feed or ends the subscription (`customFeedsService.likeFeed` and `unlikeFeed`):
 /// a subscription is a like of the feed. The subscription the server answers with; none when it failed.
-public func setFeedSubscription(_ client: HTTPClient, _ id: String, _ subscribed: Bool) async -> Bool? {
+public func setFeedSubscription(
+  _ client: HTTPClient,
+  _ id: String,
+  _ subscribed: Bool,
+) async -> Bool? {
   let path = "/feeds/\(percentEncoded(id))/like"
   do {
     let method: HTTPMethod = subscribed ? .post : .delete
@@ -246,9 +254,7 @@ public func setFeedSubscription(_ client: HTTPClient, _ id: String, _ subscribed
     if response.status >= 400 { return none }
     let state = try FeedLikeState.decode(try response.json(), "FeedLikeState")
     return state.liked ?? subscribed
-  } catch {
-    return none
-  }
+  } catch { return none }
 }
 
 /// The Lists tab's cards. Signed out the server asks for a token: no lists, as React shows.
@@ -328,9 +334,8 @@ public func profileStarterPackCards(
   _ client: HTTPClient,
   _ userId: String,
 ) async -> [ProfileCollectionCard] {
-  (await readCollection(client, "/starter-packs", ["userId": userId]) ?? []).compactMap {
-    profileStarterPackCard($0)
-  }
+  (await readCollection(client, "/starter-packs", ["userId": userId]) ?? [])
+  .compactMap { profileStarterPackCard($0) }
 }
 
 /// The cards of a collection tab.
@@ -416,13 +421,25 @@ public func profileCollectionEmpty(_ tab: String) -> ProfileEmpty {
   )
 }
 
-/// The Videos tab's empty state (VideosGrid's `EmptyState`).
+/// The Watch tab's empty state (VideosGrid's `EmptyState`).
 public func profileVideosEmpty() -> ProfileEmpty {
   ProfileEmpty(
     title: String(localized: "profile.videos.empty.title", defaultValue: "No videos yet"),
     subtitle: String(
       localized: "profile.videos.empty.subtitle",
       defaultValue: "Videos shared by this account will appear here.",
+    ),
+    art: .media,
+  )
+}
+
+/// The Clips tab's empty state: no tall video yet.
+public func profileClipsEmpty() -> ProfileEmpty {
+  ProfileEmpty(
+    title: String(localized: "profile.clips.empty.title", defaultValue: "No clips yet"),
+    subtitle: String(
+      localized: "profile.clips.empty.subtitle",
+      defaultValue: "Vertical videos shared by this account will appear here.",
     ),
     art: .media,
   )

@@ -975,7 +975,8 @@
       "posts": "Publicacions",
       "replies": "Respostes",
       "media": "Multimèdia",
-      "videos": "Vídeos",
+      "watch": "Mira vídeos",
+      "clips": "Clips",
       "likes": "M'agrada",
       "reposts": "Republicacions",
       "mentions": "Mencions",
@@ -1081,6 +1082,12 @@
       "empty": {
         "title": "Encara no hi ha vídeos",
         "subtitle": "Els vídeos que comparteixi aquest compte apareixeran aquí."
+      }
+    },
+    "clips": {
+      "empty": {
+        "title": "Encara no hi ha clips",
+        "subtitle": "Aquí apareixeran els vídeos verticals que comparteixi aquest compte."
       }
     },
     "bio": {

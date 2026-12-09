@@ -961,7 +961,8 @@
       "posts": "Beiträge",
       "replies": "Antworten",
       "media": "Medien",
-      "videos": "Videos",
+      "watch": "Ansehen",
+      "clips": "Clips",
       "likes": "Gefällt mir",
       "reposts": "Reposts",
       "mentions": "Erwähnungen",
@@ -1063,6 +1064,12 @@
       "empty": {
         "title": "Noch keine Videos",
         "subtitle": "Hier erscheinen Videos, die dieses Konto teilt."
+      }
+    },
+    "clips": {
+      "empty": {
+        "title": "Noch keine Clips",
+        "subtitle": "Hochformat-Videos, die dieses Konto teilt, erscheinen hier."
       }
     },
     "bio": {

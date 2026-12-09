@@ -202,7 +202,7 @@ struct VideoSuggestionCard: View, Equatable {
 // The watch page's suggestions (the reference's list under the description, YouTube's "Up next"): the chips that filter them and
 // the videos. Each chip is a read Mention's API already answers, never one made up here:
 //   - Related: the videos like this one (`/feed/mtn?descriptor=videos&orientation=landscape&relatedTo=<post>`);
-//   - From <author>: the author's own videos (`author|<id>|videos`, a profile's Videos tab), the wide ones;
+//   - From <author>: the author's own videos (`author|<id>|videos`, the feed of a profile's Watch tab), the wide ones;
 //   - For you: the reader's video feed (`descriptor=videos&orientation=landscape`: the `videos` preset, ranked by the reader's
 //     affinity, as Watch lists it);
 //   - All: the three in that order, each video once.
@@ -223,7 +223,7 @@ public struct WatchSuggestion: Identifiable, Equatable {
   public let id: String
   public let video: ProfileVideoEntry
   public var author: String = ""
-  /// The author's handle, for their Videos tab.
+  /// The author's handle, for their Watch tab (`/@<handle>/watch`).
   public var handle: String = ""
   public var authorId: String = ""
   public var trustScore: Double? = none
@@ -438,7 +438,7 @@ struct WatchSuggestionCard: View, Equatable {
     VStack(alignment: .leading, spacing: .xs) {
       Text(heading).font(row ? .sm : .md).leading(row ? "20px" : "22px").weight(.bold).foregroundStyle(.foreground).lineLimit(2)
       if !item.author.isEmpty {
-        let videos = watchAuthorVideosAddress(item.handle)
+        let videos = profileTabAddress(item.handle, "watch")
         let byline = HStack(alignment: .center, spacing: .none) {
           Text(item.author).font(.xs).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
           AccountMarks(
@@ -449,7 +449,7 @@ struct WatchSuggestionCard: View, Equatable {
             size: 12,
           )
         }
-        // The author opens their Videos tab, the card around it the video.
+        // The author opens their Watch tab, the card around it the video.
         if videos.isEmpty { byline } else { byline.onPress { onPlace(videos) }.role(.link).label(item.author) }
       }
       if !meta.isEmpty { Text(meta).font(.xs).foregroundStyle(.muted).lineLimit(1) }

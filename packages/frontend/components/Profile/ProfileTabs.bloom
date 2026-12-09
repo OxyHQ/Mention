@@ -19,8 +19,10 @@ public func profileTabLabel(_ key: String) -> String {
     return String(localized: "profile.tabs.posts", defaultValue: "Posts")
   case "replies":
     return String(localized: "profile.tabs.replies", defaultValue: "Replies")
-  case "videos":
-    return String(localized: "profile.tabs.videos", defaultValue: "Videos")
+  case "watch":
+    return String(localized: "profile.tabs.watch", defaultValue: "Watch")
+  case "clips":
+    return String(localized: "profile.tabs.clips", defaultValue: "Clips")
   case "media":
     return String(localized: "profile.tabs.media", defaultValue: "Media")
   case "likes":
@@ -46,14 +48,16 @@ public func profileTabLabel(_ key: String) -> String {
   }
 }
 
-/// The static tabs an account's kind shows, in strip order (`profileTabsForAccountKind`): a
+/// The static tabs an account's kind shows, in strip order (`profileTabsForAccountKind`, its Videos tab now two: Watch, the
+/// wide videos, and Clips, the tall ones): a
 /// personal account (or one with no kind) adds Experience, an organization or a project Jobs, and a
 /// channel drops replies, likes, feeds, starter packs and lists and adds Writers.
 public func profileTabKeys(_ kind: String?) -> [String] {
   let all = [
     "posts",
     "replies",
-    "videos",
+    "watch",
+    "clips",
     "media",
     "likes",
     "reposts",
