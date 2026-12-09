@@ -537,8 +537,12 @@ export function resolveMediaItems(
             posterUrl,
             ...(hlsUrl ? { hlsUrl } : {}),
             // No ladder yet, but the enrich job can still stamp one: the client
-            // shows "processing" and re-reads the post until this is gone.
-            ...(!hlsUrl && withinProcessingWindow ? { processing: true } : {}),
+            // shows "processing" and re-reads the post until this is gone. A
+            // federated video mirrored to Oxy has a file id too, but it was not
+            // uploaded here and is never shown as processing.
+            ...(!hlsUrl && withinProcessingWindow && !item.cachedFromFederation
+              ? { processing: true }
+              : {}),
           };
         } catch (error) {
           logger.warn(

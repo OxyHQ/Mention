@@ -253,7 +253,8 @@ public struct MediaItem: Codable, Identifiable {
   /// only for a native (Oxy-hosted) video with no `hlsReadyAt` whose post is
   /// younger than the media-metadata enrich job's retry window
   /// (`MEDIA_HLS_PROCESSING_WINDOW_MS` in the backend's `queue/constants.ts`),
-  /// the only time that job can still stamp `hlsReadyAt`.
+  /// the only time that job can still stamp `hlsReadyAt`. Never for a federated
+  /// video, even one mirrored to Oxy.
   /// 
   /// Absent otherwise: a ready video carries `hlsUrl` instead, and an old video
   /// that never got a ladder carries neither. Without this field a client could

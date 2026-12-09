@@ -599,10 +599,17 @@ describe('resolveMediaItems — processing', () => {
     expect(item).not.toHaveProperty('processing');
   });
 
-  it('never marks a federated video or any image or GIF, however new the post', () => {
+  it('never marks a federated video (mirrored or not) or any image or GIF, however new the post', () => {
     const items = resolveMediaItems(
       [
         { id: 'https://external.test/v.mp4', type: 'video' },
+        // A federated video mirrored to Oxy: a bare file id, but not an upload.
+        {
+          id: 'mirrored-file',
+          type: 'video',
+          remoteUrl: 'https://remote.test/v.mp4',
+          cachedFromFederation: true,
+        },
         { id: 'img-file', type: 'image' },
         { id: 'https://external.test/i.png', type: 'image' },
         { id: 'gif-file', type: 'gif' },
@@ -610,7 +617,7 @@ describe('resolveMediaItems — processing', () => {
       { createdAt: minutesAgo(1), now: NOW },
     );
 
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(5);
     for (const item of items) expect(item).not.toHaveProperty('processing');
   });
 
