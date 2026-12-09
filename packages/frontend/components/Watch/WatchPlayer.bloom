@@ -48,8 +48,9 @@ public struct WatchPlayer: View {
         .chapters(video.chapters)
         .onTimeUpdate { seconds in playback?.position(seconds) }
         .onEnded { playback?.ended() }
+        // One player for every video the page shows: the next one (autoplay, a suggestion) is a new source in the same view, so a
+        // player in full screen stays there (never an `.id` that would build it again and drop its full screen).
         .frame(width: .full, height: .full)
-        .id("\(video.postId):\(video.mediaIndex)")
       }
     }
     // `aspect-video w-full items-center justify-center overflow-hidden rounded-2xl bg-black`.

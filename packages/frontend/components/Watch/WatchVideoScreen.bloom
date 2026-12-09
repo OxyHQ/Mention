@@ -29,7 +29,8 @@ public struct WatchVideoScreen: View {
   func hasSidebar() -> Bool { viewport.wide && !shell.deck }
 
   func readPost() async {
-    post = none
+    // The next video on the same page (autoplay, a suggestion, when the router keeps the screen) shows the one before until it is
+    // read, so the player, in full screen or not, stays and only changes source.
     loaded = false
     post = (await postByID(client, id))?.post
     loaded = true
