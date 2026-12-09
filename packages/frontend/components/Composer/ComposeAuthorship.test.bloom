@@ -13,7 +13,7 @@ func boxed(_ text: String, id: String = COMPOSE_MAIN_ID, lane: String? = none) -
 }
 
 test("a post names its publisher, community, collaborators, lane and declared language") {
-  let options = ComposeRootOptions(language: "es-ES", publishAs: "acc1", community: "com1", collaborators: ["u1", "u2"])
+  let options = ComposeRootOptions(languages: ComposeVariants(primaryTag: "en").settingPrimary("es-ES"), publishAs: "acc1", community: "com1", collaborators: ["u1", "u2"])
   let body = composeRequest([boxed("Hola", lane: "l1")], mode: .thread, options: options, now: T1)?.body
   #expect(body?["publishAsOxyUserId"]?.string == "acc1")
   #expect(body?["communityOxyUserId"]?.string == "com1")

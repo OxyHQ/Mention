@@ -646,10 +646,10 @@
       "editingNotice": "একটি প্রকাশিত পোস্ট সম্পাদনা করছেন। কোনো সময়সীমা নেই, এবং আপনার পরিবর্তন এই পোস্টের সর্বজনীন সংশোধন-ইতিহাসে নথিভুক্ত হবে।"
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "চাকরি সংযুক্ত করুন",
+      "title": "চাকরি সংযুক্ত করুন",
+      "loadError": "আপনার চাকরিগুলো লোড করা যায়নি",
+      "empty": "{{employer}}-এর এখনো কোনো চাকরির বিজ্ঞপ্তি নেই। আগে আপনার জবস ড্যাশবোর্ড থেকে একটি তৈরি করুন।"
     },
     "errors": {
       "publishFailedDetail": "আপনার পোস্ট প্রকাশ করা যায়নি। {{detail}}",

@@ -42,8 +42,9 @@ public final class ComposeStore {
   public private(set) var quoteLoading: Bool = false
   /// The files' preview URLs, by id (`usePrivateMediaUrls`: Oxy's signed URLs, unpublished media being private).
   public private(set) var mediaURLs: [String: String] = [:]
-  /// The language the author declared (`primaryChosen`): none while it is only the app's (not sent).
-  public private(set) var languageTag: String? = none
+  /// The post's languages and their renditions (`useComposeVariants`): it opens on the app's language, which is not sent until the
+  /// author declares one.
+  public private(set) var variants: ComposeVariants = ComposeVariants(primaryTag: "en")
   /// The account the post goes out as (`publishAs`), the community it is written in, its collaborators.
   public private(set) var publishAs: ComposeAccount? = none
   public private(set) var community: ComposeCommunity? = none
@@ -63,7 +64,10 @@ public final class ComposeStore {
 
   public var overlong: Bool { composeOverlong(boxes) }
 
-  public var charCount: Int { composeCharCount(boxes, focused: focused) }
+  /// The count of the box in front, in the language being edited (`focusedCharCount`).
+  public var charCount: Int {
+    variants.editingPrimary ? composeCharCount(boxes, focused: focused) : variants.item(variants.activeTag, focused).text.count
+  }
 
   /// A private mention may be chosen (`audienceEligible`): only for a new original post.
   public var audienceEligible: Bool { context.replyId == none && editing == none && context.editId == none }
@@ -94,7 +98,84 @@ public final class ComposeStore {
   /// Collaborators: one box, never a batch (`POST /posts/thread` refuses them).
   public var collaboratorsEligible: Bool { context.replyId == none && context.editId == none && !direct && boxes.count == 1 }
 
-  public func setLanguage(_ tag: String) { languageTag = tag }
+  // MARK: The languages (`useComposeVariants`)
+
+  /// Where the composer opens (`defaultPrimaryTag`): the app's language, until the author declares one.
+  public func openLanguages(_ tag: String) {
+    if variants.primaryChosen || !variants.variantTags.isEmpty || variants.primaryTag == tag { return }
+    variants = ComposeVariants(primaryTag: tag)
+  }
+  public func setActiveLanguage(_ tag: String) { variants = variants.activating(tag) }
+  public func addLanguage(_ tag: String) { variants = variants.adding(tag) }
+  public func removeLanguage(_ tag: String) { variants = variants.removing(tag) }
+  public func renameLanguage(_ from: String, _ to: String) { variants = variants.renaming(from, to) }
+  public func setPrimaryLanguage(_ tag: String) { variants = variants.settingPrimary(tag) }
+  public func setVariantText(_ id: String, _ text: String) { variants = variants.settingText(variants.activeTag, id, text) }
+  public func setVariantAlt(_ id: String, _ mediaId: String, _ alt: String) { variants = variants.settingAlt(variants.activeTag, id, mediaId, alt) }
+  public func setVariantArticle(_ id: String, _ article: ComposeArticle?) { variants = variants.settingArticle(variants.activeTag, id, article) }
+  public func useSharedMedia(_ id: String) { variants = variants.inheritingMedia(variants.activeTag, id) }
+  public func removeVariantMedia(_ id: String, _ mediaId: String) { variants = variants.removingMedia(variants.activeTag, id, mediaId) }
+
+  /// Files picked for this language's own images (`appendVariantMedia`): images and videos.
+  public func addVariantMedia(_ id: String, _ files: [OxyFile]) {
+    let picked = files
+      .filter { $0.contentType.hasPrefix("image/") || $0.contentType.hasPrefix("video/") }
+      .map { ComposeMedia(id: $0.id, kind: composeMediaKind(contentType: $0.contentType)) }
+    variants = variants.appendingMedia(variants.activeTag, id, picked)
+  }
+
+  /// A secondary language made the main one (`promoteToPrimary`): each box's own content becomes the promoted rendition's.
+  public func makeMainLanguage(_ tag: String) {
+    var old: [String: ComposePrimary] = [:]
+    for b in boxes { old[b.id] = ComposePrimary(text: b.text, media: b.media, article: b.article) }
+    let (next, primary) = composePromote(variants, tag, old)
+    if next == variants { return }
+    boxes = boxes.map { b in
+      guard let p = primary[b.id] else { return b }
+      var n = b
+      n.text = p.text
+      n.media = p.media
+      n.article = p.article
+      return n
+    }
+    variants = next
+  }
+
+  /// A rendition's text machine-translated from the primary (`translateInto`: `POST /posts/translate-draft`), its tab's own text
+  /// replaced only after the author agrees.
+  public private(set) var translating: String? = none
+  public func translate(_ id: String, _ client: HTTPClient) async {
+    let tag = variants.activeTag
+    guard let source = box(id)?.text.trimmed(), !source.isEmpty, translating == none, !variants.editingPrimary else { return }
+    if !variants.item(tag, id).text.trimmed().isEmpty {
+      let replace = await confirm(
+        title: String(localized: "compose.languages.overwriteTitle", defaultValue: "Replace what you wrote?"),
+        message: String(
+          localized: "compose.languages.overwriteDescription",
+          defaultValue: "This tab already has text. Translating replaces it with an editable machine translation.",
+        ),
+        confirmLabel: String(localized: "compose.languages.overwriteConfirm", defaultValue: "Translate"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+      )
+      if !replace { return }
+    }
+    translating = id
+    defer { translating = none }
+    do {
+      let body = jsonObject(["text": String.encode(source), "targetLanguage": String.encode(tag)])
+      let response = try await client.send(.post, "/posts/translate-draft", json: body)
+      let payload = try response.json()
+      guard let text = payload["translatedText"]?.string ?? payload["data"]?["translatedText"]?.string else {
+        toast(String(localized: "compose.languages.translateFailed", defaultValue: "Couldn't translate this draft"), type: "error")
+        return
+      }
+      variants = variants.settingText(tag, id, text)
+      toast(String(localized: "compose.languages.translated", defaultValue: "Translated — review it before you post"), type: "success")
+    } catch {
+      toast(String(localized: "compose.languages.translateFailed", defaultValue: "Couldn't translate this draft"), type: "error")
+    }
+  }
+
   public func setPublishAs(_ account: ComposeAccount?) {
     publishAs = account
     // A lane is the publisher's own: another publisher's is no longer offered; a job is the employer's.
@@ -181,6 +262,7 @@ public final class ComposeStore {
   public func removeBox(_ id: String) {
     if id == COMPOSE_MAIN_ID { return }
     boxes = boxes.filter { $0.id != id }
+    variants = variants.removingItem(id)
     if focused == id { focused = COMPOSE_MAIN_ID }
   }
 
@@ -198,6 +280,7 @@ public final class ComposeStore {
     recipientsError = false
     community = none
     title = ""
+    variants = ComposeVariants(primaryTag: variants.primaryTag)
     collaborators = []
     if case .quote = context {
       context = .fresh
@@ -261,7 +344,9 @@ public final class ComposeStore {
   /// Reads the preview URLs of the files that have none yet (`assets.urls` with `context: mention-compose`, an image at `w640`:
   /// the cards are 280 wide).
   public func readMediaURLs(_ oxy: HTTPClient) async {
-    let wanted = boxes.flatMap { $0.media }.filter { mediaURLs[$0.id] == none }
+    // A language's own images are previewed too.
+    let own = variants.entries.values.flatMap { items in items.values.flatMap { $0.ownMedia ?? [] } }
+    let wanted = (boxes.flatMap { $0.media } + own).filter { mediaURLs[$0.id] == none }
     if wanted.isEmpty { return }
     let found = await composeFileURLs(oxy, wanted)
     var next = mediaURLs
@@ -542,12 +627,12 @@ public final class ComposeStore {
 
   /// The work as a device draft (`draftSnapshot`), under its id once it has one.
   public func snapshot(now: Date = Date.now) -> ComposeSavedDraft {
-    ComposeSavedDraft(id: draftId ?? composeDraftId(now: now), boxes: boxes, mode: mode, scheduledAt: scheduledAt)
+    ComposeSavedDraft(id: draftId ?? composeDraftId(now: now), boxes: boxes, mode: mode, scheduledAt: scheduledAt, languages: composeVariantsJSON(variants))
   }
 
   /// What autosave compares (`draftSnapshot` as a value): a change of it arms the two-second save.
   public var draftFingerprint: String {
-    JSON.stringify(composeDraftJSON(ComposeSavedDraft(id: draftId ?? "", boxes: boxes, mode: mode, scheduledAt: scheduledAt)))
+    JSON.stringify(composeDraftJSON(ComposeSavedDraft(id: draftId ?? "", boxes: boxes, mode: mode, scheduledAt: scheduledAt, languages: composeVariantsJSON(variants))))
   }
 
   /// Keeps the work as a draft now (`saveNow`): created on its first save, replaced after.
@@ -563,7 +648,8 @@ public final class ComposeStore {
   public func autosave(_ viewer: String) {
     // An edit is not a draft: it is saved to its post.
     if posting || viewer.isEmpty || context.editId != none { return }
-    if !hasContent {
+    // Half-written renditions are the author's work too (`hasDraftContent`).
+    if !hasContent && !variants.hasWork {
       if let id = draftId {
         ComposeDraftShelf.shared.delete(viewer, id)
         draftId = none
@@ -582,6 +668,7 @@ public final class ComposeStore {
   /// Opens a draft (`onDraftLoad`): its boxes, mode and schedule replace the work, which was saved first.
   public func loadDraft(_ draft: ComposeSavedDraft) {
     boxes = draft.boxes.isEmpty ? [ComposeBox(id: COMPOSE_MAIN_ID)] : draft.boxes
+    variants = composeVariantsFrom(draft.languages, fallback: variants.primaryTag)
     focused = COMPOSE_MAIN_ID
     mode = draft.mode
     scheduledAt = draft.scheduledAt
@@ -614,8 +701,10 @@ public final class ComposeStore {
       defer { editLoading = false }
       do {
         let response = try await client.send(.get, "/posts/\(percentEncoded(id))/edit-source")
-        let source = composeEditSource(try response.json(), postId: id)
+        let payload = try response.json()
+        let source = composeEditSource(payload, postId: id)
         editing = source
+        variants = composeVariantsFromPost(payload["content"] ?? JSONValue.null, COMPOSE_MAIN_ID, fallback: variants.primaryTag)
         boxes = [source.box]
         focused = COMPOSE_MAIN_ID
         scheduledAt = source.scheduledAt
@@ -649,7 +738,7 @@ public final class ComposeStore {
   public func request(now: Date = Date.now) -> ComposeRequest? {
     if let edit = editing {
       // Only a still-scheduled post may carry a time: the API refuses one on a published post.
-      return composeEditRequest(root, postId: edit.postId, scheduledAt: edit.scheduled ? scheduledAt : none)
+      return composeEditRequest(root, postId: edit.postId, scheduledAt: edit.scheduled ? scheduledAt : none, languages: variants)
     }
     // A lane the author chose and then left behind (a private mention) does not reach the wire.
     // A Beast post's own account left behind by a switch to a thread does not either.
@@ -668,7 +757,7 @@ public final class ComposeStore {
         quotedPostId: quoted?.id,
         scheduledAt: scheduledAt,
         direct: direct,
-        language: languageTag,
+        languages: variants,
         publishAs: effectivePublishAs?.id,
         community: communityEligible ? community?.id : none,
         collaborators: collaboratorsEligible ? collaborators.map { $0.id } : [],
@@ -695,11 +784,27 @@ public final class ComposeStore {
       )
       if !sure { return false }
     }
-    if !hasContent {
+    // Half-written renditions are the author's work too (`hasDraftContent`).
+    if !hasContent && !variants.hasWork {
       toast(String(localized: "compose.emptyHint", defaultValue: "Add text, an image, a poll, or an article"), type: "error")
       return false
     }
     if overlong { return false }
+    // A rendition that changes images or the article but has no text would blank the post in its language (`findVariantMissingText`).
+    var primaryTexts: [String: String] = [:]
+    for b in boxes { primaryTexts[b.id] = b.text }
+    if let missing = composeVariantMissingText(variants, primaryTexts) {
+      variants = variants.activating(missing)
+      toast(
+        String(
+          localized: "compose.languages.missingText",
+          args: ["language": composeLanguage(missing).nativeName],
+          defaultValue: "Write the post in {language}, or remove that language.",
+        ),
+        type: "error",
+      )
+      return false
+    }
     // A private mention is addressed to the people it mentions; one that mentions nobody would be refused.
     if direct && !root.text.contains("@") {
       recipientsError = true

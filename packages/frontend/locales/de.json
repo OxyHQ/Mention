@@ -646,10 +646,10 @@
       "editingNotice": "Du bearbeitest einen veröffentlichten Beitrag. Es gibt kein Zeitlimit, und deine Änderung wird im öffentlichen Korrekturverlauf dieses Beitrags festgehalten."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "Stellenangebot anhängen",
+      "title": "Stellenangebot anhängen",
+      "loadError": "Deine Stellenangebote konnten nicht geladen werden",
+      "empty": "{{employer}} hat noch keine Stellenangebote. Erstelle zuerst eines in deinem Jobs-Dashboard."
     },
     "errors": {
       "publishFailedDetail": "Dein Beitrag konnte nicht veröffentlicht werden. {{detail}}",

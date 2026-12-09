@@ -646,10 +646,10 @@
       "editingNotice": "正在编辑已发布的帖子。没有时间限制，你的更改会记入这条帖子的公开更正记录。"
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "附加职位",
+      "title": "附加职位",
+      "loadError": "无法加载你的职位",
+      "empty": "{{employer}} 还没有职位。请先在职位面板中创建一个。"
     },
     "errors": {
       "publishFailedDetail": "你的帖子未能发布。{{detail}}",

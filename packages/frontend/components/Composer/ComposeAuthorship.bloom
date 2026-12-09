@@ -346,32 +346,6 @@ struct ComposeLaneSheet: View {
   }
 }
 
-/// "Post language" (`LanguagePickerSheet`): the languages, searched by their own name, English name or tag.
-struct ComposeLanguageSheet: View {
-  let current: String
-  let onSelect: (String) -> Void
-  let onClose: () -> Void
-
-  @State private var query: String = ""
-
-  var body: some View {
-    let needle = query.trimmed().lowercased()
-    let shown = needle.isEmpty
-      ? COMPOSE_LANGUAGES
-      : COMPOSE_LANGUAGES.filter { l in l.nativeName.lowercased().contains(needle) || l.englishName.lowercased().contains(needle) || l.tag.lowercased().contains(needle) }
-    ComposeChoiceSheet(
-      title: String(localized: "compose.languages.pickerTitle", defaultValue: "Post language"),
-      rows: shown.map { l in ComposeChoice(id: l.tag, title: l.nativeName, subtitle: l.englishName) },
-      current: current,
-      empty: String(localized: "compose.languages.noResults", defaultValue: "No languages match your search"),
-      search: $query,
-      searchLabel: String(localized: "compose.languages.searchPlaceholder", defaultValue: "Search languages"),
-      onSelect: { tag in if let picked = tag { onSelect(picked) } },
-      onClose: onClose,
-    )
-  }
-}
-
 /// "Invite collaborators" (`CollaboratorPicker`): Oxy's people search; a press invites (five at most).
 struct ComposeCollaboratorsSheet: View {
   let chosen: [ComposeCollaborator]

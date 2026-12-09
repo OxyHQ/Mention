@@ -646,10 +646,10 @@
       "editingNotice": "आप एक प्रकाशित पोस्ट संपादित कर रहे हैं। कोई समय-सीमा नहीं है, और आपका बदलाव इस पोस्ट के सार्वजनिक सुधार इतिहास में दर्ज होगा।"
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "नौकरी जोड़ें",
+      "title": "नौकरी जोड़ें",
+      "loadError": "आपकी नौकरियां लोड नहीं हो सकीं",
+      "empty": "{{employer}} के पास अभी कोई नौकरी नहीं है। पहले अपने जॉब्स डैशबोर्ड से एक बनाएं।"
     },
     "errors": {
       "publishFailedDetail": "आपकी पोस्ट प्रकाशित नहीं हो सकी। {{detail}}",

@@ -647,10 +647,10 @@
       "editingNotice": "Estás a editar uma publicação já publicada. Não há limite de tempo e a tua alteração fica registada no histórico público de correções desta publicação."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "Anexar uma vaga",
+      "title": "Anexar uma vaga",
+      "loadError": "Não foi possível carregar suas vagas",
+      "empty": "{{employer}} ainda não tem vagas. Crie uma primeiro no seu painel de Vagas."
     },
     "errors": {
       "publishFailedDetail": "Não foi possível publicar a tua publicação. {{detail}}",

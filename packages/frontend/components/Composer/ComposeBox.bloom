@@ -153,13 +153,30 @@ struct ComposeBoxView: View {
       ComposeAvatarColumn(
         fromAbove: thread && !first,
         toBelow: thread,
-        account: first ? store.effectivePublishAs : none,
-        onChooseAccount: first && store.publishAsEligible ? onChooseAccount : none,
+        account: store.account(box.id),
+        onChooseAccount: store.accountEligible(box.id) ? onChooseAccount : none,
       )
       VStack(alignment: .leading, spacing: .none) {
         HStack(alignment: .top, spacing: .sm) {
           VStack(alignment: .leading, spacing: .xxs) {
-            ComposeIdentityLine(account: first ? store.effectivePublishAs : none, scheduledAt: store.scheduledAt, disabled: store.posting, onSchedule: onSchedule)
+            ComposeIdentityLine(account: store.account(box.id), scheduledAt: store.scheduledAt, disabled: store.posting, onSchedule: onSchedule)
+            if first && store.communityEligible && store.community != none {
+              // A community post's optional title, one plain line over the text (`postTitle`).
+              TextEditor(
+                Binding(get: store.title, set: { value in store.setTitle(value.replacingOccurrences(of: "\n", with: " ")) }),
+                String(localized: "compose.community.titlePlaceholder", defaultValue: "Title (optional)"),
+              )
+              .placeholder(String(localized: "compose.community.titlePlaceholder", defaultValue: "Title (optional)"))
+              .rows(1)
+              .autoResize(2)
+              .background(.transparent)
+              .font(.lg)
+              .weight(.semibold)
+              .maxLength(COMMUNITY_POST_TITLE_MAX_LENGTH)
+              .label(String(localized: "compose.community.titleLabel", defaultValue: "Post title"))
+              .padding(.vertical, .xs)
+              .testID("compose-title")
+            }
             ComposeTextInput(
               store: store,
               box: box,

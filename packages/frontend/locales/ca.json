@@ -647,10 +647,10 @@
       "editingNotice": "Estàs editant una publicació ja publicada. No hi ha límit de temps, i el teu canvi queda registrat a l'historial públic de correccions d'aquesta publicació."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "Adjunta una oferta de feina",
+      "title": "Adjunta una oferta de feina",
+      "loadError": "No s'han pogut carregar les teves ofertes",
+      "empty": "{{employer}} encara no té ofertes de feina. Crea'n una primer des del teu tauler de Feines."
     },
     "errors": {
       "publishFailedDetail": "No s'ha pogut publicar la teva publicació. {{detail}}",

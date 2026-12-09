@@ -1,0 +1,362 @@
+// The post's languages and their renditions (`ComposeLanguageSheet.bloom`, `LanguagePickerSheet.bloom`, `VariantEditor.bloom`): the
+// sheet behind the footer's language chip (the primary, the languages to switch between, Add language), the picker that adds,
+// changes, promotes or removes one, and each box as seen from a non-primary language: its body, the primary it translates, Translate
+// with AI, the shared images described in this language or its own images, and its own article.
+
+import Core
+import Session
+
+/// The picker's list at its tallest, and an "Add image" card (half a file's card wide).
+let COMPOSE_LANGUAGE_LIST_MAX = 420.0
+let COMPOSE_HALF_CARD = 140.0
+
+/// "Post languages" (`ComposeLanguageSheet`): Post language (the primary, changed in the picker), each language when there are
+/// several (a press switches every box to it; the one in front opens the picker), and Add language until the post holds three.
+struct ComposeLanguagesSheet: View {
+  let variants: ComposeVariants
+  let onSelect: (String) -> Void
+  let onEdit: (String) -> Void
+  let onAdd: () -> Void
+  let onClose: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .none) {
+      ComposeSheetHead(title: String(localized: "compose.languages.sheetTitle", defaultValue: "Post languages"), onClose: onClose)
+      GroupedSection {
+        GroupedSectionItem(String(localized: "compose.languages.pickerTitle", defaultValue: "Post language"))
+          .leadingView(Icon(.global).size(.md).foregroundStyle(.foreground))
+          .description(composeLanguage(variants.primaryTag).nativeName)
+          .chevron(true)
+          .onPress { onEdit(variants.primaryTag) }
+        if !variants.variantTags.isEmpty {
+          for tag in variants.tags {
+            let active = tag == variants.activeTag
+            GroupedSectionItem(composeLanguage(tag).nativeName)
+              .description(
+                tag == variants.primaryTag
+                  ? String(localized: "compose.languages.main", defaultValue: "Main language")
+                  : composeLanguage(tag).englishName,
+              )
+              .trailing(active ? Icon(.checkboxCircleFill).size(.md).foregroundStyle(.primary) : Icon(.checkboxBlankCircle).size(.md).foregroundStyle(.border))
+              .chevron(false)
+              .role(.option)
+              .onPress {
+                // Only a switch closes the sheet; the language in front opens the picker.
+                if active {
+                  onEdit(tag)
+                } else {
+                  onSelect(tag)
+                  onClose()
+                }
+              }
+              .id(tag)
+          }
+        }
+        GroupedSectionItem(String(localized: "compose.languages.add", defaultValue: "Add language"))
+          .leadingView(Icon(.add).size(.md).foregroundStyle(variants.canAdd ? .foreground : .textTertiary))
+          .description(
+            variants.canAdd ? "" : String(localized: "compose.languages.addFull", defaultValue: "This post already holds every language it can"),
+          )
+          .chevron(false)
+          .disabled(!variants.canAdd)
+          .onPress { if variants.canAdd { onAdd() } }
+      }
+      .style(.plain)
+      .separator(.none)
+    }
+    .padding(.bottom, .xxl)
+    .frame(width: .full)
+  }
+}
+
+/// "Post language" (`LanguagePickerSheet`): the languages searched by their own name, English name or tag, the ones already on the
+/// post shown but not offered ("Already added"), the one being changed marked "Current"; for a secondary language, Make main
+/// language and Remove this language.
+struct ComposeLanguagePickerSheet: View {
+  let used: [String]
+  let current: String?
+  var onMakeMain: (() -> Void)? = none
+  var onRemove: (() -> Void)? = none
+  let onSelect: (String) -> Void
+  let onClose: () -> Void
+
+  @State private var query: String = ""
+
+  var body: some View {
+    let needle = query.trimmed().lowercased()
+    let shown = needle.isEmpty
+      ? COMPOSE_LANGUAGES
+      : COMPOSE_LANGUAGES.filter { l in l.nativeName.lowercased().contains(needle) || l.englishName.lowercased().contains(needle) || l.tag.lowercased().contains(needle) }
+    VStack(alignment: .leading, spacing: .none) {
+      ComposeSheetHead(title: String(localized: "compose.languages.pickerTitle", defaultValue: "Post language"), onClose: onClose)
+      Search($query)
+        .label(String(localized: "compose.languages.searchPlaceholder", defaultValue: "Search languages"))
+        .onClearText { query = "" }
+        .autocorrect(false)
+        .autocapitalize(.none)
+        .padding(.horizontal, .lg)
+        .padding(.bottom, .sm)
+      ScrollView {
+        if shown.isEmpty {
+          EmptyState(String(localized: "compose.languages.noResults", defaultValue: "No languages match your search")).style(.compact).padding(.vertical, .lg)
+        } else {
+          GroupedSection {
+            for language in shown {
+              let isCurrent = language.tag == current
+              let taken = !isCurrent && used.contains(language.tag)
+              GroupedSectionItem(language.nativeName)
+                .description(taken ? String(localized: "compose.languages.alreadyAdded", defaultValue: "Already added") : language.englishName)
+                .trailing(
+                  isCurrent
+                    ? Text(String(localized: "compose.languages.current", defaultValue: "Current")).font(.sm).weight(.semibold).foregroundStyle(.primary)
+                    : Text(""),
+                )
+                .chevron(false)
+                .role(.option)
+                .disabled(taken)
+                .onPress {
+                  if taken { return }
+                  onSelect(language.tag)
+                  onClose()
+                }
+                .id(language.tag)
+            }
+          }
+          .style(.plain)
+          .separator(.none)
+        }
+      }
+      .frame(maxHeight: COMPOSE_LANGUAGE_LIST_MAX)
+      if onMakeMain != none || onRemove != none {
+        VStack(alignment: .leading, spacing: .sm) {
+          if let makeMain = onMakeMain {
+            Button(Text(String(localized: "compose.languages.makeMain", defaultValue: "Make main language")))
+              .style(.subtle)
+              .tint(.neutral)
+              .size(.lg)
+              .frame(width: .full)
+              .onPress {
+                makeMain()
+                onClose()
+              }
+          }
+          if let remove = onRemove {
+            Button(Text(String(localized: "compose.languages.remove", defaultValue: "Remove this language")))
+              .tint(.danger)
+              .size(.lg)
+              .frame(width: .full)
+              .onPress {
+                remove()
+                onClose()
+              }
+          }
+        }
+        .padding(.horizontal, .lg)
+        .padding(.top, .sm)
+      }
+    }
+    .padding(.bottom, .xxl)
+    .frame(width: .full)
+  }
+}
+
+/// One box seen from a non-primary language (`VariantEditor`): the avatar, the body in this language over the primary it translates
+/// (a quiet quote, three lines), Translate with AI, the toolbar, then the images (the shared set described in this language, or its
+/// own, removable, with Add image) with the switch between them, and the article (its own, or Write the article in it).
+struct ComposeVariantBox: View {
+  let store: ComposeStore
+  let box: ComposeBox
+  let client: HTTPClient
+  let onPickMedia: () -> Void
+  let onDescribe: (ComposeMedia) -> Void
+  let onArticle: () -> Void
+  var onGif: () -> Void = {}
+  var onEmoji: () -> Void = {}
+  var onSources: () -> Void = {}
+  var onEvent: () -> Void = {}
+
+  var body: some View {
+    let tag = store.variants.activeTag
+    let language = composeLanguage(tag).nativeName
+    let item = store.variants.item(tag, box.id)
+    let primary = box.text.trimmed()
+    let shown = item.ownMedia ?? box.media
+    let busy = store.translating == box.id
+    let several = store.boxes.count > 1
+    HStack(alignment: .top, spacing: .md) {
+      ComposeAvatarColumn(fromAbove: false, toBelow: false, account: store.account(box.id))
+      VStack(alignment: .leading, spacing: .sm) {
+        TextEditor(
+          Binding(get: item.text, set: { value in store.setVariantText(box.id, value) }),
+          String(localized: "compose.languages.variantPlaceholder", args: ["language": language], defaultValue: "Write this post in {language}"),
+        )
+        .placeholder(String(localized: "compose.languages.variantPlaceholder", args: ["language": language], defaultValue: "Write this post in {language}"))
+        .rows(2)
+        .autoResize()
+        .background(.transparent)
+        .focused(Binding(get: store.focused == box.id, set: { on in if on { store.focus(box.id) } }))
+        .testID("compose-variant-\(box.id)")
+        if !primary.isEmpty {
+          Text(primary).font(.sm).foregroundStyle(.muted).lineLimit(3).padding(.leading, "10").border(.border, .thick, .leading)
+        }
+        Button {
+          if busy { Loading().size(.sm) }
+          Text(String(localized: "compose.languages.translate", defaultValue: "Translate with AI")).font(.sm).weight(.semibold).foregroundStyle(.primary)
+        }
+        .style(.outline)
+        .tint(.neutral)
+        .size(.sm)
+        .shape(.pill)
+        .disabled(primary.isEmpty || busy || store.posting)
+        .testID("compose-translate")
+        .onPress { Task { await store.translate(box.id, client) } }
+        ComposeToolbar(
+          hasMedia: !shown.isEmpty,
+          hasPoll: box.showPoll,
+          disabled: store.posting,
+          onMedia: onPickMedia,
+          onGif: onGif,
+          onEmoji: onEmoji,
+          onPoll: {
+            // A poll is the post's, written in the main language.
+            store.setActiveLanguage(store.variants.primaryTag)
+            store.openPoll(box.id)
+          },
+          hasSources: !box.sources.isEmpty,
+          onSources: onSources,
+          hasArticle: item.article != none,
+          onArticle: onArticle,
+          hasEvent: composeCompleteEvent(box.event),
+          onEvent: onEvent,
+        )
+        if !box.media.isEmpty {
+          ScrollArea {
+            HStack(alignment: .top, spacing: .md) {
+              for media in shown {
+                ComposeVariantMediaCard(
+                  media: item.ownMedia != none ? media : ComposeMedia(id: media.id, kind: media.kind, alt: item.alt[media.id] ?? ""),
+                  url: store.mediaURLs[media.id] ?? "",
+                  own: item.ownMedia != none,
+                  onDescribe: { onDescribe(media) },
+                  onRemove: { store.removeVariantMedia(box.id, media.id) },
+                )
+                .id(media.id)
+              }
+              if item.ownMedia != none {
+                VStack(alignment: .center, spacing: .xs) {
+                  Icon(.add).size(.md).foregroundStyle(.muted)
+                  Text(String(localized: "compose.languages.addImage", defaultValue: "Add image")).font(.sm).foregroundStyle(.muted)
+                }
+                .frame(width: COMPOSE_HALF_CARD, height: COMPOSE_CARD_HEIGHT)
+                .border(.border, .thin)
+                .corner("15")
+                .role(.button)
+                .label(String(localized: "compose.languages.addImage", defaultValue: "Add image"))
+                .onPress { onPickMedia() }
+              }
+            }
+          }
+          .axis(.horizontal)
+          .scrollbar(.never)
+          .alignSelf(.stretch)
+          Text(
+            item.ownMedia != none
+              ? String(localized: "compose.languages.useSharedMedia", defaultValue: "Use the original images")
+              : String(localized: "compose.languages.useOwnMedia", args: ["language": language], defaultValue: "Use different images for {language}"),
+          )
+          .font(.sm)
+          .weight(.semibold)
+          .foregroundStyle(.primary)
+          .padding(.vertical, .sm)
+          .role(.button)
+          .onPress { if item.ownMedia != none { store.useSharedMedia(box.id) } else { onPickMedia() } }
+        }
+        if composeHasArticle(box.article) {
+          if let article = item.article {
+            ComposeKindCard(
+              icon: .fileList2,
+              title: article.title.isEmpty ? String(localized: "compose.draftWithArticle", defaultValue: "Draft with article") : article.title,
+              detail: String(article.body.prefix(280)),
+              onOpen: onArticle,
+              onRemove: { store.setVariantArticle(box.id, none) },
+            )
+            Text(String(localized: "compose.languages.useSharedArticle", defaultValue: "Use the original article"))
+              .font(.sm)
+              .weight(.semibold)
+              .foregroundStyle(.primary)
+              .role(.button)
+              .onPress { store.setVariantArticle(box.id, none) }
+          } else {
+            Text(String(localized: "compose.languages.localizeArticle", args: ["language": language], defaultValue: "Write the article in {language}"))
+              .font(.sm)
+              .weight(.semibold)
+              .foregroundStyle(.primary)
+              .padding(.vertical, .sm)
+              .role(.button)
+              .onPress { onArticle() }
+          }
+        }
+      }
+      .padding(.vertical, .md)
+      .grow()
+      .shrink(.normal)
+    }
+    .padding(.horizontal, .lg)
+    .frame(width: .full)
+    .opacity(several && store.focused != box.id ? "40" : "opaque")
+    .onPress { store.focus(box.id) }
+  }
+}
+
+/// A shared image's description in a rendition, or its own image's.
+func composeVariantAlt(_ item: ComposeVariantItem, _ mediaId: String) -> String {
+  item.ownMedia?.first(where: { $0.id == mediaId })?.alt ?? item.alt[mediaId] ?? ""
+}
+
+/// A file as a rendition shows it: the shared image (its ALT in this language) or one of its own (×, its ALT on it).
+struct ComposeVariantMediaCard: View {
+  let media: ComposeMedia
+  let url: String
+  let own: Bool
+  let onDescribe: () -> Void
+  let onRemove: () -> Void
+
+  var body: some View {
+    ZStack {
+      if url.isEmpty {
+        Skeleton("box").frame(width: .full, height: .full)
+      } else if media.kind == .image {
+        Image(url).contentFit(.cover).frame(width: .full, height: .full)
+      } else if let stream = URL.parse(url) {
+        Video(url: stream).contentFit(.cover).muted(true).loops().autoplay().frame(width: .full, height: .full)
+      }
+      VStack(alignment: .leading, spacing: .none) {
+        HStack(alignment: .center, spacing: .none) {
+          Spacer()
+          if own { ComposeCardButton(icon: .close, label: String(localized: "common.remove", defaultValue: "Remove"), onPress: onRemove) }
+        }
+        Spacer()
+        if media.kind == .image {
+          HStack(alignment: .center, spacing: .xxs) {
+            if !media.alt.trimmed().isEmpty { Icon(.check).size("11").foregroundStyle(.white) }
+            Text("ALT").font("11").weight(.bold).foregroundStyle(.white)
+          }
+          .padding(.horizontal, "6")
+          .padding(.vertical, .xxs)
+          .background(media.alt.trimmed().isEmpty ? .black.opacity(0.6) : .primary)
+          .corner(.xs)
+          .role(.button)
+          .label(String(localized: "compose.altText.heading", defaultValue: "Alt text"))
+          .onPress { onDescribe() }
+        }
+      }
+      .padding(.all, .sm)
+      .frame(width: .full, height: .full)
+    }
+    .frame(width: COMPOSE_CARD_WIDTH, height: COMPOSE_CARD_HEIGHT)
+    .background(.mutedFill)
+    .corner("15")
+    .border(.border, .thin)
+    .clipped()
+  }
+}

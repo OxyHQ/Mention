@@ -646,10 +646,10 @@
       "editingNotice": "Yayınlanmış bir gönderiyi düzenliyorsun. Süre sınırı yok ve değişikliğin bu gönderinin herkese açık düzeltme geçmişine kaydedilir."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "İş ilanı ekle",
+      "title": "İş ilanı ekle",
+      "loadError": "İş ilanların yüklenemedi",
+      "empty": "{{employer}} henüz iş ilanı yok. Önce İşler panelinden bir ilan oluştur."
     },
     "errors": {
       "publishFailedDetail": "Gönderin yayınlanamadı. {{detail}}",

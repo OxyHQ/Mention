@@ -1,0 +1,123 @@
+// The post's languages and renditions, held to the original's `utils/composeVariants.ts` (`canonicalizeLanguageTag`, the reducer,
+// `buildVariantContent`, `findVariantMissingText`, `promoteVariantToPrimary`, the draft's reader and writer): every request is checked
+// as the JSON that would leave, nothing is sent.
+
+import Composer
+
+let T4 = Date.parse(iso8601: "2026-12-09T10:00:00.000Z") ?? Date.now
+
+func spanish() -> ComposeVariants { ComposeVariants(primaryTag: "en").adding("es-ES") }
+
+test("a tag is made canonical, and what is not one is refused") {
+  #expect(composeCanonicalTag("pt_br") == "pt-BR")
+  #expect(composeCanonicalTag("zh-hant") == "zh-Hant")
+  #expect(composeCanonicalTag("es-419") == "es-419")
+  #expect(composeCanonicalTag("ca-ES-valencia") == "ca-ES-valencia")
+  #expect(composeCanonicalTag("en-x-private") == none)
+  #expect(composeCanonicalTag("abcd") == none)
+  #expect(composeCanonicalTag("") == none)
+}
+
+test("an undeclared post sends no variants; choosing the primary or adding a language declares it") {
+  let opened = ComposeVariants(primaryTag: "en")
+  #expect(!opened.declared)
+  #expect(composeVariantContent(opened, COMPOSE_MAIN_ID, primaryText: "Hi", sharedMedia: []) == none)
+  #expect(opened.settingPrimary("en").declared)
+  #expect(spanish().declared)
+  #expect(spanish().activeTag == "es-ES")
+}
+
+test("a post holds three languages at most, each once, and removing one goes back to the primary") {
+  let two = spanish()
+  #expect(two.adding("es-ES") == two)
+  let three = two.adding("fr")
+  #expect(three.tags == ["en", "es-ES", "fr"])
+  #expect(!three.canAdd)
+  #expect(three.adding("de") == three)
+  let removed = three.activating("fr").removing("fr")
+  #expect(removed.activeTag == "en")
+  #expect(removed.tags == ["en", "es-ES"])
+}
+
+test("renaming a language keeps the work written in its tab") {
+  let renamed = spanish().settingText("es-ES", COMPOSE_MAIN_ID, "Hola").renaming("es-ES", "es-419")
+  #expect(renamed.tags == ["en", "es-419"])
+  #expect(renamed.item("es-419", COMPOSE_MAIN_ID).text == "Hola")
+  #expect(renamed.activeTag == "es-419")
+}
+
+test("each box sends the primary first, then its renditions with their ALT or own images, untouched ones left out") {
+  var state = spanish().settingText("es-ES", COMPOSE_MAIN_ID, " Hola ").settingAlt("es-ES", COMPOSE_MAIN_ID, "img", " Un gato ")
+  state = state.settingAlt("es-ES", COMPOSE_MAIN_ID, "gone", "Ya no")
+  let variants = composeVariantContent(state, COMPOSE_MAIN_ID, primaryText: "Hello", sharedMedia: ["img"]) ?? []
+  #expect(variants.count == 2)
+  #expect(variants[0]["tag"]?.string == "en")
+  #expect(variants[0]["text"]?.string == "Hello")
+  #expect(variants[1]["text"]?.string == "Hola")
+  #expect(variants[1]["alt"]?["img"]?.string == "Un gato")
+  #expect(variants[1]["alt"]?["gone"] == none)
+  // A box the language never touched inherits: only the primary goes.
+  #expect(composeVariantContent(state, "thread-1", primaryText: "Two", sharedMedia: [])?.count == 1)
+  let own = state.appendingMedia("es-ES", COMPOSE_MAIN_ID, [ComposeMedia(id: "es-img", kind: .image)])
+  let withOwn = composeVariantContent(own, COMPOSE_MAIN_ID, primaryText: "Hello", sharedMedia: ["img"]) ?? []
+  #expect(withOwn[1]["media"]?.array?.first?["id"]?.string == "es-img")
+  #expect(withOwn[1]["alt"] == none)
+  // The last own image removed falls back to the shared set.
+  #expect(own.removingMedia("es-ES", COMPOSE_MAIN_ID, "es-img").item("es-ES", COMPOSE_MAIN_ID).ownMedia == none)
+}
+
+test("a rendition that changes an image but has no text is refused while the primary has text") {
+  let state = spanish().settingAlt("es-ES", COMPOSE_MAIN_ID, "img", "Un gato")
+  #expect(composeVariantMissingText(state, [COMPOSE_MAIN_ID: "Hello"]) == "es-ES")
+  #expect(composeVariantMissingText(state, [COMPOSE_MAIN_ID: ""]) == none)
+  #expect(composeVariantMissingText(state.settingText("es-ES", COMPOSE_MAIN_ID, "Hola"), [COMPOSE_MAIN_ID: "Hello"]) == none)
+}
+
+test("making a language the main one swaps it with the old primary, which becomes a rendition") {
+  let state = spanish().settingText("es-ES", COMPOSE_MAIN_ID, "Hola")
+  let old = [COMPOSE_MAIN_ID: ComposePrimary(text: "Hello", media: [ComposeMedia(id: "m", kind: .image, alt: "A cat")], article: none)]
+  let (next, primary) = composePromote(state, "es-ES", old)
+  #expect(next.primaryTag == "es-ES")
+  #expect(next.variantTags == ["en"])
+  #expect(next.primaryChosen)
+  #expect(primary[COMPOSE_MAIN_ID]?.text == "Hola")
+  #expect(primary[COMPOSE_MAIN_ID]?.media.first?.alt == "")
+  #expect(next.item("en", COMPOSE_MAIN_ID).text == "Hello")
+  #expect(next.item("en", COMPOSE_MAIN_ID).alt["m"] == "A cat")
+  #expect(composePromote(state, "fr", old).0 == state)
+}
+
+test("the request carries every box's renditions, a reply's root too, and an edit keeps them") {
+  var root = ComposeBox(id: COMPOSE_MAIN_ID)
+  root.text = "Hello"
+  var next = ComposeBox(id: "thread-1")
+  next.text = "Two"
+  let state = spanish().settingText("es-ES", COMPOSE_MAIN_ID, "Hola").settingText("es-ES", "thread-1", "Dos")
+  let body = composeRequest([root, next], mode: .thread, options: ComposeRootOptions(languages: state), now: T4)?.body
+  #expect(body?["posts"]?.array?[0]["content"]?["variants"]?.array?[1]["text"]?.string == "Hola")
+  #expect(body?["posts"]?.array?[1]["content"]?["variants"]?.array?[1]["text"]?.string == "Dos")
+  let edit = composeEditRequest(root, postId: "p", scheduledAt: none, languages: state).body
+  #expect(edit["content"]?["variants"]?.array?.count == 2)
+  #expect(composeEditRequest(root, postId: "p", scheduledAt: none, languages: ComposeVariants(primaryTag: "en")).body["content"]?["variants"] == none)
+}
+
+test("a draft keeps the languages, and an older draft without them opens as one language") {
+  let state = spanish().settingText("es-ES", COMPOSE_MAIN_ID, "Hola").appendingMedia("es-ES", "thread-1", [ComposeMedia(id: "x", kind: .video)])
+  let back = composeVariantsFrom(composeVariantsJSON(state), fallback: "en")
+  #expect(back.tags == ["en", "es-ES"])
+  #expect(back.item("es-ES", COMPOSE_MAIN_ID).text == "Hola")
+  #expect(back.item("es-ES", "thread-1").ownMedia?.first?.kind == ComposeMediaKind.video)
+  #expect(composeVariantsFrom(none, fallback: "fr") == ComposeVariants(primaryTag: "fr"))
+}
+
+test("an edited post opens on its author renditions, the first the primary, a machine translation left out") {
+  let content = try! JSON.parse(
+    "{\"variants\":[{\"tag\":\"es-ES\",\"source\":\"author\",\"text\":\"Hola\"},{\"tag\":\"en\",\"source\":\"machine\",\"text\":\"Hi\"},{\"tag\":\"fr\",\"source\":\"author\",\"text\":\"Salut\",\"alt\":{\"m\":\"Un chat\"}}]}",
+  )
+  let state = composeVariantsFromPost(content, COMPOSE_MAIN_ID, fallback: "en")
+  #expect(state.primaryTag == "es-ES")
+  #expect(state.variantTags == ["fr"])
+  #expect(state.item("fr", COMPOSE_MAIN_ID).alt["m"] == "Un chat")
+  let untagged = try! JSON.parse("{\"variants\":[{\"source\":\"author\",\"text\":\"Hola\"}]}")
+  #expect(!composeVariantsFromPost(untagged, COMPOSE_MAIN_ID, fallback: "en").declared)
+}

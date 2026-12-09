@@ -647,10 +647,10 @@
       "editingNotice": "Tu modifies un post publié. Il n'y a pas de limite de temps, et ta modification est consignée dans l'historique public des corrections de ce post."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "Joindre une offre d'emploi",
+      "title": "Joindre une offre d'emploi",
+      "loadError": "Impossible de charger vos offres",
+      "empty": "{{employer}} n'a pas encore d'offre d'emploi. Créez-en une depuis votre tableau de bord Emplois."
     },
     "errors": {
       "publishFailedDetail": "Ton post n'a pas pu être publié. {{detail}}",

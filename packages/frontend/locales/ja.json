@@ -646,10 +646,10 @@
       "editingNotice": "公開済みの投稿を編集しています。時間制限はありませんが、変更内容はこの投稿の公開された修正履歴に記録されます。"
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "求人を添付",
+      "title": "求人を添付",
+      "loadError": "求人を読み込めませんでした",
+      "empty": "{{employer}} にはまだ求人がありません。まず求人ダッシュボードから作成してください。"
     },
     "errors": {
       "publishFailedDetail": "投稿を公開できませんでした。{{detail}}",

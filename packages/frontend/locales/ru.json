@@ -648,10 +648,10 @@
       "editingNotice": "Вы редактируете опубликованный пост. Ограничения по времени нет, а изменение попадёт в публичную историю исправлений этого поста."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "Прикрепить вакансию",
+      "title": "Прикрепить вакансию",
+      "loadError": "Не удалось загрузить ваши вакансии",
+      "empty": "У {{employer}} пока нет вакансий. Сначала создайте вакансию в панели «Вакансии»."
     },
     "errors": {
       "publishFailedDetail": "Не удалось опубликовать пост. {{detail}}",

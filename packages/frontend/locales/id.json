@@ -646,10 +646,10 @@
       "editingNotice": "Mengedit postingan yang sudah terbit. Tidak ada batas waktu, dan perubahanmu tercatat di riwayat koreksi publik postingan ini."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "Lampirkan lowongan",
+      "title": "Lampirkan lowongan",
+      "loadError": "Tidak dapat memuat lowonganmu",
+      "empty": "{{employer}} belum punya lowongan. Buat dulu dari dasbor Pekerjaan."
     },
     "errors": {
       "publishFailedDetail": "Postingan kamu tidak bisa diterbitkan. {{detail}}",

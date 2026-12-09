@@ -15,6 +15,8 @@ public struct ComposeSavedDraft: Equatable {
   public var boxes: [ComposeBox]
   public var mode: ComposeMode = .thread
   public var scheduledAt: Date? = none
+  /// The post's languages and renditions (`languages`), none in a draft older than them.
+  public var languages: JSONValue? = none
   public var createdAt: Double = 0.0
   public var updatedAt: Double = 0.0
 
@@ -102,6 +104,7 @@ public func composeDraftJSON(_ draft: ComposeSavedDraft) -> JSONValue {
   })
   out["postingMode"] = String.encode(draft.mode.rawValue)
   out["scheduledAt"] = draft.scheduledAt.map { String.encode($0.iso8601) } ?? JSONValue.null
+  if let languages = draft.languages { out["languages"] = languages }
   out["createdAt"] = Double.encode(draft.createdAt)
   out["updatedAt"] = Double.encode(draft.updatedAt)
   return jsonObject(out)
@@ -172,7 +175,7 @@ public func composeDraftFrom(_ json: JSONValue) -> ComposeSavedDraft? {
     let itemId = item["id"]?.string ?? "thread-draft-\(index)"
     boxes.append(composeDraftBox(item, id: itemId == COMPOSE_MAIN_ID ? "thread-draft-\(index)" : itemId, text: item["text"]?.string ?? ""))
   }
-  return ComposeSavedDraft(
+  var draft = ComposeSavedDraft(
     id: id,
     boxes: boxes,
     mode: json["postingMode"]?.string == "beast" ? .beast : .thread,
@@ -180,6 +183,8 @@ public func composeDraftFrom(_ json: JSONValue) -> ComposeSavedDraft? {
     createdAt: json["createdAt"]?.number ?? 0.0,
     updatedAt: json["updatedAt"]?.number ?? 0.0,
   )
+  if let languages = json["languages"], languages.object != none { draft.languages = languages }
+  return draft
 }
 
 /// A stored list read back, newest first (sorted on read too: an older build's list may not be in order).

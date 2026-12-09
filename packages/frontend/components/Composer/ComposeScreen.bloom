@@ -49,6 +49,11 @@ func composeTitle(_ context: ComposeContext) -> String {
     : String(localized: "compose.newPost", defaultValue: "New post")
 }
 
+/// The toolbar's title as the original draws it (`headerTitle`: 18, bold), a heading.
+func composeToolbarTitle(_ title: String) -> some View {
+  Text(title).font("18").weight(.bold).lineLimit(1).role(.header)
+}
+
 /// The skeleton's field and its taller area (`FormSkeleton`).
 let COMPOSE_SKELETON_FIELD = 44.0
 let COMPOSE_SKELETON_AREA = 96.0
@@ -71,10 +76,9 @@ struct ComposeSkeleton: View {
       }
     }
     .topToolbar(
-      TopToolbar(String(localized: "compose.newPost", defaultValue: "New post"))
+      TopToolbar(composeToolbarTitle(String(localized: "compose.newPost", defaultValue: "New post")))
         .presentation(.floating)
         .titleAlign(.center)
-        .titleWeight(.bold)
         .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
         .inPage(),
     )
@@ -112,11 +116,16 @@ struct ComposeEditor: View {
   @State private var emojiFor: String? = none
   @State private var gifFor: String? = none
   /// The pickers of who and where: Post as, the community, a box's lane, collaborators, the language.
-  @State private var choosingAccount: Bool = false
+  /// The box whose account is being chosen (Post as: the root, or a Beast post).
+  @State private var accountFor: String? = none
   @State private var choosingCommunity: Bool = false
   @State private var laneFor: String? = none
   @State private var invitingCollaborators: Bool = false
-  @State private var choosingLanguage: Bool = false
+  /// The post's languages sheet, and the picker (a language to change, `""` to add one).
+  @State private var languagesOpen: Bool = false
+  @State private var pickingLanguage: String? = none
+  /// Whether the file picker, the ALT sheet and the article sheet edit the language in front (a rendition) rather than the post.
+  @State private var forLanguage: Bool = false
   /// The box whose article, event or sources are being edited.
   @State private var articleFor: String? = none
   @State private var eventFor: String? = none
@@ -195,10 +204,10 @@ struct ComposeEditor: View {
   }
 
   func toolbar() -> View {
-    TopToolbar(composeTitle(context))
+    // The original's `headerTitle`: 18, bold (`ComposeScreen.styles`), the bar's title view (its own is 16).
+    TopToolbar(composeToolbarTitle(composeTitle(context)))
       .presentation(.floating)
       .titleAlign(.center)
-      .titleWeight(.bold)
       .backLabel(String(localized: "compose.close.a11y", defaultValue: "Close composer"))
       .onBack { leave() }
       .toolbar(
@@ -244,17 +253,47 @@ struct ComposeEditor: View {
           }
         }
         for (index, box) in store.boxes.enumerated() {
+          if !store.variants.editingPrimary {
+            ComposeVariantBox(
+              store: store,
+              box: box,
+              client: client,
+              onPickMedia: {
+                forLanguage = true
+                picking = box.id
+              },
+              onDescribe: { media in
+                forLanguage = true
+                describing = ComposeMediaRef(box: box.id, media: media)
+              },
+              onArticle: {
+                forLanguage = true
+                articleFor = box.id
+              },
+              onGif: { gifFor = box.id },
+              onEmoji: { emojiFor = box.id },
+              onSources: { sourcesFor = box.id },
+              onEvent: { eventFor = box.id },
+            )
+            .id("\(box.id)-\(store.variants.activeTag)")
+          } else {
           ComposeBoxView(
             store: store,
             box: box,
             first: index == 0,
-            onPickMedia: { picking = box.id },
+            onPickMedia: {
+              forLanguage = false
+              picking = box.id
+            },
             onGif: { gifFor = box.id },
             onEmoji: { emojiFor = box.id },
-            onChooseAccount: { choosingAccount = true },
+            onChooseAccount: { accountFor = box.id },
             onCollaborators: { invitingCollaborators = true },
             onLane: { laneFor = box.id },
-            onArticle: { articleFor = box.id },
+            onArticle: {
+              forLanguage = false
+              articleFor = box.id
+            },
             onEvent: { eventFor = box.id },
             onSources: { sourcesFor = box.id },
             onRoom: { roomFor = box.id },
@@ -262,9 +301,13 @@ struct ComposeEditor: View {
             onPodcast: { podcastFor = box.id },
             onJob: { choosingJob = true },
             onSchedule: { scheduling = true },
-            onDescribe: { media in describing = ComposeMediaRef(box: box.id, media: media) },
+            onDescribe: { media in
+              forLanguage = false
+              describing = ComposeMediaRef(box: box.id, media: media)
+            },
           )
           .id(box.id)
+          }
         }
         if context.editId == none { ComposeAddRow(store: store) }
       }
@@ -275,9 +318,9 @@ struct ComposeEditor: View {
     .bottomToolbar(
       ComposeFooter(
         store: store,
-        language: store.languageTag ?? composeLanguageForLocale(locale.identifier),
+        language: store.variants.activeTag,
         onSchedule: { scheduling = true },
-        onLanguage: { choosingLanguage = true },
+        onLanguage: { languagesOpen = true },
         onCommunity: { choosingCommunity = true },
         onPublish: { publish() },
         onPublishNow: { publish(now: true) },
@@ -295,7 +338,9 @@ struct ComposeEditor: View {
           options: OxyFilePickOptions(multiSelect: true, disabledMimeTypes: ["audio/", "application/pdf"], defaultVisibility: "private"),
           close: { picking = none },
           picked: { files in
-            if let target = picking { store.addMedia(target, files) }
+            if let target = picking {
+              if forLanguage { store.addVariantMedia(target, files) } else { store.addMedia(target, files) }
+            }
             picking = none
           },
         )
@@ -329,9 +374,9 @@ struct ComposeEditor: View {
           if let target = describing {
             ComposeAltSheet(
               imageURL: store.mediaURLs[target.media.id] ?? "",
-              alt: target.media.alt,
+              alt: forLanguage ? composeVariantAlt(store.variants.item(store.variants.activeTag, target.box), target.media.id) : target.media.alt,
               onSave: { alt in
-                store.setAlt(target.box, target.media.id, alt)
+                if forLanguage { store.setVariantAlt(target.box, target.media.id, alt) } else { store.setAlt(target.box, target.media.id, alt) }
                 describing = none
               },
               onClose: { describing = none },
@@ -383,7 +428,15 @@ struct ComposeEditor: View {
       {
         BottomSheet {
           if let target = articleFor {
-            ComposeArticleSheet(article: store.box(target)?.article, onSave: { a in store.setArticle(target, a) }, onClose: { articleFor = none })
+            if forLanguage {
+              ComposeArticleSheet(
+                article: store.variants.item(store.variants.activeTag, target).article,
+                onSave: { a in store.setVariantArticle(target, a) },
+                onClose: { articleFor = none },
+              )
+            } else {
+              ComposeArticleSheet(article: store.box(target)?.article, onSave: { a in store.setArticle(target, a) }, onClose: { articleFor = none })
+            }
           }
         }
       },
@@ -468,9 +521,15 @@ struct ComposeEditor: View {
       { onDismiss: { choosingJob = false } },
     )
     .sheet(
-      choosingAccount,
-      { BottomSheet { ComposePublishAsSheet(current: store.publishAs?.id, onSelect: { a in store.setPublishAs(a) }, onClose: { choosingAccount = false }) } },
-      { onDismiss: { choosingAccount = false } },
+      accountFor != none,
+      {
+        BottomSheet {
+          if let target = accountFor {
+            ComposePublishAsSheet(current: store.account(target)?.id, onSelect: { a in store.setAccount(target, a) }, onClose: { accountFor = none })
+          }
+        }
+      },
+      { onDismiss: { accountFor = none } },
     )
     .sheet(
       choosingCommunity,
@@ -504,19 +563,60 @@ struct ComposeEditor: View {
       { onDismiss: { invitingCollaborators = false } },
     )
     .sheet(
-      choosingLanguage,
+      languagesOpen,
       {
         BottomSheet {
-          ComposeLanguageSheet(
-            current: store.languageTag ?? composeLanguageForLocale(locale.identifier),
-            onSelect: { tag in store.setLanguage(tag) },
-            onClose: { choosingLanguage = false },
+          ComposeLanguagesSheet(
+            variants: store.variants,
+            onSelect: { tag in store.setActiveLanguage(tag) },
+            // The picker takes the sheet's place.
+            onEdit: { tag in
+              languagesOpen = false
+              pickingLanguage = tag
+            },
+            onAdd: {
+              languagesOpen = false
+              pickingLanguage = ""
+            },
+            onClose: { languagesOpen = false },
           )
         }
       },
-      { onDismiss: { choosingLanguage = false } },
+      { onDismiss: { languagesOpen = false } },
     )
-    .task(id: composeContextKey(context)) { await store.open(context, client) }
+    .sheet(
+      pickingLanguage != none,
+      {
+        BottomSheet {
+          if let tag = pickingLanguage {
+            // Empty adds a language; the primary's changes what the post declares; another's re-tags it, promotes or removes it.
+            let secondary = !tag.isEmpty && tag != store.variants.primaryTag
+            ComposeLanguagePickerSheet(
+              used: store.variants.tags,
+              current: tag.isEmpty ? none : tag,
+              onMakeMain: secondary ? { store.makeMainLanguage(tag) } : none,
+              onRemove: secondary ? { store.removeLanguage(tag) } : none,
+              onSelect: { picked in
+                if tag.isEmpty {
+                  store.addLanguage(picked)
+                } else if tag == store.variants.primaryTag {
+                  store.setPrimaryLanguage(picked)
+                } else {
+                  store.renameLanguage(tag, picked)
+                }
+              },
+              onClose: { pickingLanguage = none },
+            )
+          }
+        }
+      },
+      { onDismiss: { pickingLanguage = none } },
+    )
+    .task(id: composeContextKey(context)) {
+      // The composer opens on the app's language (`defaultPrimaryTag`), not declared until the author chooses.
+      store.openLanguages(composeLanguageForLocale(locale.identifier))
+      await store.open(context, client)
+    }
     // The link cards, half a second after the addresses change (`useLinkDetection`).
     .task(id: store.linkKey) {
       do { try await sleep(for: .milliseconds(500.0)) } catch { return }

@@ -650,10 +650,10 @@
       "editingNotice": "أنت تعدّل منشورًا سبق نشره. لا يوجد حد زمني، ويُسجَّل تغييرك في سجل التصحيحات العلني لهذا المنشور."
     },
     "job": {
-      "add": "Attach a job",
-      "title": "Attach a job",
-      "loadError": "Could not load your jobs",
-      "empty": "{{employer}} has no job listings yet. Create one from your Jobs dashboard first."
+      "add": "إرفاق وظيفة",
+      "title": "إرفاق وظيفة",
+      "loadError": "تعذّر تحميل وظائفك",
+      "empty": "لا توجد لدى {{employer}} وظائف بعد. أنشئ واحدة أولًا من لوحة الوظائف."
     },
     "errors": {
       "publishFailedDetail": "تعذّر نشر منشورك. {{detail}}",
