@@ -38,6 +38,10 @@ public enum PostMenuRow: String, CaseIterable {
   case muteUser
   case report
   case copyLink
+  /// A reply pinned (or unpinned) by the post's author, under the post (`POST|DELETE /posts/:id/pin-reply`).
+  case pinReply
+  /// A reply hearted (or not) by the post's author (`POST|DELETE /posts/:id/creator-heart`).
+  case heartReply
 }
 
 /// What the rules read besides the post: the reader and the places the menu is opened from.
@@ -58,6 +62,8 @@ public struct PostMenuContext {
   public var lessLikeThisAvailable: Bool = false
   /// CrowdSource offers the reader to write a note (`noteSheets.canWrite`).
   public var canWriteNote: Bool = false
+  /// The reader is the author of the post this reply answers, in its list of replies (`PostReplyHighlights.marks`): Pin and Heart.
+  public var marksReplies: Bool = false
 }
 
 /// The feeds that put posts in front of a reader who did not choose them (`RECOMMENDATION_FEED_SOURCES`): the
@@ -85,6 +91,8 @@ public func postMenuGroups(_ post: HydratedPost, _ context: PostMenuContext) -> 
   let signedIn = context.signedIn
   var groups: [[PostMenuRow]] = []
 
+  // The author of the post marking one of its replies (YouTube's pin and heart), first.
+  groups.append(context.marksReplies && signedIn && !(post.parentPostId ?? "").isEmpty ? [.pinReply, .heartReply] : [])
   groups.append(post.paidPromotion == none ? [] : [.postInfo])
   groups.append((post.permissions.canViewInsights ?? isOwner) ? [.insights] : [])
 
@@ -190,7 +198,7 @@ public struct PostMenuHandlers {
       return lanes != none
     case .replyOptions:
       return replySettings != none
-    case .article, .sources, .copyLink:
+    case .article, .sources, .copyLink, .pinReply, .heartReply:
       // Rows that act by themselves (the host's `onArticle`/`onLink`, the clipboard).
       return true
     default:
@@ -300,6 +308,10 @@ func postMenuLabel(_ row: PostMenuRow, _ post: HydratedPost) -> String {
     return String(localized: "postActions.reportPost", defaultValue: "Report post")
   case .copyLink:
     return String(localized: "postActions.copyLink", defaultValue: "Copy link")
+  case .pinReply:
+    return String(localized: "watch.comments.pin", defaultValue: "Pin")
+  case .heartReply:
+    return String(localized: "watch.comments.heart", defaultValue: "Heart")
   }
 }
 
@@ -346,6 +358,10 @@ func postMenuGlyph(_ row: PostMenuRow, _ post: HydratedPost) -> Glyph {
     return .spam
   case .copyLink:
     return .linkM
+  case .pinReply:
+    return .pushpin
+  case .heartReply:
+    return .heart
   }
 }
 
@@ -394,10 +410,31 @@ public struct PostMenuButton: View {
   var lessLikeThisAvailable: Bool = false
 
   @Environment(\.postMenuHandlers) private var handlers
+  @Environment(\.postReplyHighlights) private var highlights
+
+  /// A row's words: Pin and Heart say Unpin and Remove heart once the reply carries them.
+  func rowLabel(_ row: PostMenuRow) -> String {
+    if row == .pinReply && highlights.isPinned(post.id) { return String(localized: "watch.comments.unpin", defaultValue: "Unpin") }
+    if row == .heartReply && highlights.isHearted(post.id) {
+      return String(localized: "watch.comments.removeHeart", defaultValue: "Remove heart")
+    }
+    return postMenuLabel(row, post)
+  }
+
+  /// A row's glyph: Pin's and Heart's follow the reply's marks.
+  func rowGlyph(_ row: PostMenuRow) -> Glyph {
+    if row == .pinReply && highlights.isPinned(post.id) { return .unpin }
+    if row == .heartReply && highlights.isHearted(post.id) { return .heartFill }
+    return postMenuGlyph(row, post)
+  }
 
   /// A plain row chosen: the ones that act by themselves, else the host's write.
   func choose(_ row: PostMenuRow) {
-    if row == .article {
+    if row == .pinReply {
+      highlights.togglePin?(post)
+    } else if row == .heartReply {
+      highlights.toggleHeart?(post)
+    } else if row == .article {
       onArticle(post.attachments.article?.articleId ?? post.id)
     } else if row == .copyLink {
       if let address = link { Task { await Pasteboard.general.setString(address) } } else { postCopyLink(post.id) }
@@ -416,6 +453,7 @@ public struct PostMenuButton: View {
         viewerId: session.accountId ?? "",
         source: feedDescriptor,
         lessLikeThisAvailable: lessLikeThisAvailable,
+        marksReplies: highlights.marks,
       ),
     )
       .map { group in group.filter { handlers.offers($0) } }
@@ -527,7 +565,7 @@ public struct PostMenuButton: View {
               .destructive()
               .onPress { choose(row) }
             } else {
-              Item(postMenuLabel(row, post)).icon(postMenuGlyph(row, post)).onPress { choose(row) }
+              Item(rowLabel(row)).icon(rowGlyph(row)).onPress { choose(row) }
             }
           }
         }

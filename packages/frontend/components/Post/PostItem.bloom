@@ -215,6 +215,8 @@ public struct PostItem: View, Equatable {
 
   @Environment(\.locale) private var locale
   @Environment(\.openURL) private var openURL
+  /// What the post's author marked on the replies drawn here (a reply pinned, the ones hearted): context rows of their own.
+  @Environment(\.postReplyHighlights) private var highlights
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
   /// Sensitive media the reader revealed, by media id.
@@ -256,6 +258,9 @@ public struct PostItem: View, Equatable {
       if row.pinned {
         PostContextLine(glyph: "pin", text: String(localized: "post.pinned", defaultValue: "Pinned"))
       }
+      // A reply the author pinned or hearted (YouTube's pinned comment and creator heart).
+      if highlights.isPinned(post.id) { PostContextLine(glyph: "pin", text: postPinnedByLabel(highlights.author)) }
+      if highlights.isHearted(post.id) { PostContextLine(glyph: "heart", text: postHeartedByLabel(highlights.author)) }
       if let community = row.community {
         PostContextLine(
           glyph: "community",
@@ -321,9 +326,18 @@ public struct PostItem: View, Equatable {
     VStack(spacing: .none) {
       if !row.title.isEmpty { PostTitle(title: row.title, link: row.titleLink, onLink: { url in onLink(url) }) }
       if !row.runs.isEmpty || threadPosition != none {
+        // Under a video playing above its replies, a time a reply names moves the player (`PostReplyHighlights.onTime`).
         PostBody(
-          runs: shownRuns,
-          onRun: { r in if r.kind == "more" { onOpen(row.id) } else { onLink(r.href) } },
+          runs: highlights.onTime == none ? shownRuns : linkTimeRuns(shownRuns, duration: highlights.duration),
+          onRun: { r in
+            if r.kind == "more" {
+              onOpen(row.id)
+            } else if r.kind == "time" {
+              highlights.onTime?(Double(r.href) ?? 0)
+            } else {
+              onLink(r.href)
+            }
+          },
           large: large,
           position: nested ? none : threadPosition,
         )
@@ -566,6 +580,8 @@ public struct PostItem: View, Equatable {
     let lines = (repostLine ? 1 : 0) +
       (socialLabel == none ? 0 : 1) +
       (row.pinned ? 1 : 0) +
+      (highlights.isPinned(post.id) ? 1 : 0) +
+      (highlights.isHearted(post.id) ? 1 : 0) +
       (row.community == none ? 0 : 1) +
       (row.crosspost.count < 2 ? 0 : 1) +
       (row.replyTo == none && !row.replyUnknown ? 0 : 1)

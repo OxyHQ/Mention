@@ -1,17 +1,9 @@
-// A reel's replies (`components/videos/VideoReplies.bloom`, the original's comments for Clips): "Replies" and their count, the order
-// the reader reads them in, the replies themselves as MentionFeed's rows (each with its like, its reply and its menu, a conversation
-// drawn as a tree when the reader reads threads so) and, for a signed-in reader of a post that takes replies, the reply composer at the
-// foot. On a phone it is a sheet over the reel, which keeps playing behind its dimmed backdrop; on a wide window it is the context panel
-// beside the reel, in place of the suggested videos, and it follows the reel in front (the original's `followReplies`).
-//
-// The replies are `GET /feed/replies/:id` (`repliesFeedPage`), in the order of the reader's thread preferences (Post detail's own store,
-// so the two never disagree), a page at a time.
+// A reel's replies (`components/videos/VideoReplies.bloom`, the original's comments for Clips): the Watch module's `VideoComments`, the
+// app's one list of a video's comments ("Replies" and their count, the order, the rows with the author's pin and hearts, the composer at
+// the foot). On a phone it is a sheet over the reel, which keeps playing behind its dimmed backdrop; on a wide window it is the context
+// panel beside the reel, in place of the suggested videos, and it follows the reel in front (the original's `followReplies`).
 
 import Core
-import Feed
-import Post
-import Profile
-import Session
 import Watch
 import MentionTypes
 
@@ -42,9 +34,6 @@ public final class ClipRepliesState {
   public func replies(_ post: HydratedPost) -> Int { Int(post.engagement.replies ?? 0) + (added[post.id] ?? 0) }
 }
 
-/// The orders the replies offer (`sort=best|recent`): Top and Newest, Post detail's words for them.
-let CLIP_REPLY_ORDERS: [ThreadSort] = [.top, .newest]
-
 public struct ClipReplies: View {
   let post: HydratedPost
   /// A reply opened (its post), a link, a mention or a tag of a reply.
@@ -53,143 +42,19 @@ public struct ClipReplies: View {
   /// The panel's close (a sheet closes by its handle, its backdrop and Escape, and draws none).
   var onClose: (() -> Void)? = none
 
-  @Environment(\.profileClient) private var client
-  private let session = MentionSession.shared
-  private let preferences = ThreadPreferences.shared
   private let state = ClipRepliesState.shared
-  @State private var model = FeedModel(feedType: FeedType.replies)
-  /// The reply the reader is answering, none for the post.
-  @State private var replyingTo: HydratedPost? = none
-
-  /// What the replies are read for: the post, the order and whether the tree is asked for.
-  func key() -> String { "\(post.id)|\(preferences.sortOrder.rawValue)|\(preferences.treeView)" }
-
-  func read() -> FeedPageRead {
-    let id = post.id
-    let sort = preferences.sortOrder.api
-    let nested = preferences.treeView
-    return { cursor in
-      let page = try await repliesFeedPage(client, id, after: cursor, sort: sort, nested: nested)
-      return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
-    }
-  }
-
-  func reload() async {
-    replyingTo = none
-    model.thread(under: post.id, threaded: preferences.treeView)
-    await model.reload(read())
-  }
-
-  /// "Replies" and the count, the order, and the panel's close.
-  func toolbar() -> View {
-    let count = state.replies(post)
-    let order = String(localized: "replyPreferences.replySorting", defaultValue: "Reply sorting")
-    HStack(alignment: .center, spacing: .sm) {
-      HStack(alignment: .center, spacing: .sm) {
-        Text(String(localized: "videos.replies", defaultValue: "Replies")).font(.md).weight(.bold).foregroundStyle(.foreground).headingLevel(2)
-        if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
-      }
-      .grow()
-      Menu(
-        Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).size(.sm).label(order),
-      ) {
-        Section {
-          for sort in CLIP_REPLY_ORDERS { Item(sort.label).tag(sort.rawValue) }
-        }
-        .selection(
-          Binding(
-            get: preferences.sortOrder.rawValue,
-            set: { value in if let next = ThreadSort(rawValue: value) { preferences.setSortOrder(next) } },
-          ),
-        )
-      }
-      .menuStyle(.dropdown)
-      .label(order)
-      if let close = onClose {
-        Button(Icon(.close))
-        .iconOnly()
-        .style(.plain)
-        .tint(.neutral)
-        .size(.sm)
-        .label(String(localized: "common.close", defaultValue: "Close"))
-        .onPress { close() }
-      }
-    }
-    .padding(.horizontal, .lg)
-    .padding(.vertical, .sm)
-    .frame(width: .full)
-  }
-
-  func list() -> View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: .none) {
-        if model.rows.isEmpty {
-          FeedEmptyState(
-            loading: model.loading,
-            failure: model.failure,
-            type: FeedType.replies,
-            isThread: true,
-            onRetry: { await model.reload(read()) },
-          )
-        } else {
-          for row in model.rows {
-            FeedRowView(
-              row: row,
-              actions: FeedActions(
-                onOpen: onOpen,
-                onProfile: { user in onLink(personAddress(user)) },
-                onLink: onLink,
-                // A reply's Reply answers it from the composer at the foot.
-                onReply: { reply in replyingTo = reply },
-              ),
-              feedDescriptor: "replies",
-            )
-            .id(feedRowKey(row))
-          }
-          FeedFooter(
-            kind: feedFooterKind(
-              rowCount: model.rows.count,
-              hasMore: model.hasMore,
-              loading: model.loading,
-              failed: model.failure != none,
-              descriptor: "replies",
-              signedIn: false,
-              // The sheet's own scroller does not say when its end comes near: the next page is offered ("Load more").
-              loadsOnRequest: true,
-            ),
-            onLoadMore: { Task { await model.more(read()) } },
-          )
-        }
-      }
-      .frame(width: .full)
-    }
-    .grow()
-    .shrink(.normal)
-  }
 
   var body: some View {
-    let writes = session.signedIn && postAcceptsReplies(post.metadata)
-    VStack(alignment: .leading, spacing: .none) {
-      toolbar()
-      Divider()
-      list()
-      if writes {
-        ReplyComposer(
-          client: client,
-          postId: post.id,
-          replyingTo: replyingTo,
-          onCancelReplyingTo: { replyingTo = none },
-          onPosted: { _ in
-            state.wrote(post.id)
-            Task { await model.reload(read()) }
-          },
-        )
-        .padding(.horizontal, .md)
-        .padding(.vertical, .sm)
-      }
-    }
-    .frame(width: .full, height: .full)
-    .task(id: key()) { await reload() }
+    // The app's one list of a video's comments (the watch page's too): "Replies" and the reels' own count.
+    VideoComments(
+      post: post,
+      title: String(localized: "videos.replies", defaultValue: "Replies"),
+      count: state.replies(post),
+      onOpen: onOpen,
+      onLink: onLink,
+      onClose: onClose,
+      onWrote: { state.wrote(post.id) },
+    )
   }
 }
 

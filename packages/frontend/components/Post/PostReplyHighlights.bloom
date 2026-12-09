@@ -1,0 +1,47 @@
+// A post's replies as its author marked them (YouTube's pinned comment and creator heart; `GET /feed/replies/:id` carries
+// `pinned` and `creatorHeart` on each `ReplyFeedItem`): a list of a post's replies provides them (`.environment(postReplyHighlights,
+// …)`), and every reply PostItem draws in it says "Pinned by <author>" and "Hearted by <author>" above its name, as its other context
+// rows do. For the post's author reading, a reply's menu offers Pin (one reply at a time, replacing the one pinned before) and
+// Heart; under a video playing above them, a time a reply names is a link that moves the player there (YouTube's). Outside such a
+// list nothing changes.
+
+import MentionTypes
+
+/// What the author marked on a post's replies, and what the reader may change.
+public struct PostReplyHighlights {
+  /// The author's name, as "Pinned by {name}" says it.
+  public var author: String = ""
+  /// The reply pinned (`""`: none).
+  public var pinnedId: String = ""
+  /// The replies hearted.
+  public var hearted: [String] = []
+  /// The reader is the post's author: a reply's menu pins it or unpins it, hearts it or takes the heart back.
+  public var togglePin: ((HydratedPost) -> Void)? = none
+  public var toggleHeart: ((HydratedPost) -> Void)? = none
+  /// The post is a video playing above its replies (the watch page): a time a reply names ("3:12") moves its player there, never
+  /// past its length (`duration`, 0: unknown). None: a time is prose.
+  public var onTime: ((Double) -> Void)? = none
+  public var duration: Double = 0
+
+  public init() {}
+
+  public func isPinned(_ id: String) -> Bool { !pinnedId.isEmpty && pinnedId == id }
+
+  public func isHearted(_ id: String) -> Bool { hearted.contains(id) }
+
+  /// The reader may mark replies here.
+  public var marks: Bool { togglePin != none || toggleHeart != none }
+}
+
+/// The highlights of the replies drawn here; none outside a post's replies.
+public let postReplyHighlights = EnvironmentKey("postReplyHighlights", default: PostReplyHighlights())
+
+/// "Pinned by {name}".
+public func postPinnedByLabel(_ author: String) -> String {
+  String(localized: "watch.comments.pinnedBy", args: ["name": author], defaultValue: "Pinned by {name}")
+}
+
+/// "Hearted by {name}" (YouTube's creator heart; the red heart glyph beside it).
+public func postHeartedByLabel(_ author: String) -> String {
+  String(localized: "watch.comments.heartedBy", args: ["name": author], defaultValue: "Hearted by {name}")
+}

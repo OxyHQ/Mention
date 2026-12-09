@@ -1,0 +1,258 @@
+// A video's comments (YouTube's), one list for the watch page and a reel (`ClipReplies`): the title and the count, the order
+// (Top or Newest, the reader's thread preference, Post detail's own store), the replies as MentionFeed's rows (each with its like,
+// its reply and its menu; a conversation drawn as a tree when the reader reads threads so), the one the author pinned first with
+// "Pinned by <author>" and each one they hearted with "Hearted by <author>" (`PostReplyHighlights`), and for a signed-in reader of a post
+// that takes replies, the reply composer. The author reading pins a reply (one at a time) and hearts one from its menu, painted at
+// once and put back with a toast when the server refuses. A time a comment names moves the video's player there (`onTime`).
+//
+// In a sheet or a panel (`inline: false`) the list scrolls by itself, its composer at the foot; on the watch page beside a wide
+// window (`inline: true`) it is part of the page, which scrolls it, its composer at the top as YouTube's "Add a comment…".
+//
+// The replies are `GET /feed/replies/:id` (`repliesFeedPage`, which reads each item's `pinned` and `creatorHeart`), a page at a time.
+
+import Core
+import Feed
+import Media
+import Post
+import Profile
+import Session
+import MentionTypes
+
+/// What the post's author marked on its replies: read with each page, changed by their pin and heart.
+@Observable
+public final class CommentMarks {
+  public private(set) var pinnedId: String = ""
+  public private(set) var hearted: [String] = []
+
+  public init() {}
+
+  /// A page read: the first replaces what was known, a later one adds to it.
+  public func read(_ page: ProfileFeedPage, first: Bool) {
+    if first {
+      pinnedId = page.pinnedId ?? ""
+      hearted = page.hearted
+      return
+    }
+    if let pinned = page.pinnedId { pinnedId = pinned }
+    hearted = hearted + page.hearted.filter { !hearted.contains($0) }
+  }
+
+  public func pin(_ id: String) { pinnedId = id }
+
+  public func heart(_ id: String, _ on: Bool) {
+    hearted = on ? (hearted.contains(id) ? hearted : hearted + [id]) : hearted.filter { $0 != id }
+  }
+}
+
+/// The orders the comments offer (`sort=best|recent`): Top and Newest, Post detail's words for them.
+public let VIDEO_COMMENT_ORDERS: [ThreadSort] = [.top, .newest]
+
+public struct VideoComments: View {
+  let post: HydratedPost
+  /// The list's title ("Comments", a reel's "Replies") and the count beside it.
+  var title: String = ""
+  var count: Int = 0
+  /// A reply opened (its post), a link, a mention or a tag of a reply.
+  let onOpen: (String) -> Void
+  let onLink: (String) -> Void
+  /// The panel's close (a sheet closes by its handle, its backdrop and Escape, and draws none).
+  var onClose: (() -> Void)? = none
+  /// A reply the reader wrote here, once the server kept it.
+  var onWrote: () -> Void = {}
+  /// Part of the page (the watch page beside a wide window): no scroller of its own, the composer first.
+  var inline: Bool = false
+  /// A time a comment names moves the video's player there; none: prose.
+  var onTime: ((Double) -> Void)? = none
+  var duration: Double = 0
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  private let preferences = ThreadPreferences.shared
+  @State private var model = FeedModel(feedType: FeedType.replies)
+  @State private var marks = CommentMarks()
+  /// The reply the reader is answering, none for the post.
+  @State private var replyingTo: HydratedPost? = none
+
+  /// What the comments are read for: the post, the order and whether the tree is asked for.
+  func key() -> String { "\(post.id)|\(preferences.sortOrder.rawValue)|\(preferences.treeView)" }
+
+  func read() -> FeedPageRead {
+    let id = post.id
+    let sort = preferences.sortOrder.api
+    let nested = preferences.treeView
+    let known = marks
+    return { cursor in
+      let page = try await repliesFeedPage(client, id, after: cursor, sort: sort, nested: nested)
+      known.read(page, first: cursor == none)
+      return FeedPageContent(items: page.posts.map { $0.post }, next: page.nextCursor)
+    }
+  }
+
+  func reload() async {
+    replyingTo = none
+    model.thread(under: post.id, threaded: preferences.treeView)
+    await model.reload(read())
+  }
+
+  /// The author pins `reply` (replacing the one pinned before), or unpins it; the list is read again, the pinned reply leading it.
+  func togglePin(_ reply: HydratedPost) async {
+    let was = marks.pinnedId
+    let pin = was != reply.id
+    marks.pin(pin ? reply.id : "")
+    if await sendWatchWrite(client, pinReplyRequest(post.id, replyId: reply.id, pin: pin)) {
+      await model.reload(read(), keepRows: true)
+    } else {
+      marks.pin(was)
+      toast(String(localized: "watch.comments.pinFailed", defaultValue: "Couldn’t pin the comment. Try again."), type: "error")
+    }
+  }
+
+  /// The author hearts `reply`, or takes the heart back.
+  func toggleHeart(_ reply: HydratedPost) async {
+    let on = !marks.hearted.contains(reply.id)
+    marks.heart(reply.id, on)
+    if !(await sendWatchWrite(client, creatorHeartRequest(reply.id, heart: on))) {
+      marks.heart(reply.id, !on)
+      toast(String(localized: "watch.comments.heartFailed", defaultValue: "Couldn’t change the heart. Try again."), type: "error")
+    }
+  }
+
+  /// What the rows show and offer: the author's marks, Pin and Heart for the author reading, the times that move the player.
+  func highlights() -> PostReplyHighlights {
+    var out = PostReplyHighlights()
+    let named = post.user.name.displayName ?? ""
+    let handle = postHandle(post.user)
+    out.author = !named.isEmpty ? named : (handle.isEmpty ? "" : "@\(handle)")
+    out.pinnedId = marks.pinnedId
+    out.hearted = marks.hearted
+    if post.viewerState.isOwner && session.signedIn {
+      out.togglePin = { reply in Task { await togglePin(reply) } }
+      out.toggleHeart = { reply in Task { await toggleHeart(reply) } }
+    }
+    out.onTime = onTime
+    out.duration = duration
+    return out
+  }
+
+  /// The title and the count, the order, and the panel's close.
+  func toolbar() -> View {
+    let order = String(localized: "replyPreferences.replySorting", defaultValue: "Reply sorting")
+    HStack(alignment: .center, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        Text(title.isEmpty ? String(localized: "watch.comments.title", defaultValue: "Comments") : title)
+        .font(.md)
+        .weight(.bold)
+        .foregroundStyle(.foreground)
+        .headingLevel(2)
+        if count > 0 { Text(formatCompactNumber(Double(count))).font(.sm).foregroundStyle(.muted) }
+      }
+      .grow()
+      Menu(
+        Button(Icon(.equalizer)).iconOnly().style(.plain).tint(.neutral).size(.sm).label(order),
+      ) {
+        Section {
+          for sort in VIDEO_COMMENT_ORDERS { Item(sort.label).tag(sort.rawValue) }
+        }
+        .selection(
+          Binding(
+            get: preferences.sortOrder.rawValue,
+            set: { value in if let next = ThreadSort(rawValue: value) { preferences.setSortOrder(next) } },
+          ),
+        )
+      }
+      .menuStyle(.dropdown)
+      .label(order)
+      if let close = onClose {
+        Button(Icon(.close))
+        .iconOnly()
+        .style(.plain)
+        .tint(.neutral)
+        .size(.sm)
+        .label(String(localized: "common.close", defaultValue: "Close"))
+        .onPress { close() }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  /// The rows, then the footer (Load more: neither a sheet's scroller nor the page says when its end comes near).
+  func rows() -> View {
+    VStack(alignment: .leading, spacing: .none) {
+      if model.rows.isEmpty {
+        FeedEmptyState(
+          loading: model.loading,
+          failure: model.failure,
+          type: FeedType.replies,
+          isThread: true,
+          onRetry: { await model.reload(read()) },
+        )
+      } else {
+        for row in model.rows {
+          FeedRowView(
+            row: row,
+            actions: FeedActions(
+              onOpen: onOpen,
+              onProfile: { user in onLink(personAddress(user)) },
+              onLink: onLink,
+              // A reply's Reply answers it from the composer.
+              onReply: { reply in replyingTo = reply },
+            ),
+            feedDescriptor: "replies",
+          )
+          .id(feedRowKey(row))
+        }
+        FeedFooter(
+          kind: feedFooterKind(
+            rowCount: model.rows.count,
+            hasMore: model.hasMore,
+            loading: model.loading,
+            failed: model.failure != none,
+            descriptor: "replies",
+            signedIn: false,
+            loadsOnRequest: true,
+          ),
+          onLoadMore: { Task { await model.more(read()) } },
+        )
+      }
+    }
+    .frame(width: .full)
+    .environment(postReplyHighlights, highlights())
+  }
+
+  func composer() -> View {
+    ReplyComposer(
+      client: client,
+      postId: post.id,
+      replyingTo: replyingTo,
+      onCancelReplyingTo: { replyingTo = none },
+      placeholder: String(localized: "videos.addComment", defaultValue: "Add a comment..."),
+      onPosted: { _ in
+        onWrote()
+        Task { await model.reload(read()) }
+      },
+    )
+    .padding(.horizontal, .md)
+    .padding(.vertical, .sm)
+  }
+
+  var body: some View {
+    let writes = session.signedIn && postAcceptsReplies(post.metadata)
+    VStack(alignment: .leading, spacing: .none) {
+      toolbar()
+      if inline {
+        if writes { composer() }
+        rows()
+      } else {
+        Divider()
+        ScrollView { rows() }.grow().shrink(.normal)
+        if writes { composer() }
+      }
+    }
+    .frame(width: .full)
+    // A sheet's or a panel's whole height, its list scrolling inside it; on the page, as tall as the comments.
+    .when(!inline) { v in v.frame(height: .full) }
+    .task(id: key()) { await reload() }
+  }
+}

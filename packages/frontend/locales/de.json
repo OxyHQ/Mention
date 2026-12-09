@@ -4065,6 +4065,17 @@
       "off": "Benachrichtigungen von {{name}} sind aus",
       "turnOff": "Benachrichtigungen für neue Beiträge ausschalten",
       "turnOn": "Bei neuen Beiträgen benachrichtigen"
+    },
+    "comments": {
+      "title": "Kommentare",
+      "pinnedBy": "Angeheftet von {{name}}",
+      "heartedBy": "Mit Herz von {{name}}",
+      "pin": "Anheften",
+      "unpin": "Loslösen",
+      "heart": "Herz geben",
+      "removeHeart": "Herz entfernen",
+      "pinFailed": "Der Kommentar konnte nicht angeheftet werden. Versuche es erneut.",
+      "heartFailed": "Das Herz konnte nicht geändert werden. Versuche es erneut."
     }
   }
 }

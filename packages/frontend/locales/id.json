@@ -4065,6 +4065,17 @@
       "off": "Notifikasi dari {{name}} dimatikan",
       "turnOff": "Matikan notifikasi postingan baru",
       "turnOn": "Dapatkan notifikasi postingan baru"
+    },
+    "comments": {
+      "title": "Komentar",
+      "pinnedBy": "Disematkan oleh {{name}}",
+      "heartedBy": "Diberi hati oleh {{name}}",
+      "pin": "Sematkan",
+      "unpin": "Lepas sematan",
+      "heart": "Beri hati",
+      "removeHeart": "Hapus hati",
+      "pinFailed": "Tidak dapat menyematkan komentar. Coba lagi.",
+      "heartFailed": "Tidak dapat mengubah hati. Coba lagi."
     }
   }
 }

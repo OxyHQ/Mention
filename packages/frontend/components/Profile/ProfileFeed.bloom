@@ -28,6 +28,9 @@ public struct ProfileFeedPage: Equatable {
   public var skippedSlices: Int = 0
   /// Why the first of them did not decode (the decoder's path and what it found).
   public var firstError: String? = none
+  /// A page of replies: the one the post's author pinned (`ReplyFeedItem.pinned`) and the ones they hearted (`creatorHeart`).
+  public var pinnedId: String? = none
+  public var hearted: [String] = []
 
   static func == (a: Self, b: Self) -> Bool {
     a.posts == b.posts &&
@@ -52,6 +55,7 @@ public func descriptorFeedPage(
   limit: Int = PROFILE_FEED_PAGE,
   orientation: String? = none,
   relatedTo: String? = none,
+  sort: String? = none,
 ) async throws -> ProfileFeedPage {
   var query: [String: String] = ["descriptor": descriptor, "limit": "\(limit)"]
   if let c = cursor { query = query.setting("cursor", c) }
@@ -59,6 +63,8 @@ public func descriptorFeedPage(
   if let o = orientation { query = query.setting("orientation", o) }
   // The suggestions beside a reel ask for videos like its post (`getMtnFeed`'s `relatedTo`).
   if let related = relatedTo { query = query.setting("relatedTo", related) }
+  // A channel's Watch tab in another order (`author|<id>|videos&sort=popular|oldest`; `recent` is the feed's own).
+  if let order = sort { query = query.setting("sort", order) }
   let response = try await client.send(.get, "/feed/mtn", query: query)
   let body = try response.json()
   let data = body.object?["data"]?.object
@@ -94,10 +100,11 @@ public func profileFeedPage(
   after cursor: String? = none,
   limit: Int = PROFILE_FEED_PAGE,
   lane: String? = none,
+  sort: String? = none,
 ) async throws -> ProfileFeedPage {
   // A lane is its own feed (`lane|<id>`): it knows its publisher, so the id is the whole descriptor.
   let descriptor = lane.map { "lane|\($0)" } ?? authorFeedDescriptor(userId, filter)
-  return try await descriptorFeedPage(client, descriptor, after: cursor, limit: limit)
+  return try await descriptorFeedPage(client, descriptor, after: cursor, limit: limit, sort: sort)
 }
 
 /// The profile's pinned post as the reader is served it (`GET /feed/user/:id/pinned`,
@@ -175,6 +182,9 @@ public func repliesFeedPage(
     do {
       let post = try HydratedPost.decode(item, "HydratedPost")
       page.posts.append(ProfilePost(id: post.id, post: post))
+      // What the post's author marked on it (`ReplyFeedItem`): the pinned reply leads the first page.
+      if item.object?["pinned"]?.bool == true { page.pinnedId = post.id }
+      if item.object?["creatorHeart"]?.bool == true { page.hearted.append(post.id) }
     } catch {
       page.skipped += 1
       if page.firstError == none { page.firstError = error.message }

@@ -214,3 +214,11 @@ test("a federated author's handle carries its instance unless it already does") 
   user.username = "/p/1"
   #expect(postHandle(user) == "")
 }
+
+test("the author of a video reading its replies is offered Pin and Heart first, only on a reply and only when marking") {
+  let reply = samplePost(parent: "v1")
+  let marking = PostMenuContext(signedIn: true, viewerId: "me", marksReplies: true)
+  #expect(postMenuGroups(reply, marking).first == [PostMenuRow.pinReply, PostMenuRow.heartReply])
+  #expect(!postMenuGroups(samplePost(), marking).flatMap { $0 }.contains(PostMenuRow.pinReply))
+  #expect(!postMenuGroups(reply, PostMenuContext(signedIn: true, viewerId: "me")).flatMap { $0 }.contains(PostMenuRow.pinReply))
+}

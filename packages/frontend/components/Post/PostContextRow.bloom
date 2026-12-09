@@ -7,7 +7,7 @@ import Core
 import MentionTypes
 
 /// A context line above the name, its glyph hung in the avatar's column: "Replying to" (the corner
-/// arrow), "Pinned" (the pushpin) or "Reposted by" (the repost glyph).
+/// arrow), "Pinned" (the pushpin), "Hearted by" (the author's heart, red) or "Reposted by" (the repost glyph).
 struct PostContextLine: View, Equatable {
   let glyph: String
   let text: String
@@ -24,6 +24,9 @@ struct PostContextLine: View, Equatable {
           Icon(.pushpin).size("13").foregroundStyle(.muted)
         } else if glyph == "like" {
           Icon(.heartFill).size("13").foregroundStyle(.muted)
+        } else if glyph == "heart" {
+          // The author's heart on a reply, in the like's red.
+          Icon(.heartFill).size("13").foregroundStyle(.error)
         } else if glyph == "community" {
           Icon(.group).size("13").foregroundStyle(.muted)
         } else {

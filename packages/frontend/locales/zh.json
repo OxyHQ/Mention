@@ -4065,6 +4065,17 @@
       "off": "已关闭 {{name}} 的通知",
       "turnOff": "关闭新帖子通知",
       "turnOn": "接收新帖子通知"
+    },
+    "comments": {
+      "title": "评论",
+      "pinnedBy": "由 {{name}} 置顶",
+      "heartedBy": "{{name}} 点了爱心",
+      "pin": "置顶",
+      "unpin": "取消置顶",
+      "heart": "点亮爱心",
+      "removeHeart": "取消爱心",
+      "pinFailed": "无法置顶评论。请重试。",
+      "heartFailed": "无法更改爱心。请重试。"
     }
   }
 }

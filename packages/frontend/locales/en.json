@@ -4065,6 +4065,17 @@
       "off": "Notifications from {{name}} are off",
       "turnOff": "Turn off notifications for new posts",
       "turnOn": "Get notified of new posts"
+    },
+    "comments": {
+      "title": "Comments",
+      "pinnedBy": "Pinned by {{name}}",
+      "heartedBy": "Hearted by {{name}}",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "heart": "Heart",
+      "removeHeart": "Remove heart",
+      "pinFailed": "Couldn’t pin the comment. Try again.",
+      "heartFailed": "Couldn’t change the heart. Try again."
     }
   }
 }

@@ -4102,6 +4102,17 @@
       "off": "Le notifiche di {{name}} sono disattivate",
       "turnOff": "Disattiva le notifiche dei nuovi post",
       "turnOn": "Ricevi notifiche dei nuovi post"
+    },
+    "comments": {
+      "title": "Commenti",
+      "pinnedBy": "Fissato da {{name}}",
+      "heartedBy": "Cuore da {{name}}",
+      "pin": "Fissa",
+      "unpin": "Rimuovi dai fissati",
+      "heart": "Metti un cuore",
+      "removeHeart": "Rimuovi il cuore",
+      "pinFailed": "Impossibile fissare il commento. Riprova.",
+      "heartFailed": "Impossibile modificare il cuore. Riprova."
     }
   }
 }

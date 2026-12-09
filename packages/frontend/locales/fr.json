@@ -4102,6 +4102,17 @@
       "off": "Les notifications de {{name}} sont désactivées",
       "turnOff": "Désactiver les notifications des nouvelles publications",
       "turnOn": "Être averti des nouvelles publications"
+    },
+    "comments": {
+      "title": "Commentaires",
+      "pinnedBy": "Épinglé par {{name}}",
+      "heartedBy": "Cœur de {{name}}",
+      "pin": "Épingler",
+      "unpin": "Désépingler",
+      "heart": "Ajouter un cœur",
+      "removeHeart": "Retirer le cœur",
+      "pinFailed": "Impossible d’épingler le commentaire. Réessayez.",
+      "heartFailed": "Impossible de modifier le cœur. Réessayez."
     }
   }
 }
