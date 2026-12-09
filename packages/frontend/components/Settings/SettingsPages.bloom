@@ -477,7 +477,10 @@ public struct ThreadPreferencesSettingsPage: View {
 
   var body: some View {
     VStack(spacing: .lg) {
-      ThreadSortGroup(title: String(localized: "settings.threadPreferences.sortReplies", defaultValue: "Sort replies"))
+      // In an untitled section, as the kit's GroupedSection keeps its own 16 under it there (in a spaced stack the stack's spacing replaces it).
+      SettingsSection(none) {
+        ThreadSortGroup(title: String(localized: "settings.threadPreferences.sortReplies", defaultValue: "Sort replies"))
+      }
       SettingsSection(String(localized: "settings.threadPreferences.likeStyle", defaultValue: "Like style")) {
         GroupedSection {
           VoteStyleRow(style: .heart).id("heart")
@@ -574,7 +577,9 @@ public struct AboutSettingsPage: View {
         .foregroundStyle(.muted)
       }
       .frame(width: .full)
-      .padding(.vertical, .xxl)
+      // 24 above and below (`padding(.vertical, .xxl)`), and the block's own 16 under it (its `margin(.bottom, .lg)`) on top of the page's spacing.
+      .padding(.top, .xxl)
+      .padding(.bottom, "4xl")
       SettingsSection(String(localized: "settings.aboutMention.legal", defaultValue: "Legal")) {
         GroupedSection {
           GroupedSectionItem(String(localized: "common.legal.terms", defaultValue: "Terms of Service"))
