@@ -34,7 +34,11 @@ vi.mock('../../services/accounts/userSummaryCache', () => ({
   mset: vi.fn(async () => undefined),
 }));
 
-import { buildContent, buildInlineVariants } from '../../services/posts/postHydration/dto';
+import {
+  buildAttachments,
+  buildContent,
+  buildInlineVariants,
+} from '../../services/posts/postHydration/dto';
 import { resolveVariant, resolveViewerTag } from '../../services/posts/postVariants';
 
 /** Hydrate `content` the way the service does, for a reader with `candidates`. */
@@ -138,5 +142,57 @@ describe('post hydration — localized content DTO', () => {
     const variants = dto.variants as PostContentVariant[];
 
     expect(variants.every((variant) => variant.source === 'author')).toBe(true);
+  });
+});
+
+/**
+ * `MediaItem.processing` depends on the POST's age, which only hydration knows,
+ * so every place hydration resolves media must hand the post's createdAt over:
+ * `content.media`, `attachments.media`, and the media of an inline rendition.
+ */
+describe('post hydration — video processing', () => {
+  const video: StoredPostContent = { media: [{ id: 'video-1', type: 'video' }] };
+  const justNow = new Date();
+  const lastYear = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
+
+  function hydrate(content: StoredPostContent, createdAt: Date | undefined) {
+    const resolved = resolveVariant(content);
+    const post = { content, ...(createdAt ? { createdAt } : {}) };
+    return {
+      content: buildContent(post, new Map(), {}, resolved, undefined),
+      attachments: buildAttachments(post, new Map(), resolved),
+    };
+  }
+
+  it('marks a just-uploaded video with no ladder as processing in content and attachments', () => {
+    const dto = hydrate(video, justNow);
+
+    expect((dto.content.media as MediaItem[])[0].processing).toBe(true);
+    expect(dto.attachments.media?.[0].processing).toBe(true);
+  });
+
+  it('does not mark the same video on an old post, nor on a post with no createdAt', () => {
+    for (const createdAt of [lastYear, undefined]) {
+      const dto = hydrate(video, createdAt);
+
+      expect((dto.content.media as MediaItem[])[0]).not.toHaveProperty('processing');
+      expect(dto.attachments.media?.[0]).not.toHaveProperty('processing');
+    }
+  });
+
+  it('marks the media of an inline rendition that overrides it', async () => {
+    const bilingualVideo: StoredPostContent = {
+      ...video,
+      variants: [
+        { tag: 'es-ES', source: 'author', text: 'Hola' },
+        { tag: 'en-US', source: 'author', text: 'Hello', alt: { 'video-1': 'A clip' } },
+      ],
+    };
+
+    const inline = await buildInlineVariants(bilingualVideo, 'es-ES', [], new Map(), true, {
+      createdAt: justNow,
+    });
+
+    expect(inline?.[1].media?.[0].processing).toBe(true);
   });
 });

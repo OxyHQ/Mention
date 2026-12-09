@@ -350,6 +350,30 @@ export const MEDIA_METADATA_ENRICH_JOB_ATTEMPTS = 8;
 /** Base delay for the media-metadata enrich exponential backoff (ms). */
 export const MEDIA_METADATA_ENRICH_BACKOFF_BASE_MS = 30 * MS_PER_SECOND;
 
+/**
+ * Slack added to the enrich job's backoff total: the first attempt runs as the
+ * post is created, but each retry also waits for a free worker and then for its
+ * own Oxy round trip, so the last attempt lands a little after the pure backoff
+ * sum says it should.
+ */
+const MEDIA_HLS_PROCESSING_MARGIN_MS = 5 * MS_PER_MINUTE;
+
+/**
+ * How long after a post is created the enrich job can still stamp a native
+ * video's `hlsReadyAt`; while a video without one is younger than this, its DTO
+ * says `processing: true` (`utils/mediaResolver.ts`).
+ *
+ * BullMQ's exponential backoff waits `base × 2^(n−1)` before retry n, and there
+ * are `attempts − 1` retries, so the last attempt runs
+ * `base × (2^(attempts−1) − 1)` after the first (30 s × 127 ≈ 63.5 min today),
+ * plus {@link MEDIA_HLS_PROCESSING_MARGIN_MS}. Past it nothing stamps the ladder
+ * any more, so a video still without one is "no ladder", not "processing".
+ * Derived, never restated: changing the attempts or the base moves it.
+ */
+export const MEDIA_HLS_PROCESSING_WINDOW_MS =
+  MEDIA_METADATA_ENRICH_BACKOFF_BASE_MS * (2 ** (MEDIA_METADATA_ENRICH_JOB_ATTEMPTS - 1) - 1) +
+  MEDIA_HLS_PROCESSING_MARGIN_MS;
+
 /** Concurrency for the media-metadata enrich worker (per process). */
 export const MEDIA_METADATA_ENRICH_WORKER_CONCURRENCY = 4;
 

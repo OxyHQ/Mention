@@ -9,6 +9,7 @@ import {
   publicAssetId,
 } from '@mention/shared-types';
 import { config } from '../config';
+import { MEDIA_HLS_PROCESSING_WINDOW_MS } from '../queue/constants';
 import { oxyCdnUrlClient } from './oxyCdnUrlClient';
 import { logger } from './logger';
 
@@ -409,6 +410,30 @@ function persistedGeometry(item: MediaItem): Partial<MediaItem> {
   };
 }
 
+/** What {@link resolveMediaItems} needs to know about the post the media belongs to. */
+export interface ResolveMediaItemsOptions {
+  /**
+   * When the post was created. Only used to tell a just-uploaded video whose
+   * ladder is still being made from one that will never have one (see
+   * `MediaItem.processing`); without it no item is marked processing.
+   */
+  createdAt?: Date | string | number;
+  /** The current time in epoch ms; tests pin it. Defaults to `Date.now()`. */
+  now?: number;
+}
+
+/**
+ * Whether a native video with no `hlsReadyAt` may still get one: its post is
+ * younger than the enrich job's retry window, the only thing that stamps it.
+ */
+function isWithinHlsProcessingWindow(options: ResolveMediaItemsOptions | undefined): boolean {
+  if (options?.createdAt === undefined) return false;
+  const createdAtMs = new Date(options.createdAt).getTime();
+  if (Number.isNaN(createdAtMs)) return false;
+  const now = options.now ?? Date.now();
+  return now - createdAtMs < MEDIA_HLS_PROCESSING_WINDOW_MS;
+}
+
 /**
  * Enrich a list of {@link MediaItem}s with final `url`/`thumbUrl`/`posterUrl`/
  * `fullUrl`, preserving each item's `id`, `type`, `alt` (accessibility
@@ -425,12 +450,20 @@ function persistedGeometry(item: MediaItem): Partial<MediaItem> {
  * (`sizeBytes`, `mime`, `cachedFromFederation`, and above all `remoteUrl`, the
  * origin URL a federated item is proxied to hide) off the wire. Widening the
  * list is therefore a deliberate act, not a formality; a test pins the exclusion
- * so the next field added has to be a decision.
+ * so the next field added has to be a decision. `processing` was one: a native
+ * video with no `hlsReadyAt` whose post (`options.createdAt`) is still inside
+ * the enrich job's retry window says so, so a client can tell a ladder being
+ * made from one that never will be (see `MediaItem.processing`).
  */
-export function resolveMediaItems(items: MediaItem[] | undefined | null): MediaItem[] {
+export function resolveMediaItems(
+  items: MediaItem[] | undefined | null,
+  options?: ResolveMediaItemsOptions,
+): MediaItem[] {
   if (!Array.isArray(items) || items.length === 0) {
     return [];
   }
+  // One answer per post: every item in the list shares its createdAt.
+  const withinProcessingWindow = isWithinHlsProcessingWindow(options);
   return items
     .filter(
       (item): item is MediaItem =>
@@ -503,6 +536,9 @@ export function resolveMediaItems(items: MediaItem[] | undefined | null): MediaI
             thumbUrl,
             posterUrl,
             ...(hlsUrl ? { hlsUrl } : {}),
+            // No ladder yet, but the enrich job can still stamp one: the client
+            // shows "processing" and re-reads the post until this is gone.
+            ...(!hlsUrl && withinProcessingWindow ? { processing: true } : {}),
           };
         } catch (error) {
           logger.warn(

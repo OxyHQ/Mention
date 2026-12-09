@@ -34,6 +34,11 @@ vi.mock('../../utils/oxyCdnUrlClient', async () => {
 
 import { oxyCdnUrlClient } from '../../utils/oxyCdnUrlClient';
 import { resolveMediaRef, resolveAvatarUrl, resolveMediaItems } from '../../utils/mediaResolver';
+import {
+  MEDIA_HLS_PROCESSING_WINDOW_MS,
+  MEDIA_METADATA_ENRICH_BACKOFF_BASE_MS,
+  MEDIA_METADATA_ENRICH_JOB_ATTEMPTS,
+} from '../../queue/constants';
 
 const publicUrl = vi.spyOn(oxyCdnUrlClient.assets, 'publicUrl');
 
@@ -507,5 +512,132 @@ describe('resolveMediaItems — persisted geometry passthrough', () => {
     // deliberately hands out our proxied url instead.
     expect(item).not.toHaveProperty('remoteUrl');
     expect(item).not.toHaveProperty('cachedFromFederation');
+  });
+
+  // The one deliberate widening since: `processing`. It is DERIVED here from the
+  // post's age, never copied from the stored item, and the timestamp it is
+  // derived from stays server-side like the rest of the bookkeeping.
+  it('derives processing rather than passing a stored one through, and keeps hlsReadyAt off the wire', () => {
+    const [video] = resolveMediaItems([
+      { id: 'video-file', type: 'video', processing: true, sizeBytes: 1, mime: 'video/mp4' },
+    ]);
+
+    expect(Object.keys(video).sort()).toEqual(['id', 'posterUrl', 'thumbUrl', 'type', 'url']);
+
+    const [ready] = resolveMediaItems([
+      { id: 'video-file', type: 'video', hlsReadyAt: '2026-09-08T10:00:00.000Z' },
+    ]);
+    expect(Object.keys(ready).sort()).toEqual([
+      'hlsUrl',
+      'id',
+      'posterUrl',
+      'thumbUrl',
+      'type',
+      'url',
+    ]);
+  });
+});
+
+/**
+ * `processing: true` tells a client that a native video's adaptive ladder is
+ * still being made, which absence of `hlsUrl` alone cannot: older videos that
+ * never got a ladder lack it too. Only the enrich job stamps `hlsReadyAt`, so the
+ * answer is "is the post still inside that job's retry window".
+ */
+describe('resolveMediaItems — processing', () => {
+  const NOW = Date.parse('2026-12-09T12:00:00.000Z');
+  const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000);
+
+  it('marks a native video with no ladder as processing inside the window', () => {
+    const [item] = resolveMediaItems([{ id: 'video-file', type: 'video' }], {
+      createdAt: minutesAgo(1),
+      now: NOW,
+    });
+
+    expect(item.processing).toBe(true);
+    expect(item).not.toHaveProperty('hlsUrl');
+    // The progressive original stays playable while the ladder is made.
+    expect(item.url).toBe(`${CLOUD_BASE}/video-file`);
+  });
+
+  it('accepts the createdAt as an ISO string', () => {
+    const [item] = resolveMediaItems([{ id: 'video-file', type: 'video' }], {
+      createdAt: minutesAgo(1).toISOString(),
+      now: NOW,
+    });
+
+    expect(item.processing).toBe(true);
+  });
+
+  it('drops processing once the post is past the window: no ladder now means never', () => {
+    const justInside = resolveMediaItems([{ id: 'video-file', type: 'video' }], {
+      createdAt: new Date(NOW - MEDIA_HLS_PROCESSING_WINDOW_MS + 1),
+      now: NOW,
+    })[0];
+    const atTheEdge = resolveMediaItems([{ id: 'video-file', type: 'video' }], {
+      createdAt: new Date(NOW - MEDIA_HLS_PROCESSING_WINDOW_MS),
+      now: NOW,
+    })[0];
+    const old = resolveMediaItems([{ id: 'video-file', type: 'video' }], {
+      createdAt: minutesAgo(60 * 24 * 30),
+      now: NOW,
+    })[0];
+
+    expect(justInside.processing).toBe(true);
+    expect(atTheEdge).not.toHaveProperty('processing');
+    expect(old).not.toHaveProperty('processing');
+    expect(old).not.toHaveProperty('hlsUrl');
+  });
+
+  it('never marks a video whose ladder is ready: it carries hlsUrl instead', () => {
+    const [item] = resolveMediaItems(
+      [{ id: 'video-file', type: 'video', hlsReadyAt: '2026-12-09T11:59:00.000Z' }],
+      { createdAt: minutesAgo(1), now: NOW },
+    );
+
+    expect(item.hlsUrl).toBeTruthy();
+    expect(item).not.toHaveProperty('processing');
+  });
+
+  it('never marks a federated video or any image or GIF, however new the post', () => {
+    const items = resolveMediaItems(
+      [
+        { id: 'https://external.test/v.mp4', type: 'video' },
+        { id: 'img-file', type: 'image' },
+        { id: 'https://external.test/i.png', type: 'image' },
+        { id: 'gif-file', type: 'gif' },
+      ],
+      { createdAt: minutesAgo(1), now: NOW },
+    );
+
+    expect(items).toHaveLength(4);
+    for (const item of items) expect(item).not.toHaveProperty('processing');
+  });
+
+  it('never marks anything without a usable createdAt', () => {
+    const none = resolveMediaItems([{ id: 'video-file', type: 'video' }])[0];
+    const invalid = resolveMediaItems([{ id: 'video-file', type: 'video' }], {
+      createdAt: 'not a date',
+      now: NOW,
+    })[0];
+
+    expect(none).not.toHaveProperty('processing');
+    expect(invalid).not.toHaveProperty('processing');
+  });
+});
+
+describe('MEDIA_HLS_PROCESSING_WINDOW_MS', () => {
+  // BullMQ's exponential backoff waits base × 2^(n−1) before retry n.
+  const lastAttemptAfterMs = Array.from(
+    { length: MEDIA_METADATA_ENRICH_JOB_ATTEMPTS - 1 },
+    (_, index) => MEDIA_METADATA_ENRICH_BACKOFF_BASE_MS * 2 ** index,
+  ).reduce((sum, delay) => sum + delay, 0);
+
+  it('covers every retry of the enrich job, the only thing that stamps hlsReadyAt', () => {
+    expect(MEDIA_HLS_PROCESSING_WINDOW_MS).toBeGreaterThanOrEqual(lastAttemptAfterMs);
+  });
+
+  it('adds only a small margin on top of the backoff sum', () => {
+    expect(MEDIA_HLS_PROCESSING_WINDOW_MS - lastAttemptAfterMs).toBeLessThanOrEqual(10 * 60_000);
   });
 });

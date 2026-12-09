@@ -206,6 +206,20 @@ export interface MediaItem {
    * (no Oxy variant system exists for those).
    */
   hlsUrl?: string;
+  /**
+   * True while a just-uploaded video's adaptive HLS ladder is still being made:
+   * only for a native (Oxy-hosted) video with no `hlsReadyAt` whose post is
+   * younger than the media-metadata enrich job's retry window
+   * (`MEDIA_HLS_PROCESSING_WINDOW_MS` in the backend's `queue/constants.ts`),
+   * the only time that job can still stamp `hlsReadyAt`.
+   *
+   * Absent otherwise: a ready video carries `hlsUrl` instead, and an old video
+   * that never got a ladder carries neither. Without this field a client could
+   * not tell "processing" from "never", since both lack `hlsUrl`. Clients show
+   * the video as processing and re-read the post (`GET /posts/:id`) until the
+   * field is gone; the progressive `url` stays playable the whole time.
+   */
+  processing?: boolean;
 }
 
 export type PostAttachmentType =
