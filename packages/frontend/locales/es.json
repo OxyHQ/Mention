@@ -4164,6 +4164,24 @@
     },
     "queue": {
       "next": "Siguiente: {{title}}"
+    },
+    "playlist": {
+      "title": "Lista",
+      "playAll": "Reproducir todo",
+      "shuffle": "Aleatorio",
+      "edit": "Editar lista",
+      "delete": "Eliminar lista",
+      "deleteTitle": "¿Eliminar esta lista?",
+      "deleteMessage": "La lista se elimina para todos. Los vídeos se quedan.",
+      "empty": "Aún no hay vídeos en esta lista",
+      "failed": "No se pudo cambiar esta lista. Inténtalo de nuevo.",
+      "moveUp": "Subir",
+      "moveDown": "Bajar",
+      "remove": "Quitar de {{name}}",
+      "titleField": "Título",
+      "visibility": "Visibilidad",
+      "unavailable": "Esta lista no está disponible",
+      "unavailableDetail": "Puede ser privada o se eliminó."
     }
   }
 }

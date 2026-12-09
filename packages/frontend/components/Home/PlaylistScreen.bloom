@@ -1,0 +1,436 @@
+// A playlist's page (`/playlist/<id>`, the reader's own "Watch later" `/playlist/watch-later`; YouTube's playlist page): its head
+// (the first video's picture, the title, the visibility on the owner's own and the count, the description), Play all
+// (`/watch/<first>?list=<id>`: the watch page plays the playlist as its queue) and Shuffle (a random video's `…?list=<id>&shuffle=1`),
+// then its videos in order, a page at a time (`GET /playlists/:id`), each a row with the red line of how far the reader got. The
+// owner's own: each row's menu moves it up or down (`PATCH /playlists/:id/items`) or takes it out (`DELETE /playlists/:id/items/:postId`),
+// and the head offers Edit (the title and who can see it, `PUT /playlists/:id`) and Delete (asked first, `DELETE /playlists/:id`).
+// Each write changes the page at once and puts it back if the server refuses. A playlist the reader may not open says so. One
+// source for the web and Android.
+
+import Core
+import Illustrations
+import Media
+import MentionTypes
+import Profile
+import Session
+import Watch
+
+/// The playlist's id as the API names it (`watch-later` for the reader's own) is the address's; `shuffle=1` asks the watch page to play it
+/// in a random order.
+public func playlistPlayAddress(
+  _ entry: ProfileVideoEntry,
+  playlist: String,
+  shuffle: Bool = false,
+) -> String {
+  let address = libraryVideoAddress(entry, playlist: playlist)
+  return shuffle && address.contains("?list=") ? "\(address)&shuffle=1" : address
+}
+
+/// `items` with the one at `from` moved to `to`.
+public func playlistMoved(_ items: [PlaylistItem], from: Int, to: Int) -> [PlaylistItem] {
+  if from < 0 || from >= items.count || to < 0 || to >= items.count || from == to { return items }
+  var out = items
+  let moving = out.remove(at: from)
+  out.insert(moving, at: to)
+  return out
+}
+
+public struct PlaylistScreen: View {
+  let id: String
+  let onPlace: (String) -> Void
+
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+  private let viewport = Viewport.shared
+  @State private var playlist: Playlist? = none
+  @State private var items: [PlaylistItem] = []
+  @State private var next: String? = none
+  @State private var loaded: Bool = false
+  @State private var loading: Bool = false
+  @State private var editing: Bool = false
+  @State private var draftTitle: String = ""
+  @State private var draftVisibility: PlaylistVisibility = .privateCase
+  @State private var confirmingDelete: Bool = false
+
+  func owned() -> Bool {
+    guard let shown = playlist else { return false }
+    return shown.kind == .watchLater ||
+      (!shown.ownerId.isEmpty && shown.ownerId == (session.accountId ?? ""))
+  }
+
+  /// The first page (`fresh`) or the next.
+  func read(fresh: Bool) async {
+    if loading || (!fresh && next == none) { return }
+    loading = true
+    let page = await readPlaylist(client, id, after: fresh ? none : next)
+    if let found = page {
+      playlist = found.playlist
+      items = fresh ? found.items : items +
+        found.items.filter { item in !items.contains(where: { $0.postId == item.postId }) }
+      next = found.next
+    } else if fresh {
+      playlist = none
+    }
+    loaded = true
+    loading = false
+  }
+
+  /// The readable videos, each with its card's entry.
+  func entries() -> [(PlaylistItem, ProfileVideoEntry)] {
+    var out: [(PlaylistItem, ProfileVideoEntry)] = []
+    for item in items {
+      if let post = item.post, let entry = libraryEntry(post) { out.append((item, entry)) }
+    }
+    return out
+  }
+
+  /// A video out of the playlist: gone at once, back if the server refuses.
+  func remove(_ postId: String) async {
+    let before = items
+    items = items.filter { $0.postId != postId }
+    if !(await sendWatchWrite(client, playlistRemoveRequest(id, postId: postId))) {
+      items = before
+      toast(
+        String(
+          localized: "watch.playlist.failed",
+          defaultValue: "Couldn’t change this playlist. Try again.",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  /// A video one place up (`by: -1`) or down (`by: 1`).
+  func move(_ postId: String, by: Int) async {
+    guard let from = items.firstIndex(where: { $0.postId == postId }) else { return }
+    let to = from + by
+    if to < 0 || to >= items.count { return }
+    let before = items
+    items = playlistMoved(items, from: from, to: to)
+    if !(await sendWatchWrite(client, playlistMoveRequest(id, postId: postId, position: to))) {
+      items = before
+      toast(
+        String(
+          localized: "watch.playlist.failed",
+          defaultValue: "Couldn’t change this playlist. Try again.",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  func startEditing() {
+    guard let shown = playlist else { return }
+    draftTitle = shown.title
+    draftVisibility = shown.visibility
+    editing = true
+  }
+
+  /// Edit's Save: the title and who can see it, back if the server refuses.
+  func saveEdit() async {
+    guard let shown = playlist else { return }
+    let title = draftTitle.trimmed()
+    if title.isEmpty { return }
+    let visibility = draftVisibility
+    editing = false
+    var changed = shown
+    changed.title = title
+    changed.visibility = visibility
+    playlist = changed
+    if !(await sendWatchWrite(
+      client,
+      playlistUpdateRequest(id, title: title, visibility: visibility),
+    )) {
+      playlist = shown
+      toast(
+        String(
+          localized: "watch.playlist.failed",
+          defaultValue: "Couldn’t change this playlist. Try again.",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  /// Delete, once asked: the page goes back where it came from.
+  func deletePlaylist() async {
+    if await sendWatchWrite(client, playlistDeleteRequest(id)) {
+      dismiss()
+    } else {
+      toast(
+        String(
+          localized: "watch.playlist.failed",
+          defaultValue: "Couldn’t change this playlist. Try again.",
+        ),
+        type: "error",
+      )
+    }
+  }
+
+  /// The head: the picture, the title, the line under it, the description and the actions.
+  func head(_ shown: Playlist) -> View {
+    let list = entries()
+    let cover = list.first?.1.posterUri
+    let mine = owned()
+    VStack(alignment: .leading, spacing: .md) {
+      ZStack {
+        if let uri = cover {
+          Image(uri).contentFit(.cover).frame(width: .full).aspectRatio(16.0 / 9.0)
+        } else {
+          ZStack { Icon(.playList).size(.xl).foregroundStyle(.muted) }
+          .frame(width: .full, height: .full)
+        }
+      }
+      .frame(width: .full)
+      .aspectRatio(16.0 / 9.0)
+      .background(.mutedFill)
+      .corner(.lg)
+      .clipped()
+      VStack(alignment: .leading, spacing: .xs) {
+        Text(playlistTitle(shown))
+        .font("2xl")
+        .leading("28px")
+        .weight(.bold)
+        .foregroundStyle(.foreground)
+        .headingLevel(1)
+        Text(playlistMeta(shown, owned: mine)).font(.sm).leading("20px").foregroundStyle(.muted)
+        if let about = shown.description, !about.trimmed().isEmpty {
+          Text(about).font(.sm).leading("20px").foregroundStyle(.foreground).lineLimit(4)
+        }
+      }
+      HStack(alignment: .center, spacing: .sm) {
+        Button(
+          Icon(.playFill),
+          Text(String(localized: "watch.playlist.playAll", defaultValue: "Play all")),
+        )
+        .size(.sm)
+        .disabled(list.isEmpty)
+        .testID("playlist-play-all")
+        .onPress {
+          if let first = list.first { onPlace(playlistPlayAddress(first.1, playlist: id)) }
+        }
+        Button(
+          Icon(.shuffle),
+          Text(String(localized: "watch.playlist.shuffle", defaultValue: "Shuffle")),
+        )
+        .size(.sm)
+        .style(.outline)
+        .tint(.neutral)
+        .disabled(list.isEmpty)
+        .testID("playlist-shuffle")
+        .onPress {
+          if !list.isEmpty {
+            let pick = list[Int.random(in: 0, to: list.count)]
+            onPlace(playlistPlayAddress(pick.1, playlist: id, shuffle: true))
+          }
+        }
+        if mine && shown.kind != .watchLater {
+          Button(Icon(.edit))
+          .iconOnly()
+          .size(.sm)
+          .style(.outline)
+          .tint(.neutral)
+          .label(String(localized: "watch.playlist.edit", defaultValue: "Edit playlist"))
+          .testID("playlist-edit")
+          .onPress { startEditing() }
+          Button(Icon(.deleteBin))
+          .iconOnly()
+          .size(.sm)
+          .style(.outline)
+          .tint(.neutral)
+          .label(String(localized: "watch.playlist.delete", defaultValue: "Delete playlist"))
+          .testID("playlist-delete")
+          .onPress { confirmingDelete = true }
+        }
+      }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.top, .md)
+    .padding(.bottom, .lg)
+    .frame(width: .full)
+  }
+
+  /// A row's menu on the owner's own: up, down, out.
+  func rowActions(_ index: Int, _ count: Int, _ shown: Playlist) -> [LibraryRowAction] {
+    if !owned() { return [] }
+    var out: [LibraryRowAction] = []
+    if index > 0 {
+      out
+      .append(
+        LibraryRowAction(
+          id: "up",
+          label: String(localized: "watch.playlist.moveUp", defaultValue: "Move up"),
+          icon: .arrowUp,
+        ),
+      )
+    }
+    if index < count - 1 {
+      out
+      .append(
+        LibraryRowAction(
+          id: "down",
+          label: String(localized: "watch.playlist.moveDown", defaultValue: "Move down"),
+          icon: .arrowDown,
+        ),
+      )
+    }
+    out
+    .append(
+      LibraryRowAction(
+        id: "remove",
+        label: String(
+          localized: "watch.playlist.remove",
+          args: ["name": playlistTitle(shown)],
+          defaultValue: "Remove from {name}",
+        ),
+        icon: .deleteBin,
+        destructive: true,
+      ),
+    )
+    return out
+  }
+
+  func rows(_ shown: Playlist) -> View {
+    let list = entries()
+    VStack(alignment: .leading, spacing: .sm) {
+      for (index, pair) in list.enumerated() {
+        let postId = pair.0.postId
+        if let post = pair.0.post {
+          LibraryVideoRow(
+            item: librarySuggestion(post, pair.1),
+            address: playlistPlayAddress(pair.1, playlist: id),
+            onPlace: onPlace,
+            actions: rowActions(index, list.count, shown),
+            onAction: {
+              action in
+              if action == "up" {
+                Task { await move(postId, by: -1) }
+              } else if action == "down" {
+                Task { await move(postId, by: 1) }
+              } else {
+                Task { await remove(postId) }
+              }
+            },
+          )
+          .id(postId)
+        }
+      }
+      if list.isEmpty && loaded {
+        EmptyState(
+          String(localized: "watch.playlist.empty", defaultValue: "No videos in this playlist yet"),
+        )
+        .illustration(MediaIllustration(size: EMPTY_STATE_ART))
+      }
+      if next != none {
+        VStack(alignment: .center, spacing: .none) {
+          Button(String(localized: "common.loadMore", defaultValue: "Load more"))
+          .style(.subtle)
+          .tint(.neutral)
+          .onPress { Task { await read(fresh: false) } }
+        }
+        .frame(width: .full)
+      }
+    }
+    .frame(width: .full)
+  }
+
+  /// Edit: the title and who can see it.
+  func editor() -> View {
+    VStack(alignment: .leading, spacing: .lg) {
+      // The one form for making a playlist and editing one (Save's "New playlist" draws it too).
+      PlaylistFields(title: $draftTitle, visibility: $draftVisibility)
+      HStack(alignment: .center, spacing: .sm) {
+        Spacer()
+        Button(String(localized: "common.cancel", defaultValue: "Cancel"))
+        .style(.subtle)
+        .tint(.neutral)
+        .onPress { editing = false }
+        Button(String(localized: "common.save", defaultValue: "Save"))
+        .disabled(draftTitle.trimmed().isEmpty)
+        .testID("playlist-edit-save")
+        .onPress { Task { await saveEdit() } }
+      }
+      .frame(width: .full)
+    }
+    .padding(.all, .xl)
+  }
+
+  var body: some View {
+    ScrollView {
+      if let shown = playlist {
+        VStack(alignment: .leading, spacing: .none) {
+          head(shown)
+          rows(shown)
+          Dialog(editor())
+          .title(String(localized: "watch.playlist.edit", defaultValue: "Edit playlist"))
+          .frame(maxWidth: "480")
+          .presented(Binding(get: editing, set: { on in editing = on }))
+          Dialog(
+            LibraryConfirm(
+              message: String(
+                localized: "watch.playlist.deleteMessage",
+                defaultValue: "The playlist is deleted for everyone. The videos stay.",
+              ),
+              confirm: String(localized: "common.delete", defaultValue: "Delete"),
+              destructive: true,
+              onConfirm: {
+                confirmingDelete = false
+                Task { await deletePlaylist() }
+              },
+              onCancel: { confirmingDelete = false },
+            ),
+          )
+          .title(
+            String(localized: "watch.playlist.deleteTitle", defaultValue: "Delete this playlist?"),
+          )
+          .frame(maxWidth: "480")
+          .presented(Binding(get: confirmingDelete, set: { on in confirmingDelete = on }))
+        }
+        .padding(.bottom, "3xl")
+        .frame(width: .full)
+      } else if !loaded {
+        VStack(alignment: .leading, spacing: .lg) {
+          SkeletonGroup {
+            VStack(alignment: .leading, spacing: .md) {
+              Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0).corner(.lg)
+              Skeleton("box").frame(width: "3/4", height: LIBRARY_SKELETON_HEADING).corner("6")
+              Skeleton("box").frame(width: "2/5", height: VIDEO_SKELETON_META)
+            }
+            .padding(.horizontal, .lg)
+          }
+          LibraryListSkeleton()
+        }
+        .padding(.top, .md)
+        .frame(width: .full)
+      } else {
+        EmptyState(
+          String(
+            localized: "watch.playlist.unavailable",
+            defaultValue: "This playlist isn’t available",
+          ),
+        )
+        .illustration(MediaIllustration(size: EMPTY_STATE_ART))
+        .description(
+          String(
+            localized: "watch.playlist.unavailableDetail",
+            defaultValue: "It may be private, or it was deleted.",
+          ),
+        )
+        .padding(.top, "5xl")
+      }
+    }
+    .frame(width: .full)
+    .topToolbar(
+      TopToolbar(
+        playlist.map { playlistTitle($0) } ??
+          String(localized: "watch.playlist.title", defaultValue: "Playlist"),
+      )
+        .presentation(.floating)
+        .titleReveal(.onScroll)
+        .backLabel(String(localized: "common.back", defaultValue: "Back"))
+        .inPage(),
+    )
+    .task(id: "\(id)|\(session.signedIn)") { await read(fresh: true) }
+    .onScreenFocus { if loaded { Task { await read(fresh: true) } } }
+  }
+}

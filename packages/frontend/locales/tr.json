@@ -4127,6 +4127,24 @@
     },
     "queue": {
       "next": "Sıradaki: {{title}}"
+    },
+    "playlist": {
+      "title": "Oynatma listesi",
+      "playAll": "Tümünü oynat",
+      "shuffle": "Karıştır",
+      "edit": "Oynatma listesini düzenle",
+      "delete": "Oynatma listesini sil",
+      "deleteTitle": "Bu oynatma listesi silinsin mi?",
+      "deleteMessage": "Oynatma listesi herkes için silinir. Videolar kalır.",
+      "empty": "Bu oynatma listesinde henüz video yok",
+      "failed": "Bu oynatma listesi değiştirilemedi. Tekrar dene.",
+      "moveUp": "Yukarı taşı",
+      "moveDown": "Aşağı taşı",
+      "remove": "{{name}} listesinden kaldır",
+      "titleField": "Başlık",
+      "visibility": "Görünürlük",
+      "unavailable": "Bu oynatma listesi kullanılamıyor",
+      "unavailableDetail": "Gizli olabilir ya da silinmiş."
     }
   }
 }

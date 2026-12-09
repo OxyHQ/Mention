@@ -1,0 +1,10 @@
+import Home
+import Routes
+
+/// A playlist's page (`/playlist/<id>`, the reader's "Watch later" `/playlist/watch-later`): Play all and Shuffle open the watch page
+/// with the playlist as its queue (`?list=<id>`).
+struct PlaylistPage: View {
+  let id: String
+
+  var body: some View { PlaylistScreen(id: id, onPlace: { path in push(href: path) }) }
+}

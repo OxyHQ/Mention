@@ -4164,6 +4164,24 @@
     },
     "queue": {
       "next": "Següent: {{title}}"
+    },
+    "playlist": {
+      "title": "Llista",
+      "playAll": "Reprodueix-ho tot",
+      "shuffle": "Aleatori",
+      "edit": "Edita la llista",
+      "delete": "Suprimeix la llista",
+      "deleteTitle": "Vols suprimir aquesta llista?",
+      "deleteMessage": "La llista se suprimeix per a tothom. Els vídeos es queden.",
+      "empty": "Encara no hi ha vídeos en aquesta llista",
+      "failed": "No s’ha pogut canviar aquesta llista. Torna-ho a provar.",
+      "moveUp": "Mou amunt",
+      "moveDown": "Mou avall",
+      "remove": "Treu de {{name}}",
+      "titleField": "Títol",
+      "visibility": "Visibilitat",
+      "unavailable": "Aquesta llista no està disponible",
+      "unavailableDetail": "Pot ser privada o s’ha suprimit."
     }
   }
 }

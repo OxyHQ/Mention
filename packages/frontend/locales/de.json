@@ -4127,6 +4127,24 @@
     },
     "queue": {
       "next": "Als Nächstes: {{title}}"
+    },
+    "playlist": {
+      "title": "Playlist",
+      "playAll": "Alle abspielen",
+      "shuffle": "Zufällig",
+      "edit": "Playlist bearbeiten",
+      "delete": "Playlist löschen",
+      "deleteTitle": "Diese Playlist löschen?",
+      "deleteMessage": "Die Playlist wird für alle gelöscht. Die Videos bleiben.",
+      "empty": "Noch keine Videos in dieser Playlist",
+      "failed": "Diese Playlist konnte nicht geändert werden. Versuche es erneut.",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "remove": "Aus {{name}} entfernen",
+      "titleField": "Titel",
+      "visibility": "Sichtbarkeit",
+      "unavailable": "Diese Playlist ist nicht verfügbar",
+      "unavailableDetail": "Sie ist vielleicht privat oder wurde gelöscht."
     }
   }
 }

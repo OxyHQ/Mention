@@ -4164,6 +4164,24 @@
     },
     "queue": {
       "next": "Suivant : {{title}}"
+    },
+    "playlist": {
+      "title": "Playlist",
+      "playAll": "Tout lire",
+      "shuffle": "Aléatoire",
+      "edit": "Modifier la playlist",
+      "delete": "Supprimer la playlist",
+      "deleteTitle": "Supprimer cette playlist ?",
+      "deleteMessage": "La playlist est supprimée pour tout le monde. Les vidéos restent.",
+      "empty": "Aucune vidéo dans cette playlist pour l’instant",
+      "failed": "Impossible de modifier cette playlist. Réessayez.",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "remove": "Retirer de {{name}}",
+      "titleField": "Titre",
+      "visibility": "Visibilité",
+      "unavailable": "Cette playlist n’est pas disponible",
+      "unavailableDetail": "Elle est peut-être privée, ou a été supprimée."
     }
   }
 }

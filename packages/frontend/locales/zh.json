@@ -4127,6 +4127,24 @@
     },
     "queue": {
       "next": "下一个：{{title}}"
+    },
+    "playlist": {
+      "title": "播放列表",
+      "playAll": "全部播放",
+      "shuffle": "随机播放",
+      "edit": "编辑播放列表",
+      "delete": "删除播放列表",
+      "deleteTitle": "要删除此播放列表吗？",
+      "deleteMessage": "播放列表将对所有人删除，视频会保留。",
+      "empty": "此播放列表中还没有视频",
+      "failed": "无法更改此播放列表，请重试。",
+      "moveUp": "上移",
+      "moveDown": "下移",
+      "remove": "从 {{name}} 中移除",
+      "titleField": "标题",
+      "visibility": "可见性",
+      "unavailable": "此播放列表不可用",
+      "unavailableDetail": "它可能是私享的，或已被删除。"
     }
   }
 }

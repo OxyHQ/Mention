@@ -4127,6 +4127,24 @@
     },
     "queue": {
       "next": "Berikutnya: {{title}}"
+    },
+    "playlist": {
+      "title": "Playlist",
+      "playAll": "Putar semua",
+      "shuffle": "Acak",
+      "edit": "Edit playlist",
+      "delete": "Hapus playlist",
+      "deleteTitle": "Hapus playlist ini?",
+      "deleteMessage": "Playlist dihapus untuk semua orang. Videonya tetap ada.",
+      "empty": "Belum ada video di playlist ini",
+      "failed": "Tidak dapat mengubah playlist ini. Coba lagi.",
+      "moveUp": "Pindahkan ke atas",
+      "moveDown": "Pindahkan ke bawah",
+      "remove": "Hapus dari {{name}}",
+      "titleField": "Judul",
+      "visibility": "Visibilitas",
+      "unavailable": "Playlist ini tidak tersedia",
+      "unavailableDetail": "Mungkin bersifat pribadi, atau sudah dihapus."
     }
   }
 }
