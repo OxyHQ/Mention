@@ -39,6 +39,10 @@ public func postPermalink(_ postId: String) -> String { "\(mentionWebBase)/p/\(p
 /// Like or unlike: the session check; the write is act-like's.
 @MainActor public func postToggleLike(_ post: HydratedPost) { if !postRequireSession() { return } }
 
+/// Downvote or take it back (`toggleDownvote`, the watch page's split pill beside the like): the session check; the write is
+/// act-like's, with the like's.
+@MainActor public func postToggleDownvote(_ post: HydratedPost) { if !postRequireSession() { return } }
+
 /// Save or unsave: the session check; the write is act-save's.
 @MainActor public func postToggleSave(_ post: HydratedPost) { if !postRequireSession() { return } }
 

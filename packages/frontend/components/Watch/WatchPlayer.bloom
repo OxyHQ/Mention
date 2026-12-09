@@ -16,6 +16,8 @@ public struct WatchPlayer: View {
   var concealed: Bool = false
   var warning: String = ""
   var onReveal: () -> Void = {}
+  /// Rounded 16 in a column (a wide window, Deck mode); a phone's player runs edge to edge, square, as the reference's does.
+  var rounded: Bool = true
 
   var body: some View {
     ZStack {
@@ -34,7 +36,7 @@ public struct WatchPlayer: View {
     .frame(width: .full)
     .aspectRatio(16.0 / 9.0)
     .background(.black)
-    .corner(.lg)
+    .corner(rounded ? .lg : .none)
     .clipped()
   }
 }

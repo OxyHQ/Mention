@@ -2959,6 +2959,14 @@
     "unsave": "Remove from saved",
     "share": "Share",
     "sendInAllo": "Send in Allo",
+    "askAlia": "Ask Alia about this video",
+    "askAliaPrompt": "Tell me about this video on Mention: “{{title}}” ({{link}})",
+    "fromAuthor": "From {{name}}",
+    "related": "Related",
+    "followerCount_one": "{{formattedCount}} follower",
+    "followerCount_other": "{{formattedCount}} followers",
+    "boostCount_one": "{{formattedCount}} boost",
+    "boostCount_other": "{{formattedCount}} boosts",
     "tabs": {
       "forYou": "For You",
       "following": "Following"

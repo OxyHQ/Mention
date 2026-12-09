@@ -139,3 +139,57 @@ public func watchViewCount(_ views: Double?, compact: Bool = false) -> String {
     defaultValue: count == 1 ? "{formattedCount} view" : "{formattedCount} views",
   )
 }
+
+/// The description closed (the reference's card): its first `WATCH_DESCRIPTION_LINES` lines, cut to
+/// `WATCH_DESCRIPTION_PREVIEW` characters as a post's body is cut (`linkRunsCut`), with " more" after it, which opens it (a `more`
+/// run, as a post's "Read more"); none when the whole description fits closed.
+public func watchDescriptionPreview(_ description: String, more: String) -> [LinkRun]? {
+  let lines = description.components(separatedBy: "\n")
+  let kept = lines.count > WATCH_DESCRIPTION_LINES ? Array(lines.prefix(WATCH_DESCRIPTION_LINES)).joined(separator: "\n") : description
+  let runs = linkifyRuns(kept)
+  var out: [LinkRun] = []
+  if let cut = linkRunsCut(runs, limit: WATCH_DESCRIPTION_PREVIEW) {
+    out = cut
+  } else if lines.count > WATCH_DESCRIPTION_LINES {
+    out = runs
+    if let last = out.last { out[out.count - 1] = LinkRun(text: last.text + "…", kind: last.kind, href: last.href) }
+  } else {
+    return none
+  }
+  out.append(LinkRun(text: " \(more)", kind: "more"))
+  return out
+}
+
+/// The card's first line (the reference's "61,824 views  Dec 8  10K hype points"): the views in full, when it was posted, and
+/// the boosts the post has had, Mention's own measure of a post pushed to more readers; each only when the post has it.
+public func watchStatsLine(views: Double?, when: String, boosts: Double?) -> String {
+  var parts: [String] = []
+  let seen = watchViewCount(views)
+  if !seen.isEmpty { parts.append(seen) }
+  if !when.isEmpty { parts.append(when) }
+  if let count = boosts, count > 0 {
+    parts.append(
+      String(
+        localized: "videos.boostCount",
+        args: ["formattedCount": formatCompactNumber(count)],
+        count: count,
+        defaultValue: count == 1 ? "{formattedCount} boost" : "{formattedCount} boosts",
+      ),
+    )
+  }
+  return parts.joined(separator: "  ")
+}
+
+/// An action's count as the feed writes one (`itemCompactCount`): 25360 as "25.4K".
+public func watchCompactCount(_ n: Int) -> String { formatCompactNumber(Double(n)) }
+
+/// "57.6K followers" (the reference's "subscribers"); empty when the count is unknown.
+public func watchFollowerCount(_ followers: Int?) -> String {
+  guard let count = followers else { return "" }
+  return String(
+    localized: "videos.followerCount",
+    args: ["formattedCount": formatCompactNumber(Double(count))],
+    count: Double(count),
+    defaultValue: count == 1 ? "{formattedCount} follower" : "{formattedCount} followers",
+  )
+}

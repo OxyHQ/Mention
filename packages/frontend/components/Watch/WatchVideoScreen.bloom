@@ -1,11 +1,11 @@
-// A video's watch page (`app/(app)/watch/[id].tsx`): the toolbar "Video" with Back, then `gap-4 px-3 pb-8 pt-2` the player, the
-// details under it (on a wide window they are the context panel's, `WatchVideoRail`, published through `WatchState`) and the
-// suggested videos as a grid (3 columns from a 600 window, else 2). The post is read as the reader is served it (`GET /posts/:id`);
-// `mediaIndex` picks which of its videos plays (none: its first wide one). While it is read, the skeleton; a post with no playable
-// video, or none at all, says "Video unavailable". One source for the web and Android.
-//
-// The details move to the panel where the shell shows one: Bloom's shell from `lg` (1024) outside Deck mode, where the original
-// measured 990.
+// A video's watch page as the owner's reference lays it out (YouTube's watch page in Mention's pieces), inside the app's own shell: the
+// player, the details under it (`WatchVideoDetails`: the title, the channel row, the actions, the description card, the
+// replies) and the suggested videos (`WatchSuggestions`: the chips and the cards). On a phone the player runs edge to edge and the
+// rest follows it down the page; on a wide window the player and the details are the main panel's and the suggestions the context
+// panel's (the shell's own rail, its width and its surface, sticky in the document), published through `WatchState`. In Deck mode (no context panel) the suggestions
+// follow the details. The post is read as the reader is served it (`GET /posts/:id`); `mediaIndex` picks which of its videos plays
+// (none: its first wide one). While it is read, the skeleton; a post with no playable video, or none at all, says "Video
+// unavailable". One source for the web and Android.
 
 import Core
 import Profile
@@ -25,7 +25,7 @@ public struct WatchVideoScreen: View {
   @State private var post: HydratedPost? = none
   @State private var loaded: Bool = false
 
-  /// The details are the context panel's (`hasSidebar`): a wide window outside Deck mode.
+  /// The suggestions are the context panel's: a wide window outside Deck mode.
   func hasSidebar() -> Bool { viewport.wide && !shell.deck }
 
   func readPost() async {
@@ -35,7 +35,7 @@ public struct WatchVideoScreen: View {
     loaded = true
   }
 
-  /// The panel draws the details of the post in front while it shows (`usePublishWatchDetails`); they go with the page.
+  /// The panel draws the suggestions of the post in front while it shows; they go with the page.
   func publish() {
     if let shown = post, hasSidebar(), watchVideoSource(shown, index: mediaIndex) != none {
       state.publish(shown)
@@ -47,6 +47,8 @@ public struct WatchVideoScreen: View {
   var body: some View {
     let video = post.flatMap { watchVideoSource($0, index: mediaIndex) }
     let sidebar = hasSidebar()
+    // A column (a wide window, Deck mode) keeps room round the player; a phone's runs edge to edge.
+    let framed = viewport.wide
     ScrollView {
       if let shown = post, let playing = video {
         VStack(alignment: .leading, spacing: .lg) {
@@ -55,15 +57,16 @@ public struct WatchVideoScreen: View {
             concealed: watchWarned(shown) && !state.isRevealed(shown.id),
             warning: watchWarning(shown),
             onReveal: { state.reveal(shown.id) },
+            rounded: framed,
           )
-          if !sidebar { WatchVideoDetails(post: shown, onOpen: onOpen, onLink: onPlace).id(shown.id) }
-          VideoRecommendations(postId: shown.id, columns: viewport.regular || viewport.wide ? 3 : 2, onPlace: onPlace)
+          .padding(.horizontal, framed ? .md : .none)
+          WatchVideoDetails(post: shown, onOpen: onOpen, onLink: onPlace).id(shown.id)
+          if !sidebar { WatchSuggestions(post: shown, onPlace: onPlace).id("suggestions:\(shown.id)") }
         }
-        .padding(.horizontal, .md)
-        .padding(.top, .sm)
+        .padding(.top, framed ? .md : .none)
         .padding(.bottom, "3xl")
       } else if !loaded {
-        WatchVideoSkeleton(showDetails: !sidebar)
+        WatchVideoSkeleton(framed: framed)
       } else {
         EmptyState(String(localized: "videos.unavailable", defaultValue: "Video unavailable"))
       }
@@ -88,24 +91,30 @@ public struct WatchVideoScreen: View {
 /// The skeleton's heading and its lines (`height: 22`, `height: 13`).
 let WATCH_SKELETON_HEADING = 22.0
 let WATCH_SKELETON_LINE = 13.0
+/// The actions' row (a `ButtonGroup`, 36).
+let WATCH_SKELETON_ACTIONS = 36.0
+/// The channel row's avatar (`.lg`, 40).
+let WATCH_SKELETON_AVATAR = 40.0
 
-/// The page's skeleton (`WatchVideoSkeleton`): the 16:9 player, rounded 16, and on a phone three lines of details under it.
+/// The page's skeleton: the 16:9 player (edge to edge on a phone, rounded 16 in a column), then the title, the channel row and the
+/// actions.
 struct WatchVideoSkeleton: View {
-  let showDetails: Bool
+  let framed: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: .lg) {
-      Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0).corner(.lg)
-      if showDetails {
-        VStack(alignment: .leading, spacing: .sm) {
-          Skeleton("box").frame(width: "3/4", height: WATCH_SKELETON_HEADING).corner("6")
+      Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0).corner(framed ? .lg : .none).padding(.horizontal, framed ? .md : .none)
+      VStack(alignment: .leading, spacing: .md) {
+        Skeleton("box").frame(width: "3/4", height: WATCH_SKELETON_HEADING).corner("6")
+        HStack(alignment: .center, spacing: .md) {
+          Skeleton("circle").frame(width: WATCH_SKELETON_AVATAR, height: WATCH_SKELETON_AVATAR)
           Skeleton("box").frame(width: "2/5", height: WATCH_SKELETON_LINE)
-          Skeleton("box").frame(width: "4/5", height: WATCH_SKELETON_LINE)
         }
+        Skeleton("box").frame(width: .full, height: WATCH_SKELETON_ACTIONS).corner(.full)
       }
+      .padding(.horizontal, .md)
     }
-    .padding(.horizontal, .md)
-    .padding(.top, .sm)
+    .padding(.top, framed ? .md : .none)
     .padding(.bottom, "3xl")
     .frame(width: .full)
   }

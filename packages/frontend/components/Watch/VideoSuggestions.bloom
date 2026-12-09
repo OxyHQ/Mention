@@ -6,7 +6,11 @@
 // cards that add "views · when". A video opens its watch page (`onPlace`). One source for the web and Android.
 
 import Core
+import MediaParts
+import MentionTypes
+import Post
 import Profile
+import Search
 
 /// How many videos a read asks for, and how long the reel must stay in front before they are read (ms).
 let CLIP_SUGGESTIONS = 16
@@ -140,16 +144,7 @@ struct VideoSuggestionCard: View, Equatable {
       } else {
         Icon(.video).size(.md).foregroundStyle(.muted)
       }
-      if let length = video.durationSec {
-        Text(profileDuration(length))
-        .font(.xs)
-        .weight(.semibold)
-        .foregroundStyle(.white)
-        .padding(.horizontal, .xs)
-        .background("black/80")
-        .corner(.xs)
-        .padding(.all, .xs)
-      }
+      if let length = video.durationSec { DurationBadge(seconds: length).padding(.all, .xs) }
     }
     .alignment(.bottomTrailing)
     .frame(width: grid ? .full : CLIP_SUGGESTION_POSTER)
@@ -202,4 +197,305 @@ struct VideoSuggestionCard: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool { a.video == b.video && a.grid == b.grid }
+}
+
+// The watch page's suggestions (the reference's list under the description, YouTube's "Up next"): the chips that filter them and
+// the videos. Each chip is a read Mention's API already answers, never one made up here:
+//   - Related: the videos like this one (`/feed/mtn?descriptor=videos&orientation=landscape&relatedTo=<post>`);
+//   - From <author>: the author's own videos (`author|<id>|videos`, a profile's Videos tab), the wide ones;
+//   - For you: the reader's video feed (`descriptor=videos&orientation=landscape`: the `videos` preset, ranked by the reader's
+//     affinity, as Watch lists it);
+//   - All: the three in that order, each video once.
+// On a phone and in Deck mode they are the page's own, under the details, each a card across the column (the poster, its length
+// at the corner, the title and the author under it); on a wide window they are the context panel's column (`WatchSuggestionsRail`):
+// a row each (the poster beside the words), sticky in the document as the rail is, with no scroller of its own.
+
+/// The chips (`All`, `From <author>`, `Related`, `For you`).
+public enum WatchSuggestionFilter: String {
+  case all
+  case author
+  case related
+  case forYou
+}
+
+/// A suggested video and who posted it (the name and the marks the card draws beside it).
+public struct WatchSuggestion: Identifiable, Equatable {
+  public let id: String
+  public let video: ProfileVideoEntry
+  public var author: String = ""
+  public var authorId: String = ""
+  public var trustScore: Double? = none
+  public var isFederated: Bool = false
+  public var kind: String? = none
+}
+
+/// Each post's first wide video, but `except`'s (the one playing), with its author.
+public func watchSuggestions(_ posts: [ProfilePost], except: String) -> [WatchSuggestion] {
+  var users: [String: PostUser] = [:]
+  for shown in posts { users = users.setting(shown.post.id, shown.post.user) }
+  return firstVideoEntries(posts, landscape: true)
+    .filter { $0.postId != except }
+    .map { video in
+      let user = users[video.postId]
+      return WatchSuggestion(
+        id: video.postId,
+        video: video,
+        author: video.author ?? "",
+        authorId: user?.id ?? "",
+        trustScore: user?.trustScore,
+        isFederated: user?.isFederated ?? false,
+        kind: user?.kind?.rawValue,
+      )
+    }
+}
+
+/// `lists` one after another, each video once (All).
+public func watchSuggestionsMerged(_ lists: [[WatchSuggestion]]) -> [WatchSuggestion] {
+  var out: [WatchSuggestion] = []
+  var seen: [String: Bool] = [:]
+  for list in lists {
+    for item in list where !(seen[item.id] ?? false) {
+      seen = seen.setting(item.id, true)
+      out.append(item)
+    }
+  }
+  return out
+}
+
+/// How many videos each read asks for.
+let WATCH_SUGGESTIONS = 16
+/// A row's poster in the context panel (YouTube's 168 beside the words).
+let WATCH_SUGGESTION_ROW_POSTER = 168.0
+
+/// The suggestions of the video `post` plays: the chips and the videos, as cards (`rows: false`) or rows (`rows: true`).
+public struct WatchSuggestions: View {
+  let post: HydratedPost
+  var rows: Bool = false
+  let onPlace: (String) -> Void
+
+  @Environment(\.profileClient) private var client
+  @State private var filter: WatchSuggestionFilter = .all
+  @State private var related: [WatchSuggestion] = []
+  @State private var authored: [WatchSuggestion] = []
+  @State private var forYou: [WatchSuggestion] = []
+  @State private var loading: Bool = true
+  @State private var failed: Bool = false
+
+  func authorName() -> String {
+    let named = post.user.name.displayName ?? ""
+    if !named.isEmpty { return named }
+    let handle = postHandle(post.user)
+    return handle.isEmpty ? "" : "@\(handle)"
+  }
+
+  /// The three reads at once; one that fails leaves its chip empty, all three failing offer Try again.
+  func read() async {
+    let id = post.id
+    let userId = post.user.id
+    loading = true
+    failed = false
+    var misses = 0
+    do {
+      let page = try await descriptorFeedPage(client, "videos", limit: WATCH_SUGGESTIONS, orientation: "landscape", relatedTo: id)
+      related = watchSuggestions(page.posts, except: id)
+    } catch {
+      misses += 1
+    }
+    do {
+      let page = try await profileMediaPage(client, userId, "videos")
+      authored = watchSuggestions(page.posts, except: id)
+    } catch {
+      misses += 1
+    }
+    do {
+      let page = try await descriptorFeedPage(client, "videos", limit: WATCH_SUGGESTIONS, orientation: "landscape")
+      forYou = watchSuggestions(page.posts, except: id)
+    } catch {
+      misses += 1
+    }
+    failed = misses == 3
+    loading = false
+  }
+
+  func shown() -> [WatchSuggestion] {
+    switch filter {
+    case .author:
+      return authored
+    case .related:
+      return related
+    case .forYou:
+      return forYou
+    default:
+      return watchSuggestionsMerged([related, authored, forYou])
+    }
+  }
+
+  func chips() -> [FilterChip] {
+    let author = authorName()
+    var out = [FilterChip(id: "all", label: String(localized: "videos.browseAll", defaultValue: "All"), isOn: filter == .all)]
+    if !author.isEmpty {
+      out.append(
+        FilterChip(
+          id: "author",
+          label: String(localized: "videos.fromAuthor", args: ["name": author], defaultValue: "From {name}"),
+          isOn: filter == .author,
+        ),
+      )
+    }
+    out.append(FilterChip(id: "related", label: String(localized: "videos.related", defaultValue: "Related"), isOn: filter == .related))
+    out.append(FilterChip(id: "forYou", label: String(localized: "videos.tabs.forYou", defaultValue: "For You"), isOn: filter == .forYou))
+    return out
+  }
+
+  var body: some View {
+    let list = shown()
+    VStack(alignment: .leading, spacing: .md) {
+      FilterChips(
+        chips: chips(),
+        onToggle: { id in filter = WatchSuggestionFilter(rawValue: id) ?? .all },
+        label: String(localized: "videos.suggestions", defaultValue: "Suggested videos"),
+      )
+      if loading && list.isEmpty {
+        VStack(alignment: .leading, spacing: .lg) {
+          for key in 0..<3 { WatchSuggestionSkeleton(row: rows).id(key) }
+        }
+        .padding(.horizontal, .lg)
+      } else if failed {
+        Button(String(localized: "common.retry", defaultValue: "Try again"))
+        .style(.subtle)
+        .onPress { Task { await read() } }
+        .padding(.horizontal, .lg)
+      } else if list.isEmpty {
+        EmptyState(String(localized: "videos.noSuggestions", defaultValue: "No horizontal videos to suggest yet.")).style(.compact)
+      } else {
+        VStack(alignment: .leading, spacing: rows ? .sm : .xl) {
+          for item in list {
+            WatchSuggestionCard(item: item, row: rows, onPlace: onPlace).id(item.id)
+          }
+        }
+        .padding(.horizontal, rows ? .sm : .lg)
+      }
+    }
+    .frame(width: .full)
+    .task(id: post.id) { await read() }
+  }
+}
+
+/// The context panel beside a video's watch page on a wide window: the suggestions of the post the page published, a column of
+/// rows. The rail is the shell's: sticky in the document, never a scroller of its own.
+public struct WatchSuggestionsRail: View {
+  let onPlace: (String) -> Void
+
+  private let state = WatchState.shared
+
+  var body: some View {
+    // A keyed list of the one post, never `if let`: the column keeps the post it was drawn with while the panel lets it go.
+    VStack(alignment: .leading, spacing: .none) {
+      for post in state.shown {
+        WatchSuggestions(post: post, rows: true, onPlace: onPlace).id(post.id)
+      }
+    }
+    .padding(.top, .md)
+    .padding(.bottom, "2xl")
+    .frame(width: .full)
+  }
+}
+
+/// A suggested video: the poster with its length at the corner, then the title (bold, two lines), the author with their marks, and
+/// "views · when". A card across the column, or a row (the 168 poster beside the words) in the context panel.
+struct WatchSuggestionCard: View, Equatable {
+  let item: WatchSuggestion
+  var row: Bool = false
+  let onPlace: (String) -> Void
+
+  func title() -> String { item.video.title ?? String(localized: "videos.reel", defaultValue: "Video") }
+
+  func poster() -> View {
+    ZStack {
+      if item.video.concealed {
+        Icon(.eyeOff).size(.md).foregroundStyle(.muted)
+      } else if let uri = item.video.posterUri {
+        Image(uri).contentFit(.cover).frame(width: .full).aspectRatio(16.0 / 9.0)
+      } else {
+        Icon(.video).size(.md).foregroundStyle(.muted)
+      }
+      if let length = item.video.durationSec { DurationBadge(seconds: length).padding(.all, .sm) }
+    }
+    .alignment(.bottomTrailing)
+    .frame(width: row ? WATCH_SUGGESTION_ROW_POSTER : .full)
+    .aspectRatio(16.0 / 9.0)
+    .background(.mutedFill)
+    .corner(row ? .md : .lg)
+    .clipped()
+  }
+
+  func words(_ heading: String) -> View {
+    let meta = profileVideoMeta(item.video)
+    VStack(alignment: .leading, spacing: .xs) {
+      Text(heading).font(row ? .sm : .md).leading(row ? "20px" : "22px").weight(.bold).foregroundStyle(.foreground).lineLimit(2)
+      if !item.author.isEmpty {
+        HStack(alignment: .center, spacing: .none) {
+          Text(item.author).font(.xs).foregroundStyle(.muted).lineLimit(1).shrink(.normal)
+          AccountMarks(
+            trustScore: item.trustScore,
+            accountId: item.authorId.isEmpty ? none : item.authorId,
+            isFederated: item.isFederated,
+            kind: item.kind,
+            size: 12,
+          )
+        }
+      }
+      if !meta.isEmpty { Text(meta).font(.xs).foregroundStyle(.muted).lineLimit(1) }
+    }
+  }
+
+  var body: some View {
+    let heading = title()
+    let label = item.author.isEmpty ? heading : "\(heading), \(item.author)"
+    if row {
+      HStack(alignment: .top, spacing: .sm) {
+        poster()
+        words(heading).grow()
+      }
+      .padding(.all, .xs)
+      .corner(.md)
+      .onPress { onPlace(profileVideoPath(item.video)) }
+      .role(.link)
+      .label(label)
+    } else {
+      VStack(alignment: .leading, spacing: .md) {
+        poster()
+        words(heading)
+      }
+      .onPress { onPlace(profileVideoPath(item.video)) }
+      .role(.link)
+      .label(label)
+    }
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.item == b.item && a.row == b.row }
+}
+
+/// A suggestion's skeleton: the poster, then two lines.
+struct WatchSuggestionSkeleton: View {
+  let row: Bool
+
+  var body: some View {
+    if row {
+      HStack(alignment: .top, spacing: .sm) {
+        Skeleton("box").frame(width: WATCH_SUGGESTION_ROW_POSTER).aspectRatio(16.0 / 9.0).corner(.md)
+        VStack(alignment: .leading, spacing: .sm) {
+          Skeleton("box").frame(width: "4/5", height: WATCH_SKELETON_TITLE)
+          Skeleton("box").frame(width: "1/2", height: WATCH_SKELETON_META)
+        }
+        .grow()
+      }
+    } else {
+      VStack(alignment: .leading, spacing: .sm) {
+        Skeleton("box").frame(width: .full).aspectRatio(16.0 / 9.0).corner(.lg)
+        Skeleton("box").frame(width: "4/5", height: WATCH_SKELETON_TITLE)
+        Skeleton("box").frame(width: "1/2", height: WATCH_SKELETON_META)
+      }
+    }
+  }
 }
