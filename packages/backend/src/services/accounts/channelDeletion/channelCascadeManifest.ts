@@ -267,6 +267,38 @@ export const CHANNEL_CASCADE: readonly CascadeStep[] = [
       'picture. `ON DELETE SET NULL` on `posts.id`.',
   },
   {
+    table: 'post_reply_pins',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: 'The reply a channel post pinned. Nothing is left to pin it under. `ON DELETE CASCADE` on `posts.id`.',
+  },
+  {
+    table: 'post_reply_pins',
+    column: 'replyId',
+    scope: 'channel-posts',
+    action: 'database',
+    why:
+      "A channel's reply pinned under somebody's post. The pin goes, the post stays. `ON DELETE CASCADE` " +
+      'on `posts.id`.',
+  },
+  {
+    table: 'post_creator_hearts',
+    column: 'postId',
+    scope: 'channel-posts',
+    action: 'database',
+    why: "A channel post's hearts on its replies. `ON DELETE CASCADE` on `posts.id`.",
+  },
+  {
+    table: 'post_creator_hearts',
+    column: 'replyId',
+    scope: 'channel-posts',
+    action: 'database',
+    why:
+      "A heart on a channel's reply under somebody's post. It goes with the reply. `ON DELETE CASCADE` " +
+      'on `posts.id`.',
+  },
+  {
     table: 'post_evaluations',
     column: 'postId',
     scope: 'channel-posts',
