@@ -6,8 +6,8 @@
 // YouTube's home on top of it: a chip per topic after All / Videos / Clips (`GET /topics/categories`; a topic's grid is its feed,
 // `topic|<slug>`, its wide videos), and under All, for a signed-in reader, "Continue watching" (their watch history, each card with
 // its red line) above the first row and "Following" (the wide videos of the people they follow, `following_videos`) under it,
-// each shelf on its skeleton while it is read and gone when it has nothing. On a wide window the page takes the context panel's room
-// (`wideMain`): three columns, four where the window has room.
+// each shelf on its skeleton while it is read and gone when it has nothing. The page is the shell's main panel beside its right rail,
+// as every other page.
 
 import Core
 import Media
@@ -113,9 +113,7 @@ public struct WatchScreen: View {
   /// The grid's columns: the original measures the page less its 16 sides (4 from 1120, 3 from 720, 2 from 460, else 1). The page is
   /// the shell's 620 main panel from `lg` and about a tablet's width below it (2), a phone's under 460 (1); here by the window's size class.
   func columns() -> Int {
-    // Beside the sidebar the page takes the context panel's room (`wideMainWidth`): three columns, four in the wider panel.
-    if viewport.wide { return wideMainWidth() >= WIDEST_MAIN_WIDTH ? 4 : 3 }
-    if viewport.regular { return 2 }
+    if viewport.wide || viewport.regular { return 2 }
     return 1
   }
 
@@ -349,8 +347,8 @@ public struct WatchScreen: View {
     let featured = filter == .all && hasShelf()
     let list = rows(featured: featured)
     let empty = firstVideoEntries(posts, landscape: true).isEmpty
-    // The grid's rows take the list's whole width (Bloom's `VirtualList`: the column the page gives it, three or four cards
-    // across on a wide window), and the next page is read as its end comes near.
+    // The grid's rows take the list's whole width (Bloom's `VirtualList`: the main panel), and the next page is read as its end
+    // comes near.
     VirtualList(list, { row in ProfileVideoRow(videos: row.item.videos, onPlace: onPlace, columns: columns(), kind: .watch) })
     .itemKey { row, _ in row.id }
     .onEndReached(filter != .clips && hasMore && !videosFailed ? { Task { await readVideos(first: false) } } : none, 2)

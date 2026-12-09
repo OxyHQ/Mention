@@ -511,8 +511,6 @@ public struct MentionShell: View {
   var immersive: Bool = false
   /// The route in front is full screen (`hidesBottomBar`: `/compose`, `/welcome`): neither the bar nor the invitation.
   var fullScreen: Bool = false
-  /// The route in front is a grid of media (Watch's home, `/watch`): no context panel, its room the main panel's (`wideMainWidth`).
-  var wideMain: Bool = false
 
   private let shell = ShellState.shared
   private let session = MentionSession.shared
@@ -587,10 +585,9 @@ public struct MentionShell: View {
       ),
       rail: MentionSidebar(state: sidebarState, onGo: onGo, onCompose: onCompose, onSignIn: onSignIn, form: .rail),
       railWidth: sidebarWidth(.md, collapsed: true),
-      // A grid of media (Watch's home) takes the context panel's room: three columns, four where the window has room (YouTube's).
-      mainWidth: wideMain ? wideMainWidth() : 620.0,
+      mainWidth: 620.0,
       main: main,
-      context: wideMain ? none : (context ?? RightBar(onOpen: onOpen, onSearch: onSearch)),
+      context: context ?? RightBar(onOpen: onOpen, onSearch: onSearch),
       // Mention's right rail is a column on the page's own fill, not a card (`contextFramed` is false by default).
       // Never on a full-screen route. The slot is there from the first frame while nobody is signed in, and the invitation itself waits for the session to
       // resolve (`bottomBarContent`: a restoring session would flash it): a footer that only came later never reached the panel.
