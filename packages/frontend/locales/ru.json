@@ -3228,7 +3228,8 @@
       "hashtags": "Хештеги",
       "lists": "Списки",
       "saved": "Сохранённое",
-      "starterPacks": "Стартовые наборы"
+      "starterPacks": "Стартовые наборы",
+      "videos": "Видео"
     },
     "sections": {
       "posts": "Посты",
@@ -3237,7 +3238,8 @@
       "hashtags": "Хештеги",
       "lists": "Списки",
       "saved": "Сохранённое",
-      "starterPacks": "Стартовые наборы"
+      "starterPacks": "Стартовые наборы",
+      "videos": "Видео"
     },
     "external": {
       "follow": "Подписаться",
@@ -3253,6 +3255,30 @@
     "suggestions": {
       "goToProfile": "Перейти к @{{handle}}",
       "completeOperator": "Дополнить {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Фильтры",
+      "active": "Применённые фильтры",
+      "uploadDate": "Дата загрузки",
+      "duration": "Длительность",
+      "orientation": "Ориентация",
+      "sortBy": "Сортировка",
+      "anyTime": "За всё время",
+      "anyDuration": "Любая длительность",
+      "anyOrientation": "Любая ориентация",
+      "short": "Менее 4 минут",
+      "medium": "4–20 минут",
+      "long": "Более 20 минут",
+      "hour": "За последний час",
+      "today": "Сегодня",
+      "week": "На этой неделе",
+      "month": "В этом месяце",
+      "year": "В этом году",
+      "relevance": "По релевантности",
+      "date": "По дате загрузки",
+      "views": "По числу просмотров",
+      "landscape": "Горизонтальные",
+      "vertical": "Вертикальные"
     }
   },
   "connections": {

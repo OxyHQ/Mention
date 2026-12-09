@@ -3168,7 +3168,8 @@
       "hashtags": "হ্যাশট্যাগ",
       "lists": "তালিকা",
       "saved": "সংরক্ষিত",
-      "starterPacks": "স্টার্টার প্যাক"
+      "starterPacks": "স্টার্টার প্যাক",
+      "videos": "ভিডিও"
     },
     "sections": {
       "posts": "পোস্ট",
@@ -3177,7 +3178,8 @@
       "hashtags": "হ্যাশট্যাগ",
       "lists": "তালিকা",
       "saved": "সংরক্ষিত",
-      "starterPacks": "স্টার্টার প্যাক"
+      "starterPacks": "স্টার্টার প্যাক",
+      "videos": "ভিডিও"
     },
     "external": {
       "follow": "ফলো",
@@ -3193,6 +3195,30 @@
     "suggestions": {
       "goToProfile": "@{{handle}}-এ যান",
       "completeOperator": "{{prefix}}: সম্পূর্ণ করুন"
+    },
+    "videoFilters": {
+      "title": "ফিল্টার",
+      "active": "চালু থাকা ফিল্টার",
+      "uploadDate": "আপলোডের তারিখ",
+      "duration": "সময়কাল",
+      "orientation": "অভিমুখ",
+      "sortBy": "সাজানোর ক্রম",
+      "anyTime": "যেকোনো সময়",
+      "anyDuration": "যেকোনো সময়কাল",
+      "anyOrientation": "যেকোনো অভিমুখ",
+      "short": "৪ মিনিটের কম",
+      "medium": "৪–২০ মিনিট",
+      "long": "২০ মিনিটের বেশি",
+      "hour": "গত এক ঘণ্টা",
+      "today": "আজ",
+      "week": "এই সপ্তাহে",
+      "month": "এই মাসে",
+      "year": "এই বছরে",
+      "relevance": "প্রাসঙ্গিকতা",
+      "date": "আপলোডের তারিখ",
+      "views": "ভিউ সংখ্যা",
+      "landscape": "আনুভূমিক",
+      "vertical": "উল্লম্ব"
     }
   },
   "connections": {

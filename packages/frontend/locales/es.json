@@ -3198,7 +3198,8 @@
       "hashtags": "Hashtags",
       "lists": "Listas",
       "saved": "Guardados",
-      "starterPacks": "Packs de inicio"
+      "starterPacks": "Packs de inicio",
+      "videos": "Vídeos"
     },
     "sections": {
       "posts": "Publicaciones",
@@ -3207,7 +3208,8 @@
       "hashtags": "Hashtags",
       "lists": "Listas",
       "saved": "Guardados",
-      "starterPacks": "Packs de inicio"
+      "starterPacks": "Packs de inicio",
+      "videos": "Vídeos"
     },
     "external": {
       "follow": "Seguir",
@@ -3223,6 +3225,30 @@
     "suggestions": {
       "goToProfile": "Ir a @{{handle}}",
       "completeOperator": "Completar {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filtros",
+      "active": "Filtros aplicados",
+      "uploadDate": "Fecha de subida",
+      "duration": "Duración",
+      "orientation": "Orientación",
+      "sortBy": "Ordenar por",
+      "anyTime": "Cualquier momento",
+      "anyDuration": "Cualquier duración",
+      "anyOrientation": "Cualquier orientación",
+      "short": "Menos de 4 minutos",
+      "medium": "De 4 a 20 minutos",
+      "long": "Más de 20 minutos",
+      "hour": "Última hora",
+      "today": "Hoy",
+      "week": "Esta semana",
+      "month": "Este mes",
+      "year": "Este año",
+      "relevance": "Relevancia",
+      "date": "Fecha de subida",
+      "views": "Número de visualizaciones",
+      "landscape": "Horizontal",
+      "vertical": "Vertical"
     }
   },
   "connections": {

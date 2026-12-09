@@ -3168,7 +3168,8 @@
       "hashtags": "话题标签",
       "lists": "列表",
       "saved": "收藏",
-      "starterPacks": "入门合集"
+      "starterPacks": "入门合集",
+      "videos": "视频"
     },
     "sections": {
       "posts": "帖子",
@@ -3177,7 +3178,8 @@
       "hashtags": "话题标签",
       "lists": "列表",
       "saved": "收藏",
-      "starterPacks": "入门合集"
+      "starterPacks": "入门合集",
+      "videos": "视频"
     },
     "external": {
       "follow": "关注",
@@ -3193,6 +3195,30 @@
     "suggestions": {
       "goToProfile": "前往 @{{handle}}",
       "completeOperator": "补全 {{prefix}}："
+    },
+    "videoFilters": {
+      "title": "筛选",
+      "active": "已应用的筛选",
+      "uploadDate": "上传日期",
+      "duration": "时长",
+      "orientation": "方向",
+      "sortBy": "排序方式",
+      "anyTime": "任何时间",
+      "anyDuration": "任何时长",
+      "anyOrientation": "任何方向",
+      "short": "4 分钟以下",
+      "medium": "4-20 分钟",
+      "long": "20 分钟以上",
+      "hour": "过去 1 小时",
+      "today": "今天",
+      "week": "本周",
+      "month": "本月",
+      "year": "今年",
+      "relevance": "相关度",
+      "date": "上传日期",
+      "views": "观看次数",
+      "landscape": "横屏",
+      "vertical": "竖屏"
     }
   },
   "connections": {

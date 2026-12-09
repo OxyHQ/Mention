@@ -3168,7 +3168,8 @@
       "hashtags": "Etiketler",
       "lists": "Listeler",
       "saved": "Kaydedilenler",
-      "starterPacks": "Başlangıç paketleri"
+      "starterPacks": "Başlangıç paketleri",
+      "videos": "Videolar"
     },
     "sections": {
       "posts": "Gönderiler",
@@ -3177,7 +3178,8 @@
       "hashtags": "Etiketler",
       "lists": "Listeler",
       "saved": "Kaydedilenler",
-      "starterPacks": "Başlangıç paketleri"
+      "starterPacks": "Başlangıç paketleri",
+      "videos": "Videolar"
     },
     "external": {
       "follow": "Takip et",
@@ -3193,6 +3195,30 @@
     "suggestions": {
       "goToProfile": "@{{handle}} profiline git",
       "completeOperator": "{{prefix}}: işlecini tamamla"
+    },
+    "videoFilters": {
+      "title": "Filtreler",
+      "active": "Uygulanan filtreler",
+      "uploadDate": "Yükleme tarihi",
+      "duration": "Süre",
+      "orientation": "Yön",
+      "sortBy": "Sıralama ölçütü",
+      "anyTime": "Her zaman",
+      "anyDuration": "Her süre",
+      "anyOrientation": "Her yön",
+      "short": "4 dakikadan kısa",
+      "medium": "4-20 dakika",
+      "long": "20 dakikadan uzun",
+      "hour": "Son bir saat",
+      "today": "Bugün",
+      "week": "Bu hafta",
+      "month": "Bu ay",
+      "year": "Bu yıl",
+      "relevance": "Alaka düzeyi",
+      "date": "Yükleme tarihi",
+      "views": "Görüntülenme sayısı",
+      "landscape": "Yatay",
+      "vertical": "Dikey"
     }
   },
   "connections": {

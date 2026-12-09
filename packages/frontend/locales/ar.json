@@ -3288,7 +3288,8 @@
       "hashtags": "الوسوم",
       "lists": "القوائم",
       "saved": "المحفوظات",
-      "starterPacks": "حزم البداية"
+      "starterPacks": "حزم البداية",
+      "videos": "الفيديوهات"
     },
     "sections": {
       "posts": "المنشورات",
@@ -3297,7 +3298,8 @@
       "hashtags": "الوسوم",
       "lists": "القوائم",
       "saved": "المحفوظات",
-      "starterPacks": "حزم البداية"
+      "starterPacks": "حزم البداية",
+      "videos": "الفيديوهات"
     },
     "external": {
       "follow": "متابعة",
@@ -3313,6 +3315,30 @@
     "suggestions": {
       "goToProfile": "الانتقال إلى @{{handle}}",
       "completeOperator": "إكمال {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "عوامل التصفية",
+      "active": "عوامل التصفية المطبقة",
+      "uploadDate": "تاريخ التحميل",
+      "duration": "المدة",
+      "orientation": "الاتجاه",
+      "sortBy": "الترتيب حسب",
+      "anyTime": "أي وقت",
+      "anyDuration": "أي مدة",
+      "anyOrientation": "أي اتجاه",
+      "short": "أقل من 4 دقائق",
+      "medium": "من 4 إلى 20 دقيقة",
+      "long": "أكثر من 20 دقيقة",
+      "hour": "آخر ساعة",
+      "today": "اليوم",
+      "week": "هذا الأسبوع",
+      "month": "هذا الشهر",
+      "year": "هذا العام",
+      "relevance": "الصلة",
+      "date": "تاريخ التحميل",
+      "views": "عدد المشاهدات",
+      "landscape": "أفقي",
+      "vertical": "عمودي"
     }
   },
   "connections": {

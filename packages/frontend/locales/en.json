@@ -3168,7 +3168,8 @@
       "hashtags": "Hashtags",
       "lists": "Lists",
       "saved": "Saved",
-      "starterPacks": "Starter Packs"
+      "starterPacks": "Starter Packs",
+      "videos": "Videos"
     },
     "sections": {
       "posts": "Posts",
@@ -3177,7 +3178,8 @@
       "hashtags": "Hashtags",
       "lists": "Lists",
       "saved": "Saved",
-      "starterPacks": "Starter Packs"
+      "starterPacks": "Starter Packs",
+      "videos": "Videos"
     },
     "external": {
       "follow": "Follow",
@@ -3193,6 +3195,30 @@
     "suggestions": {
       "goToProfile": "Go to @{{handle}}",
       "completeOperator": "Complete {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filters",
+      "active": "Filters in force",
+      "uploadDate": "Upload date",
+      "duration": "Duration",
+      "orientation": "Orientation",
+      "sortBy": "Sort by",
+      "anyTime": "Any time",
+      "anyDuration": "Any duration",
+      "anyOrientation": "Any orientation",
+      "short": "Under 4 minutes",
+      "medium": "4–20 minutes",
+      "long": "Over 20 minutes",
+      "hour": "Last hour",
+      "today": "Today",
+      "week": "This week",
+      "month": "This month",
+      "year": "This year",
+      "relevance": "Relevance",
+      "date": "Upload date",
+      "views": "View count",
+      "landscape": "Horizontal",
+      "vertical": "Vertical"
     }
   },
   "connections": {

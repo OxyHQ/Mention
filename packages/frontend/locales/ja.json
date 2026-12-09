@@ -3168,7 +3168,8 @@
       "hashtags": "ハッシュタグ",
       "lists": "リスト",
       "saved": "保存済み",
-      "starterPacks": "スターターパック"
+      "starterPacks": "スターターパック",
+      "videos": "動画"
     },
     "sections": {
       "posts": "投稿",
@@ -3177,7 +3178,8 @@
       "hashtags": "ハッシュタグ",
       "lists": "リスト",
       "saved": "保存済み",
-      "starterPacks": "スターターパック"
+      "starterPacks": "スターターパック",
+      "videos": "動画"
     },
     "external": {
       "follow": "フォロー",
@@ -3193,6 +3195,30 @@
     "suggestions": {
       "goToProfile": "@{{handle}}へ移動",
       "completeOperator": "{{prefix}}: を補完"
+    },
+    "videoFilters": {
+      "title": "フィルタ",
+      "active": "適用中のフィルタ",
+      "uploadDate": "アップロード日",
+      "duration": "長さ",
+      "orientation": "向き",
+      "sortBy": "並べ替え",
+      "anyTime": "指定なし",
+      "anyDuration": "指定なし",
+      "anyOrientation": "指定なし",
+      "short": "4 分未満",
+      "medium": "4～20 分",
+      "long": "20 分以上",
+      "hour": "1 時間以内",
+      "today": "今日",
+      "week": "今週",
+      "month": "今月",
+      "year": "今年",
+      "relevance": "関連度順",
+      "date": "アップロード日",
+      "views": "視聴回数",
+      "landscape": "横長",
+      "vertical": "縦長"
     }
   },
   "connections": {

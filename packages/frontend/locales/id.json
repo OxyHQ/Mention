@@ -3168,7 +3168,8 @@
       "hashtags": "Tagar",
       "lists": "Daftar",
       "saved": "Tersimpan",
-      "starterPacks": "Paket Awal"
+      "starterPacks": "Paket Awal",
+      "videos": "Video"
     },
     "sections": {
       "posts": "Postingan",
@@ -3177,7 +3178,8 @@
       "hashtags": "Tagar",
       "lists": "Daftar",
       "saved": "Tersimpan",
-      "starterPacks": "Paket Awal"
+      "starterPacks": "Paket Awal",
+      "videos": "Video"
     },
     "external": {
       "follow": "Ikuti",
@@ -3193,6 +3195,30 @@
     "suggestions": {
       "goToProfile": "Buka @{{handle}}",
       "completeOperator": "Lengkapi {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filter",
+      "active": "Filter aktif",
+      "uploadDate": "Tanggal upload",
+      "duration": "Durasi",
+      "orientation": "Orientasi",
+      "sortBy": "Urutkan menurut",
+      "anyTime": "Kapan saja",
+      "anyDuration": "Durasi apa pun",
+      "anyOrientation": "Orientasi apa pun",
+      "short": "Kurang dari 4 menit",
+      "medium": "4–20 menit",
+      "long": "Lebih dari 20 menit",
+      "hour": "Satu jam terakhir",
+      "today": "Hari ini",
+      "week": "Minggu ini",
+      "month": "Bulan ini",
+      "year": "Tahun ini",
+      "relevance": "Relevansi",
+      "date": "Tanggal upload",
+      "views": "Jumlah penayangan",
+      "landscape": "Horizontal",
+      "vertical": "Vertikal"
     }
   },
   "connections": {

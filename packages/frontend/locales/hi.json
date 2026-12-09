@@ -3168,7 +3168,8 @@
       "hashtags": "हैशटैग",
       "lists": "सूचियाँ",
       "saved": "सहेजे गए",
-      "starterPacks": "स्टार्टर पैक"
+      "starterPacks": "स्टार्टर पैक",
+      "videos": "वीडियो"
     },
     "sections": {
       "posts": "पोस्ट",
@@ -3177,7 +3178,8 @@
       "hashtags": "हैशटैग",
       "lists": "सूचियाँ",
       "saved": "सहेजे गए",
-      "starterPacks": "स्टार्टर पैक"
+      "starterPacks": "स्टार्टर पैक",
+      "videos": "वीडियो"
     },
     "external": {
       "follow": "फ़ॉलो करें",
@@ -3193,6 +3195,30 @@
     "suggestions": {
       "goToProfile": "@{{handle}} पर जाएँ",
       "completeOperator": "{{prefix}}: पूरा करें"
+    },
+    "videoFilters": {
+      "title": "फ़िल्टर",
+      "active": "लागू फ़िल्टर",
+      "uploadDate": "अपलोड की तारीख",
+      "duration": "अवधि",
+      "orientation": "ओरिएंटेशन",
+      "sortBy": "इसके अनुसार क्रमबद्ध करें",
+      "anyTime": "कभी भी",
+      "anyDuration": "कोई भी अवधि",
+      "anyOrientation": "कोई भी ओरिएंटेशन",
+      "short": "4 मिनट से कम",
+      "medium": "4–20 मिनट",
+      "long": "20 मिनट से ज़्यादा",
+      "hour": "पिछला एक घंटा",
+      "today": "आज",
+      "week": "इस हफ़्ते",
+      "month": "इस महीने",
+      "year": "इस साल",
+      "relevance": "प्रासंगिकता",
+      "date": "अपलोड की तारीख",
+      "views": "व्यू की संख्या",
+      "landscape": "हॉरिज़ॉन्टल",
+      "vertical": "वर्टिकल"
     }
   },
   "connections": {

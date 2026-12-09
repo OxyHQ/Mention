@@ -3198,7 +3198,8 @@
       "hashtags": "Etiquetes",
       "lists": "Llistes",
       "saved": "Desats",
-      "starterPacks": "Paquets d'inici"
+      "starterPacks": "Paquets d'inici",
+      "videos": "Vídeos"
     },
     "sections": {
       "posts": "Publicacions",
@@ -3207,7 +3208,8 @@
       "hashtags": "Etiquetes",
       "lists": "Llistes",
       "saved": "Desats",
-      "starterPacks": "Paquets d'inici"
+      "starterPacks": "Paquets d'inici",
+      "videos": "Vídeos"
     },
     "external": {
       "follow": "Segueix",
@@ -3223,6 +3225,30 @@
     "suggestions": {
       "goToProfile": "Ves a @{{handle}}",
       "completeOperator": "Completa {{prefix}}:"
+    },
+    "videoFilters": {
+      "title": "Filtres",
+      "active": "Filtres aplicats",
+      "uploadDate": "Data de pujada",
+      "duration": "Durada",
+      "orientation": "Orientació",
+      "sortBy": "Ordena per",
+      "anyTime": "Qualsevol moment",
+      "anyDuration": "Qualsevol durada",
+      "anyOrientation": "Qualsevol orientació",
+      "short": "Menys de 4 minuts",
+      "medium": "De 4 a 20 minuts",
+      "long": "Més de 20 minuts",
+      "hour": "Última hora",
+      "today": "Avui",
+      "week": "Aquesta setmana",
+      "month": "Aquest mes",
+      "year": "Aquest any",
+      "relevance": "Rellevància",
+      "date": "Data de pujada",
+      "views": "Nombre de visualitzacions",
+      "landscape": "Horitzontal",
+      "vertical": "Vertical"
     }
   },
   "connections": {

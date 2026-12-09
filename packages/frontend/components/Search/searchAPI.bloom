@@ -143,6 +143,8 @@ public struct SearchOverviewResponse: Codable, Equatable {
 /// The rows of every section the screen draws. Posts and saved stay empty for a signed-out reader.
 public struct SearchResults: Equatable {
   public var posts: [SearchPost] = []
+  /// The Videos tab's posts (each with a video).
+  public var videos: [SearchPost] = []
   public var saved: [SearchPost] = []
   public var users: [SearchUser] = []
   public var hashtags: [SearchHashtag] = []
