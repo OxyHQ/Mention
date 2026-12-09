@@ -1,47 +1,21 @@
-// The profile's screens as the routes draw them (`app/@[username]`, `app/you`, `app/c/[username]/about`, `app/connections`): a
-// person's profile with its address's tabs, a lane and the reader's own, an account's about page and its connections. Every
-// press goes by its address (`push(href:)`).
+// The profile's screens as the routes draw them (`app/@[username]`, `app/c/[username]/about`): a person's profile around its
+// tabs (`app/@[username]/(tabs)`, each tab a route), an account's about page and its connections (`app/@[username]/(connections)`,
+// each list a route). Every press goes by its address (`push(href:)`).
 
 import Core
 import Feed
 
-/// A person's profile by handle (`ProfileScreen`, the web's own source), read signed out: its posts as MentionPost's rows, a
-/// post or a person opened by address, the account's followers and following as their own page. A place a card names that has
-/// no native screen yet opens on mention.org.
+/// A person's profile by handle (`ProfileScreen`, the web's own source), around the tab its route draws (`page`, the routed
+/// tab in front), read signed out: its posts as MentionPost's rows, a post or a person opened by address, the account's
+/// followers and following as their own pages. A place a card names that has no native screen yet opens on mention.org.
 public struct ProfileRoute: View {
   let username: String
-  var tab: String? = none
-  var laneId: String? = none
-  @Environment(\.profileTabsAreRoutes) private var tabsAreRoutes
-
-  /// A tab of the strip as its own address (`profileTabHref`): `posts` is the bare profile, a lane is
-  /// `/@user/lane/<id>`, every other tab `/@user/<tab>`. A new history entry, as `RouterTabs` pushes.
-  func openTab(_ key: String) {
-    if let lane = profileTabLane(key) {
-      push(href: "/@\(username)/lane/\(lane)")
-    } else {
-      push(href: key == "posts" ? "/@\(username)" : "/@\(username)/\(key)")
-    }
-  }
+  /// The tab in front (`TabContent` of `app/@[username]/(tabs)/_tabs.bloom`).
+  var page: View? = none
 
   public var body: some View {
-    // `/@user/followers` and the other connection lists are their own screen (the web's route).
-    if let list = tab, ConnectionList(rawValue: list) != none {
-      ConnectionsRoute(username: username, list: list)
-    } else if tab == "about" {
-      AboutRoute(username: username, channel: false)
-    } else if tab == "boosts" {
-      ProfileBoostsRedirect(username: username)
-    } else {
-      profile()
-    }
-  }
-
-  func profile() -> View {
     ProfileScreen(
       username: username,
-      tab: tab,
-      laneId: laneId,
       actions: FeedActions(
         onOpen: { id in push(href: "/p/\(id)") },
         onProfile: { user in push(href: personAddress(user)) },
@@ -54,7 +28,7 @@ public struct ProfileRoute: View {
       // The live room an account is in has no screen of its own yet: the same page on mention.org.
       onJoinLive: { room in push(href: "/live-rooms/live/\(room)") },
       onPlace: { path in push(href: path) },
-      onSelectTab: tabsAreRoutes ? { key in openTab(key) } : none,
+      page: page,
       onRedirect: { path in replace(href: path) },
     )
   }
@@ -62,10 +36,10 @@ public struct ProfileRoute: View {
 
 /// The old address of the reposts tab (`/@name/boosts`): links already out there keep working, and the entry is replaced, so
 /// it leaves none of its own.
-struct ProfileBoostsRedirect: View {
+public struct ProfileBoostsRedirect: View {
   let username: String
 
-  var body: some View {
+  public var body: some View {
     EmptyView().task { replace(href: "/@\(username)/reposts") }
   }
 }
@@ -84,18 +58,13 @@ public struct AboutRoute: View {
   }
 }
 
-/// An account's followers or following (`ConnectionsScreen`), a person opened as their profile.
+/// An account's people around the list its route draws (`page`: followers, following, in common, who may know, each its own
+/// address under `app/@[username]/(connections)`), a person opened as their profile.
 public struct ConnectionsRoute: View {
   let username: String
-  let list: String
+  let page: View
 
   public var body: some View {
-    ConnectionsScreen(
-      username: username,
-      list: ConnectionList(rawValue: list) ?? .followers,
-      onProfile: { handle in push(href: "/@\(handle)") },
-      // Each tab is the list's own address (`/@user/following`), as the original's.
-      onList: { which in push(href: "/@\(username)/\(which.rawValue)") },
-    )
+    ConnectionsScreen(username: username, page: page, onProfile: { handle in push(href: "/@\(handle)") })
   }
 }

@@ -4,6 +4,10 @@
 // `Feed`, the one every list of posts uses; the other tabs (media, videos, collections, writers) are
 // the screen's own rows. The screen reads the profile itself (`profileClient`); the caller gives it
 // what a post's presses do (`actions`) and the presses that leave the screen.
+//
+// A person's tabs are routes (`app/@[username]/(tabs)`, Bloom's `_tabs.bloom`): the screen is the view around them, kept
+// while the tab changes, and each tab's page (Core's `RoutedTab`) draws that tab's list with the head and the strip the
+// screen built once (`RoutedTabs`), so neither is drawn again nor read again. A channel's tabs are its own state.
 
 import AskAlia
 import Cards
@@ -54,17 +58,9 @@ enum ProfileLoad: Equatable {
   case failed
 }
 
-/// Whether a profile's tabs are the host's own routes (the web's `/@handle/<tab>`: a history entry each, so Back
-/// returns to the previous tab): the web's app sets it; where it is off (Android) the screen switches its list in place.
-public let profileTabsAreRoutes = EnvironmentKey("profileTabsAreRoutes", default: false)
-
-
-/// A person's profile by handle (`nate`, `@nate`, `user@domain`), opened on `tab` (none: posts).
+/// A person's profile by handle (`nate`, `@nate`, `user@domain`): its tab is the routed page's (`page`), else its own.
 public struct ProfileScreen: View {
   let username: String
-  var tab: String? = none
-  /// One of the account's lanes (`/@handle/lane/:laneId`): the posts tab shows that lane's posts.
-  var laneId: String? = none
   /// What a post's presses do (a tab of posts is `Feed`).
   var actions: FeedActions = FeedActions()
   /// Open the account's followers or following (the connections route).
@@ -96,9 +92,9 @@ public struct ProfileScreen: View {
   var onEditProfile: () -> Void = {}
   var onInsights: () -> Void = {}
   var onSettings: () -> Void = {}
-  /// Open another tab as the host's own route (the web's `/@handle/<tab>`). None: the screen
-  /// switches its list in place (Android).
-  var onSelectTab: ((String) -> Void)? = none
+  /// The tab in front, when the tabs are routes (`app/@[username]/(tabs)`): drawn in place of the screen's own list, with
+  /// `RoutedTabs`. None: the screen draws the list of its own tab (a channel's, chosen in place).
+  var page: View? = none
   /// Open the reader's lane management (the web's `/lanes`): on their own profile the strip ends
   /// with Lanes. None: no Lanes tab.
   var onManageLanes: (() -> Void)? = none
@@ -116,8 +112,9 @@ public struct ProfileScreen: View {
   @State private var load: ProfileLoad = .loading
   @State private var user: ProfileUser? = none
   @State private var design: ProfileDesign? = none
-  /// The tab shown (none: the route's, else posts).
+  /// The tab shown: the one chosen in place (a channel's, or Writers), else the routed page's (`RoutedTab`).
   @State private var chosen: String? = none
+  @State private var routed: String? = none
   @State private var posts: [ProfilePost] = []
   /// The tab whose posts `posts` holds, its next page's cursor and whether it has ended.
   @State private var postsTab: String = ""
@@ -150,11 +147,17 @@ public struct ProfileScreen: View {
   /// Oxy's API as the reader, in the reader's language.
   func oxyReader() -> HTTPClient { withReaderLanguage(oxy, locale.identifier) }
 
-  /// The tab shown: one chosen in place, else the route's lane (`lane:<id>`) or tab, else posts.
+  /// The tab shown: one chosen in place, else the routed page's (a lane's is `lane:<id>`), else posts.
   func active() -> String {
     if let key = chosen { return key }
-    if let lane = laneId { return profileLaneTabKey(lane) }
-    return tab ?? "posts"
+    return routed ?? "posts"
+  }
+
+  /// A tab's address (`profileTabHref`): `posts` is the bare profile, a lane `/@user/lane/<id>`, every other tab `/@user/<tab>`.
+  func tabPath(_ key: String) -> String {
+    let base = "/@\(user?.username ?? profileHandleKey(username))"
+    if let lane = profileTabLane(key) { return "\(base)/lane/\(lane)" }
+    return key == "posts" ? base : "\(base)/\(key)"
   }
 
   /// The family of this route.
@@ -271,6 +274,29 @@ public struct ProfileScreen: View {
     }
   }
 
+  /// Forgets the rows of the tab before.
+  func resetTab() {
+    failure = none
+    posts = []
+    postsTab = ""
+    next = none
+    ended = false
+    cards = []
+    cardsTab = ""
+  }
+
+  /// The routed page in front is `key`: the strip marks it, and its rows are read once for it.
+  func showRouted(_ key: String) {
+    if routed == key { return }
+    routed = key
+    chosen = none
+    resetTab()
+    Task {
+      await readPosts(fresh: true, tab: key)
+      await readCards(tab: key)
+    }
+  }
+
   /// A card's place: the host's route, else the same page on mention.org.
   func open(_ path: String) {
     if let place = onPlace {
@@ -358,20 +384,14 @@ public struct ProfileScreen: View {
       return
     }
     if key == active() { return }
-    // The web's tabs are routes: the host opens the tab's own (a history entry, as RouterTabs pushes). The Writers
-    // tab of a channel is not one: `/c/<handle>` has no sub-tabs, so it is local state.
-    if let route = onSelectTab, key != "writers" {
-      route(key)
+    // A person's tabs are routes: the tab's own address, a history entry (as RouterTabs pushes), the screen kept. Writers
+    // is not one (no route names it, as in the original), and a channel's tabs are its own state (`/c/<handle>` has no sub-tabs).
+    if page != none && key != "writers" {
+      push(href: tabPath(key))
       return
     }
     chosen = key
-    failure = none
-    posts = []
-    postsTab = ""
-    next = none
-    ended = false
-    cards = []
-    cardsTab = ""
+    resetTab()
     Task {
       await readPosts(fresh: true, tab: key)
       await readCards(tab: key)
@@ -433,9 +453,8 @@ public struct ProfileScreen: View {
     }
   }
 
-  func rows() -> [ProfileRow] {
+  func rows(_ key: String) -> [ProfileRow] {
     var out = [ProfileRow(id: "\u{0}tabs")]
-    let key = active()
     if isPrivate() && !isOwn() {
       out
       .append(
@@ -543,59 +562,83 @@ public struct ProfileScreen: View {
     return out
   }
 
+  /// The list's head: the summary under the banner, once the account is read.
+  func head() -> View {
+    if let account = user { summary(account) } else { EmptyView() }
+  }
+
+  /// The tab strip, marking the tab shown; a press opens the tab (`select`).
+  func strip() -> View {
+    ProfileTabStrip(tabs: tabs(), active: active(), onSelect: { key in select(key) })
+  }
+
+  /// The list of tab `key` under `head` and `strip`, or what the profile is while it has no account to show (loading, missing,
+  /// failed). A tab opens at the top with the summary showing, as a tab's own route does on the web (`app/(app)/[username]/<tab>`).
+  func tabList(_ key: String, _ head: View, _ strip: View) -> View {
+    if let account = user, isFeedTab(key) && !withholds(account, design?.privacy) {
+      // A tab of posts: the feed every list of posts is, under the summary and the strip.
+      Feed(
+        feedKey: "profile:\(account.id):\(key)",
+        type: FeedType(rawValue: profileTabSurface(key)) ?? FeedType.posts,
+        read: profileFeedRead(reader(), account.id, key),
+        actions: actions,
+        header: head,
+        strip: strip,
+      )
+      .frame(width: .full)
+      .id("list:\(key)")
+    } else if let account = user {
+      VirtualList(
+        rows(key),
+        {
+          r in
+          ProfileListCell(
+            item: r.item,
+            strip: strip,
+            onOpen: onOpen,
+            onWeb: { href in if let url = URL(string: href) { openURL(url) } },
+            onPlace: { path in open(path) },
+            onMore: { Task { await readWriters(account, more: true) } },
+          )
+        },
+      )
+      .headerContent(head)
+      .stickyIndices([0])
+      .onEndReached({ Task { await readPosts() } }, 2)
+      .frame(width: .full)
+      .id("list:\(key)")
+    } else if load == .notFound {
+      ProfileUnavailable(
+        notFound: true,
+        onRetry: { Task { await readProfile() } },
+        onBack: { dismiss() },
+      )
+    } else if load == .failed {
+      ProfileUnavailable(notFound: false, onRetry: { Task { await readProfile() } })
+    } else {
+      // The profile's anatomy while the account loads, which moves nothing when it lands.
+      ProfileSkeleton(channel: channel)
+    }
+  }
+
   var body: some View {
     ZStack {
-      if let account = user, isFeedTab(active()) && !withholds(account, design?.privacy) {
-        // A tab of posts: the feed every list of posts is, under the summary and the strip.
-        Feed(
-          feedKey: "profile:\(account.id):\(active())",
-          type: FeedType(rawValue: profileTabSurface(active())) ?? FeedType.posts,
-          read: profileFeedRead(reader(), account.id, active()),
-          actions: actions,
-          header: summary(account),
-          strip: ProfileTabStrip(tabs: tabs(), active: active(), onSelect: { key in select(key) }),
-        )
-        .frame(width: .full)
-        .id("list:\(active())")
-      } else if let account = user {
-        VirtualList(
-          rows(),
-          {
-            r in
-            ProfileListCell(
-              item: r.item,
-              tabs: tabs(),
-              active: active(),
-              onSelect: { key in select(key) },
-              onOpen: onOpen,
-              onWeb: { href in if let url = URL(string: href) { openURL(url) } },
-              onPlace: { path in open(path) },
-              onMore: {
-                if let account = user { Task { await readWriters(account, more: true) } }
-              },
-            )
-          },
-        )
-        .headerContent(summary(account))
-        .stickyIndices([0])
-        .onEndReached({ Task { await readPosts() } }, 2)
-        .frame(width: .full)
-        // A tab opens at the top with the summary showing, as a tab's own route does on the web
-        // (`app/(app)/[username]/<tab>`): the list is the tab's.
-        .id("list:\(active())")
-      } else if load == .notFound {
-        ProfileUnavailable(
-          notFound: true,
-          onRetry: { Task { await readProfile() } },
-          onBack: { dismiss() },
-        )
-      } else if load == .failed {
-        ProfileUnavailable(notFound: false, onRetry: { Task { await readProfile() } })
+      // The routed page in front draws its list with the head and the strip built here, once (`routedTabs`, below).
+      if let tab = page {
+        tab
       } else {
-        // The profile's anatomy while the account loads, which moves nothing when it lands.
-        ProfileSkeleton(channel: channel)
+        tabList(active(), head(), strip())
       }
     }
+    .environment(
+      routedTabs,
+      RoutedTabs(
+        head: head(),
+        strip: strip(),
+        list: { key, head, strip in tabList(key, head, strip) },
+        show: { key in showRouted(key) },
+      ),
+    )
     // ProfilePageHeader (ProfileShell's `headerPlacement`): at rest it floats over the banner with its
     // buttons only; once the tab strip docks under it, it turns opaque with the name by Back, as RN's
     // `titleReveal="onDock"` header does. A drawn account always has the band; while it loads or
@@ -653,9 +696,8 @@ public struct ProfileScreen: View {
 /// A row of a tab that is not a feed of posts: the tab strip, a media row, a card, a writer, or a line.
 struct ProfileListCell: View {
   let item: ProfileRow
-  let tabs: [ProfileTabItem]
-  let active: String
-  let onSelect: (String) -> Void
+  /// The strip, the first row (pinned).
+  let strip: View
   let onOpen: (String) -> Void
   let onWeb: (String) -> Void
   let onPlace: (String) -> Void
@@ -712,7 +754,7 @@ struct ProfileListCell: View {
       // A tab's first page paints its rows' skeleton (the feed's), never a spinner the list then replaces.
       SkeletonGroup { FeedSkeleton(count: PROFILE_SKELETON_ROWS) }.frame(width: .full)
     } else {
-      ProfileTabStrip(tabs: tabs, active: active, onSelect: onSelect)
+      strip
     }
   }
 }

@@ -1,0 +1,10 @@
+import Profile
+
+/// An account's people around the list in front (`/@user/followers`, `/@user/following`, `/@user/in-common`,
+/// `/@user/who-may-know`, `ConnectionsHeader`'s routed tabs): the title and the strip stay while the list changes.
+struct ConnectionsTabs: View {
+  let username: String
+  let content: View
+
+  var body: some View { ConnectionsRoute(username: username, page: content) }
+}

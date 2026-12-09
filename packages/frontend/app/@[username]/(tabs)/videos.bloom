@@ -1,0 +1,8 @@
+import Core
+
+/// The profile's Videos tab (`/@user/videos`).
+struct ProfileVideosTab: View {
+  let username: String
+
+  var body: some View { RoutedTab(key: "videos") }
+}

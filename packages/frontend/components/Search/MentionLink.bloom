@@ -29,17 +29,8 @@ public enum MentionLink: Equatable {
   case place(path: String)
 }
 
-/// The web's address of `link`: what a web host pushes, and the same place on mention.org.
-/// Whether going to `link` takes the place of the screen in front: a tab of Explore's strip does (`RouterTabs` replaces).
-public func mentionLinkReplaces(_ link: MentionLink) -> Bool {
-  switch link {
-  case .explore(_):
-    return true
-  default:
-    return false
-  }
-}
-
+/// The web's address of `link`: what a web host pushes (a new entry, an Explore tab's included: the screen stays while its tab
+/// changes), and the same place on mention.org.
 public func mentionLinkPath(_ link: MentionLink) -> String {
   switch link {
   case let .profile(handle, isChannel):

@@ -1,8 +1,0 @@
-import Search
-
-/// Explore at a tab (`/explore`, `/explore/trending`…): the ranked feeds, the trends, who to follow and the starter packs.
-struct Explore: View {
-  let tab: String?
-
-  var body: some View { ExploreRoute(tab: tab) }
-}

@@ -12,9 +12,9 @@ struct ChannelScreen: View {
     ProfileScreen(
       username: username,
       actions: FeedActions(onOpen: { id in push(href: "/p/\(id)") }, onProfile: { user in push(href: personAddress(user)) }, onLink: { href in push(href: href) }),
-      // The followers and following lists are still the person family's route (`connections.tsx` is not
+      // The followers and following lists are the person family's routes (`/@<handle>/followers`; `connections.tsx` is not
       // family-aware yet in the original either).
-      onConnections: { list in push(Route.connections(username: username, list: list.rawValue)) },
+      onConnections: { list in push(href: "/@\(username)/\(list.rawValue)") },
       onAbout: { push(Route.channelAbout(username: username)) },
       onOpen: { id in push(Route.p(id: id)) },
       onPlace: { path in push(href: path) },

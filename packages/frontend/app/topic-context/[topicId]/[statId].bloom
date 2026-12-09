@@ -9,7 +9,7 @@ struct TopicContextScreen: View {
     TopicStatScreen(
       topicId: topicId,
       statId: statId,
-      onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } },
+      onOpen: { link in push(href: mentionLinkPath(link)) },
     )
   }
 }

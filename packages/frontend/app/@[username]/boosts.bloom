@@ -1,0 +1,8 @@
+import Profile
+
+/// The old address of the reposts tab (`/@user/boosts`): replaced by `/@user/reposts`.
+struct Boosts: View {
+  let username: String
+
+  var body: some View { ProfileBoostsRedirect(username: username) }
+}

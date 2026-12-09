@@ -1,5 +1,5 @@
-// Explore as its routes draw it (`app/explore/[[tab]]`, `app/explore/who-to-follow/new`): each place it names goes by its
-// address (`push(href:)`).
+// Explore as its routes draw it (`app/explore/(tabs)`: each tab its own address, the screen kept while the tab changes): each
+// place it names goes by its address (`push(href:)`).
 
 import Core
 import Session
@@ -8,8 +8,8 @@ import Session
 /// newest people) and the starter packs; the invite banner shares the invite message (`getInviteMessage`: the reader's
 /// name, and their handle when they have one, then the app's address).
 public struct ExploreRoute: View {
-  var tab: String? = none
-  var newest: Bool = false
+  /// The tab in front (`TabContent` of `app/explore/(tabs)/_tabs.bloom`).
+  let page: View
   private let session = MentionSession.shared
 
   func inviteMessage() -> String {
@@ -30,9 +30,8 @@ public struct ExploreRoute: View {
 
   public var body: some View {
     ExploreScreen(
-      tab: tab,
-      newest: newest,
-      onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } },
+      page: page,
+      onOpen: { link in push(href: mentionLinkPath(link)) },
       onInvite: {
         Task {
           await shareLink(

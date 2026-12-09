@@ -23,7 +23,7 @@ struct RootLayout: View {
   /// waits, and selects nothing.
   func profileTab() -> Tab<Route> {
     let username = session.profile?.username ?? ""
-    let tab = Tab(route: Route.profile(username: username, tab: none), title: "Profile", icon: "avatar")
+    let tab = Tab(route: Route.profile(username: username), title: "Profile", icon: "avatar")
     if !username.isEmpty { return tab }
     return tab.onSelect { if !MentionSession.shared.resolving { MentionSession.shared.signIn() } }
   }

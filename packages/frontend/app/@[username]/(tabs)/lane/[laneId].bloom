@@ -1,0 +1,10 @@
+import Core
+import Profile
+
+/// One of a publisher's lanes as a tab of the profile (`/@user/lane/<id>`): its posts.
+struct LaneTab: View {
+  let username: String
+  let laneId: String
+
+  var body: some View { RoutedTab(key: profileLaneTabKey(laneId)) }
+}

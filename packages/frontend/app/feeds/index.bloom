@@ -3,6 +3,6 @@ import Search
 /// The feeds (MentionSearch's `FeedsScreen`): a feed, a list or a place opens as the app's routes.
 struct Feeds: View {
   var body: some View {
-    FeedsScreen(onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } })
+    FeedsScreen(onOpen: { link in push(href: mentionLinkPath(link)) })
   }
 }

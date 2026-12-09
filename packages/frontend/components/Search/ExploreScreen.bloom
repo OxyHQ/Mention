@@ -1,7 +1,8 @@
 // Explore (`app/(app)/explore/_layout.tsx` and its tabs, with no TS): the Explore title, the search
 // button, the routed tab bar, and the open tab. One source for the web (React and the DOM) and
-// Android. Each tab is its own address (`/explore`, `/explore/<tab>`), so the route's case carries
-// the tab (`explore(tab: String?)`) and a press on a tab asks the host for its address.
+// Android. Each tab is its own address (`/explore`, `/explore/<tab>`, `app/explore/(tabs)`, Bloom's
+// `_tabs.bloom`): the screen is the view around them, kept while the tab changes, the tab in front its
+// route's page (Core's `RoutedTab`), and a press on a tab asks the host for its address.
 //
 // The tabs: All and Media (`PostFeed`: the ranked explore feed, or the media-only one, each under the
 // tab bar and the "What's trending" strip, which scroll away with the list as `listHeaderComponent`
@@ -10,6 +11,7 @@
 // (`ExploreStarterPacks`). A pull reads the first page again; the screen's reselect (`useReselectReloadKey`) waits on the DOM
 // renderer drawing `.onReselect`.
 
+import Core
 import Feed
 import Profile
 import MentionTypes
@@ -29,18 +31,12 @@ private let exploreTabs: [ExploreTab] = [
   ExploreTab(id: "starter-packs", label: "explore.tabs.starterPacks", segment: "starter-packs"),
 ]
 
-/// The tab an address segment opens (`who-to-follow` is the `people` tab); none is All.
-public func exploreTabId(_ segment: String?) -> String {
-  guard let segment, !segment.isEmpty else { return "all" }
-  if segment == "who-to-follow" { return "people" }
-  return exploreTabs.contains(where: { $0.id == segment }) ? segment : "all"
-}
+/// The page of Who to follow's newest people (`/explore/who-to-follow/new`): under that tab, which stays selected.
+public let EXPLORE_NEWEST = "people-new"
 
 public struct ExploreScreen: View {
-  /// The address's tab segment (`media`, `trending`, `who-to-follow`, `starter-packs`), none for All.
-  var tab: String? = none
-  /// Who to follow's newest people (`/explore/who-to-follow/new`): a page under that tab, which stays selected.
-  var newest: Bool = false
+  /// The tab in front: its route's page (`app/explore/(tabs)`), drawn with the strip built here.
+  let page: View
   /// Opens a tab's address, Search, or what a tab shows: the host maps the link to its own route.
   let onOpen: (MentionLink) -> Unit
   /// Who to follow's invite banner: the host's share sheet with Mention's invite message.
@@ -48,24 +44,29 @@ public struct ExploreScreen: View {
 
   @Environment(\.profileClient) private var client
 
-  @State private var selected = "all"
+  /// The routed page in front (`RoutedTab`'s key: a tab's id, or `EXPLORE_NEWEST`).
+  @State private var routed: String = "all"
+
+  /// The tab the strip marks: the page's, Who to follow for its newest people.
+  func active() -> String { routed == EXPLORE_NEWEST ? "people" : routed }
 
   func go(_ id: String) {
     guard let target = exploreTabs.first(where: { $0.id == id }) else { return }
-    selected = id
     onOpen(.explore(tab: target.segment))
   }
 
-  func tabBar(_ active: String) -> View {
-    Tabs(Binding(get: active, set: { id in go(id) })) {
+  /// The strip, built once and handed to each tab, at the head of its list.
+  func strip() -> View {
+    Tabs(Binding(get: active(), set: { id in go(id) })) {
       for item in exploreTabs { TabItem(item.id, String(localized: item.label)) }
     }
     .pressOpenTab(.reselect)
     .style(.underline)
   }
 
-  var body: some View {
-    let active = exploreTabId(tab)
+  /// The tab `key`'s list under the strip.
+  func list(_ key: String, _ tabBar: View) -> View {
+    let active = key == EXPLORE_NEWEST ? "people" : key
     ZStack {
       // A list tab scrolls itself, the tab bar at its head, scrolling away with it (React's screen scroll moves both; no tab pins it).
       if active == "all" || active == "media" {
@@ -75,18 +76,18 @@ public struct ExploreScreen: View {
           type: active == "all" ? FeedType.explore : FeedType.media,
           read: descriptorFeedRead(client, active == "all" ? "explore" : "media"),
           actions: feedLinkActions(onOpen),
-          header: tabBar(active),
+          header: tabBar,
           after: ExploreTrendsStrip(onOpen: onOpen),
         )
         .frame(width: .full)
       } else if active == "people" {
-        ExploreWhoToFollow(newest: newest, tabs: tabBar(active), onOpen: onOpen, onInvite: onInvite)
+        ExploreWhoToFollow(newest: key == EXPLORE_NEWEST, tabs: tabBar, onOpen: onOpen, onInvite: onInvite)
         .frame(width: .full)
       } else {
         ScrollView {
           VStack {
             // Scrolls away with the tab's content, as on every tab (the layout's `Tabs` above its `Slot`).
-            tabBar(active)
+            tabBar
             if active == "trending" { ExploreTrending(onOpen: onOpen) }
             if active == "starter-packs" { ExploreStarterPacks() }
           }
@@ -95,6 +96,20 @@ public struct ExploreScreen: View {
         .frame(width: .full)
       }
     }
+  }
+
+  var body: some View {
+    // The routed page in front draws its list with the strip built here, once (`routedTabs`).
+    ZStack { page }
+    .environment(
+      routedTabs,
+      RoutedTabs(
+        head: EmptyView(),
+        strip: strip(),
+        list: { key, _, tabBar in list(key, tabBar) },
+        show: { key in routed = key },
+      ),
+    )
     .topToolbar(
       TopToolbar(String(localized: "explore.title", defaultValue: "Explore"))
         .presentation(.floating)

@@ -3,6 +3,6 @@ import Search
 /// The Feed Marketplace (MentionSearch's `FeedMarketplaceScreen`): every public feed, by category and sort.
 struct FeedMarketplace: View {
   var body: some View {
-    FeedMarketplaceScreen(onOpen: { link in if mentionLinkReplaces(link) { replace(href: mentionLinkPath(link)) } else { push(href: mentionLinkPath(link)) } })
+    FeedMarketplaceScreen(onOpen: { link in push(href: mentionLinkPath(link)) })
   }
 }
