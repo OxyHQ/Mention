@@ -226,20 +226,10 @@ struct VideoUploadCard: View {
     }
   }
 
-  func preview() -> View {
-    Video(url: document.url.absoluteString)
-    .contentFit(.contain)
-    .controls(.automatic)
-    .muted(true)
-    .frame(width: .full, height: VIDEO_UPLOAD_PREVIEW_HEIGHT)
-    .background(.black)
-    .label(String(localized: "videoUpload.preview", defaultValue: "Your video"))
-  }
-
   var body: some View {
     let failed = store.state != .uploading && store.state != .uploaded && store.state != .idle
     VStack(alignment: .leading, spacing: .none) {
-      preview()
+      VideoUploadPreview(url: document.url.absoluteString)
       VStack(alignment: .leading, spacing: .sm) {
         HStack(alignment: .center, spacing: .sm) {
           VStack(alignment: .leading, spacing: "2xs") {
@@ -480,4 +470,22 @@ struct VideoUploadFooter: View {
     }
     .padding(.vertical, .sm)
   }
+}
+
+/// The picked video itself, played on black inside a box of a fixed height whatever its shape. Its own view, equal while its file
+/// is, so the upload's progress redrawing the card never builds the player again.
+struct VideoUploadPreview: View, Equatable {
+  let url: String
+
+  var body: some View {
+    Video(url: url)
+    .contentFit(.contain)
+    .controls(.automatic)
+    .muted(true)
+    .frame(width: .full, height: VIDEO_UPLOAD_PREVIEW_HEIGHT)
+    .background(.black)
+    .label(String(localized: "videoUpload.preview", defaultValue: "Your video"))
+  }
+
+  static func == (a: Self, b: Self) -> Bool { a.url == b.url }
 }

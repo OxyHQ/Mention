@@ -180,8 +180,9 @@ struct RootLayout: View {
               onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
             ),
             immersive: onClips(),
-            // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen.
-            fullScreen: ["/compose", "/welcome"].contains(
+            // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the
+            // video upload, whose own bottom toolbar holds Publish.
+            fullScreen: ["/compose", "/welcome", "/video-upload"].contains(
               where: { route in pathname == route || pathname.hasPrefix("\(route)/") },
             ),
             onGo: { id in go(id) },
