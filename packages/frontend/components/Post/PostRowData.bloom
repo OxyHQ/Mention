@@ -83,6 +83,9 @@ struct ItemMedia: Equatable {
   let url: String
   /// Width over height; the feed's own fallback (280 / 180) when the media has none.
   var aspect: Double = 1.5556
+  /// Whether the server said the media's shape (`aspectRatio`, or its width and height): a video alone that has none takes the
+  /// shape of the video once it loads (`PostVideoBox`), not the fallback.
+  var shaped: Bool = false
   /// A video's stream (HLS when the server has one).
   var video: String? = none
   /// The media's id: what a reveal is kept under.
@@ -215,6 +218,7 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
   for item in items {
     let w = item.width ?? 0.0
     let h = item.height ?? 0.0
+    let shaped = item.aspectRatio != none || (w > 0.0 && h > 0.0)
     let aspect = item.aspectRatio ?? (w > 0.0 && h > 0.0 ? w / h : 1.5556)
     switch item.type {
     case .video:
@@ -226,6 +230,7 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
             kind: "video",
             url: p,
             aspect: aspect,
+            shaped: shaped,
             video: item.hlsUrl ?? item.url,
             key: item.id,
           ),
@@ -239,10 +244,10 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
       if remote {
         if let url = item.url ??
           item.fullUrl ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "w640") {
-          out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, key: item.id, full: url))
+          out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, shaped: shaped, key: item.id, full: url))
         }
       } else if let url = item.url ?? item.thumbUrl ?? itemRenderURL(item.id, variant: "w640") {
-        out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, video: url, key: item.id))
+        out.append(ItemMedia(kind: "gif", url: url, aspect: aspect, shaped: shaped, video: url, key: item.id))
       }
     case .image:
       if let url = item.thumbUrl ?? item.url ?? itemRenderURL(item.id, variant: "w640") {
@@ -252,6 +257,7 @@ func itemMedia(_ items: [MediaItem]) -> [ItemMedia] {
             kind: "image",
             url: url,
             aspect: aspect,
+            shaped: shaped,
             key: item.id,
             alt: (item.alt ?? "").trimmingStart().trimmingEnd(),
             full: item.fullUrl ?? item.url ?? itemRenderURL(item.id, variant: "w2048") ?? url,

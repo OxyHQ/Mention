@@ -114,26 +114,22 @@ struct PostAttachmentsRow: View {
       let i = cell.media
       let covered = i < concealed.count && concealed[i]
       if isSingleItem {
-        if row.media[i].video != none && row.media[i].kind == "gif" {
-          // A native gif: no reels, no lightbox (`PostAttachmentGif` has no press): the row's press opens the post.
-          PostMediaBox(
-            media: row.media[i],
-            concealed: covered,
-            muted: muted,
-            mutable: true,
-            onMute: { onMute() },
-            onReveal: { onReveal(i) },
-          )
+        let stream = row.media[i].video.flatMap { URL.parse($0) }
+        if !covered, let url = stream {
+          // A video alone: its own width under the ceiling (`PostVideoBox`), the same box in a post, its page and a quote.
+          if row.media[i].kind == "gif" {
+            // A native gif: no reels, no lightbox (`PostAttachmentGif` has no press): the row's press opens the post.
+            PostVideoBox(media: row.media[i], url: url, muted: muted, mutable: true, onMute: { onMute() })
+          } else {
+            PostVideoBox(media: row.media[i], url: url, muted: muted, mutable: true, onMute: { onMute() })
+            .onPress { press(i) }
+          }
+        } else if stream != none && row.media[i].kind == "gif" {
+          // A covered native gif: its cover's press reveals it, and it has none of its own.
+          PostMediaBox(media: row.media[i], concealed: covered, onReveal: { onReveal(i) })
           .alignSelf(.stretch)
         } else {
-          PostMediaBox(
-            media: row.media[i],
-            concealed: covered,
-            muted: muted,
-            mutable: true,
-            onMute: { onMute() },
-            onReveal: { onReveal(i) },
-          )
+          PostMediaBox(media: row.media[i], concealed: covered, onReveal: { onReveal(i) })
           .onPress { press(i) }
           // The press wraps the box: across the column, so the box's own cap is what narrows it.
           .alignSelf(.stretch)

@@ -57,8 +57,6 @@ struct PostMuteButton: View, Equatable {
   static func == (a: Self, b: Self) -> Bool { a.muted == b.muted }
 }
 
-/// A picture, or a video, at the column's width (PostItem's single media box). A video plays
-/// looping while it is on screen, its poster until the first frame.
 /// The hairline rule inside a picture's or a video's corners (Bloom's MediaInsetBorder, which the
 /// Kotlin backend doesn't draw yet): the border colour at 60%, over the media (it has no press: the media's own is around it).
 /// The colour carries the 60%, not the view: a view's opacity is an offscreen layer on Android, one
@@ -94,35 +92,19 @@ struct PostAltBadge: View {
   }
 }
 
+/// A picture alone in the row, or a media covered by the sensitive veil: across the column up to its cap (`mediaBoxStyle`: never taller than
+/// 420, so a tall one is narrower). A video alone is `PostVideoBox`.
 struct PostMediaBox: View, Equatable {
   let media: ItemMedia
   var concealed: Bool = false
-  var muted: Bool = true
-  /// Whether the mute button is drawn (a quote card's video has none).
-  var mutable: Bool = false
-  var onMute: () -> Void = {}
   var onReveal: () -> Void = {}
 
   var body: some View {
     let aspect = media.aspect > 0.0 ? media.aspect : 1.5556
-    // A video, or a native gif (an mp4 that plays looping and muted, with no poster and no mute button).
-    let stream = media.video.flatMap { URL.parse($0) }
-    let gif = media.kind == "gif"
     ZStack {
       if concealed {
         // Nothing of it is requested or played while covered.
         PostMediaCover(onReveal: onReveal).frame(width: .full).aspectRatio(aspect)
-      } else if let url = stream {
-        Video(url: url, poster: gif ? none : URL.parse(media.url))
-        // PostAttachmentVideo's `contentFit="contain"`.
-        .contentFit(.contain)
-        .muted(muted || gif)
-        .loops()
-        .autoplay()
-        .frame(width: .full)
-        .aspectRatio(aspect)
-        PostInsetRule()
-        if mutable && !gif { PostMuteButton(muted: muted, onPress: onMute) }
       } else {
         Image(media.url).contentFit(.cover).frame(width: .full).aspectRatio(aspect)
         PostInsetRule()
@@ -142,7 +124,49 @@ struct PostMediaBox: View, Equatable {
   }
 
   static func == (a: Self, b: Self) -> Bool {
-    a.media == b.media && a.concealed == b.concealed && a.muted == b.muted && a.mutable == b.mutable
+    a.media == b.media && a.concealed == b.concealed
+  }
+}
+
+/// A video (or a native gif: an mp4 that plays looping and muted, no poster, no mute button) alone in the row (`PostAttachmentVideo`,
+/// `mediaBoxStyle`): its own width under the 420 ceiling, never wider than the column, never narrower than 100, and the height that
+/// width gives, so a tall video is narrow, not a wide box with black bars. Its shape is the server's from the first paint, else the
+/// video's once it loads (Bloom's `Video` under `.frame(maxHeight:)`); the box hugs it. It plays looping while it is on screen,
+/// its poster until the first frame.
+struct PostVideoBox: View, Equatable {
+  let media: ItemMedia
+  let url: URL
+  var muted: Bool = true
+  /// Whether the mute button is drawn (a quote card's video has none).
+  var mutable: Bool = false
+  var onMute: () -> Void = {}
+
+  var body: some View {
+    let gif = media.kind == "gif"
+    ZStack {
+      Video(url: url, poster: gif ? none : URL.parse(media.url))
+      // PostAttachmentVideo's `contentFit="contain"`.
+      .contentFit(.contain)
+      .muted(muted || gif)
+      .loops()
+      .autoplay()
+      .frame(minWidth: ITEM_MEDIA_MIN, maxHeight: ITEM_MEDIA_MAX)
+      // The server's shape when it has one (0: none, the video's own once it loads).
+      .aspectRatio(media.shaped ? media.aspect : 0.0)
+      PostInsetRule()
+      if mutable && !gif { PostMuteButton(muted: muted, onPress: onMute) }
+    }
+    .alignment(.bottomTrailing)
+    // As wide as the video in it, at the column's start.
+    .frame(width: .fit)
+    .alignSelf(.leading)
+    .background(.surface)
+    .corner("15")
+    .clipped()
+  }
+
+  static func == (a: Self, b: Self) -> Bool {
+    a.media == b.media && a.url == b.url && a.muted == b.muted && a.mutable == b.mutable
   }
 }
 
