@@ -123,6 +123,7 @@ struct FediverseSharingBody: View {
       .label(String(localized: "fediverse.badge.a11yLabel", defaultValue: "About fediverse sharing"))
       .presented(Binding(get: showingInfo, set: { on in showingInfo = on }))
     }
+    .frame(width: .full)
   }
 
   func sections() -> View {
@@ -154,6 +155,7 @@ struct FediverseSharingBody: View {
         }
       }
     }
+    .frame(width: .full)
   }
 }
 

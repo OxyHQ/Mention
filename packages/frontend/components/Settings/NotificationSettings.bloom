@@ -136,6 +136,7 @@ public struct NotificationSettingsPage: View {
         }
       }
     }
+    .frame(width: .full)
   }
 }
 
@@ -339,6 +340,7 @@ public struct ActivitySubscriptionsSettingsPage: View {
           header()
           ProfileCardSkeletonList(count: 6)
         }
+        .frame(width: .full)
       } else {
         VStack(spacing: .none) {
           header()
@@ -366,6 +368,7 @@ public struct ActivitySubscriptionsSettingsPage: View {
             .padding(.top, loadingMore ? .none : .xxl)
           }
         }
+        .frame(width: .full)
         .padding(.bottom, loadingMore || hasMore() ? .none : .xxl)
       }
     }
