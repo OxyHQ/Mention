@@ -106,3 +106,14 @@ test("a device draft previews as a post the feed can draw") {
   #expect(post?.content.media?.first?.url == "https://cdn/f1.jpg")
   #expect(post?.viewerState.isOwner == true)
 }
+
+test("a draft keeps its article, event and sources") {
+  var root = ComposeBox(id: COMPOSE_MAIN_ID)
+  root.article = ComposeArticle(title: "T", body: "B")
+  root.event = ComposeEvent(name: "E", date: "2026-12-24T19:00:00.000Z", capacity: 10)
+  root.sources = [ComposeSource(id: "s1", title: "Doc", url: "https://a.com")]
+  let back = composeDraftFrom(composeDraftJSON(ComposeSavedDraft(id: "d", boxes: [root])))
+  #expect(back?.root.article == root.article)
+  #expect(back?.root.event == root.event)
+  #expect(back?.root.sources == root.sources)
+}

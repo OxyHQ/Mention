@@ -44,6 +44,20 @@ func composeDraftBoxFields(_ box: ComposeBox) -> [String: JSONValue] {
     }),
     "attachmentOrder": Array.encode(box.order, { String.encode($0) }),
   ]
+  // `DraftBox`'s later fields: the sources, the article and the event (an older draft has none).
+  out["sources"] = Array.encode(box.sources, { src in
+    jsonObject(["id": String.encode(src.id), "title": String.encode(src.title), "url": String.encode(src.url)])
+  })
+  out["article"] = box.article.map { a in jsonObject(["title": String.encode(a.title), "body": String.encode(a.body)]) } ?? JSONValue.null
+  out["event"] = box.event.map { e in
+    jsonObject([
+      "name": String.encode(e.name),
+      "date": String.encode(e.date),
+      "location": String.encode(e.location),
+      "description": String.encode(e.description),
+      "capacity": e.capacity.map { Int.encode($0) } ?? JSONValue.null,
+    ])
+  } ?? JSONValue.null
   if let place = box.location {
     var point: [String: JSONValue] = ["latitude": Double.encode(place.latitude), "longitude": Double.encode(place.longitude)]
     if let address = place.address { point["address"] = String.encode(address) }
@@ -95,6 +109,21 @@ func composeDraftBox(_ json: JSONValue, id: String, text: String) -> ComposeBox 
     box.location = ComposeLocation(latitude: latitude, longitude: longitude, address: place["address"]?.string)
   }
   box.order = (json["attachmentOrder"]?.array ?? []).compactMap { $0.string }
+  box.sources = (json["sources"]?.array ?? []).enumerated().map { (i, src) in
+    ComposeSource(id: src["id"]?.string ?? "source_\(i)", title: src["title"]?.string ?? "", url: src["url"]?.string ?? "")
+  }
+  if let a = json["article"], a.object != none {
+    box.article = ComposeArticle(title: a["title"]?.string ?? "", body: a["body"]?.string ?? "")
+  }
+  if let e = json["event"], e.object != none {
+    box.event = ComposeEvent(
+      name: e["name"]?.string ?? "",
+      date: e["date"]?.string ?? "",
+      location: e["location"]?.string ?? "",
+      description: e["description"]?.string ?? "",
+      capacity: e["capacity"]?.int,
+    )
+  }
   return box
 }
 
