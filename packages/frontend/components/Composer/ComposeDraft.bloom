@@ -1,0 +1,339 @@
+// What the composer holds and what it sends (`components/Compose/ComposeScreen.tsx`'s state, `utils/composeContent.ts`,
+// `hooks/useComposeValidation.ts`, `utils/postBuilder.ts`, `utils/attachmentsUtils.ts` and `services/feedService.ts`'s
+// whitelists): pure values and functions, the same on the web and Android, held to the original by `ComposeDraft.test.bloom`.
+//
+// A post is written in boxes: the first is the post, each one after it a post of the thread (`thread`: each a reply to the one
+// above) or of the batch (`beast`: each its own post). What publishing sends is one of three requests, built here and only
+// here: `POST /posts` for one box, `POST /posts/thread` for several, `POST /feed/reply` for a reply.
+
+import MentionTypes
+
+/// The longest a post's text may be (`MAX_POST_TEXT_LENGTH`).
+public let COMPOSE_MAX_TEXT = MAX_POST_TEXT_LENGTH
+
+/// A poll's length when the author chose none, and the lengths offered (`DEFAULT_POLL_DURATION_DAYS`, `POLL_DURATION_CHOICES_DAYS`).
+public let COMPOSE_POLL_DAYS = 7
+public let COMPOSE_POLL_DAY_CHOICES: [Int] = [1, 3, 7, 14]
+/// A poll's options: two at least, four at most (`PollCreator`).
+public let COMPOSE_POLL_MIN_OPTIONS = 2
+public let COMPOSE_POLL_MAX_OPTIONS = 4
+
+/// The attachment card keys (`utils/composeUtils.ts`): the order the author arranges the cards in, which the post keeps.
+public let COMPOSE_POLL_KEY = "poll"
+public let COMPOSE_LOCATION_KEY = "location"
+public let COMPOSE_SOURCES_KEY = "sources"
+let COMPOSE_MEDIA_PREFIX = "media:"
+
+/// A media card's key (`createMediaAttachmentKey`).
+public func composeMediaKey(_ id: String) -> String { "\(COMPOSE_MEDIA_PREFIX)\(id)" }
+
+/// What an attached file is to the post (`ComposerMediaType`): a GIF is a looping muted mp4.
+public enum ComposeMediaKind: String, Equatable {
+  case image
+  case video
+  case gif
+}
+
+/// The kind of an Oxy file by its type (`toComposerMediaType`): a video's type is a video, anything else an image.
+public func composeMediaKind(contentType: String) -> ComposeMediaKind {
+  contentType.lowercased().hasPrefix("video/") ? .video : .image
+}
+
+/// One attached file (`ComposerMediaItem`): its Oxy id, its kind, and an image's description (ALT).
+public struct ComposeMedia: Equatable {
+  public let id: String
+  public let kind: ComposeMediaKind
+  public var alt: String = ""
+}
+
+/// Where the author was (`LocationData`): the point and the place's name.
+public struct ComposeLocation: Equatable {
+  public let latitude: Double
+  public let longitude: Double
+  public var address: String? = none
+}
+
+/// How several boxes go out (`postingMode`): a thread of replies, or each its own post at once ("Beast").
+public enum ComposeMode: String, Equatable {
+  case thread
+  case beast
+}
+
+/// Who a new post is for (`ComposeAudience`): everyone, or only the people it mentions.
+public enum ComposeAudience: String, Equatable {
+  case everyone = "public"
+  case direct
+}
+
+/// One box of the composer (the root's state, a `ThreadItem`): its text, its files, its poll, its place, and the interaction
+/// settings of the post it becomes.
+public struct ComposeBox: Equatable {
+  public let id: String
+  public var text: String = ""
+  public var media: [ComposeMedia] = []
+  /// The poll editor is open; its options are the poll once one of them has text.
+  public var showPoll: Bool = false
+  public var pollTitle: String = ""
+  public var pollOptions: [String] = []
+  public var pollDays: Int = COMPOSE_POLL_DAYS
+  public var location: ComposeLocation? = none
+  /// Who may reply, and whether it may be quoted (`replyPermission`, `reviewReplies`, `quotesDisabled`).
+  public var replyPermission: [ReplyPermission] = [.anyone]
+  public var reviewReplies: Bool = false
+  public var quotesDisabled: Bool = false
+  /// The content warning (`isSensitive`).
+  public var sensitive: Bool = false
+  /// The cards in the author's order (`attachmentOrder`); empty: the default order.
+  public var order: [String] = []
+}
+
+/// The root box's id (`MAIN_ITEM_ID`).
+public let COMPOSE_MAIN_ID = "main"
+
+/// Text that is more than spaces.
+func hasText(_ value: String) -> Bool { !value.trimmed().isEmpty }
+
+/// A poll whose options hold some text (`hasPollOption`).
+public func composeHasPoll(_ box: ComposeBox) -> Bool { box.pollOptions.contains(where: { hasText($0) }) }
+
+/// The box would publish something (`boxHasContent`): text, a file, a poll or a place.
+public func composeBoxHasContent(_ box: ComposeBox) -> Bool {
+  hasText(box.text) || !box.media.isEmpty || composeHasPoll(box) || box.location != none
+}
+
+/// Any box would publish something (`hasPublishableContent`).
+public func composeHasContent(_ boxes: [ComposeBox]) -> Bool { boxes.contains(where: { composeBoxHasContent($0) }) }
+
+/// A box's text is longer than a post may be (`hasOverlongText`).
+public func composeOverlong(_ boxes: [ComposeBox]) -> Bool {
+  boxes.contains(where: { $0.text.trimmed().count > COMPOSE_MAX_TEXT })
+}
+
+/// Post is pressable (`isPostButtonEnabled`): something to publish, nothing too long, nothing being sent.
+public func composeCanPost(_ boxes: [ComposeBox], posting: Bool) -> Bool {
+  composeHasContent(boxes) && !composeOverlong(boxes) && !posting
+}
+
+/// Anyone may reply and quote (`anyoneCanInteract`): the settings chip's earth and "Anyone can interact".
+public func composeAnyoneCanInteract(_ box: ComposeBox) -> Bool {
+  box.replyPermission.contains(.anyone) && !box.quotesDisabled
+}
+
+/// The audiences of "Who can reply" besides anyone and nobody (`GRANULAR_REPLY_OPTIONS`).
+public let COMPOSE_REPLY_AUDIENCES: [ReplyPermission] = [.followers, .following, .mentioned]
+
+/// One audience turned on or off (`toggleGranularPermission`): anyone or nobody give way to it, and none left is anyone.
+public func composeToggleAudience(_ current: [ReplyPermission], _ value: ReplyPermission) -> [ReplyPermission] {
+  let granular = current.filter { COMPOSE_REPLY_AUDIENCES.contains($0) }
+  let next = granular.contains(value) ? granular.filter { $0 != value } : granular + [value]
+  return next.isEmpty ? [.anyone] : next
+}
+
+/// The cards of a box in their default order (`attachmentKeysOf`): the place, then the files.
+public func composeDefaultOrder(_ box: ComposeBox) -> [String] {
+  (box.location != none ? [COMPOSE_LOCATION_KEY] : []) + box.media.map { composeMediaKey($0.id) }
+}
+
+/// The author's order kept for the cards still there, the new ones after it (`reconcileAttachmentOrder`).
+public func composeOrder(_ box: ComposeBox) -> [String] {
+  let available = composeDefaultOrder(box)
+  var kept: [String] = []
+  for key in box.order {
+    if available.contains(key) && !kept.contains(key) { kept.append(key) }
+  }
+  return kept + available.filter { !kept.contains($0) }
+}
+
+/// The post's attachment descriptors in the author's order (`buildAttachmentsPayload`): each card once, a poll and a place
+/// whatever the order says, then any file the order missed.
+public func composeAttachments(_ order: [String], _ box: ComposeBox) -> [JSONValue] {
+  let poll = composeHasPoll(box)
+  let located = box.location != none
+  var kinds: [String] = []
+  var used: [String] = []
+  var out: [JSONValue] = []
+  func addKind(_ kind: String) {
+    if !kinds.contains(kind) {
+      kinds.append(kind)
+      out.append(jsonObject(["type": String.encode(kind)]))
+    }
+  }
+  func addMedia(_ id: String) {
+    if used.contains(id) { return }
+    guard let item = box.media.first(where: { $0.id == id }) else { return }
+    used.append(id)
+    out.append(jsonObject(["type": String.encode("media"), "id": String.encode(id), "mediaType": String.encode(item.kind.rawValue)]))
+  }
+  for key in order {
+    if key == COMPOSE_POLL_KEY {
+      if poll { addKind("poll") }
+    } else if key == COMPOSE_LOCATION_KEY {
+      if located { addKind("location") }
+    } else if key.hasPrefix(COMPOSE_MEDIA_PREFIX) {
+      addMedia(String(key.dropFirst(COMPOSE_MEDIA_PREFIX.count)))
+    }
+  }
+  if poll { addKind("poll") }
+  if located { addKind("location") }
+  for item in box.media { addMedia(item.id) }
+  return out
+}
+
+/// When a poll of `days` closes, counted from `now` (`pollEndTime`).
+public func composePollEnd(_ days: Int, now: Date) -> String {
+  now.addingTimeInterval(Double(days) * 24.0 * 60.0 * 60.0).iso8601
+}
+
+/// A box's `content` (`buildMainPost`'s and `buildThreadPost`'s): the trimmed text, the files (an image's ALT when it has
+/// one), the poll (its question, else the text, else "Poll"), the place, and the cards in order.
+public func composeContent(_ box: ComposeBox, now: Date) -> JSONValue {
+  let text = box.text.trimmed()
+  var content: [String: JSONValue] = [
+    "text": String.encode(text),
+    "media": Array.encode(box.media, { item in
+      var entry: [String: JSONValue] = ["id": String.encode(item.id), "type": String.encode(item.kind.rawValue)]
+      if item.kind == .image && hasText(item.alt) { entry["alt"] = String.encode(item.alt.trimmed()) }
+      return jsonObject(entry)
+    }),
+  ]
+  if composeHasPoll(box) {
+    let question = box.pollTitle.trimmed()
+    content["poll"] = jsonObject([
+      "question": String.encode(!question.isEmpty ? question : !text.isEmpty ? text : "Poll"),
+      "options": Array.encode(box.pollOptions.filter { hasText($0) }, { String.encode($0) }),
+      "endTime": String.encode(composePollEnd(box.pollDays, now: now)),
+      "votes": jsonObject([:]),
+      "userVotes": jsonObject([:]),
+    ])
+  }
+  if let place = box.location {
+    var point: [String: JSONValue] = [
+      "type": String.encode("Point"),
+      "coordinates": Array.encode([place.longitude, place.latitude], { Double.encode($0) }),
+    ]
+    if let address = place.address { point["address"] = String.encode(address) }
+    content["location"] = jsonObject(point)
+  }
+  let cards = composeAttachments(composeOrder(box), box)
+  if !cards.isEmpty { content["attachments"] = Array.encode(cards, { $0 }) }
+  return jsonObject(content)
+}
+
+/// What the root box is published with besides its own content (the composer's state `buildMainPost` reads).
+public struct ComposeRootOptions: Equatable {
+  /// The post this one quotes (`quotedPostId`), when its read succeeded.
+  public var quotedPostId: String? = none
+  /// When everything written goes out (`scheduledAt`); none: now.
+  public var scheduledAt: Date? = none
+  /// A private mention (`visibility: direct`).
+  public var direct: Bool = false
+}
+
+/// The interaction settings and the warning every post of the batch carries (`buildMainPost`, `buildThreadPost`).
+func composeSettings(_ box: ComposeBox, _ entries: [String: JSONValue]) -> [String: JSONValue] {
+  var out = entries
+  out["mentions"] = Array.encode([String](), { String.encode($0) })
+  out["hashtags"] = Array.encode([String](), { String.encode($0) })
+  out["replyPermission"] = Array.encode(box.replyPermission, { String.encode($0.rawValue) })
+  out["reviewReplies"] = Bool.encode(box.reviewReplies)
+  out["quotesDisabled"] = Bool.encode(box.quotesDisabled)
+  if box.sensitive { out["metadata"] = jsonObject(["isSensitive": Bool.encode(true)]) }
+  return out
+}
+
+/// The root post as `buildMainPost` returns it (`CreatePostRequest`), the quote named `quotedPostId`: what `POST /posts/thread`
+/// takes as its first entry.
+public func composeRootPost(_ box: ComposeBox, _ options: ComposeRootOptions, now: Date) -> [String: JSONValue] {
+  var post = composeSettings(box, ["content": composeContent(box, now: now)])
+  if let quoted = options.quotedPostId { post["quotedPostId"] = String.encode(quoted) }
+  if let at = options.scheduledAt {
+    post["status"] = String.encode("scheduled")
+    post["scheduledFor"] = String.encode(at.iso8601)
+  }
+  if options.direct { post["visibility"] = String.encode(PostVisibility.DIRECT.rawValue) }
+  return post
+}
+
+/// A post after the first (`buildThreadPost`, `CreateThreadPostRequest`): its own content and settings, a private mention's
+/// visibility when the batch is one.
+public func composeThreadPost(_ box: ComposeBox, direct: Bool, now: Date) -> JSONValue {
+  var post = composeSettings(box, ["content": composeContent(box, now: now)])
+  if direct { post["visibility"] = String.encode(PostVisibility.DIRECT.rawValue) }
+  return jsonObject(post)
+}
+
+/// One request the composer sends.
+public struct ComposeRequest: Equatable {
+  /// The API's path (relative to Mention's API).
+  public let path: String
+  public let body: JSONValue
+
+  public static func == (a: Self, b: Self) -> Bool {
+    a.path == b.path && JSON.stringify(a.body) == JSON.stringify(b.body)
+  }
+}
+
+/// What publishing sends (`handlePost`), from the boxes in order (the root first), `none` when nothing would be published:
+/// - a reply (`replyTo`): `POST /feed/reply` with the root's content (`createReply`: `postId`, `content`, `mentions`, `hashtags`);
+/// - one box: `POST /posts` as `feedService.createPost` maps the root post (`visibility` always, the quote as `quoted_post_id`);
+/// - several: `POST /posts/thread` with the mode, the root post and every later box that holds something, and the schedule
+///   once at the top (`scheduledFor`), which the server reads for the whole batch.
+public func composeRequest(
+  _ boxes: [ComposeBox],
+  mode: ComposeMode,
+  options: ComposeRootOptions,
+  replyTo: String? = none,
+  now: Date,
+) -> ComposeRequest? {
+  guard let root = boxes.first, composeHasContent(boxes) else { return none }
+  let rootPost = composeRootPost(root, options, now: now)
+  if let parent = replyTo {
+    return ComposeRequest(
+      path: "/feed/reply",
+      body: jsonObject([
+        "postId": String.encode(parent),
+        "content": rootPost["content"] ?? JSONValue.null,
+        "mentions": Array.encode([String](), { String.encode($0) }),
+        "hashtags": Array.encode([String](), { String.encode($0) }),
+      ]),
+    )
+  }
+  let rest = boxes.dropFirst().filter { composeBoxHasContent($0) }
+  if rest.isEmpty {
+    // `feedService.createPost`'s whitelist: the visibility is always named, the quote in snake case at the top.
+    var single = rootPost
+    single["visibility"] = rootPost["visibility"] ?? String.encode(PostVisibility.PUBLIC.rawValue)
+    if let quoted = options.quotedPostId {
+      single["quotedPostId"] = none
+      single["quoted_post_id"] = String.encode(quoted)
+    }
+    return ComposeRequest(path: "/posts", body: jsonObject(single))
+  }
+  var posts: [JSONValue] = [jsonObject(rootPost)]
+  for box in rest { posts.append(composeThreadPost(box, direct: options.direct, now: now)) }
+  var thread: [String: JSONValue] = [
+    "mode": String.encode(mode.rawValue),
+    "posts": Array.encode(posts, { $0 }),
+  ]
+  if let at = options.scheduledAt { thread["scheduledFor"] = String.encode(at.iso8601) }
+  return ComposeRequest(path: "/posts/thread", body: jsonObject(thread))
+}
+
+/// The count under the focused box (`focusedCharCount`): its text's length as typed.
+public func composeCharCount(_ boxes: [ComposeBox], focused: String) -> Int {
+  boxes.first(where: { $0.id == focused })?.text.count ?? 0
+}
+
+/// A box with its card `key` moved one place left or right (`moveAttachment`), the order made explicit.
+public func composeMoving(_ box: ComposeBox, _ key: String, left: Bool) -> ComposeBox {
+  var order = composeOrder(box)
+  guard let at = order.firstIndex(of: key) else { return box }
+  let to = left ? at - 1 : at + 1
+  if to < 0 || to >= order.count { return box }
+  let other = order[to]
+  order[to] = key
+  order[at] = other
+  var next = box
+  next.order = order
+  return next
+}
