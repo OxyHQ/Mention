@@ -48,6 +48,29 @@ private struct AppStack: View {
   }
 }
 
+/// The context panel of the page in front: Clips' own, a video's suggestions, else the right rail. A branch on the kind of page, so the panel is
+/// built once for each kind and kept while the address moves within it (a video to the next, a post to a profile keep the rail as it is, and the
+/// rail follows what it reads); an expression read where the shell draws it would build the panel again at every address.
+private struct RouteContext: View {
+  let onOpen: (MentionLink) -> Void
+  let onSearch: (String) -> Void
+  @Environment(\.pathname) private var pathname
+
+  var body: some View {
+    if pathname == "/clips" || pathname.hasPrefix("/clips/") {
+      // Clips (`/clips`, a post's clip `/clips/<postId>`) is immersive and has its own context panel, the videos like the reel in front
+      // (`app/(app)/_layout.tsx`'s `onVideosRoute`), or its replies once the reader opened them (`ClipsContextPanel`).
+      ClipsContextPanel(onPlace: { path in push(href: path) })
+    } else if pathname.hasPrefix("/watch/") {
+      // A video's watch page has its suggested videos there on a wide window: the player and the details in the main panel, the suggestions
+      // in the rail beside it (YouTube's two columns in the shell's own).
+      WatchSuggestionsRail(onPlace: { path in push(href: path) })
+    } else {
+      RightBar(onOpen: onOpen, onSearch: onSearch)
+    }
+  }
+}
+
 /// The app: the shell (sidebar, main, context, bar) around the routed screens, Mention's colour, and the session.
 struct RootLayout: View {
   private let session = MentionSession.shared
@@ -150,12 +173,11 @@ struct RootLayout: View {
             main: AppStack(settings: true),
             signedOutBar: SignInBanner(),
             deckScreen: { part in AppStack() },
-            // Clips (`/clips`, a post's clip `/clips/<postId>`) is immersive and has its own context panel, the videos like the reel in front
-            // (`app/(app)/_layout.tsx`'s `onVideosRoute`), or its replies once the reader opened them (`ClipsContextPanel`). A video's watch page has its suggested videos there on a wide window: the player and
-            // the details in the main panel, the suggestions in the rail beside it (YouTube's two columns in the shell's own).
-            context: onClips() ? ClipsContextPanel(
-              onPlace: { path in push(href: path) },
-            ) : onWatch() ? WatchSuggestionsRail(onPlace: { path in push(href: path) }) : none,
+            // The context panel of the page in front (`RouteContext`), kept while the address stays within one kind of page.
+            context: RouteContext(
+              onOpen: { link in open(link) },
+              onSearch: { term in push(Route.search(query: none, q: term.isEmpty ? none : term)) },
+            ),
             immersive: onClips(),
             // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen.
             fullScreen: ["/compose", "/welcome"].contains(

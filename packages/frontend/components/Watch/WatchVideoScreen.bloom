@@ -86,12 +86,12 @@ public struct WatchVideoScreen: View {
     )
     .task(id: id) { await readPost() }
     .onChange(of: "\(post?.id ?? "")|\(sidebar)|\(mediaIndex ?? -1)") { before, now in publish() }
-    .onAppear { publish() }
-    .onDisappear {
-      state.withdraw(id)
-      // Consent lasts as long as this page.
-      state.conceal(id)
-    }
+    // The panel shows the suggestions of the page in front: Bloom keeps a page under the next video's (Back returns to it as it was), so the page
+    // publishes when it comes in front and withdraws when it is covered or goes, not only when it is first drawn.
+    .onScreenFocus { publish() }
+    .onScreenBlur { state.withdraw(id) }
+    // Consent lasts as long as this page.
+    .onDisappear { state.conceal(id) }
   }
 }
 
