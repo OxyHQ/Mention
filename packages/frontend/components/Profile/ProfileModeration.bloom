@@ -110,3 +110,26 @@ public func profileModerationError(_ error: Error, _ fallback: String) -> String
   if let text = object["error"]?.string, !text.isEmpty { return text }
   return fallback
 }
+
+/// Whether an account of `kind` may be operated by someone other than its own login (`useOperatesAccount`'s `couldBeOperated`): any
+/// kind but `personal`, a kind Oxy adds later included. Unknown (no kind yet) is no.
+public func profileCouldBeOperated(_ kind: String?) -> Bool {
+  guard let k = kind, !k.isEmpty else { return false }
+  return k != "personal"
+}
+
+/// Whether the reader OPERATES `accountId` (`operatesAccount` over `GET /accounts`'s nodes): its node's membership is active, and for
+/// an account an application may act as (organization, project, bot, `isDelegatedActAsEligibleKind`) it holds `account:act_as`; a
+/// channel's active member operates it. No node, no membership or a list not read is no: Block and Report stay offered.
+public func profileOperates(_ payload: JSONValue?, _ accountId: String) -> Bool {
+  if accountId.isEmpty { return false }
+  for node in payload?["accounts"]?.array ?? [] {
+    if node["accountId"]?.string != accountId { continue }
+    guard let membership = node["callerMembership"]?.object else { return false }
+    if membership["status"]?.string != "active" { return false }
+    let kind = node["kind"]?.string ?? ""
+    if kind != "organization" && kind != "project" && kind != "bot" { return true }
+    return (membership["permissions"]?.array ?? []).contains(where: { $0.string == "account:act_as" })
+  }
+  return false
+}

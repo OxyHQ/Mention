@@ -106,3 +106,25 @@ test("a poke shows at once and goes back when the server refuses it") {
   #expect(wire.drawn == [true, false])
   #expect(outcome == ProfilePokeOutcome(poked: false, kept: false))
 }
+
+test("the reader operates an account only on an active membership, an organization only with account:act_as") {
+  let payload = JSON.parse("""
+  {"accounts": [
+    {"accountId": "org", "kind": "organization", "callerMembership": {"status": "active", "permissions": ["account:act_as"]}},
+    {"accountId": "viewer", "kind": "organization", "callerMembership": {"status": "active", "permissions": ["account:read"]}},
+    {"accountId": "chan", "kind": "channel", "callerMembership": {"status": "active", "permissions": []}},
+    {"accountId": "left", "kind": "channel", "callerMembership": {"status": "removed"}},
+    {"accountId": "root", "kind": "personal", "callerMembership": null}
+  ]}
+  """)
+  #expect(profileOperates(payload, "org"))
+  #expect(!profileOperates(payload, "viewer"))
+  #expect(profileOperates(payload, "chan"))
+  #expect(!profileOperates(payload, "left"))
+  #expect(!profileOperates(payload, "root"))
+  #expect(!profileOperates(payload, "stranger"))
+  #expect(!profileOperates(none, "org"))
+  #expect(profileCouldBeOperated("organization"))
+  #expect(!profileCouldBeOperated("personal"))
+  #expect(!profileCouldBeOperated(none))
+}

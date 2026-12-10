@@ -18,6 +18,8 @@ import Live
 import Media
 import MentionStories
 import MentionTypes
+import OxyCore
+import OxyHost
 import Session
 import Telemetry
 
@@ -227,6 +229,9 @@ public struct ProfileScreen: View {
   @State private var videoSort: String = "recent"
   /// The account has a Mercaria store to show (`useCommerceStorefront`): the strip ends with Shop.
   @State private var shop: Bool = false
+  /// The reader operates this account (`useOperatesAccount`: an organization, project, bot or channel they may speak as): its "…" menu
+  /// offers no mute or block and its Report is disabled. Read only for an account that could be operated, and no until read.
+  @State private var operates: Bool = false
 
   /// The environment's client sending the reader's language, as React Native's screens do.
   func reader() -> HTTPClient { withReaderLanguage(client, locale.identifier) }
@@ -300,7 +305,7 @@ public struct ProfileScreen: View {
       ProfileMenu(
         account: account,
         isOwnProfile: isOwn(),
-        viewerOperatesAccount: isOwn(),
+        viewerOperatesAccount: isOwn() || operates,
         shareUrl: profileWebURL(),
         onShare: onShare,
         onAbout: onAbout ??
@@ -518,6 +523,12 @@ public struct ProfileScreen: View {
         (try? await reader().get("commerce/accounts/\(percentEncoded(found.id))", as: ProfileStorefrontState.self))?.state == "available"
       // A channel names its writers, or not at all: the tab exists only once the read succeeds.
       if channel && !profileIsFederated(found) { await readWriters(found) }
+      // Whether the reader operates it (`useOperatesAccount`): Oxy's account graph, asked only when the answer can be yes.
+      operates = false
+      if viewerId != none && !owns(found) && profileCouldBeOperated(found.kind) {
+        let graph = try? authPayload(await MentionSession.shared.account.send(.get, "/accounts"))
+        operates = profileOperates(graph ?? none, found.id)
+      }
       // The social proof of a signed-in reader (the row draws nothing for nobody, or for no mutual).
       if let reader = viewerId {
         mutuals = await profileMutuals(oxyReader(), found.id, viewerId: reader)
