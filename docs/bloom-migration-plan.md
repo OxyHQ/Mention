@@ -50,7 +50,7 @@ batches shrink that duplication instead of growing it.
 
 ## 2. Measured inventory
 
-`packages/frontend`, files tracked by git, `.d.ts` left out. Tests are `__tests__`, `*.test.*`,
+`packages/frontend`, files tracked by git, d.ts files left out. Tests are `__tests__`, `*.test.*`,
 `test-support` and `__fixtures__`.
 
 | Area | .bloom | .tsx | .ts | .js | test files | LOC (tsx+ts+js) |
@@ -134,8 +134,8 @@ Toolchain limits found while doing this (they matter for who runs batches next):
   0.1.2; 17 packages in all sit behind `bun.lock`: the Bloom stack, `@oxy.so/core`, `services`,
   `contracts`, the SDKs). A worktree needs an overlay of the locked versions from the bun cache; no
   `bun install` is involved.
-- `bloom-lang-dts` writes `X.d.bloom.ts` beside every `.bloom`, including under `__tests__`
-  (`lib/logging/__tests__/bloomLogLines.d.bloom.ts`); in a checkout where `bun run typecheck` has run,
+- `bloom-lang-dts` writes an X.d.bloom.ts file beside every `.bloom`, including under `__tests__`
+  (lib/logging/__tests__/bloomLogLines.d.bloom.ts, generated and gitignored); in a checkout where `bun run typecheck` has run,
   Jest collects it and reports "must contain at least one test". Gitignored, so CI never sees it;
   delete it before a full local run.
 
@@ -168,7 +168,7 @@ directory of symlinks; nothing is installed. The target directory and the worktr
 the end of a stretch.)
 
 What it did on this tree (167 files the codemod changed; `bloomc migrate --report` against the
-project): 47 migrated, 36 need review, 84 refused. The refusals: a `.d.ts` type it cannot resolve
+project): 47 migrated, 36 need review, 84 refused. The refusals: a d.ts type it cannot resolve
 (`B0201`/`B0205`, 22 files), `QueryOptions` and `TanStackQuery` bindings (react-query has no Bloom
 binding), `screen()` inside a route wrapper, statements in a view body, `export … from`, `typeof`,
 dynamic `import()`, props typed by `Required`/intersections, `<div>` hosts. Hazards in what it
@@ -376,7 +376,7 @@ bearer.
 
 ### 9.2 How Gemies solved it
 
-(`Gemies/.worktrees/gemies-native/packages/native`, `docs/native-migration.md` "Sesión de Oxy"; oxy's
+(`Gemies/.worktrees/gemies-native/packages/native`, docs/native-migration.md (in that checkout) "Sesión de Oxy"; oxy's
 branch `claude/oxy-bloom-native`.)
 
 - **Oxy side, three Bloom packages, written once and compiled to TypeScript, Kotlin and Swift.**

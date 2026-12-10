@@ -180,7 +180,7 @@ Measured at 1280, 1920 and 2560 (`/tmp/deck.mjs`, no page errors): sidebar 260, 
 flexible panels grow to 620. Open: the cards are 770 high at every window height (770 in 1080 and in 1300; the ADR's own harness fills the window): not reproduced in
 Bloom's harness, so likely the shell's root height with this `main`; to look at with a599. `bloom dev web` dies on this build with `Unexpected token '!'` (a TypeScript
 non-null assertion in a module the dev eraser does not handle); the static build (`dev-mention-web.sh` without `--dev`) is fine. Not checked here: reorder by drag,
-resize, close, add, per-panel history (a599's `shell-deck.mjs` checks them in Bloom's own harness).
+resize, close, add, per-panel history (a599's shell-deck.mjs (scratch Bloom) checks them in Bloom's own harness).
 
 ### 6e. On claude/dom-gaps-mention 93d646617 (+ web-app6 af7ddeb01)
 
@@ -193,7 +193,7 @@ resize, close, add, per-panel history (a599's `shell-deck.mjs` checks them in Bl
 - What differs from the original's Deck: its default panels are feed views (`/feeds/view?descriptor=trending`, `following`) and Saved, with the panel's title at the toolbar's start;
   ours are Explore pages (the feed view screen is not ported, so Trending and Following are Explore's tab and `/feeds`); the original's main panel carries the sign-in invitation
   inside the panel, ours does not in Deck. Not exercised in Mention: reorder by drag, resize, close, per-panel back, splitting by dropping a panel on another's edge.
-- `bloom dev web` serves Mention here: it needed `deck-drop.ts` without constructor parameter properties (a one-line change in the scratch Bloom, 'dev web: no parameter
+- `bloom dev web` serves Mention here: it needed deck-drop.ts (scratch Bloom) without constructor parameter properties (a one-line change in the scratch Bloom, 'dev web: no parameter
   properties in deck-drop.ts'); the earlier `Unexpected token '!'` is gone with this Bloom.
 - Post row: the avatar rail now keeps its width (`.shrink(.never)`): the avatars no longer leave the row. `mscreens.mjs` (tolerance 4 px outside, 8 px inside): 33 of 48. Left:
   Explore's rows (12 px over), Explore Trending (32), Search's field and rows, the profile's list rows. The early ellipsis in post rows was not investigated.
@@ -202,7 +202,7 @@ resize, close, add, per-panel history (a599's `shell-deck.mjs` checks them in Bl
 
 Pass: reorder by the panel menu (start, end), resize by drag and by ArrowRight, persistence of order and widths after a reload, Split beside and Split below, close and add to 1, 2, 4
 and 6 panels, panel history (Search opens in the panel, the page address stays, Back returns), no page errors. Fails: reorder by dragging the grip (`Reorder Trending` onto the
-Explore panel, 16 pointer steps: titles do not change; the menu route does reorder). Sent to the Bloom agent with the repro. `deck-drop.ts`'s constructor parameter properties,
+Explore panel, 16 pointer steps: titles do not change; the menu route does reorder). Sent to the Bloom agent with the repro. deck-drop.ts's constructor parameter properties,
 which broke `bloom dev web`, are fixed in claude/dom-gaps-mention 4bfe2d5c6 (with a jest guard); Mention's scratch still carries the same change. Also Bloom-side: `TopToolbar` takes a view
 title on the DOM (`TopToolbar(SVGIcon(...))`), not on Kotlin; Mention's Home title is still the text "Mention" (not tried). Panels can open from a link with
 `NavigationLink(route, newPanel: true)` or `openInNewPanel(route)` (not used yet). The Deck mode flag (`ShellState.deck`) is not persisted across a reload (the original's

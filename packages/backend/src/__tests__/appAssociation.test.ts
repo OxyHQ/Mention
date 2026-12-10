@@ -6,7 +6,7 @@
  * neither Android nor iOS could verify `mention.earth`. This pins three things:
  * the documents are JSON from the backend, an unknown well-known path is a 404
  * and never reaches the SPA, and the ids in the documents are the ids the app
- * is actually built with (`packages/frontend/Package.bloom`).
+ * is actually built with (`packages/frontend/bloom.json`).
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -36,10 +36,10 @@ const APEX = 'mention.earth';
 const RN_TEMPLATE_DEBUG_CERT =
   'FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C';
 
-/** `app: App(id:)` of the Bloom app's manifest: the package Android installs. */
+/** `app.id` of the Bloom app's manifest (a JSON file with comments): the package Android installs. */
 function bloomAppId(): string | undefined {
-  const manifest = readFileSync(path.resolve(__dirname, '../../../frontend/Package.bloom'), 'utf8');
-  return /app:\s*App\(\s*id:\s*"([^"]+)"/.exec(manifest)?.[1];
+  const manifest = readFileSync(path.resolve(__dirname, '../../../frontend/bloom.json'), 'utf8');
+  return /"app"\s*:\s*\{[^}]*?"id"\s*:\s*"([^"]+)"/.exec(manifest)?.[1];
 }
 
 const passThrough: RequestHandler = (_req, _res, next) => next();
