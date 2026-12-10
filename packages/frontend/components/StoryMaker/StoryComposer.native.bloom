@@ -1,4 +1,5 @@
-// Making a story, on Android and iOS (the tray's "+"): a picture or a video from the gallery, or words on a colour; people named
+// Making a story, on Android and iOS (the tray's "+"): a picture or a video from the gallery, a photo the system's camera takes now
+// (`PhotoPicker.pick(source: .camera)`), or words on a colour; people named
 // and links laid over it; shared with everyone or with close friends. The picture or the video is uploaded to the reader's Oxy
 // files, public (stories are served from the CDN), then `POST /stories`. The web never makes a story (`StoryComposer.web.bloom`).
 
@@ -43,6 +44,11 @@ public struct StoryComposer: View {
 
   func pick() {
     Task { if let picked = (await PhotoPicker.pick(limit: 1)).first { draft.media = picked } }
+  }
+
+  /// A photo the system's camera takes now, as the story's picture.
+  func shoot() {
+    Task { if let shot = (await PhotoPicker.pick(source: .camera)).first { draft.media = shot } }
   }
 
   func addLayer(_ layer: StoryDraftLayer) {
@@ -171,6 +177,12 @@ public struct StoryComposer: View {
       .style(.subtle)
       .tint(.neutral)
       .onPress { pick() }
+      Button(Icon(.camera))
+      .shape(.circle)
+      .style(.subtle)
+      .tint(.neutral)
+      .label(String(localized: "camera.open", defaultValue: "Open camera"))
+      .onPress { shoot() }
       if draft.media != none {
         Button(
           HStack(alignment: .center, spacing: .xs) {
