@@ -334,7 +334,8 @@ its still as `image`), an `emoji` (`text`, one emoji), the author's `avatar` (`i
 year), an `add_yours` prompt (`text`, `addYours: { variant: 'prompt' | 'music' | 'template' }`,
 the music variant with its `music`), a `reveal` (`text`, its prompt) or a `drawing` (`drawing: {
 strokes: [{ tool, color, width, points }] }`, up to 200 strokes and 4000 points, points as flat
-`x, y` fractions). Every layer may carry `scale` (0.2 to 5) and a text `style: { font, color,
+`x, y` fractions) or a `reply` the story answers (`text` its words, `subtitle` its author's name,
+`image` their picture). Every layer may carry `scale` (0.2 to 5) and a text `style: { font, color,
 background, align, size? }`. A story carries at most one poll, question, slider, countdown, "Add
 yours", reveal and drawing. A `text` story made on the canvas may carry layers instead of `text`,
 and a text or post story may add `backgroundEnd`, the second colour of a top-to-bottom gradient.

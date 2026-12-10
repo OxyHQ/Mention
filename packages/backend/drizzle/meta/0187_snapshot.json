@@ -16811,7 +16811,7 @@
         },
         "story_overlays_kind_check": {
           "name": "story_overlays_kind_check",
-          "value": "\"story_overlays\".\"kind\" in ('text', 'sticker', 'link', 'mention', 'hashtag', 'location', 'music', 'photo', 'gif', 'emoji', 'avatar', 'poll', 'question', 'slider', 'countdown', 'add_yours', 'reveal', 'drawing')"
+          "value": "\"story_overlays\".\"kind\" in ('text', 'sticker', 'link', 'mention', 'hashtag', 'location', 'music', 'photo', 'gif', 'emoji', 'avatar', 'poll', 'question', 'slider', 'countdown', 'add_yours', 'reveal', 'drawing', 'reply')"
         },
         "story_overlays_position_check": {
           "name": "story_overlays_position_check",

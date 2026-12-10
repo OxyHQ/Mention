@@ -376,6 +376,7 @@ public struct StoryAddYoursEntry: Codable {
   case poll
   case text
   case question
+  case reply
   case sticker
   case link
   case music
@@ -478,7 +479,7 @@ public struct StoryLayer: Codable, Identifiable {
     public var mediaId: String? = none
   /// A GIF's looping video.
     public var videoUrl: String? = none
-  /// The line under the words: a song's artist.
+  /// The line under the words: a song's artist, a reply's author's name.
     public var subtitle: String? = none
     public var style: StoryLayerStyle? = none
     public var poll: StoryPollConfig? = none

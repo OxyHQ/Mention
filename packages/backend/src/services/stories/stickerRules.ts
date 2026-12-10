@@ -10,6 +10,7 @@ import {
   MAX_STORY_DRAWING_POINTS,
   MAX_STORY_DRAWING_STROKES,
   MAX_STORY_POLL_OPTION_LENGTH,
+  MAX_STORY_TEXT_LENGTH,
   STORY_ADD_YOURS_VARIANTS,
   STORY_DRAWING_TOOLS,
   STORY_INTERACTIVE_KINDS,
@@ -334,12 +335,19 @@ export function parseStickerContent(
     case 'reveal':
       content.text = words(input.text, `${field}.text`, 60) ?? null;
       break;
+    case 'reply': {
+      // A reply the story answers: its words, its author's name, and their picture.
+      content.text = required(input.text, `${field}.text`, MAX_STORY_TEXT_LENGTH);
+      data.subtitle = required(input.subtitle, `${field}.subtitle`, 200);
+      content.image = image ?? null;
+      break;
+    }
     case 'drawing':
       data.drawing = { strokes: parseStrokes(input.drawing, `${field}.drawing`) };
       content.text = null;
       break;
   }
-  if (input.subtitle != null && kind !== 'music') {
+  if (input.subtitle != null && kind !== 'music' && kind !== 'reply') {
     const subtitle = words(input.subtitle, `${field}.subtitle`, 200);
     if (subtitle) data.subtitle = subtitle;
   }

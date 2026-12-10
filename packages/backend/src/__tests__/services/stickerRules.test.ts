@@ -222,6 +222,33 @@ describe('sticker kinds', () => {
     ).toBe('INVALID_STORY');
   });
 
+  it("stores a reply's words, its author's name and picture", () => {
+    expect(
+      layer({
+        kind: 'reply',
+        text: ' Great clip! ',
+        subtitle: 'Ana',
+        image: 'https://cdn.test/ana.jpg',
+      }),
+    ).toMatchObject({
+      kind: 'reply',
+      text: 'Great clip!',
+      image: 'https://cdn.test/ana.jpg',
+      data: { subtitle: 'Ana' },
+    });
+    expect(layer({ kind: 'reply', text: 'Hi', subtitle: 'Ana' })).toMatchObject({ image: null });
+    expect(refusal(() => layer({ kind: 'reply', subtitle: 'Ana' }))).toBe('INVALID_STORY');
+    expect(refusal(() => layer({ kind: 'reply', text: 'Hi' }))).toBe('INVALID_STORY');
+    expect(
+      refusal(() =>
+        layer({ kind: 'reply', text: 'Hi', subtitle: 'Ana', image: 'http://cdn.test/a.jpg' }),
+      ),
+    ).toBe('INVALID_STORY');
+    expect(refusal(() => layer({ kind: 'reply', text: 'x'.repeat(501), subtitle: 'Ana' }))).toBe(
+      'INVALID_STORY',
+    );
+  });
+
   it('parses the content of a kind alone', () => {
     expect(parseStickerContent('reveal', { kind: 'reveal', x: 0, y: 0 }, 'o', NOW)).toEqual({
       text: null,

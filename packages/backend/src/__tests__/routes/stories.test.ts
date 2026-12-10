@@ -523,6 +523,14 @@ describe('stickers', () => {
         photo: { frame: 'polaroid', caption: 'Hi' },
       },
       { kind: 'gif', x: 0.5, y: 0.4, mediaId: 'gif-file' },
+      {
+        kind: 'reply',
+        x: 0.5,
+        y: 0.45,
+        text: 'Love it',
+        subtitle: 'Ana',
+        image: 'https://cdn.test/ana.jpg',
+      },
       { kind: 'poll', x: 0.5, y: 0.5, text: 'Which?', poll: { options: ['A', 'B'] } },
       {
         kind: 'drawing',
@@ -549,6 +557,11 @@ describe('stickers', () => {
       photo: { frame: 'polaroid', caption: 'Hi' },
     });
     expect(byKind.get('gif')).toMatchObject({ videoUrl: 'https://cdn.test/gif-file' });
+    expect(byKind.get('reply')).toMatchObject({
+      text: 'Love it',
+      subtitle: 'Ana',
+      image: 'https://cdn.test/ana.jpg',
+    });
     expect(byKind.get('poll')).toMatchObject({
       poll: { options: ['A', 'B'] },
       state: { counts: [0, 0], responders: 0 },
