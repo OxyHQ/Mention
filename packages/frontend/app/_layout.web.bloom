@@ -204,8 +204,9 @@ struct RootLayout: View {
             ),
             immersive: onClips(),
             // `FULL_SCREEN_ROUTES` (`components/shell/bottomBarRoutes.ts`): the composer and the welcome are full screen, and so is the
-            // video upload, whose own bottom toolbar holds Publish.
-            fullScreen: ["/compose", "/welcome", "/video-upload"].contains(
+            // video upload, whose own bottom toolbar holds Publish; `/write`, the composer as a place, is a page the original's pager hides
+            // the chrome over (`page: true`, `CHROME_HIDDEN_BY_PAGE`): no bar and no invitation there either.
+            fullScreen: ["/compose", "/write", "/welcome", "/video-upload"].contains(
               where: { route in routePath(pathname) == route || pathname.hasPrefix("\(route)/") },
             ),
             // The live room's mini bar, at the foot of every page while the reader is in a room and its sheet is folded.
