@@ -1,0 +1,117 @@
+// What Saved Posts reads and writes (the original's `services/feedService.ts` saved and bookmark-folder calls with
+// `services/savedPostsRequest.ts`), as data: the page of saved posts (`GET /posts/saved`, cursor-paged, with the search and the
+// folder), the folders (`GET /posts/bookmarks/folders`), creating one (`POST /posts/bookmarks/folders`) and moving a saved post
+// into one (`PATCH /posts/bookmarks/by-post/:postId/folder`). Pure builders and readers the screen sends and the tests read.
+
+import Feed
+import MentionTypes
+
+/// `PAGE_SIZE`: the saved posts read 30 at a time.
+public let SAVED_PAGE_SIZE = 30
+
+/// `SEARCH_DEBOUNCE_MS`: a search settles 400 ms after the last letter (an emptied field at once).
+public let SAVED_SEARCH_DEBOUNCE_MS = 400
+
+/// The "All" tab's id; a folder's tab is `folder:<name>`, so a folder a reader named "all" never collides with it.
+public let SAVED_ALL_TAB = "all"
+public let SAVED_FOLDER_TAB_PREFIX = "folder:"
+
+/// A folder's tab id (`folderTabId`).
+public func savedFolderTab(_ folder: String) -> String { "\(SAVED_FOLDER_TAB_PREFIX)\(folder)" }
+
+/// The folder a tab id names; none for "All" (`handleFolderTabPress`).
+public func savedTabFolder(_ tab: String) -> String? {
+  tab.hasPrefix(SAVED_FOLDER_TAB_PREFIX) ? String(tab.dropFirst(SAVED_FOLDER_TAB_PREFIX.count)) : none
+}
+
+/// One request of Saved Posts, as data.
+public struct SavedRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var query: [String: String] = [:]
+  public var body: JSONValue? = none
+}
+
+/// A page of saved posts (`buildSavedPostsRequestConfig`): after the cursor, else page 1; the search and the folder only when set.
+public func savedPostsRequest(cursor: String?, search: String, folder: String?, limit: Int = SAVED_PAGE_SIZE) -> SavedRequest {
+  var query: [String: String] = ["limit": "\(limit)"]
+  if let cursor { query["cursor"] = cursor } else { query["page"] = "1" }
+  if !search.isEmpty { query["search"] = search }
+  if let folder, !folder.isEmpty { query["folder"] = folder }
+  return SavedRequest(method: HTTPMethod.get, path: "/posts/saved", query: query)
+}
+
+/// The reader's folders (`getBookmarkFolders`).
+public func savedFoldersRequest() -> SavedRequest {
+  SavedRequest(method: HTTPMethod.get, path: "/posts/bookmarks/folders")
+}
+
+/// An empty folder (`createBookmarkFolder`): the server answers its name as stored.
+public func savedCreateFolderRequest(_ name: String) -> SavedRequest {
+  SavedRequest(method: HTTPMethod.post, path: "/posts/bookmarks/folders", body: jsonObject(["name": String.encode(name)]))
+}
+
+/// A saved post moved into `folder`, or out of every folder with none (`buildBookmarkFolderMoveRequest`).
+public func savedMoveRequest(_ postId: String, folder: String?) -> SavedRequest {
+  SavedRequest(
+    method: HTTPMethod.patch,
+    path: "/posts/bookmarks/by-post/\(percentEncoded(postId))/folder",
+    body: jsonObject(["folder": folder.map { String.encode($0) } ?? JSONValue.null]),
+  )
+}
+
+/// The folders of `{ folders }` (`response.data.folders ?? []`).
+public func savedFolders(_ body: JSONValue?) -> [String] {
+  (body?.object?["folders"]?.array ?? []).compactMap { $0.string }
+}
+
+/// The folder a create answered (`{ folder }`), else the name asked for.
+public func savedCreatedFolder(_ body: JSONValue?, asked: String) -> String {
+  body?.object?["folder"]?.string ?? asked
+}
+
+/// The folders with a new one added once (`setQueryData`'s `current.includes(folder) ? current : [...current, folder]`).
+public func savedAddingFolder(_ folders: [String], _ folder: String) -> [String] {
+  folders.contains(folder) ? folders : folders + [folder]
+}
+
+/// A page of `{ posts, hasMore, nextCursor }` as the feed reads it: each post decoded on its own (one the types do not read is left
+/// out), the next cursor only while `hasMore`. A post repeated across pages is kept once by the feed's merge (`flattenSavedPages`).
+public func savedPostsPage(_ body: JSONValue?) -> FeedPageContent {
+  var posts: [HydratedPost] = []
+  for item in body?.object?["posts"]?.array ?? [] {
+    if let post = try? HydratedPost.decode(item, "HydratedPost") { posts.append(post) }
+  }
+  let more = body?.object?["hasMore"]?.bool ?? false
+  return FeedPageContent(items: posts, next: more ? body?.object?["nextCursor"]?.string : none)
+}
+
+/// What an empty list says (`listEmpty`): the search's, the folder's, or the collection's.
+public struct SavedEmptyCopy: Equatable {
+  public let title: String
+  public let subtitle: String
+  /// The search's art (`search`) rather than the collection's.
+  public let searching: Bool
+}
+
+public func savedEmptyCopy(search: String, folder: String?) -> SavedEmptyCopy {
+  if !search.isEmpty {
+    return SavedEmptyCopy(
+      title: String(localized: "saved.empty.search.title", defaultValue: "No results found"),
+      subtitle: String(localized: "saved.empty.search.subtitle", defaultValue: "No saved post matches that search. Try another term."),
+      searching: true,
+    )
+  }
+  if folder != none {
+    return SavedEmptyCopy(
+      title: String(localized: "saved.empty.folder.title", defaultValue: "This folder is empty"),
+      subtitle: String(localized: "saved.empty.folder.subtitle", defaultValue: "Long-press a saved post to move it into this folder."),
+      searching: false,
+    )
+  }
+  return SavedEmptyCopy(
+    title: String(localized: "saved.empty.title", defaultValue: "No saved posts yet"),
+    subtitle: String(localized: "saved.empty.subtitle", defaultValue: "Posts you save are kept here, private to you."),
+    searching: false,
+  )
+}

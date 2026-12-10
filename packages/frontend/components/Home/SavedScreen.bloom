@@ -1,41 +1,141 @@
-// Saved Posts (`app/(app)/saved.tsx`): the toolbar's title, the search field and the "All" tab under it, and the posts the account saved. Signed out the original
-// draws exactly this with its empty state ("No saved posts yet", "Posts you save are kept here, private to you."): the saved posts are the session's.
+// Saved Posts (`app/(app)/saved.tsx`): the toolbar's title, and docked under it the search field and the folder tabs ("All", then the
+// reader's folders as the server keeps them); under them the posts the account saved, newest first, read 30 at a time as the list nears
+// its end (`GET /posts/saved`, the search and the folder narrowing it). The rows are the feed's own (`FeedModel`, `FeedList`): the same
+// post rows as every other list of posts.
+//
+// The original draws the same page signed out, with its empty state: the saved posts are the session's, so nothing is read until the
+// session says who is reading. While it is said, and while the first page is read, the rows' skeleton; a read that failed says so with
+// "Try again"; an empty answer says what is empty (the search, the folder or the collection).
 
+import Feed
 import Illustrations
+import MentionTypes
+import Profile
+import Session
 
 public struct SavedScreen: View {
+  /// What the field holds, and the search it settled on (`debouncedSearch`, trimmed).
   @State private var query: String = ""
-  @State private var folder: String = "all"
+  @State private var search: String = ""
+  /// The tab in front: "all" or `folder:<name>`.
+  @State private var tab: String = SAVED_ALL_TAB
+  /// The server's folders, and only those (OxyHQ/Mention#1124).
+  @State private var folders: [String] = []
+  @State private var model = FeedModel(feedType: FeedType.saved)
+  @Environment(\.profileClient) private var client
+  private let session = MentionSession.shared
+
+  func folder() -> String? { savedTabFolder(tab) }
+
+  /// One page of the saved posts in front: after the cursor, the search and the folder as they are now.
+  func read() -> FeedPageRead {
+    let term = search
+    let shown = folder()
+    let client = client
+    return { cursor in
+      let page = savedPostsRequest(cursor: cursor, search: term, folder: shown)
+      return savedPostsPage(try await client.send(page.method, page.path, query: page.query).json())
+    }
+  }
+
+  func loadMore() { Task { await model.more(read()) } }
+
+  /// The folders, once the session says who is reading (`foldersQuery`, `retry: false`: a failure leaves the tabs at "All").
+  func readFolders() async {
+    if !session.signedIn { return }
+    let request = savedFoldersRequest()
+    if let answer = try? await client.send(request.method, request.path).json() {
+      folders = savedFolders(answer)
+    }
+  }
+
+  func strip() -> View {
+    VStack(spacing: .none) {
+      Search($query)
+      .label(String(localized: "saved.searchPlaceholder", defaultValue: "Search saved posts"))
+      .onClearText { query = "" }
+      .padding(.horizontal, .lg)
+      .padding(.vertical, .sm)
+      Tabs($tab) {
+        TabItem(SAVED_ALL_TAB, String(localized: "saved.allBookmarks", defaultValue: "All"))
+        for name in folders {
+          TabItem(savedFolderTab(name), name).id(name)
+        }
+      }
+      .style(.underline)
+      // Pressing the open tab takes its list back to the top and reads it again (`pressOpenTab="reselect"`).
+      .pressOpenTab(.reselect)
+    }
+    .frame(width: .full)
+  }
+
+  /// What a list with no rows draws (`listEmpty`): the skeleton while the session or the first page is read, the error with its retry,
+  /// else what is empty.
+  func empty() -> View {
+    if session.resolving || (session.signedIn && model.loading) {
+      FeedSkeleton()
+    } else if session.signedIn && model.failure != none {
+      EmptyState(String(localized: "common.error", defaultValue: "Something went wrong"))
+      .illustration(OfflineIllustration(size: EMPTY_STATE_ART))
+      .description(String(localized: "saved.loadError", defaultValue: "Saved posts could not be loaded."))
+      .action(
+        Button {
+          Icon(.refresh)
+          Text(String(localized: "common.retry", defaultValue: "Try again"))
+        }
+        .onPress { Task { await model.reload(read()) } },
+      )
+      .padding(.top, "5xl")
+    } else {
+      let copy = savedEmptyCopy(search: search, folder: folder())
+      // `containerStyle: { paddingTop: 60 }`.
+      EmptyState(copy.title)
+      .illustration(copy.searching ? SearchIllustration(size: EMPTY_STATE_ART) : CollectionsIllustration(size: EMPTY_STATE_ART))
+      .description(copy.subtitle)
+      .padding(.top, "5xl")
+    }
+  }
+
+  /// Under the rows: the next page's skeleton while it is read (`FeedSkeleton count={2}`).
+  func footer() -> View? {
+    model.loading && !model.rows.isEmpty ? FeedSkeleton(count: 2) : none
+  }
 
   var body: some View {
-    ScrollView {
-      VStack(spacing: .none) {
-        Search($query)
-        .label(String(localized: "saved.searchPlaceholder", defaultValue: "Search saved posts"))
-        .onClearText { query = "" }
-        .padding(.horizontal, .lg)
-        .padding(.vertical, .sm)
-        Tabs($folder) {
-          TabItem("all", String(localized: "saved.allBookmarks", defaultValue: "All"))
-        }
-        .style(.underline)
-        // `illustration: 'collections'`, 60 above it (`containerStyle: { paddingTop: 60 }`).
-        EmptyState(String(localized: "saved.empty.title", defaultValue: "No saved posts yet"))
-        .illustration(CollectionsIllustration(size: EMPTY_STATE_ART))
-        .description(
-          String(
-            localized: "saved.empty.subtitle",
-            defaultValue: "Posts you save are kept here, private to you.",
-          ),
-        )
-        .padding(.top, "5xl")
-      }
-      .frame(width: .full)
-    }
+    FeedList(
+      rows: session.signedIn ? model.rows : [],
+      onMore: session.signedIn && feedCanAutoLoad(hasMore: model.hasMore, loading: model.loading, loadsOnRequest: false) ? loadMore : none,
+      strip: strip(),
+      empty: empty(),
+      footer: footer(),
+      refreshing: model.refreshing,
+      onRefresh: { Task { await model.reload(read(), keepRows: true) } },
+    )
+    .frame(width: .full)
     .topToolbar(
       TopToolbar(String(localized: "screens.saved.title", defaultValue: "Saved Posts"))
         .presentation(.floating)
         .inPage(),
     )
+    .documentTitle(String(localized: "seo.saved.title", defaultValue: "Saved Posts - Mention"))
+    // The search settles 400 ms after the last letter; an emptied field at once.
+    .task(id: query) {
+      let trimmed = query.trimmed()
+      if trimmed == search { return }
+      if !trimmed.isEmpty {
+        do { try await sleep(for: .milliseconds(SAVED_SEARCH_DEBOUNCE_MS)) } catch { return }
+      }
+      search = trimmed
+    }
+    // Another account starts at "All", its own folders read.
+    .task(id: session.accountId ?? "") {
+      tab = SAVED_ALL_TAB
+      folders = []
+      await readFolders()
+    }
+    // The first page of the account, search and folder in front; nothing is read for a signed-out reader.
+    .task(id: "\(session.accountId ?? "")|\(search)|\(tab)") {
+      if session.signedIn { await model.reload(read()) }
+    }
   }
 }

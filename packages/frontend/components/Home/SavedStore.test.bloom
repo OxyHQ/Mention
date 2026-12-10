@@ -1,0 +1,58 @@
+// Saved Posts' requests and readers (`savedPostsRequest.test.ts`, `feedServiceBookmarkFolders.test.ts`): what is sent, never sending it.
+
+import Home
+import MentionTypes
+
+test("a first page asks page 1 of 30; a next page its cursor; search and folder only when set") {
+  let first = savedPostsRequest(cursor: none, search: "", folder: none)
+  #expect(first.method == HTTPMethod.get)
+  #expect(first.path == "/posts/saved")
+  #expect(first.query == ["page": "1", "limit": "30"])
+  let next = savedPostsRequest(cursor: "c2", search: "cats", folder: "Recipes")
+  #expect(next.query == ["cursor": "c2", "limit": "30", "search": "cats", "folder": "Recipes"])
+  #expect(savedPostsRequest(cursor: none, search: "", folder: "").query["folder"] == none)
+}
+
+test("folders are read, created and moved into with the original's routes") {
+  #expect(savedFoldersRequest() == SavedRequest(method: HTTPMethod.get, path: "/posts/bookmarks/folders"))
+  let create = savedCreateFolderRequest("Read later")
+  #expect(create.method == HTTPMethod.post)
+  #expect(create.path == "/posts/bookmarks/folders")
+  #expect(create.body?.object?["name"]?.string == "Read later")
+  let move = savedMoveRequest("p/1", folder: "Recipes")
+  #expect(move.method == HTTPMethod.patch)
+  #expect(move.path == "/posts/bookmarks/by-post/p%2F1/folder")
+  #expect(move.body?.object?["folder"]?.string == "Recipes")
+  let out = savedMoveRequest("p1", folder: none)
+  #expect(out.body?.object?["folder"] == JSONValue.null)
+}
+
+test("the folders answer, a created folder and adding it once") {
+  let answer = try JSON.parse("{\"folders\":[\"A\",\"B\"]}")
+  #expect(savedFolders(answer) == ["A", "B"])
+  #expect(savedFolders(none) == [])
+  #expect(savedCreatedFolder(try JSON.parse("{\"folder\":\"A \"}"), asked: "A") == "A ")
+  #expect(savedCreatedFolder(none, asked: "A") == "A")
+  #expect(savedAddingFolder(["A"], "A") == ["A"])
+  #expect(savedAddingFolder(["A"], "B") == ["A", "B"])
+}
+
+test("tab ids keep a folder named all apart from the All tab") {
+  #expect(savedTabFolder(SAVED_ALL_TAB) == none)
+  #expect(savedTabFolder(savedFolderTab("all")) == "all")
+  #expect(savedFolderTab("Recipes") == "folder:Recipes")
+}
+
+test("a page keeps its cursor only while there is more") {
+  let more = try JSON.parse("{\"posts\":[],\"hasMore\":true,\"nextCursor\":\"n1\",\"page\":1,\"limit\":30}")
+  #expect(savedPostsPage(more).next == "n1")
+  let last = try JSON.parse("{\"posts\":[],\"hasMore\":false,\"nextCursor\":\"n1\"}")
+  #expect(savedPostsPage(last).next == none)
+  #expect(savedPostsPage(none).items.isEmpty)
+}
+
+test("the empty copy says what is empty: the search, the folder, else the collection") {
+  #expect(savedEmptyCopy(search: "x", folder: "A").searching == true)
+  #expect(savedEmptyCopy(search: "", folder: "A").title == "This folder is empty")
+  #expect(savedEmptyCopy(search: "", folder: none).title == "No saved posts yet")
+}
