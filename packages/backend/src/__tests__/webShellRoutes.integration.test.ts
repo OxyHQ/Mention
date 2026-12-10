@@ -2653,9 +2653,9 @@ describe('webShell document parts for the Bloom Worker', () => {
   }
 
   function jsonLdOf(head: string): Array<Record<string, unknown>> {
-    return [...head.matchAll(/<script[^>]*type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(
-      (match) => JSON.parse(match[1]) as Record<string, unknown>,
-    );
+    return [
+      ...head.matchAll(/<script[^>]*type="application\/ld\+json">([\s\S]*?)<\/script\s*>/gi),
+    ].map((match) => JSON.parse(match[1]) as Record<string, unknown>);
   }
 
   beforeEach(() => {

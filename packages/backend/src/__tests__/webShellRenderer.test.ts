@@ -56,7 +56,7 @@ describe('buildDocumentHeadHtml (the Bloom document origin)', () => {
       `<title data-mention-seo="true">${escapeHtml(og.title)}</title>${buildOgMetaHtml(og)}`,
     );
     // Every tag the HTML document marks as the page's own is the server's to Bloom.
-    const tags = head.match(/<(title|meta|link|script)\b[^>]*>/g) ?? [];
+    const tags = head.match(/<(title|meta|link|script)\b[^>]*>/gi) ?? [];
     expect(tags.length).toBeGreaterThan(5);
     for (const tag of tags) expect(tag).toContain('data-bloom-head="server"');
     expect(head).toContain(
