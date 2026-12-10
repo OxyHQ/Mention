@@ -12,10 +12,10 @@ name: Deploy Web Beta (Bloom)
 # is uploaded: the Worker target guard, `bloom check --platform web` and `bloom test` of `packages/frontend`, and the build.
 #
 # What it builds with: the app at the pushed commit, and the repositories `packages/frontend/bloom.json`
-# reads by path at the HEAD of their own `bloom` branch at that moment (OxyHQ/Bloom: the compiler and
-# `ui/`; OxyHQ/oxy: OxyCore and OxyServices; OxyHQ/Gemies and OxyHQ/Allo: their SDKs' Bloom packages). The compiler is built
+# reads by path at the HEAD of their line at that moment (OxyHQ/Bloom's `main`, its only branch since its
+# first official release: the compiler and `ui/`; the others' `bloom`: OxyHQ/oxy: OxyCore and OxyServices; OxyHQ/Gemies and OxyHQ/Allo: their SDKs' Bloom packages). The compiler is built
 # FROM SOURCE here (no compiler with the DOM the app needs is published), cached by Bloom's commit. The
-# job summary records the five SHAs. A push to Bloom's, oxy's, Gemies' or Allo's `bloom` alone does not redeploy:
+# job summary records the five SHAs. A push to Bloom's `main` or oxy's, Gemies' or Allo's `bloom` alone does not redeploy:
 # the next push here, or a manual run (`gh workflow run deploy-web-beta.yml --ref bloom`), picks up
 # their latest `bloom`.
 #
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: OxyHQ/Bloom
-          ref: bloom
+          ref: main
           path: Bloom
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -103,7 +103,7 @@ jobs:
             echo "| repository | branch | commit |"
             echo "| --- | --- | --- |"
             echo "| OxyHQ/Mention | bloom | \`$RELEASE_SHA\` |"
-            echo "| OxyHQ/Bloom | bloom | \`$bloom_sha\` |"
+            echo "| OxyHQ/Bloom | main | \`$bloom_sha\` |"
             echo "| OxyHQ/oxy | bloom | \`$oxy_sha\` |"
             echo "| OxyHQ/Gemies | bloom | \`$gemies_sha\` |"
             echo "| OxyHQ/Allo | bloom | \`$allo_sha\` |"
