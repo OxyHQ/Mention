@@ -59,6 +59,15 @@ export interface OgData {
   lcpImage?: string;
   /** A public, ungated post's first frame (`prerender.ts`), shown before the app runs. */
   prerender?: PrerenderPost;
+  /** A video page's playable file, as `og:video` (`videoPage.ts`). */
+  video?: { url: string; type?: string; width?: number; height?: number };
+  /**
+   * The page's embeddable player (`/embed/<id>`): the card becomes
+   * `twitter:card=player`, which X and others play in place.
+   */
+  player?: { url: string; width: number; height: number };
+  /** The page's oEmbed document, announced with `<link rel="alternate">` for discovery. */
+  oembed?: { href: string; title: string };
 }
 
 /** The `<link rel=preload>` for a page's LCP image, or nothing. */
@@ -212,8 +221,8 @@ export function escapeHtml(value: string): string {
 
 /**
  * Render the OG/Twitter `<meta>` block for injection into `<head>`. Every dynamic
- * value is HTML-escaped. Every card is `summary_large_image`, so every card has
- * an image: the page's own, else {@link BRAND_IMAGE}.
+ * value is HTML-escaped. Every card is `summary_large_image` (a video page's is
+ * `player`), so every card has an image: the page's own, else {@link BRAND_IMAGE}.
  */
 export function buildOgMetaHtml(og: OgData): string {
   const title = escapeHtml(og.title);
@@ -231,7 +240,7 @@ export function buildOgMetaHtml(og: OgData): string {
     (og.profileUsername
       ? `<meta property="profile:username" content="${escapeHtml(og.profileUsername)}">`
       : '') +
-    `<meta name="twitter:card" content="summary_large_image">` +
+    `<meta name="twitter:card" content="${og.player ? 'player' : 'summary_large_image'}">` +
     `<meta name="twitter:title" content="${title}">` +
     `<meta name="twitter:description" content="${description}">` +
     `<meta name="description" content="${description}">` +
@@ -251,6 +260,28 @@ export function buildOgMetaHtml(og: OgData): string {
     html +=
       `<meta property="og:image:alt" content="${escapeHtml(card.imageAlt)}">` +
       `<meta name="twitter:image:alt" content="${escapeHtml(card.imageAlt)}">`;
+
+  if (og.video) {
+    const video = escapeHtml(og.video.url);
+    html += `<meta property="og:video" content="${video}">`;
+    if (/^https:\/\//i.test(og.video.url)) {
+      html += `<meta property="og:video:secure_url" content="${video}">`;
+    }
+    if (og.video.type) {
+      html += `<meta property="og:video:type" content="${escapeHtml(og.video.type)}">`;
+    }
+    if (og.video.width) html += `<meta property="og:video:width" content="${og.video.width}">`;
+    if (og.video.height) html += `<meta property="og:video:height" content="${og.video.height}">`;
+  }
+  if (og.player) {
+    html +=
+      `<meta name="twitter:player" content="${escapeHtml(og.player.url)}">` +
+      `<meta name="twitter:player:width" content="${og.player.width}">` +
+      `<meta name="twitter:player:height" content="${og.player.height}">`;
+  }
+  if (og.oembed) {
+    html += `<link rel="alternate" type="application/json+oembed" href="${escapeHtml(og.oembed.href)}" title="${escapeHtml(og.oembed.title)}">`;
+  }
 
   if (og.jsonLd) {
     // `<` is validly escaped inside JSON and prevents an attacker-controlled
@@ -400,7 +431,8 @@ export type InteractionAction =
   | 'WriteAction'
   | 'LikeAction'
   | 'ShareAction'
-  | 'CommentAction';
+  | 'CommentAction'
+  | 'WatchAction';
 
 /**
  * A schema.org `InteractionCounter` for one action type, or nothing when the

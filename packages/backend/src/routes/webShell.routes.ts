@@ -76,7 +76,19 @@ import {
   getShellCached,
   hasShellCached,
   postOgCacheKey,
+  videoFactsCacheKey,
 } from '../services/webshell/webShellOgCache';
+import {
+  EMBED_CSP,
+  type VideoFacts,
+  mapVideoPageOg,
+  oembedPostId,
+  renderEmbedPage,
+  renderEmbedUnavailable,
+  videoFactsOf,
+  videoOembed,
+  videoPagePath,
+} from '../services/webshell/videoPage';
 import { canonicalRequestUrl } from '../services/webshell/canonicalRequestUrl';
 import { loadOriginReplies } from '../services/webshell/postSearchText';
 import { loadJobPageOg } from '../services/webshell/jobPage';
@@ -162,6 +174,7 @@ import {
   sitemapShard,
   staticSitemap,
   topSitemapHashtags,
+  videoSitemap,
 } from '../services/webshell/seoSitemap';
 import { LLMS_TXT } from '../services/webshell/llmsTxt';
 
@@ -1081,6 +1094,23 @@ function sitemapGone(res: Response): void {
 
 router.get('/sitemaps/static.xml', (_req, res) => sendXml(res, staticSitemap(), undefined));
 
+// Mention's own videos, by their watch pages: a cache read and nothing else.
+router.get('/sitemaps/videos.xml', async (_req, res) => {
+  try {
+    const lookup = await videoSitemap();
+    if (lookup.status === 'absent') {
+      sitemapGone(res);
+      return;
+    }
+    sendXml(res, lookup.xml, lookup.builtAt);
+  } catch (error) {
+    if (!(error instanceof SitemapNotReadyError)) {
+      logger.warn('[webShell] Failed to read the video sitemap', error);
+    }
+    sitemapNotReady(res);
+  }
+});
+
 // The former numeric shards.
 router.get(
   namedRoutePattern(/^\/sitemaps\/(profiles|posts)-(\d+)\.xml$/, '/sitemaps/:kind-:page.xml'),
@@ -1657,72 +1687,236 @@ router.get(
   },
 );
 
-// Watch: `/watch/<id>` plays a post's video in the app. Its post's page is
-// `/p/<id>`: when that page is indexed, this one is its copy and names it as its
-// canonical (and stays indexable, so a search engine consolidates onto `/p`);
-// when it is not, this one is `noindex` and names no canonical. Never both
-// `noindex` and a canonical elsewhere: that is two signals that disagree.
-// The verdict is the post page's own (`postMayBeIndexed`, thin, visibility).
+// A post's video outside the app: its watch and clips pages, its player and
+// its oEmbed document (`services/webshell/videoPage.ts`). All four read the post
+// through `resolveVideoPost`, so they show a video exactly when its post's page
+// would show it, and never one behind a content warning.
+
+/** What a post's video pages may show of it. */
+type VideoResolution =
+  | { status: 'missing' }
+  | { status: 'unavailable' }
+  | { status: 'gated' }
+  | { status: 'ok'; facts: VideoFacts | null; indexed: boolean };
+
+/**
+ * The post's video, as its pages may show it: by the post page's own visibility
+ * and safety decisions, made fresh on every request, and indexed by the post
+ * page's own verdict (`postMayBeIndexed`, thin, visibility; never a boost).
+ *
+ * The facts come from the hydrated post through the card cache (evicted with
+ * the post's card), and a cold read takes a token from the post pages' render
+ * budget, so a crawl of distinct videos cannot spend Mention's Oxy allowance.
+ */
+async function resolveVideoPost(id: string, req: Request): Promise<VideoResolution> {
+  const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
+  if (!post) return { status: 'missing' };
+  if (post.visibility !== 'public' || post.status !== 'published') {
+    return { status: 'unavailable' };
+  }
+  const originalId = post.boostOf ? String(post.boostOf) : undefined;
+  const originalRead = originalId
+    ? getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
+    : Promise.resolve(null);
+  const verdict = await postPageVisibility(post, originalRead, requestAuthorPolicies());
+  if (!verdict.visible) return { status: 'unavailable' };
+  if (resolvePostOgSafety(post, await originalRead, verdict.adultAuthor).requiresWarning) {
+    return { status: 'gated' };
+  }
+
+  const key = videoFactsCacheKey(id);
+  const coldRender = !(await hasShellCached(key));
+  const verifiedCrawler = isVerifiedCrawler(req);
+  if (coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
+    throw new PostRenderBudgetSpentError();
+  }
+  const facts = await getShellCached(
+    key,
+    async () => {
+      if (!coldRender && !(await drawPostRender(Date.now(), { verifiedCrawler }))) {
+        throw new PostRenderBudgetSpentError();
+      }
+      const [hydrated] = await postHydrationService.hydratePosts([post], { maxDepth: 1 });
+      if (!hydrated?.user) return null;
+      // The page confirmed the author is public: a nameless one is a failed lookup, not a card.
+      if (!getNormalizedUserHandle(hydrated.user)) throw new Error('post author did not resolve');
+      return videoFactsOf(hydrated, String(post.id));
+    },
+    { rethrow: true },
+  );
+  const thin = isThinRecord(post) && !(await loadOriginReplies([id])).get(id);
+  const indexed =
+    verdict.indexable && !post.boostOf && postMayBeIndexed(post, { indexable: true }) && !thin;
+  return { status: 'ok', facts, indexed };
+}
+
+const GATED_VIDEO = 'This video is marked sensitive. Open it on Mention to view it.';
+
+/** A video page with nothing of a video to show: `noindex`, no canonical, the brand card. */
+function plainVideoPage(path: string, description: string, robots: OgData['robots']): OgData {
+  return {
+    title: 'Watch on Mention',
+    description,
+    url: `${config.web.origin}${path}`,
+    type: 'website',
+    robots,
+    omitCanonical: true,
+  };
+}
+
+// Watch and Clips: `/watch/<id>` and `/clips/<id>` play a post's video in the
+// app. A video's canonical page is `/clips/<id>` when it is tall and
+// `/watch/<id>` otherwise (`canonicalVideoKind`); indexed, either page names it
+// as its canonical. Not indexed, a page is `noindex` and names no canonical:
+// never both `noindex` and a canonical elsewhere, two signals that disagree.
+for (const kind of ['watch', 'clips'] as const) {
+  router.get(
+    namedRoutePattern(new RegExp(`^/${kind}/([^/]+)$`), `/${kind}/:id`),
+    webShellRateLimiter,
+    async (req: Request, res: Response, next) => {
+      if (!isApexHost(req)) {
+        next();
+        return;
+      }
+      warmShell();
+      const id = req.params[0];
+      const path = videoPagePath(kind, id);
+      try {
+        const video = await resolveVideoPost(id, req);
+        const page =
+          video.status === 'ok' && video.facts
+            ? mapVideoPageOg(video.facts, kind, { indexed: video.indexed })
+            : video.status === 'gated'
+              ? plainVideoPage(path, GATED_VIDEO, 'noindex,nofollow')
+              : plainVideoPage(path, 'Watch this video on Mention.', 'noindex,follow');
+        await serveShell(res, page, 200, undefined, ENTITY_PREVIEW_CACHE);
+      } catch (error) {
+        logger.warn('[webShell] Video page resolution failed', {
+          path: req.path,
+          ...describeShellFailure(error),
+        });
+        res.setHeader('Retry-After', '60');
+        await serveShell(
+          res,
+          noindexPage(
+            `${config.web.origin}${req.path}`,
+            'Mention is temporarily unavailable',
+            'Please try again shortly.',
+          ),
+          503,
+        );
+      }
+    },
+  );
+}
+
+/**
+ * The player page is the one document anyone may frame: its own CSP replaces
+ * the app's (`frame-ancestors 'none'`), and the legacy `X-Frame-Options: DENY`
+ * that states the same to pre-CSP browsers goes.
+ */
+function allowFraming(res: Response): void {
+  res.removeHeader('X-Frame-Options');
+  res.setHeader('Content-Security-Policy', EMBED_CSP);
+}
+
+// Player: `/embed/<id>`, the video alone with a link to watch it on Mention —
+// what the oEmbed document and the `twitter:player` card frame. A video that
+// cannot be shown is a sentence and a link, still frameable, so a page that
+// embedded it shows that rather than a browser error.
 router.get(
-  namedRoutePattern(/^\/watch\/([^/]+)$/, '/watch/:id'),
+  namedRoutePattern(/^\/embed\/([^/]+)\/?$/, '/embed/:id'),
   webShellRateLimiter,
   async (req: Request, res: Response, next) => {
     if (!isApexHost(req)) {
       next();
       return;
     }
-    warmShell();
     const id = req.params[0];
-    const page = (robots: 'index,follow' | 'noindex,follow', canonical: boolean): OgData => ({
-      title: 'Watch on Mention',
-      description: 'Watch this video on Mention.',
-      url: `${config.web.origin}/p/${encodeURIComponent(id)}`,
-      type: 'website',
-      robots,
-      ...(canonical ? {} : { omitCanonical: true }),
-    });
+    allowFraming(res);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('X-Robots-Tag', 'noindex');
     try {
-      const post = await getOrLoadPostRecord(id, () => loadPostRecord(id));
-      let indexed = false;
-      if (post && post.visibility === 'public' && post.status === 'published') {
-        const originalId = post.boostOf ? String(post.boostOf) : undefined;
-        const original = originalId
-          ? getOrLoadPostRecord(originalId, () => loadPostRecord(originalId))
-          : Promise.resolve(null);
-        const verdict = await postPageVisibility(post, original, requestAuthorPolicies());
-        const thin = isThinRecord(post) && !(await loadOriginReplies([id])).get(id);
-        indexed =
-          verdict.visible &&
-          verdict.indexable &&
-          !post.boostOf &&
-          postMayBeIndexed(post, { indexable: true }) &&
-          !thin;
+      const video = await resolveVideoPost(id, req);
+      if (video.status === 'ok' && video.facts) {
+        res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+        res.status(200).send(renderEmbedPage(video.facts));
+        return;
       }
-      await serveShell(
-        res,
-        indexed ? page('index,follow', true) : page('noindex,follow', false),
-        200,
-        undefined,
-        ENTITY_PREVIEW_CACHE,
-      );
+      res.setHeader('Cache-Control', 'no-store');
+      res
+        .status(video.status === 'gated' || video.status === 'unavailable' ? 403 : 404)
+        .send(
+          renderEmbedUnavailable(
+            id,
+            video.status === 'gated' ? GATED_VIDEO : 'This video is unavailable.',
+          ),
+        );
     } catch (error) {
-      logger.warn('[webShell] Watch page resolution failed', {
+      logger.warn('[webShell] Embed page resolution failed', {
         path: req.path,
         ...describeShellFailure(error),
       });
+      res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Retry-After', '60');
-      await serveShell(
-        res,
-        noindexPage(
-          `${config.web.origin}${req.path}`,
-          'Mention is temporarily unavailable',
-          'Please try again shortly.',
-        ),
-        503,
-      );
+      res.status(503).send(renderEmbedUnavailable(id, 'This video cannot be played right now.'));
     }
   },
 );
+
+/** A positive integer query value, or undefined. */
+function positiveInt(value: unknown): number | undefined {
+  const parsed = typeof value === 'string' ? Number.parseInt(value, 10) : Number.NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+// oEmbed (https://oembed.com): `GET /oembed?url=<a watch, clips, player or post
+// URL>&format=json`, on the web host and the API host alike. A `video` document
+// whose `html` frames `/embed/<id>`. 404 for a URL that names no video, 401 for
+// one that may not be shown (private, unavailable or behind a warning), 501 for
+// any format but JSON.
+router.get('/oembed', webShellRateLimiter, async (req: Request, res: Response) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  const format = typeof req.query.format === 'string' ? req.query.format : 'json';
+  if (format !== 'json') {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(501).json({ error: 'Only format=json is supported' });
+    return;
+  }
+  const id = oembedPostId(typeof req.query.url === 'string' ? req.query.url : undefined);
+  if (!id) {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).json({ error: 'Not found' });
+    return;
+  }
+  try {
+    const video = await resolveVideoPost(id, req);
+    if (video.status === 'ok' && video.facts) {
+      res.setHeader('Cache-Control', ENTITY_PREVIEW_CACHE);
+      res.json(
+        videoOembed(video.facts, {
+          width: positiveInt(req.query.maxwidth),
+          height: positiveInt(req.query.maxheight),
+        }),
+      );
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    if (video.status === 'gated' || video.status === 'unavailable') {
+      res.status(401).json({ error: 'Unauthorized' });
+    } else {
+      res.status(404).json({ error: 'Not found' });
+    }
+  } catch (error) {
+    logger.warn('[webShell] oEmbed resolution failed', {
+      url: typeof req.query.url === 'string' ? req.query.url.slice(0, 200) : undefined,
+      ...describeShellFailure(error),
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Retry-After', '60');
+    res.status(503).json({ error: 'Temporarily unavailable' });
+  }
+});
 
 // Job: `/jobs/<slug or id>`. The page carries the job's `JobPosting`
 // (`services/webshell/jobPage.ts`); every other `/jobs/…` path is the app's own.

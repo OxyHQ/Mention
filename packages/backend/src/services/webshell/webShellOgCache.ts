@@ -94,11 +94,25 @@ export function postOgCacheKey(postId: string): string {
 }
 
 /**
+ * The cache key of a post's video facts (`videoPage.ts`), which its watch,
+ * clips and player pages and its oEmbed document are drawn from. Evicted with
+ * the post's card.
+ */
+export function videoFactsCacheKey(postId: string): string {
+  return `video:v1:${postId}`;
+}
+
+/**
  * Forget these posts' cards. An edit changes what the card says, and the card
  * outlives the edge entry (5 minutes fresh, an hour stale), so purging the edge
  * alone would refill it from the OLD card.
  */
 export async function invalidatePostOgCards(postIds: readonly string[]): Promise<void> {
   if (postIds.length === 0) return;
-  await cache.delete(postIds.map((postId) => OG_CACHE_PREFIX + postOgCacheKey(postId)));
+  await cache.delete(
+    postIds.flatMap((postId) => [
+      OG_CACHE_PREFIX + postOgCacheKey(postId),
+      OG_CACHE_PREFIX + videoFactsCacheKey(postId),
+    ]),
+  );
 }
