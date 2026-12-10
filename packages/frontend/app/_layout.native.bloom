@@ -117,6 +117,8 @@ struct RootLayout: View {
       AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()
     }
+    // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
+    .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.
     .task(id: "\(session.signedIn)|\(LivePresenceStore.shared.hasDemand)") { await pollLivePresence(liveClient()) }
   }

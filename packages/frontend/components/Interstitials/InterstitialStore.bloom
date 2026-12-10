@@ -85,7 +85,7 @@ public final class InterstitialStore {
     users.loading = true
     var next = InterstitialPool<RecommendedProfile>(viewer: viewer, at: now, settled: true)
     do {
-      let page = try await fetchRecommendations(client: client, limit: SUGGESTED_USERS_FETCH_LIMIT)
+      let page = try await fetchRecommendations(client: client, limit: SUGGESTED_USERS_FETCH_LIMIT, excludeTypes: recommendationExclusions())
       next.items = page.recommendations
     } catch {
       // A failed read is no band: the pool keeps what it had (nothing) and is read again when asked.

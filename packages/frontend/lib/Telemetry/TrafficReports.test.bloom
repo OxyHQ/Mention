@@ -1,0 +1,83 @@
+import Telemetry
+
+// TrafficReports (`trafficReporter.test.ts`'s rules): nothing without the device's consent, a visit credited to the post it came
+// from, the same visit once in its window, and batches of twenty.
+
+final class TrafficWire {
+  var consent: Bool = true
+  var batches: [[TrafficEvent]] = []
+}
+
+@MainActor
+func reports(_ wire: TrafficWire) -> TrafficReports {
+  TrafficReports(consent: { wire.consent }, deliver: { events in wire.batches.append(events) })
+}
+
+@MainActor
+func withoutConsent() async -> (Int, Int) {
+  let wire = TrafficWire()
+  wire.consent = false
+  let r = reports(wire)
+  r.reportProfileVisit("u1")
+  r.reportLinkClick("p1")
+  let queued = r.queued
+  await r.flush()
+  return (queued, wire.batches.count)
+}
+
+test("without the device's consent nothing is queued or sent") {
+  let (queued, sent) = await withoutConsent()
+  #expect(queued == 0)
+  #expect(sent == 0)
+}
+
+@MainActor
+func visits() async -> [[TrafficEvent]] {
+  let wire = TrafficWire()
+  let r = reports(wire)
+  r.noteProfileVisitOrigin("u1", postId: "p1")
+  r.reportProfileVisit("u1")
+  // The same visit from the same post again, inside its window: not sent twice.
+  r.noteProfileVisitOrigin("u1", postId: "p1")
+  r.reportProfileVisit("u1")
+  // An origin noted for another profile is not this one's.
+  r.noteProfileVisitOrigin("u3", postId: "p9")
+  r.reportProfileVisit("u2")
+  r.reportLinkClick("p7")
+  await r.flush()
+  return wire.batches
+}
+
+test("a visit credits the post it came from, once in its window, and a link click names its post") {
+  #expect(
+    await visits() == [[
+      TrafficEvent(type: "profile_visit", profileId: "u1", fromPostId: "p1"),
+      TrafficEvent(type: "profile_visit", profileId: "u2"),
+      TrafficEvent(type: "link_click", postId: "p7"),
+    ]],
+  )
+}
+
+@MainActor
+func consentWithdrawn() async -> Int {
+  let wire = TrafficWire()
+  let r = reports(wire)
+  for i in 0..<45 { r.reportLinkClick("p\(i)") }
+  wire.consent = false
+  await r.flush()
+  return wire.batches.count
+}
+
+@MainActor
+func batched() async -> [Int] {
+  let wire = TrafficWire()
+  let r = reports(wire)
+  for i in 0..<45 { r.reportLinkClick("p\(i)") }
+  await r.flush()
+  return wire.batches.map { $0.count }
+}
+
+test("what waits is dropped when the consent is withdrawn, and goes twenty at a time while it holds") {
+  #expect(await consentWithdrawn() == 0)
+  #expect(await batched() == [TRAFFIC_EVENT_BATCH_MAX, 20, 5])
+}
