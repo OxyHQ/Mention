@@ -179,8 +179,9 @@ public struct PostItem: View, Equatable {
   /// row's own: `PostInteractions` and `PostMenu`.
   var onReply: (() -> Void)? = none
   var onMute: () -> Void = {}
-  /// The post's article opened, by its id.
-  var onArticle: (String) -> Void = { _ in }
+  /// The post's article opened, by its id: the host's own (a reel opens the post); none opens the row's reader over the screen
+  /// (`PostArticleModal`, `PostArticleReader`).
+  var onArticle: ((String) -> Void)? = none
   /// "About this note" on a community note.
   var onNoteAbout: () -> Void = {}
   /// The feed's reposter for this row (`repostedBy`), over the post's own repost: a reposted reply's
@@ -227,6 +228,37 @@ public struct PostItem: View, Equatable {
   @State private var revealed: [String: Bool] = [:]
   /// The language picker a long press on the translate icon opens ("Read this post in").
   @State private var languagesOpen: Bool = false
+  /// The article's reader is open (`isArticleModalVisible`).
+  @State private var articleOpen: Bool = false
+
+  /// The article card or the menu's "Open article" pressed (`openArticleSheet`): the host's, else the row's reader.
+  func openArticle(_ id: String) {
+    if let host = onArticle {
+      host(id)
+    } else if postViewPost(post).attachments.article != none {
+      articleOpen = true
+    }
+  }
+
+  /// The reader of the post's article: its card's title, and its body as the post carries it (read from the server without one).
+  func articleReader() -> View {
+    let article = postViewPost(post).attachments.article
+    return BottomSheet {
+      PostArticleReader(
+        articleId: article?.articleId,
+        title: article?.title,
+        text: article?.body,
+        onLink: { href in
+          articleOpen = false
+          onLink(href)
+        },
+        onClose: { articleOpen = false },
+      )
+    }
+    .sizing(.fullScreen)
+    .scrollable(false)
+    .label(String(localized: "post.articleSheet.title", defaultValue: "Article"))
+  }
 
   func hidden(_ row: ItemData, _ m: ItemMedia) -> Bool {
     (row.sensitive || !row.warning.isEmpty) && !warningOpen && !(revealed[m.key] ?? false)
@@ -329,7 +361,7 @@ public struct PostItem: View, Equatable {
 
   /// The ⋯ (PostHeader's `menu`): the post's own menu.
   func menu() -> View {
-    PostMenuButton(post: post, feedDescriptor: feedDescriptor, onArticle: onArticle, onLink: onLink)
+    PostMenuButton(post: post, feedDescriptor: feedDescriptor, onArticle: { id in openArticle(id) }, onLink: onLink)
   }
 
   /// The body as PostHeader's children: the title, the text and the correction notice in one block, no gap between them,
@@ -483,7 +515,7 @@ public struct PostItem: View, Equatable {
           opensGallery: !nested,
           onLink: { url in onLink(url) },
           onReveal: { i in reveal(row.media[i].key) },
-          onArticle: { onArticle(row.article?.articleId ?? row.id) },
+          onArticle: { openArticle(row.article?.articleId ?? row.id) },
           onEvent: { route in if !route.isEmpty { onLink(route) } },
           onOpen: { id in onOpen(id) },
           onEmployer: {
@@ -526,6 +558,7 @@ public struct PostItem: View, Equatable {
         PostActionRow(
           row: row,
           onLike: { postToggleLike(post, source: feedDescriptor) },
+          onDownvote: { postToggleDownvote(post) },
           onReply: { if postRequireSession() { if let reply = onReply { reply() } else { push(href: postReplyAddress(post.id)) } } },
           onRepost: { postOpenRepostMenu(post, source: feedDescriptor) },
           onSend: { postSend(post) { if let url = URL(string: postAlloShareLink(post.id)) { openURL(url) } } },
@@ -576,7 +609,7 @@ public struct PostItem: View, Equatable {
     if PostEngagement.shared.isRemoved(post.id, feed: feedDescriptor) {
       EmptyView()
     } else {
-      drawn()
+      drawn().sheet(articleOpen, { articleReader() }, { onDismiss: { articleOpen = false } })
     }
   }
 
