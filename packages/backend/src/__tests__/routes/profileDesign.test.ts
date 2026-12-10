@@ -59,6 +59,8 @@ import {
 import profileDesignRoutes from '../../routes/profileDesign';
 import { accountErasures } from '../../db/schema/accountErasures';
 import { recordAccountErasureRequest } from '../../db/accountErasures/accountErasureRepository';
+import { stories, storyHighlights } from '../../db/schema/stories';
+import { insertHighlight } from '../../db/stories/highlightRepository';
 
 const app = express();
 app.use('/profile/design', profileDesignRoutes);
@@ -147,6 +149,35 @@ describe('profile design public counts', () => {
     expect(response.body.data.postsCount).toBe(0);
     expect(response.body.data.repliesCount).toBe(1);
     expect(created).toContain(reply);
+  });
+});
+
+describe('profile design highlights hint', () => {
+  afterEach(async () => {
+    await getDb().delete(storyHighlights).where(eq(storyHighlights.oxyUserId, AUTHOR));
+    await getDb().delete(stories).where(eq(stories.oxyUserId, AUTHOR));
+  });
+
+  it('says how many highlights the account keeps, and nothing when it keeps none', async () => {
+    const none = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(none.body.data.highlightsCount).toBeUndefined();
+
+    const [story] = await getDb()
+      .insert(stories)
+      .values({ oxyUserId: AUTHOR, kind: 'text', text: 'hi', expiresAt: new Date() })
+      .returning({ id: stories.id });
+    for (const title of ['One', 'Two']) {
+      await insertHighlight({ oxyUserId: AUTHOR, title, coverStoryId: null, coverMediaId: null }, [
+        story.id,
+      ]);
+    }
+    const two = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(two.body.data.highlightsCount).toBe(2);
+
+    // A reader the profile is closed to learns nothing of them.
+    mockCanView.mockResolvedValue(false);
+    const closed = await request(app).get(`/profile/design/${AUTHOR}`).expect(200);
+    expect(closed.body.data.highlightsCount).toBeUndefined();
   });
 });
 
