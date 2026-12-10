@@ -70,6 +70,8 @@ func storyOverlayKind(_ kind: StoryLayerKind) -> StoryOverlayKind {
     return .reveal
   case .drawing:
     return .drawing
+  case .reply:
+    return .reply
   default:
     return .text
   }
