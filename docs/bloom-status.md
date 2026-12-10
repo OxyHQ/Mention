@@ -368,6 +368,8 @@ Avisos:
   declarados en `scripts/bloom-literals-known.json` hasta que se traduzcan.
 - ✅ Aviso de cambio de Términos (`TermsNotice` de la original): flota sobre todas las pantallas, web y
   Android (`components/Shell/TermsNotice.bloom`, el banner de oxy), con sus textos en los 15 idiomas.
+  Probado en el Pixel: en la web se ve y se cierra (con un aviso simulado); el APK arranca con él encima
+  de la app sin estorbar, pero tu cuenta no tiene aviso pendiente, así que en Android no se ha visto el banner.
 - ✅ Tema claro, oscuro o del sistema, con el color de la cuenta.
 - 🟡 Accesibilidad: unas 400 etiquetas, sin auditoría.
 - ✅ Atajos de teclado en la web: n, /, j/k, g h/n/e/s/p, ? y Esc.

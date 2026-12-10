@@ -171,6 +171,9 @@ public struct PostScreen: View {
                 defaultValue: "Thread continuation ({count})",
               ),
             )
+            // The original's trigger, 12 in from the row's edges (`continuationTriggerStyle`); its words stay at the trigger's size, Android's
+            // AccordionTrigger taking no font of its own.
+            .padding(.horizontal, .md)
             AccordionContent {
               for (index, part) in continuations.enumerated() {
                 let last = index == continuations.count - 1
