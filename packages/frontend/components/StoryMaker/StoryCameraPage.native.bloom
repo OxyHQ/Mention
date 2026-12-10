@@ -5,12 +5,8 @@
 // composer with it; closing the composer comes back to the camera. The web has no camera page (`StoryCameraPage.web.bloom`).
 
 import Core
+import MediaParts
 import Session
-
-/// The camera's shutter: 76 across.
-let STORY_SHUTTER = 76.0
-/// The shutter's inner disc: 62.
-let STORY_SHUTTER_FACE = 62.0
 
 public struct StoryCameraPage: View {
   private let camera = StoryCamera.shared
@@ -20,6 +16,13 @@ public struct StoryCameraPage: View {
   @State private var permission: PermissionStatus? = none
 
   func allow() { Task { permission = await Permissions.request(.camera) } }
+
+  /// A maker other than the story's: the camera page closes and the app goes there (Clips' upload, a new live room).
+  func leave(_ mode: StoryCameraMode) {
+    guard let route = storyCameraModeRoute(mode) else { return }
+    camera.close()
+    push(href: route)
+  }
 
   func gallery() {
     Task { if let picked = (await PhotoPicker.pick(limit: 1)).first { camera.compose(picked) } }
@@ -90,7 +93,10 @@ public struct StoryCameraPage: View {
       } else if stage == StoryCameraStage.live {
         StoryCameraLive(
           onShot: { photo in camera.compose(photo) },
+          onText: { camera.composeText() },
+          onLayout: { photos in camera.composeLayout(photos) },
           onGallery: { gallery() },
+          onMode: { mode in leave(mode) },
           onClose: { camera.close() },
         )
       } else if stage == StoryCameraStage.explain {
@@ -111,7 +117,10 @@ public struct StoryCameraPage: View {
           StoryComposer(
             client: session.client(language: locale.identifier),
             onDone: { camera.composed() },
+            seed: camera.seed,
             media: camera.shot,
+            ground: camera.ground,
+            writing: camera.writing,
           ),
         )
         .sizing(.fullScreen)
@@ -122,98 +131,402 @@ public struct StoryCameraPage: View {
   }
 }
 
-/// The live camera: its preview filling the page, close and the torch at its top, the gallery, the shutter and the flip at its foot. It
+/// The gallery's tile at the shutter's leading side: 44, rounded.
+let STORY_CAMERA_TILE = 44.0
+/// A rail button's glyph disc: 40.
+let STORY_CAMERA_RAIL = 40.0
+
+/// What the rail has switched on.
+enum StoryCameraRailMode: Equatable {
+  case off
+  /// Layout: a grid of photos, taken one after another.
+  case grid
+  /// Hands-free: a tap starts the recording and another stops it.
+  case handsFree
+}
+
+/// The live camera, as Instagram's: the preview a rounded card from under the status bar, with close, the flash and the settings across
+/// its top, the rail at its leading side (Create, and behind its chevron Layout and Hands-free) and the shutter at its foot (a tap a
+/// photo, held a video of up to 15 seconds); under the card a black strip with the gallery, the makers' carousel and the flip. It
 /// holds the camera while it is drawn and lets it go when it leaves.
 struct StoryCameraLive: View {
   let onShot: (PickedDocument) -> Void
+  let onText: () -> Void
+  let onLayout: ([PickedDocument]) -> Void
   let onGallery: () -> Void
+  let onMode: (StoryCameraMode) -> Void
   let onClose: () -> Void
 
   @Environment(\.safeAreaInsets) private var insets
-  @State private var controller = CameraController()
+  private let settings = StoryCameraSettings.shared
+  @State private var controller = CameraController(facing: StoryCameraSettings.shared.frontFirst ? .front : .back)
   @State private var taking: Bool = false
+  /// Seconds recorded, while a video records (updated a few times a second then, never at rest).
+  @State private var elapsed: Double = 0.0
+  @State private var rail: StoryCameraRailMode = .off
+  /// The rail's words beside its glyphs.
+  @State private var railOpen: Bool = false
+  @State private var cells: Int = 4
+  @State private var taken: [PickedDocument] = []
+  /// The last photo taken here, the gallery tile's picture.
+  @State private var lastThumb: String? = none
+  @State private var settingsOpen: Bool = false
 
   func shoot() {
     if taking { return }
     taking = true
+    Haptics.impact(.light)
     Task {
-      if let photo = await controller.capture() { onShot(storyCameraDocument(photo)) }
+      if let photo = await controller.capture() {
+        lastThumb = photo.thumbnail?.absoluteString
+        let document = storyCameraDocument(photo)
+        if rail == .grid {
+          let photos = taken + [document]
+          if photos.count >= cells {
+            taken = []
+            onLayout(photos)
+          } else {
+            taken = photos
+          }
+        } else {
+          onShot(document)
+        }
+      }
       taking = false
     }
   }
 
+  func record() {
+    if controller.isRecording || rail == .grid { return }
+    Task {
+      // The sound needs the microphone: asked the first time a video records it.
+      if settings.recordSound, await Permissions.status(.microphone) == .undetermined {
+        let _ = await Permissions.request(.microphone)
+      }
+      if await controller.startRecording(audio: settings.recordSound) {
+        Haptics.impact(.medium)
+        elapsed = 0.0
+      }
+    }
+  }
+
+  func stopRecording() {
+    if !controller.isRecording { return }
+    Task {
+      if let video = await controller.stopRecording() { onShot(storyCameraVideo(video)) }
+      elapsed = 0.0
+    }
+  }
+
+  /// A tap of the shutter: a photo, or with Hands-free on the recording started and stopped.
+  func tap() {
+    if rail == .handsFree {
+      if controller.isRecording { stopRecording() } else { record() }
+    } else {
+      shoot()
+    }
+  }
+
+  func toggleRail(_ mode: StoryCameraRailMode) {
+    Haptics.selection()
+    rail = rail == mode ? .off : mode
+    taken = []
+  }
+
+  func flashLabel() -> String {
+    if controller.flash == .on { return String(localized: "stories.camera.flashOn", defaultValue: "Flash on") }
+    if controller.flash == .auto { return String(localized: "stories.camera.flashAuto", defaultValue: "Flash auto") }
+    return String(localized: "stories.camera.flashOff", defaultValue: "Flash off")
+  }
+
+  /// A white glyph with no plate, over the picture (the card's top row).
+  func plainButton(_ content: View, _ label: String, _ action: () -> Void) -> View {
+    Button(content).iconOnly().style(.plain).tint(.neutral).label(label).onPress { action() }
+  }
+
   func top() -> View {
     HStack(alignment: .center, spacing: .sm) {
-      Button(Icon(.close).foregroundStyle(.white))
-      .iconOnly()
-      .shape(.circle)
-      .style(.glass)
-      .tint(.neutral)
-      .label(String(localized: "stories.camera.close", defaultValue: "Close camera"))
-      .onPress { onClose() }
-      Text(String(localized: "stories.camera.title", defaultValue: "Story camera"))
-      .font(.md)
-      .weight(.semibold)
-      .foregroundStyle(.white)
-      .textAlign(.center)
-      .grow()
-      Button(Icon(.flashlight).foregroundStyle(.white))
-      .iconOnly()
-      .shape(.circle)
-      .style(.glass)
-      .tint(.neutral)
-      .pressed(controller.torch)
-      .label(String(localized: "stories.camera.torch", defaultValue: "Torch"))
-      .onPress { controller.torch = !controller.torch }
+      plainButton(Icon(.close).size(.lg).foregroundStyle(.white), String(localized: "stories.camera.close", defaultValue: "Close camera")) {
+        onClose()
+      }
+      Spacer()
+      plainButton(
+        ZStack {
+          Icon(.flashlight).size(.lg).foregroundStyle(controller.flash == .off ? .white.opacity(0.6) : .white)
+          if controller.flash == .auto {
+            Text("A").font("9").weight(.bold).foregroundStyle(.white).layerAlignment(x: 1.0, y: 1.0)
+          }
+        },
+        flashLabel(),
+      ) {
+        Haptics.selection()
+        controller.flash = storyCameraNextFlash(controller.flash)
+      }
+      Spacer()
+      plainButton(Icon(.settingsLine).size(.lg).foregroundStyle(.white), String(localized: "stories.camera.settings", defaultValue: "Camera settings")) {
+        settingsOpen = true
+      }
     }
-    .padding(.horizontal, .md)
-    .padding(.top, insets.top)
+    .padding(.horizontal, .sm)
     .padding(.vertical, .sm)
     .frame(width: .full)
     .layerAlignment(x: 0.5, y: 0.0)
   }
 
-  func foot() -> View {
-    HStack(alignment: .center, spacing: .xl) {
-      Button(Icon(.image).size(.lg).foregroundStyle(.white))
-      .iconOnly()
-      .shape(.circle)
-      .style(.glass)
-      .tint(.neutral)
-      .label(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
-      .onPress { onGallery() }
-      ZStack {
-        ZStack {}.frame(width: STORY_SHUTTER_FACE, height: STORY_SHUTTER_FACE).background(.white).corner(.full).layerAlignment(x: 0.5, y: 0.5)
-      }
-      .frame(width: STORY_SHUTTER, height: STORY_SHUTTER)
-      .border(.white, .thick)
+  func railItem(_ glyph: View, _ label: String, on: Bool, _ action: () -> Void) -> View {
+    HStack(alignment: .center, spacing: .sm) {
+      ZStack { glyph }
+      .frame(width: STORY_CAMERA_RAIL, height: STORY_CAMERA_RAIL)
+      .background(on ? .white : .black.opacity(0.4))
       .corner(.full)
-      .opacity(taking ? "60" : "opaque")
-      .role(.button)
-      .label(String(localized: "stories.camera.shutter", defaultValue: "Take photo"))
-      .onPress { shoot() }
-      Button(Icon(.cameraSwitch).size(.lg).foregroundStyle(.white))
-      .iconOnly()
-      .shape(.circle)
-      .style(.glass)
-      .tint(.neutral)
-      .label(String(localized: "stories.camera.flip", defaultValue: "Switch camera"))
-      .onPress { controller.flip() }
+      Text(label).font(.sm).weight(.semibold).foregroundStyle(.white).textShadow("0 1px 2px rgb(0 0 0 / 0.8)").lineLimit(1)
     }
-    .justify(.center)
-    .padding(.bottom, insets.bottom)
-    .padding(.vertical, .xl)
-    .frame(width: .full)
+    .role(.button)
+    .label(label)
+    .onPress { action() }
+  }
+
+  func railView() -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      railItem(
+        Text("Aa").font(.md).weight(.bold).foregroundStyle(.white),
+        String(localized: "stories.camera.create", defaultValue: "Create"),
+        on: false,
+      ) { onText() }
+      if railOpen || rail != .off {
+        railItem(
+          Icon(.layoutGridLine).foregroundStyle(rail == .grid ? .black : .white),
+          String(localized: "stories.camera.layout", defaultValue: "Layout"),
+          on: rail == .grid,
+        ) { toggleRail(.grid) }
+        railItem(
+          Icon(.hand).foregroundStyle(rail == .handsFree ? .black : .white),
+          String(localized: "stories.camera.handsFree", defaultValue: "Hands-free"),
+          on: rail == .handsFree,
+        ) { toggleRail(.handsFree) }
+      }
+      railItem(
+        Icon(railOpen ? .arrowUpSLine : .arrowDownSLine).foregroundStyle(.white),
+        railOpen ? String(localized: "stories.camera.railLess", defaultValue: "Fewer tools") : String(
+          localized: "stories.camera.railMore",
+          defaultValue: "More tools",
+        ),
+        on: false,
+      ) { railOpen = !railOpen }
+      if rail == .grid {
+        // How many photos the grid takes.
+        VStack(alignment: .leading, spacing: .xs) {
+          for count in STORY_LAYOUT_COUNTS {
+            Button(Text("\(count)").font(.sm).weight(.bold).foregroundStyle(cells == count ? .black : .white))
+            .iconOnly()
+            .shape(.circle)
+            .style(cells == count ? .solid : .glass)
+            .tint(.neutral)
+            .label(String(localized: "stories.camera.layoutCount", args: ["count": "\(count)"], defaultValue: "{count} photos"))
+            .onPress {
+              Haptics.selection()
+              cells = count
+              taken = []
+            }
+            .id("\(count)")
+          }
+        }
+      }
+    }
+    .padding(.leading, .md)
+    .layerAlignment(x: 0.0, y: 0.45)
+  }
+
+  /// One cell of the Layout's grid over the preview: the photo taken for it, else its frame (the next one brighter).
+  func cell(_ index: Int) -> View {
+    ZStack {
+      if index < taken.count {
+        Image(taken[index].url.absoluteString).contentFit(.cover).frame(width: .full, height: .full)
+      }
+    }
+    .grow()
+    .frame(height: .full)
+    .border(index == taken.count ? .white : .white.opacity(0.4), index == taken.count ? .thick : .thin)
+    .clipped()
+  }
+
+  func grid() -> View {
+    let shape = storyLayoutShape(cells)
+    VStack(spacing: .none) {
+      for row in 0..<shape.rows {
+        HStack(spacing: .none) {
+          for column in 0..<shape.columns { cell(row * shape.columns + column).id("\(column)") }
+        }
+        .grow()
+        .frame(width: .full)
+        .id("\(row)")
+      }
+    }
+    .frame(width: .full, height: .full)
+    .allowsHitTesting(false)
+  }
+
+  func galleryTile() -> View {
+    ZStack {
+      if let thumb = lastThumb {
+        Image(thumb).contentFit(.cover).frame(width: .full, height: .full)
+      } else {
+        Icon(.galleryLine).foregroundStyle(.white)
+      }
+    }
+    .frame(width: STORY_CAMERA_TILE, height: STORY_CAMERA_TILE)
+    .background(.black.opacity(0.4))
+    .border(.white, .thin)
+    .corner(.md)
+    .clipped()
+    .role(.button)
+    .label(String(localized: "stories.camera.gallery", defaultValue: "Choose from gallery"))
+    .onPress { onGallery() }
+  }
+
+  func modeName(_ mode: StoryCameraMode) -> String {
+    if mode == .clip { return String(localized: "stories.camera.modeClip", defaultValue: "CLIP") }
+    if mode == .live { return String(localized: "stories.camera.modeLive", defaultValue: "LIVE") }
+    return String(localized: "stories.camera.modeStory", defaultValue: "STORY")
+  }
+
+  /// The shutter, at the card's foot.
+  func shutter() -> View {
+    CameraShutter(
+      recording: controller.isRecording,
+      elapsed: elapsed,
+      limit: rail == .grid ? 0.0 : STORY_RECORD_LIMIT,
+      busy: taking,
+      onPhoto: { tap() },
+      onRecordStart: { record() },
+      onRecordEnd: { stopRecording() },
+    )
+    .padding(.bottom, .lg)
     .layerAlignment(x: 0.5, y: 1.0)
   }
 
-  var body: some View {
-    ZStack {
-      CameraPreview(camera: controller).frame(width: .full, height: .full)
-      top()
-      foot()
+  /// Under the card: the gallery, the makers (the story's in the middle) and the flip.
+  func strip() -> View {
+    HStack(alignment: .center, spacing: .none) {
+      HStack(spacing: .none) { galleryTile() }.grow()
+      HStack(alignment: .center, spacing: .lg) {
+        for mode in STORY_CAMERA_MODES {
+          Text(modeName(mode))
+          .font(.sm)
+          .weight(mode == .story ? .bold : .medium)
+          .foregroundStyle(mode == .story ? .white : .white.opacity(0.6))
+          .role(.button)
+          .label(modeName(mode))
+          .onPress { if mode != .story { onMode(mode) } }
+          .id(mode.rawValue)
+        }
+      }
+      HStack(spacing: .none) {
+        Spacer()
+        plainButton(Icon(.cameraSwitch).size(.lg).foregroundStyle(.white), String(localized: "stories.camera.flip", defaultValue: "Switch camera")) {
+          Haptics.selection()
+          controller.flip()
+        }
+      }
+      .grow()
     }
+    .padding(.horizontal, .lg)
+    .padding(.vertical, .md)
+    .padding(.bottom, insets.bottom)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(spacing: .none) {
+      ZStack {
+        CameraPreview(camera: controller).frame(width: .full, height: .full)
+        if rail == .grid { grid() }
+        if !controller.isRecording {
+          top()
+          railView()
+        }
+        shutter()
+      }
+      .grow()
+      .frame(width: .full)
+      .corner(.xl)
+      .clipped()
+      strip()
+    }
+    .padding(.top, insets.top)
     .frame(width: .full, height: .full)
+    .background(.black)
+    // While recording, the ring follows the seconds (five times a second) and the longest video stops itself.
+    .task(id: controller.isRecording) {
+      while controller.isRecording {
+        do { try await sleep(for: .milliseconds(200.0)) } catch { return }
+        let next = elapsed + 0.2
+        elapsed = next
+        if cameraShutterDone(elapsed: next, limit: STORY_RECORD_LIMIT) {
+          stopRecording()
+          return
+        }
+      }
+    }
+    .sheet(
+      settingsOpen,
+      { BottomSheet(StoryCameraSettingsSheet(onClose: { settingsOpen = false })).presentationDetents([.medium]) },
+      { onDismiss: { settingsOpen = false } },
+    )
     .onDisappear { controller.release() }
+  }
+}
+
+/// The camera's settings, each one a thing the camera does: which camera it opens on, whether a video records its sound, whether
+/// snaps tap the phone.
+struct StoryCameraSettingsSheet: View {
+  let onClose: () -> Void
+  private let settings = StoryCameraSettings.shared
+
+  func row(_ title: String, _ detail: String, _ on: Bool, _ change: (Bool) -> Void) -> View {
+    HStack(alignment: .center, spacing: .md) {
+      VStack(alignment: .leading, spacing: .xxs) {
+        Text(title).font(.md).weight(.semibold)
+        Text(detail).font(.sm).foregroundStyle(.muted)
+      }
+      .grow()
+      .shrink(.normal)
+      Toggle(Binding(get: on, set: { value in change(value) })).label(title)
+    }
+    .padding(.vertical, .sm)
+    .frame(width: .full)
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: .sm) {
+      HStack(alignment: .center, spacing: .sm) {
+        Text(String(localized: "stories.camera.settings", defaultValue: "Camera settings")).font(.xl).weight(.bold).grow()
+        Button(Icon(.close))
+        .iconOnly()
+        .shape(.circle)
+        .style(.subtle)
+        .tint(.neutral)
+        .label(String(localized: "common.close", defaultValue: "Close"))
+        .onPress { onClose() }
+      }
+      row(
+        String(localized: "stories.camera.frontFirst", defaultValue: "Start with the front camera"),
+        String(localized: "stories.camera.frontFirstDetail", defaultValue: "The camera opens facing you"),
+        settings.frontFirst,
+      ) { on in settings.setFrontFirst(on) }
+      row(
+        String(localized: "stories.camera.recordSound", defaultValue: "Record sound"),
+        String(localized: "stories.camera.recordSoundDetail", defaultValue: "Videos you hold the shutter for keep their sound"),
+        settings.recordSound,
+      ) { on in settings.setRecordSound(on) }
+      row(
+        String(localized: "stories.camera.haptics", defaultValue: "Vibration"),
+        String(localized: "stories.camera.hapticsDetail", defaultValue: "A light tap when a sticker snaps into place"),
+        settings.haptics,
+      ) { on in settings.setHaptics(on) }
+    }
+    .padding(.horizontal, .lg)
+    .padding(.bottom, .lg)
+    .frame(width: .full)
   }
 }

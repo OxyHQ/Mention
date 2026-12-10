@@ -2,6 +2,7 @@
 // whether the stack's leading page is settled open, the photo going into the composer, and when the camera may run.
 
 import Core
+import Stories
 
 /// The camera page's state, the stack's `leadingOpen` among it.
 @Observable
@@ -15,9 +16,29 @@ public final class StoryCamera {
   public private(set) var shot: PickedDocument? = none
   /// The composer is open (a sheet's condition is a Bool of its own).
   public private(set) var composing: Bool = false
+  /// The composer opens on the text tool (Create: words on a colour).
+  public private(set) var writing: Bool = false
+  /// The layers it starts with (a Layout's photos) and their ground.
+  public private(set) var seed: [StoryDraftLayer] = []
+  public private(set) var ground: [String]? = none
 
   public func compose(_ photo: PickedDocument) {
     shot = photo
+    composing = true
+  }
+
+  /// Create: a story of words on a colour, the text tool open.
+  public func composeText() {
+    shot = none
+    writing = true
+    composing = true
+  }
+
+  /// A Layout's photos, each in its cell, on black.
+  public func composeLayout(_ photos: [PickedDocument]) {
+    shot = none
+    seed = storyLayoutLayers(photos)
+    ground = STORY_LAYOUT_GROUND
     composing = true
   }
 
@@ -25,6 +46,9 @@ public final class StoryCamera {
   public func composed() {
     composing = false
     shot = none
+    writing = false
+    seed = []
+    ground = none
   }
 
   /// Back to Home.
@@ -56,4 +80,155 @@ public func storyCameraStage(open: Bool, permission: PermissionStatus?, composin
 /// A photo the camera took, as the composer's media.
 public func storyCameraDocument(_ photo: CapturedPhoto) -> PickedDocument {
   PickedDocument(url: photo.url, name: photo.name, size: photo.size, mimeType: photo.mimeType)
+}
+
+/// A video the camera recorded, as the composer's media.
+public func storyCameraVideo(_ video: RecordedVideo) -> PickedDocument {
+  PickedDocument(url: video.url, name: video.name, size: video.size, mimeType: video.mimeType)
+}
+
+// MARK: The camera's modes, its rail and its settings
+
+/// The longest a story's video runs when the shutter is held, in seconds.
+public let STORY_RECORD_LIMIT = 15.0
+
+/// What the carousel under the shutter makes: a story here, or one of Mention's other makers (a clip's upload, a live room).
+public enum StoryCameraMode: String, Equatable {
+  case story
+  case clip
+  case live
+}
+
+/// The carousel's modes, in its order: each one Mention makes.
+public let STORY_CAMERA_MODES: [StoryCameraMode] = [.story, .clip, .live]
+
+/// The mode `steps` along the carousel from `mode` (a swipe or a press on a neighbour), held at its ends.
+public func storyCameraModeStep(_ mode: StoryCameraMode, _ steps: Int) -> StoryCameraMode {
+  let index = STORY_CAMERA_MODES.firstIndex(where: { $0 == mode }) ?? 0
+  let next = min(STORY_CAMERA_MODES.count - 1, max(0, index + steps))
+  return STORY_CAMERA_MODES[next]
+}
+
+/// Where a mode other than the story's goes: Clips' upload, a new live room; none for the story, made here.
+public func storyCameraModeRoute(_ mode: StoryCameraMode) -> String? {
+  if mode == .clip { return "/video-upload" }
+  if mode == .live { return "/live-rooms/create" }
+  return none
+}
+
+/// The flash after `flash`: off, on, auto, off again.
+public func storyCameraNextFlash(_ flash: CameraFlash) -> CameraFlash {
+  if flash == .off { return .on }
+  if flash == .on { return .auto }
+  return .off
+}
+
+/// The cells a Layout photo can take: two or three rows, a two-by-two or a two-by-three grid.
+public let STORY_LAYOUT_COUNTS = [2, 3, 4, 6]
+
+/// One cell of a Layout: its column and row, and how many there are across and down.
+public struct StoryLayoutCell: Equatable {
+  public let column: Int
+  public let row: Int
+  public let columns: Int
+  public let rows: Int
+}
+
+/// The columns and rows of a Layout of `count` cells: 2 and 3 are rows, 4 is two by two, 6 two by three.
+public func storyLayoutShape(_ count: Int) -> (columns: Int, rows: Int) {
+  if count == 4 { return (columns: 2, rows: 2) }
+  if count == 6 { return (columns: 2, rows: 3) }
+  return (columns: 1, rows: max(1, count))
+}
+
+/// A Layout's cells, in the order they are taken: left to right, top to bottom.
+public func storyLayoutCells(_ count: Int) -> [StoryLayoutCell] {
+  let shape = storyLayoutShape(count)
+  var cells: [StoryLayoutCell] = []
+  for row in 0..<shape.rows {
+    for column in 0..<shape.columns {
+      cells.append(StoryLayoutCell(column: column, row: row, columns: shape.columns, rows: shape.rows))
+    }
+  }
+  return cells
+}
+
+/// A photo layer's natural width as a share of the frame's (BloomSocial draws a photo 168 across a 360 frame) and its shape.
+let STORY_LAYOUT_PHOTO_WIDTH = 168.0 / 360.0
+let STORY_LAYOUT_PHOTO_ASPECT = 0.8
+
+/// Where a cell's photo sits: its place along each axis as `.layerAlignment` takes it (a first cell flush with the leading or top
+/// edge, a last with the trailing or bottom one), and the scale that fits the photo inside the cell.
+public func storyLayoutPlacement(_ cell: StoryLayoutCell) -> StoryCanvasPlacement {
+  let x = cell.columns > 1 ? Double(cell.column) / Double(cell.columns - 1) : 0.5
+  let y = cell.rows > 1 ? Double(cell.row) / Double(cell.rows - 1) : 0.5
+  let cellWidth = 1.0 / Double(cell.columns)
+  let cellHeight = 1.0 / Double(cell.rows)
+  // The photo's height as a share of the frame's: its width share over its shape, times the frame's own shape (9:16).
+  let byWidth = cellWidth / STORY_LAYOUT_PHOTO_WIDTH
+  let byHeight = cellHeight / (STORY_LAYOUT_PHOTO_WIDTH / STORY_LAYOUT_PHOTO_ASPECT * STORY_RATIO)
+  return StoryCanvasPlacement(x: x, y: y, scale: min(5.0, max(0.2, min(byWidth, byHeight))), rotation: 0.0)
+}
+
+/// A Layout's photos as the story's layers, each in its cell, on black.
+public func storyLayoutLayers(_ photos: [PickedDocument]) -> [StoryDraftLayer] {
+  let cells = storyLayoutCells(photos.count)
+  var layers: [StoryDraftLayer] = []
+  var index = 0
+  for photo in photos {
+    if index >= cells.count { break }
+    let place = storyLayoutPlacement(cells[index])
+    var layer = storyStickerLayer("photo-layout-\(index)", .photo)
+    layer.media = photo
+    layer.image = photo.url.absoluteString
+    layer.frame = "none"
+    layer.x = place.x
+    layer.y = place.y
+    layer.scale = place.scale
+    layers.append(layer)
+    index += 1
+  }
+  return layers
+}
+
+// bloom:colour-data a Layout's ground is the story's own content colour, black behind its photos
+/// The ground behind a Layout: black.
+public let STORY_LAYOUT_GROUND = ["#000000", "#000000"]
+
+/// The camera's settings the reader keeps on this device.
+@Observable
+@MainActor
+public final class StoryCameraSettings {
+  public static let shared = StoryCameraSettings()
+  private let store = KeyValueStore(name: "mention.story-camera")
+
+  /// The camera opens facing the reader.
+  public var frontFirst: Bool = false
+  /// A held shutter records the sound too.
+  public var recordSound: Bool = true
+  /// Snaps and the trash tap the phone.
+  public var haptics: Bool = true
+
+  init() {
+    frontFirst = store.bool("frontFirst") ?? false
+    recordSound = store.bool("recordSound") ?? true
+    haptics = store.bool("haptics") ?? true
+    Haptics.setEnabled(haptics)
+  }
+
+  public func setFrontFirst(_ on: Bool) {
+    frontFirst = on
+    store.setBool(on, for: "frontFirst")
+  }
+
+  public func setRecordSound(_ on: Bool) {
+    recordSound = on
+    store.setBool(on, for: "recordSound")
+  }
+
+  public func setHaptics(_ on: Bool) {
+    haptics = on
+    Haptics.setEnabled(on)
+    store.setBool(on, for: "haptics")
+  }
 }
