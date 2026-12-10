@@ -4295,4 +4295,46 @@
     "pewter-current": "Étain + Violet + Turquoise",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Liste des tendances",
+      "description": "Les sujets et hashtags qui bougent sur Mention en ce moment, classés."
+    },
+    "trendsChips": {
+      "label": "Tags tendance",
+      "description": "Sujets et hashtags tendance sous forme de puces à toucher."
+    },
+    "trendsCard": {
+      "label": "Tendance principale",
+      "description": "Le sujet qui bouge le plus sur Mention, avec son volume récent."
+    },
+    "posts": {
+      "label": "Publications tendance",
+      "description": "Une publication tendance à la fois, du fil Explorer de Mention.",
+      "eyebrow": "TENDANCE",
+      "empty": "Pas encore de publications"
+    },
+    "following": {
+      "label": "Abonnements",
+      "description": "Une publication à la fois des comptes que vous suivez. Connexion requise.",
+      "eyebrow": "ABONNEMENTS",
+      "empty": "Rien ici pour l'instant"
+    },
+    "trends": {
+      "title": "Tendances",
+      "seeAll": "Voir toutes les tendances",
+      "eyebrow": "TENDANCE",
+      "itemHashtag": "Tendance · {count} publications",
+      "itemTopic": "Sujet tendance",
+      "itemGeneric": "Tendance",
+      "empty": "Pas encore de tendances"
+    },
+    "feed": {
+      "signedOut": "Connectez-vous pour voir les comptes que vous suivez",
+      "noText": "Une publication sans texte",
+      "cardDescription": "{text}. Publié par {author}."
+    },
+    "openApp": "Ouvrir Mention"
+  }
 }

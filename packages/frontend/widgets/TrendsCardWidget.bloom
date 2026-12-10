@@ -1,0 +1,78 @@
+// The top-trend card (the original's variant J, `TrendsCardLayout.kt`): the whole widget one tonal container, the
+// leading trend as a headline under its eyebrow, and, from three cells tall, the next few on one line at the bottom,
+// as many as fit, each its own tap target.
+
+import Core
+
+/// From this height the card adds its line of the next trends (three launcher cells).
+let secondaryLineMinHeight = 180.0
+
+public struct TrendsCardWidget: View {
+  let entry: TrendsWidgetEntry?
+  let width: Double
+  let height: Double
+  var fontScale: Double = 1
+
+  var body: some View {
+    let compact = width < compactMaxWidth
+    let padding = compact ? widgetPadding : 16.0
+    let trends = entry?.trends ?? []
+    VStack {
+      if trends.isEmpty {
+        TrendsEmpty(onContainer: true)
+      } else {
+        TrendsCardHeadline(trend: trends[0], compact: compact)
+        if height >= secondaryLineMinHeight && trends.count > 1 {
+          TrendsCardLine(
+            trends: Array(trends.dropFirst()),
+            names: secondaryNamesThatFit(trends.dropFirst().map { $0.name }, available: width - padding * 2, fontScale: fontScale),
+          )
+        }
+      }
+    }.padding(padding).frame(width: .full, height: .full).background(.primarySubtle)
+  }
+}
+
+/// Which of the next names fit one line, as indices: the names at 14sp, a dot and its gaps between them.
+func secondaryNamesThatFit(_ names: [String], available: Double, fontScale: Double) -> [Int] {
+  let separator = 4.0 * 2 + estimatedWidth("·", size: 12, fontScale: fontScale)
+  let rows = packRows(names.map { estimatedWidth($0, size: 14, fontScale: fontScale) }, available: available, maxRows: 1, spacing: separator)
+  return rows.first ?? []
+}
+
+/// The eyebrow, the trend and its line: one tap target, at the top (it takes the card's slack, so the line sits at the bottom).
+struct TrendsCardHeadline: View {
+  let trend: WidgetTrend
+  let compact: Bool
+
+  var body: some View {
+    VStack {
+      Text(String(localized: "homeWidgets.trends.eyebrow", defaultValue: "TRENDING")).font("11").weight(.medium).foreground(.primaryText).lines(1)
+      Text(trend.name).font(compact ? "xl" : "3xl").weight(.bold).foreground(.primaryText).lines(1)
+      Text(trendLabel(trend)).font(.xs).foreground(.primaryText).lines(1)
+    }.frame(width: .full).grow().link(trend.url).label(trendDescription(trend))
+  }
+}
+
+/// The next trends that fit, separated by dots, each opening its own trend.
+struct TrendsCardLine: View {
+  let trends: [WidgetTrend]
+  let names: [Int]
+
+  var body: some View {
+    HStack {
+      for (position, index) in names.enumerated() {
+        if position > 0 {
+          Text("·").font(.xs).foreground(.primaryText).padding(.horizontal, .xs)
+        }
+        Text(trends[index].name)
+          .font("14")
+          .weight(.medium)
+          .foreground(.primaryText)
+          .lines(1)
+          .link(trends[index].url)
+          .label(trendDescription(trends[index]))
+      }
+    }.align(.center).frame(width: .full, height: "48")
+  }
+}

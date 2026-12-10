@@ -1,0 +1,83 @@
+// The chip cloud (the original's variant C, `TrendsChipsLayout.kt`): trends as tonal pills packed into rows, each
+// pill stretched to share its row, so no size looks half empty. How many fit a row is estimated (Glance measures
+// nothing); a wrong guess costs one chip more or fewer, never an overflow or a gap.
+
+import Core
+
+/// A chip's measurements: a 48dp pill (one tap target), padded 14dp from its curve, 6dp apart.
+let chipHeight = 48.0
+let chipSpacing = 6.0
+let chipPadding = 14.0
+
+public struct TrendsChipsWidget: View {
+  let entry: TrendsWidgetEntry?
+  let width: Double
+  let height: Double
+  var fontScale: Double = 1
+
+  var body: some View {
+    let showTitleBar = height >= titleBarMinHeight
+    let compact = width < compactMaxWidth
+    let trends = entry?.trends ?? []
+    let maxRows = rowsThatFit(height: height, showTitleBar: showTitleBar, row: chipHeight, spacing: chipSpacing)
+    let widths = trends.map { chipWidth($0, fontScale: fontScale) }
+    let rows = packRows(widths, available: width - widgetPadding * 2, maxRows: maxRows, spacing: chipSpacing)
+    VStack {
+      if showTitleBar {
+        TrendsTitleBar(compact: compact)
+      }
+      VStack {
+        if trends.isEmpty {
+          TrendsEmpty()
+        } else {
+          VStack {
+            for row in rows {
+              HStack {
+                for index in row {
+                  TrendChip(trend: trends[index])
+                }
+              }.spacing("6").frame(width: .full)
+            }
+          }.spacing("6").frame(width: .full, height: .full)
+        }
+      }
+        .padding(.horizontal, .md)
+        .padding(.bottom, .md)
+        .padding(.top, showTitleBar ? 0.0 : widgetPadding)
+        .frame(width: .full)
+        .grow()
+    }.frame(width: .full, height: .full).background(.background)
+  }
+}
+
+/// How wide a chip needs to be for its text: its padding, its name, and a count with its gap.
+func chipWidth(_ trend: WidgetTrend, fontScale: Double) -> Double {
+  let count = trendCount(trend)
+  let name = chipPadding * 2 + estimatedWidth(trend.name, size: 14, fontScale: fontScale)
+  return count.isEmpty ? name : name + itemSpacing + estimatedWidth(count, size: 12, fontScale: fontScale)
+}
+
+/// One pill, opening its trend.
+struct TrendChip: View {
+  let trend: WidgetTrend
+
+  var body: some View {
+    let count = trendCount(trend)
+    HStack {
+      Text(trend.name).font("14").weight(.medium).foreground(.secondaryText).lines(1)
+      if !count.isEmpty {
+        Text(count).font(.xs).foreground(.secondaryText).lines(1)
+      }
+    }
+      .spacing(.xs)
+      .align(.center)
+      .justify(.center)
+      .padding(.horizontal, "14")
+      .frame(height: "48")
+      .background(.secondarySubtle)
+      .corner("2xl")
+      .grow()
+      .link(trend.url)
+      .label(trendDescription(trend))
+  }
+}

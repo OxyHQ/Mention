@@ -4258,4 +4258,46 @@
     "pewter-current": "Zinn + Lila + Türkis",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Trendliste",
+      "description": "Die Themen und Hashtags, die gerade auf Mention angesagt sind, nach Rang."
+    },
+    "trendsChips": {
+      "label": "Trend-Tags",
+      "description": "Angesagte Themen und Hashtags als antippbare Chips."
+    },
+    "trendsCard": {
+      "label": "Top-Trend",
+      "description": "Das Thema, das auf Mention gerade am stärksten zulegt, mit seinem aktuellen Volumen."
+    },
+    "posts": {
+      "label": "Angesagte Beiträge",
+      "description": "Ein angesagter Beitrag nach dem anderen aus dem Entdecken-Feed von Mention.",
+      "eyebrow": "IM TREND",
+      "empty": "Noch keine Beiträge"
+    },
+    "following": {
+      "label": "Folge ich",
+      "description": "Ein Beitrag nach dem anderen von den Konten, denen du folgst. Du musst angemeldet sein.",
+      "eyebrow": "FOLGE ICH",
+      "empty": "Hier ist noch nichts"
+    },
+    "trends": {
+      "title": "Im Trend",
+      "seeAll": "Alle Trends ansehen",
+      "eyebrow": "IM TREND",
+      "itemHashtag": "Im Trend · {count} Beiträge",
+      "itemTopic": "Angesagtes Thema",
+      "itemGeneric": "Im Trend",
+      "empty": "Noch keine Trends"
+    },
+    "feed": {
+      "signedOut": "Melde dich an, um die Konten zu sehen, denen du folgst",
+      "noText": "Ein Beitrag ohne Text",
+      "cardDescription": "{text}. Gepostet von {author}."
+    },
+    "openApp": "Mention öffnen"
+  }
 }

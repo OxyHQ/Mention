@@ -4295,4 +4295,46 @@
     "pewter-current": "Estanho + Roxo + Turquesa",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Lista de tendências",
+      "description": "Os temas e hashtags que estão em alta no Mention agora, por ordem."
+    },
+    "trendsChips": {
+      "label": "Tags em alta",
+      "description": "Temas e hashtags em alta como chips que você pode tocar."
+    },
+    "trendsCard": {
+      "label": "Principal tendência",
+      "description": "O tema que mais cresce no Mention, com seu volume recente."
+    },
+    "posts": {
+      "label": "Publicações em alta",
+      "description": "Uma publicação em alta por vez, do feed Explorar do Mention.",
+      "eyebrow": "EM ALTA",
+      "empty": "Ainda não há publicações"
+    },
+    "following": {
+      "label": "Seguindo",
+      "description": "Uma publicação por vez das contas que você segue. É preciso ter iniciado sessão.",
+      "eyebrow": "SEGUINDO",
+      "empty": "Ainda não há nada aqui"
+    },
+    "trends": {
+      "title": "Em alta",
+      "seeAll": "Ver todas as tendências",
+      "eyebrow": "EM ALTA",
+      "itemHashtag": "Em alta · {count} publicações",
+      "itemTopic": "Tema em alta",
+      "itemGeneric": "Em alta",
+      "empty": "Ainda não há tendências"
+    },
+    "feed": {
+      "signedOut": "Inicie sessão para ver as contas que você segue",
+      "noText": "Uma publicação sem texto",
+      "cardDescription": "{text}. Publicado por {author}."
+    },
+    "openApp": "Abrir o Mention"
+  }
 }

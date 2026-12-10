@@ -4258,4 +4258,46 @@
     "pewter-current": "Pewter + Purple + Turquoise",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Trending list",
+      "description": "The topics and hashtags moving on Mention right now, ranked."
+    },
+    "trendsChips": {
+      "label": "Trending tags",
+      "description": "Trending topics and hashtags as tappable chips."
+    },
+    "trendsCard": {
+      "label": "Top trend",
+      "description": "The one topic moving hardest on Mention, with its recent volume."
+    },
+    "posts": {
+      "label": "Trending posts",
+      "description": "One trending post at a time, from Mention's Explore feed.",
+      "eyebrow": "TRENDING",
+      "empty": "No posts yet"
+    },
+    "following": {
+      "label": "Following",
+      "description": "One post at a time from the accounts you follow. Needs you to be signed in.",
+      "eyebrow": "FOLLOWING",
+      "empty": "Nothing here yet"
+    },
+    "trends": {
+      "title": "Trending",
+      "seeAll": "See all trends",
+      "eyebrow": "TRENDING",
+      "itemHashtag": "Trending · {count} posts",
+      "itemTopic": "Trending topic",
+      "itemGeneric": "Trending",
+      "empty": "No trends yet"
+    },
+    "feed": {
+      "signedOut": "Sign in to see the accounts you follow",
+      "noText": "A post with no text",
+      "cardDescription": "{text}. Posted by {author}."
+    },
+    "openApp": "Open Mention"
+  }
 }

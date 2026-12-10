@@ -4421,4 +4421,46 @@
     "pewter-current": "قصديري + بنفسجي + فيروزي",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "قائمة الرائج",
+      "description": "الموضوعات والوسوم الرائجة على Mention الآن، مرتبة."
+    },
+    "trendsChips": {
+      "label": "الوسوم الرائجة",
+      "description": "الموضوعات والوسوم الرائجة كشارات يمكنك لمسها."
+    },
+    "trendsCard": {
+      "label": "الأكثر رواجًا",
+      "description": "الموضوع الأسرع صعودًا على Mention، مع حجمه الأخير."
+    },
+    "posts": {
+      "label": "المنشورات الرائجة",
+      "description": "منشور رائج واحد في كل مرة من خلاصة «استكشاف» في Mention.",
+      "eyebrow": "رائج",
+      "empty": "لا توجد منشورات بعد"
+    },
+    "following": {
+      "label": "المتابَعون",
+      "description": "منشور واحد في كل مرة من الحسابات التي تتابعها. يلزم تسجيل الدخول.",
+      "eyebrow": "المتابَعون",
+      "empty": "لا يوجد شيء هنا بعد"
+    },
+    "trends": {
+      "title": "رائج",
+      "seeAll": "عرض كل الرائج",
+      "eyebrow": "رائج",
+      "itemHashtag": "رائج · {count} منشور",
+      "itemTopic": "موضوع رائج",
+      "itemGeneric": "رائج",
+      "empty": "لا يوجد رائج بعد"
+    },
+    "feed": {
+      "signedOut": "سجّل الدخول لرؤية الحسابات التي تتابعها",
+      "noText": "منشور بلا نص",
+      "cardDescription": "{text}. نشره {author}."
+    },
+    "openApp": "افتح Mention"
+  }
 }

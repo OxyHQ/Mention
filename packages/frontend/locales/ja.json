@@ -4254,4 +4254,46 @@
     "pewter-current": "ピューター + パープル + ターコイズ",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "トレンド一覧",
+      "description": "いまMentionで話題のトピックとハッシュタグをランキングで。"
+    },
+    "trendsChips": {
+      "label": "トレンドタグ",
+      "description": "話題のトピックとハッシュタグをタップできるチップで。"
+    },
+    "trendsCard": {
+      "label": "トップトレンド",
+      "description": "Mentionでいちばん勢いのあるトピックと最近の投稿数。"
+    },
+    "posts": {
+      "label": "話題の投稿",
+      "description": "Mentionの「見つける」フィードから話題の投稿を1件ずつ。",
+      "eyebrow": "トレンド",
+      "empty": "まだ投稿はありません"
+    },
+    "following": {
+      "label": "フォロー中",
+      "description": "フォローしているアカウントの投稿を1件ずつ。ログインが必要です。",
+      "eyebrow": "フォロー中",
+      "empty": "まだ何もありません"
+    },
+    "trends": {
+      "title": "トレンド",
+      "seeAll": "すべてのトレンドを見る",
+      "eyebrow": "トレンド",
+      "itemHashtag": "トレンド · {count}件の投稿",
+      "itemTopic": "話題のトピック",
+      "itemGeneric": "トレンド",
+      "empty": "まだトレンドはありません"
+    },
+    "feed": {
+      "signedOut": "ログインするとフォロー中のアカウントが表示されます",
+      "noText": "テキストのない投稿",
+      "cardDescription": "{text}。投稿者: {author}。"
+    },
+    "openApp": "Mentionを開く"
+  }
 }

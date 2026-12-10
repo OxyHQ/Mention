@@ -4254,4 +4254,46 @@
     "pewter-current": "Timah + Ungu + Pirus",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Daftar tren",
+      "description": "Topik dan tagar yang sedang naik di Mention saat ini, berurutan."
+    },
+    "trendsChips": {
+      "label": "Tagar tren",
+      "description": "Topik dan tagar yang sedang tren sebagai chip yang bisa diketuk."
+    },
+    "trendsCard": {
+      "label": "Tren teratas",
+      "description": "Topik yang paling cepat naik di Mention, dengan volume terbarunya."
+    },
+    "posts": {
+      "label": "Postingan tren",
+      "description": "Satu postingan tren setiap kali, dari feed Jelajahi Mention.",
+      "eyebrow": "TREN",
+      "empty": "Belum ada postingan"
+    },
+    "following": {
+      "label": "Mengikuti",
+      "description": "Satu postingan setiap kali dari akun yang kamu ikuti. Kamu harus masuk.",
+      "eyebrow": "MENGIKUTI",
+      "empty": "Belum ada apa-apa di sini"
+    },
+    "trends": {
+      "title": "Tren",
+      "seeAll": "Lihat semua tren",
+      "eyebrow": "TREN",
+      "itemHashtag": "Tren · {count} postingan",
+      "itemTopic": "Topik tren",
+      "itemGeneric": "Tren",
+      "empty": "Belum ada tren"
+    },
+    "feed": {
+      "signedOut": "Masuk untuk melihat akun yang kamu ikuti",
+      "noText": "Postingan tanpa teks",
+      "cardDescription": "{text}. Diposting oleh {author}."
+    },
+    "openApp": "Buka Mention"
+  }
 }

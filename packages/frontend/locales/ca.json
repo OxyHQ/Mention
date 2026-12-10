@@ -4295,4 +4295,46 @@
     "pewter-current": "Peltre + Morat + Turquesa",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Llista de tendències",
+      "description": "Els temes i hashtags que es mouen ara mateix a Mention, en ordre."
+    },
+    "trendsChips": {
+      "label": "Etiquetes en tendència",
+      "description": "Temes i hashtags en tendència com a etiquetes que pots tocar."
+    },
+    "trendsCard": {
+      "label": "Tendència principal",
+      "description": "El tema que més es mou a Mention, amb el seu volum recent."
+    },
+    "posts": {
+      "label": "Publicacions en tendència",
+      "description": "Una publicació en tendència cada vegada, del feed Explora de Mention.",
+      "eyebrow": "EN TENDÈNCIA",
+      "empty": "Encara no hi ha publicacions"
+    },
+    "following": {
+      "label": "Seguint",
+      "description": "Una publicació cada vegada dels comptes que segueixes. Cal que hagis iniciat la sessió.",
+      "eyebrow": "SEGUINT",
+      "empty": "Encara no hi ha res aquí"
+    },
+    "trends": {
+      "title": "Tendències",
+      "seeAll": "Mostra totes les tendències",
+      "eyebrow": "EN TENDÈNCIA",
+      "itemHashtag": "Tendència · {count} publicacions",
+      "itemTopic": "Tema en tendència",
+      "itemGeneric": "Tendència",
+      "empty": "Encara no hi ha tendències"
+    },
+    "feed": {
+      "signedOut": "Inicia la sessió per veure els comptes que segueixes",
+      "noText": "Una publicació sense text",
+      "cardDescription": "{text}. Publicat per {author}."
+    },
+    "openApp": "Obre Mention"
+  }
 }

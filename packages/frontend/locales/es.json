@@ -4295,4 +4295,46 @@
     "pewter-current": "Peltre + Morado + Turquesa",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Lista de tendencias",
+      "description": "Los temas y hashtags que se mueven en Mention ahora mismo, en orden."
+    },
+    "trendsChips": {
+      "label": "Etiquetas en tendencia",
+      "description": "Temas y hashtags en tendencia como etiquetas que puedes pulsar."
+    },
+    "trendsCard": {
+      "label": "Tendencia principal",
+      "description": "El tema que más se mueve en Mention, con su volumen reciente."
+    },
+    "posts": {
+      "label": "Publicaciones en tendencia",
+      "description": "Una publicación en tendencia a la vez, del feed Explorar de Mention.",
+      "eyebrow": "EN TENDENCIA",
+      "empty": "Aún no hay publicaciones"
+    },
+    "following": {
+      "label": "Siguiendo",
+      "description": "Una publicación a la vez de las cuentas que sigues. Necesitas iniciar sesión.",
+      "eyebrow": "SIGUIENDO",
+      "empty": "Aún no hay nada aquí"
+    },
+    "trends": {
+      "title": "Tendencias",
+      "seeAll": "Ver todas las tendencias",
+      "eyebrow": "EN TENDENCIA",
+      "itemHashtag": "Tendencia · {count} publicaciones",
+      "itemTopic": "Tema en tendencia",
+      "itemGeneric": "Tendencia",
+      "empty": "Aún no hay tendencias"
+    },
+    "feed": {
+      "signedOut": "Inicia sesión para ver las cuentas que sigues",
+      "noText": "Una publicación sin texto",
+      "cardDescription": "{text}. Publicado por {author}."
+    },
+    "openApp": "Abrir Mention"
+  }
 }

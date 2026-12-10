@@ -1,0 +1,79 @@
+// The ranked list (the original's variant A, `TrendsListLayout.kt`): a title bar over a column of one-line rows, each
+// one 48dp tap target. At one row's height it stops being a list and draws the leading trend as a headline: a list
+// of one reads as a list that failed to load.
+
+import Core
+
+public struct TrendsListWidget: View {
+  let entry: TrendsWidgetEntry?
+  let width: Double
+  let height: Double
+
+  var body: some View {
+    let showTitleBar = height >= titleBarMinHeight
+    let compact = width < compactMaxWidth
+    let rows = rowsThatFit(height: height, showTitleBar: showTitleBar, row: rowHeight, spacing: itemSpacing)
+    let trends = entry?.trends ?? []
+    VStack {
+      if showTitleBar {
+        TrendsTitleBar(compact: compact)
+      }
+      VStack {
+        if trends.isEmpty {
+          TrendsEmpty()
+        } else if rows <= 1 {
+          TrendsListLead(trend: trends[0], compact: compact)
+        } else {
+          VStack {
+            for (index, trend) in trends.prefix(rows).enumerated() {
+              TrendsListRow(trend: trend, ordinal: index + 1, compact: compact)
+            }
+          }.spacing(.xs).frame(width: .full, height: .full)
+        }
+      }
+        .padding(.horizontal, .md)
+        .padding(.bottom, .md)
+        .padding(.top, showTitleBar ? 0.0 : widgetPadding)
+        .frame(width: .full)
+        .grow()
+    }.frame(width: .full, height: .full).background(.background)
+  }
+}
+
+/// One trend: its rank (unless compact), its name, and a hashtag's count, the whole row opening the trend.
+struct TrendsListRow: View {
+  let trend: WidgetTrend
+  let ordinal: Int
+  let compact: Bool
+
+  var body: some View {
+    let count = trendCount(trend)
+    HStack {
+      if !compact {
+        Text("\(ordinal)").font(.xs).foreground(.muted).lines(1).frame(width: .xl)
+      }
+      Text(trend.name).font(compact ? "14" : "16").weight(.medium).foreground(.foreground).lines(1).grow()
+      if !count.isEmpty {
+        Text(count).font(.xs).foreground(.muted).lines(1)
+      }
+    }
+      .spacing(.xs)
+      .align(.center)
+      .frame(width: .full, height: "48")
+      .link(trend.url)
+      .label(trendDescription(trend))
+  }
+}
+
+/// The leading trend as a headline with its line, at the top (the original's chart sat along the bottom).
+struct TrendsListLead: View {
+  let trend: WidgetTrend
+  let compact: Bool
+
+  var body: some View {
+    VStack {
+      Text(trend.name).font(compact ? "xl" : "3xl").weight(.bold).foreground(.foreground).lines(1)
+      Text(trendLabel(trend)).font(.xs).foreground(.muted).lines(1)
+    }.frame(width: .full, height: .full).link(trend.url).label(trendDescription(trend))
+  }
+}

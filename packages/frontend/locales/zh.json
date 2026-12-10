@@ -4254,4 +4254,46 @@
     "pewter-current": "锡灰 + 紫色 + 绿松石",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "趋势列表",
+      "description": "Mention 上当前热门的话题和标签，按排名显示。"
+    },
+    "trendsChips": {
+      "label": "热门标签",
+      "description": "以可点按标签的形式显示热门话题和标签。"
+    },
+    "trendsCard": {
+      "label": "头号趋势",
+      "description": "Mention 上增长最快的话题及其近期热度。"
+    },
+    "posts": {
+      "label": "热门帖子",
+      "description": "每次显示一条来自 Mention “探索”动态的热门帖子。",
+      "eyebrow": "趋势",
+      "empty": "还没有帖子"
+    },
+    "following": {
+      "label": "关注中",
+      "description": "每次显示一条你关注的账号发布的帖子。需要登录。",
+      "eyebrow": "关注中",
+      "empty": "这里还没有内容"
+    },
+    "trends": {
+      "title": "趋势",
+      "seeAll": "查看全部趋势",
+      "eyebrow": "趋势",
+      "itemHashtag": "趋势 · {count} 条帖子",
+      "itemTopic": "热门话题",
+      "itemGeneric": "趋势",
+      "empty": "还没有趋势"
+    },
+    "feed": {
+      "signedOut": "登录后查看你关注的账号",
+      "noText": "没有文字的帖子",
+      "cardDescription": "{text}。由 {author} 发布。"
+    },
+    "openApp": "打开 Mention"
+  }
 }

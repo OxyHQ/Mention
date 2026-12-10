@@ -4295,4 +4295,46 @@
     "pewter-current": "Peltro + Viola + Turchese",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Elenco tendenze",
+      "description": "Gli argomenti e gli hashtag del momento su Mention, in ordine."
+    },
+    "trendsChips": {
+      "label": "Tag di tendenza",
+      "description": "Argomenti e hashtag di tendenza come chip da toccare."
+    },
+    "trendsCard": {
+      "label": "Tendenza principale",
+      "description": "L'argomento che si muove più in fretta su Mention, con il volume recente."
+    },
+    "posts": {
+      "label": "Post di tendenza",
+      "description": "Un post di tendenza alla volta, dal feed Esplora di Mention.",
+      "eyebrow": "DI TENDENZA",
+      "empty": "Ancora nessun post"
+    },
+    "following": {
+      "label": "Seguiti",
+      "description": "Un post alla volta dagli account che segui. Devi aver effettuato l'accesso.",
+      "eyebrow": "SEGUITI",
+      "empty": "Ancora niente qui"
+    },
+    "trends": {
+      "title": "Di tendenza",
+      "seeAll": "Vedi tutte le tendenze",
+      "eyebrow": "DI TENDENZA",
+      "itemHashtag": "Di tendenza · {count} post",
+      "itemTopic": "Argomento di tendenza",
+      "itemGeneric": "Di tendenza",
+      "empty": "Ancora nessuna tendenza"
+    },
+    "feed": {
+      "signedOut": "Accedi per vedere gli account che segui",
+      "noText": "Un post senza testo",
+      "cardDescription": "{text}. Pubblicato da {author}."
+    },
+    "openApp": "Apri Mention"
+  }
 }

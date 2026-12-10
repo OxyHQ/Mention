@@ -4258,4 +4258,46 @@
     "pewter-current": "Kalay + Mor + Turkuaz",
     "gemies": "Gemies"
   }
+,
+  "homeWidgets": {
+    "trendsList": {
+      "label": "Gündem listesi",
+      "description": "Mention'da şu anda öne çıkan konular ve etiketler, sıralı."
+    },
+    "trendsChips": {
+      "label": "Gündemdeki etiketler",
+      "description": "Gündemdeki konular ve etiketler, dokunulabilir çipler olarak."
+    },
+    "trendsCard": {
+      "label": "Bir numaralı gündem",
+      "description": "Mention'da en hızlı yükselen konu ve son hacmi."
+    },
+    "posts": {
+      "label": "Gündemdeki gönderiler",
+      "description": "Mention'ın Keşfet akışından her seferinde bir gündem gönderisi.",
+      "eyebrow": "GÜNDEMDE",
+      "empty": "Henüz gönderi yok"
+    },
+    "following": {
+      "label": "Takip edilenler",
+      "description": "Takip ettiğin hesaplardan her seferinde bir gönderi. Oturum açmış olman gerekir.",
+      "eyebrow": "TAKİP EDİLENLER",
+      "empty": "Burada henüz bir şey yok"
+    },
+    "trends": {
+      "title": "Gündem",
+      "seeAll": "Tüm gündemi gör",
+      "eyebrow": "GÜNDEMDE",
+      "itemHashtag": "Gündemde · {count} gönderi",
+      "itemTopic": "Gündemdeki konu",
+      "itemGeneric": "Gündemde",
+      "empty": "Henüz gündem yok"
+    },
+    "feed": {
+      "signedOut": "Takip ettiğin hesapları görmek için oturum aç",
+      "noText": "Metni olmayan bir gönderi",
+      "cardDescription": "{text}. {author} paylaştı."
+    },
+    "openApp": "Mention'ı aç"
+  }
 }
