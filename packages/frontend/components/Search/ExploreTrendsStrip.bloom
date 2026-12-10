@@ -25,7 +25,8 @@ public struct ExploreTrendsStrip: View {
   @State private var trends: [Trend] = []
   @State private var summary = ""
   @State private var settled = false
-  @State private var hidden: [String] = []
+  /// The trends the reader chose "Not interested" on this visit, on any surface (`hiddenTrendIds`).
+  private let hidden = HiddenTrends.shared
   /// Mention's realtime: the `trends:updated` signals.
   private let live = MentionLive.shared
 
@@ -81,7 +82,7 @@ public struct ExploreTrendsStrip: View {
                 getMenuActions: {
                   item in
                   WidgetItemMenuActions(
-                    onNotInterested: { hidden = hidden + [item.id] },
+                    onNotInterested: { hideTrend(item) },
                     onShare: { shareTrend(item) },
                   )
                 },
@@ -104,7 +105,7 @@ public struct ExploreTrendsStrip: View {
   }
 
   var body: some View {
-    let visible = trends.filter { !hidden.contains($0.id) }
+    let visible = trends.filter { !hidden.isHidden($0.id) }
     let shown = Array(visible.prefix(stripTrendCount))
     // A settled read with nothing to show draws nothing: the feed (or the rail) under it closes up. A `Group`, no box of its own.
     Group {

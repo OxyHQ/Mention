@@ -7,8 +7,7 @@
 //  - past days: the trending history (`GET /trending/history`), grouped by day, five days a page;
 //    today's day is skipped, the live section already covers it.
 //
-// Gaps against React, each with its owner: the hidden trends ("Not interested" from the rail, kept
-// in the TS store), pull to refresh and sticky day headings (the list on Kotlin), and the realtime
+// "Not interested" hides a trend on every surface for the visit (`HiddenTrends`). Gaps against React, each with its owner: pull to refresh and sticky day headings (the list on Kotlin), and the realtime
 // socket (the screen reads on open and on retry).
 
 import Cards
@@ -110,9 +109,8 @@ public struct ExploreTrending: View {
   @Environment(\.locale) private var locale
 
   @State private var live: [Trend] = []
-  /// The live trends the reader chose "Not interested" on this visit (`hiddenTrendIds`; the store
-  /// that keeps them across screens and the rail waits on Bloom's store pattern).
-  @State private var hidden: [String] = []
+  /// The trends the reader chose "Not interested" on this visit, on any surface (`hiddenTrendIds`).
+  private let hidden = HiddenTrends.shared
   @State private var summary = ""
   @State private var days: [TrendingDayItem] = []
   @State private var page = 0
@@ -167,12 +165,12 @@ public struct ExploreTrending: View {
   /// A row's ⋯ menu (`useTrendItemMenu`): "Not interested" hides the trend from the live section;
   /// Share hands its address to the system's sheet, else copies it (`shareTrend`).
   func menuActions(_ trend: Trend) -> WidgetItemMenuActions {
-    WidgetItemMenuActions(onNotInterested: { hidden = hidden + [trend.id] }, onShare: { shareTrend(trend) })
+    WidgetItemMenuActions(onNotInterested: { hideTrend(trend) }, onShare: { shareTrend(trend) })
   }
 
   func sections() -> [TrendSection] {
     var result: [TrendSection] = []
-    let visible = live.filter { !hidden.contains($0.id) }
+    let visible = live.filter { !hidden.isHidden($0.id) }
     if !visible.isEmpty {
       result
       .append(

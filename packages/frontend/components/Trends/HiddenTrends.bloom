@@ -1,0 +1,47 @@
+// "Not interested" on a trend (`useTrendItemMenu`'s `onNotInterested` over `trendsStore.hideTrend`): the trend leaves every surface that shows
+// trends at once (the right rail's widget, Explore's strip and Explore › Trending), for the rest of the reader's visit, and says "Trend
+// hidden". Kept by the trend's identity (`type:name`, the same across batches), never stored on the device, and forgotten when another
+// account is in front (`resetViewerState`).
+
+import Session
+
+@Observable
+@MainActor
+public final class HiddenTrends {
+  public static let shared = HiddenTrends()
+
+  /// The trends hidden, by id, for `viewer`.
+  public private(set) var ids: [String] = []
+  @ObservationIgnored private var viewer: String = ""
+
+  public init() {}
+
+  /// Another account in front forgets what the one before hid.
+  private func follow() {
+    let now = MentionSession.shared.accountId ?? ""
+    if now != viewer {
+      viewer = now
+      if !ids.isEmpty { ids = [] }
+    }
+  }
+
+  /// Whether `id` is hidden for the account in front (what another account hid is not).
+  public func isHidden(_ id: String) -> Bool {
+    if (MentionSession.shared.accountId ?? "") != viewer { return false }
+    return ids.contains(id)
+  }
+
+  /// Hides `id` (nothing for an empty or already hidden one).
+  public func hide(_ id: String) {
+    follow()
+    if id.isEmpty || ids.contains(id) { return }
+    ids = ids + [id]
+  }
+}
+
+/// A trend's "Not interested": hidden everywhere, said with the original's toast.
+@MainActor
+public func hideTrend(_ trend: Trend) {
+  HiddenTrends.shared.hide(trend.id)
+  toast(String(localized: "widgetMenu.trendHidden", defaultValue: "Trend hidden"), type: "success")
+}
