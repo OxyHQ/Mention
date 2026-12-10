@@ -553,7 +553,7 @@ struct ComposeMediaRow: View {
   }
 }
 
-/// A round control over a card (`AttachmentCarouselItem`'s buttons): its glyph on the page's colour, 6 around it.
+/// A round control over a card (`AttachmentCarouselItem`'s buttons): Bloom's Button, glass and round over the media, its glyph 14.
 struct ComposeCardButton: View {
   let icon: Glyph
   let label: String
@@ -561,15 +561,14 @@ struct ComposeCardButton: View {
   let onPress: () -> Void
 
   var body: some View {
-    VStack(alignment: .center, spacing: .none) { Icon(icon).size("14").foregroundStyle(disabled ? .textTertiary : .muted) }
-      .padding(.all, "6")
-      .background(.background)
-      .corner(.full)
-      .opacity(disabled ? "40" : "opaque")
-      .role(.button)
+    Button(Icon(icon).size("14"))
+      .iconOnly()
+      .shape(.circle)
+      .style(.glass)
+      .size(.xs)
+      .disabled(disabled)
       .label(label)
-      .hitSlop(.sm)
-      .onPress { if !disabled { onPress() } }
+      .onPress { onPress() }
   }
 }
 

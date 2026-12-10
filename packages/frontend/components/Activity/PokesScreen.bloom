@@ -146,28 +146,18 @@ struct PokesList: View {
     }
   }
 
-  /// The round poke button (`renderPokeButton`): outlined to poke, filled to poke back or undo.
+  /// The round poke button (`renderPokeButton`): Bloom's Button, round, outlined to poke, solid in the accent to poke back or undo.
   func button(_ userId: String, _ variant: String) -> View {
-    if variant == "poke" {
-      ZStack { Icon(.hand).size(.sm).foregroundStyle(.foreground) }
-      .frame(width: "4xl", height: "4xl")
-      .corner(.full)
-      .border(.border, .thin)
-      .opacity(poking ? .half : .opaque)
-      .role(.button)
-      .label("Poke")
-      .onPress { poke(userId, undo: false) }
-    } else {
-      ZStack { Icon(.hand).size(.sm).foregroundStyle(.white) }
-      .frame(width: "4xl", height: "4xl")
-      .background(.primary)
-      .corner(.full)
-      .border(.primary, .thin)
-      .opacity(poking ? .half : .opaque)
-      .role(.button)
-      .label(variant == "undo" ? "Unpoke" : "Poke")
-      .onPress { poke(userId, undo: variant == "undo") }
-    }
+    let undo = variant == "undo"
+    Button(Icon(.hand).size(.sm))
+      .iconOnly()
+      .shape(.circle)
+      .style(variant == "poke" ? .outline : .solid)
+      .tint(variant == "poke" ? .neutral : .accent)
+      .size(.md)
+      .disabled(poking)
+      .label(undo ? "Unpoke" : "Poke")
+      .onPress { poke(userId, undo: undo) }
   }
 
   /// The poke's extra line under the handle, when it has one.

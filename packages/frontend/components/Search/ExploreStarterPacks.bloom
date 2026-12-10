@@ -66,20 +66,14 @@ public struct ExploreStarterPacks: View {
         .padding(.horizontal, .xl)
       } else {
         VStack(spacing: .none) {
-          // The list's head: "Create Starter Pack" across the column, the accent's pill (16 at the sides, 8 under it).
-          VStack(alignment: .center, spacing: .none) {
-            Text(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack"))
-            .font(.md)
-            .weight(.bold)
-            .foregroundStyle(.onPrimary)
+          // The list's head: "Create Starter Pack" across the column, Bloom's large solid Button (16 at the sides, 8 under it).
+          VStack(spacing: .none) {
+            Button(String(localized: "starterPacks.create", defaultValue: "Create Starter Pack"))
+              .style(.solid)
+              .size(.lg)
+              .frame(width: .full)
+              .onPress { create() }
           }
-          .padding(.vertical, .md)
-          .frame(width: .full)
-          .background(.primary)
-          .corner(.xl)
-          .role(.button)
-          .onPress { create() }
-          .pressFade()
           .padding(.horizontal, .lg)
           .padding(.bottom, .sm)
           for pack in packs {

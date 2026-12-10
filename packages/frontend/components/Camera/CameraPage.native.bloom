@@ -15,7 +15,6 @@ let CAMERA_SHUTTER = 76.0
 let CAMERA_SHUTTER_CORE_PHOTO = 62.0
 let CAMERA_SHUTTER_CORE_VIDEO = 58.0
 /// A control's translucent disc (`RoundButton`): 40.
-let CAMERA_ROUND = 40.0
 
 /// The capture's upload as it goes (`AssetUploadStageProgress`, read as one share): "Uploading… 42%".
 func cameraProgressLabel(_ share: Double?) -> String {
@@ -132,15 +131,12 @@ public struct CameraPage: View {
     }
   }
 
-  /// A control on its own translucent disc, legible over whatever is behind it.
+  /// A control over the camera: Bloom's Button, glass and round (the glass keeps it legible over whatever is behind it).
   func round(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
     Button(glyph)
+      .iconOnly()
       .shape(.circle)
-      .style(.plain)
-      .tint(.neutral)
-      .frame(width: CAMERA_ROUND, height: CAMERA_ROUND)
-      .background("black/40")
-      .corner(.full)
+      .style(.glass)
       .label(label)
       .onPress { action() }
   }

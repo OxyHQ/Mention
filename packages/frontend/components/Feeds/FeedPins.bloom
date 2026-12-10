@@ -56,25 +56,21 @@ public final class FeedPins {
   }
 }
 
-/// The directory's pin toggle (`PinButton`): a 28 circle, the accent with a plus while unpinned, the surface (`backgroundSecondary`) with a check once pinned.
+/// The directory's pin toggle (`PinButton`): Bloom's Button, round, solid in the accent with a plus while unpinned, subtle with a check
+/// once pinned.
 public struct FeedPinButton: View {
   let pinned: Bool
   let label: String
   let onPress: () -> Void
 
   var body: some View {
-    ZStack {
-      if pinned {
-        Icon(.check).size("14").foregroundStyle(.foreground)
-      } else {
-        Icon(.add).size("14").foregroundStyle(.white)
-      }
-    }
-    .frame(width: "28", height: "28")
-    .background(pinned ? .surface : .primary)
-    .corner(.full)
-    .role(.button)
-    .label(label)
-    .onPress { onPress() }
+    Button(Icon(pinned ? .check : .add).size("14"))
+      .iconOnly()
+      .shape(.circle)
+      .style(pinned ? .subtle : .solid)
+      .tint(pinned ? .neutral : .accent)
+      .size(.sm)
+      .label(label)
+      .onPress { onPress() }
   }
 }
