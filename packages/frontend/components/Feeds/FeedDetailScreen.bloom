@@ -77,27 +77,25 @@ public struct FeedDetailScreen: View {
   }
 }
 
-/// Subscribe (`FeedSubscribeButton`): the shared follow toggle, Subscribe and Subscribed. The DOM does not draw Bloom's `FollowButton`
-/// yet, so it is Bloom's `Button` painted as that one is (as `EntityFollowButton` does).
+/// Subscribe (`FeedSubscribeButton`): Bloom's `FollowButton`, the shared follow toggle, Subscribe and Subscribed.
 struct FeedSubscribeButton: View {
   let subscribed: Bool
   let busy: Bool
   var grows: Bool = false
   let onPress: () -> Void
 
-  func label() -> String {
-    subscribed
-      ? String(localized: "feeds.subscribed", defaultValue: "Subscribed")
-      : String(localized: "feeds.subscribe", defaultValue: "Subscribe")
-  }
-
   var body: some View {
+    let toggle = FollowButton(
+      Binding(get: subscribed, set: { _ in if !busy { onPress() } }),
+      {
+        label: String(localized: "feeds.subscribe", defaultValue: "Subscribe"),
+        followingLabel: String(localized: "feeds.subscribed", defaultValue: "Subscribed"),
+        disabled: busy,
+      },
+    )
+    .size(.md)
     // A flex token per branch: every renderer takes a token, not a choice between two.
-    if grows {
-      Button(Text(label()).weight(.semibold)).style(.subtle).tint(.support).disabled(busy).flex("1").onPress { onPress() }
-    } else {
-      Button(Text(label()).weight(.semibold)).style(.subtle).tint(.support).disabled(busy).flex("none").onPress { onPress() }
-    }
+    if grows { toggle.flex("1") } else { toggle.flex("none") }
   }
 }
 

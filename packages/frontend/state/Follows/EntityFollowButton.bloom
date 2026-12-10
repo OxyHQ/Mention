@@ -2,8 +2,8 @@
 // viewer follows it once and changes it at once, putting it back if the server refuses. The labels are the caller's ("Subscribe"
 // and "Subscribed" for a hashtag), else Follow and Following.
 //
-// The original draws Bloom's `FollowButton`; the DOM renderer does not draw it yet (Bloom gap), so this is Bloom's own `Button` painted
-// as that one is: subtle in the support tone (`appearance = 'subtle'`, `tone = 'support'`), its label semibold, in both states.
+// Bloom's `FollowButton`, as the original draws it (subtle in the support tone, the labels sliding as it toggles; the same component oxy's
+// OxyFollowButton draws a person's with).
 
 public struct EntityFollowButton: View {
   let entityType: EntityFollowType
@@ -18,19 +18,15 @@ public struct EntityFollowButton: View {
     let key = EntityFollowStore.key(entityType, entityId)
     let isFollowing = store.following[key] ?? false
     let isLoading = store.loading[key] ?? false
-    Button(
-      Text(
-        isFollowing ? (followingLabel ??
-          String(localized: "common.following", defaultValue: "Following")) : (label ??
-          String(localized: "common.follow", defaultValue: "Follow")),
-      )
-      .weight(.semibold),
+    FollowButton(
+      Binding(get: isFollowing, set: { _ in if !isLoading { Task { await store.toggleFollow(entityType, entityId) } } }),
+      {
+        label: label ?? String(localized: "common.follow", defaultValue: "Follow"),
+        followingLabel: followingLabel ?? String(localized: "common.following", defaultValue: "Following"),
+        disabled: isLoading,
+      },
     )
-    .style(.subtle)
-    .tint(.support)
     .size(small ? .sm : .md)
-    .disabled(isLoading)
-    .onPress { Task { await store.toggleFollow(entityType, entityId) } }
     .task(id: key) { await store.fetchStatus(entityType, entityId) }
   }
 }

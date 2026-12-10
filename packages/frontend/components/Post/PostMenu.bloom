@@ -413,8 +413,6 @@ public struct PostMenuButton: View {
   let onArticle: (String) -> Void
   /// A source's address opened.
   let onLink: (String) -> Void
-  /// The button's room beside the glyph and above it (the header's menu column: level with the name line).
-  var top: Double = 0.0
   /// The host's own trigger in place of the row's ⋯ (a reel's large white "More").
   var trigger: View? = none
   /// The address Copy link copies, when the post is read somewhere else than its page (a reel's `/clips/<postId>`); none: the permalink.
@@ -478,14 +476,15 @@ public struct PostMenuButton: View {
     let permission = shown().metadata.replyPermission ?? [.anyone]
     let quotesOff = shown().metadata.quotesDisabled ?? false
     Menu(
-      trigger ?? VStack { Icon(.moreFill).size("18").foregroundStyle(.muted) }
-        .padding(.horizontal, .sm)
-        .padding(.top, top)
-        .role(.button)
+      // Bloom's Button, plain and round, level with the name line (24 under a fine pointer, a 44 target under a finger). It is a
+      // pressable of its own, as the original's is: the innermost pressable takes the press, so opening the menu does not also open
+      // the post under it.
+      trigger ?? Button(Icon(.moreFill).size("18").foregroundStyle(.muted))
+        .iconOnly()
+        .style(.plain)
+        .shape(.circle)
+        .size(.xs)
         .label(label)
-        .cursor(.pointer)
-        // The ⋯ is a pressable of its own, as the original's is: the innermost pressable takes the press, so opening the menu
-        // does not also open the post under it (a Menu's trigger does not take the press by itself).
         .onPress {},
     ) {
       for (index, group) in groups.enumerated() {
