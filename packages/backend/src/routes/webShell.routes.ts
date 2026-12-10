@@ -55,7 +55,6 @@ import { postHydrationService } from '../services/posts/PostHydrationService';
 import { logger } from '../utils/logger';
 import {
   type OgData,
-  type HashtagVerdict,
   type OxyProfileData,
   type PostOgSafety,
   type ProfileSeoFacts,
@@ -138,8 +137,8 @@ import {
   postMayBeIndexed,
   isThinRemoteProfile,
 } from '../services/webshell/indexability';
-import { hashtagIsMostlyAdult, storedAccount } from '../services/webshell/recentPostSample';
-import { isAdultHashtag } from '../services/moderation/contentClassification/adultLexicon';
+import { storedAccount } from '../services/webshell/recentPostSample';
+import { hashtagVerdict } from '../services/webshell/hashtagVerdict';
 import {
   type AuthorSeoPolicy,
   authorSeoPolicy,
@@ -171,7 +170,6 @@ import {
   SITEMAP_KINDS,
   SitemapNotReadyError,
   type SitemapKind,
-  hashtagHasListablePosts,
   mentionProfileSeoPolicy,
   type MentionProfileSeoPolicy,
   sitemapIndex,
@@ -319,20 +317,6 @@ async function profileContent(profile: OxyProfileData): Promise<{ adult: boolean
       isFederatedProfile(profile) &&
       isThinRemoteProfile(profile.bio || profile.description || stored.bio, stored.posts),
   };
-}
-
-/** Whether search engines may show a hashtag's page. */
-async function hashtagVerdict(tag: string): Promise<HashtagVerdict> {
-  if (isAdultHashtag(tag)) return 'adult';
-  const found = await getShellCached<{ verdict: HashtagVerdict }>(
-    `hashtag:v2:${tag}`,
-    async () => {
-      if (!(await hashtagHasListablePosts(tag))) return { verdict: 'empty' };
-      return { verdict: (await hashtagIsMostlyAdult(tag)) ? 'adult' : 'indexed' };
-    },
-    { rethrow: true },
-  );
-  return found?.verdict ?? 'empty';
 }
 
 /** The latest posts an indexed account page lists; none for one kept out of search engines. */

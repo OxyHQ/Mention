@@ -37,6 +37,9 @@ import { allowsPaidPromotion } from '../../services/monetization/promotion/eligi
 import { attachPromotionBalances } from '../../services/monetization/promotion/boostPot';
 import { importRemoteEngagementOnView } from '../../connectors/remoteEngagementImport';
 import { atprotoConnector } from '../../connectors/atproto/AtprotoConnector';
+import { hashtagVerdict } from '../../services/webshell/hashtagVerdict';
+import type { HashtagVerdict } from '../../services/webshell/webShellRenderer';
+import { normalizeHashtag } from '../../utils/textProcessing';
 
 // Get all posts
 export const getPosts = async (req: AuthRequest, res: Response) => {
@@ -212,13 +215,30 @@ export async function findHashtagPage(hashtag: string, cursor: string | undefine
   return findHashtagPageAt(hashtag, await chronoCursorBoundary(cursor), limit);
 }
 
+/** The search engines' verdict on a hashtag's page (`hashtagVerdict`), or none when the tag names nothing or it cannot be read. */
+async function hashtagIndexing(raw: string): Promise<HashtagVerdict | undefined> {
+  const tag = normalizeHashtag(raw);
+  if (!tag) return undefined;
+  try {
+    return await hashtagVerdict(tag);
+  } catch (error) {
+    logger.warn('[posts] hashtag verdict failed', { error });
+    return undefined;
+  }
+}
+
 export const getPostsByHashtag = async (req: AuthRequest, res: Response) => {
   try {
     const hashtag = String(req.params.hashtag);
     const cursor = queryString(req.query.cursor);
     const limit = resolvePageLimit(req.query.limit, POST_PAGE_LIMIT);
 
-    const posts = await findHashtagPage(hashtag, cursor, limit + 1);
+    // The first page says whether search engines may show the tag's page, as the web shell's page does (its robots and
+    // JSON-LD): the app's head says the same once the reader moved inside the app. A failed verdict leaves it out.
+    const [posts, indexing] = await Promise.all([
+      findHashtagPage(hashtag, cursor, limit + 1),
+      cursor ? undefined : hashtagIndexing(hashtag),
+    ]);
 
     const hasMore = posts.length > limit;
     const postsToReturn = hasMore ? posts.slice(0, limit) : posts;
@@ -235,6 +255,7 @@ export const getPostsByHashtag = async (req: AuthRequest, res: Response) => {
       items: await withholdSensitivePosts(hydratedPosts, { viewerId: req.user?.id }),
       hasMore,
       nextCursor,
+      ...(indexing ? { indexing } : {}),
     });
   } catch (error) {
     logger.error('Error fetching posts by hashtag', error);

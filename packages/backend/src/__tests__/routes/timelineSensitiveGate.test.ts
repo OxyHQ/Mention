@@ -16,6 +16,7 @@ import request from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
+import { encodeChronoCursor } from '../../utils/chronoCursor';
 
 vi.mock('../../utils/oxyHelpers', () => ({
   createScopedOxyClient: () => ({ follows: { following: vi.fn(async () => []) } }),
@@ -42,6 +43,10 @@ vi.mock('../../utils/privacyHelpers', async (importOriginal) => ({
 vi.mock('../../connectors/activitypub/constants', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../connectors/activitypub/constants')>()),
   FEDERATION_ENABLED: true,
+}));
+// The hashtag's search verdict (`hashtagVerdict.ts`) reads the web shell's cache; its rules are the web shell suite's.
+vi.mock('../../services/webshell/hashtagVerdict', () => ({
+  hashtagVerdict: vi.fn(async () => 'indexed'),
 }));
 vi.mock('../../services/accounts/userSummaryCache', () => ({
   mget: vi.fn(async () => new Map()),
@@ -287,6 +292,19 @@ describe.each(TIMELINES)('the timeline of %s', (_label, path, key) => {
         'quoteOfOrigin',
       ].sort(),
     );
+  });
+});
+
+describe("a hashtag's feed", () => {
+  it('says on its first page whether search engines may show the tag, as the web shell does', async () => {
+    const first = await request(app).get(`/posts/hashtag/${TAG}`);
+    expect(first.body.indexing).toBe('indexed');
+    const cursor = encodeChronoCursor(new Date(), ids.plain);
+    const next = await request(app).get(
+      `/posts/hashtag/${TAG}?cursor=${encodeURIComponent(cursor)}`,
+    );
+    expect(next.status).toBe(200);
+    expect(next.body.indexing).toBeUndefined();
   });
 });
 
