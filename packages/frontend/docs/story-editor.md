@@ -38,7 +38,6 @@ its words, picture, link and its `sticker` config. Stored as `story_overlays` ro
 | Countdown | `countdown.endsAt`, title | a tap sets a reminder, notified at the end |
 | Add yours (+ music, templates) | `add_yours.variant`, prompt | "Add yours" opens the composer answering it; the chain of responses |
 | Reveal | `reveal`, prompt | the story is blurred until the viewer replies or reacts (kept) |
-| Cutouts | not built: no segmentation service in Oxy or on the device | follow-up |
 
 The viewer's author row names a sticker story's kind ("Frames by Mention", "Reveal by Mention", "Add yours by Mention").
 

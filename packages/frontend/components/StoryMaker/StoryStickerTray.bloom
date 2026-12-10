@@ -38,7 +38,7 @@ public struct StoryStickerChip: Equatable, Identifiable {
   public let tint: String
 }
 
-/// The chips, in the tray's order (Cutouts waits for a way to cut a subject out).
+/// The chips, in the tray's order.
 public func storyStickerChips() -> [StoryStickerChip] {
   [
     StoryStickerChip(id: "location", label: String(localized: "stories.create.sticker.location", defaultValue: "Location"), glyph: .mapPin, tint: "#8b5cf6"),

@@ -227,7 +227,6 @@ test("a shared picture picks the same ground every time") {
 test("the tray's search filters its chips, and each chip adds its layer type") {
   let chips = storyStickerChips()
   #expect(chips.count == 18)
-  #expect(!chips.contains(where: { $0.id == "cutouts" }))
   #expect(storyStickerChipsMatching(chips, "#hash").map { $0.id } == ["hashtag"])
   #expect(storyStickerChipsMatching(chips, "").count == chips.count)
   #expect(storyChipType("frames") == StoryLayerType.photo)
