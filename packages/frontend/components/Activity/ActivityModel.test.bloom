@@ -183,3 +183,9 @@ test("the realtime events keep the inbox and its total: once each, flips only, d
   #expect(activityLiveApplied(added, "notificationArchived", String.encode("n1")) == added)
   #expect(activityLiveApplied(added, "notification", JSON.parse("{\"_id\":\"n9\"}")) == added)
 }
+
+test("a notification's badge hangs 2 past the avatar's corner and its gap is cut out of the avatar round its 16 disc") {
+  // The 40 avatar and the 2 it hangs past, less half the 20 badge: its centre 32 in and down.
+  #expect(NOTIFICATION_BADGE_CENTRE == 32.0)
+  #expect(20.0 - NOTIFICATION_BADGE_GAP * 2.0 == 16.0)
+}

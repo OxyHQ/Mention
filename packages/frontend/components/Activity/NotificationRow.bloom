@@ -5,7 +5,8 @@
 // the column's surface; a hairline under every row. A press opens it (and reads it), a long press its menu.
 //
 // Its geometry is the original's (`POST_ITEM_SPACING`): 12 in and down, the 40 avatar 12 from the text, the badge 20 across hanging
-// 2 past the avatar's corner, the strip's avatars 24, the still 48 and 12 from the text, the dot 8.
+// 2 past the avatar's corner (a 16 disc, its 2 gap cut out of the avatar: never a ring painted in the page's colour), the strip's
+// avatars 24, the still 48 and 12 from the text, the dot 8.
 
 import Core
 
@@ -13,6 +14,10 @@ import Core
 let NOTIFICATION_AVATAR = 40.0
 /// The badge on its corner: 20 across, its glyph 12, hanging 2 (`2xs`) past the corner (`-bottom-0.5 -right-0.5`).
 let NOTIFICATION_BADGE = 20.0
+/// The gap round the badge's disc, cut out of the avatar: 2 (the 16 disc in its 20 box).
+public let NOTIFICATION_BADGE_GAP = 2.0
+/// Where the badge's centre falls from the avatar's top leading corner: the avatar and the 2 it hangs past, less half the badge.
+public let NOTIFICATION_BADGE_CENTRE = NOTIFICATION_AVATAR + 2.0 - NOTIFICATION_BADGE / 2.0
 /// The still at the row's end (`THUMBNAIL_SIZE`).
 let NOTIFICATION_THUMBNAIL = 48.0
 /// The unread dot.
@@ -25,7 +30,8 @@ struct NotificationFace {
   var name: String? = none
 }
 
-/// The type's badge (`notificationDescriptors`): its glyph, 12 in white, on its colour role, in a thick ring of the page.
+/// The type's badge (`notificationDescriptors`): its glyph, 12 in white, on its colour role, a 16 disc in its 20 box: the room round
+/// the disc is the gap the row cuts out of the avatar.
 struct NotificationBadge: View, Equatable {
   let type: String
 
@@ -61,12 +67,15 @@ struct NotificationBadge: View, Equatable {
   var body: some View {
     let role = notificationBadgeRole(type)
     ZStack {
-      Icon(glyph()).size(.xs).foregroundStyle(.white)
+      ZStack {
+        Icon(glyph()).size(.xs).foregroundStyle(.white)
+      }
+      .frame(width: NOTIFICATION_BADGE - NOTIFICATION_BADGE_GAP * 2.0, height: NOTIFICATION_BADGE - NOTIFICATION_BADGE_GAP * 2.0)
+      .background(role == "success" ? .success : (role == "warning" ? .warning : .primary))
+      .corner(.full)
     }
+    .alignment(.center)
     .frame(width: NOTIFICATION_BADGE, height: NOTIFICATION_BADGE)
-    .background(role == "success" ? .success : (role == "warning" ? .warning : .primary))
-    .border(.background, .thick)
-    .corner(.full)
   }
 
   static func == (a: Self, b: Self) -> Bool { a.type == b.type }
@@ -147,7 +156,10 @@ public struct NotificationRow: View {
     // flow, and the text starts 12 after the avatar (10 after the column).
     HStack(alignment: .top, spacing: "10") {
       ZStack {
-        ProfileHoverCard(username: notificationActorHandle(me)) { avatar(me) }
+        // The badge's box cut out of the avatar where it hangs, so the gap round its disc shows the row, never a painted ring.
+        ProfileHoverCard(username: notificationActorHandle(me)) {
+          avatar(me).cutout(diameter: NOTIFICATION_BADGE, x: NOTIFICATION_BADGE_CENTRE, y: NOTIFICATION_BADGE_CENTRE)
+        }
         .padding(.trailing, "2xs")
         .padding(.bottom, "2xs")
         NotificationBadge(type: group.type)
