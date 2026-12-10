@@ -344,11 +344,15 @@ export class UserPreferenceService {
     }
 
     // Handle the soft negative signal (skip): the viewer scrolled past quickly.
-    // This is NOT a suppression — it only nudges down an existing author
-    // preference weight so a repeatedly-skipped author gradually loses its
-    // boost. It never creates a preference entry or hides the author.
-    if (interactionType === 'skip' && post.oxyUserId) {
-      this.decayAuthorPreference(userBehavior, post.oxyUserId, Math.abs(weight));
+    // This is NOT a suppression — it only nudges down existing preference
+    // weights (author, matching topics, and post type) so repeatedly-skipped
+    // signals gradually lose their boost. It never creates entries or hides anything.
+    if (interactionType === 'skip') {
+      const skipMagnitude = Math.abs(weight);
+      if (post.oxyUserId) {
+        this.decayAuthorPreference(userBehavior, post.oxyUserId, skipMagnitude);
+      }
+      this.decayTopicAndTypePreferences(userBehavior, post, skipMagnitude);
     }
 
     userBehavior.lastUpdated = new Date();
@@ -459,6 +463,56 @@ export class UserPreferenceService {
     const decayFactor = Math.max(0, 1 - magnitude * 0.1);
     authorPref.weight = Math.max(0, authorPref.weight * decayFactor);
     authorPref.lastInteractionAt = new Date();
+  }
+
+  /**
+   * Soft-negative topic & post-type signal: gently erode EXISTING matching
+   * `preferredTopics` and `preferredPostTypes` on a `skip` so stale interests
+   * fade when the viewer consistently scrolls past them. Never creates entries.
+   */
+  private decayTopicAndTypePreferences(
+    userBehavior: UserBehaviorRecord,
+    post: InteractionPost,
+    magnitude: number,
+  ): void {
+    const topicNames = new Set<string>();
+    for (const hashtag of post.hashtags ?? []) {
+      const normalized = typeof hashtag === 'string' ? hashtag.trim().toLowerCase() : '';
+      if (normalized) topicNames.add(normalized);
+    }
+    for (const topic of this.getCanonicalTopics(post)) {
+      const normalized = typeof topic.name === 'string' ? topic.name.trim().toLowerCase() : '';
+      if (normalized) topicNames.add(normalized);
+    }
+
+    if (topicNames.size > 0 && userBehavior.preferredTopics.length > 0) {
+      const topicDecayFactor = Math.max(0, 1 - magnitude * 0.05);
+      let changed = false;
+      for (const topicPref of userBehavior.preferredTopics) {
+        const key = topicPref.topic.trim().toLowerCase().replace(/^#/, '');
+        if (!topicNames.has(key)) continue;
+        topicPref.weight = Math.max(0, topicPref.weight * topicDecayFactor);
+        topicPref.interactionCount = Math.max(0, topicPref.interactionCount * topicDecayFactor);
+        changed = true;
+      }
+      if (changed) {
+        userBehavior.preferredTopics.sort((a, b) => b.weight - a.weight);
+      }
+    }
+
+    const postType = (
+      post.type || 'text'
+    ).toLowerCase() as keyof typeof userBehavior.preferredPostTypes;
+    if (
+      postType in userBehavior.preferredPostTypes &&
+      typeof userBehavior.preferredPostTypes[postType] === 'number' &&
+      userBehavior.preferredPostTypes[postType] > 0
+    ) {
+      userBehavior.preferredPostTypes[postType] = Math.max(
+        0,
+        userBehavior.preferredPostTypes[postType] * Math.max(0, 1 - magnitude * 0.04),
+      );
+    }
   }
 
   /**

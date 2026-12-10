@@ -22,6 +22,7 @@ import { engagementScore } from './ranking/signals/engagement';
 import { authorityScore } from './ranking/signals/authority';
 import { getStoryIndex, storyOf } from '../trending/storyIndex';
 import type { CachedUserSummary } from '../accounts/userSummaryCache';
+import type { VideoDurationBand } from '../watch/videoSignals';
 import {
   coldStartBoost,
   conversationalBoost,
@@ -174,6 +175,8 @@ export class FeedRankingService {
     rankingAsOf?: number;
     /** The viewer's mutual ids (for `socialProof` + `reciprocityBoost`). */
     mutualIds?: string[];
+    preferredVideoDurationBand?: VideoDurationBand;
+    watchAnchorDurationBand?: VideoDurationBand;
   }): Promise<OptInSignalContext> {
     const {
       posts,
@@ -252,6 +255,24 @@ export class FeedRankingService {
           optIn.viewerRecentTopics = await getRecentTopics(userId);
         })(),
       );
+    }
+
+    if (enabledSignals.has('videoRetention')) {
+      loads.push(
+        (async () => {
+          const { getVideoRetentionStats } = await import('../watch/videoSignals.js');
+          optIn.videoRetentionStats = await getVideoRetentionStats(postIds());
+        })(),
+      );
+    }
+
+    if (enabledSignals.has('videoDurationMatch')) {
+      if (params.preferredVideoDurationBand) {
+        optIn.preferredVideoDurationBand = params.preferredVideoDurationBand;
+      }
+      if (params.watchAnchorDurationBand) {
+        optIn.watchAnchorDurationBand = params.watchAnchorDurationBand;
+      }
     }
 
     await Promise.all(loads);
@@ -560,6 +581,10 @@ export class FeedRankingService {
        * safe to pass.
        */
       authorSummaries?: ReadonlyMap<string, CachedUserSummary>;
+      /** Dominant video duration band inferred from viewer's watch history. */
+      preferredVideoDurationBand?: VideoDurationBand;
+      /** Duration band of the active Watch `relatedTo` anchor video. */
+      watchAnchorDurationBand?: VideoDurationBand;
     } = {},
   ): Promise<T[]> {
     const rankingStartTime = Date.now();
@@ -638,6 +663,8 @@ export class FeedRankingService {
       socialEngagerIds: context.socialEngagerIds,
       rankingAsOf: context.rankingAsOf,
       mutualIds: context.mutualIds,
+      preferredVideoDurationBand: context.preferredVideoDurationBand,
+      watchAnchorDurationBand: context.watchAnchorDurationBand,
     });
 
     // Pre-compute engagement scores once per post, in memory. `engagementScore`

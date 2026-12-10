@@ -325,13 +325,16 @@ export const videosDefinition: FeedDefinition = {
   id: 'videos',
   title: 'Videos',
   mode: 'ranked',
-  sources: [enabled('videos'), enabled('videoAffinity')],
-  // The preset set PLUS `portraitBoost`, which only this surface wants: the reels
-  // screen is full-screen, so a portrait video is genuinely the better item on
-  // it. It is a ranking SIGNAL rather than a sort key for the reason its config
-  // entry gives — an absolute portrait-first sort broke the prefix invariant the
-  // score cursor depends on and could drop landscape videos from every page.
-  signals: [...buildPresetRankingSignals(), enabled('portraitBoost')],
+  sources: [enabled('videos', { includeTrending: true }), enabled('videoAffinity')],
+  // The preset set PLUS `portraitBoost`, `dwellTime`, `videoRetention`, and
+  // `videoDurationMatch` for video-specific consumption quality.
+  signals: [
+    ...buildPresetRankingSignals(),
+    enabled('portraitBoost'),
+    enabled('dwellTime'),
+    enabled('videoRetention'),
+    enabled('videoDurationMatch'),
+  ],
   filters: [enabled('safety')],
   // Videos are discovery-origin candidates even if the quality gate is disabled.
   // Their language mismatch signal therefore remains independent of gate rollout;
@@ -350,7 +353,7 @@ export const videosDefinition: FeedDefinition = {
     threadGrouping: true,
     replyContext: false,
     hydrateMaxDepth: 0,
-    recommendation: {},
+    recommendation: { variedForEveryone: true },
   },
 };
 

@@ -31,6 +31,7 @@ import { promotionMultiplierFor } from '../../../services/feed/ranking/signals/p
 import { markRankedPromotions } from '../../../services/monetization/promotion/impressions';
 import { feedRankingService } from '../../../services/feed/FeedRankingService';
 import { feedSeenPostsService } from '../../../services/feed/FeedSeenPostsService';
+import { loadViewerWatchProfile } from '../../../services/watch/videoSignals';
 import { postHydrationService } from '../../../services/posts/PostHydrationService';
 import { threadSlicingService } from '../../../services/posts/ThreadSlicingService';
 import { FeedResponseBuilder } from '../../../utils/FeedResponseBuilder';
@@ -323,7 +324,12 @@ export class FeedEngine {
     // never-blank request was paying for it twice.
     const measureOnly = this.gateIsMeasureOnly(ctx);
 
-    // Seen-post de-prioritization for ranked personalized/discovery feeds.
+    // Seen-post de-prioritization + watch-history video profile for ranked feeds.
+    const watchProfilePromise =
+      definition.id === 'videos' && ctx.currentUserId
+        ? loadViewerWatchProfile(ctx.currentUserId)
+        : undefined;
+
     if (exec.seenPosts && ctx.currentUserId) {
       const seenPostIds = [
         ...(await (ctx.seenPostIdsPrefetch ??
@@ -338,6 +344,24 @@ export class FeedEngine {
           });
       }
       ctx.seenPostIds = seenPostIds;
+    }
+
+    if (watchProfilePromise) {
+      const watchProfile = await watchProfilePromise;
+      if (watchProfile.completedPostIds.size > 0) {
+        ctx.seenPostIds = Array.from(
+          new Set([...(ctx.seenPostIds ?? []), ...watchProfile.completedPostIds]),
+        );
+      }
+      if (watchProfile.preferredDurationBand) {
+        ctx.preferredVideoDurationBand = watchProfile.preferredDurationBand;
+      }
+      if (watchProfile.watchedTopics.size > 0) {
+        ctx.watchedVideoTopics = watchProfile.watchedTopics;
+      }
+      if (watchProfile.recentSeedIds.length > 0) {
+        ctx.coWatchSeedIds = watchProfile.recentSeedIds;
+      }
     }
 
     // Keep cursor exclusions even if the delivery cache has expired or failed.
@@ -970,6 +994,11 @@ export class FeedEngine {
                 mutualIds: ctx.mutualIds,
                 viewerBaseLanguages: ctx.viewerBaseLanguages,
                 authorSummaries: ctx.authorSummaries,
+                preferredVideoDurationBand: ctx.preferredVideoDurationBand,
+                watchAnchorDurationBand:
+                  ctx.watchAnchorDurationBand ??
+                  batch.pool.find((post) => post._watchAnchorDurationBand)
+                    ?._watchAnchorDurationBand,
               });
         state.scannedIds = [
           ...new Set([...state.scannedIds, ...batch.scanned.map((post) => post.id)]),
@@ -1342,6 +1371,10 @@ export class FeedEngine {
         // it always has — so the request pays for one resolution either way.
         authorSummaries: ctx.authorSummaries,
         rankingAsOf: ctx.rankingAsOf,
+        preferredVideoDurationBand: ctx.preferredVideoDurationBand,
+        watchAnchorDurationBand:
+          ctx.watchAnchorDurationBand ??
+          pool.find((post) => post._watchAnchorDurationBand)?._watchAnchorDurationBand,
         authoritativeSignals: true,
         showSensitiveContent:
           ctx.showSensitiveContent === true &&
