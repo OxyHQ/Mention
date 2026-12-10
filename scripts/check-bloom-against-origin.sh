@@ -24,6 +24,15 @@
 # by default the owner's under <root>/.android-build (jdk, sdk, gradle). Without it the Android step is skipped
 # with a warning, even by hand (CI's android-kotlin-bloom.yml still compiles it).
 #
+# The Android step runs one at a time on this machine: every repo's check (Gemies', Mention's, Bloom's compile-apps.sh) takes
+# the same lock, $ANDROID_CHECK_LOCK (default <root>/.android-build/android-check.lock: a mkdir directory holding its holder's
+# pid). Concurrent Kotlin compiles in one shared daemon ran out of memory (GC overhead limit exceeded) and blocked pushes for
+# an hour. A queued push waits its turn; a holder that died is reaped; after $ANDROID_CHECK_LOCK_WAIT minutes (default 45) the
+# check FAILS with who holds the lock, it never skips. The compile builds in a tree kept per repo
+# (<root>/.android-build/android-check/Mention/{Mention/.worktrees/app,Bloom,oxy,Gemies}, worktrees moved to this commit and origin/bloom, their
+# generated .bloom/ and Gradle's build kept, so it is incremental), with a fixed heap ($ANDROID_CHECK_GRADLE_HEAP, default
+# 4g; $ANDROID_CHECK_KOTLIN_HEAP, default 6g) every repo's check shares, so one warm Gradle and Kotlin daemon serves them all.
+#
 # The compiler cache: $BLOOM_ORIGIN_CHECK_CACHE, by default <the folder holding Mention, Bloom and oxy>/
 # .android-build/bloom-origin-check, with a Bloom worktree it builds in (`build/`, registered in Bloom's
 # `git worktree list`), its cargo target (`target/`) and the binaries of the last three Bloom commits (`bin/`).
@@ -53,6 +62,79 @@ skip_or_fail() {
   exit 1
 }
 
+# Locks (the compiler cache's, the machine's Android compile): a directory made with mkdir, which is atomic, holding the pid
+# and start time of its holder and what it does. A holder no longer running is reaped (one waiter at a time, under
+# <lock>.reap); a lock without a pid is reaped after 30 min. Waiting longer than $ANDROID_CHECK_LOCK_WAIT minutes fails.
+held_locks=()
+started_of() { ps -o lstart= -p "$1" 2>/dev/null || true; }
+lock_stale() {
+  local pid
+  pid="$(cat "$1/pid" 2>/dev/null || true)"
+  if [[ -z "$pid" ]]; then
+    [[ -n "$(find "$1" -maxdepth 0 -mmin +30 2>/dev/null)" ]]
+  else
+    [[ "$(started_of "$pid")" != "$(cat "$1/started" 2>/dev/null || true)" ]]
+  fi
+}
+lock_take() { # lock_take <dir> <what this run does>
+  local lock="$1" wait_min="${ANDROID_CHECK_LOCK_WAIT:-45}" start=$SECONDS next=0 pid what
+  mkdir -p "$(dirname "$lock")"
+  until mkdir "$lock" 2>/dev/null; do
+    if lock_stale "$lock"; then
+      [[ -z "$(find "$lock.reap" -maxdepth 0 -mmin +1 2>/dev/null)" ]] || rmdir "$lock.reap" 2>/dev/null || true
+      if mkdir "$lock.reap" 2>/dev/null; then
+        if lock_stale "$lock"; then
+          say "reaping $lock, left by pid $(cat "$lock/pid" 2>/dev/null || echo '?') ($(cat "$lock/what" 2>/dev/null || echo '?'))"
+          rm -rf "$lock"
+        fi
+        rmdir "$lock.reap" 2>/dev/null || true
+      fi
+      continue
+    fi
+    pid="$(cat "$lock/pid" 2>/dev/null || echo '?')"
+    what="$(cat "$lock/what" 2>/dev/null || echo '?')"
+    if (( SECONDS - start >= wait_min * 60 )); then
+      say "FAILED: $lock is still held after ${wait_min} min, by pid $pid ($what). Nothing was checked, so the push stops; push again when it is free (if pid $pid is hung, stop it). ANDROID_CHECK_LOCK_WAIT sets the wait in minutes."
+      exit 1
+    fi
+    if (( SECONDS >= next )); then
+      say "waiting for $lock: pid $pid holds it ($what); $((SECONDS - start)) s so far, up to ${wait_min} min."
+      next=$((SECONDS + 60))
+    fi
+    sleep 2
+  done
+  echo $$ >"$lock/pid"
+  started_of $$ >"$lock/started"
+  echo "$2" >"$lock/what"
+  held_locks+=("$lock")
+}
+lock_release() { [[ "$(cat "$1/pid" 2>/dev/null || true)" != "$$" ]] || rm -rf "$1"; }
+
+tmp=""
+cleanup() {
+  for lock in ${held_locks[@]+"${held_locks[@]}"}; do lock_release "$lock"; done
+  [[ -n "$tmp" ]] || return 0
+  for wt in "$tmp/Mention/.worktrees/app:$repo" "$tmp/Bloom:$root/Bloom" "$tmp/oxy:$root/oxy" "$tmp/Gemies:$root/Gemies"; do
+    git -C "${wt#*:}" worktree remove --force "${wt%%:*}" >/dev/null 2>&1 || true
+  done
+  rm -rf "$tmp"
+}
+trap cleanup EXIT
+
+# A worktree of <repo> at <dir>, kept across checks and moved to <rev>; its untracked files go, except the generated
+# .bloom/ (the Gradle project and its build, which make the next compile incremental).
+kept_worktree() { # kept_worktree <repo> <dir> <rev>
+  if [[ -e "$2/.git" ]] && git -C "$2" rev-parse --git-dir >/dev/null 2>&1; then
+    git -C "$2" checkout --quiet --detach --force "$3"
+  else
+    rm -rf "${2:?}"
+    git -C "$1" worktree prune
+    mkdir -p "$(dirname "$2")"
+    git -C "$1" worktree add --quiet --detach "$2" "$3"
+  fi
+  git -C "$2" clean -qffdx -e .bloom
+}
+
 repo="$(git rev-parse --show-toplevel)"
 main_repo="$(cd "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
 root="${OXYHQ_ROOT:-$(dirname "$main_repo")}"
@@ -70,14 +152,11 @@ for r in Bloom oxy Gemies; do
 done
 bloom_sha="$(git -C "$root/Bloom" rev-parse origin/bloom)"
 
-# The compiler of origin/bloom, built once per Bloom commit. One build at a time (a mkdir lock).
+# The compiler of origin/bloom, built once per Bloom commit. One build at a time (the cache's lock).
 bin="$cache/bin/$bloom_sha"
 if [[ ! -x "$bin/bloom" ]]; then
   mkdir -p "$cache"
-  lock="$cache/lock"
-  for _ in $(seq 1 360); do mkdir "$lock" 2>/dev/null && break; sleep 5; done
-  [[ -d "$lock" ]] || skip_or_fail "the compiler cache stayed locked ($lock)"
-  trap 'rmdir "$lock" 2>/dev/null || true' EXIT
+  lock_take "$cache/lock" "building the compiler of Bloom ${bloom_sha:0:9} for Mention's check"
   if [[ ! -x "$bin/bloom" ]]; then
     if [[ -e "$cache/build/.git" ]]; then
       git -C "$cache/build" checkout --quiet --detach --force "$bloom_sha"
@@ -91,27 +170,21 @@ if [[ ! -x "$bin/bloom" ]]; then
     # Keep the last three commits' binaries.
     ls -1t "$cache/bin" | tail -n +4 | while read -r old; do rm -rf "${cache:?}/bin/$old"; done
   fi
-  rmdir "$lock" 2>/dev/null || true
-  trap - EXIT
+  lock_release "$cache/lock"
 fi
 
+head_sha="$(git -C "$repo" rev-parse HEAD)"
+oxy_sha="$(git -C "$root/oxy" rev-parse origin/bloom)"
+gemies_sha="$(git -C "$root/Gemies" rev-parse origin/bloom)"
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/bloom-origin-check.XXXXXX")"
-cleanup() {
-  for wt in "$tmp/Mention/.worktrees/app:$repo" "$tmp/Bloom:$root/Bloom" "$tmp/oxy:$root/oxy" "$tmp/Gemies:$root/Gemies"; do
-    git -C "${wt#*:}" worktree remove --force "${wt%%:*}" >/dev/null 2>&1 || true
-  done
-  rm -rf "$tmp"
-}
-trap cleanup EXIT
-
 mkdir -p "$tmp/Mention/.worktrees"
-git -C "$repo" worktree add --quiet --detach "$tmp/Mention/.worktrees/app" HEAD
-for r in Bloom oxy Gemies; do
-  git -C "$root/$r" worktree add --quiet --detach "$tmp/$r" origin/bloom
-done
+git -C "$repo" worktree add --quiet --detach "$tmp/Mention/.worktrees/app" "$head_sha"
+git -C "$root/Bloom" worktree add --quiet --detach "$tmp/Bloom" "$bloom_sha"
+git -C "$root/oxy" worktree add --quiet --detach "$tmp/oxy" "$oxy_sha"
+git -C "$root/Gemies" worktree add --quiet --detach "$tmp/Gemies" "$gemies_sha"
 ln -s ../../oxy "$tmp/Mention/.worktrees/oxy"
 
-say "Mention $(git -C "$repo" rev-parse --short HEAD) against origin/bloom of Bloom ${bloom_sha:0:9}, oxy $(git -C "$tmp/oxy" rev-parse --short HEAD), Gemies $(git -C "$tmp/Gemies" rev-parse --short HEAD)"
+say "Mention ${head_sha:0:9} against origin/bloom of Bloom ${bloom_sha:0:9}, oxy ${oxy_sha:0:9}, Gemies ${gemies_sha:0:9}"
 cd "$tmp/Mention/.worktrees/app/packages/frontend"
 "$bin/bloom" check --platform web
 "$bin/bloom" test
@@ -134,8 +207,20 @@ if $android; then
   elif [[ -z "${BLOOM_GRADLE:-}" && -z "${GRADLE_HOME:-}" ]] && ! command -v gradle >/dev/null 2>&1; then
     say "no Gradle 9.4.1 (BLOOM_GRADLE, GRADLE_HOME or gradle on PATH); the Android Kotlin check is skipped."
   else
+    # One Android compile on this machine at a time, in this repo's kept tree, with the heap every repo's check shares.
+    android_lock="${ANDROID_CHECK_LOCK:-$tools/android-check.lock}"
+    lock_take "$android_lock" "Mention ${head_sha:0:9}: bloom build android --check-only"
     started=$(date +%s)
+    kept="$tools/android-check/Mention"
+    kept_worktree "$repo" "$kept/Mention/.worktrees/app" "$head_sha"
+    kept_worktree "$root/Bloom" "$kept/Bloom" "$bloom_sha"
+    kept_worktree "$root/oxy" "$kept/oxy" "$oxy_sha"
+    kept_worktree "$root/Gemies" "$kept/Gemies" "$gemies_sha"
+    ln -sfn ../../oxy "$kept/Mention/.worktrees/oxy"
+    export GRADLE_OPTS="${GRADLE_OPTS:+$GRADLE_OPTS }-Dorg.gradle.jvmargs=-Xmx${ANDROID_CHECK_GRADLE_HEAP:-4g} -Dorg.gradle.project.kotlin.daemon.jvmargs=-Xmx${ANDROID_CHECK_KOTLIN_HEAP:-6g}"
+    cd "$kept/Mention/.worktrees/app/packages/frontend"
     "$bin/bloom" build android --check-only
+    lock_release "$android_lock"
     say "the Android app's Kotlin compiles against origin ($(($(date +%s) - started)) s)."
   fi
 fi
