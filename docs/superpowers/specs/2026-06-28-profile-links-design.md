@@ -43,6 +43,7 @@ model/contract/api change is needed** — this is a presentation feature.
 ### 1. `@oxy.so/core` — shared normalizer (data layer)
 
 Add a pure helper (no UI, no new deps):
+
 ```ts
 export interface ProfileLink {
   id: string;
@@ -69,6 +70,7 @@ Pure + unit-testable. Exported from the core public surface. → bump + publish 
 
 New component `packages/frontend/components/Profile/LinkSummary.tsx` (+ a `LinkSummarySheet`
 content piece). Takes the normalized shape:
+
 ```ts
 interface LinkSummaryProps {
   links: ProfileLink[]; // from @oxy.so/core normalizeProfileLinks
@@ -76,6 +78,7 @@ interface LinkSummaryProps {
 }
 ```
 Behavior:
+
 - `links.length === 0` → render `null`.
 - **Collapsed row**: Bloom `Icons.RiLinkM` + `prettify(links[0].url)`
   (strip `https?://(www\.)?`, strip trailing `/`) truncated to one line with ellipsis +,

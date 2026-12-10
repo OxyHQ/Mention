@@ -19,12 +19,12 @@ bloom-native emit --target kotlin-compose . --module MentionNative --std JSON,Co
 `bloom-native` built from Bloom `main` (ce354145c) emits the 28 files of the host without the patch
 and, with it, stops with `16 construct(s) not covered`:
 
-| Node | Where | Count |
-|---|---|---:|
-| `Skeleton` | `MentionCards` `FeedCard`, `ProfileCard`, `StarterPackCard` (the profile's Feeds, Lists, Starter packs and Followers tabs) | 12 |
-| `StatBar` | `MentionPost/PostPollLive` (a post's live poll) | 1 |
-| `CappedChipRow`, `Chip` | `MentionProfile/ProfileLinks` (the bio's links) | 2 |
-| `EmptyState` | `MentionProfile/ProfileScreen` | 1 |
+| Node                    | Where                                                                                                                      | Count |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----: |
+| `Skeleton`              | `MentionCards` `FeedCard`, `ProfileCard`, `StarterPackCard` (the profile's Feeds, Lists, Starter packs and Followers tabs) |    12 |
+| `StatBar`               | `MentionPost/PostPollLive` (a post's live poll)                                                                            |     1 |
+| `CappedChipRow`, `Chip` | `MentionProfile/ProfileLinks` (the bio's links)                                                                            |     2 |
+| `EmptyState`            | `MentionProfile/ProfileScreen`                                                                                             |     1 |
 
 Closing those five nodes in the Kotlin backend turns two routes of `MentionNative` from a web
 fallback into pure screens (3 of 21 real native routes today, 5 after).
@@ -34,12 +34,12 @@ fallback into pure screens (3 of 21 real native routes today, 5 after).
 `bloom-native emit … --module MentionSearch` on #2309's head (`Sources/MentionSearch`, `MentionTrends`,
 `MentionCards`) stops with 30 constructs not covered, all nodes:
 
-| Node | Count | Where |
-|---|---:|---|
-| `Skeleton` | 18 | `TrendItemRow` 6, `StarterPackCard` 4, `ProfileCard` 4, `FeedCard` 4, `ExploreTrendsStrip` 1 (that one with `SkeletonGroup`) |
-| `EmptyState` | 8 | `SearchScreen` 4, `ExploreWhoToFollow` 2, `ExploreTrending` 1, `ExploreStarterPacks` 1 |
-| `Sparkline` | 2 | `TrendItemRow` |
-| `SkeletonGroup` | 1 | `ExploreTrendsStrip` |
+| Node            | Count | Where                                                                                                                        |
+| --------------- | ----: | ---------------------------------------------------------------------------------------------------------------------------- |
+| `Skeleton`      |    18 | `TrendItemRow` 6, `StarterPackCard` 4, `ProfileCard` 4, `FeedCard` 4, `ExploreTrendsStrip` 1 (that one with `SkeletonGroup`) |
+| `EmptyState`    |     8 | `SearchScreen` 4, `ExploreWhoToFollow` 2, `ExploreTrending` 1, `ExploreStarterPacks` 1                                       |
+| `Sparkline`     |     2 | `TrendItemRow`                                                                                                               |
+| `SkeletonGroup` |     1 | `ExploreTrendsStrip`                                                                                                         |
 
 Together with the profile list above, **seven nodes** (`Skeleton`, `SkeletonGroup`, `EmptyState`,
 `Sparkline`, `StatBar`, `Chip`, `CappedChipRow`) are all that keeps the profile, its connections,

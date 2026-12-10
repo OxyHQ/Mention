@@ -76,7 +76,6 @@ Mention keeps no identity claim, link or attestation state of its own; the
 `federated_identity_*` tables were dropped (migration `0057`). Person
 equivalence exists only in Oxy.
 
-
 ## Run through the protected production workflow
 
 After Oxy's authoritative resolver and Mention's package update are deployed,

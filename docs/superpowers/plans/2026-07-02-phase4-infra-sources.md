@@ -23,23 +23,27 @@ Stacked worktree from the tip of Phase 2b (after it merges) — do NOT run in pa
 ### Task 1: `moreLikeThis` source (overlap-based, no embeddings)
 
 **Files:** `engine/sources/relatedSources.ts` + register; test.
+
 - [ ] Params `{ postId }` (or `{ topics, hashtags, authorId }`). Load the seed post, then query posts sharing `postClassification.topics`/`topicRefs.name` OR `hashtagsNorm` OR same author, excluding the seed + viewer-blocked + sensitive (SFW), scored by overlap count (stamp `finalScore`), recent-window bounded. TDD (overlapping post ranks above a non-overlapping one; seed excluded). `userComposable: true`. Commit.
 
 ### Task 2: `nearby`/`local` source (geo, best-effort)
 
 **Files:** `engine/sources/relatedSources.ts`; possibly a 2dsphere index on Post `location`; test.
+
 - [ ] Params `{ lat, lng, radiusKm }` (or viewer region fallback). If Post `location` has coordinates, `$near`/`$geoWithin`; else fall back to `postClassification.region` match. Add a `2dsphere` index if a coordinate field exists and isn't indexed (note if location is non-geo today → document as best-effort region match until location data improves). TDD. `userComposable: true`. Commit.
 
 ### Task 3: `risingCreators` — follower-snapshot job + source
 
 **Files:** `models/AuthorFollowerSnapshot.ts` (new), `services/followerSnapshotJob.ts` (new, leader-gated periodic like other schedulers, `.unref?.()`), `engine/sources/relatedSources.ts` (source); tests.
+
 - [ ] Snapshot model `{ oxyUserId, followerCount, at }` (capped/rolling). A leader-gated periodic job samples follower counts for active authors (via `resolveUserSummaries`/Oxy) and records snapshots. `risingCreators` source computes delta over the window (current − prior snapshot), ranks by growth rate, returns those authors' recent public SFW posts. TDD the delta ranking with seeded snapshots. `userComposable: true`. Commit. (Env-gate the job on `REDIS_URL`/leader election, inline no-op otherwise.)
 
 ### Task 4: `friendsOfFriends` — Oxy upstream + source
 
 **Upstream (OxyHQServices, oxy-api + core, separate agent, gate deploy/publish with user):**
+
 - [ ] `GET /users/follows-of-follows-ids?limit=` — viewer from auth token; returns bounded ids = union of (follows of the viewer's follows) minus the viewer's own follows + self. Reuse the Follow aggregation. `@oxy.so/core getFollowsOfFollowsIds({limit?}): Promise<string[]>`. TDD; no deploy/publish without gate.
-  **Mention:**
+      **Mention:**
 - [ ] `friendsOfFriends` source (`engine/sources/socialSources.ts`): `oxyUserId ∈ ctx.fofIds` (populated by controller for this source, guarded optional-call like mutuals, ∪ nothing federated), chrono/ranked. Controller wires `ctx.fofIds` gated on the descriptor/source. `userComposable: false` (viewer-relative). TDD. Commit.
 
 ### Task 5: Optional preset definitions

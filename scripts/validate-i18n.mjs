@@ -31,10 +31,10 @@ const SOURCE_LANGUAGE = 'en';
 
 /**
  * Directories whose code ships to users: the Bloom app's modules. Tests
- * (`Tests/`) are excluded because they assert on keys that deliberately do not
+ * (`__tests__/`) are excluded because they assert on keys that deliberately do not
  * exist.
  */
-const SOURCE_DIRECTORIES = ['Sources'];
+const SOURCE_DIRECTORIES = ['app', 'components', 'lib', 'state'];
 
 const SOURCE_EXTENSIONS = /\.bloom$/;
 const EXCLUDED_PATH =

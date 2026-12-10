@@ -15,7 +15,7 @@
  *
  * Both verifiers require the document at exactly this path, with no redirect and
  * a JSON body. `__tests__/appAssociation.test.ts` pins the native app's id to
- * `packages/frontend/Package.bloom`, so renaming the app cannot silently break
+ * `packages/frontend/bloom.json`, so renaming the app cannot silently break
  * verification.
  */
 import express from 'express';
