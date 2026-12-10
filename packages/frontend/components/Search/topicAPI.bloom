@@ -7,6 +7,7 @@
 // enrichments of a page that works without them, so their reads swallow a failure and answer an empty value;
 // the graph is the relations screen's whole content, so its read throws and the screen says it failed.
 
+import Core
 import MentionTypes
 
 // MARK: a topic (`GET /trending/topic`, `GET /trending/summary`)
@@ -220,4 +221,26 @@ public func fetchTopicReports(
     "topic-context/\(percentEncoded(topicId))/stats/\(percentEncoded(statId))/reports",
     as: TopicContextReportsResponse.self,
   ).reports
+}
+
+/// A topic reported (`reportService.reportTrend`): `POST /reports {reportedType: "trend", reportedId: term, categories, details?}`, stored for
+/// Mention's moderators. Its method and body, as the tests read them.
+public func trendReportBody(_ term: String, categories: [String], details: String? = none) -> JSONValue {
+  var fields: [String: JSONValue] = [
+    "reportedType": String.encode("trend"),
+    "reportedId": String.encode(term),
+    "categories": Array.encode(categories, { String.encode($0) }),
+  ]
+  if let text = details, !text.trimmed().isEmpty { fields["details"] = String.encode(text) }
+  return jsonObject(fields)
+}
+
+/// Sends a topic's report: kept, or already reported (409, which counts as reported).
+public func reportTrend(_ client: HTTPClient, term: String, categories: [String], details: String? = none) async -> Bool {
+  do {
+    let _ = try await client.send(.post, "/reports", json: trendReportBody(term, categories: categories, details: details))
+    return true
+  } catch {
+    return (error as? HTTPError)?.status == 409
+  }
 }

@@ -55,3 +55,12 @@ test("an unmerged edge hangs under both terms it failed to join, strongest first
   let c = tree.ungrouped.first { $0.root.node.term == "c" }!
   #expect(c.root.related.map { $0.term } == ["a"])
 }
+
+test("a topic's report names the trend by its term, its reasons, and its words only when there are some") {
+  let body = trendReportBody("solar power", categories: ["spam"], details: " ")
+  #expect(body["reportedType"]?.string == "trend")
+  #expect(body["reportedId"]?.string == "solar power")
+  #expect(body["categories"]?.array?.count == 1)
+  #expect(body["details"] == none)
+  #expect(trendReportBody("x", categories: ["other"], details: "why")["details"]?.string == "why")
+}

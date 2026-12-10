@@ -11,14 +11,15 @@
 // (`TopicRailWidgets`, which the rail draws for the term this screen publishes in `TopicRailState`), and the screen's own
 // where there is no rail (Android: `TopicInlineWidgets`), as the original does (`!IS_WEB`).
 //
-// Not here yet: the header's Report (its sheet needs the session) and the ⋯ menu of a trend that is in the live batch (the
-// batch is the rail's own state).
+// The header's Report opens the report sheet (`reportService.reportTrend`, stored for Mention's moderators) and Share shares the page.
+// Not here yet: the ⋯ menu of a trend that is in the live batch (the batch is the rail's own state).
 
 import Cards
 import Core
 import Feed
 import Post
 import Profile
+import Session
 import MentionTypes
 
 /// The people posting most about the topic, how it is moving and the trends that co-occur with it: each widget draws
@@ -202,6 +203,8 @@ public struct TopicScreen: View {
   @State private var detail: TrendDetail? = none
   /// `top` (the default, as on the mock) or `latest`.
   @State private var sort = "top"
+  /// The report sheet is open.
+  @State private var reporting: Bool = false
 
   func descriptor() -> String { sort == "top" ? "trend|\(term)|top" : "trend|\(term)" }
 
@@ -302,21 +305,49 @@ public struct TopicScreen: View {
         .presentation(.floating)
         .backLabel(String(localized: "common.back", defaultValue: "Back"))
         .toolbar(
-          Button(Icon(.share2))
-            .shape(.circle)
-            .style(.subtle)
-            .tint(.neutral)
-            .onPress {
-              Task {
-                await shareLink(
-                  title: heading(),
-                  url: "\(mentionWebBase)/t/\(percentEncoded(term))",
-                )
+          // `Button.Group` (`trend.topic.actions`): Report, then Share.
+          ButtonGroup {
+            Button(Icon(.flag))
+              .onPress { if MentionSession.shared.signedIn { reporting = true } else { MentionSession.shared.signIn() } }
+              .label(String(localized: "trend.topic.report", defaultValue: "Report"))
+            Button(Icon(.share2))
+              .onPress {
+                Task {
+                  await shareLink(
+                    title: heading(),
+                    url: "\(mentionWebBase)/t/\(percentEncoded(term))",
+                  )
+                }
               }
-            }
-            .label(String(localized: "widgetMenu.share", defaultValue: "Share")),
+              .label(String(localized: "widgetMenu.share", defaultValue: "Share"))
+          }
+          .label(String(localized: "trend.topic.actions", defaultValue: "Actions")),
         )
         .inPage(),
+    )
+    // A topic reported (`reportTopic`): the report sheet, said with the original's toasts.
+    .sheet(
+      reporting,
+      {
+        BottomSheet {
+          ReportSheet(
+            onSubmit: { categories, details in
+              let reader = client
+              let reported = term
+              Task {
+                if await reportTrend(reader, term: reported, categories: categories, details: details) {
+                  toast(String(localized: "report.thankYou", defaultValue: "Thank you for helping keep our community safe."), type: "success")
+                } else {
+                  toast(String(localized: "report.failed", defaultValue: "Failed to submit report."), type: "error")
+                }
+              }
+            },
+            onClose: { reporting = false },
+          )
+        }
+        .label(String(localized: "trend.topic.report", defaultValue: "Report"))
+      },
+      { onDismiss: { reporting = false } },
     )
     // The numbers and the stored description, each its own read: a page is complete without either.
     .task(id: "\(term)|\(locale.identifier)") {
