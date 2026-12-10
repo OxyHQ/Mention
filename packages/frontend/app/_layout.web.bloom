@@ -160,7 +160,13 @@ struct RootLayout: View {
       return
     }
     let route = place(id)
-    if href(route) != pathname { push(route) }
+    if href(route) != pathname {
+      push(route)
+    } else if !Browser.scrollPageToTop() {
+      // The destination in front pressed again (`pressOpenTab="reselect"`): a page scrolled down goes back to its top, and at the top its
+      // screen reads itself again.
+      ScreenReselect.shared.fire(id)
+    }
   }
 
   /// The compose action (`composeAction` of `app/(app)/_layout.tsx`: `selectTab('write')`): the composer as a place, `/write`, a

@@ -91,6 +91,10 @@ public struct HomeScreen: View {
   @State private var feed: String = "for_you"
   /// The strip's tabs: For You until a signed-in reader's pinned feeds have loaded.
   @State private var tabs: [HomeTab] = forYouTabs()
+  /// How many times each tab was reloaded by Home's reselect (`reloadKeys`): only the tab in front reloads, a kept one does not behind the
+  /// reader or again when shown.
+  @State private var reloads: [String: Int] = [:]
+  private let reselect = ScreenReselect.shared
 
   /// The descriptor tab `key` reads (`currentTab`, For You while the key is not among the tabs).
   func descriptor(_ key: String) -> String { tabs.first(where: { $0.key == key })?.descriptor ?? "for_you" }
@@ -135,9 +139,12 @@ public struct HomeScreen: View {
             )
           },
           header: header,
+          reloadKey: reloads[key] ?? 0,
         )
       }
     }
+    // Home pressed again while it is in front, at its top (`reselect={{ refresh: reloadCurrentTab }}`): the tab in front reads itself again.
+    .onChange(of: reselect.generation("index")) { _, _ in reloads = reloads.setting(feed, (reloads[feed] ?? 0) + 1) }
     .topToolbar(
       // `MentionHomeHeader` (`components/navigation/MentionHomeHeader.bloom`): the brand mark as the title, in the middle; Search (and the
       // drawer's button below `lg`) at the start; at the end Alia's launcher, a control of its own, beside Notifications' group.

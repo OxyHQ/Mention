@@ -233,7 +233,8 @@ private struct AppStack: View {
     NavigationStack(
       root: Route.home,
       tabs: [
-        Tab(route: Route.home, title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home"),
+        // Home pressed again at its root reads the tab in front again (`reselect={{ refresh }}`).
+        Tab(route: Route.home, title: String(localized: "sidebar.home", defaultValue: "Home"), icon: "home").onReselect { ScreenReselect.shared.fire("index") },
         Tab(route: Route.clips(postId: none, mediaIndex: none), title: String(localized: "videos.clips", defaultValue: "Clips"), icon: "video"),
         Tab(route: Route.notifications, title: String(localized: "settings.notifications.title", defaultValue: "Notifications"), icon: "notification3"),
         profileTab(),
