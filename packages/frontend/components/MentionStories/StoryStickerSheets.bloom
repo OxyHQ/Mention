@@ -86,6 +86,11 @@ public func storyStickerActionsFor(_ client: HTTPClient) -> StoryStickerActions 
   return actions
 }
 
+/// Whether a sheet of the stories' own is open over the viewer (a sticker's, or the composer for "Add yours" or a shared answer):
+/// the story holds still under it (`storyViewerHold`).
+@MainActor
+public func storySheetsHold() -> Bool { StoryStickerSheets.shared.open || StoryShare.shared.open }
+
 /// `content` with the sticker sheets over it (`StoryStickerSheets`); a person pressed in one closes it and opens their profile.
 public struct StoryStickerSheetsHost: View {
   let content: View
@@ -335,19 +340,42 @@ struct StoryAddYoursSheet: View {
     loaded = true
   }
 
+  /// An answer's story as the viewer turns through it: its author, the one story.
+  func reel(_ entry: StoryAddYoursEntry) -> StoryUser {
+    StoryUser(
+      id: entry.user.id,
+      name: storyName(entry.user),
+      avatar: oxyImageURL(entry.user.avatar, variant: "thumb"),
+      items: [storyItem(entry.story)],
+    )
+  }
+
+  /// An answer's card, which opens that story full screen (unfolding from the card), its author's name under it.
   func tile(_ entry: StoryAddYoursEntry) -> View {
+    let store = StoryStore.shared
     VStack(alignment: .leading, spacing: .xs) {
-      StoryPreview(item: storyItem(entry.story), playing: false)
+      StoryTileButton(
+        user: reel(entry),
+        content: StoryPreview(item: storyItem(entry.story), playing: false),
+        label: storyName(entry.user),
+        onSeen: { _, item in store.seen(client, item) },
+        onReply: { _, item, words in Task { await store.reply(client, item, words) } },
+        onReact: { _, item, emoji in Task { await store.react(client, item, emoji) } },
+        onLike: { _, item in Task { await store.toggleLike(client, item) } },
+        onClose: { Task { await store.flushSeen(client) } },
+      )
+      // The sheet holds the story under it still; the story opened from it runs.
+      .environment(storyViewerHold, StoryViewerHold())
       HStack(alignment: .center, spacing: .xs) {
         Avatar(oxyImageURL(entry.user.avatar, variant: "thumb") ?? "", { name: storyName(entry.user) })
         .frame(width: STORY_CHAIN_AVATAR, height: STORY_CHAIN_AVATAR)
         Text(entry.user.username ?? storyName(entry.user)).font(.xs).weight(.semibold).lineLimit(1).shrink(.normal)
       }
+      .role(.link)
+      .label(storyName(entry.user))
+      .onPress { onProfile(entry.user.username ?? entry.user.id) }
     }
     .frame(width: STORY_CHAIN_TILE)
-    .role(.link)
-    .label(storyName(entry.user))
-    .onPress { onProfile(entry.user.username ?? entry.user.id) }
   }
 
   var body: some View {

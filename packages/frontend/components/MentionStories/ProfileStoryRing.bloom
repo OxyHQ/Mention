@@ -72,6 +72,8 @@ public struct ProfileStoryRing: View {
     // Mention's seal after the name in the viewer, and what its stickers do.
     .environment(storyNameMarks, storyMarks())
     .environment(storyStickerActions, storyStickerActionsFor(client))
+    // The story holds still under a sheet opened over it (an answer field, the responses, "Seen by").
+    .environment(storyViewerHold, StoryViewerHold(held: { storySheetsHold() || !viewersOf.isEmpty }))
     // The reader's own stickers' results move while they watch, on their own profile.
     .task(id: userId == readerId ? userId : "") {
       if userId != readerId || readerId.isEmpty { return }

@@ -112,6 +112,8 @@ public struct HomeStories: View {
     // Mention's seal after each name in the viewer, and what its stickers do.
     .environment(storyNameMarks, storyMarks())
     .environment(storyStickerActions, storyStickerActionsFor(client))
+    // The story holds still under a sheet opened over it (an answer field, the responses, "Seen by").
+    .environment(storyViewerHold, StoryViewerHold(held: { storySheetsHold() || !viewersOf.isEmpty || composing }))
     .sheet(
       composing,
       {
