@@ -116,7 +116,7 @@ struct StoryTextTool: View {
   }
 
   /// A tool of the row above the keyboard: its glyph on a dark disc (white while it is the one open), Instagram's.
-  func topButton(_ content: View, _ label: String, pressed: Bool = false, _ action: () -> Void) -> View {
+  func topButton(_ content: View, _ label: String, pressed: Bool, _ action: () -> Void) -> View {
     Card {
       ZStack { content }
       .frame(width: STORY_TEXT_TOOL, height: STORY_TEXT_TOOL)
@@ -182,6 +182,7 @@ struct StoryTextTool: View {
       topButton(
         Icon(.menuLine).size(.lg).foregroundStyle(.white),
         alignLabel(),
+        pressed: false,
       ) {
         Haptics.selection()
         look.align = storyNextAlign(look.align)

@@ -120,7 +120,7 @@ struct StoryDrawTool: View {
   }
 
   /// A plain white glyph over the story (Instagram's draw toolbar); the chosen brush on a white disc.
-  func glyphButton(_ glyph: Glyph, _ label: String, on: Bool = false, dim: Bool = false, _ action: () -> Void) -> View {
+  func glyphButton(_ glyph: Glyph, _ label: String, on: Bool, dim: Bool, _ action: () -> Void) -> View {
     Card {
       ZStack {
         ZStack { Icon(glyph).size(.lg).foregroundStyle(on ? .black : .white) }
@@ -138,10 +138,10 @@ struct StoryDrawTool: View {
 
   func top() -> View {
     HStack(alignment: .center, spacing: .none) {
-      glyphButton(.arrowGoBack, String(localized: "stories.create.undo", defaultValue: "Undo"), dim: history.isEmpty) { undo() }
+      glyphButton(.arrowGoBack, String(localized: "stories.create.undo", defaultValue: "Undo"), on: false, dim: history.isEmpty) { undo() }
       HStack(alignment: .center, spacing: .none) {
         for one in STORY_BRUSHES {
-          glyphButton(brushGlyph(one), brushName(one), on: tool == one) {
+          glyphButton(brushGlyph(one), brushName(one), on: tool == one, dim: false) {
             Haptics.selection()
             pickTool(one)
           }
@@ -150,7 +150,7 @@ struct StoryDrawTool: View {
       }
       .justify(.center)
       .flex(1)
-      glyphButton(.check, String(localized: "stories.create.done", defaultValue: "Done")) { onDone(drawn) }
+      glyphButton(.check, String(localized: "stories.create.done", defaultValue: "Done"), on: false, dim: false) { onDone(drawn) }
     }
     .padding(.horizontal, .xs)
     .padding(.top, .sm)

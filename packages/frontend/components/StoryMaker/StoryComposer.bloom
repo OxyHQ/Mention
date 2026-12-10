@@ -590,7 +590,7 @@ public struct StoryComposer: View {
 
   /// A tool of the column at the canvas's top trailing corner, and back: its white glyph on a dark see-through disc (44, Instagram's),
   /// over any picture.
-  func toolButton(_ glyph: View, _ label: String, pressed: Bool = false, _ action: () -> Void) -> View {
+  func toolButton(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
     Card {
       ZStack { glyph }
       .frame(width: STORY_EDITOR_TOOL, height: STORY_EDITOR_TOOL)
@@ -607,9 +607,9 @@ public struct StoryComposer: View {
     tool = .stickers
   }
 
-  /// One tool of the column: its glyph on a dark disc, its name to its leading side while the column shows every tool; the whole row
-  /// takes the press (Instagram's).
-  func toolRow(_ glyph: View, _ label: String, height: Double = STORY_EDITOR_TOOL, _ action: () -> Void) -> View {
+  /// One tool of the column at `height` (the chevron's is a short pill): its glyph on a dark disc, its name to its leading side while the
+  /// column shows every tool; the whole row takes the press (Instagram's).
+  func toolPill(_ glyph: View, _ label: String, _ height: Double, _ action: () -> Void) -> View {
     Card {
       HStack(alignment: .center, spacing: .sm) {
         if allTools {
@@ -624,6 +624,11 @@ public struct StoryComposer: View {
     .style(.plain)
     .label(label)
     .onPress { action() }
+  }
+
+  /// A tool of the column, a full disc.
+  func toolRow(_ glyph: View, _ label: String, _ action: () -> Void) -> View {
+    toolPill(glyph, label, STORY_EDITOR_TOOL, action)
   }
 
   /// Back at the top leading corner.
@@ -658,13 +663,13 @@ public struct StoryComposer: View {
         }
       }
       // The chevron is a short pill under the discs (Instagram's), not a disc of its own.
-      toolRow(
+      toolPill(
         Icon(allTools ? .arrowUpSLine : .arrowDownSLine).size(.md).foregroundStyle(.white),
         allTools ? String(localized: "stories.create.fewerTools", defaultValue: "Show fewer tools") : String(
           localized: "stories.create.moreTools",
           defaultValue: "Show more tools",
         ),
-        height: STORY_EDITOR_CHEVRON,
+        STORY_EDITOR_CHEVRON,
       ) { allTools = !allTools }
     }
     .padding(.all, .md)
