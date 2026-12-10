@@ -1,0 +1,108 @@
+// A person's "…" menu writes the original's requests (`pokeService`, `muteService`, Oxy's `privacy.block`, `refreshPrivacyLists`,
+// `reportService.reportUser`), and its poke flips at once and goes back when the server refuses.
+
+import Core
+import Profile
+
+test("the poke, mute, block and report are the original's requests") {
+  let status = profilePokeStatusRequest("u 1")
+  #expect(status.method == HTTPMethod.get)
+  #expect(status.path == "/pokes/u%201/status")
+  #expect(!status.oxy)
+  #expect(profilePokeRequest("u1", poke: true).method == HTTPMethod.post)
+  #expect(profilePokeRequest("u1", poke: true).path == "/pokes/u1")
+  #expect(profilePokeRequest("u1", poke: false).method == HTTPMethod.delete)
+  let mute = profileMuteRequest("u1")
+  #expect(mute.method == HTTPMethod.post)
+  #expect(mute.path == "/mute")
+  #expect(mute.body?["mutedId"]?.string == "u1")
+  #expect(!mute.oxy)
+  let block = profileBlockRequest("u1")
+  #expect(block.oxy)
+  #expect(block.method == HTTPMethod.post)
+  #expect(block.path == "/privacy/blocked/u1")
+  #expect(block.body == none)
+  let refresh = profilePrivacyRefreshRequest()
+  #expect(!refresh.oxy)
+  #expect(refresh.path == "/privacy/refresh")
+}
+
+test("a person's report names the user, its reasons, and its words only when there are some") {
+  let report = profileReportRequest("u1", categories: ["spam", "harassment"], details: "  ")
+  #expect(report.method == HTTPMethod.post)
+  #expect(report.path == "/reports")
+  #expect(report.body?["reportedType"]?.string == "user")
+  #expect(report.body?["reportedId"]?.string == "u1")
+  #expect(report.body?["categories"]?.array?.map { $0.string ?? "" } == ["spam", "harassment"])
+  #expect(report.body?["details"] == none)
+  #expect(profileReportRequest("u1", categories: ["other"], details: "why").body?["details"]?.string == "why")
+}
+
+func refusal(_ status: Int, _ body: String = "") -> Error {
+  do {
+    throw HTTPError(status: status, body: body, message: "refused", response: HTTPResponse(status: status, headers: [:], text: body))
+  } catch { return error }
+}
+
+test("a report already made (409) counts as reported; any other refusal does not, nor a 409 on another write") {
+  let report = profileReportRequest("u1", categories: ["spam"])
+  #expect(profileModerationKept(report, refusal(409)))
+  #expect(!profileModerationKept(report, refusal(500)))
+  #expect(!profileModerationKept(profileMuteRequest("u1"), refusal(409)))
+}
+
+test("a refusal says the server's message, else its error, else the fallback") {
+  #expect(profileModerationError(refusal(400, "{\"message\":\"Too many pokes\"}"), "Failed to poke") == "Too many pokes")
+  #expect(profileModerationError(refusal(400, "{\"error\":\"Nope\"}"), "Failed to poke") == "Nope")
+  #expect(profileModerationError(refusal(500), "Failed to poke") == "Failed to poke")
+  #expect(profilePokedOf(JSON.parse("{\"poked\":true}")) == true)
+  #expect(profilePokedOf(none) == none)
+}
+
+/// The server, faked: what it was sent, the poke's status it answers, and whether it refuses the poke itself.
+final class PokeWire {
+  var sent: [ProfileModerationRequest] = []
+  var poked: Bool = false
+  var refuse: Bool = false
+  var drawn: [Bool] = []
+}
+
+func pokeSend(_ wire: PokeWire) -> (ProfileModerationRequest) async throws -> JSONValue? {
+  { request in
+    wire.sent.append(request)
+    if request.method == HTTPMethod.get { return JSON.parse("{\"poked\":\(wire.poked)}") }
+    if wire.refuse { throw refusal(500) }
+    return JSON.parse("{\"poked\":\(request.method == HTTPMethod.post)}")
+  }
+}
+
+@MainActor
+func pokeUnread() async -> (ProfilePokeOutcome, PokeWire) {
+  let wire = PokeWire()
+  wire.poked = true
+  let outcome = await profilePokeToggle("u1", poked: none, send: pokeSend(wire), drawn: { now in wire.drawn.append(now) })
+  return (outcome, wire)
+}
+
+test("a poke pressed before its state was read reads it first and acts on it: poked, it is taken back") {
+  let (outcome, wire) = await pokeUnread()
+  #expect(wire.sent.map { $0.method } == [HTTPMethod.get, HTTPMethod.delete])
+  #expect(wire.drawn == [false])
+  #expect(outcome == ProfilePokeOutcome(poked: false, kept: true))
+}
+
+@MainActor
+func pokeRefused() async -> (ProfilePokeOutcome, PokeWire) {
+  let wire = PokeWire()
+  wire.refuse = true
+  let outcome = await profilePokeToggle("u1", poked: false, send: pokeSend(wire), drawn: { now in wire.drawn.append(now) })
+  return (outcome, wire)
+}
+
+test("a poke shows at once and goes back when the server refuses it") {
+  let (outcome, wire) = await pokeRefused()
+  #expect(wire.sent.map { $0.path } == ["/pokes/u1"])
+  #expect(wire.sent.first?.method == HTTPMethod.post)
+  #expect(wire.drawn == [true, false])
+  #expect(outcome == ProfilePokeOutcome(poked: false, kept: false))
+}

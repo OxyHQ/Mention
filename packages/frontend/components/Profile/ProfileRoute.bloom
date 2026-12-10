@@ -4,6 +4,7 @@
 
 import Core
 import Feed
+import Session
 
 /// A person's profile by handle (`ProfileScreen`, the web's own source), around the tab its route draws (`page`, the routed
 /// tab in front), read signed out: its posts as MentionPost's rows, a post or a person opened by address, the account's
@@ -14,6 +15,8 @@ public struct ProfileRoute: View {
   var page: View? = none
   /// Draws the tabs the modules above this one own (Jobs, the Shop): `ProfileScreen`'s `hostedTab`.
   var hostedTab: ((ProfileHostedTab) -> View)? = none
+  /// The reader: their own profile draws Edit profile, Analytics and Settings (`isOwnProfile`), and the "…" menu's writes are theirs.
+  private let session = MentionSession.shared
 
   public var body: some View {
     ProfileScreen(
@@ -26,11 +29,19 @@ public struct ProfileRoute: View {
       // The original's address for a list of an account's people: `/@user/followers`, `/@user/following`.
       onConnections: { list in push(href: "/@\(username)/\(list.rawValue)") },
       onAbout: { push(href: "/@\(username)/about") },
+      onSignIn: { session.signIn() },
       onOpen: { id in push(href: "/p/\(id)") },
       // The live room an account is in has no screen of its own yet: the same page on mention.org.
       onJoinLive: { room in push(href: "/live-rooms/live/\(room)") },
       onPlace: { path in push(href: path) },
+      viewerId: session.accountId,
+      viewerUsername: session.profile?.username,
+      // The owner's controls (`ProfileHeader.tsx`): Edit profile is Settings' page, Analytics the insights, then Settings.
+      onEditProfile: { push(href: "/settings/edit-profile") },
+      onInsights: { push(href: "/insights") },
+      onSettings: { push(href: "/settings") },
       page: page,
+      onManageLanes: { push(href: "/lanes") },
       onRedirect: { path in replace(href: path) },
       hostedTab: hostedTab,
     )

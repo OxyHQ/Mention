@@ -1,15 +1,18 @@
-// A person's "…" menu (`PersonProfileMoreMenu` around `ProfileMoreMenu`, #2325), as a pure view: the
-// rows a reader with no session of its own gets, the same file on the web and on Android. The public
-// rows work signed out (Share, Copy link, About, and "View on <instance>" for a federated account);
-// the poke, mute, block and report ask to sign in instead. Share is the host's sheet, else the system's (`share`, the
-// message and the link copied where there is none); Copy link copies the link. A reader who operates the account gets no
-// poke, mute or block, and its Report shows but is disabled (the reports API rejects it).
+// A person's "…" menu (`PersonProfileMoreMenu` around `ProfileMoreMenu`, #2325), the same file on the web and on Android. The public
+// rows work signed out (Share, Copy link, About, and "View on <instance>" for a federated account); signed out, the poke, mute, block
+// and report open the sign-in instead. Share is the host's sheet, else the system's (`share`, the message and the link copied where
+// there is none); Copy link copies the link. A reader who operates the account gets no poke, mute or block, and its Report shows but
+// is disabled (the reports API rejects it).
 //
-// A host with the reader's session (the web) passes its own menu to `ProfileScreen(moreMenu:)`.
+// Signed in, each row does the original's write (`ProfileModeration`): the poke flips to "Unpoke" at once and back if refused (its
+// state read half a second after the profile is drawn, `useDeferredToggle`), the mute is sent as pressed, the block asks first
+// (destructive) and then tells Mention to drop its held lists, and Report opens the report sheet (`ReportSheet`, the post's,
+// as the original's `ReportModal` is one for both); each says how it went with the original's toast.
 // The rows draw no glyphs yet: `Item.icon` takes an icon value (Bloom's `Glyph`, #1205) once Mention's
 // compiler has it, and Android's menu draws none today.
 
 import Post
+import Session
 
 /// Where a federated account lives on the web (`federationInfoOf(...).originalProfileUrl`), when it
 /// is an http(s) address: the actor's own page, the Instagram page, or bsky.app's profile.
@@ -57,8 +60,119 @@ public struct ProfileMenu: View {
   /// `shareLink` does where there is no system sheet to share through.
   var onShare: ((String) -> Void)? = none
   var onAbout: () -> Void = {}
-  var onSignIn: () -> Void = {}
+  /// A row that needs the reader's session, signed out: the host's sign-in, else Oxy's dialog.
+  var onSignIn: (() -> Void)? = none
   var onOpenURL: (String) -> Void = { _ in }
+
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxy
+  private let session = MentionSession.shared
+  /// Whether the reader has poked this person; none until read (`useDeferredToggle`'s `active`, read 500 ms after the menu is drawn).
+  @State private var poked: Bool? = none
+  /// A poke on its way: the row waits (`loading`).
+  @State private var poking: Bool = false
+  /// The report sheet is open.
+  @State private var reporting: Bool = false
+
+  func send(_ request: ProfileModerationRequest) async throws -> JSONValue? {
+    try await profileModerationSend(request, mention: client, oxy: oxy)
+  }
+
+  /// A row that needs the reader's session: the write signed in, else the sign-in.
+  func signedIn(_ write: () -> Void) {
+    if session.signedIn {
+      write()
+    } else if let host = onSignIn {
+      host()
+    } else {
+      session.signIn()
+    }
+  }
+
+  /// The poke (`usePoke`'s `toggle`): flipped at once, back with the server's words if refused.
+  func togglePoke() {
+    if poking { return }
+    poking = true
+    let userId = account.id
+    let reader = session.accountId
+    Task {
+      let outcome = await profilePokeToggle(userId, poked: poked, send: { r in try await send(r) }, drawn: { now in poked = now })
+      poking = false
+      if session.accountId != reader { return }
+      if outcome.kept {
+        toast(
+          outcome.poked ? String(localized: "poke.sent", defaultValue: "Poked!") : String(localized: "poke.undone", defaultValue: "Poke undone"),
+          type: "success",
+        )
+      } else {
+        toast(String(localized: "poke.error", defaultValue: "Failed to poke"), type: "error")
+      }
+    }
+  }
+
+  /// Mute (`handleMute`): sent as pressed, no question first, as the original.
+  func mute() {
+    let handle = account.username
+    let userId = account.id
+    Task {
+      var kept = true
+      do { let _ = try await send(profileMuteRequest(userId)) } catch { kept = false }
+      if kept {
+        toast(String(localized: "profile.muted", args: ["username": handle], defaultValue: "@{username} has been muted"), type: "success")
+      } else {
+        toast(String(localized: "profile.muteFailed", defaultValue: "Failed to mute user"), type: "error")
+      }
+    }
+  }
+
+  /// Block (`handleBlock`): asked first, then written on Oxy, Mention told to drop its held lists (best effort), and said.
+  func block() {
+    let handle = account.username
+    let userId = account.id
+    Task {
+      let sure = await confirm(
+        title: String(localized: "profile.blockUser", args: ["username": handle], defaultValue: "Block @{username}"),
+        message: String(
+          localized: "profile.blockConfirm",
+          args: ["username": handle],
+          defaultValue: "They won't be able to find your profile, posts, or mentions. They won't be notified that you blocked them.",
+        ),
+        confirmLabel: String(localized: "profile.block", defaultValue: "Block"),
+        cancelLabel: String(localized: "common.cancel", defaultValue: "Cancel"),
+        destructive: true,
+      )
+      if !sure { return }
+      do {
+        let _ = try await send(profileBlockRequest(userId))
+        let _ = try? await send(profilePrivacyRefreshRequest())
+        toast(String(localized: "profile.blocked", args: ["username": handle], defaultValue: "@{username} has been blocked"), type: "success")
+      } catch {
+        toast(String(localized: "profile.blockFailed", defaultValue: "Failed to block user"), type: "error")
+      }
+    }
+  }
+
+  /// The report sheet, once the menu that was pressed has closed (opened in the same press, the menu's own closing dismissed it).
+  func openReport() {
+    Task {
+      try? await sleep(for: .milliseconds(80.0))
+      reporting = true
+    }
+  }
+
+  /// The report sent (`reportService.reportUser`): a person already reported (409) counts as reported.
+  func report(_ categories: [String], _ details: String?) {
+    let request = profileReportRequest(account.id, categories: categories, details: details)
+    Task {
+      var kept = true
+      do { let _ = try await send(request) } catch { kept = profileModerationKept(request, error) }
+      if kept {
+        toast(String(localized: "report.thankYou", defaultValue: "Thank you for helping keep our community safe."), type: "success")
+      } else {
+        toast(String(localized: "report.failed", defaultValue: "Failed to submit report."), type: "error")
+      }
+    }
+  }
 
   /// Copy `text` and say so (`shareLink`'s and the "Copy link" row's toasts).
   func copy(_ text: String, done: String) {
@@ -110,7 +224,11 @@ public struct ProfileMenu: View {
       Item(String(localized: "profile.about.title", defaultValue: "About")).onPress { onAbout() }
       if !isOwnProfile && !profileIsFederated(account) {
         // The poke reaches a local account only; it needs the reader's session.
-        Item(String(localized: "poke.action", defaultValue: "Poke")).onPress { onSignIn() }
+        Item(
+          poked ?? false ? String(localized: "poke.undoAction", defaultValue: "Unpoke") : String(localized: "poke.action", defaultValue: "Poke"),
+        )
+        .disabled(poking)
+        .onPress { signedIn { togglePoke() } }
       } else if let href = home, let domain = profileHomeDomain(href) {
         Item(
           String(
@@ -130,7 +248,7 @@ public struct ProfileMenu: View {
             defaultValue: "Mute @{username}",
           ),
         )
-        .onPress { onSignIn() }
+        .onPress { signedIn { mute() } }
         Item(
           String(
             localized: "profile.blockUser",
@@ -139,12 +257,31 @@ public struct ProfileMenu: View {
           ),
         )
         .destructive()
-        .onPress { onSignIn() }
+        .onPress { signedIn { block() } }
       }
       Item(String(localized: "profile.reportUser", defaultValue: "Report"))
       .destructive()
       .disabled(viewerOperatesAccount)
-      .onPress { if !viewerOperatesAccount { onSignIn() } }
+      .onPress { if !viewerOperatesAccount { signedIn { openReport() } } }
     }
+    // The poke's state, read half a second after the profile is drawn, for a signed-in reader who may poke (`usePoke`).
+    .task(id: "\(account.id)|\(session.accountId ?? "")") {
+      if !session.signedIn || isOwnProfile || profileIsFederated(account) { return }
+      try? await sleep(for: .milliseconds(500.0))
+      if poking { return }
+      if let read = try? await send(profilePokeStatusRequest(account.id)), let known = profilePokedOf(read) {
+        if !poking { poked = known }
+      }
+    }
+    .sheet(
+      reporting,
+      {
+        BottomSheet {
+          ReportSheet(onSubmit: { categories, details in report(categories, details) }, onClose: { reporting = false })
+        }
+        .label(String(localized: "profile.reportUser", defaultValue: "Report"))
+      },
+      { onDismiss: { reporting = false } },
+    )
   }
 }

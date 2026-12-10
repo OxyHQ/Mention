@@ -3,6 +3,7 @@ import Core
 import Feed
 import Profile
 import Routes
+import Session
 
 /// A channel's page (MentionProfile's `ProfileScreen` on the channel family, `ChannelScreen`): a centred masthead, no
 /// banner, tabs of its own as local state (`/c/<handle>` has no sub-tabs), and its about page at `/c/<handle>/about`.
@@ -17,8 +18,12 @@ struct ChannelScreen: View {
       // family-aware yet in the original either).
       onConnections: { list in push(href: "/@\(username)/\(list.rawValue)") },
       onAbout: { push(Route.channelAbout(username: username)) },
+      onSignIn: { MentionSession.shared.signIn() },
       onOpen: { id in push(Route.p(id: id)) },
       onPlace: { path in push(href: path) },
+      // The reader: the "…" menu's writes are theirs, and the mutual followers are read for them.
+      viewerId: MentionSession.shared.accountId,
+      viewerUsername: MentionSession.shared.profile?.username,
       channel: true,
       onRedirect: { path in replace(href: path) },
       // A channel's Shop, chosen in place as its other tabs.
