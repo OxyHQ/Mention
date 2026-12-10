@@ -328,8 +328,9 @@ topic: a short text, two attributed statements, six stats, eight sources
 and three donation links supplied and verified by Legal. It is published and
 `enabled: true`, so it is served by the deploy that carries it. It matches
 searches, hashtag pages, trends and feeds that name Gaza, the Gaza Strip,
-Palestine, the West Bank, Rafah, Israel, genocide, Netanyahu or the IDF (in
-Spanish or English) or use #Gaza, #Palestina, #Palestine, #FreePalestine,
-#Israel, #Genocide, #Genocidio, #Netanyahu or #IDF, and never a religious or
-ethnic term on its own. See [its notes](./topic-context/README.md) for what it
+Palestine, the West Bank, Rafah, Israel, Netanyahu or the IDF (in Spanish or
+English) or use #Gaza, #Palestina, #Palestine, #FreePalestine, #Israel,
+#Genocide, #Genocidio, #Netanyahu or #IDF, and never a religious or ethnic term
+on its own. "Genocide" and "genocidio" match only as those exact hashtags, never
+as a bare word, so a search about another genocide does not show the card. See [its notes](./topic-context/README.md) for what it
 contains and Legal's internal notes.
