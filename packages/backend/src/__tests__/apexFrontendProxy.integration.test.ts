@@ -186,6 +186,7 @@ describe('apexFrontendProxy (host-aware reverse-proxy)', () => {
 
   it.each([
     '/random-garbage-xyz',
+    '/notifications',
     '/notifications?filter=likes',
     '/notifications/pokes',
     '/notifications/private-mentions',

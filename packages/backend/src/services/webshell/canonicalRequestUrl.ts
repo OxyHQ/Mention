@@ -16,7 +16,6 @@
  *   (`normalizeFederatedAcct`). A local handle keeps its stored spelling: one
  *   account is stored with capitals (`/@Elixyr`), and its canonical says so. A
  *   hashtag is its `normalizeHashtag` form;
- * - `/notifications` is `/activity`, where the app keeps them;
  * - click-tracking parameters, and a watch page's `mediaIndex`, name no
  *   different page, so they are dropped. Every other parameter stays, in order.
  *
@@ -87,8 +86,6 @@ function canonicalPath(path: string): string {
     if (normalized && normalized !== tag) {
       next = `/hashtag/${encodeURIComponent(normalized)}`;
     }
-  } else if (first === 'notifications' && segments.length === 2) {
-    next = '/activity';
   }
   return next;
 }
