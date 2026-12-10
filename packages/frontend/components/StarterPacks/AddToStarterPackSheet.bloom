@@ -123,7 +123,7 @@ public struct AddToStarterPackSheet: View {
   func row(_ row: AddToStarterPackRow) -> View {
     let checked = isMember(row)
     let waiting = pending[row.id] ?? false
-    // The label and the box are siblings, never one inside the other (a button in a button on the web toggled twice); the box carries the name.
+    // The label and the box are siblings, never one inside the other (a button in a button on the web toggled twice); the box carries the name as its accessible label only (the original's `accessibilityLabel`).
     return HStack(alignment: .center, spacing: .md) {
       HStack(alignment: .center, spacing: .md) {
         VStack { Icon(.rocket2).size("18").foregroundStyle(.foreground) }
@@ -140,7 +140,7 @@ public struct AddToStarterPackSheet: View {
       if waiting {
         Loading().style(.inline).size(.sm)
       } else {
-        Checkbox(Binding(get: checked, set: { _ in toggle(row) }), row.name).size(.lg)
+        Checkbox(Binding(get: checked, set: { _ in toggle(row) })).size(.lg).label(row.name)
       }
     }
     .padding(.vertical, .md)

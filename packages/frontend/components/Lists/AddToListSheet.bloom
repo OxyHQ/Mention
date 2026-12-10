@@ -134,7 +134,7 @@ public struct AddToListSheet: View {
   func row(_ row: AddToListRow) -> View {
     let checked = engagement.isListMember(row.id, person.id, shown: row.hasPerson)
     let pending = engagement.isListPending(row.id, person.id)
-    // The label and the box are siblings, never one inside the other (a button in a button on the web toggled twice); the box carries the name.
+    // The label and the box are siblings, never one inside the other (a button in a button on the web toggled twice); the box carries the name as its accessible label only (the original's `accessibilityLabel`).
     return HStack(alignment: .center, spacing: .md) {
       HStack(alignment: .center, spacing: .md) {
         VStack { Icon(.listUnordered).size("18").foregroundStyle(.foreground) }
@@ -151,7 +151,7 @@ public struct AddToListSheet: View {
       if pending {
         Loading().style(.inline).size(.sm)
       } else {
-        Checkbox(Binding(get: checked, set: { _ in toggle(row) }), row.title).size(.lg)
+        Checkbox(Binding(get: checked, set: { _ in toggle(row) })).size(.lg).label(row.title)
       }
     }
       .padding(.vertical, .md)
