@@ -453,6 +453,8 @@ public struct PostMenuButton: View {
         viewerId: session.accountId ?? "",
         source: feedDescriptor,
         lessLikeThisAvailable: lessLikeThisAvailable,
+        // "Add community note" is offered where the app bound it (`communityNoteMenuHandlers`: notes available here).
+        canWriteNote: handlers.offers(.communityNote),
         marksReplies: highlights.marks,
       ),
     )

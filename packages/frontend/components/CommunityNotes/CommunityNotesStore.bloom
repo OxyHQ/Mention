@@ -1,0 +1,170 @@
+// The community-note flows and the hub's lists (`hooks/useCommunityNotes.ts`, `useCommunityNoteSheets.tsx`), one model for the app:
+// whether this deployment takes notes for the reader, the hub's three lists, and the sheet in front. The sheets only collect what the
+// reader chose; this sends it. A flow is offered only while notes are available: a "submitted" sheet for a note that went nowhere would
+// lie to the writer, so a deployment with CrowdSource off never shows "Add community note" at all.
+
+import Core
+import MentionTypes
+import Post
+import Session
+
+/// The sheet in front, each step of a flow replacing the one before it: write is tips → the form → "submitted"; rate is why → done;
+/// about is what a note is, with the rating choice.
+public enum CommunityNoteStep {
+  case tips(HydratedPost)
+  case write(HydratedPost)
+  case submitted
+  case rate(CommunityNoteSummary, CommunityNoteRating)
+  case about(CommunityNoteSummary)
+}
+
+@Observable
+@MainActor
+public final class CommunityNotes {
+  /// The app's one model.
+  public static let shared = CommunityNotes()
+
+  /// Notes can be written and rated here, for this reader (`useCommunityNotesAvailable`): unreachable reads as off.
+  public private(set) var available: Bool = false
+  /// The sheet in front, if any.
+  public private(set) var step: CommunityNoteStep? = none
+  /// A sheet is open.
+  public private(set) var presented: Bool = false
+  /// Ratings made in this visit, so a rated note leaves the queue at once (the hub's `localRatings`).
+  public private(set) var localRatings: [String: CommunityNoteRating] = [:]
+
+  /// The hub's lists: the queue, the notes rated, the notes written; `hubLoaded` once all three were read for this reader.
+  public private(set) var toRate: [CommunityNoteEntry] = []
+  public private(set) var rated: [CommunityNoteEntry] = []
+  public private(set) var written: [CommunityNoteEntry] = []
+  public private(set) var hubLoaded: Bool = false
+
+  /// The reader the availability and the lists were read for.
+  @ObservationIgnored private var availabilityFor: String? = none
+  @ObservationIgnored private var hubFor: String? = none
+
+  public init() {}
+
+  /// A new reader: nothing read for the one before stays.
+  func follow(_ viewer: String?) {
+    if hubFor != viewer {
+      hubFor = viewer
+      toRate = []
+      rated = []
+      written = []
+      hubLoaded = false
+      localRatings = [:]
+    }
+  }
+
+  /// Whether notes are taken here, once per reader (`staleTime` 10 min there; a deploy changes it). Signed out: off.
+  public func checkAvailability(_ client: HTTPClient) async {
+    let viewer = MentionSession.shared.accountId
+    if viewer == availabilityFor { return }
+    availabilityFor = viewer
+    guard viewer != none else {
+      available = false
+      return
+    }
+    let answer = try? await communityNotesSend(communityNotesAvailabilityRequest(), client)
+    if MentionSession.shared.accountId != viewer { return }
+    available = communityNotesEnabled(answer ?? JSONValue.null)
+  }
+
+  /// The hub's three lists (`useCommunityNotesHub`): the queue drawn once per visit, the two others read. Only when notes are on for a
+  /// signed-in reader; else the lists stay empty and the hub shows its empty states, as the original does.
+  public func loadHub(_ client: HTTPClient) async {
+    let viewer = MentionSession.shared.accountId
+    follow(viewer)
+    await checkAvailability(client)
+    guard viewer != none, available else {
+      hubLoaded = true
+      return
+    }
+    let q = try? await communityNotesSend(communityNotesToRateRequest(), client)
+    let m = try? await communityNotesSend(communityNotesMineRequest(), client)
+    let r = try? await communityNotesSend(communityNotesRatedRequest(), client)
+    if MentionSession.shared.accountId != viewer { return }
+    toRate = communityNoteEntries(q ?? JSONValue.null)
+    written = communityNoteEntries(m ?? JSONValue.null)
+    rated = communityNoteEntries(r ?? JSONValue.null)
+    hubLoaded = true
+  }
+
+  /// The two lists the reader's own writes change (`invalidate()`), read again.
+  func refreshOwn(_ client: HTTPClient) async {
+    let viewer = MentionSession.shared.accountId
+    let mine = try? await communityNotesSend(communityNotesMineRequest(), client)
+    let ratings = try? await communityNotesSend(communityNotesRatedRequest(), client)
+    if MentionSession.shared.accountId != viewer { return }
+    if let m = mine { written = communityNoteEntries(m) }
+    if let r = ratings { rated = communityNoteEntries(r) }
+  }
+
+  func show(_ next: CommunityNoteStep) {
+    step = next
+    presented = true
+  }
+
+  /// "Add community note" on a post (`openWriteFlow`): the writing tips first.
+  public func openWrite(_ post: HydratedPost) {
+    if available { show(.tips(post)) }
+  }
+
+  /// The tips' Continue: the form takes their place.
+  public func continueToForm() {
+    guard let current = step else { return }
+    switch current {
+    case let .tips(post):
+      show(.write(post))
+    default:
+      break
+    }
+  }
+
+  /// Helpful or Not helpful on a note (`openRateReasons`): why.
+  public func openRate(_ note: CommunityNoteSummary, _ rating: CommunityNoteRating) {
+    if available { show(.rate(note, rating)) }
+  }
+
+  /// "About this note" (`openAbout`).
+  public func openAbout(_ note: CommunityNoteSummary) {
+    show(.about(note))
+  }
+
+  /// The sheet closes, whatever it was.
+  public func close() {
+    presented = false
+    step = none
+  }
+
+  /// The note sent (`submitNote`), then "submitted" takes the form's place. Throws a refusal: the form stays, with what was typed.
+  public func submit(_ post: HydratedPost, text: String, source: String, _ client: HTTPClient) async throws {
+    _ = try await communityNotesSend(communityNoteWriteRequest(postId: post.id, text: text, sourceUrl: source), client)
+    show(.submitted)
+    await refreshOwn(client)
+  }
+
+  /// The rating sent with its reasons (`rateNote`), then the sheet closes and the note leaves the queue. Final.
+  public func rate(_ note: CommunityNoteSummary, _ rating: CommunityNoteRating, reasons: [String], _ client: HTTPClient) async throws {
+    _ = try await communityNotesSend(communityNoteRateRequest(note.id, rating: rating, reasons: reasons), client)
+    localRatings = localRatings.setting(note.id, rating)
+    close()
+    await refreshOwn(client)
+  }
+
+  /// A note with the rating made in this visit, if any.
+  public func withLocal(_ entry: CommunityNoteEntry) -> CommunityNoteEntry {
+    guard let rating = localRatings[entry.note.id] else { return entry }
+    var next = entry
+    next.note.viewerRating = rating
+    return next
+  }
+}
+
+/// The post menu's "Add community note" (`PostMenuRow.communityNote`), bound while notes are available: it opens the write flow on the
+/// post. The root provides it to every post row (`postMenuHandlers`).
+@MainActor
+public func communityNoteMenuHandlers(_ base: PostMenuHandlers = PostMenuHandlers()) -> PostMenuHandlers {
+  CommunityNotes.shared.available ? base.binding(.communityNote) { post in CommunityNotes.shared.openWrite(post) } : base
+}

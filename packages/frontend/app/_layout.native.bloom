@@ -4,11 +4,13 @@
 
 import ActionMenu
 import AskAlia
+import CommunityNotes
 import Core
 import Follows
 import Home
 import Live
 import OxyAccountSheet
+import Post
 import Profile
 import Routes
 import Session
@@ -19,6 +21,8 @@ import Sidebar
 
 struct RootLayout: View {
   private let session = MentionSession.shared
+  /// The reader's language: every call to Mention's, Oxy's and Syra's API sends it as `Accept-Language` (`withReaderLanguage`).
+  @Environment(\.locale) private var locale
   /// The colour mode the reader chose (Settings' Appearance: light, dark or the system's), kept across launches.
   private let appearance = Appearance.shared
   /// The viewer's haptics and autoplay preferences (Settings' Accessibility), kept on the device.
@@ -51,6 +55,8 @@ struct RootLayout: View {
       push(Route.feeds)
     case "lists":
       push(Route.lists)
+    case "communities":
+      push(Route.communities)
     case "you":
       if let username = session.profile?.username {
         push(Route.profile(username: username))
@@ -64,7 +70,7 @@ struct RootLayout: View {
 
   /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
   func liveClient() -> HTTPClient? {
-    session.signedIn ? session.syraClient(language: "") : none
+    session.signedIn ? session.syraClient(language: locale.identifier) : none
   }
 
   var body: some View {
@@ -101,9 +107,15 @@ struct RootLayout: View {
       .navOpen(Binding(get: shell.drawerOpen, set: { on in shell.drawerOpen = on }))
       // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
       .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
+      // The community-note flows (write, rate, about), one sheet for the app.
+      .sheet(CommunityNotes.shared.presented, { CommunityNoteSheet() }, { onDismiss: { CommunityNotes.shared.close() } })
     }
-    .environment(profileClient, session.client(language: ""))
-    .environment(profileOxyClient, session.oxyClient(language: ""))
+    // What the post menu's rows do, as the app binds them: "Add community note" while notes are available here.
+    .environment(postMenuHandlers, communityNoteMenuHandlers())
+    // "About this note" under a post opens the community-note sheet.
+    .environment(postNoteAbout, PostNoteAbout(open: { note in CommunityNotes.shared.openAbout(note) }))
+    .environment(profileClient, session.client(language: locale.identifier))
+    .environment(profileOxyClient, session.oxyClient(language: locale.identifier))
     .colorPreset(session.colorPreset)
     .colorScope(appearance.scheme)
     .haptics(preferences.haptics)
@@ -112,11 +124,15 @@ struct RootLayout: View {
     .sheet(AskAlia.shared.presented, { AskAliaSheet() }, { onDismiss: { AskAlia.shared.dismiss() } })
     .task {
       // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
-      EntityFollowStore.shared.connect(session.client(language: ""))
+      EntityFollowStore.shared.connect(session.client(language: locale.identifier))
+      // Whether an account wears the gold reputation check, read as the reader.
+      ReputationChecks.shared.connect(session.client(language: locale.identifier))
       // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
       AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()
     }
+    // Whether this deployment takes community notes from the reader, once per account (the post menu's "Add community note").
+    .task(id: session.accountId ?? "") { await CommunityNotes.shared.checkAvailability(session.client(language: locale.identifier)) }
     // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
     .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }
     // The app's one poll of who is live in a Syra room, while an avatar shows presence.

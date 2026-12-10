@@ -1,0 +1,7 @@
+import CommunityNotes
+
+/// The community-notes hub (`app/(app)/community-notes.tsx`, CommunityNotes' `CommunityNotesScreen`): rate notes, your ratings, your
+/// notes.
+struct CommunityNotesHub: View {
+  var body: some View { CommunityNotesScreen() }
+}

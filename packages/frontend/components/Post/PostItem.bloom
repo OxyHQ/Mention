@@ -10,6 +10,7 @@
 import Core
 import MentionTypes
 import Payments
+import Session
 import Telemetry
 
 /// A row's place in a thread (PostItem's thread props).
@@ -219,6 +220,7 @@ public struct PostItem: View, Equatable {
   @Environment(\.openURL) private var openURL
   /// What the post's author marked on the replies drawn here (a reply pinned, the ones hearted): context rows of their own.
   @Environment(\.postReplyHighlights) private var highlights
+  @Environment(\.postNoteAbout) private var noteAbout
   /// The reader opened the content warning.
   @State private var warningOpen: Bool = false
   /// Sensitive media the reader revealed, by media id.
@@ -487,7 +489,7 @@ public struct PostItem: View, Equatable {
           onEmployer: {
             userId in
             Task {
-              if let handle = await jobEmployerHandle(userId, language: locale.identifier) {
+              if let handle = await jobEmployerHandle(MentionSession.shared.oxyClient(language: locale.identifier), userId) {
                 onLink("/@\(handle)")
               }
             }
@@ -515,7 +517,7 @@ public struct PostItem: View, Equatable {
         // Below everything the author posted, above the actions: context ABOUT the post.
         if let note = post.communityNote {
           if note.status == .shown {
-            PostNoteCard(note: note, onSource: onLink, onAbout: onNoteAbout)
+            PostNoteCard(note: note, onSource: onLink, onAbout: { if let about = noteAbout.open { about(note) } else { onNoteAbout() } })
             .padding(.leading, inset)
             .padding(.trailing, .md)
             .alignSelf(.stretch)

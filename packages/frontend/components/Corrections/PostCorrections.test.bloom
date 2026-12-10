@@ -1,0 +1,14 @@
+import Corrections
+
+test("corrections: the trail is read from the post's encoded id") {
+  #expect(postCorrectionsPath("a b") == "/posts/a%20b/corrections")
+}
+
+test("corrections: versions no longer kept are the corrections made past the ones readable") {
+  let body = try JSON.parse("{\"postId\":\"p\",\"total\":4,\"corrections\":[{\"revision\":1,\"previousText\":\"a\",\"correctedAt\":\"2026-01-01T00:00:00Z\"},{\"revision\":4,\"previousText\":\"b\",\"correctedAt\":\"2026-01-02T00:00:00Z\"}]}")
+  let trail = postCorrectionTrail(body)
+  #expect(trail.corrections.count == 2)
+  #expect(trail.corrections[1].revision == 4)
+  #expect(postCorrectionsDropped(trail) == 2)
+  #expect(postCorrectionsDropped(postCorrectionTrail(JSONValue.null)) == 0)
+}

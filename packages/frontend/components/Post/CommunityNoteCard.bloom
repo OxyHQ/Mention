@@ -6,6 +6,21 @@ import MentionTypes
 /// A note longer than this is collapsed to three lines (`COLLAPSED_NOTE_CHARS`).
 let ITEM_NOTE_CHARS = 140
 
+/// "About this note" as the app answers it (the community-note sheet, `CommunityNotes.openAbout`): the root binds it, since the notes'
+/// module sits above Post. None bound, the chip does what the row's own `onNoteAbout` says.
+public struct PostNoteAbout {
+  /// Opens "About this note" for the note; none: nothing is bound.
+  public var open: ((CommunityNoteSummary) -> Void)? = none
+
+  public init() {}
+
+  public init(open: (CommunityNoteSummary) -> Void) {
+    self.open = open
+  }
+}
+
+public let postNoteAbout = EnvironmentKey("postNoteAbout", default: PostNoteAbout())
+
 /// `CommunityNoteCard` (the post variant): "Community note" over its byline, the note (three lines
 /// and "Show more" past 140 characters until the reader opens it), and its chips: the source (or
 /// "Sources (n)") and "About this note".

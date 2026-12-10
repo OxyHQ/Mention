@@ -1,0 +1,210 @@
+// What the community-note screens and sheets send and read (`services/communityNotesService.ts`, `hooks/useCommunityNotes.ts`), as data:
+// the requests, which the tests read, and the answers' parsers. Every call lands on Mention's `/community-notes`, which forwards to
+// CrowdSource: the app never talks to CrowdSource, and never learns who wrote or rated a note. The note shown UNDER a post arrives on
+// the post itself (`post.communityNote`), not through here. Every request goes out on the reader's client (`\.profileClient`).
+
+import Core
+import MentionTypes
+
+/// One request of the community notes, as data: the method, the path and the body.
+public struct CommunityNotesRequest: Equatable {
+  public let method: HTTPMethod
+  public let path: String
+  public var body: JSONValue? = none
+}
+
+/// The longest note CrowdSource accepts (`COMMUNITY_NOTE_MAX_LENGTH`).
+public let COMMUNITY_NOTE_MAX_LENGTH = 500
+
+/// Why a rater found a note helpful (`COMMUNITY_NOTE_HELPFUL_REASONS`).
+public let COMMUNITY_NOTE_HELPFUL_REASONS: [String] = [
+  "full_explanation",
+  "relevant",
+  "reliable_source",
+  "neutral",
+  "easy_to_understand",
+  "other",
+]
+
+/// Why a rater found a note not helpful (`COMMUNITY_NOTE_NOT_HELPFUL_REASONS`).
+public let COMMUNITY_NOTE_NOT_HELPFUL_REASONS: [String] = [
+  "incorrect",
+  "unreliable_source",
+  "missing_key_points",
+  "opinion_or_biased",
+  "hard_to_understand",
+  "not_needed",
+  "other",
+]
+
+/// Where "Learn more" goes: the public explainer for how notes work (`COMMUNITY_NOTES_HELP_URL`).
+public let COMMUNITY_NOTES_HELP_URL = "\(mentionWebBase)/help/community-notes"
+/// The notes hub (`COMMUNITY_NOTES_ROUTE`).
+public let COMMUNITY_NOTES_ROUTE = "/community-notes"
+
+/// `communityNotesService.availability()`: `GET /community-notes/availability`, whether this deployment takes notes.
+public func communityNotesAvailabilityRequest() -> CommunityNotesRequest {
+  CommunityNotesRequest(method: HTTPMethod.get, path: "/community-notes/availability")
+}
+
+/// `useCommunityNoteHandlers().submitNote`: `POST /community-notes` with the post, the trimmed text and the source when there is one.
+public func communityNoteWriteRequest(postId: String, text: String, sourceUrl: String) -> CommunityNotesRequest {
+  let source = sourceUrl.trimmed()
+  return CommunityNotesRequest(
+    method: HTTPMethod.post,
+    path: "/community-notes",
+    body: jsonObject([
+      "postId": String.encode(postId),
+      "text": String.encode(text.trimmed()),
+      "sourceUrls": Array.encode(source.isEmpty ? [] : [source], { String.encode($0) }),
+    ]),
+  )
+}
+
+/// `communityNotesService.rate(noteId, rating, reasons)`: `POST /community-notes/:id/ratings`. Final: a second rating is refused.
+public func communityNoteRateRequest(
+  _ noteId: String,
+  rating: CommunityNoteRating,
+  reasons: [String],
+) -> CommunityNotesRequest {
+  CommunityNotesRequest(
+    method: HTTPMethod.post,
+    path: "/community-notes/\(percentEncoded(noteId))/ratings",
+    body: jsonObject([
+      "rating": String.encode(rating.rawValue),
+      "reasons": Array.encode(reasons, { String.encode($0) }),
+    ]),
+  )
+}
+
+/// `communityNotesService.toRate()`: `POST /community-notes/to-rate`, the reader's rating queue. A POST because asking for it ISSUES the
+/// assignments that make a rating possible; the server keys the draw per hour, so a reopened hub reads the same queue again.
+public func communityNotesToRateRequest() -> CommunityNotesRequest {
+  CommunityNotesRequest(method: HTTPMethod.post, path: "/community-notes/to-rate")
+}
+
+/// `communityNotesService.mine()`: `GET /community-notes/mine`, the notes the reader wrote.
+public func communityNotesMineRequest() -> CommunityNotesRequest {
+  CommunityNotesRequest(method: HTTPMethod.get, path: "/community-notes/mine")
+}
+
+/// `communityNotesService.rated()`: `GET /community-notes/ratings`, the notes the reader rated, each with its rating.
+public func communityNotesRatedRequest() -> CommunityNotesRequest {
+  CommunityNotesRequest(method: HTTPMethod.get, path: "/community-notes/ratings")
+}
+
+/// Sends `request` on the reader's client; a status outside 200–299 throws. A body-less answer (a rating's 204) is `null`.
+public func communityNotesSend(_ request: CommunityNotesRequest, _ client: HTTPClient) async throws -> JSONValue {
+  let response = try await client.send(request.method, request.path, json: request.body)
+  if response.status == 204 { return JSONValue.null }
+  return (try? response.json()) ?? JSONValue.null
+}
+
+/// A note together with the post it is about (`CommunityNoteEntryPayload`).
+public struct CommunityNoteEntry: Identifiable {
+  public let post: HydratedPost
+  public var note: CommunityNoteSummary
+  public var id: String { note.id }
+}
+
+/// `{ enabled }` of the availability answer: anything but `true` is off.
+public func communityNotesEnabled(_ body: JSONValue) -> Bool {
+  body.object?["enabled"]?.bool == true
+}
+
+/// The `entries` of a hub answer (`{ entries }`), each a post and its note; an entry that does not decode is left out.
+public func communityNoteEntries(_ body: JSONValue) -> [CommunityNoteEntry] {
+  var entries: [CommunityNoteEntry] = []
+  for item in body.object?["entries"]?.array ?? [] {
+    guard let fields = item.object, let postBody = fields["post"], let noteBody = fields["note"] else { continue }
+    guard let post = try? HydratedPost.decode(postBody, "HydratedPost") else { continue }
+    guard let note = try? CommunityNoteSummary.decode(noteBody, "CommunityNoteSummary") else { continue }
+    entries.append(CommunityNoteEntry(post: post, note: note))
+  }
+  return entries
+}
+
+/// `^https?://\S+\.\S+` in any case (WriteNoteSheet's `isHttpUrl`): the scheme, then a run of non-space characters holding a dot with a
+/// character on each side of it.
+public func communityNoteSourceIsLink(_ value: String) -> Bool {
+  let lower = value.trimmed().lowercased()
+  var rest = ""
+  if lower.hasPrefix("https://") {
+    rest = String(lower.dropFirst(8))
+  } else if lower.hasPrefix("http://") {
+    rest = String(lower.dropFirst(7))
+  } else {
+    return false
+  }
+  var run = ""
+  for c in rest.characters {
+    if c.isWhitespace { break }
+    run += c
+  }
+  if run.characters.count < 3 { return false }
+  return String(run.dropFirst().dropLast()).contains(".")
+}
+
+/// The source field is wrong: something is typed and it is not a full link.
+public func communityNoteSourceInvalid(_ value: String) -> Bool {
+  !value.trimmed().isEmpty && !communityNoteSourceIsLink(value)
+}
+
+/// A rating reason's words (`communityNotes.rate.reason.<reason>`, RateNoteSheet's `REASON_DEFAULTS`).
+public func communityNoteReasonLabel(_ reason: String) -> String {
+  switch reason {
+  case "full_explanation":
+    return String(localized: "communityNotes.rate.reason.full_explanation", defaultValue: "Full explanation")
+  case "relevant":
+    return String(localized: "communityNotes.rate.reason.relevant", defaultValue: "Relevant to the post")
+  case "reliable_source":
+    return String(localized: "communityNotes.rate.reason.reliable_source", defaultValue: "Reliable source")
+  case "neutral":
+    return String(localized: "communityNotes.rate.reason.neutral", defaultValue: "Neutral or unbiased")
+  case "easy_to_understand":
+    return String(localized: "communityNotes.rate.reason.easy_to_understand", defaultValue: "Easy to understand")
+  case "incorrect":
+    return String(localized: "communityNotes.rate.reason.incorrect", defaultValue: "Incorrect information")
+  case "unreliable_source":
+    return String(localized: "communityNotes.rate.reason.unreliable_source", defaultValue: "Source is unreliable or missing")
+  case "missing_key_points":
+    return String(localized: "communityNotes.rate.reason.missing_key_points", defaultValue: "Misses key points")
+  case "opinion_or_biased":
+    return String(localized: "communityNotes.rate.reason.opinion_or_biased", defaultValue: "Opinion or biased language")
+  case "hard_to_understand":
+    return String(localized: "communityNotes.rate.reason.hard_to_understand", defaultValue: "Hard to understand")
+  case "not_needed":
+    return String(localized: "communityNotes.rate.reason.not_needed", defaultValue: "The post doesn't need a note")
+  case "other":
+    return String(localized: "communityNotes.rate.reason.other", defaultValue: "Something else")
+  default:
+    return reason
+  }
+}
+
+/// What became of a note the reader wrote (the hub's `statusLabel`): all four of CrowdSource's statuses, a writer whose note was rated
+/// unhelpful told so plainly.
+public func communityNoteStatusLabel(_ status: CommunityNoteStatus) -> String {
+  switch status {
+  case .shown:
+    return String(localized: "communityNotes.hub.statusShown", defaultValue: "Shown on the post")
+  case .notShown:
+    return String(localized: "communityNotes.hub.statusNotShown", defaultValue: "Not shown — raters did not find it helpful")
+  case .withdrawn:
+    return String(localized: "communityNotes.hub.statusWithdrawn", defaultValue: "You took this note back")
+  default:
+    return String(localized: "communityNotes.hub.statusNeedsRatings", defaultValue: "Needs more ratings")
+  }
+}
+
+/// A source address as the rate card prints it (`displayUrl`): host and path, no scheme or `www.`.
+public func communityNoteDisplayUrl(_ url: String) -> String {
+  var rest = url
+  if rest.lowercased().hasPrefix("https://") {
+    rest = String(rest.dropFirst(8))
+  } else if rest.lowercased().hasPrefix("http://") {
+    rest = String(rest.dropFirst(7))
+  }
+  if rest.lowercased().hasPrefix("www.") { rest = String(rest.dropFirst(4)) }
+  return rest
+}

@@ -3,12 +3,14 @@
 
 import ActionMenu
 import AskAlia
+import CommunityNotes
 import Core
 import Deck
 import Follows
 import Home
 import Live
 import OxyAccountSheet
+import Post
 import Profile
 import Routes
 import Search
@@ -16,6 +18,7 @@ import Session
 import Settings
 import SettingsDialog
 import Shell
+import Shortcuts
 import Watch
 
 /// The routed screens: the page's own stack, which keeps the browser's address. It is the shell's `main` panel, and in Deck mode the Deck's FIRST panel (one mount, never a
@@ -45,6 +48,8 @@ private struct AppStack: View {
       .environment(openEngagement, EngagementOpener(open: { path in openBeside(path) }))
       // The settings (`MentionSettingsModal`): a dialog over the page, opened by `mentionSettings` from the sidebar, a settings link or a page.
       if settings { MentionSettingsDialog() }
+      // The keyboard's shortcuts and their `?` help (`KeyboardShortcutsHost`), once for the app: no room taken.
+      if settings { KeyboardShortcutsHost() }
     }
   }
 }
@@ -75,6 +80,8 @@ private struct RouteContext: View {
 /// The app: the shell (sidebar, main, context, bar) around the routed screens, Mention's colour, and the session.
 struct RootLayout: View {
   private let session = MentionSession.shared
+  /// The reader's language: every call to Mention's, Oxy's and Syra's API sends it as `Accept-Language` (`withReaderLanguage`).
+  @Environment(\.locale) private var locale
   /// The colour mode the reader chose (Settings' Appearance: light, dark or the system's), kept across launches.
   private let appearance = Appearance.shared
   /// The viewer's haptics and autoplay preferences (Settings' Accessibility), kept on the device.
@@ -105,6 +112,8 @@ struct RootLayout: View {
       return Route.feeds
     case "lists":
       return Route.lists
+    case "communities":
+      return Route.communities
     default:
       return Route.settings(page: none)
     }
@@ -117,7 +126,7 @@ struct RootLayout: View {
   func onWatch() -> Bool { pathname.hasPrefix("/watch/") }
 
   /// Syra's API as the reader, for the poll of who is live: none while nobody is signed in.
-  func liveClient() -> HTTPClient? { session.signedIn ? session.syraClient(language: "") : none }
+  func liveClient() -> HTTPClient? { session.signedIn ? session.syraClient(language: locale.identifier) : none }
 
   /// A press on a destination (`selectDestination`): it goes there as a new entry of the browser's history, so Back returns to where the press was
   /// made; pressing the destination already in front is a reselect, not a visit.
@@ -170,7 +179,8 @@ struct RootLayout: View {
       if embedded() {
         // Mention's API as a reader nobody signed in as: a framed page reads only what anyone may.
         NavigationStack(root: Route.home) { route in RouteScreen(route: route) }
-        .environment(profileClient, session.client(language: ""))
+        .environment(profileClient, session.client(language: locale.identifier))
+        .environment(profileOxyClient, session.oxyClient(language: locale.identifier))
       } else {
         // Oxy's sign-in dialog, once for the whole app: every "Sign in" opens it (`MentionSession.signIn()`).
         OxyAccountSheet(account: session.account) {
@@ -197,10 +207,16 @@ struct RootLayout: View {
           )
           // The app's one action menu (BloomUI's `ActionMenu`, the original's `showActionMenu`), a sheet of its own (the root's is Alia's).
           .sheet(ActionMenuCenter.shared.open, { BottomSheet { ActionMenuContent(center: ActionMenuCenter.shared) } }, { onDismiss: { ActionMenuCenter.shared.close() } })
+          // The community-note flows (write, rate, about), one sheet for the app.
+          .sheet(CommunityNotes.shared.presented, { CommunityNoteSheet() }, { onDismiss: { CommunityNotes.shared.close() } })
         }
+        // What the post menu's rows do, as the app binds them: "Add community note" while notes are available here.
+        .environment(postMenuHandlers, communityNoteMenuHandlers())
+    // "About this note" under a post opens the community-note sheet.
+    .environment(postNoteAbout, PostNoteAbout(open: { note in CommunityNotes.shared.openAbout(note) }))
         // Mention's API as the reader: the pure screens read it as `profileClient`, a bearer that never goes stale.
-        .environment(profileClient, session.client(language: ""))
-        .environment(profileOxyClient, session.oxyClient(language: ""))
+        .environment(profileClient, session.client(language: locale.identifier))
+        .environment(profileOxyClient, session.oxyClient(language: locale.identifier))
         // A topic's widgets are the right rail's on the web (the rail draws them for the open topic); Android, with no rail, draws them under the heading.
         .environment(topicWidgetsInRail, true)
         // What a person's hover card shows (`ProfileHoverCard`): the pointer resting on an avatar, a name or a @handle. Android has no hover and provides none.
@@ -220,12 +236,18 @@ struct RootLayout: View {
       }
     }
     .task {
+      // Whether an account wears the gold reputation check, read as the reader (a framed player's names too).
+      ReputationChecks.shared.connect(session.client(language: locale.identifier))
       if embedded() { return }
       // What a hashtag's Subscribe button asks of the server: Mention's API as the reader.
-      EntityFollowStore.shared.connect(session.client(language: ""))
+      EntityFollowStore.shared.connect(session.client(language: locale.identifier))
       // Alia's one sheet for the whole app (the Gemies SDK's `AskAlia`): signed out, asking opens the sign-in.
       AskAlia.shared.configure(mentionAlia(signIn: { MentionSession.shared.signIn() }))
       await session.start()
+    }
+    // Whether this deployment takes community notes from the reader, once per account (the post menu's "Add community note").
+    .task(id: session.accountId ?? "") {
+      if !embedded() { await CommunityNotes.shared.checkAvailability(session.client(language: locale.identifier)) }
     }
     // The account's colour mode while this device follows the account's theme (`useAccountTheme`), once read and as it changes.
     .task(id: "\(session.signedIn)|\(session.accountThemeMode ?? "")") { followAccountThemeMode() }

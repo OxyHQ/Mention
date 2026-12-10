@@ -1,0 +1,57 @@
+import CommunityNotes
+import MentionTypes
+
+test("community notes: the hub reads the queue by POST and the two lists by GET") {
+  let queue = communityNotesToRateRequest()
+  #expect(queue.method == HTTPMethod.post)
+  #expect(queue.path == "/community-notes/to-rate")
+  #expect(communityNotesMineRequest().method == HTTPMethod.get)
+  #expect(communityNotesMineRequest().path == "/community-notes/mine")
+  #expect(communityNotesRatedRequest().path == "/community-notes/ratings")
+  #expect(communityNotesAvailabilityRequest().path == "/community-notes/availability")
+}
+
+test("community notes: a note is written with its trimmed text and its source only when there is one") {
+  let withSource = communityNoteWriteRequest(postId: "p1", text: "  Context  ", sourceUrl: " https://a.org/x ")
+  #expect(withSource.method == HTTPMethod.post)
+  #expect(withSource.path == "/community-notes")
+  #expect(withSource.body?.object?["postId"]?.string == "p1")
+  #expect(withSource.body?.object?["text"]?.string == "Context")
+  #expect(withSource.body?.object?["sourceUrls"]?.array?.compactMap { $0.string } == ["https://a.org/x"])
+  let without = communityNoteWriteRequest(postId: "p1", text: "x", sourceUrl: "  ")
+  #expect(without.body?.object?["sourceUrls"]?.array?.count == 0)
+}
+
+test("community notes: a rating goes to the note's encoded id with the rating and its reasons") {
+  let rate = communityNoteRateRequest("n 1", rating: .notHelpful, reasons: ["incorrect", "other"])
+  #expect(rate.method == HTTPMethod.post)
+  #expect(rate.path == "/community-notes/n%201/ratings")
+  #expect(rate.body?.object?["rating"]?.string == "not_helpful")
+  #expect(rate.body?.object?["reasons"]?.array?.compactMap { $0.string } == ["incorrect", "other"])
+}
+
+test("community notes: availability is on only for enabled true") {
+  #expect(communityNotesEnabled(try JSON.parse("{\"enabled\":true}")))
+  #expect(!communityNotesEnabled(try JSON.parse("{\"enabled\":false}")))
+  #expect(!communityNotesEnabled(JSONValue.null))
+}
+
+test("community notes: a source must be a full link") {
+  #expect(communityNoteSourceIsLink("https://example.org/a"))
+  #expect(communityNoteSourceIsLink("HTTP://a.b"))
+  #expect(!communityNoteSourceIsLink("example.org"))
+  #expect(!communityNoteSourceIsLink("https://localhost"))
+  #expect(!communityNoteSourceInvalid("   "))
+  #expect(communityNoteSourceInvalid("ftp://a.org"))
+}
+
+test("community notes: reasons and labels") {
+  #expect(COMMUNITY_NOTE_HELPFUL_REASONS.count == 6)
+  #expect(COMMUNITY_NOTE_NOT_HELPFUL_REASONS.last == "other")
+  #expect(communityNoteDisplayUrl("https://www.example.org/a") == "example.org/a")
+}
+
+test("community notes: an entry without a decodable post or note is left out") {
+  let body = try JSON.parse("{\"entries\":[{\"note\":{\"id\":\"n\"}}]}")
+  #expect(communityNoteEntries(body).isEmpty)
+}

@@ -1,0 +1,181 @@
+// The community-notes hub (`app/(app)/community-notes.tsx`, `CommunityNotesScreen`): rate notes, your ratings, your notes. Every
+// list comes from CrowdSource through Mention; while it is answering, or where notes are off or nobody is signed in, the screen
+// draws its empty states, as the original does (the lists are simply empty). One source for the web and Android.
+
+import Core
+import Feed
+import Illustrations
+import MentionTypes
+import Post
+import Profile
+import Session
+
+/// The hub's tabs (`TabId`).
+let COMMUNITY_NOTES_TABS = ["rate", "ratings", "notes"]
+
+func communityNotesTabLabel(_ id: String) -> String {
+  switch id {
+  case "ratings":
+    return String(localized: "communityNotes.hub.tabRatings", defaultValue: "Your ratings")
+  case "notes":
+    return String(localized: "communityNotes.hub.tabNotes", defaultValue: "Your notes")
+  default:
+    return String(localized: "communityNotes.hub.tabRate", defaultValue: "Rate notes")
+  }
+}
+
+func communityNotesIntro(_ tab: String) -> String {
+  switch tab {
+  case "ratings":
+    return String(localized: "communityNotes.hub.ratingsIntro", defaultValue: "Notes you've rated. Ratings can't be changed.")
+  case "notes":
+    return String(localized: "communityNotes.hub.notesIntro", defaultValue: "Notes you've written, and whether they are shown yet.")
+  default:
+    return String(
+      localized: "communityNotes.hub.rateIntro",
+      defaultValue: "Decide if the community notes on these posts are helpful. Ratings are anonymous.",
+    )
+  }
+}
+
+func communityNotesEmptyTitle(_ tab: String) -> String {
+  switch tab {
+  case "ratings":
+    return String(localized: "communityNotes.hub.ratingsEmpty", defaultValue: "You haven't rated any notes yet")
+  case "notes":
+    return String(localized: "communityNotes.hub.notesEmpty", defaultValue: "You haven't written any notes yet")
+  default:
+    return String(localized: "communityNotes.hub.rateEmpty", defaultValue: "No notes need your rating right now")
+  }
+}
+
+func communityNotesEmptyBody(_ tab: String) -> String {
+  switch tab {
+  case "ratings":
+    return String(localized: "emptyStates.notesRated", defaultValue: "Notes you rate will appear here.")
+  case "notes":
+    return String(localized: "emptyStates.notesWritten", defaultValue: "Notes you write will appear here.")
+  default:
+    return String(localized: "emptyStates.notesToRate", defaultValue: "Check back when more notes are ready for community review.")
+  }
+}
+
+/// The entries a tab lists (the hub's `entries`): the queue without what was rated in this visit; the ratings with those first; the
+/// notes written.
+public func communityNotesTabEntries(
+  _ tab: String,
+  toRate: [CommunityNoteEntry],
+  rated: [CommunityNoteEntry],
+  written: [CommunityNoteEntry],
+  local: (CommunityNoteEntry) -> CommunityNoteEntry,
+) -> [CommunityNoteEntry] {
+  let drawn = toRate.map(local)
+  switch tab {
+  case "ratings":
+    return drawn.filter { $0.note.viewerRating != none } + rated
+  case "notes":
+    return written
+  default:
+    return drawn.filter { $0.note.viewerRating == none }
+  }
+}
+
+/// The hub's toolbar: "Community notes" with Back.
+func communityNotesToolbar() -> View {
+  TopToolbar(String(localized: "communityNotes.hub.title", defaultValue: "Community notes"))
+    .backLabel(String(localized: "common.back", defaultValue: "Back"))
+    .inPage()
+}
+
+/// The three tabs (the original's toolbar accessory), at the top of the page: Bloom's top toolbar draws no accessory on the DOM or
+/// Android yet.
+func communityNotesTabs(_ tab: Binding<String>) -> View {
+  Tabs(tab) {
+    for id in COMMUNITY_NOTES_TABS { TabItem(id, communityNotesTabLabel(id)) }
+  }
+  .style(.underline)
+  .padding(.horizontal, .md)
+}
+
+public struct CommunityNotesScreen: View {
+  private let notes = CommunityNotes.shared
+  private let session = MentionSession.shared
+  @State private var tab: String = "rate"
+  @Environment(\.profileClient) private var client
+
+  public init() {}
+
+  func entryRow(_ entry: CommunityNoteEntry) -> View {
+    VStack(alignment: .leading, spacing: .md) {
+      VStack {
+        PostItem(
+          post: entry.post,
+          nested: true,
+          onOpen: { id in push(href: "/p/\(percentEncoded(id))") },
+          onProfile: { user in push(href: personAddress(user)) },
+          onLink: { href in push(href: href) },
+        )
+      }
+      .padding(.horizontal, .lg)
+      VStack(alignment: .leading, spacing: .sm) {
+        RateNoteCard(
+          note: entry.note,
+          onRate: tab == "notes" || !notes.available ? none : { rating in notes.openRate(entry.note, rating) },
+        )
+        if tab == "notes" {
+          Text(communityNoteStatusLabel(entry.note.status)).font(.sm).foregroundStyle(.muted)
+        }
+      }
+      .padding(.horizontal, .lg)
+    }
+    .padding(.bottom, .xxl)
+    .border(.border, .thin, .bottom)
+    .frame(width: .full)
+  }
+
+  func list() -> View {
+    let entries = communityNotesTabEntries(
+      tab,
+      toRate: notes.toRate,
+      rated: notes.rated,
+      written: notes.written,
+      local: { notes.withLocal($0) },
+    )
+    if session.resolving || !notes.hubLoaded {
+      FeedSkeleton()
+    } else if entries.isEmpty {
+      EmptyState(communityNotesEmptyTitle(tab))
+      .illustration(tab == "ratings" ? ActivityIllustration(size: EMPTY_STATE_ART) : WritingIllustration(size: EMPTY_STATE_ART))
+      .description(communityNotesEmptyBody(tab))
+      .action(
+        tab == "ratings"
+          ? Button(communityNotesTabLabel("rate")).onPress { tab = "rate" }
+          : none,
+      )
+    } else {
+      VStack(spacing: "2xl") {
+        for entry in entries { entryRow(entry).id(entry.id) }
+      }
+      .frame(width: .full)
+    }
+  }
+
+  public var body: some View {
+    ScrollView {
+      communityNotesTabs(Binding(get: tab, set: { id in tab = id }))
+      VStack(spacing: "2xl") {
+        VStack(alignment: .leading) { Text(communityNotesIntro(tab)).font(.md).leading("20px") }
+        .padding(.horizontal, .lg)
+        .frame(width: .full)
+        list()
+      }
+      .padding(.top, .lg)
+      .padding(.bottom, "4xl")
+      .frame(width: .full)
+    }
+    .topToolbar(communityNotesToolbar())
+    .task(id: "\(session.accountId ?? "")|\(session.resolving)") {
+      if !session.resolving { await notes.loadHub(client) }
+    }
+  }
+}

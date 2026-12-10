@@ -1,0 +1,8 @@
+import Corrections
+
+/// A post's correction trail at `/p/<id>/corrections` (`app/(app)/p/[id]/corrections.tsx`, Corrections' `PostCorrectionsScreen`).
+struct PostCorrections: View {
+  let id: String
+
+  var body: some View { PostCorrectionsScreen(postId: id) }
+}
