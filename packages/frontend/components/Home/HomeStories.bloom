@@ -119,6 +119,8 @@ public struct HomeStories: View {
       {
         BottomSheet(StoryComposer(client: client, onDone: { composing = false }))
         .sizing(.fullScreen)
+        // The keyboard rises over the editor, whose card stays put (Instagram's); the text tool pads it itself.
+        .keyboardAvoiding(false)
         .scrollable(false)
       },
       { onDismiss: { composing = false } },

@@ -155,6 +155,16 @@ public struct StoryDraft: Equatable {
   public var cover: Bool = false
   /// A shared post sits over its own picture blurred (Instagram's "Add to story" from a reel); false once a colour is chosen.
   public var sharedBlur: Bool = true
+  /// Where the picture or the video stands, moved, sized and turned with two fingers (Instagram's): its middle as fractions of the
+  /// frame, its size over its fitted (or filling) size, its turn in degrees.
+  public var mediaX: Double = 0.5
+  public var mediaY: Double = 0.5
+  public var mediaScale: Double = 1.0
+  public var mediaRotation: Double = 0.0
+  /// The gradient behind a picture or a video drawn whole: its top's and its foot's colours, read from it (none until read: black).
+  public var mediaGround: [String]? = none
+  /// The colour filter over the picture or the video (`STORY_FILTERS`' id).
+  public var filter: String = "normal"
 }
 
 /// A shared card's smallest and largest width share, as the server takes it.
@@ -441,6 +451,69 @@ public func storyDraftUploads(_ draft: StoryDraft) -> [StoryDraftLayer] {
   draft.layers.filter { $0.type == .photo && $0.media != none && $0.mediaId == none }
 }
 
+// MARK: Baked on the device
+
+/// The story's file is made on the device as Instagram's: 1080 × 1920.
+public let STORY_BAKE_WIDTH = 1080.0
+public let STORY_BAKE_HEIGHT = 1920.0
+
+/// Whether a layer is drawn into the story's picture or video when it is shared (words, a drawing, a still sticker, an avatar, a plain
+/// photo), as Instagram does; the rest stay layers the viewer draws and acts on (a poll, a question, a mention, a link, a place, music,
+/// a GIF and an animated sticker, which keep moving, a reaction, Frames' photo, which develops).
+public func storyLayerBaked(_ layer: StoryDraftLayer) -> Bool {
+  switch layer.type {
+  case .text, .drawing, .avatar:
+    return true
+  case .photo:
+    return layer.frame != "polaroid"
+  case .sticker:
+    return !(layer.url ?? "").hasPrefix("https://")
+  default:
+    return false
+  }
+}
+
+/// Whether the draft is shared as a file made on the device (its media placed and filtered, its still layers drawn in): a story of its
+/// own with a picture, a video or a layer to draw in; a shared post keeps its card.
+public func storyDraftBakes(_ draft: StoryDraft) -> Bool {
+  draft.shared == none && (draft.media != none || draft.layers.contains(where: { storyLayerBaked($0) }))
+}
+
+/// Where the media stands, as `MediaRender.compose` places it.
+public func storyDraftLayout(_ draft: StoryDraft) -> MediaLayout {
+  MediaLayout(x: draft.mediaX, y: draft.mediaY, scale: draft.mediaScale, rotation: draft.mediaRotation, fill: draft.cover)
+}
+
+/// What is behind the media in the file: the gradient read from it (black until read), or a colour story's own.
+public func storyDraftBakedGround(_ draft: StoryDraft) -> [String] {
+  if draft.media != none { return draft.mediaGround ?? ["#000000", "#000000"] }
+  return draft.ground
+}
+
+/// The draft once its file is made (`made`): that file filling the frame, and only the layers the viewer draws.
+public func storyDraftBaked(_ draft: StoryDraft, _ made: PickedDocument) -> StoryDraft {
+  var next = draft
+  next.media = made
+  next.cover = true
+  next.layers = draft.layers.filter { !storyLayerBaked($0) }
+  next.mediaX = 0.5
+  next.mediaY = 0.5
+  next.mediaScale = 1.0
+  next.mediaRotation = 0.0
+  next.filter = "normal"
+  return next
+}
+
+/// The media moved to `placed` (its middle and turn kept on the frame's rules), its size kept between a fifth and five times.
+public func storyDraftPlacingMedia(_ draft: StoryDraft, _ placed: StoryCanvasPlacement) -> StoryDraft {
+  var next = draft
+  next.mediaX = min(1.0, max(0.0, placed.x))
+  next.mediaY = min(1.0, max(0.0, placed.y))
+  next.mediaScale = min(STORY_DRAFT_LAYER_MAX, max(STORY_DRAFT_LAYER_MIN, placed.scale))
+  next.mediaRotation = storyDraftDegrees(placed.rotation)
+  return next
+}
+
 // MARK: Saved on the device
 
 func storyStyleFrom(_ json: JSONValue?) -> StoryDraftStyle? {
@@ -478,6 +551,12 @@ public func storyDraftJSON(_ draft: StoryDraft) -> JSONValue {
     "media": storyMediaJSON(draft.media),
     "ground": Array.encode(draft.ground, { String.encode($0) }),
     "closeFriends": Bool.encode(draft.closeFriends),
+    "cover": Bool.encode(draft.cover),
+    "mediaX": Double.encode(draft.mediaX),
+    "mediaY": Double.encode(draft.mediaY),
+    "mediaScale": Double.encode(draft.mediaScale),
+    "mediaRotation": Double.encode(draft.mediaRotation),
+    "filter": String.encode(draft.filter),
     "layers": Array.encode(draft.layers, { layer in
       jsonObject([
         "id": String.encode(layer.id),
@@ -536,6 +615,12 @@ public func storyDraftFrom(_ text: String) -> StoryDraft? {
   let ground = (parsed["ground"]?.array ?? []).compactMap { $0.string }
   if ground.count == 2 { draft.ground = ground }
   draft.closeFriends = parsed["closeFriends"]?.bool ?? false
+  draft.cover = parsed["cover"]?.bool ?? false
+  draft.mediaX = parsed["mediaX"]?.number ?? 0.5
+  draft.mediaY = parsed["mediaY"]?.number ?? 0.5
+  draft.mediaScale = parsed["mediaScale"]?.number ?? 1.0
+  draft.mediaRotation = parsed["mediaRotation"]?.number ?? 0.0
+  draft.filter = parsed["filter"]?.string ?? "normal"
   draft.layers = (parsed["layers"]?.array ?? []).compactMap { value in
     guard let id = value["id"]?.string, let type = StoryLayerType(rawValue: value["type"]?.string ?? "") else { return none }
     return StoryDraftLayer(

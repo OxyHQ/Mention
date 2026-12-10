@@ -584,7 +584,8 @@ public struct StoryStickerTray: View {
   }
 
   func chips() -> View {
-    VStack(alignment: .center, spacing: .lg) {
+    // Leading: the GIFs' and the stickers' cards start at the tray's leading edge (Instagram's); the chips centre themselves.
+    VStack(alignment: .leading, spacing: .lg) {
       Search($query)
       .label(String(localized: "stories.create.traySearch", defaultValue: "Search"))
       .onClearText { query = "" }

@@ -1,0 +1,57 @@
+// A story's colour filters, as Instagram's: a swipe across the picture or the video changes it, its name shown big in the middle for a
+// moment. Each is a colour matrix (Bloom's `ColorMatrix`): drawn live on the GPU over the editor's media (`Filtered`) and baked into the
+// story's file the same way when it is shared (`MediaRender.compose`).
+
+import Core
+
+/// One filter: its name as stored on the draft, its name as shown, and its matrix.
+public struct StoryFilter: Equatable {
+  public let id: String
+  public let name: String
+  public let matrix: ColorMatrix
+}
+
+/// The filters in the order a swipe steps through them, the first none.
+public let STORY_FILTERS: [StoryFilter] = [
+  StoryFilter(id: "normal", name: "Normal", matrix: ColorMatrix.identity),
+  StoryFilter(
+    id: "paris",
+    name: "Paris",
+    matrix: ColorMatrix.brightness(0.03).then(ColorMatrix.contrast(0.94)).then(ColorMatrix.channels(red: 1.04, green: 1.0, blue: 1.03)),
+  ),
+  StoryFilter(
+    id: "oslo",
+    name: "Oslo",
+    matrix: ColorMatrix.warmth(-0.5).then(ColorMatrix.saturation(0.85)).then(ColorMatrix.channels(lift: 0.04)),
+  ),
+  StoryFilter(id: "lagos", name: "Lagos", matrix: ColorMatrix.warmth(0.6).then(ColorMatrix.saturation(1.12))),
+  StoryFilter(
+    id: "melbourne",
+    name: "Melbourne",
+    matrix: ColorMatrix.contrast(0.88).then(ColorMatrix.warmth(0.35)).then(ColorMatrix.channels(lift: 0.06)),
+  ),
+  StoryFilter(id: "jakarta", name: "Jakarta", matrix: ColorMatrix.saturation(1.3).then(ColorMatrix.contrast(1.1))),
+  StoryFilter(id: "abudhabi", name: "Abu Dhabi", matrix: ColorMatrix.warmth(0.9).then(ColorMatrix.brightness(0.03))),
+  StoryFilter(id: "buenosaires", name: "Buenos Aires", matrix: ColorMatrix.saturation(0.6).then(ColorMatrix.contrast(1.05))),
+  StoryFilter(id: "newyork", name: "New York", matrix: ColorMatrix.saturation(0.0).then(ColorMatrix.contrast(1.15))),
+  StoryFilter(id: "jaipur", name: "Jaipur", matrix: ColorMatrix.channels(red: 1.08, green: 0.97, blue: 1.03).then(ColorMatrix.saturation(1.1))),
+  StoryFilter(id: "cairo", name: "Cairo", matrix: ColorMatrix.sepia(0.55).then(ColorMatrix.contrast(1.04))),
+  StoryFilter(
+    id: "tokyo",
+    name: "Tokyo",
+    matrix: ColorMatrix.warmth(-0.3).then(ColorMatrix.saturation(1.15)).then(ColorMatrix.contrast(1.06)),
+  ),
+]
+
+/// The filter named `id` (the first, none, for a name it does not know).
+public func storyFilter(_ id: String) -> StoryFilter { STORY_FILTERS.first(where: { $0.id == id }) ?? STORY_FILTERS[0] }
+
+/// The filter `steps` along from `id`, round the ends (Instagram's swipe goes on past the last to the first).
+public func storyFilterStep(_ id: String, _ steps: Int) -> String {
+  let index = STORY_FILTERS.firstIndex(where: { $0.id == id }) ?? 0
+  let count = STORY_FILTERS.count
+  return STORY_FILTERS[((index + steps) % count + count) % count].id
+}
+
+/// How far across the canvas a swipe goes before it changes the filter: a fifth of its width.
+public let STORY_FILTER_SWIPE = 0.2

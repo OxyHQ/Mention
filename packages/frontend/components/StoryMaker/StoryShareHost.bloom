@@ -25,6 +25,8 @@ public struct StoryShareSheetHost: View {
       }
     }
     .sizing(.fullScreen)
+    // The keyboard rises over the editor, whose card stays put (Instagram's); the text tool pads it itself.
+    .keyboardAvoiding(false)
     .scrollable(false)
     // The editor full screen to its edges, as Instagram's: no handle, no inset panel.
     .dragIndicator(.hidden)

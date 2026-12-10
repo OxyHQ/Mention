@@ -22,8 +22,7 @@ struct StoryTextTool: View {
   @State private var colours: Bool = false
   /// The words hold the keyboard while the tool is open: they are typed into the story itself, as Instagram's.
   @State private var typing: Bool = true
-  /// The tool's height with the keyboard down, whether the keyboard came up since it opened, and whether the words were handed back.
-  @State private var tallest: Double = 0.0
+  /// Whether the keyboard came up since the tool opened, and whether the words were handed back.
   @State private var keyboardSeen: Bool = false
   @State private var finished: Bool = false
   @Environment(\.safeAreaInsets) private var insets
@@ -137,12 +136,11 @@ struct StoryTextTool: View {
     onDone(text, look)
   }
 
-  /// The window gives the keyboard its room (the tool is shorter while it is up): once it has been up, the keyboard going down
-  /// (Back, its own key) is Done, as Instagram's.
-  func measured(_ height: Double) {
-    let full = max(tallest, height)
-    tallest = full
-    let up = height < full - STORY_TEXT_KEYBOARD
+  /// The keyboard rises over the editor (its sheet keeps its height, Instagram's card stays put) and the tool pads its room itself
+  /// (the safe area's foot is the keyboard's top while it is up): once it has been up, the keyboard going down (Back, its own key) is
+  /// Done, as Instagram's.
+  func keyboardMoved(_ foot: Double) {
+    let up = foot > STORY_TEXT_KEYBOARD
     let seen = keyboardSeen || up
     keyboardSeen = seen
     if seen && !up { handBack() }
@@ -327,9 +325,10 @@ struct StoryTextTool: View {
       tools()
       quick()
     }
+    .padding(.bottom, insets.bottom)
     .frame(width: .full, height: .full)
     .background(.black.opacity(0.6))
     .colorScope(.dark)
-    .onLayout { size in measured(size.height) }
+    .onChange(of: insets.bottom) { _, foot in keyboardMoved(foot) }
   }
 }
