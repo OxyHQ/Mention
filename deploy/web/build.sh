@@ -23,7 +23,8 @@ done
 worker="$root/packages/frontend/.bloom/dist/web-worker/index.js"
 [ -f "$worker" ] || { echo "build.sh: $worker was not written (a compiler without Bloom ADR 0013's Worker?)" >&2; exit 1; }
 grep -q 'https://api.mention.org' "$worker" || { echo "build.sh: the Worker does not ask https://api.mention.org for the pages" >&2; exit 1; }
-grep -a -q 'https://api.mention.org' "$dist/entry.js" || { echo "build.sh: the page does not read https://api.mention.org" >&2; exit 1; }
+# The API's address is in whichever of the build's scripts holds the module that names it (the entry, or a chunk of it).
+cat "$dist"/*.js | grep -a -q 'https://api.mention.org' || { echo "build.sh: the page does not read https://api.mention.org" >&2; exit 1; }
 if grep -a -q 'localhost:4110' "$dist"/*.js; then
   echo "build.sh: the bundle reads the backend's localhost port; it was not built with --release" >&2
   exit 1
