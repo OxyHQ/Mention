@@ -95,9 +95,9 @@ public struct StoryComposer: View {
     try? await sleep(for: .milliseconds(250))
     if term != query.trimmed() { return }
     let found = (try? await searchPeople(
+      MentionSession.shared.oxyClient(language: locale.identifier),
       term,
       limit: STORY_MENTION_RESULTS,
-      language: locale.identifier,
     ))?.results.users ??
       []
     if term == query.trimmed() { people = found }

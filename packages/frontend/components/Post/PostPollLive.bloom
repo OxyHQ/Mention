@@ -6,6 +6,7 @@
 
 import Core
 import MentionTypes
+import Session
 
 /// Every option's votes together.
 func pollTotalVotes(_ poll: PollDetail) -> Int {
@@ -114,7 +115,7 @@ public struct PostPollCell: View {
     voting = true
     Task {
       do {
-        let client = mentionPublicClient(language: locale.identifier)
+        let client = MentionSession.shared.client(language: locale.identifier)
         let response = try await client.send(
           .post,
           "/polls/\(pollId)/vote",
@@ -156,7 +157,7 @@ public struct PostPollCell: View {
     .task(id: pollId) {
       loading = true
       do {
-        let client = mentionPublicClient(language: locale.identifier)
+        let client = MentionSession.shared.client(language: locale.identifier)
         let response = try await client.send(.get, "/polls/\(pollId)")
         if response.status < 400 {
           poll = try PollEnvelope.decode(try response.json(), "PollEnvelope").data

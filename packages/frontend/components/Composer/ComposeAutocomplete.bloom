@@ -6,6 +6,7 @@
 // registry, so the text sends `[mention:<id>]`.
 
 import Core
+import Profile
 import Search
 
 /// One row of the list (`ChatComposerSuggestion`): an account, or a tag with how many posts use it.
@@ -65,7 +66,8 @@ struct ComposeTextInput: View {
   @State private var rowsFound: [ComposeSuggestion] = []
   @State private var searching: Bool = false
   @State private var answered: String = ""
-  @Environment(\.locale) private var locale
+  @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxyClient
 
   func token() -> ComposeToken? {
     if !armed { return none }
@@ -174,10 +176,10 @@ struct ComposeTextInput: View {
       do { try await sleep(for: .milliseconds(t.kind == .mention ? 300.0 : 200.0)) } catch { return }
       if t.kind == .mention {
         // Oxy's profile search (`users.search(query, { limit: 10 })`: `GET /profiles/search`).
-        let users = (try? await searchPeople(t.query, limit: 10, language: locale.identifier))?.results.users ?? []
+        let users = (try? await searchPeople(oxyClient, t.query, limit: 10))?.results.users ?? []
         rowsFound = composePeopleRows(users)
       } else {
-        let page = try? await searchHashtags(t.query, language: locale.identifier)
+        let page = try? await searchHashtags(client, t.query)
         rowsFound = composeTagRows(page?.results.hashtags ?? [])
       }
       answered = keyNow

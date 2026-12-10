@@ -32,20 +32,30 @@ public final class ReputationChecks {
   /// window either (`retry: false`).
   @ObservationIgnored private var asked: [String: Double] = [:]
 
+  /// Mention's API as the reader (the session's client, which the root hands over with `connect`); none until then, and nothing is asked.
+  public private(set) var client: HTTPClient? = none
+
+  /// The root hands over the session's client once (`MentionSession.client`), as it does to `EntityFollowStore`.
+  public func connect(_ client: HTTPClient) {
+    self.client = client
+  }
+
   private func set(_ accountId: String, _ wearsIt: Bool) {
     var next = gold
     next[accountId] = wearsIt
     gold = next
   }
 
-  /// Reads the account's check unless it was read lately: one request for every name of it.
-  public func read(_ accountId: String, language: String) async {
+  /// Reads the account's check unless it was read lately: one request for every name of it. Before the root connects the session's client
+  /// nothing is asked (a name's task asks again once it is: it keys on `connected`).
+  public func read(_ accountId: String) async {
+    guard let reader = self.client else { return }
     if accountId.isEmpty { return }
     let now = Date().millisecondsSince1970
     if let last = asked[accountId] { if now - last < REPUTATION_CHECK_FRESH_MS { return } }
     asked[accountId] = now
     do {
-      let answer = try await mentionPublicClient(language: language).get(
+      let answer = try await reader.get(
         "/profile/badge/\(percentEncoded(accountId))",
         as: ReputationCheckAnswer.self,
       )
@@ -54,8 +64,8 @@ public final class ReputationChecks {
   }
 
   /// Reads the account's check again now (`invalidateQueries` after the gold switch is saved).
-  public func refresh(_ accountId: String, language: String) async {
+  public func refresh(_ accountId: String) async {
     asked.removeValue(forKey: accountId)
-    await read(accountId, language: language)
+    await read(accountId)
   }
 }

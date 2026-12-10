@@ -7,6 +7,7 @@
 // artefact (its batch runs every 30 minutes). One source for the web and Android.
 
 import Core
+import Profile
 import Trends
 
 /// How many related terms a branch names before the rest become a count.
@@ -61,6 +62,7 @@ private struct TrendFilterRow: View {
 public struct TrendGraphScreen: View {
   let onOpen: (MentionLink) -> Unit
 
+  @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
   @State private var graph: TrendGraph? = none
   @State private var settled = false
@@ -73,7 +75,7 @@ public struct TrendGraphScreen: View {
   func openTerm(_ term: String) {
     if term.isBlank { return }
     reportTrendPress(
-      client: mentionPublicClient(language: locale.identifier),
+      client: client,
       type: "unclassified",
       surface: "graph",
       rank: none,
@@ -283,7 +285,7 @@ public struct TrendGraphScreen: View {
     .task(id: "\(language ?? "")|\(region ?? "")|\(attempt)") {
       do {
         graph = try await fetchTrendGraph(
-          client: mentionPublicClient(language: locale.identifier),
+          client: client,
           language: language,
           region: region,
         )

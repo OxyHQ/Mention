@@ -190,6 +190,7 @@ public struct SearchScreen: View {
 
   @Environment(\.locale) private var locale
   @Environment(\.profileClient) private var client
+  @Environment(\.profileOxyClient) private var oxyClient
   private let session = MentionSession.shared
   private let viewport = Viewport.shared
 
@@ -286,7 +287,7 @@ public struct SearchScreen: View {
 
   /// A trend opens where every surface opens it (`useTrendNavigation`): a person's profile, else the term's feed; the press is counted on its own.
   func openTrend(_ trend: Trend, position: Int) {
-    let publicClient = mentionPublicClient(language: locale.identifier)
+    let publicClient = client
     if trend.type == .person {
       guard let handle = trendPersonHandle(trend) else { return }
       reportTrendPress(
@@ -353,7 +354,6 @@ public struct SearchScreen: View {
     page: Int? = none,
     cursor: String? = none,
   ) async throws -> SearchPage {
-    let language = locale.identifier
     if tab == "posts" {
       if !privateApi() { return SearchPage(results: SearchResults()) }
       let found = try await searchPostsPage(
@@ -374,19 +374,19 @@ public struct SearchScreen: View {
       let found = try await searchSavedPage(viewerClient(), term, cursor: cursor)
       return SearchPage(results: SearchResults(saved: found.posts), cursor: found.next)
     }
-    if tab == "users" { return try await searchPeople(term, offset: page ?? 0, language: language) }
+    if tab == "users" { return try await searchPeople(oxyClient, term, offset: page ?? 0) }
     if tab == "hashtags" {
-      return try await searchHashtags(term, offset: page ?? 0, language: language)
+      return try await searchHashtags(viewerClient(), term, offset: page ?? 0)
     }
-    if tab == "feeds" { return try await searchFeeds(term, offset: page ?? 0, language: language) }
+    if tab == "feeds" { return try await searchFeeds(viewerClient(), term, offset: page ?? 0) }
     if tab == "lists" {
       if privateApi() {
         return try await searchViewerLists(viewerClient(), term, offset: page ?? 0)
       }
-      return try await searchLists(term, offset: page ?? 0, language: language)
+      return try await searchLists(viewerClient(), term, offset: page ?? 0)
     }
     if tab == "starterPacks" {
-      return try await searchStarterPacks(term, page: page ?? 1, language: language)
+      return try await searchStarterPacks(viewerClient(), term, page: page ?? 1)
     }
     return SearchPage(results: SearchResults())
   }
@@ -1145,7 +1145,7 @@ public struct SearchScreen: View {
       trendsFailed = false
       do {
         let page = try await fetchTrends(
-          client: mentionPublicClient(language: locale.identifier),
+          client: viewerClient(),
           limit: 10,
           // As RN's store: the reader's languages as `lang` select the list server-side.
           languages: locale.identifier == "" ? [] : [locale.identifier],
@@ -1196,21 +1196,20 @@ public struct SearchScreen: View {
       refreshing = hasRows
       failed = false
       let term = committed
-      let language = locale.identifier
       do {
         if activeTab == "all" {
           // The sources of the overview, started together; only a TOTAL failure is an error: one source failing leaves its sections empty.
           // The locals are not named as the functions they call: `async let postsLane = postsLane(…)` reads the local before it holds a value.
-          async let overview = overviewLane(term, language)
+          async let overview = overviewLane(viewerClient(), term)
           async let posts = postsLane(viewerClient(), term, privateApi())
           async let saved = savedLane(viewerClient(), term, privateApi())
           var people: [SearchUser] = []
           var peopleFailed = false
           do {
             people = try await searchPeople(
+              oxyClient,
               term,
               limit: searchOverviewLaneLimit,
-              language: language,
             ).results.users
           } catch {
             if isCancelled(error) { return }
@@ -1252,8 +1251,8 @@ public struct SearchScreen: View {
 }
 
 /// The overview's lanes (hashtags, feeds, lists, starter packs), or none when the read failed.
-private func overviewLane(_ term: String, _ language: String) async -> SearchResults? {
-  do { return try await searchOverview(term, language: language) } catch { return none }
+private func overviewLane(_ client: HTTPClient, _ term: String) async -> SearchResults? {
+  do { return try await searchOverview(client, term) } catch { return none }
 }
 
 /// The Posts lane of the "all" tab (a signed-in reader's), or none when it failed; a signed-out reader never asks.

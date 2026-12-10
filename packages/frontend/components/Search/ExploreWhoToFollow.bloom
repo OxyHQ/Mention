@@ -12,6 +12,7 @@
 
 import Cards
 import Core
+import Profile
 import Session
 import SettingsAPI
 
@@ -41,6 +42,7 @@ public struct ExploreWhoToFollow: View {
   /// The invite banner's press: the host's share sheet with Mention's invite message.
   var onInvite: () -> Unit = {}
 
+  @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
 
   @State private var people: [RecommendedProfile] = []
@@ -76,7 +78,7 @@ public struct ExploreWhoToFollow: View {
     loadingMore = true
     do {
       let page = try await fetchRecommendations(
-        client: mentionPublicClient(language: locale.identifier),
+        client: client,
         limit: whoToFollowPageSize,
         cursor: cursor,
         newest: newest,
@@ -182,7 +184,7 @@ public struct ExploreWhoToFollow: View {
       failure = none
       do {
         let page = try await fetchRecommendations(
-          client: mentionPublicClient(language: locale.identifier),
+          client: client,
           limit: whoToFollowPageSize,
           newest: newest,
           excludeTypes: recommendationExclusions(),

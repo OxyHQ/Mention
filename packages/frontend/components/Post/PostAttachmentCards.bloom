@@ -10,6 +10,7 @@
 
 import Core
 import MentionTypes
+import Session
 
 /// What a reference's read says (`ReferenceState`): still reading, nothing to show, or the value.
 enum ReferenceStatus: Equatable {
@@ -334,10 +335,9 @@ func jobLocationText(_ location: MentionJobLocation) -> String {
 }
 
 /// `openEmployer`: the employer's handle, resolved on the tap (`oxyServices.users.get`: `GET /users/:id` of Oxy's
-/// API), none when it cannot be read. A post only ever opens a profile by its `@handle`.
-func jobEmployerHandle(_ userId: String, language: String) async -> String? {
+/// API, as the reader: the session's Oxy client), none when it cannot be read. A post only ever opens a profile by its `@handle`.
+func jobEmployerHandle(_ client: HTTPClient, _ userId: String) async -> String? {
   do {
-    let client = oxyPublicClient(language: language)
     let response = try await client.send(.get, "/users/\(percentEncoded(userId))")
     if response.status >= 400 { return none }
     let user = oxyPayload(try response.json())?.object
@@ -564,7 +564,7 @@ public struct PostCommerceCell: View {
         return
       }
       do {
-        let client = mentionPublicClient(language: locale.identifier)
+        let client = MentionSession.shared.client(language: locale.identifier)
         let response = try await client.send(
           .post,
           "/commerce/hydrate",

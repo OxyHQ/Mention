@@ -203,14 +203,14 @@ private func nextOffset(_ pagination: SearchOffsetPagination?, from offset: Int)
 
 /// People matching `query` (`GET /profiles/search` on Oxy), from `offset`.
 public func searchPeople(
+  _ client: HTTPClient,
   _ query: String,
   offset: Int = 0,
   limit: Int = searchPageLimit,
-  language: String,
 ) async throws -> SearchPage {
   var params: [String: String] = ["query": query, "limit": "\(limit)"]
   if offset > 0 { params["offset"] = "\(offset)" }
-  let reply = try await oxyPublicClient(language: language).get(
+  let reply = try await client.get(
     "profiles/search",
     as: ProfilesSearchResponse.self,
     query: params,
@@ -226,8 +226,8 @@ public struct SearchOverviewMalformed: Error {}
 
 /// The overview's four lanes in one request (`GET /search/overview`). A failed lane is an empty
 /// section here, as the TS client renders it; `degraded` says one was missing.
-public func searchOverview(_ query: String, language: String) async throws -> SearchResults {
-  let reply = try await mentionPublicClient(language: language).get(
+public func searchOverview(_ client: HTTPClient, _ query: String) async throws -> SearchResults {
+  let reply = try await client.get(
     "search/overview",
     as: SearchOverviewResponse.self,
     query: ["q": query],
@@ -243,12 +243,12 @@ public func searchOverview(_ query: String, language: String) async throws -> Se
 
 /// Hashtags matching `query` (`GET /hashtags/search`), from `offset`.
 public func searchHashtags(
+  _ client: HTTPClient,
   _ query: String,
   offset: Int = 0,
-  language: String,
 ) async throws -> SearchPage {
   let params = ["query": query, "limit": "\(searchPageLimit)", "offset": "\(offset)"]
-  let reply = try await mentionPublicClient(language: language).get(
+  let reply = try await client.get(
     "hashtags/search",
     as: HashtagsSearchResponse.self,
     query: params,
@@ -261,9 +261,9 @@ public func searchHashtags(
 
 /// Public feeds matching `query` (`GET /feeds?publicOnly`), from `offset`.
 public func searchFeeds(
+  _ client: HTTPClient,
   _ query: String,
   offset: Int = 0,
-  language: String,
 ) async throws -> SearchPage {
   let params = [
     "publicOnly": "true",
@@ -271,7 +271,7 @@ public func searchFeeds(
     "limit": "\(searchPageLimit)",
     "offset": "\(offset)",
   ]
-  let reply = try await mentionPublicClient(language: language).get(
+  let reply = try await client.get(
     "feeds",
     as: FeedsSearchResponse.self,
     query: params,
@@ -284,12 +284,12 @@ public func searchFeeds(
 
 /// Public lists matching `query` (`GET /search/lists`), from `offset`.
 public func searchLists(
+  _ client: HTTPClient,
   _ query: String,
   offset: Int = 0,
-  language: String,
 ) async throws -> SearchPage {
   let params = ["q": query, "limit": "\(searchPageLimit)", "offset": "\(offset)"]
-  let reply = try await mentionPublicClient(language: language).get(
+  let reply = try await client.get(
     "search/lists",
     as: ListsSearchResponse.self,
     query: params,
@@ -317,12 +317,12 @@ public func searchViewerLists(
 
 /// Starter packs matching `query` (`GET /starter-packs`), page `page` (1-based).
 public func searchStarterPacks(
+  _ client: HTTPClient,
   _ query: String,
   page: Int = 1,
-  language: String,
 ) async throws -> SearchPage {
   let params = ["search": query, "limit": "\(searchPageLimit)", "page": "\(page)"]
-  let reply = try await mentionPublicClient(language: language).get(
+  let reply = try await client.get(
     "starter-packs",
     as: StarterPacksSearchResponse.self,
     query: params,

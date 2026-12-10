@@ -135,7 +135,6 @@ struct VerifiedSeal: View {
   let accountId: String
   let score: Double
   let size: Int
-  @Environment(\.locale) private var locale
   private let checks = ReputationChecks.shared
 
   var body: some View {
@@ -148,7 +147,7 @@ struct VerifiedSeal: View {
       }
     }
     .frame(width: side, height: side)
-    .task(id: accountId) { await checks.read(accountId, language: locale.identifier) }
+    .task(id: "\(accountId)|\(checks.client != none)") { await checks.read(accountId) }
   }
 }
 

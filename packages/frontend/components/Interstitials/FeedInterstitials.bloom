@@ -187,7 +187,7 @@ struct SimilarAccountsBand: View {
   let host: InterstitialHost
 
   @Environment(\.profileClient) private var client
-  @Environment(\.locale) private var locale
+  @Environment(\.profileOxyClient) private var oxyClient
   private let store = InterstitialStore.shared
 
   var body: some View {
@@ -239,7 +239,7 @@ struct SimilarAccountsBand: View {
     }
     .task(id: subject) {
       if subject.isEmpty { return }
-      await store.readSimilar(oxyPublicClient(language: locale.identifier), subject: subject, viewer: host.viewer ?? "")
+      await store.readSimilar(oxyClient, subject: subject, viewer: host.viewer ?? "")
     }
   }
 }
@@ -482,7 +482,6 @@ struct TrendingTopicsBand: View {
   let host: InterstitialHost
 
   @Environment(\.profileClient) private var client
-  @Environment(\.locale) private var locale
   private let store = InterstitialStore.shared
 
   /// Where a trend leads: a person's profile, else the term's feed (`navigateToTrend`).
@@ -577,7 +576,7 @@ struct TrendingTopicsBand: View {
     }
     .task(id: host.viewer) {
       await store.readTrends(
-        mentionPublicClient(language: locale.identifier),
+        client,
         languages: [],
         viewer: host.viewer ?? "",
       )

@@ -539,7 +539,7 @@ struct ComposePodcastCard: View {
       reading = true
       defer { reading = false }
       let body = jsonObject(["ids": Array.encode([showId], { String.encode($0) })])
-      let response = try? await syraPublicClient(language: locale.identifier).send(.post, "/podcasts/public-cards", json: body)
+      let response = try? await MentionSession.shared.syraClient(language: locale.identifier).send(.post, "/podcasts/public-cards", json: body)
       guard let payload = response.flatMap({ try? $0.json() }) else { return }
       show = composeShowCards(payload).first(where: { $0.id == showId })
     }
@@ -586,7 +586,6 @@ struct ComposeCommerceSheet: View {
   @State private var failed: Bool = false
   @State private var attempt: Int = 0
   @Environment(\.profileClient) private var client
-  @Environment(\.locale) private var locale
 
   func read(_ after: String?) async {
     do {
@@ -595,7 +594,7 @@ struct ComposeCommerceSheet: View {
       let response: HTTPResponse
       if mode == "products" {
         if !term.isEmpty { params["query"] = term }
-        response = try await mentionPublicClient(language: locale.identifier).send(.get, "/commerce/products", query: params)
+        response = try await client.send(.get, "/commerce/products", query: params)
       } else {
         response = try await client.send(.get, "/commerce/accounts/\(percentEncoded(accountId ?? ""))/collections", query: params)
       }

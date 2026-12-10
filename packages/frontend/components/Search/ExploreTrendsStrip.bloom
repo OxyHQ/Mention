@@ -5,6 +5,7 @@
 
 import Cards
 import Core
+import Profile
 import Trends
 
 /// How many trends the strip shows, and the size of "Show more"'s skeleton while it reads.
@@ -17,6 +18,7 @@ public struct ExploreTrendsStrip: View {
   var widget: Bool = false
   /// The rule under the widget in the stacked rail (`<TrendsWidget divider />`).
   var divider: Bool = false
+  @Environment(\.profileClient) private var client
   @Environment(\.locale) private var locale
 
   @State private var trends: [Trend] = []
@@ -27,7 +29,6 @@ public struct ExploreTrendsStrip: View {
   /// The widget's press: a person opens their profile, anything else its topic; the press is
   /// counted (surface `widget`) and never blocks the navigation.
   func open(_ trend: Trend, position: Int) {
-    let client = mentionPublicClient(language: locale.identifier)
     if trend.type == .person {
       guard let handle = trendPersonHandle(trend) else { return }
       reportTrendPress(
@@ -130,7 +131,7 @@ public struct ExploreTrendsStrip: View {
       while true {
         do {
           let page = try await fetchTrends(
-            client: mentionPublicClient(language: locale.identifier),
+            client: client,
             limit: 10,
             languages: locale.identifier == "" ? [] : [locale.identifier],
           )

@@ -404,7 +404,7 @@ struct GoldCheckSettings: View {
     hasPlus = false
     guard let id = accountId() else { return }
     let badge = reputationBadgeRequest(id)
-    if let response = try? await mentionPublicClient(language: "").send(badge.method, badge.path) {
+    if let response = try? await session.client(language: "").send(badge.method, badge.path) {
       enabled = reputationCheckEnabled(try? response.json())
     }
     let access = plusAccessRequest(id)
@@ -419,7 +419,7 @@ struct GoldCheckSettings: View {
     Task {
       do {
         try await settings.update(APPEARANCE_SECTION, goldReputationCheckPatch(on))
-        await ReputationChecks.shared.refresh(id, language: "")
+        await ReputationChecks.shared.refresh(id)
       } catch {
         toast.error(String(localized: "settings.saveFailed", defaultValue: "Could not save settings. Please try again."))
       }
@@ -758,10 +758,10 @@ func federationCategoryLabel(_ category: String) -> String {
   }
 }
 
-/// `GET /federation/blocked-domains`: the published decisions (the server's own list, read signed out on purpose); none when it
-/// could not be read.
+/// `GET /federation/blocked-domains`: the published decisions (the server's own list, the same for every reader), read with the session's
+/// client as every other call; none when it could not be read.
 func federationBlocks() async -> [FederationBlock]? {
-  guard let response = try? await mentionPublicClient(language: "").send(.get, "/federation/blocked-domains") else { return none }
+  guard let response = try? await MentionSession.shared.client(language: "").send(.get, "/federation/blocked-domains") else { return none }
   if response.status >= 400 { return none }
   guard let body = try? response.json() else { return none }
   var blocks: [FederationBlock] = []
