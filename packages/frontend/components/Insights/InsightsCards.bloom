@@ -257,7 +257,7 @@ public struct InsightsBarListCard: View {
         for (index, item) in shown.enumerated() { row(item, top: top, total: total).id(index) }
         if rows.count > limit {
           Button { Icon(expanded ? .arrowUpS : .arrowDownS).size(.xs) }
-          .size(.xs)
+          .size(.compact)
           .style(.outline)
           .shape(.pill)
           .label(expanded ? String(localized: "common.showLess", defaultValue: "Show less") : String(localized: "common.showMore", defaultValue: "Show more"))

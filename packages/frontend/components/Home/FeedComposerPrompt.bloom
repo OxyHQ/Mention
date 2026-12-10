@@ -41,7 +41,7 @@ public struct FeedComposerPrompt: View {
           .iconOnly()
           .style(.plain)
           .tint(.neutral)
-          .size(.xs)
+          .size(.compact)
           .label(String(localized: "camera.open", defaultValue: "Open camera"))
           .onPress { onCamera() }
         }
@@ -50,7 +50,7 @@ public struct FeedComposerPrompt: View {
         .iconOnly()
         .style(.plain)
         .tint(.neutral)
-        .size(.xs)
+        .size(.compact)
         .foreground(.muted)
         .label(String(localized: "compose.toolbar.media", defaultValue: "Add photos or videos"))
         .onPress { onCompose() }
