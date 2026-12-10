@@ -292,7 +292,15 @@ async function selectRecentEngagedVideoCandidates(
     const rows = await db
       .select()
       .from(posts)
-      .where(and(boundedVideoConditions(ctx), excludedVideoAuthors(ctx)))
+      .where(
+        and(
+          boundedVideoConditions(ctx),
+          excludedVideoAuthors(ctx),
+          // Like the chrono scan: without it the same top videos return on every
+          // page and the engaged slice is spent on posts the reader just saw.
+          excludeSeenSql(ctx.seenPostIds ?? []),
+        ),
+      )
       .orderBy(desc(engagementRankSql(posts)), ...chronoOrderBy())
       .limit(cap);
     return await assemblePostRecords(rows, db);
@@ -612,12 +620,12 @@ export const videosSource: SourceModule = {
         selectVideoCandidatesByMediaChrono(ctx, cap),
         selectRecentEngagedVideoCandidates(ctx, engagedCap),
       ]);
-      const merged = new Map<string, CandidatePost>();
-      for (const post of [...chrono, ...engaged]) {
-        if (post?.id && !merged.has(post.id)) merged.set(post.id, post);
-        if (merged.size >= cap) break;
-      }
-      return Array.from(merged.values());
+      // The chrono scan alone fills `cap`, so the engaged videos it did not
+      // already return take the place of its oldest rows. Those rows are not
+      // lost: they are unseen, so the next page's scan finds them again.
+      const chronoIds = new Set(chrono.map((post) => post.id));
+      const extraEngaged = engaged.filter((post) => post?.id && !chronoIds.has(post.id));
+      return [...chrono.slice(0, Math.max(0, cap - extraEngaged.length)), ...extraEngaged];
     }
     return selectVideoCandidatesByMediaChrono(ctx, cap);
   },
