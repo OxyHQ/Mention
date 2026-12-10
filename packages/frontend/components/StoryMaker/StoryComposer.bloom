@@ -5,7 +5,7 @@
 // layers, a drag moves the shared card and a pinch sizes it. The toolbar above adds words, a drawing, stickers and music, and keeps
 // the draft on the device; the one below picks the audience and shares: the picture or the video and each photo layer are
 // uploaded to the reader's Oxy files, public (stories are served from the CDN), then `POST /stories`. On the web the picture or the video
-// comes from the device's files (no camera page) and a picture is baked on a canvas; a video is shared as its parts there.
+// comes from the device's files (the gallery's picker, or dropped onto the editor) and the story is baked the same way, by the browser.
 
 import Core
 import MentionStories
@@ -138,16 +138,27 @@ public struct StoryComposer: View {
 
   // MARK: The ground
 
+  /// A picture or a video as the story's ground, placed whole in the middle (its gradient read again).
+  func takeMedia(_ picked: PickedDocument) {
+    var next = storyDraftPlacingMedia(draft, StoryCanvasPlacement())
+    next.media = picked
+    next.cover = false
+    next.mediaGround = none
+    draft = next
+  }
+
   func pick() {
-    Task {
-      if let picked = (await PhotoPicker.pick(limit: 1)).first {
-        var next = storyDraftPlacingMedia(draft, StoryCanvasPlacement())
-        next.media = picked
-        next.cover = false
-        next.mediaGround = none
-        draft = next
-      }
+    Task { if let picked = (await PhotoPicker.pick(limit: 1)).first { takeMedia(picked) } }
+  }
+
+  /// Files dropped onto the editor (the web): the first picture or video becomes the ground.
+  func dropped(_ files: [PickedDocument]) {
+    if sharing || draft.shared != none { return }
+    guard let file = files.first(where: { storyDroppedMedia($0.mimeType) }) else {
+      toast(String(localized: "stories.create.dropOnlyMedia", defaultValue: "Drop a photo or a video"), type: "info")
+      return
     }
+    takeMedia(file)
   }
 
   /// The next gradient behind a colour story.
@@ -883,24 +894,27 @@ public struct StoryComposer: View {
 
   public var body: some View {
     ZStack {
-      VStack(alignment: .center, spacing: .none) {
-        // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
-        if windowWidth > 0.0 && canvasFit() < windowWidth {
-          canvas().frame(width: canvasFit()).padding(.top, insets.top)
-        } else {
-          canvas().padding(.top, insets.top)
+      // A picture or a video dropped onto the editor from the desktop is its ground (the web).
+      FileDrop(onDrop: { files in dropped(files) }) {
+        VStack(alignment: .center, spacing: .none) {
+          // The story's 9:16 card full width under the status bar, its tools over it (Instagram's); the audience in the strip under it.
+          if windowWidth > 0.0 && canvasFit() < windowWidth {
+            canvas().frame(width: canvasFit()).padding(.top, insets.top)
+          } else {
+            canvas().padding(.top, insets.top)
+          }
+          bottomBar()
+          Spacer()
         }
-        bottomBar()
-        Spacer()
+        .frame(width: .full, height: .full)
+        .onLayout { size in
+          windowWidth = size.width
+          windowHeight = size.height
+        }
+        // Back asks before a story with something on it is given up; a tool open takes Back first (it leaves the tool). On an
+        // inner view: on the root it would also draw a screen's back arrow.
+        .onBack { close() }
       }
-      .frame(width: .full, height: .full)
-      .onLayout { size in
-        windowWidth = size.width
-        windowHeight = size.height
-      }
-      // Back asks before a story with something on it is given up; a tool open takes Back first (it leaves the tool). On an
-      // inner view: on the root it would also draw a screen's back arrow.
-      .onBack { close() }
       if tool == .text {
         StoryTextTool(
           words: editing?.text ?? "",

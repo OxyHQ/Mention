@@ -521,6 +521,12 @@ public func storyDraftPlacingMedia(_ draft: StoryDraft, _ placed: StoryCanvasPla
   return next
 }
 
+/// Whether a file dropped onto the editor can be a story's ground: a picture or a video.
+public func storyDroppedMedia(_ mimeType: String?) -> Bool {
+  let type = mimeType ?? ""
+  return type.hasPrefix("image/") || type.hasPrefix("video/")
+}
+
 /// The audience strip's room under the card: its 32 above the pills, the pills' 44 and a little under them.
 public let STORY_EDITOR_STRIP_ROOM = 96.0
 

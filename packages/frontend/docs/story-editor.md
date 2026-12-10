@@ -2,8 +2,9 @@
 
 Mention's story maker works as Instagram's: a canvas where every item is placed by hand, and the full sticker tray. One editor on
 every platform (`StoryComposer.bloom`): Android and iOS start from the camera page, the web from the reader's "+" with a picture or a
-video from the device's files (the editor's More, Gallery). The web bakes a picture on a canvas with its placement and filter; its
-layers go as they are there (the page cannot record them), and a video is shared as its parts.
+video from the device's files (the editor's More, Gallery, or dropped onto the editor: Bloom's `FileDrop`). The web bakes the story the
+same way, with the browser's means (Bloom's `MediaRender`): the layers drawn as the page draws them, a picture on a canvas, a video
+recorded from a canvas with its sound (MP4 where the browser records one, else WebM).
 
 ## Who owns what
 

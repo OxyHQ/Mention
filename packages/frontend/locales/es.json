@@ -4469,7 +4469,8 @@
       "fewerTools": "Mostrar menos herramientas",
       "moreTools": "Mostrar más herramientas",
       "mentionShort": "Mencionar",
-      "closeFriendsShort": "Mejores amigos"
+      "closeFriendsShort": "Mejores amigos",
+      "dropOnlyMedia": "Suelta una foto o un vídeo"
     },
     "delete": {
       "message": "Se eliminará para todos.",

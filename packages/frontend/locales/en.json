@@ -4415,7 +4415,8 @@
       "fewerTools": "Show fewer tools",
       "moreTools": "Show more tools",
       "mentionShort": "Mention",
-      "closeFriendsShort": "Close friends"
+      "closeFriendsShort": "Close friends",
+      "dropOnlyMedia": "Drop a photo or a video"
     },
     "delete": {
       "message": "It will be removed for everyone.",
