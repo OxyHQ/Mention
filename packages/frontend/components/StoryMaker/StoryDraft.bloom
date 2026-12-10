@@ -1,5 +1,6 @@
 // A story being made, as plain data: what the composer shows (`StoryPreview` draws `storyDraftItem`) and what `POST /stories`
 // receives (`storyDraftBody`). Making a story is the native app's (`StoryComposer.native.bloom`); the web never makes one.
+// bloom:colour-data the palette a person picks a story's text colour from: content, not chrome
 
 import Core
 import MentionTypes

@@ -1,6 +1,7 @@
 // Written by scripts/generateProfileColors.mjs from @oxy.so/bloom 24.1.0's APP_COLOR_PRESETS (the script left with the Expo app; the tables are kept here).
 // A profile's colour (`account.color`) as the avatar placeholder's hex: `utils/userPlaceholderColor.ts` with no
 // TS import, so ProfileCard, PostItem and the rail pass `placeholderColor` on the web and on Android.
+// bloom:colour-data the presets' identity seeds, the table a profile's colour resolves to (a placeholder avatar's colour)
 
 /// A preset's identity seed, by its persisted name (a `switch`, not a dictionary: a JS object's own
 /// prototype names, `constructor` and the like, are no preset).
