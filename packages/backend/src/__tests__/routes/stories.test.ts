@@ -172,6 +172,22 @@ describe('POST /stories', () => {
     expect(Math.abs(lifetime - 24 * 3600 * 1000)).toBeLessThan(5000);
   });
 
+  it("keeps a picture's caption", async () => {
+    const author = userId('author');
+    const res = await request(makeApp(author))
+      .post('/')
+      .send({
+        kind: 'image',
+        mediaId: 'captioned-file',
+        fit: 'cover',
+        text: '  A day at the sea  ',
+      })
+      .expect(201);
+    expect(res.body.story).toMatchObject({ kind: 'image', text: 'A day at the sea' });
+    const [row] = await db.select().from(stories).where(eq(stories.id, res.body.story.id));
+    expect(row.text).toBe('A day at the sea');
+  });
+
   it('refuses a picture without its file, a bad colour and an anonymous caller', async () => {
     const author = userId('author');
     await request(makeApp(author)).post('/').send({ kind: 'image' }).expect(400);
