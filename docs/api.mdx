@@ -302,6 +302,14 @@ A story the reader may not see answers `404`, like one that does not exist.
 | POST | `/stories/:id/replies` | `{ text }`; becomes a private mention to the author (see Private mentions), who gets a `story_reply` about that post |
 | GET, POST / DELETE | `/stories/close-friends[/:userId]` | The reader's close friends (up to 500) |
 | GET, POST / DELETE | `/stories/mutes[/:userId]` | Authors whose stories leave the reader's tray; their posts stay |
+| GET | `/stories/:id` | One story up now the reader may see, `{ story }` (`404` otherwise) |
+| POST | `/stories/:id/stickers/:overlayId/vote` | `{ option }` on a poll: one vote per reader, never changed (the same option again is a no-op, another `409 ALREADY_RESPONDED`); answers `{ state }` |
+| POST | `/stories/:id/stickers/:overlayId/slide` | `{ value }` (0 to 1) on an emoji slider, one per reader; `{ state }` |
+| POST | `/stories/:id/stickers/:overlayId/answers` | `{ text }` (up to 200) to a question, up to 10 per reader (`429 ANSWER_LIMIT`); the author gets a `story_answer`; `201 { state }` |
+| PUT / DELETE | `/stories/:id/stickers/:overlayId/reminder` | Hear when a countdown ends (`400 COUNTDOWN_ENDED` once it has); `{ state }` |
+| GET | `/stories/:id/stickers/:overlayId/responses` | The author's own sticker, up now or archived: who voted (`option`), slid (`value`), answered (`text`) or asked to be reminded, newest first, 200 at most, with `total`; people the author can no longer see are left out |
+| DELETE | `/stories/:id/stickers/:overlayId/responses/:responseId` | The author puts a question's answer away |
+| GET | `/stories/stickers/:overlayId/add-yours` | An "Add yours" sticker's `prompt` (`storyId`, `text`, `variant`, `user`) and the stories up now that answer it, each one the reader may see, newest first, 50 at most, with `total` |
 
 A `post` story carries `sharedPost`, resolved for each reader at each read through
 the post's own read gate (the post detail's): its author, its first video (else its first
@@ -310,6 +318,40 @@ longer read it (deleted, made private, a block either way), which a client draws
 isn't available". Its `card` is where the post's card sits (`x`, `y` its centre as fractions,
 `scale` its width as a share of the frame's, 0.3 to 1, `rotation` in degrees; absent: centred),
 and a shared clip shows for its own length, up to 60 seconds.
+
+#### Stickers
+
+Besides `text`, `sticker`, `link` and `mention`, a layer may be a `hashtag` (`text`, the tag
+without `#`), a `location` (`location: { name, placeId?, lat?, lon? }`), a `music` song from
+Syra (`music: { trackId, title, artist, coverUrl?, startSec }`; hydrated with `previewUrl`, its
+snippet, and the story then carries `music: { title, artist, coverUrl?, previewUrl }`), a `photo`
+(`mediaId`, an Oxy file of the author's, made public; `photo: { frame: 'none' | 'polaroid',
+caption?, takenAt? }`) or a `gif` (`mediaId` from `POST /gifs/use`; hydrated as `videoUrl` and
+its still as `image`), an `emoji` (`text`, one emoji), the author's `avatar` (`image`), a `poll`
+(`text` its question, `poll: { options }`, 2 to 4 of up to 40 characters), a `question` (`text`;
+`question: { answer }` when it re-shares one answer, which takes none of its own), an emoji
+`slider` (`text`, `slider: { emoji }`), a `countdown` (`text`, `countdown: { endsAt }`, within a
+year), an `add_yours` prompt (`text`, `addYours: { variant: 'prompt' | 'music' | 'template' }`,
+the music variant with its `music`), a `reveal` (`text`, its prompt) or a `drawing` (`drawing: {
+strokes: [{ tool, color, width, points }] }`, up to 200 strokes and 4000 points, points as flat
+`x, y` fractions) or a `reply` the story answers (`text` its words, `subtitle` its author's name,
+`image` their picture). Every layer may carry `scale` (0.2 to 5) and a text `style: { font, color,
+background, align, size? }`. A story carries at most one poll, question, slider, countdown, "Add
+yours", reveal and drawing. A `text` story made on the canvas may carry layers instead of `text`,
+and a text or post story may add `backgroundEnd`, the second colour of a top-to-bottom gradient.
+
+An interactive layer is hydrated with `state`, what the reader may know: a poll's `counts` and
+the reader's `voted`, a slider's `average` and the reader's `value` (both only once the reader
+responded), `answered`, `reminded`; the author sees `counts`, `average` and `responders` at once,
+and an "Add yours" shows its `responders` to everyone. A story that answers an "Add yours" is made
+with `respondsTo: { overlayId }` (a sticker on a story the author may see; its author gets a
+`story_add_yours`) and is hydrated with `respondsTo: { storyId, overlayId, prompt,
+authorUsername? }`. A story with a `reveal` is hydrated with `revealed`: until the reader replies
+or reacts, `false`, without its picture, video, words or other layers (`blurUrl`, a small still,
+stands in). Each vote, slide and answer emits `story:sticker` (`{ storyId, overlayId, state }`,
+the author's view) to the author's own `user:<id>` room on `/notifications`, and when a countdown
+ends every reader who asked hears a `story_countdown` (the leader's `StoryCountdownJob`, every
+minute).
 
 A mention overlay notifies the person it names (`story_mention`); on a
 close-friends story only when they are a close friend. The notifications about a

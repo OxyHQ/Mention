@@ -2066,6 +2066,52 @@ export const NOT_A_CHANNEL_REFERENCE: ReadonlyMap<string, string> = new Map([
     'story_highlight_items.storyId',
     'a story, which a channel never makes; it cascades from the story',
   ],
+  ['story_overlays.mediaId', 'an Oxy file id'],
+  [
+    'story_poll_votes.overlayId',
+    "a story's sticker, which a channel never makes; it cascades from the story",
+  ],
+  ['story_poll_votes.oxyUserId', 'a person who voted on a story poll; a story is read as oneself'],
+  [
+    'story_slider_values.overlayId',
+    "a story's sticker, which a channel never makes; it cascades from the story",
+  ],
+  [
+    'story_slider_values.oxyUserId',
+    'a person who answered a story slider; a story is read as oneself',
+  ],
+  [
+    'story_question_answers.overlayId',
+    "a story's sticker, which a channel never makes; it cascades from the story",
+  ],
+  [
+    'story_question_answers.oxyUserId',
+    'a person who answered a story question; a story is read as oneself',
+  ],
+  [
+    'story_countdown_reminders.overlayId',
+    "a story's sticker, which a channel never makes; it cascades from the story",
+  ],
+  [
+    'story_countdown_reminders.oxyUserId',
+    'a person who asked to hear of a countdown; a story is read as oneself',
+  ],
+  [
+    'story_add_yours.responseStoryId',
+    'a story, which a channel never makes; it cascades from the story',
+  ],
+  [
+    'story_add_yours.overlayId',
+    "a story's sticker, which a channel never makes; it cascades from the story",
+  ],
+  [
+    'story_reveal_unlocks.storyId',
+    'a story, which a channel never makes; it cascades from the story',
+  ],
+  [
+    'story_reveal_unlocks.oxyUserId',
+    'a person who unlocked a story by replying; a story is read as oneself',
+  ],
 ]);
 
 /**

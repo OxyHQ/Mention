@@ -23,11 +23,16 @@ import { eventAttendance } from '../../../db/schema/events';
 import {
   stories,
   storyCloseFriends,
+  storyCountdownReminders,
   storyHighlights,
   storyLikes,
   storyMutes,
   storyOverlays,
+  storyPollVotes,
+  storyQuestionAnswers,
   storyReactions,
+  storyRevealUnlocks,
+  storySliderValues,
   storyViews,
 } from '../../../db/schema/stories';
 import { playlists, watchHistory, watchHistorySettings } from '../../../db/schema/watch';
@@ -786,6 +791,36 @@ export const ERASURE_STEPS: Readonly<Record<string, ErasureStep>> = {
     storyReactions,
     storyReactions.oxyUserId,
     accountIs(storyReactions.oxyUserId),
+  ),
+  'story_poll_votes.oxyUserId': deleteRows(
+    'account',
+    storyPollVotes,
+    storyPollVotes.oxyUserId,
+    accountIs(storyPollVotes.oxyUserId),
+  ),
+  'story_slider_values.oxyUserId': deleteRows(
+    'account',
+    storySliderValues,
+    storySliderValues.oxyUserId,
+    accountIs(storySliderValues.oxyUserId),
+  ),
+  'story_question_answers.oxyUserId': deleteRows(
+    'account',
+    storyQuestionAnswers,
+    storyQuestionAnswers.id,
+    accountIs(storyQuestionAnswers.oxyUserId),
+  ),
+  'story_countdown_reminders.oxyUserId': deleteRows(
+    'account',
+    storyCountdownReminders,
+    storyCountdownReminders.oxyUserId,
+    accountIs(storyCountdownReminders.oxyUserId),
+  ),
+  'story_reveal_unlocks.oxyUserId': deleteRows(
+    'account',
+    storyRevealUnlocks,
+    storyRevealUnlocks.oxyUserId,
+    accountIs(storyRevealUnlocks.oxyUserId),
   ),
   'story_close_friends.ownerOxyUserId': deleteRows(
     'account',

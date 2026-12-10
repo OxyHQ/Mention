@@ -1,8 +1,9 @@
 /**
  * `/stories` (authenticated): the tray, a person's stories, making and deleting one, seen state,
  * "Seen by", likes, reactions, replies, close friends and story mutes; the reader's archive and
- * everyone's highlights. docs/api.mdx "Stories" and "Highlights"; the rules are in
- * `services/stories/storyService.ts` and `services/stories/highlightService.ts`.
+ * everyone's highlights; one story, and its stickers' acts and responses. docs/api.mdx "Stories"
+ * and "Highlights"; the rules are in `services/stories/storyService.ts`,
+ * `services/stories/stickerService.ts` and `services/stories/highlightService.ts`.
  */
 
 import { Router, type Response } from 'express';
@@ -13,7 +14,11 @@ import type {
   StoryHighlightResponse,
   StoryHighlightsResponse,
   StoryPeopleResponse,
+  StoryAddYoursResponse,
   StoryReplyResponse,
+  StoryResponse,
+  StoryStickerResponsesResponse,
+  StoryStickerStateResponse,
   StoryTrayResponse,
   StoryUserResponse,
   StoryViewersResponse,
@@ -31,6 +36,7 @@ import {
   removeCloseFriend,
   replyToStory,
   storiesOfUser,
+  storyFor,
   storyTray,
   storyViewers,
   unlikeStory,
@@ -45,6 +51,15 @@ import {
   storyArchive,
   updateHighlight,
 } from '../services/stories/highlightService';
+import {
+  addYoursChain,
+  answerQuestion,
+  hideStickerResponse,
+  setCountdownReminder,
+  slideSlider,
+  stickerResponses,
+  voteOnPoll,
+} from '../services/stories/stickerService';
 import { ApiError } from '../utils/error';
 import { logger } from '../utils/logger';
 
@@ -267,6 +282,128 @@ router.post(
       postId: await replyToStory(reader, requiredParam(req, 'id'), req.body?.text),
     };
     res.status(201).json(body);
+  }),
+);
+
+// Stickers: a reader's acts (through the story's own read gate) and the author's responses.
+
+router.get(
+  '/stickers/:overlayId/add-yours',
+  handle('reading an "Add yours" chain', async (reader, req, res) => {
+    const body: StoryAddYoursResponse = await addYoursChain(
+      reader,
+      requiredParam(req, 'overlayId'),
+    );
+    res.json(body);
+  }),
+);
+
+router.post(
+  '/:id/stickers/:overlayId/vote',
+  handle('voting on a story poll', async (reader, req, res) => {
+    const body: StoryStickerStateResponse = {
+      state: await voteOnPoll(
+        reader,
+        requiredParam(req, 'id'),
+        requiredParam(req, 'overlayId'),
+        req.body?.option,
+      ),
+    };
+    res.json(body);
+  }),
+);
+
+router.post(
+  '/:id/stickers/:overlayId/slide',
+  handle('answering a story slider', async (reader, req, res) => {
+    const body: StoryStickerStateResponse = {
+      state: await slideSlider(
+        reader,
+        requiredParam(req, 'id'),
+        requiredParam(req, 'overlayId'),
+        req.body?.value,
+      ),
+    };
+    res.json(body);
+  }),
+);
+
+router.post(
+  '/:id/stickers/:overlayId/answers',
+  handle('answering a story question', async (reader, req, res) => {
+    const body: StoryStickerStateResponse = {
+      state: await answerQuestion(
+        reader,
+        requiredParam(req, 'id'),
+        requiredParam(req, 'overlayId'),
+        req.body?.text,
+      ),
+    };
+    res.status(201).json(body);
+  }),
+);
+
+router.get(
+  '/:id/stickers/:overlayId/responses',
+  handle("reading a sticker's responses", async (reader, req, res) => {
+    const body: StoryStickerResponsesResponse = await stickerResponses(
+      reader,
+      requiredParam(req, 'id'),
+      requiredParam(req, 'overlayId'),
+    );
+    res.json(body);
+  }),
+);
+
+router.delete(
+  '/:id/stickers/:overlayId/responses/:responseId',
+  handle('hiding a sticker response', async (reader, req, res) => {
+    await hideStickerResponse(
+      reader,
+      requiredParam(req, 'id'),
+      requiredParam(req, 'overlayId'),
+      requiredParam(req, 'responseId'),
+    );
+    res.status(204).end();
+  }),
+);
+
+router.put(
+  '/:id/stickers/:overlayId/reminder',
+  handle('setting a countdown reminder', async (reader, req, res) => {
+    const body: StoryStickerStateResponse = {
+      state: await setCountdownReminder(
+        reader,
+        requiredParam(req, 'id'),
+        requiredParam(req, 'overlayId'),
+        true,
+      ),
+    };
+    res.json(body);
+  }),
+);
+
+router.delete(
+  '/:id/stickers/:overlayId/reminder',
+  handle('removing a countdown reminder', async (reader, req, res) => {
+    const body: StoryStickerStateResponse = {
+      state: await setCountdownReminder(
+        reader,
+        requiredParam(req, 'id'),
+        requiredParam(req, 'overlayId'),
+        false,
+      ),
+    };
+    res.json(body);
+  }),
+);
+
+// Last of the reads: every literal path above (/tray, /archive, /close-friends…) is matched first.
+router.get(
+  '/:id',
+  handle('reading a story', async (reader, req, res) => {
+    const body: StoryResponse = { story: await storyFor(reader, requiredParam(req, 'id')) };
+    res.json(body);
   }),
 );
 

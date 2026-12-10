@@ -80,7 +80,7 @@ import {
   postVariantMedia,
 } from './postContent';
 import { postEngagementRanks, posts } from './posts';
-import { stories, storyHighlights } from './stories';
+import { stories, storyHighlights, storyOverlays } from './stories';
 import { membershipMedia } from './memberships';
 import { userBehaviorTopics, userSettings, userSettingsLabelActions } from './userProfile';
 
@@ -584,6 +584,13 @@ export const ID_COLUMNS_WITHOUT_FOREIGN_KEY: readonly IdColumnWithoutForeignKey[
       'The post a story shares must not take the story with it: a post deleted later leaves ' +
       'the story up, drawn as "This clip isn\'t available", until it comes down (and CASCADE ' +
       'would erase it, SET NULL break its content check).',
+  },
+  {
+    table: storyOverlays,
+    column: storyOverlays.mediaId,
+    reason:
+      "The Oxy file id of a story layer's photo (the author's own upload) or GIF (the GIF " +
+      "library's application file) — Oxy owns files.",
   },
   {
     table: storyHighlights,
