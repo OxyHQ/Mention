@@ -235,7 +235,11 @@ public struct ClipsScreen: View {
   /// What the page says of itself once the reader has moved inside the app (`PageHead.bloom`): the clip in front is its post's
   /// video page (`<caption> — <author> on Mention`, `noindex,follow`, no canonical: the backend's canonical, `/watch/<id>`,
   /// is on the address the page was served for); the reel with no post is a page of the app's own.
-  func documentHead(_ shown: ClipReel?) -> DocumentHead {
+  func documentHead(_ list: [ClipReel]) -> DocumentHead {
+    // The reel in front, found here rather than in the body: the body reads no `current`, so the page in front changing recomposes the
+    // title and the tasks that read it (Bloom's scoped `.documentTitle` and `.task(id:)`), not the whole screen.
+    let id = current ?? list.first?.id
+    let shown = list.first(where: { $0.id == id })
     if let reel = shown { return videoPageHead(words: reel.caption, author: reel.name) }
     if targetPostId == none { return appPageHead(String(localized: "videos.clips", defaultValue: "Clips")) }
     return DocumentHead()
@@ -307,7 +311,6 @@ public struct ClipsScreen: View {
 
   var body: some View {
     let list = reels()
-    let shown = list.first(where: { $0.id == front(list) })
     VStack(spacing: .none) {
       if list.isEmpty {
         status()
@@ -336,9 +339,9 @@ public struct ClipsScreen: View {
     }
     .frame(width: .full, height: .full)
     .background(list.isEmpty ? .background : .black)
-    .documentTitle(documentHead(shown).title)
-    .documentMeta("description", documentHead(shown).description)
-    .documentMeta("robots", documentHead(shown).robots)
+    .documentTitle(documentHead(list).title)
+    .documentMeta("description", documentHead(list).description)
+    .documentMeta("robots", documentHead(list).robots)
     // The reel starts under the toolbar, which floats over it (`headerPlacement="overlay"`).
     .topToolbarPlacement(.overlay)
     .topToolbar(

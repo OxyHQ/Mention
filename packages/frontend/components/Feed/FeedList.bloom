@@ -119,16 +119,15 @@ public struct FeedList: View {
   func emptyIsRow() -> Bool { strip != none || after != none }
 
   /// A post row on screen and off it (`onViewableItemsChanged` and the web feed's observer, half of a post): the feed's impressions,
-  /// for a feed that has a descriptor to attribute them to.
-  func impression() -> ((String, Bool) -> Void)? {
-    guard let descriptor = feedDescriptor else { return none }
-    return { id, visible in
-      let tracker = seen.tracker(descriptor)
-      if visible {
-        tracker.setVisible(id, at: ContinuousClock.now.milliseconds)
-      } else {
-        tracker.setHidden(id, at: ContinuousClock.now.milliseconds)
-      }
+  /// attributed to `descriptor`. The rows are handed a closure written in the row (`{ id, visible in impression(…) }`), which Compose keeps
+  /// while what it captures is the same: a closure this returned was a new one at each row's composition, and every row on screen
+  /// recomposed whole (3.4 ms on the Pixel) each time its list did.
+  func impression(_ descriptor: String, _ id: String, _ visible: Bool) {
+    let tracker = seen.tracker(descriptor)
+    if visible {
+      tracker.setVisible(id, at: ContinuousClock.now.milliseconds)
+    } else {
+      tracker.setHidden(id, at: ContinuousClock.now.milliseconds)
     }
   }
 
@@ -151,7 +150,7 @@ public struct FeedList: View {
             muted: muted,
             feedDescriptor: feedDescriptor,
             card: card,
-            onSeen: impression(),
+            onSeen: feedDescriptor.map { descriptor in { id, visible in impression(descriptor, id, visible) } },
           )
         }
       },
