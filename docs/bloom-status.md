@@ -109,7 +109,10 @@ Avisos:
   el inicio de sesión (`ProfileModeration.bloom`).
 - ✅ Tu propio perfil vuelve a ser tuyo: Editar perfil, Analíticas, Ajustes y Lanes (la ruta no le pasaba
   quién lee desde que se fue la app Expo).
-- 🟡 El menú no tiene aún «Añadir/quitar de listas» ni «de starter packs» de la original.
+- ✅ «Añadir/quitar de listas» abre la hoja de listas; en una cuenta que operas (organización, proyecto,
+  bot o canal) el menú no ofrece silenciar ni bloquear y Denunciar sale desactivado, como la original.
+- 🟡 Falta «Añadir/quitar de starter packs»: la app aún no tiene esa hoja.
+- Probado en el Chrome del Pixel con tu sesión y las escrituras interceptadas (no se envió nada).
 - Commits:
   [`404b369c0`](https://github.com/OxyHQ/Mention/commit/404b369c0),
   [`9b22ebf8c`](https://github.com/OxyHQ/Mention/commit/9b22ebf8c),
@@ -355,8 +358,12 @@ Avisos:
 
 ### Idiomas, tema, accesibilidad y atajos
 
-- ✅ Los 15 idiomas de la original. A `id`, `ja` y `zh` les faltan 4 claves cada uno. Quedan
-  algunos textos en inglés fijos (sala en vivo, FeedCard, StarterPack y los atajos).
+- ✅ Los 15 idiomas de la original, sin textos en inglés fijos en las vistas: `validate:i18n` falla si
+  aparece uno nuevo (`scripts/validate-bloom-literals.mjs`). Quedan en inglés a propósito los nombres de
+  idiomas, las cabeceras SEO (las del backend) y las marcas; y los 7 textos de `LiveRoomsScreen.bloom`,
+  declarados en `scripts/bloom-literals-known.json` hasta que se traduzcan.
+- ✅ Aviso de cambio de Términos (`TermsNotice` de la original): flota sobre todas las pantallas, web y
+  Android (`components/Shell/TermsNotice.bloom`, el banner de oxy), con sus textos en los 15 idiomas.
 - ✅ Tema claro, oscuro o del sistema, con el color de la cuenta.
 - 🟡 Accesibilidad: unas 400 etiquetas, sin auditoría.
 - ✅ Atajos de teclado en la web: n, /, j/k, g h/n/e/s/p, ? y Esc.
@@ -372,6 +379,7 @@ Arreglados el 2026-12-10:
 - ~~Playlists y «Ver más tarde» no se pueden abrir~~: la pestaña Playlists de tu perfil.
 - ~~«Compartir» en una tendencia no hace nada~~: comparte su dirección (`shareTrend`).
 - ~~Comentarios desactualizados~~ de `app/watch/index.bloom`, `PostInteractions.bloom` y `bloom.json`.
+- ~~Textos en inglés fijos~~ y ~~sin aviso de cambio de Términos~~ (ver Idiomas).
 
 Quedan:
 
